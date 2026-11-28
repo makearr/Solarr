@@ -19,6 +19,9 @@ const observeWindow = 8 * observeConcurrency
 // pipeline observes up to observeConcurrency batches at once and advances the cursor strictly in
 // walk order, so a restart resumes after the last batch that, with every one before it, committed.
 type pipeline struct {
+	// work is what batches are identified and the cursor advanced under: the job's own context, which outlives the
+	// slice, so a slice that ends starts nothing new but finishes what it began instead of throwing the lookups away.
+	work     context.Context
 	observe  func(ctx context.Context, batch Batch) error
 	advance  func(ctx context.Context, directory string, files int64) error
 	window   []pending
@@ -37,27 +40,34 @@ type pending struct {
 }
 
 // submit starts one batch once a slot and window room are free, advancing past every finished
-// batch at the head of the window on the way.
+// batch at the head of the window on the way; ctx is the walk's, and once it ends no batch is started.
 func (p *pipeline) submit(ctx context.Context, batch Batch) error {
 	if p.finished == nil {
 		p.finished = make(chan struct{}, observeWindow)
 	}
 	for {
-		if err := p.advanceFinished(ctx); err != nil {
+		if err := p.advanceFinished(p.work); err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if p.running < observeConcurrency && len(p.window) < observeWindow {
 			break
 		}
-		<-p.finished
-		p.running--
+		select {
+		case <-p.finished:
+			p.running--
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	slot := pending{directory: batch.Directory, partial: batch.Partial, files: int64(len(batch.Files)), done: make(chan error, 1)}
 	p.window = append(p.window, slot)
 	p.running++
 	go func() {
 		// A panic while identifying one directory fails the scan slice, which resumes from its cursor, instead of ending the process.
-		slot.done <- parallel.Protect(func() error { return p.observe(ctx, batch) })
+		slot.done <- parallel.Protect(func() error { return p.observe(p.work, batch) })
 		p.finished <- struct{}{}
 	}()
 	return nil

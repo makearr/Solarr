@@ -582,8 +582,9 @@ const minConnectionCacheKB = 1024
 // Worker counts of the pools config.yml does not size. Every job still writes through its database's one writer
 // (ADR-3), so these bound disk and provider load, not database contention.
 const (
-	// scanWorkers sweeps two roots at once; a root is never swept twice (the scan's action key).
-	scanWorkers = 2
+	// scanWorkers sweeps several roots at once, so a library waiting on a slow provider does not hold back one that asks
+	// others; a root is never swept twice (the scan's action key).
+	scanWorkers = 4
 	// fileWorkers lets the probe, a cutoff check and tag write-back run beside each other.
 	fileWorkers = 2
 	// housekeepingWorkers keeps a slow statistics pass from holding back the counters.

@@ -17,6 +17,7 @@ func TestPipeline_ObservesConcurrentlyAndAdvancesInOrder(t *testing.T) {
 	var mu sync.Mutex
 	var advanced []string
 	flow := pipeline{
+		work: t.Context(),
 		observe: func(_ context.Context, batch Batch) error {
 			now := running.Add(1)
 			for {
@@ -62,6 +63,7 @@ func TestPipeline_AFailureStopsTheCursorBeforeIt(t *testing.T) {
 	var advanced []string
 	failure := errors.New("provider down")
 	flow := pipeline{
+		work: t.Context(),
 		observe: func(_ context.Context, batch Batch) error {
 			if batch.Directory == "c" {
 				return failure
@@ -96,6 +98,7 @@ func TestPipeline_ASlowDirectoryDoesNotIdleTheOtherSlots(t *testing.T) {
 	release := make(chan struct{})
 	var advanced []string
 	flow := pipeline{
+		work: t.Context(),
 		observe: func(_ context.Context, batch Batch) error {
 			if batch.Directory == "slow" {
 				<-release
@@ -150,6 +153,7 @@ func TestPipeline_ASlowDirectoryDoesNotIdleTheOtherSlots(t *testing.T) {
 func TestPipeline_CountsPartialBatchesWhenTheCursorPassesThem(t *testing.T) {
 	var counted []int64
 	flow := pipeline{
+		work:    t.Context(),
 		observe: func(context.Context, Batch) error { return nil },
 		advance: func(_ context.Context, _ string, files int64) error { counted = append(counted, files); return nil },
 	}
@@ -175,6 +179,7 @@ func TestPipeline_CountsPartialBatchesWhenTheCursorPassesThem(t *testing.T) {
 func TestPipeline_APanicIsTheDirectorysFailureNotTheProcesss(t *testing.T) {
 	var advanced []string
 	flow := pipeline{
+		work: t.Context(),
 		observe: func(_ context.Context, batch Batch) error {
 			if batch.Directory == "b" {
 				panic("provider answer broke the parser")
@@ -196,5 +201,39 @@ func TestPipeline_APanicIsTheDirectorysFailureNotTheProcesss(t *testing.T) {
 	}
 	if !slices.Equal(advanced, []string{"a"}) {
 		t.Errorf("advanced %q, want only the directory before the panic", advanced)
+	}
+}
+
+// A slice that ends starts nothing new, but what it began is finished under the job's context and the cursor passes it.
+func TestPipeline_AnEndedSliceFinishesWhatItBegan(t *testing.T) {
+	walk, endSlice := context.WithCancel(t.Context())
+	var advanced []string
+	var cancelled atomic.Bool
+	release := make(chan struct{})
+	flow := pipeline{
+		work: t.Context(),
+		observe: func(ctx context.Context, _ Batch) error {
+			<-release
+			cancelled.Store(ctx.Err() != nil)
+			return nil
+		},
+		advance: func(ctx context.Context, directory string, _ int64) error {
+			advanced = append(advanced, directory)
+			return ctx.Err()
+		},
+	}
+	if err := flow.submit(walk, Batch{Directory: "a"}); err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	endSlice()
+	if err := flow.submit(walk, Batch{Directory: "b"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("submit after the slice = %v, want it refused", err)
+	}
+	close(release)
+	if err := flow.wait(t.Context()); err != nil {
+		t.Fatalf("wait: %v", err)
+	}
+	if cancelled.Load() || !slices.Equal(advanced, []string{"a"}) {
+		t.Errorf("cancelled = %v, advanced %q, want the begun directory finished and passed", cancelled.Load(), advanced)
 	}
 }

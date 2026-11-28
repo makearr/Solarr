@@ -233,6 +233,7 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	spent := &timing{}
 	defer j.logTiming(root.ID, spent, j.clock.Now())
 	flow := pipeline{
+		work: ctx,
 		observe: func(ctx context.Context, batch Batch) error {
 			if err := j.observe(ctx, root, sweep, payload.CategoryID, batch, spent); err != nil {
 				return err
@@ -252,7 +253,7 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 			OnDirectoryRead: departed.read, RemoveStaleInFlight: root.Writable && !root.ReadOnly,
 		}, flow.submit)
 	defer departed.finish(ctx, sweep, payload.CategoryID)
-	if waited := flow.wait(ctx); err == nil {
+	if waited := flow.wait(ctx); err == nil || (sliceCtx.Err() != nil && waited != nil) {
 		err = waited
 	}
 	if err != nil && ctx.Err() == nil && sliceCtx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
