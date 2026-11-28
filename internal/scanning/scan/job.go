@@ -20,6 +20,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
 // JobType is the registered type of a library scan.
@@ -320,8 +321,8 @@ func (j *Job) rescanDirectories(
 	departed := &departures{job: j, root: root}
 	defer departed.finish(ctx, sweep, payload.CategoryID)
 	progress.SetTotal(int64(len(payload.Directories)))
+	var changed []Batch
 	for _, directory := range payload.Directories {
-		progress.Add(1)
 		if err := ctx.Err(); err != nil {
 			return jobs.Retryablef("scan.context", string(JobType), err)
 		}
@@ -338,12 +339,22 @@ func (j *Job) rescanDirectories(
 			return err
 		}
 		if len(batch.Files) == 0 {
+			progress.Add(1)
 			continue
 		}
-		if err := j.observe(ctx, root, sweep, payload.CategoryID, batch, &timing{}); err != nil {
-			return err
-		}
+		changed = append(changed, batch)
 		files += len(batch.Files)
+	}
+	// Identified side by side as a sweep's are: one lookup after another, a few dozen waiting folders took many minutes.
+	failed := parallel.Do(ctx, len(changed), observeConcurrency, func(ctx context.Context, index int) error {
+		defer progress.Add(1)
+		return j.observe(ctx, root, sweep, payload.CategoryID, changed[index], &timing{})
+	})
+	if err := errors.Join(failed...); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return jobs.Retryablef("scan.context", string(JobType), err)
 	}
 	j.logger.Info("library directories rescanned",
 		slog.Int64("root_folder_id", root.ID), slog.Int("directories", len(payload.Directories)),

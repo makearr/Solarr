@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- "Identify again" and the rescan of changed folders identify several folders at once instead of one after another.
 - Recognition: a music folder holding the same tracks in two formats (an upgrade that left the old files) is now identified as its album, each copy on its track. An adult scene whose title contains a word like "HD" is matched by the title as the file writes it. A series suggestion in Unidentified that only TMDB lists can now be picked (it showed as TheTVDB id 0).
 - A scan now keeps the file details it reads while identifying, so a new file is read from disk once instead of twice during a first scan.
 - A first scan of movies, series and books is several times faster: lookups at Wikidata, which allows about one request a second, are now combined into shared requests, and a scan's lookups go ahead of background metadata sweeps.
