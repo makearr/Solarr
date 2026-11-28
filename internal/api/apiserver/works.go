@@ -228,15 +228,17 @@ func (s *Server) ListWorks(w http.ResponseWriter, r *http.Request, params gen.Li
 	}
 	scope := s.watchScopeOf(r.Context(), access)
 	watched, watchPairs := watchFilterOfScope(scope, enumString(params.Watched))
+	levelSubtypes := s.levelSubtypes(params.CategoryId, derefOr(params.Level, ""))
 	rows, err := s.works.ListWorks(r.Context(),
 		WorksFilter{
 			Watched: watched, WatchPairs: watchPairs,
 			RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, Sort: sort, Direction: direction,
 			Fresh: derefOr(params.Fresh, false), Wanted: derefOr(params.Wanted, false), CutoffUnmet: derefOr(params.CutoffUnmet, false), Status: enumString(params.Status),
 			Where: derefOr(params.Where, ""), TagIDs: carry, ExcludedTagIDs: append(without, blockedTagIDs(access)...), AboveRating: derefOr(params.AboveRating, false), OwnProfile: derefOr(params.OwnProfile, false),
-			MediaType:      derefOr(params.MediaType, ""),
-			PersonID:       derefOr(params.PersonId, 0),
-			Linked:         parseLinkedIDs(derefOr(params.Linked, "")),
+			MediaType: derefOr(params.MediaType, ""),
+			PersonID:  derefOr(params.PersonId, 0),
+			Linked:    parseLinkedIDs(derefOr(params.Linked, "")),
+			Subtypes:  levelSubtypes.keep, ExceptSubtypes: levelSubtypes.leaveOut,
 			FavoriteUserID: favoriteViewer(params.Favorite, access),
 			MediaTypes:     s.libraryMediaTypes(params.CategoryId, derefOr(params.WholeLibrary, false)),
 			ViewerAge:      viewerAgeOf(access),
@@ -297,6 +299,31 @@ func (s *Server) libraryMediaTypes(categoryID *int64, whole bool) []string {
 		}
 	}
 	return types
+}
+
+// subtypeCut is the restriction a library level puts on its works: the subtypes it keeps, or the ones it leaves out.
+type subtypeCut struct{ keep, leaveOut []string }
+
+// levelSubtypes answers the restriction of the library's level of that key; none for an unknown level or no library.
+func (s *Server) levelSubtypes(categoryID *int64, key string) subtypeCut {
+	if categoryID == nil || key == "" || s.navigation == nil {
+		return subtypeCut{}
+	}
+	snapshot := s.auth.Settings.Snapshot()
+	category, found := snapshot.Category(*categoryID)
+	if !found {
+		return subtypeCut{}
+	}
+	levels, ok := s.navigation.LevelsFor(category.MediaType)
+	if !ok {
+		return subtypeCut{}
+	}
+	for _, level := range levels {
+		if level.Key == key {
+			return subtypeCut{keep: level.Subtypes, leaveOut: level.ExceptSubtypes}
+		}
+	}
+	return subtypeCut{}
 }
 
 // startAtLetter is the cursor that begins a title or artist ordering at the letter: everything sorting after it, which is

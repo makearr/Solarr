@@ -1489,6 +1489,12 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("media_type"); raw != "" {
 		params.MediaType = &raw
 	}
+	if raw := query.Get("level"); raw != "" {
+		params.Level = &raw
+	}
+	if raw := query.Get("linked"); raw != "" {
+		params.Linked = &raw
+	}
 	if raw := query.Get("person_id"); raw != "" {
 		person, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {

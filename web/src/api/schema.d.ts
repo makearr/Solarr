@@ -17303,6 +17303,8 @@ export interface operations {
                 whole_library?: boolean;
                 /** @description Only works the person is credited on. */
                 person_id?: number;
+                /** @description With category_id, only the works that library's level of this key lists (music's Albums leaves videos out, Videos keeps only them). */
+                level?: string;
                 /** @description Only works holding a provider id that starts with a prefix: comma-separated `provider=prefix` pairs, any one matching. How a work is tied to another (a music video to its album) is the media type's own. */
                 linked?: string;
                 /** @description Only the works the caller hearted. */

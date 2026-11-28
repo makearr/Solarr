@@ -546,5 +546,33 @@ func TestListLibraryLevel_SubtypeLevelsPassTheirCutToTheWorksReader(t *testing.T
 		if !reflect.DeepEqual(got.Subtypes, want.Subtypes) || !reflect.DeepEqual(got.ExceptSubtypes, want.ExceptSubtypes) {
 			t.Errorf("%s: subtypes %v except %v, want %v except %v", level, got.Subtypes, got.ExceptSubtypes, want.Subtypes, want.ExceptSubtypes)
 		}
+		// The works list the page uses takes the same cut by the level's key.
+		recorder = fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/works?category_id=%d&level=%s", category.ID, level)))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s: works status %d (%s)", level, recorder.Code, recorder.Body)
+		}
+		got = fixture.works.lastFilter
+		if !reflect.DeepEqual(got.Subtypes, want.Subtypes) || !reflect.DeepEqual(got.ExceptSubtypes, want.ExceptSubtypes) {
+			t.Errorf("%s: works list subtypes %v except %v, want %v except %v", level, got.Subtypes, got.ExceptSubtypes, want.Subtypes, want.ExceptSubtypes)
+		}
+	}
+}
+
+// The works list keeps only works holding a provider id with one of the prefixes asked, which is how an album page finds its videos.
+func TestListWorks_LinkedReachesTheWorksReader(t *testing.T) {
+	fixture := newWorksFixtureWithLibrarySizeAndNavigation(t, nil, fakeNavigation{})
+	category, err := fixture.cache.CreateCategory(t.Context(), "music", "Music", 100)
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	recorder := fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/works?category_id=%d&linked=musicbrainz-live-video=rg-1,musicbrainz-video-album=rg-1/", category.ID)))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status %d (%s)", recorder.Code, recorder.Body)
+	}
+	want := []apiserver.LinkedID{{Provider: "musicbrainz-live-video", Prefix: "rg-1"}, {Provider: "musicbrainz-video-album", Prefix: "rg-1/"}}
+	if got := fixture.works.lastFilter.Linked; !reflect.DeepEqual(got, want) {
+		t.Errorf("linked = %+v, want %+v", got, want)
 	}
 }

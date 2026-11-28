@@ -2903,6 +2903,10 @@ paths:
           in: query
           description: Only works the person is credited on.
           schema: { type: integer, format: int64 }
+        - name: level
+          in: query
+          description: With category_id, only the works that library's level of this key lists (music's Albums leaves videos out, Videos keeps only them).
+          schema: { type: string }
         - name: linked
           in: query
           description: >-

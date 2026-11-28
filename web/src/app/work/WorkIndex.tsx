@@ -154,10 +154,10 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
 
   const routeView = useMemo<ViewState>(
     () => ({
-      query: { ...baseView.query, filters: { ...baseView.query.filters, category_id: categoryId, ...(wholeLibrary ? { whole_library: "1" } : {}) } },
+      query: { ...baseView.query, filters: { ...baseView.query.filters, category_id: categoryId, ...(wholeLibrary ? { whole_library: "1" } : { level }) } },
       // The library is the route's, never a URL filter.
       setQuery: (next) => baseView.setQuery({
-        ...next, filters: Object.fromEntries(Object.entries(next.filters).filter(([key]) => key !== "category_id" && key !== "whole_library")),
+        ...next, filters: Object.fromEntries(Object.entries(next.filters).filter(([key]) => key !== "category_id" && key !== "whole_library" && key !== "level")),
       }),
     }),
     [baseView, categoryId, wholeLibrary],
@@ -214,6 +214,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
             own_profile: String(query.filters.own_profile) === "1" ? true : undefined,
             whole_library: wholeLibrary || undefined,
             media_type: chosenType || undefined,
+            level: query.filters.level || undefined,
           },
         },
         signal,

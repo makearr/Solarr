@@ -10124,6 +10124,9 @@ type ListWorksParams struct {
 	// PersonId Only works the person is credited on.
 	PersonId *int64 `form:"person_id,omitempty" json:"person_id,omitempty"`
 
+	// Level With category_id, only the works that library's level of this key lists (music's Albums leaves videos out, Videos keeps only them).
+	Level *string `form:"level,omitempty" json:"level,omitempty"`
+
 	// Linked Only works holding a provider id that starts with a prefix: comma-separated `provider=prefix` pairs, any one matching. How a work is tied to another (a music video to its album) is the media type's own.
 	Linked *string `form:"linked,omitempty" json:"linked,omitempty"`
 
@@ -28806,6 +28809,14 @@ func (siw *ServerInterfaceWrapper) ListWorks(w http.ResponseWriter, r *http.Requ
 	err = runtime.BindQueryParameter("form", true, false, "person_id", r.URL.Query(), &params.PersonId)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person_id", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "level" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "level", r.URL.Query(), &params.Level)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "level", Err: err})
 		return
 	}
 
