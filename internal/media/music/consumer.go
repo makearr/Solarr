@@ -850,6 +850,7 @@ func (c Consumer) identifyAlbums(ctx context.Context, out *batchResult, files []
 	}
 
 	var pending []pendingFile
+	files, copies := withoutCopies(out.observed, files)
 	for _, group := range groupByAlbum(out.observed, files) {
 		decision, err := c.matchAlbum(ctx, out, group, seeds)
 		if err != nil {
@@ -870,7 +871,7 @@ func (c Consumer) identifyAlbums(ctx context.Context, out *batchResult, files []
 		}
 		pending = append(pending, c.settleAlbum(ctx, out, group, decision)...)
 	}
-	return pending
+	return out.followCopies(copies, pending)
 }
 
 // settleAlbum applies an album decision; the files an identified album has no track for are

@@ -680,9 +680,17 @@ func seasonCountsMatch(folder, listed map[int]int) bool {
 func identifications(candidates []Candidate) []model.Identification {
 	out := make([]model.Identification, 0, len(candidates))
 	for rank, candidate := range candidates {
+		// A hit only TMDB lists has no TheTVDB id; named as one it could not be picked in Review.
+		provider, externalID := ProviderTVDB, candidate.TVDBID
+		if externalID == 0 {
+			provider, externalID = ProviderTMDB, candidate.TMDBID
+		}
+		if externalID == 0 {
+			continue
+		}
 		out = append(out, model.Identification{
 			Strategy:   "parse",
-			ExternalID: &model.ExternalID{Provider: ProviderTVDB, ExternalID: strconv.FormatInt(candidate.TVDBID, 10), Confidence: 1 - 0.05*float64(rank)},
+			ExternalID: &model.ExternalID{Provider: provider, ExternalID: strconv.FormatInt(externalID, 10), Confidence: 1 - 0.05*float64(rank)},
 			Precedence: model.PrecedenceSearched,
 			Confidence: max(0.1, 0.6-0.05*float64(rank)),
 			Evidence:   []model.MatchEvidence{{Kind: "parse", Detail: candidate.Title}},

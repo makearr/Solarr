@@ -1508,3 +1508,37 @@ func TestObserve_ALinkedFileARescanCannotRecogniseIsNotQueued(t *testing.T) {
 		t.Errorf("after the rescan queue = %+v (%v), want nothing", rows, err)
 	}
 }
+
+// An upgrade leaves the old format beside the new: the copies are one tracklist, and each file is its track's.
+func TestObserve_AFolderHoldingTwoFormatsOfItsTracksIsStillItsAlbum(t *testing.T) {
+	consumer, opened, fsys := newAlbumConsumer(t, traumaLookup(releaseGroupMBID), nil)
+	root := settings.RootFolder{ID: 1, Path: testRoot, Online: true}
+	batch := untaggedTraumaBatch(t, fsys)
+	tracks := len(batch)
+	for _, one := range batch[:tracks-1] {
+		relPath := strings.TrimSuffix(one.File.RelPath, ".m4a") + ".flac"
+		writeMusicFile(t, fsys, relPath, []byte("lossless "+relPath))
+		again := observedFile(relPath, int64(len("lossless "+relPath)), one.Probe.Tags)
+		again.Probe.Measured = mediatool.Measured{Duration: one.Probe.Measured.Duration + time.Second, AudioCodec: "flac"}
+		batch = append(batch, again)
+	}
+
+	if err := consumer.Observe(t.Context(), root, 0, batch); err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+
+	work, err := librarydb.New(opened.Read()).GetWorkByExternalID(t.Context(), librarydb.GetWorkByExternalIDParams{
+		Provider: music.ProviderReleaseGroup, ExternalID: releaseGroupMBID,
+	})
+	if err != nil {
+		t.Fatalf("GetWorkByExternalID: %v, want the folder identified as the album", err)
+	}
+	locations, err := library.NewIdentity(opened).WorkFileLocations(t.Context(), []int64{work.ID})
+	if err != nil || len(locations) != len(batch) {
+		t.Errorf("work files = %d (err %v), want all %d files", len(locations), err, len(batch))
+	}
+	queue, err := library.NewUnidentified(opened).List(t.Context(), nil, paginate.Cursor{}, 50)
+	if err != nil || len(queue) != 0 {
+		t.Errorf("queue = %+v (err %v), want empty", queue, err)
+	}
+}

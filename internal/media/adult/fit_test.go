@@ -3,6 +3,9 @@ package adult
 import (
 	"testing"
 
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/parseadult"
+
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 )
@@ -21,5 +24,18 @@ func TestImporter_Fit(t *testing.T) {
 		if got := importer.Fit(inspect.Unit{Media: []inspect.File{{RelPath: tc.file, SizeBytes: 900}}}); got != tc.want {
 			t.Errorf("%s: fit %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// "HD" is a quality tag in most names and part of the title in some: the title as written still names the scene.
+func TestPickCandidate_AWordTheParserTakesForQualityMayBeTheTitles(t *testing.T) {
+	info, ok := parseadult.ParsePath("Some Studio/Mara HD #003 Part A (2008-02-12)/[Some Studio] Mara HD #003 Part A (2008-02-12) - Mara.mp4")
+	if !ok || info.Title == info.Raw {
+		t.Fatalf("parsed %+v, want the quality word taken out of the title", info)
+	}
+	listed := []Candidate{{Title: "Mara HD #003 Part A", Date: "2008-02-12"}, {Title: "Mara HD #003 Part B", Date: "2008-02-12", Rank: 1}}
+	pick, confidence, picked := pickCandidate(listed, info)
+	if !picked || pick.Title != "Mara HD #003 Part A" || confidence != model.FolderExactMatch {
+		t.Errorf("picked %v %q %v, want part A", picked, pick.Title, confidence)
 	}
 }

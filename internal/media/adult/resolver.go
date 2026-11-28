@@ -178,11 +178,11 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 	// A title that only continues the file's ("Title, Scene #01") is a listing of the same scene, but the plain title is it.
 	var onTheDay, plain []Candidate
 	for _, candidate := range candidates {
-		if info.Date == "" || candidate.Date != info.Date || !titleMatches(candidate.Title, info.Title, true) {
+		if info.Date == "" || candidate.Date != info.Date || !namesTitle(candidate.Title, info, true) {
 			continue
 		}
 		onTheDay = append(onTheDay, candidate)
-		if titleMatches(candidate.Title, info.Title, false) {
+		if namesTitle(candidate.Title, info, false) {
 			plain = append(plain, candidate)
 		}
 	}
@@ -203,13 +203,13 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 		if info.Date != "" && candidate.Date != "" && info.Date != candidate.Date {
 			// A site's date and a file's differ by a day or two across time zones; only an identical title may bridge it,
 			// and not when the studio has the same title on other days: the file's own day is then missing, not off.
-			if siblingDays || !withinDays(info.Date, candidate.Date, dateToleranceDays) || !titleMatches(candidate.Title, info.Title, false) {
+			if siblingDays || !withinDays(info.Date, candidate.Date, dateToleranceDays) || !namesTitle(candidate.Title, info, false) {
 				continue
 			}
 			near = true
 		}
 		sameDay := info.Date != "" && info.Date == candidate.Date
-		if titleMatches(candidate.Title, info.Title, sameDay) {
+		if namesTitle(candidate.Title, info, sameDay) {
 			named = append(named, candidate)
 			offByDays = offByDays || near
 		}
@@ -227,6 +227,12 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 		}
 	}
 	return Candidate{}, 0, false
+}
+
+// namesTitle is titleMatches against the file's title and against it as the name wrote it: a word the parser takes for a
+// quality tag ("HD") may be part of the scene's own title.
+func namesTitle(found string, info parseadult.Info, sameDay bool) bool {
+	return titleMatches(found, info.Title, sameDay) || (info.Raw != "" && info.Raw != info.Title && titleMatches(found, info.Raw, false))
 }
 
 // numberingDiffers says the file and the hit both carry a studio's season and episode, and they are not the same.
