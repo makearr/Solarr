@@ -26,9 +26,10 @@ import (
 )
 
 type fakeServer struct {
-	scenes   []stashbox.Scene
-	asked    []string
-	byPrints map[string]stashbox.Scene
+	sharingPrints map[string][]stashbox.Scene
+	scenes        []stashbox.Scene
+	asked         []string
+	byPrints      map[string]stashbox.Scene
 	// printCalls is how many files each fingerprint query named.
 	printCalls []int
 }
@@ -80,7 +81,7 @@ func (f *fakeServer) ScenesByFingerprint(_ context.Context, files [][]stashbox.F
 	out := make([][]stashbox.Scene, len(files))
 	for i, file := range files {
 		if scene, ok := f.byPrints[file[0].Hash]; ok {
-			out[i] = []stashbox.Scene{scene}
+			out[i] = append([]stashbox.Scene{scene}, f.sharingPrints[file[0].Hash]...)
 		}
 	}
 	return out, nil
@@ -179,10 +180,10 @@ func TestFetchForRefusesAnotherScenesAnswer(t *testing.T) {
 	}
 }
 
-func TestByFingerprintNeedsExactlyOneSceneAtAServer(t *testing.T) {
+func TestByFingerprintTakesAServersOnlyScene(t *testing.T) {
 	server := &fakeServer{byPrints: map[string]stashbox.Scene{"abc": stashScene()}}
 	service := Service{Servers: map[string]Server{ProviderStashDB: server}, Sources: []string{ProviderStashDB}}
-	scene, found := service.ByFingerprints(t.Context(), 0, []string{"abc"})["abc"]
+	scene, found := sceneOfHash(service.ByFingerprints(t.Context(), 0, []string{"abc"})["abc"], parseadult.Info{}, nil)
 	if !found || scene.IDs.StashDB != "sb-1" {
 		t.Errorf("found = %v, scene = %+v", found, scene)
 	}
@@ -598,6 +599,28 @@ func TestByFingerprintsAsksOnceForABatch(t *testing.T) {
 	}
 	if !slices.Equal(first.printCalls, []int{2}) || !slices.Equal(second.printCalls, []int{1}) {
 		t.Errorf("queries = %v then %v, want one of 2 then one of 1", first.printCalls, second.printCalls)
+	}
+}
+
+// A hash two scenes share goes to the one the file's name agrees with, and a later server's single hit does not settle it.
+func TestASharedFingerprintIsDecidedByTheName(t *testing.T) {
+	later := stashScene()
+	later.ID, later.Title, later.ReleaseDate = "sb-later", "Class Nine", "2021-03-03"
+	named := stashScene()
+	named.ID, named.Title, named.ReleaseDate = "sb-named", "Class Two", "2020-05-14"
+	first := &fakeServer{byPrints: map[string]stashbox.Scene{"abc": later}, sharingPrints: map[string][]stashbox.Scene{"abc": {named}}}
+	second := &fakeServer{byPrints: map[string]stashbox.Scene{"abc": later}}
+	service := Service{Servers: map[string]Server{ProviderStashDB: first, ProviderThePornDB: second}, Sources: []string{ProviderStashDB, ProviderThePornDB}}
+	hits := service.ByFingerprints(t.Context(), 0, []string{"abc"})["abc"]
+	if len(second.printCalls) != 0 {
+		t.Errorf("the later server was asked %v", second.printCalls)
+	}
+	scene, found := sceneOfHash(hits, parseadult.Info{Title: "Class Two", Date: "2020-05-14"}, nil)
+	if !found || scene.IDs.StashDB != "sb-named" {
+		t.Errorf("found = %v, scene = %+v; want the one the name agrees with", found, scene)
+	}
+	if scene, found := sceneOfHash(hits, parseadult.Info{Title: "Another Night", Date: "2019-01-01"}, nil); found {
+		t.Errorf("a name agreeing with neither chose %+v", scene)
 	}
 }
 

@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Recognition: when a stash server lists two scenes under one video hash, the file's name now decides between them, or it goes to Unidentified. Before, a later server's single answer was taken without question, which could file a video as another scene.
 - **Fix (also in 2026.11.2):** after MusicBrainz retired one release group, every other release group looked up without an edition was reported as retired too for a day: correct ids in music tags were rejected, albums could not be matched, and albums already identified were sent back to Unidentified. If an instance was affected, use "Identify again" on its music libraries after updating.
 - "Identify again" and the rescan of changed folders identify several folders at once instead of one after another.
 - Recognition: a music folder holding the same tracks in two formats (an upgrade that left the old files) is now identified as its album, each copy on its track. An adult scene whose title contains a word like "HD" is matched by the title as the file writes it. A series suggestion in Unidentified that only TMDB lists can now be picked (it showed as TheTVDB id 0).

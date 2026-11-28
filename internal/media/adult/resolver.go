@@ -44,7 +44,7 @@ type Resolver struct {
 // Resolve answers the work a parsed name (and the file's oshash, when it has one) is: 0 when it could not be placed,
 // in which case the candidates say what was considered, or Excluded.
 func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parseadult.Info, oshash string) (int64, []model.Identification) {
-	var known map[string]Scene
+	var known map[string][]Scene
 	if oshash != "" {
 		known = r.Service.ByFingerprints(ctx, categoryID, []string{oshash})
 	}
@@ -52,11 +52,11 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parseadult
 }
 
 // ResolveKnown is Resolve with the fingerprints already asked: known holds what the servers said of a batch's hashes.
-func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parseadult.Info, oshash string, known map[string]Scene) (int64, []model.Identification) {
+func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parseadult.Info, oshash string, known map[string][]Scene) (int64, []model.Identification) {
 	if r.Locks != nil {
 		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|" + NameKey(info.Studio) + "|" + NameKey(info.Title) + "|" + info.Date + "|" + oshash)()
 	}
-	if scene, found := known[oshash]; found {
+	if scene, found := sceneOfHash(known[oshash], info, r.Threshold); found {
 		if id := r.ByIDs(ctx, categoryID, scene.IDs, Hint{Title: scene.Title, Studio: scene.Studio, Date: scene.Date}); id != 0 {
 			return id, nil
 		}
@@ -98,6 +98,22 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 	}
 	r.logPick(info, candidates, "")
 	return 0, r.identifications(candidates)
+}
+
+// sceneOfHash is the scene a hash stands for: the only one a server holds under it, else the one the file's name agrees with.
+func sceneOfHash(hits []Scene, info parseadult.Info, threshold func() float64) (Scene, bool) {
+	if len(hits) < 2 {
+		if len(hits) == 0 {
+			return Scene{}, false
+		}
+		return hits[0], true
+	}
+	candidates := make([]Candidate, len(hits))
+	for i, hit := range hits {
+		candidates[i] = Candidate{IDs: hit.IDs, Title: hit.Title, Studio: hit.Studio, Date: hit.Date, Year: hit.Year, DurationSec: hit.DurationSec, Listed: hit}
+	}
+	pick, confidence, ok := pickCandidate(candidates, info)
+	return pick.Listed, ok && model.AcceptsFolderMatch(confidence, threshold)
 }
 
 // kindMovies is the library kind of whole films.

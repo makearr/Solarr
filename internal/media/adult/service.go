@@ -649,10 +649,10 @@ func candidatesOf(scenes []Scene, limit int) []Candidate {
 // fingerprintsPerQuery is the most files one stash-box query names; Stash itself sends 40 at a time.
 const fingerprintsPerQuery = 40
 
-// ByFingerprints finds the scene of each oshash, one query per server and 40 files, asking a later server only about what
+// ByFingerprints finds the scenes of each oshash, one query per server and 40 files, asking a later server only about what
 // the earlier ones did not know. A hash that no server knows, or that names more than one scene, is absent.
-func (s Service) ByFingerprints(ctx context.Context, categoryID int64, oshashes []string) map[string]Scene {
-	found := map[string]Scene{}
+func (s Service) ByFingerprints(ctx context.Context, categoryID int64, oshashes []string) map[string][]Scene {
+	found := map[string][]Scene{}
 	left := slices.Compact(slices.Sorted(slices.Values(oshashes)))
 	left = slices.DeleteFunc(left, func(hash string) bool { return hash == "" })
 	for _, name := range s.order(categoryID) {
@@ -671,8 +671,11 @@ func (s Service) ByFingerprints(ctx context.Context, categoryID int64, oshashes 
 				continue
 			}
 			for i, answer := range answers {
-				if i < len(chunk) && len(answer) == 1 {
-					found[chunk[i]] = FromStashBox(name, answer[0])
+				// A hash two scenes share is still this server's to answer: a later one's single hit would only hide the doubt.
+				if i < len(chunk) {
+					for _, hit := range answer {
+						found[chunk[i]] = append(found[chunk[i]], FromStashBox(name, hit))
+					}
 				}
 			}
 		}
