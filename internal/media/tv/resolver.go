@@ -600,10 +600,24 @@ func (c Resolver) byEpisodes(ctx context.Context, candidates []Candidate, relPat
 			second = fit
 		}
 	}
-	if judged+gone < 2 || bestAt < 0 || bestNumbers < episodeFit || best-max(second, 0) < episodeLead {
+	// A namesake only TMDB lists has no episodes to compare here; enough numbered files that fit settle it for the other.
+	alone := judged == 1 && total >= episodesToTrustTheNumbers && unlistedNamesake(candidates)
+	if judged+gone < 2 && !alone || bestAt < 0 || bestNumbers < episodeFit || best-max(second, 0) < episodeLead {
 		return Candidate{}, false
 	}
 	return candidates[bestAt], true
+}
+
+// unlistedNamesake is true when the candidates share one title and one of them has no TheTVDB id.
+func unlistedNamesake(candidates []Candidate) bool {
+	unlisted := false
+	for _, candidate := range candidates {
+		if plainTitleKey(candidate.Title) != plainTitleKey(candidates[0].Title) {
+			return false
+		}
+		unlisted = unlisted || candidate.TVDBID == 0
+	}
+	return unlisted
 }
 
 // bySeasonCounts picks the namesake whose every season has exactly as many episodes as the folder's files; none or
