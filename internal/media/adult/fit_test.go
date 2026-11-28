@@ -76,3 +76,27 @@ func TestADayListingAloneSettlesAFileItNamesExactly(t *testing.T) {
 		t.Errorf("a library that asks every provider took %+v", found)
 	}
 }
+
+// One source pads a scene's numbers where a file does not, and scene 1 is not scene 10.
+func TestPickCandidate_ANumbersLeadingZeroIsNoDifference(t *testing.T) {
+	info := parseadult.Info{Title: "Night Shift #04 - Scene 1", Date: "2013-04-06"}
+	listed := []Candidate{{Title: "Night Shift #04, Scene #10", Date: "2013-04-06"}, {Title: "Night Shift #04, Scene #01", Date: "2013-04-06", Rank: 1}}
+	pick, confidence, picked := pickCandidate(listed, info)
+	if !picked || pick.Title != listed[1].Title || confidence != model.FolderExactMatch {
+		t.Errorf("picked %v %q %v, want scene #01", picked, pick.Title, confidence)
+	}
+	if pick, _, picked := pickCandidate(listed[:1], info); picked {
+		t.Errorf("scene 1 was taken for %q", pick.Title)
+	}
+}
+
+// A behind-the-scenes extra of the day is not the scene a file names without that prefix, and the other way round.
+func TestPickCandidate_AnExtraIsNotTheSceneBesideIt(t *testing.T) {
+	listed := []Candidate{{Title: "BTS-Night Shift #02", Date: "2012-02-01"}, {Title: "Night Shift #02, Scene #02", Date: "2012-02-01", Rank: 1}}
+	for file, want := range map[string]string{"Night Shift #02": listed[1].Title, "BTS-Night Shift #02": listed[0].Title} {
+		pick, _, picked := pickCandidate(listed, parseadult.Info{Title: file, Date: "2012-02-01"})
+		if !picked || pick.Title != want {
+			t.Errorf("%s: picked %v %q, want %q", file, picked, pick.Title, want)
+		}
+	}
+}

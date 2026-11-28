@@ -215,6 +215,14 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 			continue
 		}
 		onTheDay = append(onTheDay, candidate)
+	}
+	// "BTS-Title" is not "Title": an extra answers for the scene only when the day lists nothing prefixed as the file is.
+	if alike := slices.DeleteFunc(slices.Clone(onTheDay), func(candidate Candidate) bool {
+		return extraPrefix.MatchString(candidate.Title) != extraPrefix.MatchString(info.Title)
+	}); len(alike) > 0 {
+		onTheDay = alike
+	}
+	for _, candidate := range onTheDay {
 		if namesTitle(candidate.Title, info, false) {
 			plain = append(plain, candidate)
 		}
@@ -357,14 +365,30 @@ func titleMatches(found, wanted string, sameDay bool) bool {
 	// Both sides are compared bare: a provider's "Title - S33:E12" and a file's "Title".
 	found, _, _, _ = parseadult.SiteNumbering(found)
 	wanted, _, _, _ = parseadult.SiteNumbering(wanted)
-	foundKey, wantedKey := NameKey(extraPrefix.ReplaceAllString(found, "")), NameKey(extraPrefix.ReplaceAllString(wanted, ""))
+	foundKey, wantedKey := numberedKey(extraPrefix.ReplaceAllString(found, "")), numberedKey(extraPrefix.ReplaceAllString(wanted, ""))
 	if foundKey == "" || wantedKey == "" {
 		return false
 	}
 	if sameDay && cutShort(wanted) && len(wantedKey) >= minCutTitleKey && strings.HasPrefix(foundKey, wantedKey) {
 		return true
 	}
-	return foundKey == wantedKey || (sameDay && (strings.Contains(foundKey, wantedKey) || strings.Contains(wantedKey, foundKey)))
+	return foundKey == wantedKey || (sameDay && (holdsWords(foundKey, wantedKey) || holdsWords(wantedKey, foundKey)))
+}
+
+// numberedKey is NameKey with numbers unpadded: one source writes "Scene #01" where a file says "Scene 1".
+func numberedKey(title string) string {
+	words := strings.Fields(NameKey(title))
+	for i, word := range words {
+		if trimmed := strings.TrimLeft(word, "0"); trimmed != word && trimmed != "" && trimmed[0] >= '1' && trimmed[0] <= '9' {
+			words[i] = trimmed
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// holdsWords says long holds short as whole words, so "scene 1" is not found in "scene 10".
+func holdsWords(long, short string) bool {
+	return strings.Contains(" "+long+" ", " "+short+" ")
 }
 
 // minCutTitleKey is how much of a cut-short title must be left to name a scene.
