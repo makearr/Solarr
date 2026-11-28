@@ -251,7 +251,8 @@ func TestAcquire_ConversionsGoLastEvenWhenTheyWaitedFirst(t *testing.T) {
 }
 
 func TestAcquireShared_ScanBatchesHoldOneSlotTogetherAndDrainForAWaiter(t *testing.T) {
-	g := newGate(clock.NewFakeAtEpoch(), 2, nil)
+	fake := clock.NewFakeAtEpoch()
+	g := newGate(fake, 2, nil)
 	first, _ := g.AcquireShared(context.Background(), "d", ClassScan)
 	joined := make(chan func(), 1)
 	go func() {
@@ -269,6 +270,21 @@ func TestAcquireShared_ScanBatchesHoldOneSlotTogetherAndDrainForAWaiter(t *testi
 
 	probe := waitFor(g, "d", ClassProbe)
 	waitingOn(t, g, "d", 1)
+	// A less urgent waiter that has only just arrived does not stop a batch joining.
+	joins := func(why string) func() {
+		t.Helper()
+		got := make(chan func(), 1)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		release, err := g.AcquireShared(ctx, "d", ClassScan)
+		if err != nil {
+			t.Fatalf("%s: %v", why, err)
+		}
+		got <- release
+		return <-got
+	}
+	joins("a batch beside a fresh probe waiter")()
+	fake.Advance(10 * time.Second)
 	late := make(chan func(), 1)
 	go func() {
 		release, err := g.AcquireShared(context.Background(), "d", ClassScan)
@@ -282,15 +298,47 @@ func TestAcquireShared_ScanBatchesHoldOneSlotTogetherAndDrainForAWaiter(t *testi
 	waitingOn(t, g, "d", 2)
 	second()
 	select {
-	case release := <-late:
-		release()
-	case <-time.After(2 * time.Second):
-		t.Fatal("the more urgent scan batch goes first once the turn drains")
-	}
-	select {
 	case release := <-probe:
 		release()
 	case <-time.After(2 * time.Second):
-		t.Fatal("the probe must get the slot after the scan")
+		t.Fatal("the probe that waited an age step gets the drained turn")
 	}
+	select {
+	case release := <-late:
+		release()
+	case <-time.After(2 * time.Second):
+		t.Fatal("the scan batch held back must run after the probe")
+	}
+}
+
+// More urgent work drains the shared turn at once, however briefly it has waited.
+func TestAcquireShared_UrgentWorkStopsBatchesJoiningAtOnce(t *testing.T) {
+	g := newGate(clock.NewFakeAtEpoch(), 1, nil)
+	first, _ := g.AcquireShared(context.Background(), "d", ClassScan)
+	second, _ := g.AcquireShared(context.Background(), "d", ClassScan)
+	imported := waitFor(g, "d", ClassImport)
+	var release func()
+	select {
+	case release = <-imported:
+		// A disk shrunk to one slot lets a single urgent task share it with the bulk work.
+	case <-time.After(2 * time.Second):
+		t.Fatal("the import must be admitted beside the scan")
+	}
+	waiting := waitFor(g, "d", ClassImport)
+	waitingOn(t, g, "d", 1)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if joined, err := g.AcquireShared(ctx, "d", ClassScan); err == nil {
+		joined()
+		t.Fatal("a batch joined while more urgent work waited")
+	}
+	release()
+	select {
+	case next := <-waiting:
+		next()
+	case <-time.After(2 * time.Second):
+		t.Fatal("the second import never ran")
+	}
+	first()
+	second()
 }

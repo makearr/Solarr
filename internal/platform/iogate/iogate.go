@@ -88,7 +88,8 @@ func (g *Gate) Acquire(ctx context.Context, group string, class Class) (release 
 }
 
 // AcquireShared is Acquire for work whose process count is bounded elsewhere: every caller of one class shares one slot,
-// so batches of a single file do not read one after another. Nobody joins while anything else waits, so the turn drains.
+// so batches of a single file do not read one after another. Batches stop joining, and the turn drains, once more urgent
+// work waits or less urgent work has waited a whole age step.
 func (g *Gate) AcquireShared(ctx context.Context, group string, class Class) (release func(), err error) {
 	return g.acquire(ctx, group, class, true)
 }
@@ -98,7 +99,7 @@ func (g *Gate) acquire(ctx context.Context, group string, class Class, shared bo
 	g.mu.Lock()
 	state := g.state(group)
 	state.lastTouch = now
-	if held := state.shared[class]; shared && held != nil && len(state.waiting) == 0 {
+	if held := state.shared[class]; shared && held != nil && g.mayJoin(state.waiting, class, now) {
 		held.members++
 		g.mu.Unlock()
 		return func() { g.release(group, held) }, nil
@@ -201,7 +202,7 @@ func (g *Gate) admitLocked(group string, state *groupState) {
 			held := state.shared[candidate.class]
 			switch {
 			// Joining beside another kind of waiter would keep the turn held for ever.
-			case candidate.shared && held != nil && onlyShared(state.waiting, candidate.class):
+			case candidate.shared && held != nil && g.mayJoin(state.waiting, candidate.class, now):
 				held.members++
 			case candidate.shared && held != nil, !allowed(state, capacity, candidate.class):
 				continue
@@ -257,10 +258,14 @@ func (g *Gate) effective(entry *waiter, now time.Time) int {
 	return max(floor, int(entry.class)-int(now.Sub(entry.since)/g.options.AgeStep))
 }
 
-// onlyShared reports whether nothing waits but batches of the class's shared turn.
-func onlyShared(list []*waiter, class Class) bool {
-	for _, candidate := range list {
-		if !candidate.shared || candidate.class != class {
+// mayJoin reports whether a batch may still join its class's shared turn. A less urgent waiter lets it for an age step:
+// draining at its first moment made every batch wait for the slowest one running, with nobody gaining a turn sooner.
+func (g *Gate) mayJoin(waiting []*waiter, class Class, now time.Time) bool {
+	for _, other := range waiting {
+		if other.shared && other.class == class {
+			continue
+		}
+		if other.class <= class || now.Sub(other.since) >= g.options.AgeStep {
 			return false
 		}
 	}

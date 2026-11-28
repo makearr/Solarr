@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Scanning several libraries on one slow disk or network share is faster: one waiting background task no longer stops the scans reading beside each other the moment it asks; it waits up to 30 seconds for its turn. Imports and other urgent work still go first at once.
 - A first scan of an adult library is faster: a scene that the already fetched list of its release day names exactly is added at once, without first waiting for a search at Whisparr's metadata server.
 - Recognition: an adult scene titled with a time such as "2:14h" now matches its file, whose name cannot hold the colon.
 - Recognition: where several films share a title, the file's length now helps tell them apart: a feature is no longer filed as a short of the same name, and a file whose length matches none of them goes to Unidentified.
