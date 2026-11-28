@@ -19,6 +19,9 @@ type Cached struct {
 	ttl     time.Duration
 	mu      sync.Mutex
 	entries map[string]cachedFacts
+	// queued and reading combine concurrent lookups, by language and kind.
+	queued  map[string][]*factBatch
+	reading map[string]bool
 }
 
 type cachedFacts struct {
@@ -32,7 +35,7 @@ const cachedFactsLimit = 20000
 
 // NewCached keeps what fetcher reads for ttl.
 func NewCached(fetcher Fetcher, paced clock.Clock, ttl time.Duration) *Cached {
-	return &Cached{fetcher: fetcher, clock: paced, ttl: ttl, entries: map[string]cachedFacts{}}
+	return &Cached{fetcher: fetcher, clock: paced, ttl: ttl, entries: map[string]cachedFacts{}, queued: map[string][]*factBatch{}, reading: map[string]bool{}}
 }
 
 // cacheKey includes the metadata language, so a changed language reads afresh.
@@ -59,7 +62,7 @@ func (c *Cached) FactsOf(ctx context.Context, kind FactKind, ids []string) (map[
 	if len(missing) == 0 {
 		return out, nil
 	}
-	read, err := c.fetcher.FactsOf(ctx, kind, missing)
+	read, err := c.read(ctx, kind, missing)
 	if err != nil {
 		return out, err
 	}

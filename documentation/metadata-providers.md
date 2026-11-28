@@ -63,7 +63,7 @@ no provider names any; songs, which are rarely on Wikidata and stay MusicBrainz'
 Wikidata is read in bulk: one facts query answers 40 works with their ids as well, so the id bridge and the facts
 come from one answer, and a process-wide cache (`wikidata.Cached`, six hours) keeps it. A TV or movie refresh sweep
 warms the cache with every work it is about to read whose library asks Wikidata (`WarmWikidata`), so each refresh
-then asks nothing; an add or a manual refresh reads its one work and keeps it too, a work Wikidata lacks included.
+then asks nothing; an add or a manual refresh reads its one work and keeps it too, a work Wikidata lacks included. Single lookups that arrive while a query of their kind is under way go out together in the next one (`coalesce.go`): Wikidata allows about one request a second, and a first scan adds many works at once. A scan's lookups run in the fresh-content lane (`job_scan.go`).
 
 ## What the upstream projects use
 

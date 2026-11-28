@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
@@ -34,8 +35,12 @@ func (p *process) registerScanJob(ctx context.Context, registry *jobs.Registry, 
 		Clock:    clock.NewSystem(),
 		Logger:   p.logger,
 	})
-	executor.Handle(scan.JobType, handler)
-	executor.Handle(scan.RescanJobType, handler)
+	// What a scan finds is new content: its lookups go ahead of the sweeps that fill in what is already shown.
+	fresh := jobs.HandlerFunc(func(ctx context.Context, job jobs.Job) error {
+		return handler.Run(httpx.WithPriorityAtLeast(ctx, httpx.PriorityFresh), job)
+	})
+	executor.Handle(scan.JobType, fresh)
+	executor.Handle(scan.RescanJobType, fresh)
 	return p.registerMediaJobs(registry, executor)
 }
 
