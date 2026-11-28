@@ -76,7 +76,11 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 	if r.wantsFilms(categoryID) {
 		settled = nil
 	}
-	candidates, err := r.Service.SearchUntil(ctx, categoryID, Query{Title: info.Title, Studio: info.Studio, Date: info.Date, DayOnly: info.Date != "", ScenesOnly: !r.wantsFilms(categoryID)}, searchLimit, settled)
+	candidates, listed := r.settledByDay(categoryID, info, settled)
+	var err error
+	if !listed {
+		candidates, err = r.Service.SearchUntil(ctx, categoryID, Query{Title: info.Title, Studio: info.Studio, Date: info.Date, DayOnly: info.Date != "", ScenesOnly: !r.wantsFilms(categoryID)}, searchLimit, settled)
+	}
 	// The text search finds what a day cannot: a listing a day or two off, or a title the filter does not match.
 	if _, _, ok := pickCandidate(candidates, info); err == nil && info.Date != "" && !ok {
 		candidates, err = r.Service.SearchUntil(ctx, categoryID, Query{Title: info.Title, Studio: info.Studio, Date: info.Date, ScenesOnly: !r.wantsFilms(categoryID)}, searchLimit, settled)
@@ -114,6 +118,19 @@ func sceneOfHash(hits []Scene, info parseadult.Info, threshold func() float64) (
 	}
 	pick, confidence, ok := pickCandidate(candidates, info)
 	return pick.Listed, ok && model.AcceptsFolderMatch(confidence, threshold)
+}
+
+// settledByDay answers from the day listings a batch fetched ahead when they alone settle the file: no provider, however
+// early in the order, is then searched for it.
+func (r Resolver) settledByDay(categoryID int64, info parseadult.Info, settled func([]Candidate) bool) ([]Candidate, bool) {
+	if settled == nil || info.Date == "" {
+		return nil, false
+	}
+	found := r.Service.ListedOn(categoryID, info.Title, info.Date, searchLimit)
+	if !settled(found) {
+		return nil, false
+	}
+	return found, true
 }
 
 // kindMovies is the library kind of whole films.

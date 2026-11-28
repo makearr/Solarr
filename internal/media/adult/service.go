@@ -575,6 +575,23 @@ func (s Service) searchOne(ctx context.Context, name string, asked lookup, limit
 	return scenes, err
 }
 
+// ListedOn is what the servers of the library's order are already remembered to list under a title's day; it asks nobody.
+func (s Service) ListedOn(categoryID int64, title, date string, limit int) []Candidate {
+	var found []Candidate
+	for _, name := range s.order(categoryID) {
+		held, ok := memoHeld[[]stashbox.Scene](s.Memo, name+":"+date, title)
+		if !ok {
+			continue
+		}
+		scenes := make([]Scene, 0, len(held))
+		for _, scene := range held {
+			scenes = append(scenes, FromStashBox(name, scene))
+		}
+		found = mergeCandidates(found, candidatesOf(scenes, limit))
+	}
+	return found
+}
+
 // daysPerRequest is how many titles of a day one request asks a server for.
 const daysPerRequest = 20
 

@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- A first scan of an adult library is faster: a scene that the already fetched list of its release day names exactly is added at once, without first waiting for a search at Whisparr's metadata server.
 - Recognition: an adult scene titled with a time such as "2:14h" now matches its file, whose name cannot hold the colon.
 - Recognition: where several films share a title, the file's length now helps tell them apart: a feature is no longer filed as a short of the same name, and a file whose length matches none of them goes to Unidentified.
 - A series search that fails at TheTVDB while TMDB still answers is now written to the log; before, the folder landed in Unidentified with TMDB-only suggestions and no trace of why.

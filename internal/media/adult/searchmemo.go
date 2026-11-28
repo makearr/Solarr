@@ -78,6 +78,20 @@ func memoized[T any](ctx context.Context, memo *SearchMemo, provider, term strin
 	return value, err
 }
 
+// memoHeld is the remembered answer to a provider's term, when one of that kind is held.
+func memoHeld[T any](memo *SearchMemo, provider, term string) (T, bool) {
+	var none T
+	if memo == nil {
+		return none, false
+	}
+	held, found := memo.get(provider + "\x00" + term)
+	if !found {
+		return none, false
+	}
+	value, typed := held.(T)
+	return value, typed
+}
+
 // memoHolds says the memo has an answer for the words, so asking would cost nothing.
 func memoHolds(memo *SearchMemo, provider, term string) bool {
 	if memo == nil {

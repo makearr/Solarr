@@ -8,6 +8,8 @@ import (
 
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/metadata/stashbox"
+	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 func TestImporter_Fit(t *testing.T) {
@@ -47,5 +49,30 @@ func TestPickCandidate_ANumbersColonIsDroppedFromTheFileName(t *testing.T) {
 	pick, confidence, picked := pickCandidate(listed, info)
 	if !picked || pick.Title != listed[0].Title || confidence != model.FolderExactMatch {
 		t.Errorf("picked %v %q %v, want the 2:14h one", picked, pick.Title, confidence)
+	}
+}
+
+// A day listing fetched ahead that names the file exactly settles it; anything less goes on to the providers' search.
+func TestADayListingAloneSettlesAFileItNamesExactly(t *testing.T) {
+	night := stashbox.Scene{ID: "sb-1", Title: "Class Two", ReleaseDate: "2020-05-14", Studio: &stashbox.Studio{Name: "Night Studio"}}
+	server := &fakeServer{scenes: []stashbox.Scene{night}}
+	service := Service{Servers: map[string]Server{ProviderStashDB: server}, Sources: []string{sourceWhisparr, ProviderStashDB}, Memo: NewSearchMemo(clock.NewFakeAtEpoch())}
+	resolver := Resolver{Service: service}
+	settled := func(found []Candidate) bool {
+		_, confidence, ok := pickCandidate(found, parseadult.Info{Title: "Class Two", Date: "2020-05-14"})
+		return ok && confidence == model.FolderExactMatch
+	}
+	info := parseadult.Info{Title: "Class Two", Date: "2020-05-14"}
+	if found, ok := resolver.settledByDay(0, info, settled); ok {
+		t.Fatalf("settled by %+v before anything was fetched", found)
+	}
+	service.PrefetchDays(t.Context(), 0, []Hint{{Title: info.Title, Date: info.Date}})
+	asked := len(server.asked)
+	found, ok := resolver.settledByDay(0, info, settled)
+	if !ok || len(found) != 1 || found[0].IDs.StashDB != "sb-1" || len(server.asked) != asked {
+		t.Errorf("found %+v (%v) after %d more requests, want the listed scene and none", found, ok, len(server.asked)-asked)
+	}
+	if found, ok := resolver.settledByDay(0, info, nil); ok {
+		t.Errorf("a library that asks every provider took %+v", found)
 	}
 }
