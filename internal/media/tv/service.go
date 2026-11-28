@@ -1120,6 +1120,10 @@ func (s Service) Search(ctx context.Context, term string, year, limit int) ([]Ca
 	var skyhookErr error
 	if s.Skyhook != nil {
 		hits, err := s.Skyhook.Search(ctx, term)
+		if err != nil && ctx.Err() == nil {
+			// Skyhook answers a term it has not cached with a passing 500, and without it no hit has a TheTVDB id.
+			hits, err = s.Skyhook.Search(ctx, term)
+		}
 		if err != nil {
 			skyhookErr = fmt.Errorf("tv: search %q: %w", term, err)
 		}
