@@ -303,6 +303,8 @@ type namedSkyhook struct {
 	shows []skyhook.Series
 	// failing are the ids whose episode list cannot be read.
 	failing map[int64]bool
+	// gone are the ids the search still lists though the provider has no series under them.
+	gone map[int64]bool
 }
 
 func (n namedSkyhook) Series(_ context.Context, id int64) (skyhook.Series, error) {
@@ -310,7 +312,7 @@ func (n namedSkyhook) Series(_ context.Context, id int64) (skyhook.Series, error
 		return skyhook.Series{}, errors.New("provider timed out")
 	}
 	for _, show := range n.shows {
-		if show.TVDBID == id {
+		if show.TVDBID == id && !n.gone[id] {
 			return show, nil
 		}
 	}
@@ -529,5 +531,16 @@ func TestAnotherBatchOfAFolderIsPlacedOnTheSeriesItsFilesAlreadyHave(t *testing.
 	waiting, err := library.NewUnidentified(opened).Count(t.Context())
 	if err != nil || waiting != 0 {
 		t.Errorf("waiting = %d, %v: the specials follow the folder's series", waiting, err)
+	}
+}
+
+// A search index keeps deleted series: one the provider no longer has is no rival, where one that cannot be read is.
+func TestScanPlacesATwiceListedTitleWhoseOtherListingIsGone(t *testing.T) {
+	list := scanOne(t, namedSkyhook{
+		shows: []skyhook.Series{showWith(1, "Example Show", "2001-01-01", 12), showWith(2, "Example Show", "2013-01-01", 12)},
+		gone:  map[int64]bool{2: true},
+	}, "Example Show/Season 1/Example Show - S01E01.mkv", "Example Show/Season 1/Example Show - S01E02.mkv")
+	if len(list) != 1 || list[0].Counts.Total != 12 || list[0].Counts.Present != 2 {
+		t.Fatalf("list = %+v, want the listing that still exists", list)
 	}
 }

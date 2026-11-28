@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/bookmeta"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/media"
@@ -478,14 +479,33 @@ func TestConfidenceOf_ATitleOnlyTheFilesMetadataGaveIsNotPlacedByItselfButAnIdMa
 	resolver := Resolver{}
 	pick := Candidate{IDs: IDs{ISBN: "9780306406157"}}
 	unbacked := found{ok: true, picked: pick, confidence: model.FolderExactMatch, unbacked: true}
-	if got := resolver.confidenceOf(unbacked, IDs{}); model.AcceptsFolderMatch(got, resolver.Threshold) {
+	if got := resolver.confidenceOf(unbacked, parsebook.Info{}, IDs{}); model.AcceptsFolderMatch(got, resolver.Threshold) {
 		t.Errorf("an unbacked title scored %v", got)
 	}
-	if got := resolver.confidenceOf(unbacked, IDs{ISBN: "9780306406157"}); !model.AcceptsFolderMatch(got, resolver.Threshold) {
+	if got := resolver.confidenceOf(unbacked, parsebook.Info{}, IDs{ISBN: "9780306406157"}); !model.AcceptsFolderMatch(got, resolver.Threshold) {
 		t.Errorf("an unbacked title the file's own ISBN names scored %v", got)
 	}
 	unbacked.unbacked = false
-	if got := resolver.confidenceOf(unbacked, IDs{}); got != model.FolderExactMatch {
+	if got := resolver.confidenceOf(unbacked, parsebook.Info{}, IDs{}); got != model.FolderExactMatch {
 		t.Errorf("a backed title scored %v", got)
+	}
+}
+
+func TestConfidenceOf_ABookTheNameItselfSaysIsBackedWhateverTheTagCallsIt(t *testing.T) {
+	resolver := Resolver{}
+	info := layered(parsebook.Info{Author: "Mara Quell", Title: "Invented Tale"}, bookmeta.Meta{Title: "Quell Cycle, Book 2 - Invented Tale", Authors: []string{"Mara Quell"}})
+	for _, want := range []struct {
+		pick   Candidate
+		backed bool
+	}{
+		{Candidate{Title: "Invented Tale", Author: "Mara Quell"}, true},
+		{Candidate{Title: "Invented Tale (German Edition)", Author: "Mara Quell"}, true},
+		{Candidate{Title: "Invented Tale", Author: "Somebody Else"}, false},
+		{Candidate{Title: "Quell Cycle", Author: "Mara Quell"}, false},
+	} {
+		got := resolver.confidenceOf(found{ok: true, picked: want.pick, confidence: model.FolderExactMatch, unbacked: info.TitleUnbacked}, info, IDs{})
+		if model.AcceptsFolderMatch(got, resolver.Threshold) != want.backed {
+			t.Errorf("%+v scored %v, want placed %v", want.pick, got, want.backed)
+		}
 	}
 }

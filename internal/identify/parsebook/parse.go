@@ -31,6 +31,8 @@ type Info struct {
 	ISBN, ASIN   string
 	// TitleUnbacked: Title is what the file's own metadata says and no reading of the name agrees, so a match by it alone is not trusted.
 	TitleUnbacked bool
+	// NameTitles are the name's own readings, kept when TitleUnbacked: a found book one of them calls by name is backed.
+	NameTitles []string
 	// Language is the edition the name or the file's metadata says it is in (ISO 639-1); empty when neither says.
 	Language string
 }

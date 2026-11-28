@@ -3,6 +3,7 @@ package tv
 import (
 	"cmp"
 	"context"
+	"errors"
 	"log/slog"
 	"path"
 	"regexp"
@@ -17,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -541,12 +543,17 @@ func (c Resolver) byEpisodes(ctx context.Context, candidates []Candidate, relPat
 		return Candidate{}, false
 	}
 	best, second, bestAt, bestNumbers := -1.0, -1.0, -1, 0.0
-	judged := 0
+	judged, gone := 0, 0
 	for index, candidate := range candidates {
 		if candidate.TVDBID == 0 {
 			continue
 		}
 		show, err := c.Service.Skyhook.Series(ctx, candidate.TVDBID)
+		if errors.Is(err, skyhook.ErrNotFound) {
+			// A listing the provider no longer has is no rival; the search index keeps such entries for years.
+			gone++
+			continue
+		}
 		if err != nil {
 			// A namesake that cannot be judged leaves the others looking like the only fit.
 			c.undecided(ctx, candidate, err)
@@ -593,7 +600,7 @@ func (c Resolver) byEpisodes(ctx context.Context, candidates []Candidate, relPat
 			second = fit
 		}
 	}
-	if judged < 2 || bestAt < 0 || bestNumbers < episodeFit || best-max(second, 0) < episodeLead {
+	if judged+gone < 2 || bestAt < 0 || bestNumbers < episodeFit || best-max(second, 0) < episodeLead {
 		return Candidate{}, false
 	}
 	return candidates[bestAt], true
@@ -628,6 +635,9 @@ func (c Resolver) bySeasonCounts(ctx context.Context, candidates []Candidate, re
 			continue
 		}
 		show, err := c.Service.Skyhook.Series(ctx, candidate.TVDBID)
+		if errors.Is(err, skyhook.ErrNotFound) {
+			continue
+		}
 		if err != nil {
 			c.undecided(ctx, candidate, err)
 			return Candidate{}, false

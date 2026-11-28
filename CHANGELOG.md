@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Recognition: an audiobook or ebook whose tags add the series to the title ("Title - Series 5") is now added when its folder and file name say that title by the same author, instead of waiting in Unidentified. A series whose title TheTVDB also lists a deleted entry for is no longer left unidentified.
 - A first scan no longer throws away lookups every ten minutes: when a scan slice ends it finishes the folders it has begun instead of cancelling them and starting them over. Up to four libraries are now scanned at once (was two), so a library waiting on a slow metadata provider no longer holds up the others.
 - The first scan of a library on network storage is faster: folders are now probed several at a time instead of one after another (movie libraries, with one file per folder, gain most). The log also says per scan slice how long it waited for the disk, probed and identified, and names folders that take very long.
 - With Music videos on, following an artist also adds their MusicBrainz music videos and concert films (the live albums that came on DVD or Blu-ray) as wanted videos in the movie HD quality profile, searches indexers for them, and a download grabbed for one completes that video instead of adding a second one. Libraries with the switch off are unchanged.

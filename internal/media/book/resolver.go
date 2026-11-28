@@ -77,7 +77,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 	if found.failed {
 		return 0, nil
 	}
-	if found.ok && model.AcceptsFolderMatch(r.confidenceOf(found, ids), r.Threshold) {
+	if found.ok && model.AcceptsFolderMatch(r.confidenceOf(found, info, ids), r.Threshold) {
 		if id := r.add(ctx, categoryID, found.picked.IDs, Hint{Title: found.picked.Title, Author: found.picked.Author}); id != 0 {
 			return id, nil
 		}
@@ -89,9 +89,9 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 const capBelowThreshold = 0.01
 
 // confidenceOf is the pick's confidence, held below the threshold when its title came from the file's metadata alone
-// and no id of the file's own named it.
-func (r Resolver) confidenceOf(f found, ids IDs) float64 {
-	if f.unbacked && !f.picked.namesID(ids) {
+// and neither an id of the file's own nor its name says the same book.
+func (r Resolver) confidenceOf(f found, info parsebook.Info, ids IDs) float64 {
+	if f.unbacked && !f.picked.namesID(ids) && !f.picked.namedBy(info) {
 		return min(f.confidence, r.floor()-capBelowThreshold)
 	}
 	return f.confidence
@@ -107,6 +107,19 @@ func (r Resolver) floor() float64 {
 // namesID is true when the candidate carries one of the ids the file itself gave.
 func (c Candidate) namesID(ids IDs) bool {
 	return (ids.ISBN != "" && c.IDs.ISBN == ids.ISBN) || (ids.ASIN != "" && c.IDs.ASIN == ids.ASIN)
+}
+
+// namedBy is true when the name itself reads as this book: its title, by the author the book is by. A tag that adds
+// the series to the title ("Title - Series 5") then costs nothing.
+func (c Candidate) namedBy(info parsebook.Info) bool {
+	if info.Author == "" || !c.namesAuthor(info.Author) {
+		return false
+	}
+	title, bare := parsebook.CleanTitle(c.Title), parsebook.CleanTitle(trailingEdition.ReplaceAllString(c.Title, ""))
+	return slices.ContainsFunc(info.NameTitles, func(reading string) bool {
+		read := parsebook.CleanTitle(reading)
+		return read != "" && read != parsebook.CleanTitle(info.Author) && (read == title || read == bare)
+	})
 }
 
 // found is what the search for a parsed name came to.

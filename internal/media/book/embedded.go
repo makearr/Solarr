@@ -45,6 +45,9 @@ func layered(info parsebook.Info, meta bookmeta.Meta) parsebook.Info {
 	}
 	if meta.Title != "" && meta.Title != info.Title {
 		info.TitleUnbacked = !namedByReadings(info, meta.Title)
+		if info.TitleUnbacked && info.NameTitles == nil {
+			info.NameTitles = append([]string{info.Title}, info.Titles...)
+		}
 		readings := []string{meta.Title}
 		if info.Title != "" {
 			readings = append(readings, info.Title)
