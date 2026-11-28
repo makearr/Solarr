@@ -131,7 +131,8 @@ type Job struct {
 	clock    clock.Clock
 	logger   *slog.Logger
 	// sliceBudget bounds one run of a root walk; the walk resumes from its cursor in the job that follows.
-	sliceBudget time.Duration
+	measurements Measurements
+	sliceBudget  time.Duration
 }
 
 // Config is what a Job needs. Every field is required except Logger.
@@ -146,6 +147,8 @@ type Config struct {
 	Logger   *slog.Logger
 	// SliceBudget is how long one run walks a root before it yields its pool slot; zero takes DefaultSliceBudget.
 	SliceBudget time.Duration
+	// Measurements keeps what the scan's probe measured; nil leaves every file to the probe sweep.
+	Measurements Measurements
 }
 
 // DefaultSliceBudget keeps a 200,000-file music walk from holding a scan slot for hours while small libraries wait.
@@ -162,15 +165,16 @@ func NewJob(config Config) *Job {
 		budget = DefaultSliceBudget
 	}
 	return &Job{
-		sliceBudget: budget,
-		sweeper:     NewSweeper(config.FS, config.Clock),
-		scans:       config.Scans,
-		roots:       config.Roots,
-		tool:        config.Tool,
-		sweeps:      config.Sweeps,
-		physical:    config.Physical,
-		clock:       config.Clock,
-		logger:      logger,
+		measurements: config.Measurements,
+		sliceBudget:  budget,
+		sweeper:      NewSweeper(config.FS, config.Clock),
+		scans:        config.Scans,
+		roots:        config.Roots,
+		tool:         config.Tool,
+		sweeps:       config.Sweeps,
+		physical:     config.Physical,
+		clock:        config.Clock,
+		logger:       logger,
 	}
 }
 
@@ -443,6 +447,9 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 
 	started := j.clock.Now()
 	err = sweep.Consumer.Observe(ctx, root, categoryID, observed)
+	if err == nil && j.measurements != nil {
+		j.keepProbes(ctx, root.ID, observed)
+	}
 	took := j.clock.Now().Sub(started)
 	spent.identifying.Add(int64(took))
 	spent.batches.Add(1)

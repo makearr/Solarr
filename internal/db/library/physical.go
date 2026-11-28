@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"slices"
 	"strings"
 	"time"
 
@@ -304,6 +305,23 @@ type UnmeasuredFile struct {
 	SizeBytes    int64
 	RootFolderID int64
 	RelPath      string
+}
+
+const unmeasuredChunk = 200
+
+// UnmeasuredAt is the files at these places of a root that have no measured attributes yet; ebooks never get any.
+func (p Physical) UnmeasuredAt(ctx context.Context, rootFolderID int64, relPaths []string) ([]UnmeasuredFile, error) {
+	var files []UnmeasuredFile
+	for chunk := range slices.Chunk(relPaths, unmeasuredChunk) {
+		rows, err := librarydb.New(p.store.Read()).ListUnmeasuredAt(ctx, librarydb.ListUnmeasuredAtParams{RootFolderID: rootFolderID, RelPaths: chunk})
+		if err != nil {
+			return nil, fmt.Errorf("library: unmeasured files: %w", err)
+		}
+		for _, row := range rows {
+			files = append(files, UnmeasuredFile{MediaObjectID: row.ID, SizeBytes: row.SizeBytes, RootFolderID: row.RootFolderID, RelPath: row.RelPath})
+		}
+	}
+	return files, nil
 }
 
 // ListUnmeasured pages media_object rows with no measured_attributes_id, oldest first, resumable by cursor (ADR-35) so a failing probe does not block later files.

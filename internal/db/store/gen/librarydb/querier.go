@@ -1086,6 +1086,8 @@ type Querier interface {
 	// The join to library_path is within library.db, not across databases --
 	// both tables live here, so it does not run into the no-cross-DB-join rule.
 	ListUnmeasured(ctx context.Context, arg ListUnmeasuredParams) ([]ListUnmeasuredRow, error)
+	// The unmeasured among files a scan has just probed itself, by where they are.
+	ListUnmeasuredAt(ctx context.Context, arg ListUnmeasuredAtParams) ([]ListUnmeasuredAtRow, error)
 	// Every unit this session decided COMMIT but has not yet actually placed --
 	// decision alone means "confidence cleared the threshold", not "in the
 	// library" (job.go's own doc comment); work_id staying NULL after DECIDE is

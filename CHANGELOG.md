@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- A scan now keeps the file details it reads while identifying, so a new file is read from disk once instead of twice during a first scan.
 - A first scan of movies, series and books is several times faster: lookups at Wikidata, which allows about one request a second, are now combined into shared requests, and a scan's lookups go ahead of background metadata sweeps.
 - Recognition: an audiobook or ebook whose tags add the series to the title ("Title - Series 5") is now added when its folder and file name say that title by the same author, instead of waiting in Unidentified. A series whose title TheTVDB also lists a deleted entry for is no longer left unidentified.
 - A first scan no longer throws away lookups every ten minutes: when a scan slice ends it finishes the folders it has begun instead of cancelling them and starting them over. Up to four libraries are now scanned at once (was two), so a library waiting on a slow metadata provider no longer holds up the others.

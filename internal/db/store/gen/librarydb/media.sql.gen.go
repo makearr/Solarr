@@ -1692,6 +1692,66 @@ func (q *Queries) ListUnmeasured(ctx context.Context, arg ListUnmeasuredParams) 
 	return items, nil
 }
 
+const listUnmeasuredAt = `-- name: ListUnmeasuredAt :many
+SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
+FROM library_path lp
+JOIN media_object o ON o.id = lp.media_object_id
+WHERE lp.root_folder_id = ?1 AND lp.rel_path IN (/*SLICE:rel_paths*/?)
+  AND lp.missing_since IS NULL AND o.measured_attributes_id IS NULL AND COALESCE(o.kind, '') <> 'book'
+`
+
+type ListUnmeasuredAtParams struct {
+	RootFolderID int64
+	RelPaths     []string
+}
+
+type ListUnmeasuredAtRow struct {
+	ID           int64
+	SizeBytes    int64
+	RootFolderID int64
+	RelPath      string
+}
+
+// The unmeasured among files a scan has just probed itself, by where they are.
+func (q *Queries) ListUnmeasuredAt(ctx context.Context, arg ListUnmeasuredAtParams) ([]ListUnmeasuredAtRow, error) {
+	query := listUnmeasuredAt
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.RootFolderID)
+	if len(arg.RelPaths) > 0 {
+		for _, v := range arg.RelPaths {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:rel_paths*/?", strings.Repeat(",?", len(arg.RelPaths))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:rel_paths*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnmeasuredAtRow{}
+	for rows.Next() {
+		var i ListUnmeasuredAtRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SizeBytes,
+			&i.RootFolderID,
+			&i.RelPath,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVideoFacts = `-- name: ListVideoFacts :many
 SELECT o.id, o.overall_bitrate, o.audio_bitrate, o.video_bitrate, o.size_bytes, o.height, o.duration_ms,
        a.audio_codec, a.video_codec, a.container, a.lossless, a.languages,

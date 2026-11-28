@@ -119,6 +119,14 @@ WHERE o.measured_attributes_id IS NULL
 ORDER BY o.id
 LIMIT sqlc.arg(page_size);
 
+-- The unmeasured among files a scan has just probed itself, by where they are.
+-- name: ListUnmeasuredAt :many
+SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
+FROM library_path lp
+JOIN media_object o ON o.id = lp.media_object_id
+WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.rel_path IN (sqlc.slice(rel_paths))
+  AND lp.missing_since IS NULL AND o.measured_attributes_id IS NULL AND COALESCE(o.kind, '') <> 'book';
+
 -- Files whose probe predates what the probe now reads of every file (below_version), read once more.
 -- name: ListStaleProbes :many
 SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path

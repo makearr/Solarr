@@ -32,8 +32,10 @@ func (p *process) registerScanJob(ctx context.Context, registry *jobs.Registry, 
 		Tool:     p.tool,
 		Sweeps:   adapters.MediaSweeps{Registry: p.media, Cache: p.cache},
 		Physical: library.NewPhysical(p.library),
-		Clock:    clock.NewSystem(),
-		Logger:   p.logger,
+		// The probe job is registered after this one, and no scan runs before both are.
+		Measurements: scanMeasurements{p},
+		Clock:        clock.NewSystem(),
+		Logger:       p.logger,
 	})
 	// What a scan finds is new content: its lookups go ahead of the sweeps that fill in what is already shown.
 	fresh := jobs.HandlerFunc(func(ctx context.Context, job jobs.Job) error {
@@ -42,6 +44,17 @@ func (p *process) registerScanJob(ctx context.Context, registry *jobs.Registry, 
 	executor.Handle(scan.JobType, fresh)
 	executor.Handle(scan.RescanJobType, fresh)
 	return p.registerMediaJobs(registry, executor)
+}
+
+// scanMeasurements hands what a scan probed to the probe sweep's own recording.
+type scanMeasurements struct{ p *process }
+
+// Keep implements scan.Measurements.
+func (m scanMeasurements) Keep(ctx context.Context, rootFolderID int64, probes map[string]mediatool.Probe) error {
+	if m.p.probeJob == nil {
+		return nil
+	}
+	return m.p.probeJob.Keep(ctx, rootFolderID, probes)
 }
 
 // registerMediaJobs registers the job types each media type brings of its own.
