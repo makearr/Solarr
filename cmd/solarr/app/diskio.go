@@ -149,8 +149,13 @@ func (d *diskTurns) acquireGroups(ctx context.Context, class iogate.Class, paths
 			release()
 		}
 	}
+	acquire := d.gate.Acquire
+	if class == iogate.ClassScan {
+		// The probe tool bounds the processes; a slot per folder would read a library of one-file folders file by file.
+		acquire = d.gate.AcquireShared
+	}
 	for _, group := range groups {
-		release, err := d.gate.Acquire(ctx, group, class)
+		release, err := acquire(ctx, group, class)
 		if err != nil {
 			releaseAll()
 			return nil, err

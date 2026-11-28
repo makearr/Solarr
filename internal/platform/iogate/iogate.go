@@ -54,16 +54,23 @@ type Gate struct {
 }
 
 type groupState struct {
-	running   map[*holder]struct{}
+	running map[*holder]struct{}
+	// shared is the one turn per class that many small batches of one kind of work hold together.
+	shared    map[Class]*holder
 	waiting   []*waiter
 	lastTouch time.Time
 }
 
-type holder struct{ class Class }
+type holder struct {
+	class Class
+	// members counts who holds a shared turn; zero for a turn of one's own.
+	members int
+}
 
 type waiter struct {
 	class   Class
 	since   time.Time
+	shared  bool
 	granted chan *holder
 }
 
@@ -77,11 +84,26 @@ func New(c clock.Clock, options Options) *Gate {
 
 // Acquire waits for a slot on group and returns the function that gives it back. It fails only when ctx ends first.
 func (g *Gate) Acquire(ctx context.Context, group string, class Class) (release func(), err error) {
+	return g.acquire(ctx, group, class, false)
+}
+
+// AcquireShared is Acquire for work whose process count is bounded elsewhere: every caller of one class shares one slot,
+// so batches of a single file do not read one after another. Nobody joins while anything else waits, so the turn drains.
+func (g *Gate) AcquireShared(ctx context.Context, group string, class Class) (release func(), err error) {
+	return g.acquire(ctx, group, class, true)
+}
+
+func (g *Gate) acquire(ctx context.Context, group string, class Class, shared bool) (release func(), err error) {
 	now := g.clock.Now()
 	g.mu.Lock()
 	state := g.state(group)
 	state.lastTouch = now
-	entry := &waiter{class: class, since: now, granted: make(chan *holder, 1)}
+	if held := state.shared[class]; shared && held != nil && len(state.waiting) == 0 {
+		held.members++
+		g.mu.Unlock()
+		return func() { g.release(group, held) }, nil
+	}
+	entry := &waiter{class: class, since: now, shared: shared, granted: make(chan *holder, 1)}
 	state.waiting = append(state.waiting, entry)
 	g.admitLocked(group, state)
 	waiting := len(state.waiting) > 0 && containsWaiter(state.waiting, entry)
@@ -132,7 +154,7 @@ func (g *Gate) Waiting(group string) int {
 func (g *Gate) state(group string) *groupState {
 	state, known := g.groups[group]
 	if !known {
-		state = &groupState{running: map[*holder]struct{}{}}
+		state = &groupState{running: map[*holder]struct{}{}, shared: map[Class]*holder{}}
 		g.groups[group] = state
 	}
 	return state
@@ -142,8 +164,15 @@ func (g *Gate) release(group string, held *holder) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	state := g.state(group)
-	delete(state.running, held)
 	state.lastTouch = g.clock.Now()
+	if held.members > 1 {
+		held.members--
+		return
+	}
+	if state.shared[held.class] == held {
+		delete(state.shared, held.class)
+	}
+	delete(state.running, held)
 	g.admitLocked(group, state)
 }
 
@@ -169,11 +198,21 @@ func (g *Gate) admitLocked(group string, state *groupState) {
 		})
 		admitted := false
 		for i, candidate := range state.waiting {
-			if !allowed(state, capacity, candidate.class) {
+			held := state.shared[candidate.class]
+			switch {
+			// Joining beside another kind of waiter would keep the turn held for ever.
+			case candidate.shared && held != nil && onlyShared(state.waiting, candidate.class):
+				held.members++
+			case candidate.shared && held != nil, !allowed(state, capacity, candidate.class):
 				continue
+			default:
+				held = &holder{class: candidate.class}
+				if candidate.shared {
+					held.members = 1
+					state.shared[candidate.class] = held
+				}
+				state.running[held] = struct{}{}
 			}
-			held := &holder{class: candidate.class}
-			state.running[held] = struct{}{}
 			candidate.granted <- held
 			state.waiting = append(state.waiting[:i], state.waiting[i+1:]...)
 			admitted = true
@@ -216,6 +255,16 @@ func (g *Gate) effective(entry *waiter, now time.Time) int {
 		floor = int(firstBulk) - 1
 	}
 	return max(floor, int(entry.class)-int(now.Sub(entry.since)/g.options.AgeStep))
+}
+
+// onlyShared reports whether nothing waits but batches of the class's shared turn.
+func onlyShared(list []*waiter, class Class) bool {
+	for _, candidate := range list {
+		if !candidate.shared || candidate.class != class {
+			return false
+		}
+	}
+	return true
 }
 
 func containsWaiter(list []*waiter, entry *waiter) bool {

@@ -230,9 +230,11 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 		job.Progress.Set(run.FilesSeen, progress.FilesFound)
 	}
 	departed := &departures{job: j, root: root}
+	spent := &timing{}
+	defer j.logTiming(root.ID, spent, j.clock.Now())
 	flow := pipeline{
 		observe: func(ctx context.Context, batch Batch) error {
-			if err := j.observe(ctx, root, sweep, payload.CategoryID, batch); err != nil {
+			if err := j.observe(ctx, root, sweep, payload.CategoryID, batch, spent); err != nil {
 				return err
 			}
 			job.Progress.Add(int64(len(batch.Files)))
@@ -333,7 +335,7 @@ func (j *Job) rescanDirectories(
 		if len(batch.Files) == 0 {
 			continue
 		}
-		if err := j.observe(ctx, root, sweep, payload.CategoryID, batch); err != nil {
+		if err := j.observe(ctx, root, sweep, payload.CategoryID, batch, &timing{}); err != nil {
 			return err
 		}
 		files += len(batch.Files)
@@ -392,7 +394,7 @@ func (j *Job) markMissing(ctx context.Context, root settings.RootFolder, sweptTh
 
 // observe probes one batch in a single mediatool call and hands it to the consumer; a file the sweep does not probe
 // goes with an empty probe.
-func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep, categoryID int64, batch Batch) error {
+func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep, categoryID int64, batch Batch, spent *timing) error {
 	var paths []string
 	var probed []int
 	for index, file := range batch.Files {
@@ -402,8 +404,12 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 	}
 
 	var probes []mediatool.Probe
+	asked := j.clock.Now()
 	err := iogate.OnDisk(ctx, "", paths, func() (readErr error) {
+		started := j.clock.Now()
+		spent.diskWait.Add(int64(started.Sub(asked)))
 		probes, readErr = j.tool.ReadTags(ctx, paths)
+		spent.probing.Add(int64(j.clock.Now().Sub(started)))
 		return readErr
 	})
 	if err != nil {
@@ -434,7 +440,17 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 			slog.Int("unreadable", unreadable), slog.Int("of", len(batch.Files)))
 	}
 
-	return sweep.Consumer.Observe(ctx, root, categoryID, observed)
+	started := j.clock.Now()
+	err = sweep.Consumer.Observe(ctx, root, categoryID, observed)
+	took := j.clock.Now().Sub(started)
+	spent.identifying.Add(int64(took))
+	spent.batches.Add(1)
+	spent.files.Add(int64(len(batch.Files)))
+	if took >= slowDirectory {
+		j.logger.Info("slow directory", slog.Int64("root_folder_id", root.ID), slog.String("directory", batch.Directory),
+			slog.Int("files", len(batch.Files)), slog.Duration("identifying", took.Round(time.Second)))
+	}
+	return err
 }
 
 // IsAudio reports a path worth probing as music: an Include function rather than a list in the sweep, because a media

@@ -249,3 +249,48 @@ func TestAcquire_ConversionsGoLastEvenWhenTheyWaitedFirst(t *testing.T) {
 		t.Fatal("the conversion never got the slot")
 	}
 }
+
+func TestAcquireShared_ScanBatchesHoldOneSlotTogetherAndDrainForAWaiter(t *testing.T) {
+	g := newGate(clock.NewFakeAtEpoch(), 2, nil)
+	first, _ := g.AcquireShared(context.Background(), "d", ClassScan)
+	joined := make(chan func(), 1)
+	go func() {
+		release, err := g.AcquireShared(context.Background(), "d", ClassScan)
+		if err == nil {
+			joined <- release
+		}
+	}()
+	var second func()
+	select {
+	case second = <-joined:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a second scan batch must join the first one's turn")
+	}
+
+	probe := waitFor(g, "d", ClassProbe)
+	waitingOn(t, g, "d", 1)
+	late := make(chan func(), 1)
+	go func() {
+		release, err := g.AcquireShared(context.Background(), "d", ClassScan)
+		if err == nil {
+			late <- release
+		}
+	}()
+	waitingOn(t, g, "d", 2)
+
+	first()
+	waitingOn(t, g, "d", 2)
+	second()
+	select {
+	case release := <-late:
+		release()
+	case <-time.After(2 * time.Second):
+		t.Fatal("the more urgent scan batch goes first once the turn drains")
+	}
+	select {
+	case release := <-probe:
+		release()
+	case <-time.After(2 * time.Second):
+		t.Fatal("the probe must get the slot after the scan")
+	}
+}
