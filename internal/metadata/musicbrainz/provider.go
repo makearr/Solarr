@@ -198,7 +198,9 @@ func (p Provider) Album(
 	if rg, release, ok := p.cached(ctx, r, releaseGroupMBID, releaseMBID); ok {
 		return rg, release, nil
 	}
-	if p.knownMissing(ctx, cacheKindRelease, releaseMBID) {
+	// Both ids: a group asked about alone has no release id, and one retired group must not answer for every other.
+	asked := releaseGroupMBID + "/" + releaseMBID
+	if p.knownMissing(ctx, cacheKindRelease, asked) {
 		return ReleaseGroup{}, Release{}, fmt.Errorf("musicbrainz: %s/%s: %w", releaseGroupMBID, releaseMBID, ErrNotFound)
 	}
 
@@ -215,7 +217,7 @@ func (p Provider) Album(
 		return answer.Value.group, answer.Value.release, nil
 	}
 	if len(errs) > 0 && !outage(errs) {
-		p.rememberMissing(ctx, cacheKindRelease, releaseMBID)
+		p.rememberMissing(ctx, cacheKindRelease, asked)
 		return ReleaseGroup{}, Release{}, fmt.Errorf("musicbrainz: %s/%s: %w: %w",
 			releaseGroupMBID, releaseMBID, ErrNotFound, errors.Join(errs...))
 	}

@@ -980,3 +980,25 @@ func TestProvider_DiscographyFollowsTheLibrarysBootlegSwitchAndCachesEachAnswerA
 		t.Errorf("source saw bootleg-only = %v, want %v: one fetch per switch position, the repeats served from the cache", direct.sawBootlegOnly, want)
 	}
 }
+
+// goneSource answers every release group but those it no longer has, as a source answers a retired id with 404.
+type goneSource struct{ gone map[string]bool }
+
+func (goneSource) Name() string { return "direct" }
+func (g goneSource) Album(_ context.Context, group, _ string) (musicbrainz.ReleaseGroup, musicbrainz.Release, error) {
+	if g.gone[group] {
+		return musicbrainz.ReleaseGroup{}, musicbrainz.Release{}, &httpx.StatusError{Status: http.StatusNotFound}
+	}
+	return musicbrainz.ReleaseGroup{MBID: group, Title: "KI Pecezinu"}, musicbrainz.Release{}, nil
+}
+
+func TestProvider_ARetiredReleaseGroupDoesNotAnswerForOthers(t *testing.T) {
+	provider := newProvider(t, goneSource{gone: map[string]bool{"retired": true}})
+	if _, _, err := provider.Album(t.Context(), musicbrainz.PriorityEnrich, "retired", ""); !errors.Is(err, musicbrainz.ErrNotFound) {
+		t.Fatalf("Album(retired) = %v, want not found", err)
+	}
+	got, _, err := provider.Album(t.Context(), musicbrainz.PriorityEnrich, "alive", "")
+	if err != nil || got.MBID != "alive" {
+		t.Errorf("Album(alive) after a retired one = %+v, %v; want it fetched", got, err)
+	}
+}
