@@ -4,6 +4,8 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Recognition: where several films share a title, the file's length now helps tell them apart: a feature is no longer filed as a short of the same name, and a file whose length matches none of them goes to Unidentified.
+- A series search that fails at TheTVDB while TMDB still answers is now written to the log; before, the folder landed in Unidentified with TMDB-only suggestions and no trace of why.
 - Recognition: when a stash server lists two scenes under one video hash, the file's name now decides between them, or it goes to Unidentified. Before, a later server's single answer was taken without question, which could file a video as another scene.
 - **Fix (also in 2026.11.2):** after MusicBrainz retired one release group, every other release group looked up without an edition was reported as retired too for a day: correct ids in music tags were rejected, albums could not be matched, and albums already identified were sent back to Unidentified. If an instance was affected, use "Identify again" on its music libraries after updating.
 - "Identify again" and the rescan of changed folders identify several folders at once instead of one after another.

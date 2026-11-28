@@ -82,7 +82,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 			candidates = append(candidates, more...)
 		}
 	}
-	if pick, confidence, ok := pickCandidate(candidates, info); ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
+	if pick, confidence, ok := r.pickByLength(ctx, categoryID, candidates, info); ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
 		if id := r.add(ctx, categoryID, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}); id != 0 {
 			return id, nil
 		}
@@ -93,6 +93,50 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 		}
 	}
 	return 0, identifications(candidates)
+}
+
+// maxLengthChecks bounds the namesakes asked for their runtime.
+const maxLengthChecks = 3
+
+// pickByLength is pickCandidate held against the file's length where other films share the title: a short and a feature
+// of one name are told apart by nothing else. With none of them near the file's length a person decides.
+func (r Resolver) pickByLength(ctx context.Context, categoryID int64, candidates []Candidate, info parsemovie.Info) (Candidate, float64, bool) {
+	pick, confidence, ok := pickCandidate(candidates, info)
+	if !ok || info.DurationSec < 60 {
+		return pick, confidence, ok
+	}
+	var namesakes []Candidate
+	for _, candidate := range candidates {
+		if candidate.TMDBID != pick.TMDBID && titleKey(candidate.Title) == titleKey(pick.Title) &&
+			!slices.ContainsFunc(namesakes, func(have Candidate) bool { return have.TMDBID == candidate.TMDBID }) {
+			namesakes = append(namesakes, candidate)
+		}
+	}
+	if len(namesakes) == 0 || r.runtimeFits(ctx, categoryID, pick, info.DurationSec, true) {
+		return pick, confidence, true
+	}
+	asked := 0
+	for _, candidate := range namesakes {
+		if asked == maxLengthChecks || info.Year != 0 && !yearsAgree(candidate.Year, info.Year) {
+			continue
+		}
+		asked++
+		if r.runtimeFits(ctx, categoryID, candidate, info.DurationSec, false) {
+			return candidate, model.FolderLooseMatch, true
+		}
+	}
+	return Candidate{}, 0, false
+}
+
+// runtimeFits says a film's listed runtime is near a file's length, wide enough for a long cut; unknown answers when
+// no runtime can be read.
+func (r Resolver) runtimeFits(ctx context.Context, categoryID int64, candidate Candidate, fileSec int, unknown bool) bool {
+	listed, err := r.Service.FetchFor(ctx, categoryID, IDs{TMDB: candidate.TMDBID, IMDb: candidate.IMDbID})
+	if err != nil || listed.RuntimeMin <= 0 {
+		return unknown
+	}
+	ratio := float64(fileSec) / float64(listed.RuntimeMin*60)
+	return ratio >= 0.6 && ratio <= 1.6
 }
 
 // maxPrefixSearches is how many words are dropped, from each end in turn, in the extra searches one unplaced name costs.

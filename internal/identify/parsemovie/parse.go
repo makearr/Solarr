@@ -29,6 +29,8 @@ type Info struct {
 	TMDB         int64
 	ReleaseGroup string
 	Claims       parsetv.Claims
+	// DurationSec is the file's measured length, which no name states; 0 when it was not probed.
+	DurationSec int
 }
 
 var (

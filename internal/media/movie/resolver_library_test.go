@@ -74,3 +74,48 @@ func (f shortQueriesOnly) SearchMovies(ctx context.Context, query string, year, 
 	}
 	return f.fakeTMDB.SearchMovies(ctx, query, year, page)
 }
+
+// Two films of one title, a short and a feature: the file's length says which it is, and neither when both are far off.
+func TestTheFilesLengthSettlesFilmsOfOneTitle(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		duration int
+		want     string
+	}{
+		{"a feature's length", 83 * 60, "2"},
+		{"a short's length", 12 * 60, "1"},
+		{"neither's length", 200 * 60, ""},
+		{"not probed", 0, "1"},
+	} {
+		service, opened := newService(t, twins{fakeTMDB{configured: true, movie: theExample()}}, nil)
+		resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}
+		id, candidates := resolver.Resolve(t.Context(), 5, parsemovie.Info{Title: "Twin Theory", Year: 2007, DurationSec: c.duration}, movie.IDs{})
+		if c.want == "" {
+			if id != 0 || len(candidates) != 2 {
+				t.Errorf("%s: work %d with %d candidates, want both left to a person", c.name, id, len(candidates))
+			}
+			continue
+		}
+		held, found, err := service.Series.WorkByProviderID(t.Context(), movie.MediaType, movie.ProviderTMDB, c.want)
+		if err != nil || !found || held != id {
+			t.Errorf("%s: work %d, want the film %s (work %d, held %v, %v)", c.name, id, c.want, held, found, err)
+		}
+	}
+}
+
+// twins lists a twelve-minute short of the folder's year and a feature of the year after under one title.
+type twins struct{ fakeTMDB }
+
+func (twins) SearchMovies(context.Context, string, int, int) ([]tmdb.MovieHit, error) {
+	return []tmdb.MovieHit{{ID: 2, Title: "Twin Theory", ReleaseDate: "2008-04-11"}, {ID: 1, Title: "Twin Theory", ReleaseDate: "2007-06-29"}}, nil
+}
+
+func (f twins) Movie(_ context.Context, id int64) (tmdb.Movie, error) {
+	film := f.movie
+	film.ID, film.IMDbID, film.Title, film.Collection = id, "", "Twin Theory", nil
+	film.ReleaseDate, film.Runtime = "2007-06-29", 12
+	if id == 2 {
+		film.ReleaseDate, film.Runtime = "2008-04-11", 87
+	}
+	return film, nil
+}

@@ -70,6 +70,7 @@ func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categor
 		if !ok {
 			continue
 		}
+		info.DurationSec = int(file.Probe.Measured.Duration.Seconds())
 		named := NFOIDs(s.fs, path.Join(root.Path, file.File.RelPath))
 		if named == (IDs{}) {
 			named = s.resolver.Service.IDsByPath(ctx, categoryID, path.Join(root.Path, file.File.RelPath))
@@ -77,6 +78,7 @@ func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categor
 		workID, candidates := s.resolver.Resolve(ctx, categoryID, info, named)
 		if folderInfo, found := parsemovie.ParseFolderAt(file.File.RelPath, s.clock.Now().Year()); workID == 0 && found && folderInfo.Title != "" && (folderInfo.Year != info.Year || folderInfo.Title != info.Title) {
 			// A file named after another year or spelling than its folder ("The Xbsebbxog Zxkuketjaz (2025)" in "... (2018)").
+			folderInfo.DurationSec = info.DurationSec
 			if foundID, more := s.resolver.Resolve(ctx, categoryID, folderInfo, named); foundID != 0 {
 				workID = foundID
 			} else if len(candidates) == 0 {
