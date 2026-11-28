@@ -39,3 +39,13 @@ func TestPickCandidate_AWordTheParserTakesForQualityMayBeTheTitles(t *testing.T)
 		t.Errorf("picked %v %q %v, want part A", picked, pick.Title, confidence)
 	}
 }
+
+// A file name cannot hold the colon of "2:14h" and drops it without a space.
+func TestPickCandidate_ANumbersColonIsDroppedFromTheFileName(t *testing.T) {
+	info := parseadult.Info{Title: "Mara - Night Shift 214h of it", Date: "2024-03-20"}
+	listed := []Candidate{{Title: "Mara - Night Shift 2:14h of it", Date: "2024-03-20"}, {Title: "Mara - Night Shift 2:26h of it", Date: "2024-03-20", Rank: 1}}
+	pick, confidence, picked := pickCandidate(listed, info)
+	if !picked || pick.Title != listed[0].Title || confidence != model.FolderExactMatch {
+		t.Errorf("picked %v %q %v, want the 2:14h one", picked, pick.Title, confidence)
+	}
+}

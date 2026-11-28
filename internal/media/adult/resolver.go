@@ -248,8 +248,14 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 // namesTitle is titleMatches against the file's title and against it as the name wrote it: a word the parser takes for a
 // quality tag ("HD") may be part of the scene's own title.
 func namesTitle(found string, info parseadult.Info, sameDay bool) bool {
+	// No file name holds a colon, and one inside a number ("2:14h") is dropped without a space.
+	if joined := digitColon.ReplaceAllString(found, "$1$2"); joined != found && namesTitle(joined, info, sameDay) {
+		return true
+	}
 	return titleMatches(found, info.Title, sameDay) || (info.Raw != "" && info.Raw != info.Title && titleMatches(found, info.Raw, false))
 }
+
+var digitColon = regexp.MustCompile(`(\d):(\d)`)
 
 // numberingDiffers says the file and the hit both carry a studio's season and episode, and they are not the same.
 func numberingDiffers(candidate Candidate, info parseadult.Info) bool {
