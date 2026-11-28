@@ -128,7 +128,7 @@ func WantedVideosOf(snapshot *settings.Snapshot) library.WantedVideos {
 
 // videoProfileNames are the shipped profiles a video work of a music library is judged by, best first; they are the
 // movie profiles, since a music profile judges sound.
-var videoProfileNames = []string{"HD 720p/1080p", "WEB 1080p"}
+var videoProfileNames = []string{"Movie HD 1080p", "Movie Any"}
 
 // VideoProfileFor is the quality profile a library's video works get; zero when the shipped ones are gone.
 func VideoProfileFor(snapshot *settings.Snapshot) int64 {

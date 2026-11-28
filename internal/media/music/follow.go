@@ -222,11 +222,17 @@ func (f Following) addVideo(ctx context.Context, follow media.Follow, category s
 			profileID = id
 		}
 	}
-	_, err = f.Desired.EnsureAlbumItem(ctx, library.AlbumRequest{
+	item, err := f.Desired.EnsureAlbumItem(ctx, library.AlbumRequest{
 		WorkID: workIDs[0], CategoryID: category.ID, ProfileID: profileID, Monitored: true, RequiredWithoutParts: 1,
 	})
 	if err != nil {
 		return fmt.Errorf("music: ensure video item: %w", err)
+	}
+	// The library's own profiles judge sound; the item's choice makes the video profile the one that judges it.
+	if profileID != f.libraryProfile(category) {
+		if err := f.Desired.SetProfileOverride(ctx, item.ID, &profileID); err != nil {
+			return fmt.Errorf("music: video profile: %w", err)
+		}
 	}
 	return nil
 }

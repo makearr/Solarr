@@ -306,6 +306,7 @@ func TestFollowing_VideosAreWantedOnlyWhereTheLibrarySwitchedThemOn(t *testing.T
 	off := settings.Category{ID: 1, MediaType: "music", Kind: "general"}
 	on := settings.Category{ID: 2, MediaType: "music", Kind: "general", MusicVideos: true}
 	following, opened := newFollowing(t, source, twoCategories{first: off, second: on})
+	following.VideoProfile = func(settings.Category) int64 { return 77 }
 	artist := artistWithID(t, opened, "katupoken-mbid")
 
 	candidates, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: artist, CategoryID: 1})
@@ -339,6 +340,9 @@ func TestFollowing_VideosAreWantedOnlyWhereTheLibrarySwitchedThemOn(t *testing.T
 	items, err := queries.ListDesiredItemsForWork(t.Context(), concert.ID)
 	if err != nil || len(items) != 1 || items[0].Monitored != 1 || items[0].CategoryID != 2 || items[0].RequiredCount.Int64 != 1 {
 		t.Fatalf("concert items = %+v, %v; want one monitored item for one file in library 2", items, err)
+	}
+	if profile, _, err := library.NewDesired(opened).Overrides(t.Context(), items[0].ID); err != nil || profile != 77 || items[0].ProfileID != 77 {
+		t.Errorf("concert profile = %d (item %d), %v; want the video profile 77 chosen for the item", profile, items[0].ProfileID, err)
 	}
 	albumVideo, err := queries.GetWorkByExternalID(t.Context(), librarydb.GetWorkByExternalIDParams{Provider: music.ProviderVideoAlbum, ExternalID: "rg-album/rec-1"})
 	if err != nil || albumVideo.Subtype.String != music.SubtypeMusicVideo {

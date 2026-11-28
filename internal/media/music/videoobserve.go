@@ -83,11 +83,12 @@ func (c Consumer) observeVideos(ctx context.Context, root settings.RootFolder, c
 		wantsVideos = found && category.MusicVideos
 	}
 	for index, workID := range workIDs {
-		if wantsVideos && identities[index] != nil {
-			if err := attachVideoFile(ctx, c.desired, categoryID, workID, mediaObjectIDs[index], now.Unix()); err != nil {
+		if !wantsVideos {
+			if err := c.unmonitorWork(ctx, workID); err != nil {
 				return fmt.Errorf("music: %w", err)
 			}
-		} else if err := c.unmonitorWork(ctx, workID); err != nil {
+		}
+		if err := attachVideoFile(ctx, c.desired, c.categories, c.defaultProfileID, categoryID, workID, mediaObjectIDs[index], now.Unix()); err != nil {
 			return fmt.Errorf("music: %w", err)
 		}
 		if err := linkVideoAlbum(ctx, c.identity, now, workID, identities[index]); err != nil {
@@ -142,10 +143,22 @@ func linkVideoAlbum(ctx context.Context, identity library.Identity, at time.Time
 	return identity.LinkExternalIDIfFree(ctx, at, workID, ProviderVideoAlbum, VideoAlbumID(named.ReleaseGroupMBID, named.ExternalID), named.Confidence)
 }
 
-// attachVideoFile fills the library's wanted item of a video work with the file that arrived, which completes it; a work nobody wants there is left alone.
-func attachVideoFile(ctx context.Context, desired *library.Desired, categoryID, workID, mediaObjectID, at int64) error {
-	if desired == nil {
+// attachVideoFile fills the library's item of a video work with the file that arrived, which completes it. A library
+// with no item for the work gets an unmonitored one, as an unverified album does (D17), so the artist belongs to the library.
+func attachVideoFile(ctx context.Context, desired *library.Desired, categories Categories, defaultProfileID, categoryID, workID, mediaObjectID, at int64) error {
+	if desired == nil || categories == nil || categoryID == 0 {
 		return nil
+	}
+	category, found := categories.Category(categoryID)
+	if !found {
+		return nil
+	}
+	profileID := defaultProfileID
+	if category.QualityProfileID != nil {
+		profileID = *category.QualityProfileID
+	}
+	if _, err := desired.EnsureAlbumItem(ctx, library.AlbumRequest{WorkID: workID, CategoryID: categoryID, ProfileID: profileID, RequiredWithoutParts: 1}); err != nil {
+		return fmt.Errorf("item of video work %d: %w", workID, err)
 	}
 	items, err := desired.AlbumItemsForWork(ctx, workID)
 	if err != nil {

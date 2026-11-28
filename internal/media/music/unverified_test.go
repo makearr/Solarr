@@ -70,7 +70,7 @@ func TestUnverifiedAlbum_IsAddedThenMovedOntoTheIdentifiedOne(t *testing.T) {
 	}
 }
 
-// A downloaded video lands as the scan records one: placed under its artist, one unverified video work, credited, no wanted item.
+// A downloaded video lands as the scan records one: placed under its artist, one unverified video work, credited, with an unmonitored item holding the file.
 func TestCommitVideoUnit_PlacesAnUnverifiedVideoWorkUnderItsArtist(t *testing.T) {
 	committer, opened, fsys := newCommitter(t, true)
 	writeCommitSourceFile(t, fsys, "Rel/Katupoken - Sesoge (2011).mkv", []byte("video"))
@@ -95,8 +95,8 @@ func TestCommitVideoUnit_PlacesAnUnverifiedVideoWorkUnderItsArtist(t *testing.T)
 		t.Fatalf("credits = %+v, %v; want the artist of the name", credits, err)
 	}
 	items, err := queries.ListDesiredItemsForWork(t.Context(), placed.WorkID)
-	if err != nil || len(items) != 0 {
-		t.Errorf("items = %+v, %v; want none", items, err)
+	if err != nil || len(items) != 1 || items[0].Monitored != 0 || items[0].State != "COMPLETE" {
+		t.Errorf("items = %+v, %v; want one unmonitored complete item", items, err)
 	}
 	if len(placed.MediaObjectIDs) != 1 || len(placed.LibraryPathIDs) != 1 {
 		t.Errorf("placed = %+v, want one file", placed)
@@ -132,15 +132,8 @@ func TestCommitVideoUnit_ANamedMusicVideoIsItsRecordingAndLinksItsAlbum(t *testi
 }
 
 // A grabbed video completes the wanted work it was grabbed for, in a library that wants videos: no second work, the item filled.
-func TestCommitVideoUnit_AGrabbedVideoCompletesTheWantedWork(t *testing.T) { completesWanted(t, true) }
-
-// Where videos are switched off the same download fills nothing.
-func TestCommitVideoUnit_AGrabbedVideoFillsNothingWhereVideosAreOff(t *testing.T) {
-	completesWanted(t, false)
-}
-
-func completesWanted(t *testing.T, videosOn bool) {
-	t.Helper()
+func TestCommitVideoUnit_AGrabbedVideoCompletesTheWantedWork(t *testing.T) {
+	videosOn := true
 	committer, opened, fsys := newCommitterWith(t, true, func(config *music.CommitterConfig) {
 		config.Categories = fakeCategories{commitCategoryID: {ID: commitCategoryID, MusicVideos: videosOn}}
 	})
