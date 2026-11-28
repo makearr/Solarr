@@ -68,6 +68,8 @@ type Result struct {
 	DirectoriesVisited int
 	DirectoriesRead    int
 	FilesFound         int
+	// ListingWait is how long the walk itself stood waiting for a directory to be listed.
+	ListingWait time.Duration
 	// EmptyDirectories are the directories below the root the walk found with nothing in them,
 	// capped at maxEmptyDirectories; a library's "Delete empty folders" acts on them.
 	EmptyDirectories []string
@@ -143,6 +145,7 @@ func (s Sweeper) Sweep(
 		DirectoriesVisited: walk.visited,
 		DirectoriesRead:    walk.read,
 		FilesFound:         walk.files,
+		ListingWait:        walk.listingWait,
 		EmptyDirectories:   walk.empty,
 	}
 	if err != nil {
@@ -181,6 +184,8 @@ type sweep struct {
 	read    int
 	files   int
 	empty   []string
+
+	listingWait time.Duration
 }
 
 func (w *sweep) directory(ctx context.Context, relative string) error {
@@ -193,7 +198,9 @@ func (w *sweep) directory(ctx context.Context, relative string) error {
 		absolute = path.Join(w.root, relative)
 	}
 
+	asked := w.sweeper.clock.Now()
 	listed := w.ahead.take(ctx, relative)
+	w.listingWait += w.sweeper.clock.Now().Sub(asked)
 	// A directory that vanished mid-sweep is not a failed sweep. Section 10.4 is explicit that absence is reported,
 	// never acted on as deletion here.
 	if listed.gone {

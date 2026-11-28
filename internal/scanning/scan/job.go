@@ -256,7 +256,12 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 		Options{
 			Full: payload.Full, Include: sweep.Include, GatherFiles: sweep.GatherFiles,
 			OnDirectoryRead: departed.read, RemoveStaleInFlight: root.Writable && !root.ReadOnly,
-		}, flow.submit)
+		}, func(ctx context.Context, batch Batch) error {
+			offered := j.clock.Now()
+			defer func() { spent.handOn.Add(int64(j.clock.Now().Sub(offered))) }()
+			return flow.submit(ctx, batch)
+		})
+	spent.listing.Store(int64(result.ListingWait))
 	defer departed.finish(ctx, sweep, payload.CategoryID)
 	if waited := flow.wait(ctx); err == nil || (sliceCtx.Err() != nil && waited != nil) {
 		err = waited
