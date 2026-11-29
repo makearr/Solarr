@@ -16,8 +16,8 @@ const (
 	perRun = 1500
 	// workers fetch side by side: a provider's CDN answers in about 0.7 s, so one at a time is seven posters a second at best.
 	workers = 6
-	// maxPhotos bounds the people whose photo is kept ready: the billed-first of each work.
-	maxPhotos = 6000
+	// maxPhotos bounds the people whose photo is kept ready: the fifteen billed first in each work.
+	maxPhotos = 30000
 )
 
 // Reader lists the picture addresses of a media type's works, organisations and billed-first people.
@@ -62,7 +62,7 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 		return err
 	}
 	var missing []string
-	for _, group := range [][]string{set.Posters, set.Logos, set.Photos} {
+	for _, group := range [][]string{set.Posters, set.Backdrops, set.Logos, set.Photos} {
 		for _, address := range group {
 			if !j.config.Cache.Stored(address) {
 				missing = append(missing, address)

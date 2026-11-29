@@ -14,7 +14,7 @@ import { Card, Field, SaveBar } from "./SettingsCard";
 
 type CacheReport = components["schemas"]["CacheReport"];
 
-// A gigabyte as formatBytes counts one, so the 10 GiB default reads as 10.
+// A gigabyte as formatBytes counts one, so the 50 GiB default reads as 50.
 const GIB = 1024 ** 3;
 type Budget = components["schemas"]["CacheReport"] & { min_free_percent: number };
 

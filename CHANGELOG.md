@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Pictures: every picture of an item (posters and backdrops, not only the poster) and the photos of the fifteen people billed first in each item are now kept in the picture cache by the background sweep, and the picture cache grows to 50 GB by default (the free-disk rule still applies).
 - Setup: when an *Arr import brings indexers served through Prowlarr, the review step offers to add Prowlarr's address and key right there; it can be skipped.
 - Fresh installs no longer start with metadata providers that need a key switched on (TMDB, fanart.tv, OMDb and the rest), so the dashboard no longer nags for keys nobody asked to use; a provider comes on when its key is saved or when you switch it on. Installs that already hold keys or settings are unchanged.
 - Libraries: Settings > Libraries now adds a folder to a library (browse for a new path or pick one Solarr already knows) and takes one out, and "Add a type" lets a library hold a further media type with its kind and folder; a type that works in other libraries already match (anime films in a movie library, for an Anime library) is suggested with a one-click add. Storage > Belongs elsewhere shows what belongs in another library for every library at once. Every folder field (Storage > Folders, download folders, a download client's local path, a media server's path) opens the folder browser.

@@ -6,9 +6,12 @@ import (
 	"fmt"
 )
 
+// PeoplePerWork is how many billed-first people of each work have their photo kept ready.
+const PeoplePerWork = 15
+
 // PictureSet is every provider picture a TV library shows, in the order a wall meets them.
 type PictureSet struct {
-	Posters, Logos, Photos []string
+	Posters, Backdrops, Logos, Photos []string
 }
 
 // PictureAddressesOf lists the poster of each work of a media type (the provider the page itself reads), the logo of each
@@ -38,10 +41,13 @@ ORDER BY f.work_id, CASE f.provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN
 			continue
 		}
 		for _, image := range images {
-			if image.Kind == "poster" && image.URL != "" {
+			switch {
+			case image.URL == "":
+			case image.Kind == "poster" && last != workID:
 				set.Posters = append(set.Posters, image.URL)
 				last = workID
-				break
+			default:
+				set.Backdrops = append(set.Backdrops, image.URL)
 			}
 		}
 	}
@@ -66,8 +72,8 @@ ORDER BY f.work_id, CASE f.provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN
 	photos, err := r.store.Read().QueryContext(ctx,
 		`SELECT DISTINCT json_extract(p.fields_json, '$.image_url')
 FROM credit c JOIN person p ON p.id = c.person_id JOIN work w ON w.id = c.work_id AND w.media_type = ?
-WHERE c.part_id = 0 AND COALESCE(c.ord, 0) < 8 AND json_extract(p.fields_json, '$.image_url') IS NOT NULL
-ORDER BY c.work_id DESC LIMIT ?`, mediaType, maxPhotos)
+WHERE c.part_id = 0 AND COALESCE(c.ord, 0) < ? AND json_extract(p.fields_json, '$.image_url') IS NOT NULL
+ORDER BY c.work_id DESC LIMIT ?`, mediaType, PeoplePerWork, maxPhotos)
 	if err != nil {
 		return set, fmt.Errorf("library: photo addresses: %w", err)
 	}

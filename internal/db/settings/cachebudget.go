@@ -22,7 +22,7 @@ const (
 
 // ADR-60's own shipped defaults.
 const (
-	DefaultCacheMaxBytes             = 10 * 1024 * 1024 * 1024 // 10 GB
+	DefaultCacheMaxBytes             = 50 * 1024 * 1024 * 1024 // 50 GB
 	DefaultCacheMaxAgeDays           = 90
 	DefaultCacheImagesSharePercent   = 80
 	DefaultCacheMetadataSharePercent = 20
