@@ -9028,6 +9028,12 @@ export interface components {
             total?: number;
             /** @description The provider's picture of the franchise. */
             poster_url?: string;
+            /** @description What a provider says of the series itself, such as a podcast show's description. */
+            description?: string;
+            /** @description The series' author or host as a provider names them. */
+            author?: string;
+            /** @description Every id the series is known by, as "provider:id" (a podcast show has its directory id and feed address). */
+            external_ids?: string[];
             /** @description The year of the newest work of it the library holds. */
             newest_year?: number;
             members: components["schemas"]["FranchiseMember"][];

@@ -187,6 +187,12 @@ type CollectionDeclaredKey struct {
 	ExternalID   string
 }
 
+type CollectionDetail struct {
+	CollectionID int64
+	Description  string
+	Author       string
+}
+
 type CollectionExternalID struct {
 	Provider     string
 	ExternalID   string

@@ -123,6 +123,8 @@ type FranchiseRow struct {
 	ExternalIDs []string
 	Monitored   bool
 	PosterURL   string
+	// Description and Author are what a provider says of the series itself (a podcast show), empty when it says nothing.
+	Description, Author string
 	// FactsCheckedAt is when a provider was last asked for the picture and count, unix seconds, 0 never.
 	FactsCheckedAt int64
 	// Total is the works the provider says the franchise has, 0 when unknown.
@@ -243,6 +245,10 @@ func (f Franchises) Get(ctx context.Context, id int64) (FranchiseRow, error) {
 	row := FranchiseRow{ID: collection.ID, Name: collection.Name, Kind: collection.Kind, Monitored: collection.Monitored == 1, Total: collection.CompleteAt.Int64}
 	if external, err := queries.GetCollectionExternalIDOf(ctx, id); err == nil {
 		row.ExternalID = external.ExternalID
+	}
+	row.PosterURL = collection.PosterUrl
+	if detail, err := queries.GetCollectionDetail(ctx, id); err == nil {
+		row.Description, row.Author = detail.Description, detail.Author
 	}
 	if all, err := queries.ListExternalIDsOfCollection(ctx, id); err == nil {
 		for _, one := range all {

@@ -467,7 +467,7 @@ func (p *process) bookService(format book.Format) book.Service {
 		fantLab := fantlab.New(p.providerClient(providerFantLab, nil, httpx.ClientConfig{}))
 		bookBrainz := bookbrainz.New(p.providerClient(providerBookBrainz, nil, httpx.ClientConfig{}))
 		hardcoverClient := hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover))
-		shows := &book.ShowCache{Source: podcast.New(p.providerClient(providerITunes, nil, httpx.ClientConfig{}), p.providerClient(providerPodcastFeeds, nil, httpx.ClientConfig{}))}
+		shows := &book.ShowCache{Now: clock.NewSystem().Now, Source: podcast.New(p.providerClient(providerITunes, nil, httpx.ClientConfig{}), p.providerClient(providerPodcastFeeds, nil, httpx.ClientConfig{}))}
 		p.bookShared = map[string]book.Service{}
 		for _, each := range book.Formats {
 			p.bookShared[each.MediaType] = book.Service{

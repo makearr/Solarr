@@ -367,6 +367,18 @@ function CollectionDetail({
           </span>
         )}
       </div>
+      {(franchise.description || franchise.author) && (
+        <div className="flex gap-3 text-xs text-ink-muted">
+          {franchise.poster_url && <img src={remoteImage(franchise.poster_url, "small")} alt="" loading="lazy" className="size-16 shrink-0 rounded object-cover" />}
+          <div className="flex min-w-0 flex-col gap-1">
+            {franchise.author && <span className="font-medium text-ink">{franchise.author}</span>}
+            {franchise.description && <p className="line-clamp-4">{franchise.description}</p>}
+            {franchise.external_ids?.some((one) => one.startsWith("podcast:feed:")) && (
+              <span className="truncate font-mono">{franchise.external_ids.find((one) => one.startsWith("podcast:feed:"))?.slice("podcast:feed:".length)}</span>
+            )}
+          </div>
+        </div>
+      )}
       {monitor.isSuccess && monitor.variables?.id === franchise.id && !custom && (
         <p className="text-xs text-ink-muted">{monitor.data?.added ? t("franchise.added", { count: monitor.data.added }) : franchise.monitored ? "" : t("franchise.noKey")}</p>
       )}

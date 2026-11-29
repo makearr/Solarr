@@ -779,6 +779,9 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Book, e
 		hint.Author = facts.Author
 	}
 	stored := s.Format.idsOf(provider)
+	if stored.Podcast != "" {
+		return s.refreshEpisode(ctx, categoryID, workID, stored, now)
+	}
 	book, err := s.FetchFor(ctx, categoryID, stored, hint)
 	if err != nil {
 		return Book{}, err

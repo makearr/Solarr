@@ -407,6 +407,12 @@ func franchiseView(row library.FranchiseRow, missing []media.FranchiseMember, no
 	}
 	view := gen.Franchise{Id: row.ID, Name: row.Name, Kind: kind, Monitored: row.Monitored, Members: make([]gen.FranchiseMember, 0, len(row.Members)+len(missing))}
 	setString(&view.PosterUrl, row.PosterURL)
+	setString(&view.Description, row.Description)
+	setString(&view.Author, row.Author)
+	if len(row.ExternalIDs) > 0 {
+		ids := row.ExternalIDs
+		view.ExternalIds = &ids
+	}
 	if row.Total > 0 {
 		total := int(row.Total)
 		view.Total = &total

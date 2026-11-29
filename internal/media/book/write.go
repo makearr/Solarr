@@ -104,6 +104,15 @@ func ToWrite(format Format, book Book, now time.Time) library.SeriesWrite {
 	if book.Series != nil && book.Series.Name != "" {
 		// Keyed by name: Audible gives one series several ASINs, which made it several collections.
 		write.Franchise = &library.SeriesFranchiseWrite{Provider: ProviderSeries, ExternalID: PersonKey(book.Series.Name), Name: book.Series.Name}
+		if show := book.Show; show != nil {
+			write.Franchise.Description, write.Franchise.Author, write.Franchise.PosterURL = show.Description, show.Author, show.Cover
+			if show.DirectoryID != "" {
+				write.Franchise.ExtraIDs = append(write.Franchise.ExtraIDs, library.ExternalIDWrite{Provider: ProviderPodcastShow, ExternalID: show.DirectoryID})
+			}
+			if show.FeedURL != "" {
+				write.Franchise.ExtraIDs = append(write.Franchise.ExtraIDs, library.ExternalIDWrite{Provider: ProviderPodcastFeed, ExternalID: show.FeedURL})
+			}
+		}
 	}
 	return write
 }

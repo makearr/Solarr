@@ -235,3 +235,10 @@ CREATE TABLE media_object_interlace (
   size_bytes      INTEGER NOT NULL,
   interlaced      INTEGER NOT NULL CHECK (interlaced IN (0, 1))
 ) WITHOUT ROWID;
+
+-- What a provider says of a series beyond its name and cover: a podcast's description and author.
+CREATE TABLE collection_detail (
+  collection_id INTEGER NOT NULL PRIMARY KEY REFERENCES collection(id) ON DELETE CASCADE,
+  description   TEXT    NOT NULL DEFAULT '',
+  author        TEXT    NOT NULL DEFAULT ''
+) WITHOUT ROWID;

@@ -708,3 +708,10 @@ DELETE FROM work_classification WHERE work_id = sqlc.arg(work_id) AND kind = sql
 SELECT c.work_id, c.value FROM work_classification c JOIN work w ON w.id = c.work_id
 WHERE w.media_type = sqlc.arg(media_type) AND c.kind = sqlc.arg(kind)
 ORDER BY c.work_id, c.value;
+
+-- name: SetCollectionDetail :exec
+INSERT INTO collection_detail (collection_id, description, author) VALUES (?, ?, ?)
+ON CONFLICT (collection_id) DO UPDATE SET description = excluded.description, author = excluded.author;
+
+-- name: GetCollectionDetail :one
+SELECT collection_id, description, author FROM collection_detail WHERE collection_id = ?;

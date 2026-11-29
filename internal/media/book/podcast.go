@@ -2,10 +2,12 @@ package book
 
 import (
 	"context"
+	"errors"
 	"path"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
@@ -63,19 +65,50 @@ func dayOf(text string) string {
 
 // showKnowledge is what the directory and the feed said of one show, or that they said nothing.
 type showKnowledge struct {
+	// asked is when the directory was asked; a show it did not know is asked again after retryAfter.
+	asked    time.Time
 	show     *podcast.Show
 	feed     *podcast.Feed
 	episodes map[string]podcast.Episode
 }
 
-// maxKnownShows bounds what a long scan remembers of shows.
-const maxKnownShows = 500
+// facts are the show's own words: the feed's description, author and cover where it has them, else the directory's.
+func (k *showKnowledge) facts() *ShowFacts {
+	if k.show == nil && k.feed == nil {
+		return nil
+	}
+	facts := &ShowFacts{}
+	if k.show != nil {
+		facts.Author, facts.Cover, facts.FeedURL = k.show.Author, k.show.Artwork, k.show.FeedURL
+		if k.show.ID > 0 {
+			facts.DirectoryID = strconv.FormatInt(k.show.ID, 10)
+		}
+	}
+	if k.feed != nil {
+		facts.Description = k.feed.Description
+		if k.feed.Author != "" {
+			facts.Author = k.feed.Author
+		}
+		if k.feed.Image != "" {
+			facts.Cover = k.feed.Image
+		}
+	}
+	return facts
+}
+
+// maxKnownShows bounds what a long scan remembers of shows; a show the directory did not know is asked again after retryAfter.
+const (
+	maxKnownShows = 500
+	retryAfter    = 24 * time.Hour
+)
 
 // ShowCache remembers each show's lookup so that a show of thousands of episodes costs one search and one feed read.
 type ShowCache struct {
 	Source ShowSource
-	mu     sync.Mutex
-	known  map[string]*showKnowledge
+	// Now is the clock; nil never expires an answer.
+	Now   func() time.Time
+	mu    sync.Mutex
+	known map[string]*showKnowledge
 }
 
 // For answers what is known of a show, asking the directory and the feed once; nil for a cache without a source.
@@ -86,13 +119,17 @@ func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge {
 	key := PersonKey(title)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if known, found := c.known[key]; found {
+	now := time.Time{}
+	if c.Now != nil {
+		now = c.Now()
+	}
+	if known, found := c.known[key]; found && (known.show != nil || c.Now == nil || now.Sub(known.asked) < retryAfter) {
 		return known
 	}
 	if c.known == nil || len(c.known) >= maxKnownShows {
 		c.known = map[string]*showKnowledge{}
 	}
-	known := &showKnowledge{}
+	known := &showKnowledge{asked: now}
 	c.known[key] = known
 	shows, err := c.Source.Search(ctx, title, 5)
 	if err != nil {
@@ -159,6 +196,9 @@ func EpisodeBook(info EpisodeInfo, known *showKnowledge) Book {
 			}
 		}
 	}
+	if known != nil {
+		book.Show = known.facts()
+	}
 	if len(book.Published) >= 4 {
 		book.Year, _ = strconv.Atoi(book.Published[:4])
 	}
@@ -199,4 +239,37 @@ func isEpisodeLibrary(category settings.Category) bool {
 		}
 	}
 	return false
+}
+
+// refreshEpisode reads an episode the library holds again: its show is asked of the directory and the feed once (the
+// cache answers every other episode of it), and what the feed says is laid over what the tags gave. No provider is
+// asked about the episode itself.
+func (s Service) refreshEpisode(ctx context.Context, categoryID, workID int64, stored IDs, now time.Time) (Book, error) {
+	detail, err := s.Reader.GetOf(ctx, s.Format.MediaType, categoryID, workID, now)
+	if err != nil {
+		return Book{}, err
+	}
+	facts, err := NamingFacts(ctx, s.Reader, s.Format, categoryID, workID, now)
+	if err != nil {
+		return Book{}, err
+	}
+	info := EpisodeInfo{
+		Show: facts.Series, Title: facts.Title, Description: detail.Summary.Description, Date: detail.Summary.Fields[FieldPublished],
+	}
+	if facts.Author != unknownAuthor {
+		info.Author = facts.Author
+	}
+	if info.Show == "" {
+		return Book{}, errors.New("book: the episode names no show")
+	}
+	if number, err := strconv.Atoi(detail.Summary.Fields[FieldSeriesPosition]); err == nil {
+		info.Number = number
+	}
+	book := EpisodeBook(info, s.Shows.For(ctx, info.Show))
+	// The work keeps the id it was stored under, whatever the feed now calls the episode.
+	book.IDs.Podcast = stored.Podcast
+	if _, err := s.Series.Upsert(ctx, now, ToWrite(s.Format, book, now)); err != nil {
+		return Book{}, err
+	}
+	return book, nil
 }

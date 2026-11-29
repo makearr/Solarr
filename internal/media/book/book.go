@@ -18,6 +18,8 @@ const (
 	ProviderBookBrainz        = "bookbrainz"
 	ProviderWikidata          = "wikidata"
 	ProviderPodcast           = "podcast"
+	ProviderPodcastShow       = "podcast:show"
+	ProviderPodcastFeed       = "podcast:feed"
 	// ProviderSeries keeps a book series on its collection row, by Wikidata's item or the provider's own name for it.
 	ProviderSeries = "book:series"
 	// ProviderPerson names an author or narrator by their name, so one writer is one person in every book library.
@@ -86,6 +88,12 @@ type Rating struct {
 	Votes    int64
 }
 
+// ShowFacts is what the directory and the feed say of a show itself, kept on its series.
+type ShowFacts struct {
+	Description, Author, Cover string
+	DirectoryID, FeedURL       string
+}
+
 // Series is the series a book belongs to, with the book's place in it ("1", "2.5").
 type Series struct {
 	// Key is Wikidata's item when it names the series, else the provider's id or the name itself.
@@ -97,8 +105,10 @@ type Series struct {
 // Book is one book, merged from every source that knew it. Published is yyyy-MM-dd, yyyy-MM or yyyy, or empty.
 type Book struct {
 	// Failed lists the sources that were asked and answered an error, not "no such book".
-	Failed   []string
-	IDs      IDs
+	Failed []string
+	IDs    IDs
+	// Show is what is known of the podcast show the episode belongs to; nil for a book.
+	Show     *ShowFacts
 	Title    string
 	Subtitle string
 	Aliases  []string

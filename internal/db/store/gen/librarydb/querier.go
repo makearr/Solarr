@@ -509,6 +509,7 @@ type Querier interface {
 	GetCollection(ctx context.Context, id int64) (Collection, error)
 	// A collection a provider names, found by its id there: a movie's franchise.
 	GetCollectionByExternalID(ctx context.Context, arg GetCollectionByExternalIDParams) (Collection, error)
+	GetCollectionDetail(ctx context.Context, collectionID int64) (CollectionDetail, error)
 	GetCollectionExternalIDOf(ctx context.Context, collectionID int64) (GetCollectionExternalIDOfRow, error)
 	// A dashboard figure is one lookup regardless of library size (ADR-28).
 	GetCounter(ctx context.Context, arg GetCounterParams) (Counter, error)
@@ -1451,6 +1452,7 @@ type Querier interface {
 	// compare against.
 	SetClaimedAttributes(ctx context.Context, arg SetClaimedAttributesParams) error
 	SetCollectionComplete(ctx context.Context, arg SetCollectionCompleteParams) error
+	SetCollectionDetail(ctx context.Context, arg SetCollectionDetailParams) error
 	SetCollectionFactsChecked(ctx context.Context, arg SetCollectionFactsCheckedParams) error
 	SetCollectionMonitored(ctx context.Context, arg SetCollectionMonitoredParams) error
 	SetCollectionName(ctx context.Context, arg SetCollectionNameParams) error

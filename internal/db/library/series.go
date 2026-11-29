@@ -179,7 +179,13 @@ func (w SeriesWrite) digest() ([]byte, error) {
 }
 
 // SeriesFranchiseWrite names a franchise by the provider's id for it.
-type SeriesFranchiseWrite struct{ Provider, ExternalID, Name, PosterURL string }
+type SeriesFranchiseWrite struct {
+	Provider, ExternalID, Name, PosterURL string
+	// Description and Author are what a provider says of the series itself; empty leaves what is stored.
+	Description, Author string
+	// ExtraIDs are further ids the series is known by (a podcast's directory id and feed address).
+	ExtraIDs []ExternalIDWrite
+}
 
 func (w SeriesWrite) organisationKind() string { return orDefault(w.OrganisationKind, "network") }
 
@@ -471,6 +477,14 @@ func writeSeriesMetadata(ctx context.Context, queries *librarydb.Queries, at tim
 		err := joinFranchiseTx(ctx, queries, &collectionID, at.Unix(), write.Work.MediaType, write.Franchise.Provider, write.Franchise.ExternalID, write.Franchise.Name, workID)
 		if err == nil && write.Franchise.PosterURL != "" {
 			err = queries.SetCollectionPoster(ctx, librarydb.SetCollectionPosterParams{PosterUrl: write.Franchise.PosterURL, ID: collectionID})
+		}
+		if err == nil && (write.Franchise.Description != "" || write.Franchise.Author != "") {
+			err = queries.SetCollectionDetail(ctx, librarydb.SetCollectionDetailParams{CollectionID: collectionID, Description: write.Franchise.Description, Author: write.Franchise.Author})
+		}
+		for _, extra := range write.Franchise.ExtraIDs {
+			if err == nil {
+				err = queries.LinkCollectionExternalID(ctx, librarydb.LinkCollectionExternalIDParams{Provider: extra.Provider, ExternalID: extra.ExternalID, CollectionID: collectionID})
+			}
 		}
 		if err != nil {
 			return fmt.Errorf("library: franchise: %w", err)

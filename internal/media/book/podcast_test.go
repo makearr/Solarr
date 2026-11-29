@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media/book"
 	"github.com/makearr/Solarr/internal/metadata/podcast"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -80,4 +81,52 @@ func TestEpisodeBook_TheFeedFillsWhatTheTagsLackAndTheShowIsTheSeries(t *testing
 	if len(write.IDs) != 1 || write.IDs[0].Provider != "podcast:audiobook" || write.Franchise == nil || write.Franchise.Name != "Odd Show" {
 		t.Errorf("stored as ids %+v franchise %+v, want the podcast id and the show as the series", write.IDs, write.Franchise)
 	}
+}
+
+// A show the directory did not know is asked again after a day, so a feed found later reaches the episodes already scanned.
+func TestShowCache_AShowTheDirectoryDidNotKnowIsAskedAgainAfterADay(t *testing.T) {
+	source := &lateShow{}
+	now := time.Unix(1_700_000_000, 0)
+	cache := &book.ShowCache{Source: source, Now: func() time.Time { return now }}
+	if cache.For(t.Context(), "The Lantern Hour") == nil || source.searches != 1 {
+		t.Fatalf("first ask: %d searches", source.searches)
+	}
+	cache.For(t.Context(), "The Lantern Hour")
+	if source.searches != 1 {
+		t.Errorf("asked again at once: %d searches", source.searches)
+	}
+	now = now.Add(25 * time.Hour)
+	source.known = true
+	known := cache.For(t.Context(), "The Lantern Hour")
+	episode := book.EpisodeBook(book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick"}, known)
+	if source.searches != 2 || episode.Show == nil || episode.Show.Description != "Stories told by lamplight." || episode.Show.DirectoryID != "42" ||
+		episode.Show.FeedURL != "https://feeds.example/lantern" || episode.Show.Cover != "https://img.example/lantern.jpg" || episode.Show.Author != "Mara Quell" {
+		t.Errorf("after a day: %d searches, show %+v; want the show found with its description, ids, cover and author", source.searches, episode.Show)
+	}
+	again := cache.For(t.Context(), "The Lantern Hour")
+	if again != known || source.searches != 2 {
+		t.Errorf("a found show was asked again: %d searches", source.searches)
+	}
+	write := book.ToWrite(book.Audiobook, episode, now)
+	if write.Franchise == nil || write.Franchise.Description != "Stories told by lamplight." || write.Franchise.PosterURL != "https://img.example/lantern.jpg" ||
+		!reflect.DeepEqual(write.Franchise.ExtraIDs, []library.ExternalIDWrite{{Provider: "podcast:show", ExternalID: "42"}, {Provider: "podcast:feed", ExternalID: "https://feeds.example/lantern"}}) {
+		t.Errorf("series write = %+v, want the show's facts and both ids", write.Franchise)
+	}
+}
+
+type lateShow struct {
+	known    bool
+	searches int
+}
+
+func (l *lateShow) Search(_ context.Context, title string, _ int) ([]podcast.Show, error) {
+	l.searches++
+	if !l.known {
+		return nil, nil
+	}
+	return []podcast.Show{{ID: 42, Title: title, Author: "A. Host", FeedURL: "https://feeds.example/lantern", Artwork: "https://img.example/a.jpg"}}, nil
+}
+
+func (l *lateShow) ReadFeed(context.Context, string) (podcast.Feed, error) {
+	return podcast.Feed{Title: "The Lantern Hour", Description: "Stories told by lamplight.", Author: "Mara Quell", Image: "https://img.example/lantern.jpg"}, nil
 }

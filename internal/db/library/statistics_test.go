@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // statFigure is one measured figure as one library sees it.
@@ -231,5 +233,43 @@ func TestFileRates_CoverAudioFilesToo(t *testing.T) {
 	want := []library.FileRate{{MediaObjectID: object.ID, WorkID: work.ID, Title: "Album", SizeBytes: 4_000_000, DurationMs: 240_000, OverallBitrate: 256_000}}
 	if !reflect.DeepEqual(rates, want) {
 		t.Errorf("rates = %+v, want %+v", rates, want)
+	}
+}
+
+// A series written with a description, an author and further ids keeps them, and a later write with the show's feed found fills them in.
+func TestSeriesFranchise_KeepsTheShowsDescriptionAuthorAndIDs(t *testing.T) {
+	opened, _ := newLibrary(t)
+	write := func(franchise library.SeriesFranchiseWrite) library.SeriesResult {
+		result, err := library.NewSeries(opened).Upsert(t.Context(), clock.NewFakeAtEpoch().Now(), library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: "audiobook", CanonicalTitle: "The First Wick", SortTitle: "first wick"},
+			IDs:  []library.ExternalIDWrite{{Provider: "podcast:audiobook", ExternalID: "the lantern hour|the first wick|2023-02-28"}}, Franchise: &franchise, Force: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	write(library.SeriesFranchiseWrite{Provider: "book:series", ExternalID: "the lantern hour", Name: "The Lantern Hour"})
+	var collection int64
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT id FROM collection WHERE name = 'The Lantern Hour'`).Scan(&collection); err != nil {
+		t.Fatal(err)
+	}
+	before, err := library.NewFranchises(opened).Get(t.Context(), collection)
+	if err != nil || before.Description != "" || before.Author != "" {
+		t.Fatalf("before the feed: %+v (%v), want no description", before, err)
+	}
+	write(library.SeriesFranchiseWrite{
+		Provider: "book:series", ExternalID: "the lantern hour", Name: "The Lantern Hour", PosterURL: "https://img.example/a.jpg",
+		Description: "Stories told by lamplight.", Author: "Mara Quell",
+		ExtraIDs: []library.ExternalIDWrite{{Provider: "podcast:show", ExternalID: "42"}, {Provider: "podcast:feed", ExternalID: "https://feeds.example/lantern"}},
+	})
+	after, err := library.NewFranchises(opened).Get(t.Context(), collection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIDs := []string{"book:series:the lantern hour", "podcast:feed:https://feeds.example/lantern", "podcast:show:42"}
+	slices.Sort(after.ExternalIDs)
+	if after.Description != "Stories told by lamplight." || after.Author != "Mara Quell" || after.PosterURL != "https://img.example/a.jpg" || !slices.Equal(after.ExternalIDs, wantIDs) {
+		t.Errorf("series = description %q author %q poster %q ids %v, want the show's facts and ids %v", after.Description, after.Author, after.PosterURL, after.ExternalIDs, wantIDs)
 	}
 }

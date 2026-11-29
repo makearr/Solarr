@@ -685,6 +685,17 @@ func (q *Queries) GetCollectionByExternalID(ctx context.Context, arg GetCollecti
 	return i, err
 }
 
+const getCollectionDetail = `-- name: GetCollectionDetail :one
+SELECT collection_id, description, author FROM collection_detail WHERE collection_id = ?
+`
+
+func (q *Queries) GetCollectionDetail(ctx context.Context, collectionID int64) (CollectionDetail, error) {
+	row := q.db.QueryRowContext(ctx, getCollectionDetail, collectionID)
+	var i CollectionDetail
+	err := row.Scan(&i.CollectionID, &i.Description, &i.Author)
+	return i, err
+}
+
 const getCollectionExternalIDOf = `-- name: GetCollectionExternalIDOf :one
 SELECT provider, external_id FROM collection_external_id WHERE collection_id = ? ORDER BY provider LIMIT 1
 `
@@ -3127,6 +3138,22 @@ type SetCollectionCompleteParams struct {
 
 func (q *Queries) SetCollectionComplete(ctx context.Context, arg SetCollectionCompleteParams) error {
 	_, err := q.db.ExecContext(ctx, setCollectionComplete, arg.CompleteAt, arg.ID)
+	return err
+}
+
+const setCollectionDetail = `-- name: SetCollectionDetail :exec
+INSERT INTO collection_detail (collection_id, description, author) VALUES (?, ?, ?)
+ON CONFLICT (collection_id) DO UPDATE SET description = excluded.description, author = excluded.author
+`
+
+type SetCollectionDetailParams struct {
+	CollectionID int64
+	Description  string
+	Author       string
+}
+
+func (q *Queries) SetCollectionDetail(ctx context.Context, arg SetCollectionDetailParams) error {
+	_, err := q.db.ExecContext(ctx, setCollectionDetail, arg.CollectionID, arg.Description, arg.Author)
 	return err
 }
 

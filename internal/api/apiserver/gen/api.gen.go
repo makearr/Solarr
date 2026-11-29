@@ -3780,7 +3780,15 @@ type FollowRequest struct {
 
 // Franchise defines model for Franchise.
 type Franchise struct {
-	Id int64 `json:"id"`
+	// Author The series' author or host as a provider names them.
+	Author *string `json:"author,omitempty"`
+
+	// Description What a provider says of the series itself, such as a podcast show's description.
+	Description *string `json:"description,omitempty"`
+
+	// ExternalIds Every id the series is known by, as "provider:id" (a podcast show has its directory id and feed address).
+	ExternalIds *[]string `json:"external_ids,omitempty"`
+	Id          int64     `json:"id"`
 
 	// Kind franchise is a provider's, custom was made by hand.
 	Kind FranchiseKind `json:"kind"`
