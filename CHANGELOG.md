@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Recognition: a file name written with a long dash or a curly apostrophe now matches an adult scene listed with the plain ones.
 - Recognition: an adult scene a file calls "Scene 1" now matches a listing that writes "Scene #01", which were left in Unidentified with the right scene among the suggestions; "Scene 1" is no longer taken for "Scene 10", and a behind-the-scenes extra is no longer picked over the scene itself.
 - Scanning several libraries on one slow disk or network share is faster: one waiting background task no longer stops the scans reading beside each other the moment it asks; it waits up to 30 seconds for its turn. Imports and other urgent work still go first at once.
 - A first scan of an adult library is faster: a scene that the already fetched list of its release day names exactly is added at once, without first waiting for a search at Whisparr's metadata server.

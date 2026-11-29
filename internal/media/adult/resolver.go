@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -372,12 +373,18 @@ func titleMatches(found, wanted string, sameDay bool) bool {
 	if sameDay && cutShort(wanted) && len(wantedKey) >= minCutTitleKey && strings.HasPrefix(foundKey, wantedKey) {
 		return true
 	}
-	return foundKey == wantedKey || (sameDay && (holdsWords(foundKey, wantedKey) || holdsWords(wantedKey, foundKey)))
+	return foundKey == wantedKey || (sameDay && (holdsTitle(foundKey, wantedKey) || holdsTitle(wantedKey, foundKey)))
 }
 
 // numberedKey is NameKey with numbers unpadded: one source writes "Scene #01" where a file says "Scene 1".
 func numberedKey(title string) string {
-	words := strings.Fields(NameKey(title))
+	// NameKey keeps every rune beyond ASCII, so a long dash or a curly apostrophe would stand as a letter.
+	words := strings.Fields(NameKey(strings.Map(func(r rune) rune {
+		if r > unicode.MaxASCII && (unicode.IsPunct(r) || unicode.IsSymbol(r)) {
+			return ' '
+		}
+		return r
+	}, title)))
 	for i, word := range words {
 		if trimmed := strings.TrimLeft(word, "0"); trimmed != word && trimmed != "" && trimmed[0] >= '1' && trimmed[0] <= '9' {
 			words[i] = trimmed
@@ -386,9 +393,22 @@ func numberedKey(title string) string {
 	return strings.Join(words, " ")
 }
 
-// holdsWords says long holds short as whole words, so "scene 1" is not found in "scene 10".
-func holdsWords(long, short string) bool {
-	return strings.Contains(" "+long+" ", " "+short+" ")
+// holdsTitle says long holds short without cutting a number in two: "scene 1" is not in "scene 10", while a name a
+// file system cut mid-word ("... can us") still is in its full title.
+func holdsTitle(long, short string) bool {
+	digit := func(at int) bool { return at >= 0 && at < len(long) && long[at] >= '0' && long[at] <= '9' }
+	for from := 0; ; {
+		at := strings.Index(long[from:], short)
+		if at < 0 {
+			return false
+		}
+		start, end := from+at, from+at+len(short)
+		splitsNumber := digit(start-1) && digit(start) || digit(end-1) && digit(end)
+		if !splitsNumber {
+			return true
+		}
+		from = start + 1
+	}
 }
 
 // minCutTitleKey is how much of a cut-short title must be left to name a scene.

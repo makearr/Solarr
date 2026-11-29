@@ -100,3 +100,23 @@ func TestPickCandidate_AnExtraIsNotTheSceneBesideIt(t *testing.T) {
 		}
 	}
 }
+
+// The parser drops the ellipsis of a name cut mid-word, and a file's long dash is the listing's hyphen.
+func TestPickCandidate_ACutNameAndALongDashStillNameTheScene(t *testing.T) {
+	for file, listed := range map[string]string{
+		"Night Rules The Guests Can Us":  "Night Rules: The Guests Can Use Me Too",
+		"A Day With Mara \u2013 Scene 3": "A Day With: Mara - Scene 3",
+		"Mara\u2019s Sweet Night":        "Mara's Sweet Night",
+		"Part 1 of the 2010 Night Shift": "Extras: Part 1 of the 2010 Night Shift",
+	} {
+		pick, _, picked := pickCandidate([]Candidate{{Title: listed, Date: "2020-05-14"}}, parseadult.Info{Title: file, Date: "2020-05-14"})
+		if !picked {
+			t.Errorf("%q did not take %q (%q)", file, listed, pick.Title)
+		}
+	}
+	for file, listed := range map[string]string{"Night Shift 1": "Night Shift 12", "2 Night Shifts": "12 Night Shifts"} {
+		if pick, _, picked := pickCandidate([]Candidate{{Title: listed, Date: "2020-05-14"}}, parseadult.Info{Title: file, Date: "2020-05-14"}); picked {
+			t.Errorf("%q was taken for %q", file, pick.Title)
+		}
+	}
+}
