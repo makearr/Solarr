@@ -15,7 +15,7 @@ func TestALibraryStartsWithTheProvidersOfItsTypeAndMayReorderThem(t *testing.T) 
 	}
 	snapshot := cache.Snapshot()
 	created, _ := snapshot.Category(movies.ID)
-	if !slices.Equal(snapshot.MetadataSourcesFor(created), []string{"wikidata", "tmdb", "radarr", "mdblist", "omdb", "tvdb", "fanart"}) {
+	if !slices.Equal(snapshot.MetadataSourcesFor(created), []string{"wikidata", "radarr", "tvdb"}) {
 		t.Fatalf("a new movie library starts with %v", snapshot.MetadataSourcesFor(created))
 	}
 	if err := cache.SetCategoryMetadataSources(t.Context(), movies.ID, []string{"radarr", "tmdb"}); err != nil {
@@ -54,7 +54,7 @@ func TestAProviderSwitchedOffIsAskedByNoLibrary(t *testing.T) {
 	}
 	snapshot := cache.Snapshot()
 	category, _ := snapshot.Category(movies.ID)
-	if got := snapshot.MetadataSourcesFor(category); !slices.Equal(got, []string{"tmdb", "mdblist", "omdb", "tvdb", "fanart"}) {
+	if got := snapshot.MetadataSourcesFor(category); !slices.Equal(got, []string{"tvdb"}) {
 		t.Errorf("sources = %v; want what is still switched on", got)
 	}
 	if *snapshot.MetadataSettings().Wikidata {
@@ -171,7 +171,7 @@ func TestAnAdultLibraryAsksWikidataWhisparrAndTheStashBoxServersInThatOrder(t *t
 	}
 	snapshot := cache.Snapshot()
 	created, _ := snapshot.Category(adult.ID)
-	if want := []string{"wikidata", "whisparr", "stashdb", "theporndb", "fansdb"}; !slices.Equal(snapshot.MetadataSourcesFor(created), want) {
+	if want := []string{"wikidata", "whisparr"}; !slices.Equal(snapshot.MetadataSourcesFor(created), want) {
 		t.Errorf("a new adult library starts with %v, want %v", snapshot.MetadataSourcesFor(created), want)
 	}
 	if err := cache.SetCategoryMetadataSources(t.Context(), adult.ID, []string{"fansdb", "stashdb"}); err != nil {
@@ -306,5 +306,5 @@ func TestMusicVideosAreOffUntilTheLibraryOrItsKindSaysOtherwise(t *testing.T) {
 
 // shippedOn is an order as a library asks it with the providers that ship switched off left out.
 func shippedOn(order []string) []string {
-	return slices.DeleteFunc(slices.Clone(order), func(key string) bool { return slices.Contains(settings.DefaultDisabledProviders, key) })
+	return slices.DeleteFunc(slices.Clone(order), func(key string) bool { return !settings.ProviderShipsOn(key) })
 }

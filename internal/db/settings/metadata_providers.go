@@ -362,12 +362,41 @@ func MetadataProviderByKey(key string) (MetadataProvider, bool) {
 // switchedBy are the providers whose on and off is their own older setting, which their other uses read too.
 var switchedBy = map[string]string{SourceWikidata: KeyMetadataWikidata, SourceTheAudioDB: KeyMetadataTheAudioDB, SourceAcoustID: KeyMetadataAcoustID}
 
+// ProviderShipsOn says a provider is on in a fresh install: not on the shipped off list and wanting no key. A keyed provider
+// comes on when its key is stored, or when a person switches it on.
+func ProviderShipsOn(key string) bool {
+	if slices.Contains(DefaultDisabledProviders, key) {
+		return false
+	}
+	index := slices.IndexFunc(MetadataProviders, func(provider MetadataProvider) bool { return provider.Key == key })
+	return index < 0 || !MetadataProviders[index].NeedsKey
+}
+
+// providerOnUntilTold is a provider's state while nobody has set it: shipped on, or its key is stored.
+func (s *Snapshot) providerOnUntilTold(key string) bool {
+	return ProviderShipsOn(key) || s.ProviderKeyStored(key) && !slices.Contains(DefaultDisabledProviders, key)
+}
+
+// disabledProviders is the list of providers off for every library: the stored one, else every provider not on until told.
+func (s *Snapshot) disabledProviders() []string {
+	if raw, found := s.policy[KeyMetadataDisabledProviders]; found && raw != "" {
+		return s.policyStringList(KeyMetadataDisabledProviders)
+	}
+	var off []string
+	for _, provider := range MetadataProviders {
+		if _, own := switchedBy[provider.Key]; !own && !s.providerOnUntilTold(provider.Key) {
+			off = append(off, provider.Key)
+		}
+	}
+	return off
+}
+
 // ProviderEnabled says a provider is switched on for every library.
 func (s *Snapshot) ProviderEnabled(key string) bool {
 	if setting, own := switchedBy[key]; own {
-		return s.policyBool(setting, true)
+		return s.policyBool(setting, s.providerOnUntilTold(key))
 	}
-	return !slices.Contains(s.policyStringListOr(KeyMetadataDisabledProviders, DefaultDisabledProviders), key)
+	return !slices.Contains(s.disabledProviders(), key)
 }
 
 // SetProviderEnabled switches a provider on or off for every library; the last music source on stays on, since every music
@@ -383,7 +412,7 @@ func (c *Cache) SetProviderEnabled(ctx context.Context, cl clock.Clock, key stri
 	if setting, own := switchedBy[key]; own {
 		return c.setPolicy(ctx, cl, setting, strconv.FormatBool(enabled))
 	}
-	disabled := slices.DeleteFunc(slices.Clone(c.Snapshot().policyStringListOr(KeyMetadataDisabledProviders, DefaultDisabledProviders)), func(one string) bool { return one == key })
+	disabled := slices.DeleteFunc(slices.Clone(c.Snapshot().disabledProviders()), func(one string) bool { return one == key })
 	if !enabled {
 		disabled = append(disabled, key)
 	}

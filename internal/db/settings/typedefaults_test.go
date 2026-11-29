@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
 func TestAMetadataOrderIsTheLibrarysOwnElseTheTypesElseTheShippedOne(t *testing.T) {
@@ -18,20 +19,20 @@ func TestAMetadataOrderIsTheLibrarysOwnElseTheTypesElseTheShippedOne(t *testing.
 		category, _ := snapshot.Category(movies.ID)
 		return snapshot.MetadataSourcesFor(category)
 	}
-	if got := order(); !slices.Equal(got, []string{"wikidata", "tmdb", "radarr", "mdblist", "omdb", "tvdb", "fanart"}) {
+	if got := order(); !slices.Equal(got, []string{"wikidata", "radarr", "tvdb"}) {
 		t.Fatalf("shipped order = %v", got)
 	}
-	if err := cache.SetTypeDefaults(t.Context(), fake, "movie", settings.TypeDefaults{MetadataSources: []string{"radarr", "tmdb"}}); err != nil {
+	if err := cache.SetTypeDefaults(t.Context(), fake, "movie", settings.TypeDefaults{MetadataSources: []string{"radarr", "tvdb"}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := order(); !slices.Equal(got, []string{"radarr", "tmdb"}) {
-		t.Errorf("the type's default = %v, want [radarr tmdb]", got)
+	if got := order(); !slices.Equal(got, []string{"radarr", "tvdb"}) {
+		t.Errorf("the type's default = %v, want [radarr tvdb]", got)
 	}
-	if err := cache.SetCategoryMetadataSources(t.Context(), movies.ID, []string{"fanart", "tmdb"}); err != nil {
+	if err := cache.SetCategoryMetadataSources(t.Context(), movies.ID, []string{"tvdb", "radarr"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := order(); !slices.Equal(got, []string{"fanart", "tmdb"}) {
-		t.Errorf("the library's own = %v, want [fanart tmdb]", got)
+	if got := order(); !slices.Equal(got, []string{"tvdb", "radarr"}) {
+		t.Errorf("the library's own = %v, want [tvdb radarr]", got)
 	}
 	if err := cache.SetCategoryMetadataSources(t.Context(), movies.ID, nil); err != nil {
 		t.Fatal(err)
@@ -125,5 +126,38 @@ func TestQualityIsTheLibrarysOwnElseTheTypesAndAnOwnChoiceKeepsStanding(t *testi
 	}
 	if got = current(); got.QualityTarget != nil || got.LanguageProfileID != nil || len(got.QualityProfileIDs) != 0 {
 		t.Errorf("with the type's defaults gone the library has none: %+v", got)
+	}
+}
+
+// A fresh install runs no provider that wants a key; storing a key switches that provider on, and one switched off by a
+// person stays off.
+func TestAProviderThatWantsAKeyIsOnlyOnceItHasOne(t *testing.T) {
+	cache, fake := newCache(t)
+	cipher, err := secrets.New(testCipherKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache.EnableSecrets(cipher)
+	if cache.Snapshot().ProviderEnabled(settings.TVSourceTMDB) || !cache.Snapshot().ProviderEnabled(settings.MovieSourceRadarr) {
+		t.Fatalf("fresh: tmdb on = %v, radarr on = %v; want a keyed provider off and a keyless one on",
+			cache.Snapshot().ProviderEnabled(settings.TVSourceTMDB), cache.Snapshot().ProviderEnabled(settings.MovieSourceRadarr))
+	}
+	if err := cache.SetProviderKey(t.Context(), fake, settings.TVSourceTMDB, "k"); err != nil {
+		t.Fatal(err)
+	}
+	if !cache.Snapshot().ProviderEnabled(settings.TVSourceTMDB) || !cache.Snapshot().ProviderEnabled(settings.MovieSourceRadarr) {
+		t.Error("a stored key must switch its provider on and leave the keyless ones on")
+	}
+	if cache.Snapshot().ProviderEnabled(settings.MovieSourceOMDb) {
+		t.Error("another keyed provider came on without a key")
+	}
+	if err := cache.SetProviderEnabled(t.Context(), fake, settings.TVSourceTMDB, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SetProviderKey(t.Context(), fake, settings.TVSourceTMDB, "k2"); err != nil {
+		t.Fatal(err)
+	}
+	if cache.Snapshot().ProviderEnabled(settings.TVSourceTMDB) {
+		t.Error("replacing a key switched a provider the person had turned off back on")
 	}
 }

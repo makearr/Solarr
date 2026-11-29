@@ -1,7 +1,6 @@
 package app
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
@@ -17,7 +16,7 @@ func descriptorKey(providerKey string) string { return strings.ReplaceAll(provid
 func compiledDescriptors() map[providerdef.Kind][]providerdef.File {
 	var metadata []providerdef.File
 	for _, provider := range settings.MetadataProviders {
-		enabled := !slices.Contains(settings.DefaultDisabledProviders, provider.Key)
+		enabled := settings.ProviderShipsOn(provider.Key)
 		maxPace := provider.MaxPerMinute
 		if maxPace == 0 {
 			maxPace = settings.MaxProviderPerMinute
