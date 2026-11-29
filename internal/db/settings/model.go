@@ -391,6 +391,8 @@ type APIKey struct {
 	Name       string
 	CreatedAt  time.Time
 	LastUsedAt time.Time
+	// ExpiresAt is when the key stops working; zero is never.
+	ExpiresAt time.Time
 	// Revealable is true when a sealed copy is kept, so the key can be shown again.
 	Revealable bool
 }

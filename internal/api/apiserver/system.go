@@ -204,7 +204,18 @@ func (s *Server) ListMyAPIKeys(w http.ResponseWriter, r *http.Request) {
 		writeError(w, s.logger, err)
 		return
 	}
-	keys, err := s.auth.Settings.ListAPIKeys(r.Context(), access.UserID())
+	s.listAPIKeys(w, r, access.UserID())
+}
+
+// ListUserAPIKeys lists one account's keys. Administrator only.
+func (s *Server) ListUserAPIKeys(w http.ResponseWriter, r *http.Request, id int64) {
+	if s.requireAdministrator(w, r) {
+		s.listAPIKeys(w, r, id)
+	}
+}
+
+func (s *Server) listAPIKeys(w http.ResponseWriter, r *http.Request, userID int64) {
+	keys, err := s.auth.Settings.ListAPIKeys(r.Context(), userID)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -219,9 +230,20 @@ func (s *Server) CreateMyAPIKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, s.logger, err)
 		return
 	}
+	s.createAPIKey(w, r, access.UserID())
+}
 
+// CreateUserAPIKey mints a key for one account and returns its plaintext. Administrator only.
+func (s *Server) CreateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
+	if s.requireAdministrator(w, r) {
+		s.createAPIKey(w, r, id)
+	}
+}
+
+func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request, userID int64) {
 	var body struct {
-		Name string `json:"name"`
+		Name      string     `json:"name"`
+		ExpiresAt *time.Time `json:"expires_at"`
 	}
 	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with name") {
 		return
@@ -231,13 +253,21 @@ func (s *Server) CreateMyAPIKey(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a name is required")
 		return
 	}
+	var expires time.Time
+	if body.ExpiresAt != nil {
+		expires = *body.ExpiresAt
+		if !expires.After(s.wall.Now()) {
+			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "expires_at must be in the future; leave it out for a key that never expires")
+			return
+		}
+	}
 
 	plaintext, hash, err := auth.GenerateAPIKey()
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
-	created, err := s.auth.Settings.CreateAPIKey(r.Context(), s.wall, access.UserID(), name, hash, plaintext)
+	created, err := s.auth.Settings.CreateAPIKey(r.Context(), s.wall, userID, name, hash, plaintext, expires)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -245,8 +275,8 @@ func (s *Server) CreateMyAPIKey(w http.ResponseWriter, r *http.Request) {
 
 	view := buildAPIKeyView(created)
 	writeJSON(w, s.logger, http.StatusCreated, gen.CreatedAPIKey{
-		Id: view.Id, Name: view.Name, CreatedAt: view.CreatedAt, LastUsedAt: view.LastUsedAt, Revealable: view.Revealable,
-		Key: string(plaintext),
+		Id: view.Id, Name: view.Name, CreatedAt: view.CreatedAt, LastUsedAt: view.LastUsedAt, ExpiresAt: view.ExpiresAt,
+		Revealable: view.Revealable, Key: string(plaintext),
 	})
 }
 
@@ -260,6 +290,18 @@ func (s *Server) DeleteMyAPIKey(w http.ResponseWriter, r *http.Request, id int64
 		return
 	}
 	if err := s.auth.Settings.DeleteAPIKey(r.Context(), access.UserID(), id); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// DeleteUserAPIKey revokes one key of one account. Administrator only; a key of another account is 404.
+func (s *Server) DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, id, keyID int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if err := s.auth.Settings.DeleteAPIKey(r.Context(), id, keyID); err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
@@ -294,6 +336,10 @@ func buildAPIKeyView(key settings.APIKey) gen.APIKey {
 	if !key.LastUsedAt.IsZero() {
 		lastUsed := key.LastUsedAt
 		view.LastUsedAt = &lastUsed
+	}
+	if !key.ExpiresAt.IsZero() {
+		expires := key.ExpiresAt
+		view.ExpiresAt = &expires
 	}
 	return view
 }

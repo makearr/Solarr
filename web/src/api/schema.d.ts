@@ -482,6 +482,46 @@ export interface paths {
         patch: operations["updateUser"];
         trace?: never;
     };
+    "/users/{id}/apikeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** One account's API keys, never the keys themselves. Administrator only. */
+        get: operations["listUserAPIKeys"];
+        put?: never;
+        /** Mint a key for one account. Administrator only. */
+        post: operations["createUserAPIKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/apikeys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke one key of one account. Administrator only. */
+        delete: operations["deleteUserAPIKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{id}/access": {
         parameters: {
             query?: never;
@@ -8616,6 +8656,11 @@ export interface components {
              * @description Null until the key is presented for the first time.
              */
             last_used_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When the key stops working; null is never. An expired key is refused like an unknown one.
+             */
+            expires_at?: string | null;
         };
         /** @description Answered by POST /me/apikeys -- `key` is the plaintext. */
         CreatedAPIKey: components["schemas"]["APIKey"] & {
@@ -14661,6 +14706,90 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    listUserAPIKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account's keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"][];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createUserAPIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example Prowlarr */
+                    name: string;
+                    /**
+                     * Format: date-time
+                     * @description When the key stops working; absent or null is never. Must be in the future.
+                     */
+                    expires_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Created, with the key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAPIKey"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteUserAPIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     setUserAccess: {
         parameters: {
             query?: never;
@@ -17180,6 +17309,11 @@ export interface operations {
                 "application/json": {
                     /** @example Prowlarr */
                     name: string;
+                    /**
+                     * Format: date-time
+                     * @description When the key stops working; absent or null is never. Must be in the future.
+                     */
+                    expires_at?: string | null;
                 };
             };
         };

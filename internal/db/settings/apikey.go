@@ -20,9 +20,11 @@ type Authenticated struct {
 	APIKeyID int64
 }
 
-// UserByAPIKeyHash resolves an API key to its owner.
-func (c *Cache) UserByAPIKeyHash(ctx context.Context, keyHash string) (Authenticated, error) {
-	row, err := c.queries.GetUserByAPIKeyHash(ctx, keyHash)
+// UserByAPIKeyHash resolves an API key to its owner; an expired key is not found.
+func (c *Cache) UserByAPIKeyHash(ctx context.Context, cl clock.Clock, keyHash string) (Authenticated, error) {
+	row, err := c.queries.GetUserByAPIKeyHash(ctx, settingsdb.GetUserByAPIKeyHashParams{
+		KeyHash: keyHash, Now: sql.NullInt64{Int64: cl.Now().Unix(), Valid: true},
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Authenticated{}, fmt.Errorf("%w: no such api key", ErrNotFound)
 	}
@@ -38,9 +40,9 @@ func (c *Cache) UserByAPIKeyHash(ctx context.Context, keyHash string) (Authentic
 }
 
 // CreateAPIKey stores a key's hash against a user, and the key itself sealed so it can be
-// shown again; a zero key, or no cipher, stores the hash alone.
+// shown again; a zero key, or no cipher, stores the hash alone. A zero expires is a key that never ends.
 func (c *Cache) CreateAPIKey(ctx context.Context, cl clock.Clock, userID int64,
-	name, keyHash string, key secrets.Secret) (APIKey, error) {
+	name, keyHash string, key secrets.Secret, expires time.Time) (APIKey, error) {
 	if _, found := c.Snapshot().User(userID); !found {
 		return APIKey{}, fmt.Errorf("%w: user %d", ErrNotFound, userID)
 	}
@@ -56,6 +58,7 @@ func (c *Cache) CreateAPIKey(ctx context.Context, cl clock.Clock, userID int64,
 	err := c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
 		row, err := c.queries.WithTx(tx).CreateAPIKey(ctx, settingsdb.CreateAPIKeyParams{
 			UserID: userID, Name: name, KeyHash: keyHash, CreatedAt: cl.Now().Unix(), KeySealed: sealed,
+			ExpiresAt: unixOrNull(expires),
 		})
 		created = row
 		return err
@@ -66,6 +69,7 @@ func (c *Cache) CreateAPIKey(ctx context.Context, cl clock.Clock, userID int64,
 	return APIKey{
 		ID: created.ID, UserID: created.UserID, Name: created.Name,
 		CreatedAt: time.Unix(created.CreatedAt, 0).UTC(), Revealable: len(created.KeySealed) > 0,
+		ExpiresAt: unixOrZero(created.ExpiresAt),
 	}, nil
 }
 
@@ -119,6 +123,7 @@ func (c *Cache) ListAPIKeys(ctx context.Context, userID int64) ([]APIKey, error)
 			ID: row.ID, UserID: row.UserID, Name: row.Name,
 			CreatedAt:  time.Unix(row.CreatedAt, 0).UTC(),
 			LastUsedAt: unixOrZero(row.LastUsedAt),
+			ExpiresAt:  unixOrZero(row.ExpiresAt),
 			Revealable: len(row.KeySealed) > 0,
 		})
 	}
@@ -182,4 +187,11 @@ func unixOrZero(value sql.NullInt64) time.Time {
 		return time.Time{}
 	}
 	return time.Unix(value.Int64, 0).UTC()
+}
+
+func unixOrNull(value time.Time) sql.NullInt64 {
+	if value.IsZero() {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: value.Unix(), Valid: true}
 }

@@ -157,7 +157,7 @@ func (s *Server) identifyByAPIKey(r *http.Request) (settings.User, error) {
 		return settings.User{}, errNoCredential
 	}
 
-	authenticated, err := s.auth.Settings.UserByAPIKeyHash(r.Context(), auth.HashAPIKey(presented))
+	authenticated, err := s.auth.Settings.UserByAPIKeyHash(r.Context(), s.auth.Clock, auth.HashAPIKey(presented))
 	if err != nil {
 		return settings.User{}, err
 	}

@@ -116,7 +116,7 @@ type Querier interface {
 	GetProxy(ctx context.Context, id int64) (Proxy, error)
 	// Transcode setups per target quality and the per-library switch, priority and order.
 	GetTranscodeSetup(ctx context.Context, targetID int64) (TranscodeSetup, error)
-	GetUserByAPIKeyHash(ctx context.Context, keyHash string) (GetUserByAPIKeyHashRow, error)
+	GetUserByAPIKeyHash(ctx context.Context, arg GetUserByAPIKeyHashParams) (GetUserByAPIKeyHashRow, error)
 	// Columns are listed explicitly rather than with *, so adding one cannot
 	// silently reshape an existing result (documentation/sql-and-sqlc.md).
 	GetUserByUsername(ctx context.Context, username string) (AppUser, error)

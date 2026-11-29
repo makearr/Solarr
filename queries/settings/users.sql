@@ -56,13 +56,13 @@ VALUES (?, ?, ?)
 ON CONFLICT (user_id, key) DO UPDATE SET value_json = excluded.value_json;
 
 -- name: ListAPIKeysForUser :many
-SELECT id, user_id, name, key_hash, created_at, last_used_at, key_sealed
+SELECT id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at
 FROM api_key WHERE user_id = ? ORDER BY created_at;
 
 -- name: CreateAPIKey :one
-INSERT INTO api_key (user_id, name, key_hash, created_at, key_sealed)
-VALUES (?, ?, ?, ?, ?)
-RETURNING id, user_id, name, key_hash, created_at, last_used_at, key_sealed;
+INSERT INTO api_key (user_id, name, key_hash, created_at, key_sealed, expires_at)
+VALUES (?, ?, ?, ?, ?, ?)
+RETURNING id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at;
 
 -- name: TouchAPIKey :exec
 UPDATE api_key SET last_used_at = ? WHERE id = ?;
@@ -74,7 +74,7 @@ DELETE FROM api_key WHERE id = ?;
 SELECT u.id, u.username, u.password_hash, u.role, u.created_at, u.ui_tier, u.ui_tier_default,
   u.ui_tier_max, u.new_library_permission, u.auto_approve, u.max_age, k.id AS key_id
 FROM api_key k JOIN app_user u ON u.id = k.user_id
-WHERE k.key_hash = ?;
+WHERE k.key_hash = ? AND (k.expires_at IS NULL OR k.expires_at > sqlc.arg(now));
 
 -- name: ListAllUserBlockedTags :many
 SELECT user_id, tag_id, tag_name FROM user_blocked_tag ORDER BY user_id, tag_name COLLATE NOCASE;

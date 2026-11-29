@@ -657,6 +657,69 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /users/{id}/apikeys:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: listUserAPIKeys
+      tags: [settings]
+      summary: One account's API keys, never the keys themselves. Administrator only.
+      responses:
+        "200":
+          description: The account's keys.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/APIKey" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createUserAPIKey
+      tags: [settings]
+      summary: Mint a key for one account. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: "Prowlarr" }
+                expires_at: { type: string, format: date-time, nullable: true, description: "When the key stops working; absent or null is never. Must be in the future." }
+      responses:
+        "201":
+          description: Created, with the key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedAPIKey" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /users/{id}/apikeys/{key_id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: key_id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    delete:
+      operationId: deleteUserAPIKey
+      tags: [settings]
+      summary: Revoke one key of one account. Administrator only.
+      responses:
+        "204": { description: Revoked. }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /users/{id}/access:
     parameters:
       - name: id
@@ -2728,6 +2791,11 @@ paths:
               required: [name]
               properties:
                 name: { type: string, example: "Prowlarr" }
+                expires_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: When the key stops working; absent or null is never. Must be in the future.
       responses:
         "201":
           description: Created, with the key.
@@ -12324,6 +12392,11 @@ components:
           format: date-time
           nullable: true
           description: Null until the key is presented for the first time.
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the key stops working; null is never. An expired key is refused like an unknown one.
 
     CreatedAPIKey:
       description: >-

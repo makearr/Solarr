@@ -14,7 +14,7 @@ func TestTouchAPIKey_WritesOncePerInterval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := cache.CreateAPIKey(t.Context(), fake, user.ID, "k", "hash", "")
+	key, err := cache.CreateAPIKey(t.Context(), fake, user.ID, "k", "hash", "", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

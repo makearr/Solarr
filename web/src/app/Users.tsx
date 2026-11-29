@@ -134,21 +134,49 @@ function MyTierSection({ tier, tierMax }: { tier: Tier; tierMax: Tier }) {
  *  in -- the mechanism (X-Api-Key/Bearer, settings.Cache.CreateAPIKey) already
  *  existed and was checked on every request; this is the first screen that
  *  can actually reach it. */
-function APIKeysSection() {
+/** The lifetimes a new key is offered; custom opens a date. */
+const KEY_LIFETIMES = [
+  { id: "30", label: "30 days", days: 30 },
+  { id: "90", label: "90 days", days: 90 },
+  { id: "365", label: "365 days", days: 365 },
+  { id: "custom", label: "Until a date", days: 0 },
+  { id: "never", label: "Unlimited", days: 0 },
+] as const;
+
+function expiryFor(lifetime: string, custom: string): string | undefined {
+  const preset = KEY_LIFETIMES.find((option) => option.id === lifetime);
+  if (!preset || preset.id === "never") return undefined;
+  if (preset.id === "custom") return custom ? new Date(`${custom}T23:59:59`).toISOString() : undefined;
+  return new Date(Date.now() + preset.days * 86_400_000).toISOString();
+}
+
+/** Own keys (userId absent) or one account's keys (an administrator): one component for both places. */
+function APIKeysPanel({ userId }: { userId?: number }) {
   const queryClient = useQueryClient();
+  const scope = userId === undefined ? ["me", "apikeys"] : ["users", userId, "apikeys"];
   const keys = useQuery({
-    queryKey: ["me", "apikeys"],
-    queryFn: () => ok(api.GET("/me/apikeys")),
+    queryKey: scope,
+    queryFn: () =>
+      userId === undefined
+        ? ok(api.GET("/me/apikeys"))
+        : ok(api.GET("/users/{id}/apikeys", { params: { path: { id: userId } } })),
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["me", "apikeys"] });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: scope });
 
   const [justCreated, setJustCreated] = useState<{ name: string; key: string } | null>(null);
   const [name, setName] = useState("");
+  const [lifetime, setLifetime] = useState("365");
+  const [customDate, setCustomDate] = useState("");
 
   const create = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () => ok(api.POST("/me/apikeys", { body: { name } })),
+    mutationFn: () => {
+      const body = { name, expires_at: expiryFor(lifetime, customDate) };
+      return userId === undefined
+        ? ok(api.POST("/me/apikeys", { body }))
+        : ok(api.POST("/users/{id}/apikeys", { params: { path: { id: userId } }, body }));
+    },
     onSuccess: (created) => {
       if (created) setJustCreated({ name: created.name, key: created.key });
       setName("");
@@ -159,16 +187,14 @@ function APIKeysSection() {
   const revoke = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async (id: number) => {
-      await ok(api.DELETE("/me/apikeys/{id}", { params: { path: { id } } }));
+      if (userId === undefined) await ok(api.DELETE("/me/apikeys/{id}", { params: { path: { id } } }));
+      else await ok(api.DELETE("/users/{id}/apikeys/{key_id}", { params: { path: { id: userId, key_id: id } } }));
     },
     onSuccess: invalidate,
   });
 
   return (
-    <Card
-      title="API keys"
-      help="For an upstream app that authenticates as you (an *Arr-style X-Api-Key or Bearer header) rather than a person signing in. Show a key again with the eye beside it."
-    >
+    <div className="flex flex-col gap-3">
       {justCreated && (
         <div className="flex flex-col gap-1.5 rounded-md border border-accent bg-accent/10 p-2.5">
           <span className="text-xs text-ink-muted">
@@ -197,6 +223,7 @@ function APIKeysSection() {
             <APIKeyRow
               key={key.id}
               apiKey={key}
+              canReveal={userId === undefined}
               busy={revoke.isPending}
               onRevoke={() => revoke.mutate(key.id)}
             />
@@ -209,7 +236,7 @@ function APIKeysSection() {
       )}
 
       <form
-        className="flex items-end gap-2"
+        className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() !== "") create.mutate();
@@ -227,24 +254,57 @@ function APIKeysSection() {
             onChange={(event) => setName(event.target.value)}
           />
         </label>
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          {t("users.apiKeyLifetime")}
+          <select className={inputStyle} value={lifetime} onChange={(event) => setLifetime(event.target.value)}>
+            {KEY_LIFETIMES.map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        {lifetime === "custom" && (
+          <label className="flex flex-col gap-1 text-xs text-ink-muted">
+            {t("users.apiKeyUntil")}
+            <input
+              type="date"
+              className={inputStyle}
+              value={customDate}
+              min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}
+              onChange={(event) => setCustomDate(event.target.value)}
+            />
+          </label>
+        )}
         <Button
           variant="primary"
           type="submit"
-          disabled={name.trim() === "" || create.isPending}
+          disabled={name.trim() === "" || (lifetime === "custom" && customDate === "") || create.isPending}
         >
           {create.isPending ? "Creating…" : "New key"}
         </Button>
       </form>
+    </div>
+  );
+}
+
+function APIKeysSection() {
+  return (
+    <Card
+      title="API keys"
+      help="For an upstream app that authenticates as you (an *Arr-style X-Api-Key or Bearer header) rather than a person signing in. Show a key again with the eye beside it."
+    >
+      <APIKeysPanel />
     </Card>
   );
 }
 
 function APIKeyRow({
   apiKey,
+  canReveal,
   busy,
   onRevoke,
 }: {
   apiKey: APIKey;
+  canReveal: boolean;
   busy: boolean;
   onRevoke: () => void;
 }) {
@@ -252,9 +312,10 @@ function APIKeyRow({
   const reveal = useQuery({
     queryKey: ["me", "apikeys", apiKey.id, "key"],
     queryFn: () => ok(api.GET("/me/apikeys/{id}/key", { params: { path: { id: apiKey.id } } })),
-    enabled: shown,
+    enabled: shown && canReveal,
     staleTime: Infinity,
   });
+  const expired = apiKey.expires_at != null && new Date(apiKey.expires_at).getTime() <= Date.now();
   return (
     <li className="flex flex-col gap-1.5 py-2 text-sm">
       <div className="flex items-center gap-2">
@@ -265,21 +326,29 @@ function APIKeyRow({
             {apiKey.last_used_at
               ? ` · last used ${new Date(apiKey.last_used_at).toLocaleString()}`
               : " · never used"}
+            {" · "}
+            <span className={expired ? "text-danger" : undefined}>
+              {apiKey.expires_at
+                ? `${expired ? "expired" : "expires"} ${new Date(apiKey.expires_at).toLocaleDateString()}`
+                : "never expires"}
+            </span>
           </span>
         </div>
-        <button
-          type="button"
-          aria-label={`${shown ? "Hide" : "Show"} ${apiKey.name}`}
-          title={apiKey.revealable ? undefined : "Made before keys could be shown again: revoke it and make a new one"}
-          aria-pressed={shown}
-          onClick={() => setShown(!shown)}
-          disabled={!apiKey.revealable}
-          className="shrink-0 rounded-md border border-border-subtle p-1 text-ink-muted
-                     hover:text-ink disabled:opacity-50 focus-visible:outline-2
-                     focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {shown ? <EyeOff aria-hidden className="size-3.5" /> : <Eye aria-hidden className="size-3.5" />}
-        </button>
+        {canReveal && (
+          <button
+            type="button"
+            aria-label={`${shown ? "Hide" : "Show"} ${apiKey.name}`}
+            title={apiKey.revealable ? undefined : "Made before keys could be shown again: revoke it and make a new one"}
+            aria-pressed={shown}
+            onClick={() => setShown(!shown)}
+            disabled={!apiKey.revealable}
+            className="shrink-0 rounded-md border border-border-subtle p-1 text-ink-muted
+                       hover:text-ink disabled:opacity-50 focus-visible:outline-2
+                       focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {shown ? <EyeOff aria-hidden className="size-3.5" /> : <Eye aria-hidden className="size-3.5" />}
+          </button>
+        )}
         <RemoveButton
           aria-label={`Revoke ${apiKey.name}`}
           confirm={{ title: "Revoke this API key?", body: `Anything using "${apiKey.name}" will stop working immediately.` }}
@@ -288,7 +357,7 @@ function APIKeyRow({
           className="shrink-0"
         />
       </div>
-      {shown && (
+      {shown && canReveal && (
         <div className="flex items-center gap-1.5">
           <code className="min-w-0 flex-1 truncate rounded bg-canvas px-2 py-1 font-mono text-xs">
             {reveal.data?.key ?? (reveal.isError ? "That could not be shown." : "…")}
@@ -818,6 +887,7 @@ function Row({
   const [repeat, setRepeat] = useState("");
   const allowUnsafe = useAllowUnsafePasswords();
   const [resetting, setResetting] = useState(false);
+  const [showingKeys, setShowingKeys] = useState(false);
   const [open, setOpen] = useState(false);
   const [pendingRole, setPendingRole] = useState<Role>();
   const isAdmin = user.role === "admin";
@@ -934,6 +1004,15 @@ function Row({
             onChange={onLimits}
           />
           {!isAdmin && <BlockedTagsField who={user.username} tags={user.blocked_tags ?? []} disabled={busy} onChange={onBlocked} />}
+          <button
+            type="button"
+            onClick={() => setShowingKeys(!showingKeys)}
+            aria-expanded={showingKeys}
+            className="self-start rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
+          >
+            {t("users.apiKeys")}
+          </button>
+          {showingKeys && <APIKeysPanel userId={user.id} />}
           <button
             type="button"
             onClick={() => setResetting(!resetting)}

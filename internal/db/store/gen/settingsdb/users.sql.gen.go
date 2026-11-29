@@ -39,9 +39,9 @@ func (q *Queries) CountPreferencesForUser(ctx context.Context, userID int64) (in
 }
 
 const createAPIKey = `-- name: CreateAPIKey :one
-INSERT INTO api_key (user_id, name, key_hash, created_at, key_sealed)
-VALUES (?, ?, ?, ?, ?)
-RETURNING id, user_id, name, key_hash, created_at, last_used_at, key_sealed
+INSERT INTO api_key (user_id, name, key_hash, created_at, key_sealed, expires_at)
+VALUES (?, ?, ?, ?, ?, ?)
+RETURNING id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at
 `
 
 type CreateAPIKeyParams struct {
@@ -50,6 +50,7 @@ type CreateAPIKeyParams struct {
 	KeyHash   string
 	CreatedAt int64
 	KeySealed []byte
+	ExpiresAt sql.NullInt64
 }
 
 func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (ApiKey, error) {
@@ -59,6 +60,7 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Api
 		arg.KeyHash,
 		arg.CreatedAt,
 		arg.KeySealed,
+		arg.ExpiresAt,
 	)
 	var i ApiKey
 	err := row.Scan(
@@ -69,6 +71,7 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Api
 		&i.CreatedAt,
 		&i.LastUsedAt,
 		&i.KeySealed,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -180,8 +183,13 @@ const getUserByAPIKeyHash = `-- name: GetUserByAPIKeyHash :one
 SELECT u.id, u.username, u.password_hash, u.role, u.created_at, u.ui_tier, u.ui_tier_default,
   u.ui_tier_max, u.new_library_permission, u.auto_approve, u.max_age, k.id AS key_id
 FROM api_key k JOIN app_user u ON u.id = k.user_id
-WHERE k.key_hash = ?
+WHERE k.key_hash = ? AND (k.expires_at IS NULL OR k.expires_at > ?2)
 `
+
+type GetUserByAPIKeyHashParams struct {
+	KeyHash string
+	Now     sql.NullInt64
+}
 
 type GetUserByAPIKeyHashRow struct {
 	ID                   int64
@@ -198,8 +206,8 @@ type GetUserByAPIKeyHashRow struct {
 	KeyID                int64
 }
 
-func (q *Queries) GetUserByAPIKeyHash(ctx context.Context, keyHash string) (GetUserByAPIKeyHashRow, error) {
-	row := q.db.QueryRowContext(ctx, getUserByAPIKeyHash, keyHash)
+func (q *Queries) GetUserByAPIKeyHash(ctx context.Context, arg GetUserByAPIKeyHashParams) (GetUserByAPIKeyHashRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserByAPIKeyHash, arg.KeyHash, arg.Now)
 	var i GetUserByAPIKeyHashRow
 	err := row.Scan(
 		&i.ID,
@@ -262,7 +270,7 @@ func (q *Queries) InsertUserBlockedTag(ctx context.Context, arg InsertUserBlocke
 }
 
 const listAPIKeysForUser = `-- name: ListAPIKeysForUser :many
-SELECT id, user_id, name, key_hash, created_at, last_used_at, key_sealed
+SELECT id, user_id, name, key_hash, created_at, last_used_at, key_sealed, expires_at
 FROM api_key WHERE user_id = ? ORDER BY created_at
 `
 
@@ -283,6 +291,7 @@ func (q *Queries) ListAPIKeysForUser(ctx context.Context, userID int64) ([]ApiKe
 			&i.CreatedAt,
 			&i.LastUsedAt,
 			&i.KeySealed,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}

@@ -1665,7 +1665,10 @@ const (
 // APIKey A non-interactive credential (X-Api-Key or Bearer), never the key itself or its hash -- GET /me/apikeys/{id}/key shows it again.
 type APIKey struct {
 	CreatedAt time.Time `json:"created_at"`
-	Id        int64     `json:"id"`
+
+	// ExpiresAt When the key stops working; null is never. An expired key is refused like an unknown one.
+	ExpiresAt *time.Time `json:"expires_at"`
+	Id        int64      `json:"id"`
 
 	// LastUsedAt Null until the key is presented for the first time.
 	LastUsedAt *time.Time `json:"last_used_at"`
@@ -2707,8 +2710,11 @@ type CoveredPartRef struct {
 // CreatedAPIKey defines model for CreatedAPIKey.
 type CreatedAPIKey struct {
 	CreatedAt time.Time `json:"created_at"`
-	Id        int64     `json:"id"`
-	Key       string    `json:"key"`
+
+	// ExpiresAt When the key stops working; null is never. An expired key is refused like an unknown one.
+	ExpiresAt *time.Time `json:"expires_at"`
+	Id        int64      `json:"id"`
+	Key       string     `json:"key"`
 
 	// LastUsedAt Null until the key is presented for the first time.
 	LastUsedAt *time.Time `json:"last_used_at"`
@@ -9633,7 +9639,9 @@ type ResolveUnidentifiedJSONBody struct {
 
 // CreateMyAPIKeyJSONBody defines parameters for CreateMyAPIKey.
 type CreateMyAPIKeyJSONBody struct {
-	Name string `json:"name"`
+	// ExpiresAt When the key stops working; absent or null is never. Must be in the future.
+	ExpiresAt *time.Time `json:"expires_at"`
+	Name      string     `json:"name"`
 }
 
 // SetMyPreferenceJSONBody defines parameters for SetMyPreference.
@@ -10077,6 +10085,13 @@ type SetUserAccessJSONBody struct {
 
 	// Permission `none` is never returned: a category a caller cannot read is absent entirely, and reaching it directly is a 404 rather than a 403.
 	Permission Permission `json:"permission"`
+}
+
+// CreateUserAPIKeyJSONBody defines parameters for CreateUserAPIKey.
+type CreateUserAPIKeyJSONBody struct {
+	// ExpiresAt When the key stops working; absent or null is never. Must be in the future.
+	ExpiresAt *time.Time `json:"expires_at"`
+	Name      string     `json:"name"`
 }
 
 // ListWantedPartsParams defines parameters for ListWantedParts.
@@ -10925,6 +10940,9 @@ type UpdateUserJSONRequestBody UpdateUserJSONBody
 
 // SetUserAccessJSONRequestBody defines body for SetUserAccess for application/json ContentType.
 type SetUserAccessJSONRequestBody SetUserAccessJSONBody
+
+// CreateUserAPIKeyJSONRequestBody defines body for CreateUserAPIKey for application/json ContentType.
+type CreateUserAPIKeyJSONRequestBody CreateUserAPIKeyJSONBody
 
 // AddWebhookJSONRequestBody defines body for AddWebhook for application/json ContentType.
 type AddWebhookJSONRequestBody = WebhookWrite
@@ -12230,6 +12248,15 @@ type ServerInterface interface {
 	// Grant or change access to one category.
 	// (PUT /users/{id}/access)
 	SetUserAccess(w http.ResponseWriter, r *http.Request, id int64)
+	// One account's API keys, never the keys themselves. Administrator only.
+	// (GET /users/{id}/apikeys)
+	ListUserAPIKeys(w http.ResponseWriter, r *http.Request, id int64)
+	// Mint a key for one account. Administrator only.
+	// (POST /users/{id}/apikeys)
+	CreateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64)
+	// Revoke one key of one account. Administrator only.
+	// (DELETE /users/{id}/apikeys/{key_id})
+	DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64)
 	// Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff).
 	// (GET /wanted/parts)
 	ListWantedParts(w http.ResponseWriter, r *http.Request, params ListWantedPartsParams)
@@ -14873,6 +14900,24 @@ func (_ Unimplemented) UpdateUser(w http.ResponseWriter, r *http.Request, id int
 // Grant or change access to one category.
 // (PUT /users/{id}/access)
 func (_ Unimplemented) SetUserAccess(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// One account's API keys, never the keys themselves. Administrator only.
+// (GET /users/{id}/apikeys)
+func (_ Unimplemented) ListUserAPIKeys(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Mint a key for one account. Administrator only.
+// (POST /users/{id}/apikeys)
+func (_ Unimplemented) CreateUserAPIKey(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Revoke one key of one account. Administrator only.
+// (DELETE /users/{id}/apikeys/{key_id})
+func (_ Unimplemented) DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28426,6 +28471,114 @@ func (siw *ServerInterfaceWrapper) SetUserAccess(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListUserAPIKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListUserAPIKeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUserAPIKeys(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateUserAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateUserAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateUserAPIKey(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteUserAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUserAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key_id" -------------
+	var keyId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key_id", chi.URLParam(r, "key_id"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteUserAPIKey(w, r, id, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWantedParts operation middleware
 func (siw *ServerInterfaceWrapper) ListWantedParts(w http.ResponseWriter, r *http.Request) {
 
@@ -31873,6 +32026,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/users/{id}/access", wrapper.SetUserAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/{id}/apikeys", wrapper.ListUserAPIKeys)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/{id}/apikeys", wrapper.CreateUserAPIKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/users/{id}/apikeys/{key_id}", wrapper.DeleteUserAPIKey)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/wanted/parts", wrapper.ListWantedParts)

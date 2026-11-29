@@ -216,7 +216,7 @@ func TestAuth_APIKeyAuthenticates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAPIKey: %v", err)
 	}
-	if _, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, ""); err != nil {
+	if _, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, "", time.Time{}); err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
 
@@ -517,7 +517,7 @@ func TestListMyAPIKeys_NeverIncludesTheKeyOrHash(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAPIKey: %v", err)
 	}
-	if _, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, ""); err != nil {
+	if _, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, "", time.Time{}); err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
 
@@ -550,7 +550,7 @@ func TestDeleteMyAPIKey_RemovesIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAPIKey: %v", err)
 	}
-	created, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, "")
+	created, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "scripts", hash, "", time.Time{})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
@@ -580,7 +580,7 @@ func TestDeleteMyAPIKey_RefusesAnotherUsersKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAPIKey: %v", err)
 	}
-	adminsKey, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "admin-only", hash, "")
+	adminsKey, err := fixture.cache.CreateAPIKey(t.Context(), fixture.clock, fixture.admin.ID, "admin-only", hash, "", time.Time{})
 	if err != nil {
 		t.Fatalf("CreateAPIKey: %v", err)
 	}
@@ -768,3 +768,50 @@ func TestGeneralSettings_ReportSafeModeOnlyWhenTheInstanceRunsIt(t *testing.T) {
 
 // testSessionCookieName is the cookie the fixtures' sessions use; it derives from the fixtures' key.
 var testSessionCookieName = auth.NewSessions([]byte("0123456789abcdef0123456789abcdef"), clock.NewFakeAtEpoch(), time.Hour).CookieName()
+
+// An administrator mints a key for another account; it stops working when it expires, and a non-administrator cannot.
+func TestUserAPIKeys_AdministratorMintsAKeyThatExpires(t *testing.T) {
+	fixture := newAuthFixture(t, apiserver.AuthLocal)
+	admin := fixture.login(t, "avs", testPassword).Result().Cookies()[0]
+	housemate := fixture.login(t, "housemate", testPassword).Result().Cookies()[0]
+	target := fmt.Sprintf("/api/v1/users/%d/apikeys", fixture.housemate.ID)
+	expires := fixture.clock.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+
+	post := func(cookie *http.Cookie, body string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, target, strings.NewReader(body))
+		request.AddCookie(cookie)
+		return fixture.do(t, request)
+	}
+	if got := post(housemate, `{"name":"mine","expires_at":"`+expires+`"}`).Code; got != http.StatusForbidden {
+		t.Errorf("a non-administrator minting a key = %d, want 403", got)
+	}
+	past := fixture.clock.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+	if got := post(admin, `{"name":"late","expires_at":"`+past+`"}`).Code; got != http.StatusBadRequest {
+		t.Errorf("an expiry in the past = %d, want 400", got)
+	}
+	response := post(admin, `{"name":"short","expires_at":"`+expires+`"}`)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("minting = %d %s", response.Code, response.Body.String())
+	}
+	var created struct {
+		Key       string `json:"key"`
+		ExpiresAt string `json:"expires_at"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil || created.Key == "" || created.ExpiresAt == "" {
+		t.Fatalf("created = %s (%v), want a key and its expiry", response.Body.String(), err)
+	}
+
+	whoami := func() int {
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
+		request.Header.Set(apiserver.APIKeyHeader, created.Key)
+		return fixture.do(t, request).Code
+	}
+	if got := whoami(); got != http.StatusOK {
+		t.Fatalf("the key before its expiry = %d, want 200", got)
+	}
+	fixture.cache.FlushTouches()
+	fixture.clock.Advance(2 * time.Hour)
+	if got := whoami(); got != http.StatusUnauthorized {
+		t.Errorf("the key after its expiry = %d, want 401", got)
+	}
+}

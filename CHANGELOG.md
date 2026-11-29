@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- API keys: a key now has a lifetime (30, 90 or 365 days, until a date, or unlimited) and stops working when it ends; the list shows when. An administrator can list, create and revoke the keys of any account on Manage > Users. Schema: `expires_at` on `api_key`.
 - Users: the "repeat password" field now lines up with the password field everywhere a password is set (setup, adding a user, changing a password, turning the login on), and a new "Allow unsafe passwords" switch under Manage > Users accepts any non-empty password instead of one of at least 8 characters.
 - Signing in: two Solarr instances on one host no longer sign each other out (the session cookie is named per instance; everyone signs in once more). "Stay signed in" now keeps the login for a year and renews it whenever the instance is used; without it the login ends when the browser closes.
 - Fix: an episode, film or scene whose title contains the word "Sample" was taken for a sample clip and never added.
