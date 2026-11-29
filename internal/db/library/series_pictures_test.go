@@ -41,3 +41,18 @@ func TestPictureAddressesOf_ListsEveryImageAndTheFirstFifteenPeople(t *testing.T
 		t.Errorf("%d photos, want %d", len(set.Photos), library.PeoplePerWork)
 	}
 }
+
+func TestPictureAddressesOf_IncludesTheCoverOfEachShowOfTheType(t *testing.T) {
+	opened, _ := newLibrary(t)
+	for _, entry := range []struct{ mediaType, name, poster string }{
+		{"audiobook", "Show A", "https://cdn.show.example/a.jpg"}, {"audiobook", "Show B", ""}, {"music", "Mix", "https://cdn.show.example/m.jpg"},
+	} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), `INSERT INTO collection (media_type, name, kind, source, added_at, poster_url) VALUES (?, ?, 'franchise', 'test', 0, ?)`, entry.mediaType, entry.name, entry.poster); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set, err := library.NewSeriesReader(opened).PictureAddressesOf(t.Context(), "audiobook", "network", 100)
+	if err != nil || !reflect.DeepEqual(set.Posters, []string{"https://cdn.show.example/a.jpg"}) {
+		t.Errorf("posters = %v, %v; want the one show cover of the type", set.Posters, err)
+	}
+}

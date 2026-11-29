@@ -4,6 +4,10 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Transcode page: the library's target is linked by its short name (the spec as tooltip); the Add user form lines its fields up at the top; a show's page shows its description (markup stripped from feed texts) and author.
+- Podcasts: show and episode covers from any host are fetched into Solarr's own image cache by the picture job and served from there, a failing picture shows a blank instead of a broken image; one folder is one show even when a few files carry another album tag.
+- Conversions wait, without failing or counting an attempt, while Solarr is in a read-only mode (the Transcode page says so) and resume when the mode changes; the "does not belong here" action on a collection's items is an icon with a tooltip.
+- Statistics: ffmpeg's disk and GPU use is polled every two seconds so a short conversion still shows in the minute; conversion totals are recorded as soon as they change; library bytes come from the library itself.
 - Conversions: the filter list of a target now reads the real ffmpeg filter list (every filter was shown as missing); a filter that is switched on but missing from this ffmpeg is dropped instead of failing the file; denoise offers nlmeans (default), hqdn3d and bm3d; the top filter level is called High; "Deinterlace if interlaced" always looks at the frames (idet) and uses the file flag only if that check fails.
 - Read-only folders: a converted copy written beside a read-only original can be restored (the copy goes to the recycle bin, the original becomes the item's file again; the confirmation names both), and a rescan of both folders never makes the original the item's file again or lists the pair as duplicates.
 - Podcasts: a show now keeps its own description, author, cover, directory id and feed address on its series (shown on the series page), and a show whose feed is found later fills in its already scanned episodes at the next metadata refresh, one directory search and one feed read per show.

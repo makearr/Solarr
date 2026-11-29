@@ -87,6 +87,11 @@ function Banners({ summary }: { summary: components["schemas"]["TranscodeSummary
           {library.name}: {tOr(`transcode.warning.${warning.code}`, warning.code).replace("{value}", warning.value ?? "")}
         </p>
       ))}
+      {summary.held_reason === "read_only_mode" && (
+        <p role="status" className="rounded-md border border-warn p-2 text-sm">
+          {t("transcode.heldReadOnly")}
+        </p>
+      )}
       {summary.disk_full_roots > 0 && (
         <p role="status" className="rounded-md border border-warn p-2 text-sm">
           {t("transcode.diskFull", { count: summary.disk_full_roots })}
@@ -265,8 +270,8 @@ function LibraryRow({ library }: { library: Library }) {
           ) : library.supported && library.target_id != null ? (
             <>
               {t("transcode.target")}:{" "}
-              <Link to="/quality-profiles" search={{ page: "targets", target: library.target_id }} className="text-accent hover:underline" title={t("transcode.setupLives")}>
-                {library.target_name ?? ""}
+              <Link to="/quality-profiles" search={{ page: "targets", target: library.target_id }} className="text-accent hover:underline" title={library.target_label ? `${library.target_name ?? ""}. ${t("transcode.setupLives")}` : t("transcode.setupLives")}>
+                {library.target_label || library.target_name || ""}
               </Link>
             </>
           ) : (

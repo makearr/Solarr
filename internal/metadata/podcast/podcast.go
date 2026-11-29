@@ -8,9 +8,11 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -137,7 +139,7 @@ func ParseFeed(reader io.Reader) (Feed, error) {
 		return Feed{}, fmt.Errorf("podcast: read the feed: %w", err)
 	}
 	feed := Feed{
-		Title: strings.TrimSpace(document.Channel.Title), Description: strings.TrimSpace(document.Channel.Description),
+		Title: strings.TrimSpace(document.Channel.Title), Description: PlainText(document.Channel.Description),
 		Author: strings.TrimSpace(document.Channel.Author), Image: strings.TrimSpace(document.Channel.Image.Href),
 	}
 	if feed.Title == "" {
@@ -145,7 +147,7 @@ func ParseFeed(reader io.Reader) (Feed, error) {
 	}
 	for _, item := range document.Channel.Items {
 		episode := Episode{
-			GUID: strings.TrimSpace(item.GUID), Title: strings.TrimSpace(item.Title), Description: strings.TrimSpace(item.Description),
+			GUID: strings.TrimSpace(item.GUID), Title: strings.TrimSpace(item.Title), Description: PlainText(item.Description),
 			Date: publishedDay(item.PubDate),
 		}
 		episode.Season, _ = strconv.Atoi(strings.TrimSpace(item.Season))
@@ -155,4 +157,20 @@ func ParseFeed(reader io.Reader) (Feed, error) {
 		}
 	}
 	return feed, nil
+}
+
+var (
+	blockBreak = regexp.MustCompile(`(?i)</p>|<br\s*/?>|</li>|</div>`)
+	anyTag     = regexp.MustCompile(`<[^>]*>`)
+	blankRuns  = regexp.MustCompile(`\n{3,}`)
+)
+
+// PlainText turns the markup a feed puts in a description into text: paragraphs and breaks stay as line breaks, tags go, entities decode.
+func PlainText(markup string) string {
+	text := anyTag.ReplaceAllString(blockBreak.ReplaceAllString(markup, "\n"), "")
+	lines := strings.Split(html.UnescapeString(text), "\n")
+	for index, line := range lines {
+		lines[index] = strings.Join(strings.Fields(line), " ")
+	}
+	return strings.TrimSpace(blankRuns.ReplaceAllString(strings.Join(lines, "\n"), "\n\n"))
 }

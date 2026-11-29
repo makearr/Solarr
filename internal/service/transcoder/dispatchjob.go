@@ -43,6 +43,12 @@ func (s *Service) Dispatch(ctx context.Context) error {
 	if !global.Enabled || s.SafeMode {
 		return nil
 	}
+	if reason := s.Held(); reason != "" {
+		if s.Logger != nil {
+			s.Logger.Info("skipped: conversions are held", "job", string(DispatchJobType), "reason", reason)
+		}
+		return nil
+	}
 	if err := s.reconcileOnce(ctx); err != nil {
 		return err
 	}

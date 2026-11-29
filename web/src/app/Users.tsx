@@ -1104,7 +1104,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
         <h3 className="text-sm font-medium">{t("users.addAUser")}</h3>
         <p className="max-w-xl text-xs text-ink-muted">Their role sets what they may change; the libraries below set what they may see.</p>
       </div>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-ink-muted">
           Username
           <input

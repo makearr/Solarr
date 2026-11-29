@@ -54,6 +54,20 @@ ORDER BY f.work_id, CASE f.provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN
 	if err := rows.Err(); err != nil {
 		return set, fmt.Errorf("library: poster addresses: %w", err)
 	}
+	shows, err := r.store.Read().QueryContext(ctx, `SELECT DISTINCT poster_url FROM collection WHERE media_type = ? AND poster_url <> '' ORDER BY poster_url`, mediaType)
+	if err != nil {
+		return set, fmt.Errorf("library: collection poster addresses: %w", err)
+	}
+	defer func() { _ = shows.Close() }()
+	for shows.Next() {
+		var address string
+		if err := shows.Scan(&address); err == nil {
+			set.Posters = append(set.Posters, address)
+		}
+	}
+	if err := shows.Err(); err != nil {
+		return set, fmt.Errorf("library: collection poster addresses: %w", err)
+	}
 	logos, err := r.store.Read().QueryContext(ctx,
 		`SELECT DISTINCT json_extract(fields_json, '$.logo') FROM organisation WHERE kind = ? AND json_extract(fields_json, '$.logo') IS NOT NULL`, organisationKind)
 	if err != nil {

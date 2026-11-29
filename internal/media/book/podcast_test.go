@@ -130,3 +130,13 @@ func (l *lateShow) Search(_ context.Context, title string, _ int) ([]podcast.Sho
 func (l *lateShow) ReadFeed(context.Context, string) (podcast.Feed, error) {
 	return podcast.Feed{Title: "The Lantern Hour", Description: "Stories told by lamplight.", Author: "Mara Quell", Image: "https://img.example/lantern.jpg"}, nil
 }
+
+func TestShowsByFolder_TheFolderIsOneShowAndAMinorityTagIsOutvoted(t *testing.T) {
+	tagged := map[string]string{"Weekly Tech/a.mp3": "Weekly Tech", "Weekly Tech/b.mp3": "Weekly Tech", "Weekly Tech/c.mp3": "Weekly Tech (Audio)",
+		"Pair/a.mp3": "Pair Show", "Pair/b.mp3": "Pair"}
+	got := book.ShowsByFolder(tagged)
+	want := map[string]string{"Weekly Tech": "Weekly Tech", "Pair": "Pair"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("ShowsByFolder = %v, want %v", got, want)
+	}
+}

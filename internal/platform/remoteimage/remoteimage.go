@@ -90,11 +90,17 @@ func (c *Cache) allowed(ctx context.Context, address string) bool {
 	return c.allowedHost(address)
 }
 
-func (c *Cache) allowedHost(address string) bool {
+// publicAddress says the address is an https one without a login in it.
+func publicAddress(address string) bool {
 	parsed, err := url.Parse(address)
-	if err != nil || parsed.Scheme != "https" || parsed.User != nil {
+	return err == nil && parsed.Scheme == "https" && parsed.User == nil
+}
+
+func (c *Cache) allowedHost(address string) bool {
+	if !publicAddress(address) {
 		return false
 	}
+	parsed, _ := url.Parse(address)
 	host := strings.ToLower(parsed.Hostname())
 	for _, allowed := range c.Hosts {
 		if host == allowed || strings.HasSuffix(host, "."+allowed) {
@@ -104,12 +110,26 @@ func (c *Cache) allowedHost(address string) bool {
 	return false
 }
 
-// Ensure makes sure the picture at the address is cached at every size and answers its cache key.
+// Ensure makes sure the picture at the address is cached at every size and answers its cache key; an address off the
+// providers' hosts is served only once Adopt has fetched it.
 func (c *Cache) Ensure(ctx context.Context, address string) (string, error) {
-	if !c.allowed(ctx, address) {
+	return c.ensure(ctx, address, false)
+}
+
+// Adopt is Promote for an address the library itself holds (a podcast feed's cover, from any host): the host list does
+// not apply, the connection's own address guard does, and the picture is kept so Ensure serves it afterwards.
+func (c *Cache) Adopt(ctx context.Context, address string) (string, error) {
+	return c.promote(ctx, address, true)
+}
+
+func (c *Cache) ensure(ctx context.Context, address string, trusted bool) (string, error) {
+	key := Key(address)
+	switch {
+	case trusted && !publicAddress(address):
+		return "", ErrNotAllowed
+	case !trusted && !c.allowed(ctx, address) && !c.cached(key) && !c.stored(key):
 		return "", ErrNotAllowed
 	}
-	key := Key(address)
 	if c.cached(key) || c.stored(key) {
 		c.Lookups.Hit()
 		c.renew(key)
@@ -166,7 +186,11 @@ func (c *Cache) renew(key string) {
 // Promote makes the picture a library item's: it moves from the cache to CoverDir without asking the provider, and is
 // fetched straight into CoverDir only when the cache never had it.
 func (c *Cache) Promote(ctx context.Context, address string) (string, error) {
-	key, err := c.Ensure(ctx, address)
+	return c.promote(ctx, address, false)
+}
+
+func (c *Cache) promote(ctx context.Context, address string, trusted bool) (string, error) {
+	key, err := c.ensure(ctx, address, trusted)
 	if err != nil || c.CoverDir == "" {
 		return key, err
 	}

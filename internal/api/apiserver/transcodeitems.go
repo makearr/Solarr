@@ -57,6 +57,8 @@ type TranscodeSummaryView struct {
 	OriginalsCount      int64
 	OriginalsNextExpiry time.Time
 	DiskFullRoots       int64
+	// HeldReason is why no conversion starts while the whole instance holds them, empty when none is held.
+	HeldReason string
 }
 
 // TranscodeItemView is one judged file; the reasons, warnings and plan are the JSON the pipeline stored.
@@ -144,6 +146,10 @@ func (s *Server) GetTranscodeSummary(w http.ResponseWriter, r *http.Request) {
 		Enabled: summary.Enabled, Libraries: []gen.TranscodeLibrarySummary{}, Totals: transcodeSavings(summary.Totals), Counts: transcodeCounts(summary.Counts),
 		Health: []gen.TranscodeHealth{}, OriginalsBytes: summary.OriginalsBytes,
 		OriginalsCount: summary.OriginalsCount, DiskFullRoots: summary.DiskFullRoots,
+	}
+	if summary.HeldReason != "" {
+		reason := gen.TranscodeSummaryHeldReason(summary.HeldReason)
+		out.HeldReason = &reason
 	}
 	if !summary.OriginalsNextExpiry.IsZero() {
 		expiry := summary.OriginalsNextExpiry

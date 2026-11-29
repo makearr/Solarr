@@ -17624,6 +17624,7 @@ components:
         media_type: { type: string }
         target_id: { type: integer, format: int64, nullable: true, description: The library's quality target; absent when it has none. }
         target_name: { type: string }
+        target_label: { type: string, description: "The target's short name (\"Space conscious\"); empty when it has none." }
         target_kind: { type: string, enum: [video, audio, comic, ebook, other], description: "What the library's files are converted as; 'other' (books) is not supported." }
         supported: { type: boolean, description: True when the library has a video, audio or comics target. }
         enabled: { type: boolean }
@@ -17842,6 +17843,7 @@ components:
         originals_count: { type: integer, format: int64 }
         originals_next_expiry: { type: string, format: date-time, description: When the first kept original expires; absent when none is kept. }
         disk_full_roots: { type: integer, format: int64, description: Library folders conversion is holding back from for want of free space or because they are not writable. }
+        held_reason: { type: string, enum: [read_only_mode], description: Present while no conversion starts for a reason of the whole instance; the queue resumes when it ends. }
 
     TranscodeReason:
       type: object

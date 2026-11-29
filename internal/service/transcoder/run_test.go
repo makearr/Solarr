@@ -465,3 +465,23 @@ func TestRunFile_AutoDeinterlaceFallsBackToTheFlagWhenIdetFails(t *testing.T) {
 		t.Errorf("args %q lack the deinterlace filter; the flag should apply when idet fails", joined)
 	}
 }
+
+func TestRunFile_AReadOnlyModeHoldsTheItemWithoutAFailureAndItResumesWhenTheModeEnds(t *testing.T) {
+	p := musicPipeline(t)
+	p.outputs(t, []int{800_000}, m4aResult)
+	held := "read_only_mode"
+	p.svc.HeldReason = func() string { return held }
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	if item := p.item(1); item.State != library.TranscodeNeeded || item.Attempts != 0 || item.FailureCode != "" || len(p.starter.Started()) != 0 {
+		t.Errorf("item %+v, %d starts; want it waiting with no attempt spent and nothing started", item, len(p.starter.Started()))
+	}
+	if reason := p.svc.Held(); reason != "read_only_mode" {
+		t.Errorf("Held = %q, want read_only_mode", reason)
+	}
+	held = ""
+	if reason := p.svc.Held(); reason != "" {
+		t.Errorf("Held = %q after the mode ended, want none", reason)
+	}
+}

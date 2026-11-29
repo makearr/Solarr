@@ -49,6 +49,12 @@ func (p *process) transcodeService() *transcoder.Service {
 			}, p.transcoder.Active, cl),
 			Queue: p.queue, FS: p.fsys, Clock: cl, Logger: p.logger, ScratchDir: filepath.Join(p.config.Paths.CacheDir, "transcode-work"),
 			SafeMode: p.config.SafeMode,
+			HeldReason: func() string {
+				if p.solarrMode().LibrariesReadOnly() {
+					return "read_only_mode"
+				}
+				return ""
+			},
 		}
 	})
 	return p.pipeline

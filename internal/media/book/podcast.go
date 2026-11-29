@@ -36,7 +36,7 @@ func EpisodeOf(relPath string, tags mediatool.Tags) EpisodeInfo {
 		Show:        strings.TrimSpace(tags.First("album", "podcast", "show")),
 		Title:       strings.TrimSpace(tags.First("title")),
 		Author:      strings.TrimSpace(tags.First("albumartist", "artist", "author")),
-		Description: strings.TrimSpace(tags.First("description", "comment", "synopsis")),
+		Description: podcast.PlainText(tags.First("description", "comment", "synopsis")),
 		Date:        dayOf(tags.First("date", "originaldate", "year", "releasedate")),
 	}
 	info.Number, _ = strconv.Atoi(strings.TrimSpace(strings.SplitN(tags.First("track", "episode"), "/", 2)[0]))
@@ -47,6 +47,37 @@ func EpisodeOf(relPath string, tags mediatool.Tags) EpisodeInfo {
 		info.Title = strings.TrimSuffix(path.Base(relPath), path.Ext(relPath))
 	}
 	return info
+}
+
+// ShowsByFolder names each folder's show once: the folder is the show, so the album tag every file shares names it, and
+// a minority of files carrying another tag is outvoted; a tie goes to the tag that spells the folder, else the smaller.
+func ShowsByFolder(tagged map[string]string) map[string]string {
+	votes := map[string]map[string]int{}
+	for relPath, tag := range tagged {
+		tag = strings.TrimSpace(tag)
+		if tag == "" {
+			continue
+		}
+		folder := path.Dir(relPath)
+		if votes[folder] == nil {
+			votes[folder] = map[string]int{}
+		}
+		votes[folder][tag]++
+	}
+	shows := make(map[string]string, len(votes))
+	for folder, counts := range votes {
+		best, bestCount := "", 0
+		for tag, count := range counts {
+			switch {
+			case count > bestCount:
+				best, bestCount = tag, count
+			case count == bestCount && (strings.EqualFold(tag, path.Base(folder)) || (!strings.EqualFold(best, path.Base(folder)) && tag < best)):
+				best = tag
+			}
+		}
+		shows[folder] = best
+	}
+	return shows
 }
 
 // dayOf keeps the date's year, month and day when the tag has them, else the year alone.

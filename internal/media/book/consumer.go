@@ -94,11 +94,22 @@ func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categor
 // resolveEpisodes places each file of a library of shows as an episode of its own: the folder is the show, not the book.
 func (s scanning) resolveEpisodes(ctx context.Context, categoryID int64, observed []scan.Observed) []works.ScanMatch {
 	matches := make([]works.ScanMatch, len(observed))
+	albums := make(map[string]string, len(observed))
+	for _, file := range observed {
+		if file.Probe.Err == nil {
+			albums[file.File.RelPath] = EpisodeOf(file.File.RelPath, file.Probe.Tags).Show
+		}
+	}
+	shows := ShowsByFolder(albums)
 	for i, file := range observed {
 		if file.Probe.Err != nil {
 			continue
 		}
-		matches[i].WorkID = s.resolver.ResolveEpisode(ctx, categoryID, EpisodeOf(file.File.RelPath, file.Probe.Tags))
+		info := EpisodeOf(file.File.RelPath, file.Probe.Tags)
+		if show := shows[path.Dir(file.File.RelPath)]; show != "" {
+			info.Show = show
+		}
+		matches[i].WorkID = s.resolver.ResolveEpisode(ctx, categoryID, info)
 	}
 	return matches
 }

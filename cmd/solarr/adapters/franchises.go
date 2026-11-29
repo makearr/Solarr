@@ -113,6 +113,9 @@ func (a LibraryFranchises) Get(ctx context.Context, categoryID, franchiseID int6
 				row.Total = known
 			}
 		}
+		if detail, err := a.Store.Get(ctx, franchiseID); err == nil {
+			row.Description, row.Author, row.ExternalIDs = detail.Description, detail.Author, detail.ExternalIDs
+		}
 		view := franchiseView(row, missing, a.Clock.Now())
 		origins, err := a.Store.MemberOrigins(ctx, franchiseID)
 		if err != nil {

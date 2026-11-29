@@ -97,3 +97,39 @@ func TestParseNvidiaPmonSumsOnlyTheListedProcesses(t *testing.T) {
 		t.Errorf("got %v, want sm 30 enc 12 for pid 11 only", got)
 	}
 }
+
+func TestChildrenPollKeepsARunThatEndsBeforeTheNextMinuteSample(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	fsys := fsx.NewMem(fake)
+	for _, dir := range []string{"/proc/10", "/proc/11", "/proc/11/fdinfo"} {
+		if err := fsys.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, fsys, "/proc/10/stat", "10 (x) S 1 1 1 0 -1\n")
+	children := &Children{fsys: fsys, clock: fake, self: 10, io: map[int]childCounters{}, engines: map[string]int64{}}
+	children.Rates(t.Context())
+	// A three second encode: the child appears, works, and is gone before the minute is out.
+	fake.Advance(10 * time.Second)
+	write(t, fsys, "/proc/11/stat", "11 (ffmpeg) S 10 1 1 0 -1\n")
+	write(t, fsys, "/proc/11/io", "rchar: 6000\nwchar: 1200\n")
+	write(t, fsys, "/proc/11/fdinfo/5", "drm-client-id:\t7\ndrm-engine-video:\t3000000000 ns\n")
+	children.Poll(t.Context())
+	fake.Advance(2 * time.Second)
+	write(t, fsys, "/proc/11/io", "rchar: 12000\nwchar: 2400\n")
+	write(t, fsys, "/proc/11/fdinfo/5", "drm-client-id:\t7\ndrm-engine-video:\t6000000000 ns\n")
+	children.Poll(t.Context())
+	for _, name := range []string{"/proc/11/stat", "/proc/11/io", "/proc/11/fdinfo/5"} {
+		if err := fsys.Remove(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fake.Advance(48 * time.Second)
+	rates, ok := children.Rates(t.Context())
+	if !ok {
+		t.Fatal("no rates")
+	}
+	if rates.ReadBytesPerSec != 200 || rates.WriteBytesPerSec != 40 || rates.GPUPercent["video"] != 10 {
+		t.Errorf("rates = %+v; want 200 read and 40 written a second and the video engine a tenth busy over the minute", rates)
+	}
+}

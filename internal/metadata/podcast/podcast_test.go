@@ -64,3 +64,11 @@ func TestClient_SearchesTheDirectoryAndReadsTheFeed(t *testing.T) {
 		t.Errorf("feed = %+v (%v), want two episodes", feed, err)
 	}
 }
+
+func TestPlainText_StripsMarkupKeepsParagraphsAndDecodesEntities(t *testing.T) {
+	got := podcast.PlainText("<p><em>Weekly tech &amp; gadgets.</em></p>\n<p>Hosted by   Mara<br/>and Quill &#8211; live.</p>")
+	want := "Weekly tech & gadgets.\n\nHosted by Mara\nand Quill – live."
+	if got != want {
+		t.Errorf("PlainText = %q, want %q", got, want)
+	}
+}

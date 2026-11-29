@@ -13281,6 +13281,8 @@ export interface components {
              */
             target_id?: number | null;
             target_name?: string;
+            /** @description The target's short name ("Space conscious"); empty when it has none. */
+            target_label?: string;
             /**
              * @description What the library's files are converted as; 'other' (books) is not supported.
              * @enum {string}
@@ -13515,6 +13517,11 @@ export interface components {
              * @description Library folders conversion is holding back from for want of free space or because they are not writable.
              */
             disk_full_roots: number;
+            /**
+             * @description Present while no conversion starts for a reason of the whole instance; the queue resumes when it ends.
+             * @enum {string}
+             */
+            held_reason?: "read_only_mode";
         };
         TranscodeReason: {
             code: string;

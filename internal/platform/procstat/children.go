@@ -32,10 +32,15 @@ type Children struct {
 	clock clock.Clock
 	self  int
 	io    map[int]childCounters
-	// engines are cumulative busy nanoseconds by process, drm client and engine.
+	// engines are cumulative busy nanoseconds by process, drm client and engine, as the last poll saw them.
 	engines map[string]int64
-	at      time.Time
-	nvidia  string
+	// at is when Rates last answered; the accumulators hold what the polls since found.
+	at                time.Time
+	polled            bool
+	readAcc, writeAcc int64
+	engineAcc         map[string]int64
+	nvidiaPeak        map[string]float64
+	nvidia            string
 }
 
 // NewChildren builds a sampler of the children of this process.
@@ -44,43 +49,64 @@ func NewChildren(fsys fsx.FS, c clock.Clock) *Children {
 	return &Children{fsys: fsys, clock: c, self: os.Getpid(), io: map[int]childCounters{}, engines: map[string]int64{}, nvidia: tool}
 }
 
-// Rates answers what the children did since the previous call; false on the first call or without /proc.
-func (c *Children) Rates(ctx context.Context) (ChildRates, bool) {
-	now := c.clock.Now()
+// Poll reads the children's counters once and adds what they did since the last poll to the running totals, so a run
+// that starts and ends between two Rates calls still counts; the first poll is only a baseline.
+func (c *Children) Poll(ctx context.Context) {
 	pids, ok := c.descendants()
 	if !ok {
-		return ChildRates{}, false
+		return
 	}
 	io := map[int]childCounters{}
 	engines := map[string]int64{}
-	var readDelta, writeDelta int64
 	for _, pid := range pids {
 		counters := c.readIO(pid)
 		io[pid] = counters
 		before := c.io[pid]
-		readDelta += max(0, counters.read-before.read)
-		writeDelta += max(0, counters.written-before.written)
+		if c.polled {
+			c.readAcc += max(0, counters.read-before.read)
+			c.writeAcc += max(0, counters.written-before.written)
+		}
 		for key, nanoseconds := range c.readEngines(pid) {
 			engines[key] = nanoseconds
+			if c.polled {
+				_, engine, _ := strings.Cut(key, "|")
+				_, engine, _ = strings.Cut(engine, "|")
+				if c.engineAcc == nil {
+					c.engineAcc = map[string]int64{}
+				}
+				c.engineAcc[engine] += max(0, nanoseconds-c.engines[key])
+			}
 		}
 	}
-	previousAt, previousEngines := c.at, c.engines
-	c.io, c.engines, c.at = io, engines, now
-	seconds := now.Sub(previousAt).Seconds()
-	if previousAt.IsZero() || seconds <= 0 {
-		return ChildRates{}, false
-	}
-	rates := ChildRates{ReadBytesPerSec: float64(readDelta) / seconds, WriteBytesPerSec: float64(writeDelta) / seconds, GPUPercent: map[string]float64{}}
-	for key, nanoseconds := range engines {
-		_, engine, _ := strings.Cut(key, "|")
-		_, engine, _ = strings.Cut(engine, "|")
-		busy := max(0, nanoseconds-previousEngines[key])
-		rates.GPUPercent[engine] += 100 * float64(busy) / (seconds * 1e9)
-	}
+	c.io, c.engines, c.polled = io, engines, true
 	if len(pids) > 0 && c.nvidia != "" {
 		for engine, percent := range c.nvidiaPercent(ctx, pids) {
-			rates.GPUPercent["nvidia "+engine] += percent
+			if c.nvidiaPeak == nil {
+				c.nvidiaPeak = map[string]float64{}
+			}
+			c.nvidiaPeak["nvidia "+engine] = max(c.nvidiaPeak["nvidia "+engine], percent)
 		}
+	}
+}
+
+// Rates answers what the children did, averaged over the time since the previous call (the figures Poll collected in
+// between included); false on the first call or without /proc.
+func (c *Children) Rates(ctx context.Context) (ChildRates, bool) {
+	c.Poll(ctx)
+	now := c.clock.Now()
+	previousAt := c.at
+	read, written, engines, peaks := c.readAcc, c.writeAcc, c.engineAcc, c.nvidiaPeak
+	c.at, c.readAcc, c.writeAcc, c.engineAcc, c.nvidiaPeak = now, 0, 0, nil, nil
+	seconds := now.Sub(previousAt).Seconds()
+	if !c.polled || previousAt.IsZero() || seconds <= 0 {
+		return ChildRates{}, false
+	}
+	rates := ChildRates{ReadBytesPerSec: float64(read) / seconds, WriteBytesPerSec: float64(written) / seconds, GPUPercent: map[string]float64{}}
+	for engine, nanoseconds := range engines {
+		rates.GPUPercent[engine] += 100 * float64(nanoseconds) / (seconds * 1e9)
+	}
+	for engine, percent := range peaks {
+		rates.GPUPercent[engine] = percent
 	}
 	return rates, true
 }

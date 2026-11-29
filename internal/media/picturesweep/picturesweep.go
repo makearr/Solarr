@@ -28,7 +28,7 @@ type Reader interface {
 // Cache is the provider picture cache as the sweep needs it.
 type Cache interface {
 	Stored(address string) bool
-	Promote(ctx context.Context, address string) (string, error)
+	Adopt(ctx context.Context, address string) (string, error)
 }
 
 // Config is what a Job needs; OrganisationKind is the organisations whose logos are shown (networks, studios).
@@ -78,7 +78,7 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		_, err := j.config.Cache.Promote(ctx, missing[index])
+		_, err := j.config.Cache.Adopt(ctx, missing[index])
 		return err
 	})
 	for _, err := range outcomes {

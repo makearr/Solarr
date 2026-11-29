@@ -157,3 +157,25 @@ func TestLocalAddressesAreServedOnlyWhenOwned(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAdoptedPictureOffTheProviderHostsIsFetchedOnceAndThenServed(t *testing.T) {
+	fake := &fakeHTTP{body: picture(t)}
+	cache, _ := newCache(t, fake)
+	address := "https://cdn.show.example/cover.jpg"
+	if _, err := cache.Ensure(t.Context(), address); !errors.Is(err, remoteimage.ErrNotAllowed) {
+		t.Fatalf("before adoption: err = %v, want ErrNotAllowed", err)
+	}
+	key, err := cache.Adopt(t.Context(), address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	served, err := cache.Ensure(t.Context(), address)
+	if err != nil || served != key || len(fake.asked) != 1 {
+		t.Errorf("after adoption = %q, %v after %d fetches; want the cached picture", served, err, len(fake.asked))
+	}
+	for _, address := range []string{"http://cdn.show.example/x.jpg", "https://user@cdn.show.example/x.jpg", "file:///etc/passwd"} {
+		if _, err := cache.Adopt(t.Context(), address); !errors.Is(err, remoteimage.ErrNotAllowed) {
+			t.Errorf("%s: err = %v, want ErrNotAllowed", address, err)
+		}
+	}
+}

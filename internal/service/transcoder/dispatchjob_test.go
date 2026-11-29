@@ -101,3 +101,17 @@ func TestDispatch_SafeModeQueuesNothingWithTheMasterSwitchOn(t *testing.T) {
 		t.Errorf("err %v, requests %d, state %s; want nothing started", err, len(p.queue.requests), p.item(1).State)
 	}
 }
+
+func TestDispatch_AReadOnlyModeStartsNothingAndTheQueueResumesWhenItEnds(t *testing.T) {
+	p := newPipeline(t, musicTarget(), nil)
+	needed(p, 1, "a/1.flac", false)
+	held := "read_only_mode"
+	p.svc.HeldReason = func() string { return held }
+	if err := p.svc.Dispatch(context.Background()); err != nil || len(fileJobs(p.queue)) != 0 || p.item(1).State != library.TranscodeNeeded {
+		t.Fatalf("err %v, file jobs %v; want nothing started while held", err, fileJobs(p.queue))
+	}
+	held = ""
+	if err := p.svc.Dispatch(context.Background()); err != nil || len(fileJobs(p.queue)) != 1 {
+		t.Errorf("err %v, file jobs %v; want the file started once the mode ended", err, fileJobs(p.queue))
+	}
+}

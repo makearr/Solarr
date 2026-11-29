@@ -130,6 +130,8 @@ type Service struct {
 	ScratchDir string
 	// SafeMode makes the whole pipeline do nothing, whatever the master switch says.
 	SafeMode bool
+	// HeldReason says why no conversion may start for the whole instance (a read-only mode); empty when none is held.
+	HeldReason func() string
 
 	mu sync.Mutex
 	// blockedRoots are the roots found short of space, until when.

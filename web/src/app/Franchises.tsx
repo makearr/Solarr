@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LayoutGrid, List, Trash2 } from "lucide-react";
+import { LayoutGrid, List, Trash2, X } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import { invalidateWorkLists } from "@/lib/resources";
 import type { components } from "@/api/schema";
+import { RemoteImg } from "@/ui/RemoteImg";
 import { remoteImage } from "@/lib/remoteImage";
 import { t } from "@/lib/i18n";
 import { useIsAdministrator } from "@/lib/useAdministrator";
@@ -82,12 +83,12 @@ function CoverageBar({ franchise }: { franchise: Franchise }) {
 
 /** A collection's own picture, else a mosaic of its members' covers (the provider's, or the library's own), else the type's icon. */
 function CollectionPicture({ franchise, size, fallback }: { franchise: Franchise; size: "small" | "thumb"; fallback: React.ReactNode }) {
-  if (franchise.poster_url) return <img src={remoteImage(franchise.poster_url, size)} alt="" loading="lazy" className="size-full object-cover" />;
+  if (franchise.poster_url) return <RemoteImg address={franchise.poster_url} size={size} className="size-full object-cover" />;
   const covers = franchise.members.filter((member) => member.poster_url || member.work_id).slice(0, 4);
   if (covers.length === 0) return <span className="flex size-full items-center justify-center text-ink-muted">{fallback}</span>;
   const cover = (member: FranchiseMember) =>
     member.poster_url ? (
-      <img src={remoteImage(member.poster_url, size)} alt="" loading="lazy" className="size-full object-cover" />
+      <RemoteImg address={member.poster_url} size={size} className="size-full object-cover" />
     ) : (
       <CoverArt workId={member.work_id as number} title={member.title} size={size} className="size-full object-cover" />
     );
@@ -369,7 +370,7 @@ function CollectionDetail({
       </div>
       {(franchise.description || franchise.author) && (
         <div className="flex gap-3 text-xs text-ink-muted">
-          {franchise.poster_url && <img src={remoteImage(franchise.poster_url, "small")} alt="" loading="lazy" className="size-16 shrink-0 rounded object-cover" />}
+          {franchise.poster_url && <RemoteImg address={franchise.poster_url} size="small" className="size-16 shrink-0 rounded object-cover" />}
           <div className="flex min-w-0 flex-col gap-1">
             {franchise.author && <span className="font-medium text-ink">{franchise.author}</span>}
             {franchise.description && <p className="line-clamp-4">{franchise.description}</p>}
@@ -393,7 +394,7 @@ function CollectionDetail({
             <>
               <span className="block aspect-[2/3] overflow-hidden rounded-lg border border-border-subtle bg-canvas">
                 {member.poster_url ? (
-                  <img src={remoteImage(member.poster_url, "small")} alt="" loading="lazy" className={`size-full object-cover ${member.work_id ? "" : "opacity-60"}`} />
+                  <RemoteImg address={member.poster_url} size="small" className={`size-full object-cover ${member.work_id ? "" : "opacity-60"}`} />
                 ) : member.work_id ? (
                   <CoverArt workId={member.work_id} title={member.title} size="small" className="size-full object-cover" />
                 ) : (
@@ -602,8 +603,8 @@ function MemberPoster({ member, categoryId, note, onTake, takeLabel }: { member:
       <IndexPoster entry={entry} options={DEFAULT_POSTER_OPTIONS} />
       {note && <span className="truncate text-[11px] text-ink-muted" title={note}>{note}</span>}
       {onTake && (
-        <button type="button" className="w-fit text-xs text-ink-muted hover:text-ink" title={takeLabel} onClick={onTake}>
-          ✕ {takeLabel}
+        <button type="button" className="w-fit rounded p-0.5 text-ink-muted hover:text-ink" title={takeLabel} aria-label={takeLabel} onClick={onTake}>
+          <X aria-hidden className="size-3.5" />
         </button>
       )}
     </div>
@@ -616,7 +617,7 @@ function LinkedMissing({ member, categoryId, onDone }: { member: FranchiseMember
   return (
     <div className="flex flex-col gap-1">
       <span className="block aspect-[2/3] overflow-hidden rounded-lg border border-border-subtle bg-canvas">
-        {member.poster_url && <img src={remoteImage(member.poster_url, "small")} alt="" loading="lazy" className="size-full object-cover opacity-60" />}
+        {member.poster_url && <RemoteImg address={member.poster_url} size="small" className="size-full object-cover opacity-60" />}
       </span>
       <span className="truncate text-sm font-medium">
         {member.title}

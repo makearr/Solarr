@@ -1325,6 +1325,11 @@ const (
 	TranscodeSetupVersionN1 TranscodeSetupVersion = 1
 )
 
+// Defines values for TranscodeSummaryHeldReason.
+const (
+	TranscodeSummaryHeldReasonReadOnlyMode TranscodeSummaryHeldReason = "read_only_mode"
+)
+
 // Defines values for TranscodeVideoFiltersDeinterlace.
 const (
 	TranscodeVideoFiltersDeinterlaceAuto TranscodeVideoFiltersDeinterlace = "auto"
@@ -8169,7 +8174,10 @@ type TranscodeLibrary struct {
 
 	// TargetKind What the library's files are converted as; 'other' (books) is not supported.
 	TargetKind *TranscodeLibraryTargetKind `json:"target_kind,omitempty"`
-	TargetName *string                     `json:"target_name,omitempty"`
+
+	// TargetLabel The target's short name ("Space conscious"); empty when it has none.
+	TargetLabel *string `json:"target_label,omitempty"`
+	TargetName  *string `json:"target_name,omitempty"`
 }
 
 // TranscodeLibraryOrder defines model for TranscodeLibrary.Order.
@@ -8351,9 +8359,12 @@ type TranscodeSummary struct {
 	DiskFullRoots int64 `json:"disk_full_roots"`
 
 	// Enabled The master switch.
-	Enabled   bool                      `json:"enabled"`
-	Health    []TranscodeHealth         `json:"health"`
-	Libraries []TranscodeLibrarySummary `json:"libraries"`
+	Enabled bool              `json:"enabled"`
+	Health  []TranscodeHealth `json:"health"`
+
+	// HeldReason Present while no conversion starts for a reason of the whole instance; the queue resumes when it ends.
+	HeldReason *TranscodeSummaryHeldReason `json:"held_reason,omitempty"`
+	Libraries  []TranscodeLibrarySummary   `json:"libraries"`
 
 	// OriginalsBytes Bytes of converted files' originals the recycle bin still holds.
 	OriginalsBytes int64 `json:"originals_bytes"`
@@ -8363,6 +8374,9 @@ type TranscodeSummary struct {
 	OriginalsNextExpiry *time.Time       `json:"originals_next_expiry,omitempty"`
 	Totals              TranscodeSavings `json:"totals"`
 }
+
+// TranscodeSummaryHeldReason Present while no conversion starts for a reason of the whole instance; the queue resumes when it ends.
+type TranscodeSummaryHeldReason string
 
 // TranscodeVideoFilters defines model for TranscodeVideoFilters.
 type TranscodeVideoFilters struct {

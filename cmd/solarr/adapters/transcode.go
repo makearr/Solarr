@@ -96,6 +96,7 @@ func (a Transcode) Summary(ctx context.Context) (apiserver.TranscodeSummaryView,
 		out.OriginalsNextExpiry = time.Unix(nextExpiry, 0)
 	}
 	out.DiskFullRoots = a.Service.BlockedRoots()
+	out.HeldReason = a.Service.Held()
 	return out, nil
 }
 

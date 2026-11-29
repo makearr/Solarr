@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -44,6 +45,9 @@ func (r *runCounts) take() map[string]int {
 
 // startMetrics writes one row per measured figure every minute: the process's own CPU, memory and IO, how its disk
 // and network calls answered, and how many scans and metadata jobs finished.
+// childPollEvery is how often the ffmpeg children are read between the minute samples.
+const childPollEvery = 2 * time.Second
+
 func (p *process) startMetrics(ctx context.Context) {
 	go func() {
 		wall := clock.NewSystem()
@@ -53,19 +57,29 @@ func (p *process) startMetrics(ctx context.Context) {
 		children.Rates(ctx)
 		cacheSeen := map[string][2]int64{}
 		var converted int64 = -1
+		var lastTranscode []statistics.MetricSample
 		ticker := wall.NewTicker(time.Minute)
 		defer ticker.Stop()
+		// A conversion can start and end between two minute samples; polling the children keeps its figures.
+		poll := wall.NewTicker(childPollEvery)
+		defer poll.Stop()
 		var ticks int
 		for {
 			select {
 			case <-ctx.Done():
 				return
+			case <-poll.C():
+				children.Poll(ctx)
 			case <-ticker.C():
 				now := wall.Now()
 				samples := append(p.minuteSamples(ctx, sampler, children), p.cacheSamples(cacheSeen)...)
 				if ticks%libraryFiguresEvery == 0 {
 					samples = append(samples, p.libraryFigures(ctx)...)
-					samples = append(samples, p.transcodeFigures(ctx)...)
+				}
+				// The conversion totals are read every minute and written when they changed, so a finished file shows at once.
+				if figures := p.transcodeFigures(ctx); ticks%libraryFiguresEvery == 0 || !slices.Equal(figures, lastTranscode) {
+					samples = append(samples, figures...)
+					lastTranscode = figures
 				}
 				samples = append(samples, p.activitySamples(ctx, now.Add(-time.Minute), &converted)...)
 				ticks++
@@ -213,8 +227,13 @@ func (g *diskGroupFigures) meanLatencyMs() float64 {
 func (p *process) libraryFigures(ctx context.Context) []statistics.MetricSample {
 	snapshot := p.cache.Snapshot()
 	bytesByRoot := map[int64]int64{}
+	physical := library.NewPhysical(p.library)
 	for _, root := range snapshot.RootFolders() {
+		// Read from the library itself: the capacity sweep's figure stays zero until it has run for the root.
 		bytesByRoot[root.ID] = root.LibraryBytes
+		if held, err := physical.LibraryBytes(ctx, root.ID); err == nil {
+			bytesByRoot[root.ID] = held
+		}
 	}
 	counters := library.NewCounters(p.library)
 	var samples []statistics.MetricSample

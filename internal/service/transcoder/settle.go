@@ -115,6 +115,14 @@ func (s *Service) blockRoot(id int64, until time.Time) {
 	s.blockedRoots[id] = until
 }
 
+// Held is the reason every conversion waits, empty when none does; a held file is neither failed nor counted.
+func (s *Service) Held() string {
+	if s.HeldReason == nil {
+		return ""
+	}
+	return s.HeldReason()
+}
+
 // BlockedRoots is how many library folders are held back for want of space or write access.
 func (s *Service) BlockedRoots() int64 { return int64(len(s.rootsBlocked())) }
 

@@ -44,7 +44,8 @@ func (s *Server) transcodeSettings(r *http.Request) (gen.TranscodeSettings, erro
 		}
 		if target := row.Target; target != nil {
 			id, name, kind := target.ID, target.Name, gen.TranscodeLibraryTargetKind(row.Kind())
-			library.TargetId, library.TargetName, library.TargetKind = &id, &name, &kind
+			label := target.Label
+			library.TargetId, library.TargetName, library.TargetKind, library.TargetLabel = &id, &name, &kind, &label
 		}
 		out.Libraries = append(out.Libraries, library)
 	}

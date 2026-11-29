@@ -106,3 +106,29 @@ func TestAHandLinkShowsWhoMadeItAndUnlinkingIsKept(t *testing.T) {
 		t.Errorf("links after unlinking = %+v, %v", view.Links, err)
 	}
 }
+
+func TestTheCollectionPageCarriesTheShowsDescriptionAndAuthor(t *testing.T) {
+	cache := newSweepCache(t)
+	shows, err := cache.CreateCategory(t.Context(), "music", "Music", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened := newSuggestLibrary(t)
+	store := library.NewFranchises(opened)
+	registry, err := media.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	franchises := adapters.LibraryFranchises{Cache: cache, Registry: registry, Store: store, Clock: clock.NewFakeAtEpoch()}
+	show, err := store.Create(t.Context(), "music", shows.ID, "The Lantern Hour")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `INSERT INTO collection_detail (collection_id, description, author) VALUES (?, 'Told by lamplight.', 'Mara Quell')`, show); err != nil {
+		t.Fatal(err)
+	}
+	view, err := franchises.Get(t.Context(), shows.ID, show)
+	if err != nil || view.Description == nil || *view.Description != "Told by lamplight." || view.Author == nil || *view.Author != "Mara Quell" {
+		t.Errorf("view = %+v, %v; want the description and author of the show", view, err)
+	}
+}

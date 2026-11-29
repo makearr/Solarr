@@ -24,7 +24,7 @@ func (f *fakePictures) Stored(address string) bool {
 	return f.have[address]
 }
 
-func (f *fakePictures) Promote(_ context.Context, address string) (string, error) {
+func (f *fakePictures) Adopt(_ context.Context, address string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ensure = append(f.ensure, address)
