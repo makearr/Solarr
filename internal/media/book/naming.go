@@ -3,6 +3,7 @@ package book
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -92,6 +93,9 @@ func (f Format) NamingScheme() naming.Scheme {
 		presets = append(presets, naming.Preset{Name: "Audiobookshelf", Formats: map[string]string{
 			SlotAuthorFolder: "{Author Name}",
 			SlotStandardBook: "[{Book SeriesPosition} - ]{Book Title}[ {{{Narrator Name}}}]/[{PartNumber:00} - ]{Book Title}",
+		}}, naming.Preset{Name: PodcastPreset, Formats: map[string]string{
+			SlotAuthorFolder: "{Book Series}",
+			SlotStandardBook: "{Book Title}[ - {PartNumber:00}]",
 		}})
 	}
 	return naming.Scheme{Slots: slots, Tokens: f.tokens(), Presets: presets}
@@ -106,9 +110,28 @@ type Naming struct {
 
 var defaultOptions = naming.Options{ReplaceIllegalCharacters: true, ColonReplacement: naming.ColonDelete}
 
+// PodcastPreset names the layout of a show's episodes: the root, the show's title, the episode's title.
+const PodcastPreset = "Podcast"
+
+// episodeKinds are the kinds of library whose works are the episodes of a show.
+var episodeKinds = []string{"podcasts", "news"}
+
 // NamingFor resolves a library's stored profile; nil is the scheme's default preset.
 func (f Format) NamingFor(profile *settings.NamingProfile) Naming {
 	return Naming(f.NamingScheme().Resolve(profile, defaultOptions))
+}
+
+// NamingForLibrary is NamingFor for a library of a kind: one that holds the episodes of shows, with no profile of its
+// own, names them <show>/<episode> instead of by author and book.
+func (f Format) NamingForLibrary(profile *settings.NamingProfile, kind string) Naming {
+	if profile == nil && f.ByFolder && slices.Contains(episodeKinds, kind) {
+		for _, preset := range f.NamingScheme().Presets {
+			if preset.Name == PodcastPreset {
+				return Naming(naming.Scheme{Presets: []naming.Preset{preset}}.Resolve(nil, defaultOptions))
+			}
+		}
+	}
+	return f.NamingFor(profile)
 }
 
 // DefaultNamingProfile is NamingFor(nil) in stored form.

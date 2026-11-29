@@ -101,7 +101,8 @@ func (f Format) kinds() []media.LibraryKind {
 			media.LibraryKind{Key: "audio_drama", Label: "Audio drama", Help: "Full-cast dramatisations and radio plays.", QualityProfiles: profiles, Rules: media.GenreRules("Drama", "Radio Play")},
 			media.LibraryKind{Key: "lectures", Label: "Lectures and courses", Help: "Courses, lectures and talks.", QualityProfiles: profiles, Rules: media.GenreRules("Education")},
 			media.LibraryKind{Key: "nonfiction", Label: "Non-fiction", Help: "Biographies, history, science and self-help.", QualityProfiles: profiles, Rules: media.GenreRules("Non-fiction")},
-			media.LibraryKind{Key: "podcasts", Label: "Podcasts", Help: "Podcast episodes kept as audiobooks.", QualityProfiles: profiles},
+			media.LibraryKind{Key: "podcasts", Label: "Podcasts", Help: "Podcast episodes kept as audiobooks: a show is a series, an episode a work. Nothing is subscribed to or downloaded.", QualityProfiles: profiles, Unsearched: true},
+			media.LibraryKind{Key: "news", Label: "News", Help: "News and current-affairs programmes kept like podcasts; they differ only in what they start with.", QualityProfiles: profiles, Unsearched: true},
 		)
 	}
 	return append(kinds,

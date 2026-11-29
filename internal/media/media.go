@@ -196,6 +196,8 @@ type LibraryKind struct {
 	Language *settings.LanguageProfile
 	// Rules suggest a library of the kind for a new work until the library states its own (plan 10-libraries L5).
 	Rules []settings.LibraryRule
+	// Unsearched marks a kind whose works are never wanted, searched for or grabbed: what it holds is only ever read from disk.
+	Unsearched bool
 }
 
 // GenreRules suggest a library of a kind for a work filed under any of the genres.

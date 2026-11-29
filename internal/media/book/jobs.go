@@ -93,7 +93,7 @@ func (cfg RenameConfig) NameFiles(ctx context.Context, category settings.Categor
 	if err != nil {
 		return nil, err
 	}
-	names := cfg.Format.NamingFor(category.Naming)
+	names := cfg.Format.NamingForLibrary(category.Naming, category.Kind)
 	ordered := slices.Clone(files)
 	slices.SortStableFunc(ordered, func(a, b renamejob.File) int { return NaturalCompare(a.RelPath, b.RelPath) })
 	named := make([]renamejob.Named, 0, len(ordered))

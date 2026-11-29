@@ -62,6 +62,9 @@ func (s scanning) Readable(observed scan.Observed) bool {
 // Resolve implements works.ScanResolver: from each book's author and title, once per audiobook folder, since its
 // chapters are one book.
 func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categoryID int64, observed []scan.Observed, _ []library.PhysicalFile) []works.ScanMatch {
+	if category, found := s.resolver.Categories.Category(categoryID); found && isEpisodeLibrary(category) {
+		return s.resolveEpisodes(ctx, categoryID, observed)
+	}
 	byUnit := map[string]works.ScanMatch{}
 	matches := make([]works.ScanMatch, len(observed))
 	for i, file := range observed {
@@ -84,6 +87,18 @@ func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categor
 			byUnit[unit] = found
 		}
 		matches[i] = found
+	}
+	return matches
+}
+
+// resolveEpisodes places each file of a library of shows as an episode of its own: the folder is the show, not the book.
+func (s scanning) resolveEpisodes(ctx context.Context, categoryID int64, observed []scan.Observed) []works.ScanMatch {
+	matches := make([]works.ScanMatch, len(observed))
+	for i, file := range observed {
+		if file.Probe.Err != nil {
+			continue
+		}
+		matches[i].WorkID = s.resolver.ResolveEpisode(ctx, categoryID, EpisodeOf(file.File.RelPath, file.Probe.Tags))
 	}
 	return matches
 }

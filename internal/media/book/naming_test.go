@@ -1,6 +1,7 @@
 package book_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -72,5 +73,26 @@ func TestFormat_IncludesItsFilesButNotSamples(t *testing.T) {
 func TestFormat_ProbesAnAudiobooksFilesButNoEbook(t *testing.T) {
 	if !book.Audiobook.Probes("Author/Title/01.m4b") || book.Ebook.Probes("Author/Title/Title.epub") {
 		t.Errorf("Probes: audiobook %v, ebook %v; want true, false", book.Audiobook.Probes("x.m4b"), book.Ebook.Probes("x.epub"))
+	}
+}
+
+// A library of podcasts or news with no naming of its own names an episode <show>/<episode>; every other library keeps the default, and a profile of its own always wins.
+func TestNamingForLibrary_EpisodeKindsNameByShow(t *testing.T) {
+	format := book.Audiobook
+	if !format.ByFolder {
+		t.Fatal("audiobook is not a folder format")
+	}
+	want := map[string]string{book.SlotAuthorFolder: "{Book Series}", book.SlotStandardBook: "{Book Title}[ - {PartNumber:00}]"}
+	for _, kind := range []string{"podcasts", "news"} {
+		if got := format.NamingForLibrary(nil, kind).Formats; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s formats = %v, want %v", kind, got, want)
+		}
+	}
+	if got := format.NamingForLibrary(nil, "general").Formats; reflect.DeepEqual(got, want) {
+		t.Errorf("a general library got the podcast layout: %v", got)
+	}
+	own := settings.NamingProfile{RenameFiles: true, Formats: map[string]string{book.SlotAuthorFolder: "{Author Name}", book.SlotStandardBook: "{Book Title}"}}
+	if got := format.NamingForLibrary(&own, "podcasts").Formats; !reflect.DeepEqual(got, own.Formats) {
+		t.Errorf("a library's own profile was overridden: %v", got)
 	}
 }

@@ -255,7 +255,11 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 
 func (p placing) namingFor(categoryID int64) (Naming, settings.FileManagement) {
 	profile, fileManagement, mayRename := works.CategoryNaming(p.config.Categories, categoryID, p.config.RenameOnImport)
-	names := p.format().NamingFor(profile)
+	kind := ""
+	if category, found := p.config.Categories.Category(categoryID); found {
+		kind = category.Kind
+	}
+	names := p.format().NamingForLibrary(profile, kind)
 	names.RenameFiles = names.RenameFiles && mayRename
 	return names, fileManagement
 }

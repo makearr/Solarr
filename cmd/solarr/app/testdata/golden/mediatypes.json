@@ -2164,9 +2164,14 @@
         "label": "Non-fiction"
       },
       {
-        "help": "Podcast episodes kept as audiobooks.",
+        "help": "Podcast episodes kept as audiobooks: a show is a series, an episode a work. Nothing is subscribed to or downloaded.",
         "key": "podcasts",
         "label": "Podcasts"
+      },
+      {
+        "help": "News and current-affairs programmes kept like podcasts; they differ only in what they start with.",
+        "key": "news",
+        "label": "News"
       }
     ],
     "label": "Audiobooks",

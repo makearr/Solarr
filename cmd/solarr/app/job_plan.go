@@ -52,6 +52,9 @@ func (p *process) registerPlanJobs(registry *jobs.Registry, executor *jobs.Execu
 			shares := make([]plan.LibraryShare, len(categories))
 			for index, category := range categories {
 				shares[index] = plan.LibraryShare{CategoryID: category.ID, Share: category.SearchShare}
+				if p.kindUnsearched(category) {
+					shares[index].Share = 0
+				}
 			}
 			return shares, nil
 		},
@@ -273,4 +276,19 @@ func (p *process) huntBudget(ctx context.Context) (apiserver.HuntBudgetView, err
 		return apiserver.HuntBudgetView{}, err
 	}
 	return apiserver.HuntBudgetView{PerHour: use.PerHour, NewRelease: use.Spent[plan.ShareNewRelease], Gap: use.Spent[plan.ShareGap], Upgrade: use.Spent[plan.ShareUpgrade]}, nil
+}
+
+// kindUnsearched says the library's kind (podcasts, news) is never searched for: the hunt leaves it out.
+func (p *process) kindUnsearched(category settings.Category) bool {
+	for _, descriptor := range p.media.Descriptors() {
+		if string(descriptor.Key) != category.MediaType {
+			continue
+		}
+		for _, kind := range descriptor.Kinds {
+			if kind.Key == category.Kind {
+				return kind.Unsearched
+			}
+		}
+	}
+	return false
 }

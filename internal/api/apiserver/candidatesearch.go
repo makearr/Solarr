@@ -209,7 +209,7 @@ func (s *Server) searchWork(w http.ResponseWriter, r *http.Request, id int64, sc
 		writeError(w, s.logger, err)
 		return
 	}
-	if !s.workPermitted(w, r, access, id, actionLevels[actionSearchWork]) {
+	if !s.workPermitted(w, r, access, id, actionLevels[actionSearchWork]) || s.refuseUnsearched(w, r, id) {
 		return
 	}
 	var terms map[string]string
@@ -286,7 +286,7 @@ func (s *Server) sendCandidate(w http.ResponseWriter, r *http.Request, id, decis
 		writeError(w, s.logger, err)
 		return
 	}
-	if !s.workPermitted(w, r, access, id, actionLevels[actionSendCandidate]) {
+	if !s.workPermitted(w, r, access, id, actionLevels[actionSendCandidate]) || s.refuseUnsearched(w, r, id) {
 		return
 	}
 	acquisition, err := s.candidateSearcher.SendCandidate(r.Context(), id, scope, decisionID)
@@ -395,7 +395,7 @@ func (s *Server) grabWork(w http.ResponseWriter, r *http.Request, id int64, scop
 		writeError(w, s.logger, err)
 		return
 	}
-	if !s.workPermitted(w, r, access, id, actionLevels[actionGrabWork]) {
+	if !s.workPermitted(w, r, access, id, actionLevels[actionGrabWork]) || s.refuseUnsearched(w, r, id) {
 		return
 	}
 	result, err := s.candidateSearcher.GrabWork(r.Context(), id, scope)
@@ -600,4 +600,30 @@ func replacementSideView(side ReplacementSideView) gen.ReplacementSide {
 		tiers[index] = gen.TierValue{Dimension: tier.Dimension, Rank: tier.Rank, Label: tier.Label, Detail: tier.Detail}
 	}
 	return gen.ReplacementSide{MediaObjectId: side.MediaObjectID, Tiers: tiers, Score: float32(side.Score)}
+}
+
+// refuseUnsearched answers 409 and true for a work only held in libraries whose kind is never searched for or grabbed
+// (podcasts, news): what they hold is read from disk, nothing is downloaded for them.
+func (s *Server) refuseUnsearched(w http.ResponseWriter, r *http.Request, id int64) bool {
+	row, err := s.workDetail.GetWorkDetail(r.Context(), id)
+	if err != nil || len(row.CategoryIDs) == 0 {
+		return false
+	}
+	snapshot := s.auth.Settings.Snapshot()
+	for _, categoryID := range row.CategoryIDs {
+		category, found := snapshot.Category(categoryID)
+		if !found {
+			return false
+		}
+		info, known := s.mediaTypeInfo(category.MediaType)
+		if !known {
+			return false
+		}
+		kind, known := info.kindOf(category.Kind)
+		if !known || !kind.Unsearched {
+			return false
+		}
+	}
+	writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Not searched for", "this kind of library only holds what is on disk: nothing is searched for or downloaded for it")
+	return true
 }

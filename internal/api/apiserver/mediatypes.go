@@ -88,6 +88,8 @@ type LibraryKind struct {
 	QualityProfiles []string
 	// Language is the language profile it starts with, found by name or created; nil for none.
 	Language *settings.LanguageProfile
+	// Unsearched is a kind whose works are never searched for or grabbed.
+	Unsearched bool
 }
 
 // kindOf answers the media type's kind named key, its first for "", and false for one it does not have; a type

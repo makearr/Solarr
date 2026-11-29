@@ -107,7 +107,9 @@ type Service struct {
 	// PriorityFor is a library's provider order; nil, or an empty answer, takes the format's.
 	PriorityFor func(categoryID int64) []string
 	// Records answers the definition-file provider of a key, nil for one that is not (or no longer) active.
-	Records    func(key string) RecordProvider
+	Records func(key string) RecordProvider
+	// Shows remembers the directory and feed answers of a library of podcasts; nil reads the tags alone.
+	Shows      *ShowCache
 	Series     library.Series
 	Reader     library.SeriesReader
 	Desired    library.Desired
@@ -730,6 +732,15 @@ func (s Service) Add(ctx context.Context, request AddRequest) (AddResult, error)
 	}
 	if err != nil {
 		return AddResult{}, err
+	}
+	return s.AddStored(ctx, request, book)
+}
+
+// AddStored stores a book already read, with its one wanted item: the add of everything that is not looked up by id.
+func (s Service) AddStored(ctx context.Context, request AddRequest, book Book) (AddResult, error) {
+	monitor := request.Monitor
+	if monitor == "" {
+		monitor = MonitorBook
 	}
 	now := s.Clock.Now()
 	stored, err := s.Series.Upsert(ctx, now, ToWrite(s.Format, book, now))
