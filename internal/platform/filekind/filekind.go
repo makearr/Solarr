@@ -54,6 +54,13 @@ var extraFolders = map[string]bool{
 
 var sampleName = regexp.MustCompile(`(?:^|[-._ \[(])sample(?:$|[-._ \])])`)
 
+// A library's own episode name ("Show - S01E02 - Sample Sale") may hold the word as the episode's title; only a
+// release's own suffix makes such a file a sample.
+var (
+	titledEpisode = regexp.MustCompile(`s\d{1,4}e\d{1,4}(?:-?e\d{1,4})* - `)
+	sampleSuffix  = regexp.MustCompile(`[^ ][-._]sample$`)
+)
+
 // IsFeature reports a video file that is the thing itself, not a sample, trailer or extra beside it: the files a TV or
 // movie scan probes.
 func IsFeature(relPath string) bool {
@@ -67,5 +74,9 @@ func IsFeature(relPath string) bool {
 		}
 	}
 	file := components[len(components)-1]
-	return !sampleName.MatchString(strings.TrimSuffix(file, path.Ext(file)))
+	name := strings.TrimSuffix(file, path.Ext(file))
+	if titledEpisode.MatchString(name) {
+		return !sampleSuffix.MatchString(name)
+	}
+	return !sampleName.MatchString(name)
 }
