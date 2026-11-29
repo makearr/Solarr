@@ -42,7 +42,7 @@ const KeyVideoParallelFiles = "scan.video_parallel_files"
 
 // Bounds of the parallel hash reads: one reads as the backfill always did; more is for a local disk, not a network share.
 const (
-	DefaultVideoParallelFiles = 1
+	DefaultVideoParallelFiles = 2
 	MaxVideoParallelFiles     = 8
 )
 

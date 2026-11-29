@@ -78,7 +78,7 @@ func TestVideoHashing_TuningIsStoredAndOutOfRangeIsRefusedWholly(t *testing.T) {
 		}
 		return fixture.do(request)
 	}
-	if recorder := fixture.do(authedGet(t, admin, "/api/v1/settings/video-hashing")); !strings.Contains(recorder.Body.String(), `"parallel_files":1`) || !strings.Contains(recorder.Body.String(), `"frame_bits":10`) {
+	if recorder := fixture.do(authedGet(t, admin, "/api/v1/settings/video-hashing")); !strings.Contains(recorder.Body.String(), `"parallel_files":2`) || !strings.Contains(recorder.Body.String(), `"frame_bits":10`) {
 		t.Errorf("defaults: %s, want 1 file and 10 bits", recorder.Body)
 	}
 	if recorder := put(`{"enabled":false,"parallel_files":3,"frame_bits":6}`); recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"parallel_files":3`) || !strings.Contains(recorder.Body.String(), `"frame_bits":6`) {

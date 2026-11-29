@@ -228,9 +228,9 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
   const search = useSearch({ strict: false }) as { level?: string; library?: string };
   const navigate = useNavigate();
   // Exact until you choose otherwise; the choice is kept for next time.
-  const [preferred, setPreferred] = usePreference<Level>("similar-videos.level", "exact");
+  const [preferred, setPreferred] = usePreference<Level>("similar-videos.level", "high");
   const known = (value: string | undefined): value is Level => LEVELS.some((entry) => entry.id === value);
-  const level: Level = known(search.level) ? search.level : known(preferred) ? preferred : "exact";
+  const level: Level = known(search.level) ? search.level : known(preferred) ? preferred : "high";
   const libraries = useLibraries();
   const report = useQuery({
     queryKey: ["similar-videos", scope === "everywhere" ? "everywhere" : scope.categoryId, level],

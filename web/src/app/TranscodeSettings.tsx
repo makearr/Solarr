@@ -265,7 +265,7 @@ function LibraryRow({ library }: { library: Library }) {
           ) : library.supported && library.target_id != null ? (
             <>
               {t("transcode.target")}:{" "}
-              <Link to="/quality-profiles" className="text-accent hover:underline" title={t("transcode.setupLives")}>
+              <Link to="/quality-profiles" search={{ page: "targets", target: library.target_id }} className="text-accent hover:underline" title={t("transcode.setupLives")}>
                 {library.target_name ?? ""}
               </Link>
             </>

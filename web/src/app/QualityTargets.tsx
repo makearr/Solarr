@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -416,7 +417,9 @@ export function summariseTarget(target: QualityTarget): string {
 /** The shared target qualities: made here, picked by a library under its own Quality page. */
 export function QualityTargetsSection() {
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<number | "new" | null>(null);
+  // A link from elsewhere (the Transcode page) opens the target it names.
+  const linked = Number((useSearch({ strict: false }) as { target?: string | number }).target);
+  const [editing, setEditing] = useState<number | "new" | null>(Number.isFinite(linked) && linked > 0 ? linked : null);
   const targets = useQuery({
     queryKey: ["qualityTargets"],
     queryFn: () => ok(api.GET("/qualitytargets")),

@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Duplicates: similar videos now start at the High similarity and the picture hashing reads two videos at once by default; on the Transcode page a library's target quality is a link that opens that target in Quality.
 - Read-only and writable folders in one library: a rename started by hand on a read-only folder now copies the files to the library's writable folder under their new names (the preview shows the size first) and leaves the originals; new imports, downloads and upgrades already only land on writable folders.
 - Statistics > Libraries: a library with no bitrate target (music, books, comics, audiobooks) now shows how its files spread over size ranges instead of only a note; the largest items already cover every media type.
 - Recycle bin: every limit now applies to each root folder's bin on its own and sits in one place under Storage > Recycle bin: keep free the larger of 30 GB and 10 % (both editable), an optional cap in GB and in %, and how many days a removed file stays (30 by default, 0 until space is needed). The per-library "Recycling Bin Cleanup" days are gone: the one age limit applies to every library.
