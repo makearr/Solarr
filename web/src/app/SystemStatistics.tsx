@@ -25,6 +25,7 @@ export function SystemStatistics() {
   const libraries = scopesOf("library.items");
   const diskGroups = scopesOf("diskgroup.latency_ms");
   const watchGroups = scopesOf("diskgroup.watches");
+  const gpuEngines = scopesOf("gpu.percent");
   const nameOf = (id: string) => categories.data?.find((category) => String(category.id) === id)?.name ?? id;
 
   return (
@@ -73,6 +74,17 @@ export function SystemStatistics() {
                 lines: [{ label: t("systemStatistics.ownCalls"), series: "net.bytes_per_sec" }, { label: t("systemStatistics.downloadClients"), series: "downloads.bytes_per_sec" }],
               },
               single(t("systemStatistics.internetLatency"), "net.latency_ms", "ms"),
+              {
+                title: t("systemStatistics.storageTraffic"), format: "rate",
+                lines: [
+                  { label: t("systemStatistics.storageOwn"), series: "storage.bytes_per_sec", scope: "solarr" },
+                  { label: t("systemStatistics.storageRead"), series: "storage.bytes_per_sec", scope: "ffmpeg_read" },
+                  { label: t("systemStatistics.storageWrite"), series: "storage.bytes_per_sec", scope: "ffmpeg_write" },
+                ],
+              },
+              ...(gpuEngines.length > 0
+                ? [{ title: t("systemStatistics.gpu"), format: "percent" as Format, lines: gpuEngines.map((engine) => ({ label: engine, series: "gpu.percent", scope: engine })) }]
+                : []),
             ]}
           />
         </>

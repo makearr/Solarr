@@ -48,6 +48,8 @@ func (p *process) startMetrics(ctx context.Context) {
 		wall := clock.NewSystem()
 		sampler := procstat.New(p.fsys, wall)
 		sampler.Rates()
+		children := procstat.NewChildren(p.fsys, wall)
+		children.Rates(ctx)
 		ticker := wall.NewTicker(time.Minute)
 		defer ticker.Stop()
 		var ticks int
@@ -57,7 +59,7 @@ func (p *process) startMetrics(ctx context.Context) {
 				return
 			case <-ticker.C():
 				now := wall.Now()
-				samples := p.minuteSamples(sampler)
+				samples := p.minuteSamples(ctx, sampler, children)
 				if ticks%libraryFiguresEvery == 0 {
 					samples = append(samples, p.libraryFigures(ctx)...)
 				}
@@ -75,7 +77,7 @@ func (p *process) startMetrics(ctx context.Context) {
 	}()
 }
 
-func (p *process) minuteSamples(sampler *procstat.Sampler) []statistics.MetricSample {
+func (p *process) minuteSamples(ctx context.Context, sampler *procstat.Sampler, children *procstat.Children) []statistics.MetricSample {
 	var samples []statistics.MetricSample
 	add := func(series, scope string, value float64) {
 		samples = append(samples, statistics.MetricSample{Series: series, Scope: scope, Value: value})
@@ -116,6 +118,18 @@ func (p *process) minuteSamples(sampler *procstat.Sampler) []statistics.MetricSa
 			if group, _, found := p.disks.GroupOfRoot(root); found {
 				watches[p.disks.GroupLabel(group)] += count
 			}
+		}
+	}
+	var storageBytes float64
+	for _, figures := range groups {
+		storageBytes += figures.bytesPerSec
+	}
+	add("storage.bytes_per_sec", "solarr", storageBytes)
+	if rates, ok := children.Rates(ctx); ok {
+		add("storage.bytes_per_sec", "ffmpeg_read", rates.ReadBytesPerSec)
+		add("storage.bytes_per_sec", "ffmpeg_write", rates.WriteBytesPerSec)
+		for engine, percent := range rates.GPUPercent {
+			add("gpu.percent", engine, percent)
 		}
 	}
 	for group, figures := range groups {

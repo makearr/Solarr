@@ -49,3 +49,51 @@ func TestRatesBetweenTwoReadings(t *testing.T) {
 		t.Fatalf("rates = %+v", rates)
 	}
 }
+
+func TestChildrenRatesCountOnlyDescendantsAndTheirGPUTime(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	fsys := fsx.NewMem(fake)
+	for _, dir := range []string{"/proc/10", "/proc/11", "/proc/12", "/proc/20", "/proc/11/fdinfo"} {
+		if err := fsys.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 10 is this process, 11 its child, 12 the child's child, 20 someone else's.
+	stat := func(pid, ppid int) string { return strconv.Itoa(pid) + " (x) S " + strconv.Itoa(ppid) + " 1 1 0 -1\n" }
+	write(t, fsys, "/proc/10/stat", stat(10, 1))
+	write(t, fsys, "/proc/11/stat", stat(11, 10))
+	write(t, fsys, "/proc/12/stat", stat(12, 11))
+	write(t, fsys, "/proc/20/stat", stat(20, 1))
+	set := func(read, written, busy int) {
+		write(t, fsys, "/proc/11/io", "rchar: "+strconv.Itoa(read)+"\nwchar: "+strconv.Itoa(written)+"\n")
+		write(t, fsys, "/proc/12/io", "rchar: "+strconv.Itoa(read)+"\nwchar: 0\n")
+		write(t, fsys, "/proc/20/io", "rchar: 999999\nwchar: 999999\n")
+		write(t, fsys, "/proc/11/fdinfo/5", "drm-driver:\ti915\ndrm-client-id:\t7\ndrm-engine-video:\t"+strconv.Itoa(busy)+" ns\n")
+		write(t, fsys, "/proc/11/fdinfo/6", "drm-driver:\ti915\ndrm-client-id:\t7\ndrm-engine-video:\t"+strconv.Itoa(busy)+" ns\n")
+	}
+	children := &Children{fsys: fsys, clock: fake, self: 10, io: map[int]childCounters{}, engines: map[string]int64{}}
+	set(1000, 500, 0)
+	if _, ok := children.Rates(t.Context()); ok {
+		t.Fatal("the first sample has nothing to compare with")
+	}
+	fake.Advance(10 * time.Second)
+	set(11000, 2500, 5_000_000_000)
+	rates, ok := children.Rates(t.Context())
+	if !ok {
+		t.Fatal("no rates")
+	}
+	if rates.ReadBytesPerSec != 2000 || rates.WriteBytesPerSec != 200 {
+		t.Errorf("io = %v read, %v written per second; want 2000 and 200 (child and grandchild, not the stranger)", rates.ReadBytesPerSec, rates.WriteBytesPerSec)
+	}
+	if rates.GPUPercent["video"] != 50 {
+		t.Errorf("gpu = %v, want the video engine half busy, its client counted once", rates.GPUPercent)
+	}
+}
+
+func TestParseNvidiaPmonSumsOnlyTheListedProcesses(t *testing.T) {
+	output := "# gpu        pid  type    sm   mem   enc   dec   jpg   ofa   command\n# Idx          #   C/G     %     %     %     %     %     %   name\n    0      11     C    30     5    12     -     -     -   ffmpeg\n    0      99     G    80    10     -     -     -     -   other\n"
+	got := ParseNvidiaPmon(output, []int{11})
+	if got["sm"] != 30 || got["enc"] != 12 || got["dec"] != 0 {
+		t.Errorf("got %v, want sm 30 enc 12 for pid 11 only", got)
+	}
+}
