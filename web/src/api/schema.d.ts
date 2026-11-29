@@ -10962,8 +10962,16 @@ export interface components {
             kind: string;
             /** @description The library one of the matching works sits in. */
             from_library: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Works in other libraries that match this library's rules.
+             */
             works: number;
+            /**
+             * Format: int64
+             * @description Files waiting in this library's own folders that suit the type better than any type it holds.
+             */
+            files: number;
         };
         MissingKind: {
             media_type: string;

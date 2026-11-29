@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -51,6 +54,7 @@ func (p *process) ratingLimit(categoryID int64) (library.RatingLimit, bool) {
 func (p *process) suggester() adapters.Suggester {
 	return adapters.Suggester{
 		Registry: p.media, Settings: p.cache, People: library.NewPeople(p.library), Works: library.NewWorks(p.library),
+		Unidentified: library.NewUnidentified(p.library), FitFile: p.fitFile(),
 	}
 }
 
@@ -128,4 +132,17 @@ func (p *process) certificationAge(categoryID int64, certification string) int64
 		}
 	}
 	return -1
+}
+
+// fitFile is how well a lone file suits each media type, asked of the importers the Best match import routes by.
+func (p *process) fitFile() func(mediaType, relPath string) float64 {
+	importers := p.batchImporters()
+	return func(mediaType, relPath string) float64 {
+		fitter, ok := importers[mediaType].(batch.Fitter)
+		if !ok {
+			return 0
+		}
+		unit := inspect.Unit{Directory: path.Dir(relPath), Media: []inspect.File{{RelPath: relPath, SizeBytes: 1 << 30, Class: inspect.ClassMedia}}}
+		return fitter.Fit(unit)
+	}
 }

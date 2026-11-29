@@ -171,11 +171,16 @@ export function AddLibraryTypeForm({ libraryId, held, onDone }: { libraryId: num
       {(suggestions.data ?? []).map((suggestion) => (
         <div key={suggestion.media_type} className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-surface p-2 text-xs">
           <span className="min-w-0 flex-1">
-            {t("libraryFolders.suggested", {
-              works: suggestion.works,
-              library: suggestion.from_library,
-              type: missing.find((info) => info.key === suggestion.media_type)?.label ?? suggestion.media_type,
-            })}
+            {[
+              suggestion.files > 0 &&
+                t("libraryFolders.suggestedFiles", { files: suggestion.files, type: missing.find((info) => info.key === suggestion.media_type)?.label ?? suggestion.media_type }),
+              suggestion.works > 0 &&
+                t("libraryFolders.suggested", {
+                  works: suggestion.works,
+                  library: suggestion.from_library,
+                  type: missing.find((info) => info.key === suggestion.media_type)?.label ?? suggestion.media_type,
+                }),
+            ].filter(Boolean).join(" ")}
           </span>
           <Button
             type="button"

@@ -641,6 +641,7 @@ const catalogue = {
   "libraryFolders.failed": "That did not work. Check the folder exists and is not held by another library of this type.",
   "libraryFolders.holdsEverything": "This library already holds every media type.",
   "libraryFolders.suggested": "{works} matching works in {library} could be held here as {type}.",
+  "libraryFolders.suggestedFiles": "{files} files waiting in this library's folders look like {type}.",
   "libraryFolders.addSuggested": "Add this type",
   "libraryFolders.type": "Media type",
   "libraryFolders.addType": "Add type",

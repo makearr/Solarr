@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
@@ -222,5 +223,61 @@ func TestSuggester_SuggestsAFurtherTypeFromWorksElsewhere(t *testing.T) {
 	}
 	if got, _ := suggester.SuggestTypes(t.Context(), anime.ID); len(got) != 0 {
 		t.Errorf("after adding the type, suggested = %+v, want none", got)
+	}
+}
+
+// Files waiting in a library's own folders that suit another type better than the library's own are counted for that type.
+func TestSuggester_SuggestsATypeFromFilesWaitingInItsOwnFolders(t *testing.T) {
+	cache := newSweepCache(t)
+	opened := newSuggestLibrary(t)
+	registry, err := media.NewRegistry(tv.Module{}, movie.Module{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	anime, _ := cache.CreateCategory(t.Context(), "tv", "Anime", 10)
+	if _, err := cache.SetCategoryKind(t.Context(), anime.ID, "anime"); err != nil {
+		t.Fatal(err)
+	}
+	root, err := cache.CreateRootFolder(t.Context(), "/media/anime", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.AttachRootFolder(t.Context(), settings.CategoryRoot{CategoryID: anime.ID, RootFolderID: root.ID, AcceptsNew: true}); err != nil {
+		t.Fatal(err)
+	}
+	physical := library.NewPhysical(opened)
+	var entries []library.QueueEntry
+	for _, rel := range []string{"Films/Odd.Film.2019.mkv", "Show/Show.S01E01.mkv"} {
+		registered, err := physical.RegisterBatch(t.Context(), root.ID, []library.PhysicalFile{{RelPath: rel, SizeBytes: 5, QuickHash: rel, FirstSeenAt: clock.NewFakeAtEpoch().Now()}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, library.QueueEntry{MediaObjectID: registered[0].MediaObjectID, RootFolderID: root.ID, RelPath: rel, At: 10})
+	}
+	queue := library.NewUnidentified(opened)
+	if err := queue.Record(t.Context(), entries); err != nil {
+		t.Fatal(err)
+	}
+	fit := func(mediaType, rel string) float64 {
+		episode := strings.Contains(rel, ".S01E")
+		switch {
+		case mediaType == "tv" && episode:
+			return 0.9
+		case mediaType == "tv":
+			return 0.1
+		case mediaType == "movie" && !episode:
+			return 0.6
+		}
+		return 0.3
+	}
+	suggester := adapters.Suggester{Registry: registry, Settings: cache, People: library.NewPeople(opened), Works: library.NewWorks(opened), Unidentified: queue, FitFile: fit}
+
+	got, err := suggester.SuggestTypes(t.Context(), anime.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []apiserver.TypeSuggestion{{MediaType: "movie", Kind: "anime", Files: 1}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("suggested = %+v, want %+v", got, want)
 	}
 }

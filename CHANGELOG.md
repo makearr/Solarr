@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Libraries: the suggested media types for a library now also count files waiting in the library's own folders that suit another type better (a film sitting among anime series), by the same fit the Best match import uses.
 - Pictures: every picture of an item (posters and backdrops, not only the poster) and the photos of the fifteen people billed first in each item are now kept in the picture cache by the background sweep, and the picture cache grows to 50 GB by default (the free-disk rule still applies).
 - Setup: when an *Arr import brings indexers served through Prowlarr, the review step offers to add Prowlarr's address and key right there; it can be skipped.
 - Fresh installs no longer start with metadata providers that need a key switched on (TMDB, fanart.tv, OMDb and the rest), so the dashboard no longer nags for keys nobody asked to use; a provider comes on when its key is saved or when you switch it on. Installs that already hold keys or settings are unchanged.

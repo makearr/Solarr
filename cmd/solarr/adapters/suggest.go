@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // Suggester answers which library a work belongs in by the libraries' rules (plan 10-libraries L5, ADR-56): a library
@@ -20,6 +21,10 @@ type Suggester struct {
 	Settings *settings.Cache
 	People   library.People
 	Works    library.Works
+	// Unidentified and FitFile let a library's own waiting files vote for a type it does not hold; both nil leaves that out.
+	Unidentified library.Unidentified
+	// FitFile is how well a file suits a media type on the import scale (0 not at all, 1 decisively).
+	FitFile func(mediaType, relPath string) float64
 }
 
 // facts are what a suggestion reads of a work, from a lookup or from what the library holds.
@@ -332,12 +337,26 @@ func (s Suggester) SuggestTypes(ctx context.Context, libraryID int64) ([]apiserv
 			matched[category.MediaType].Works++
 		}
 	}
+	files, err := s.typesOfOwnFiles(ctx, snapshot, head, held)
+	if err != nil {
+		return nil, err
+	}
+	for mediaType, count := range files {
+		if matched[mediaType] == nil {
+			kind := ""
+			if s.kindDeclared(mediaType, head.Kind) {
+				kind = head.Kind
+			}
+			matched[mediaType] = &apiserver.TypeSuggestion{MediaType: mediaType, Kind: kind}
+		}
+		matched[mediaType].Files = count
+	}
 	result := make([]apiserver.TypeSuggestion, 0, len(matched))
 	for _, suggestion := range matched {
 		result = append(result, *suggestion)
 	}
 	slices.SortFunc(result, func(a, b apiserver.TypeSuggestion) int {
-		return cmp.Or(int(b.Works-a.Works), strings.Compare(a.MediaType, b.MediaType))
+		return cmp.Or(int(b.Works+b.Files-a.Works-a.Files), strings.Compare(a.MediaType, b.MediaType))
 	})
 	return result, nil
 }
@@ -345,4 +364,65 @@ func (s Suggester) SuggestTypes(ctx context.Context, libraryID int64) ([]apiserv
 func (s Suggester) kindDeclared(mediaType, kind string) bool {
 	descriptor, found := s.descriptor(mediaType)
 	return found && slices.ContainsFunc(descriptor.Kinds, func(declared media.LibraryKind) bool { return declared.Key == kind })
+}
+
+// ownFileScan bounds how many waiting files of a library are asked about one suggestion.
+const ownFileScan = 2000
+
+// fitFloor is the fit a file needs for a type it is not held under to count: what the import router calls likely.
+const fitFloor = 0.6
+
+// typesOfOwnFiles counts the files waiting in the library's own folders that suit a media type it does not hold better
+// than any type it does, by the same fit the import router uses.
+func (s Suggester) typesOfOwnFiles(ctx context.Context, snapshot *settings.Snapshot, head settings.Category, held map[string]bool) (map[string]int64, error) {
+	if s.FitFile == nil {
+		return nil, nil
+	}
+	var roots []int64
+	for _, member := range snapshot.LibraryCategories(head.ID) {
+		for _, root := range snapshot.RootFoldersForCategory(member.ID) {
+			if !slices.Contains(roots, root.ID) {
+				roots = append(roots, root.ID)
+			}
+		}
+	}
+	if len(roots) == 0 {
+		return nil, nil
+	}
+	var offered []string
+	for _, descriptor := range s.Registry.Descriptors() {
+		if !held[string(descriptor.Key)] {
+			offered = append(offered, string(descriptor.Key))
+		}
+	}
+	counts := map[string]int64{}
+	var after paginate.Cursor
+	for scanned := 0; scanned < ownFileScan; {
+		rows, err := s.Unidentified.List(ctx, roots, after, 200)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) == 0 {
+			break
+		}
+		for _, row := range rows {
+			ownFit := 0.0
+			for mediaType := range held {
+				ownFit = max(ownFit, s.FitFile(mediaType, row.RelPath))
+			}
+			bestType, bestFit := "", ownFit
+			for _, mediaType := range offered {
+				if fit := s.FitFile(mediaType, row.RelPath); fit >= fitFloor && fit > bestFit {
+					bestType, bestFit = mediaType, fit
+				}
+			}
+			if bestType != "" {
+				counts[bestType]++
+			}
+		}
+		scanned += len(rows)
+		last := rows[len(rows)-1]
+		after = paginate.Cursor{Sort: last.FirstSeenAt, ID: last.MediaObjectID}
+	}
+	return counts, nil
 }

@@ -39,7 +39,8 @@ type MissingKind struct {
 // TypeSuggestion is a media type a library could hold, with the works in other libraries that match its rules.
 type TypeSuggestion struct {
 	MediaType, Kind, FromLibrary string
-	Works                        int64
+	// Works are matching works in other libraries; Files are waiting files in this library's own folders that suit the type.
+	Works, Files int64
 }
 
 // LibrarySuggester checks a library's works and names a type's kinds' rules. Defined here, implemented by the caller.
@@ -183,7 +184,7 @@ func (s *Server) SuggestLibraryTypes(w http.ResponseWriter, r *http.Request, id 
 	}
 	views := make([]gen.TypeSuggestion, len(suggestions))
 	for index, suggestion := range suggestions {
-		views[index] = gen.TypeSuggestion{MediaType: suggestion.MediaType, Kind: suggestion.Kind, FromLibrary: suggestion.FromLibrary, Works: suggestion.Works}
+		views[index] = gen.TypeSuggestion{MediaType: suggestion.MediaType, Kind: suggestion.Kind, FromLibrary: suggestion.FromLibrary, Works: suggestion.Works, Files: suggestion.Files}
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
 }

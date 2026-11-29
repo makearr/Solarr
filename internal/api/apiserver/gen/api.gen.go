@@ -8305,13 +8305,18 @@ type TransportKeyScheme string
 
 // TypeSuggestion defines model for TypeSuggestion.
 type TypeSuggestion struct {
+	// Files Files waiting in this library's own folders that suit the type better than any type it holds.
+	Files int64 `json:"files"`
+
 	// FromLibrary The library one of the matching works sits in.
 	FromLibrary string `json:"from_library"`
 
 	// Kind The kind to add the type as; empty when the type has no kind of the library's name.
 	Kind      string `json:"kind"`
 	MediaType string `json:"media_type"`
-	Works     int64  `json:"works"`
+
+	// Works Works in other libraries that match this library's rules.
+	Works int64 `json:"works"`
 }
 
 // UnidentifiedCandidate One ranked candidate the ADR-24 chain found but was not confident enough to resolve automatically -- RunChain's merged Candidates, best first. Empty on a file that matched nothing at all.

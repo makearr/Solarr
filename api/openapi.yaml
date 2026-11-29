@@ -14892,12 +14892,13 @@ components:
 
     TypeSuggestion:
       type: object
-      required: [media_type, kind, from_library, works]
+      required: [media_type, kind, from_library, works, files]
       properties:
         media_type: { type: string }
         kind: { type: string, description: "The kind to add the type as; empty when the type has no kind of the library's name." }
         from_library: { type: string, description: "The library one of the matching works sits in." }
-        works: { type: integer, format: int64 }
+        works: { type: integer, format: int64, description: Works in other libraries that match this library's rules. }
+        files: { type: integer, format: int64, description: Files waiting in this library's own folders that suit the type better than any type it holds. }
 
     MissingKind:
       type: object
