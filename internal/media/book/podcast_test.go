@@ -17,7 +17,7 @@ func TestEpisodeOf_ReadsTheTagsAndFallsBackOnTheFolderAndTheFileName(t *testing.
 	got := book.EpisodeOf("The Lantern Hour/2023-03-07 The Second Wick.mp3", mediatool.Tags{
 		"album": "The Lantern Hour", "title": "The Second Wick", "artist": "Mara Quell", "date": "2023-03-07T06:00:00Z", "track": "2/120", "comment": "Told by lamplight.",
 	})
-	want := book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick", Author: "Mara Quell", Description: "Told by lamplight.", Date: "2023-03-07", Number: 2}
+	want := book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick", Author: "Mara Quell", Description: "Told by lamplight.", Date: "2023-03-07", Number: 2, File: "2023-03-07 The Second Wick"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tagged = %+v, want %+v", got, want)
 	}
@@ -63,7 +63,7 @@ func TestShowCache_AsksOncePerShowHoweverManyEpisodes(t *testing.T) {
 
 func TestEpisodeBook_TheFeedFillsWhatTheTagsLackAndTheShowIsTheSeries(t *testing.T) {
 	cache := &book.ShowCache{Source: &countingShows{}}
-	got := book.EpisodeBook(book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick"}, cache.For(t.Context(), "The Lantern Hour"))
+	got := book.EpisodeBook(book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick", TitleUnique: true}, cache.For(t.Context(), "The Lantern Hour"))
 	if got.Overview != "From the feed." || got.Published != "2023-03-07" || got.Year != 2023 || got.Series == nil || got.Series.Name != "The Lantern Hour" || got.Series.Position != "2" {
 		t.Errorf("episode = %+v, want the feed's description and date, the show as series, number 2", got)
 	}
@@ -74,7 +74,7 @@ func TestEpisodeBook_TheFeedFillsWhatTheTagsLackAndTheShowIsTheSeries(t *testing
 		t.Errorf("credits %+v images %+v, want the show's author and its cover", got.Credits, got.Images)
 	}
 	plain := book.EpisodeBook(book.EpisodeInfo{Show: "Odd Show", Title: "One", Date: "2020-01-02"}, nil)
-	if plain.IDs.Podcast != "odd show|one|2020-01-02" || !reflect.DeepEqual(plain.Sources, []string{"podcast-tags"}) {
+	if plain.IDs.Podcast != "odd show|day:2020-01-02|one" || !reflect.DeepEqual(plain.Sources, []string{"podcast-tags"}) {
 		t.Errorf("without a feed: id %q sources %v, want the title and date as the key and tags as the only source", plain.IDs.Podcast, plain.Sources)
 	}
 	write := book.ToWrite(book.Audiobook, plain, time.Unix(1700000000, 0))

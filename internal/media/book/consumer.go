@@ -3,10 +3,12 @@ package book
 import (
 	"context"
 	"log/slog"
+	"math"
 	"path"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -101,6 +103,8 @@ func (s scanning) resolveEpisodes(ctx context.Context, categoryID int64, observe
 		}
 	}
 	shows := ShowsByFolder(albums)
+	infos := make([]EpisodeInfo, len(observed))
+	titles := map[string]int{}
 	for i, file := range observed {
 		if file.Probe.Err != nil {
 			continue
@@ -109,7 +113,45 @@ func (s scanning) resolveEpisodes(ctx context.Context, categoryID int64, observe
 		if show := shows[path.Dir(file.File.RelPath)]; show != "" {
 			info.Show = show
 		}
-		matches[i].WorkID = s.resolver.ResolveEpisode(ctx, categoryID, info)
+		info.Seconds = file.Probe.Measured.Duration.Seconds()
+		infos[i] = info
+		titles[path.Dir(file.File.RelPath)+"|"+parsebook.CleanTitle(info.Title)]++
+	}
+	// Files of one folder with one key are one episode only when they run the same length; others are told apart.
+	clusters := map[string][]int{}
+	for i, file := range observed {
+		if file.Probe.Err != nil {
+			continue
+		}
+		infos[i].TitleUnique = titles[path.Dir(file.File.RelPath)+"|"+parsebook.CleanTitle(infos[i].Title)] == 1
+		key := path.Dir(file.File.RelPath) + "|" + s.resolver.KeyOf(ctx, infos[i])
+		clusters[key] = append(clusters[key], i)
+	}
+	for _, members := range clusters {
+		var firsts []int
+		for _, i := range members {
+			placed := false
+			for _, first := range firsts {
+				if math.Abs(infos[i].Seconds-infos[first].Seconds) <= 2 {
+					infos[i].Variant = infos[first].Variant
+					placed = true
+					break
+				}
+			}
+			if !placed {
+				if len(firsts) > 0 {
+					infos[i].Variant = infos[i].File
+				}
+				firsts = append(firsts, i)
+			}
+		}
+	}
+	for i, file := range observed {
+		if file.Probe.Err != nil {
+			continue
+		}
+		matches[i].WorkID = s.resolver.ResolveEpisode(ctx, categoryID, infos[i])
+		matches[i].Replaces = true
 	}
 	return matches
 }

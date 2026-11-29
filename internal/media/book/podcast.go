@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +28,14 @@ type EpisodeInfo struct {
 	// Date is YYYY-MM-DD or YYYY, empty when the file gives none.
 	Date   string
 	Number int
+	// GUID is the feed guid or id the file carries (a tag, or an id in parentheses in its name); File is its name without extension.
+	GUID, File string
+	// TitleUnique says no other file of the folder has this title, so a feed item may be matched by it.
+	TitleUnique bool
+	// Seconds is the running time, which tells a duplicate download from another episode of the same title.
+	Seconds float64
+	// Variant keeps two files of one key apart when their running times differ; the scan sets it.
+	Variant string
 }
 
 // EpisodeOf reads an episode from its tags, falling back on <show>/<episode> in its path: the show is the album tag, else
@@ -39,6 +48,18 @@ func EpisodeOf(relPath string, tags mediatool.Tags) EpisodeInfo {
 		Description: podcast.PlainText(tags.First("description", "comment", "synopsis")),
 		Date:        dayOf(tags.First("date", "originaldate", "year", "releasedate")),
 	}
+	info.File = strings.TrimSuffix(path.Base(relPath), path.Ext(relPath))
+	info.GUID = strings.TrimSpace(tags.First("guid", "episodeguid", "podcastguid"))
+	if info.GUID == "" {
+		if match := idInParentheses.FindStringSubmatch(info.File); match != nil {
+			info.GUID = match[1]
+		}
+	}
+	if len(info.Date) < 10 {
+		if day := dateInName(info.File); day != "" {
+			info.Date = day
+		}
+	}
 	info.Number, _ = strconv.Atoi(strings.TrimSpace(strings.SplitN(tags.First("track", "episode"), "/", 2)[0]))
 	if info.Show == "" {
 		info.Show = path.Base(path.Dir(relPath))
@@ -47,6 +68,25 @@ func EpisodeOf(relPath string, tags mediatool.Tags) EpisodeInfo {
 		info.Title = strings.TrimSuffix(path.Base(relPath), path.Ext(relPath))
 	}
 	return info
+}
+
+var (
+	idInParentheses = regexp.MustCompile(`\(([0-9A-Za-z_-]*[0-9][0-9A-Za-z_-]{7,})\)`)
+	dayInName       = regexp.MustCompile(`(?:^|[^0-9])((?:19|20)[0-9]{2})[-._]?([01][0-9])[-._]?([0-3][0-9])(?:[^0-9]|$)`)
+)
+
+// dateInName reads a day from a file name (2024-03-07, 2024.03.07 or 20240307), empty when it has none.
+func dateInName(name string) string {
+	match := dayInName.FindStringSubmatch(name)
+	if match == nil {
+		return ""
+	}
+	month, _ := strconv.Atoi(match[2])
+	day, _ := strconv.Atoi(match[3])
+	if month < 1 || month > 12 || day < 1 || day > 31 {
+		return ""
+	}
+	return match[1] + "-" + match[2] + "-" + match[3]
 }
 
 // ShowsByFolder names each folder's show once: the folder is the show, so the album tag every file shares names it, and
@@ -101,6 +141,10 @@ type showKnowledge struct {
 	show     *podcast.Show
 	feed     *podcast.Feed
 	episodes map[string]podcast.Episode
+	// byGUID and byDate find an episode by what is stable in it; titles counts how often each title occurs in the feed.
+	byGUID map[string]podcast.Episode
+	byDate map[string][]podcast.Episode
+	titles map[string]int
 }
 
 // facts are the show's own words: the feed's description, author and cover where it has them, else the directory's.
@@ -181,8 +225,19 @@ func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge {
 	}
 	known.feed = &feed
 	known.episodes = map[string]podcast.Episode{}
+	known.byGUID = map[string]podcast.Episode{}
+	known.byDate = map[string][]podcast.Episode{}
+	known.titles = map[string]int{}
 	for _, episode := range feed.Episodes {
-		known.episodes[parsebook.CleanTitle(episode.Title)] = episode
+		title := parsebook.CleanTitle(episode.Title)
+		known.episodes[title] = episode
+		known.titles[title]++
+		if episode.GUID != "" {
+			known.byGUID[strings.ToLower(episode.GUID)] = episode
+		}
+		if len(episode.Date) >= 10 {
+			known.byDate[episode.Date[:10]] = append(known.byDate[episode.Date[:10]], episode)
+		}
 	}
 	return known
 }
@@ -190,7 +245,7 @@ func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge {
 // EpisodeBook is the book an episode is stored as: the show is its series, the feed's words fill what the tags lack.
 func EpisodeBook(info EpisodeInfo, known *showKnowledge) Book {
 	showKey := PersonKey(info.Show)
-	episodeKey := parsebook.CleanTitle(info.Title) + "|" + info.Date
+	var matched podcast.Episode
 	book := Book{
 		Title: info.Title, Overview: info.Description, Published: info.Date, Sources: []string{"podcast-tags"},
 		Series: &Series{Key: showKey, Name: info.Show},
@@ -211,11 +266,9 @@ func EpisodeBook(info EpisodeInfo, known *showKnowledge) Book {
 				book.Images = []Image{{Kind: "poster", URL: known.show.Artwork}}
 			}
 		}
-		if episode, found := known.episodes[parsebook.CleanTitle(info.Title)]; found {
+		if episode, found := known.episodeOf(info); found {
 			book.Sources = append(book.Sources, "podcast-feed")
-			if episode.GUID != "" {
-				episodeKey = episode.GUID
-			}
+			matched = episode
 			if book.Overview == "" {
 				book.Overview = episode.Description
 			}
@@ -233,8 +286,58 @@ func EpisodeBook(info EpisodeInfo, known *showKnowledge) Book {
 	if len(book.Published) >= 4 {
 		book.Year, _ = strconv.Atoi(book.Published[:4])
 	}
-	book.IDs.Podcast = showKey + "|" + episodeKey
+	book.IDs.Podcast = showKey + "|" + episodeKey(info, matched)
 	return book
+}
+
+// episodeOf finds the feed item a file is: by guid, else by its title when that title is unique in the feed and among
+// the folder's files, else by its full date when the feed has one episode that day.
+func (k *showKnowledge) episodeOf(info EpisodeInfo) (podcast.Episode, bool) {
+	if k == nil {
+		return podcast.Episode{}, false
+	}
+	if info.GUID != "" {
+		if episode, found := k.byGUID[strings.ToLower(info.GUID)]; found {
+			return episode, true
+		}
+	}
+	title := parsebook.CleanTitle(info.Title)
+	if episode, found := k.episodes[title]; found && info.TitleUnique && k.titles[title] == 1 {
+		return episode, true
+	}
+	if len(info.Date) >= 10 {
+		if same := k.byDate[info.Date[:10]]; len(same) == 1 {
+			return same[0], true
+		}
+	}
+	return podcast.Episode{}, false
+}
+
+// episodeKey is what makes an episode this one and no other: the feed's guid, else the guid the file carries, else its
+// day and title, else its own file name. A title shared by several files never decides it.
+func episodeKey(info EpisodeInfo, matched podcast.Episode) string {
+	var key string
+	switch {
+	case matched.GUID != "":
+		key = matched.GUID
+	case info.GUID != "":
+		key = "guid:" + strings.ToLower(info.GUID)
+	case len(info.Date) >= 10:
+		key = "day:" + info.Date[:10] + "|" + parsebook.CleanTitle(info.Title)
+	default:
+		key = "file:" + strings.ToLower(info.File)
+	}
+	if info.Variant != "" {
+		key += "|v:" + strings.ToLower(info.Variant)
+	}
+	return key
+}
+
+// KeyOf is the key an episode file gets, for the scan to tell duplicates from episodes.
+func (r Resolver) KeyOf(ctx context.Context, info EpisodeInfo) string {
+	known := r.Service.Shows.For(ctx, info.Show)
+	matched, _ := known.episodeOf(info)
+	return episodeKey(info, matched)
 }
 
 // ResolveEpisode is the work an episode file is: the one the library holds under its id, else it is added unmonitored
@@ -286,6 +389,11 @@ func (s Service) refreshEpisode(ctx context.Context, categoryID, workID int64, s
 	}
 	info := EpisodeInfo{
 		Show: facts.Series, Title: facts.Title, Description: detail.Summary.Description, Date: detail.Summary.Fields[FieldPublished],
+		// The scan already kept a title shared by several files apart, and the feed must hold the title once to match.
+		TitleUnique: true,
+	}
+	if _, key, found := strings.Cut(stored.Podcast, "|guid:"); found {
+		info.GUID, _, _ = strings.Cut(key, "|v:")
 	}
 	if facts.Author != unknownAuthor {
 		info.Author = facts.Author

@@ -31,6 +31,8 @@ type ScanResolver interface {
 type ScanMatch struct {
 	WorkID     int64
 	Candidates []model.Identification
+	// Replaces says the file belongs to this work alone, so any other work it was attached to lets go of it.
+	Replaces bool
 }
 
 // ConsumerConfig is what a Consumer needs; Logger is optional.
@@ -103,6 +105,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	}
 
 	byWork := map[int64][]int64{}
+	replacing := map[int64]bool{}
 	var order []int64
 	var queued []library.QueueEntry
 	matches := c.config.Resolver.Resolve(ctx, root, categoryID, readable, files)
@@ -124,12 +127,17 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 			order = append(order, match.WorkID)
 		}
 		byWork[match.WorkID] = append(byWork[match.WorkID], registered[i].MediaObjectID)
+		replacing[match.WorkID] = replacing[match.WorkID] || match.Replaces
 	}
 
 	attached := 0
 	for _, workID := range order {
 		placed := byWork[workID]
-		count, err := c.config.Series.AttachWholeFiles(ctx, now, workID, root.ID, placed)
+		attach := c.config.Series.AttachWholeFiles
+		if replacing[workID] {
+			attach = c.config.Series.MoveWholeFiles
+		}
+		count, err := attach(ctx, now, workID, root.ID, placed)
 		if err != nil {
 			return fmt.Errorf("%s: %w", c.config.MediaType, err)
 		}
