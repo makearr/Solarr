@@ -25,6 +25,7 @@ type StatisticsView struct {
 	ComputedAt         time.Time
 	WindowDays         int
 	FilesByCodec       []StatisticsFigure
+	FilesBySize        []StatisticsFigure
 	FilesByVideoCodec  []StatisticsFigure
 	FilesByResolution  []StatisticsFigure
 	FilesByHDR         []StatisticsFigure
@@ -109,6 +110,7 @@ func (s *Server) GetCategoryStatistics(w http.ResponseWriter, r *http.Request, i
 	}
 	out.WorstFiles = worstFiles(view.WorstFiles)
 	out.FilesByVideoCodec, out.FilesByResolution = files(view.FilesByVideoCodec), files(view.FilesByResolution)
+	out.FilesBySize = files(view.FilesBySize)
 	out.FilesByHdr, out.FilesByAudio = files(view.FilesByHDR), files(view.FilesByAudio)
 	out.SeriesBySize, out.SeriesGaps = seriesFigures(view.SeriesSize, false), seriesFigures(view.SeriesGaps, true)
 	out.SizePerHour = pictureFigures(view.SizePerHour, view.VideoBitrate)

@@ -136,3 +136,17 @@ SELECT q.root_folder_id, CAST(COUNT(*) AS INTEGER) AS files
 FROM identification_queue q
 GROUP BY q.root_folder_id
 ORDER BY q.root_folder_id;
+
+-- Files and bytes by size bucket per root folder, whatever the media type: the plain size picture of a library with no bitrate target.
+-- name: AggregateFilesByRootAndSize :many
+SELECT lp.root_folder_id,
+       CAST(CASE WHEN mo.size_bytes < 10485760 THEN 'under_10_mb'
+                 WHEN mo.size_bytes < 104857600 THEN '10_to_100_mb'
+                 WHEN mo.size_bytes < 1073741824 THEN '100_mb_to_1_gb'
+                 WHEN mo.size_bytes < 5368709120 THEN '1_to_5_gb'
+                 ELSE 'over_5_gb' END AS TEXT) AS bucket,
+       CAST(COUNT(*) AS INTEGER) AS files,
+       CAST(COALESCE(SUM(mo.size_bytes), 0) AS INTEGER) AS bytes
+FROM library_path lp
+JOIN media_object mo ON mo.id = lp.media_object_id
+GROUP BY lp.root_folder_id, bucket;

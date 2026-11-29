@@ -2592,6 +2592,9 @@ type CategoryStatistics struct {
 	FilesByHdr        *[]StatisticsFiles `json:"files_by_hdr,omitempty"`
 	FilesByResolution *[]StatisticsFiles `json:"files_by_resolution,omitempty"`
 
+	// FilesBySize Every file of the library, whatever its media type, by size bucket (under_10_mb, 10_to_100_mb, 100_mb_to_1_gb, 1_to_5_gb, over_5_gb), in that order.
+	FilesBySize *[]StatisticsFiles `json:"files_by_size,omitempty"`
+
 	// FilesByVideoCodec Video libraries only; the measured video codec of each file.
 	FilesByVideoCodec *[]StatisticsFiles `json:"files_by_video_codec,omitempty"`
 
@@ -2613,7 +2616,7 @@ type CategoryStatistics struct {
 	// Searches The searches of the window and how many found a release the library accepts.
 	Searches *StatisticsSearches `json:"searches,omitempty"`
 
-	// SeriesBySize Video libraries only; the 6 series taking most space.
+	// SeriesBySize The 6 works taking most space in any library, each file counted once.
 	SeriesBySize *[]StatisticsSeries `json:"series_by_size,omitempty"`
 
 	// SeriesGaps Video libraries only; the 20 series with most aired episodes missing, with how many are still to air.

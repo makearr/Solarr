@@ -10,6 +10,14 @@ import { formatBytes } from "./Queue";
 
 type Bin = components["schemas"]["TargetSizeBin"]["key"];
 
+const SIZE_BUCKETS: { key: string; label: string }[] = [
+  { key: "under_10_mb", label: "under 10 MB" },
+  { key: "10_to_100_mb", label: "10-100 MB" },
+  { key: "100_mb_to_1_gb", label: "100 MB-1 GB" },
+  { key: "1_to_5_gb", label: "1-5 GB" },
+  { key: "over_5_gb", label: "over 5 GB" },
+];
+
 const BIN_LABELS: Record<Bin, string> = {
   under_50: "under 50%",
   "50_to_80": "50-80%",
@@ -69,8 +77,8 @@ function MemberFigures({ id, label }: { id: number; label: string }) {
         </ul>
       </div>
       <div className="flex flex-col gap-1">
-        <h3 className="text-xs font-medium text-ink-muted">{t("systemStatistics.sizeAgainstTarget")} {label}</h3>
-        {size.data?.note && <p className="text-xs text-ink-muted">{size.data.note}</p>}
+        <h3 className="text-xs font-medium text-ink-muted">{(judged > 0 ? t("systemStatistics.sizeAgainstTarget") : t("systemStatistics.fileSizes")) + " " + label}</h3>
+        {judged === 0 && <PlainSizes files={statistics.data?.files_by_size ?? []} />}
         {judged > 0 && (
           <ul className="flex flex-col gap-1">
             {bins.map((bin) => (
@@ -84,8 +92,30 @@ function MemberFigures({ id, label }: { id: number; label: string }) {
             ))}
           </ul>
         )}
-        {judged === 0 && !size.data?.note && <p className="text-xs text-ink-muted">{t("systemStatistics.noData")}</p>}
       </div>
     </div>
+  );
+}
+
+/** Where a library has no bitrate target to compare against: how many of its files fall in each size range. */
+function PlainSizes({ files }: { files: components["schemas"]["StatisticsFiles"][] }) {
+  const total = files.reduce((sum, row) => sum + row.files, 0);
+  if (total === 0) return <p className="text-xs text-ink-muted">{t("systemStatistics.noData")}</p>;
+  return (
+    <ul className="flex flex-col gap-1">
+      {SIZE_BUCKETS.map((bucket) => {
+        const row = files.find((candidate) => candidate.key === bucket.key);
+        const count = row?.files ?? 0;
+        return (
+          <li key={bucket.key} className="flex items-center gap-2 text-xs">
+            <span className="w-24 shrink-0 text-ink-muted">{bucket.label}</span>
+            <span className="relative h-2 min-w-8 flex-1 overflow-hidden rounded-full bg-canvas">
+              <span className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${Math.round((count / total) * 100)}%` }} />
+            </span>
+            <span className="w-24 shrink-0 text-right tabular-nums">{count} · {formatBytes(row?.bytes ?? 0)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

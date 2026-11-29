@@ -182,3 +182,32 @@ func TestStatistics_MostSearchedStillMissing(t *testing.T) {
 		t.Errorf("most searched = %+v, want %+v", got, want)
 	}
 }
+
+// Files of any media type are counted by size bucket in the library whose root holds them.
+func TestStatistics_FilesBySizeBucket(t *testing.T) {
+	opened, _ := newLibrary(t)
+	statistics := library.NewStatistics(opened)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		for index, file := range []struct{ root, size int64 }{
+			{1, 5 << 20}, {1, 50 << 20}, {1, 60 << 20}, {1, 2 << 30}, {1, 9 << 30}, {2, 5 << 20},
+		} {
+			object, err := q.CreateMediaObject(ctx, librarydb.CreateMediaObjectParams{SizeBytes: file.size, QuickHash: fmt.Sprintf("s%d", index), FirstSeenAt: 1})
+			if err != nil {
+				return err
+			}
+			if _, err := q.AddLibraryPath(ctx, librarydb.AddLibraryPathParams{
+				MediaObjectID: object, RootFolderID: file.root, RelPath: fmt.Sprintf("f%d.bin", index), LinkKind: "primary", IsPrimary: 1, CreatedAt: 1,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	got := map[string]int64{}
+	for _, figure := range figuresOf(t, statistics, map[int64]int64{1: 1, 2: 2}, 9_000, library.StatFilesBySize, 1) {
+		got[figure.Key] = figure.Count
+	}
+	if want := (map[string]int64{"under_10_mb": 1, "10_to_100_mb": 2, "1_to_5_gb": 1, "over_5_gb": 1}); !reflect.DeepEqual(got, want) {
+		t.Errorf("buckets = %v, want %v", got, want)
+	}
+}

@@ -18172,6 +18172,10 @@ components:
           type: array
           description: Per media type of the library, the files judged against the library's cutoff and those that miss it; written by the cutoff check.
           items: { $ref: "#/components/schemas/StatisticsTarget" }
+        files_by_size:
+          type: array
+          description: Every file of the library, whatever its media type, by size bucket (under_10_mb, 10_to_100_mb, 100_mb_to_1_gb, 1_to_5_gb, over_5_gb), in that order.
+          items: { $ref: "#/components/schemas/StatisticsFiles" }
         files_by_video_codec:
           type: array
           description: Video libraries only; the measured video codec of each file.
@@ -18189,7 +18193,7 @@ components:
           items: { $ref: "#/components/schemas/StatisticsFiles" }
         series_by_size:
           type: array
-          description: Video libraries only; the 6 series taking most space.
+          description: The 6 works taking most space in any library, each file counted once.
           items: { $ref: "#/components/schemas/StatisticsSeries" }
         series_gaps:
           type: array

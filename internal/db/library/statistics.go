@@ -22,6 +22,8 @@ const (
 	StatFilesByResolution = "files_by_resolution"
 	StatFilesByHDR        = "files_by_hdr"
 	StatFilesByAudio      = "files_by_audio"
+	// StatFilesBySize: every file of any media type by size bucket, value bytes, count files, key the bucket.
+	StatFilesBySize = "files_by_size"
 	// StatSeriesSize: a video library's biggest series, key "<work id>|<title>", value bytes, count files.
 	StatSeriesSize = "series_size"
 	// StatSeriesGaps: series with monitored episodes still without a file, key "<work id>|<title>", value the aired
@@ -100,7 +102,7 @@ type StatRow struct {
 var ComputedMetrics = []string{
 	StatSeriesSize, StatSeriesGaps, StatSizePerHour, StatVideoBitrate, StatFilesByCodec, StatFilesByVideoCodec,
 	StatFilesByResolution, StatFilesByHDR, StatFilesByAudio, StatAlbumsByState, StatDownloadsByState, StatGrowthByMonth,
-	StatMostSearched, StatFilesUnidentified,
+	StatMostSearched, StatFilesUnidentified, StatFilesBySize,
 }
 
 // Figures measures every computed metric from library.db; the caller stores them in statistics.db. categoryOfRoot
@@ -228,6 +230,27 @@ func (s Statistics) Figures(ctx context.Context, categoryOfRoot map[int64]int64,
 		addVideo(StatFilesByAudio, category, audio, row.Files, row.Bytes)
 	}
 	for _, one := range byVideo {
+		figures = append(figures, *one)
+	}
+	sizes, err := reader.AggregateFilesByRootAndSize(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: statistics: file sizes: %w", err)
+	}
+	bySize := map[string]*figure{}
+	for _, row := range sizes {
+		category, found := categoryOfRoot[row.RootFolderID]
+		if !found {
+			continue
+		}
+		dimension := dimensionOf(category, row.Bucket)
+		if existing, ok := bySize[dimension]; ok {
+			existing.value += float64(row.Bytes)
+			existing.count += row.Files
+			continue
+		}
+		bySize[dimension] = &figure{StatFilesBySize, dimension, float64(row.Bytes), row.Files}
+	}
+	for _, one := range bySize {
 		figures = append(figures, *one)
 	}
 	byCodec := map[string]*figure{}

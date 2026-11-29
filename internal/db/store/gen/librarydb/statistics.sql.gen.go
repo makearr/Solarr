@@ -185,6 +185,56 @@ func (q *Queries) AggregateFilesByRootAndCodec(ctx context.Context) ([]Aggregate
 	return items, nil
 }
 
+const aggregateFilesByRootAndSize = `-- name: AggregateFilesByRootAndSize :many
+SELECT lp.root_folder_id,
+       CAST(CASE WHEN mo.size_bytes < 10485760 THEN 'under_10_mb'
+                 WHEN mo.size_bytes < 104857600 THEN '10_to_100_mb'
+                 WHEN mo.size_bytes < 1073741824 THEN '100_mb_to_1_gb'
+                 WHEN mo.size_bytes < 5368709120 THEN '1_to_5_gb'
+                 ELSE 'over_5_gb' END AS TEXT) AS bucket,
+       CAST(COUNT(*) AS INTEGER) AS files,
+       CAST(COALESCE(SUM(mo.size_bytes), 0) AS INTEGER) AS bytes
+FROM library_path lp
+JOIN media_object mo ON mo.id = lp.media_object_id
+GROUP BY lp.root_folder_id, bucket
+`
+
+type AggregateFilesByRootAndSizeRow struct {
+	RootFolderID int64
+	Bucket       string
+	Files        int64
+	Bytes        int64
+}
+
+// Files and bytes by size bucket per root folder, whatever the media type: the plain size picture of a library with no bitrate target.
+func (q *Queries) AggregateFilesByRootAndSize(ctx context.Context) ([]AggregateFilesByRootAndSizeRow, error) {
+	rows, err := q.db.QueryContext(ctx, aggregateFilesByRootAndSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AggregateFilesByRootAndSizeRow{}
+	for rows.Next() {
+		var i AggregateFilesByRootAndSizeRow
+		if err := rows.Scan(
+			&i.RootFolderID,
+			&i.Bucket,
+			&i.Files,
+			&i.Bytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const aggregateFilesByRootAndVideo = `-- name: AggregateFilesByRootAndVideo :many
 SELECT lp.root_folder_id,
        CAST(COALESCE(NULLIF(ma.video_codec, ''), 'unknown') AS TEXT) AS video_codec,

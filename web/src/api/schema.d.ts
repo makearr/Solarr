@@ -13886,6 +13886,8 @@ export interface components {
             worst_files?: components["schemas"]["StatisticsWorstFile"][];
             /** @description Per media type of the library, the files judged against the library's cutoff and those that miss it; written by the cutoff check. */
             quality_vs_target?: components["schemas"]["StatisticsTarget"][];
+            /** @description Every file of the library, whatever its media type, by size bucket (under_10_mb, 10_to_100_mb, 100_mb_to_1_gb, 1_to_5_gb, over_5_gb), in that order. */
+            files_by_size?: components["schemas"]["StatisticsFiles"][];
             /** @description Video libraries only; the measured video codec of each file. */
             files_by_video_codec?: components["schemas"]["StatisticsFiles"][];
             files_by_resolution?: components["schemas"]["StatisticsFiles"][];
@@ -13893,7 +13895,7 @@ export interface components {
             files_by_hdr?: components["schemas"]["StatisticsFiles"][];
             /** @description Audio codec and channel layout, e.g. "eac3 5.1". */
             files_by_audio?: components["schemas"]["StatisticsFiles"][];
-            /** @description Video libraries only; the 6 series taking most space. */
+            /** @description The 6 works taking most space in any library, each file counted once. */
             series_by_size?: components["schemas"]["StatisticsSeries"][];
             /** @description Video libraries only; the 20 series with most aired episodes missing, with how many are still to air. */
             series_gaps?: components["schemas"]["StatisticsSeries"][];

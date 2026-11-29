@@ -62,6 +62,8 @@ type Querier interface {
 	// from stat_rollup, never live.
 	// Files and bytes per root folder and audio codec; a file with no measured codec yet is "unknown".
 	AggregateFilesByRootAndCodec(ctx context.Context) ([]AggregateFilesByRootAndCodecRow, error)
+	// Files and bytes by size bucket per root folder, whatever the media type: the plain size picture of a library with no bitrate target.
+	AggregateFilesByRootAndSize(ctx context.Context) ([]AggregateFilesByRootAndSizeRow, error)
 	// Files and bytes per root folder and measured video attributes; what the probe could not read is "unknown".
 	AggregateFilesByRootAndVideo(ctx context.Context) ([]AggregateFilesByRootAndVideoRow, error)
 	// Monitored episodes without a file, by series: aired ones are missing, the rest are still to come.

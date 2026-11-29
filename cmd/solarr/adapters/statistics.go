@@ -44,6 +44,7 @@ func (s Statistics) CategoryStatistics(ctx context.Context, categoryID int64) (a
 		into *[]apiserver.StatisticsFigure
 	}{
 		{library.StatFilesByCodec, &view.FilesByCodec},
+		{library.StatFilesBySize, &view.FilesBySize},
 		{library.StatFilesByVideoCodec, &view.FilesByVideoCodec},
 		{library.StatFilesByResolution, &view.FilesByResolution},
 		{library.StatFilesByHDR, &view.FilesByHDR},

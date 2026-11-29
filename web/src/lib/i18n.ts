@@ -912,6 +912,7 @@ const catalogue = {
   "systemStatistics.tab.network": "Network",
   "systemStatistics.libraryPresent": "{count} present",
   "systemStatistics.libraryWanted": "{count} wanted",
+  "systemStatistics.fileSizes": "File sizes",
   "systemStatistics.largestItems": "Largest items",
   "systemStatistics.sizeAgainstTarget": "File size against the target size",
   "systemStatistics.searchesPerMin": "Searches per minute",
