@@ -218,12 +218,14 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 		onTheDay = append(onTheDay, candidate)
 	}
 	// "BTS-Title" is not "Title": an extra answers for the scene only when the day lists nothing prefixed as the file is.
-	if alike := slices.DeleteFunc(slices.Clone(onTheDay), func(candidate Candidate) bool {
+	alike := slices.DeleteFunc(slices.Clone(onTheDay), func(candidate Candidate) bool {
 		return extraPrefix.MatchString(candidate.Title) != extraPrefix.MatchString(info.Title)
-	}); len(alike) > 0 {
+	})
+	if len(alike) > 0 {
 		onTheDay = alike
 	}
-	for _, candidate := range onTheDay {
+	// One of the other sort alone is never exact, so no list of it ends the search before the scene itself may be heard of.
+	for _, candidate := range alike {
 		if namesTitle(candidate.Title, info, false) {
 			plain = append(plain, candidate)
 		}

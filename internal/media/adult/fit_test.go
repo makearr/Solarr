@@ -120,3 +120,11 @@ func TestPickCandidate_ACutNameAndALongDashStillNameTheScene(t *testing.T) {
 		}
 	}
 }
+
+// An extra listed alone is taken only loosely: an exact answer would end the search before the scene is listed.
+func TestPickCandidate_AnExtraAloneIsNeverExact(t *testing.T) {
+	pick, confidence, picked := pickCandidate([]Candidate{{Title: "BTS-Night Shift #02", Date: "2012-02-01"}}, parseadult.Info{Title: "Night Shift #02", Date: "2012-02-01"})
+	if !picked || confidence != model.FolderLooseMatch || pick.Title != "BTS-Night Shift #02" {
+		t.Errorf("picked %v %q %v, want the extra, loosely", picked, pick.Title, confidence)
+	}
+}
