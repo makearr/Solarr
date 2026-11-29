@@ -179,6 +179,8 @@ func (s *Server) transcodeSetupState(r *http.Request, targetID int64) (gen.Trans
 	}
 	if s.transcoder != nil {
 		out.Filters = s.transcoder.Filters()
+		checked := s.transcoder.FiltersChecked()
+		out.FiltersChecked = &checked
 	}
 	out.FilterDefs = filterDefViews()
 	for _, warning := range settings.TranscodeWarnings(stored.Setup, target) {

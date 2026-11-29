@@ -49,11 +49,9 @@ type Stream struct {
 	BitrateBps                                                    int64
 	Default, Forced, Commentary, HearingImpaired, AttachedPicture bool
 
-	Width, Height int
-	FrameRate     float64
-	Interlaced    bool
-	// InterlaceUnknown is a video whose file does not say whether its frames are interlaced; idet can tell.
-	InterlaceUnknown   bool
+	Width, Height      int
+	FrameRate          float64
+	Interlaced         bool
 	BitDepth           int
 	HDR                string
 	DolbyVisionProfile int
@@ -173,7 +171,6 @@ func streamOf(raw probedStream) Stream {
 			stream.FrameRate = rate(raw.AvgFrameRate, raw.RFrameRate)
 		}
 		stream.Interlaced = raw.FieldOrder != "" && raw.FieldOrder != "progressive" && raw.FieldOrder != "unknown"
-		stream.InterlaceUnknown = !stream.AttachedPicture && (raw.FieldOrder == "" || raw.FieldOrder == "unknown")
 		stream.BitDepth = bitDepth(raw.BitsPerRaw, raw.PixFmt)
 		stream.HDR = mediatool.HDRFormat(raw.ColorTransfer, func(kind string) bool {
 			for _, side := range raw.SideDataList {

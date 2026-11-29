@@ -99,12 +99,26 @@ var wantedFilters = []string{
 	"adeclip", "afftdn", "anlmdn", "dialoguenhance", "acompressor", "loudnorm", "dynaudnorm", "bass", "treble", "vibrance", "sab",
 }
 
+// listedFilters reads `ffmpeg -filters`: a flag column of two or three letters (T timeline, S slice threading, C command
+// support, dots between), the name, then the pads ("V->V", "A->A", "|->V").
+func listedFilters(output []byte) map[string]bool {
+	names := map[string]bool{}
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 3 && strings.Contains(fields[2], "->") && len(fields[0]) <= 3 && strings.Trim(fields[0], ".TSC") == "" {
+			names[fields[1]] = true
+		}
+	}
+	return names
+}
+
+// builtFilters says which wanted filters the ffmpeg has; nil when it could not be asked, which is not the same as none.
 func builtFilters(ctx context.Context, runner Runner) map[string]bool {
 	output, err := runner.Run(ctx, ffmpeg, "-hide_banner", "-filters")
 	if err != nil {
-		return map[string]bool{}
+		return nil
 	}
-	listed := listedNames(output)
+	listed := listedFilters(output)
 	out := map[string]bool{}
 	for _, name := range wantedFilters {
 		out[name] = listed[name]

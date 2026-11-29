@@ -17987,6 +17987,7 @@ components:
         warnings: { type: array, items: { $ref: "#/components/schemas/TranscodeWarning" } }
         availability: { type: array, items: { $ref: "#/components/schemas/TranscodeEngineAvailability" } }
         filters: { type: object, additionalProperties: { type: boolean } }
+        filters_checked: { type: boolean, description: "ffmpeg was asked which filters it has; false means not checked yet, which is not the same as a filter being absent." }
 
     DiscoverGlobalSettings:
       type: object

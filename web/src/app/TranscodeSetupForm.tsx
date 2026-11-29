@@ -121,6 +121,7 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
   const availability = state.data.availability;
   const filters = state.data.filters;
   const defs: FilterDef[] = state.data.filter_defs;
+  const filtersChecked = state.data.filters_checked === true;
   const isAudio = !!target && ["music", "spoken"].includes(familyOf(target.media_type ?? ""));
   const patch = <K extends Exclude<keyof Setup, "version">>(section: K, change: Partial<Setup[K]>) => setDraft({ ...draft, [section]: { ...(draft[section] as object), ...change } });
   const { encode, skip, streams, video_filters: video, audio_filters: audio, check, ladder } = draft;
@@ -238,7 +239,7 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
           <div className="flex flex-col gap-3">
             {(
               [
-                ["denoise", video.denoise_method === "hqdn3d" || video.denoise_method === "nlmeans" ? video.denoise_method : "bm3d"],
+                ["denoise", video.denoise_method === "hqdn3d" || video.denoise_method === "bm3d" ? video.denoise_method : "nlmeans"],
                 ["deblock", "deblock"],
                 ["dering", "dering"],
                 ["deband", "deband"],
@@ -255,10 +256,27 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
                   def={def}
                   level={video[name]}
                   manual={video.manual}
-                  available={def ? filters[def.needs] !== false : true}
+                  available={def ? !filtersChecked || filters[def.needs] === true : true}
                   onLevel={(level) => patch("video_filters", { [name]: level })}
                   onManual={(values) => patch("video_filters", { manual: { ...(video.manual ?? {}), [kind]: values } })}
-                />
+                >
+                  {name === "denoise" && (
+                    <Pick
+                      label={t("transcode.setup.af.method")}
+                      value={video.denoise_method === "hqdn3d" || video.denoise_method === "bm3d" ? video.denoise_method : "nlmeans"}
+                      options={[["nlmeans", "nlmeans"], ["hqdn3d", "hqdn3d"], ["bm3d", "bm3d"]] as const}
+                      onChange={(denoise_method) => patch("video_filters", { denoise_method })}
+                    />
+                  )}
+                  {name === "sharpen" && (
+                    <Pick
+                      label={t("transcode.setup.af.method")}
+                      value={video.sharpen_method === "smartblur" ? "smartblur" : "cas"}
+                      options={[["cas", "cas"], ["smartblur", "smartblur"]] as const}
+                      onChange={(sharpen_method) => patch("video_filters", { sharpen_method })}
+                    />
+                  )}
+                </FilterRow>
               );
             })}
           </div>
@@ -288,7 +306,7 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
                   def={def}
                   level={audio[name]}
                   manual={audio.manual}
-                  available={def ? filters[def.needs] !== false : true}
+                  available={def ? !filtersChecked || filters[def.needs] === true : true}
                   onLevel={(level) => patch("audio_filters", { [name]: level })}
                   onManual={(values) => patch("audio_filters", { manual: { ...(audio.manual ?? {}), [kind]: values } })}
                 >

@@ -251,7 +251,7 @@ func DefaultTranscodeSetup(target QualityTarget) TranscodeSetup {
 			ReduceFPS: true, NoFPSIncrease: true, Downmix: true, NoUpmix: true, NoSampleRateIncrease: true, RemoveUnwantedAudio: true, RemoveUnwantedSubtitles: true,
 		},
 		Video: VideoFilters{
-			Deinterlace: DeinterlaceAuto, Denoise: StrengthOff, DenoiseMethod: DenoiseAuto, Deblock: StrengthOff, Dering: StrengthOff, Deband: StrengthOff,
+			Deinterlace: DeinterlaceAuto, Denoise: StrengthOff, DenoiseMethod: DenoiseNLMeans, Deblock: StrengthOff, Dering: StrengthOff, Deband: StrengthOff,
 			Deflicker: StrengthOff, Vibrance: StrengthOff, Sharpen: StrengthOff, SharpenMethod: SharpenCAS,
 		},
 		Audio: AudioFilters{

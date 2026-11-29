@@ -1214,7 +1214,7 @@ const catalogue = {
   "transcode.setup.strength.off": "Off",
   "transcode.setup.strength.low": "Low",
   "transcode.setup.strength.medium": "Medium",
-  "transcode.setup.strength.strong": "Strong",
+  "transcode.setup.strength.strong": "High",
   "transcode.setup.check": "Check the result",
   "transcode.setup.checkHelp": "A converted file that fails a check is not used.",
   "transcode.setup.check.duration": "Same length, give or take",

@@ -8295,6 +8295,9 @@ type TranscodeSetupState struct {
 	FilterDefs []TranscodeFilterDef `json:"filter_defs"`
 	Filters    map[string]bool      `json:"filters"`
 
+	// FiltersChecked ffmpeg was asked which filters it has; false means not checked yet, which is not the same as a filter being absent.
+	FiltersChecked *bool `json:"filters_checked,omitempty"`
+
 	// IsDefault True until a setup is saved for the target.
 	IsDefault bool `json:"is_default"`
 

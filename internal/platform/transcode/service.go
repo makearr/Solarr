@@ -411,6 +411,13 @@ func (s *Service) Filters() map[string]bool {
 	return out
 }
 
+// FiltersChecked says ffmpeg was asked which filters it has; false until detection ran or when ffmpeg did not answer.
+func (s *Service) FiltersChecked() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.filters != nil
+}
+
 // FFmpegVersion is the version the last detection read, empty when ffmpeg is missing.
 func (s *Service) FFmpegVersion() string {
 	s.mu.RLock()

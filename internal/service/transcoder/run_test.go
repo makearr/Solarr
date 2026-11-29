@@ -408,3 +408,60 @@ func TestRunFile_AReadOnlyRootWithNoWritableOneInTheLibraryIsLeftAlone(t *testin
 		t.Errorf("item = %+v, started %d, copies %d; want the file released and untouched", item, len(p.starter.Started()), len(p.items.copies))
 	}
 }
+
+type detectingProber struct {
+	*fakeProber
+	answer bool
+	fail   bool
+	asked  int
+}
+
+func (d *detectingProber) DetectInterlaced(context.Context, string, float64) (bool, error) {
+	d.asked++
+	if d.fail {
+		return false, errors.New("idet failed")
+	}
+	return d.answer, nil
+}
+
+func TestRunFile_AutoDeinterlaceAsksIdetWhateverTheFlagSaysAndKeepsTheAnswer(t *testing.T) {
+	for _, flagged := range []bool{false, true} {
+		p := newPipeline(t, movieTarget(), nil)
+		source := filmSource()
+		source.Streams[0].Interlaced = flagged
+		p.add(t, 1, "Film/f.mkv", "video", source, 10_000_000)
+		detector := &detectingProber{fakeProber: p.prober, answer: !flagged}
+		p.svc.Prober = detector
+		scriptedStarts(t, p, func(out string) transcode.FakeRun {
+			p.writeFile(t, out, 4_000_000)
+			p.prober.set(out, mp4Result(4_000_000))
+			return transcode.FakeRun{Reports: []transcode.Progress{{OutTime: 20 * time.Second}}}
+		})
+		if err := p.run(t, 1); err != nil {
+			t.Fatal(err)
+		}
+		joined := strings.Join(p.starter.Started()[0], " ")
+		if detector.asked != 1 || strings.Contains(joined, "bwdif") != !flagged {
+			t.Errorf("flag %v: idet asked %d times, deinterlaced %v; want one check and idet's answer to win", flagged, detector.asked, strings.Contains(joined, "bwdif"))
+		}
+	}
+}
+
+func TestRunFile_AutoDeinterlaceFallsBackToTheFlagWhenIdetFails(t *testing.T) {
+	p := newPipeline(t, movieTarget(), nil)
+	source := filmSource()
+	source.Streams[0].Interlaced = true
+	p.add(t, 1, "Film/f.mkv", "video", source, 10_000_000)
+	p.svc.Prober = &detectingProber{fakeProber: p.prober, fail: true}
+	scriptedStarts(t, p, func(out string) transcode.FakeRun {
+		p.writeFile(t, out, 4_000_000)
+		p.prober.set(out, mp4Result(4_000_000))
+		return transcode.FakeRun{Reports: []transcode.Progress{{OutTime: 20 * time.Second}}}
+	})
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	if joined := strings.Join(p.starter.Started()[0], " "); !strings.Contains(joined, "bwdif") {
+		t.Errorf("args %q lack the deinterlace filter; the flag should apply when idet fails", joined)
+	}
+}

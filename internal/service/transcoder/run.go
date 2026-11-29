@@ -243,8 +243,8 @@ type InterlaceDetector interface {
 	DetectInterlaced(ctx context.Context, path string, durationSeconds float64) (bool, error)
 }
 
-// resolveInterlace settles the videos whose file does not say, when the setup deinterlaces only what is interlaced; a
-// check that fails leaves the stream as progressive. The answer is kept on the media object for the file's size.
+// resolveInterlace looks at the frames of every video when the setup deinterlaces only what is interlaced: the file's own
+// field-order flag is wrong too often to trust, so it is the fallback for a check that fails. The answer is kept on the media object for the file's size.
 func (s *Service) resolveInterlace(ctx context.Context, run *fileRun) {
 	detector, able := s.Prober.(InterlaceDetector)
 	if !able || run.setup().Video.Deinterlace != settings.DeinterlaceAuto {
@@ -252,7 +252,7 @@ func (s *Service) resolveInterlace(ctx context.Context, run *fileRun) {
 	}
 	for index := range run.source.Streams {
 		stream := &run.source.Streams[index]
-		if stream.Type != transcode.StreamVideo || !stream.InterlaceUnknown {
+		if stream.Type != transcode.StreamVideo || stream.AttachedPicture {
 			continue
 		}
 		known, found, err := s.Items.Interlace(ctx, run.item.MediaObjectID, run.info.Size)
@@ -456,10 +456,10 @@ func (s *Service) encodeOn(ctx context.Context, run *fileRun, engine transcode.A
 	marker := transcode.MarkerValue(run.target.Name, run.stored.Revision, pass.Pass, s.Clock.Now().UTC().Format("2006-01-02"))
 	loudness := s.measureLoudness(ctx, run)
 	build := func(fullGPU bool) transcode.ConvertSpec {
-		return BuildSpec(BuildInput{
+		return DropAbsentFilters(BuildSpec(BuildInput{
 			File: run.source, Plan: run.plan, Target: run.target, Setup: run.setup(), Pass: pass, Marker: marker, Encoder: support,
 			Device: s.device(engine), FullGPU: fullGPU, Tolerant: run.item.Attempts > 0, Input: run.abs, Output: output, Loudness: loudness,
-		})
+		}), s.availableFilters())
 	}
 	specs := []transcode.ConvertSpec{build(false)}
 	if engine != transcode.Software && transcode.CanDecodeOnGPU(engine) && allOnGPU(engine, specs[0]) {
@@ -616,4 +616,12 @@ func (s *Service) measureLoudness(ctx context.Context, run *fileRun) map[int]tra
 		}
 	}
 	return run.loudness
+}
+
+// availableFilters is what ffmpeg says it has, nil when it was never asked or the hardware seam cannot say.
+func (s *Service) availableFilters() map[string]bool {
+	if asked, able := s.Hardware.(interface{ Filters() map[string]bool }); able {
+		return asked.Filters()
+	}
+	return nil
 }

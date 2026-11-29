@@ -174,12 +174,12 @@ func videoFilters(filters settings.VideoFilters, interlaced bool) []transcode.Vi
 		}
 	}
 	add(transcode.FilterDeflicker, filters.Deflicker)
-	denoise := transcode.FilterBM3D
+	denoise := transcode.FilterNLMeans
 	switch filters.DenoiseMethod {
 	case settings.DenoiseHQDN3D:
 		denoise = transcode.FilterHQDN3D
-	case settings.DenoiseNLMeans:
-		denoise = transcode.FilterNLMeans
+	case settings.DenoiseBM3D:
+		denoise = transcode.FilterBM3D
 	}
 	add(denoise, filters.Denoise)
 	add(transcode.FilterDeblock, filters.Deblock)
@@ -232,3 +232,26 @@ func audioOut(filters settings.AudioFilters, stream StreamPlan, source transcode
 	}
 	return out
 }
+
+// DropAbsentFilters leaves out the filters this ffmpeg is known not to have, so a setup that asks for one converts without
+// it instead of failing; a filter nobody has checked for stays.
+func DropAbsentFilters(spec transcode.ConvertSpec, has map[string]bool) transcode.ConvertSpec {
+	absent := func(kind string) bool {
+		def, known := transcode.LookupFilter(kind)
+		return known && def.Needs != "" && !has[def.Needs] && hasKey(has, def.Needs)
+	}
+	video := make([]transcode.VideoOut, len(spec.Video))
+	for index, stream := range spec.Video {
+		stream.Filters = slices.DeleteFunc(slices.Clone(stream.Filters), func(f transcode.VideoFilter) bool { return absent(string(f.Kind)) })
+		video[index] = stream
+	}
+	audio := make([]transcode.AudioOut, len(spec.Audio))
+	for index, stream := range spec.Audio {
+		stream.Filters = slices.DeleteFunc(slices.Clone(stream.Filters), func(f transcode.AudioFilter) bool { return absent(string(f.Kind)) })
+		audio[index] = stream
+	}
+	spec.Video, spec.Audio = video, audio
+	return spec
+}
+
+func hasKey(has map[string]bool, key string) bool { _, found := has[key]; return found }

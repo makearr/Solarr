@@ -13681,6 +13681,8 @@ export interface components {
             filters: {
                 [key: string]: boolean;
             };
+            /** @description ffmpeg was asked which filters it has; false means not checked yet, which is not the same as a filter being absent. */
+            filters_checked?: boolean;
         };
         DiscoverGlobalSettings: {
             /** @description The most auto-add adds to a library a day */

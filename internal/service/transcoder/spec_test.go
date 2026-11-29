@@ -111,7 +111,7 @@ func TestBuildSpec_FiltersFollowTheSetupAndDialogEnhanceNeedsAStereoSource(t *te
 	in.Setup.Audio = settings.AudioFilters{Compress: settings.StrengthMedium, DialogEnhance: settings.StrengthMedium, Denoise: settings.StrengthLow, DenoiseMethod: settings.AudioDenoiseNLM, Declip: settings.StrengthLow}
 	in.Plan = transcoder.Analyze(file, target, in.Setup, transcoder.WantedLanguages(target, nil))
 	got := transcoder.BuildSpec(in)
-	wantVideo := []transcode.VideoFilter{{Kind: transcode.FilterDeinterlace}, {Kind: transcode.FilterBM3D, Strength: "medium"}, {Kind: transcode.FilterDeband, Strength: "low"}, {Kind: transcode.FilterSmartBlur, Strength: "strong"}}
+	wantVideo := []transcode.VideoFilter{{Kind: transcode.FilterDeinterlace}, {Kind: transcode.FilterNLMeans, Strength: "medium"}, {Kind: transcode.FilterDeband, Strength: "low"}, {Kind: transcode.FilterSmartBlur, Strength: "strong"}}
 	if !reflect.DeepEqual(got.Video[0].Filters, wantVideo) || !got.Video[0].TenBit {
 		t.Errorf("video = %+v, want filters %+v and ten bit", got.Video[0], wantVideo)
 	}
