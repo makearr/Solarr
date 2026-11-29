@@ -26,6 +26,8 @@ type Items interface {
 	SetJournal(ctx context.Context, mediaObjectID int64, stage, workPath string, recycleID int64) error
 	Paths(ctx context.Context, mediaObjectID int64) ([]library.ObjectPath, error)
 	ReplaceBytes(ctx context.Context, replaced library.ReplacedFile) error
+	// AddConvertedCopy records a conversion written to another root, leaving the original where it is.
+	AddConvertedCopy(ctx context.Context, copied library.ConvertedCopy) (int64, error)
 	Pick(ctx context.Context, order library.TranscodeOrder, categoryID int64, kind string, limit int64) ([]library.TranscodePick, error)
 	PickFarAway(ctx context.Context, categoryID int64, kind string, avoidRootID int64, avoidPrefix string, limit int64) ([]library.TranscodePick, error)
 	Running(ctx context.Context) ([]library.TranscodeItem, error)

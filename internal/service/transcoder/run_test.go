@@ -358,3 +358,53 @@ func TestRunFile_SafeModeConvertsNothingAndReleasesTheItem(t *testing.T) {
 		t.Errorf("item %+v, original present %v; want it waiting, untouched", item, p.exists("/lib/Album/t1.flac"))
 	}
 }
+
+func readOnlyLibrary(t *testing.T, writable bool) *pipeline {
+	t.Helper()
+	p := musicPipeline(t)
+	p.settings.roots = []settings.RootFolder{{ID: 7, Path: "/lib", Online: true, Writable: true, ReadOnly: true}}
+	if writable {
+		p.settings.roots = append(p.settings.roots, settings.RootFolder{ID: 8, Path: "/lib2", Online: true, Writable: true})
+		total, free := int64(1_000_000_000), int64(900_000_000)
+		p.settings.roots[1].TotalBytes, p.settings.roots[1].FreeBytes = &total, &free
+	}
+	return p
+}
+
+// A file on a read-only root is converted onto the library's writable root; the original stays where it is, untouched,
+// out of the recycle bin, and the library is told of a copy, not of a replacement.
+func TestRunFile_AFileOnAReadOnlyRootIsConvertedOntoTheWritableOneAndTheOriginalIsLeftAlone(t *testing.T) {
+	p := readOnlyLibrary(t, true)
+	p.outputs(t, []int{800_000}, m4aResult)
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	item := p.item(1)
+	if item.State != library.TranscodeDone || item.ResultSizeBytes != 800_000 || item.OriginalRecycleID != 0 {
+		t.Errorf("item = %+v, want done with the result's size and no recycle entry", item)
+	}
+	if !p.exists("/lib/Album/t1.flac") || !p.exists("/lib2/Album/t1.m4a") || p.exists("/lib/Album/t1.m4a") {
+		t.Errorf("original present %v, copy on the writable root %v, copy on the read-only root %v; want the original kept and the copy elsewhere",
+			p.exists("/lib/Album/t1.flac"), p.exists("/lib2/Album/t1.m4a"), p.exists("/lib/Album/t1.m4a"))
+	}
+	if len(p.bin.entries) != 0 || len(p.items.replaced) != 0 {
+		t.Errorf("bin entries %d, replacements %d; want the original neither recycled nor replaced", len(p.bin.entries), len(p.items.replaced))
+	}
+	if len(p.items.copies) != 1 || p.items.copies[0].OriginalID != 1 || p.items.copies[0].RootFolderID != 8 || p.items.copies[0].RelPath != "Album/t1.m4a" || p.items.copies[0].SizeBytes != 800_000 {
+		t.Errorf("copies = %+v, want one on root 8 at Album/t1.m4a of 800000 bytes", p.items.copies)
+	}
+	if p.exists("/lib2/recycle-bin/.transcode/1.0.m4a") || p.exists("/lib/recycle-bin/.transcode/1.0.m4a") {
+		t.Error("the work file was left behind")
+	}
+}
+
+// With no writable root in the library there is nowhere to put the copy: the file is released untouched and its root held back.
+func TestRunFile_AReadOnlyRootWithNoWritableOneInTheLibraryIsLeftAlone(t *testing.T) {
+	p := readOnlyLibrary(t, false)
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	if item := p.item(1); item.State != library.TranscodeNeeded || len(p.starter.Started()) != 0 || len(p.items.copies) != 0 || !p.exists("/lib/Album/t1.flac") {
+		t.Errorf("item = %+v, started %d, copies %d; want the file released and untouched", item, len(p.starter.Started()), len(p.items.copies))
+	}
+}

@@ -11,6 +11,41 @@ import (
 	"strings"
 )
 
+const copyPrimaryRolesToObject = `-- name: CopyPrimaryRolesToObject :exec
+INSERT OR IGNORE INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at)
+SELECT src.desired_item_id, ?1, 'primary', src.media_ref, ?2
+FROM desired_item_file src WHERE src.media_object_id = ?3 AND src.role = 'primary'
+`
+
+type CopyPrimaryRolesToObjectParams struct {
+	NewID      int64
+	AddedAt    int64
+	OriginalID int64
+}
+
+// A conversion that could not replace a file on a read-only root lands beside it on a writable one: the converted file
+// takes the original's place in every item, and the original stays as a file nobody judges, plays or counts.
+func (q *Queries) CopyPrimaryRolesToObject(ctx context.Context, arg CopyPrimaryRolesToObjectParams) error {
+	_, err := q.db.ExecContext(ctx, copyPrimaryRolesToObject, arg.NewID, arg.AddedAt, arg.OriginalID)
+	return err
+}
+
+const copyWorkFilesToObject = `-- name: CopyWorkFilesToObject :exec
+INSERT OR IGNORE INTO work_file (work_id, media_object_id, first_seen_at)
+SELECT src.work_id, ?1, ?2 FROM work_file src WHERE src.media_object_id = ?3
+`
+
+type CopyWorkFilesToObjectParams struct {
+	NewID      int64
+	SeenAt     int64
+	OriginalID int64
+}
+
+func (q *Queries) CopyWorkFilesToObject(ctx context.Context, arg CopyWorkFilesToObjectParams) error {
+	_, err := q.db.ExecContext(ctx, copyWorkFilesToObject, arg.NewID, arg.SeenAt, arg.OriginalID)
+	return err
+}
+
 const countFailedTranscodeItemsByCategory = `-- name: CountFailedTranscodeItemsByCategory :many
 SELECT category_id, CAST(COUNT(*) AS INTEGER) AS total FROM transcode_item WHERE state = 'failed' AND target_id = ? GROUP BY category_id
 `
@@ -92,6 +127,15 @@ func (q *Queries) CountTranscodeOriginals(ctx context.Context) (CountTranscodeOr
 	var i CountTranscodeOriginalsRow
 	err := row.Scan(&i.Kept, &i.NextExpiry)
 	return i, err
+}
+
+const demotePrimaryRolesOfObject = `-- name: DemotePrimaryRolesOfObject :exec
+UPDATE desired_item_file SET role = 'original' WHERE media_object_id = ? AND role = 'primary'
+`
+
+func (q *Queries) DemotePrimaryRolesOfObject(ctx context.Context, mediaObjectID int64) error {
+	_, err := q.db.ExecContext(ctx, demotePrimaryRolesOfObject, mediaObjectID)
+	return err
 }
 
 const getTranscodeHealth = `-- name: GetTranscodeHealth :one

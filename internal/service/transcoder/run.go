@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	places "github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 	"github.com/makearr/Solarr/internal/platform/transcode"
@@ -75,6 +76,8 @@ type fileRun struct {
 	stored   settings.StoredTranscodeSetup
 	override Override
 	root     settings.RootFolder
+	// dest is the writable root the converted file lands on when the original sits on a read-only one; nil replaces in place.
+	dest     *settings.RootFolder
 	relPath  string
 	abs      string
 	source   transcode.File
@@ -85,6 +88,28 @@ type fileRun struct {
 }
 
 func (r *fileRun) setup() settings.TranscodeSetup { return r.stored.Setup }
+
+// workRoot is the root the conversion's work files and result are written to: the destination, else the file's own.
+func (r *fileRun) workRoot() settings.RootFolder {
+	if r.dest != nil {
+		return *r.dest
+	}
+	return r.root
+}
+
+// writableDestination is the root of the library the converted copy of a read-only file is written to, by the one
+// resolver every placement uses.
+func (s *Service) writableDestination(run *fileRun) (settings.RootFolder, bool) {
+	var candidates []places.RootCandidate
+	for _, root := range s.Settings.RootFolders(run.item.CategoryID) {
+		candidates = append(candidates, places.CandidateOf(root, true))
+	}
+	chosen, found := places.WritableDestination(candidates, run.info.Size, run.root.ID)
+	if !found {
+		return settings.RootFolder{}, false
+	}
+	return s.Settings.RootFolder(chosen.RootFolderID)
+}
 
 // RunFile converts one file the dispatcher marked running. It returns nil after recording its own outcome; only a
 // cancelled context returns an error, which the queue does not count.
@@ -153,7 +178,7 @@ func (s *Service) prepare(ctx context.Context, item library.TranscodeItem, progr
 		return nil, false, s.blocked(ctx, id, FailureLinkedCopies)
 	}
 	root, known := s.Settings.RootFolder(present[0].RootFolderID)
-	if !known || !root.Online || !root.Writable || root.ReadOnly {
+	if !known || !root.Online {
 		s.blockRoot(present[0].RootFolderID, s.Clock.Now().Add(diskFullHold))
 		return nil, false, s.release(ctx, id)
 	}
@@ -165,6 +190,15 @@ func (s *Service) prepare(ctx context.Context, item library.TranscodeItem, progr
 			return nil, false, s.blocked(ctx, id, FailureSourceMissing)
 		}
 		return nil, false, err
+	}
+	if !root.Writable || root.ReadOnly {
+		// A file on a read-only root is converted onto a writable root of its library and left where it is.
+		dest, found := s.writableDestination(run)
+		if !found {
+			s.blockRoot(root.ID, s.Clock.Now().Add(diskFullHold))
+			return nil, false, s.release(ctx, id)
+		}
+		run.dest = &dest
 	}
 	if run.plan, err = s.planOf(ctx, run); err != nil {
 		return nil, false, err
@@ -354,7 +388,7 @@ func (s *Service) enginesFor(run *fileRun) ([]transcode.Accel, error) {
 
 func (s *Service) outputPath(run *fileRun, pass int) string {
 	name := fmt.Sprintf("%d.%d.%s", run.item.MediaObjectID, pass, extensionOf(run.plan.Container))
-	return path.Join(run.root.Path, library.RecycleBinDirectory, WorkDirectory, name)
+	return path.Join(run.workRoot().Path, library.RecycleBinDirectory, WorkDirectory, name)
 }
 
 // extensionOf is the file extension of a container name.

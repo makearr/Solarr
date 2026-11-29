@@ -3,10 +3,12 @@ package library_test
 import (
 	"errors"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -436,5 +438,106 @@ func TestTranscodeItems_PathsAnswerTheLivePathAndNotTheOnesTheFileLeftBehind(t *
 	got, _ = items.Paths(t.Context(), 2)
 	if len(got) != 2 || !got[0].Missing || !got[1].Missing {
 		t.Errorf("paths = %+v; want both, marked missing, when none is live", got)
+	}
+}
+
+// A file on a read-only root is converted onto a writable one: the converted file takes the original's place in the
+// item and the work, the original keeps its path and its row, and only the converted one is an item's file.
+func TestTranscodeItems_AddConvertedCopyGivesTheCopyTheOriginalsPlaceAndLeavesTheOriginalUntouched(t *testing.T) {
+	items, opened := seedTranscode(t)
+	work := createWork(t, opened, "tv", "Show")
+	item20 := createDesiredInCategory(t, opened, work.ID, 1)
+	attach(t, opened, item20.ID, 1, "primary", "s01:e01")
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (?, 1, 1)`, work.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(1, "video", library.TranscodeNeeded)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.Transition(t.Context(), 1, library.TranscodeNeeded, library.TranscodeRunning, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := items.AddConvertedCopy(t.Context(), library.ConvertedCopy{
+		OriginalID: 1, RootFolderID: 9, RelPath: "show b/e1.mp4", SizeBytes: 120, QuickHash: "converted",
+		Result: library.TranscodeResult{OriginalSizeBytes: 300, ResultSizeBytes: 120, ResultRatioPct: 40, Engine: "software", FinishedAt: 99},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type fileRole struct {
+		Object int64
+		Role   string
+	}
+	var roles []fileRole
+	rows, err := opened.Read().QueryContext(t.Context(), `SELECT media_object_id, role FROM desired_item_file WHERE desired_item_id = ? ORDER BY media_object_id`, item20.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var one fileRole
+		if err := rows.Scan(&one.Object, &one.Role); err != nil {
+			t.Fatal(err)
+		}
+		roles = append(roles, one)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if want := []fileRole{{1, "original"}, {created, "primary"}}; !reflect.DeepEqual(roles, want) {
+		t.Errorf("item files = %+v, want the original demoted and the copy primary %+v", roles, want)
+	}
+	var originalPaths, copyWorks int
+	read := opened.Read()
+	if err := read.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM library_path WHERE media_object_id = 1 AND root_folder_id = 7 AND rel_path = 'show b/e1.mkv' AND missing_since IS NULL`).Scan(&originalPaths); err != nil {
+		t.Fatal(err)
+	}
+	if err := read.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work_file WHERE work_id = ? AND media_object_id = ?`, work.ID, created).Scan(&copyWorks); err != nil {
+		t.Fatal(err)
+	}
+	item, _, _ := items.Get(t.Context(), 1)
+	if originalPaths != 1 || copyWorks != 1 || item.State != library.TranscodeDone || item.ResultSizeBytes != 120 {
+		t.Errorf("original paths %d, copy in work %d, item %+v; want the original's path kept, the copy in the work, a done item", originalPaths, copyWorks, item)
+	}
+	rates, err := library.NewWorks(opened).FileRates(t.Context(), 1)
+	if err != nil || len(rates) != 1 || rates[0].MediaObjectID != created {
+		t.Errorf("rates = %+v (%v), want only the converted copy judged", rates, err)
+	}
+	assertCountersMatchRows(t, items, opened, 1)
+}
+
+// The read-only original of a conversion is not reported as a duplicate of its converted copy.
+func TestTranscodeItems_TheKeptOriginalIsNotASimilarVideoOfItsCopy(t *testing.T) {
+	items, opened := seedTranscode(t)
+	work := createWork(t, opened, "tv", "Show")
+	item := createDesiredInCategory(t, opened, work.ID, 1)
+	attach(t, opened, item.ID, 1, "primary", "s01:e01")
+	for _, statement := range []string{
+		`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (` + strconv.FormatInt(work.ID, 10) + `, 1, 1)`,
+		`UPDATE media_object SET phash = 77 WHERE id = 1`,
+		`INSERT INTO video_frame_hash (media_object_id, frames, algorithm_version) VALUES (1, x'00', ` + strconv.Itoa(library.VideoHashVersion) + `)`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context(), library.VideoHashVersion)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("before the conversion: %d hashed videos (%v), want the one", len(rows), err)
+	}
+	if err := items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(1, "video", library.TranscodeNeeded)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.Transition(t.Context(), 1, library.TranscodeNeeded, library.TranscodeRunning, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := items.AddConvertedCopy(t.Context(), library.ConvertedCopy{OriginalID: 1, RootFolderID: 9, RelPath: "show b/e1.mp4", SizeBytes: 120, QuickHash: "c"}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = librarydb.New(opened.Read()).ListHashedVideos(t.Context(), library.VideoHashVersion)
+	if err != nil || len(rows) != 0 {
+		t.Errorf("after the conversion: %d hashed videos (%v), want none: the original is kept out of the duplicate screens", len(rows), err)
 	}
 }

@@ -30,6 +30,8 @@ type memItems struct {
 	paths    map[int64][]library.ObjectPath
 	health   map[string]library.TranscodeHealth
 	replaced []library.ReplacedFile
+	// copies is every conversion written to another root.
+	copies []library.ConvertedCopy
 	// stages is every journal stage written, in order.
 	stages []string
 	// bin is where the kept originals are counted.
@@ -134,6 +136,18 @@ func (m *memItems) ReplaceBytes(_ context.Context, replaced library.ReplacedFile
 	item.State, item.OriginalRecycleID, item.ResultSizeBytes, item.Engine = library.TranscodeDone, replaced.Result.OriginalRecycleID, replaced.Result.ResultSizeBytes, replaced.Result.Engine
 	item.OriginalSizeBytes = replaced.Result.OriginalSizeBytes
 	return nil
+}
+
+func (m *memItems) AddConvertedCopy(_ context.Context, copied library.ConvertedCopy) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	item := m.items[copied.OriginalID]
+	if item == nil || item.State != library.TranscodeRunning {
+		return 0, library.ErrTranscodeState
+	}
+	m.copies = append(m.copies, copied)
+	item.State, item.ResultSizeBytes, item.Engine, item.OriginalSizeBytes = library.TranscodeDone, copied.Result.ResultSizeBytes, copied.Result.Engine, copied.Result.OriginalSizeBytes
+	return 1000 + copied.OriginalID, nil
 }
 
 func (m *memItems) List(_ context.Context, filter library.TranscodeFilter) ([]library.TranscodeListed, error) {
@@ -274,6 +288,8 @@ type memSettings struct {
 	target  settings.QualityTarget
 	enabled bool
 	setup   func(settings.TranscodeSetup) settings.TranscodeSetup
+	// roots replaces the one writable root the library has when set.
+	roots []settings.RootFolder
 	// mediaType is the library's media type; empty is a music library.
 	mediaType string
 }
@@ -294,10 +310,21 @@ func (f *memSettings) Setup(context.Context, int64) (settings.StoredTranscodeSet
 
 var memRoot = settings.RootFolder{ID: 7, Path: "/lib", Online: true, Writable: true}
 
-func (f *memSettings) RootFolders(int64) []settings.RootFolder { return []settings.RootFolder{memRoot} }
-func (f *memSettings) Roots() []settings.RootFolder            { return []settings.RootFolder{memRoot} }
+func (f *memSettings) all() []settings.RootFolder {
+	if f.roots != nil {
+		return f.roots
+	}
+	return []settings.RootFolder{memRoot}
+}
+func (f *memSettings) RootFolders(int64) []settings.RootFolder { return f.all() }
+func (f *memSettings) Roots() []settings.RootFolder            { return f.all() }
 func (f *memSettings) RootFolder(id int64) (settings.RootFolder, bool) {
-	return memRoot, id == memRoot.ID
+	for _, root := range f.all() {
+		if root.ID == id {
+			return root, true
+		}
+	}
+	return settings.RootFolder{}, false
 }
 func (f *memSettings) Languages(int64) []string      { return nil }
 func (f *memSettings) Retention(int64) time.Duration { return 24 * time.Hour }

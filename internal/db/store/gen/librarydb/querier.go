@@ -114,6 +114,10 @@ type Querier interface {
 	// "You have 4 of 6 Ihaol films" is the first thing library-derived discovery
 	// looks for, so held and stated counts come back together (ADR-38).
 	CollectionCoverage(ctx context.Context, id int64) (CollectionCoverageRow, error)
+	// A conversion that could not replace a file on a read-only root lands beside it on a writable one: the converted file
+	// takes the original's place in every item, and the original stays as a file nobody judges, plays or counts.
+	CopyPrimaryRolesToObject(ctx context.Context, arg CopyPrimaryRolesToObjectParams) error
+	CopyWorkFilesToObject(ctx context.Context, arg CopyWorkFilesToObjectParams) error
 	CopyWorkItemFilesToCategory(ctx context.Context, arg CopyWorkItemFilesToCategoryParams) error
 	// A copy in another library starts unmonitored: it holds what exists, acquisition stays with the original.
 	CopyWorkItemsToCategory(ctx context.Context, arg CopyWorkItemsToCategoryParams) (int64, error)
@@ -405,6 +409,7 @@ type Querier interface {
 	DeleteWorkReleaseFilters(ctx context.Context, workID int64) error
 	DeleteWorkTags(ctx context.Context, subjectID int64) error
 	DeleteWorkTitlesBySource(ctx context.Context, arg DeleteWorkTitlesBySourceParams) error
+	DemotePrimaryRolesOfObject(ctx context.Context, mediaObjectID int64) error
 	DequeueReady(ctx context.Context, candidateID int64) error
 	// One held release per album: a later decision replaces the earlier one.
 	DequeueReadyForItem(ctx context.Context, desiredItemID int64) error
@@ -819,6 +824,7 @@ type Querier interface {
 	ListGenresOfType(ctx context.Context, mediaType string) ([]ListGenresOfTypeRow, error)
 	ListGroupObservations(ctx context.Context, arg ListGroupObservationsParams) ([]GroupObservation, error)
 	// Every video with frame hashes and its primary path; the similar-video report brute-forces Hamming distance in Go (ADR-35).
+	// A file kept as the read-only original of a conversion is never one of them: its converted copy is the item's file.
 	ListHashedVideos(ctx context.Context, version int64) ([]ListHashedVideosRow, error)
 	// The parts of a work that a held collected edition stands for, with the edition's work and title.
 	ListHeldCoverageOfWork(ctx context.Context, workID int64) ([]ListHeldCoverageOfWorkRow, error)

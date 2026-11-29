@@ -200,3 +200,17 @@ ORDER BY o.id;
 -- The reasons, plan and warnings a conversion's own analysis or check found, for the item the dispatcher judged coarsely.
 -- name: SetTranscodeItemJudgement :exec
 UPDATE transcode_item SET reasons_json = ?, plan_json = ?, warnings_json = ?, updated_at = ? WHERE media_object_id = ?;
+
+-- A conversion that could not replace a file on a read-only root lands beside it on a writable one: the converted file
+-- takes the original's place in every item, and the original stays as a file nobody judges, plays or counts.
+-- name: CopyPrimaryRolesToObject :exec
+INSERT OR IGNORE INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at)
+SELECT src.desired_item_id, sqlc.arg(new_id), 'primary', src.media_ref, sqlc.arg(added_at)
+FROM desired_item_file src WHERE src.media_object_id = sqlc.arg(original_id) AND src.role = 'primary';
+
+-- name: DemotePrimaryRolesOfObject :exec
+UPDATE desired_item_file SET role = 'original' WHERE media_object_id = ? AND role = 'primary';
+
+-- name: CopyWorkFilesToObject :exec
+INSERT OR IGNORE INTO work_file (work_id, media_object_id, first_seen_at)
+SELECT src.work_id, sqlc.arg(new_id), sqlc.arg(seen_at) FROM work_file src WHERE src.media_object_id = sqlc.arg(original_id);

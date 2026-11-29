@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/filekind"
 )
 
 // TranscodeState is where a file stands in the conversion pipeline.
@@ -281,6 +282,64 @@ func (t TranscodeItems) ReplaceBytes(ctx context.Context, replaced ReplacedFile)
 		return fmt.Errorf("library: replace the bytes of file %d: %w", replaced.MediaObjectID, err)
 	}
 	return nil
+}
+
+// ConvertedCopy is a conversion that could not replace its original (it sits on a read-only root): the converted file
+// lies on a writable root of the same library as a file of its own.
+type ConvertedCopy struct {
+	OriginalID, RootFolderID int64
+	RelPath                  string
+	SizeBytes                int64
+	QuickHash                string
+	Result                   TranscodeResult
+}
+
+// AddConvertedCopy registers the converted file, gives it the original's place in every item and work, and finishes the
+// original's item, all in one transaction. The original keeps its path and its row but no longer holds the role of an
+// item's file, so nothing judges, plays or counts it; nothing here removes it. It answers the converted file's id.
+func (t TranscodeItems) AddConvertedCopy(ctx context.Context, copied ConvertedCopy) (int64, error) {
+	now := t.clock.Now().Unix()
+	var created int64
+	err := t.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		id, err := queries.CreateMediaObject(ctx, librarydb.CreateMediaObjectParams{
+			SizeBytes: copied.SizeBytes, QuickHash: copied.QuickHash, FirstSeenAt: now,
+			Kind: sql.NullString{String: string(filekind.Of(copied.RelPath)), Valid: true},
+		})
+		if err != nil {
+			return err
+		}
+		created = id
+		if _, err := queries.AddLibraryPath(ctx, librarydb.AddLibraryPathParams{
+			MediaObjectID: id, RootFolderID: copied.RootFolderID, RelPath: copied.RelPath, LinkKind: "primary", IsPrimary: 1, CreatedAt: now, LastSeenAt: now,
+		}); err != nil {
+			return err
+		}
+		if err := queries.CopyPrimaryRolesToObject(ctx, librarydb.CopyPrimaryRolesToObjectParams{NewID: id, AddedAt: now, OriginalID: copied.OriginalID}); err != nil {
+			return err
+		}
+		if err := queries.DemotePrimaryRolesOfObject(ctx, copied.OriginalID); err != nil {
+			return err
+		}
+		if err := queries.CopyWorkFilesToObject(ctx, librarydb.CopyWorkFilesToObjectParams{NewID: id, SeenAt: now, OriginalID: copied.OriginalID}); err != nil {
+			return err
+		}
+		if err := transition(ctx, queries, copied.OriginalID, TranscodeRunning, TranscodeDone, func(item *TranscodeItem) {
+			item.Interrupted, item.FailureCode, item.LastError = false, "", ""
+		}, now); err != nil {
+			return err
+		}
+		result := copied.Result
+		return queries.SetTranscodeItemResult(ctx, librarydb.SetTranscodeItemResultParams{
+			OriginalRecycleID: nullableID(0), OriginalSizeBytes: result.OriginalSizeBytes, ResultSizeBytes: result.ResultSizeBytes,
+			ResultRatioPct: result.ResultRatioPct, Engine: result.Engine, EncodeSeconds: result.EncodeSeconds,
+			FinishedAt: sql.NullInt64{Int64: result.FinishedAt, Valid: result.FinishedAt != 0}, UpdatedAt: now, MediaObjectID: copied.OriginalID,
+		})
+	})
+	if err != nil {
+		return 0, fmt.Errorf("library: add the converted copy of file %d: %w", copied.OriginalID, err)
+	}
+	return created, nil
 }
 
 // RestoredFile is a conversion undone: the original's bytes are back, and the item rests as not needed until a person retries it.

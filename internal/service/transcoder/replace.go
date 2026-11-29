@@ -22,6 +22,9 @@ const (
 // place, and the library learns the new bytes, each step journalled so a restart can finish or undo it.
 func (s *Service) finish(ctx context.Context, run *fileRun, result transcode.File, outcome Outcome, engine transcode.Accel, pass int, encodeSeconds int64, output string) error {
 	id := run.item.MediaObjectID
+	if run.dest != nil {
+		return s.finishAsCopy(ctx, run, result, outcome, engine, pass, encodeSeconds, output)
+	}
 	current, err := s.FS.Stat(run.abs)
 	if err != nil || current.Size != run.info.Size || !current.ModTime.Equal(run.info.ModTime) {
 		s.discard(output)
@@ -137,4 +140,55 @@ func withExtension(relPath, extension string) string {
 		return relPath
 	}
 	return strings.TrimSuffix(relPath, current) + "." + extension
+}
+
+// finishAsCopy places an accepted result on the writable root of a file whose original is on a read-only one: the
+// original is never touched, moved or recycled, and the library gets the result as the item's file.
+func (s *Service) finishAsCopy(ctx context.Context, run *fileRun, result transcode.File, outcome Outcome, engine transcode.Accel, pass int, encodeSeconds int64, output string) error {
+	id := run.item.MediaObjectID
+	finalRel := withExtension(run.relPath, extensionOf(run.plan.Container))
+	finalAbs := path.Join(run.dest.Path, finalRel)
+	if taken, err := s.FS.Lstat(finalAbs); err == nil {
+		// A restart after the file was placed finds the converted file already there.
+		if taken.Size != result.SizeBytes {
+			s.discard(output)
+			return s.failedWith(ctx, id, FailurePathTaken, finalRel)
+		}
+		s.discard(output)
+	} else {
+		if err := s.FS.MkdirAll(path.Dir(finalAbs), 0o755); err != nil {
+			return describe("make the folder of the converted copy", err)
+		}
+		if err := s.FS.Rename(output, finalAbs); err != nil {
+			return describe("place the converted copy", err)
+		}
+	}
+	info, err := s.FS.Stat(finalAbs)
+	if err != nil {
+		return describe("read the converted copy", err)
+	}
+	quick, err := library.QuickHash(s.FS, finalAbs, info.Size)
+	if err != nil {
+		return describe("hash the converted copy", err)
+	}
+	copied := library.ConvertedCopy{
+		OriginalID: id, RootFolderID: run.dest.ID, RelPath: finalRel, SizeBytes: info.Size, QuickHash: quick,
+		Result: library.TranscodeResult{
+			OriginalSizeBytes: run.info.Size, ResultSizeBytes: info.Size, ResultRatioPct: int64(outcome.RatioPct),
+			Engine: string(engine), EncodeSeconds: encodeSeconds, FinishedAt: s.Clock.Now().Unix(),
+		},
+	}
+	if _, err := s.Items.AddConvertedCopy(context.WithoutCancel(ctx), copied); err != nil {
+		return err
+	}
+	if err := s.succeeded(ctx, run.item.Kind); err != nil {
+		return err
+	}
+	if s.Reporter != nil {
+		s.Reporter.Converted(ctx, Converted{
+			MediaObjectID: id, CategoryID: run.item.CategoryID, Kind: run.item.Kind, Engine: string(engine), Path: finalRel,
+			OriginalBytes: run.info.Size, ResultBytes: info.Size, EncodeSeconds: encodeSeconds, Passes: int64(pass) + 1, At: s.Clock.Now(),
+		})
+	}
+	return nil
 }

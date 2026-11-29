@@ -482,12 +482,14 @@ FROM library_path lp JOIN media_object o ON o.id = lp.media_object_id
 WHERE lp.root_folder_id = ? AND lp.is_primary = 1 AND lp.missing_since IS NULL;
 
 -- Every video with frame hashes and its primary path; the similar-video report brute-forces Hamming distance in Go (ADR-35).
+-- A file kept as the read-only original of a conversion is never one of them: its converted copy is the item's file.
 -- name: ListHashedVideos :many
 SELECT o.id, o.size_bytes, o.phash, o.duration_ms, o.width, o.height, lp.root_folder_id, lp.rel_path, f.frames
 FROM media_object o
 JOIN video_frame_hash f ON f.media_object_id = o.id
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
 WHERE o.phash IS NOT NULL AND o.kind = 'video' AND f.algorithm_version = sqlc.arg(version)
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file kept WHERE kept.media_object_id = o.id AND kept.role = 'original')
 ORDER BY o.id;
 
 -- What the duplicate screens show of videos: their measured facts and the work each belongs to. ids is a JSON array of media object ids.
@@ -516,6 +518,7 @@ SELECT m.id AS media_object_id, CAST(COUNT(x.id) AS INTEGER) AS peers
 FROM work_file wf
 JOIN media_object m ON m.id = wf.media_object_id
 JOIN media_object x ON x.quick_hash = m.quick_hash AND x.size_bytes = m.size_bytes AND x.id <> m.id
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file kept WHERE kept.media_object_id = x.id AND kept.role = 'original')
 WHERE wf.work_id = ?
 GROUP BY m.id;
 
@@ -523,7 +526,8 @@ GROUP BY m.id;
 -- name: ListSamePicturePeersForWork :many
 SELECT x.id, x.phash
 FROM media_object x
-WHERE x.phash IN (SELECT o.phash FROM work_file wf JOIN media_object o ON o.id = wf.media_object_id WHERE wf.work_id = ? AND o.phash IS NOT NULL);
+WHERE x.phash IN (SELECT o.phash FROM work_file wf JOIN media_object o ON o.id = wf.media_object_id WHERE wf.work_id = ? AND o.phash IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file kept WHERE kept.media_object_id = x.id AND kept.role = 'original');
 
 -- The hashed videos of one work: an import compares a download's pictures with what the work already holds.
 -- name: ListWorkVideoHashes :many
@@ -532,6 +536,7 @@ FROM work_file wf
 JOIN media_object o ON o.id = wf.media_object_id
 JOIN video_frame_hash f ON f.media_object_id = o.id
 WHERE wf.work_id = sqlc.arg(work_id) AND o.phash IS NOT NULL AND o.kind = 'video' AND f.algorithm_version = sqlc.arg(version)
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file kept WHERE kept.media_object_id = o.id AND kept.role = 'original')
 ORDER BY o.id;
 
 -- The hashed primary video of each episode or part: crossover candidates are tested against each other with it.
