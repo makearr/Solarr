@@ -129,12 +129,7 @@ func (a Transcode) Items(ctx context.Context, query apiserver.TranscodeItemsQuer
 		}
 	}
 	for i, one := range listed {
-		if one.Item.State != library.TranscodeDone || one.Item.OriginalRecycleID != 0 {
-			continue
-		}
-		if _, rel, found, err := a.Library.ConvertedCopyPath(ctx, one.Item.MediaObjectID); err == nil && found {
-			views[i].Restorable, views[i].CopyPath = true, rel
-		}
+		a.offerCopy(ctx, &views[i], one.Item)
 	}
 	expiries, err := a.Library.OriginalExpiries(ctx, recycleIDs)
 	if err != nil {
@@ -165,6 +160,7 @@ func (a Transcode) Item(ctx context.Context, id int64) (apiserver.TranscodeItemV
 	} else if ok {
 		view.ReasonsJSON, view.PlanJSON, view.WarningsJSON = fresh.ReasonsJSON, fresh.PlanJSON, fresh.WarningsJSON
 	}
+	a.offerCopy(ctx, &view, item)
 	if view.Restorable {
 		expiries, err := a.Library.OriginalExpiries(ctx, []int64{item.OriginalRecycleID})
 		if err != nil {
@@ -175,9 +171,20 @@ func (a Transcode) Item(ctx context.Context, id int64) (apiserver.TranscodeItemV
 	return view, true, nil
 }
 
+// offerCopy lets an item converted off a read-only root be put back: its copy goes to the bin and the original stays.
+func (a Transcode) offerCopy(ctx context.Context, view *apiserver.TranscodeItemView, item library.TranscodeItem) {
+	if item.State != library.TranscodeDone || item.OriginalRecycleID != 0 {
+		return
+	}
+	if _, rel, found, err := a.Library.ConvertedCopyPath(ctx, item.MediaObjectID); err == nil && found {
+		view.Restorable, view.CopyPath = true, rel
+	}
+}
+
 // markRestorable dates the restore window, or withdraws it when the bin no longer holds the original.
 func (Transcode) markRestorable(view *apiserver.TranscodeItemView, recycleID int64, expiries map[int64]int64) {
-	if !view.Restorable {
+	// A converted copy keeps its read-only original in place: it has no bin entry to date or lose.
+	if !view.Restorable || recycleID == 0 {
 		return
 	}
 	expiry, kept := expiries[recycleID]
