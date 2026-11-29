@@ -4,7 +4,7 @@ import { api, ok } from "@/api/client";
 import { languageName } from "@/lib/languages";
 import { t } from "@/lib/i18n";
 
-import { appTitle } from "./ConnectStep";
+import { appTitle, ConnectionForm } from "./ConnectStep";
 import { foldersOf, libraryIdOf, syncOptions } from "./runSetup";
 import { StepFrame } from "./StepFrame";
 import { Verdict } from "./ui";
@@ -52,6 +52,8 @@ export function ReviewStep({ state, update, onBack, onFinish }: { state: WizardS
                 libraryId={libraryIdOf(library)}
                 takeNaming={library.libraryId === undefined ? library.takeNaming !== false : undefined}
                 onTakeNaming={(takeNaming) => update(replaceLibrary(state, library.key, { takeNaming }))}
+                state={state}
+                update={update}
               />
             )}
           </Section>
@@ -77,8 +79,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function ImportFigures({
-  connection, libraryId, takeNaming, onTakeNaming,
-}: { connection: WizardConnection; libraryId: number | undefined; takeNaming: boolean | undefined; onTakeNaming: (take: boolean) => void }) {
+  connection, libraryId, takeNaming, onTakeNaming, state, update,
+}: {
+  connection: WizardConnection; libraryId: number | undefined; takeNaming: boolean | undefined; onTakeNaming: (take: boolean) => void;
+  state: WizardState; update: (next: WizardState) => void;
+}) {
   const options = syncOptions(connection, libraryId);
   const preview = useQuery({
     queryKey: ["setup-preview", connection.instanceId, options],
@@ -113,6 +118,14 @@ function ImportFigures({
       {setup?.problem && <li className="text-warn">{setup.problem}</li>}
       {connection.push && <li>{t("setup.review.push", { app: appTitle(connection.app) })}</li>}
     </ul>
+    {setup && connection.choices.indexers && setup.indexers_without_key > 0 && !state.connections.some((one) => one.app === "prowlarr") && (
+      <div className="space-y-2 rounded-md border border-border-subtle p-3 text-xs">
+        <p className="font-medium text-ink">{t("setup.review.prowlarrKeyTitle")}</p>
+        <p className="text-ink-muted">{t("setup.review.prowlarrKeyHelp", { count: setup.indexers_without_key })}</p>
+        <ConnectionForm initial={{ app: "prowlarr", baseUrl: "" }} only={["prowlarr"]} state={state} onAdded={update} />
+        <p className="text-ink-muted">{t("setup.review.prowlarrKeySkip")}</p>
+      </div>
+    )}
     </>
   );
 }
