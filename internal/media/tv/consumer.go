@@ -150,6 +150,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 			if named.TVDBID == 0 && named.TMDBID == 0 && named.IMDbID == "" {
 				guess := c.config.Service.GuessByPath(ctx, categoryID, named.Path)
 				named.TVDBID, named.TMDBID, named.IMDbID = guess.TVDBID, guess.TMDBID, guess.IMDbID
+				named.Suggested = true
 			}
 		}
 		var series int64

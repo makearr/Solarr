@@ -129,3 +129,39 @@ func TestLiftingAnExclusionPlacesTheFolderAtOnce(t *testing.T) {
 		t.Errorf("resolved %d after the exclusion was lifted, want the series", got)
 	}
 }
+
+// A media server files a remake under the original: its id does not outweigh the folder's own year, an nfo's does.
+func TestAServersSeriesOfAnotherYearDoesNotTakeAFolder(t *testing.T) {
+	original := fixtureSkyhook()
+	original.TVDBID, original.Title, original.FirstAired = 900, "Example Show", "1983-09-12"
+	remake := fixtureSkyhook()
+	remake.Title, remake.FirstAired = "Example Show (2015)", "2015-03-01"
+	for name, c := range map[string]struct {
+		suggested bool
+		want      string
+	}{"a server's": {true, "1234"}, "an nfo's": {false, "900"}} {
+		service, opened := newService(t, twoShows{original: original, remake: remake}, fakeTVmaze{err: errors.New("down")})
+		resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, DefaultProfileID: 1, Categories: categories{}, Logger: slog.New(slog.DiscardHandler)}
+		got, _ := resolver.ResolveFolder(t.Context(), 3, "Example Show (2015)", []string{"Example Show (2015)/Season 1/x - S01E01.mp4"}, tv.FolderGuess{TVDBID: 900, Suggested: c.suggested})
+		held, found, err := service.Series.WorkByProviderID(t.Context(), tv.MediaType, tv.ProviderTVDB, c.want)
+		if err != nil || !found || held != got {
+			t.Errorf("%s id: placed on work %d, want series %s (work %d, %v, %v)", name, got, c.want, held, found, err)
+		}
+	}
+}
+
+// twoShows lists the remake in a search and knows both by id.
+type twoShows struct{ original, remake skyhook.Series }
+
+func (s twoShows) Series(_ context.Context, id int64) (skyhook.Series, error) {
+	if id == s.original.TVDBID {
+		return s.original, nil
+	}
+	return s.remake, nil
+}
+
+func (s twoShows) Search(context.Context, string) ([]skyhook.Series, error) {
+	hit := s.remake
+	hit.Episodes = nil
+	return []skyhook.Series{hit}, nil
+}

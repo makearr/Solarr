@@ -63,6 +63,8 @@ type FolderGuess struct {
 	// Path is the folder's full path, which keys what was remembered of it: two folders of one name in different places
 	// are different series. Empty keys by the folder name alone.
 	Path string
+	// Suggested marks ids a media server matched to the folder, which unlike an id written in a name or nfo can be wrong.
+	Suggested bool
 }
 
 var (
@@ -220,7 +222,8 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		}
 	}
 	guess := GuessFolder(name)
-	if guess.TVDBID == 0 && guess.TMDBID == 0 && guess.IMDbID == "" {
+	unnamed := guess.TVDBID == 0 && guess.TMDBID == 0 && guess.IMDbID == ""
+	if unnamed && (!named.Suggested || !c.yearsContradict(ctx, named, guess.Year)) {
 		guess.TVDBID, guess.TMDBID, guess.IMDbID = named.TVDBID, named.TMDBID, named.IMDbID
 	}
 	if guess.Title == "" && guess.TVDBID == 0 && guess.TMDBID == 0 && guess.IMDbID == "" {
@@ -251,6 +254,33 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		}
 	}
 	return 0, identifications(candidates)
+}
+
+// yearsContradict says the series a media server suggests first aired years from the year the folder gives: servers file
+// a remake under the original. A year that cannot be learned contradicts nothing.
+func (c Resolver) yearsContradict(ctx context.Context, suggested FolderGuess, folderYear int) bool {
+	if folderYear == 0 || suggested.TVDBID == 0 {
+		return false
+	}
+	var first int
+	if id, held, err := c.Service.Series.WorkByProviderID(ctx, MediaType, ProviderTVDB, strconv.FormatInt(suggested.TVDBID, 10)); err == nil && held {
+		basics, err := c.Reader.Basics(ctx, id)
+		if err != nil {
+			return false
+		}
+		first = int(basics.Year)
+	} else if c.Service.Skyhook != nil {
+		show, err := c.Service.Skyhook.Series(ctx, suggested.TVDBID)
+		if err != nil {
+			return false
+		}
+		first = yearOf(show.FirstAired)
+	}
+	if first == 0 || (first-folderYear >= -1 && first-folderYear <= 1) {
+		return false
+	}
+	c.Logger.Warn("tv: a media server's series ignored: its year is not the folder's", slog.Int64("tvdb_id", suggested.TVDBID), slog.Int("series_year", first), slog.Int("folder_year", folderYear))
+	return true
 }
 
 // byNamedID places a folder that names a TMDB or IMDb id: the series held under it, else the one added from it; zero
