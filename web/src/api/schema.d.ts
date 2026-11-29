@@ -5104,6 +5104,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categories/{id}/suggested-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** Media types the library does not hold yet although works in other libraries match its rules (anime films in a general movie library, for an Anime library of series). Administrator only. */
+        get: operations["suggestLibraryTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories/{id}/types": {
         parameters: {
             query?: never;
@@ -10936,6 +10955,15 @@ export interface components {
             /** Format: int64 */
             from_category_id: number;
             suggestion: components["schemas"]["LibrarySuggestion"];
+        };
+        TypeSuggestion: {
+            media_type: string;
+            /** @description The kind to add the type as; empty when the type has no kind of the library's name. */
+            kind: string;
+            /** @description The library one of the matching works sits in. */
+            from_library: string;
+            /** Format: int64 */
+            works: number;
         };
         MissingKind: {
             media_type: string;
@@ -23022,6 +23050,30 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    suggestLibraryTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions, most works first; empty when nothing says so. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeSuggestion"][];
+                };
+            };
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     addLibraryType: {
         parameters: {
             query?: never;
@@ -23035,6 +23087,8 @@ export interface operations {
             content: {
                 "application/json": {
                     media_type: string;
+                    /** @description The kind of the new type (anime films, podcasts, ...); absent takes the library's own kind when the type has it. */
+                    kind?: string;
                 };
             };
         };

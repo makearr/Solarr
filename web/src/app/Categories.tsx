@@ -7,7 +7,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
 import { invalidateWorkLists, useCategories, useLanguageProfiles, useQualityProfiles } from "@/lib/resources";
-import { useMediaType, useMediaTypes } from "@/lib/useMediaTypes";
+import { useMediaType } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle } from "@/ui/form";
@@ -18,6 +18,7 @@ import { KindSelect } from "./LibraryKindSelect";
 import { DefaultLanguagesEditor } from "./DefaultLanguages";
 import { LibraryLanguageSelect, LibraryTargetSelect } from "./LibraryTargetSelect";
 import { useConfirm } from "@/ui/useConfirm";
+import { AddLibraryTypeForm, LibraryFolders } from "./LibraryFolders";
 
 type Category = components["schemas"]["LibraryCategory"];
 type CategorySettings = components["schemas"]["CategorySettings"];
@@ -170,37 +171,6 @@ function libraryOrder(categories: readonly Category[]): Category[] {
     .flatMap((library) => [library, ...categories.filter((category) => category.library_id === library.id)]);
 }
 
-/** Let a library hold a further media type: a select of the types it does not hold yet. */
-function AddLibraryType({ libraryId, held, disabled }: { libraryId: number; held: readonly string[]; disabled: boolean }) {
-  const queryClient = useQueryClient();
-  const missing = useMediaTypes().filter((info) => !held.includes(info.key));
-  const add = useMutation({
-    mutationFn: async (mediaType: string) => {
-      await ok(api.POST("/categories/{id}/types", { params: { path: { id: libraryId } }, body: { media_type: mediaType } }));
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["categories"] });
-      void queryClient.invalidateQueries({ queryKey: ["libraries"] });
-    },
-  });
-  return (
-    <select
-      aria-label={t("categories.alsoHolds")}
-      value=""
-      disabled={add.isPending || disabled || missing.length === 0}
-      onChange={(event) => event.target.value && add.mutate(event.target.value)}
-      className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs text-ink-muted disabled:opacity-50"
-    >
-      <option value="">Also holds…</option>
-      {missing.map((info) => (
-        <option key={info.key} value={info.key}>
-          {info.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 function Row({
   category,
   heldTypes,
@@ -228,6 +198,7 @@ function Row({
   searchMessage: string | undefined;
 }) {
   const { ask, dialog } = useConfirm();
+  const [openPanel, setOpenPanel] = useState<"folders" | "type" | null>(null);
   const mediaType = useMediaType(category.media_type);
   const further = category.library_id != null;
   const slot = "flex min-w-0 items-center [&>*]:w-full";
@@ -280,8 +251,17 @@ function Row({
           </button>
         </div>
         <div className={slot}>
-          <AddLibraryType libraryId={category.id} held={heldTypes} disabled={further} />
+          <button type="button" onClick={() => setOpenPanel(openPanel === "folders" ? null : "folders")} aria-expanded={openPanel === "folders"} className={button}>
+            {t("libraryFolders.folders")}
+          </button>
         </div>
+        {!further && (
+          <div className={slot}>
+            <button type="button" onClick={() => setOpenPanel(openPanel === "type" ? null : "type")} aria-expanded={openPanel === "type"} className={button}>
+              {t("libraryFolders.alsoHoldsButton")}
+            </button>
+          </div>
+        )}
         <div className={slot}>
           <select
             aria-label={`Merge ${category.name} into another library`}
@@ -318,6 +298,8 @@ function Row({
           <RemoveButton aria-label={`Remove ${category.name}`} confirm={{ title: "Remove this library?", body: `Removes the library ${category.name} from Solarr.` }} onClick={onRemove} disabled={busy} />
         </div>
       </div>
+      {openPanel === "folders" && <LibraryFolders category={category} />}
+      {openPanel === "type" && !further && <AddLibraryTypeForm libraryId={category.id} held={heldTypes} onDone={() => setOpenPanel(null)} />}
     </li>
   );
 }

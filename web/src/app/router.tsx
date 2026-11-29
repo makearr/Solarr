@@ -275,6 +275,7 @@ const routes = [
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/storage/import", component: Import }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/storage/belongs-elsewhere", component: lazyRouteComponent(() => import("./LibraryCheck"), "LibraryCheckAll") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/storage/rename", component: lazyRouteComponent(() => import("./RenameAll"), "RenameAll") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/storage/duplicates", component: lazyRouteComponent(() => import("./VideoDuplicates"), "VideoDuplicates") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/storage/recycle-bin", component: lazyRouteComponent(() => import("./RecycleBin"), "RecycleBin") }),

@@ -702,3 +702,32 @@ func TestCreateCategory_EveryLibraryGetsALanguageFromTheDefaults(t *testing.T) {
 		t.Errorf("a series library prefers %v, want the defaults", profile.AudioPreferred)
 	}
 }
+
+// A further type may be given a kind of its own; one the type does not have is refused before anything is created.
+func TestAddLibraryType_RefusesAKindTheTypeLacks(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	head := fixture.do(authedPost(t, cookies, "/api/v1/categories", `{"media_type":"music","name":"Mixed"}`))
+	var library struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(head.Body.Bytes(), &library); err != nil || library.ID == 0 {
+		t.Fatalf("library = %s, %v", head.Body, err)
+	}
+	target := fmt.Sprintf("/api/v1/categories/%d/types", library.ID)
+
+	if refused := fixture.do(authedPost(t, cookies, target, `{"media_type":"tv","kind":"opera"}`)); refused.Code != http.StatusBadRequest {
+		t.Errorf("an unknown kind: status %d, want 400", refused.Code)
+	}
+	if got := len(fixture.cache.Snapshot().LibraryCategories(library.ID)); got != 1 {
+		t.Errorf("the library holds %d categories after a refusal, want 1", got)
+	}
+	added := fixture.do(authedPost(t, cookies, target, `{"media_type":"tv","kind":"anime"}`))
+	var member struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(added.Body.Bytes(), &member); added.Code != http.StatusOK || err != nil || member.Kind != "anime" {
+		t.Errorf("adding an anime type: status %d, body %s", added.Code, added.Body)
+	}
+}

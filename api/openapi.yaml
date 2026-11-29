@@ -7868,6 +7868,29 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /categories/{id}/suggested-types:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: suggestLibraryTypes
+      tags: [library]
+      summary: >-
+        Media types the library does not hold yet although works in other libraries match its rules (anime films in a
+        general movie library, for an Anime library of series). Administrator only.
+      responses:
+        "200":
+          description: The suggestions, most works first; empty when nothing says so.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TypeSuggestion" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /categories/{id}/types:
     parameters:
       - name: id
@@ -7890,6 +7913,7 @@ paths:
               required: [media_type]
               properties:
                 media_type: { type: string }
+                kind: { type: string, description: "The kind of the new type (anime films, podcasts, ...); absent takes the library's own kind when the type has it." }
       responses:
         "200":
           description: The library's new media type, as a category of its own.
@@ -14865,6 +14889,15 @@ components:
         media_type: { type: string }
         from_category_id: { type: integer, format: int64 }
         suggestion: { $ref: "#/components/schemas/LibrarySuggestion" }
+
+    TypeSuggestion:
+      type: object
+      required: [media_type, kind, from_library, works]
+      properties:
+        media_type: { type: string }
+        kind: { type: string, description: "The kind to add the type as; empty when the type has no kind of the library's name." }
+        from_library: { type: string, description: "The library one of the matching works sits in." }
+        works: { type: integer, format: int64 }
 
     MissingKind:
       type: object

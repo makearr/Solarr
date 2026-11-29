@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { PathPicker } from "./PathPicker";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Download, File, Folder } from "lucide-react";
@@ -298,16 +299,7 @@ function AddDownloadFolder({
         create.mutate();
       }}
     >
-      <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-ink-muted">
-        Path
-        <input
-          className={inputStyle}
-          value={path}
-          placeholder="/downloads/sabnzbd"
-          autoComplete="off"
-          onChange={(event) => setPath(event.target.value)}
-        />
-      </label>
+      <PathPicker value={path} onChange={setPath} recent={[]} label="Path" placeholder="/downloads/sabnzbd" />
       <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
         Label
         <input

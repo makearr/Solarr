@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/movie"
 	"github.com/makearr/Solarr/internal/media/screen"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -171,4 +172,55 @@ func mustCategory(t *testing.T, cache *settings.Cache, id int64) settings.Catego
 		t.Fatalf("category %d missing", id)
 	}
 	return category
+}
+
+// A library of anime series is offered the movie type when a general movie library holds a film its rules claim.
+func TestSuggester_SuggestsAFurtherTypeFromWorksElsewhere(t *testing.T) {
+	cache := newSweepCache(t)
+	opened := newSuggestLibrary(t)
+	people := library.NewPeople(opened)
+	if err := people.SeedGenreTree(t.Context(), screen.GenreTree.Key, 1, []library.GenreTreeTag{{Name: "Animation"}, {Name: "Drama"}}); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := media.NewRegistry(tv.Module{}, movie.Module{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	anime, _ := cache.CreateCategory(t.Context(), "tv", "Anime", 10)
+	if _, err := cache.SetCategoryKind(t.Context(), anime.ID, "anime"); err != nil {
+		t.Fatal(err)
+	}
+	films, _ := cache.CreateCategory(t.Context(), "movie", "Films", 20)
+	if _, err := cache.SetCategoryKind(t.Context(), films.ID, "movies"); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range []struct{ title, language, genre string }{{"Cartoon Film", "ja", "Animation"}, {"Plain Film", "en", "Drama"}} {
+		write := library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: "movie", CanonicalTitle: entry.title, SortTitle: entry.title}, OriginalLanguage: entry.language,
+			IDs: []library.ExternalIDWrite{{Provider: "tmdb", ExternalID: entry.title}}, Genres: []string{entry.genre}, GenreSource: "tmdb", GenreTree: "screen",
+		}
+		result, err := library.NewSeries(opened).Upsert(t.Context(), clock.NewFakeAtEpoch().Now(), write)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := library.NewDesired(opened).EnsureSeasonItem(t.Context(), library.SeasonRequest{WorkID: result.WorkID, MediaRef: "s01", CategoryID: films.ID, ProfileID: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	suggester := adapters.Suggester{Registry: registry, Settings: cache, People: people, Works: library.NewWorks(opened)}
+
+	got, err := suggester.SuggestTypes(t.Context(), anime.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []apiserver.TypeSuggestion{{MediaType: "movie", Kind: "anime", FromLibrary: "Films", Works: 1}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("suggested = %+v, want %+v", got, want)
+	}
+	if _, err := cache.AddLibraryType(t.Context(), anime.ID, "movie"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := suggester.SuggestTypes(t.Context(), anime.ID); len(got) != 0 {
+		t.Errorf("after adding the type, suggested = %+v, want none", got)
+	}
 }

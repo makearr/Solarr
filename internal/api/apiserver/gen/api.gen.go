@@ -8303,6 +8303,17 @@ type TransportKey struct {
 // TransportKeyScheme defines model for TransportKey.Scheme.
 type TransportKeyScheme string
 
+// TypeSuggestion defines model for TypeSuggestion.
+type TypeSuggestion struct {
+	// FromLibrary The library one of the matching works sits in.
+	FromLibrary string `json:"from_library"`
+
+	// Kind The kind to add the type as; empty when the type has no kind of the library's name.
+	Kind      string `json:"kind"`
+	MediaType string `json:"media_type"`
+	Works     int64  `json:"works"`
+}
+
 // UnidentifiedCandidate One ranked candidate the ADR-24 chain found but was not confident enough to resolve automatically -- RunChain's merged Candidates, best first. Empty on a file that matched nothing at all.
 type UnidentifiedCandidate struct {
 	Confidence float32 `json:"confidence"`
@@ -9252,7 +9263,9 @@ type ListLibraryTagsParams struct {
 
 // AddLibraryTypeJSONBody defines parameters for AddLibraryType.
 type AddLibraryTypeJSONBody struct {
-	MediaType string `json:"media_type"`
+	// Kind The kind of the new type (anime films, podcasts, ...); absent takes the library's own kind when the type has it.
+	Kind      *string `json:"kind,omitempty"`
+	MediaType string  `json:"media_type"`
 }
 
 // ListCrossoversParams defines parameters for ListCrossovers.
@@ -11243,6 +11256,9 @@ type ServerInterface interface {
 	// One library's statistics, as the last rollup computed them (section 21.12).
 	// (GET /categories/{id}/statistics)
 	GetCategoryStatistics(w http.ResponseWriter, r *http.Request, id int64)
+	// Media types the library does not hold yet although works in other libraries match its rules (anime films in a general movie library, for an Anime library of series). Administrator only.
+	// (GET /categories/{id}/suggested-types)
+	SuggestLibraryTypes(w http.ResponseWriter, r *http.Request, id int64)
 	// What the tag writer puts into a library's files. Administrator only.
 	// (GET /categories/{id}/tagging)
 	GetLibraryTagging(w http.ResponseWriter, r *http.Request, id int64)
@@ -12890,6 +12906,12 @@ func (_ Unimplemented) GetCategorySimilarVideos(w http.ResponseWriter, r *http.R
 // One library's statistics, as the last rollup computed them (section 21.12).
 // (GET /categories/{id}/statistics)
 func (_ Unimplemented) GetCategoryStatistics(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Media types the library does not hold yet although works in other libraries match its rules (anime films in a general movie library, for an Anime library of series). Administrator only.
+// (GET /categories/{id}/suggested-types)
+func (_ Unimplemented) SuggestLibraryTypes(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -17750,6 +17772,39 @@ func (siw *ServerInterfaceWrapper) GetCategoryStatistics(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCategoryStatistics(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SuggestLibraryTypes operation middleware
+func (siw *ServerInterfaceWrapper) SuggestLibraryTypes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SuggestLibraryTypes(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31021,6 +31076,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/statistics", wrapper.GetCategoryStatistics)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/categories/{id}/suggested-types", wrapper.SuggestLibraryTypes)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/tagging", wrapper.GetLibraryTagging)

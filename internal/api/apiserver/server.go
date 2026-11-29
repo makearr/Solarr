@@ -1032,6 +1032,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/categories/{id}/rules", wrapped.GetLibraryRules)
 			secured.Put("/categories/{id}/rules", wrapped.SetLibraryRules)
 			secured.Get("/categories/{id}/check", wrapped.CheckLibrary)
+			secured.Get("/categories/{id}/suggested-types", wrapped.SuggestLibraryTypes)
 			secured.Delete("/categories/{id}", wrapped.DeleteCategory)
 			secured.Post("/categories/{id}/merge", wrapped.MergeCategory)
 			secured.Post("/categories/{id}/rootfolders", wrapped.AttachRootFolderToCategory)

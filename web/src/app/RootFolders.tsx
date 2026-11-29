@@ -1,4 +1,5 @@
 import { tr } from "@/lib/i18nRich";
+import { PathPicker } from "./PathPicker";
 import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -552,16 +553,7 @@ function AddRootFolder({
         create.mutate();
       }}
     >
-      <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-ink-muted">
-        Path
-        <input
-          className={inputStyle}
-          value={path}
-          placeholder="/media/music"
-          autoComplete="off"
-          onChange={(event) => setPath(event.target.value)}
-        />
-      </label>
+      <PathPicker value={path} onChange={setPath} recent={[]} label="Path" placeholder="/media/music" />
       <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
         Label
         <input

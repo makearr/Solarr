@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PathPicker } from "./PathPicker";
 import { PageHeader } from "@/ui/PageHeader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -266,9 +267,9 @@ function ServerForm({ kinds, server, onDone, onCancel }: { kinds: Kind[]; server
               const check = tested.paths.find((entry) => entry.solarr_prefix === pair.solarr_prefix && entry.server_prefix === pair.server_prefix);
               return (
                 <div key={index} className="flex flex-wrap items-center gap-2">
-                  <input
-                    className={inputStyle} aria-label={t("mediaServers.solarrPath")} value={pair.solarr_prefix} placeholder="/library/music"
-                    onChange={(event) => setPairs(pairs.map((entry, at) => (at === index ? { ...entry, solarr_prefix: event.target.value } : entry)))}
+                  <PathPicker
+                    label={t("mediaServers.solarrPath")} value={pair.solarr_prefix} placeholder="/library/music" recent={[]}
+                    onChange={(path) => setPairs(pairs.map((entry, at) => (at === index ? { ...entry, solarr_prefix: path } : entry)))}
                   />
                   <span aria-hidden>{"→"}</span>
                   <input

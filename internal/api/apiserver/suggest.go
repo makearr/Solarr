@@ -36,9 +36,17 @@ type MissingKind struct {
 	Works                  int64
 }
 
+// TypeSuggestion is a media type a library could hold, with the works in other libraries that match its rules.
+type TypeSuggestion struct {
+	MediaType, Kind, FromLibrary string
+	Works                        int64
+}
+
 // LibrarySuggester checks a library's works and names a type's kinds' rules. Defined here, implemented by the caller.
 type LibrarySuggester interface {
 	Check(ctx context.Context, categoryID int64) (LibraryCheck, error)
+	// SuggestTypes names the media types a library could also hold, from the works other libraries have that match its rules.
+	SuggestTypes(ctx context.Context, libraryID int64) ([]TypeSuggestion, error)
 	KindRules(mediaType, kind string) []settings.LibraryRule
 }
 
@@ -157,4 +165,25 @@ func (s *Server) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64) 
 
 func suggestionView(suggestion LibrarySuggestion) gen.LibrarySuggestion {
 	return gen.LibrarySuggestion{CategoryId: suggestion.CategoryID, Name: suggestion.Name, Reason: suggestion.Reason}
+}
+
+// SuggestLibraryTypes answers the media types a library could also hold, each with how many works elsewhere match its rules. Administrator only.
+func (s *Server) SuggestLibraryTypes(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.librarySuggester == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "suggesting library types is not available")
+		return
+	}
+	suggestions, err := s.librarySuggester.SuggestTypes(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	views := make([]gen.TypeSuggestion, len(suggestions))
+	for index, suggestion := range suggestions {
+		views[index] = gen.TypeSuggestion{MediaType: suggestion.MediaType, Kind: suggestion.Kind, FromLibrary: suggestion.FromLibrary, Works: suggestion.Works}
+	}
+	writeJSON(w, s.logger, http.StatusOK, views)
 }

@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { PathPicker } from "./PathPicker";
 import { PageHeader } from "@/ui/PageHeader";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -784,10 +785,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
             {t("downloaders.clientPath")}
             <input className={inputStyle} value={remotePath} placeholder="/downloads" onChange={(event) => setRemotePath(event.target.value)} />
           </label>
-          <label className="flex min-w-48 flex-1 flex-col gap-1 text-ink-muted">
-            {t("downloaders.localPath")}
-            <input className={inputStyle} value={localPath} placeholder="/data/downloads" onChange={(event) => setLocalPath(event.target.value)} />
-          </label>
+          <PathPicker value={localPath} onChange={setLocalPath} recent={[]} label={t("downloaders.localPath")} placeholder="/data/downloads" />
         </div>
       )}
       <button

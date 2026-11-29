@@ -243,12 +243,20 @@ func (s *Server) AddLibraryType(w http.ResponseWriter, r *http.Request, id int64
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Unknown media type", fmt.Sprintf("no media type %q", body.MediaType))
 		return
 	}
+	info, _ := s.mediaTypeInfo(body.MediaType)
+	if body.Kind != nil && *body.Kind != "" {
+		if _, known := info.kindOf(*body.Kind); !known {
+			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
+				fmt.Sprintf("a %s library has no kind %q", body.MediaType, *body.Kind))
+			return
+		}
+	}
 	member, err := s.auth.Settings.AddLibraryType(r.Context(), id, body.MediaType)
 	kindApplied := false
-	if categories := s.auth.Settings.Snapshot().LibraryCategories(id); err == nil && len(categories) > 0 && categories[0].Kind != "" {
-		// The further type is the library's kind too when its type has one: Anime's movies are anime films.
-		info, _ := s.mediaTypeInfo(body.MediaType)
-		if kind, known := info.kindOf(categories[0].Kind); known {
+	if categories := s.auth.Settings.Snapshot().LibraryCategories(id); err == nil && len(categories) > 0 {
+		// Unless one is asked for, the further type takes the library's kind when its type has one: Anime's movies are anime films.
+		wanted := derefOr(body.Kind, categories[0].Kind)
+		if kind, known := info.kindOf(wanted); known && wanted != "" {
 			member, err = s.applyKind(r.Context(), member, kind)
 			kindApplied = true
 		}

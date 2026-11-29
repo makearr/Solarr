@@ -284,3 +284,65 @@ func (s Suggester) ImportLibraries() []importjob.Library {
 	}
 	return libraries
 }
+
+// SuggestTypes names the media types a library does not hold yet although works that sit in other libraries match its
+// rules: an Anime library of series asked for the anime films a general movie library holds. The same facts and rules
+// as Check, read the other way round; a type whose kind carries no rules is never suggested from data.
+func (s Suggester) SuggestTypes(ctx context.Context, libraryID int64) ([]apiserver.TypeSuggestion, error) {
+	snapshot := s.Settings.Snapshot()
+	head, found := snapshot.Category(snapshot.LibraryOf(libraryID))
+	if !found {
+		return nil, nil
+	}
+	held := map[string]bool{}
+	for _, member := range snapshot.LibraryCategories(head.ID) {
+		held[member.MediaType] = true
+	}
+	matched := map[string]*apiserver.TypeSuggestion{}
+	for _, category := range snapshot.Categories() {
+		if held[category.MediaType] || snapshot.LibraryOf(category.ID) == head.ID {
+			continue
+		}
+		rules := head.Rules
+		if rules == nil {
+			rules = s.KindRules(category.MediaType, head.Kind)
+		}
+		if len(rules) == 0 {
+			continue
+		}
+		works, err := s.Works.TraitsInCategory(ctx, category.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, work := range works {
+			known := facts{genres: work.Genres, language: work.Language, aniList: work.AniList, ratingAge: work.RatingAge, ratingKnown: true}
+			if work.Country != "" {
+				known.countries = []string{work.Country}
+			}
+			if bestRule(rules, known) == nil {
+				continue
+			}
+			if matched[category.MediaType] == nil {
+				kind := ""
+				if s.kindDeclared(category.MediaType, head.Kind) {
+					kind = head.Kind
+				}
+				matched[category.MediaType] = &apiserver.TypeSuggestion{MediaType: category.MediaType, Kind: kind, FromLibrary: category.Name}
+			}
+			matched[category.MediaType].Works++
+		}
+	}
+	result := make([]apiserver.TypeSuggestion, 0, len(matched))
+	for _, suggestion := range matched {
+		result = append(result, *suggestion)
+	}
+	slices.SortFunc(result, func(a, b apiserver.TypeSuggestion) int {
+		return cmp.Or(int(b.Works-a.Works), strings.Compare(a.MediaType, b.MediaType))
+	})
+	return result, nil
+}
+
+func (s Suggester) kindDeclared(mediaType, kind string) bool {
+	descriptor, found := s.descriptor(mediaType)
+	return found && slices.ContainsFunc(descriptor.Kinds, func(declared media.LibraryKind) bool { return declared.Key == kind })
+}
