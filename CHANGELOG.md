@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Statistics: a Cache tab shows the picture and provider-answer caches' size against their budget, the share of lookups answered from the cache and the lookups per minute, over time.
 - Statistics > Overview: a Storage traffic graph (what Solarr reads and writes on your folders, and what its conversions read and write) and, on a host with a GPU in use, a graph of the GPU time Solarr's own conversions use (Intel and AMD through the kernel's own counters, NVIDIA where its tool is installed).
 - Libraries: the suggested media types for a library now also count files waiting in the library's own folders that suit another type better (a film sitting among anime series), by the same fit the Best match import uses.
 - Pictures: every picture of an item (posters and backdrops, not only the poster) and the photos of the fifteen people billed first in each item are now kept in the picture cache by the background sweep, and the picture cache grows to 50 GB by default (the free-disk rule still applies).

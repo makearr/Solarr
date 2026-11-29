@@ -8,7 +8,7 @@ import { PageHeader } from "@/ui/PageHeader";
 
 import { Gauge, MetricChart, RANGES, formatValue, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
 
-const TABS = ["overview", "libraries", "activity", "process", "disks", "network"] as const;
+const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache"] as const;
 type TabKey = (typeof TABS)[number];
 /** Manage > Statistics: what Solarr itself measured, minute by minute. */
 export function SystemStatistics() {
@@ -147,6 +147,39 @@ export function SystemStatistics() {
             />
           </>
         ))}
+
+      {tab === "cache" && (
+        <Charts
+          range={range}
+          specs={[
+            {
+              title: t("systemStatistics.cacheSize"), format: "bytes",
+              lines: [
+                { label: t("systemStatistics.cacheImages"), series: "cache.bytes", scope: "images" },
+                { label: t("systemStatistics.cacheImagesBudget"), series: "cache.budget_bytes", scope: "images" },
+                { label: t("systemStatistics.cacheMetadata"), series: "cache.bytes", scope: "metadata" },
+                { label: t("systemStatistics.cacheMetadataBudget"), series: "cache.budget_bytes", scope: "metadata" },
+              ],
+            },
+            {
+              title: t("systemStatistics.cacheHitRatio"), format: "percent",
+              lines: [
+                { label: t("systemStatistics.cacheImages"), series: "cache.hit_percent", scope: "images" },
+                { label: t("systemStatistics.cacheMetadata"), series: "cache.hit_percent", scope: "metadata" },
+              ],
+            },
+            {
+              title: t("systemStatistics.cacheLookups"), format: "number",
+              lines: [
+                { label: t("systemStatistics.cacheImagesHits"), series: "cache.hits_per_min", scope: "images" },
+                { label: t("systemStatistics.cacheImagesMisses"), series: "cache.misses_per_min", scope: "images" },
+                { label: t("systemStatistics.cacheMetadataHits"), series: "cache.hits_per_min", scope: "metadata" },
+                { label: t("systemStatistics.cacheMetadataMisses"), series: "cache.misses_per_min", scope: "metadata" },
+              ],
+            },
+          ]}
+        />
+      )}
 
       {tab === "network" && (
         <>

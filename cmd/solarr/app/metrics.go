@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/hitcount"
 	"github.com/makearr/Solarr/internal/platform/measure"
 	"github.com/makearr/Solarr/internal/platform/procstat"
 )
@@ -50,6 +51,7 @@ func (p *process) startMetrics(ctx context.Context) {
 		sampler.Rates()
 		children := procstat.NewChildren(p.fsys, wall)
 		children.Rates(ctx)
+		cacheSeen := map[string][2]int64{}
 		ticker := wall.NewTicker(time.Minute)
 		defer ticker.Stop()
 		var ticks int
@@ -59,7 +61,7 @@ func (p *process) startMetrics(ctx context.Context) {
 				return
 			case <-ticker.C():
 				now := wall.Now()
-				samples := p.minuteSamples(ctx, sampler, children)
+				samples := append(p.minuteSamples(ctx, sampler, children), p.cacheSamples(cacheSeen)...)
 				if ticks%libraryFiguresEvery == 0 {
 					samples = append(samples, p.libraryFigures(ctx)...)
 				}
@@ -230,6 +232,46 @@ func (p *process) libraryFigures(ctx context.Context) []statistics.MetricSample 
 			statistics.MetricSample{Series: "library.files", Scope: scope, Value: float64(values["files"])},
 			statistics.MetricSample{Series: "library.bytes", Scope: scope, Value: float64(bytes)},
 		)
+	}
+	return samples
+}
+
+// cacheSamples are the picture and metadata caches' size against their share of the budget, and how their lookups
+// answered since the previous minute.
+func (p *process) cacheSamples(seen map[string][2]int64) []statistics.MetricSample {
+	var samples []statistics.MetricSample
+	add := func(series, scope string, value float64) {
+		samples = append(samples, statistics.MetricSample{Series: series, Scope: scope, Value: value})
+	}
+	snapshot := p.cache.Snapshot()
+	if measured, found := snapshot.CacheMeasurement(); found {
+		budget := snapshot.CacheBudget()
+		add("cache.bytes", "images", float64(measured.ImagesBytes))
+		add("cache.bytes", "metadata", float64(measured.MetadataBytes))
+		add("cache.budget_bytes", "images", float64(budget.MaxBytes*budget.ImagesSharePercent/100))
+		add("cache.budget_bytes", "metadata", float64(budget.MaxBytes*budget.MetadataSharePercent/100))
+	}
+	for scope, counter := range map[string]*hitcount.Counter{"images": &p.imageLookups, "metadata": &p.metadataLookups} {
+		hits, misses := counter.Totals()
+		samples = append(samples, lookupSamples(seen, scope, hits, misses)...)
+	}
+	return samples
+}
+
+// lookupSamples are one cache's lookups since the previous call: hits, misses and, when there were any, the share hit.
+func lookupSamples(seen map[string][2]int64, scope string, hits, misses int64) []statistics.MetricSample {
+	before := seen[scope]
+	seen[scope] = [2]int64{hits, misses}
+	dh, dm := hits-before[0], misses-before[1]
+	if dh < 0 || dm < 0 {
+		return nil
+	}
+	samples := []statistics.MetricSample{
+		{Series: "cache.hits_per_min", Scope: scope, Value: float64(dh)},
+		{Series: "cache.misses_per_min", Scope: scope, Value: float64(dm)},
+	}
+	if dh+dm > 0 {
+		samples = append(samples, statistics.MetricSample{Series: "cache.hit_percent", Scope: scope, Value: 100 * float64(dh) / float64(dh+dm)})
 	}
 	return samples
 }
