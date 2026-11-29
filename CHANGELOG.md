@@ -4,7 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
-- Fix: an episode whose title contains the word "Sample" was taken for a sample clip and never added.
+- Fix: an episode, film or scene whose title contains the word "Sample" was taken for a sample clip and never added.
 - Recognition: when a connected media server has matched a series folder to a show from another year than the folder names (a remake filed as the original), the folder's name now decides. Ids written in the folder name or an nfo file are trusted as before.
 - Fix: a scan on a busy network share could leave healthy files out of the library entirely (not added and not in Unidentified) when reading one took too long, and later scans of the unchanged folder did not look again. A failed read is now tried once more with a longer time limit, and the log says why a file could not be read. If files are missing after earlier scans, run a full scan of the library.
 - Recognition: a file name written with a long dash or a curly apostrophe now matches an adult scene listed with the plain ones.
