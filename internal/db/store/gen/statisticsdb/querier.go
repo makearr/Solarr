@@ -24,6 +24,10 @@ type Querier interface {
 	AppendHistory(ctx context.Context, arg AppendHistoryParams) (int64, error)
 	// When each release was first seen, for the ones a search lists again: an undated release waits its delay from then.
 	CandidateFirstSeen(ctx context.Context, arg CandidateFirstSeenParams) ([]CandidateFirstSeenRow, error)
+	// History rows of each kind in [from, until): the grabs, imports and failures of one minute.
+	CountHistoryByKindBetween(ctx context.Context, arg CountHistoryByKindBetweenParams) ([]CountHistoryByKindBetweenRow, error)
+	// Searches in [from, until): one minute's.
+	CountSearchesBetween(ctx context.Context, arg CountSearchesBetweenParams) (int64, error)
 	DeleteDecisionsByID(ctx context.Context, ids interface{}) (int64, error)
 	// The oldest page of rows before a time, removed.
 	DeleteDownloadSpeedBefore(ctx context.Context, arg DeleteDownloadSpeedBeforeParams) (int64, error)

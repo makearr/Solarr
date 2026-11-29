@@ -94,6 +94,47 @@ func (q *Queries) AppendHistory(ctx context.Context, arg AppendHistoryParams) (i
 	return id, err
 }
 
+const countHistoryByKindBetween = `-- name: CountHistoryByKindBetween :many
+SELECT kind, CAST(COUNT(*) AS INTEGER) AS events
+FROM history
+WHERE at >= ?1 AND at < ?2
+GROUP BY kind
+`
+
+type CountHistoryByKindBetweenParams struct {
+	FromAt  int64
+	UntilAt int64
+}
+
+type CountHistoryByKindBetweenRow struct {
+	Kind   string
+	Events int64
+}
+
+// History rows of each kind in [from, until): the grabs, imports and failures of one minute.
+func (q *Queries) CountHistoryByKindBetween(ctx context.Context, arg CountHistoryByKindBetweenParams) ([]CountHistoryByKindBetweenRow, error) {
+	rows, err := q.db.QueryContext(ctx, countHistoryByKindBetween, arg.FromAt, arg.UntilAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountHistoryByKindBetweenRow{}
+	for rows.Next() {
+		var i CountHistoryByKindBetweenRow
+		if err := rows.Scan(&i.Kind, &i.Events); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHistory = `-- name: ListHistory :many
 SELECT id, at, kind, category_id, work_id, acquisition_id, release_title, work_title, lead_name, indexer, client, detail, event_id
 FROM history

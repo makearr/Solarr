@@ -14,3 +14,7 @@ ORDER BY category_id;
 DELETE FROM search_log WHERE id IN (
   SELECT old.id FROM search_log old WHERE old.at < sqlc.arg(before) ORDER BY old.at LIMIT sqlc.arg(page_size)
 );
+
+-- Searches in [from, until): one minute's.
+-- name: CountSearchesBetween :one
+SELECT CAST(COUNT(*) AS INTEGER) AS searches FROM search_log WHERE at >= sqlc.arg(from_at) AND at < sqlc.arg(until_at);

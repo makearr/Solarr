@@ -52,6 +52,7 @@ func (p *process) startMetrics(ctx context.Context) {
 		children := procstat.NewChildren(p.fsys, wall)
 		children.Rates(ctx)
 		cacheSeen := map[string][2]int64{}
+		var converted int64 = -1
 		ticker := wall.NewTicker(time.Minute)
 		defer ticker.Stop()
 		var ticks int
@@ -64,7 +65,9 @@ func (p *process) startMetrics(ctx context.Context) {
 				samples := append(p.minuteSamples(ctx, sampler, children), p.cacheSamples(cacheSeen)...)
 				if ticks%libraryFiguresEvery == 0 {
 					samples = append(samples, p.libraryFigures(ctx)...)
+					samples = append(samples, p.transcodeFigures(ctx)...)
 				}
+				samples = append(samples, p.activitySamples(ctx, now.Add(-time.Minute), &converted)...)
 				ticks++
 				if err := p.metrics.Record(ctx, now.Add(-time.Minute), samples); err != nil {
 					p.logger.Warn("write the measured figures", slog.Any("error", err))
@@ -272,6 +275,67 @@ func lookupSamples(seen map[string][2]int64, scope string, hits, misses int64) [
 	}
 	if dh+dm > 0 {
 		samples = append(samples, statistics.MetricSample{Series: "cache.hit_percent", Scope: scope, Value: 100 * float64(dh) / float64(dh+dm)})
+	}
+	return samples
+}
+
+// transcodeFigures are the conversions' running totals, over everything and per library: files converted, bytes saved
+// and encoding seconds; a restore takes its share back out of them.
+func (p *process) transcodeFigures(ctx context.Context) []statistics.MetricSample {
+	perLibrary, all, err := statistics.NewTranscodes(p.statistics).Totals(ctx)
+	if err != nil {
+		return nil
+	}
+	return transcodeSamples(perLibrary, all)
+}
+
+func transcodeSamples(perLibrary []statistics.TranscodeTotal, all statistics.TranscodeTotal) []statistics.MetricSample {
+	byLibrary := map[int64]*statistics.TranscodeTotal{}
+	var order []int64
+	for _, total := range perLibrary {
+		if byLibrary[total.CategoryID] == nil {
+			byLibrary[total.CategoryID] = &statistics.TranscodeTotal{}
+			order = append(order, total.CategoryID)
+		}
+		sum := byLibrary[total.CategoryID]
+		sum.Files += total.Files
+		sum.OriginalBytes += total.OriginalBytes
+		sum.ResultBytes += total.ResultBytes
+		sum.EncodeSeconds += total.EncodeSeconds
+	}
+	var samples []statistics.MetricSample
+	add := func(scope string, total statistics.TranscodeTotal) {
+		samples = append(samples,
+			statistics.MetricSample{Series: "transcode.files", Scope: scope, Value: float64(total.Files)},
+			statistics.MetricSample{Series: "transcode.saved_bytes", Scope: scope, Value: float64(total.OriginalBytes - total.ResultBytes)},
+			statistics.MetricSample{Series: "transcode.encode_seconds", Scope: scope, Value: float64(total.EncodeSeconds)},
+		)
+	}
+	add("", all)
+	for _, id := range order {
+		add(strconv.FormatInt(id, 10), *byLibrary[id])
+	}
+	return samples
+}
+
+// activitySamples are the searches, grabs, imports and failures of the minute that ended and the files converted in it.
+func (p *process) activitySamples(ctx context.Context, minute time.Time, converted *int64) []statistics.MetricSample {
+	start := minute.Truncate(time.Minute)
+	activity, err := statistics.ActivityBetween(ctx, p.statistics, start, start.Add(time.Minute))
+	if err != nil {
+		return nil
+	}
+	samples := []statistics.MetricSample{
+		{Series: "activity.searches_per_min", Value: float64(activity.Searches)},
+		{Series: "activity.grabs_per_min", Value: float64(activity.Grabbed)},
+		{Series: "activity.imports_per_min", Value: float64(activity.Imported)},
+		{Series: "activity.failures_per_min", Value: float64(activity.Failed)},
+	}
+	if _, all, err := statistics.NewTranscodes(p.statistics).Totals(ctx); err == nil {
+		if *converted >= 0 {
+			samples = append(samples, statistics.MetricSample{Series: "activity.transcodes_per_min", Value: float64(max(0, all.Files-*converted))})
+		}
+		*converted = all.Files
 	}
 	return samples
 }

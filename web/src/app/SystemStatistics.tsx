@@ -9,7 +9,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { SystemLibraryFigures } from "./SystemLibraryFigures";
 import { Gauge, MetricChart, RANGES, formatValue, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
 
-const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache"] as const;
+const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache", "transcodes"] as const;
 type TabKey = (typeof TABS)[number];
 /** Manage > Statistics: what Solarr itself measured, minute by minute. */
 export function SystemStatistics() {
@@ -27,6 +27,7 @@ export function SystemStatistics() {
   const diskGroups = scopesOf("diskgroup.latency_ms");
   const watchGroups = scopesOf("diskgroup.watches");
   const gpuEngines = scopesOf("gpu.percent");
+  const transcodeLibraries = scopesOf("transcode.files");
   const nameOf = (id: string) => categories.data?.find((category) => String(category.id) === id)?.name ?? id;
 
   return (
@@ -112,6 +113,11 @@ export function SystemStatistics() {
           specs={[
             single(t("systemStatistics.scansPerMin"), "jobs.scans_per_min", "number"),
             single(t("systemStatistics.metadataPerMin"), "jobs.metadata_per_min", "number"),
+            single(t("systemStatistics.searchesPerMin"), "activity.searches_per_min", "number"),
+            single(t("systemStatistics.grabsPerMin"), "activity.grabs_per_min", "number"),
+            single(t("systemStatistics.importsPerMin"), "activity.imports_per_min", "number"),
+            single(t("systemStatistics.failuresPerMin"), "activity.failures_per_min", "number"),
+            single(t("systemStatistics.transcodesPerMin"), "activity.transcodes_per_min", "number"),
           ]}
         />
       )}
@@ -148,6 +154,20 @@ export function SystemStatistics() {
               ]}
             />
           </>
+        ))}
+
+      {tab === "transcodes" &&
+        (transcodeLibraries.length === 0 ? (
+          <p className="text-xs text-ink-muted">{t("systemStatistics.noData")}</p>
+        ) : (
+          <Charts
+            range={range}
+            specs={[
+              { title: t("systemStatistics.transcodedFiles"), format: "number", lines: [{ label: t("systemStatistics.allLibraries"), series: "transcode.files" }, ...transcodeLibraries.map((id) => ({ label: nameOf(id), series: "transcode.files", scope: id }))] },
+              { title: t("systemStatistics.transcodeSaved"), format: "bytes", lines: [{ label: t("systemStatistics.allLibraries"), series: "transcode.saved_bytes" }, ...transcodeLibraries.map((id) => ({ label: nameOf(id), series: "transcode.saved_bytes", scope: id }))] },
+              { title: t("systemStatistics.transcodeSeconds"), format: "number", lines: [{ label: t("systemStatistics.allLibraries"), series: "transcode.encode_seconds" }] },
+            ]}
+          />
         ))}
 
       {tab === "cache" && (

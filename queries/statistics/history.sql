@@ -22,3 +22,10 @@ FROM history
 WHERE at >= sqlc.arg(since) AND indexer <> '' AND kind IN ('download.grabbed', 'download.imported', 'download.failed')
 GROUP BY category_id, indexer, kind
 ORDER BY category_id, indexer, kind;
+
+-- History rows of each kind in [from, until): the grabs, imports and failures of one minute.
+-- name: CountHistoryByKindBetween :many
+SELECT kind, CAST(COUNT(*) AS INTEGER) AS events
+FROM history
+WHERE at >= sqlc.arg(from_at) AND at < sqlc.arg(until_at)
+GROUP BY kind;

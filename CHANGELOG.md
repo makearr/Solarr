@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Statistics: a Transcodes tab (files converted, storage saved and encoding time over time, in total and per library) and, on the Activity tab, searches, grabs, imports, failures and conversions per minute.
 - Statistics > Libraries now shows, per library, how many items are present and wanted, the items taking most space and how file sizes sit against the target size (under 50 %, 50-80, 80-120, 120-200, over 200 %); a library whose target names no bitrate says so.
 - Pictures are now fetched when a scan, refresh or import has identified works (half a minute later, in the background, once per media type), not only on the schedule, which stays as catch-up; the setup review offers the Prowlarr key only for imported indexers that Prowlarr serves.
 - Statistics: a Cache tab shows the picture and provider-answer caches' size against their budget, the share of lookups answered from the cache and the lookups per minute, over time.

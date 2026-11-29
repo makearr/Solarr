@@ -47,6 +47,23 @@ func (q *Queries) AggregateSearchesByCategory(ctx context.Context, since int64) 
 	return items, nil
 }
 
+const countSearchesBetween = `-- name: CountSearchesBetween :one
+SELECT CAST(COUNT(*) AS INTEGER) AS searches FROM search_log WHERE at >= ?1 AND at < ?2
+`
+
+type CountSearchesBetweenParams struct {
+	FromAt  int64
+	UntilAt int64
+}
+
+// Searches in [from, until): one minute's.
+func (q *Queries) CountSearchesBetween(ctx context.Context, arg CountSearchesBetweenParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSearchesBetween, arg.FromAt, arg.UntilAt)
+	var searches int64
+	err := row.Scan(&searches)
+	return searches, err
+}
+
 const deleteSearchLogBefore = `-- name: DeleteSearchLogBefore :execrows
 DELETE FROM search_log WHERE id IN (
   SELECT old.id FROM search_log old WHERE old.at < ?1 ORDER BY old.at LIMIT ?2

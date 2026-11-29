@@ -49,3 +49,19 @@ func TestArtworkJobsAfter_AskForEveryHeldTypeExceptMusicAfterIdentifyingWork(t *
 		t.Errorf("after a conversion = %v, want nothing", got)
 	}
 }
+
+func TestTranscodeSamples_SumKindsPerLibraryAndKeepTheOverallTotal(t *testing.T) {
+	perLibrary := []statistics.TranscodeTotal{
+		{CategoryID: 2, Kind: "video", Files: 3, OriginalBytes: 900, ResultBytes: 400, EncodeSeconds: 60},
+		{CategoryID: 2, Kind: "audio", Files: 1, OriginalBytes: 100, ResultBytes: 50, EncodeSeconds: 5},
+	}
+	all := statistics.TranscodeTotal{Files: 4, OriginalBytes: 1000, ResultBytes: 450, EncodeSeconds: 65}
+	got := transcodeSamples(perLibrary, all)
+	want := []statistics.MetricSample{
+		{Series: "transcode.files", Scope: "", Value: 4}, {Series: "transcode.saved_bytes", Scope: "", Value: 550}, {Series: "transcode.encode_seconds", Scope: "", Value: 65},
+		{Series: "transcode.files", Scope: "2", Value: 4}, {Series: "transcode.saved_bytes", Scope: "2", Value: 550}, {Series: "transcode.encode_seconds", Scope: "2", Value: 65},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("samples = %+v, want %+v", got, want)
+	}
+}
