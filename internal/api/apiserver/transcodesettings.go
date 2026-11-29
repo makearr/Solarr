@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/config"
+	"github.com/makearr/Solarr/internal/platform/transcode"
 )
 
 func transcodeLanes(limits settings.LaneLimits) gen.TranscodeLaneLimits {
@@ -179,6 +180,7 @@ func (s *Server) transcodeSetupState(r *http.Request, targetID int64) (gen.Trans
 	if s.transcoder != nil {
 		out.Filters = s.transcoder.Filters()
 	}
+	out.FilterDefs = filterDefViews()
 	for _, warning := range settings.TranscodeWarnings(stored.Setup, target) {
 		one := gen.TranscodeWarning{Code: gen.TranscodeWarningCode(warning.Code)}
 		if warning.Value != "" {
@@ -241,4 +243,37 @@ func (s *Server) ResetTranscodeSetup(w http.ResponseWriter, r *http.Request, tar
 		return
 	}
 	s.writeTranscodeSetup(w, r, targetID)
+}
+
+// filterDefViews is the filter registry as the interface reads it.
+func filterDefViews() []gen.TranscodeFilterDef {
+	views := make([]gen.TranscodeFilterDef, len(transcode.FilterRegistry))
+	for index, def := range transcode.FilterRegistry {
+		template := def.Template
+		view := gen.TranscodeFilterDef{
+			Kind: def.Kind, Stream: gen.TranscodeFilterDefStream(def.Stream), Label: def.Label, Help: def.Help, Needs: def.Needs,
+			Levels: def.Levels[:], Template: &template, Params: []struct {
+				Default float32 `json:"default"`
+				Label   string  `json:"label"`
+				Max     float32 `json:"max"`
+				Min     float32 `json:"min"`
+				Name    string  `json:"name"`
+			}{},
+		}
+		for _, param := range def.Params {
+			view.Params = append(view.Params, struct {
+				Default float32 `json:"default"`
+				Label   string  `json:"label"`
+				Max     float32 `json:"max"`
+				Min     float32 `json:"min"`
+				Name    string  `json:"name"`
+			}{Default: float32(param.Default), Label: param.Label, Max: float32(param.Max), Min: float32(param.Min), Name: param.Name})
+		}
+		if len(def.Channels) > 0 {
+			channels := def.Channels
+			view.Channels = &channels
+		}
+		views[index] = view
+	}
+	return views
 }

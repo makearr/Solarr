@@ -53,6 +53,27 @@ const (
 	StrengthLow    FilterStrength = "low"
 	StrengthMedium FilterStrength = "medium"
 	StrengthStrong FilterStrength = "strong"
+	// StrengthManual runs a filter with the person's own values (VideoFilters.Manual, AudioFilters.Manual).
+	StrengthManual FilterStrength = "manual"
+)
+
+// DeinterlaceMode says when a video is deinterlaced: always, never, or only when ffmpeg's idet finds interlaced frames.
+type DeinterlaceMode string
+
+// The deinterlace modes.
+const (
+	DeinterlaceAuto DeinterlaceMode = "auto"
+	DeinterlaceOn   DeinterlaceMode = "on"
+	DeinterlaceOff  DeinterlaceMode = "off"
+)
+
+// NormalizeMethod names the filter behind the audio normalisation.
+type NormalizeMethod string
+
+// The normalisations: loudnorm brings a whole track to one loudness, dynaudnorm follows it moment by moment.
+const (
+	NormalizeLoudnorm   NormalizeMethod = "loudnorm"
+	NormalizeDynaudnorm NormalizeMethod = "dynaudnorm"
 )
 
 // DenoiseMethod names the filter behind a video denoise.
@@ -137,27 +158,35 @@ type TranscodeStreams struct {
 	RemoveUnwantedSubtitles bool  `json:"remove_unwanted_subtitles"`
 }
 
-// VideoFilters are applied only to a video stream that is re-encoded anyway; all start off but Deinterlace follows the target.
+// VideoFilters are applied only to a video stream that is re-encoded anyway; a filter that is off is left out. Manual
+// holds, by filter kind, the values of a filter set to the manual strength.
 type VideoFilters struct {
-	Deinterlace   bool           `json:"deinterlace"`
-	Denoise       FilterStrength `json:"denoise"`
-	DenoiseMethod DenoiseMethod  `json:"denoise_method"`
-	Deblock       FilterStrength `json:"deblock"`
-	Deband        FilterStrength `json:"deband"`
-	Deflicker     FilterStrength `json:"deflicker"`
-	Sharpen       FilterStrength `json:"sharpen"`
-	SharpenMethod SharpenMethod  `json:"sharpen_method"`
-	Tonemap       bool           `json:"tonemap"`
+	Deinterlace   DeinterlaceMode               `json:"deinterlace"`
+	Denoise       FilterStrength                `json:"denoise"`
+	DenoiseMethod DenoiseMethod                 `json:"denoise_method"`
+	Deblock       FilterStrength                `json:"deblock"`
+	Dering        FilterStrength                `json:"dering"`
+	Deband        FilterStrength                `json:"deband"`
+	Deflicker     FilterStrength                `json:"deflicker"`
+	Vibrance      FilterStrength                `json:"vibrance"`
+	Sharpen       FilterStrength                `json:"sharpen"`
+	SharpenMethod SharpenMethod                 `json:"sharpen_method"`
+	Tonemap       bool                          `json:"tonemap"`
+	Manual        map[string]map[string]float64 `json:"manual"`
 }
 
-// AudioFilters are applied only to an audio stream that is re-encoded anyway.
+// AudioFilters are applied only to an audio stream that is re-encoded anyway; a filter that is off is left out.
 type AudioFilters struct {
-	Normalize     bool               `json:"normalize"`
-	DialogEnhance bool               `json:"dialog_enhance"`
-	Compress      bool               `json:"compress"`
-	Denoise       FilterStrength     `json:"denoise"`
-	DenoiseMethod AudioDenoiseMethod `json:"denoise_method"`
-	Declip        bool               `json:"declip"`
+	Normalize       FilterStrength                `json:"normalize"`
+	NormalizeMethod NormalizeMethod               `json:"normalize_method"`
+	DialogEnhance   FilterStrength                `json:"dialog_enhance"`
+	Compress        FilterStrength                `json:"compress"`
+	Denoise         FilterStrength                `json:"denoise"`
+	DenoiseMethod   AudioDenoiseMethod            `json:"denoise_method"`
+	Declip          FilterStrength                `json:"declip"`
+	Bass            FilterStrength                `json:"bass"`
+	Treble          FilterStrength                `json:"treble"`
+	Manual          map[string]map[string]float64 `json:"manual"`
 }
 
 // TranscodeCheck is what a result must satisfy before it replaces the original.
@@ -221,17 +250,26 @@ func DefaultTranscodeSetup(target QualityTarget) TranscodeSetup {
 			CopyVideoOnTarget: true, VideoCopyMaxPct: 110, CopyAudioOnTarget: true, AudioCopyMaxPct: 110, Downscale: true, NoUpscale: true,
 			ReduceFPS: true, NoFPSIncrease: true, Downmix: true, NoUpmix: true, NoSampleRateIncrease: true, RemoveUnwantedAudio: true, RemoveUnwantedSubtitles: true,
 		},
-		Video:  VideoFilters{Denoise: StrengthOff, DenoiseMethod: DenoiseAuto, Deblock: StrengthOff, Deband: StrengthOff, Deflicker: StrengthOff, Sharpen: StrengthOff, SharpenMethod: SharpenCAS},
-		Audio:  AudioFilters{Normalize: true, Denoise: StrengthOff, DenoiseMethod: AudioDenoiseFFT},
+		Video: VideoFilters{
+			Deinterlace: DeinterlaceAuto, Denoise: StrengthOff, DenoiseMethod: DenoiseAuto, Deblock: StrengthOff, Dering: StrengthOff, Deband: StrengthOff,
+			Deflicker: StrengthOff, Vibrance: StrengthOff, Sharpen: StrengthOff, SharpenMethod: SharpenCAS,
+		},
+		Audio: AudioFilters{
+			Normalize: StrengthMedium, NormalizeMethod: NormalizeLoudnorm, DialogEnhance: StrengthOff, Compress: StrengthMedium, Denoise: StrengthOff,
+			DenoiseMethod: AudioDenoiseFFT, Declip: StrengthOff, Bass: StrengthOff, Treble: StrengthOff,
+		},
 		Check:  TranscodeCheck{Duration: true, DurationSeconds: 1, Smaller: true, WithinRange: true, RangePct: 20, MaxPct: 120},
 		Ladder: TranscodeLadder{ExtraPasses: 2, QualityStep: 2, BitrateStepPct: 15},
+	}
+	if TargetFamily(target.MediaType) == "music" {
+		// Music keeps its dynamics and is levelled to the louder music target.
+		setup.Audio.Compress, setup.Audio.Normalize = StrengthOff, StrengthStrong
 	}
 	if !target.isTranscodeVideo() {
 		setup.Encode.RateMode, setup.Encode.HardwareQualityOffset, setup.Encode.Preset = "", 0, ""
 		setup.Video = VideoFilters{}
 		return setup
 	}
-	setup.Video.Deinterlace = target.Deinterlace
 	setup.Encode.VideoBitrateKbps = 0
 	if target.CRF > 0 {
 		setup.Encode.Quality = target.CRF
@@ -283,13 +321,14 @@ func (s TranscodeSetup) Validate(target QualityTarget) config.Problems {
 		if s.Encode.Quality < 0 || s.Encode.Quality > 63 {
 			problem("encode.quality", s.Encode.Quality, "0 to 63")
 		}
-		strengths := []string{"off", "low", "medium", "strong"}
 		for path, value := range map[string]FilterStrength{
 			"video_filters.denoise": s.Video.Denoise, "video_filters.deblock": s.Video.Deblock, "video_filters.deband": s.Video.Deband,
-			"video_filters.deflicker": s.Video.Deflicker, "video_filters.sharpen": s.Video.Sharpen,
+			"video_filters.deflicker": s.Video.Deflicker, "video_filters.sharpen": s.Video.Sharpen, "video_filters.dering": s.Video.Dering,
+			"video_filters.vibrance": s.Video.Vibrance,
 		} {
-			oneOf(path, string(value), strengths...)
+			oneOf(path, string(value), filterStrengths...)
 		}
+		oneOf("video_filters.deinterlace", string(s.Video.Deinterlace), "auto", "on", "off")
 		oneOf("video_filters.denoise_method", string(s.Video.DenoiseMethod), "auto", "hqdn3d", "nlmeans", "bm3d")
 		oneOf("video_filters.sharpen_method", string(s.Video.SharpenMethod), "cas", "smartblur")
 	}
@@ -308,8 +347,14 @@ func (s TranscodeSetup) Validate(target QualityTarget) config.Problems {
 	if s.Ladder.QualityStep <= 0 {
 		problem("ladder.quality_step", s.Ladder.QualityStep, "more than 0")
 	}
-	oneOf("audio_filters.denoise", string(s.Audio.Denoise), "off", "low", "medium", "strong")
+	for path, value := range map[string]FilterStrength{
+		"audio_filters.denoise": s.Audio.Denoise, "audio_filters.normalize": s.Audio.Normalize, "audio_filters.dialog_enhance": s.Audio.DialogEnhance,
+		"audio_filters.compress": s.Audio.Compress, "audio_filters.declip": s.Audio.Declip, "audio_filters.bass": s.Audio.Bass, "audio_filters.treble": s.Audio.Treble,
+	} {
+		oneOf(path, string(value), filterStrengths...)
+	}
 	oneOf("audio_filters.denoise_method", string(s.Audio.DenoiseMethod), "afftdn", "anlmdn")
+	oneOf("audio_filters.normalize_method", string(s.Audio.NormalizeMethod), "loudnorm", "dynaudnorm")
 	return problems
 }
 
@@ -399,3 +444,5 @@ func (t QualityTarget) TranscodeKind() string {
 	}
 	return "audio"
 }
+
+var filterStrengths = []string{"off", "low", "medium", "strong", "manual"}

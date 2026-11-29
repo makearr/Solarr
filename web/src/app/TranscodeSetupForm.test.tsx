@@ -24,8 +24,8 @@ const setup = (rateMode: string): Setup => ({
   encode: { engine: "auto", allow_cpu_fallback: true, rate_mode: rateMode as "quality", quality: 28, hardware_quality_offset: 0, video_bitrate_kbps: 4500, preset: "slow" },
   skip: { transcoded_before: true, container_matches: true, codec_matches: true, also_video_codecs: [], also_audio_codecs: [], resolution_at_or_below: true, rate_at_or_below: true, only_wanted_languages: true, within_range: true, range_pct: 20, below_max: true, max_pct: 120 },
   streams: { copy_video_on_target: true, video_copy_max_pct: 120, copy_audio_on_target: true, audio_copy_max_pct: 120, downscale: true, no_upscale: true, reduce_fps: false, no_fps_increase: true, downmix: false, no_upmix: true, no_sample_rate_increase: true, remove_unwanted_audio: false, remove_unwanted_subtitles: false },
-  video_filters: { deinterlace: false, denoise: "off", denoise_method: "", deblock: "off", deband: "off", deflicker: "off", sharpen: "off", sharpen_method: "", tonemap: false },
-  audio_filters: { normalize: false, dialog_enhance: false, compress: false, denoise: "off", denoise_method: "afftdn", declip: false },
+  video_filters: { deinterlace: "auto", denoise: "off", denoise_method: "", deblock: "off", dering: "off", deband: "off", deflicker: "off", vibrance: "off", sharpen: "off", sharpen_method: "", tonemap: false },
+  audio_filters: { normalize: "off", normalize_method: "loudnorm", dialog_enhance: "off", compress: "off", denoise: "off", denoise_method: "afftdn", declip: "off", bass: "off", treble: "off" },
   check: { duration: true, duration_seconds: 2, smaller: true, within_range: true, range_pct: 20, below_max: true, max_pct: 120 },
   ladder: { extra_passes: 1, quality_step: 2, bitrate_step_pct: 15 },
 });
@@ -38,6 +38,7 @@ function renderForm(rateMode: string) {
       { engine: "nvenc", available: false, reason: "not present on this host", lookahead: false, ten_bit: false, quality_mode: "", preset_applies: true },
     ],
     filters: {},
+    filter_defs: [],
   };
   fetchMock.mockImplementation((request: Request) =>
     Promise.resolve(new Response(JSON.stringify(request.url.endsWith("/qualitytargets") ? [{ id: 7, name: "Films", media_type: "video", audio_codec: "aac", container: "mkv", tolerance_pct: 20 }] : state), { status: 200, headers: { "Content-Type": "application/json" } })),

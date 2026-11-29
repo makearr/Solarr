@@ -1141,6 +1141,12 @@ const (
 	TranscodeAudioFiltersDenoiseMethodAnlmdn TranscodeAudioFiltersDenoiseMethod = "anlmdn"
 )
 
+// Defines values for TranscodeAudioFiltersNormalizeMethod.
+const (
+	TranscodeAudioFiltersNormalizeMethodDynaudnorm TranscodeAudioFiltersNormalizeMethod = "dynaudnorm"
+	TranscodeAudioFiltersNormalizeMethodLoudnorm   TranscodeAudioFiltersNormalizeMethod = "loudnorm"
+)
+
 // Defines values for TranscodeCapabilityAccel.
 const (
 	TranscodeCapabilityAccelNvenc    TranscodeCapabilityAccel = "nvenc"
@@ -1200,10 +1206,17 @@ const (
 	TranscodeEngineAvailabilityEngineVaapi    TranscodeEngineAvailabilityEngine = "vaapi"
 )
 
+// Defines values for TranscodeFilterDefStream.
+const (
+	TranscodeFilterDefStreamAudio TranscodeFilterDefStream = "audio"
+	TranscodeFilterDefStreamVideo TranscodeFilterDefStream = "video"
+)
+
 // Defines values for TranscodeFilterStrength.
 const (
 	TranscodeFilterStrengthEmpty  TranscodeFilterStrength = ""
 	TranscodeFilterStrengthLow    TranscodeFilterStrength = "low"
+	TranscodeFilterStrengthManual TranscodeFilterStrength = "manual"
 	TranscodeFilterStrengthMedium TranscodeFilterStrength = "medium"
 	TranscodeFilterStrengthOff    TranscodeFilterStrength = "off"
 	TranscodeFilterStrengthStrong TranscodeFilterStrength = "strong"
@@ -1310,6 +1323,13 @@ const (
 // Defines values for TranscodeSetupVersion.
 const (
 	TranscodeSetupVersionN1 TranscodeSetupVersion = 1
+)
+
+// Defines values for TranscodeVideoFiltersDeinterlace.
+const (
+	TranscodeVideoFiltersDeinterlaceAuto TranscodeVideoFiltersDeinterlace = "auto"
+	TranscodeVideoFiltersDeinterlaceOff  TranscodeVideoFiltersDeinterlace = "off"
+	TranscodeVideoFiltersDeinterlaceOn   TranscodeVideoFiltersDeinterlace = "on"
 )
 
 // Defines values for TranscodeVideoFiltersDenoiseMethod.
@@ -7841,16 +7861,25 @@ type TierValue struct {
 
 // TranscodeAudioFilters defines model for TranscodeAudioFilters.
 type TranscodeAudioFilters struct {
-	Compress      bool                               `json:"compress"`
-	Declip        bool                               `json:"declip"`
+	Bass          TranscodeFilterStrength            `json:"bass"`
+	Compress      TranscodeFilterStrength            `json:"compress"`
+	Declip        TranscodeFilterStrength            `json:"declip"`
 	Denoise       TranscodeFilterStrength            `json:"denoise"`
 	DenoiseMethod TranscodeAudioFiltersDenoiseMethod `json:"denoise_method"`
-	DialogEnhance bool                               `json:"dialog_enhance"`
-	Normalize     bool                               `json:"normalize"`
+	DialogEnhance TranscodeFilterStrength            `json:"dialog_enhance"`
+
+	// Manual The values of the filters set to manual, by filter kind and then parameter name.
+	Manual          *TranscodeManualValues               `json:"manual,omitempty"`
+	Normalize       TranscodeFilterStrength              `json:"normalize"`
+	NormalizeMethod TranscodeAudioFiltersNormalizeMethod `json:"normalize_method"`
+	Treble          TranscodeFilterStrength              `json:"treble"`
 }
 
 // TranscodeAudioFiltersDenoiseMethod defines model for TranscodeAudioFilters.DenoiseMethod.
 type TranscodeAudioFiltersDenoiseMethod string
+
+// TranscodeAudioFiltersNormalizeMethod defines model for TranscodeAudioFilters.NormalizeMethod.
+type TranscodeAudioFiltersNormalizeMethod string
 
 // TranscodeCapability defines model for TranscodeCapability.
 type TranscodeCapability struct {
@@ -7960,6 +7989,35 @@ type TranscodeEngineAvailability struct {
 
 // TranscodeEngineAvailabilityEngine defines model for TranscodeEngineAvailability.Engine.
 type TranscodeEngineAvailabilityEngine string
+
+// TranscodeFilterDef defines model for TranscodeFilterDef.
+type TranscodeFilterDef struct {
+	// Channels The channel counts of the source it works on; absent for any.
+	Channels *[]int `json:"channels,omitempty"`
+	Help     string `json:"help"`
+	Kind     string `json:"kind"`
+	Label    string `json:"label"`
+
+	// Levels The ffmpeg expression at low, medium and strong.
+	Levels []string `json:"levels"`
+
+	// Needs The ffmpeg filter it is built on; the filters map says whether this build has it.
+	Needs  string `json:"needs"`
+	Params []struct {
+		Default float32 `json:"default"`
+		Label   string  `json:"label"`
+		Max     float32 `json:"max"`
+		Min     float32 `json:"min"`
+		Name    string  `json:"name"`
+	} `json:"params"`
+	Stream TranscodeFilterDefStream `json:"stream"`
+
+	// Template The manual expression, each {name} replaced by that parameter.
+	Template *string `json:"template,omitempty"`
+}
+
+// TranscodeFilterDefStream defines model for TranscodeFilterDef.Stream.
+type TranscodeFilterDefStream string
 
 // TranscodeFilterStrength defines model for TranscodeFilterStrength.
 type TranscodeFilterStrength string
@@ -8133,6 +8191,9 @@ type TranscodeLibrarySummary struct {
 	Warnings   *[]TranscodeWarning `json:"warnings,omitempty"`
 }
 
+// TranscodeManualValues The values of the filters set to manual, by filter kind and then parameter name.
+type TranscodeManualValues map[string]map[string]float32
+
 // TranscodeReason defines model for TranscodeReason.
 type TranscodeReason struct {
 	Code string  `json:"code"`
@@ -8219,7 +8280,10 @@ type TranscodeSetupVersion int
 // TranscodeSetupState defines model for TranscodeSetupState.
 type TranscodeSetupState struct {
 	Availability []TranscodeEngineAvailability `json:"availability"`
-	Filters      map[string]bool               `json:"filters"`
+
+	// FilterDefs Every filter a setup may use: where it works, its expression at each level and the parameters of its manual form. The filters map says which this ffmpeg has.
+	FilterDefs []TranscodeFilterDef `json:"filter_defs"`
+	Filters    map[string]bool      `json:"filters"`
 
 	// IsDefault True until a setup is saved for the target.
 	IsDefault bool `json:"is_default"`
@@ -8289,16 +8353,28 @@ type TranscodeSummary struct {
 
 // TranscodeVideoFilters defines model for TranscodeVideoFilters.
 type TranscodeVideoFilters struct {
-	Deband        TranscodeFilterStrength            `json:"deband"`
-	Deblock       TranscodeFilterStrength            `json:"deblock"`
-	Deflicker     TranscodeFilterStrength            `json:"deflicker"`
-	Deinterlace   bool                               `json:"deinterlace"`
+	Deband    TranscodeFilterStrength `json:"deband"`
+	Deblock   TranscodeFilterStrength `json:"deblock"`
+	Deflicker TranscodeFilterStrength `json:"deflicker"`
+
+	// Deinterlace When the picture is deinterlaced: auto only when ffmpeg's idet finds interlaced frames.
+	Deinterlace   TranscodeVideoFiltersDeinterlace   `json:"deinterlace"`
 	Denoise       TranscodeFilterStrength            `json:"denoise"`
 	DenoiseMethod TranscodeVideoFiltersDenoiseMethod `json:"denoise_method"`
+	Dering        TranscodeFilterStrength            `json:"dering"`
+
+	// Manual The values of the filters set to manual, by filter kind and then parameter name.
+	Manual        *TranscodeManualValues             `json:"manual,omitempty"`
 	Sharpen       TranscodeFilterStrength            `json:"sharpen"`
 	SharpenMethod TranscodeVideoFiltersSharpenMethod `json:"sharpen_method"`
-	Tonemap       bool                               `json:"tonemap"`
+
+	// Tonemap Convert HDR to SDR whatever the target says.
+	Tonemap  bool                    `json:"tonemap"`
+	Vibrance TranscodeFilterStrength `json:"vibrance"`
 }
+
+// TranscodeVideoFiltersDeinterlace When the picture is deinterlaced: auto only when ffmpeg's idet finds interlaced frames.
+type TranscodeVideoFiltersDeinterlace string
 
 // TranscodeVideoFiltersDenoiseMethod defines model for TranscodeVideoFilters.DenoiseMethod.
 type TranscodeVideoFiltersDenoiseMethod string

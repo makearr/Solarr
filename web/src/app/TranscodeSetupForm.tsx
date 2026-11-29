@@ -10,14 +10,13 @@ import { Button } from "@/ui/Button";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { Card } from "./SettingsCard";
+import { FilterRow, type FilterDef } from "./TranscodeFilters";
 
 type Setup = components["schemas"]["TranscodeSetup"];
 type State = components["schemas"]["TranscodeSetupState"];
 type Availability = components["schemas"]["TranscodeEngineAvailability"];
-type Strength = components["schemas"]["TranscodeFilterStrength"];
 
 const PRESETS = ["fast", "normal", "slow", "slower", "veryslow"] as const;
-const STRENGTHS = ["off", "low", "medium", "strong"] as const;
 const QUALITY_LABEL: Record<string, string> = { crf: "CRF", la_icq: "ICQ (global quality)", icq: "ICQ (global quality)", cqp: "QP", cq: "CQ" };
 
 /** The label of the quality number for the engine the setup picks: software and auto speak CRF. */
@@ -76,7 +75,6 @@ function CodecList({ label, value, onChange }: { label: string; value: string[];
   );
 }
 
-const strengthOptions = STRENGTHS.map((strength) => [strength, t(`transcode.setup.strength.${strength}`)] as const);
 
 /** The red block above the form, and on the Transcode page: how this setup is likely to miss its target. */
 export function SetupWarnings({ warnings }: { warnings: components["schemas"]["TranscodeWarning"][] }) {
@@ -122,6 +120,7 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
   if (!state.data || !draft) return null;
   const availability = state.data.availability;
   const filters = state.data.filters;
+  const defs: FilterDef[] = state.data.filter_defs;
   const isAudio = !!target && ["music", "spoken"].includes(familyOf(target.media_type ?? ""));
   const patch = <K extends Exclude<keyof Setup, "version">>(section: K, change: Partial<Setup[K]>) => setDraft({ ...draft, [section]: { ...(draft[section] as object), ...change } });
   const { encode, skip, streams, video_filters: video, audio_filters: audio, check, ladder } = draft;
@@ -228,25 +227,80 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
       {!isAudio && expert && (
         <Card title={t("transcode.setup.videoFilters")} help={t("transcode.setup.videoFiltersHelp")}>
           <div className="flex flex-wrap items-end gap-4">
-            <Check label={t("transcode.setup.vf.deinterlace")} checked={video.deinterlace} onChange={(deinterlace) => patch("video_filters", { deinterlace })} />
+            <Pick
+              label={t("transcode.setup.vf.deinterlace")}
+              value={video.deinterlace}
+              options={[["auto", t("transcode.setup.vf.deinterlaceAuto")], ["on", t("transcode.setup.vf.deinterlaceOn")], ["off", t("transcode.setup.vf.deinterlaceOff")]] as const}
+              onChange={(deinterlace) => patch("video_filters", { deinterlace })}
+            />
             <Check label={t("transcode.setup.vf.tonemap")} checked={video.tonemap} onChange={(tonemap) => patch("video_filters", { tonemap })} />
-            {(["denoise", "deblock", "deband", "deflicker", "sharpen"] as const).map((name) => (
-              <Pick key={name} label={t(`transcode.setup.vf.${name}`)} value={video[name] === "" ? "off" : video[name]} options={strengthOptions} onChange={(value: Strength) => patch("video_filters", { [name]: value })} />
-            ))}
+          </div>
+          <div className="flex flex-col gap-3">
+            {(
+              [
+                ["denoise", video.denoise_method === "hqdn3d" || video.denoise_method === "nlmeans" ? video.denoise_method : "bm3d"],
+                ["deblock", "deblock"],
+                ["dering", "dering"],
+                ["deband", "deband"],
+                ["deflicker", "deflicker"],
+                ["vibrance", "vibrance"],
+                ["sharpen", video.sharpen_method === "smartblur" ? "smartblur" : "cas"],
+              ] as const
+            ).map(([name, kind]) => {
+              const def = defs.find((one) => one.kind === kind);
+              return (
+                <FilterRow
+                  key={name}
+                  label={t(`transcode.setup.vf.${name}`)}
+                  def={def}
+                  level={video[name]}
+                  manual={video.manual}
+                  available={def ? filters[def.needs] !== false : true}
+                  onLevel={(level) => patch("video_filters", { [name]: level })}
+                  onManual={(values) => patch("video_filters", { manual: { ...(video.manual ?? {}), [kind]: values } })}
+                />
+              );
+            })}
           </div>
           <p className="text-xs text-ink-muted">{t("transcode.setup.cpuDecodeNote")}</p>
-          {Object.entries(filters).some(([, has]) => !has) && <p className="text-xs text-ink-muted">{t("transcode.setup.missingFilters", { names: Object.entries(filters).filter(([, has]) => !has).map(([name]) => name).join(", ") })}</p>}
         </Card>
       )}
 
       {expert && (
         <Card title={t("transcode.setup.audioFilters")} help={t("transcode.setup.audioFiltersHelp")}>
-          <div className="flex flex-wrap items-end gap-4">
-            <Check label={t("transcode.setup.af.normalize")} checked={audio.normalize} onChange={(normalize) => patch("audio_filters", { normalize })} />
-            <Check label={t("transcode.setup.af.dialog_enhance")} checked={audio.dialog_enhance} onChange={(dialog_enhance) => patch("audio_filters", { dialog_enhance })} />
-            <Check label={t("transcode.setup.af.compress")} checked={audio.compress} onChange={(compress) => patch("audio_filters", { compress })} />
-            <Check label={t("transcode.setup.af.declip")} checked={audio.declip} onChange={(declip) => patch("audio_filters", { declip })} />
-            <Pick label={t("transcode.setup.af.denoise")} value={audio.denoise === "" ? "off" : audio.denoise} options={strengthOptions} onChange={(denoise) => patch("audio_filters", { denoise })} />
+          <div className="flex flex-col gap-3">
+            {(
+              [
+                ["normalize", audio.normalize_method === "dynaudnorm" ? "dynaudnorm" : "loudnorm"],
+                ["compress", "compress"],
+                ["dialog_enhance", "dialoguenhance"],
+                ["declip", "declip"],
+                ["denoise", audio.denoise_method === "anlmdn" ? "anlmdn" : "afftdn"],
+                ["bass", "bass"],
+                ["treble", "treble"],
+              ] as const
+            ).map(([name, kind]) => {
+              const def = defs.find((one) => one.kind === kind);
+              return (
+                <FilterRow
+                  key={name}
+                  label={t(`transcode.setup.af.${name}`)}
+                  def={def}
+                  level={audio[name]}
+                  manual={audio.manual}
+                  available={def ? filters[def.needs] !== false : true}
+                  onLevel={(level) => patch("audio_filters", { [name]: level })}
+                  onManual={(values) => patch("audio_filters", { manual: { ...(audio.manual ?? {}), [kind]: values } })}
+                >
+                  {name === "normalize" && (
+                    <Pick label={t("transcode.setup.af.method")} value={audio.normalize_method} options={[["loudnorm", "loudnorm"], ["dynaudnorm", "dynaudnorm"]] as const} onChange={(normalize_method) => patch("audio_filters", { normalize_method })} />
+                  )}
+                  {name === "denoise" && (
+                    <Pick label={t("transcode.setup.af.method")} value={audio.denoise_method} options={[["afftdn", "afftdn"], ["anlmdn", "anlmdn"]] as const} onChange={(denoise_method) => patch("audio_filters", { denoise_method })} />
+                  )}
+                </FilterRow>
+              );
+            })}
           </div>
         </Card>
       )}

@@ -125,7 +125,9 @@ type Service struct {
 	mu sync.Mutex
 	// blockedRoots are the roots found short of space, until when.
 	blockedRoots map[int64]time.Time
-	served       map[int64]int64
-	reconciled   bool
-	serveSeq     int64
+	// interlaced is what idet said of a file at a size.
+	interlaced map[interlaceKey]bool
+	served     map[int64]int64
+	reconciled bool
+	serveSeq   int64
 }

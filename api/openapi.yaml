@@ -17685,32 +17685,70 @@ components:
 
     TranscodeVideoFilters:
       type: object
-      required: [deinterlace, denoise, denoise_method, deblock, deband, deflicker, sharpen, sharpen_method, tonemap]
+      required: [deinterlace, denoise, denoise_method, deblock, dering, deband, deflicker, vibrance, sharpen, sharpen_method, tonemap]
       properties:
-        deinterlace: { type: boolean }
+        deinterlace: { type: string, enum: [auto, "on", "off"], description: "When the picture is deinterlaced: auto only when ffmpeg's idet finds interlaced frames." }
         denoise: { $ref: "#/components/schemas/TranscodeFilterStrength" }
         denoise_method: { type: string, enum: ["", auto, hqdn3d, nlmeans, bm3d] }
         deblock: { $ref: "#/components/schemas/TranscodeFilterStrength" }
+        dering: { $ref: "#/components/schemas/TranscodeFilterStrength" }
         deband: { $ref: "#/components/schemas/TranscodeFilterStrength" }
         deflicker: { $ref: "#/components/schemas/TranscodeFilterStrength" }
+        vibrance: { $ref: "#/components/schemas/TranscodeFilterStrength" }
         sharpen: { $ref: "#/components/schemas/TranscodeFilterStrength" }
         sharpen_method: { type: string, enum: ["", cas, smartblur] }
-        tonemap: { type: boolean }
+        tonemap: { type: boolean, description: Convert HDR to SDR whatever the target says. }
+        manual: { $ref: "#/components/schemas/TranscodeManualValues" }
+
+    TranscodeFilterDef:
+      type: object
+      required: [kind, stream, label, help, levels, params, needs]
+      properties:
+        kind: { type: string, example: hqdn3d }
+        stream: { type: string, enum: [video, audio] }
+        label: { type: string }
+        help: { type: string }
+        levels: { type: array, minItems: 3, maxItems: 3, items: { type: string }, description: "The ffmpeg expression at low, medium and strong." }
+        template: { type: string, description: "The manual expression, each {name} replaced by that parameter." }
+        params:
+          type: array
+          items:
+            type: object
+            required: [name, label, min, max, default]
+            properties:
+              name: { type: string }
+              label: { type: string }
+              min: { type: number }
+              max: { type: number }
+              default: { type: number }
+        needs: { type: string, description: The ffmpeg filter it is built on; the filters map says whether this build has it. }
+        channels: { type: array, items: { type: integer }, description: The channel counts of the source it works on; absent for any. }
 
     TranscodeFilterStrength:
       type: string
-      enum: ["", off, low, medium, strong]
+      enum: ["", off, low, medium, strong, manual]
+
+    TranscodeManualValues:
+      type: object
+      description: The values of the filters set to manual, by filter kind and then parameter name.
+      additionalProperties:
+        type: object
+        additionalProperties: { type: number }
 
     TranscodeAudioFilters:
       type: object
-      required: [normalize, dialog_enhance, compress, denoise, denoise_method, declip]
+      required: [normalize, normalize_method, dialog_enhance, compress, denoise, denoise_method, declip, bass, treble]
       properties:
-        normalize: { type: boolean }
-        dialog_enhance: { type: boolean }
-        compress: { type: boolean }
+        normalize: { $ref: "#/components/schemas/TranscodeFilterStrength" }
+        normalize_method: { type: string, enum: [loudnorm, dynaudnorm] }
+        dialog_enhance: { $ref: "#/components/schemas/TranscodeFilterStrength" }
+        compress: { $ref: "#/components/schemas/TranscodeFilterStrength" }
         denoise: { $ref: "#/components/schemas/TranscodeFilterStrength" }
         denoise_method: { type: string, enum: [afftdn, anlmdn] }
-        declip: { type: boolean }
+        declip: { $ref: "#/components/schemas/TranscodeFilterStrength" }
+        bass: { $ref: "#/components/schemas/TranscodeFilterStrength" }
+        treble: { $ref: "#/components/schemas/TranscodeFilterStrength" }
+        manual: { $ref: "#/components/schemas/TranscodeManualValues" }
 
     TranscodeCheck:
       type: object
@@ -17934,8 +17972,12 @@ components:
 
     TranscodeSetupState:
       type: object
-      required: [target_id, is_default, revision, setup, warnings, availability, filters]
+      required: [target_id, is_default, revision, setup, warnings, availability, filters, filter_defs]
       properties:
+        filter_defs:
+          type: array
+          description: "Every filter a setup may use: where it works, its expression at each level and the parameters of its manual form. The filters map says which this ffmpeg has."
+          items: { $ref: "#/components/schemas/TranscodeFilterDef" }
         target_id: { type: integer, format: int64 }
         is_default: { type: boolean, description: True until a setup is saved for the target. }
         revision: { type: integer, format: int64, description: 0 for a generated default. }

@@ -169,7 +169,7 @@ func TestConvertArgs_FLACToM4AWithEveryAudioFilter(t *testing.T) {
 		Covers: []int{1}, Tags: map[string]string{"MUSICBRAINZ_TRACKID": "abc", "artist": "Vessa Lund"}, Marker: "Hi;1;1;2026-11-24",
 	})
 	assertArgs(t, args, head+" -protocol_whitelist file -i /in.flac -map 0:0 -map 0:1 -map_metadata -1 -map_chapters 0 -c:v:0 copy -disposition:v:0 attached_pic"+
-		" -c:a:0 aac -b:a:0 256k -ac:a:0 2 -ar:a:0 44100 -filter:a:0 adeclip,anlmdn=s=12,dialoguenhance,acompressor=threshold=-18dB:ratio=3:attack=20:release=250,loudnorm=I=-14:TP=-1.5:LRA=8 -disposition:a:0 0"+
+		" -c:a:0 aac -b:a:0 256k -ac:a:0 2 -ar:a:0 44100 -filter:a:0 adeclip,anlmdn=s=12,dialoguenhance=original=1:enhance=1,acompressor=threshold=-18dB:ratio=3:attack=20:release=250,loudnorm=I=-16:TP=-1.5:LRA=11 -disposition:a:0 0"+
 		" -metadata MUSICBRAINZ_TRACKID=abc -metadata artist=Vessa Lund -metadata SOLARR_TRANSCODED=Hi;1;1;2026-11-24 -movflags +faststart -max_muxing_queue_size 4096 -f ipod /out.m4a")
 }
 

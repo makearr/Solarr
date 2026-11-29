@@ -34,12 +34,12 @@ func TestBuildSpec_Example1CopiesVideoEncodesAudioAndKeepsOnlyAllowedTags(t *tes
 		video("hevc", 1920, 1080, 30, 2180), audio(1, "eac3", "en", 6, 48000, 640), audio(2, "aac", "hi", 2, 48000, 128),
 	}}, target, 1.09)
 	in := buildInput(file, target, softwareHEVC())
-	in.Setup.Audio.Normalize = true
+	in.Setup.Audio.Normalize = settings.StrengthMedium
 	in.File.Tags = map[string]string{"title": "Pilot", "encoder": "x", "SOLARR_TRANSCODED": "old"}
 	assertSpec(t, transcoder.BuildSpec(in), transcode.ConvertSpec{
 		Input: "/in", Output: "/out", Kind: transcode.Video, Container: "mp4", Engine: transcode.Software, Marker: "marker", CustomTags: true,
 		Video: []transcode.VideoOut{{Index: 0, Copy: true}},
-		Audio: []transcode.AudioOut{{Index: 1, Encoder: "aac", BitrateKbps: 128, Channels: 2, SampleRate: 48000, Language: "en", Default: true, Filters: []transcode.AudioFilter{{Kind: transcode.AudioNormalize}}}},
+		Audio: []transcode.AudioOut{{Index: 1, Encoder: "aac", BitrateKbps: 128, Channels: 2, SampleRate: 48000, Language: "en", Default: true, Filters: []transcode.AudioFilter{{Kind: transcode.AudioCompress, Strength: "medium"}, {Kind: transcode.AudioNormalize, Strength: "medium"}}}},
 		Tags:  map[string]string{"title": "Pilot"},
 	})
 }
@@ -92,11 +92,11 @@ func TestBuildSpec_Example3FLACWithACoverGivesUpCustomTagsAndNormalisingDropsRep
 		audio(0, "flac", "", 2, 96000, 1800), {Index: 1, Type: transcode.StreamVideo, Codec: "mjpeg", AttachedPicture: true},
 	}}, target, 7)
 	in := buildInput(file, target, softwareHEVC())
-	in.Setup.Audio.Normalize = true
+	in.Setup.Audio.Normalize = settings.StrengthMedium
 	got := transcoder.BuildSpec(in)
 	assertSpec(t, got, transcode.ConvertSpec{
 		Input: "/in", Output: "/out", Kind: transcode.Audio, Container: "m4a", Engine: transcode.Software, Marker: "marker",
-		Audio:  []transcode.AudioOut{{Index: 0, Encoder: "aac", BitrateKbps: 128, Channels: 2, SampleRate: 48000, Default: true, Filters: []transcode.AudioFilter{{Kind: transcode.AudioNormalize}}}},
+		Audio:  []transcode.AudioOut{{Index: 0, Encoder: "aac", BitrateKbps: 128, Channels: 2, SampleRate: 48000, Default: true, Filters: []transcode.AudioFilter{{Kind: transcode.AudioNormalize, Strength: "medium"}}}},
 		Covers: []int{1}, Tags: map[string]string{"musicbrainz_trackid": "x"},
 	})
 }
@@ -107,15 +107,15 @@ func TestBuildSpec_FiltersFollowTheSetupAndDialogEnhanceNeedsAStereoSource(t *te
 		{Index: 0, Type: transcode.StreamVideo, Codec: "h264", Width: 1920, Height: 1080, FrameRate: 25, BitDepth: 10, Interlaced: true, BitrateBps: 9000000}, audio(1, "ac3", "en", 6, 48000, 640),
 	}}, target, 3)
 	in := buildInput(file, target, softwareHEVC())
-	in.Setup.Video = settings.VideoFilters{Deinterlace: true, Denoise: settings.StrengthMedium, DenoiseMethod: settings.DenoiseAuto, Deband: settings.StrengthLow, Sharpen: settings.StrengthStrong, SharpenMethod: settings.SharpenSmartBlur}
-	in.Setup.Audio = settings.AudioFilters{Compress: true, DialogEnhance: true, Denoise: settings.StrengthLow, DenoiseMethod: settings.AudioDenoiseNLM, Declip: true}
+	in.Setup.Video = settings.VideoFilters{Deinterlace: settings.DeinterlaceOn, Denoise: settings.StrengthMedium, DenoiseMethod: settings.DenoiseAuto, Deband: settings.StrengthLow, Sharpen: settings.StrengthStrong, SharpenMethod: settings.SharpenSmartBlur}
+	in.Setup.Audio = settings.AudioFilters{Compress: settings.StrengthMedium, DialogEnhance: settings.StrengthMedium, Denoise: settings.StrengthLow, DenoiseMethod: settings.AudioDenoiseNLM, Declip: settings.StrengthLow}
 	in.Plan = transcoder.Analyze(file, target, in.Setup, transcoder.WantedLanguages(target, nil))
 	got := transcoder.BuildSpec(in)
 	wantVideo := []transcode.VideoFilter{{Kind: transcode.FilterDeinterlace}, {Kind: transcode.FilterBM3D, Strength: "medium"}, {Kind: transcode.FilterDeband, Strength: "low"}, {Kind: transcode.FilterSmartBlur, Strength: "strong"}}
 	if !reflect.DeepEqual(got.Video[0].Filters, wantVideo) || !got.Video[0].TenBit {
 		t.Errorf("video = %+v, want filters %+v and ten bit", got.Video[0], wantVideo)
 	}
-	wantAudio := []transcode.AudioFilter{{Kind: transcode.AudioDeclip}, {Kind: transcode.AudioDenoiseNLM, Strength: "low"}, {Kind: transcode.AudioCompress}}
+	wantAudio := []transcode.AudioFilter{{Kind: transcode.AudioDeclip, Strength: "low"}, {Kind: transcode.AudioDenoiseNLM, Strength: "low"}, {Kind: transcode.AudioCompress, Strength: "medium"}}
 	if !reflect.DeepEqual(got.Audio[0].Filters, wantAudio) {
 		t.Errorf("audio filters = %+v, want %+v: dialogue enhance only on a stereo source", got.Audio[0].Filters, wantAudio)
 	}

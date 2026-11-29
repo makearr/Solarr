@@ -198,8 +198,48 @@ func (s *Service) planOf(ctx context.Context, run *fileRun) (Plan, error) {
 	if run.source, err = s.probe(ctx, run.abs); err != nil {
 		return Plan{}, err
 	}
+	s.resolveInterlace(ctx, run)
 	return Analyze(run.source, run.target, run.setup(), run.wanted), nil
 }
+
+// InterlaceDetector says whether a video's frames are interlaced, by looking at a sample of them (ffmpeg's idet).
+type InterlaceDetector interface {
+	DetectInterlaced(ctx context.Context, path string, durationSeconds float64) (bool, error)
+}
+
+// resolveInterlace settles the videos whose file does not say, when the setup deinterlaces only what is interlaced; a
+// check that fails leaves the stream as progressive. The answer is kept for the file's size, so a later run does not ask again.
+func (s *Service) resolveInterlace(ctx context.Context, run *fileRun) {
+	detector, able := s.Prober.(InterlaceDetector)
+	if !able || run.setup().Video.Deinterlace != settings.DeinterlaceAuto {
+		return
+	}
+	for index := range run.source.Streams {
+		stream := &run.source.Streams[index]
+		if stream.Type != transcode.StreamVideo || !stream.InterlaceUnknown {
+			continue
+		}
+		key := interlaceKey{run.item.MediaObjectID, run.info.Size}
+		s.mu.Lock()
+		known, cached := s.interlaced[key]
+		s.mu.Unlock()
+		if !cached {
+			var err error
+			if known, err = detector.DetectInterlaced(ctx, run.abs, run.source.Duration.Seconds()); err != nil {
+				continue
+			}
+			s.mu.Lock()
+			if s.interlaced == nil {
+				s.interlaced = map[interlaceKey]bool{}
+			}
+			s.interlaced[key] = known
+			s.mu.Unlock()
+		}
+		stream.Interlaced = known
+	}
+}
+
+type interlaceKey struct{ mediaObjectID, size int64 }
 
 // probe reads the file's streams on its disk's turn, with the conversion marker an MP4 with a cover keeps outside ffprobe's sight.
 func (s *Service) probe(ctx context.Context, absolute string) (transcode.File, error) {

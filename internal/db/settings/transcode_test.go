@@ -34,9 +34,9 @@ func TestDefaultQualityFollowsCodecAndResolutionAndTheTargetsCRFWins(t *testing.
 
 func TestDefaultSetupTakesThePresetAndDeinterlaceFromTheTargetAndLeavesAudioTargetsWithoutVideoParts(t *testing.T) {
 	target := videoTarget("hevc", "1080p", 0)
-	target.EncoderPreset, target.Deinterlace = "Slow", true
+	target.EncoderPreset = "Slow"
 	got := settings.DefaultTranscodeSetup(target)
-	if got.Encode.Preset != settings.PresetSlow || !got.Video.Deinterlace || got.Encode.Engine != settings.EngineAuto || !got.Encode.AllowCPUFallback {
+	if got.Encode.Preset != settings.PresetSlow || got.Video.Deinterlace != settings.DeinterlaceAuto || got.Encode.Engine != settings.EngineAuto || !got.Encode.AllowCPUFallback {
 		t.Errorf("video default = %+v", got)
 	}
 	target.EncoderPreset = "placebo"
@@ -44,7 +44,7 @@ func TestDefaultSetupTakesThePresetAndDeinterlaceFromTheTargetAndLeavesAudioTarg
 		t.Errorf("preset %q, want slower", got)
 	}
 	audio := settings.DefaultTranscodeSetup(settings.QualityTarget{Name: "Lossy", MediaType: "music", AudioCodec: "aac", Container: "m4a"})
-	if audio.Video != (settings.VideoFilters{}) || audio.Encode.Preset != "" || audio.Encode.Quality != 0 || !audio.Audio.Normalize {
+	if !reflect.DeepEqual(audio.Video, settings.VideoFilters{}) || audio.Encode.Preset != "" || audio.Encode.Quality != 0 || audio.Audio.Normalize != settings.StrengthStrong || audio.Audio.Compress != settings.StrengthOff {
 		t.Errorf("audio default = %+v", audio)
 	}
 	if problems := audio.Validate(settings.QualityTarget{MediaType: "music"}); len(problems) != 0 {

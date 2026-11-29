@@ -96,7 +96,7 @@ func builtEncoders(ctx context.Context, runner Runner) map[string]bool {
 var wantedFilters = []string{
 	"bwdif", "deflicker", "hqdn3d", "nlmeans", "bm3d", "deblock", "deband", "zscale", "tonemap", "cas", "smartblur",
 	"vpp_qsv", "deinterlace_vaapi", "denoise_vaapi", "tonemap_vaapi", "scale_vaapi", "bwdif_cuda", "bilateral_cuda", "scale_cuda",
-	"adeclip", "afftdn", "anlmdn", "dialoguenhance", "acompressor", "loudnorm",
+	"adeclip", "afftdn", "anlmdn", "dialoguenhance", "acompressor", "loudnorm", "dynaudnorm", "bass", "treble", "vibrance", "pp",
 }
 
 func builtFilters(ctx context.Context, runner Runner) map[string]bool {

@@ -88,14 +88,14 @@ func planMainVideo(plan *Plan, stream transcode.Stream, target settings.QualityT
 	streams := setup.Streams
 	limit := fpsCap(target)
 	haveRung, wantRung := rungOf(resolutionLabel(stream)), rungOf(target.Resolution)
-	tonemap := lowerName(target.HDR) == "sdr" && stream.HDR != ""
+	tonemap := (lowerName(target.HDR) == "sdr" || setup.Video.Tonemap) && stream.HDR != ""
 	copyable := streams.CopyVideoOnTarget &&
 		(target.VideoCodec == "" || videoCodecName(stream.Codec) == videoCodecName(target.VideoCodec)) &&
 		holds(plan.Container, "video", videoCodecName(stream.Codec)) &&
 		(wantRung < 0 || haveRung >= wantRung) &&
 		(limit <= 0 || stream.FrameRate <= limit*frameRateSlack) &&
 		withinPercent(stream.BitrateBps/1000, target.VideoBitrateKbps, streams.VideoCopyMaxPct) &&
-		!tonemap && (!stream.Interlaced || (!target.Deinterlace && !setup.Video.Deinterlace))
+		!tonemap && !deinterlaces(setup.Video.Deinterlace, stream.Interlaced)
 	out := StreamPlan{Index: stream.Index, Type: stream.Type, Codec: stream.Codec, Width: stream.Width, Height: stream.Height, FPS: stream.FrameRate, BitDepth: stream.BitDepth, HDR: hdrOf(stream, tonemap)}
 	if copyable {
 		out.Action = ActionCopy

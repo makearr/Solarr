@@ -2,6 +2,7 @@ package transcoder
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -71,7 +72,7 @@ func BuildSpec(in BuildInput) transcode.ConvertSpec {
 		}
 	}
 	spec.CustomTags = len(spec.Covers) == 0
-	spec.Tags = keptTags(in.File.Tags, setup.Audio.Normalize && plan.EncodesAudio)
+	spec.Tags = keptTags(in.File.Tags, setup.Audio.Normalize != settings.StrengthOff && setup.Audio.Normalize != "" && plan.EncodesAudio)
 	return spec
 }
 
@@ -95,7 +96,7 @@ func videoOut(in BuildInput, stream StreamPlan, source transcode.Stream) transco
 	out := transcode.VideoOut{
 		Index: stream.Index, Encoder: in.Encoder.Encoder, Preset: preset(in),
 		TenBit: stream.BitDepth > 8 && in.Encoder.TenBit, HDR: string(stream.HDR),
-		Filters: videoFilters(setup.Video, source.Interlaced, in.Target.Deinterlace),
+		Filters: videoFilters(setup.Video, source.Interlaced),
 	}
 	out.Rate = rateControl(in, stream, source)
 	if stream.Width != source.Width || stream.Height != source.Height {
@@ -149,14 +150,25 @@ func preset(in BuildInput) string {
 	return string(in.Setup.Encode.Preset)
 }
 
-func videoFilters(filters settings.VideoFilters, interlaced, targetDeinterlace bool) []transcode.VideoFilter {
+// deinterlaces says a video is deinterlaced: always on "on", never on "off", and on "auto" only when it is interlaced.
+func deinterlaces(mode settings.DeinterlaceMode, interlaced bool) bool {
+	switch mode {
+	case settings.DeinterlaceOn:
+		return true
+	case settings.DeinterlaceOff:
+		return false
+	}
+	return interlaced
+}
+
+func videoFilters(filters settings.VideoFilters, interlaced bool) []transcode.VideoFilter {
 	var out []transcode.VideoFilter
-	if interlaced && (filters.Deinterlace || targetDeinterlace) {
+	if deinterlaces(filters.Deinterlace, interlaced) {
 		out = append(out, transcode.VideoFilter{Kind: transcode.FilterDeinterlace})
 	}
 	add := func(kind transcode.VideoFilterKind, strength settings.FilterStrength) {
 		if strength != settings.StrengthOff && strength != "" {
-			out = append(out, transcode.VideoFilter{Kind: kind, Strength: string(strength)})
+			out = append(out, transcode.VideoFilter{Kind: kind, Strength: string(strength), Manual: filters.Manual[string(kind)]})
 		}
 	}
 	add(transcode.FilterDeflicker, filters.Deflicker)
@@ -169,7 +181,9 @@ func videoFilters(filters settings.VideoFilters, interlaced, targetDeinterlace b
 	}
 	add(denoise, filters.Denoise)
 	add(transcode.FilterDeblock, filters.Deblock)
+	add(transcode.FilterDering, filters.Dering)
 	add(transcode.FilterDeband, filters.Deband)
+	add(transcode.FilterVibrance, filters.Vibrance)
 	sharpen := transcode.FilterCAS
 	if filters.SharpenMethod == settings.SharpenSmartBlur {
 		sharpen = transcode.FilterSmartBlur
@@ -185,27 +199,27 @@ func audioOut(filters settings.AudioFilters, stream StreamPlan, source transcode
 		return out
 	}
 	out.Encoder, out.BitrateKbps, out.Channels, out.SampleRate = transcode.AudioEncoder(stream.Codec), int64(float64(stream.BitrateKbps)*scale), stream.Channels, stream.SampleRate
-	add := func(kind transcode.AudioFilterKind, strength string) {
-		out.Filters = append(out.Filters, transcode.AudioFilter{Kind: kind, Strength: strength})
-	}
-	if filters.Declip {
-		add(transcode.AudioDeclip, "")
-	}
-	if filters.Denoise != settings.StrengthOff && filters.Denoise != "" {
-		kind := transcode.AudioDenoiseFFT
-		if filters.DenoiseMethod == settings.AudioDenoiseNLM {
-			kind = transcode.AudioDenoiseNLM
+	add := func(kind transcode.AudioFilterKind, strength settings.FilterStrength) {
+		if strength != settings.StrengthOff && strength != "" {
+			out.Filters = append(out.Filters, transcode.AudioFilter{Kind: kind, Strength: string(strength), Manual: filters.Manual[string(kind)]})
 		}
-		add(kind, string(filters.Denoise))
 	}
-	if filters.DialogEnhance && source.Channels == 2 {
-		add(transcode.AudioDialogEnhance, "")
+	add(transcode.AudioDeclip, filters.Declip)
+	denoise := transcode.AudioDenoiseFFT
+	if filters.DenoiseMethod == settings.AudioDenoiseNLM {
+		denoise = transcode.AudioDenoiseNLM
 	}
-	if filters.Compress {
-		add(transcode.AudioCompress, "")
+	add(denoise, filters.Denoise)
+	if def, known := transcode.LookupFilter(string(transcode.AudioDialogEnhance)); known && slices.Contains(def.Channels, source.Channels) {
+		add(transcode.AudioDialogEnhance, filters.DialogEnhance)
 	}
-	if filters.Normalize {
-		add(transcode.AudioNormalize, "")
+	add(transcode.AudioBass, filters.Bass)
+	add(transcode.AudioTreble, filters.Treble)
+	add(transcode.AudioCompress, filters.Compress)
+	normalize := transcode.AudioNormalize
+	if filters.NormalizeMethod == settings.NormalizeDynaudnorm {
+		normalize = transcode.AudioDynamicNorm
 	}
+	add(normalize, filters.Normalize)
 	return out
 }

@@ -17,6 +17,8 @@ const (
 	FilterNLMeans     VideoFilterKind = "nlmeans"
 	FilterBM3D        VideoFilterKind = "bm3d"
 	FilterDeblock     VideoFilterKind = "deblock"
+	FilterDering      VideoFilterKind = "dering"
+	FilterVibrance    VideoFilterKind = "vibrance"
 	FilterDeband      VideoFilterKind = "deband"
 	FilterCAS         VideoFilterKind = "cas"
 	FilterSmartBlur   VideoFilterKind = "smartblur"
@@ -35,24 +37,21 @@ const (
 	HDRTonemap = "tonemap"
 )
 
-// VideoFilter is one filter at one strength; deinterlace has no strength.
+// VideoFilter is one filter at one strength; deinterlace has no strength. Manual holds the person's own values at the manual strength.
 type VideoFilter struct {
 	Kind     VideoFilterKind
 	Strength string
+	Manual   map[string]float64
 }
 
-// strengthTable is a filter's expression at low, medium and strong.
-type strengthTable [3]string
-
-var softwareFilters = map[VideoFilterKind]strengthTable{
-	FilterDeflicker: {"deflicker=size=5", "deflicker=size=7", "deflicker=size=10"},
-	FilterHQDN3D:    {"hqdn3d=2:1.5:3:2.25", "hqdn3d=4:3:6:4.5", "hqdn3d=8:6:12:9"},
-	FilterNLMeans:   {"nlmeans=s=1.5:p=7:r=9", "nlmeans=s=3:p=7:r=11", "nlmeans=s=5:p=7:r=15"},
-	FilterBM3D:      {"bm3d=sigma=3:block=8:bstep=4:group=1", "bm3d=sigma=6:block=8:bstep=4:group=1", "bm3d=sigma=10:block=8:bstep=4:group=1"},
-	FilterDeblock:   {"deblock=filter=weak:block=4", "deblock=filter=strong:block=4", "deblock=filter=strong:block=4:alpha=0.15:beta=0.1"},
-	FilterDeband:    {"deband=1thr=0.01:2thr=0.01:3thr=0.01", "deband=1thr=0.02:2thr=0.02:3thr=0.02", "deband=1thr=0.04:2thr=0.04:3thr=0.04"},
-	FilterCAS:       {"cas=strength=0.3", "cas=strength=0.5", "cas=strength=0.8"},
-	FilterSmartBlur: {"smartblur=lr=1:ls=-0.3", "smartblur=lr=1:ls=-0.6", "smartblur=lr=1:ls=-1.0"},
+// expression is the filter's ffmpeg text from the registry; an unknown kind or strength gives none.
+func (f VideoFilter) expression() (string, bool) {
+	def, found := LookupFilter(string(f.Kind))
+	if !found {
+		return "", false
+	}
+	text, err := def.Expression(f.Strength, f.Manual)
+	return text, err == nil
 }
 
 const tonemapChain = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv"
@@ -102,9 +101,11 @@ func softwareParts(v VideoOut) []string {
 	if _, on := v.filter(FilterDeinterlace); on {
 		parts = append(parts, "bwdif=mode=send_frame")
 	}
-	for _, kinds := range [][]VideoFilterKind{{FilterDeflicker}, {FilterHQDN3D, FilterNLMeans, FilterBM3D}, {FilterDeblock}, {FilterDeband}} {
+	for _, kinds := range [][]VideoFilterKind{{FilterDeflicker}, {FilterHQDN3D, FilterNLMeans, FilterBM3D}, {FilterDeblock}, {FilterDering}, {FilterDeband}, {FilterVibrance}} {
 		if filter, on := v.filter(kinds...); on {
-			parts = append(parts, softwareFilters[filter.Kind][strengthIndex(filter.Strength)])
+			if text, known := filter.expression(); known {
+				parts = append(parts, text)
+			}
 		}
 	}
 	if v.HDR == HDRTonemap {
@@ -123,7 +124,9 @@ func softwareParts(v VideoOut) []string {
 		parts = append(parts, "fps="+formatFPS(v.FPS))
 	}
 	if filter, on := v.filter(FilterCAS, FilterSmartBlur); on {
-		parts = append(parts, softwareFilters[filter.Kind][strengthIndex(filter.Strength)])
+		if text, known := filter.expression(); known {
+			parts = append(parts, text)
+		}
 	}
 	return parts
 }

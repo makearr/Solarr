@@ -13343,28 +13343,70 @@ export interface components {
             remove_unwanted_subtitles: boolean;
         };
         TranscodeVideoFilters: {
-            deinterlace: boolean;
+            /**
+             * @description When the picture is deinterlaced: auto only when ffmpeg's idet finds interlaced frames.
+             * @enum {string}
+             */
+            deinterlace: "auto" | "on" | "off";
             denoise: components["schemas"]["TranscodeFilterStrength"];
             /** @enum {string} */
             denoise_method: "" | "auto" | "hqdn3d" | "nlmeans" | "bm3d";
             deblock: components["schemas"]["TranscodeFilterStrength"];
+            dering: components["schemas"]["TranscodeFilterStrength"];
             deband: components["schemas"]["TranscodeFilterStrength"];
             deflicker: components["schemas"]["TranscodeFilterStrength"];
+            vibrance: components["schemas"]["TranscodeFilterStrength"];
             sharpen: components["schemas"]["TranscodeFilterStrength"];
             /** @enum {string} */
             sharpen_method: "" | "cas" | "smartblur";
+            /** @description Convert HDR to SDR whatever the target says. */
             tonemap: boolean;
+            manual?: components["schemas"]["TranscodeManualValues"];
+        };
+        TranscodeFilterDef: {
+            /** @example hqdn3d */
+            kind: string;
+            /** @enum {string} */
+            stream: "video" | "audio";
+            label: string;
+            help: string;
+            /** @description The ffmpeg expression at low, medium and strong. */
+            levels: string[];
+            /** @description The manual expression, each {name} replaced by that parameter. */
+            template?: string;
+            params: {
+                name: string;
+                label: string;
+                min: number;
+                max: number;
+                default: number;
+            }[];
+            /** @description The ffmpeg filter it is built on; the filters map says whether this build has it. */
+            needs: string;
+            /** @description The channel counts of the source it works on; absent for any. */
+            channels?: number[];
         };
         /** @enum {string} */
-        TranscodeFilterStrength: "" | "off" | "low" | "medium" | "strong";
+        TranscodeFilterStrength: "" | "off" | "low" | "medium" | "strong" | "manual";
+        /** @description The values of the filters set to manual, by filter kind and then parameter name. */
+        TranscodeManualValues: {
+            [key: string]: {
+                [key: string]: number;
+            };
+        };
         TranscodeAudioFilters: {
-            normalize: boolean;
-            dialog_enhance: boolean;
-            compress: boolean;
+            normalize: components["schemas"]["TranscodeFilterStrength"];
+            /** @enum {string} */
+            normalize_method: "loudnorm" | "dynaudnorm";
+            dialog_enhance: components["schemas"]["TranscodeFilterStrength"];
+            compress: components["schemas"]["TranscodeFilterStrength"];
             denoise: components["schemas"]["TranscodeFilterStrength"];
             /** @enum {string} */
             denoise_method: "afftdn" | "anlmdn";
-            declip: boolean;
+            declip: components["schemas"]["TranscodeFilterStrength"];
+            bass: components["schemas"]["TranscodeFilterStrength"];
+            treble: components["schemas"]["TranscodeFilterStrength"];
+            manual?: components["schemas"]["TranscodeManualValues"];
         };
         TranscodeCheck: {
             duration: boolean;
@@ -13616,6 +13658,8 @@ export interface components {
             };
         };
         TranscodeSetupState: {
+            /** @description Every filter a setup may use: where it works, its expression at each level and the parameters of its manual form. The filters map says which this ffmpeg has. */
+            filter_defs: components["schemas"]["TranscodeFilterDef"][];
             /** Format: int64 */
             target_id: number;
             /** @description True until a setup is saved for the target. */

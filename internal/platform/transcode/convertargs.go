@@ -66,12 +66,17 @@ const (
 	AudioDialogEnhance AudioFilterKind = "dialoguenhance"
 	AudioCompress      AudioFilterKind = "compress"
 	AudioNormalize     AudioFilterKind = "loudnorm"
+	AudioDynamicNorm   AudioFilterKind = "dynaudnorm"
+	AudioBass          AudioFilterKind = "bass"
+	AudioTreble        AudioFilterKind = "treble"
 )
 
 // AudioFilter is one audio filter; only the denoisers have a strength.
 type AudioFilter struct {
 	Kind     AudioFilterKind
 	Strength string
+	// Manual holds the person's own values at the manual strength.
+	Manual map[string]float64
 }
 
 // AudioOut is one audio stream of the output.
@@ -123,11 +128,6 @@ var containers = map[string]containerFlags{
 	"opus": {"opus", false}, "ogg": {"ogg", false},
 }
 
-var (
-	audioDenoiseFFT = [3]string{"afftdn=nr=6", "afftdn=nr=12", "afftdn=nr=20"}
-	audioDenoiseNLM = [3]string{"anlmdn=s=3", "anlmdn=s=7", "anlmdn=s=12"}
-)
-
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 var errNoStreams = errors.New("transcode: the conversion has no stream to write")
@@ -166,7 +166,7 @@ func ConvertArgs(spec ConvertSpec) ([]string, error) {
 		outVideo++
 	}
 	for position, audio := range spec.Audio {
-		streamArgs, err := audioArgs(spec, audio, position)
+		streamArgs, err := audioArgs(audio, position)
 		if err != nil {
 			return nil, err
 		}
@@ -294,7 +294,7 @@ func presetArgs(encoder, preset string) []string {
 	return nil
 }
 
-func audioArgs(spec ConvertSpec, audio AudioOut, position int) ([]string, error) {
+func audioArgs(audio AudioOut, position int) ([]string, error) {
 	suffix := ":a:" + strconv.Itoa(position)
 	args := []string{"-c" + suffix}
 	if audio.Copy {
@@ -320,7 +320,7 @@ func audioArgs(spec ConvertSpec, audio AudioOut, position int) ([]string, error)
 		if audio.SampleRate > 0 {
 			args = append(args, "-ar"+suffix, strconv.Itoa(audio.SampleRate))
 		}
-		if chain := audioChain(spec.Kind, audio); chain != "" {
+		if chain := audioChain(audio); chain != "" {
 			args = append(args, "-filter"+suffix, chain)
 		}
 	}
@@ -329,7 +329,7 @@ func audioArgs(spec ConvertSpec, audio AudioOut, position int) ([]string, error)
 }
 
 // audioChain is the filter chain in the fixed order, ending in the layout libopus accepts.
-func audioChain(kind Kind, audio AudioOut) string {
+func audioChain(audio AudioOut) string {
 	var parts []string
 	has := func(kinds ...AudioFilterKind) (AudioFilter, bool) {
 		for _, filter := range audio.Filters {
@@ -339,27 +339,14 @@ func audioChain(kind Kind, audio AudioOut) string {
 		}
 		return AudioFilter{}, false
 	}
-	if _, on := has(AudioDeclip); on {
-		parts = append(parts, "adeclip")
-	}
-	if filter, on := has(AudioDenoiseFFT, AudioDenoiseNLM); on {
-		table := audioDenoiseFFT
-		if filter.Kind == AudioDenoiseNLM {
-			table = audioDenoiseNLM
-		}
-		parts = append(parts, table[strengthIndex(filter.Strength)])
-	}
-	if _, on := has(AudioDialogEnhance); on {
-		parts = append(parts, "dialoguenhance")
-	}
-	if _, on := has(AudioCompress); on {
-		parts = append(parts, "acompressor=threshold=-18dB:ratio=3:attack=20:release=250")
-	}
-	if _, on := has(AudioNormalize); on {
-		if kind == Audio {
-			parts = append(parts, "loudnorm=I=-14:TP=-1.5:LRA=8")
-		} else {
-			parts = append(parts, "loudnorm=I=-16:TP=-1.5:LRA=11")
+	// The chain's order: repair, denoise, speech, tone, dynamics, loudness.
+	for _, kinds := range [][]AudioFilterKind{
+		{AudioDeclip}, {AudioDenoiseFFT, AudioDenoiseNLM}, {AudioDialogEnhance}, {AudioBass}, {AudioTreble}, {AudioCompress}, {AudioNormalize, AudioDynamicNorm},
+	} {
+		if filter, on := has(kinds...); on {
+			if text, known := filter.expression(); known {
+				parts = append(parts, text)
+			}
 		}
 	}
 	if audio.Encoder == "libopus" && audio.Channels == 6 {
@@ -400,4 +387,14 @@ func dispositionOf(isDefault, forced bool) string {
 		return "forced"
 	}
 	return "0"
+}
+
+// expression is the filter's ffmpeg text from the registry; an unknown kind or level gives none.
+func (f AudioFilter) expression() (string, bool) {
+	def, found := LookupFilter(string(f.Kind))
+	if !found {
+		return "", false
+	}
+	text, err := def.Expression(f.Strength, f.Manual)
+	return text, err == nil
 }
