@@ -2,6 +2,8 @@ package adapters
 
 import (
 	"context"
+	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -24,7 +26,7 @@ func (a ArrSync) previewSetup(
 		if err != nil {
 			problems = append(problems, "indexers: "+err.Error())
 		} else {
-			setup.Indexers, setup.IndexersWithoutKey = a.Setup.countNewIndexers(ctx, found)
+			setup.Indexers, setup.IndexersWithoutKey, setup.IndexersViaProwlarr = a.Setup.countNewIndexers(ctx, found)
 		}
 	}
 	if options.DownloadClients {
@@ -51,10 +53,10 @@ func (a ArrSync) previewSetup(
 }
 
 // countNewIndexers is how many of the *Arr's usable indexers are not here yet, and how many of those arrive without a key.
-func (s ArrSetup) countNewIndexers(ctx context.Context, found []arrimport.Indexer) (added, withoutKey int64) {
+func (s ArrSetup) countNewIndexers(ctx context.Context, found []arrimport.Indexer) (added, withoutKey, viaProwlarr int64) {
 	have, err := s.Cache.Indexers(ctx)
 	if err != nil {
-		return 0, 0
+		return 0, 0, 0
 	}
 	known := map[string]bool{}
 	for _, existing := range have {
@@ -68,12 +70,28 @@ func (s ArrSetup) countNewIndexers(ctx context.Context, found []arrimport.Indexe
 		}
 		added++
 		if arrimport.Masked(entry.APIKey) || entry.APIKey == "" {
-			if _, viaProwlarr := prowlarr[hostOf(entry.BaseURL)]; !viaProwlarr {
+			if _, connected := prowlarr[hostOf(entry.BaseURL)]; !connected {
 				withoutKey++
+				if looksLikeProwlarrProxy(entry) {
+					viaProwlarr++
+				}
 			}
 		}
 	}
-	return added, withoutKey
+	return added, withoutKey, viaProwlarr
+}
+
+// prowlarrProxyPath is the path Prowlarr gives each indexer it serves to an *Arr: its own number.
+var prowlarrProxyPath = regexp.MustCompile(`^/\d+/?$`)
+
+// looksLikeProwlarrProxy says the *Arr's indexer is one Prowlarr pushed to it: the address is Prowlarr's per-indexer
+// path, or the name carries the "(Prowlarr)" suffix Prowlarr adds.
+func looksLikeProwlarrProxy(entry arrimport.Indexer) bool {
+	if strings.HasSuffix(strings.TrimSpace(entry.Name), "(Prowlarr)") {
+		return true
+	}
+	parsed, err := url.Parse(entry.BaseURL)
+	return err == nil && prowlarrProxyPath.MatchString(parsed.Path)
 }
 
 // countNewDownloadClients is how many of the *Arr's clients Solarr can use are not here yet.

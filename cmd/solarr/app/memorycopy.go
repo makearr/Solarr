@@ -97,6 +97,8 @@ type diskWorkRunLog struct {
 	jobs.RunLog
 	memory *memoryCopy
 	runs   *runCounts
+	// afterRun is told of every finished job, to queue what it makes due.
+	afterRun func(jobType string)
 }
 
 var jobsThatChangeFiles = map[string]bool{
@@ -108,6 +110,9 @@ func (l diskWorkRunLog) RecordRun(jobType string, start, end time.Time) {
 	l.RunLog.RecordRun(jobType, start, end)
 	if l.runs != nil {
 		l.runs.add(jobType)
+	}
+	if l.afterRun != nil {
+		l.afterRun(jobType)
 	}
 	if jobsThatChangeFiles[jobType] {
 		l.memory.requestSync()

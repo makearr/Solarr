@@ -57,7 +57,7 @@ type ArrImportPreview struct {
 
 // ArrPreviewSetup is what the *Arr's indexers, download clients and import lists would add here.
 type ArrPreviewSetup struct {
-	Indexers, IndexersWithoutKey, DownloadClients, ImportLists int64
+	Indexers, IndexersWithoutKey, IndexersViaProwlarr, DownloadClients, ImportLists int64
 	// Problem says why one of the reads failed; the counts of the others stand.
 	Problem string
 }
@@ -349,7 +349,7 @@ func arrImportPreviewView(preview ArrImportPreview) gen.ArrImportPreview {
 	}
 	if preview.Setup != nil {
 		view.Setup = &gen.ArrPreviewSetup{
-			Indexers: preview.Setup.Indexers, IndexersWithoutKey: preview.Setup.IndexersWithoutKey,
+			Indexers: preview.Setup.Indexers, IndexersWithoutKey: preview.Setup.IndexersWithoutKey, IndexersViaProwlarr: preview.Setup.IndexersViaProwlarr,
 			DownloadClients: preview.Setup.DownloadClients, ImportLists: preview.Setup.ImportLists,
 		}
 		if preview.Setup.Problem != "" {

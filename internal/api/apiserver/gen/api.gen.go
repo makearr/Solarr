@@ -2069,6 +2069,9 @@ type ArrPreviewSetup struct {
 	// Indexers Newznab and Torznab indexers not here yet.
 	Indexers int64 `json:"indexers"`
 
+	// IndexersViaProwlarr Of the ones without a key, those that are Prowlarr's own (its per-indexer address or the (Prowlarr) name suffix): they need a Prowlarr connection.
+	IndexersViaProwlarr int64 `json:"indexers_via_prowlarr"`
+
 	// IndexersWithoutKey Of those
 	IndexersWithoutKey int64 `json:"indexers_without_key"`
 

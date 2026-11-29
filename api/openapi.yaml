@@ -13770,10 +13770,11 @@ components:
     ArrPreviewSetup:
       type: object
       description: What the *Arr's indexers, download clients and import lists would add here; absent when the options ask for none.
-      required: [indexers, indexers_without_key, download_clients, import_lists]
+      required: [indexers, indexers_without_key, indexers_via_prowlarr, download_clients, import_lists]
       properties:
         indexers: { type: integer, format: int64, description: Newznab and Torznab indexers not here yet. }
         indexers_without_key: { type: integer, format: int64, description: Of those, the ones that arrive switched off because the *Arr hides their key and no Prowlarr connection covers them. }
+        indexers_via_prowlarr: { type: integer, format: int64, description: "Of the ones without a key, those that are Prowlarr's own (its per-indexer address or the (Prowlarr) name suffix): they need a Prowlarr connection." }
         download_clients: { type: integer, format: int64, description: Download clients Solarr can use that are not here yet. }
         import_lists: { type: integer, format: int64, description: Lists Solarr can read (TMDb, MDBList). }
         problem: { type: string, description: Why one of the reads failed; the other counts stand. }

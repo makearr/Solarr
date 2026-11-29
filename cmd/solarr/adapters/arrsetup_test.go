@@ -370,9 +370,10 @@ func TestArrSetupPreviewCountsWhatWouldBeAddedAndWhatNeedsAKey(t *testing.T) {
 		{Implementation: "Newznab", BaseURL: "http://other.example", APIKey: "********"},
 		{Implementation: "Torznab", BaseURL: "http://keyed.example", APIKey: "abc"},
 		{Implementation: "Rarbg", BaseURL: "http://skipped.example"},
+		{Name: "Seven (Prowlarr)", Implementation: "Newznab", BaseURL: "http://unconnected.example/7/", APIKey: "********"},
 	}
-	added, withoutKey := ArrSetup{Cache: cache, Clock: clock.NewFakeAtEpoch()}.countNewIndexers(t.Context(), found)
-	if added != 3 || withoutKey != 1 {
-		t.Errorf("added, withoutKey = %d, %d, want 3, 1", added, withoutKey)
+	added, withoutKey, viaProwlarr := ArrSetup{Cache: cache, Clock: clock.NewFakeAtEpoch()}.countNewIndexers(t.Context(), found)
+	if added != 4 || withoutKey != 2 || viaProwlarr != 1 {
+		t.Errorf("added, withoutKey, viaProwlarr = %d, %d, %d, want 4, 2, 1 (only the unconnected Prowlarr one is Prowlarr's)", added, withoutKey, viaProwlarr)
 	}
 }

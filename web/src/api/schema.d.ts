@@ -9895,6 +9895,11 @@ export interface components {
             indexers_without_key: number;
             /**
              * Format: int64
+             * @description Of the ones without a key, those that are Prowlarr's own (its per-indexer address or the (Prowlarr) name suffix): they need a Prowlarr connection.
+             */
+            indexers_via_prowlarr: number;
+            /**
+             * Format: int64
              * @description Download clients Solarr can use that are not here yet.
              */
             download_clients: number;

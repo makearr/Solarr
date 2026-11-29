@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/statistics"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/measure"
 )
 
@@ -33,5 +34,18 @@ func TestLookupSamples_AreTheChangeSinceTheLastMinute(t *testing.T) {
 	}
 	if quiet := lookupSamples(seen, "images", 13, 11); len(quiet) != 2 {
 		t.Errorf("a minute with no lookups records %+v, want the two counts and no ratio", quiet)
+	}
+}
+
+func TestArtworkJobsAfter_AskForEveryHeldTypeExceptMusicAfterIdentifyingWork(t *testing.T) {
+	held := []string{"tv", "music", "movie"}
+	if got := artworkJobsAfter(jobs.PoolScan, "scan.root", held); !reflect.DeepEqual(got, []jobs.Type{"tv.artwork", "movie.artwork"}) {
+		t.Errorf("after a scan = %v, want the tv and movie sweeps", got)
+	}
+	if got := artworkJobsAfter(jobs.PoolMetadata, "tv.artwork", held); !reflect.DeepEqual(got, []jobs.Type(nil)) {
+		t.Errorf("after a sweep = %v, want nothing, or sweeps would queue each other", got)
+	}
+	if got := artworkJobsAfter(jobs.PoolTranscode, "transcode.run", held); got != nil {
+		t.Errorf("after a conversion = %v, want nothing", got)
 	}
 }

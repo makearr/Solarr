@@ -270,3 +270,38 @@ func TestListIndexerKinds_MarksASpecTheOwnerReplaced(t *testing.T) {
 		t.Errorf("origins = %v, %v", kinds[0].Origin, kinds[1].Origin)
 	}
 }
+
+// The setup notice for a provider waiting for a key rests on enabled and needs_key together: a fresh install has none,
+// and a person who switches a keyed provider on without a key has one.
+func TestListMetadataProviders_OnlyAKeyedProviderSwitchedOnWithoutAKeyIsWaiting(t *testing.T) {
+	fixture, cookies := adminWithSecrets(t)
+	waiting := func() []string {
+		var body struct {
+			Providers []struct {
+				Key      string `json:"key"`
+				Enabled  bool   `json:"enabled"`
+				NeedsKey bool   `json:"needs_key"`
+			} `json:"providers"`
+		}
+		recorder := fixture.do(authedGet(t, cookies, "/api/v1/metadata/providers"))
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		var found []string
+		for _, provider := range body.Providers {
+			if provider.Enabled && provider.NeedsKey {
+				found = append(found, provider.Key)
+			}
+		}
+		return found
+	}
+	if got := waiting(); len(got) != 0 {
+		t.Fatalf("a fresh install is waiting for keys of %v, want none", got)
+	}
+	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/metadata/providers/tmdb", `{"enabled":true}`)); recorder.Code != http.StatusNoContent {
+		t.Fatalf("switching tmdb on = %d %s", recorder.Code, recorder.Body)
+	}
+	if got := waiting(); !slices.Equal(got, []string{"tmdb"}) {
+		t.Errorf("waiting = %v, want tmdb alone once it is switched on without a key", got)
+	}
+}

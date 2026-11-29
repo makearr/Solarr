@@ -118,10 +118,10 @@ function ImportFigures({
       {setup?.problem && <li className="text-warn">{setup.problem}</li>}
       {connection.push && <li>{t("setup.review.push", { app: appTitle(connection.app) })}</li>}
     </ul>
-    {setup && connection.choices.indexers && setup.indexers_without_key > 0 && !state.connections.some((one) => one.app === "prowlarr") && (
+    {setup && connection.choices.indexers && setup.indexers_via_prowlarr > 0 && !state.connections.some((one) => one.app === "prowlarr") && (
       <div className="space-y-2 rounded-md border border-border-subtle p-3 text-xs">
         <p className="font-medium text-ink">{t("setup.review.prowlarrKeyTitle")}</p>
-        <p className="text-ink-muted">{t("setup.review.prowlarrKeyHelp", { count: setup.indexers_without_key })}</p>
+        <p className="text-ink-muted">{t("setup.review.prowlarrKeyHelp", { count: setup.indexers_via_prowlarr })}</p>
         <ConnectionForm initial={{ app: "prowlarr", baseUrl: "" }} only={["prowlarr"]} state={state} onAdded={update} />
         <p className="text-ink-muted">{t("setup.review.prowlarrKeySkip")}</p>
       </div>
