@@ -14427,7 +14427,7 @@ export interface operations {
             /** @description Signed in. The session cookie is set on this response. */
             200: {
                 headers: {
-                    /** @description The `solarr_session` cookie. */
+                    /** @description The `solarr_session_<instance>` cookie, named per instance. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -14525,7 +14525,7 @@ export interface operations {
             /** @description Created, and signed in. The session cookie is set here. */
             201: {
                 headers: {
-                    /** @description The `solarr_session` cookie. */
+                    /** @description The `solarr_session_<instance>` cookie, named per instance. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };

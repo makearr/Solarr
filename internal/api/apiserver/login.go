@@ -62,9 +62,9 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 	// unticked "stay signed in" means everywhere else.
 	maxAge := 0
 	if request.Remember {
-		maxAge = int(s.auth.Sessions.TTL().Seconds())
+		maxAge = int(s.auth.Sessions.Lifetime(true).Seconds())
 	}
-	http.SetCookie(w, s.sessionCookie(s.auth.Sessions.Issue(user.ID, user.SessionStamp), maxAge, r))
+	http.SetCookie(w, s.sessionCookie(s.auth.Sessions.Issue(user.ID, user.SessionStamp, request.Remember), maxAge, r))
 	writeJSON(w, s.logger, http.StatusOK, map[string]any{
 		"user_id": user.ID, "username": user.Username, "role": string(user.Role),
 	})
@@ -134,7 +134,7 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 // sessionCookie builds the cookie consistently for setting and clearing.
 func (s *Server) sessionCookie(value string, maxAge int, r *http.Request) *http.Cookie {
 	return &http.Cookie{
-		Name:  auth.SessionCookieName,
+		Name:  s.auth.Sessions.CookieName(),
 		Value: value,
 		Path:  "/",
 		// The session token is only ever read by the server, so JavaScript has

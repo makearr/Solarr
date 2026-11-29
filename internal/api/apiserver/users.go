@@ -377,10 +377,19 @@ func (s *Server) keepSignedIn(w http.ResponseWriter, r *http.Request, user setti
 	if err != nil || access.UserID() != user.ID {
 		return
 	}
-	if _, err := r.Cookie(auth.SessionCookieName); err != nil {
+	cookie, err := r.Cookie(s.auth.Sessions.CookieName())
+	if err != nil {
 		return
 	}
-	http.SetCookie(w, s.sessionCookie(s.auth.Sessions.Issue(user.ID, user.SessionStamp), int(s.auth.Sessions.TTL().Seconds()), r))
+	remember := false
+	if claims, err := s.auth.Sessions.Verify(cookie.Value); err == nil {
+		remember = claims.Remember
+	}
+	maxAge := 0
+	if remember {
+		maxAge = int(s.auth.Sessions.Lifetime(true).Seconds())
+	}
+	http.SetCookie(w, s.sessionCookie(s.auth.Sessions.Issue(user.ID, user.SessionStamp, remember), maxAge, r))
 }
 
 func blockedTagViews(tags []settings.UserBlockedTag) *[]gen.UserBlockedTag {

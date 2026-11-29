@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -21,64 +22,95 @@ var (
 	ErrSessionExpired = errors.New("auth: session has expired")
 )
 
-// SessionCookieName is the cookie the browser carries.
-const SessionCookieName = "solarr_session"
+// cookiePrefix starts every session cookie name; the rest comes from the instance key.
+const cookiePrefix = "solarr_session_"
 
-// DefaultSessionTTL is how long a login lasts.
+// DefaultSessionTTL is how long a login without "stay signed in" is honoured by the server.
 const DefaultSessionTTL = 30 * 24 * time.Hour
+
+// RememberedSessionTTL is how long a "stay signed in" login lasts, renewed on use.
+const RememberedSessionTTL = 365 * 24 * time.Hour
 
 // Sessions issues and verifies signed session tokens.
 type Sessions struct {
-	key   []byte
-	clock clock.Clock
-	ttl   time.Duration
+	key        []byte
+	cookieName string
+	clock      clock.Clock
+	ttl        time.Duration
 }
 
-// NewSessions derives a signing key from the encryption key.
+// Claims is what a verified token says.
+type Claims struct {
+	UserID   int64
+	Stamp    string
+	Remember bool
+	Expires  time.Time
+}
+
+// NewSessions derives a signing key and a cookie name from the encryption key.
 func NewSessions(encryptionKey []byte, cl clock.Clock, ttl time.Duration) *Sessions {
 	if ttl <= 0 {
 		ttl = DefaultSessionTTL
 	}
 	derived := hmac.New(sha256.New, encryptionKey)
 	derived.Write([]byte("solarr:session:v1"))
-	return &Sessions{key: derived.Sum(nil), clock: cl, ttl: ttl}
+	named := hmac.New(sha256.New, encryptionKey)
+	named.Write([]byte("solarr:session-cookie:v1"))
+	return &Sessions{
+		key:        derived.Sum(nil),
+		cookieName: cookiePrefix + hex.EncodeToString(named.Sum(nil))[:10],
+		clock:      cl,
+		ttl:        ttl,
+	}
 }
 
+// CookieName differs per instance: cookies ignore the port, so two instances on one host would otherwise overwrite each other's.
+func (s *Sessions) CookieName() string { return s.cookieName }
+
 // Issue returns a signed token for a user; stamp ties it to the account's current password, so a new one ends it.
-func (s *Sessions) Issue(userID int64, stamp string) string {
-	expires := s.clock.Now().Add(s.ttl).Unix()
-	claims := fmt.Sprintf("%d.%d.%s", userID, expires, stamp)
+func (s *Sessions) Issue(userID int64, stamp string, remember bool) string {
+	expires := s.clock.Now().Add(s.Lifetime(remember)).Unix()
+	flag := 0
+	if remember {
+		flag = 1
+	}
+	claims := fmt.Sprintf("%d.%d.%d.%s", userID, expires, flag, stamp)
 	return claims + "." + s.sign(claims)
 }
 
-// TTL reports how long an issued session lasts, for the cookie's Max-Age.
-func (s *Sessions) TTL() time.Duration { return s.ttl }
+// Lifetime reports how long a token lasts, for the cookie's Max-Age.
+func (s *Sessions) Lifetime(remember bool) time.Duration {
+	if remember {
+		return RememberedSessionTTL
+	}
+	return s.ttl
+}
 
-// Verify checks a token's signature and expiry, returning the user it names and the password stamp it was issued with.
-func (s *Sessions) Verify(token string) (int64, string, error) {
+// Verify checks a token's signature and expiry.
+func (s *Sessions) Verify(token string) (Claims, error) {
 	claims, signature := reverseCut(token)
 	if signature == "" {
-		return 0, "", ErrInvalidSession
+		return Claims{}, ErrInvalidSession
 	}
 	if !hmac.Equal([]byte(signature), []byte(s.sign(claims))) {
-		return 0, "", ErrInvalidSession
+		return Claims{}, ErrInvalidSession
 	}
-	parts := strings.Split(claims, ".")
-	if len(parts) != 3 {
-		return 0, "", ErrInvalidSession
+	parts := strings.SplitN(claims, ".", 4)
+	if len(parts) != 4 {
+		return Claims{}, ErrInvalidSession
 	}
 	userID, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		return 0, "", ErrInvalidSession
+		return Claims{}, ErrInvalidSession
 	}
 	expires, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil {
-		return 0, "", ErrInvalidSession
+		return Claims{}, ErrInvalidSession
 	}
 	if s.clock.Now().Unix() >= expires {
-		return 0, "", ErrSessionExpired
+		return Claims{}, ErrSessionExpired
 	}
-	return userID, parts[2], nil
+	return Claims{UserID: userID, Stamp: parts[3], Remember: parts[2] == "1", Expires: time.Unix(expires, 0)}, nil
 }
 
 func (s *Sessions) sign(claims string) string {

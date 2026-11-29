@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -64,9 +65,27 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			return
 		}
 
+		s.renewSession(w, r)
 		access := authz.ForUser(s.auth.Settings.Snapshot(), user)
 		next.ServeHTTP(w, r.WithContext(authz.WithAccess(r.Context(), access)))
 	})
+}
+
+// renewSession pushes a "stay signed in" cookie a day further out once a day, so use keeps it alive for good.
+func (s *Server) renewSession(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie(s.auth.Sessions.CookieName())
+	if err != nil {
+		return
+	}
+	claims, err := s.auth.Sessions.Verify(cookie.Value)
+	if err != nil || !claims.Remember {
+		return
+	}
+	if claims.Expires.Sub(s.auth.Clock.Now()) > auth.RememberedSessionTTL-24*time.Hour {
+		return
+	}
+	lifetime := s.auth.Sessions.Lifetime(true)
+	http.SetCookie(w, s.sessionCookie(s.auth.Sessions.Issue(claims.UserID, claims.Stamp, true), int(lifetime.Seconds()), r))
 }
 
 var errNoCredential = errors.New("apiserver: no credential presented")
@@ -113,16 +132,16 @@ func (s *Server) identifyBySession(r *http.Request) (settings.User, error) {
 	if s.authMode() == AuthAPIKeyOnly {
 		return settings.User{}, errNoCredential
 	}
-	cookie, err := r.Cookie(auth.SessionCookieName)
+	cookie, err := r.Cookie(s.auth.Sessions.CookieName())
 	if err != nil {
 		return settings.User{}, errNoCredential
 	}
-	userID, stamp, err := s.auth.Sessions.Verify(cookie.Value)
+	claims, err := s.auth.Sessions.Verify(cookie.Value)
 	if err != nil {
 		return settings.User{}, err
 	}
-	user, found := s.auth.Settings.Snapshot().User(userID)
-	if !found || subtle.ConstantTimeCompare([]byte(stamp), []byte(user.SessionStamp)) != 1 {
+	user, found := s.auth.Settings.Snapshot().User(claims.UserID)
+	if !found || subtle.ConstantTimeCompare([]byte(claims.Stamp), []byte(user.SessionStamp)) != 1 {
 		// A user since deleted, or a session from before the password last changed.
 		return settings.User{}, errNoCredential
 	}

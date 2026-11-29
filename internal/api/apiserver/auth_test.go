@@ -165,7 +165,7 @@ func TestAuth_LoginIssuesAWorkingSession(t *testing.T) {
 	}
 
 	cookies := response.Result().Cookies()
-	if len(cookies) != 1 || cookies[0].Name != auth.SessionCookieName {
+	if len(cookies) != 1 || cookies[0].Name != testSessionCookieName {
 		t.Fatalf("login set %v, want a session cookie", cookies)
 	}
 	if !cookies[0].HttpOnly {
@@ -616,7 +616,7 @@ func TestAuth_ChangingAPasswordEndsTheOtherSessions(t *testing.T) {
 		t.Fatalf("password change = %d %s", response.Code, response.Body.String())
 	}
 	renewed := response.Result().Cookies()
-	if len(renewed) != 1 || renewed[0].Name != auth.SessionCookieName {
+	if len(renewed) != 1 || renewed[0].Name != testSessionCookieName {
 		t.Fatalf("the changing browser got %v, want a new session cookie", renewed)
 	}
 	me := func(cookie *http.Cookie) int {
@@ -765,3 +765,6 @@ func TestGeneralSettings_ReportSafeModeOnlyWhenTheInstanceRunsIt(t *testing.T) {
 		}
 	}
 }
+
+// testSessionCookieName is the cookie the fixtures' sessions use; it derives from the fixtures' key.
+var testSessionCookieName = auth.NewSessions([]byte("0123456789abcdef0123456789abcdef"), clock.NewFakeAtEpoch(), time.Hour).CookieName()

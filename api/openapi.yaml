@@ -456,7 +456,7 @@ paths:
           description: Signed in. The session cookie is set on this response.
           headers:
             Set-Cookie:
-              description: The `solarr_session` cookie.
+              description: The `solarr_session_<instance>` cookie, named per instance.
               schema: { type: string }
           content:
             application/json:
@@ -550,7 +550,7 @@ paths:
           description: Created, and signed in. The session cookie is set here.
           headers:
             Set-Cookie:
-              description: The `solarr_session` cookie.
+              description: The `solarr_session_<instance>` cookie, named per instance.
               schema: { type: string }
           content:
             application/json:
@@ -10816,7 +10816,7 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: solarr_session
+      name: solarr_session_<instance>
     apiKey:
       type: apiKey
       in: header

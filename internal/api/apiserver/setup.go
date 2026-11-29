@@ -111,8 +111,8 @@ func (s *Server) CreateFirstAdministrator(w http.ResponseWriter, r *http.Request
 
 	s.setupCode = ""
 	// Signed in immediately; re-typing the credentials adds nothing.
-	http.SetCookie(w, s.sessionCookie(s.auth.Sessions.Issue(created.ID, created.SessionStamp),
-		int(s.auth.Sessions.TTL().Seconds()), r))
+	http.SetCookie(w, s.sessionCookie(s.auth.Sessions.Issue(created.ID, created.SessionStamp, true),
+		int(s.auth.Sessions.Lifetime(true).Seconds()), r))
 	s.logger.Info("first administrator created", "username", created.Username)
 
 	writeJSON(w, s.logger, http.StatusCreated, gen.Identity{

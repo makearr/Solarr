@@ -153,19 +153,19 @@ func newSessions(t *testing.T) (*auth.Sessions, *clock.Fake) {
 func TestSession_RoundTrips(t *testing.T) {
 	sessions, _ := newSessions(t)
 
-	token := sessions.Issue(42, "a1b2c3")
-	userID, stamp, err := sessions.Verify(token)
+	token := sessions.Issue(42, "a1b2c3", false)
+	claims, err := sessions.Verify(token)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
-	if userID != 42 || stamp != "a1b2c3" {
-		t.Errorf("Verify = %d, %q; want 42, a1b2c3", userID, stamp)
+	if claims.UserID != 42 || claims.Stamp != "a1b2c3" || claims.Remember {
+		t.Errorf("Verify = %+v; want user 42, stamp a1b2c3, not remembered", claims)
 	}
 }
 
 func TestSession_RejectsTampering(t *testing.T) {
 	sessions, _ := newSessions(t)
-	token := sessions.Issue(42, "a1b2c3")
+	token := sessions.Issue(42, "a1b2c3", false)
 
 	// Claiming to be user 1 with user 42's signature.
 	separator := strings.Index(token, ".")
@@ -173,7 +173,7 @@ func TestSession_RejectsTampering(t *testing.T) {
 		t.Fatalf("issued token %q has no separator", token)
 	}
 	forged := "1" + token[separator:]
-	if _, _, err := sessions.Verify(forged); !errors.Is(err, auth.ErrInvalidSession) {
+	if _, err := sessions.Verify(forged); !errors.Is(err, auth.ErrInvalidSession) {
 		t.Errorf("Verify of a forged token = %v, want ErrInvalidSession", err)
 	}
 }
@@ -184,22 +184,22 @@ func TestSession_RejectsAnotherKeysToken(t *testing.T) {
 
 	// Rotating the encryption key is the revocation path for signed sessions,
 	// so a token from a different key must not verify.
-	if _, _, err := sessions.Verify(other.Issue(42, "a1b2c3")); !errors.Is(err, auth.ErrInvalidSession) {
+	if _, err := sessions.Verify(other.Issue(42, "a1b2c3", false)); !errors.Is(err, auth.ErrInvalidSession) {
 		t.Errorf("Verify of another key's token = %v, want ErrInvalidSession", err)
 	}
 }
 
 func TestSession_Expires(t *testing.T) {
 	sessions, fake := newSessions(t)
-	token := sessions.Issue(42, "a1b2c3")
+	token := sessions.Issue(42, "a1b2c3", false)
 
 	fake.Advance(time.Hour - time.Second)
-	if _, _, err := sessions.Verify(token); err != nil {
+	if _, err := sessions.Verify(token); err != nil {
 		t.Fatalf("Verify just before expiry = %v, want nil", err)
 	}
 
 	fake.Advance(2 * time.Second)
-	if _, _, err := sessions.Verify(token); !errors.Is(err, auth.ErrSessionExpired) {
+	if _, err := sessions.Verify(token); !errors.Is(err, auth.ErrSessionExpired) {
 		t.Errorf("Verify after expiry = %v, want ErrSessionExpired", err)
 	}
 }
@@ -207,7 +207,7 @@ func TestSession_Expires(t *testing.T) {
 func TestSession_RejectsGarbage(t *testing.T) {
 	sessions, _ := newSessions(t)
 	for _, token := range []string{"", "nonsense", "1.2", "1.2.3.4"} {
-		if _, _, err := sessions.Verify(token); err == nil {
+		if _, err := sessions.Verify(token); err == nil {
 			t.Errorf("Verify(%q) = nil, want an error", token)
 		}
 	}
@@ -223,12 +223,12 @@ func weakKey(t *testing.T) string {
 // A stamp cannot be swapped: a session issued under one password does not carry another's stamp.
 func TestSession_RejectsAStampChangedAfterSigning(t *testing.T) {
 	sessions, _ := newSessions(t)
-	token := sessions.Issue(42, "a1b2c3")
+	token := sessions.Issue(42, "a1b2c3", false)
 	forged := strings.Replace(token, ".a1b2c3.", ".ffffff.", 1)
 	if forged == token {
 		t.Fatalf("token %q does not carry the stamp where expected", token)
 	}
-	if _, _, err := sessions.Verify(forged); !errors.Is(err, auth.ErrInvalidSession) {
+	if _, err := sessions.Verify(forged); !errors.Is(err, auth.ErrInvalidSession) {
 		t.Errorf("Verify(forged stamp) = %v, want ErrInvalidSession", err)
 	}
 }
@@ -307,5 +307,24 @@ func TestLoginLimiter_ACountedIPv4AddressAndItsMappedFormAreOne(t *testing.T) {
 	}
 	if wait := limiter.Begin(netip.MustParseAddr("::ffff:192.0.2.7")); wait == 0 {
 		t.Error("the IPv4-mapped form of a blocked address was admitted")
+	}
+}
+
+func TestSession_RememberedLastsAYear(t *testing.T) {
+	sessions, fake := newSessions(t)
+	token := sessions.Issue(42, "a1b2c3", true)
+
+	fake.Advance(auth.RememberedSessionTTL - time.Hour)
+	claims, err := sessions.Verify(token)
+	if err != nil || !claims.Remember {
+		t.Fatalf("Verify after 364 days = %+v, %v; want a remembered session", claims, err)
+	}
+}
+
+func TestSession_CookieNameDiffersPerKey(t *testing.T) {
+	sessions, fake := newSessions(t)
+	other := auth.NewSessions([]byte("ffffffffffffffffffffffffffffffff"), fake, time.Hour)
+	if sessions.CookieName() == other.CookieName() {
+		t.Errorf("two instance keys share the cookie name %q", sessions.CookieName())
 	}
 }
