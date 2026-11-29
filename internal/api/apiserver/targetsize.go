@@ -15,6 +15,23 @@ import (
 // furthestFileCount is how many files furthest below, and furthest above, the target the Insights lists show.
 const furthestFileCount = 6
 
+// sizeBins are the shares of the target size a file is sorted into, upper bounds in percent; the last is open.
+var sizeBins = []struct {
+	key   string
+	below float64
+}{{"under_50", 50}, {"50_to_80", 80}, {"80_to_120", 120}, {"120_to_200", 200}, {"over_200", 0}}
+
+// sizeBinOf is the bin a file at ratio (1 is the target size) belongs in.
+func sizeBinOf(ratio float64) string {
+	percent := ratio * 100
+	for _, bin := range sizeBins[:len(sizeBins)-1] {
+		if percent < bin.below {
+			return bin.key
+		}
+	}
+	return sizeBins[len(sizeBins)-1].key
+}
+
 // FileRateView is one video file of a library with what its bitrate is judged from.
 type FileRateView struct {
 	MediaObjectID, WorkID int64
@@ -42,12 +59,14 @@ func (s *Server) GetCategoryTargetSize(w http.ResponseWriter, r *http.Request, i
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "file sizes are not available")
 		return
 	}
-	out := gen.CategoryTargetSize{FurthestBelow: []gen.TargetSizeFile{}, FurthestAbove: []gen.TargetSizeFile{}}
+	out := gen.CategoryTargetSize{FurthestBelow: []gen.TargetSizeFile{}, FurthestAbove: []gen.TargetSizeFile{}, SizeDistribution: []gen.TargetSizeBin{}}
 	expected := 0.0
 	if category.QualityTarget != nil {
 		expected, _ = quality.ExpectedKbps(*category.QualityTarget)
 	}
 	if expected <= 0 {
+		note := "This library's target names no bitrate (a page or format target), so sizes are not compared."
+		out.Note = &note
 		writeJSON(w, s.logger, http.StatusOK, out)
 		return
 	}
@@ -62,6 +81,7 @@ func (s *Server) GetCategoryTargetSize(w http.ResponseWriter, r *http.Request, i
 		ratio float64
 	}
 	var files []judged
+	binCounts := map[string]int64{}
 	for _, row := range rows {
 		actual := float64(row.OverallBitrate) / 1000
 		if row.SizeBytes > 0 && row.DurationMs > 0 {
@@ -72,6 +92,7 @@ func (s *Server) GetCategoryTargetSize(w http.ResponseWriter, r *http.Request, i
 			continue
 		}
 		files = append(files, judged{row, ratio})
+		binCounts[sizeBinOf(ratio)]++
 		switch off := quality.Off(ratio); {
 		case off < 0.10:
 			out.OnTarget++
@@ -84,6 +105,9 @@ func (s *Server) GetCategoryTargetSize(w http.ResponseWriter, r *http.Request, i
 		}
 	}
 	out.Judged = int64(len(files))
+	for _, bin := range sizeBins {
+		out.SizeDistribution = append(out.SizeDistribution, gen.TargetSizeBin{Key: gen.TargetSizeBinKey(bin.key), Count: binCounts[bin.key]})
+	}
 	sort.SliceStable(files, func(a, b int) bool { return files[a].ratio < files[b].ratio })
 	entryOf := func(file judged) gen.TargetSizeFile {
 		entry := gen.TargetSizeFile{

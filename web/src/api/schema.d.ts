@@ -11652,6 +11652,10 @@ export interface components {
             meets_cutoff?: boolean;
         };
         CategoryTargetSize: {
+            /** @description The judged files by their size as a share of the target size (target bitrate x running time), always the five bins in order. */
+            size_distribution: components["schemas"]["TargetSizeBin"][];
+            /** @description Why nothing is compared */
+            note?: string;
             /**
              * Format: int64
              * @description The files whose bitrate could be compared.
@@ -11686,6 +11690,15 @@ export interface components {
             furthest_below: components["schemas"]["TargetSizeFile"][];
             /** @description The files furthest over the target, most first. */
             furthest_above: components["schemas"]["TargetSizeFile"][];
+        };
+        TargetSizeBin: {
+            /**
+             * @description The share of the target size
+             * @enum {string}
+             */
+            key: "under_50" | "50_to_80" | "80_to_120" | "120_to_200" | "over_200";
+            /** Format: int64 */
+            count: number;
         };
         TargetSizeFile: {
             /** Format: int64 */

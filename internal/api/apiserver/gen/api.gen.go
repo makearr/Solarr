@@ -1119,6 +1119,15 @@ const (
 	TVProviderTestIdTvmaze  TVProviderTestId = "tvmaze"
 )
 
+// Defines values for TargetSizeBinKey.
+const (
+	TargetSizeBinKeyN120To200 TargetSizeBinKey = "120_to_200"
+	TargetSizeBinKeyN50To80   TargetSizeBinKey = "50_to_80"
+	TargetSizeBinKeyN80To120  TargetSizeBinKey = "80_to_120"
+	TargetSizeBinKeyOver200   TargetSizeBinKey = "over_200"
+	TargetSizeBinKeyUnder50   TargetSizeBinKey = "under_50"
+)
+
 // Defines values for Tier.
 const (
 	TierAdvanced Tier = "advanced"
@@ -2644,8 +2653,14 @@ type CategoryTargetSize struct {
 	// Judged The files whose bitrate could be compared.
 	Judged int64 `json:"judged"`
 
+	// Note Why nothing is compared
+	Note *string `json:"note,omitempty"`
+
 	// OnTarget Files within 10% of it.
 	OnTarget int64 `json:"on_target"`
+
+	// SizeDistribution The judged files by their size as a share of the target size (target bitrate x running time), always the five bins in order.
+	SizeDistribution []TargetSizeBin `json:"size_distribution"`
 }
 
 // CategoryWrite defines model for CategoryWrite.
@@ -7747,6 +7762,17 @@ type TargetProfile struct {
 	SampleRateHz      *int64  `json:"sample_rate_hz,omitempty"`
 	VideoCodec        *string `json:"video_codec,omitempty"`
 }
+
+// TargetSizeBin defines model for TargetSizeBin.
+type TargetSizeBin struct {
+	Count int64 `json:"count"`
+
+	// Key The share of the target size
+	Key TargetSizeBinKey `json:"key"`
+}
+
+// TargetSizeBinKey The share of the target size
+type TargetSizeBinKey string
 
 // TargetSizeFile defines model for TargetSizeFile.
 type TargetSizeFile struct {

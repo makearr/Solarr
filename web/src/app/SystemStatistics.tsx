@@ -6,6 +6,7 @@ import { useCategories } from "@/lib/resources";
 import { t, type MessageKey } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
 
+import { SystemLibraryFigures } from "./SystemLibraryFigures";
 import { Gauge, MetricChart, RANGES, formatValue, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
 
 const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache"] as const;
@@ -90,6 +91,7 @@ export function SystemStatistics() {
         </>
       )}
 
+      {tab === "libraries" && <SystemLibraryFigures />}
       {tab === "libraries" &&
         (libraries.length === 0 ? (
           <p className="text-xs text-ink-muted">{t("systemStatistics.noData")}</p>

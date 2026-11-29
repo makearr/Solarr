@@ -15575,8 +15575,13 @@ components:
 
     CategoryTargetSize:
       type: object
-      required: [judged, expected_kbps, on_target, a_bit_off, further_off, far_off, furthest_below, furthest_above]
+      required: [judged, expected_kbps, on_target, a_bit_off, further_off, far_off, furthest_below, furthest_above, size_distribution]
       properties:
+        size_distribution:
+          type: array
+          description: The judged files by their size as a share of the target size (target bitrate x running time), always the five bins in order.
+          items: { $ref: "#/components/schemas/TargetSizeBin" }
+        note: { type: string, description: Why nothing is compared, when the library's target names no bitrate. }
         judged: { type: integer, format: int64, description: The files whose bitrate could be compared. }
         expected_kbps: { type: integer, format: int64, description: The overall bitrate the target expects; 0 when it names none. }
         on_target: { type: integer, format: int64, description: Files within 10% of it. }
@@ -15591,6 +15596,13 @@ components:
           type: array
           description: The files furthest over the target, most first.
           items: { $ref: "#/components/schemas/TargetSizeFile" }
+    TargetSizeBin:
+      type: object
+      required: [key, count]
+      properties:
+        key: { type: string, enum: [under_50, 50_to_80, 80_to_120, 120_to_200, over_200], description: The share of the target size, in percent. }
+        count: { type: integer, format: int64 }
+
     TargetSizeFile:
       type: object
       required: [media_object_id, work_id, title, size_pct]
