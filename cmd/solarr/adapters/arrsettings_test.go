@@ -55,7 +55,7 @@ func TestArrFileManagementReadsEachAppsOwnWords(t *testing.T) {
 	radarr := arrimport.MediaManagement{FileDate: "cinemas", UnmonitorMovies: true, UnmonitorEpisodes: false, ImportExtraFiles: false, RecycleBinCleanupDays: 0}
 	got, _ := arrFileManagement(settings.DefaultFileManagement, radarr, settings.ArrAppRadarr, media.ExtraFilesDefault{Import: true, Extensions: []string{"srt"}})
 	off := false
-	if got.ChangeFileDate != settings.FileDateReleaseDate || !got.UnmonitorDeleted || got.RecycleRetentionDays != 7 ||
+	if got.ChangeFileDate != settings.FileDateReleaseDate || !got.UnmonitorDeleted ||
 		got.ExtraFiles.Import == nil || *got.ExtraFiles.Import != off {
 		t.Errorf("radarr: %+v", got)
 	}

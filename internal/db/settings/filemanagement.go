@@ -62,11 +62,9 @@ const (
 
 // FileManagement is Sonarr's File Management and Permissions for one library (2026-09-24).
 type FileManagement struct {
-	PropersRepacks     PropersRepacks
-	RescanAfterRefresh RescanAfterRefresh
-	ChangeFileDate     ChangeFileDate
-	// RecycleRetentionDays is how long recycle bin keeps what this library removes (Sonarr's bin cleanup).
-	RecycleRetentionDays     int64
+	PropersRepacks           PropersRepacks
+	RescanAfterRefresh       RescanAfterRefresh
+	ChangeFileDate           ChangeFileDate
 	DeleteEmptyFolders       bool
 	CreateEmptyArtistFolders bool
 	// UnmonitorDeleted is Lidarr's "Ignore Deleted Tracks": an album losing a file is unmonitored.
@@ -114,7 +112,7 @@ type Tagging struct {
 // DefaultFileManagement is Sonarr's defaults, with Solarr's 7-day recycle bin as the bin.
 var DefaultFileManagement = FileManagement{
 	PropersRepacks: PropersPreferAndUpgrade, RescanAfterRefresh: RescanAlways, ChangeFileDate: FileDateNone,
-	RecycleRetentionDays: 7, ChmodFolder: "755", Tagging: Tagging{WriteIDs: true}, SharedFileFallback: SharedFileCopy,
+	ChmodFolder: "755", Tagging: Tagging{WriteIDs: true}, SharedFileFallback: SharedFileCopy,
 	EpisodeTitleRequired: TitleRequiredAlways,
 }
 
@@ -127,7 +125,7 @@ var (
 func (f FileManagement) IsDefault() bool {
 	d := DefaultFileManagement
 	return f.PropersRepacks == d.PropersRepacks && f.RescanAfterRefresh == d.RescanAfterRefresh &&
-		f.ChangeFileDate == d.ChangeFileDate && f.RecycleRetentionDays == d.RecycleRetentionDays &&
+		f.ChangeFileDate == d.ChangeFileDate &&
 		f.DeleteEmptyFolders == d.DeleteEmptyFolders && f.CreateEmptyArtistFolders == d.CreateEmptyArtistFolders &&
 		f.UnmonitorDeleted == d.UnmonitorDeleted && f.MergeArtistAliases == d.MergeArtistAliases &&
 		f.SetPermissions == d.SetPermissions && f.ChmodFolder == d.ChmodFolder && f.ChownGroup == d.ChownGroup &&
@@ -178,10 +176,6 @@ func validateFileManagement(f FileManagement) config.Problems {
 		problems = append(problems, config.Problem{Path: "change_file_date", Value: string(f.ChangeFileDate),
 			Expectation: "none or release_date"})
 	}
-	if f.RecycleRetentionDays < 1 || f.RecycleRetentionDays > 365 {
-		problems = append(problems, config.Problem{Path: "recycle_retention_days",
-			Value: strconv.FormatInt(f.RecycleRetentionDays, 10), Expectation: "1 to 365 days"})
-	}
 	if !chmodPattern.MatchString(f.ChmodFolder) {
 		problems = append(problems, config.Problem{Path: "chmod_folder", Value: f.ChmodFolder,
 			Expectation: "three octal digits, such as 755"})
@@ -226,7 +220,7 @@ func writeCategoryFileManagement(ctx context.Context, queries *settingsdb.Querie
 	return queries.UpsertCategoryFileManagement(ctx, settingsdb.UpsertCategoryFileManagementParams{
 		CategoryID: categoryID, PropersRepacks: string(f.PropersRepacks),
 		RescanAfterRefresh: string(f.RescanAfterRefresh), ChangeFileDate: string(f.ChangeFileDate),
-		RecycleRetentionDays: f.RecycleRetentionDays, DeleteEmptyFolders: boolToInt(f.DeleteEmptyFolders),
+		DeleteEmptyFolders:       boolToInt(f.DeleteEmptyFolders),
 		CreateEmptyArtistFolders: boolToInt(f.CreateEmptyArtistFolders), UnmonitorDeleted: boolToInt(f.UnmonitorDeleted),
 		SetPermissions: boolToInt(f.SetPermissions), ChmodFolder: f.ChmodFolder, ChownGroup: f.ChownGroup,
 		WriteIdsToTags: boolToInt(f.Tagging.WriteIDs), ReplaceIdsInTags: boolToInt(f.Tagging.ReplaceIDs),
@@ -254,7 +248,7 @@ func withFileManagement(categories []Category, rows []settingsdb.CategoryFileMan
 		}
 		categories[i].FileManagement = FileManagement{
 			PropersRepacks: PropersRepacks(row.PropersRepacks), RescanAfterRefresh: RescanAfterRefresh(row.RescanAfterRefresh),
-			ChangeFileDate: ChangeFileDate(row.ChangeFileDate), RecycleRetentionDays: row.RecycleRetentionDays,
+			ChangeFileDate:     ChangeFileDate(row.ChangeFileDate),
 			DeleteEmptyFolders: row.DeleteEmptyFolders != 0, CreateEmptyArtistFolders: row.CreateEmptyArtistFolders != 0,
 			UnmonitorDeleted: row.UnmonitorDeleted != 0, MergeArtistAliases: row.MergeArtistAliases != 0,
 			SetPermissions: row.SetPermissions != 0,

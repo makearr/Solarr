@@ -235,7 +235,6 @@ type FileManagementEntry struct {
 	PropersRepacks           PropersRepacks     `yaml:"propers_repacks"`
 	RescanAfterRefresh       RescanAfterRefresh `yaml:"rescan_after_refresh"`
 	ChangeFileDate           ChangeFileDate     `yaml:"change_file_date"`
-	RecycleRetentionDays     int64              `yaml:"recycle_retention_days"`
 	DeleteEmptyFolders       bool               `yaml:"delete_empty_folders"`
 	CreateEmptyArtistFolders bool               `yaml:"create_empty_artist_folders"`
 	UnmonitorDeleted         bool               `yaml:"unmonitor_deleted"`
@@ -264,7 +263,7 @@ type FileManagementEntry struct {
 func (e FileManagementEntry) fileManagement() FileManagement {
 	f := FileManagement{
 		PropersRepacks: e.PropersRepacks, RescanAfterRefresh: e.RescanAfterRefresh, ChangeFileDate: e.ChangeFileDate,
-		RecycleRetentionDays: e.RecycleRetentionDays, DeleteEmptyFolders: e.DeleteEmptyFolders,
+		DeleteEmptyFolders:       e.DeleteEmptyFolders,
 		CreateEmptyArtistFolders: e.CreateEmptyArtistFolders, UnmonitorDeleted: e.UnmonitorDeleted,
 		MergeArtistAliases: e.MergeArtistAliases,
 		SetPermissions:     e.SetPermissions, ChmodFolder: e.ChmodFolder, ChownGroup: e.ChownGroup,
@@ -289,7 +288,7 @@ func fileManagementEntry(f FileManagement) FileManagementEntry {
 	writeIDs := f.Tagging.WriteIDs
 	entry := FileManagementEntry{
 		PropersRepacks: f.PropersRepacks, RescanAfterRefresh: f.RescanAfterRefresh, ChangeFileDate: f.ChangeFileDate,
-		RecycleRetentionDays: f.RecycleRetentionDays, DeleteEmptyFolders: f.DeleteEmptyFolders,
+		DeleteEmptyFolders:       f.DeleteEmptyFolders,
 		CreateEmptyArtistFolders: f.CreateEmptyArtistFolders, UnmonitorDeleted: f.UnmonitorDeleted,
 		MergeArtistAliases: f.MergeArtistAliases,
 		SetPermissions:     f.SetPermissions, ChmodFolder: f.ChmodFolder, ChownGroup: f.ChownGroup, WriteIDsToTags: &writeIDs,

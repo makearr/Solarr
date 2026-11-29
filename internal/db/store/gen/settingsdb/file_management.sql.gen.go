@@ -71,17 +71,16 @@ func (q *Queries) ListCategoryFileManagement(ctx context.Context) ([]CategoryFil
 
 const upsertCategoryFileManagement = `-- name: UpsertCategoryFileManagement :exec
 INSERT INTO category_file_management (
-  category_id, propers_repacks, rescan_after_refresh, change_file_date, recycle_retention_days,
+  category_id, propers_repacks, rescan_after_refresh, change_file_date,
   delete_empty_folders, create_empty_artist_folders, unmonitor_deleted, set_permissions,
   chmod_folder, chown_group, write_ids_to_tags, replace_ids_in_tags, write_metadata_to_tags,
   embed_cover_in_tags, merge_artist_aliases, navidrome_profile, import_extra_files, extra_file_extensions,
   media_server_files, shared_file_fallback, ignore_new_seasons, episode_title_required, tag_copy_linked_files, module_options
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (category_id) DO UPDATE SET
   propers_repacks = excluded.propers_repacks,
   rescan_after_refresh = excluded.rescan_after_refresh,
   change_file_date = excluded.change_file_date,
-  recycle_retention_days = excluded.recycle_retention_days,
   delete_empty_folders = excluded.delete_empty_folders,
   create_empty_artist_folders = excluded.create_empty_artist_folders,
   unmonitor_deleted = excluded.unmonitor_deleted,
@@ -109,7 +108,6 @@ type UpsertCategoryFileManagementParams struct {
 	PropersRepacks           string
 	RescanAfterRefresh       string
 	ChangeFileDate           string
-	RecycleRetentionDays     int64
 	DeleteEmptyFolders       int64
 	CreateEmptyArtistFolders int64
 	UnmonitorDeleted         int64
@@ -138,7 +136,6 @@ func (q *Queries) UpsertCategoryFileManagement(ctx context.Context, arg UpsertCa
 		arg.PropersRepacks,
 		arg.RescanAfterRefresh,
 		arg.ChangeFileDate,
-		arg.RecycleRetentionDays,
 		arg.DeleteEmptyFolders,
 		arg.CreateEmptyArtistFolders,
 		arg.UnmonitorDeleted,

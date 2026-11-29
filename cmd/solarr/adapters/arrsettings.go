@@ -71,9 +71,6 @@ func arrFileManagement(
 	importExtras := from.ImportExtraFiles
 	extensions := splitExtensions(from.ExtraFileExtensions)
 	next.ExtraFiles = settings.ExtraFiles{Import: &importExtras, Extensions: extensions}
-	if from.RecycleBinCleanupDays >= 1 && from.RecycleBinCleanupDays <= 365 {
-		next.RecycleRetentionDays = from.RecycleBinCleanupDays
-	}
 	next.SetPermissions = from.SetPermissionsLinux
 	if from.SetPermissionsLinux && from.ChmodFolder != "" {
 		next.ChmodFolder = from.ChmodFolder
@@ -102,7 +99,6 @@ func arrFileManagement(
 	if importExtras && !slices.Equal(wasExtensions, extensions) {
 		add("extra_file_extensions", "Extra file extensions", strings.Join(wasExtensions, ","), strings.Join(extensions, ","))
 	}
-	add("recycle_retention_days", "Recycle bin cleanup (days)", strconv.FormatInt(current.RecycleRetentionDays, 10), strconv.FormatInt(next.RecycleRetentionDays, 10))
 	add("set_permissions", "Set permissions", onOff(current.SetPermissions), onOff(next.SetPermissions))
 	if next.SetPermissions {
 		add("chmod_folder", "Folder mode", current.ChmodFolder, next.ChmodFolder)

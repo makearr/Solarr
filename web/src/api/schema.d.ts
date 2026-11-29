@@ -12353,8 +12353,6 @@ export interface components {
             rescan_after_refresh: "always" | "after_manual" | "never";
             /** @enum {string} */
             change_file_date: "none" | "release_date";
-            /** Format: int64 */
-            recycle_retention_days: number;
             delete_empty_folders: boolean;
             create_empty_artist_folders: boolean;
             /** @description Lidarr's "Ignore Deleted Tracks" -- an album losing a file is unmonitored. */

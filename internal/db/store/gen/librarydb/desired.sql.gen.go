@@ -624,7 +624,7 @@ FROM desired_item d
 JOIN desired_item_file f ON f.desired_item_id = d.id AND f.role = 'primary'
 JOIN media_object o ON o.id = f.media_object_id
 JOIN work w ON w.id = d.work_id
-WHERE d.category_id = ? AND o.kind = 'video'
+WHERE d.category_id = ?
 GROUP BY o.id
 ORDER BY o.id
 `
@@ -639,7 +639,7 @@ type ListCategoryFileRatesRow struct {
 	OverallBitrate int64
 }
 
-// Each primary file of a library with the size and running time its bitrate is judged from, one row per file.
+// Each primary file of a library, of any kind, with the size and running time its bitrate is judged from, one row per file.
 func (q *Queries) ListCategoryFileRates(ctx context.Context, categoryID int64) ([]ListCategoryFileRatesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listCategoryFileRates, categoryID)
 	if err != nil {

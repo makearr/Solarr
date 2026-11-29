@@ -659,7 +659,7 @@ type FileRate struct {
 	OverallBitrate        int64
 }
 
-// FileRates answers every primary video file of a library, for judging how far each is from the library's target.
+// FileRates answers every primary file of a library, audio and video alike, for judging how far each is from the library's target.
 func (w Works) FileRates(ctx context.Context, categoryID int64) ([]FileRate, error) {
 	rows, err := librarydb.New(w.store.Read()).ListCategoryFileRates(ctx, categoryID)
 	if err != nil {

@@ -38,7 +38,7 @@ func (s *Server) SetLibraryFileManagement(w http.ResponseWriter, r *http.Request
 	}
 	wanted := settings.FileManagement{
 		PropersRepacks: settings.PropersRepacks(body.PropersRepacks), RescanAfterRefresh: settings.RescanAfterRefresh(body.RescanAfterRefresh),
-		ChangeFileDate: settings.ChangeFileDate(body.ChangeFileDate), RecycleRetentionDays: body.RecycleRetentionDays,
+		ChangeFileDate:     settings.ChangeFileDate(body.ChangeFileDate),
 		DeleteEmptyFolders: body.DeleteEmptyFolders, CreateEmptyArtistFolders: body.CreateEmptyArtistFolders,
 		UnmonitorDeleted: body.UnmonitorDeleted, MergeArtistAliases: body.MergeArtistAliases, SetPermissions: body.SetPermissions,
 		ChmodFolder: body.ChmodFolder, ChownGroup: body.ChownGroup, Tagging: category.FileManagement.Tagging,
@@ -125,7 +125,7 @@ func (s *Server) fileManagementView(category settings.Category) gen.FileManageme
 		SharedFileFallback: &fallback, MonitorNewSeasons: &monitorNew, EpisodeTitleRequired: &titleRequired,
 		PropersRepacks:     gen.FileManagementPropersRepacks(f.PropersRepacks),
 		RescanAfterRefresh: gen.FileManagementRescanAfterRefresh(f.RescanAfterRefresh),
-		ChangeFileDate:     gen.FileManagementChangeFileDate(f.ChangeFileDate), RecycleRetentionDays: f.RecycleRetentionDays,
+		ChangeFileDate:     gen.FileManagementChangeFileDate(f.ChangeFileDate),
 		DeleteEmptyFolders: f.DeleteEmptyFolders, CreateEmptyArtistFolders: f.CreateEmptyArtistFolders,
 		UnmonitorDeleted: f.UnmonitorDeleted, MergeArtistAliases: f.MergeArtistAliases, SetPermissions: f.SetPermissions,
 		ChmodFolder: f.ChmodFolder, ChownGroup: f.ChownGroup,

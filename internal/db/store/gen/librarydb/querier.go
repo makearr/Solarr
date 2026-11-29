@@ -713,7 +713,7 @@ type Querier interface {
 	ListCalendarEntries(ctx context.Context, arg ListCalendarEntriesParams) ([]ListCalendarEntriesRow, error)
 	// Dated parts (episodes, issues) in a window, for the calendar: monitored parts of works of the media types that list wanted parts, held by the caller's libraries.
 	ListCalendarEpisodes(ctx context.Context, arg ListCalendarEpisodesParams) ([]ListCalendarEpisodesRow, error)
-	// Each primary file of a library with the size and running time its bitrate is judged from, one row per file.
+	// Each primary file of a library, of any kind, with the size and running time its bitrate is judged from, one row per file.
 	ListCategoryFileRates(ctx context.Context, categoryID int64) ([]ListCategoryFileRatesRow, error)
 	// Certifications written before their age was read, a page at a time.
 	ListCertificationsWithoutAge(ctx context.Context, limit int64) ([]ListCertificationsWithoutAgeRow, error)

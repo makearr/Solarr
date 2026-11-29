@@ -2,6 +2,7 @@ package library_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"reflect"
 	"strings"
@@ -209,5 +210,26 @@ func TestStatistics_FilesBySizeBucket(t *testing.T) {
 	}
 	if want := (map[string]int64{"under_10_mb": 1, "10_to_100_mb": 2, "1_to_5_gb": 1, "over_5_gb": 1}); !reflect.DeepEqual(got, want) {
 		t.Errorf("buckets = %v, want %v", got, want)
+	}
+}
+
+// Audio files are judged against a target size too: the rates cover every primary file, whatever its kind.
+func TestFileRates_CoverAudioFilesToo(t *testing.T) {
+	opened, _ := newLibrary(t)
+	work := createWork(t, opened, "music", "Album")
+	item := createDesiredInCategory(t, opened, work.ID, 1)
+	object := readBack(t, opened, librarydb.CreateMediaObjectParams{
+		SizeBytes: 4_000_000, QuickHash: "audio", FirstSeenAt: 1, Kind: sql.NullString{String: "audio", Valid: true},
+		DurationMs: sql.NullInt64{Int64: 240_000, Valid: true}, OverallBitrate: sql.NullInt64{Int64: 256_000, Valid: true},
+	})
+	attach(t, opened, item.ID, object.ID, "primary", "")
+
+	rates, err := library.NewWorks(opened).FileRates(t.Context(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []library.FileRate{{MediaObjectID: object.ID, WorkID: work.ID, Title: "Album", SizeBytes: 4_000_000, DurationMs: 240_000, OverallBitrate: 256_000}}
+	if !reflect.DeepEqual(rates, want) {
+		t.Errorf("rates = %+v, want %+v", rates, want)
 	}
 }

@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Libraries with a bitrate target (music, audiobooks) are now compared against their target size on Statistics > Libraries too, not only video; the per-library recycle-bin days setting is gone (one age limit under Storage > Recycle bin).
 - Conversion filters: one filter list now drives the setup form and the conversion. Every filter has Off, Low, Medium, Strong and Manual (click Details to see what each level runs and to set the numbers yourself). New: dering, vibrance, bass, treble, dynaudnorm as a second way to normalise; deinterlace is Automatic (only when ffmpeg finds interlaced frames), Always or Never; tone-mapping HDR to SDR is its own switch. Normalisation and the compressor are on by default (the compressor not for music), filters apply only inside files that are converted anyway.
 - Duplicates: similar videos now start at the High similarity and the picture hashing reads two videos at once by default; on the Transcode page a library's target quality is a link that opens that target in Quality.
 - Read-only and writable folders in one library: a rename started by hand on a read-only folder now copies the files to the library's writable folder under their new names (the preview shows the size first) and leaves the originals; new imports, downloads and upgrades already only land on writable folders.

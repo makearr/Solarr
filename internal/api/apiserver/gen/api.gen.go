@@ -3624,11 +3624,10 @@ type FileManagement struct {
 	ModuleOptions *map[string]string `json:"module_options,omitempty"`
 
 	// MonitorNewSeasons Whether a season a refresh finds is monitored when the series already has a monitored one (Sonarr's "Monitor New Seasons": all or none). On by default. Omitted on a save keeps what is stored.
-	MonitorNewSeasons    *bool                            `json:"monitor_new_seasons,omitempty"`
-	PropersRepacks       FileManagementPropersRepacks     `json:"propers_repacks"`
-	RecycleRetentionDays int64                            `json:"recycle_retention_days"`
-	RescanAfterRefresh   FileManagementRescanAfterRefresh `json:"rescan_after_refresh"`
-	SetPermissions       bool                             `json:"set_permissions"`
+	MonitorNewSeasons  *bool                            `json:"monitor_new_seasons,omitempty"`
+	PropersRepacks     FileManagementPropersRepacks     `json:"propers_repacks"`
+	RescanAfterRefresh FileManagementRescanAfterRefresh `json:"rescan_after_refresh"`
+	SetPermissions     bool                             `json:"set_permissions"`
 
 	// SharedFileFallback How a file one broadcast shares with another series reaches this library's series when the two are on different filesystems and no link can be made: a second copy (the default) or a symbolic link. Omitted on a save keeps what is stored.
 	SharedFileFallback *FileManagementSharedFileFallback `json:"shared_file_fallback,omitempty"`

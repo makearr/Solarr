@@ -611,7 +611,7 @@ JOIN desired_item t ON t.work_id = s.work_id AND t.category_id = sqlc.arg(to_cat
                    AND t.media_ref = s.media_ref AND t.satisfaction_kind = s.satisfaction_kind
 WHERE s.work_id = sqlc.arg(work_id) AND s.category_id = sqlc.arg(from_category_id);
 
--- Each primary file of a library with the size and running time its bitrate is judged from, one row per file.
+-- Each primary file of a library, of any kind, with the size and running time its bitrate is judged from, one row per file.
 -- name: ListCategoryFileRates :many
 SELECT o.id AS media_object_id, d.work_id, w.canonical_title AS title, CAST(MIN(d.media_ref) AS TEXT) AS media_ref,
        o.size_bytes, CAST(COALESCE(o.duration_ms, 0) AS INTEGER) AS duration_ms, CAST(COALESCE(o.overall_bitrate, 0) AS INTEGER) AS overall_bitrate
@@ -619,6 +619,6 @@ FROM desired_item d
 JOIN desired_item_file f ON f.desired_item_id = d.id AND f.role = 'primary'
 JOIN media_object o ON o.id = f.media_object_id
 JOIN work w ON w.id = d.work_id
-WHERE d.category_id = ? AND o.kind = 'video'
+WHERE d.category_id = ?
 GROUP BY o.id
 ORDER BY o.id;

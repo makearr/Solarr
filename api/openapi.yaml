@@ -16417,8 +16417,7 @@ components:
         Sonarr's File Management and Permissions for one library. The recycling
         bin is Solarr's recycle bin: nothing is deleted directly, so only how long
         it keeps what this library removes is set here.
-      required: [propers_repacks, rescan_after_refresh, change_file_date, recycle_retention_days,
-                 delete_empty_folders, create_empty_artist_folders, unmonitor_deleted,
+      required: [propers_repacks, rescan_after_refresh, change_file_date, delete_empty_folders, create_empty_artist_folders, unmonitor_deleted,
                  merge_artist_aliases, set_permissions, chmod_folder, chown_group]
       properties:
         module_options:
@@ -16472,7 +16471,6 @@ components:
         change_file_date:
           type: string
           enum: [none, release_date]
-        recycle_retention_days: { type: integer, format: int64, minimum: 1, maximum: 365 }
         delete_empty_folders: { type: boolean }
         create_empty_artist_folders: { type: boolean }
         unmonitor_deleted:

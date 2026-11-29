@@ -697,7 +697,7 @@ func TestDocument_RoundTrips_IncludesFileManagement(t *testing.T) {
 	extrasOn := true
 	wanted := settings.FileManagement{
 		PropersRepacks: settings.PropersDoNotPrefer, RescanAfterRefresh: settings.RescanNever,
-		ChangeFileDate: settings.FileDateReleaseDate, RecycleRetentionDays: 30, DeleteEmptyFolders: true,
+		ChangeFileDate: settings.FileDateReleaseDate, DeleteEmptyFolders: true,
 		CreateEmptyArtistFolders: true, UnmonitorDeleted: true, SetPermissions: true, ChmodFolder: "775", ChownGroup: "media",
 		ExtraFiles:         settings.ExtraFiles{Import: &extrasOn, Extensions: []string{"srt", "ass"}},
 		SharedFileFallback: settings.SharedFileSymlink, EpisodeTitleRequired: settings.TitleRequiredBulkSeason,
