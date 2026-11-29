@@ -542,6 +542,7 @@ type Querier interface {
 	GetMediaObject(ctx context.Context, id int64) (MediaObject, error)
 	// oshash is exact identity: the same bytes, with no decoding (ADR-35).
 	GetMediaObjectByOshash(ctx context.Context, oshash sql.NullString) (MediaObject, error)
+	GetMediaObjectInterlace(ctx context.Context, mediaObjectID int64) (MediaObjectInterlace, error)
 	// The plan is one value of tens of megabytes for a big library, so the job's own reads leave it out: the running job
 	// re-reads its state after every file, and a list of jobs would carry every past plan.
 	GetMoveJob(ctx context.Context, id int64) (GetMoveJobRow, error)
@@ -1505,6 +1506,7 @@ type Querier interface {
 	// A file changed in place is the same object with new bytes: what was derived from the old bytes is cleared so the
 	// fingerprint and probe jobs measure it again.
 	SetMediaObjectContent(ctx context.Context, arg SetMediaObjectContentParams) error
+	SetMediaObjectInterlace(ctx context.Context, arg SetMediaObjectInterlaceParams) error
 	SetMediaObjectKind(ctx context.Context, arg SetMediaObjectKindParams) error
 	// What the probe read of one file, replacing an earlier probe.
 	SetMediaProbe(ctx context.Context, arg SetMediaProbeParams) error

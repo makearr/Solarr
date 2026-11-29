@@ -328,13 +328,14 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: QualityTarget; on
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-canvas p-3">
       {initial?.id !== undefined && initial.media_type !== undefined && !["comic"].includes(initial.media_type) && (
-        <details className="rounded-md border border-border-subtle p-2">
+        <details open className="rounded-md border border-border-subtle p-2">
           <summary className="cursor-pointer text-sm font-medium">{t("transcode.setup.heading")}</summary>
           <div className="pt-3">
             <TranscodeSetupForm targetId={initial.id} />
           </div>
         </details>
       )}
+      {initial?.id === undefined && <p className="text-xs text-ink-muted">{t("qualityTargets.saveFirstToConvert")}</p>}
       <div className="flex flex-wrap items-end gap-3 text-xs">
         <label className="flex flex-col gap-1 text-ink-muted">
           Specification name

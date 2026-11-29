@@ -132,3 +132,24 @@ func TestBuildSpec_HDRKeepPassesTheColourTagsAndHLGIsItsOwnTransfer(t *testing.T
 		t.Errorf("video = %+v, want kept HLG tags", got)
 	}
 }
+
+func TestBuildSpec_AMeasuredStreamIsNormalisedLinearlyAndAnUnmeasuredOneIsNot(t *testing.T) {
+	target := movieTarget()
+	file := sized(transcode.File{Container: "matroska,webm", Streams: []transcode.Stream{
+		video("hevc", 1920, 1080, 30, 2180), audio(1, "eac3", "en", 6, 48000, 640), audio(2, "aac", "hi", 2, 48000, 128),
+	}}, target, 1.09)
+	in := buildInput(file, target, softwareHEVC())
+	in.Setup.Audio.Normalize = settings.StrengthMedium
+	in.Loudness = map[int]transcode.Loudness{1: {InputI: -27.6, InputTP: -14.2, InputLRA: 8, InputThresh: -39.2, TargetOffset: 0.5}}
+	got := transcoder.BuildSpec(in)
+	for _, out := range got.Audio {
+		for _, filter := range out.Filters {
+			if filter.Kind != transcode.AudioNormalize {
+				continue
+			}
+			if measured := filter.Measured != nil; measured != (out.Index == 1) {
+				t.Errorf("stream %d carries a measurement: %v", out.Index, measured)
+			}
+		}
+	}
+}

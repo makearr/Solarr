@@ -803,3 +803,29 @@ func (t TranscodeItems) Facts(ctx context.Context, ids []int64) (map[int64]Objec
 	}
 	return out, nil
 }
+
+// Interlace is what idet found of a video file, kept with the media object for the size it was measured at; found is
+// false for a file never measured or measured at another size.
+func (t TranscodeItems) Interlace(ctx context.Context, mediaObjectID, sizeBytes int64) (interlaced, found bool, err error) {
+	row, err := librarydb.New(t.store.Read()).GetMediaObjectInterlace(ctx, mediaObjectID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, fmt.Errorf("library: interlace of file %d: %w", mediaObjectID, err)
+	}
+	return row.Interlaced == 1, row.SizeBytes == sizeBytes, nil
+}
+
+// SetInterlace records what idet found of a video file at its size.
+func (t TranscodeItems) SetInterlace(ctx context.Context, mediaObjectID, sizeBytes int64, interlaced bool) error {
+	err := t.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).SetMediaObjectInterlace(ctx, librarydb.SetMediaObjectInterlaceParams{
+			MediaObjectID: mediaObjectID, SizeBytes: sizeBytes, Interlaced: boolToInt(interlaced),
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("library: record the interlace of file %d: %w", mediaObjectID, err)
+	}
+	return nil
+}

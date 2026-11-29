@@ -23,6 +23,8 @@ type BuildInput struct {
 	// FullGPU keeps frames on the GPU; the caller asks transcode.CanRunOnGPU first.
 	FullGPU, Tolerant bool
 	Input, Output     string
+	// Loudness is loudnorm's first-pass measurement of each audio stream, by index, for the streams that were measured.
+	Loudness map[int]transcode.Loudness
 }
 
 // maxQuality is the highest quality number an encoder of the codec takes.
@@ -51,7 +53,7 @@ func BuildSpec(in BuildInput) transcode.ConvertSpec {
 		spec.Video = append(spec.Video, videoOut(in, stream, sources[stream.Index]))
 	}
 	for _, stream := range plan.Audio {
-		spec.Audio = append(spec.Audio, audioOut(setup.Audio, stream, sources[stream.Index], in.Pass.BitrateScale()))
+		spec.Audio = append(spec.Audio, audioOut(setup.Audio, stream, sources[stream.Index], in.Pass.BitrateScale(), in.Loudness))
 	}
 	for _, stream := range plan.Subtitles {
 		if stream.Action == ActionDrop {
@@ -192,7 +194,7 @@ func videoFilters(filters settings.VideoFilters, interlaced bool) []transcode.Vi
 	return out
 }
 
-func audioOut(filters settings.AudioFilters, stream StreamPlan, source transcode.Stream, scale float64) transcode.AudioOut {
+func audioOut(filters settings.AudioFilters, stream StreamPlan, source transcode.Stream, scale float64, loudness map[int]transcode.Loudness) transcode.AudioOut {
 	out := transcode.AudioOut{Index: stream.Index, Language: stream.Language, Title: stream.Title, Default: stream.Default}
 	if stream.Action == ActionCopy {
 		out.Copy = true
@@ -221,5 +223,12 @@ func audioOut(filters settings.AudioFilters, stream StreamPlan, source transcode
 		normalize = transcode.AudioDynamicNorm
 	}
 	add(normalize, filters.Normalize)
+	if measured, found := loudness[stream.Index]; found {
+		for index := range out.Filters {
+			if out.Filters[index].Kind == transcode.AudioNormalize {
+				out.Filters[index].Measured = &measured
+			}
+		}
+	}
 	return out
 }

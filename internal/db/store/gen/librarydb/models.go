@@ -621,6 +621,12 @@ type MediaObject struct {
 	Kind                  sql.NullString
 }
 
+type MediaObjectInterlace struct {
+	MediaObjectID int64
+	SizeBytes     int64
+	Interlaced    int64
+}
+
 type MediaObjectRelease struct {
 	MediaObjectID int64
 	ReleaseTitle  string

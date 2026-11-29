@@ -214,3 +214,10 @@ UPDATE desired_item_file SET role = 'original' WHERE media_object_id = ? AND rol
 -- name: CopyWorkFilesToObject :exec
 INSERT OR IGNORE INTO work_file (work_id, media_object_id, first_seen_at)
 SELECT src.work_id, sqlc.arg(new_id), sqlc.arg(seen_at) FROM work_file src WHERE src.media_object_id = sqlc.arg(original_id);
+
+-- name: GetMediaObjectInterlace :one
+SELECT media_object_id, size_bytes, interlaced FROM media_object_interlace WHERE media_object_id = ?;
+
+-- name: SetMediaObjectInterlace :exec
+INSERT INTO media_object_interlace (media_object_id, size_bytes, interlaced) VALUES (?, ?, ?)
+ON CONFLICT (media_object_id) DO UPDATE SET size_bytes = excluded.size_bytes, interlaced = excluded.interlaced;

@@ -77,12 +77,14 @@ type fileRun struct {
 	override Override
 	root     settings.RootFolder
 	// dest is the writable root the converted file lands on when the original sits on a read-only one; nil replaces in place.
-	dest     *settings.RootFolder
-	relPath  string
-	abs      string
-	source   transcode.File
-	info     fsx.FileInfo
-	plan     Plan
+	dest    *settings.RootFolder
+	relPath string
+	abs     string
+	source  transcode.File
+	info    fsx.FileInfo
+	plan    Plan
+	// loudness is the measuring pass of each audio stream, once per run.
+	loudness map[int]transcode.Loudness
 	wanted   Languages
 	progress *jobs.Progress
 }
@@ -242,7 +244,7 @@ type InterlaceDetector interface {
 }
 
 // resolveInterlace settles the videos whose file does not say, when the setup deinterlaces only what is interlaced; a
-// check that fails leaves the stream as progressive. The answer is kept for the file's size, so a later run does not ask again.
+// check that fails leaves the stream as progressive. The answer is kept on the media object for the file's size.
 func (s *Service) resolveInterlace(ctx context.Context, run *fileRun) {
 	detector, able := s.Prober.(InterlaceDetector)
 	if !able || run.setup().Video.Deinterlace != settings.DeinterlaceAuto {
@@ -253,27 +255,21 @@ func (s *Service) resolveInterlace(ctx context.Context, run *fileRun) {
 		if stream.Type != transcode.StreamVideo || !stream.InterlaceUnknown {
 			continue
 		}
-		key := interlaceKey{run.item.MediaObjectID, run.info.Size}
-		s.mu.Lock()
-		known, cached := s.interlaced[key]
-		s.mu.Unlock()
-		if !cached {
-			var err error
+		known, found, err := s.Items.Interlace(ctx, run.item.MediaObjectID, run.info.Size)
+		if err != nil {
+			continue
+		}
+		if !found {
 			if known, err = detector.DetectInterlaced(ctx, run.abs, run.source.Duration.Seconds()); err != nil {
 				continue
 			}
-			s.mu.Lock()
-			if s.interlaced == nil {
-				s.interlaced = map[interlaceKey]bool{}
+			if err := s.Items.SetInterlace(ctx, run.item.MediaObjectID, run.info.Size, known); err != nil {
+				s.Logger.Warn("transcode: keep the interlace check", "id", run.item.MediaObjectID, "error", err)
 			}
-			s.interlaced[key] = known
-			s.mu.Unlock()
 		}
 		stream.Interlaced = known
 	}
 }
-
-type interlaceKey struct{ mediaObjectID, size int64 }
 
 // probe reads the file's streams on its disk's turn, with the conversion marker an MP4 with a cover keeps outside ffprobe's sight.
 func (s *Service) probe(ctx context.Context, absolute string) (transcode.File, error) {
@@ -458,10 +454,11 @@ func (s *Service) encodeOn(ctx context.Context, run *fileRun, engine transcode.A
 		support.Engine, support.Codec = engine, codec
 	}
 	marker := transcode.MarkerValue(run.target.Name, run.stored.Revision, pass.Pass, s.Clock.Now().UTC().Format("2006-01-02"))
+	loudness := s.measureLoudness(ctx, run)
 	build := func(fullGPU bool) transcode.ConvertSpec {
 		return BuildSpec(BuildInput{
 			File: run.source, Plan: run.plan, Target: run.target, Setup: run.setup(), Pass: pass, Marker: marker, Encoder: support,
-			Device: s.device(engine), FullGPU: fullGPU, Tolerant: run.item.Attempts > 0, Input: run.abs, Output: output,
+			Device: s.device(engine), FullGPU: fullGPU, Tolerant: run.item.Attempts > 0, Input: run.abs, Output: output, Loudness: loudness,
 		})
 	}
 	specs := []transcode.ConvertSpec{build(false)}
@@ -581,4 +578,42 @@ func (s *Service) refused(ctx context.Context, run *fileRun, outcome Outcome, st
 		applyState(item, state)
 		item.LastError = string(outcome.Failures[0].Code)
 	})
+}
+
+// LoudnessMeter measures how loud an audio stream is by running loudnorm's first pass over it.
+type LoudnessMeter interface {
+	MeasureLoudness(ctx context.Context, path string, stream int, expression string) (transcode.Loudness, error)
+}
+
+// measureLoudness runs loudnorm's measuring pass over each audio stream the conversion re-encodes with loudnorm, once
+// per run; a stream it cannot measure is normalised by the single pass, which works dynamically.
+func (s *Service) measureLoudness(ctx context.Context, run *fileRun) map[int]transcode.Loudness {
+	if run.loudness != nil {
+		return run.loudness
+	}
+	run.loudness = map[int]transcode.Loudness{}
+	meter, able := s.Prober.(LoudnessMeter)
+	filters := run.setup().Audio
+	if !able || filters.NormalizeMethod != settings.NormalizeLoudnorm || filters.Normalize == settings.StrengthOff || filters.Normalize == "" {
+		return run.loudness
+	}
+	def, known := transcode.LookupFilter(string(transcode.AudioNormalize))
+	if !known {
+		return run.loudness
+	}
+	expression, err := def.Expression(string(filters.Normalize), filters.Manual[string(transcode.AudioNormalize)])
+	if err != nil {
+		return run.loudness
+	}
+	for _, stream := range run.plan.Audio {
+		if stream.Action != ActionEncode {
+			continue
+		}
+		if measured, err := meter.MeasureLoudness(ctx, run.abs, stream.Index, expression); err == nil {
+			run.loudness[stream.Index] = measured
+		} else if ctx.Err() != nil {
+			return run.loudness
+		}
+	}
+	return run.loudness
 }

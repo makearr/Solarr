@@ -22,14 +22,18 @@ import (
 
 // memItems is the judged files in memory, with the transitions the real table allows.
 type memItems struct {
-	mu       sync.Mutex
-	objects  []library.ObjectToAnalyze
-	facts    map[int64]library.ObjectFacts
-	judged   []library.JudgedTranscodeItem
-	items    map[int64]*library.TranscodeItem
-	paths    map[int64][]library.ObjectPath
-	health   map[string]library.TranscodeHealth
-	replaced []library.ReplacedFile
+	mu        sync.Mutex
+	objects   []library.ObjectToAnalyze
+	facts     map[int64]library.ObjectFacts
+	judged    []library.JudgedTranscodeItem
+	items     map[int64]*library.TranscodeItem
+	paths     map[int64][]library.ObjectPath
+	health    map[string]library.TranscodeHealth
+	replaced  []library.ReplacedFile
+	interlace map[int64]struct {
+		size       int64
+		interlaced bool
+	}
 	// copies is every conversion written to another root.
 	copies []library.ConvertedCopy
 	// stages is every journal stage written, in order.
@@ -135,6 +139,29 @@ func (m *memItems) ReplaceBytes(_ context.Context, replaced library.ReplacedFile
 	m.paths[replaced.MediaObjectID] = []library.ObjectPath{{RootFolderID: replaced.RootFolderID, RelPath: replaced.NewRelPath}}
 	item.State, item.OriginalRecycleID, item.ResultSizeBytes, item.Engine = library.TranscodeDone, replaced.Result.OriginalRecycleID, replaced.Result.ResultSizeBytes, replaced.Result.Engine
 	item.OriginalSizeBytes = replaced.Result.OriginalSizeBytes
+	return nil
+}
+
+func (m *memItems) Interlace(_ context.Context, id, size int64) (bool, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kept, found := m.interlace[id]
+	return kept.interlaced, found && kept.size == size, nil
+}
+
+func (m *memItems) SetInterlace(_ context.Context, id, size int64, interlaced bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.interlace == nil {
+		m.interlace = map[int64]struct {
+			size       int64
+			interlaced bool
+		}{}
+	}
+	m.interlace[id] = struct {
+		size       int64
+		interlaced bool
+	}{size, interlaced}
 	return nil
 }
 

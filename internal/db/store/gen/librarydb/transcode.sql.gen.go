@@ -138,6 +138,17 @@ func (q *Queries) DemotePrimaryRolesOfObject(ctx context.Context, mediaObjectID 
 	return err
 }
 
+const getMediaObjectInterlace = `-- name: GetMediaObjectInterlace :one
+SELECT media_object_id, size_bytes, interlaced FROM media_object_interlace WHERE media_object_id = ?
+`
+
+func (q *Queries) GetMediaObjectInterlace(ctx context.Context, mediaObjectID int64) (MediaObjectInterlace, error) {
+	row := q.db.QueryRowContext(ctx, getMediaObjectInterlace, mediaObjectID)
+	var i MediaObjectInterlace
+	err := row.Scan(&i.MediaObjectID, &i.SizeBytes, &i.Interlaced)
+	return i, err
+}
+
 const getTranscodeHealth = `-- name: GetTranscodeHealth :one
 SELECT kind, consecutive_failures, mode, probes_left, backoff_step, backoff_until, last_failed_id, last_error, run_seq
 FROM transcode_health WHERE kind = ?
@@ -1067,6 +1078,22 @@ type ResetFailedTranscodeItemsParams struct {
 // A setup save is a new chance: every failed item of the target starts again.
 func (q *Queries) ResetFailedTranscodeItems(ctx context.Context, arg ResetFailedTranscodeItemsParams) error {
 	_, err := q.db.ExecContext(ctx, resetFailedTranscodeItems, arg.UpdatedAt, arg.TargetID)
+	return err
+}
+
+const setMediaObjectInterlace = `-- name: SetMediaObjectInterlace :exec
+INSERT INTO media_object_interlace (media_object_id, size_bytes, interlaced) VALUES (?, ?, ?)
+ON CONFLICT (media_object_id) DO UPDATE SET size_bytes = excluded.size_bytes, interlaced = excluded.interlaced
+`
+
+type SetMediaObjectInterlaceParams struct {
+	MediaObjectID int64
+	SizeBytes     int64
+	Interlaced    int64
+}
+
+func (q *Queries) SetMediaObjectInterlace(ctx context.Context, arg SetMediaObjectInterlaceParams) error {
+	_, err := q.db.ExecContext(ctx, setMediaObjectInterlace, arg.MediaObjectID, arg.SizeBytes, arg.Interlaced)
 	return err
 }
 

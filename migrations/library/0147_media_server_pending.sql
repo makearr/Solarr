@@ -228,3 +228,10 @@ CREATE TABLE reading_position (
   PRIMARY KEY (user_id, media_object_id)
 ) WITHOUT ROWID;
 CREATE INDEX reading_position_by_file ON reading_position(media_object_id);
+
+-- What ffmpeg's idet found of a video's frames, kept for the size it was measured at so a changed file is measured again.
+CREATE TABLE media_object_interlace (
+  media_object_id INTEGER NOT NULL PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
+  size_bytes      INTEGER NOT NULL,
+  interlaced      INTEGER NOT NULL CHECK (interlaced IN (0, 1))
+) WITHOUT ROWID;

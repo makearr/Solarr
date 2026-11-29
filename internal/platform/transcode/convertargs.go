@@ -77,6 +77,8 @@ type AudioFilter struct {
 	Strength string
 	// Manual holds the person's own values at the manual strength.
 	Manual map[string]float64
+	// Measured is loudnorm's first-pass measurement of the stream; with it the normalisation is linear where it can be.
+	Measured *Loudness
 }
 
 // AudioOut is one audio stream of the output.
@@ -345,6 +347,11 @@ func audioChain(audio AudioOut) string {
 	} {
 		if filter, on := has(kinds...); on {
 			if text, known := filter.expression(); known {
+				if filter.Kind == AudioNormalize && filter.Measured != nil {
+					if linear, reachable := filter.Measured.Linear(text); reachable {
+						text = linear
+					}
+				}
 				parts = append(parts, text)
 			}
 		}

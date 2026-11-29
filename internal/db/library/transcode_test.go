@@ -541,3 +541,26 @@ func TestTranscodeItems_TheKeptOriginalIsNotASimilarVideoOfItsCopy(t *testing.T)
 		t.Errorf("after the conversion: %d hashed videos (%v), want none: the original is kept out of the duplicate screens", len(rows), err)
 	}
 }
+
+// What idet found is kept with the file for the size it was measured at; a file that changed size is measured again.
+func TestTranscodeItems_InterlaceIsKeptPerFileAndSize(t *testing.T) {
+	items, _ := seedTranscode(t)
+	if _, found, err := items.Interlace(t.Context(), 1, 300); err != nil || found {
+		t.Fatalf("a file never measured: found %v, %v", found, err)
+	}
+	if err := items.SetInterlace(t.Context(), 1, 300, true); err != nil {
+		t.Fatal(err)
+	}
+	if interlaced, found, err := items.Interlace(t.Context(), 1, 300); err != nil || !found || !interlaced {
+		t.Errorf("same size: interlaced %v found %v (%v), want kept as interlaced", interlaced, found, err)
+	}
+	if _, found, _ := items.Interlace(t.Context(), 1, 999); found {
+		t.Error("a file at another size reused the old answer")
+	}
+	if err := items.SetInterlace(t.Context(), 1, 999, false); err != nil {
+		t.Fatal(err)
+	}
+	if interlaced, found, _ := items.Interlace(t.Context(), 1, 999); !found || interlaced {
+		t.Errorf("after measuring again: interlaced %v found %v, want progressive", interlaced, found)
+	}
+}

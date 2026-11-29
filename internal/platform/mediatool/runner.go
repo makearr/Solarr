@@ -28,6 +28,18 @@ func (e ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byt
 	return e.RunInput(ctx, nil, name, args...)
 }
 
+// RunStderr executes name and returns what it wrote to standard error, which is where ffmpeg prints a filter's measurements.
+func (e ExecRunner) RunStderr(ctx context.Context, name string, args ...string) ([]byte, error) {
+	wrappedName, wrappedArgs := e.IONice.Wrap(name, args)
+	command := exec.CommandContext(ctx, wrappedName, wrappedArgs...)
+	var stderr bytes.Buffer
+	command.Stderr = &stderr
+	if err := command.Run(); err != nil {
+		return stderr.Bytes(), fmt.Errorf("mediatool: %s: %w", name, err)
+	}
+	return stderr.Bytes(), nil
+}
+
 // RunInput executes name with stdin as its standard input and returns its standard output.
 func (e ExecRunner) RunInput(ctx context.Context, stdin []byte, name string, args ...string) ([]byte, error) {
 	wrappedName, wrappedArgs := e.IONice.Wrap(name, args)

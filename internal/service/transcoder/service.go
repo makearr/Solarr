@@ -27,6 +27,9 @@ type Items interface {
 	Paths(ctx context.Context, mediaObjectID int64) ([]library.ObjectPath, error)
 	ReplaceBytes(ctx context.Context, replaced library.ReplacedFile) error
 	// AddConvertedCopy records a conversion written to another root, leaving the original where it is.
+	// Interlace answers what idet found of the file at this size, and false when it is not known.
+	Interlace(ctx context.Context, mediaObjectID, sizeBytes int64) (interlaced, found bool, err error)
+	SetInterlace(ctx context.Context, mediaObjectID, sizeBytes int64, interlaced bool) error
 	AddConvertedCopy(ctx context.Context, copied library.ConvertedCopy) (int64, error)
 	Pick(ctx context.Context, order library.TranscodeOrder, categoryID int64, kind string, limit int64) ([]library.TranscodePick, error)
 	PickFarAway(ctx context.Context, categoryID int64, kind string, avoidRootID int64, avoidPrefix string, limit int64) ([]library.TranscodePick, error)
@@ -127,9 +130,7 @@ type Service struct {
 	mu sync.Mutex
 	// blockedRoots are the roots found short of space, until when.
 	blockedRoots map[int64]time.Time
-	// interlaced is what idet said of a file at a size.
-	interlaced map[interlaceKey]bool
-	served     map[int64]int64
-	reconciled bool
-	serveSeq   int64
+	served       map[int64]int64
+	reconciled   bool
+	serveSeq     int64
 }
