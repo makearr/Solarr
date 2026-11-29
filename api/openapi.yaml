@@ -11025,8 +11025,11 @@ components:
 
     AuthPolicy:
       type: object
-      required: [auth_required, configured_mode, can_sign_in]
+      required: [auth_required, configured_mode, can_sign_in, allow_unsafe_passwords]
       properties:
+        allow_unsafe_passwords:
+          type: boolean
+          description: Whether a new password may be shorter than the minimum; the interface applies the same rule before sending.
         auth_required:
           type: boolean
           description: >-
@@ -17447,6 +17450,7 @@ components:
         hunt_old_missing: { type: boolean, description: "The automatic search also looks for missing items released before the freshness window (search.hunt_gaps). Default off." }
         recommendations: { type: boolean, description: "Discover: recommendations of works that are not in Solarr or not monitored (discover.enabled). Default off." }
         verify_files: { type: boolean, description: "The probe decodes the end of each video and audio file and marks one that stops short as defective (scan.verify_files). Default off." }
+        allow_unsafe_passwords: { type: boolean, description: "New and changed passwords may be any non-empty text instead of at least 8 characters (auth.allow_unsafe_passwords). Default off." }
         show_collections: { type: boolean, description: "The interface lists collections in the navigation and on item pages (ui.show_collections). Off hides them only; collections are still collected. Default off." }
         solarr_mode:
           type: string

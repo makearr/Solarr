@@ -203,6 +203,12 @@ func NewDefaultRegistry() *Registry {
 		Default:  "false",
 	})
 	registry.MustRegister(SettingDef{
+		Key: KeyAllowUnsafePasswords, Kind: KindBool, Tier: TierNormal,
+		Name:     "Allow unsafe passwords",
+		HelpText: "Any non-empty password is accepted for new and changed passwords, however short.",
+		Default:  "false",
+	})
+	registry.MustRegister(SettingDef{
 		Key: KeyShowCollections, Kind: KindBool, Tier: TierNormal,
 		Name:     "Show collections",
 		HelpText: "Lists collections in the navigation and on item pages. Off hides them only; collections are still collected in the background.",

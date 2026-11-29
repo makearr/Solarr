@@ -10,6 +10,18 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 )
 
+func TestValidPassword_UnsafeAllowedKeepsEmptyAndLongRefused(t *testing.T) {
+	if got := validPassword("a", true); got != "" {
+		t.Errorf("validPassword(a, unsafe) = %q, want accepted", got)
+	}
+	if got := validPassword("", true); got == "" {
+		t.Error("an empty password was accepted")
+	}
+	if got := validPassword(strings.Repeat("a", 1025), true); got == "" {
+		t.Error("an over-long password was accepted")
+	}
+}
+
 func TestActionLevels(t *testing.T) {
 	want := map[libraryAction]settings.Permission{
 		actionSearchWork: settings.PermissionAdd, actionSendCandidate: settings.PermissionAdd, actionGrabWork: settings.PermissionAdd,
@@ -40,7 +52,7 @@ func TestValidPassword(t *testing.T) {
 		strings.Repeat("a", 1024): "",
 		strings.Repeat("a", 1025): "a password is at most 1024 bytes",
 	} {
-		if got := validPassword(password); got != want {
+		if got := validPassword(password, false); got != want {
 			t.Errorf("validPassword(%q) = %q, want %q", password, got, want)
 		}
 	}

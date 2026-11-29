@@ -14,3 +14,13 @@ describe("passwordReady", () => {
     expect(passwordReady(password, repeat)).toBe(want);
   });
 });
+
+describe("passwordReady with unsafe passwords allowed", () => {
+  it.each([
+    ["", "", false],
+    ["a", "a", true],
+    ["a", "b", false],
+  ])("%j and %j", (password, repeat, want) => {
+    expect(passwordReady(password, repeat, true)).toBe(want);
+  });
+});

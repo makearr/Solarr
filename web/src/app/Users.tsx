@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
-import { RepeatPassword, passwordReady } from "./NewPassword";
+import { NewPassword, passwordReady, useAllowUnsafePasswords } from "./NewPassword";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -323,6 +323,15 @@ const NO_LOGIN_PHRASE = "no login";
 function AccessSection() {
   const policy = useAuthPolicy();
   const change = useSetAuthRequired();
+  const queryClient = useQueryClient();
+  const allowUnsafe = useAllowUnsafePasswords();
+  const setUnsafe = useMutation({
+    mutationFn: (allowed: boolean) => ok(api.PATCH("/settings/general", { body: { allow_unsafe_passwords: allowed } })),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["auth-policy"] }),
+      queryClient.invalidateQueries({ queryKey: ["general-settings"] }),
+    ]),
+  });
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [confirmingOff, setConfirmingOff] = useState(false);
@@ -356,28 +365,29 @@ function AccessSection() {
       </div>
 
       {needsPassword && (
-        <label className={labelStyle}>
-          Password for{" "}
-          <span className="font-mono text-ink">{policy.data.administrator ?? "the administrator"}</span>
-          <input
-            type="password"
-            value={password}
-            autoComplete="new-password"
-            onChange={(event) => setPassword(event.target.value)}
-            className="rounded-md border border-border-subtle bg-canvas px-2 py-1.5 text-sm
-                       text-ink focus-visible:outline-2 focus-visible:outline-offset-2
-                       focus-visible:outline-accent"
-          />
-        </label>
-      )}
-      {needsPassword && (
-        <RepeatPassword
+        <NewPassword
           password={password}
           repeat={repeat}
+          onPassword={setPassword}
           onRepeat={setRepeat}
+          passwordLabel={`Password for ${policy.data.administrator ?? "the administrator"}`}
           inputClassName="rounded-md border border-border-subtle bg-canvas px-2 py-1.5 text-sm text-ink"
         />
       )}
+
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          disabled={setUnsafe.isPending}
+          checked={allowUnsafe}
+          onChange={(event) => setUnsafe.mutate(event.target.checked)}
+        />
+        <span>
+          {t("users.allowUnsafePasswords")}
+          <span className="block text-xs text-ink-muted">{t("users.allowUnsafePasswordsHelp")}</span>
+        </span>
+      </label>
 
       {change.isError && (
         <p className="text-xs text-danger">{t("common.saveFailed")}</p>
@@ -393,7 +403,7 @@ function AccessSection() {
           }
           change.mutate({ authRequired: true, password: needsPassword ? password : undefined });
         }}
-        disabled={change.isPending || (needsPassword && !passwordReady(password, repeat))}
+        disabled={change.isPending || (needsPassword && !passwordReady(password, repeat, allowUnsafe))}
         className="self-start rounded-md border border-border-subtle px-2.5 py-1 text-xs
                    text-ink-muted hover:text-ink disabled:opacity-50
                    focus-visible:outline-2 focus-visible:outline-offset-2
@@ -806,6 +816,7 @@ function Row({
 }) {
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
+  const allowUnsafe = useAllowUnsafePasswords();
   const [resetting, setResetting] = useState(false);
   const [open, setOpen] = useState(false);
   const [pendingRole, setPendingRole] = useState<Role>();
@@ -944,23 +955,16 @@ function Row({
             setResetting(false);
           }}
         >
-          <input
-            type="password"
-            value={password}
-            autoComplete="new-password"
-            placeholder={t("users.newPassword")}
-            onChange={(event) => setPassword(event.target.value)}
-            className="flex-1 rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs"
-          />
-          <RepeatPassword
+          <NewPassword
             password={password}
             repeat={repeat}
+            onPassword={setPassword}
             onRepeat={setRepeat}
             inputClassName="w-full rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs"
           />
           <button
             type="submit"
-            disabled={!passwordReady(password, repeat)}
+            disabled={!passwordReady(password, repeat, allowUnsafe)}
             className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted
                        hover:text-ink disabled:opacity-50"
           >
@@ -981,6 +985,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
+  const allowUnsafe = useAllowUnsafePasswords();
   const [role, setRole] = useState<Role>("readonly");
   const [grants, setGrants] = useState<CategoryGrant[]>([]);
   const [limits, setLimits] = useState<UserLimits | null>(null);
@@ -1030,19 +1035,14 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
             onChange={(event) => setUsername(event.target.value)}
           />
         </label>
-        <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-ink-muted">
-          Password
-          <input
-            className={inputStyle}
-            type="password"
-            value={password}
-            autoComplete="new-password"
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-        <div className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-ink-muted">
-          <RepeatPassword password={password} repeat={repeat} onRepeat={setRepeat} inputClassName={inputStyle} />
-        </div>
+        <NewPassword
+          password={password}
+          repeat={repeat}
+          onPassword={setPassword}
+          onRepeat={setRepeat}
+          passwordLabel="Password"
+          inputClassName={inputStyle}
+        />
         <label className={labelStyle}>
           Role
           <select
@@ -1087,7 +1087,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
         <Button
           variant="primary"
           type="submit"
-          disabled={!username.trim() || !passwordReady(password, repeat) || create.isPending}
+          disabled={!username.trim() || !passwordReady(password, repeat, allowUnsafe) || create.isPending}
         >
           {create.isPending ? "Adding…" : "Add user"}
         </Button>

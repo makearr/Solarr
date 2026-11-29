@@ -7194,6 +7194,8 @@ export interface components {
             keep_days: number;
         };
         AuthPolicy: {
+            /** @description Whether a new password may be shorter than the minimum; the interface applies the same rule before sending. */
+            allow_unsafe_passwords: boolean;
             /** @description Whether a caller must present a credential. False serves every request as the administrator. */
             auth_required: boolean;
             /** @description The account a login would use, when one exists. Shown rather than asked for: turning a login on sets a password on this account. */
@@ -13120,6 +13122,8 @@ export interface components {
             recommendations?: boolean;
             /** @description The probe decodes the end of each video and audio file and marks one that stops short as defective (scan.verify_files). Default off. */
             verify_files?: boolean;
+            /** @description New and changed passwords may be any non-empty text instead of at least 8 characters (auth.allow_unsafe_passwords). Default off. */
+            allow_unsafe_passwords?: boolean;
             /** @description The interface lists collections in the navigation and on item pages (ui.show_collections). Off hides them only; collections are still collected. Default off. */
             show_collections?: boolean;
             /**

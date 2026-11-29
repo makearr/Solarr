@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 
-import { RepeatPassword, passwordReady } from "../NewPassword";
+import { NewPassword, passwordReady, useAllowUnsafePasswords } from "../NewPassword";
 import { Field, Panel, Problem, inputStyle, primaryButtonStyle } from "./ui";
 
 /** The one step with no Back and no Skip: nothing else works without an account. */
@@ -13,6 +13,7 @@ export function AccountStep() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
+  const allowUnsafe = useAllowUnsafePasswords();
   const [setupCode, setSetupCode] = useState("");
 
   const create = useMutation({
@@ -37,17 +38,21 @@ export function AccountStep() {
         <Field label={t("setup.account.username")}>
           <input className={inputStyle} value={username} autoComplete="username" onChange={(event) => setUsername(event.target.value)} />
         </Field>
-        <Field label={t("setup.account.password")}>
-          <input className={inputStyle} type="password" value={password} autoComplete="new-password" onChange={(event) => setPassword(event.target.value)} />
-        </Field>
-        <RepeatPassword password={password} repeat={repeat} onRepeat={setRepeat} inputClassName={inputStyle} />
+        <NewPassword
+          password={password}
+          repeat={repeat}
+          onPassword={setPassword}
+          onRepeat={setRepeat}
+          passwordLabel={t("setup.account.password")}
+          inputClassName={inputStyle}
+        />
         {codeRequired && (
           <Field label={t("setup.account.code")} hint={t("setup.account.codeHint")}>
             <input className={inputStyle} value={setupCode} autoComplete="off" placeholder="xxxx-xxxx-xxxx" onChange={(event) => setSetupCode(event.target.value)} />
           </Field>
         )}
         {create.isError && <Problem error={create.error} />}
-        <button type="submit" disabled={!username.trim() || !passwordReady(password, repeat) || create.isPending} className={primaryButtonStyle}>
+        <button type="submit" disabled={!username.trim() || !passwordReady(password, repeat, allowUnsafe) || create.isPending} className={primaryButtonStyle}>
           {create.isPending ? t("setup.account.creating") : t("setup.account.create")}
         </button>
       </form>

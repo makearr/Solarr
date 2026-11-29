@@ -65,7 +65,7 @@ func (s *Server) SetAuthPolicy(w http.ResponseWriter, r *http.Request) {
 					"with this change; without it the interface locks itself out")
 			return
 		}
-		if problem := validPassword(request.Password); problem != "" {
+		if problem := s.passwordProblem(request.Password); problem != "" {
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problem)
 			return
 		}
@@ -112,9 +112,10 @@ func (s *Server) authPolicyView() gen.AuthPolicy {
 		configured = AuthLocal
 	}
 	view := gen.AuthPolicy{
-		AuthRequired:   s.auth.Settings.Snapshot().AuthRequired(),
-		ConfiguredMode: gen.AuthPolicyConfiguredMode(configured),
-		CanSignIn:      s.someoneCanSignIn(),
+		AuthRequired:         s.auth.Settings.Snapshot().AuthRequired(),
+		ConfiguredMode:       gen.AuthPolicyConfiguredMode(configured),
+		CanSignIn:            s.someoneCanSignIn(),
+		AllowUnsafePasswords: s.auth.Settings.Snapshot().AllowUnsafePasswords(),
 	}
 	for _, user := range s.auth.Settings.Snapshot().Users() {
 		if user.Role == settings.RoleAdmin {

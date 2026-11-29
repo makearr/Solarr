@@ -54,7 +54,7 @@ func (s *Server) CreateUser(w http.ResponseWriter, r *http.Request) {
 			"Bad request", "a username and password are required")
 		return
 	}
-	if problem := validPassword(request.Password); problem != "" {
+	if problem := s.passwordProblem(request.Password); problem != "" {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problem)
 		return
 	}
@@ -117,7 +117,7 @@ func (s *Server) UpdateUser(w http.ResponseWriter, r *http.Request, id int64) {
 
 	// Every refusal comes before the first write, so a 400 changes nothing.
 	if request.Password != nil {
-		if problem := validPassword(*request.Password); problem != "" {
+		if problem := s.passwordProblem(*request.Password); problem != "" {
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problem)
 			return
 		}

@@ -76,7 +76,7 @@ func (s *Server) CreateFirstAdministrator(w http.ResponseWriter, r *http.Request
 	}
 	// Empty is refused: an account nobody can fail to authenticate as is auth_mode none, a deliberate file-level
 	// decision, not an empty form field. A short one is refused too, with no composition rule (SEC-6).
-	if problem := validPassword(request.Password); problem != "" {
+	if problem := s.passwordProblem(request.Password); problem != "" {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problem)
 		return
 	}

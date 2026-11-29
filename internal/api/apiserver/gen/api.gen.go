@@ -2202,6 +2202,9 @@ type AuthPolicy struct {
 	// Administrator The account a login would use, when one exists. Shown rather than asked for: turning a login on sets a password on this account.
 	Administrator *string `json:"administrator,omitempty"`
 
+	// AllowUnsafePasswords Whether a new password may be shorter than the minimum; the interface applies the same rule before sending.
+	AllowUnsafePasswords bool `json:"allow_unsafe_passwords"`
+
 	// AuthRequired Whether a caller must present a credential. False serves every request as the administrator.
 	AuthRequired bool `json:"auth_required"`
 
@@ -3840,6 +3843,9 @@ type GateResult struct {
 
 // GeneralSettings Switches that belong to no one page. Always answered in full; a PATCH changes the ones it names.
 type GeneralSettings struct {
+	// AllowUnsafePasswords New and changed passwords may be any non-empty text instead of at least 8 characters (auth.allow_unsafe_passwords). Default off.
+	AllowUnsafePasswords *bool `json:"allow_unsafe_passwords,omitempty"`
+
 	// HuntOldMissing The automatic search also looks for missing items released before the freshness window (search.hunt_gaps). Default off.
 	HuntOldMissing *bool `json:"hunt_old_missing,omitempty"`
 

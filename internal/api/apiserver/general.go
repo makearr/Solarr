@@ -16,7 +16,8 @@ func (s *Server) generalSettings() gen.GeneralSettings {
 	mode := gen.GeneralSettingsSolarrMode(snapshot.SolarrMode())
 	recommendations, collections, verify := snapshot.DiscoverGlobal().Enabled, snapshot.ShowCollections(), snapshot.VerifyFiles()
 	safe := s.auth.SafeMode
-	return gen.GeneralSettings{VideoHashing: &hashing, VideoPreviews: &previews, HuntOldMissing: &gaps, Recommendations: &recommendations, ShowCollections: &collections, VerifyFiles: &verify, SolarrMode: &mode, SafeMode: &safe}
+	unsafe := snapshot.AllowUnsafePasswords()
+	return gen.GeneralSettings{AllowUnsafePasswords: &unsafe, VideoHashing: &hashing, VideoPreviews: &previews, HuntOldMissing: &gaps, Recommendations: &recommendations, ShowCollections: &collections, VerifyFiles: &verify, SolarrMode: &mode, SafeMode: &safe}
 }
 
 // GetGeneralSettings answers the instance-wide switches of Settings -> General.
@@ -54,6 +55,12 @@ func (s *Server) PatchGeneralSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.VerifyFiles != nil {
 		if err := s.auth.Settings.SetVerifyFiles(r.Context(), s.auth.Clock, *body.VerifyFiles); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+	}
+	if body.AllowUnsafePasswords != nil {
+		if err := s.auth.Settings.SetAllowUnsafePasswords(r.Context(), s.auth.Clock, *body.AllowUnsafePasswords); err != nil {
 			writeError(w, s.logger, err)
 			return
 		}
