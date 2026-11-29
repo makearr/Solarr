@@ -221,3 +221,26 @@ SELECT media_object_id, size_bytes, interlaced FROM media_object_interlace WHERE
 -- name: SetMediaObjectInterlace :exec
 INSERT INTO media_object_interlace (media_object_id, size_bytes, interlaced) VALUES (?, ?, ?)
 ON CONFLICT (media_object_id) DO UPDATE SET size_bytes = excluded.size_bytes, interlaced = excluded.interlaced;
+
+-- name: InsertTranscodeCopy :exec
+INSERT INTO transcode_copy (original_id, copy_id) VALUES (?, ?)
+ON CONFLICT (original_id) DO UPDATE SET copy_id = excluded.copy_id;
+
+-- name: GetTranscodeCopyPath :one
+SELECT c.copy_id, lp.root_folder_id, lp.rel_path
+FROM transcode_copy c
+JOIN library_path lp ON lp.media_object_id = c.copy_id AND lp.missing_since IS NULL
+WHERE c.original_id = ?
+ORDER BY lp.is_primary DESC, lp.id LIMIT 1;
+
+-- name: DeleteTranscodeCopy :exec
+DELETE FROM transcode_copy WHERE original_id = ?;
+
+-- name: PromoteOriginalRoles :exec
+UPDATE desired_item_file SET role = 'primary' WHERE media_object_id = ? AND role = 'original';
+
+-- name: DeleteFileRoles :exec
+DELETE FROM desired_item_file WHERE media_object_id = ?;
+
+-- name: DeleteWorkFilesOfObject :exec
+DELETE FROM work_file WHERE media_object_id = ?;

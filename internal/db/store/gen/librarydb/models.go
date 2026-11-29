@@ -1054,6 +1054,11 @@ type TitleSearch struct {
 	MediaType string
 }
 
+type TranscodeCopy struct {
+	OriginalID int64
+	CopyID     int64
+}
+
 type TranscodeHealth struct {
 	Kind                string
 	ConsecutiveFailures int64

@@ -30,6 +30,10 @@ type Items interface {
 	// Interlace answers what idet found of the file at this size, and false when it is not known.
 	Interlace(ctx context.Context, mediaObjectID, sizeBytes int64) (interlaced, found bool, err error)
 	SetInterlace(ctx context.Context, mediaObjectID, sizeBytes int64, interlaced bool) error
+	// ConvertedCopyPath is where the converted file of a read-only original lies, found false for a conversion in place.
+	ConvertedCopyPath(ctx context.Context, originalID int64) (rootFolderID int64, relPath string, found bool, err error)
+	// RestoreFromCopy makes the original the item's file again and takes the converted copy out of its items.
+	RestoreFromCopy(ctx context.Context, originalID int64, reasonsJSON string) error
 	AddConvertedCopy(ctx context.Context, copied library.ConvertedCopy) (int64, error)
 	Pick(ctx context.Context, order library.TranscodeOrder, categoryID int64, kind string, limit int64) ([]library.TranscodePick, error)
 	PickFarAway(ctx context.Context, categoryID int64, kind string, avoidRootID int64, avoidPrefix string, limit int64) ([]library.TranscodePick, error)

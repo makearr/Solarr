@@ -196,3 +196,52 @@ func TestEnforceCap_ExactlyAtTheCapPurgesNothingAndNoCapKeepsEverything(t *testi
 		t.Errorf("entries = %v, want both kept at exactly the cap", p.bin.entries)
 	}
 }
+
+// A conversion written beside a read-only original is undone by putting the converted copy in the recycle bin and making the
+// original the item's file again; the original is never moved.
+func TestRestore_OfAConvertedCopyRecyclesTheCopyAndKeepsTheOriginalInPlace(t *testing.T) {
+	p := readOnlyLibrary(t, true)
+	p.outputs(t, []int{800_000}, m4aResult)
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.svc.Restore(context.Background(), 1); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	item := p.item(1)
+	if item.State != library.TranscodeNotNeeded || item.ResultSizeBytes != 0 {
+		t.Errorf("item = %+v, want not needed with no result", item)
+	}
+	if p.exists("/lib2/Album/t1.m4a") || !p.exists("/lib/Album/t1.flac") {
+		t.Errorf("copy present %v, original present %v; want the copy in the bin and the original untouched", p.exists("/lib2/Album/t1.m4a"), p.exists("/lib/Album/t1.flac"))
+	}
+	if len(p.bin.entries) != 1 {
+		t.Fatalf("bin entries = %d, want only the copy", len(p.bin.entries))
+	}
+	for _, entry := range p.bin.entries {
+		if entry.OriginalPath != "/lib2/Album/t1.m4a" || entry.Reason != library.ReasonTranscodeReverted {
+			t.Errorf("recycled %+v, want the copy with the revert reason", entry)
+		}
+	}
+	if err := p.svc.Restore(context.Background(), 1); !errors.Is(err, transcoder.ErrNotRestorable) {
+		t.Errorf("a second restore: %v, want ErrNotRestorable", err)
+	}
+}
+
+// With the original gone from its read-only root, restoring is refused and the copy stays.
+func TestRestore_OfAConvertedCopyIsRefusedWhenTheOriginalIsGone(t *testing.T) {
+	p := readOnlyLibrary(t, true)
+	p.outputs(t, []int{800_000}, m4aResult)
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.fs.Remove("/lib/Album/t1.flac"); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.svc.Restore(context.Background(), 1); !errors.Is(err, transcoder.ErrOriginalGone) {
+		t.Errorf("Restore = %v, want ErrOriginalGone", err)
+	}
+	if !p.exists("/lib2/Album/t1.m4a") || len(p.bin.entries) != 0 {
+		t.Error("a refused restore recycled the copy")
+	}
+}

@@ -34,6 +34,7 @@ type memItems struct {
 		size       int64
 		interlaced bool
 	}
+	copyRestored map[int64]bool
 	// copies is every conversion written to another root.
 	copies []library.ConvertedCopy
 	// stages is every journal stage written, in order.
@@ -162,6 +163,32 @@ func (m *memItems) SetInterlace(_ context.Context, id, size int64, interlaced bo
 		size       int64
 		interlaced bool
 	}{size, interlaced}
+	return nil
+}
+
+func (m *memItems) ConvertedCopyPath(_ context.Context, id int64) (int64, string, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, copied := range m.copies {
+		if copied.OriginalID == id && !m.copyRestored[id] {
+			return copied.RootFolderID, copied.RelPath, true, nil
+		}
+	}
+	return 0, "", false, nil
+}
+
+func (m *memItems) RestoreFromCopy(_ context.Context, id int64, reasons string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	item := m.items[id]
+	if item == nil || item.State != library.TranscodeDone {
+		return library.ErrTranscodeState
+	}
+	if m.copyRestored == nil {
+		m.copyRestored = map[int64]bool{}
+	}
+	m.copyRestored[id] = true
+	item.State, item.ReasonsJSON, item.ResultSizeBytes = library.TranscodeNotNeeded, reasons, 0
 	return nil
 }
 

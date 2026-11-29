@@ -242,3 +242,10 @@ CREATE TABLE collection_detail (
   description   TEXT    NOT NULL DEFAULT '',
   author        TEXT    NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
+
+-- Which file a conversion of a read-only original wrote beside it, so the conversion can be undone.
+CREATE TABLE transcode_copy (
+  original_id INTEGER NOT NULL PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
+  copy_id     INTEGER NOT NULL REFERENCES media_object(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE INDEX transcode_copy_by_copy ON transcode_copy(copy_id);

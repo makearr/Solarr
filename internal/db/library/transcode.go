@@ -324,6 +324,9 @@ func (t TranscodeItems) AddConvertedCopy(ctx context.Context, copied ConvertedCo
 		if err := queries.CopyWorkFilesToObject(ctx, librarydb.CopyWorkFilesToObjectParams{NewID: id, SeenAt: now, OriginalID: copied.OriginalID}); err != nil {
 			return err
 		}
+		if err := queries.InsertTranscodeCopy(ctx, librarydb.InsertTranscodeCopyParams{OriginalID: copied.OriginalID, CopyID: id}); err != nil {
+			return err
+		}
 		if err := transition(ctx, queries, copied.OriginalID, TranscodeRunning, TranscodeDone, func(item *TranscodeItem) {
 			item.Interrupted, item.FailureCode, item.LastError = false, "", ""
 		}, now); err != nil {
@@ -826,6 +829,56 @@ func (t TranscodeItems) SetInterlace(ctx context.Context, mediaObjectID, sizeByt
 	})
 	if err != nil {
 		return fmt.Errorf("library: record the interlace of file %d: %w", mediaObjectID, err)
+	}
+	return nil
+}
+
+// ConvertedCopyPath is where the converted file of a read-only original lies; false for a conversion done in place.
+func (t TranscodeItems) ConvertedCopyPath(ctx context.Context, originalID int64) (rootFolderID int64, relPath string, found bool, err error) {
+	row, err := librarydb.New(t.store.Read()).GetTranscodeCopyPath(ctx, originalID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, "", false, nil
+	}
+	if err != nil {
+		return 0, "", false, fmt.Errorf("library: converted copy of file %d: %w", originalID, err)
+	}
+	return row.RootFolderID, row.RelPath, true, nil
+}
+
+// RestoreFromCopy makes the read-only original the item's file again: the converted copy loses its place in every item
+// and work (its file goes to the recycle bin by the caller), and the item rests as not needed until a person retries it.
+func (t TranscodeItems) RestoreFromCopy(ctx context.Context, originalID int64, reasonsJSON string) error {
+	now := t.clock.Now().Unix()
+	err := t.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		row, err := queries.GetTranscodeCopyPath(ctx, originalID)
+		if err != nil {
+			return err
+		}
+		if err := queries.DeleteFileRoles(ctx, row.CopyID); err != nil {
+			return err
+		}
+		if err := queries.DeleteWorkFilesOfObject(ctx, row.CopyID); err != nil {
+			return err
+		}
+		if err := queries.PromoteOriginalRoles(ctx, originalID); err != nil {
+			return err
+		}
+		if err := queries.DeleteTranscodeCopy(ctx, originalID); err != nil {
+			return err
+		}
+		if err := transition(ctx, queries, originalID, TranscodeDone, TranscodeNotNeeded, func(item *TranscodeItem) {
+			item.Interrupted, item.FailureCode, item.LastError, item.Attempts, item.Pass = false, "", "", 0, 0
+		}, now); err != nil {
+			return err
+		}
+		if err := queries.SetTranscodeItemJudgement(ctx, librarydb.SetTranscodeItemJudgementParams{ReasonsJson: reasonsJSON, UpdatedAt: now, MediaObjectID: originalID}); err != nil {
+			return err
+		}
+		return queries.SetTranscodeItemResult(ctx, librarydb.SetTranscodeItemResultParams{UpdatedAt: now, MediaObjectID: originalID})
+	})
+	if err != nil {
+		return fmt.Errorf("library: restore file %d from its converted copy: %w", originalID, err)
 	}
 	return nil
 }

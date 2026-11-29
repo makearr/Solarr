@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
@@ -563,4 +564,137 @@ func TestTranscodeItems_InterlaceIsKeptPerFileAndSize(t *testing.T) {
 	if interlaced, found, _ := items.Interlace(t.Context(), 1, 999); !found || interlaced {
 		t.Errorf("after measuring again: interlaced %v found %v, want progressive", interlaced, found)
 	}
+}
+
+// The kept original occupies space on its own root and is counted there; the converted copy is counted on its root; the item
+// itself holds one file, so its size and completeness count it once.
+func TestTranscodeItems_TheKeptOriginalIsCountedOnItsRootAndTheItemCountsOneFile(t *testing.T) {
+	items, opened := seedTranscode(t)
+	work := createWork(t, opened, "tv", "Show")
+	item := createDesiredInCategory(t, opened, work.ID, 1)
+	attach(t, opened, item.ID, 1, "primary", "s01:e01")
+	if err := items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(1, "video", library.TranscodeNeeded)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.Transition(t.Context(), 1, library.TranscodeNeeded, library.TranscodeRunning, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := items.AddConvertedCopy(t.Context(), library.ConvertedCopy{OriginalID: 1, RootFolderID: 9, RelPath: "show b/e1.mp4", SizeBytes: 120, QuickHash: "c"}); err != nil {
+		t.Fatal(err)
+	}
+	reader := librarydb.New(opened.Read())
+	rows, err := reader.CountLibraryPathsByRootFolder(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[int64]int64{}
+	for _, row := range rows {
+		files[row.RootFolderID] = row.Total
+	}
+	// Root 7 holds files 1 to 4 and 6 of the fixture, the original among them; root 9 holds only the copy.
+	if files[7] != 5 || files[9] != 1 {
+		t.Errorf("files per root = %v, want root 7 still counting the kept original (5) and root 9 the copy (1)", files)
+	}
+	bytes7, err1 := reader.RootLibraryBytes(t.Context(), 7)
+	bytes9, err2 := reader.RootLibraryBytes(t.Context(), 9)
+	if err1 != nil || err2 != nil || bytes7 != 300+100+200+200+10 || bytes9 != 120 {
+		t.Errorf("bytes per root = %d, %d (%v, %v), want the original's 300 still counted on root 7 and 120 on root 9", bytes7, bytes9, err1, err2)
+	}
+	var primaries int
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM desired_item_file WHERE desired_item_id = ? AND role = 'primary'`, item.ID).Scan(&primaries); err != nil || primaries != 1 {
+		t.Errorf("the item holds %d primary files (%v), want one", primaries, err)
+	}
+}
+
+// An item holding a converted copy and its read-only original offers the copy to the player, judges and cuts off by the
+// copy, renames the copy on its own root and nothing on the read-only one, and a rescan of both roots changes none of it.
+func TestTranscodeItems_TheWritableCopyIsWhatPlayerJudgeAndRenameSeeAndARescanLeavesItSo(t *testing.T) {
+	items, opened := seedTranscode(t)
+	work := createWork(t, opened, "movie", "Odd Film")
+	item := createDesired(t, opened, work.ID, "SET", 1)
+	attach(t, opened, item.ID, 1, "primary", "")
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (?, 1, 1)`, work.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(1, "video", library.TranscodeNeeded)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := items.Transition(t.Context(), 1, library.TranscodeNeeded, library.TranscodeRunning, nil); err != nil {
+		t.Fatal(err)
+	}
+	copyID, err := items.AddConvertedCopy(t.Context(), library.ConvertedCopy{OriginalID: 1, RootFolderID: 9, RelPath: "show b/e1.mp4", SizeBytes: 120, QuickHash: "c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(stage string) {
+		t.Helper()
+		detail, err := library.NewWorks(opened).Detail(t.Context(), work.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var played []int64
+		for _, file := range detail.Files {
+			played = append(played, file.MediaObjectID)
+		}
+		if !reflect.DeepEqual(played, []int64{copyID}) {
+			t.Errorf("%s: the player is offered %v, want only the converted copy %d", stage, played, copyID)
+		}
+		held, err := library.NewDesired(opened).ItemsForFile(t.Context(), 1)
+		if err != nil || len(held) != 1 || held[0].Role != "original" {
+			t.Errorf("%s: the original's memberships = %+v (%v), want the single one with role original", stage, held, err)
+		}
+		primary, err := library.NewDesired(opened).ItemsForFile(t.Context(), copyID)
+		if err != nil || len(primary) != 1 || primary[0].Role != "primary" {
+			t.Errorf("%s: the copy's memberships = %+v (%v), want the single one with role primary", stage, primary, err)
+		}
+		onReadOnly, err := library.NewPhysical(opened).RenameFilesOnRoot(t.Context(), 1, 7, work.ID)
+		if err != nil || len(onReadOnly) != 0 {
+			t.Errorf("%s: a rename on the read-only root lists %d files (%v), want none", stage, len(onReadOnly), err)
+		}
+		onWritable, err := library.NewPhysical(opened).RenameFilesOnRoot(t.Context(), 1, 9, work.ID)
+		if err != nil || len(onWritable) != 1 || onWritable[0].MediaObjectID != copyID {
+			t.Errorf("%s: a rename on the writable root lists %+v (%v), want the copy", stage, onWritable, err)
+		}
+		rates, err := library.NewWorks(opened).FileRates(t.Context(), 1)
+		if err != nil || len(rates) != 1 || rates[0].MediaObjectID != copyID {
+			t.Errorf("%s: judged files = %+v (%v), want only the copy", stage, rates, err)
+		}
+		traits, err := library.NewWorks(opened).TraitsInCategory(t.Context(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := 0
+		for _, one := range traits {
+			if one.WorkID == work.ID {
+				seen++
+			}
+		}
+		if seen != 1 {
+			t.Errorf("%s: the work is listed %d times for the library check, want once", stage, seen)
+		}
+	}
+	check("after the conversion")
+
+	// A full rescan registers every file of both roots again and the scan's own attach calls place them.
+	physical := library.NewPhysical(opened)
+	for _, scan := range []struct {
+		root   int64
+		rel    string
+		size   int64
+		hash   string
+		object int64
+	}{{7, "show b/e1.mkv", 300, "a", 1}, {9, "show b/e1.mp4", 120, "c", copyID}} {
+		registered, err := physical.RegisterBatch(t.Context(), scan.root, []library.PhysicalFile{{RelPath: scan.rel, SizeBytes: scan.size, QuickHash: scan.hash, FirstSeenAt: time.Unix(5, 0)}})
+		if err != nil || len(registered) != 1 || registered[0].MediaObjectID != scan.object {
+			t.Fatalf("rescan of %s: %+v (%v), want the same object %d", scan.rel, registered, err, scan.object)
+		}
+	}
+	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), time.Unix(5, 0), work.ID, 7, []int64{1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := library.NewDesired(opened).RecordAlignment(t.Context(), item.ID, work.ID, []library.AlignedFile{{MediaObjectID: 1, MediaRef: ""}}, 5); err != nil {
+		t.Fatal(err)
+	}
+	check("after a full rescan")
 }

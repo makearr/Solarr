@@ -122,7 +122,9 @@ export function TranscodeFiles() {
               onClick={() =>
                 ask({
                   title: t("transcode.files.restore"),
-                  consequence: t("transcode.files.restoreConfirm", { date: item.restorable_until ? new Date(item.restorable_until).toLocaleDateString() : "-" }),
+                  consequence: item.copy_path
+                    ? t("transcode.files.restoreCopyConfirm", { original: item.path, copy: item.copy_path })
+                    : t("transcode.files.restoreConfirm", { date: item.restorable_until ? new Date(item.restorable_until).toLocaleDateString() : "-" }),
                   confirmLabel: t("transcode.files.restore"),
                   danger: false,
                   run: () => restore.mutate(item),

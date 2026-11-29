@@ -38,7 +38,9 @@ func (q *Queries) AdjustCounter(ctx context.Context, arg AdjustCounterParams) er
 
 const attachFile = `-- name: AttachFile :exec
 INSERT INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at)
-VALUES (?, ?, ?, ?, ?)
+SELECT ?1, ?2, ?3, ?4, ?5
+WHERE NOT EXISTS (SELECT 1 FROM desired_item_file kept
+                  WHERE kept.desired_item_id = ?1 AND kept.media_object_id = ?2 AND kept.role = 'original')
 ON CONFLICT (desired_item_id, media_object_id, role, media_ref) DO NOTHING
 `
 
@@ -50,6 +52,7 @@ type AttachFileParams struct {
 	AddedAt       int64
 }
 
+// A file kept as the original of a conversion beside it is never attached again: a rescan must not make it the item's file.
 func (q *Queries) AttachFile(ctx context.Context, arg AttachFileParams) error {
 	_, err := q.db.ExecContext(ctx, attachFile,
 		arg.DesiredItemID,

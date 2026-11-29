@@ -33,6 +33,9 @@ func (s *Service) Restore(ctx context.Context, mediaObjectID int64) error {
 	if item.State != library.TranscodeDone {
 		return ErrNotRestorable
 	}
+	if item.OriginalRecycleID == 0 {
+		return s.restoreCopy(ctx, item)
+	}
 	entry, err := s.keptOriginal(ctx, item)
 	if err != nil {
 		return err
@@ -123,6 +126,59 @@ func (s *Service) undoConversion(ctx context.Context, item library.TranscodeItem
 	if s.Reporter != nil {
 		s.Reporter.Reverted(ctx, Converted{
 			MediaObjectID: id, CategoryID: item.CategoryID, Kind: item.Kind, Engine: item.Engine, Path: resultRel, OriginalBytes: item.OriginalSizeBytes,
+			ResultBytes: item.ResultSizeBytes, EncodeSeconds: item.EncodeSeconds, At: s.Clock.Now(),
+		})
+	}
+	return nil
+}
+
+// restoreCopy undoes a conversion that was written beside a read-only original: the original, which was never touched,
+// is the item's file again, and the converted copy goes to the recycle bin by the same path every removal takes.
+func (s *Service) restoreCopy(ctx context.Context, item library.TranscodeItem) error {
+	ctx = context.WithoutCancel(ctx)
+	id := item.MediaObjectID
+	copyRoot, copyRel, found, err := s.Items.ConvertedCopyPath(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrOriginalGone
+	}
+	paths, err := s.Items.Paths(ctx, id)
+	if err != nil {
+		return err
+	}
+	if len(paths) != 1 || paths[0].Missing {
+		return ErrOriginalGone
+	}
+	originalRoot, known := s.Settings.RootFolder(paths[0].RootFolderID)
+	if !known || !originalRoot.Online {
+		return ErrRootUnavailable
+	}
+	if _, err := s.FS.Lstat(path.Join(originalRoot.Path, paths[0].RelPath)); err != nil {
+		return ErrOriginalGone
+	}
+	root, known := s.Settings.RootFolder(copyRoot)
+	if !known || !root.Online || !root.Writable || root.ReadOnly {
+		return ErrRootUnavailable
+	}
+	copyAbs := path.Join(root.Path, copyRel)
+	if _, err := s.FS.Lstat(copyAbs); err == nil {
+		rootID := root.ID
+		if _, err := s.Bin.Put(ctx, library.PutRequest{
+			RootPath: root.Path, OriginalPath: copyAbs, RootFolderID: &rootID, Reason: library.ReasonTranscodeReverted,
+			Retain: s.Settings.Retention(item.CategoryID),
+		}); err != nil {
+			return describe("recycle the converted copy", err)
+		}
+	}
+	reasons, _ := json.Marshal([]Reason{{Code: ReasonRestoredByUser, Stream: -1}})
+	if err := s.Items.RestoreFromCopy(ctx, id, string(reasons)); err != nil {
+		return err
+	}
+	if s.Reporter != nil {
+		s.Reporter.Reverted(ctx, Converted{
+			MediaObjectID: id, CategoryID: item.CategoryID, Kind: item.Kind, Engine: item.Engine, Path: copyRel, OriginalBytes: item.OriginalSizeBytes,
 			ResultBytes: item.ResultSizeBytes, EncodeSeconds: item.EncodeSeconds, At: s.Clock.Now(),
 		})
 	}

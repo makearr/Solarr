@@ -70,7 +70,9 @@ type TranscodeItemView struct {
 	OriginalSizeBytes, ResultSizeBytes, ResultRatioPct, EncodeSeconds int64
 	FinishedAt                                                        int64
 	Restorable                                                        bool
-	RestorableUntil                                                   time.Time
+	// CopyPath is where the converted file lies when the original sits on a read-only root and was left there.
+	CopyPath        string
+	RestorableUntil time.Time
 }
 
 // TranscodeItemsQuery selects a page of items; AfterID is the cursor.
@@ -217,6 +219,9 @@ func transcodeItem(view TranscodeItemView) gen.TranscodeItem {
 	if !view.RestorableUntil.IsZero() {
 		until := view.RestorableUntil
 		out.RestorableUntil = &until
+	}
+	if view.CopyPath != "" {
+		out.CopyPath = &view.CopyPath
 	}
 	if view.FinishedAt != 0 {
 		finished := time.Unix(view.FinishedAt, 0).UTC()

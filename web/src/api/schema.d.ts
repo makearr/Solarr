@@ -13567,6 +13567,8 @@ export interface components {
              * @description When the kept original expires; only on a restorable file.
              */
             restorable_until?: string;
+            /** @description Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file. */
+            copy_path?: string;
         };
         TranscodeItemPage: {
             items: components["schemas"]["TranscodeItem"][];

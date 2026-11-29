@@ -129,6 +129,33 @@ func (q *Queries) CountTranscodeOriginals(ctx context.Context) (CountTranscodeOr
 	return i, err
 }
 
+const deleteFileRoles = `-- name: DeleteFileRoles :exec
+DELETE FROM desired_item_file WHERE media_object_id = ?
+`
+
+func (q *Queries) DeleteFileRoles(ctx context.Context, mediaObjectID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteFileRoles, mediaObjectID)
+	return err
+}
+
+const deleteTranscodeCopy = `-- name: DeleteTranscodeCopy :exec
+DELETE FROM transcode_copy WHERE original_id = ?
+`
+
+func (q *Queries) DeleteTranscodeCopy(ctx context.Context, originalID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteTranscodeCopy, originalID)
+	return err
+}
+
+const deleteWorkFilesOfObject = `-- name: DeleteWorkFilesOfObject :exec
+DELETE FROM work_file WHERE media_object_id = ?
+`
+
+func (q *Queries) DeleteWorkFilesOfObject(ctx context.Context, mediaObjectID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteWorkFilesOfObject, mediaObjectID)
+	return err
+}
+
 const demotePrimaryRolesOfObject = `-- name: DemotePrimaryRolesOfObject :exec
 UPDATE desired_item_file SET role = 'original' WHERE media_object_id = ? AND role = 'primary'
 `
@@ -146,6 +173,27 @@ func (q *Queries) GetMediaObjectInterlace(ctx context.Context, mediaObjectID int
 	row := q.db.QueryRowContext(ctx, getMediaObjectInterlace, mediaObjectID)
 	var i MediaObjectInterlace
 	err := row.Scan(&i.MediaObjectID, &i.SizeBytes, &i.Interlaced)
+	return i, err
+}
+
+const getTranscodeCopyPath = `-- name: GetTranscodeCopyPath :one
+SELECT c.copy_id, lp.root_folder_id, lp.rel_path
+FROM transcode_copy c
+JOIN library_path lp ON lp.media_object_id = c.copy_id AND lp.missing_since IS NULL
+WHERE c.original_id = ?
+ORDER BY lp.is_primary DESC, lp.id LIMIT 1
+`
+
+type GetTranscodeCopyPathRow struct {
+	CopyID       int64
+	RootFolderID int64
+	RelPath      string
+}
+
+func (q *Queries) GetTranscodeCopyPath(ctx context.Context, originalID int64) (GetTranscodeCopyPathRow, error) {
+	row := q.db.QueryRowContext(ctx, getTranscodeCopyPath, originalID)
+	var i GetTranscodeCopyPathRow
+	err := row.Scan(&i.CopyID, &i.RootFolderID, &i.RelPath)
 	return i, err
 }
 
@@ -212,6 +260,21 @@ func (q *Queries) GetTranscodeItem(ctx context.Context, mediaObjectID int64) (Tr
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const insertTranscodeCopy = `-- name: InsertTranscodeCopy :exec
+INSERT INTO transcode_copy (original_id, copy_id) VALUES (?, ?)
+ON CONFLICT (original_id) DO UPDATE SET copy_id = excluded.copy_id
+`
+
+type InsertTranscodeCopyParams struct {
+	OriginalID int64
+	CopyID     int64
+}
+
+func (q *Queries) InsertTranscodeCopy(ctx context.Context, arg InsertTranscodeCopyParams) error {
+	_, err := q.db.ExecContext(ctx, insertTranscodeCopy, arg.OriginalID, arg.CopyID)
+	return err
 }
 
 const listJournalledTranscodeItems = `-- name: ListJournalledTranscodeItems :many
@@ -1063,6 +1126,15 @@ func (q *Queries) PickNeededSmallest(ctx context.Context, arg PickNeededSmallest
 		return nil, err
 	}
 	return items, nil
+}
+
+const promoteOriginalRoles = `-- name: PromoteOriginalRoles :exec
+UPDATE desired_item_file SET role = 'primary' WHERE media_object_id = ? AND role = 'original'
+`
+
+func (q *Queries) PromoteOriginalRoles(ctx context.Context, mediaObjectID int64) error {
+	_, err := q.db.ExecContext(ctx, promoteOriginalRoles, mediaObjectID)
+	return err
 }
 
 const resetFailedTranscodeItems = `-- name: ResetFailedTranscodeItems :exec

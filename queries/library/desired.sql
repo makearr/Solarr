@@ -66,9 +66,12 @@ UPDATE desired_item
 SET available_from = ?, available_confidence = ?, available_basis = ?, dirty = 1
 WHERE id = ?;
 
+-- A file kept as the original of a conversion beside it is never attached again: a rescan must not make it the item's file.
 -- name: AttachFile :exec
 INSERT INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at)
-VALUES (?, ?, ?, ?, ?)
+SELECT sqlc.arg(desired_item_id), sqlc.arg(media_object_id), sqlc.arg(role), sqlc.arg(media_ref), sqlc.arg(added_at)
+WHERE NOT EXISTS (SELECT 1 FROM desired_item_file kept
+                  WHERE kept.desired_item_id = sqlc.arg(desired_item_id) AND kept.media_object_id = sqlc.arg(media_object_id) AND kept.role = 'original')
 ON CONFLICT (desired_item_id, media_object_id, role, media_ref) DO NOTHING;
 
 -- A part wanted on its own after its file was placed holds that file from the start: the other items of the work

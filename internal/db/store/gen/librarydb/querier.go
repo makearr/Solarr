@@ -77,6 +77,7 @@ type Querier interface {
 	// Whether any unverified album exists, so a scan skips the per-file check on a library with none.
 	AnyUnverifiedWork(ctx context.Context) (int64, error)
 	AssignTag(ctx context.Context, arg AssignTagParams) error
+	// A file kept as the original of a conversion beside it is never attached again: a rescan must not make it the item's file.
 	AttachFile(ctx context.Context, arg AttachFileParams) error
 	// A part wanted on its own after its file was placed holds that file from the start: the other items of the work
 	// already hold it under the same part reference.
@@ -332,6 +333,7 @@ type Querier interface {
 	DeleteEdition(ctx context.Context, id int64) error
 	DeleteEditionCredits(ctx context.Context, editionID int64) error
 	DeleteFileDefect(ctx context.Context, mediaObjectID int64) error
+	DeleteFileRoles(ctx context.Context, mediaObjectID int64) error
 	DeleteImportListEntries(ctx context.Context, listID int64) error
 	DeleteImportListState(ctx context.Context, listID int64) error
 	DeleteImportUnitExtras(ctx context.Context, unitID int64) error
@@ -386,6 +388,7 @@ type Querier interface {
 	DeleteStaleRecommendationFeedItems(ctx context.Context, arg DeleteStaleRecommendationFeedItemsParams) error
 	DeleteSubscription(ctx context.Context, id int64) error
 	DeleteTag(ctx context.Context, id int64) (int64, error)
+	DeleteTranscodeCopy(ctx context.Context, originalID int64) error
 	// Links nothing explains: no recorded origin and no provider id the two collections share.
 	DeleteUnexplainedCollectionLinks(ctx context.Context) (int64, error)
 	// A file that resolves on a later sweep leaves the queue entirely -- there is no
@@ -403,6 +406,7 @@ type Querier interface {
 	// Rows that name a work by (subject_type, subject_id) have no foreign key, so deleting the work does not reach them.
 	DeleteWorkFavorites(ctx context.Context, subjectID int64) error
 	DeleteWorkFieldByProvider(ctx context.Context, arg DeleteWorkFieldByProviderParams) error
+	DeleteWorkFilesOfObject(ctx context.Context, mediaObjectID int64) error
 	DeleteWorkPart(ctx context.Context, id int64) error
 	// A refresh rewrites the alternative titles its provider gave, leaving any other source's.
 	DeleteWorkPartTitlesByProvider(ctx context.Context, arg DeleteWorkPartTitlesByProviderParams) error
@@ -574,6 +578,7 @@ type Querier interface {
 	// The tag tree: genre trees, aliases, moving and merging tags (plan 10-libraries L1). Column lists follow table order.
 	GetTag(ctx context.Context, id int64) (Tag, error)
 	GetTagBySlug(ctx context.Context, slug string) (Tag, error)
+	GetTranscodeCopyPath(ctx context.Context, originalID int64) (GetTranscodeCopyPathRow, error)
 	GetTranscodeHealth(ctx context.Context, kind string) (TranscodeHealth, error)
 	GetTranscodeItem(ctx context.Context, mediaObjectID int64) (TranscodeItem, error)
 	// One entry, for the manual resolve action -- confirming a candidate needs the
@@ -622,6 +627,7 @@ type Querier interface {
 	InsertMoveItem(ctx context.Context, arg InsertMoveItemParams) error
 	InsertMoveItemCompanion(ctx context.Context, arg InsertMoveItemCompanionParams) error
 	InsertPackItem(ctx context.Context, arg InsertPackItemParams) error
+	InsertTranscodeCopy(ctx context.Context, arg InsertTranscodeCopyParams) error
 	// Physical files. Column lists follow table order, or sqlc stops reusing models.
 	InternAttributes(ctx context.Context, arg InternAttributesParams) (MediaAttribute, error)
 	// The pipeline filters against this between dedupe and evaluate (section 10.11).
@@ -1322,6 +1328,7 @@ type Querier interface {
 	// Direct and deeper children of a directory, by the (root_folder_id, rel_path) index range: prefix is "dir/" and
 	// prefix_end is "dir0" ('0' is the byte after '/').
 	PresentPathsInDirectory(ctx context.Context, arg PresentPathsInDirectoryParams) ([]PresentPathsInDirectoryRow, error)
+	PromoteOriginalRoles(ctx context.Context, mediaObjectID int64) error
 	// Which search caused this file, and which download produced it (F4, section 12).
 	ProvenanceForObject(ctx context.Context, mediaObjectID sql.NullInt64) ([]ProvenanceForObjectRow, error)
 	// Keeps only the newest keep attempts for one file.

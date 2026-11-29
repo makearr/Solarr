@@ -8087,8 +8087,11 @@ type TranscodeHealthMode string
 
 // TranscodeItem defines model for TranscodeItem.
 type TranscodeItem struct {
-	Attempts          int64              `json:"attempts"`
-	CategoryId        int64              `json:"category_id"`
+	Attempts   int64 `json:"attempts"`
+	CategoryId int64 `json:"category_id"`
+
+	// CopyPath Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file.
+	CopyPath          *string            `json:"copy_path,omitempty"`
 	EncodeSeconds     *int64             `json:"encode_seconds,omitempty"`
 	Engine            *string            `json:"engine,omitempty"`
 	FailureCode       *string            `json:"failure_code,omitempty"`

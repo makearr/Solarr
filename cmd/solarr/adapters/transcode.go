@@ -127,6 +127,14 @@ func (a Transcode) Items(ctx context.Context, query apiserver.TranscodeItemsQuer
 			recycleIDs = append(recycleIDs, one.Item.OriginalRecycleID)
 		}
 	}
+	for i, one := range listed {
+		if one.Item.State != library.TranscodeDone || one.Item.OriginalRecycleID != 0 {
+			continue
+		}
+		if _, rel, found, err := a.Library.ConvertedCopyPath(ctx, one.Item.MediaObjectID); err == nil && found {
+			views[i].Restorable, views[i].CopyPath = true, rel
+		}
+	}
 	expiries, err := a.Library.OriginalExpiries(ctx, recycleIDs)
 	if err != nil {
 		return nil, err

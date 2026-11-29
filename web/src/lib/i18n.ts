@@ -1290,6 +1290,7 @@ const catalogue = {
   "transcode.files.retry": "Retry",
   "transcode.files.retryWith": "Retry with\u2026",
   "transcode.files.restore": "Restore original",
+  "transcode.files.restoreCopyConfirm": "Make {original} the file again and move the converted copy {copy} to the recycle bin? The original was never touched.",
   "transcode.files.restoreConfirm": "Put the original back and keep the converted file in the recycle bin? The original is kept until {date}.",
   "transcode.line.converted": "Converted by Solarr{when}: {original} down to {result}.",
   "transcode.line.restore": "Restore original",
