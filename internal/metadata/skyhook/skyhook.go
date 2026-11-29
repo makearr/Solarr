@@ -162,6 +162,11 @@ func (c Client) Search(ctx context.Context, term string) ([]Series, error) {
 
 func (c Client) get(ctx context.Context, path string, into any) error {
 	response, err := c.http.Get(ctx, baseURL+path)
+	// A page the proxy has not cached answers a passing 500; one folder's whole identification can hang on it.
+	var refused *httpx.StatusError
+	if errors.As(err, &refused) && refused.Status >= http.StatusInternalServerError && ctx.Err() == nil {
+		response, err = c.http.Get(ctx, baseURL+path)
+	}
 	if err != nil {
 		if httpx.IsNotFound(err) {
 			return ErrNotFound

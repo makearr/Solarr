@@ -672,25 +672,3 @@ func TestFetchFillsAnimeRegistryIDsFromTheIDMapWhereNoneIsKnown(t *testing.T) {
 		t.Errorf("ids = %+v, want the map's AniDB and MAL and the AniList id already held", series.IDs)
 	}
 }
-
-// One failed Skyhook search is asked again: TMDB's hits alone could not be settled by their episodes.
-func TestASearchSkyhookFailsOnceIsAskedAgain(t *testing.T) {
-	asked := 0
-	service := tv.Service{Skyhook: failingOnce{fakeSkyhook{series: skyhook.Series{TVDBID: 71, Title: "Harbour Lights"}}, &asked}}
-	found, err := service.Search(t.Context(), "Harbour Lights", 0, 5)
-	if err != nil || len(found) != 1 || found[0].TVDBID != 71 || asked != 2 {
-		t.Errorf("found %+v, %v after %d searches", found, err, asked)
-	}
-}
-
-type failingOnce struct {
-	fakeSkyhook
-	asked *int
-}
-
-func (f failingOnce) Search(ctx context.Context, term string) ([]skyhook.Series, error) {
-	if *f.asked++; *f.asked == 1 {
-		return nil, errors.New("returned 500")
-	}
-	return f.fakeSkyhook.Search(ctx, term)
-}
