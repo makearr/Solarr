@@ -46,6 +46,8 @@ type Config struct {
 	MoveJobs MoveJobs
 	Queue    *jobs.Queue
 	Clock    clock.Clock
+	// LibraryRoots are the candidate roots of a library, for copying a file off a read-only root; nil leaves such files refused.
+	LibraryRoots func(categoryID int64) []placement.RootCandidate
 }
 
 // Start plans the targets on one root (one affinity group per work, under mover.Plan's guards); when previewing or the plan refuses or is empty nothing is persisted and the job id is 0, else the move job is persisted and applied; warnings are keyed by media object id and a non-zero categoryScope limits it to one library.
@@ -81,6 +83,9 @@ func Start(
 		}
 	}
 	candidate := rootCandidate(rootFolderID, root)
+	if copyTo, ok := copyDestination(cfg, root, categoryScope, files); ok {
+		return planCopy(ctx, cfg, rootFolderID, categoryScope, files, candidate, copyTo, warnings, preview)
+	}
 	request := mover.Request{
 		Reason: mover.ReasonRename, Files: files,
 		Roots:             map[int64]placement.RootCandidate{rootFolderID: candidate},
@@ -161,4 +166,43 @@ func rootCandidate(rootFolderID int64, root settings.RootFolder) placement.RootC
 	candidate := placement.CandidateOf(root, false)
 	candidate.RootFolderID = rootFolderID
 	return candidate
+}
+
+// copyDestination is the writable root a hand-started rename copies its files to when they sit on a read-only root
+// that may not be renamed in place; the library's own writable root, the same one new files go to.
+func copyDestination(cfg Config, root settings.RootFolder, categoryScope int64, files []mover.FileToMove) (placement.RootCandidate, bool) {
+	if !root.ReadOnly || root.AllowRename || cfg.LibraryRoots == nil || categoryScope == 0 {
+		return placement.RootCandidate{}, false
+	}
+	var total int64
+	for _, file := range files {
+		total += file.SizeBytes
+	}
+	return placement.WritableDestination(cfg.LibraryRoots(categoryScope), total, root.ID)
+}
+
+// planCopy plans the rename as a copy to the writable root under the new names: the read-only original stays where it
+// is. The plan's moves carry each file's size, so a preview shows what the copy will take before anything starts.
+func planCopy(
+	ctx context.Context, cfg Config, rootFolderID, categoryScope int64, files []mover.FileToMove,
+	source, destination placement.RootCandidate, warnings map[int64][]string, preview bool,
+) (mover.MovePlan, int64, map[int64][]string, error) {
+	for index := range files {
+		files[index].DestRootFolderID = destination.RootFolderID
+	}
+	plan, err := mover.Plan(mover.Request{
+		Reason: mover.ReasonRename, Files: files,
+		Roots: map[int64]placement.RootCandidate{rootFolderID: source, destination.RootFolderID: destination},
+	})
+	if err != nil {
+		return mover.MovePlan{}, 0, nil, fmt.Errorf("renamejob: plan the copy of root %d: %w", rootFolderID, err)
+	}
+	if preview || len(plan.Moves) == 0 {
+		return plan, 0, warnings, nil
+	}
+	jobID, err := commit(ctx, cfg, plan, &categoryScope, true)
+	if err != nil {
+		return mover.MovePlan{}, 0, nil, fmt.Errorf("renamejob: copy root %d: %w", rootFolderID, err)
+	}
+	return plan, jobID, warnings, nil
 }

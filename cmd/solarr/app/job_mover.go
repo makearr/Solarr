@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/moving/drainjob"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/moverjob"
+	"github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -94,7 +95,23 @@ func (p *process) renameEngine() renamejob.Engine {
 	return renamejob.Engine{
 		Config: renamejob.Config{
 			Roots: adapters.DrainRoots{Cache: p.cache}, MoveJobs: library.NewMoveJobs(p.library), Queue: p.queue, Clock: clock.NewSystem(),
+			LibraryRoots: p.libraryRootCandidates,
 		},
 		Files: library.NewPhysical(p.library), FS: p.fsys,
 	}
+}
+
+// libraryRootCandidates are a library's roots as placement reads them: the same candidates new files are placed from.
+func (p *process) libraryRootCandidates(categoryID int64) []placement.RootCandidate {
+	snapshot := p.cache.Snapshot()
+	var candidates []placement.RootCandidate
+	for _, attachment := range snapshot.CategoryRoots() {
+		if attachment.CategoryID != categoryID {
+			continue
+		}
+		if root, found := snapshot.RootFolder(attachment.RootFolderID); found {
+			candidates = append(candidates, placement.CandidateOf(root, attachment.AcceptsNew))
+		}
+	}
+	return candidates
 }
