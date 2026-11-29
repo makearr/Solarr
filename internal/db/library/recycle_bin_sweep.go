@@ -44,7 +44,7 @@ type RecycleBinSweepResult struct {
 	Errors     []error
 }
 
-// Sweep purges entries past expires_at, then the oldest across roots if the global byte budget is exceeded, then the oldest per root over a percentage budget; each guard runs only when configured.
+// Sweep purges entries past expires_at, then, per root, the oldest over a byte budget and over a percentage budget, and the oldest while the root is short of free space; each guard runs only when configured.
 func (q RecycleBin) Sweep(
 	ctx context.Context, cfg RecycleBinConfig, capacity RootCapacity, rootFolderIDs []int64,
 ) (RecycleBinSweepResult, error) {
@@ -57,8 +57,10 @@ func (q RecycleBin) Sweep(
 		return result, err
 	}
 	if cfg.MaxBytes > 0 {
-		if err := q.sweepGlobalBudget(ctx, &result, skipped, cfg.MaxBytes); err != nil {
-			return result, err
+		for _, rootFolderID := range rootFolderIDs {
+			if err := q.sweepRootBytes(ctx, &result, skipped, rootFolderID, cfg.MaxBytes); err != nil {
+				return result, err
+			}
 		}
 	}
 	if cfg.MaxPercentOfRoot > 0 && capacity != nil {
@@ -130,23 +132,23 @@ func (q RecycleBin) sweepExpired(ctx context.Context, result *RecycleBinSweepRes
 	}
 }
 
-func (q RecycleBin) sweepGlobalBudget(ctx context.Context, result *RecycleBinSweepResult, skipped map[int64]bool, maxBytes int64) error {
+// sweepRootBytes empties one root's bin, oldest first, until it holds no more than maxBytes.
+func (q RecycleBin) sweepRootBytes(ctx context.Context, result *RecycleBinSweepResult, skipped map[int64]bool, rootFolderID, maxBytes int64) error {
 	for {
-		held, err := librarydb.New(q.store.Read()).SumRecycledBytes(ctx)
+		held, err := librarydb.New(q.store.Read()).RecycledBytesForRoot(ctx, sql.NullInt64{Int64: rootFolderID, Valid: true})
 		if err != nil {
-			return fmt.Errorf("recycle bin: sum bytes: %w", err)
+			return fmt.Errorf("recycle bin: sum bytes for root %d: %w", rootFolderID, err)
 		}
 		if held <= maxBytes {
 			return nil
 		}
-		// One at a time, re-checking the budget after each -- a whole batch
-		// can easily overshoot a small budget, purging more than necessary.
-		oldest, err := q.oldestOfRoot(ctx, 0, skipped)
+		// One at a time, re-checking after each: a whole batch can overshoot a small budget.
+		oldest, err := q.oldestOfRoot(ctx, rootFolderID, skipped)
 		if err != nil {
 			return err
 		}
 		if oldest == nil {
-			return nil // held > maxBytes but nothing left to evict -- report and stop, not loop forever
+			return nil
 		}
 		q.purgeRecycleBinRows(ctx, result, skipped, []librarydb.RecycleBin{*oldest})
 	}
@@ -208,7 +210,7 @@ func (q RecycleBin) sweepRootBudget(
 		if held <= budget {
 			return nil
 		}
-		// One at a time, same reasoning as sweepGlobalBudget.
+		// One at a time, same reasoning as sweepRootBytes.
 		oldest, err := q.oldestOfRoot(ctx, rootFolderID, skipped)
 		if err != nil {
 			return err

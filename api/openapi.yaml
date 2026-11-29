@@ -11906,10 +11906,14 @@ components:
           type: integer
           format: int64
           description: The same floor as a percentage of the root; the larger of the two counts. 0 is no floor. Absent on a write keeps it.
+        max_age_days:
+          type: integer
+          format: int64
+          description: How long a removed file stays in the recycle bin, for every library; 0 keeps it until space is needed. Absent on a write keeps it.
         max_bytes:
           type: integer
           format: int64
-          description: All recycle bins together, in bytes; the oldest entries go first. 0 is no limit.
+          description: One root's recycle bin, in bytes; the oldest entries go first. 0 is no limit.
         max_percent_of_root:
           type: integer
           format: int64

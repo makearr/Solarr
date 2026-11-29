@@ -121,21 +121,6 @@ export function LibraryFileManagement() {
         )}
         </>
         )}
-        {advanced && (
-        <SettingRow
-          label="Recycling Bin Cleanup"
-          help="Days, for this library. Deleted files go to each root folder's recycle bin, never straight to deletion, and are removed after this, or sooner once the bin passes its size limit under Storage."
-        >
-          <input
-            type="number"
-            min={1}
-            max={365}
-            value={draft.recycle_retention_days}
-            onChange={(event) => set({ recycle_retention_days: Number(event.target.value) || 1 })}
-            className={`${inputStyle} w-20`}
-          />
-        </SettingRow>
-        )}
       </section>
 
       {(setting("import_extra_files") || setting("episode_title_required")) && (

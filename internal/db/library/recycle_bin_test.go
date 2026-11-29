@@ -237,7 +237,7 @@ func TestRecycleBinSweep_PurgesExpiredEntries(t *testing.T) {
 		t.Fatalf("Put a: %v", err)
 	}
 	longLived, err := q.Put(t.Context(), library.PutRequest{
-		RootPath: "/media/root", OriginalPath: "/media/root/b.flac",
+		RootPath: "/media/root", OriginalPath: "/media/root/b.flac", RootFolderID: int64Ptr(7),
 		Reason: library.ReasonJunk, Retain: 168 * time.Hour,
 	})
 	if err != nil {
@@ -261,7 +261,7 @@ func TestRecycleBinSweep_PurgesExpiredEntries(t *testing.T) {
 	}
 }
 
-func TestRecycleBinSweep_EvictsOldestFirstOverGlobalByteBudget(t *testing.T) {
+func TestRecycleBinSweep_EvictsOldestFirstOverARootsByteBudget(t *testing.T) {
 	opened, _ := newLibrary(t)
 	fake := clock.NewFakeAtEpoch()
 	fsys := fsx.NewMem(fake)
@@ -272,14 +272,14 @@ func TestRecycleBinSweep_EvictsOldestFirstOverGlobalByteBudget(t *testing.T) {
 	putTestFile(t, fsys, "/media/root/b.flac", []byte("bbbb"))
 
 	oldest, err := q.Put(t.Context(), library.PutRequest{
-		RootPath: "/media/root", OriginalPath: "/media/root/a.flac",
+		RootPath: "/media/root", OriginalPath: "/media/root/a.flac", RootFolderID: int64Ptr(7),
 		Reason: library.ReasonJunk, Retain: 168 * time.Hour,
 	})
 	if err != nil {
 		t.Fatalf("Put a: %v", err)
 	}
 	newest, err := q.Put(t.Context(), library.PutRequest{
-		RootPath: "/media/root", OriginalPath: "/media/root/b.flac",
+		RootPath: "/media/root", OriginalPath: "/media/root/b.flac", RootFolderID: int64Ptr(7),
 		Reason: library.ReasonJunk, Retain: 168 * time.Hour,
 	})
 	if err != nil {
@@ -288,7 +288,7 @@ func TestRecycleBinSweep_EvictsOldestFirstOverGlobalByteBudget(t *testing.T) {
 
 	// Both entries total 8 bytes; a 4-byte budget must evict exactly the
 	// older one and leave the newer one alone.
-	result, err := q.Sweep(t.Context(), library.RecycleBinConfig{MaxBytes: 4}, nil, nil)
+	result, err := q.Sweep(t.Context(), library.RecycleBinConfig{MaxBytes: 4}, nil, []int64{7})
 	if err != nil {
 		t.Fatalf("Sweep: %v", err)
 	}
@@ -296,7 +296,7 @@ func TestRecycleBinSweep_EvictsOldestFirstOverGlobalByteBudget(t *testing.T) {
 		t.Errorf("Sweep result = %+v, want Purged=1 BytesFreed=4", result)
 	}
 	if _, err := q.Get(t.Context(), oldest.ID); err == nil {
-		t.Error("oldest entry survived a global-budget sweep")
+		t.Error("oldest entry survived a byte-budget sweep")
 	}
 	if _, err := q.Get(t.Context(), newest.ID); err != nil {
 		t.Error("newest entry was evicted before the oldest one")
@@ -544,7 +544,7 @@ func TestRecycleBinSweep_AnEntryThatWillNotPurgeDoesNotStopTheBudget(t *testing.
 	for _, name := range []string{"a", "b", "c"} {
 		putTestFile(t, mem, "/media/root/"+name+".flac", []byte("xxxx"))
 		fake.Advance(time.Minute)
-		entry, err := plain.Put(t.Context(), library.PutRequest{RootPath: "/media/root", OriginalPath: "/media/root/" + name + ".flac", Reason: library.ReasonJunk, Retain: 168 * time.Hour})
+		entry, err := plain.Put(t.Context(), library.PutRequest{RootPath: "/media/root", RootFolderID: int64Ptr(7), OriginalPath: "/media/root/" + name + ".flac", Reason: library.ReasonJunk, Retain: 168 * time.Hour})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -552,7 +552,7 @@ func TestRecycleBinSweep_AnEntryThatWillNotPurgeDoesNotStopTheBudget(t *testing.
 	}
 	stuck := library.NewRecycleBin(opened, failingRemove{FS: mem, path: entries[0].RecycledPath}, fake)
 
-	result, err := stuck.Sweep(t.Context(), library.RecycleBinConfig{MaxBytes: 4}, nil, nil)
+	result, err := stuck.Sweep(t.Context(), library.RecycleBinConfig{MaxBytes: 4}, nil, []int64{7})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -591,3 +591,5 @@ func TestRecycleBin_AnOfflineRootsEntriesAreNeitherPurgedNorForgotten(t *testing
 		t.Errorf("file gone: %v", err)
 	}
 }
+
+func int64Ptr(value int64) *int64 { return &value }

@@ -12,8 +12,7 @@ import { useConfirm } from "@/ui/useConfirm";
 
 const GB = 1024 * 1024 * 1024;
 
-/** The recycle bin's space bound, for every library (asked 2026-09-30); each library keeps its own
- *  retention in days under its File Management. */
+/** The recycle bin's age and space bounds, one set for every library and applied to each root folder's bin. */
 export function RecycleBin() {
   const { ask, dialog } = useConfirm();
   const queryClient = useQueryClient();
@@ -25,12 +24,14 @@ export function RecycleBin() {
   const [percent, setPercent] = useState(0);
   const [minFreeGB, setMinFreeGB] = useState(0);
   const [minFreePercent, setMinFreePercent] = useState(0);
+  const [ageDays, setAgeDays] = useState(30);
   useEffect(() => {
     if (!limits.data) return;
     setMaxGB(Math.round(limits.data.max_bytes / GB));
     setPercent(limits.data.max_percent_of_root);
     setMinFreeGB(Math.round((limits.data.min_free_bytes ?? 0) / GB));
     setMinFreePercent(limits.data.min_free_percent ?? 0);
+    setAgeDays(limits.data.max_age_days ?? 30);
   }, [limits.data]);
 
   const contents = useQuery({
@@ -51,7 +52,7 @@ export function RecycleBin() {
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: () => ok(api.PATCH("/recyclebin", {
-      body: { max_bytes: maxBytes, max_percent_of_root: percent, min_free_bytes: minFreeBytes, min_free_percent: minFreePercent },
+      body: { max_bytes: maxBytes, max_percent_of_root: percent, min_free_bytes: minFreeBytes, min_free_percent: minFreePercent, max_age_days: ageDays },
     })),
     onSuccess: (data) => queryClient.setQueryData(["recycleBinLimits"], data),
   });
@@ -61,7 +62,8 @@ export function RecycleBin() {
     maxBytes !== limits.data.max_bytes ||
     percent !== limits.data.max_percent_of_root ||
     minFreeBytes !== storedMinFree ||
-    minFreePercent !== (limits.data.min_free_percent ?? 0);
+    minFreePercent !== (limits.data.min_free_percent ?? 0) ||
+    ageDays !== (limits.data.max_age_days ?? 30);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
@@ -69,11 +71,16 @@ export function RecycleBin() {
       <PageHeader title={t("pageTitle.recycleBin")} />
       <p className="text-xs text-ink-muted">
         Nothing Solarr removes is deleted at once: it goes to its root folder&apos;s recycle bin and is removed after
-        the library&apos;s own days (Library → File Management), or sooner, oldest first, once a limit below is passed.
+        the days set below, or sooner, oldest first, once a limit below is passed. Every limit applies to each root folder&apos;s bin on its own.
       </p>
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4 text-sm">
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="w-56 shrink-0">{t("recycleBin.allRecycleBinsTogether")}</span>
+          <span className="w-56 shrink-0">{t("recycleBin.keepFor")}</span>
+          <input type="number" min={0} max={3650} value={ageDays} onChange={(event) => setAgeDays(Math.max(0, Number(event.target.value)))} className={`${inputStyle} w-24`} />
+          <span className="text-xs text-ink-muted">{t("recycleBin.keepForHelp")}</span>
+        </label>
+        <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="w-56 shrink-0">{t("recycleBin.perRootBytes")}</span>
           <input type="number" min={0} value={maxGB} onChange={(event) => setMaxGB(Math.max(0, Number(event.target.value)))} className={`${inputStyle} w-24`} />
           <span className="text-xs text-ink-muted">GB; 0 is no limit.</span>
         </label>

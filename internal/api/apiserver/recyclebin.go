@@ -29,7 +29,7 @@ func (s *Server) UpdateRecycleBinLimits(w http.ResponseWriter, r *http.Request) 
 	if !s.decodeBody(w, r, maxSetupBody, &body, "expected max_bytes and max_percent_of_root") {
 		return
 	}
-	if err := s.auth.Registry.LookupAll(settings.KeyRecycleBinMaxBytes, settings.KeyRecycleBinMaxPercentOfRoot); err != nil {
+	if err := s.auth.Registry.LookupAll(settings.KeyRecycleBinMaxBytes, settings.KeyRecycleBinMaxPercentOfRoot, settings.KeyRecycleBinMaxAgeDays); err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
@@ -37,6 +37,7 @@ func (s *Server) UpdateRecycleBinLimits(w http.ResponseWriter, r *http.Request) 
 	limits := settings.RecycleBinLimits{
 		MaxBytes: body.MaxBytes, MaxPercentOfRoot: body.MaxPercentOfRoot,
 		MinFreeBytes: derefOr(body.MinFreeBytes, stored.MinFreeBytes), MinFreePercent: derefOr(body.MinFreePercent, stored.MinFreePercent),
+		MaxAgeDays: derefOr(body.MaxAgeDays, stored.MaxAgeDays),
 	}
 	if err := s.auth.Settings.SetRecycleBinLimits(r.Context(), s.auth.Clock, limits); err != nil {
 		var problems config.Problems
@@ -53,7 +54,7 @@ func (s *Server) UpdateRecycleBinLimits(w http.ResponseWriter, r *http.Request) 
 
 func recycleBinLimitsView(limits settings.RecycleBinLimits) gen.RecycleBinLimits {
 	return gen.RecycleBinLimits{
-		MaxBytes: limits.MaxBytes, MaxPercentOfRoot: limits.MaxPercentOfRoot, MinFreeBytes: &limits.MinFreeBytes, MinFreePercent: &limits.MinFreePercent,
+		MaxBytes: limits.MaxBytes, MaxPercentOfRoot: limits.MaxPercentOfRoot, MinFreeBytes: &limits.MinFreeBytes, MinFreePercent: &limits.MinFreePercent, MaxAgeDays: &limits.MaxAgeDays,
 	}
 }
 

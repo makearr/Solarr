@@ -15,21 +15,27 @@ func (f fixedLibraries) Category(id int64) (settings.Category, bool) {
 	return category, found
 }
 
-// A file in two libraries is kept as long as either wants, and its folders removed only if both say so.
+type agedLibraries struct {
+	fixedLibraries
+	age time.Duration
+}
+
+func (a agedLibraries) RecycleBinMaxAge() time.Duration { return a.age }
+
+// An entry stays as long as the instance says, whatever library it came from; folders are removed only if every library says so.
 func TestRecyclingFor_CombinesLibrariesCautiously(t *testing.T) {
 	keepLong, tidy := settings.DefaultFileManagement, settings.DefaultFileManagement
-	keepLong.RecycleRetentionDays = 30
 	tidy.DeleteEmptyFolders = true
-	libraries := fixedLibraries{1: {ID: 1, FileManagement: keepLong}, 2: {ID: 2, FileManagement: tidy}}
+	libraries := agedLibraries{fixedLibraries{1: {ID: 1, FileManagement: keepLong}, 2: {ID: 2, FileManagement: tidy}}, 12 * 24 * time.Hour}
 
 	cases := []struct {
 		name        string
 		categoryIDs []int64
 		want        library.Recycling
 	}{
-		{"both", []int64{1, 2}, library.Recycling{Retain: 30 * 24 * time.Hour, RemoveEmptyFolders: false}},
-		{"tidy alone", []int64{2}, library.Recycling{Retain: 7 * 24 * time.Hour, RemoveEmptyFolders: true}},
-		{"no library", nil, library.Recycling{Retain: 7 * 24 * time.Hour, RemoveEmptyFolders: false}},
+		{"both", []int64{1, 2}, library.Recycling{Retain: 12 * 24 * time.Hour, RemoveEmptyFolders: false}},
+		{"tidy alone", []int64{2}, library.Recycling{Retain: 12 * 24 * time.Hour, RemoveEmptyFolders: true}},
+		{"no library", nil, library.Recycling{Retain: 12 * 24 * time.Hour, RemoveEmptyFolders: false}},
 	}
 	for _, testCase := range cases {
 		if got := RecyclingFor(libraries, testCase.categoryIDs); got != testCase.want {

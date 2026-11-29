@@ -384,10 +384,10 @@ func NewDefaultRegistry() *Registry {
 		Default:  fmt.Sprintf("%d", DefaultCacheMinFreePercent),
 	})
 
-	// Recycle bin (section 10.8): the space bound, global; each library keeps its own days.
+	// Recycle bin (section 10.8): global bounds, applied to each root's bin on its own.
 	registry.MustRegister(SettingDef{
 		Key: KeyRecycleBinMaxBytes, Kind: KindInt, Tier: TierAdvanced,
-		Name: "Recycle bin size limit", HelpText: "All recycle bins together, in bytes; the oldest go first. 0 is no limit.",
+		Name: "Recycle bin size limit per root", HelpText: "One root's recycle bin, in bytes; the oldest go first. 0 is no limit.",
 		Default: "0",
 	})
 	registry.MustRegister(SettingDef{
@@ -397,13 +397,18 @@ func NewDefaultRegistry() *Registry {
 	})
 	registry.MustRegister(SettingDef{
 		Key: KeyRecycleBinMinFreeBytes, Kind: KindInt, Tier: TierAdvanced,
-		Name: "Recycle bin: minimum free space", HelpText: "A root with less free space than this, in bytes, has its recycle bin emptied oldest first until it has it. 0 is no floor.",
-		Default: "0",
+		Name: "Recycle bin: minimum free space", HelpText: "A root with less free space than this, in bytes, has its recycle bin emptied oldest first until it has it; the larger of this and the share counts. 0 is no floor.",
+		Default: fmt.Sprintf("%d", DefaultRecycleBinMinFreeBytes),
 	})
 	registry.MustRegister(SettingDef{
 		Key: KeyRecycleBinMinFreePercent, Kind: KindInt, Tier: TierAdvanced,
-		Name: "Recycle bin: minimum free share", HelpText: "The same floor as a percentage of the root; the larger of the two counts. 0 is no floor.",
-		Default: "0",
+		Name: "Recycle bin: minimum free share", HelpText: "The same floor as a percentage of the root. 0 is no floor.",
+		Default: fmt.Sprintf("%d", DefaultRecycleBinMinFreePercent),
+	})
+	registry.MustRegister(SettingDef{
+		Key: KeyRecycleBinMaxAgeDays, Kind: KindInt, Tier: TierAdvanced,
+		Name: "Recycle bin: keep for days", HelpText: "How long a removed file stays in the recycle bin, for every library. 0 keeps it until space is needed.",
+		Default: fmt.Sprintf("%d", DefaultRecycleBinMaxAgeDays),
 	})
 
 	// Priority (ADR-36/ADR-55): scoring rules, advanced per ADR-26's own table.

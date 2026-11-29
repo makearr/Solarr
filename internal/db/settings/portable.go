@@ -58,6 +58,7 @@ type ScalarSettingsEntry struct {
 	RecycleBinMaxPercentOfRoot *int64 `yaml:"recycle_bin_max_percent_of_root,omitempty"`
 	RecycleBinMinFreeBytes     *int64 `yaml:"recycle_bin_min_free_bytes,omitempty"`
 	RecycleBinMinFreePercent   *int64 `yaml:"recycle_bin_min_free_percent,omitempty"`
+	RecycleBinMaxAgeDays       *int64 `yaml:"recycle_bin_max_age_days,omitempty"`
 	CacheMaxBytes              int64  `yaml:"cache_max_bytes,omitempty"`
 	CacheMaxAgeDays            int64  `yaml:"cache_max_age_days,omitempty"`
 	CacheImagesSharePercent    int64  `yaml:"cache_images_share_percent,omitempty"`
@@ -127,10 +128,10 @@ func (e ScalarSettingsEntry) has(key string) bool { return e.present == nil || e
 
 // recycleBinLimits is the document's recycle bin limits, a missing one at its default; nil when neither is named.
 func (e ScalarSettingsEntry) recycleBinLimits() *RecycleBinLimits {
-	if e.RecycleBinMaxBytes == nil && e.RecycleBinMaxPercentOfRoot == nil && e.RecycleBinMinFreeBytes == nil && e.RecycleBinMinFreePercent == nil {
+	if e.RecycleBinMaxBytes == nil && e.RecycleBinMaxPercentOfRoot == nil && e.RecycleBinMinFreeBytes == nil && e.RecycleBinMinFreePercent == nil && e.RecycleBinMaxAgeDays == nil {
 		return nil
 	}
-	limits := RecycleBinLimits{MaxPercentOfRoot: DefaultRecycleBinMaxPercentOfRoot}
+	limits := DefaultRecycleBinLimits()
 	if e.RecycleBinMaxBytes != nil {
 		limits.MaxBytes = *e.RecycleBinMaxBytes
 	}
@@ -142,6 +143,9 @@ func (e ScalarSettingsEntry) recycleBinLimits() *RecycleBinLimits {
 	}
 	if e.RecycleBinMinFreePercent != nil {
 		limits.MinFreePercent = *e.RecycleBinMinFreePercent
+	}
+	if e.RecycleBinMaxAgeDays != nil {
+		limits.MaxAgeDays = *e.RecycleBinMaxAgeDays
 	}
 	return &limits
 }
@@ -518,6 +522,7 @@ func (c *Cache) Export() Document {
 		RecycleBinMaxPercentOfRoot:   &recycleBin.MaxPercentOfRoot,
 		RecycleBinMinFreeBytes:       &recycleBin.MinFreeBytes,
 		RecycleBinMinFreePercent:     &recycleBin.MinFreePercent,
+		RecycleBinMaxAgeDays:         &recycleBin.MaxAgeDays,
 		CacheMaxBytes:                cacheBudget.MaxBytes,
 		CacheMaxAgeDays:              cacheBudget.MaxAgeDays,
 		CacheImagesSharePercent:      cacheBudget.ImagesSharePercent,
@@ -1512,6 +1517,9 @@ func importScalarSettings(ctx context.Context, queries *settingsdb.Queries, cl c
 	}
 	if entry.RecycleBinMinFreeBytes != nil {
 		values[KeyRecycleBinMinFreeBytes] = strconv.FormatInt(*entry.RecycleBinMinFreeBytes, 10)
+	}
+	if entry.RecycleBinMaxAgeDays != nil {
+		values[KeyRecycleBinMaxAgeDays] = strconv.FormatInt(*entry.RecycleBinMaxAgeDays, 10)
 	}
 	if entry.RecycleBinMinFreePercent != nil {
 		values[KeyRecycleBinMinFreePercent] = strconv.FormatInt(*entry.RecycleBinMinFreePercent, 10)

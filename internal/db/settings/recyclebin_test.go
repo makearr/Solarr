@@ -8,10 +8,10 @@ import (
 
 func TestRecycleBinLimits_DefaultsSaveAndRefuse(t *testing.T) {
 	cache, cl := newCache(t)
-	if got, want := cache.Snapshot().RecycleBinLimits(), (settings.RecycleBinLimits{MaxPercentOfRoot: 10}); got != want {
+	if got, want := cache.Snapshot().RecycleBinLimits(), settings.DefaultRecycleBinLimits(); got != want {
 		t.Errorf("defaults = %+v, want %+v", got, want)
 	}
-	want := settings.RecycleBinLimits{MaxBytes: 50 << 30, MaxPercentOfRoot: 5}
+	want := settings.RecycleBinLimits{MaxBytes: 50 << 30, MaxPercentOfRoot: 5, MaxAgeDays: 14}
 	if err := cache.SetRecycleBinLimits(t.Context(), cl, want); err != nil {
 		t.Fatalf("SetRecycleBinLimits: %v", err)
 	}

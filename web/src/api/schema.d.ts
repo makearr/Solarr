@@ -8193,7 +8193,12 @@ export interface components {
             min_free_percent?: number;
             /**
              * Format: int64
-             * @description All recycle bins together, in bytes; the oldest entries go first. 0 is no limit.
+             * @description How long a removed file stays in the recycle bin, for every library; 0 keeps it until space is needed. Absent on a write keeps it.
+             */
+            max_age_days?: number;
+            /**
+             * Format: int64
+             * @description One root's recycle bin, in bytes; the oldest entries go first. 0 is no limit.
              */
             max_bytes: number;
             /**

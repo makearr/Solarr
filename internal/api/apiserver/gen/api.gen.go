@@ -6913,7 +6913,10 @@ type RecycleBinEntry struct {
 
 // RecycleBinLimits defines model for RecycleBinLimits.
 type RecycleBinLimits struct {
-	// MaxBytes All recycle bins together, in bytes; the oldest entries go first. 0 is no limit.
+	// MaxAgeDays How long a removed file stays in the recycle bin, for every library; 0 keeps it until space is needed. Absent on a write keeps it.
+	MaxAgeDays *int64 `json:"max_age_days,omitempty"`
+
+	// MaxBytes One root's recycle bin, in bytes; the oldest entries go first. 0 is no limit.
 	MaxBytes int64 `json:"max_bytes"`
 
 	// MaxPercentOfRoot A root's recycle bin as a percentage of the root; the oldest go first. 0 is no limit.
