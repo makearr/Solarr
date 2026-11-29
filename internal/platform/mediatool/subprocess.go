@@ -38,6 +38,9 @@ const defaultParallelism = 16
 // hold the batch open indefinitely -- section 15.2's shutdown deadline is 30s.
 const perFileTimeout = 20 * time.Second
 
+// retryTimeout is what a probe that failed once is given.
+const retryTimeout = 3 * perFileTimeout
+
 // Subprocess is the ADR-30 Tool backed by the tools the image carries.
 type Subprocess struct {
 	runner Runner
@@ -90,7 +93,18 @@ func (s *Subprocess) ReadTags(ctx context.Context, paths []string) ([]Probe, err
 
 	results := make([]Probe, len(paths))
 	s.eachInParallel(ctx, len(paths), func(index int) {
-		results[index] = s.probeOne(ctx, paths[index])
+		results[index] = s.probeOne(ctx, paths[index], perFileTimeout)
+	})
+	// A healthy file on a busy share can miss its deadline, and a scan registers no file it could not read: each failure
+	// is asked once more, with longer to answer. A broken file fails again at once.
+	var failed []int
+	for index := range results {
+		if results[index].Err != nil {
+			failed = append(failed, index)
+		}
+	}
+	s.eachInParallel(ctx, len(failed), func(at int) {
+		results[failed[at]] = s.probeOne(ctx, paths[failed[at]], retryTimeout)
 	})
 	return results, ctx.Err()
 }
@@ -200,8 +214,8 @@ func (s *Subprocess) eachInParallel(ctx context.Context, count int, work func(in
 	}
 }
 
-func (s *Subprocess) probeOne(ctx context.Context, path string) Probe {
-	bounded, cancel := context.WithTimeout(ctx, perFileTimeout)
+func (s *Subprocess) probeOne(ctx context.Context, path string, patience time.Duration) Probe {
+	bounded, cancel := context.WithTimeout(ctx, patience)
 	defer cancel()
 
 	// A downloaded file is untrusted: a playlist-shaped one must not make the probe fetch a URL or open another file.

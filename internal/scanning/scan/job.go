@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -446,10 +447,12 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 		observed[index] = Observed{File: file}
 	}
 	unreadable := 0
+	var firstFailure error
 	for at, index := range probed {
 		observed[index].Probe = probes[at]
 		if probes[at].Err != nil {
 			unreadable++
+			firstFailure = cmp.Or(firstFailure, probes[at].Err)
 		}
 	}
 	if unreadable > 0 {
@@ -458,7 +461,7 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 		j.logger.Warn("files could not be probed",
 			slog.Int64("root_folder_id", root.ID),
 			slog.String("directory", batch.Directory),
-			slog.Int("unreadable", unreadable), slog.Int("of", len(batch.Files)))
+			slog.Int("unreadable", unreadable), slog.Int("of", len(batch.Files)), slog.Any("first_error", firstFailure))
 	}
 
 	started := j.clock.Now()

@@ -313,7 +313,7 @@ func (s *Subprocess) PerceptualHash(ctx context.Context, path string) (VideoHash
 // HashAndPreview reads each sampled moment once, in colour at the size the preview wants, and makes both the perceptual
 // hash and, when previews is set, the single frame and the thumbnail sheet from those same frames.
 func (s *Subprocess) HashAndPreview(ctx context.Context, path string, previews bool) (VideoHash, Preview, error) {
-	probe := s.probeOne(ctx, path)
+	probe := s.probeOne(ctx, path, perFileTimeout)
 	if probe.Err != nil {
 		return VideoHash{}, Preview{}, probe.Err
 	}

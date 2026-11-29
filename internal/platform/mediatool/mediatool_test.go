@@ -602,3 +602,20 @@ func TestReadTags_ReportsAVideoFilesPictureTracksAndSubtitles(t *testing.T) {
 		t.Errorf("subtitle languages = %v, want de and en once each", got.SubtitleLanguages)
 	}
 }
+
+// A busy share fails a healthy file once: it is asked again, and a scan does not lose it.
+func TestReadTags_AFileThatFailsOnceIsProbedAgain(t *testing.T) {
+	var asked sync.Map
+	runner := &fakeRunner{respond: func(_, path string) ([]byte, error) {
+		times, _ := asked.LoadOrStore(path, new(atomic.Int32))
+		first := times.(*atomic.Int32).Add(1) == 1
+		if strings.HasSuffix(path, "bad.m4a") || (strings.HasSuffix(path, "slow.flac") && first) {
+			return nil, context.DeadlineExceeded
+		}
+		return []byte(flacProbe), nil
+	}}
+	probes, err := mediatool.New(runner, 2).ReadTags(t.Context(), []string{"/m/good.flac", "/m/slow.flac", "/m/bad.m4a"})
+	if err != nil || probes[0].Err != nil || probes[1].Err != nil || probes[2].Err == nil || runner.calls != 5 {
+		t.Errorf("errors %v, %v, %v, %v after %d runs; want only the broken file failed, after 5 runs", err, probes[0].Err, probes[1].Err, probes[2].Err, runner.calls)
+	}
+}
