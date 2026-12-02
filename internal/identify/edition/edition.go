@@ -4,6 +4,7 @@ package edition
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -69,4 +70,35 @@ func Narrow[T any](editions []T, languageOf func(T) string, file string, preferr
 		}
 	}
 	return editions
+}
+
+// ExactSpelling keeps the editions titled as written, case aside but accents kept, when some but not all are: the
+// folded match that joins an accented title to its plain spelling must not decide between them.
+func ExactSpelling[T any](editions []T, titleOf func(T) string, written string) []T {
+	if len(editions) < 2 || strings.TrimSpace(written) == "" {
+		return editions
+	}
+	var exact []T
+	for _, one := range editions {
+		if strings.EqualFold(strings.TrimSpace(titleOf(one)), strings.TrimSpace(written)) {
+			exact = append(exact, one)
+		}
+	}
+	if len(exact) == 0 {
+		return editions
+	}
+	return exact
+}
+
+// Foreign says an edition is in a language known to be neither the file's own nor, when the file states none, one the
+// library prefers. An edition of unknown language, or no stated preference, is never foreign.
+func Foreign(language, file string, preferred []string) bool {
+	code := Code(language)
+	if code == "" {
+		return false
+	}
+	if file != "" {
+		return code != file
+	}
+	return len(preferred) > 0 && !slices.Contains(preferred, code)
 }

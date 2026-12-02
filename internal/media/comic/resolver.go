@@ -88,6 +88,8 @@ const (
 	yearAgreesBonus     = 0.06
 	publisherBonus      = 0.03
 	ambiguousPenalty    = 0.25
+	// foreignPenalty lowers a pick in a language the file and the library do not want below the threshold, so it is reviewed.
+	foreignPenalty = 0.25
 )
 
 // Resolve answers the series of the evidence: 0 when it could not be placed, in which case the candidates say what was
@@ -174,6 +176,7 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 		return Candidate{}, 0, false
 	}
 	same = edition.Narrow(same, func(c Candidate) string { return c.Language }, ev.Language, preferred)
+	same = edition.ExactSpelling(same, func(c Candidate) string { return c.Title }, ev.Series)
 	best := same[0]
 	confidence := titleOnlyConfidence
 	if ev.Year != 0 && best.Year != 0 {
@@ -184,6 +187,9 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 	}
 	if len(same) > 1 {
 		confidence -= ambiguousPenalty
+	}
+	if edition.Foreign(best.Language, ev.Language, preferred) {
+		confidence -= foreignPenalty
 	}
 	return best, confidence, true
 }

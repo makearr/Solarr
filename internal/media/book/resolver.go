@@ -198,7 +198,8 @@ func (r Resolver) editionsOf(candidates []Candidate, categoryID int64, info pars
 	}
 	var kept []Candidate
 	for _, key := range order {
-		kept = append(kept, edition.Narrow(groups[key], func(c Candidate) string { return c.Traits.OriginalLanguage }, info.Language, preferred)...)
+		editions := edition.Narrow(groups[key], func(c Candidate) string { return c.Traits.OriginalLanguage }, info.Language, preferred)
+		kept = append(kept, edition.ExactSpelling(editions, func(c Candidate) string { return c.Title }, info.Title)...)
 	}
 	return kept
 }

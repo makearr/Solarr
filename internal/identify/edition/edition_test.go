@@ -47,3 +47,41 @@ func TestNarrowPrefersTheFilesLanguageThenTheLibrarys(t *testing.T) {
 		}
 	}
 }
+
+func TestExactSpellingKeepsTheEditionsTitledAsWritten(t *testing.T) {
+	type one struct{ id, title string }
+	title := func(e one) string { return e.title }
+	both := []one{{"a", "Les Aventures"}, {"b", "Les Aventurès"}}
+	if got := edition.ExactSpelling(both, title, "Les Aventurès"); !reflect.DeepEqual(got, []one{{"b", "Les Aventurès"}}) {
+		t.Errorf("accented as written = %v, want the accented edition", got)
+	}
+	if got := edition.ExactSpelling(both, title, "les aventures"); !reflect.DeepEqual(got, []one{{"a", "Les Aventures"}}) {
+		t.Errorf("plain as written = %v, want the plain edition, case aside", got)
+	}
+	if got := edition.ExactSpelling(both, title, "Another"); !reflect.DeepEqual(got, both) {
+		t.Errorf("no exact spelling = %v, want all kept", got)
+	}
+	if got := edition.ExactSpelling(both[:1], title, "Les Aventurès"); !reflect.DeepEqual(got, both[:1]) {
+		t.Errorf("one edition = %v, want it kept", got)
+	}
+}
+
+func TestForeignIsAKnownLanguageNeitherTheFilesNorThePreferred(t *testing.T) {
+	for name, c := range map[string]struct {
+		language, file string
+		preferred      []string
+		want           bool
+	}{
+		"the file's":                {"en", "en", []string{"fr"}, false},
+		"another than the file's":   {"fr", "en", nil, true},
+		"preferred":                 {"fr", "", []string{"en", "fr"}, false},
+		"not preferred":             {"fr", "", []string{"en"}, true},
+		"no preference":             {"fr", "", nil, false},
+		"unknown edition language":  {"", "en", []string{"en"}, false},
+		"a language it cannot name": {"tlh", "en", []string{"en"}, false},
+	} {
+		if got := edition.Foreign(c.language, c.file, c.preferred); got != c.want {
+			t.Errorf("%s: Foreign(%q, %q, %v) = %v, want %v", name, c.language, c.file, c.preferred, got, c.want)
+		}
+	}
+}
