@@ -2,7 +2,9 @@ package book
 
 import (
 	"context"
-	"errors"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"path"
 	"regexp"
 	"strconv"
@@ -10,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/metadata/podcast"
@@ -28,6 +31,8 @@ type EpisodeInfo struct {
 	// Date is YYYY-MM-DD or YYYY, empty when the file gives none.
 	Date   string
 	Number int
+	// Season is the season the tags state, 0 when they give none.
+	Season int
 	// GUID is the feed guid or id the file carries (a tag, or an id in parentheses in its name); File is its name without extension.
 	GUID, File string
 	// TitleUnique says no other file of the folder has this title, so a feed item may be matched by it.
@@ -61,6 +66,7 @@ func EpisodeOf(relPath string, tags mediatool.Tags) EpisodeInfo {
 		}
 	}
 	info.Number, _ = strconv.Atoi(strings.TrimSpace(strings.SplitN(tags.First("track", "episode"), "/", 2)[0]))
+	info.Season, _ = strconv.Atoi(strings.TrimSpace(strings.SplitN(tags.First("season", "seasonnumber"), "/", 2)[0]))
 	if info.Show == "" {
 		info.Show = path.Base(path.Dir(relPath))
 	}
@@ -242,52 +248,89 @@ func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge {
 	return known
 }
 
-// EpisodeBook is the book an episode is stored as: the show is its series, the feed's words fill what the tags lack.
-func EpisodeBook(info EpisodeInfo, known *showKnowledge) Book {
-	showKey := PersonKey(info.Show)
-	var matched podcast.Episode
+// ShowBook is the show as one work, its episodes the parts: the feed's words fill what the tags lack.
+func ShowBook(show, author string, known *showKnowledge, episodes []Episode) Book {
 	book := Book{
-		Title: info.Title, Overview: info.Description, Published: info.Date, Sources: []string{"podcast-tags"},
-		Series: &Series{Key: showKey, Name: info.Show},
+		Title: show, IsShow: true, Sources: []string{"podcast-tags"}, Episodes: episodes,
+		IDs: IDs{Podcast: PersonKey(show)},
 	}
-	if info.Number > 0 {
-		book.Series.Position = strconv.Itoa(info.Number)
+	if author != "" {
+		book.Credits = []Credit{{Name: author, Role: RoleAuthor}}
 	}
-	if info.Author != "" {
-		book.Credits = []Credit{{Name: info.Author, Role: RoleAuthor}}
+	if known == nil {
+		return book
 	}
-	if known != nil {
-		if known.show != nil {
-			book.Sources = append(book.Sources, "podcast-directory")
-			if book.Credits == nil && known.show.Author != "" {
-				book.Credits = []Credit{{Name: known.show.Author, Role: RoleAuthor}}
-			}
-			if known.show.Artwork != "" {
-				book.Images = []Image{{Kind: "poster", URL: known.show.Artwork}}
-			}
+	if known.show != nil {
+		book.Sources = append(book.Sources, "podcast-directory")
+		if book.Credits == nil && known.show.Author != "" {
+			book.Credits = []Credit{{Name: known.show.Author, Role: RoleAuthor}}
 		}
-		if episode, found := known.episodeOf(info); found {
-			book.Sources = append(book.Sources, "podcast-feed")
-			matched = episode
-			if book.Overview == "" {
-				book.Overview = episode.Description
-			}
-			if book.Published == "" || len(book.Published) < 10 {
-				book.Published = episode.Date
-			}
-			if book.Series.Position == "" && episode.Number > 0 {
-				book.Series.Position = strconv.Itoa(episode.Number)
-			}
+		if known.show.Artwork != "" {
+			book.Images = []Image{{Kind: "poster", URL: known.show.Artwork}}
 		}
 	}
-	if known != nil {
-		book.Show = known.facts()
+	if known.feed != nil {
+		book.Sources = append(book.Sources, "podcast-feed")
 	}
-	if len(book.Published) >= 4 {
-		book.Year, _ = strconv.Atoi(book.Published[:4])
+	if facts := known.facts(); facts != nil {
+		book.Show = facts
+		book.Overview = facts.Description
+		if facts.Author != "" && author == "" {
+			book.Credits = []Credit{{Name: facts.Author, Role: RoleAuthor}}
+		}
+		if facts.Cover != "" {
+			book.Images = []Image{{Kind: "poster", URL: facts.Cover}}
+		}
 	}
-	book.IDs.Podcast = showKey + "|" + episodeKey(info, matched)
 	return book
+}
+
+// EpisodeOfFile is the part an episode file is: its group is the feed's or the tags' season, else the year it came out.
+func EpisodeOfFile(info EpisodeInfo, known *showKnowledge) Episode {
+	matched, _ := known.episodeOf(info)
+	date := info.Date
+	if len(date) < 10 {
+		date = matched.Date
+	}
+	season := info.Season
+	if season == 0 {
+		season = matched.Season
+	}
+	number := info.Number
+	if number == 0 {
+		number = matched.Number
+	}
+	group := "y0000"
+	switch {
+	case season > 0:
+		group = fmt.Sprintf("s%02d", season)
+	case len(date) >= 4:
+		group = "y" + date[:4]
+	}
+	sum := sha256.Sum256([]byte(episodeKey(info, matched)))
+	hash := hex.EncodeToString(sum[:5])
+	day := "0000-00-00"
+	if len(date) >= 10 {
+		day = date[:10]
+	}
+	title := info.Title
+	if title == "" {
+		title = matched.Title
+	}
+	episode := Episode{
+		Group: group, Ref: fmt.Sprintf("%s:e%04d.%s", group, number, hash), SortKey: group + "|" + day + "|" + hash,
+		Title: title, Date: date, Description: info.Description, GUID: matched.GUID,
+	}
+	if episode.Description == "" {
+		episode.Description = matched.Description
+	}
+	if info.GUID != "" && episode.GUID == "" {
+		episode.GUID = info.GUID
+	}
+	if info.Seconds > 0 {
+		episode.RuntimeMs = int64(info.Seconds * 1000)
+	}
+	return episode
 }
 
 // episodeOf finds the feed item a file is: by guid, else by its title when that title is unique in the feed and among
@@ -340,29 +383,61 @@ func (r Resolver) KeyOf(ctx context.Context, info EpisodeInfo) string {
 	return episodeKey(info, matched)
 }
 
-// ResolveEpisode is the work an episode file is: the one the library holds under its id, else it is added unmonitored
-// and without a search, since nothing is downloaded for a show. 0 when it cannot be stored.
-func (r Resolver) ResolveEpisode(ctx context.Context, categoryID int64, info EpisodeInfo) int64 {
-	if strings.TrimSpace(info.Title) == "" || strings.TrimSpace(info.Show) == "" {
-		return 0
+// PlaceShow is the show work the episode files of one show belong to, stored with its episodes as parts and one group
+// per season or year, and the part ref of each file in order. 0 when it cannot be stored, Excluded when it was removed.
+func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []EpisodeInfo) (int64, []string) {
+	refs := make([]string, len(infos))
+	if len(infos) == 0 || strings.TrimSpace(infos[0].Show) == "" {
+		return 0, refs
 	}
-	book := EpisodeBook(info, r.Service.Shows.For(ctx, info.Show))
-	if id, held := r.Service.WorkByIDs(ctx, book.IDs); held {
-		return id
+	show := infos[0].Show
+	if r.Locks != nil {
+		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|show|" + PersonKey(show))()
 	}
+	known := r.Service.Shows.For(ctx, show)
+	var episodes []Episode
+	var author string
+	seen := map[string]bool{}
+	groups := map[string]bool{}
+	var groupOrder []string
+	for i, info := range infos {
+		episode := EpisodeOfFile(info, known)
+		refs[i] = episode.Ref
+		if author == "" {
+			author = info.Author
+		}
+		if !seen[episode.Ref] {
+			seen[episode.Ref] = true
+			episodes = append(episodes, episode)
+		}
+		if !groups[episode.Group] {
+			groups[episode.Group] = true
+			groupOrder = append(groupOrder, episode.Group)
+		}
+	}
+	book := ShowBook(show, author, known, episodes)
 	if r.Service.IsExcluded(ctx, book.IDs) {
-		return Excluded
+		return Excluded, refs
+	}
+	now := r.Service.Clock.Now()
+	stored, err := r.Service.Series.Upsert(ctx, now, ToWrite(r.Service.Format, book, now))
+	if err != nil {
+		r.warn("show could not be added", show, err)
+		return 0, refs
 	}
 	profile := r.DefaultProfileID
 	if category, ok := r.Categories.Category(categoryID); ok {
 		profile = r.Categories.ProfileFor(category, profile)
 	}
-	added, err := r.Service.AddStored(ctx, AddRequest{CategoryID: categoryID, ProfileID: profile, Monitor: MonitorNone}, book)
-	if err != nil {
-		r.warn("episode could not be added", book.IDs.Podcast, err)
-		return 0
+	for _, group := range groupOrder {
+		// Nothing is downloaded for a show, so its groups are never wanted.
+		request := library.SeasonRequest{WorkID: stored.WorkID, MediaRef: group, SortKey: group, CategoryID: categoryID, ProfileID: profile}
+		if _, err := r.Service.Desired.EnsureSeasonItem(ctx, request); err != nil {
+			r.warn("show group could not be added", show, err)
+			return 0, refs
+		}
 	}
-	return added.WorkID
+	return stored.WorkID, refs
 }
 
 // isEpisodeLibrary says the category holds the episodes of shows.
@@ -375,37 +450,15 @@ func isEpisodeLibrary(category settings.Category) bool {
 	return false
 }
 
-// refreshEpisode reads an episode the library holds again: its show is asked of the directory and the feed once (the
-// cache answers every other episode of it), and what the feed says is laid over what the tags gave. No provider is
-// asked about the episode itself.
-func (s Service) refreshEpisode(ctx context.Context, categoryID, workID int64, stored IDs, now time.Time) (Book, error) {
-	detail, err := s.Reader.GetOf(ctx, s.Format.MediaType, categoryID, workID, now)
+// refreshShow reads a show the library holds again: the directory and the feed are asked once and what they say is laid
+// over the show's own words. No episode is added, since only the files on disk are its parts.
+func (s Service) refreshShow(ctx context.Context, workID int64, stored IDs, now time.Time) (Book, error) {
+	basics, err := s.Reader.Basics(ctx, workID)
 	if err != nil {
 		return Book{}, err
 	}
-	facts, err := NamingFacts(ctx, s.Reader, s.Format, categoryID, workID, now)
-	if err != nil {
-		return Book{}, err
-	}
-	info := EpisodeInfo{
-		Show: facts.Series, Title: facts.Title, Description: detail.Summary.Description, Date: detail.Summary.Fields[FieldPublished],
-		// The scan already kept a title shared by several files apart, and the feed must hold the title once to match.
-		TitleUnique: true,
-	}
-	if _, key, found := strings.Cut(stored.Podcast, "|guid:"); found {
-		info.GUID, _, _ = strings.Cut(key, "|v:")
-	}
-	if facts.Author != unknownAuthor {
-		info.Author = facts.Author
-	}
-	if info.Show == "" {
-		return Book{}, errors.New("book: the episode names no show")
-	}
-	if number, err := strconv.Atoi(detail.Summary.Fields[FieldSeriesPosition]); err == nil {
-		info.Number = number
-	}
-	book := EpisodeBook(info, s.Shows.For(ctx, info.Show))
-	// The work keeps the id it was stored under, whatever the feed now calls the episode.
+	book := ShowBook(basics.Title, "", s.Shows.For(ctx, basics.Title), nil)
+	// The work keeps the id it was stored under, whatever the feed now calls the show.
 	book.IDs.Podcast = stored.Podcast
 	if _, err := s.Series.Upsert(ctx, now, ToWrite(s.Format, book, now)); err != nil {
 		return Book{}, err

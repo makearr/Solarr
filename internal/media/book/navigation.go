@@ -12,6 +12,7 @@ import (
 // Level keys, stable across releases: URLs and last-visited preferences reference them.
 const (
 	LevelBooks      = "books"
+	LevelShows      = "shows"
 	LevelAuthors    = "authors"
 	LevelSeries     = "series"
 	LevelNarrators  = "narrators"
@@ -27,8 +28,12 @@ func (f Format) Levels() []model.Level {
 		{Key: LevelPublishers, Label: "Publishers", Entity: model.LevelEntityOrganisation, DefaultSort: "name"},
 	}
 	if f.ByFolder {
+		// A podcast or news library is a wall of shows, whose episodes are the parts of each.
+		levels[0].Subtypes, levels[0].ExceptSubtypes, levels[0].NotKinds = nil, []string{ShowSubtype}, EpisodeKinds()
+		shows := model.Level{Key: LevelShows, Label: "Shows", Entity: model.LevelEntityWork, DefaultSort: "title", Subtypes: []string{ShowSubtype}, Kinds: EpisodeKinds()}
+		levels = slices.Insert(levels, 0, shows)
 		narrators := model.Level{Key: LevelNarrators, Label: "Narrators", Entity: model.LevelEntityPerson, DefaultSort: "name", Role: RoleNarrator}
-		levels = slices.Insert(levels, 2, narrators)
+		levels = slices.Insert(levels, 3, narrators)
 	}
 	return levels
 }
@@ -101,7 +106,7 @@ func (f Format) kinds() []media.LibraryKind {
 			media.LibraryKind{Key: "audio_drama", Label: "Audio drama", Help: "Full-cast dramatisations and radio plays.", QualityProfiles: profiles, Rules: media.GenreRules("Drama", "Radio Play")},
 			media.LibraryKind{Key: "lectures", Label: "Lectures and courses", Help: "Courses, lectures and talks.", QualityProfiles: profiles, Rules: media.GenreRules("Education")},
 			media.LibraryKind{Key: "nonfiction", Label: "Non-fiction", Help: "Biographies, history, science and self-help.", QualityProfiles: profiles, Rules: media.GenreRules("Non-fiction")},
-			media.LibraryKind{Key: "podcasts", Label: "Podcasts", Help: "Podcast episodes kept as audiobooks: a show is a series, an episode a work. Nothing is subscribed to or downloaded.", QualityProfiles: profiles, Unsearched: true},
+			media.LibraryKind{Key: "podcasts", Label: "Podcasts", Help: "Podcast shows: a show is the item, its episodes its parts. Nothing is subscribed to or downloaded.", QualityProfiles: profiles, Unsearched: true},
 			media.LibraryKind{Key: "news", Label: "News", Help: "News and current-affairs programmes kept like podcasts; they differ only in what they start with.", QualityProfiles: profiles, Unsearched: true},
 		)
 	}

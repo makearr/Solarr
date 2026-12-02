@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -87,29 +88,52 @@ func newEpisodeLibrary(t *testing.T) (Consumer, fsx.FS, *store.Store, Service) {
 	return consumer, fsys, opened, service
 }
 
-// worksOf answers, per work of the library, how many files it holds, as a sorted list of counts.
-func worksOf(t *testing.T, opened *store.Store) []int {
+// episodesOf answers the show works of the library and, per episode part, how many files it holds, as sorted counts.
+func episodesOf(t *testing.T, opened *store.Store) (shows int, perPart []int) {
 	t.Helper()
-	rows, err := opened.Read().QueryContext(t.Context(), `SELECT w.id, (SELECT COUNT(*) FROM work_file f WHERE f.work_id = w.id) FROM work w WHERE w.media_type = 'audiobook' ORDER BY w.id`)
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work WHERE media_type = 'audiobook' AND subtype = 'Show'`).Scan(&shows); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := opened.Read().QueryContext(t.Context(), `SELECT p.id, (SELECT COUNT(DISTINCT f.media_object_id) FROM desired_item_file f JOIN desired_item i ON i.id = f.desired_item_id WHERE i.work_id = p.work_id AND f.media_ref = p.media_ref) FROM work_part p ORDER BY p.id`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = rows.Close() }()
-	var counts []int
 	for rows.Next() {
 		var id, count int
 		if err := rows.Scan(&id, &count); err != nil {
 			t.Fatal(err)
 		}
-		counts = append(counts, count)
+		perPart = append(perPart, count)
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	return counts
+	return shows, perPart
 }
 
-func TestScan_EpisodesOfAConstantTitleAreEachOneWorkAndTwoDownloadsOfOneEpisodeAreOne(t *testing.T) {
+func groupsOf(t *testing.T, opened *store.Store) []string {
+	t.Helper()
+	rows, err := opened.Read().QueryContext(t.Context(), `SELECT media_ref FROM desired_item WHERE satisfaction_kind = 'SET' ORDER BY media_ref`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var refs []string
+	for rows.Next() {
+		var ref string
+		if err := rows.Scan(&ref); err != nil {
+			t.Fatal(err)
+		}
+		refs = append(refs, ref)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return refs
+}
+
+func TestScan_EpisodesOfAConstantTitleAreEachOnePartOfOneShowAndTwoDownloadsOfOneEpisodeAreOne(t *testing.T) {
 	consumer, fsys, opened, _ := newEpisodeLibrary(t)
 	var files []episodeFile
 	for index := range 10 {
@@ -123,9 +147,9 @@ func TestScan_EpisodesOfAConstantTitleAreEachOneWorkAndTwoDownloadsOfOneEpisodeA
 		episodeFile{path: "Daily Lantern/Repeat long.mp3", title: "Repeat", date: "2024-05-01", seconds: 3000},
 	)
 	scanEpisodes(t, consumer, fsys, files)
-	counts := worksOf(t, opened)
+	shows, perPart := episodesOf(t, opened)
 	ones, twos := 0, 0
-	for _, count := range counts {
+	for _, count := range perPart {
 		switch count {
 		case 1:
 			ones++
@@ -133,171 +157,16 @@ func TestScan_EpisodesOfAConstantTitleAreEachOneWorkAndTwoDownloadsOfOneEpisodeA
 			twos++
 		}
 	}
-	// ten uuid-named episodes, two specials and a same-day repeat of another length stand alone; two downloads of one length share a work.
-	if len(counts) != 14 || ones != 13 || twos != 1 {
-		t.Errorf("works hold %v files; want 13 single-file works and one holding the duplicate pair", counts)
+	// ten uuid-named episodes, two specials and a same-day repeat of another length stand alone; two downloads of one length share a part.
+	if shows != 1 || len(perPart) != 14 || ones != 13 || twos != 1 {
+		t.Errorf("%d shows with parts holding %v files; want one show, 13 single-file parts and one holding the duplicate pair", shows, perPart)
+	}
+	if groups := groupsOf(t, opened); !reflect.DeepEqual(groups, []string{"y0000", "y2024"}) {
+		t.Errorf("groups = %v, want the undated files apart from the year 2024", groups)
 	}
 	scanEpisodes(t, consumer, fsys, files)
-	if again := worksOf(t, opened); len(again) != 14 {
-		t.Errorf("a second scan gave %d works, want the same 14", len(again))
-	}
-}
-
-func TestScan_AFullRescanSplitsWhatAnEarlierBuildCollapsedAndEmptiesTheOldWork(t *testing.T) {
-	consumer, fsys, opened, service := newEpisodeLibrary(t)
-	var files []episodeFile
-	for index := range 5 {
-		files = append(files, episodeFile{path: fmt.Sprintf("Daily Lantern/Daily Lantern (aa11bb2%d-1111-4222-8333-44445555666%d).mp4", index, index), title: "Daily Lantern", seconds: 500 + index*50})
-	}
-	// The earlier build keyed every file by the shared title: one work held them all.
-	scanEpisodes(t, consumer, fsys, files)
-	var ids []int64
-	rows, err := opened.Read().QueryContext(t.Context(), `SELECT media_object_id FROM work_file`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var id int64
-		_ = rows.Scan(&id)
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work`); err != nil {
-		t.Fatal(err)
-	}
-	added, err := service.AddStored(t.Context(), AddRequest{CategoryID: 5, Monitor: MonitorNone}, EpisodeBook(EpisodeInfo{Show: "Daily Lantern", Title: "Daily Lantern", File: "collapsed"}, nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), clock.NewFakeAtEpoch().Now(), added.WorkID, 1, ids); err != nil {
-		t.Fatal(err)
-	}
-	if counts := worksOf(t, opened); len(counts) != 1 || counts[0] != 5 {
-		t.Fatalf("before the rescan works hold %v, want one work with all five files", counts)
-	}
-	scanEpisodes(t, consumer, fsys, files)
-	counts := worksOf(t, opened)
-	if len(counts) != 5 {
-		t.Fatalf("after the rescan works hold %v, want five works and the collapsed one gone", counts)
-	}
-	for _, count := range counts {
-		if count != 1 {
-			t.Errorf("works hold %v, want one file each", counts)
-		}
-	}
-}
-
-// collapsedLibrary leaves what an earlier build did: five episode files all attached to one work.
-func collapsedLibrary(t *testing.T) (Consumer, fsx.FS, *store.Store, Service, []episodeFile, []int64, int64) {
-	t.Helper()
-	consumer, fsys, opened, service := newEpisodeLibrary(t)
-	var files []episodeFile
-	for index := range 5 {
-		files = append(files, episodeFile{path: fmt.Sprintf("Daily Lantern/Daily Lantern (aa11bb2%d-1111-4222-8333-44445555666%d).mp4", index, index), title: "Daily Lantern", seconds: 500 + index*50})
-	}
-	scanEpisodes(t, consumer, fsys, files)
-	rows, err := opened.Read().QueryContext(t.Context(), `SELECT media_object_id FROM work_file ORDER BY media_object_id`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = rows.Close() }()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			t.Fatal(err)
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work`); err != nil {
-		t.Fatal(err)
-	}
-	added, err := service.AddStored(t.Context(), AddRequest{CategoryID: 5, Monitor: MonitorNone}, EpisodeBook(EpisodeInfo{Show: "Daily Lantern", Title: "Daily Lantern", File: "collapsed"}, nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), clock.NewFakeAtEpoch().Now(), added.WorkID, 1, ids); err != nil {
-		t.Fatal(err)
-	}
-	return consumer, fsys, opened, service, files, ids, added.WorkID
-}
-
-func filesOfWork(t *testing.T, opened *store.Store, workID int64) int {
-	t.Helper()
-	var count int
-	if err := opened.Read().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work_file WHERE work_id = ?`, workID).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	return count
-}
-
-func workExists(t *testing.T, opened *store.Store, workID int64) bool {
-	t.Helper()
-	var count int
-	if err := opened.Read().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work WHERE id = ?`, workID).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	return count == 1
-}
-
-func TestScan_ARescanNeverDetachesFromAnotherLibraryOrAnotherKindOfWork(t *testing.T) {
-	consumer, fsys, opened, service, files, ids, collapsed := collapsedLibrary(t)
-	// The same bytes are also a work of another library (a shared link) and a plain book of this one.
-	other, err := service.AddStored(t.Context(), AddRequest{CategoryID: 9, Monitor: MonitorNone}, EpisodeBook(EpisodeInfo{Show: "Daily Lantern", Title: "Mirror", File: "mirror"}, nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	plain, err := service.AddStored(t.Context(), AddRequest{CategoryID: 5, Monitor: MonitorNone}, Book{Title: "A Plain Book", IDs: IDs{OpenLibrary: "OL1W"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, workID := range []int64{other.WorkID, plain.WorkID} {
-		if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), clock.NewFakeAtEpoch().Now(), workID, 1, ids[:1]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	scanEpisodes(t, consumer, fsys, files)
-	if filesOfWork(t, opened, other.WorkID) != 1 || filesOfWork(t, opened, plain.WorkID) != 1 || !workExists(t, opened, other.WorkID) || !workExists(t, opened, plain.WorkID) {
-		t.Errorf("other %d files %d exists %v; plain %d files %d exists %v; collapsed %d", other.WorkID, filesOfWork(t, opened, other.WorkID), workExists(t, opened, other.WorkID), plain.WorkID, filesOfWork(t, opened, plain.WorkID), workExists(t, opened, plain.WorkID), collapsed)
-	}
-	if workExists(t, opened, collapsed) {
-		t.Errorf("the collapsed work of this library should be gone")
-	}
-}
-
-func TestScan_AWorkWithAHeartOrPlaceIsKeptEmptyNotDeleted(t *testing.T) {
-	consumer, fsys, opened, _, files, _, collapsed := collapsedLibrary(t)
-	if _, err := opened.WriteDB().ExecContext(t.Context(), `INSERT INTO favorite (user_id, subject_type, subject_id, created_at) VALUES (1, 'work', ?, 0)`, collapsed); err != nil {
-		t.Fatal(err)
-	}
-	scanEpisodes(t, consumer, fsys, files)
-	if !workExists(t, opened, collapsed) || filesOfWork(t, opened, collapsed) != 0 {
-		t.Errorf("the hearted work exists %v with %d files; want it kept and empty", workExists(t, opened, collapsed), filesOfWork(t, opened, collapsed))
-	}
-	if counts := worksOf(t, opened); len(counts) != 6 {
-		t.Errorf("works hold %v, want the five episodes and the kept empty one", counts)
-	}
-}
-
-func TestScan_AnEpisodeTheScanCouldNotPlaceDetachesNothing(t *testing.T) {
-	consumer, fsys, opened, service, files, _, collapsed := collapsedLibrary(t)
-	// Every new key is excluded, as a held or failed resolution leaves it: nothing may move.
-	for _, file := range files {
-		info := EpisodeOf(file.path, mediatool.Tags{"album": "Daily Lantern", "title": file.title})
-		book := EpisodeBook(info, nil)
-		if err := service.Exclusions.Exclude(t.Context(), clock.NewFakeAtEpoch().Now(), "audiobook", file.title, []library.ExternalIDWrite{{Provider: service.Format.Provider(ProviderPodcast), ExternalID: book.IDs.Podcast}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	scanEpisodes(t, consumer, fsys, files)
-	if filesOfWork(t, opened, collapsed) != 5 {
-		t.Errorf("the collapsed work holds %d files, want all five still", filesOfWork(t, opened, collapsed))
+	if _, again := episodesOf(t, opened); len(again) != 14 {
+		t.Errorf("a second scan gave %d parts, want the same 14", len(again))
 	}
 }
 
@@ -306,7 +175,19 @@ func TestScan_ATitleSharedWithAFileOfAnEarlierBatchIsNotUnique(t *testing.T) {
 	// The feed knows "Solo Episode" once; two files carry that title in two different batches.
 	scanEpisodes(t, consumer, fsys, []episodeFile{{path: "Daily Lantern/a.mp3", title: "Solo Episode", seconds: 600}})
 	scanEpisodes(t, consumer, fsys, []episodeFile{{path: "Daily Lantern/b.mp3", title: "Solo Episode", seconds: 600}})
-	if counts := worksOf(t, opened); len(counts) != 2 {
-		t.Errorf("works hold %v, want two: the second file's title was already the first's", counts)
+	if shows, perPart := episodesOf(t, opened); shows != 1 || len(perPart) != 2 {
+		t.Errorf("%d shows with parts %v, want one show with two parts: the second file's title was already the first's", shows, perPart)
+	}
+}
+
+func TestScan_AShowThePersonRemovedIsPassedBy(t *testing.T) {
+	consumer, fsys, opened, service := newEpisodeLibrary(t)
+	ids := []library.ExternalIDWrite{{Provider: service.Format.Provider(ProviderPodcast), ExternalID: PersonKey("Daily Lantern")}}
+	if err := service.Exclusions.Exclude(t.Context(), clock.NewFakeAtEpoch().Now(), "audiobook", "Daily Lantern", ids); err != nil {
+		t.Fatal(err)
+	}
+	scanEpisodes(t, consumer, fsys, []episodeFile{{path: "Daily Lantern/a.mp3", title: "A", seconds: 600}})
+	if shows, perPart := episodesOf(t, opened); shows != 0 || len(perPart) != 0 {
+		t.Errorf("%d shows and parts %v, want nothing stored for a removed show", shows, perPart)
 	}
 }

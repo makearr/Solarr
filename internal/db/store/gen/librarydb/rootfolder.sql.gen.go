@@ -187,22 +187,6 @@ func (q *Queries) CountWorksVisibleToCategory(ctx context.Context, arg CountWork
 	return total, err
 }
 
-const detachWorkFileFromItems = `-- name: DetachWorkFileFromItems :exec
-DELETE FROM desired_item_file
-WHERE media_object_id = ?1
-  AND desired_item_id IN (SELECT id FROM desired_item WHERE work_id = ?2)
-`
-
-type DetachWorkFileFromItemsParams struct {
-	MediaObjectID int64
-	WorkID        int64
-}
-
-func (q *Queries) DetachWorkFileFromItems(ctx context.Context, arg DetachWorkFileFromItemsParams) error {
-	_, err := q.db.ExecContext(ctx, detachWorkFileFromItems, arg.MediaObjectID, arg.WorkID)
-	return err
-}
-
 const linkWorkFile = `-- name: LinkWorkFile :exec
 INSERT INTO work_file (work_id, media_object_id, first_seen_at)
 VALUES (?, ?, ?)
@@ -245,10 +229,11 @@ func (q *Queries) LinkWorkRootFolder(ctx context.Context, arg LinkWorkRootFolder
 }
 
 const listFolderFileTitles = `-- name: ListFolderFileTitles :many
-SELECT lp.rel_path AS rel_path, w.canonical_title AS title
+SELECT lp.rel_path AS rel_path, CAST(COALESCE(p.title, '') AS TEXT) AS title
 FROM library_path lp
-JOIN work_file f ON f.media_object_id = lp.media_object_id
-JOIN work w ON w.id = f.work_id
+JOIN desired_item_file f ON f.media_object_id = lp.media_object_id
+JOIN desired_item i ON i.id = f.desired_item_id
+JOIN work_part p ON p.work_id = i.work_id AND p.media_ref = f.media_ref
 WHERE lp.root_folder_id = ?1 AND lp.missing_since IS NULL
   AND lp.rel_path >= ?2 AND lp.rel_path < ?3
 ORDER BY lp.rel_path
@@ -265,7 +250,7 @@ type ListFolderFileTitlesRow struct {
 	Title   string
 }
 
-// The titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
+// The episode titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
 func (q *Queries) ListFolderFileTitles(ctx context.Context, arg ListFolderFileTitlesParams) ([]ListFolderFileTitlesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listFolderFileTitles, arg.RootFolderID, arg.FolderPrefix, arg.FolderEnd)
 	if err != nil {
@@ -279,53 +264,6 @@ func (q *Queries) ListFolderFileTitles(ctx context.Context, arg ListFolderFileTi
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listOtherEpisodeWorksOfFile = `-- name: ListOtherEpisodeWorksOfFile :many
-SELECT DISTINCT f.work_id AS work_id
-FROM work_file f
-JOIN work_external_id e ON e.work_id = f.work_id AND e.provider = ?1
-WHERE f.media_object_id = ?2 AND f.work_id <> ?3
-  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = f.work_id AND d.category_id = ?4)
-  AND NOT EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = f.work_id AND d.category_id <> ?4)
-ORDER BY f.work_id
-`
-
-type ListOtherEpisodeWorksOfFileParams struct {
-	EpisodeProvider string
-	MediaObjectID   int64
-	WorkID          int64
-	CategoryID      int64
-}
-
-// The other works of one library that hold a file as an episode of the same feature; a work of another library or
-// of another kind is never listed, whatever else the file is attached to.
-func (q *Queries) ListOtherEpisodeWorksOfFile(ctx context.Context, arg ListOtherEpisodeWorksOfFileParams) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, listOtherEpisodeWorksOfFile,
-		arg.EpisodeProvider,
-		arg.MediaObjectID,
-		arg.WorkID,
-		arg.CategoryID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var work_id int64
-		if err := rows.Scan(&work_id); err != nil {
-			return nil, err
-		}
-		items = append(items, work_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -441,40 +379,4 @@ func (q *Queries) ListWorkFileLocations(ctx context.Context, workIds interface{}
 		return nil, err
 	}
 	return items, nil
-}
-
-const unlinkWorkFile = `-- name: UnlinkWorkFile :exec
-DELETE FROM work_file WHERE work_id = ? AND media_object_id = ?
-`
-
-type UnlinkWorkFileParams struct {
-	WorkID        int64
-	MediaObjectID int64
-}
-
-func (q *Queries) UnlinkWorkFile(ctx context.Context, arg UnlinkWorkFileParams) error {
-	_, err := q.db.ExecContext(ctx, unlinkWorkFile, arg.WorkID, arg.MediaObjectID)
-	return err
-}
-
-const workHoldsUserData = `-- name: WorkHoldsUserData :one
-SELECT CAST(
-  EXISTS (SELECT 1 FROM favorite fav WHERE fav.subject_type = 'work' AND fav.subject_id = ?1)
-  OR EXISTS (SELECT 1 FROM playback_state ps WHERE ps.work_id = ?1)
-  OR EXISTS (SELECT 1 FROM request rq WHERE rq.work_id = ?1)
-  OR EXISTS (SELECT 1 FROM tag_assignment ta WHERE ta.subject_type = 'work' AND ta.subject_id = ?1)
-  OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = ?1 AND d.monitored = 1)
-  OR EXISTS (SELECT 1 FROM acquisition a JOIN desired_item d ON d.id = a.desired_item_id WHERE d.work_id = ?1)
-  OR EXISTS (SELECT 1 FROM pack_item pi WHERE pi.work_id = ?1)
-  OR EXISTS (SELECT 1 FROM import_unit iu WHERE iu.work_id = ?1)
-  AS INTEGER) AS held
-`
-
-// Whether anything of a person's or the library's own points at a work, so that deleting it would lose it:
-// hearts, reading or playing position, requests, tags, downloads, monitoring, imports and packs.
-func (q *Queries) WorkHoldsUserData(ctx context.Context, workID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, workHoldsUserData, workID)
-	var held int64
-	err := row.Scan(&held)
-	return held, err
 }

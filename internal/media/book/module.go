@@ -3,6 +3,8 @@ package book
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
@@ -161,18 +163,23 @@ func (m Module) Descriptor() media.Descriptor {
 	if format.ByFolder {
 		roles = append(roles, media.Role{Key: RoleNarrator, Label: "Narrator", Followable: true})
 	}
+	vocabulary := media.Vocabulary{
+		Work:         media.Term{One: format.One, Many: format.Many},
+		LeadPeople:   media.Term{One: "Author", Many: "Authors"},
+		Organisation: media.Term{One: "Publisher", Many: "Publishers"},
+	}
+	if format.ByFolder {
+		// The only audiobook works with parts are shows.
+		vocabulary.Part, vocabulary.Group = media.Term{One: "Episode", Many: "Episodes"}, media.Term{One: "Season", Many: "Seasons"}
+	}
 	return media.Descriptor{
-		Key:       media.Key(format.MediaType),
-		Label:     format.Label,
-		GenreTree: GenreTree,
-		Vocabulary: media.Vocabulary{
-			Work:         media.Term{One: format.One, Many: format.Many},
-			LeadPeople:   media.Term{One: "Author", Many: "Authors"},
-			Organisation: media.Term{One: "Publisher", Many: "Publishers"},
-		},
-		Levels: format.Levels(),
-		Roles:  roles,
-		Facets: format.facets(),
+		Key:        media.Key(format.MediaType),
+		Label:      format.Label,
+		GenreTree:  GenreTree,
+		Vocabulary: vocabulary,
+		Levels:     format.Levels(),
+		Roles:      roles,
+		Facets:     format.facets(),
 		MonitorOptions: []media.Choice{
 			{Key: string(MonitorBook), Label: format.One + " only"},
 			{Key: string(MonitorBookAndSeries), Label: format.One + " and series"},
@@ -220,4 +227,36 @@ func (m Module) Recommend(ctx context.Context, query media.RecommendQuery) ([]me
 		return nil, false, media.ErrNotWired
 	}
 	return m.Feeds.Recommend(ctx, query)
+}
+
+var (
+	_ media.Numbering = Module{}
+	_ media.Grouping  = Module{}
+)
+
+// PartPosition implements media.Numbering: a show's episode "s03:e0007.<hash>" is shown as 7; one with no number as none.
+func (Module) PartPosition(ref string) (section, number string) {
+	_, rest, found := strings.Cut(ref, ":e")
+	if !found {
+		return "", ref
+	}
+	digits, _, _ := strings.Cut(rest, ".")
+	if value, err := strconv.Atoi(digits); err == nil && value > 0 {
+		return "", strconv.Itoa(value)
+	}
+	return "", "-"
+}
+
+// GroupLabel implements media.Grouping: a show's "s03" is "Season 3", its "y2023" the year, "y0000" the undated.
+func (Module) GroupLabel(ref string) string {
+	if year, found := strings.CutPrefix(ref, "y"); found {
+		if year == "0000" {
+			return "Undated"
+		}
+		return year
+	}
+	if season, err := strconv.Atoi(strings.TrimPrefix(ref, "s")); err == nil && strings.HasPrefix(ref, "s") {
+		return "Season " + strconv.Itoa(season)
+	}
+	return ref
 }

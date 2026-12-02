@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func TestShowCache_AsksOncePerShowHoweverManyEpisodes(t *testing.T) {
 	source := &countingShows{}
 	cache := &book.ShowCache{Source: source}
 	for episode := range 4900 {
-		book.EpisodeBook(book.EpisodeInfo{Show: "The Lantern Hour", Title: fmt.Sprintf("Episode %d", episode)}, cache.For(t.Context(), "The Lantern Hour"))
+		book.EpisodeOfFile(book.EpisodeInfo{Show: "The Lantern Hour", Title: fmt.Sprintf("Episode %d", episode)}, cache.For(t.Context(), "The Lantern Hour"))
 	}
 	if source.searches != 1 || source.feeds != 1 {
 		t.Errorf("searches %d, feed reads %d; want one of each for 4900 episodes", source.searches, source.feeds)
@@ -61,29 +62,48 @@ func TestShowCache_AsksOncePerShowHoweverManyEpisodes(t *testing.T) {
 	}
 }
 
-func TestEpisodeBook_TheFeedFillsWhatTheTagsLackAndTheShowIsTheSeries(t *testing.T) {
+func TestEpisodeOfFile_TheFeedFillsWhatTheTagsLackAndTheSeasonOrTheYearIsTheGroup(t *testing.T) {
 	cache := &book.ShowCache{Source: &countingShows{}}
-	got := book.EpisodeBook(book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick", TitleUnique: true}, cache.For(t.Context(), "The Lantern Hour"))
-	if got.Overview != "From the feed." || got.Published != "2023-03-07" || got.Year != 2023 || got.Series == nil || got.Series.Name != "The Lantern Hour" || got.Series.Position != "2" {
-		t.Errorf("episode = %+v, want the feed's description and date, the show as series, number 2", got)
+	known := cache.For(t.Context(), "The Lantern Hour")
+	fed := book.EpisodeOfFile(book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick", TitleUnique: true}, known)
+	if fed.Group != "y2023" || fed.Date != "2023-03-07" || fed.Description != "From the feed." || fed.GUID != "ep-2" || !strings.HasPrefix(fed.Ref, "y2023:e0002.") {
+		t.Errorf("fed episode = %+v, want the feed's day, text, guid and number 2 in the year 2023", fed)
 	}
-	if got.IDs.Podcast != "the lantern hour|ep-2" {
-		t.Errorf("id = %q, want the show and the feed's guid", got.IDs.Podcast)
+	seasoned := book.EpisodeOfFile(book.EpisodeInfo{Show: "Odd Show", Title: "One", Date: "2020-01-02", Season: 3, Seconds: 90.5}, nil)
+	if seasoned.Group != "s03" || !strings.HasPrefix(seasoned.Ref, "s03:e0000.") || seasoned.RuntimeMs != 90500 || seasoned.SortKey[:15] != "s03|2020-01-02|" {
+		t.Errorf("seasoned episode = %+v, want season 3, no number, 90.5 s", seasoned)
+	}
+	undated := book.EpisodeOfFile(book.EpisodeInfo{Show: "Odd Show", Title: "Two", File: "two"}, nil)
+	if undated.Group != "y0000" {
+		t.Errorf("undated group = %q, want y0000", undated.Group)
+	}
+	again := book.EpisodeOfFile(book.EpisodeInfo{Show: "Odd Show", Title: "One", Date: "2020-01-02", Season: 3}, nil)
+	if again.Ref != seasoned.Ref {
+		t.Errorf("one episode got two refs: %q and %q", seasoned.Ref, again.Ref)
+	}
+}
+
+func TestShowBook_IsTheWorkWithItsEpisodesAsPartsAndTheShowsFactsAsIds(t *testing.T) {
+	cache := &book.ShowCache{Source: &countingShows{}}
+	episode := book.EpisodeOfFile(book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick"}, nil)
+	got := book.ShowBook("The Lantern Hour", "", cache.For(t.Context(), "The Lantern Hour"), []book.Episode{episode})
+	if got.Title != "The Lantern Hour" || got.IDs.Podcast != "the lantern hour" || !got.IsShow || len(got.Episodes) != 1 {
+		t.Errorf("show = %+v, want the show's title, key and one episode", got)
 	}
 	if len(got.Credits) != 1 || got.Credits[0].Name != "Mara Quell" || len(got.Images) != 1 {
 		t.Errorf("credits %+v images %+v, want the show's author and its cover", got.Credits, got.Images)
 	}
-	plain := book.EpisodeBook(book.EpisodeInfo{Show: "Odd Show", Title: "One", Date: "2020-01-02"}, nil)
-	if plain.IDs.Podcast != "odd show|day:2020-01-02|one" || !reflect.DeepEqual(plain.Sources, []string{"podcast-tags"}) {
-		t.Errorf("without a feed: id %q sources %v, want the title and date as the key and tags as the only source", plain.IDs.Podcast, plain.Sources)
+	write := book.ToWrite(book.Audiobook, got, time.Unix(1700000000, 0))
+	if write.Work.Subtype != book.ShowSubtype || write.Franchise != nil || len(write.Parts) != 1 || write.Parts[0].MediaRef != episode.Ref || write.Parts[0].MonitoredIfNew {
+		t.Errorf("stored as %+v with franchise %+v and parts %+v, want a show subtype, no series and one unwanted part", write.Work, write.Franchise, write.Parts)
 	}
-	write := book.ToWrite(book.Audiobook, plain, time.Unix(1700000000, 0))
-	if len(write.IDs) != 1 || write.IDs[0].Provider != "podcast:audiobook" || write.Franchise == nil || write.Franchise.Name != "Odd Show" {
-		t.Errorf("stored as ids %+v franchise %+v, want the podcast id and the show as the series", write.IDs, write.Franchise)
+	wantIDs := []library.ExternalIDWrite{{Provider: "podcast:audiobook", ExternalID: "the lantern hour"}, {Provider: "podcast:show", ExternalID: "1"}, {Provider: "podcast:feed", ExternalID: "https://feeds.example/lantern"}}
+	if !reflect.DeepEqual(write.IDs, wantIDs) {
+		t.Errorf("ids = %+v, want %+v", write.IDs, wantIDs)
 	}
 }
 
-// A show the directory did not know is asked again after a day, so a feed found later reaches the episodes already scanned.
+// A show the directory did not know is asked again after a day, so a feed found later reaches the shows already scanned.
 func TestShowCache_AShowTheDirectoryDidNotKnowIsAskedAgainAfterADay(t *testing.T) {
 	source := &lateShow{}
 	now := time.Unix(1_700_000_000, 0)
@@ -98,19 +118,14 @@ func TestShowCache_AShowTheDirectoryDidNotKnowIsAskedAgainAfterADay(t *testing.T
 	now = now.Add(25 * time.Hour)
 	source.known = true
 	known := cache.For(t.Context(), "The Lantern Hour")
-	episode := book.EpisodeBook(book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick"}, known)
-	if source.searches != 2 || episode.Show == nil || episode.Show.Description != "Stories told by lamplight." || episode.Show.DirectoryID != "42" ||
-		episode.Show.FeedURL != "https://feeds.example/lantern" || episode.Show.Cover != "https://img.example/lantern.jpg" || episode.Show.Author != "Mara Quell" {
-		t.Errorf("after a day: %d searches, show %+v; want the show found with its description, ids, cover and author", source.searches, episode.Show)
+	shown := book.ShowBook("The Lantern Hour", "", known, nil)
+	if source.searches != 2 || shown.Show == nil || shown.Overview != "Stories told by lamplight." || shown.Show.DirectoryID != "42" ||
+		shown.Show.FeedURL != "https://feeds.example/lantern" || shown.Images[0].URL != "https://img.example/lantern.jpg" || shown.Credits[0].Name != "Mara Quell" {
+		t.Errorf("after a day: %d searches, show %+v; want the show found with its description, ids, cover and author", source.searches, shown)
 	}
 	again := cache.For(t.Context(), "The Lantern Hour")
 	if again != known || source.searches != 2 {
 		t.Errorf("a found show was asked again: %d searches", source.searches)
-	}
-	write := book.ToWrite(book.Audiobook, episode, now)
-	if write.Franchise == nil || write.Franchise.Description != "Stories told by lamplight." || write.Franchise.PosterURL != "https://img.example/lantern.jpg" ||
-		!reflect.DeepEqual(write.Franchise.ExtraIDs, []library.ExternalIDWrite{{Provider: "podcast:show", ExternalID: "42"}, {Provider: "podcast:feed", ExternalID: "https://feeds.example/lantern"}}) {
-		t.Errorf("series write = %+v, want the show's facts and both ids", write.Franchise)
 	}
 }
 

@@ -58,7 +58,7 @@ func ToWrite(format Format, book Book, now time.Time) library.SeriesWrite {
 	}
 	write := library.SeriesWrite{
 		Mark:             library.MarkOf(settings.OnlyProvisional(book.Sources)),
-		Work:             library.WorkIdentity{MediaType: format.MediaType, CanonicalTitle: book.Title, SortTitle: library.SortTitle(book.Title)},
+		Work:             library.WorkIdentity{MediaType: format.MediaType, CanonicalTitle: book.Title, SortTitle: library.SortTitle(book.Title), Subtype: showSubtypeOf(book)},
 		Year:             yearPtr,
 		OriginalLanguage: book.Language,
 		RuntimeMs:        runtimePtr,
@@ -104,15 +104,17 @@ func ToWrite(format Format, book Book, now time.Time) library.SeriesWrite {
 	if book.Series != nil && book.Series.Name != "" {
 		// Keyed by name: Audible gives one series several ASINs, which made it several collections.
 		write.Franchise = &library.SeriesFranchiseWrite{Provider: ProviderSeries, ExternalID: PersonKey(book.Series.Name), Name: book.Series.Name}
-		if show := book.Show; show != nil {
-			write.Franchise.Description, write.Franchise.Author, write.Franchise.PosterURL = show.Description, show.Author, show.Cover
-			if show.DirectoryID != "" {
-				write.Franchise.ExtraIDs = append(write.Franchise.ExtraIDs, library.ExternalIDWrite{Provider: ProviderPodcastShow, ExternalID: show.DirectoryID})
-			}
-			if show.FeedURL != "" {
-				write.Franchise.ExtraIDs = append(write.Franchise.ExtraIDs, library.ExternalIDWrite{Provider: ProviderPodcastFeed, ExternalID: show.FeedURL})
-			}
+	}
+	if show := book.Show; show != nil {
+		if show.DirectoryID != "" {
+			write.IDs = append(write.IDs, library.ExternalIDWrite{Provider: ProviderPodcastShow, ExternalID: show.DirectoryID})
 		}
+		if show.FeedURL != "" {
+			write.IDs = append(write.IDs, library.ExternalIDWrite{Provider: ProviderPodcastFeed, ExternalID: show.FeedURL})
+		}
+	}
+	for _, episode := range book.Episodes {
+		write.Parts = append(write.Parts, episodePartWrite(episode))
 	}
 	return write
 }
@@ -210,4 +212,26 @@ func fieldWrites(book Book, source string, now time.Time) []library.SeriesFieldW
 		}
 	}
 	return fields
+}
+
+// ShowSubtype is the work subtype of a podcast or news show, which its own library level lists.
+const ShowSubtype = "Show"
+
+func showSubtypeOf(book Book) string {
+	if book.IsShow {
+		return ShowSubtype
+	}
+	return ""
+}
+
+// episodePartWrite is an episode as a part; episodes are never wanted, since nothing is downloaded for a show.
+func episodePartWrite(episode Episode) library.SeriesPartWrite {
+	part := library.SeriesPartWrite{MediaRef: episode.Ref, SortKey: episode.SortKey, Title: episode.Title, Date: episode.Date}
+	if episode.RuntimeMs > 0 {
+		part.RuntimeMs = &episode.RuntimeMs
+	}
+	if episode.GUID != "" {
+		part.ExternalIDs = []library.ExternalIDWrite{{Provider: ProviderPodcast + ":guid", ExternalID: episode.GUID}}
+	}
+	return part
 }

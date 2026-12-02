@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"math"
 	"path"
-	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -51,9 +50,6 @@ func NewConsumer(config ConsumerConfig) Consumer {
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
 		MediaType: config.Service.Format.MediaType, Plural: "books", Resolver: scanning{format: config.Service.Format, resolver: config.Resolver, fs: config.FS},
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
-		MoveFiles: func(ctx context.Context, at time.Time, categoryID, workID, rootFolderID int64, mediaObjectIDs []int64) (int, error) {
-			return config.Service.Series.MoveWholeFiles(ctx, at, categoryID, config.Service.Format.Provider(ProviderPodcast), workID, rootFolderID, mediaObjectIDs)
-		},
 		Clock: config.Clock, Logger: logger,
 	})}
 }
@@ -168,12 +164,31 @@ func (s scanning) resolveEpisodes(ctx context.Context, rootID, categoryID int64,
 			}
 		}
 	}
+	byShow := map[string][]int{}
+	var showOrder []string
 	for i, file := range observed {
 		if file.Probe.Err != nil {
 			continue
 		}
-		matches[i].WorkID = s.resolver.ResolveEpisode(ctx, categoryID, infos[i])
-		matches[i].Replaces = true
+		key := PersonKey(infos[i].Show)
+		if byShow[key] == nil {
+			showOrder = append(showOrder, key)
+		}
+		byShow[key] = append(byShow[key], i)
+	}
+	for _, key := range showOrder {
+		indexes := byShow[key]
+		group := make([]EpisodeInfo, len(indexes))
+		for n, i := range indexes {
+			group[n] = infos[i]
+		}
+		workID, refs := s.resolver.PlaceShow(ctx, categoryID, group)
+		for n, i := range indexes {
+			matches[i].WorkID = workID
+			if workID > 0 {
+				matches[i].Parts = []library.PartKey{{MediaRef: refs[n]}}
+			}
+		}
 	}
 	return matches
 }

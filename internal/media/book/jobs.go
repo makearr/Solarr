@@ -89,6 +89,10 @@ type RenameConfig struct {
 // NameFiles is the format's part of a rename: an ebook's files each the whole book, an audiobook's numbered as its
 // parts in the order their names sort.
 func (cfg RenameConfig) NameFiles(ctx context.Context, category settings.Category, workID int64, files []renamejob.File) ([]renamejob.Named, error) {
+	// A show's episode files keep the names they have: the file is an episode, not the show the work is.
+	if isEpisodeLibrary(category) {
+		return nil, nil
+	}
 	facts, err := NamingFacts(ctx, cfg.Reader, cfg.Format, category.ID, workID, cfg.Clock.Now())
 	if err != nil {
 		return nil, err

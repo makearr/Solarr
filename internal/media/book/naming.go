@@ -116,6 +116,9 @@ const PodcastPreset = "Podcast"
 // episodeKinds are the kinds of library whose works are the episodes of a show.
 var episodeKinds = []string{"podcasts", "news"}
 
+// EpisodeKinds are the library kinds whose works are shows.
+func EpisodeKinds() []string { return slices.Clone(episodeKinds) }
+
 // NamingFor resolves a library's stored profile; nil is the scheme's default preset.
 func (f Format) NamingFor(profile *settings.NamingProfile) Naming {
 	return Naming(f.NamingScheme().Resolve(profile, defaultOptions))

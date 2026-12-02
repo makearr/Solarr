@@ -2133,8 +2133,8 @@
       "label": "Books"
     },
     "group": {
-      "many": "",
-      "one": ""
+      "many": "Seasons",
+      "one": "Season"
     },
     "key": "audiobook",
     "kinds": [
@@ -2164,7 +2164,7 @@
         "label": "Non-fiction"
       },
       {
-        "help": "Podcast episodes kept as audiobooks: a show is a series, an episode a work. Nothing is subscribed to or downloaded.",
+        "help": "Podcast shows: a show is the item, its episodes its parts. Nothing is subscribed to or downloaded.",
         "key": "podcasts",
         "label": "Podcasts"
       },
@@ -2198,8 +2198,8 @@
       "one": "Publisher"
     },
     "part": {
-      "many": "",
-      "one": ""
+      "many": "Episodes",
+      "one": "Episode"
     },
     "part_coverage": false,
     "previewable_settings": [],

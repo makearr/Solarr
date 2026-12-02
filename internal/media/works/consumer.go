@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
-	"time"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -32,8 +32,9 @@ type ScanResolver interface {
 type ScanMatch struct {
 	WorkID     int64
 	Candidates []model.Identification
-	// Replaces says the file belongs to this work alone, so any other work it was attached to lets go of it.
-	Replaces bool
+	// Parts are the parts of the work the file is, for a work that holds its files per part (a show's episodes); empty
+	// attaches the file to the work as a whole.
+	Parts []library.PartKey
 }
 
 // ConsumerConfig is what a Consumer needs; Logger is optional.
@@ -48,10 +49,8 @@ type ConsumerConfig struct {
 	Physical     library.Physical
 	Unidentified library.Unidentified
 	Series       library.Series
-	// MoveFiles is attaching for a work whose files belong to it alone; nil attaches as everywhere else.
-	MoveFiles func(ctx context.Context, at time.Time, categoryID, workID, rootFolderID int64, mediaObjectIDs []int64) (int, error)
-	Clock     clock.Clock
-	Logger    *slog.Logger
+	Clock        clock.Clock
+	Logger       *slog.Logger
 }
 
 // Consumer is the scan.Consumer of movies, adult scenes, books and audiobooks: it registers what a sweep found, has the
@@ -108,7 +107,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	}
 
 	byWork := map[int64][]int64{}
-	replacing := map[int64]bool{}
+	partLinks := map[int64][]library.SeriesFileLink{}
 	var order []int64
 	var queued []library.QueueEntry
 	matches := c.config.Resolver.Resolve(ctx, root, categoryID, readable, files)
@@ -126,27 +125,40 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 			})
 			continue
 		}
-		if byWork[match.WorkID] == nil {
+		if byWork[match.WorkID] == nil && partLinks[match.WorkID] == nil {
 			order = append(order, match.WorkID)
 		}
+		if len(match.Parts) > 0 {
+			partLinks[match.WorkID] = append(partLinks[match.WorkID], library.SeriesFileLink{MediaObjectID: registered[i].MediaObjectID, Parts: match.Parts, KeepMonitoring: true})
+			continue
+		}
 		byWork[match.WorkID] = append(byWork[match.WorkID], registered[i].MediaObjectID)
-		replacing[match.WorkID] = replacing[match.WorkID] || match.Replaces
 	}
 
 	attached := 0
 	for _, workID := range order {
 		placed := byWork[workID]
-		var count int
-		var err error
-		if replacing[workID] && c.config.MoveFiles != nil {
-			count, err = c.config.MoveFiles(ctx, now, categoryID, workID, root.ID, placed)
-		} else {
-			count, err = c.config.Series.AttachWholeFiles(ctx, now, workID, root.ID, placed)
+		if len(placed) > 0 {
+			count, err := c.config.Series.AttachWholeFiles(ctx, now, workID, root.ID, placed)
+			if err != nil {
+				return fmt.Errorf("%s: %w", c.config.MediaType, err)
+			}
+			attached += count
 		}
-		if err != nil {
-			return fmt.Errorf("%s: %w", c.config.MediaType, err)
+		if links := partLinks[workID]; len(links) > 0 {
+			result, err := c.config.Series.AttachFiles(ctx, now, workID, root.ID, links)
+			if err != nil {
+				return fmt.Errorf("%s: %w", c.config.MediaType, err)
+			}
+			attached += result.Attached
+			for _, link := range links {
+				if slices.Contains(result.Unresolved, link.MediaObjectID) {
+					queued = append(queued, library.QueueEntry{MediaObjectID: link.MediaObjectID, RootFolderID: root.ID, RelPath: relPathOf(registered, readable, link.MediaObjectID), At: now.Unix()})
+				} else {
+					placed = append(placed, link.MediaObjectID)
+				}
+			}
 		}
-		attached += count
 		if err := c.config.Unidentified.Clear(ctx, placed); err != nil {
 			return fmt.Errorf("%s: %w", c.config.MediaType, err)
 		}
@@ -160,4 +172,14 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	c.logger.Info(c.config.MediaType+" scan batch recorded", slog.Int64("root_folder_id", root.ID), slog.Int("files", len(readable)),
 		slog.Int(c.config.Plural+"_attached", attached), slog.Int("queued", len(queued)))
 	return nil
+}
+
+// relPathOf is the path of the registered file with that media object.
+func relPathOf(registered []library.RegisteredFile, readable []scan.Observed, mediaObjectID int64) string {
+	for i, file := range registered {
+		if file.MediaObjectID == mediaObjectID {
+			return readable[i].File.RelPath
+		}
+	}
+	return ""
 }

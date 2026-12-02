@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
@@ -318,6 +319,7 @@ func (s *Server) levelSubtypes(categoryID *int64, key string) subtypeCut {
 	if !ok {
 		return subtypeCut{}
 	}
+	levels = model.LevelsOfKind(levels, category.Kind)
 	for _, level := range levels {
 		if level.Key == key {
 			return subtypeCut{keep: level.Subtypes, leaveOut: level.ExceptSubtypes}

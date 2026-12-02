@@ -94,6 +94,14 @@ type ShowFacts struct {
 	DirectoryID, FeedURL       string
 }
 
+// Episode is one episode of a show: a part of its work, in the group of its season or year.
+type Episode struct {
+	// Group is the season or year item the part sits under ("s03", "y2023"); Ref is "<group>:e<number>.<hash of its key>".
+	Group, Ref, SortKey            string
+	Title, Date, Description, GUID string
+	RuntimeMs                      int64
+}
+
 // Series is the series a book belongs to, with the book's place in it ("1", "2.5").
 type Series struct {
 	// Key is Wikidata's item when it names the series, else the provider's id or the name itself.
@@ -107,8 +115,12 @@ type Book struct {
 	// Failed lists the sources that were asked and answered an error, not "no such book".
 	Failed []string
 	IDs    IDs
-	// Show is what is known of the podcast show the episode belongs to; nil for a book.
-	Show     *ShowFacts
+	// Show is what the directory and the feed know of a show; nil for a book.
+	Show *ShowFacts
+	// IsShow says the work is a podcast or news show, whose episodes are its parts.
+	IsShow bool
+	// Episodes are a show's parts, one per episode file.
+	Episodes []Episode
 	Title    string
 	Subtitle string
 	Aliases  []string

@@ -163,6 +163,7 @@ func (s *Server) libraryLevels(category settings.Category, values map[string]int
 	if !ok {
 		return []gen.LibraryLevel{}
 	}
+	levels = model.LevelsOfKind(levels, category.Kind)
 
 	views := make([]gen.LibraryLevel, len(levels))
 	for index, level := range levels {

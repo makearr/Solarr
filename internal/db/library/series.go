@@ -340,6 +340,11 @@ func upsertSeriesWork(ctx context.Context, queries *librarydb.Queries, at time.T
 		}
 		workID, created = row.ID, true
 	}
+	if write.Work.Subtype != "" {
+		if err := queries.UpdateWorkSubtypeIfNull(ctx, librarydb.UpdateWorkSubtypeIfNullParams{Subtype: nullString(write.Work.Subtype), UpdatedAt: at.Unix(), ID: workID}); err != nil {
+			return 0, false, 0, fmt.Errorf("library: set work subtype: %w", err)
+		}
+	}
 
 	for _, id := range write.IDs {
 		owner, err := queries.GetWorkByExternalID(ctx, librarydb.GetWorkByExternalIDParams{Provider: id.Provider, ExternalID: id.ExternalID})

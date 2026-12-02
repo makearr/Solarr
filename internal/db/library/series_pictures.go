@@ -104,7 +104,7 @@ ORDER BY c.work_id DESC LIMIT ?`, mediaType, PeoplePerWork, maxPhotos)
 	return set, photos.Err()
 }
 
-// FolderFileTitles answers the work title of each file a folder holds directly, by path; a file with several works answers one.
+// FolderFileTitles answers the episode title of each file a folder holds directly, by path; a file with several episodes answers one.
 func (r SeriesReader) FolderFileTitles(ctx context.Context, rootFolderID int64, folder string) (map[string]string, error) {
 	prefix := ""
 	if folder != "" && folder != "." {

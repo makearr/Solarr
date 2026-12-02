@@ -430,7 +430,6 @@ type Querier interface {
 	// Import sessions and packs are history too: they keep their rows, no longer pointing at the album.
 	DetachImportUnitsFromWork(ctx context.Context, workID sql.NullInt64) error
 	DetachPackItemsFromWork(ctx context.Context, workID sql.NullInt64) error
-	DetachWorkFileFromItems(ctx context.Context, arg DetachWorkFileFromItemsParams) error
 	// Hides one bounded batch of stopped sessions that hold nothing for review; hiding never deletes.
 	DismissFinishedImportSessions(ctx context.Context, arg DismissFinishedImportSessionsParams) (int64, error)
 	// Hides a finished session from the Import screen without deleting anything:
@@ -818,7 +817,7 @@ type Querier interface {
 	// Of these works, the ones no file holds and no person asked for.
 	ListFilelessUnrequestedWorks(ctx context.Context, workIds interface{}) ([]ListFilelessUnrequestedWorksRow, error)
 	ListFilesForDesiredItem(ctx context.Context, desiredItemID int64) ([]DesiredItemFile, error)
-	// The titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
+	// The episode titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
 	ListFolderFileTitles(ctx context.Context, arg ListFolderFileTitlesParams) ([]ListFolderFileTitlesRow, error)
 	// Episodes of the series in a franchise of two or more series of a library, to find the events that run across them.
 	ListFranchiseEpisodes(ctx context.Context, arg ListFranchiseEpisodesParams) ([]ListFranchiseEpisodesRow, error)
@@ -938,9 +937,6 @@ type Querier interface {
 	// Organisations of the kinds with no logo, never asked for one by name, and not those a provider id asks for instead.
 	ListOrganisationsLogoUnaskedByName(ctx context.Context, arg ListOrganisationsLogoUnaskedByNameParams) ([]ListOrganisationsLogoUnaskedByNameRow, error)
 	ListOrganisationsOfWork(ctx context.Context, workID int64) ([]int64, error)
-	// The other works of one library that hold a file as an episode of the same feature; a work of another library or
-	// of another kind is never listed, whatever else the file is attached to.
-	ListOtherEpisodeWorksOfFile(ctx context.Context, arg ListOtherEpisodeWorksOfFileParams) ([]int64, error)
 	ListPackItems(ctx context.Context, packID int64) ([]PackItem, error)
 	// Cursor-paginated by id ascending, the same plain cursor /blocked and
 	// import_unit's own page already use -- pack counts stay small today (one
@@ -1598,7 +1594,6 @@ type Querier interface {
 	UnblockTagSlugs(ctx context.Context, arg UnblockTagSlugsParams) error
 	UnignoreHeldPerson(ctx context.Context, arg UnignoreHeldPersonParams) error
 	UnignoreHeldWork(ctx context.Context, arg UnignoreHeldWorkParams) error
-	UnlinkWorkFile(ctx context.Context, arg UnlinkWorkFileParams) error
 	UnlinkWorkFilePairs(ctx context.Context, pairs interface{}) error
 	UnlinkWorkFiles(ctx context.Context, workID int64) error
 	UnlinkWorksOfPathFromRoot(ctx context.Context, arg UnlinkWorksOfPathFromRootParams) error
@@ -1666,9 +1661,6 @@ type Querier interface {
 	WithdrawWorkEditions(ctx context.Context, workID int64) error
 	// A work has files while one of them has a path no sweep found gone.
 	WorkHasLiveFile(ctx context.Context, workID int64) (int64, error)
-	// Whether anything of a person's or the library's own points at a work, so that deleting it would lose it:
-	// hearts, reading or playing position, requests, tags, downloads, monitoring, imports and packs.
-	WorkHoldsUserData(ctx context.Context, workID int64) (int64, error)
 	// A work's release day: its earliest dated release, '' when it has none to the day.
 	WorkReleaseDay(ctx context.Context, workID int64) (string, error)
 }
