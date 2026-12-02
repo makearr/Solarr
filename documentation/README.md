@@ -20,7 +20,7 @@ interface levels *normal / advanced / expert* in Settings → User.
 | [features/hunting.md](features/hunting.md) | The planner, RSS, upgrades, indexers and download clients |
 | [features/quality.md](features/quality.md) | Targets, profiles, measured quality, strict upgrades |
 | [features/storage.md](features/storage.md) | Naming, root folders, drain, recycle bin, duplicates |
-| [features/arr-migration.md](features/arr-migration.md) | Moving over from the *Arrs, and the comparison table |
+| [features/arr-migration.md](features/arr-migration.md) | Moving from an Arr stack: imports, Prowlarr sync, companion tools and the comparison table |
 | [features/player.md](features/player.md) | The preview player |
 | [features/transcoding.md](features/transcoding.md) | Converting a library to its target quality |
 | [features/discover.md](features/discover.md) | Recommendations and import lists |
@@ -56,7 +56,7 @@ interface levels *normal / advanced / expert* in Settings → User.
 | [environment-variables.md](environment-variables.md) | Every variable: defaults, precedence, API keys, root folders, `_FILE` secrets |
 | [startup-checks.md](startup-checks.md) | How directories are checked at startup, and what deliberately is not |
 | [configuration-export.md](configuration-export.md) | Export and import of the settings |
-| [arr-import.md](arr-import.md) | Importing from the *Arrs by choice, Whisparr, and sending monitoring back |
+| [arr-import.md](arr-import.md) | Importing from supported Arr apps, Prowlarr sync and sending monitoring back |
 | [import-lists.md](import-lists.md) | A library's import lists: sources, preview, sync |
 | [discover.md](discover.md) | Discover: recommendations per library, the filters, automatic adding and its preview |
 | [transcoding.md](transcoding.md) | Transcoding: converting library files to the target quality, the pipeline, lanes, originals and restore, the API |

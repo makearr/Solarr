@@ -14,8 +14,8 @@ client connected, and one item on its way.
 | A folder with your media, or an empty one | Solarr scans it; it does not need to be tidy |
 | *Optional:* an indexer (Prowlarr, or any Newznab/Torznab URL) and a download client (SABnzbd or qBittorrent) | Needed to **get** new media. Without them Solarr still organises what you have |
 
-Already run Lidarr, Sonarr or Radarr? Keep them running while you try Solarr: it only reads them when you ask
-(step 3).
+Already run an Arr stack? Keep it running while you try Solarr: it reads supported library managers only when you ask,
+and Prowlarr can keep its indexers in step (step 3).
 
 ## 1. Start it
 
@@ -63,11 +63,11 @@ Open `http://<your-host>:5454`.
 
 The assistant starts with an **administrator** (user name and password), then asks how you start:
 
-- **I already use Radarr, Sonarr, Lidarr or similar**: Solarr looks for them on their usual addresses, you paste each
-  one's API key and press **Test** (it says the app and version, or whether the key, the port or the address is wrong).
-  Each connected app gets a library, a mapping of its folders to the same folders inside Solarr's container, and
-  a choice of what comes over: monitored and unmonitored items, indexers, download clients, import lists. Prowlarr can
-  be connected too; its key covers the indexers your other apps reach through it.
+- **I already use an Arr stack**: connect Lidarr, Sonarr, Radarr, Readarr, Whisparr, Kapowarr, Mylar3 or Prowlarr,
+  then paste each API key and press **Test** (it says the app and version, or whether the key, the port or the address
+  is wrong). Library managers get a library and a mapping of their folders to the same folders inside Solarr's
+  container, plus a choice of what comes over. The available items (monitoring, indexers, download clients and import
+  lists) depend on the app. Prowlarr has no library; its key covers the indexers your other apps reach through it.
 - **Fresh start**: add a library per kind of media and the folder it lives in (as the container sees it: with
   the volume `/srv/media/movies:/movies` the library folder is `/movies`), then optionally Prowlarr or one indexer and SABnzbd or qBittorrent,
   each tested before it is kept.
@@ -85,9 +85,10 @@ their track lists and names. Covers, posters and photos arrive over the next few
 
 A root folder keeps **8 GB free** by default: automatic downloads stop before they would eat into it.
 
-## 3. Starting from Lidarr, Sonarr or Radarr later? (optional)
+## 3. Starting from an Arr stack later? (optional)
 
-Under **Connections → Arr**, connect each one in turn:
+Under **Connections → Arr**, connect each supported app in turn. Prowlarr synchronises indexers rather than importing a
+library; Chaptarr and Tdarr do not have Solarr connections yet.
 
 1. Enter its address and API key.
 2. Press **Preview**. This reads the *Arr and changes nothing. It shows what is new, what is already here, and

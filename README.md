@@ -24,8 +24,10 @@ Solarr is a **self-hosted media manager**. You point it at the folders where you
 4. **keeps it complete**: finds what is missing, and better copies of what you have, through your indexers and download client;
 5. **lets you browse and play** it all in a fast web interface.
 
-Think Lidarr, Sonarr, Radarr, Readarr and friends, rolled into one app that also explains itself. Every decision shows
-its reasons, every irreversible step is previewed first, and nearly everything can be undone in one click.
+Think of Solarr as one place for the media-management parts of your stack. It replaces the separate Lidarr, Sonarr,
+Radarr, Readarr and Whisparr workflows; can bring in comics from Kapowarr; and keeps Prowlarr as your indexer manager.
+Every decision shows its reasons, every irreversible step is previewed first, and nearly everything can be undone in
+one click.
 
 > ⚠️ **Early alpha.** Solarr is young and moves fast. Mount your library **read-only** (or point Solarr at a copy) until
 > you trust it. It will not eat your files, but you should not have to take a stranger's word for that.
@@ -97,7 +99,7 @@ The full list: [documentation/features](documentation/features/README.md).
 | [**Hunting and downloads**](documentation/features/hunting.md) | A planner searches within an hourly budget, plus RSS sync and upgrade hunting. Prowlarr, Newznab/Torznab or the built-in indexer catalogue; SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and more |
 | [**Quality**](documentation/features/quality.md) | Judged from the measured file. Upgrades must strictly win, ties keep yours, fakes are blocked by their exact bytes |
 | [**Files, folders and storage**](documentation/features/storage.md) | \*Arr-style naming with rename previews, many disks per library, one-button disk drain, recycle bin, duplicates merged into one copy |
-| [**Moving over from the \*Arrs**](documentation/features/arr-migration.md) | Reads your Lidarr, Sonarr, Radarr, Readarr, Whisparr and Prowlarr setup (only ever reads), preview and mapping, no renames on adoption |
+| [**Moving from an Arr stack**](documentation/features/arr-migration.md) | Imports Lidarr, Sonarr, Radarr, Readarr, Whisparr and Kapowarr; syncs indexers from Prowlarr; preview and mapping, no renames on adoption |
 
 ### Advanced: for when you are hooked
 
@@ -116,15 +118,21 @@ The full list: [documentation/features](documentation/features/README.md).
 - [**Privacy and security**](documentation/features/privacy.md): no telemetry, encrypted secrets, every outbound request
   through one guarded client.
 
-## Coming from the \*Arr stack?
+## Coming from an Arr stack?
 
-Solarr replaces **Lidarr, Sonarr, Radarr, Readarr, Whisparr and Huntarr** with one engine. It feels familiar on purpose
-(add dialogs, monitor options, naming tokens, Wanted, *Cutoff unmet*, quality profiles), so you are not starting from
-zero. It is not a port and not API-compatible: the \*Arrs' data model cannot express editions, packs, or one file shared
-between libraries. Your download clients and Prowlarr stay as they are.
+Solarr brings the library-management work of **Lidarr, Sonarr, Radarr, Readarr and Whisparr** into one app. It can also
+import comic series from **Kapowarr** and sync your indexers, proxies and compatible download clients from **Prowlarr**.
+It feels familiar on purpose: add dialogs, monitor options, naming tokens, Wanted, *Cutoff unmet* and quality profiles
+are all here.
 
-The safest way to try it: run it **beside** your \*Arrs, let it read their setup, and decide later. The comparison
-table and the details are on [moving over from the \*Arrs](documentation/features/arr-migration.md).
+**Chaptarr** and **Tdarr** remain useful companion tools: Chaptarr can continue handling chapters, while Tdarr can run
+its own library-wide transcode workflows. Solarr has its own metadata, player and target-quality/transcoding features,
+but does not currently import or sync either application's configuration.
+
+The safest way to try it is beside your current stack: let Solarr read the supported connections, keep your library
+read-only at first, and decide later. It is not a port or an API-compatible replacement; the Arr data model cannot
+express editions, packs or one file shared between libraries. Details and the comparison table are in
+[moving from an Arr stack](documentation/features/arr-migration.md).
 
 ## How you can help
 
@@ -135,8 +143,8 @@ In order of how much it helps:
    what you expected, what happened, and the messages from *Settings → Logs*. [Open an issue](https://github.com/makearr/Solarr/issues).
 2. **Test recognition on your library.** Does Solarr recognise most of it? Report what it misses or gets wrong, with
    the file name and folder (anonymised is fine) and, if you can, the correct item at a provider.
-3. **Test the \*Arr import.** Point Solarr at your Lidarr, Sonarr, Radarr or Readarr (it only reads) and report what
-   came across wrong.
+3. **Test an Arr migration.** Point Solarr at your Lidarr, Sonarr, Radarr, Readarr, Whisparr or Kapowarr (it only
+   reads) and report what came across wrong. Prowlarr indexer sync feedback is useful too.
 4. **Test transcoding on NVIDIA hardware.** The NVENC path is written but untested: there is no NVIDIA GPU in the project.
 5. **Test with Plex.** There is no Plex server here either. Does Plex read a Solarr-organised library correctly?
 6. **Benchmark a library import.** How long did the first scan take, with how many files, on what hardware and storage?

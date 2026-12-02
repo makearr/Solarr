@@ -1,14 +1,16 @@
-# Moving over from the \*Arrs
+# Moving from an Arr stack
 
-> **Level: 🟢 Beginner.** Bring your Lidarr, Sonarr, Radarr, Readarr and Whisparr along. They will not even notice.
+> **Level: 🟢 Beginner.** Bring your existing libraries and indexers with you without changing the apps you run today.
 
 <p align="center"><img src="../screenshots/arr-connect.png" alt="Connecting an *Arr: app, name, address, API key and library mapping" width="900"></p>
 
 ## Feature set
 
-- **Reads, never writes.** Solarr reads your Lidarr, Sonarr, Radarr, Readarr, Whisparr and Prowlarr setup: what they
-  monitor, where it lives, their quality profiles, naming formats, indexers and download clients. Kapowarr and Mylar3
-  (comics) work the same way.
+- **Imports the supported apps, never writes to them by default.** Solarr reads Lidarr, Sonarr, Radarr, Readarr,
+  Whisparr, Kapowarr and Mylar3: what they monitor, where it lives and, where the app exposes them, quality profiles,
+  naming formats, indexers and download clients.
+- **Keeps Prowlarr in step.** A Prowlarr connection brings in indexers, proxies and compatible download clients, then
+  can sync them hourly. It has no media library to import.
 - **Preview and mapping.** You see what would come across and choose what to bring and into which library.
 - **No renames on adoption.** Solarr's naming defaults match the \*Arrs', so your existing folders stay as they are.
 - **Companion mode.** Run Solarr beside your \*Arrs and, if you want, send monitoring back to them
@@ -20,11 +22,13 @@
 
 - **Try it without burning bridges.** Run both side by side, mount your library read-only, decide later.
 - **Keep your download stack.** SABnzbd, qBittorrent and Prowlarr stay exactly as they are.
+- **Keep specialised tools where they fit.** Chaptarr and Tdarr are not Solarr connections today. Keep using Chaptarr
+  for chapters and Tdarr for its independent transcode workflows while Solarr manages the library around them.
 - **One app replaces five or six**, plus Huntarr-style search tools, because hunting is built in.
 
 ## What you get beyond the \*Arrs
 
-| | Lidarr / Sonarr / Radarr / Readarr / Whisparr | Solarr |
+| | Existing Arr stack | Solarr |
 |---|---|---|
 | Media types | One per app | All of them in one app (adult optional) |
 | Libraries | One per instance | Any number, each with its own folders, quality, users and rating limit; mixed types allowed |
@@ -46,6 +50,9 @@
 | Preview player | None | In the browser, with transcoding |
 | Settings | One long list | Normal / advanced / expert |
 | Deployment | One .NET app per media type | One Go binary, four small SQLite databases |
+| Kapowarr | Comic series can be imported | Comics and manga live with the rest of the library |
+| Prowlarr | Indexer and proxy manager | Its indexers, proxies and compatible clients can stay synced |
+| Chaptarr / Tdarr | Chapter and independent transcoding tools | No direct connection yet; use alongside Solarr where needed |
 | **Maturity** | Years in production | **Early alpha** |
 
 ## Technical details
@@ -55,6 +62,11 @@
 - **Not API-compatible, on purpose.** The \*Arrs' data model cannot express editions, packs, or one file shared between
   libraries; emulating their API would mean inheriting those limits.
 - **Readarr:** books and audiobooks arrive by Goodreads id with their monitoring and library mapping.
+- **Kapowarr:** comic series arrive by ComicVine id, with their monitored state and folder mapping. Its indexers and
+  download clients are not imported.
+- **Prowlarr:** indexers, proxies and compatible download clients can be synchronised; it is not treated as a library
+  manager.
+- **Chaptarr and Tdarr:** Solarr does not currently offer a connection, import or configuration sync for either tool.
 - **Measured:** about 4,000 films and 1,000 series came across in 29 to 38 minutes, paced by the metadata providers.
 
 Further reading: [arr-import](../arr-import.md), [Solarr mode](../solarr-mode.md), [configuration export](../configuration-export.md).

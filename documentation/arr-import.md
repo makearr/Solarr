@@ -1,6 +1,15 @@
-# Importing from, and sending back to, the *Arrs
+# Importing from, and sending back to, an Arr stack
 
-> **Level: 🟡 Advanced.** Bring over a Lidarr, Sonarr, Radarr or Whisparr setup.
+> **Level: 🟡 Advanced.** Bring over supported library managers and keep Prowlarr's indexers in step.
+
+## Supported connections at a glance
+
+| App | Solarr connection |
+|---|---|
+| Lidarr, Sonarr, Radarr, Readarr, Whisparr | Imports libraries and settings exposed by that app; monitoring can optionally be sent back afterwards |
+| Kapowarr and Mylar3 | Imports comic series, their monitored state and folder mapping; no indexer, client or monitoring push |
+| Prowlarr | Syncs indexers, proxies and compatible download clients; it has no media library to import |
+| Chaptarr and Tdarr | No direct connection, import or configuration sync yet; run them alongside Solarr if you use them |
 
 A connection (Connections, or step 2 of the setup assistant) is one Sonarr, Radarr, Lidarr, Whisparr or Prowlarr: its address
 and API key. **Readarr** (API v1) imports its books into book and audiobook libraries alike (the library a book's root folder is mapped to decides which catalog adds it): each is added by the Goodreads work id Readarr names it by (`foreignBookId`, stored as the `goodreads` provider), monitored as Readarr has it, under the quality profile the import's mapping names; Readarr's own title, author and year stand in when no book source knows the book. Books count in the "series" tally, are linked for sending monitoring back (`/api/v1/book`), and a book added here by its Goodreads id is added to Readarr as a companion (monitored, searched when asked). Readarr authors are not imported or followed, and a book added by another provider's id (Open Library) is not sent to Readarr, whose lookup needs the Goodreads id. Download clients, indexers, import lists, remote path mappings and Media Management are read as for Lidarr (same v1 API). **Kapowarr** and **Mylar3** are comic managers: each series (a volume, a comic) is added to a comic library by its ComicVine id, monitored unless Mylar3 has it paused or ended, and placed by the folder it lives in (Mylar3 has no root folders; Kapowarr's are read). Only the series are read: no indexers, download clients, import lists or monitoring sent back. Kapowarr is read with `GET /api/volumes?api_key=`, Mylar3 with `GET /api?cmd=getIndex&apikey=`. The same options panel is on the Connections page and in the

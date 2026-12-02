@@ -34,9 +34,8 @@ The four parts are stored and compared separately, never as one parsed decimal â
 
 A failed build or push leaves the version untouched.
 
-Development happens on `dev`; `main` on GitHub stays at the last release. `dev` keeps no compatibility
-between its own builds: schema changes since the last release accumulate in one migration per database,
-edited in place, so a database created by an earlier dev build may have to be recreated.
+Development happens on `dev`; `main` on GitHub stays at the last release. Schema changes since the last release
+accumulate in one migration per database and are edited in place until release.
 
 ### What `make image` does
 

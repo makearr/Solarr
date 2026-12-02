@@ -17,7 +17,7 @@ The things Solarr is *for*. You meet all of them in the first hour.
 | [Hunting and downloads](hunting.md) | Finds what is missing and what could be better, within a budget, through your indexers and download client |
 | [Quality](quality.md) | Judges the real file, not the release name; an upgrade must strictly win |
 | [Files, folders and storage](storage.md) | Naming, many disks, one move engine, a recycle bin, and duplicates found and merged |
-| [Moving over from the \*Arrs](arr-migration.md) | Reads your Lidarr, Sonarr, Radarr, Readarr, Whisparr and Prowlarr setup; only ever reads |
+| [Moving from an Arr stack](arr-migration.md) | Imports Lidarr, Sonarr, Radarr, Readarr, Whisparr and Kapowarr; syncs Prowlarr indexers; supported connections are read-only |
 
 ## Advanced features
 
