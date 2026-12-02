@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Podcasts and news: moving a collapsed episode file to its own work only touches works of the same library that are episodes; an emptied work that has a heart, tag, request, playback position, download or monitoring is kept (empty); a title shared with a file an earlier scan batch already placed no longer counts as unique.
 - Podcasts and news: an episode is no longer identified by a title many files share (a daily show with the same title every day was one work). Its identity is the feed guid or the id in its file name, else its day and title, else its file name; two files of one show are one episode only when they share that and run the same length (within 2 s). A rescan splits works an earlier build collapsed, and removes the emptied ones.
 - Transcode page: the library's target is linked by its short name (the spec as tooltip); the Add user form lines its fields up at the top; a show's page shows its description (markup stripped from feed texts) and author.
 - Podcasts: show and episode covers from any host are fetched into Solarr's own image cache by the picture job and served from there, a failing picture shows a blank instead of a broken image; one folder is one show even when a few files carry another album tag.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -47,8 +48,10 @@ type ConsumerConfig struct {
 	Physical     library.Physical
 	Unidentified library.Unidentified
 	Series       library.Series
-	Clock        clock.Clock
-	Logger       *slog.Logger
+	// MoveFiles is attaching for a work whose files belong to it alone; nil attaches as everywhere else.
+	MoveFiles func(ctx context.Context, at time.Time, categoryID, workID, rootFolderID int64, mediaObjectIDs []int64) (int, error)
+	Clock     clock.Clock
+	Logger    *slog.Logger
 }
 
 // Consumer is the scan.Consumer of movies, adult scenes, books and audiobooks: it registers what a sweep found, has the
@@ -133,11 +136,13 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	attached := 0
 	for _, workID := range order {
 		placed := byWork[workID]
-		attach := c.config.Series.AttachWholeFiles
-		if replacing[workID] {
-			attach = c.config.Series.MoveWholeFiles
+		var count int
+		var err error
+		if replacing[workID] && c.config.MoveFiles != nil {
+			count, err = c.config.MoveFiles(ctx, now, categoryID, workID, root.ID, placed)
+		} else {
+			count, err = c.config.Series.AttachWholeFiles(ctx, now, workID, root.ID, placed)
 		}
-		count, err := attach(ctx, now, workID, root.ID, placed)
 		if err != nil {
 			return fmt.Errorf("%s: %w", c.config.MediaType, err)
 		}

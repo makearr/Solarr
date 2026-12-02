@@ -1,6 +1,7 @@
 package book
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -11,11 +12,23 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/metadata/podcast"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
+
+// oneEpisodeFeed knows a show whose feed lists one episode.
+type oneEpisodeFeed struct{}
+
+func (oneEpisodeFeed) Search(_ context.Context, title string, _ int) ([]podcast.Show, error) {
+	return []podcast.Show{{ID: 1, Title: title, FeedURL: "https://feeds.example/daily"}}, nil
+}
+
+func (oneEpisodeFeed) ReadFeed(context.Context, string) (podcast.Feed, error) {
+	return podcast.Feed{Title: "Daily Lantern", Episodes: []podcast.Episode{{GUID: "solo-guid", Title: "Solo Episode", Date: "2024-06-01"}}}, nil
+}
 
 type newsCategories struct{ kind string }
 
@@ -63,6 +76,7 @@ func newEpisodeLibrary(t *testing.T) (Consumer, fsx.FS, *store.Store, Service) {
 	cl := clock.NewFakeAtEpoch()
 	fsys := fsx.NewMem(cl)
 	service := Service{
+		Shows:  &ShowCache{Source: oneEpisodeFeed{}},
 		Format: Audiobook, Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened), Desired: library.NewDesired(opened),
 		Franchises: library.NewFranchises(opened), Exclusions: library.NewExclusions(opened), Clock: cl, Logger: slog.New(slog.DiscardHandler),
 	}
@@ -154,7 +168,7 @@ func TestScan_AFullRescanSplitsWhatAnEarlierBuildCollapsedAndEmptiesTheOldWork(t
 	if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work`); err != nil {
 		t.Fatal(err)
 	}
-	added, err := service.AddStored(t.Context(), AddRequest{CategoryID: 5, Monitor: MonitorNone}, EpisodeBook(EpisodeInfo{Show: "Daily Lantern", Title: "Daily Lantern"}, nil))
+	added, err := service.AddStored(t.Context(), AddRequest{CategoryID: 5, Monitor: MonitorNone}, EpisodeBook(EpisodeInfo{Show: "Daily Lantern", Title: "Daily Lantern", File: "collapsed"}, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,5 +187,126 @@ func TestScan_AFullRescanSplitsWhatAnEarlierBuildCollapsedAndEmptiesTheOldWork(t
 		if count != 1 {
 			t.Errorf("works hold %v, want one file each", counts)
 		}
+	}
+}
+
+// collapsedLibrary leaves what an earlier build did: five episode files all attached to one work.
+func collapsedLibrary(t *testing.T) (Consumer, fsx.FS, *store.Store, Service, []episodeFile, []int64, int64) {
+	t.Helper()
+	consumer, fsys, opened, service := newEpisodeLibrary(t)
+	var files []episodeFile
+	for index := range 5 {
+		files = append(files, episodeFile{path: fmt.Sprintf("Daily Lantern/Daily Lantern (aa11bb2%d-1111-4222-8333-44445555666%d).mp4", index, index), title: "Daily Lantern", seconds: 500 + index*50})
+	}
+	scanEpisodes(t, consumer, fsys, files)
+	rows, err := opened.Read().QueryContext(t.Context(), `SELECT media_object_id FROM work_file ORDER BY media_object_id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work`); err != nil {
+		t.Fatal(err)
+	}
+	added, err := service.AddStored(t.Context(), AddRequest{CategoryID: 5, Monitor: MonitorNone}, EpisodeBook(EpisodeInfo{Show: "Daily Lantern", Title: "Daily Lantern", File: "collapsed"}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), clock.NewFakeAtEpoch().Now(), added.WorkID, 1, ids); err != nil {
+		t.Fatal(err)
+	}
+	return consumer, fsys, opened, service, files, ids, added.WorkID
+}
+
+func filesOfWork(t *testing.T, opened *store.Store, workID int64) int {
+	t.Helper()
+	var count int
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work_file WHERE work_id = ?`, workID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func workExists(t *testing.T, opened *store.Store, workID int64) bool {
+	t.Helper()
+	var count int
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work WHERE id = ?`, workID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	return count == 1
+}
+
+func TestScan_ARescanNeverDetachesFromAnotherLibraryOrAnotherKindOfWork(t *testing.T) {
+	consumer, fsys, opened, service, files, ids, collapsed := collapsedLibrary(t)
+	// The same bytes are also a work of another library (a shared link) and a plain book of this one.
+	other, err := service.AddStored(t.Context(), AddRequest{CategoryID: 9, Monitor: MonitorNone}, EpisodeBook(EpisodeInfo{Show: "Daily Lantern", Title: "Mirror", File: "mirror"}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := service.AddStored(t.Context(), AddRequest{CategoryID: 5, Monitor: MonitorNone}, Book{Title: "A Plain Book", IDs: IDs{OpenLibrary: "OL1W"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, workID := range []int64{other.WorkID, plain.WorkID} {
+		if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), clock.NewFakeAtEpoch().Now(), workID, 1, ids[:1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scanEpisodes(t, consumer, fsys, files)
+	if filesOfWork(t, opened, other.WorkID) != 1 || filesOfWork(t, opened, plain.WorkID) != 1 || !workExists(t, opened, other.WorkID) || !workExists(t, opened, plain.WorkID) {
+		t.Errorf("other %d files %d exists %v; plain %d files %d exists %v; collapsed %d", other.WorkID, filesOfWork(t, opened, other.WorkID), workExists(t, opened, other.WorkID), plain.WorkID, filesOfWork(t, opened, plain.WorkID), workExists(t, opened, plain.WorkID), collapsed)
+	}
+	if workExists(t, opened, collapsed) {
+		t.Errorf("the collapsed work of this library should be gone")
+	}
+}
+
+func TestScan_AWorkWithAHeartOrPlaceIsKeptEmptyNotDeleted(t *testing.T) {
+	consumer, fsys, opened, _, files, _, collapsed := collapsedLibrary(t)
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `INSERT INTO favorite (user_id, subject_type, subject_id, created_at) VALUES (1, 'work', ?, 0)`, collapsed); err != nil {
+		t.Fatal(err)
+	}
+	scanEpisodes(t, consumer, fsys, files)
+	if !workExists(t, opened, collapsed) || filesOfWork(t, opened, collapsed) != 0 {
+		t.Errorf("the hearted work exists %v with %d files; want it kept and empty", workExists(t, opened, collapsed), filesOfWork(t, opened, collapsed))
+	}
+	if counts := worksOf(t, opened); len(counts) != 6 {
+		t.Errorf("works hold %v, want the five episodes and the kept empty one", counts)
+	}
+}
+
+func TestScan_AnEpisodeTheScanCouldNotPlaceDetachesNothing(t *testing.T) {
+	consumer, fsys, opened, service, files, _, collapsed := collapsedLibrary(t)
+	// Every new key is excluded, as a held or failed resolution leaves it: nothing may move.
+	for _, file := range files {
+		info := EpisodeOf(file.path, mediatool.Tags{"album": "Daily Lantern", "title": file.title})
+		book := EpisodeBook(info, nil)
+		if err := service.Exclusions.Exclude(t.Context(), clock.NewFakeAtEpoch().Now(), "audiobook", file.title, []library.ExternalIDWrite{{Provider: service.Format.Provider(ProviderPodcast), ExternalID: book.IDs.Podcast}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scanEpisodes(t, consumer, fsys, files)
+	if filesOfWork(t, opened, collapsed) != 5 {
+		t.Errorf("the collapsed work holds %d files, want all five still", filesOfWork(t, opened, collapsed))
+	}
+}
+
+func TestScan_ATitleSharedWithAFileOfAnEarlierBatchIsNotUnique(t *testing.T) {
+	consumer, fsys, opened, _ := newEpisodeLibrary(t)
+	// The feed knows "Solo Episode" once; two files carry that title in two different batches.
+	scanEpisodes(t, consumer, fsys, []episodeFile{{path: "Daily Lantern/a.mp3", title: "Solo Episode", seconds: 600}})
+	scanEpisodes(t, consumer, fsys, []episodeFile{{path: "Daily Lantern/b.mp3", title: "Solo Episode", seconds: 600}})
+	if counts := worksOf(t, opened); len(counts) != 2 {
+		t.Errorf("works hold %v, want two: the second file's title was already the first's", counts)
 	}
 }

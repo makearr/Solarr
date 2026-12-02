@@ -26,23 +26,25 @@ func (s Series) AttachWholeFiles(ctx context.Context, at time.Time, workID, root
 	return attached, nil
 }
 
-// MoveWholeFiles is AttachWholeFiles for files that belong to this work alone: they leave any other work they were
-// attached to, and a work left without a file is deleted (a rescan that keys a show's episodes differently).
-func (s Series) MoveWholeFiles(ctx context.Context, at time.Time, workID, rootFolderID int64, mediaObjectIDs []int64) (int, error) {
+// MoveWholeFiles attaches files that belong to this work alone, taking them off other episode works of the library
+// (episodeProvider is their id kind); works of another library or kind are never touched.
+func (s Series) MoveWholeFiles(ctx context.Context, at time.Time, categoryID int64, episodeProvider string, workID, rootFolderID int64, mediaObjectIDs []int64) (int, error) {
 	attached := 0
 	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		left := map[int64]bool{}
 		for _, id := range mediaObjectIDs {
-			others, err := otherWorksOf(ctx, tx, id, workID)
+			others, err := queries.ListOtherEpisodeWorksOfFile(ctx, librarydb.ListOtherEpisodeWorksOfFileParams{
+				EpisodeProvider: episodeProvider, MediaObjectID: id, WorkID: workID, CategoryID: categoryID,
+			})
 			if err != nil {
-				return err
+				return fmt.Errorf("other works: %w", err)
 			}
 			for _, other := range others {
-				if _, err := tx.ExecContext(ctx, `DELETE FROM desired_item_file WHERE media_object_id = ? AND desired_item_id IN (SELECT id FROM desired_item WHERE work_id = ?)`, id, other); err != nil {
+				if err := queries.DetachWorkFileFromItems(ctx, librarydb.DetachWorkFileFromItemsParams{MediaObjectID: id, WorkID: other}); err != nil {
 					return fmt.Errorf("detach: %w", err)
 				}
-				if _, err := tx.ExecContext(ctx, `DELETE FROM work_file WHERE media_object_id = ? AND work_id = ?`, id, other); err != nil {
+				if err := queries.UnlinkWorkFile(ctx, librarydb.UnlinkWorkFileParams{WorkID: other, MediaObjectID: id}); err != nil {
 					return fmt.Errorf("unlink: %w", err)
 				}
 				left[other] = true
@@ -53,34 +55,8 @@ func (s Series) MoveWholeFiles(ctx context.Context, at time.Time, workID, rootFo
 			return err
 		}
 		for other := range left {
-			files, err := queries.CountWorkFiles(ctx, other)
-			if err != nil {
-				return fmt.Errorf("count files: %w", err)
-			}
-			if files == 0 {
-				members, err := membersOfWork(ctx, queries, other)
-				if err != nil {
-					return err
-				}
-				if err := deleteWorkRow(ctx, queries, other); err != nil {
-					return err
-				}
-				if err := members.refresh(ctx, queries); err != nil {
-					return err
-				}
-				continue
-			}
-			items, err := queries.ListDesiredItemsForWork(ctx, other)
-			if err != nil {
-				return fmt.Errorf("list items: %w", err)
-			}
-			for _, item := range items {
-				if item.SatisfactionKind == "SET" && item.MediaRef == "" && !item.EditionID.Valid {
-					if err := recomputeAlbumTx(ctx, queries, item.ID, other, s.store.Now()); err != nil {
-						return err
-					}
-					break
-				}
+			if err := settleLeftWork(ctx, queries, other, s.store.Now()); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -89,6 +65,40 @@ func (s Series) MoveWholeFiles(ctx context.Context, at time.Time, workID, rootFo
 		return 0, fmt.Errorf("library: move whole files: %w", err)
 	}
 	return attached, nil
+}
+
+// settleLeftWork deletes a work a move emptied, unless something points at it; a work that kept files is recounted.
+func settleLeftWork(ctx context.Context, queries *librarydb.Queries, workID int64, now time.Time) error {
+	files, err := queries.CountWorkFiles(ctx, workID)
+	if err != nil {
+		return fmt.Errorf("count files: %w", err)
+	}
+	if files == 0 {
+		held, err := queries.WorkHoldsUserData(ctx, workID)
+		if err != nil {
+			return fmt.Errorf("user data: %w", err)
+		}
+		if held == 0 {
+			members, err := membersOfWork(ctx, queries, workID)
+			if err != nil {
+				return err
+			}
+			if err := deleteWorkRow(ctx, queries, workID); err != nil {
+				return err
+			}
+			return members.refresh(ctx, queries)
+		}
+	}
+	items, err := queries.ListDesiredItemsForWork(ctx, workID)
+	if err != nil {
+		return fmt.Errorf("list items: %w", err)
+	}
+	for _, item := range items {
+		if item.SatisfactionKind == "SET" && item.MediaRef == "" && !item.EditionID.Valid {
+			return recomputeAlbumTx(ctx, queries, item.ID, workID, now)
+		}
+	}
+	return nil
 }
 
 func attachWholeFilesTx(ctx context.Context, tx *sql.Tx, now, at time.Time, workID, rootFolderID int64, mediaObjectIDs []int64) (int, error) {
@@ -125,22 +135,4 @@ func attachWholeFilesTx(ctx context.Context, tx *sql.Tx, now, at time.Time, work
 		attached++
 	}
 	return attached, recomputeAlbumTx(ctx, queries, item.ID, workID, now)
-}
-
-// otherWorksOf lists the works besides workID that hold the file.
-func otherWorksOf(ctx context.Context, tx *sql.Tx, mediaObjectID, workID int64) ([]int64, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT work_id FROM work_file WHERE media_object_id = ? AND work_id <> ?`, mediaObjectID, workID)
-	if err != nil {
-		return nil, fmt.Errorf("other works: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var others []int64
-	for rows.Next() {
-		var other int64
-		if err := rows.Scan(&other); err != nil {
-			return nil, fmt.Errorf("other works: %w", err)
-		}
-		others = append(others, other)
-	}
-	return others, rows.Err()
 }

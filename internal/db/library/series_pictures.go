@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
+
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
 // PeoplePerWork is how many billed-first people of each work have their photo kept ready.
@@ -99,4 +102,25 @@ ORDER BY c.work_id DESC LIMIT ?`, mediaType, PeoplePerWork, maxPhotos)
 		}
 	}
 	return set, photos.Err()
+}
+
+// FolderFileTitles answers the work title of each file a folder holds directly, by path; a file with several works answers one.
+func (r SeriesReader) FolderFileTitles(ctx context.Context, rootFolderID int64, folder string) (map[string]string, error) {
+	prefix := ""
+	if folder != "" && folder != "." {
+		prefix = folder + "/"
+	}
+	rows, err := librarydb.New(r.store.Read()).ListFolderFileTitles(ctx, librarydb.ListFolderFileTitlesParams{
+		RootFolderID: rootFolderID, FolderPrefix: prefix, FolderEnd: prefix + "\U0010ffff",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: folder titles: %w", err)
+	}
+	titles := map[string]string{}
+	for _, row := range rows {
+		if !strings.Contains(strings.TrimPrefix(row.RelPath, prefix), "/") {
+			titles[row.RelPath] = row.Title
+		}
+	}
+	return titles, nil
 }

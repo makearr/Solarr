@@ -116,3 +116,46 @@ WHERE f.work_id IN (SELECT value FROM json_each(sqlc.arg(work_ids)))
   AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = f.work_id)
   AND NOT EXISTS (SELECT 1 FROM desired_item_file df WHERE df.media_object_id = f.media_object_id)
 ORDER BY f.work_id, lp.id;
+
+-- The other works of one library that hold a file as an episode of the same feature; a work of another library or
+-- of another kind is never listed, whatever else the file is attached to.
+-- name: ListOtherEpisodeWorksOfFile :many
+SELECT DISTINCT f.work_id AS work_id
+FROM work_file f
+JOIN work_external_id e ON e.work_id = f.work_id AND e.provider = sqlc.arg(episode_provider)
+WHERE f.media_object_id = sqlc.arg(media_object_id) AND f.work_id <> sqlc.arg(work_id)
+  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = f.work_id AND d.category_id = sqlc.arg(category_id))
+  AND NOT EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = f.work_id AND d.category_id <> sqlc.arg(category_id))
+ORDER BY f.work_id;
+
+-- name: UnlinkWorkFile :exec
+DELETE FROM work_file WHERE work_id = ? AND media_object_id = ?;
+
+-- name: DetachWorkFileFromItems :exec
+DELETE FROM desired_item_file
+WHERE media_object_id = sqlc.arg(media_object_id)
+  AND desired_item_id IN (SELECT id FROM desired_item WHERE work_id = sqlc.arg(work_id));
+
+-- Whether anything of a person's or the library's own points at a work, so that deleting it would lose it:
+-- hearts, reading or playing position, requests, tags, downloads, monitoring, imports and packs.
+-- name: WorkHoldsUserData :one
+SELECT CAST(
+  EXISTS (SELECT 1 FROM favorite fav WHERE fav.subject_type = 'work' AND fav.subject_id = sqlc.arg(work_id))
+  OR EXISTS (SELECT 1 FROM playback_state ps WHERE ps.work_id = sqlc.arg(work_id))
+  OR EXISTS (SELECT 1 FROM request rq WHERE rq.work_id = sqlc.arg(work_id))
+  OR EXISTS (SELECT 1 FROM tag_assignment ta WHERE ta.subject_type = 'work' AND ta.subject_id = sqlc.arg(work_id))
+  OR EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = sqlc.arg(work_id) AND d.monitored = 1)
+  OR EXISTS (SELECT 1 FROM acquisition a JOIN desired_item d ON d.id = a.desired_item_id WHERE d.work_id = sqlc.arg(work_id))
+  OR EXISTS (SELECT 1 FROM pack_item pi WHERE pi.work_id = sqlc.arg(work_id))
+  OR EXISTS (SELECT 1 FROM import_unit iu WHERE iu.work_id = sqlc.arg(work_id))
+  AS INTEGER) AS held;
+
+-- The titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
+-- name: ListFolderFileTitles :many
+SELECT lp.rel_path AS rel_path, w.canonical_title AS title
+FROM library_path lp
+JOIN work_file f ON f.media_object_id = lp.media_object_id
+JOIN work w ON w.id = f.work_id
+WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.missing_since IS NULL
+  AND lp.rel_path >= sqlc.arg(folder_prefix) AND lp.rel_path < sqlc.arg(folder_end)
+ORDER BY lp.rel_path;

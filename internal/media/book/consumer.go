@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"math"
 	"path"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -50,6 +51,9 @@ func NewConsumer(config ConsumerConfig) Consumer {
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
 		MediaType: config.Service.Format.MediaType, Plural: "books", Resolver: scanning{format: config.Service.Format, resolver: config.Resolver, fs: config.FS},
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
+		MoveFiles: func(ctx context.Context, at time.Time, categoryID, workID, rootFolderID int64, mediaObjectIDs []int64) (int, error) {
+			return config.Service.Series.MoveWholeFiles(ctx, at, categoryID, config.Service.Format.Provider(ProviderPodcast), workID, rootFolderID, mediaObjectIDs)
+		},
 		Clock: config.Clock, Logger: logger,
 	})}
 }
@@ -65,7 +69,7 @@ func (s scanning) Readable(observed scan.Observed) bool {
 // chapters are one book.
 func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categoryID int64, observed []scan.Observed, _ []library.PhysicalFile) []works.ScanMatch {
 	if category, found := s.resolver.Categories.Category(categoryID); found && isEpisodeLibrary(category) {
-		return s.resolveEpisodes(ctx, categoryID, observed)
+		return s.resolveEpisodes(ctx, root.ID, categoryID, observed)
 	}
 	byUnit := map[string]works.ScanMatch{}
 	matches := make([]works.ScanMatch, len(observed))
@@ -94,7 +98,7 @@ func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categor
 }
 
 // resolveEpisodes places each file of a library of shows as an episode of its own: the folder is the show, not the book.
-func (s scanning) resolveEpisodes(ctx context.Context, categoryID int64, observed []scan.Observed) []works.ScanMatch {
+func (s scanning) resolveEpisodes(ctx context.Context, rootID, categoryID int64, observed []scan.Observed) []works.ScanMatch {
 	matches := make([]works.ScanMatch, len(observed))
 	albums := make(map[string]string, len(observed))
 	for _, file := range observed {
@@ -116,6 +120,24 @@ func (s scanning) resolveEpisodes(ctx context.Context, categoryID int64, observe
 		info.Seconds = file.Probe.Measured.Duration.Seconds()
 		infos[i] = info
 		titles[path.Dir(file.File.RelPath)+"|"+parsebook.CleanTitle(info.Title)]++
+	}
+	// A title is shared when a file the library already holds in the folder has it too, whichever files this batch carries.
+	inBatch := map[string]bool{}
+	folders := map[string]bool{}
+	for _, file := range observed {
+		inBatch[file.File.RelPath] = true
+		folders[path.Dir(file.File.RelPath)] = true
+	}
+	for folder := range folders {
+		known, err := s.resolver.Service.Reader.FolderFileTitles(ctx, rootID, folder)
+		if err != nil {
+			continue
+		}
+		for relPath, title := range known {
+			if !inBatch[relPath] {
+				titles[folder+"|"+parsebook.CleanTitle(title)]++
+			}
+		}
 	}
 	// Files of one folder with one key are one episode only when they run the same length; others are told apart.
 	clusters := map[string][]int{}
