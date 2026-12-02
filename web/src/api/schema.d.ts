@@ -8816,6 +8816,8 @@ export interface components {
                 adult?: boolean;
                 /** @description What a library of this kind calls a part when it differs from the type's (a manga's volumes, not issues). */
                 part?: components["schemas"]["MediaTerm"];
+                /** @description Nothing is searched for or downloaded for a library of this kind: what it holds is only read from disk, so the interface offers no monitoring, search or target. */
+                unsearched?: boolean;
             }[];
             /**
              * Format: double

@@ -99,7 +99,7 @@ func (s scanning) resolveEpisodes(ctx context.Context, rootID, categoryID int64,
 	albums := make(map[string]string, len(observed))
 	for _, file := range observed {
 		if file.Probe.Err == nil {
-			albums[file.File.RelPath] = EpisodeOf(file.File.RelPath, file.Probe.Tags).Show
+			albums[file.File.RelPath] = EpisodeOf(file.File.RelPath, file.Probe.Tags, s.resolver.Service.Clock.Now()).Show
 		}
 	}
 	shows := ShowsByFolder(albums)
@@ -109,7 +109,7 @@ func (s scanning) resolveEpisodes(ctx context.Context, rootID, categoryID int64,
 		if file.Probe.Err != nil {
 			continue
 		}
-		info := EpisodeOf(file.File.RelPath, file.Probe.Tags)
+		info := EpisodeOf(file.File.RelPath, file.Probe.Tags, s.resolver.Service.Clock.Now())
 		if show := shows[path.Dir(file.File.RelPath)]; show != "" {
 			info.Show = show
 		}

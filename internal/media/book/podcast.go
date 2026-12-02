@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
+	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/metadata/podcast"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -45,7 +46,7 @@ type EpisodeInfo struct {
 
 // EpisodeOf reads an episode from its tags, falling back on <show>/<episode> in its path: the show is the album tag, else
 // its folder, the episode the title tag, else its file name.
-func EpisodeOf(relPath string, tags mediatool.Tags) EpisodeInfo {
+func EpisodeOf(relPath string, tags mediatool.Tags, now time.Time) EpisodeInfo {
 	info := EpisodeInfo{
 		Show:        strings.TrimSpace(tags.First("album", "podcast", "show")),
 		Title:       strings.TrimSpace(tags.First("title")),
@@ -61,7 +62,7 @@ func EpisodeOf(relPath string, tags mediatool.Tags) EpisodeInfo {
 		}
 	}
 	if len(info.Date) < 10 {
-		if day := dateInName(info.File); day != "" {
+		if day := dateInName(info.File, now); day != "" {
 			info.Date = day
 		}
 	}
@@ -78,21 +79,14 @@ func EpisodeOf(relPath string, tags mediatool.Tags) EpisodeInfo {
 
 var (
 	idInParentheses = regexp.MustCompile(`\(([0-9A-Za-z_-]*[0-9][0-9A-Za-z_-]{7,})\)`)
-	dayInName       = regexp.MustCompile(`(?:^|[^0-9])((?:19|20)[0-9]{2})[-._]?([01][0-9])[-._]?([0-3][0-9])(?:[^0-9]|$)`)
 )
 
-// dateInName reads a day from a file name (2024-03-07, 2024.03.07 or 20240307), empty when it has none.
-func dateInName(name string) string {
-	match := dayInName.FindStringSubmatch(name)
-	if match == nil {
-		return ""
+// dateInName reads the day a file name states, by the parser every daily show goes through; empty when it has none.
+func dateInName(name string, now time.Time) string {
+	if info, ok := parsetv.Parse(name, now); ok {
+		return info.AirDate
 	}
-	month, _ := strconv.Atoi(match[2])
-	day, _ := strconv.Atoi(match[3])
-	if month < 1 || month > 12 || day < 1 || day > 31 {
-		return ""
-	}
-	return match[1] + "-" + match[2] + "-" + match[3]
+	return ""
 }
 
 // ShowsByFolder names each folder's show once: the folder is the show, so the album tag every file shares names it, and

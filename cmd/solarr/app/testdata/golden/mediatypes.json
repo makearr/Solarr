@@ -2166,12 +2166,14 @@
       {
         "help": "Podcast shows: a show is the item, its episodes its parts. Nothing is subscribed to or downloaded.",
         "key": "podcasts",
-        "label": "Podcasts"
+        "label": "Podcasts",
+        "unsearched": true
       },
       {
         "help": "News and current-affairs programmes kept like podcasts; they differ only in what they start with.",
         "key": "news",
-        "label": "News"
+        "label": "News",
+        "unsearched": true
       }
     ],
     "label": "Audiobooks",
@@ -2254,6 +2256,6 @@
       "many": "Audiobooks",
       "one": "Audiobook"
     },
-    "work_image": "poster"
+    "work_image": "cover"
   }
 ]

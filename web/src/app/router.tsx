@@ -216,6 +216,13 @@ const routes = [
     },
     component: lazyRouteComponent(() => import("./OrganisationIndex"), "OrganisationPage"),
   }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/library/$categoryId",
+    beforeLoad: async ({ params }) => {
+      throw await redirectToLibrary(params.categoryId);
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/$level", component: LevelForLibrary }),
   // A work linked without its library (queue, history, search) opens inside the first library that lists it.
   createRoute({

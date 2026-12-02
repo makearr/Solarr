@@ -1,9 +1,13 @@
 package comic
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
+	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
@@ -23,6 +27,8 @@ type Evidence struct {
 	Year              int
 	// Language is the edition the file says it is in (ISO 639-1), from its ComicInfo or its names.
 	Language string
+	// Files is how many files of the batch share this evidence, to weigh against a series' issue count.
+	Files int
 }
 
 // EvidenceOf draws the series evidence from the strongest source a file has: its embedded ids, its embedded series name,
@@ -127,7 +133,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (i
 			return id, nil
 		}
 	}
-	return 0, identifications(found)
+	return 0, identifications(found, ev, preferred)
 }
 
 // inLibrary finds the held series whose title or alias is the evidence's, with a year that agrees; two held series of one
@@ -168,7 +174,7 @@ func yearsAgree(wanted, held int) bool {
 func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float64, bool) {
 	var same []Candidate
 	for _, candidate := range found {
-		if sameTitle(candidate.Title, ev.Series) && yearsAgree(ev.Year, candidate.Year) {
+		if sameSeriesTitle(candidate.Title, ev.Series) && yearsAgree(ev.Year, candidate.Year) {
 			same = append(same, candidate)
 		}
 	}
@@ -194,9 +200,58 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 	return best, confidence, true
 }
 
-func identifications(found []Candidate) []model.Identification {
-	out := make([]model.Identification, 0, len(found))
-	for rank, candidate := range found {
+// yearSuffix is the "(1966)" providers append to tell series of one title apart.
+var yearSuffix = regexp.MustCompile(`\s*\((?:19|20)\d\d\)\s*$`)
+
+// sameSeriesTitle is sameTitle with the provider's year suffix ignored.
+func sameSeriesTitle(candidate, series string) bool {
+	return sameTitle(candidate, series) || sameTitle(yearSuffix.ReplaceAllString(candidate, ""), series)
+}
+
+// scoreOf is how well a candidate fits the evidence, 0 to 1: the title (exactly spelled above folded above a mere
+// mention), the language, the year and the issue count against the files.
+func scoreOf(c Candidate, ev Evidence, preferred []string) float64 {
+	score := 0.3
+	switch {
+	case strings.EqualFold(strings.TrimSpace(c.Title), strings.TrimSpace(ev.Series)):
+		score = 0.8
+	case strings.EqualFold(strings.TrimSpace(yearSuffix.ReplaceAllString(c.Title, "")), strings.TrimSpace(ev.Series)):
+		score = 0.75
+	case sameSeriesTitle(c.Title, ev.Series):
+		score = 0.6
+	case titleKey(ev.Series) != "" && strings.Contains(titleKey(c.Title), titleKey(ev.Series)):
+		score = 0.4
+	}
+	switch {
+	case edition.Foreign(c.Language, ev.Language, preferred):
+		score -= 0.2
+	case edition.Code(c.Language) != "" && (edition.Code(c.Language) == ev.Language || slices.Contains(preferred, edition.Code(c.Language))):
+		score += 0.05
+	}
+	if ev.Year > 0 && c.Year > 0 {
+		if yearsAgree(ev.Year, c.Year) {
+			score += 0.05
+		} else {
+			score -= 0.1
+		}
+	}
+	if ev.Files > 0 && c.Count > 0 {
+		switch {
+		case c.Count < ev.Files:
+			score -= 0.1
+		case c.Count <= ev.Files*3/2+2:
+			score += 0.1
+		}
+	}
+	return max(0, min(score, 1))
+}
+
+// identifications ranks the candidates by how well they fit the evidence, never by the order the providers answered.
+func identifications(found []Candidate, ev Evidence, preferred []string) []model.Identification {
+	ranked := slices.Clone(found)
+	slices.SortStableFunc(ranked, func(a, b Candidate) int { return cmp.Compare(scoreOf(b, ev, preferred), scoreOf(a, ev, preferred)) })
+	out := make([]model.Identification, 0, len(ranked))
+	for _, candidate := range ranked {
 		detail := candidate.Title
 		if candidate.Year > 0 {
 			detail += " (" + strconv.Itoa(candidate.Year) + ")"
@@ -204,11 +259,12 @@ func identifications(found []Candidate) []model.Identification {
 		if candidate.Publisher != "" {
 			detail += ", " + candidate.Publisher
 		}
+		score := scoreOf(candidate, ev, preferred)
 		out = append(out, model.Identification{
 			Strategy:   "parse",
-			ExternalID: &model.ExternalID{Provider: candidate.Provider, ExternalID: candidate.ID, Confidence: 1 - 0.05*float64(rank)},
+			ExternalID: &model.ExternalID{Provider: candidate.Provider, ExternalID: candidate.ID, Confidence: score},
 			Precedence: model.PrecedenceSearched,
-			Confidence: max(0.1, 0.6-0.05*float64(rank)),
+			Confidence: max(0.1, 0.8*score),
 			Evidence:   []model.MatchEvidence{{Kind: "parse", Detail: detail}},
 		})
 	}

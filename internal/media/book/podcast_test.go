@@ -15,18 +15,28 @@ import (
 )
 
 func TestEpisodeOf_ReadsTheTagsAndFallsBackOnTheFolderAndTheFileName(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
 	got := book.EpisodeOf("The Lantern Hour/2023-03-07 The Second Wick.mp3", mediatool.Tags{
 		"album": "The Lantern Hour", "title": "The Second Wick", "artist": "Mara Quell", "date": "2023-03-07T06:00:00Z", "track": "2/120", "comment": "Told by lamplight.",
-	})
+	}, now)
 	want := book.EpisodeInfo{Show: "The Lantern Hour", Title: "The Second Wick", Author: "Mara Quell", Description: "Told by lamplight.", Date: "2023-03-07", Number: 2, File: "2023-03-07 The Second Wick"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("tagged = %+v, want %+v", got, want)
 	}
-	bare := book.EpisodeOf("The Lantern Hour/The First Wick.mp3", nil)
+	bare := book.EpisodeOf("The Lantern Hour/The First Wick.mp3", nil, now)
 	if bare.Show != "The Lantern Hour" || bare.Title != "The First Wick" || bare.Date != "" {
 		t.Errorf("untagged = %+v, want the folder as the show and the file as the episode", bare)
 	}
-	if year := book.EpisodeOf("S/E.mp3", mediatool.Tags{"year": "2021"}); year.Date != "2021" {
+	for name, want := range map[string]string{
+		"Daily Lantern/Daily Lantern - 2024.03.07 - Wick.mp3": "2024-03-07",
+		"Daily Lantern/Daily Lantern 2024-03-07.mp3":          "2024-03-07",
+		"Daily Lantern/Daily Lantern - Wick.mp3":              "",
+	} {
+		if got := book.EpisodeOf(name, nil, now).Date; got != want {
+			t.Errorf("date of %q = %q, want %q", name, got, want)
+		}
+	}
+	if year := book.EpisodeOf("S/E.mp3", mediatool.Tags{"year": "2021"}, now); year.Date != "2021" {
 		t.Errorf("a year tag gave %q, want 2021", year.Date)
 	}
 }

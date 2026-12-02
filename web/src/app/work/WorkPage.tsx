@@ -47,6 +47,7 @@ import { WorkCollections } from "./WorkCollections";
 import { WorkSearchTab, runInteractiveKey } from "./WorkSearchTab";
 import { PlayButton } from "../player/PlayButton";
 import { ReadButton } from "../reader/ReadButton";
+import { useUnsearched } from "@/lib/useUnsearched";
 import { WorkPlayer } from "./WorkPlayer";
 import { AlbumVideos } from "./VideoRows";
 
@@ -191,6 +192,7 @@ function WorkHeader({
   const navigate = useNavigate();
   const administrator = useIsAdministrator();
   const changed = () => invalidateWorkLists(queryClient, work.id);
+  const unsearched = useUnsearched(info, categoryId);
   const groups = work.groups ?? [];
   const monitored = groups.some((group) => group.monitored);
   const [searchOnMonitor] = usePreference("discover.search_on_add", true);
@@ -403,6 +405,7 @@ function WorkHeader({
         actions={
           <>
             <HeartButton subject="work" id={work.id} name={work.title} className="self-center" />
+            {!unsearched && (
             <Button
               disabled={!work.can_request}
               busy={monitor.isPending}
@@ -412,18 +415,19 @@ function WorkHeader({
             >
               {monitored ? "Monitored" : t("action.monitor")}
             </Button>
+            )}
             {categoryId !== undefined && <IgnoreHeldButton item={{ categoryId: Number(categoryId), subject: "work", id: work.id }} />}
-            {work.can_request && groups.length > 0 && (
+            {!unsearched && work.can_request && groups.length > 0 && (
               <Button busy={search.isPending} busyLabel="Searching…" icon={<Search aria-hidden className="size-4" />} onClick={() => search.mutate()}>
                 {t("action.search")}
               </Button>
             )}
-            {!work.can_request && library?.permission === "request" && groups.length > 0 && (
+            {!unsearched && !work.can_request && library?.permission === "request" && groups.length > 0 && (
               <Button busy={askSearch.isPending} icon={<Search aria-hidden className="size-4" />} onClick={() => askSearch.mutate()}>
                 {t("action.askSearch")}
               </Button>
             )}
-            {work.can_request && groups.length > 0 && (
+            {!unsearched && work.can_request && groups.length > 0 && (
               <Button icon={<ListChecks aria-hidden className="size-4" />} onClick={() => {
                 queryClient.setQueryData(runInteractiveKey(work.id), true);
                 void navigate(interactive);
@@ -461,7 +465,7 @@ function WorkHeader({
                 {t("numbering.title")}
               </Button>
             )}
-            {administrator && info?.release_filters && (
+            {!unsearched && administrator && info?.release_filters && (
               <Button icon={<Filter aria-hidden className="size-4" />} onClick={() => setFiltering(true)}>
                 {t("releaseFilters.title")}
               </Button>
@@ -579,6 +583,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
   const changed = () => invalidateWorkLists(queryClient, work.id);
   const [interactive, setInteractive] = useState<{ scope: SearchScope; title: string }>();
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const unsearched = useUnsearched(info, categoryId);
   const groups = [...(work.groups ?? [])].reverse();
   const grouped = groups.some((group) => group.ref !== "");
 
@@ -621,9 +626,9 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
       ? (part) => <CrossoverBadges partId={part.id} events={crossovers.data.events} links={crossovers.data.same_content} categoryId={categoryId} />
       : undefined,
     onCrossover: hasCrossovers && administrator && categoryId ? (part) => setCrossoverPart(part) : undefined,
-    onMonitor: work.can_request ? (part, monitored) => monitor.mutate({ monitored, parts: [part.id] }) : undefined,
-    onGrab: grouped && work.can_request ? (part, group) => grab.mutate({ group, part: part.id }) : undefined,
-    onInteractive: grouped && work.can_request ? (part, group) => setInteractive({ scope: { group: group.ref, part: part.id }, title: `${work.title}, ${group.label} ${part.number ?? ""}` }) : undefined,
+    onMonitor: work.can_request && !unsearched ? (part, monitored) => monitor.mutate({ monitored, parts: [part.id] }) : undefined,
+    onGrab: grouped && work.can_request && !unsearched ? (part, group) => grab.mutate({ group, part: part.id }) : undefined,
+    onInteractive: grouped && work.can_request && !unsearched ? (part, group) => setInteractive({ scope: { group: group.ref, part: part.id }, title: `${work.title}, ${group.label} ${part.number ?? ""}` }) : undefined,
     onRemove: administrator ? (part, deleteFiles) => removePart.mutate({ partId: part.id, deleteFiles }) : undefined,
   };
   const focusRef = (useSearch({ strict: false }) as { ref?: string }).ref;
@@ -649,9 +654,9 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
             info={info}
             words={words}
             actions={actions}
-            onGroupMonitor={work.can_request ? (monitored) => monitor.mutate({ monitored, group: group.ref }) : undefined}
-            onGroupGrab={work.can_request ? () => grab.mutate({ group }) : undefined}
-            onGroupInteractive={work.can_request ? () => setInteractive({ scope: { group: group.ref }, title: `${work.title}, ${group.label}` }) : undefined}
+            onGroupMonitor={work.can_request && !unsearched ? (monitored) => monitor.mutate({ monitored, group: group.ref }) : undefined}
+            onGroupGrab={work.can_request && !unsearched ? () => grab.mutate({ group }) : undefined}
+            onGroupInteractive={work.can_request && !unsearched ? () => setInteractive({ scope: { group: group.ref }, title: `${work.title}, ${group.label}` }) : undefined}
             note={grab.isPending && grab.variables.group.ref === group.ref && !grab.variables.part ? "Searching…" : notes[group.ref]}
           />
         ))

@@ -111,7 +111,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	attached := 0
 	for _, group := range byGroup {
 		first := group[0]
-		series, candidates := c.config.Resolver.Resolve(ctx, categoryID, evidenceOf(first))
+		series, candidates := c.config.Resolver.Resolve(ctx, categoryID, withFiles(evidenceOf(first), len(group)))
 		if series == works.Excluded {
 			continue
 		}
@@ -296,4 +296,9 @@ func numbersBetween(from, to string) []string {
 		numbers = append(numbers, strconv.Itoa(number))
 	}
 	return numbers
+}
+
+func withFiles(ev Evidence, files int) Evidence {
+	ev.Files = files
+	return ev
 }

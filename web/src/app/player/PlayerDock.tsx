@@ -159,7 +159,7 @@ function Dock({ item }: { item: PlayerItem }) {
   const unplayable = info.isError || failed;
 
   const surface = (
-    <section aria-label={t("player.label")} data-region="player" style={floatingStyle(mode, content)} className={`${mode === "bar" ? "relative" : ""} ${FRAME[mode]}`}>
+    <section aria-label={t("player.label")} data-region="player" style={floatingStyle(mode, content)} className={`${mode === "bar" || mode === "inline" ? "relative" : ""} ${FRAME[mode]}`}>
       <video
         ref={media}
         key={`${route}-${offset}-${quality}`}

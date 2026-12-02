@@ -5557,6 +5557,9 @@ type MediaTypeInfo struct {
 		Key   string     `json:"key"`
 		Label string     `json:"label"`
 		Part  *MediaTerm `json:"part,omitempty"`
+
+		// Unsearched Nothing is searched for or downloaded for a library of this kind: what it holds is only read from disk, so the interface offers no monitoring, search or target.
+		Unsearched *bool `json:"unsearched,omitempty"`
 	} `json:"kinds,omitempty"`
 
 	// Label Also the default name of a library of this type.

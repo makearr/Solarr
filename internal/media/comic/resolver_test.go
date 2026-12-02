@@ -1,6 +1,9 @@
 package comic
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestSameTitleIgnoresAccentsAndCase(t *testing.T) {
 	if !sameTitle("Étoile Nord", "ETOILE NORD") || sameTitle("Étoile Nord", "Étoile Sud") {
@@ -53,5 +56,25 @@ func TestPick_ALoneEditionInAnUnwantedLanguageIsLeftForReview(t *testing.T) {
 		if !ok || best.ID != test.want || (confidence >= 0.9) != test.sure {
 			t.Errorf("%s: picked %q at %.2f, want %q (sure %v)", name, best.ID, confidence, test.want, test.sure)
 		}
+	}
+}
+
+// Candidates are ranked by how well they fit, not by the order the providers answered.
+func TestIdentifications_RankByFitNotByResultOrder(t *testing.T) {
+	found := []Candidate{
+		{Provider: "gcd", ID: "fr", Title: "Étoile Nord et les autres", Year: 1961, Language: "fr", Count: 24},
+		{Provider: "gcd", ID: "short", Title: "Etoile Nord (1969)", Year: 1969, Language: "en", Count: 6},
+		{Provider: "gcd", ID: "full", Title: "Etoile Nord (1966)", Year: 1966, Language: "en", Count: 41},
+	}
+	got := identifications(found, Evidence{Series: "Etoile Nord", Year: 1961, Files: 40}, []string{"en"})
+	var ids []string
+	for _, one := range got {
+		ids = append(ids, one.ExternalID.ExternalID)
+	}
+	if !reflect.DeepEqual(ids, []string{"full", "short", "fr"}) {
+		t.Errorf("ranked %v, want the English series whose issue count fits the 40 files first", ids)
+	}
+	if got[0].Confidence <= got[1].Confidence || got[1].Confidence <= got[2].Confidence || got[0].Confidence >= 0.9 {
+		t.Errorf("confidences %.2f %.2f %.2f, want falling and below the commit threshold", got[0].Confidence, got[1].Confidence, got[2].Confidence)
 	}
 }

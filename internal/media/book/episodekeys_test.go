@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/metadata/podcast"
+	"github.com/makearr/Solarr/internal/moving/renamejob"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -189,5 +190,27 @@ func TestScan_AShowThePersonRemovedIsPassedBy(t *testing.T) {
 	scanEpisodes(t, consumer, fsys, []episodeFile{{path: "Daily Lantern/a.mp3", title: "A", seconds: 600}})
 	if shows, perPart := episodesOf(t, opened); shows != 0 || len(perPart) != 0 {
 		t.Errorf("%d shows and parts %v, want nothing stored for a removed show", shows, perPart)
+	}
+}
+
+func TestRename_AShowsEpisodeFilesAreNamedUnderTheShow(t *testing.T) {
+	consumer, fsys, opened, service := newEpisodeLibrary(t)
+	scanEpisodes(t, consumer, fsys, []episodeFile{{path: "Elsewhere/a.mp3", title: "Solo Episode", seconds: 600}})
+	var workID, objectID int64
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT work_id, media_object_id FROM work_file`).Scan(&workID, &objectID); err != nil {
+		t.Fatal(err)
+	}
+	cfg := RenameConfig{Format: Audiobook, Reader: service.Reader, Clock: clock.NewFakeAtEpoch()}
+	files := []renamejob.File{{FileOnRoot: library.FileOnRoot{MediaObjectID: objectID, RelPath: "Elsewhere/a.mp3"}, WorkID: workID}, {FileOnRoot: library.FileOnRoot{MediaObjectID: objectID + 99, RelPath: "x.mp3"}}}
+	got, err := cfg.NameFiles(t.Context(), settings.Category{ID: 5, Kind: "news"}, workID, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []renamejob.Named{{MediaObjectID: objectID, RelPath: "Daily Lantern/Solo Episode.mp3"}}
+	if len(got) == 1 {
+		got[0].Warnings = nil
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("named = %+v, want %+v", got, want)
 	}
 }

@@ -89,9 +89,8 @@ type RenameConfig struct {
 // NameFiles is the format's part of a rename: an ebook's files each the whole book, an audiobook's numbered as its
 // parts in the order their names sort.
 func (cfg RenameConfig) NameFiles(ctx context.Context, category settings.Category, workID int64, files []renamejob.File) ([]renamejob.Named, error) {
-	// A show's episode files keep the names they have: the file is an episode, not the show the work is.
 	if isEpisodeLibrary(category) {
-		return nil, nil
+		return cfg.nameEpisodes(ctx, category, workID, files)
 	}
 	facts, err := NamingFacts(ctx, cfg.Reader, cfg.Format, category.ID, workID, cfg.Clock.Now())
 	if err != nil {
@@ -108,6 +107,40 @@ func (cfg RenameConfig) NameFiles(ctx context.Context, category settings.Categor
 			facts.PartNumber, facts.PartCount = index+1, len(ordered)
 		}
 		rendered, warnings, err := names.RenderBook(facts, file.RelPath)
+		if err != nil || taken[rendered] {
+			continue
+		}
+		taken[rendered] = true
+		named = append(named, renamejob.Named{MediaObjectID: file.MediaObjectID, RelPath: rendered, Warnings: warnings})
+	}
+	return named, nil
+}
+
+// nameEpisodes names a show's files <show>/<episode title>: the work is the show, each file's part the episode.
+func (cfg RenameConfig) nameEpisodes(ctx context.Context, category settings.Category, workID int64, files []renamejob.File) ([]renamejob.Named, error) {
+	facts, err := NamingFacts(ctx, cfg.Reader, cfg.Format, category.ID, workID, cfg.Clock.Now())
+	if err != nil {
+		return nil, err
+	}
+	paths, err := cfg.Reader.PartPaths(ctx, workID, ProviderPodcast+":guid")
+	if err != nil {
+		return nil, err
+	}
+	titles := map[int64]string{}
+	for _, one := range paths {
+		titles[one.MediaObjectID] = one.Title
+	}
+	names := cfg.Format.NamingForLibrary(category.Naming, category.Kind)
+	named := make([]renamejob.Named, 0, len(files))
+	taken := map[string]bool{}
+	for _, file := range files {
+		title := titles[file.MediaObjectID]
+		if title == "" {
+			continue
+		}
+		episode := facts
+		episode.Series, episode.Title = facts.Title, title
+		rendered, warnings, err := names.RenderBook(episode, file.RelPath)
 		if err != nil || taken[rendered] {
 			continue
 		}

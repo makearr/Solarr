@@ -168,7 +168,10 @@ func (m Module) Descriptor() media.Descriptor {
 		LeadPeople:   media.Term{One: "Author", Many: "Authors"},
 		Organisation: media.Term{One: "Publisher", Many: "Publishers"},
 	}
+	workImage := media.ImagePoster
 	if format.ByFolder {
+		// Audiobook and podcast covers are square, like an album's.
+		workImage = media.ImageCover
 		// The only audiobook works with parts are shows.
 		vocabulary.Part, vocabulary.Group = media.Term{One: "Episode", Many: "Episodes"}, media.Term{One: "Season", Many: "Seasons"}
 	}
@@ -185,7 +188,7 @@ func (m Module) Descriptor() media.Descriptor {
 			{Key: string(MonitorBookAndSeries), Label: format.One + " and series"},
 			{Key: string(MonitorNone), Label: "None"},
 		},
-		WorkImage: media.ImagePoster,
+		WorkImage: workImage,
 		AddKinds:  []media.Choice{{Key: format.MediaType, Label: format.Many}},
 		Kinds:     format.kinds(),
 		// A held import folder is committed by hand, and a removed book's files are left out by the scan.

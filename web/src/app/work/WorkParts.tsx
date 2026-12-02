@@ -17,6 +17,7 @@ import { useShowThumbnails } from "@/lib/interfacePreferences";
 import { FileThumb, isVideoType } from "../FileThumb";
 import { PlayButton } from "../player/PlayButton";
 import { ReadButton } from "../reader/ReadButton";
+import { useUnsearched } from "@/lib/useUnsearched";
 import { TargetChip } from "./TargetChip";
 import { fileTagChips, formatDuration, formatMinutes, partState, sceneNumber, type PartState } from "./workFormat";
 
@@ -211,6 +212,7 @@ function PartRow({
   useEffect(() => {
     if (focused) rowRef.current?.scrollIntoView({ block: "center" });
   }, [focused]);
+  const unsearched = useUnsearched(info, categoryId);
   const [removing, setRemoving] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(false);
   const state = STATE[partState(part)];
@@ -258,7 +260,7 @@ function PartRow({
                 {fileTagChips(part.file).map((chip) => (
                   <Chip key={chip.text} tone={chip.tone} title={chip.title}>{chip.text}</Chip>
                 ))}
-                <TargetChip file={part.file} />
+                {!unsearched && <TargetChip file={part.file} />}
               </span>
             )}
             <PartCredits credits={part.credits ?? []} categoryId={categoryId} info={info} />
