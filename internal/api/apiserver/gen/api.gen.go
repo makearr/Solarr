@@ -6847,7 +6847,7 @@ type ReadingListPreviewBooksStatus string
 
 // ReadingPosition defines model for ReadingPosition.
 type ReadingPosition struct {
-	// Position A page number for a comic or a PDF, an EPUB location (CFI) for an ebook.
+	// Position A page number for a comic or a PDF, an EPUB location (CFI) for an ebook, the second played for audio and video.
 	Position string `json:"position"`
 
 	// Progress How far through the file the position is.

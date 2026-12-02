@@ -7853,7 +7853,7 @@ export interface components {
             notice?: string;
         };
         ReadingPosition: {
-            /** @description A page number for a comic or a PDF, an EPUB location (CFI) for an ebook. */
+            /** @description A page number for a comic or a PDF, an EPUB location (CFI) for an ebook, the second played for audio and video. */
             position: string;
             /**
              * Format: double

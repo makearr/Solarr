@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Maximize2, PanelBottom, PictureInPicture2, Pause, Play, RectangleHorizontal, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 
@@ -8,6 +9,7 @@ import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 
+import { useReadingPosition } from "../reader/useReadingPosition";
 import { TargetChip } from "../work/TargetChip";
 import { fileTagChips } from "../work/workFormat";
 
@@ -39,14 +41,19 @@ export function PlayerDock() {
   return <Dock key={player.current.mediaObjectId} item={player.current} />;
 }
 
-const FRAME: Record<PlayerMode, string> = {
+/** The placements of the page frame, and the one inside a work page. */
+type Placement = PlayerMode | "inline";
+
+const FRAME: Record<Placement, string> = {
+  inline: "flex flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface",
   bar: "shrink-0 flex items-center gap-3 border-t border-border-subtle bg-surface px-3 py-2",
   mini: "fixed z-40 flex flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-xl",
   cinema: "fixed z-40 flex max-h-[92vh] flex-col overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-2xl",
   full: "fixed inset-0 z-50 flex flex-col bg-black text-white",
 };
 
-const VIDEO: Record<PlayerMode, string> = {
+const VIDEO: Record<Placement, string> = {
+  inline: "aspect-video w-full bg-black object-contain",
   bar: "h-14 w-24 shrink-0 rounded bg-black object-contain",
   mini: "aspect-video w-full bg-black object-contain",
   cinema: "aspect-video max-h-[70vh] w-full bg-black object-contain",
@@ -55,7 +62,8 @@ const VIDEO: Record<PlayerMode, string> = {
 
 function Dock({ item }: { item: PlayerItem }) {
   const player = usePlayer();
-  const mode = player.mode;
+  const inlineHost = player.inlineHost;
+  const mode: Placement = inlineHost ? "inline" : player.mode;
   const media = useRef<HTMLVideoElement>(null);
   const content = useContentBox();
 
@@ -67,7 +75,7 @@ function Dock({ item }: { item: PlayerItem }) {
   });
 
   const [chosenRoute, setChosenRoute] = useState<PlaybackRoute | null>(null);
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState(item.startSecond ?? 0);
   const [clock, setClock] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(false);
@@ -76,7 +84,9 @@ function Dock({ item }: { item: PlayerItem }) {
   const [quality, setQuality] = useState<Quality>("original");
   const [subtitle, setSubtitle] = useState<number | null>(null);
   // Where a direct file resumes after a switch back from a converted stream, which restarts it at zero.
-  const resumeAt = useRef(0);
+  const resumeAt = useRef(item.startSecond ?? 0);
+  const place = useReadingPosition(item.mediaObjectId);
+  const lastSaved = useRef(0);
 
   const facts: FilePlayback | undefined = info.data;
   const isVideo = facts?.kind === "video";
@@ -84,6 +94,10 @@ function Dock({ item }: { item: PlayerItem }) {
   const route = quality !== "original" && isVideo ? "transcode" : (chosenRoute ?? (facts ? firstRoute(facts) : null));
   const position = route === "transcode" ? offset + clock : clock;
   const length = lengthOf(facts, item, media.current);
+  // The place is kept every ten seconds and when playback pauses or ends, so the work page can offer to resume.
+  const keepPlace = (second: number, finished: boolean) => {
+    if (length > 0) place.save(finished ? "0" : String(Math.floor(second)), finished ? 1 : second / length);
+  };
 
   // React sets `muted` only when the element is created, and the element is re-keyed on every source change.
   const chosenSource = sourceUrl(route, item.mediaObjectId, offset, quality);
@@ -144,7 +158,7 @@ function Dock({ item }: { item: PlayerItem }) {
   const src = chosenSource;
   const unplayable = info.isError || failed;
 
-  return (
+  const surface = (
     <section aria-label={t("player.label")} data-region="player" style={floatingStyle(mode, content)} className={`${mode === "bar" ? "relative" : ""} ${FRAME[mode]}`}>
       <video
         ref={media}
@@ -154,15 +168,27 @@ function Dock({ item }: { item: PlayerItem }) {
         muted={muted}
         playsInline
         className={isVideo ? VIDEO[mode] : "hidden"}
-        onTimeUpdate={(event) => setClock(event.currentTarget.currentTime)}
+        onTimeUpdate={(event) => {
+          setClock(event.currentTarget.currentTime);
+          if (event.timeStamp - lastSaved.current > 10_000) {
+            lastSaved.current = event.timeStamp;
+            keepPlace(route === "transcode" ? offset + event.currentTarget.currentTime : event.currentTarget.currentTime, false);
+          }
+        }}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPause={(event) => {
+          setPlaying(false);
+          keepPlace(route === "transcode" ? offset + event.currentTarget.currentTime : event.currentTarget.currentTime, false);
+        }}
         onLoadedMetadata={(event) => {
           if (route === "direct" && resumeAt.current > 0) event.currentTarget.currentTime = resumeAt.current;
           resumeAt.current = 0;
         }}
         onError={failedRoute}
-        onEnded={player.hasNext ? player.next : undefined}
+        onEnded={() => {
+          keepPlace(0, true);
+          if (player.hasNext) player.next();
+        }}
         onClick={() => togglePlay(media.current)}
       >
         {isVideo && chosenTrack && (
@@ -274,6 +300,7 @@ function Dock({ item }: { item: PlayerItem }) {
       {mode === "bar" && <Modes mode={mode} onClose={player.close} />}
     </section>
   );
+  return inlineHost ? createPortal(surface, inlineHost) : surface;
 }
 
 /** The page area beside the sidebar and above the status bar, which the floating modes stay inside. */
@@ -300,7 +327,7 @@ const CINEMA_MAX_WIDTH = 1024;
 const MINI_WIDTH = 576;
 
 /** Mini and cinema sit in the content area's lower right corner; cinema is up to half its width, capped at the library's. */
-function floatingStyle(mode: PlayerMode, box: DOMRect | null): React.CSSProperties | undefined {
+function floatingStyle(mode: Placement, box: DOMRect | null): React.CSSProperties | undefined {
   if (mode !== "mini" && mode !== "cinema") return undefined;
   const right = box ? window.innerWidth - box.right + FLOAT_GAP : FLOAT_GAP;
   const bottom = box ? window.innerHeight - box.bottom + FLOAT_GAP : FLOAT_GAP;
@@ -340,7 +367,7 @@ function togglePlay(element: HTMLVideoElement | null) {
 const MODE_ICONS = { bar: PanelBottom, mini: PictureInPicture2, cinema: RectangleHorizontal, full: Maximize2 } as const;
 
 /** Where the player sits, and closing it. */
-function Modes({ mode, onClose }: { mode: PlayerMode; onClose: () => void }) {
+function Modes({ mode, onClose }: { mode: Placement; onClose: () => void }) {
   const player = usePlayer();
   return (
     <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t("player.placement")}>
@@ -354,7 +381,7 @@ function Modes({ mode, onClose }: { mode: PlayerMode; onClose: () => void }) {
             aria-label={t(`player.mode.${choice}`)}
             title={t(`player.mode.${choice}`)}
             className={choice === mode ? "text-accent" : ""}
-            onClick={() => player.setMode(choice)}
+            onClick={() => (mode === "inline" ? player.leaveInline(choice) : player.setMode(choice))}
           >
             <Icon aria-hidden className="size-4" />
           </Button>

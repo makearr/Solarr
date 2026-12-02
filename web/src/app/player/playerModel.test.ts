@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeSource, firstRoute, formatBitrate, formatClock, isPlayableExtension, routeAfterFailure, transcodeUrl } from "./playerModel";
+import { describeSource, firstRoute, formatBitrate, formatClock, isPlayableExtension, isVideoExtension, resumeSecond, routeAfterFailure, transcodeUrl } from "./playerModel";
 
 describe("playerModel", () => {
   it("offers the player for media types only", () => {
@@ -37,5 +37,19 @@ describe("playerModel", () => {
     expect(describeSource({ width: 1920, height: 1036, video_codec: "h264", overall_bitrate_kbps: 6240 })).toBe("1920×1036 · H264 · 6.2 Mbit/s");
     expect(describeSource({})).toBe("");
     expect(formatBitrate(850)).toBe("850 kbit/s");
+  });
+
+  it("tells video files from audio files", () => {
+    expect(isVideoExtension(".MKV")).toBe(true);
+    expect(isVideoExtension("flac")).toBe(false);
+    expect(isVideoExtension(undefined)).toBe(false);
+  });
+
+  it("resumes at the saved second unless there is none or the file was finished", () => {
+    expect(resumeSecond({ position: "125", progress: 0.3 })).toBe(125);
+    expect(resumeSecond({ position: "125", progress: 1 })).toBe(0);
+    expect(resumeSecond({ position: "x", progress: 0.3 })).toBe(0);
+    expect(resumeSecond(null)).toBe(0);
+    expect(resumeSecond(undefined)).toBe(0);
   });
 });

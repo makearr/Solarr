@@ -14,6 +14,11 @@ type Player = {
   next: () => void;
   previous: () => void;
   close: () => void;
+  /** The element on a work page the player plays in, while the page shows one and the player was not moved out of it. */
+  inlineHost: HTMLElement | null;
+  setInlineHost: (host: HTMLElement | null) => void;
+  /** Moves the player out of its work page into a placement of the page frame. */
+  leaveInline: (mode: PlayerMode) => void;
   setMode: (mode: PlayerMode) => void;
 };
 
@@ -24,15 +29,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<readonly PlayerItem[]>([]);
   const [index, setIndex] = useState(0);
   const [storedMode, setStoredMode] = usePreference<PlayerMode>("player.mode", "bar");
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const [detached, setDetached] = useState(false);
   const mode = PLAYER_MODES.includes(storedMode) ? storedMode : "bar";
 
   const play = useCallback((items: readonly PlayerItem[], start = 0) => {
     setQueue(items);
     setIndex(start);
+    setDetached(false);
   }, []);
   const close = useCallback(() => setQueue([]), []);
   const next = useCallback(() => setIndex((at) => (at + 1 < queue.length ? at + 1 : at)), [queue.length]);
   const previous = useCallback(() => setIndex((at) => Math.max(0, at - 1)), []);
+
+  const leaveInline = useCallback(
+    (placement: PlayerMode) => {
+      setDetached(true);
+      setStoredMode(placement);
+    },
+    [setStoredMode],
+  );
 
   const value = useMemo<Player>(
     () => ({
@@ -44,9 +60,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       next,
       previous,
       close,
+      inlineHost: detached ? null : host,
+      setInlineHost: setHost,
+      leaveInline,
       setMode: setStoredMode,
     }),
-    [queue, index, mode, play, next, previous, close, setStoredMode],
+    [queue, index, mode, play, next, previous, close, setStoredMode, host, detached, leaveInline],
   );
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }

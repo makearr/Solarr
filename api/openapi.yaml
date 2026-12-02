@@ -11673,7 +11673,7 @@ components:
       type: object
       required: [position, progress]
       properties:
-        position: { type: string, maxLength: 2048, description: "A page number for a comic or a PDF, an EPUB location (CFI) for an ebook." }
+        position: { type: string, maxLength: 2048, description: "A page number for a comic or a PDF, an EPUB location (CFI) for an ebook, the second played for audio and video." }
         progress: { type: number, format: double, minimum: 0, maximum: 1, description: How far through the file the position is. }
     ImageSettings:
       type: object

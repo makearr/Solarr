@@ -47,7 +47,7 @@ import { WorkCollections } from "./WorkCollections";
 import { WorkSearchTab, runInteractiveKey } from "./WorkSearchTab";
 import { PlayButton } from "../player/PlayButton";
 import { ReadButton } from "../reader/ReadButton";
-import { WorkStart } from "./WorkStart";
+import { WorkPlayer } from "./WorkPlayer";
 import { AlbumVideos } from "./VideoRows";
 
 type Work = components["schemas"]["WorkDetail"];
@@ -281,7 +281,6 @@ function WorkHeader({
         image={
           <div className="flex flex-col items-center gap-2">
             <Image shape={shape} title={work.title} src={poster ? remoteImage(poster, "small") : undefined} artwork={poster ? undefined : { subject: "works", id: work.id, size: "full" }} />
-            <WorkStart work={work} categoryId={categoryId} />
             <ChooseImage subject="works" id={work.id} title={work.title} shape={shape} onChosen={changed} />
           </div>
         }
@@ -318,6 +317,7 @@ function WorkHeader({
         }
         facts={
           <div className="flex flex-col gap-2">
+            <WorkPlayer work={work} categoryId={categoryId} />
             <div className="flex flex-wrap items-center gap-2">
               {isUnverified(work.external_ids) && (
                 <Chip tone="warn" title="Named from its own tags or folder: no metadata source knew it, so it is not searched for.">

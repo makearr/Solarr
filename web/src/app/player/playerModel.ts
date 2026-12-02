@@ -16,6 +16,8 @@ export type PlayerItem = {
   durationMs?: number;
   /** What the library knows of the file, shown as the same chips its work page shows. */
   file?: components["schemas"]["PartFile"];
+  /** Where to start, in seconds: the caller's saved place. */
+  startSecond?: number;
 };
 
 const MEDIA_EXTENSIONS = new Set([
@@ -26,6 +28,20 @@ const MEDIA_EXTENSIONS = new Set([
 /** Whether a file's type is one the player can be offered for; the server still has the last word. */
 export function isPlayableExtension(extension: string | undefined): boolean {
   return extension !== undefined && MEDIA_EXTENSIONS.has(extension.toLowerCase().replace(/^\./, ""));
+}
+
+const VIDEO_EXTENSIONS = new Set(["mkv", "mp4", "m4v", "avi", "mov", "webm", "wmv", "ts", "m2ts", "mpg", "mpeg", "flv", "ogv"]);
+
+/** Whether a file's type is a video, so it gets a picture frame rather than only controls. */
+export function isVideoExtension(extension: string | undefined): boolean {
+  return extension !== undefined && VIDEO_EXTENSIONS.has(extension.toLowerCase().replace(/^\./, ""));
+}
+
+/** The second a saved playback place resumes at; 0 for none, a finished file or a place that is not a number. */
+export function resumeSecond(saved: { position: string; progress: number } | null | undefined): number {
+  if (!saved || saved.progress >= 1) return 0;
+  const second = Number(saved.position);
+  return Number.isFinite(second) && second > 0 ? Math.floor(second) : 0;
 }
 
 /** The subtitle as WebVTT; a converted stream began at `startSecond`, so the cues move back by it. */
