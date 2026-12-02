@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Podcasts and news: a folder import places a show like a scan does (one show, episodes as parts, the same episode keys and the same <show>/<episode> names).
 - Podcasts and news pages: no Monitor, Search, Interactive search, release filters or target warnings (nothing is searched for or measured there); covers are square like an album's; the player's buttons stay inside its frame on a work page; opening a library without a level goes to its last visited level; an episode with no date tag takes the date written in its file name (the same parser as daily TV shows) and a rename names episodes under their show.
 - Comics: when a series cannot be chosen automatically, the candidates in Review are ranked by how well they fit (title spelling, language, year, issue count against your files), not by the order the sources answered.
 - Identification: when an item has translated editions (comics, manga, books) the edition written as on disk wins, accents kept, over a folded-title match; a comic whose only match is in a language neither its file nor the library prefers is sent to review instead of added, so an English edition on disk no longer becomes the original-language series.

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"path"
 	"regexp"
 	"strconv"
@@ -458,4 +459,121 @@ func (s Service) refreshShow(ctx context.Context, workID int64, stored IDs, now 
 		return Book{}, err
 	}
 	return book, nil
+}
+
+// EpisodeFile is one file of an episode library as a scan or an import sees it.
+type EpisodeFile struct {
+	RelPath  string
+	Tags     mediatool.Tags
+	Seconds  float64
+	Readable bool
+}
+
+// EpisodePlacement is the show work a file's episode belongs to and the ref of its part; WorkID is 0 when it could not be placed.
+type EpisodePlacement struct {
+	WorkID int64
+	Ref    string
+	Title  string
+}
+
+// PlaceEpisodes is the one way files of a library of shows become episodes, for a scan and an import alike: the folder is
+// the show, each file one episode by its key, files of one key told apart by length. knownTitles lists the episode
+// titles a folder already holds by path (nil for none), so a title shared with an earlier file is not unique.
+func (r Resolver) PlaceEpisodes(ctx context.Context, categoryID int64, observed []EpisodeFile, knownTitles func(ctx context.Context, folder string) (map[string]string, error)) []EpisodePlacement {
+	now := r.Service.Clock.Now()
+	placements := make([]EpisodePlacement, len(observed))
+	albums := make(map[string]string, len(observed))
+	for _, file := range observed {
+		if file.Readable {
+			albums[file.RelPath] = EpisodeOf(file.RelPath, file.Tags, now).Show
+		}
+	}
+	shows := ShowsByFolder(albums)
+	infos := make([]EpisodeInfo, len(observed))
+	titles := map[string]int{}
+	for i, file := range observed {
+		if !file.Readable {
+			continue
+		}
+		info := EpisodeOf(file.RelPath, file.Tags, now)
+		if show := shows[path.Dir(file.RelPath)]; show != "" {
+			info.Show = show
+		}
+		info.Seconds = file.Seconds
+		infos[i] = info
+		titles[path.Dir(file.RelPath)+"|"+parsebook.CleanTitle(info.Title)]++
+	}
+	// A title is shared when a file the library already holds in the folder has it too, whichever files this batch carries.
+	inBatch := map[string]bool{}
+	folders := map[string]bool{}
+	for _, file := range observed {
+		inBatch[file.RelPath] = true
+		folders[path.Dir(file.RelPath)] = true
+	}
+	if knownTitles != nil {
+		for folder := range folders {
+			known, err := knownTitles(ctx, folder)
+			if err != nil {
+				continue
+			}
+			for relPath, title := range known {
+				if !inBatch[relPath] {
+					titles[folder+"|"+parsebook.CleanTitle(title)]++
+				}
+			}
+		}
+	}
+	// Files of one folder with one key are one episode only when they run the same length; others are told apart.
+	clusters := map[string][]int{}
+	for i, file := range observed {
+		if !file.Readable {
+			continue
+		}
+		infos[i].TitleUnique = titles[path.Dir(file.RelPath)+"|"+parsebook.CleanTitle(infos[i].Title)] == 1
+		key := path.Dir(file.RelPath) + "|" + r.KeyOf(ctx, infos[i])
+		clusters[key] = append(clusters[key], i)
+	}
+	for _, members := range clusters {
+		var firsts []int
+		for _, i := range members {
+			placed := false
+			for _, first := range firsts {
+				if math.Abs(infos[i].Seconds-infos[first].Seconds) <= 2 {
+					infos[i].Variant = infos[first].Variant
+					placed = true
+					break
+				}
+			}
+			if !placed {
+				if len(firsts) > 0 {
+					infos[i].Variant = infos[i].File
+				}
+				firsts = append(firsts, i)
+			}
+		}
+	}
+	byShow := map[string][]int{}
+	var showOrder []string
+	for i, file := range observed {
+		if !file.Readable {
+			continue
+		}
+		key := PersonKey(infos[i].Show)
+		if byShow[key] == nil {
+			showOrder = append(showOrder, key)
+		}
+		byShow[key] = append(byShow[key], i)
+	}
+	for _, key := range showOrder {
+		indexes := byShow[key]
+		group := make([]EpisodeInfo, len(indexes))
+		for n, i := range indexes {
+			group[n] = infos[i]
+		}
+		workID, refs := r.PlaceShow(ctx, categoryID, group)
+		for n, i := range indexes {
+			placements[i] = EpisodePlacement{WorkID: workID, Ref: refs[n], Title: infos[i].Title}
+		}
+	}
+	return placements
 }

@@ -85,6 +85,9 @@ func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspec
 	if len(files) == 0 {
 		return 0, nil
 	}
+	if p.isEpisodeLibrary(request.CategoryID) {
+		return p.showOf(ctx, request, files), nil
+	}
 	var candidates []model.Identification
 	if info, ok := p.format().Parse(files[0].RelPath); ok {
 		absolute := path.Join(request.SourcePath, files[0].RelPath)
@@ -113,6 +116,9 @@ func (p placing) ResolveByName(ctx context.Context, request batch.Request, unit 
 	files := p.bookFiles(unit)
 	if len(files) == 0 {
 		return 0, nil
+	}
+	if p.isEpisodeLibrary(request.CategoryID) {
+		return p.showOf(ctx, request, files), nil
 	}
 	if info, ok := p.format().Parse(files[0].RelPath); ok {
 		if workID, _ := p.config.Resolver.Resolve(ctx, request.CategoryID, info); workID != 0 {
@@ -161,11 +167,13 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	if len(files) == 0 {
 		return nil, batch.ErrNothingToPlace
 	}
+	episodes := p.isEpisodeLibrary(request.CategoryID)
 	roots, err := p.config.Identity.WorkFileRoots(ctx, workID)
 	if err != nil {
 		return nil, fmt.Errorf("book %d: find existing roots: %w", workID, err)
 	}
-	if len(roots) > 0 && (!upgrade || format.ByFolder) {
+	// A show keeps taking episodes; any other book that has files takes more only as an upgrade.
+	if len(roots) > 0 && !episodes && (!upgrade || format.ByFolder) {
 		return nil, batch.ErrNothingToPlace
 	}
 	for _, file := range files {
@@ -196,6 +204,10 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	if err != nil {
 		return nil, err
 	}
+	var episodeOf []EpisodePlacement
+	if episodes {
+		episodeOf = p.episodesOf(ctx, request, files)
+	}
 	methods := p.config.Placer.Methods(request.Ladder)
 	var placed []placer.Placed
 	var registered []library.RegisteredFile
@@ -207,6 +219,10 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	for index, file := range files {
 		named := facts
 		named.PartNumber, named.PartCount = index+1, len(files)
+		if episodes {
+			// The work is the show and the file one episode of it.
+			named.Series, named.Title, named.PartNumber, named.PartCount = facts.Title, episodeOf[index].Title, 0, 1
+		}
 		if !format.ByFolder {
 			// Each ebook file is the whole book in its own format, never a part.
 			named.PartNumber, named.PartCount = 0, 1
@@ -244,7 +260,16 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		placement.LibraryPathIDs = append(placement.LibraryPathIDs, entry.LibraryPathID)
 		placement.TransferMethods = append(placement.TransferMethods, string(placed[index].Method))
 	}
-	if _, err := p.config.Series.AttachWholeFiles(ctx, now, workID, destRoot.ID, placement.MediaObjectIDs); err != nil {
+	if episodes {
+		links := make([]library.SeriesFileLink, len(registered))
+		for index, entry := range registered {
+			links[index] = library.SeriesFileLink{MediaObjectID: entry.MediaObjectID, Parts: []library.PartKey{{MediaRef: episodeOf[index].Ref}}, KeepMonitoring: true}
+		}
+		result, err := p.config.Series.AttachFiles(ctx, now, workID, destRoot.ID, links)
+		if err != nil || len(result.Unresolved) > 0 {
+			return undo(errors.Join(err, fmt.Errorf("show %d: %d files matched no episode", workID, len(result.Unresolved))))
+		}
+	} else if _, err := p.config.Series.AttachWholeFiles(ctx, now, workID, destRoot.ID, placement.MediaObjectIDs); err != nil {
 		return undo(err)
 	}
 	if p.config.ExtraFiles != nil {
@@ -333,4 +358,43 @@ func leadingDigits(text string) string {
 		end++
 	}
 	return text[:end]
+}
+
+func (p placing) isEpisodeLibrary(categoryID int64) bool {
+	category, found := p.config.Categories.Category(categoryID)
+	return found && isEpisodeLibrary(category)
+}
+
+// episodesOf places the unit's files as episodes through the scan's own resolver: the same show work and part refs.
+func (p placing) episodesOf(ctx context.Context, request batch.Request, files []inspect.File) []EpisodePlacement {
+	episodeFiles := make([]EpisodeFile, len(files))
+	var tags []mediatool.Probe
+	if p.config.Tags != nil {
+		paths := make([]string, len(files))
+		for i, file := range files {
+			paths[i] = path.Join(request.SourcePath, file.RelPath)
+		}
+		if read, err := p.config.Tags.ReadTags(ctx, paths); err == nil && len(read) == len(files) {
+			tags = read
+		}
+	}
+	for i, file := range files {
+		// The download's own folder names the show of a file that sits loose in it.
+		one := EpisodeFile{RelPath: path.Join(path.Base(request.SourcePath), file.RelPath), Readable: true}
+		if tags != nil && tags[i].Err == nil {
+			one.Tags, one.Seconds = tags[i].Tags, tags[i].Measured.Duration.Seconds()
+		}
+		episodeFiles[i] = one
+	}
+	return p.config.Resolver.PlaceEpisodes(ctx, request.CategoryID, episodeFiles, nil)
+}
+
+// showOf is the show work the unit's episodes belong to, 0 when it cannot be stored.
+func (p placing) showOf(ctx context.Context, request batch.Request, files []inspect.File) int64 {
+	for _, one := range p.episodesOf(ctx, request, files) {
+		if one.WorkID != 0 {
+			return one.WorkID
+		}
+	}
+	return 0
 }
