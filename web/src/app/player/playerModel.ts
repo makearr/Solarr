@@ -16,6 +16,8 @@ export type PlayerItem = {
   durationMs?: number;
   /** What the library knows of the file, shown as the same chips its work page shows. */
   file?: components["schemas"]["PartFile"];
+  /** Nothing is searched for in its library, so the player shows no target chip. */
+  unsearched?: boolean;
   /** Where to start, in seconds: the caller's saved place. */
   startSecond?: number;
 };

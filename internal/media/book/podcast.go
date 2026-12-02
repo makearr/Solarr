@@ -53,7 +53,7 @@ func EpisodeOf(relPath string, tags mediatool.Tags, now time.Time) EpisodeInfo {
 		Title:       strings.TrimSpace(tags.First("title")),
 		Author:      strings.TrimSpace(tags.First("albumartist", "artist", "author")),
 		Description: podcast.PlainText(tags.First("description", "comment", "synopsis")),
-		Date:        dayOf(tags.First("date", "originaldate", "year", "releasedate")),
+		Date:        dayOfTags(tags),
 	}
 	info.File = strings.TrimSuffix(path.Base(relPath), path.Ext(relPath))
 	info.GUID = strings.TrimSpace(tags.First("guid", "episodeguid", "podcastguid"))
@@ -121,11 +121,46 @@ func ShowsByFolder(tagged map[string]string) map[string]string {
 	return shows
 }
 
-// dayOf keeps the date's year, month and day when the tag has them, else the year alone.
+// dateTags are the tags that can carry an episode's day, best first; the year tag is the last resort.
+var dateTags = []string{"date", "releasedate", "originaldate", "TRDA", "TDRL", "TDRC", "TDAT", "recordingdate", "year"}
+
+// dayOfTags reads the first full day any date tag gives, else the first year: one tag holding an unreadable text (an RFC
+// 1123 date with a zone name) must not hide the others.
+func dayOfTags(tags mediatool.Tags) string {
+	year := ""
+	for _, name := range dateTags {
+		day := dayOf(tags.First(name))
+		if len(day) == 10 {
+			return day
+		}
+		if year == "" {
+			year = day
+		}
+	}
+	return year
+}
+
+var (
+	rfcDay   = regexp.MustCompile(`(?i)\b([0-3]?[0-9]) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* ((?:19|20)[0-9]{2})\b`)
+	slashDay = regexp.MustCompile(`^((?:19|20)[0-9]{2})[/.]([01]?[0-9])[/.]([0-3]?[0-9])`)
+	months   = map[string]string{"jan": "01", "feb": "02", "mar": "03", "apr": "04", "may": "05", "jun": "06", "jul": "07", "aug": "08", "sep": "09", "oct": "10", "nov": "11", "dec": "12"}
+)
+
+// dayOf keeps the date's year, month and day when the tag has them (ISO, a timestamp, RFC 1123 or 822, slashes or dots),
+// else the year alone.
 func dayOf(text string) string {
 	text = strings.TrimSpace(text)
 	if len(text) >= 10 && text[4] == '-' && text[7] == '-' {
 		return text[:10]
+	}
+	if match := rfcDay.FindStringSubmatch(text); match != nil {
+		day, _ := strconv.Atoi(match[1])
+		return fmt.Sprintf("%s-%s-%02d", match[3], months[strings.ToLower(match[2])], day)
+	}
+	if match := slashDay.FindStringSubmatch(text); match != nil {
+		month, _ := strconv.Atoi(match[2])
+		day, _ := strconv.Atoi(match[3])
+		return fmt.Sprintf("%s-%02d-%02d", match[1], month, day)
 	}
 	if len(text) >= 4 {
 		if _, err := strconv.Atoi(text[:4]); err == nil {

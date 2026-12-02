@@ -6,6 +6,8 @@ import { API_PREFIX } from "@/api/client";
 import { t } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 import { useLibrary } from "@/lib/useLibrary";
+import { useMediaTypes } from "@/lib/useMediaTypes";
+import { useUnsearched } from "@/lib/useUnsearched";
 
 import { usePlayer } from "../player/PlayerContext";
 import { formatClock, isPlayableExtension, isVideoExtension, resumeSecond, type PlayerItem } from "../player/playerModel";
@@ -20,13 +22,14 @@ type Entry = { file: PartFile; title: string; durationMs?: number };
 /** The way into a work's own files, right of its cover above the description: video plays in a frame, audio and
  *  ebooks show where the caller stopped, comics show the page they are on; the same engines as the player and reader. */
 export function WorkPlayer({ work, categoryId }: { work: Work; categoryId: string | undefined }) {
+  const unsearched = useUnsearched(useMediaTypes().find((entry) => entry.key === work.media_type), categoryId);
   const { parts } = useAllParts(work.id, undefined, work.part_count > 0);
   const entries: Entry[] = [
     ...(work.files ?? []).map((file) => ({ file, title: work.title, durationMs: work.runtime_ms ?? undefined })),
     ...parts.flatMap((part) => (part.file ? [{ file: part.file, title: part.title || work.title, durationMs: part.runtime_ms ?? undefined }] : [])),
   ];
   const playable = entries.filter((entry) => isPlayableExtension(entry.file.extension));
-  if (playable.length > 0) return <PlayableStart work={work} entries={playable} />;
+  if (playable.length > 0) return <PlayableStart work={work} entries={playable} unsearched={unsearched} />;
   const readable = entries.find((entry) => readerKindOf(entry.file.extension) !== null);
   return readable ? <ReadableStart entry={readable} categoryId={categoryId} /> : null;
 }
@@ -42,7 +45,7 @@ function Progress({ fraction }: { fraction: number }) {
   );
 }
 
-function PlayableStart({ work, entries }: { work: Work; entries: Entry[] }) {
+function PlayableStart({ work, entries, unsearched }: { work: Work; entries: Entry[]; unsearched: boolean }) {
   const player = usePlayer();
   const target = entries[0]!;
   const saved = useReadingPosition(target.file.media_object_id).saved;
@@ -51,6 +54,7 @@ function PlayableStart({ work, entries }: { work: Work; entries: Entry[] }) {
   const video = isVideoExtension(target.file.extension);
   const [noFrame, setNoFrame] = useState(false);
   const queue: PlayerItem[] = entries.map((entry, index) => ({
+    unsearched,
     mediaObjectId: entry.file.media_object_id,
     title: entry.title,
     durationMs: entry.durationMs,

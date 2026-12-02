@@ -165,3 +165,23 @@ func TestShowsByFolder_TheFolderIsOneShowAndAMinorityTagIsOutvoted(t *testing.T)
 		t.Errorf("ShowsByFolder = %v, want %v", got, want)
 	}
 }
+
+// The shapes real podcast files carry: one tag in an RFC 1123 text must not hide a day another tag states.
+func TestEpisodeOf_ReadsTheDayFromWhicheverDateTagStatesIt(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	for name, tags := range map[string]mediatool.Tags{
+		"rfc 1123 with a zone name":    {"date": "Sun, 03 Aug 2025 17:25:59 PDT", "year": "2025"},
+		"rfc beside a plain day":       {"releasedate": "Sun, 03 Aug 2025 17:25:59 PDT", "TRDA": "2025-08-03", "year": "2025"},
+		"rfc alone":                    {"releasedate": "Sun, 03 Aug 2025 17:25:59 PDT"},
+		"an id3 timestamp":             {"TDAT": "2025-08-03T09:00:00.000Z", "year": "2025"},
+		"slashes":                      {"date": "2025/08/03"},
+		"the tag the year is the last": {"year": "2025", "TDRL": "2025-08-03"},
+	} {
+		if got := book.EpisodeOf("Show/e.mp3", tags, now).Date; got != "2025-08-03" {
+			t.Errorf("%s: date = %q, want 2025-08-03", name, got)
+		}
+	}
+	if got := book.EpisodeOf("Show/e.mp3", mediatool.Tags{"year": "2025"}, now).Date; got != "2025" {
+		t.Errorf("a year alone gave %q", got)
+	}
+}

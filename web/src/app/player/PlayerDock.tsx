@@ -195,7 +195,7 @@ function Dock({ item }: { item: PlayerItem }) {
           <track key={chosenTrack.id} kind="subtitles" default src={subtitleUrl(item.mediaObjectId, chosenTrack.id, route === "transcode" ? offset : 0)} srcLang={chosenTrack.language || undefined} label={subtitleLabel(chosenTrack)} />
         )}
       </video>
-      {mode !== "bar" && (
+      {mode !== "bar" && mode !== "inline" && (
         <div className="absolute right-2 top-2 z-10 rounded-md bg-black/60 p-0.5 text-white">
           <Modes mode={mode} onClose={player.close} />
         </div>
@@ -209,6 +209,7 @@ function Dock({ item }: { item: PlayerItem }) {
               {!unplayable && route === "transcode" && ` · ${t("player.converted")}${quality === "original" ? "" : ` ${quality}`}`}
             </div>
           </div>
+          {mode === "inline" && <Modes mode={mode} onClose={player.close} />}
         </div>
         {mode !== "bar" && (item.file || facts) && (
           <div className="flex flex-wrap items-center gap-1">
@@ -217,7 +218,7 @@ function Dock({ item }: { item: PlayerItem }) {
                 {fileTagChips(item.file).map((chip) => (
                   <Chip key={chip.text} tone={chip.tone} title={chip.title}>{chip.text}</Chip>
                 ))}
-                <TargetChip file={item.file} />
+                {!item.unsearched && <TargetChip file={item.file} />}
               </>
             ) : (
               facts && describeSource(facts) !== "" && <Chip>{describeSource(facts)}</Chip>
