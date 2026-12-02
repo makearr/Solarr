@@ -8,7 +8,7 @@ import { isTierVisible, useTier } from "@/lib/useTier";
 import { SimilarVideos } from "./SimilarVideos";
 
 /** Whether videos are hashed in the background; off, hashes already stored still serve the finder. */
-function HashingSwitch() {
+export function HashingSwitch() {
   const queryClient = useQueryClient();
   const saved = useQuery({ queryKey: ["video-hashing"], queryFn: () => ok(api.GET("/settings/video-hashing")) });
   const save = useMutation({
@@ -34,7 +34,7 @@ function HashingSwitch() {
         type="checkbox"
         className="mt-0.5 size-3.5"
         checked={current.enabled || previewsOn}
-        disabled={save.isPending || previewsOn}
+        disabled={save.isPending}
         onChange={(event) => save.mutate({ enabled: event.target.checked })}
       />
       <span className="flex flex-col gap-0.5">

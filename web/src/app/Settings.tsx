@@ -185,13 +185,13 @@ export function GeneralSettings() {
           <input
             type="checkbox"
             className="mt-1"
-            disabled={!general.data || change.isPending || general.data?.video_previews === true}
+            disabled={!general.data || change.isPending}
             checked={general.data?.video_hashing === true || general.data?.video_previews === true}
             onChange={(event) => change.mutate({ video_hashing: event.target.checked })}
           />
           <span>
-            Hash videos to find look-alike duplicates (perceptual hash)
-            <span className="block text-xs text-ink-muted">Reads nine frames per video with ffmpeg in the background so Storage, Duplicates can match re-encodes. Off, nothing new is hashed; stored hashes keep working. {general.data?.video_previews === true ? "Stays on while previews are on." : ""}</span>
+            {t("settings.hashVideos")}
+            <span className="block text-xs text-ink-muted">{t("settings.hashVideosHelp")} {general.data?.video_previews === true ? t("settings.hashStaysOn") : ""}</span>
           </span>
         </label>
         <GenerateButton label="Generate missing hashes" busy={generate.isPending} onClick={() => generate.mutate("/settings/general/video-hashes/generate")} />
