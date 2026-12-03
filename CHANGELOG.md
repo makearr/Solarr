@@ -4,6 +4,8 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Data integrity: converting or repacking an ebook larger than the in-memory cap now fails instead of writing a truncated file; a cancelled archive extraction stops mid-file and leaves no half-written file; two backup bundles in one second both survive; the RAM-copy sync removes folders the source dropped; disk-size arithmetic cannot wrap negative.
+- Blackhole downloads: a finished-looking folder is re-measured on every poll, so a download that resumes writing into an existing file is no longer reported complete.
 - Podcasts: an episode's day is read from whichever date tag states it (RFC 1123 text with a zone name, ID3 TRDA, TDAT, TDRL, TDRC, release date, plain or timestamped ISO), the year tag last, so episodes no longer fall to Undated; the inline player keeps its buttons clear of the title and shows no target chip for podcasts and news.
 - Podcasts and news: a folder import places a show like a scan does (one show, episodes as parts, the same episode keys and the same <show>/<episode> names).
 - Podcasts and news pages: no Monitor, Search, Interactive search, release filters or target warnings (nothing is searched for or measured there); covers are square like an album's; the player's buttons stay inside its frame on a work page; opening a library without a level goes to its last visited level; an episode with no date tag takes the date written in its file name (the same parser as daily TV shows) and a rename names episodes under their show.

@@ -207,15 +207,13 @@ func (c *countingFS) Lstat(name string) (fsx.FileInfo, error) {
 	return c.FS.Lstat(name)
 }
 
-func TestScan_ASettledDownloadIsNotWalkedAgain(t *testing.T) {
+func TestScan_ASettledFileIsNotMeasuredAgainButAFolderIsAlwaysWalked(t *testing.T) {
 	base, mem, fake := folders(t)
-	for _, album := range []string{"One", "Two"} {
-		if err := mem.MkdirAll("/done/"+album+"/CD1", 0o755); err != nil {
-			t.Fatal(err)
-		}
-		write(t, mem, "/done/"+album+"/CD1/01.flac", "1")
-		write(t, mem, "/done/"+album+"/CD1/02.flac", "1")
+	write(t, mem, "/done/Single.flac", "1")
+	if err := mem.MkdirAll("/done/One/CD1", 0o755); err != nil {
+		t.Fatal(err)
 	}
+	write(t, mem, "/done/One/CD1/01.flac", "1")
 	fake.Advance(2 * time.Minute)
 	counted := &countingFS{FS: mem}
 	base.FS, base.Memo = counted, &blackhole.Memo{}
@@ -228,15 +226,32 @@ func TestScan_ASettledDownloadIsNotWalkedAgain(t *testing.T) {
 	if _, err := driver.Downloads(t.Context(), ""); err != nil {
 		t.Fatal(err)
 	}
-	if counted.lstats != 2 {
-		t.Errorf("second scan made %d Lstat calls, want 2 (one per download)", counted.lstats)
+	// Single.flac: 1 (top-level stat, memo hit); One: 1 top-level + CD1 + 01.flac.
+	if counted.lstats != 4 {
+		t.Errorf("second scan made %d Lstat calls, want 4", counted.lstats)
+	}
+}
+
+func TestScan_AnExistingNestedFileGrowingKeepsASettledFolderDownloading(t *testing.T) {
+	base, mem, fake := folders(t)
+	if err := mem.MkdirAll("/done/One/CD1", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, mem, "/done/One/CD1/01.flac", "1")
+	fake.Advance(2 * time.Minute)
+	base.Memo = &blackhole.Memo{}
+	driver := download.NewTorrent(blackhole.Torrent{Folders: base})
+	first, err := driver.Downloads(t.Context(), "")
+	if err != nil || len(first) != 1 || first[0].State != download.StateCompleted {
+		t.Fatalf("settled folder = %+v, %v, want completed", first, err)
 	}
 
-	write(t, mem, "/done/One/03.flac", "1")
-	got, _ := driver.Downloads(t.Context(), "")
-	for _, one := range got {
-		if one.ClientRef == "one" && one.SizeBytes != 3 {
-			t.Errorf("a changed download measured %d bytes, want 3", one.SizeBytes)
-		}
+	write(t, mem, "/done/One/CD1/01.flac", "123456")
+	got, err := driver.Downloads(t.Context(), "")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("after the resume: %+v, %v", got, err)
+	}
+	if got[0].State != download.StateDownloading || got[0].SizeBytes != 6 {
+		t.Errorf("after an existing file grew: state %s, %d bytes, want downloading, 6", got[0].State, got[0].SizeBytes)
 	}
 }

@@ -167,8 +167,8 @@ type entry struct {
 	topSize    int64
 }
 
-// scan lists the watch folder's downloads, each with its total size and last change. A settled download that has
-// not changed since the last scan is not walked again.
+// scan lists the watch folder's downloads, each with its total size and last change. A settled single file is not
+// measured again; a directory is always walked, since a resumed write below it leaves its own metadata unchanged.
 func (f Folders) scan() ([]entry, error) {
 	if f.Watch == "" {
 		return nil, ErrNoFolder
@@ -193,7 +193,7 @@ func (f Folders) scan() ([]entry, error) {
 		if err != nil {
 			return nil, fmt.Errorf("blackhole: stat %s: %w", item.Name, err)
 		}
-		if known, ok := remembered[item.Name]; ok && known.topModTime.Equal(info.ModTime) && known.topSize == info.Size {
+		if known, ok := remembered[item.Name]; ok && !known.isDir && known.topModTime.Equal(info.ModTime) && known.topSize == info.Size {
 			entries = append(entries, known)
 			settled[item.Name] = known
 			continue
