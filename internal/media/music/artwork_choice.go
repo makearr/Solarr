@@ -42,6 +42,8 @@ type ArtworkChoiceConfig struct {
 	Clock        clock.Clock
 	// Crops is optional: the part of a picture a person chose to keep, by its address.
 	Crops func(ctx context.Context, address string) (artwork.Crop, bool)
+	// Pace is optional: the host's turn for a download.
+	Pace func(ctx context.Context, address string) error
 }
 
 // ArtworkChoice lets the user browse the pictures providers hold for an album or artist and pick one;
@@ -54,7 +56,7 @@ type ArtworkChoice struct {
 // NewArtworkChoice builds it.
 func NewArtworkChoice(config ArtworkChoiceConfig) *ArtworkChoice {
 	return &ArtworkChoice{config: config, store: NewArtworkJob(ArtworkJobConfig{
-		Artworks: config.Artworks, HTTP: config.HTTP, FS: config.FS, ImagesDir: config.ImagesDir, Clock: config.Clock, Crops: config.Crops,
+		Artworks: config.Artworks, HTTP: config.HTTP, FS: config.FS, ImagesDir: config.ImagesDir, Clock: config.Clock, Crops: config.Crops, Pace: config.Pace,
 	})}
 }
 

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/png"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -2153,5 +2156,71 @@ func TestEnrichJob_StoresTheOtherProvidersRatingsBesideMusicBrainzs(t *testing.T
 	}
 	if asked != [3]string{"rg-1", "Harbour Lights", "Quiet Harbour"} {
 		t.Errorf("asked = %v, want the release group, credited artist and title", asked)
+	}
+}
+
+// A portrait fetched during enrichment waits for its host's turn, is made with the crop chosen for its address, and its
+// address is kept so the picture sweep can fetch it again and the picker can crop it.
+func TestEnrichJob_PacesTheArtistImageCropsItAndKeepsItsAddress(t *testing.T) {
+	server := testImageServer(t)
+	source := &fakeArtistSource{
+		fakeSource: fakeSource{
+			rg: musicbrainz.ReleaseGroup{
+				MBID: "rg-1", Title: "The Sezo Siluko", PrimaryType: "Album",
+				ArtistCredit: []musicbrainz.ArtistCredit{{MBID: "artist-1", Name: "Vutu Doci"}},
+			},
+			release: musicbrainz.Release{MBID: "rel-1", Title: "The Sezo Siluko", Status: "official"},
+		},
+		artists: map[string]musicbrainz.Artist{"artist-1": {MBID: "artist-1", Name: "Vutu Doci", SortName: "Bush, Vutu", WikidataQID: "Q636"}},
+	}
+	address := server.URL + "/cover.png"
+	biographer := &fakeBiographer{biographies: map[string]wikidata.Biography{"Q636": {Description: "English singer", ImageURL: address}}}
+	var paced []string
+	job, opened, queries, memFS := newEnrichJobWithImageFetch(t, source, biographer, server.URL, func(config *music.EnrichJobConfig) {
+		config.Pace = func(_ context.Context, asked string) error { paced = append(paced, asked); return nil }
+		config.Crops = func(context.Context, string) (artwork.Crop, bool) {
+			return artwork.Crop{X: 0.5, Y: 0, Width: 0.5, Height: 1}, true
+		}
+	})
+	createPlaceholder(t, opened, "rg-1", "rel-1")
+	if err := job.Run(t.Context(), jobs.Job{Type: music.EnrichJobType}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	person, err := queries.GetPersonByExternalID(t.Context(), librarydb.GetPersonByExternalIDParams{Provider: music.ProviderArtist, ExternalID: "artist-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	artworks := library.NewArtworks(opened)
+	recorded, err := artworks.GetForPerson(t.Context(), person.ID)
+	if err != nil || !recorded.Found {
+		t.Fatalf("GetForPerson = %+v, %v", recorded, err)
+	}
+	if len(paced) != 1 || paced[0] != address {
+		t.Errorf("paced = %v, want the portrait's address once", paced)
+	}
+	if source, err := artworks.CurrentSource(t.Context(), "person", person.ID); err != nil || source != address {
+		t.Errorf("current source = %q, %v; want the portrait's address", source, err)
+	}
+	response, err := http.Get(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	original, _, err := image.DecodeConfig(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := memFS.Open(artwork.CoverPath("/cache/images", recorded.CacheKey+"-full.webp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	data, _ := io.ReadAll(file)
+	decoded, err := artwork.Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := original.Width / 2; decoded.Bounds().Dx() < want-1 || decoded.Bounds().Dx() > want+1 {
+		t.Errorf("stored width %d, want about half of %d", decoded.Bounds().Dx(), original.Width)
 	}
 }

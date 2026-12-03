@@ -544,3 +544,37 @@ func TestArtworkJob_AnUndecodableImageIsRememberedAsAMiss(t *testing.T) {
 		t.Errorf("the archive was asked %d times over two runs, want once", coverArt.calls)
 	}
 }
+
+// A credited artist whose picture address is known but whose picture is not there yet gets it from the sweep; an address
+// that no longer answers is noted as looked for, so the sweep moves on.
+func TestArtworkJob_SweepFetchesTheKnownPortraitsOfArtistsWithoutOneAndMarksADeadAddress(t *testing.T) {
+	server := testImageServer(t)
+	job, opened, _ := newArtworkJob(t, &fakeCoverArt{}, server.URL)
+	for _, statement := range []string{
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'music', 'Album', 'album', 0, 0)`,
+		`INSERT INTO person (id, name, sort_name, fields_json, added_at) VALUES
+		  (1, 'Alive', 'alive', '{"image_url":"` + server.URL + `/cover.png"}', 0),
+		  (2, 'Dead', 'dead', '{"image_url":"` + server.URL + `/missing.png"}', 0)`,
+		`INSERT INTO credit (person_id, work_id, role) VALUES (1, 1, 'artist'), (2, 1, 'artist')`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	if err := job.Run(t.Context(), jobs.Job{Type: music.ArtworkJobType}); err != nil {
+		t.Fatal(err)
+	}
+	artworks := library.NewArtworks(opened)
+	if alive, err := artworks.GetForPerson(t.Context(), 1); err != nil || !alive.Found {
+		t.Errorf("the reachable portrait = %+v, %v; want it recorded", alive, err)
+	}
+	if source, _ := artworks.SourceOf(t.Context(), "person", 1); source != server.URL+"/cover.png" {
+		t.Errorf("recorded source = %q, want the portrait's address", source)
+	}
+	if dead, err := artworks.GetForPerson(t.Context(), 2); err != nil || dead.Found {
+		t.Errorf("the dead address = %+v, %v; want no picture", dead, err)
+	}
+	if left, err := artworks.MusicPeopleWithUnfetchedImage(t.Context(), 0, 10); err != nil || len(left) != 0 {
+		t.Errorf("still to fetch = %+v, %v; want none, the dead one marked", left, err)
+	}
+}

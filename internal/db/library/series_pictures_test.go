@@ -219,3 +219,54 @@ func TestArtworks_SourceOfAnswersTheAddressAPictureCameFromAndNothingWhenNoneIsR
 		}
 	}
 }
+
+// An adult performer's portrait, a film's poster and a music artist's picture are all found by their one stored address.
+func TestArtworks_CurrentSourceFindsEveryKindOfPictureAndMusicPeopleWithoutOneAreListed(t *testing.T) {
+	opened, _ := newLibrary(t)
+	exec := func(statement string, args ...any) {
+		t.Helper()
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement, args...); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	exec(`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'adult', 'Scene', 'scene', 0, 0), (2, 'music', 'Album', 'album', 0, 0)`)
+	exec(`INSERT INTO person (id, name, sort_name, fields_json, added_at) VALUES
+	  (1, 'Performer', 'performer', '{"image_url":"https://img.example/performer.jpg"}', 0),
+	  (2, 'Artist A', 'artist a', '{"image_url":"https://img.example/a.jpg"}', 0),
+	  (3, 'Artist B', 'artist b', '{"image_url":"https://img.example/b.jpg"}', 0),
+	  (4, 'Artist C', 'artist c', NULL, 0),
+	  (5, 'Performer of music', 'x', '{"image_url":"https://img.example/x.jpg"}', 0)`)
+	exec(`INSERT INTO credit (person_id, work_id, role) VALUES (1, 1, 'cast'), (2, 2, 'artist'), (3, 2, 'artist'), (4, 2, 'artist')`)
+	exec(`INSERT INTO work_field (work_id, field, provider, value, fetched_at) VALUES
+	  (1, 'images', 'tmdb', '[{"Kind":"backdrop","URL":"https://img.example/back.jpg"},{"Kind":"poster","URL":"https://img.example/provider.jpg"}]', 0),
+	  (1, 'images', '__manual__', '[{"Kind":"poster","URL":"https://img.example/chosen.jpg"}]', 0)`)
+	exec(`INSERT INTO artwork (subject_type, subject_id, kind, source_url, cache_key) VALUES ('person', 2, 'cover', 'https://img.example/a.jpg', 'k')`)
+
+	artworks := library.NewArtworks(opened)
+	for _, want := range []struct {
+		subject string
+		id      int64
+		source  string
+	}{
+		{"person", 1, "https://img.example/performer.jpg"}, {"work", 1, "https://img.example/chosen.jpg"},
+		{"person", 2, "https://img.example/a.jpg"}, {"person", 4, ""}, {"work", 2, ""},
+	} {
+		if got, err := artworks.CurrentSource(t.Context(), want.subject, want.id); err != nil || got != want.source {
+			t.Errorf("%s %d: current source = %q, %v; want %q", want.subject, want.id, got, err, want.source)
+		}
+	}
+	people, err := artworks.MusicPeopleWithUnfetchedImage(t.Context(), 0, 10)
+	if err != nil || !reflect.DeepEqual(people, []library.PersonWithUnfetchedImage{{PersonID: 3, ImageURL: "https://img.example/b.jpg"}}) {
+		t.Errorf("people without a picture = %+v, %v; want only music artist B (A has one, C has no address, the performer is not music)", people, err)
+	}
+	if err := artworks.KeepPersonImageAddress(t.Context(), 4, "https://img.example/c.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	if err := artworks.KeepPersonImageAddress(t.Context(), 3, "https://img.example/other.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	people, _ = artworks.MusicPeopleWithUnfetchedImage(t.Context(), 0, 10)
+	if len(people) != 2 || people[0].ImageURL != "https://img.example/b.jpg" || people[1].ImageURL != "https://img.example/c.jpg" {
+		t.Errorf("after keeping addresses: %+v; want C's added and B's kept", people)
+	}
+}

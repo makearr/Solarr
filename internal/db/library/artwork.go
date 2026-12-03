@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -326,4 +327,63 @@ func (a Artworks) SourceOf(ctx context.Context, subjectType string, subjectID in
 		return "", fmt.Errorf("library: artwork source: %w", err)
 	}
 	return source, nil
+}
+
+// CurrentSource answers where the picture in use came from, whatever kind of work or person it is: the address its
+// artwork was downloaded from, else the address its provider named (a poster, a performer's portrait); empty when unknown.
+func (a Artworks) CurrentSource(ctx context.Context, subjectType string, subjectID int64) (string, error) {
+	source, err := a.SourceOf(ctx, subjectType, subjectID)
+	if err != nil || source != "" {
+		return source, err
+	}
+	queries := librarydb.New(a.store.Read())
+	if subjectType == "person" {
+		address, err := queries.GetPersonImageURL(ctx, subjectID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+		return address, err
+	}
+	values, err := queries.ListWorkImageFields(ctx, subjectID)
+	if err != nil {
+		return "", fmt.Errorf("library: work images: %w", err)
+	}
+	for _, value := range values {
+		var images []struct{ Kind, URL string }
+		if json.Unmarshal([]byte(value.String), &images) != nil {
+			continue
+		}
+		for _, image := range images {
+			if image.Kind == "poster" && image.URL != "" {
+				return image.URL, nil
+			}
+		}
+	}
+	return "", nil
+}
+
+// PersonWithUnfetchedImage is a credited person of music who has a picture address and no picture yet.
+type PersonWithUnfetchedImage struct {
+	PersonID int64
+	ImageURL string
+}
+
+// MusicPeopleWithUnfetchedImage lists them after an id, lowest first.
+func (a Artworks) MusicPeopleWithUnfetchedImage(ctx context.Context, afterID, pageSize int64) ([]PersonWithUnfetchedImage, error) {
+	rows, err := librarydb.New(a.store.Read()).ListMusicPeopleWithUnfetchedImage(ctx, librarydb.ListMusicPeopleWithUnfetchedImageParams{AfterID: afterID, PageSize: pageSize})
+	if err != nil {
+		return nil, fmt.Errorf("library: people with an unfetched picture: %w", err)
+	}
+	out := make([]PersonWithUnfetchedImage, len(rows))
+	for i, row := range rows {
+		out[i] = PersonWithUnfetchedImage{PersonID: row.ID, ImageURL: row.ImageUrl}
+	}
+	return out, nil
+}
+
+// KeepPersonImageAddress records the address a person's picture comes from when none is kept, so a failed fetch is tried again.
+func (a Artworks) KeepPersonImageAddress(ctx context.Context, personID int64, address string) error {
+	return a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).SetPersonImageAddress(ctx, librarydb.SetPersonImageAddressParams{ImageUrl: address, ID: personID})
+	})
 }

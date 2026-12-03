@@ -3,6 +3,8 @@ package music_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/url"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
+	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
@@ -61,5 +64,65 @@ func TestArtworkChoice_ListsDistinctOptionsAndKeepsAPick(t *testing.T) {
 	recorded, err := library.NewArtworks(opened).GetForWork(t.Context(), workID)
 	if err != nil || !recorded.Found {
 		t.Fatalf("GetForWork = %+v, %v; want the picked cover recorded", recorded, err)
+	}
+}
+
+func TestArtworkChoice_PacesTheDownloadAppliesTheChosenCropAndRecordsTheSourceAndRecropRemakesIt(t *testing.T) {
+	server := testImageServer(t)
+	_, opened, memFS := newArtworkJob(t, &fakeCoverArt{}, server.URL)
+	workID := refineWithReleaseMBIDForArtworkJob(t, library.NewIdentity(opened), "rg-1", "release-1")
+	parsed, _ := url.Parse(server.URL)
+	fake := clock.NewFakeAtEpoch()
+	client := httpx.NewClient(fake, httpx.NewGuard(nil, nil, []string{parsed.Hostname()}),
+		httpx.NewLimiter(fake, httpx.Config{}, func(time.Duration) time.Duration { return 0 }),
+		httpx.NewBreaker(fake, httpx.BreakerConfig{}), httpx.ClientConfig{Provider: "test-image-server", UserAgent: "test"})
+	cover := server.URL + "/cover.png"
+	var paced []string
+	choice := music.NewArtworkChoice(music.ArtworkChoiceConfig{
+		Artworks: library.NewArtworks(opened),
+		CoverArt: listedCoverArt{"release-group/rg-1": {{URL: cover, Types: []string{"Front"}}}},
+		HTTP:     client, FS: memFS, ImagesDir: "/cache/images", Clock: fake,
+		Pace:  func(_ context.Context, address string) error { paced = append(paced, address); return nil },
+		Crops: func(context.Context, string) (artwork.Crop, bool) { return artwork.Crop{}, false },
+	})
+	width := func() int {
+		stored, found := artwork.FindFile(memFS, "/cache/images", fmt.Sprintf("work-%d-cover-full", workID))
+		if !found {
+			t.Fatal("no cover stored")
+		}
+		file, err := memFS.Open(stored)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = file.Close() }()
+		data, _ := io.ReadAll(file)
+		decoded, err := artwork.Decode(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decoded.Bounds().Dx()
+	}
+	if err := choice.PickWorkPicture(t.Context(), workID, cover); err != nil {
+		t.Fatal(err)
+	}
+	whole := width()
+	if len(paced) != 1 || paced[0] != cover {
+		t.Errorf("paced = %v, want the cover's address once", paced)
+	}
+	artworks := library.NewArtworks(opened)
+	if source, err := artworks.CurrentSource(t.Context(), "work", workID); err != nil || source != cover {
+		t.Errorf("current source = %q, %v; want the cover's address", source, err)
+	}
+
+	half := artwork.Crop{X: 0.5, Y: 0, Width: 0.5, Height: 1}
+	cropped := music.NewArtworkChoice(music.ArtworkChoiceConfig{
+		Artworks: artworks, CoverArt: listedCoverArt{}, HTTP: client, FS: memFS, ImagesDir: "/cache/images", Clock: fake,
+		Crops: func(context.Context, string) (artwork.Crop, bool) { return half, true },
+	})
+	if err := cropped.Recrop(t.Context(), cover); err != nil {
+		t.Fatal(err)
+	}
+	if got := width(); got >= whole {
+		t.Errorf("width after Recrop = %d, want less than the whole picture's %d", got, whole)
 	}
 }

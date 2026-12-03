@@ -170,8 +170,46 @@ func (j *ArtworkJob) Run(ctx context.Context, job jobs.Job) error {
 			}
 		}
 	}
+	if err := j.sweepPeopleImages(ctx, job.Progress); err != nil {
+		return err
+	}
 	if j.onDone != nil {
 		j.onDone(ctx)
+	}
+	return nil
+}
+
+// peopleImagesPerRun bounds the portraits one run fetches; the rest wait for the next.
+const peopleImagesPerRun = 200
+
+// sweepPeopleImages fetches the portraits of credited artists whose picture address is known and whose picture is not
+// there yet: a fetch that failed during enrichment, or one that never ran.
+func (j *ArtworkJob) sweepPeopleImages(ctx context.Context, progress *jobs.Progress) error {
+	var after int64
+	for fetched := 0; fetched < peopleImagesPerRun; {
+		people, err := j.artworks.MusicPeopleWithUnfetchedImage(ctx, after, 50)
+		if err != nil || len(people) == 0 {
+			return err
+		}
+		for _, person := range people {
+			after = person.PersonID
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			source, err := j.download(ctx, person.ImageURL)
+			if err == nil {
+				err = j.storeImage(ctx, person.PersonID, person.ImageURL, source)
+			}
+			if err != nil {
+				j.logger.WarnContext(ctx, "artist portrait not fetched", slog.Int64("person_id", person.PersonID), slog.Any("error", err))
+				// Noted as looked for, so one dead address does not hold the sweep's place every run.
+				if markErr := j.artworks.RecordPersonArtworkAbsent(ctx, person.PersonID, j.clock.Now().Unix()); markErr != nil {
+					return markErr
+				}
+			}
+			fetched++
+			progress.Add(1)
+		}
 	}
 	return nil
 }

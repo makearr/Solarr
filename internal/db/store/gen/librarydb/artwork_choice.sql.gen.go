@@ -22,6 +22,18 @@ func (q *Queries) GetPersonArtistMBID(ctx context.Context, personID int64) (stri
 	return artist_mbid, err
 }
 
+const getPersonImageURL = `-- name: GetPersonImageURL :one
+SELECT CAST(COALESCE(json_extract(fields_json, '$.image_url'), '') AS TEXT) AS image_url FROM person WHERE id = ?
+`
+
+// A person's picture address as a provider named it, kept in fields_json.
+func (q *Queries) GetPersonImageURL(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, getPersonImageURL, id)
+	var image_url string
+	err := row.Scan(&image_url)
+	return image_url, err
+}
+
 const getWorkBarcode = `-- name: GetWorkBarcode :one
 SELECT CAST(COALESCE(MIN(barcode), '') AS TEXT) AS barcode
 FROM edition WHERE work_id = ? AND kind != 'unknown' AND barcode IS NOT NULL AND barcode != ''
@@ -80,6 +92,78 @@ func (q *Queries) ListArtworkSubjectsBySource(ctx context.Context, sourceUrl sql
 	return items, nil
 }
 
+const listMusicPeopleWithUnfetchedImage = `-- name: ListMusicPeopleWithUnfetchedImage :many
+SELECT p.id, CAST(json_extract(p.fields_json, '$.image_url') AS TEXT) AS image_url
+FROM person p
+WHERE p.id > ?1 AND COALESCE(json_extract(p.fields_json, '$.image_url'), '') <> ''
+  AND NOT EXISTS (SELECT 1 FROM artwork a WHERE a.subject_type = 'person' AND a.subject_id = p.id AND a.kind = 'cover')
+  AND EXISTS (SELECT 1 FROM credit c JOIN work w ON w.id = c.work_id WHERE c.person_id = p.id AND w.media_type = 'music')
+ORDER BY p.id LIMIT ?2
+`
+
+type ListMusicPeopleWithUnfetchedImageParams struct {
+	AfterID  int64
+	PageSize int64
+}
+
+type ListMusicPeopleWithUnfetchedImageRow struct {
+	ID       int64
+	ImageUrl string
+}
+
+// The credited people of music works that have a picture address and none recorded yet, lowest id first.
+func (q *Queries) ListMusicPeopleWithUnfetchedImage(ctx context.Context, arg ListMusicPeopleWithUnfetchedImageParams) ([]ListMusicPeopleWithUnfetchedImageRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMusicPeopleWithUnfetchedImage, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMusicPeopleWithUnfetchedImageRow{}
+	for rows.Next() {
+		var i ListMusicPeopleWithUnfetchedImageRow
+		if err := rows.Scan(&i.ID, &i.ImageUrl); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkImageFields = `-- name: ListWorkImageFields :many
+SELECT value FROM work_field WHERE work_id = ? AND field = 'images'
+ORDER BY CASE provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN 1 WHEN 'tvmaze' THEN 2 ELSE 3 END, provider
+`
+
+// A work's provider pictures, a person's own choice first.
+func (q *Queries) ListWorkImageFields(ctx context.Context, workID int64) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkImageFields, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []sql.NullString{}
+	for rows.Next() {
+		var value sql.NullString
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		items = append(items, value)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkReleaseMBIDs = `-- name: ListWorkReleaseMBIDs :many
 SELECT x.external_id FROM edition e
 JOIN edition_external_id x ON x.edition_id = e.id AND x.provider = 'musicbrainz:release'
@@ -108,4 +192,19 @@ func (q *Queries) ListWorkReleaseMBIDs(ctx context.Context, workID int64) ([]str
 		return nil, err
 	}
 	return items, nil
+}
+
+const setPersonImageAddress = `-- name: SetPersonImageAddress :exec
+UPDATE person SET fields_json = json_set(COALESCE(fields_json, '{}'), '$.image_url', ?1)
+WHERE id = ?2 AND COALESCE(json_extract(COALESCE(fields_json, '{}'), '$.image_url'), '') = ''
+`
+
+type SetPersonImageAddressParams struct {
+	ImageUrl interface{}
+	ID       int64
+}
+
+func (q *Queries) SetPersonImageAddress(ctx context.Context, arg SetPersonImageAddressParams) error {
+	_, err := q.db.ExecContext(ctx, setPersonImageAddress, arg.ImageUrl, arg.ID)
+	return err
 }

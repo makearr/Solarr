@@ -1087,6 +1087,10 @@ func (j *EnrichJob) fetchPersonImage(ctx context.Context, personID int64, imageU
 		return imageRecorded
 	}
 
+	// Kept first, so a fetch that fails now is tried again by the picture sweep.
+	if err := j.artworks.KeepPersonImageAddress(ctx, personID, imageURL); err != nil {
+		j.logger.WarnContext(ctx, "person image address not kept", slog.Int64("person_id", personID), slog.Any("error", err))
+	}
 	if j.pace != nil {
 		if err := j.pace(ctx, imageURL); err != nil {
 			return imageFailed

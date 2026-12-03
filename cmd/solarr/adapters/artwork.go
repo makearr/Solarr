@@ -80,13 +80,13 @@ func (a ArtworkChoices) PersonOptions(ctx context.Context, personID int64) ([]ap
 
 // CurrentWork is the address the work's recorded picture was downloaded from.
 func (a ArtworkChoices) CurrentWork(ctx context.Context, workID int64) string {
-	source, _ := a.Artworks.SourceOf(ctx, "work", workID)
+	source, _ := a.Artworks.CurrentSource(ctx, "work", workID)
 	return source
 }
 
 // CurrentPerson is the address the person's recorded picture was downloaded from.
 func (a ArtworkChoices) CurrentPerson(ctx context.Context, personID int64) string {
-	source, _ := a.Artworks.SourceOf(ctx, "person", personID)
+	source, _ := a.Artworks.CurrentSource(ctx, "person", personID)
 	return source
 }
 

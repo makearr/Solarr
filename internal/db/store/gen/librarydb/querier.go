@@ -564,6 +564,8 @@ type Querier interface {
 	GetPerson(ctx context.Context, id int64) (Person, error)
 	GetPersonArtistMBID(ctx context.Context, personID int64) (string, error)
 	GetPersonByExternalID(ctx context.Context, arg GetPersonByExternalIDParams) (Person, error)
+	// A person's picture address as a provider named it, kept in fields_json.
+	GetPersonImageURL(ctx context.Context, id int64) (string, error)
 	GetPlaybackSince(ctx context.Context, arg GetPlaybackSinceParams) (int64, error)
 	GetProbeFailureAttempts(ctx context.Context, mediaObjectID int64) (int64, error)
 	GetProbeFailureRaw(ctx context.Context, mediaObjectID int64) (string, error)
@@ -930,6 +932,8 @@ type Querier interface {
 	ListMoveItemCompanions(ctx context.Context, arg ListMoveItemCompanionsParams) ([]MoveItemCompanion, error)
 	ListMoveItems(ctx context.Context, moveJobID int64) ([]MoveItem, error)
 	ListMoveJobs(ctx context.Context, arg ListMoveJobsParams) ([]ListMoveJobsRow, error)
+	// The credited people of music works that have a picture address and none recorded yet, lowest id first.
+	ListMusicPeopleWithUnfetchedImage(ctx context.Context, arg ListMusicPeopleWithUnfetchedImageParams) ([]ListMusicPeopleWithUnfetchedImageRow, error)
 	// The organisations a work is made or aired by, named.
 	ListNamedOrganisationsForWork(ctx context.Context, workID int64) ([]ListNamedOrganisationsForWorkRow, error)
 	// Audio, video and book (comic) files under the roots that were never judged, or were judged against another target or setup revision.
@@ -1185,6 +1189,8 @@ type Querier interface {
 	ListWorkIDsOfObject(ctx context.Context, mediaObjectID int64) ([]int64, error)
 	// The works of one media type that several external ids of one provider name, ids given as a JSON array.
 	ListWorkIDsOfTypeByExternalIDs(ctx context.Context, arg ListWorkIDsOfTypeByExternalIDsParams) ([]ListWorkIDsOfTypeByExternalIDsRow, error)
+	// A work's provider pictures, a person's own choice first.
+	ListWorkImageFields(ctx context.Context, workID int64) ([]sql.NullString, error)
 	// Every work of a media type with its name, for finding which belong together.
 	ListWorkNamesOfType(ctx context.Context, mediaType string) ([]ListWorkNamesOfTypeRow, error)
 	ListWorkOrganisationIDsInRole(ctx context.Context, arg ListWorkOrganisationIDsInRoleParams) ([]int64, error)
@@ -1571,6 +1577,7 @@ type Querier interface {
 	SetPartRef(ctx context.Context, arg SetPartRefParams) error
 	SetPersonBiography(ctx context.Context, arg SetPersonBiographyParams) error
 	SetPersonGender(ctx context.Context, arg SetPersonGenderParams) error
+	SetPersonImageAddress(ctx context.Context, arg SetPersonImageAddressParams) error
 	// A provider's picture of a person is kept in fields_json and never replaces one already there.
 	SetPersonImageURL(ctx context.Context, arg SetPersonImageURLParams) error
 	SetPersonMonitored(ctx context.Context, arg SetPersonMonitoredParams) error

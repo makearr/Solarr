@@ -360,6 +360,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		WorkAdder:            workAdder,
 		TranscodeItems:       transcodeItems,
 		ImageCrops:           imageCrops,
+		ArtworkChoices:       fakeArtworkChoices{},
 		Requests:             requests,
 		WorkReleaseFilters:   releaseFilters,
 		ArrSync:              arrSync,
