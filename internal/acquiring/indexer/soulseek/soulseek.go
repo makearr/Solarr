@@ -261,14 +261,17 @@ func groups(folder string, files []file, query string) []group {
 			found = append(found, group{files: files, title: name, categories: kind.categories(name), wholeFolder: true})
 			continue
 		}
+		// Companions are found by stem from one pass over the folder, not by a scan of it per primary.
+		companions := map[string][]file{}
+		for _, other := range files {
+			if !slices.Contains(kind.extensions, extensionOf(other)) {
+				key := stem(lastSegment(other.Filename))
+				companions[key] = append(companions[key], other)
+			}
+		}
 		for _, primary := range primaries {
 			title := stem(lastSegment(primary.Filename))
-			members := []file{primary}
-			for _, other := range files {
-				if other.Filename != primary.Filename && stem(lastSegment(other.Filename)) == title && !slices.Contains(kind.extensions, extensionOf(other)) {
-					members = append(members, other)
-				}
-			}
+			members := append([]file{primary}, companions[title]...)
 			if len(primaries) == 1 && matches(name, query) && !matches(title, query) {
 				title = name // "Film (2001)\\movie.mkv": the folder names it better than the file
 			}
