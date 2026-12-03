@@ -619,3 +619,29 @@ func TestGetOrganisation_LeavesOutCreditsOnHeldWorks(t *testing.T) {
 		t.Errorf("credits %+v, want only work 41", body.Credits)
 	}
 }
+
+// A whole page of credits is checked against the viewer's restrictions with a fixed number of reads, not one per work.
+func TestGetPerson_ViewerRestrictionsAreReadOncePerRestrictionNotOncePerWork(t *testing.T) {
+	fixture := newWorksFixture(t)
+	category, _ := fixture.createCategoryWithRoot(t, "Music", "/media/music")
+	user := fixture.createUser(t, "listener", settings.RoleReadonly)
+	if err := fixture.cache.SetCategoryAccess(t.Context(), user.ID, category.ID, settings.PermissionRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.cache.SetUserBlockedTags(t.Context(), user.ID, []settings.UserBlockedTag{{TagID: 1, Name: "Rock"}}); err != nil {
+		t.Fatal(err)
+	}
+	cookies := fixture.signIn(t, "listener")
+	fixture.people.detail = gen.PersonDetail{Id: 7, Name: "Vutu Doci", SortName: "Doci, Vutu", Aliases: []string{}, Genres: []string{}, Ids: map[string]string{}}
+	for id := int64(1); id <= 60; id++ {
+		fixture.people.credits = append(fixture.people.credits, apiserver.PersonCreditRow{CategoryID: category.ID, Role: "artist", Work: apiserver.PersonWorkRow{ID: id, MediaType: "music", Title: "Album", SortTitle: "album"}})
+	}
+	fixture.workEditor.carrying = map[int64]bool{42: true}
+	fixture.workEditor.viewerReads = 0
+	if recorder := fixture.do(authedGet(t, cookies, "/api/v1/people/7")); recorder.Code != http.StatusOK {
+		t.Fatalf("status %d (%s)", recorder.Code, recorder.Body)
+	}
+	if fixture.workEditor.viewerReads != 1 {
+		t.Errorf("viewer-restriction reads = %d for 60 credits, want 1 (one blocked tag, no age limit)", fixture.workEditor.viewerReads)
+	}
+}

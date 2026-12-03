@@ -213,6 +213,11 @@ ON CONFLICT (work_id, field, provider) DO UPDATE SET
 SELECT work_id, field, provider, value, fetched_at
 FROM work_field WHERE work_id = ? ORDER BY field, provider;
 
+-- The fields of several works at once: the same rows as ListWorkFields, for ids given as a JSON array.
+-- name: ListWorkFieldsOf :many
+SELECT work_id, field, provider, value, fetched_at
+FROM work_field WHERE work_id IN (SELECT value FROM json_each(sqlc.arg(ids))) ORDER BY work_id, field, provider;
+
 -- name: SetWorkDate :exec
 INSERT INTO work_date (work_id, kind, region, date, source)
 VALUES (?, ?, ?, ?, ?)

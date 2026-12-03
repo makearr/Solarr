@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -595,25 +596,34 @@ func (p People) MergedInto(ctx context.Context, id int64, name string) (intoID i
 	return candidates[0].ID, candidates[0].Name, true, nil
 }
 
-// WorkCarriesAnyTag says whether the work carries one of the tags or one below it.
-func (p People) WorkCarriesAnyTag(ctx context.Context, workID int64, tagIDs []int64) (bool, error) {
+// WorksCarryingAnyTag answers which of the works carry one of the tags or one below it, one read per chunk of works.
+func (p People) WorksCarryingAnyTag(ctx context.Context, workIDs, tagIDs []int64) (map[int64]bool, error) {
+	carrying := map[int64]bool{}
 	if len(tagIDs) == 0 {
-		return false, nil
+		return carrying, nil
 	}
-	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(tagIDs)), ",")
-	arguments := make([]any, 0, len(tagIDs)+1)
-	arguments = append(arguments, workID)
-	for _, id := range tagIDs {
-		arguments = append(arguments, id)
+	for chunk := range slices.Chunk(unique(workIDs), pendingChunk) {
+		works, workArguments, _ := membershipFragment("ta.subject_id IN (%s)", chunk)
+		tags, tagArguments, _ := membershipFragment("tc.ancestor_id IN (%s)", tagIDs)
+		rows, err := p.store.Read().QueryContext(ctx,
+			`SELECT DISTINCT ta.subject_id FROM tag_assignment ta JOIN tag_closure tc ON tc.descendant_id = ta.tag_id
+			 WHERE ta.subject_type = 'work' AND `+works+` AND `+tags, append(workArguments, tagArguments...)...)
+		if err != nil {
+			return nil, fmt.Errorf("library: tags of %d works: %w", len(chunk), err)
+		}
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("library: scan a work's tag: %w", err)
+			}
+			carrying[id] = true
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
 	}
-	var carries bool
-	err := p.store.Read().QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM tag_assignment ta JOIN tag_closure tc ON tc.descendant_id = ta.tag_id
-		 WHERE ta.subject_type = 'work' AND ta.subject_id = ? AND tc.ancestor_id IN (`+placeholders+`))`, arguments...).Scan(&carries)
-	if err != nil {
-		return false, fmt.Errorf("library: tags of work %d: %w", workID, err)
-	}
-	return carries, nil
+	return carrying, nil
 }
 
 // BlockedTag is a tag an administrator blocked.

@@ -376,14 +376,14 @@ func (a WorkEdit) DeleteTag(ctx context.Context, id int64) error {
 	return a.People.DeleteTag(ctx, id)
 }
 
-// WorkHeldFromViewer says an account's age limit keeps the work from it.
-func (a WorkEdit) WorkHeldFromViewer(ctx context.Context, workID int64, limit apiserver.ViewerAge) (bool, error) {
-	return a.People.WorkHeldFromViewer(ctx, workID, library.ViewerAge{MaxAge: limit.MaxAge, KidsCategoryIDs: limit.KidsCategoryIDs})
+// WorksHeldFromViewer answers which of the works an account's age limit keeps from it.
+func (a WorkEdit) WorksHeldFromViewer(ctx context.Context, workIDs []int64, limit apiserver.ViewerAge) (map[int64]bool, error) {
+	return a.People.WorksHeldFromViewer(ctx, workIDs, library.ViewerAge{MaxAge: limit.MaxAge, KidsCategoryIDs: limit.KidsCategoryIDs})
 }
 
-// WorkCarriesAnyTag says whether the work carries one of the tags or one below it.
-func (a WorkEdit) WorkCarriesAnyTag(ctx context.Context, workID int64, tagIDs []int64) (bool, error) {
-	return a.People.WorkCarriesAnyTag(ctx, workID, tagIDs)
+// WorksCarryingAnyTag answers which of the works carry one of the tags or one below it.
+func (a WorkEdit) WorksCarryingAnyTag(ctx context.Context, workIDs, tagIDs []int64) (map[int64]bool, error) {
+	return a.People.WorksCarryingAnyTag(ctx, workIDs, tagIDs)
 }
 
 // BlockTag removes a tag from every work and refuses it from then on.

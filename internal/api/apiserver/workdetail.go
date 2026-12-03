@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"path"
@@ -705,36 +706,60 @@ func viewerRestricted(access authz.Access) bool {
 	return len(blockedTagIDs(access)) > 0 || viewerAgeOf(access) != nil
 }
 
-// keptFromWork says the account may not see the work because it carries a tag the account is blocked from or its age
-// limit holds it back; a failed lookup keeps it hidden rather than shown.
-func (s *Server) keptFromWork(ctx context.Context, access authz.Access, workID int64) bool {
-	if !viewerRestricted(access) {
-		return false
+// keptWorks answers which of the works the account may not see: those carrying a tag the account is blocked from or held
+// back by its age limit. It reads once per restriction however many works are asked about; a failed read hides them all.
+func (s *Server) keptWorks(ctx context.Context, access authz.Access, workIDs []int64) map[int64]bool {
+	kept := map[int64]bool{}
+	if !viewerRestricted(access) || len(workIDs) == 0 {
+		return kept
+	}
+	hideAll := func() map[int64]bool {
+		for _, id := range workIDs {
+			kept[id] = true
+		}
+		return kept
 	}
 	if s.workEditor == nil {
-		return true
+		return hideAll()
 	}
-	if ids := blockedTagIDs(access); len(ids) > 0 {
-		if carries, err := s.workEditor.WorkCarriesAnyTag(ctx, workID, ids); err != nil || carries {
-			return true
+	if tags := blockedTagIDs(access); len(tags) > 0 {
+		carrying, err := s.workEditor.WorksCarryingAnyTag(ctx, workIDs, tags)
+		if err != nil {
+			return hideAll()
 		}
+		maps.Copy(kept, carrying)
 	}
 	if limit := viewerAgeOf(access); limit != nil {
-		held, err := s.workEditor.WorkHeldFromViewer(ctx, workID, *limit)
-		return err != nil || held
+		held, err := s.workEditor.WorksHeldFromViewer(ctx, workIDs, *limit)
+		if err != nil {
+			return hideAll()
+		}
+		maps.Copy(kept, held)
 	}
-	return false
+	return kept
+}
+
+// keptFromWork says the account may not see one work.
+func (s *Server) keptFromWork(ctx context.Context, access authz.Access, workID int64) bool {
+	return s.keptWorks(ctx, access, []int64{workID})[workID]
 }
 
 // onlyViewable is the one viewer-work filter every surface that lists works goes through: it drops the items whose work
-// the account is kept from.
+// the account is kept from, with one batch read for the whole list.
 func onlyViewable[T any](ctx context.Context, s *Server, access authz.Access, items []T, workID func(T) int64) []T {
 	if !viewerRestricted(access) {
 		return items
 	}
+	ids := make([]int64, 0, len(items))
+	for _, item := range items {
+		if id := workID(item); id != 0 {
+			ids = append(ids, id)
+		}
+	}
+	hidden := s.keptWorks(ctx, access, ids)
 	kept := make([]T, 0, len(items))
 	for _, item := range items {
-		if id := workID(item); id == 0 || !s.keptFromWork(ctx, access, id) {
+		if id := workID(item); id == 0 || !hidden[id] {
 			kept = append(kept, item)
 		}
 	}

@@ -70,10 +70,10 @@ type WorkEditor interface {
 	MergeTag(ctx context.Context, fromID, intoID int64) error
 	// DeleteTag removes the tag from every work; a missing id wraps sql.ErrNoRows.
 	DeleteTag(ctx context.Context, id int64) error
-	// WorkCarriesAnyTag says whether the work carries one of the tags or one below it.
-	WorkCarriesAnyTag(ctx context.Context, workID int64, tagIDs []int64) (bool, error)
-	// WorkHeldFromViewer says an account's age limit keeps the work from it.
-	WorkHeldFromViewer(ctx context.Context, workID int64, limit ViewerAge) (bool, error)
+	// WorksCarryingAnyTag answers which of the works carry one of the tags or one below it.
+	WorksCarryingAnyTag(ctx context.Context, workIDs, tagIDs []int64) (map[int64]bool, error)
+	// WorksHeldFromViewer answers which of the works an account's age limit keeps from it.
+	WorksHeldFromViewer(ctx context.Context, workIDs []int64, limit ViewerAge) (map[int64]bool, error)
 	// BlockTag removes the tag from every work and refuses it from then on; at is when.
 	BlockTag(ctx context.Context, id, at int64) error
 	// BlockedTags lists what was blocked.

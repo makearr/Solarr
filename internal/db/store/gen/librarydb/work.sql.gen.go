@@ -1866,6 +1866,41 @@ func (q *Queries) ListWorkFields(ctx context.Context, workID int64) ([]WorkField
 	return items, nil
 }
 
+const listWorkFieldsOf = `-- name: ListWorkFieldsOf :many
+SELECT work_id, field, provider, value, fetched_at
+FROM work_field WHERE work_id IN (SELECT value FROM json_each(?1)) ORDER BY work_id, field, provider
+`
+
+// The fields of several works at once: the same rows as ListWorkFields, for ids given as a JSON array.
+func (q *Queries) ListWorkFieldsOf(ctx context.Context, ids interface{}) ([]WorkField, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkFieldsOf, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkField{}
+	for rows.Next() {
+		var i WorkField
+		if err := rows.Scan(
+			&i.WorkID,
+			&i.Field,
+			&i.Provider,
+			&i.Value,
+			&i.FetchedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkFilePaths = `-- name: ListWorkFilePaths :many
 SELECT f.media_object_id, lp.root_folder_id, lp.rel_path
 FROM work_file f

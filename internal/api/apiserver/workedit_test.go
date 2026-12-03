@@ -17,8 +17,10 @@ type fakeWorkEditor struct {
 	row apiserver.WorkEditRow
 	// heldByAge names the works an account's age limit keeps from it.
 	heldByAge map[int64]bool
-	err       error
-	saved     *apiserver.WorkEditRow
+	// viewerReads counts the batch reads of the viewer's restrictions.
+	viewerReads int
+	err         error
+	saved       *apiserver.WorkEditRow
 
 	bulkSelection  apiserver.BulkSelection
 	bulkChange     apiserver.BulkEditChange
@@ -79,12 +81,26 @@ func (f *fakeWorkEditor) DeleteTag(_ context.Context, id int64) error {
 	return f.err
 }
 
-func (f *fakeWorkEditor) WorkCarriesAnyTag(_ context.Context, workID int64, _ []int64) (bool, error) {
-	return f.carrying[workID], f.err
+func (f *fakeWorkEditor) WorksCarryingAnyTag(_ context.Context, workIDs, _ []int64) (map[int64]bool, error) {
+	f.viewerReads++
+	out := map[int64]bool{}
+	for _, id := range workIDs {
+		if f.carrying[id] {
+			out[id] = true
+		}
+	}
+	return out, f.err
 }
 
-func (f *fakeWorkEditor) WorkHeldFromViewer(_ context.Context, workID int64, _ apiserver.ViewerAge) (bool, error) {
-	return f.heldByAge[workID], f.err
+func (f *fakeWorkEditor) WorksHeldFromViewer(_ context.Context, workIDs []int64, _ apiserver.ViewerAge) (map[int64]bool, error) {
+	f.viewerReads++
+	out := map[int64]bool{}
+	for _, id := range workIDs {
+		if f.heldByAge[id] {
+			out[id] = true
+		}
+	}
+	return out, f.err
 }
 
 func (f *fakeWorkEditor) BlockTag(_ context.Context, id, _ int64) error {

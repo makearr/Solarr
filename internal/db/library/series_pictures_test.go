@@ -56,3 +56,32 @@ func TestPictureAddressesOf_IncludesTheCoverOfEachShowOfTheType(t *testing.T) {
 		t.Errorf("posters = %v, %v; want the one show cover of the type", set.Posters, err)
 	}
 }
+
+// Posters of many works come from one read per chunk, the same posters as asking each work on its own.
+func TestPosters_AnswersEveryWorksPosterAndLeavesOutThoseWithNone(t *testing.T) {
+	opened, _ := newLibrary(t)
+	series := library.NewSeries(opened)
+	var ids []int64
+	for index, images := range []string{`[{"kind":"poster","url":"https://img.example/a.jpg"},{"kind":"poster","url":"https://img.example/a2.jpg"}]`, ``, `[{"kind":"backdrop","url":"https://img.example/b.jpg"}]`, `[{"kind":"poster","url":"https://img.example/c.jpg"}]`} {
+		write := library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: "tv", CanonicalTitle: fmt.Sprintf("Show %d", index), SortTitle: fmt.Sprintf("show %d", index)},
+			IDs:  []library.ExternalIDWrite{{Provider: "tvdb", ExternalID: fmt.Sprint(index + 1)}},
+		}
+		if images != "" {
+			write.Fields = []library.SeriesFieldWrite{{Field: "images", Provider: "tvmaze", Value: images}}
+		}
+		result, err := series.Upsert(t.Context(), clock.NewFakeAtEpoch().Now(), write)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, result.WorkID)
+	}
+	posters, err := library.NewWorks(opened).Posters(t.Context(), append(ids, ids[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int64]string{ids[0]: "https://img.example/a.jpg", ids[3]: "https://img.example/c.jpg"}
+	if !reflect.DeepEqual(posters, want) {
+		t.Errorf("posters = %v, want %v", posters, want)
+	}
+}

@@ -184,13 +184,24 @@ type workImage struct {
 // none is left out.
 func (w Works) Posters(ctx context.Context, workIDs []int64) (map[int64]string, error) {
 	posters := make(map[int64]string, len(workIDs))
-	for _, id := range unique(workIDs) {
-		pictures, err := w.Pictures(ctx, id)
+	reader := librarydb.New(w.store.Read())
+	for chunk := range slices.Chunk(unique(workIDs), pendingChunk) {
+		raw, err := json.Marshal(chunk)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("library: poster ids: %w", err)
 		}
-		if poster, ok := pictures["poster"]; ok {
-			posters[id] = poster
+		fields, err := reader.ListWorkFieldsOf(ctx, string(raw))
+		if err != nil {
+			return nil, fmt.Errorf("library: pictures of %d works: %w", len(chunk), err)
+		}
+		byWork := map[int64][]librarydb.WorkField{}
+		for _, field := range fields {
+			byWork[field.WorkID] = append(byWork[field.WorkID], field)
+		}
+		for id, own := range byWork {
+			if poster, ok := picturesOf(own)["poster"]; ok {
+				posters[id] = poster
+			}
 		}
 	}
 	return posters, nil
@@ -202,17 +213,22 @@ func (w Works) Pictures(ctx context.Context, workID int64) (map[string]string, e
 	if err != nil {
 		return nil, fmt.Errorf("library: pictures of work %d: %w", workID, err)
 	}
+	return picturesOf(fields), nil
+}
+
+// picturesOf reads the first picture of each kind from a work's merged "images" field.
+func picturesOf(fields []librarydb.WorkField) map[string]string {
 	pictures := map[string]string{}
 	var images []workImage
 	if raw := mergeFields(fields)["images"]; raw == "" || json.Unmarshal([]byte(raw), &images) != nil {
-		return pictures, nil //nolint:nilerr // A work with no pictures, or unreadable ones, shows none.
+		return pictures // A work with no pictures, or unreadable ones, shows none.
 	}
 	for _, image := range images {
 		if _, have := pictures[image.Kind]; !have && image.URL != "" {
 			pictures[image.Kind] = image.URL
 		}
 	}
-	return pictures, nil
+	return pictures
 }
 
 // RatingAges answers the youngest age each work's certification admits; a work with no understood rating is absent.

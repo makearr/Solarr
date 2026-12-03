@@ -1139,6 +1139,8 @@ type Querier interface {
 	ListWorkExclusions(ctx context.Context, mediaType string) ([]WorkExclusion, error)
 	ListWorkExternalIDs(ctx context.Context, workID int64) ([]WorkExternalID, error)
 	ListWorkFields(ctx context.Context, workID int64) ([]WorkField, error)
+	// The fields of several works at once: the same rows as ListWorkFields, for ids given as a JSON array.
+	ListWorkFieldsOf(ctx context.Context, ids interface{}) ([]WorkField, error)
 	// Where each named work's files live, every path of every one. The directories
 	// they sit in are what a scoped rescan reads once the work's tracklist exists.
 	ListWorkFileLocations(ctx context.Context, workIds interface{}) ([]ListWorkFileLocationsRow, error)

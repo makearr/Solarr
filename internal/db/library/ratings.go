@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -101,16 +102,29 @@ func (v ViewerAge) heldFromViewerSQL() (string, []any) {
 	return "(" + over + " OR (" + workRatingAge + " < 0 AND NOT " + fragment + "))", append([]any{v.MaxAge}, arguments...)
 }
 
-// WorkHeldFromViewer says the limit keeps the work from the account.
-func (p People) WorkHeldFromViewer(ctx context.Context, workID int64, limit ViewerAge) (bool, error) {
-	held, arguments := limit.heldFromViewerSQL()
-	var kept bool
-	err := p.store.Read().QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM work WHERE id = ? AND "+held+")",
-		append([]any{workID}, arguments...)...).Scan(&kept)
-	if err != nil {
-		return false, fmt.Errorf("library: rating of work %d for an account: %w", workID, err)
+// WorksHeldFromViewer answers which of the works the limit keeps from the account, one read per chunk of works.
+func (p People) WorksHeldFromViewer(ctx context.Context, workIDs []int64, limit ViewerAge) (map[int64]bool, error) {
+	held := map[int64]bool{}
+	for chunk := range slices.Chunk(unique(workIDs), pendingChunk) {
+		works, workArguments, _ := membershipFragment("id IN (%s)", chunk)
+		keeps, keepArguments := limit.heldFromViewerSQL()
+		rows, err := p.store.Read().QueryContext(ctx, "SELECT id FROM work WHERE "+works+" AND "+keeps, append(workArguments, keepArguments...)...)
+		if err != nil {
+			return nil, fmt.Errorf("library: rating of %d works for an account: %w", len(chunk), err)
+		}
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("library: scan a held work: %w", err)
+			}
+			held[id] = true
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
 	}
-	return kept, nil
+	return held, nil
 }
 
 // CountAboveRating answers how many of a library's works its maximum rating does not admit; a live count on purpose, as the

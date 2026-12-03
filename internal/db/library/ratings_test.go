@@ -205,13 +205,13 @@ func TestViewerAge_HoldsOlderAndUnratedWorksExceptInKidsLibraries(t *testing.T) 
 			t.Errorf("%s age = %d, rated %v", row.CanonicalTitle, age, rated)
 		}
 	}
+	held, err := people.WorksHeldFromViewer(t.Context(), ids, library.ViewerAge{MaxAge: 13})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, row := range rows {
-		held, err := people.WorkHeldFromViewer(t.Context(), row.ID, library.ViewerAge{MaxAge: 13})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if want := row.CanonicalTitle != "Cartoon"; held != want {
-			t.Errorf("%s held = %v, want %v", row.CanonicalTitle, held, want)
+		if want := row.CanonicalTitle != "Cartoon"; held[row.ID] != want {
+			t.Errorf("%s held = %v, want %v", row.CanonicalTitle, held[row.ID], want)
 		}
 	}
 }
