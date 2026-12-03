@@ -53,20 +53,16 @@ func (s *Service) Dispatch(ctx context.Context) error {
 	if err := s.reconcileOnce(ctx); err != nil {
 		return err
 	}
-	all, err := s.Settings.Libraries(ctx)
+	libraries, err := s.dispatchLibraries(ctx)
 	if err != nil {
 		return err
 	}
-	var libraries []settings.TranscodeLibrary
-	for _, one := range all {
-		if one.Enabled && one.Supported() {
-			libraries = append(libraries, one)
-			if _, err := EnqueueAnalyze(ctx, s.Queue, one.CategoryID); err != nil {
-				return err
-			}
+	for _, one := range libraries {
+		if _, err := EnqueueAnalyze(ctx, s.Queue, one.CategoryID); err != nil {
+			return err
 		}
 	}
-	state, err := s.dispatchState(ctx, libraries)
+	state, err := s.dispatchState(ctx, libraries, s.Slots.Free())
 	if err != nil {
 		return err
 	}
@@ -76,6 +72,21 @@ func (s *Service) Dispatch(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// dispatchLibraries are the libraries the dispatcher serves: enabled, with a target it can convert to.
+func (s *Service) dispatchLibraries(ctx context.Context) ([]settings.TranscodeLibrary, error) {
+	all, err := s.Settings.Libraries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var libraries []settings.TranscodeLibrary
+	for _, one := range all {
+		if one.Enabled && one.Supported() {
+			libraries = append(libraries, one)
+		}
+	}
+	return libraries, nil
 }
 
 // reconcileOnce settles the restart's leftovers before the first conversion; a failure is tried again next time.
@@ -120,9 +131,9 @@ func (s *Service) pickPastBlocked(ctx context.Context, state DispatchState, orde
 }
 
 // dispatchState reads everything the choice of the next files depends on.
-func (s *Service) dispatchState(ctx context.Context, libraries []settings.TranscodeLibrary) (DispatchState, error) {
+func (s *Service) dispatchState(ctx context.Context, libraries []settings.TranscodeLibrary, free map[Lane]int) (DispatchState, error) {
 	state := DispatchState{
-		Enabled: true, Free: s.Slots.Free(), Health: map[string]Health{}, Running: map[string]int{}, LastRun: map[string]int64{}, BlockedRoots: s.rootsBlocked(),
+		Enabled: true, Free: free, Health: map[string]Health{}, Running: map[string]int{}, LastRun: map[string]int64{}, BlockedRoots: s.rootsBlocked(),
 	}
 	now := s.Clock.Now()
 	failedAt := map[string]int64{}

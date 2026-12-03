@@ -5741,6 +5741,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transcode/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last 20 converted files and the next 20 the dispatcher will start, picked with the dispatcher's own rules. Administrator only. */
+        get: operations["getTranscodeOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transcode/items": {
         parameters: {
             query?: never;
@@ -13630,6 +13647,12 @@ export interface components {
             restorable_until?: string;
             /** @description Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file. */
             copy_path?: string;
+        };
+        TranscodeOverview: {
+            /** @description Newest first. */
+            recent: components["schemas"]["TranscodeItem"][];
+            /** @description In the order the dispatcher starts them */
+            upcoming: components["schemas"]["TranscodeItem"][];
         };
         TranscodeItemPage: {
             items: components["schemas"]["TranscodeItem"][];
@@ -24458,6 +24481,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TranscodeSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getTranscodeOverview: {
+        parameters: {
+            query?: {
+                category_id?: number;
+                kind?: "video" | "audio";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscodeOverview"];
                 };
             };
             401: components["responses"]["Problem"];

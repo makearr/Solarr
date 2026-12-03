@@ -998,6 +998,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/transcode/hardware", server.GetTranscodeHardware)
 			secured.Post("/transcode/hardware/detect", server.DetectTranscodeHardware)
 			secured.Get("/transcode/summary", server.GetTranscodeSummary)
+			secured.Get("/transcode/overview", wrapped.GetTranscodeOverview)
 			secured.Get("/transcode/items", wrapped.ListTranscodeItems)
 			secured.Post("/transcode/items/retry", server.RetryTranscodeItems)
 			secured.Get("/transcode/items/{media_object_id}", wrapped.GetTranscodeItem)

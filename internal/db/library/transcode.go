@@ -599,16 +599,56 @@ func (t TranscodeItems) List(ctx context.Context, filter TranscodeFilter) ([]Tra
 	}
 	out := make([]TranscodeListed, len(rows))
 	for i, row := range rows {
-		out[i] = TranscodeListed{RootFolderID: row.RootFolderID, RelPath: row.RelPath, SizeBytes: row.SizeBytes, Item: itemOf(librarydb.TranscodeItem{
-			MediaObjectID: row.MediaObjectID, CategoryID: row.CategoryID, Kind: row.Kind, State: row.State, Lane: row.Lane, TargetID: row.TargetID,
-			SetupRevision: row.SetupRevision, ReasonsJson: row.ReasonsJson, PlanJson: row.PlanJson, WarningsJson: row.WarningsJson,
-			OverrideJson: row.OverrideJson, Attempts: row.Attempts, Pass: row.Pass, Interrupted: row.Interrupted, FailureCode: row.FailureCode,
-			LastError: row.LastError, FoundAt: row.FoundAt, LastRunSeq: row.LastRunSeq, ReplaceStage: row.ReplaceStage, WorkPath: row.WorkPath,
-			OriginalRecycleID: row.OriginalRecycleID, OriginalSizeBytes: row.OriginalSizeBytes, ResultSizeBytes: row.ResultSizeBytes,
-			ResultRatioPct: row.ResultRatioPct, Engine: row.Engine, EncodeSeconds: row.EncodeSeconds, FinishedAt: row.FinishedAt, UpdatedAt: row.UpdatedAt,
-		})}
+		out[i] = listedOf(row)
 	}
 	return out, nil
+}
+
+// Recent answers the last converted files, newest first; a zero category or an empty kind matches everything.
+func (t TranscodeItems) Recent(ctx context.Context, categoryID int64, kind string, limit int64) ([]TranscodeListed, error) {
+	rows, err := librarydb.New(t.store.Read()).ListRecentTranscodedItems(ctx, librarydb.ListRecentTranscodedItemsParams{CategoryID: categoryID, Kind: kind, PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: recent transcoded items: %w", err)
+	}
+	out := make([]TranscodeListed, len(rows))
+	for i, row := range rows {
+		out[i] = listedOf(librarydb.ListTranscodeItemsRow(row))
+	}
+	return out, nil
+}
+
+// ListedByIDs answers the named items in the order of ids; an id with no judged file is left out.
+func (t TranscodeItems) ListedByIDs(ctx context.Context, ids []int64) ([]TranscodeListed, error) {
+	encoded, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := librarydb.New(t.store.Read()).ListTranscodeItemsByIDs(ctx, string(encoded))
+	if err != nil {
+		return nil, fmt.Errorf("library: transcode items by id: %w", err)
+	}
+	byID := make(map[int64]TranscodeListed, len(rows))
+	for _, row := range rows {
+		byID[row.MediaObjectID] = listedOf(librarydb.ListTranscodeItemsRow(row))
+	}
+	out := make([]TranscodeListed, 0, len(ids))
+	for _, id := range ids {
+		if listed, found := byID[id]; found {
+			out = append(out, listed)
+		}
+	}
+	return out, nil
+}
+
+func listedOf(row librarydb.ListTranscodeItemsRow) TranscodeListed {
+	return TranscodeListed{RootFolderID: row.RootFolderID, RelPath: row.RelPath, SizeBytes: row.SizeBytes, Item: itemOf(librarydb.TranscodeItem{
+		MediaObjectID: row.MediaObjectID, CategoryID: row.CategoryID, Kind: row.Kind, State: row.State, Lane: row.Lane, TargetID: row.TargetID,
+		SetupRevision: row.SetupRevision, ReasonsJson: row.ReasonsJson, PlanJson: row.PlanJson, WarningsJson: row.WarningsJson,
+		OverrideJson: row.OverrideJson, Attempts: row.Attempts, Pass: row.Pass, Interrupted: row.Interrupted, FailureCode: row.FailureCode,
+		LastError: row.LastError, FoundAt: row.FoundAt, LastRunSeq: row.LastRunSeq, ReplaceStage: row.ReplaceStage, WorkPath: row.WorkPath,
+		OriginalRecycleID: row.OriginalRecycleID, OriginalSizeBytes: row.OriginalSizeBytes, ResultSizeBytes: row.ResultSizeBytes,
+		ResultRatioPct: row.ResultRatioPct, Engine: row.Engine, EncodeSeconds: row.EncodeSeconds, FinishedAt: row.FinishedAt, UpdatedAt: row.UpdatedAt,
+	})}
 }
 
 // Running answers the items a restart must settle: those that were converting when the process ended.

@@ -2,6 +2,7 @@ package transcoder_test
 
 import (
 	"context"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
@@ -129,5 +130,37 @@ func TestDispatch_ABlockedPrefixDoesNotHideARunnableFile(t *testing.T) {
 	}
 	if got := fileJobs(p.queue); len(got) != 1 || got[0] != "transcode:26" {
 		t.Errorf("file jobs = %v, want only the runnable file 26 behind the 25 that cannot run", got)
+	}
+}
+
+func TestUpNext_ListsMoreFilesThanTheLanesHaveRoomForInTheDispatchersOrderAndStartsNothing(t *testing.T) {
+	p := newPipeline(t, musicTarget(), nil)
+	for id := int64(1); id <= 6; id++ {
+		needed(p, id, "dir/"+strconv.Itoa(int(10-id))+".flac", id == 5)
+	}
+	got, err := p.svc.UpNext(context.Background(), 0, "", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for _, pick := range got {
+		ids = append(ids, pick.Candidate.MediaObjectID)
+	}
+	if want := []int64{5, 6, 4, 3, 2, 1}; !reflect.DeepEqual(ids, want) {
+		t.Errorf("up next = %v, want the interrupted file, then by path, all six although the audio lane has four slots: %v", ids, want)
+	}
+	for id := int64(1); id <= 6; id++ {
+		if state := p.item(id).State; state != library.TranscodeNeeded {
+			t.Errorf("item %d is %s after a preview, want needed", id, state)
+		}
+	}
+	if len(p.queue.requests) != 0 {
+		t.Errorf("a preview queued %d jobs, want none", len(p.queue.requests))
+	}
+	if other, _ := p.svc.UpNext(context.Background(), 99, "", 20); len(other) != 0 {
+		t.Errorf("another library's preview = %v, want none", other)
+	}
+	if limited, _ := p.svc.UpNext(context.Background(), 3, "audio", 2); len(limited) != 2 {
+		t.Errorf("limited preview = %d, want 2", len(limited))
 	}
 }

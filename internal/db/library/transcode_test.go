@@ -734,3 +734,39 @@ func TestTranscodeItems_PickByDistanceToTheTargetBitrate(t *testing.T) {
 		}
 	}
 }
+
+func TestTranscodeItems_RecentIsNewestFinishedFirstAndByIDsKeepsTheGivenOrder(t *testing.T) {
+	items, _ := seedTranscode(t)
+	for _, id := range []int64{1, 2, 3} {
+		if err := items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(id, "video", library.TranscodeNeeded)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Finished in the order 2, 3, 1 -- the reverse of neither id nor path order.
+	for position, id := range []int64{2, 3, 1} {
+		if err := items.Transition(t.Context(), id, library.TranscodeNeeded, library.TranscodeDone, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := items.SetResult(t.Context(), id, library.TranscodeResult{FinishedAt: int64(100 + position)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idsOf := func(listed []library.TranscodeListed) []int64 {
+		var out []int64
+		for _, one := range listed {
+			out = append(out, one.Item.MediaObjectID)
+		}
+		return out
+	}
+	recent, err := items.Recent(t.Context(), 1, "video", 2)
+	if err != nil || !reflect.DeepEqual(idsOf(recent), []int64{1, 3}) || recent[0].RelPath != "show b/e1.mkv" {
+		t.Errorf("recent = %v, %v; want 1 then 3 with their paths", idsOf(recent), err)
+	}
+	if other, _ := items.Recent(t.Context(), 2, "", 5); len(other) != 0 {
+		t.Errorf("another library's recent = %v, want none", idsOf(other))
+	}
+	byIDs, err := items.ListedByIDs(t.Context(), []int64{3, 99, 1})
+	if err != nil || !reflect.DeepEqual(idsOf(byIDs), []int64{3, 1}) {
+		t.Errorf("by ids = %v, %v; want 3 then 1, the unknown id left out", idsOf(byIDs), err)
+	}
+}

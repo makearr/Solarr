@@ -14,6 +14,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle, labelStyle } from "@/ui/form";
 
+import { TranscodeOverview } from "./TranscodeOverview";
 import { formatSize } from "./work/workFormat";
 import { useConfirm } from "@/ui/useConfirm";
 
@@ -191,6 +192,7 @@ export function TranscodeFiles() {
           </button>
         </div>
       </div>
+      <TranscodeOverview categoryId={list.query.filters.library ? Number(list.query.filters.library) : undefined} />
       {failure && <p role="alert" className="px-3 py-1 text-xs text-danger">{failure}</p>}
       {notice && <p role="status" className="px-3 py-1 text-xs text-ok">{notice}</p>}
       <div className="min-h-0 flex-1">

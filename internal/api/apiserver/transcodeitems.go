@@ -99,6 +99,8 @@ type TranscodePipeline interface {
 	Summary(ctx context.Context) (TranscodeSummaryView, error)
 	Items(ctx context.Context, query TranscodeItemsQuery) ([]TranscodeItemView, error)
 	Item(ctx context.Context, id int64) (TranscodeItemView, bool, error)
+	// Overview is the last converted files and the next ones the dispatcher will start; a zero category or empty kind matches all.
+	Overview(ctx context.Context, categoryID int64, kind string) (recent, upcoming []TranscodeItemView, err error)
 	Retry(ctx context.Context, query TranscodeRetryQuery) (int64, error)
 	Restore(ctx context.Context, id int64) error
 	ResumeHealth(ctx context.Context, kind string) error
@@ -290,6 +292,38 @@ func (s *Server) ListTranscodeItems(w http.ResponseWriter, r *http.Request, para
 	}
 	for _, view := range views {
 		out.Items = append(out.Items, transcodeItem(view))
+	}
+	writeJSON(w, s.logger, http.StatusOK, out)
+}
+
+// GetTranscodeOverview answers the last converted files and the next ones to be converted. Administrator only.
+func (s *Server) GetTranscodeOverview(w http.ResponseWriter, r *http.Request, params gen.GetTranscodeOverviewParams) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	pipeline, ok := s.transcodePipeline(w)
+	if !ok {
+		return
+	}
+	var categoryID int64
+	if params.CategoryId != nil {
+		categoryID = *params.CategoryId
+	}
+	var kind string
+	if params.Kind != nil {
+		kind = string(*params.Kind)
+	}
+	recent, upcoming, err := pipeline.Overview(r.Context(), categoryID, kind)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	out := gen.TranscodeOverview{Recent: []gen.TranscodeItem{}, Upcoming: []gen.TranscodeItem{}}
+	for _, view := range recent {
+		out.Recent = append(out.Recent, transcodeItem(view))
+	}
+	for _, view := range upcoming {
+		out.Upcoming = append(out.Upcoming, transcodeItem(view))
 	}
 	writeJSON(w, s.logger, http.StatusOK, out)
 }

@@ -164,6 +164,33 @@ WHERE ti.media_object_id > sqlc.arg(after_id)
 ORDER BY ti.media_object_id
 LIMIT sqlc.arg(page_size);
 
+-- The last converted files, newest first: the same columns as ListTranscodeItems.
+-- name: ListRecentTranscodedItems :many
+SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
+       ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
+       ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
+FROM transcode_item ti
+JOIN media_object o ON o.id = ti.media_object_id
+JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE ti.state = 'done'
+  AND (CAST(sqlc.arg(category_id) AS INTEGER) = 0 OR ti.category_id = sqlc.arg(category_id))
+  AND (CAST(sqlc.arg(kind) AS TEXT) = '' OR ti.kind = sqlc.arg(kind))
+ORDER BY ti.finished_at DESC, ti.media_object_id DESC
+LIMIT sqlc.arg(page_size);
+
+-- Items by id, ids given as a JSON array: the same columns as ListTranscodeItems.
+-- name: ListTranscodeItemsByIDs :many
+SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
+       ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
+       ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
+FROM transcode_item ti
+JOIN media_object o ON o.id = ti.media_object_id
+JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE ti.media_object_id IN (SELECT value FROM json_each(sqlc.arg(ids)))
+ORDER BY ti.media_object_id;
+
 -- name: ListRunningTranscodeItems :many
 SELECT media_object_id, category_id, kind, work_path, last_run_seq FROM transcode_item WHERE state = 'running' ORDER BY media_object_id;
 

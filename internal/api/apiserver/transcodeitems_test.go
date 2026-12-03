@@ -15,14 +15,18 @@ import (
 
 // fakeTranscodePipeline serves canned items by id and records what it was asked.
 type fakeTranscodePipeline struct {
-	items       []apiserver.TranscodeItemView
-	lastItems   apiserver.TranscodeItemsQuery
-	lastRetry   apiserver.TranscodeRetryQuery
-	retryCount  int64
-	retryErr    error
-	restoreErr  error
-	restored    []int64
-	resumedKind string
+	items        []apiserver.TranscodeItemView
+	lastItems    apiserver.TranscodeItemsQuery
+	lastRetry    apiserver.TranscodeRetryQuery
+	retryCount   int64
+	retryErr     error
+	restoreErr   error
+	restored     []int64
+	resumedKind  string
+	lastOverview struct {
+		categoryID int64
+		kind       string
+	}
 }
 
 func (f *fakeTranscodePipeline) Summary(context.Context) (apiserver.TranscodeSummaryView, error) {
@@ -53,6 +57,11 @@ func (f *fakeTranscodePipeline) Item(_ context.Context, id int64) (apiserver.Tra
 		}
 	}
 	return apiserver.TranscodeItemView{}, false, nil
+}
+
+func (f *fakeTranscodePipeline) Overview(_ context.Context, categoryID int64, kind string) ([]apiserver.TranscodeItemView, []apiserver.TranscodeItemView, error) {
+	f.lastOverview.categoryID, f.lastOverview.kind = categoryID, kind
+	return f.items[:1], f.items[1:], nil
 }
 
 func (f *fakeTranscodePipeline) Retry(_ context.Context, query apiserver.TranscodeRetryQuery) (int64, error) {
@@ -90,6 +99,7 @@ func TestTranscodeItems_AreAdministratorOnly(t *testing.T) {
 	for _, request := range []*http.Request{
 		authedGet(t, cookies, "/api/v1/transcode/summary"),
 		authedGet(t, cookies, "/api/v1/transcode/items"),
+		authedGet(t, cookies, "/api/v1/transcode/overview"),
 		authedGet(t, cookies, "/api/v1/transcode/items/1"),
 		authedPost(t, cookies, "/api/v1/transcode/items/retry", `{}`),
 		authedPost(t, cookies, "/api/v1/transcode/items/1/restore", ``),
@@ -187,5 +197,20 @@ func TestTranscodeItems_ResumeNamesTheKind(t *testing.T) {
 	}
 	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/transcode/health/film/resume", ``)); recorder.Code != http.StatusBadRequest {
 		t.Errorf("unknown kind = %d, want 400", recorder.Code)
+	}
+}
+
+func TestTranscodeItems_OverviewPassesTheFilterAndAnswersBothLists(t *testing.T) {
+	fixture, cookies := transcodeItemsFixture(t)
+	recorder := fixture.do(authedGet(t, cookies, "/api/v1/transcode/overview?category_id=4&kind=audio"))
+	var overview gen.TranscodeOverview
+	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &overview) != nil {
+		t.Fatalf("overview = %d %s", recorder.Code, recorder.Body)
+	}
+	if len(overview.Recent) != 1 || overview.Recent[0].MediaObjectId != 1 || len(overview.Upcoming) != 2 || overview.Upcoming[1].MediaObjectId != 3 {
+		t.Errorf("overview = %+v", overview)
+	}
+	if got := fixture.transcodeItems.lastOverview; got.categoryID != 4 || got.kind != "audio" {
+		t.Errorf("filter = %+v, want category 4 and audio", got)
 	}
 }

@@ -8875,6 +8875,23 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /transcode/overview:
+    get:
+      operationId: getTranscodeOverview
+      tags: [settings]
+      summary: The last 20 converted files and the next 20 the dispatcher will start, picked with the dispatcher's own rules. Administrator only.
+      parameters:
+        - { name: category_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: kind, in: query, schema: { type: string, enum: [video, audio] } }
+      responses:
+        "200":
+          description: Both lists.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TranscodeOverview" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /transcode/items:
     get:
       operationId: listTranscodeItems
@@ -17950,6 +17967,13 @@ components:
         restorable: { type: boolean, description: A done file whose original the recycle bin may still hold. }
         restorable_until: { type: string, format: date-time, description: When the kept original expires; only on a restorable file. }
         copy_path: { type: string, description: "Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file." }
+
+    TranscodeOverview:
+      type: object
+      required: [recent, upcoming]
+      properties:
+        recent: { type: array, items: { $ref: "#/components/schemas/TranscodeItem" }, description: Newest first. }
+        upcoming: { type: array, items: { $ref: "#/components/schemas/TranscodeItem" }, description: In the order the dispatcher starts them, as if every lane had room. }
 
     TranscodeItemPage:
       type: object

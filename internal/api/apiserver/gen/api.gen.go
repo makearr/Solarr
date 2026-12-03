@@ -1645,6 +1645,12 @@ const (
 	ListTranscodeItemsParamsKindVideo ListTranscodeItemsParamsKind = "video"
 )
 
+// Defines values for GetTranscodeOverviewParamsKind.
+const (
+	GetTranscodeOverviewParamsKindAudio GetTranscodeOverviewParamsKind = "audio"
+	GetTranscodeOverviewParamsKindVideo GetTranscodeOverviewParamsKind = "video"
+)
+
 // Defines values for ListWantedPartsParamsView.
 const (
 	ListWantedPartsParamsViewCutoff  ListWantedPartsParamsView = "cutoff"
@@ -8240,6 +8246,15 @@ type TranscodeLibrarySummary struct {
 // TranscodeManualValues The values of the filters set to manual, by filter kind and then parameter name.
 type TranscodeManualValues map[string]map[string]float32
 
+// TranscodeOverview defines model for TranscodeOverview.
+type TranscodeOverview struct {
+	// Recent Newest first.
+	Recent []TranscodeItem `json:"recent"`
+
+	// Upcoming In the order the dispatcher starts them
+	Upcoming []TranscodeItem `json:"upcoming"`
+}
+
 // TranscodeReason defines model for TranscodeReason.
 type TranscodeReason struct {
 	Code string  `json:"code"`
@@ -10248,6 +10263,15 @@ type ListTranscodeItemsParamsState string
 
 // ListTranscodeItemsParamsKind defines parameters for ListTranscodeItems.
 type ListTranscodeItemsParamsKind string
+
+// GetTranscodeOverviewParams defines parameters for GetTranscodeOverview.
+type GetTranscodeOverviewParams struct {
+	CategoryId *int64                          `form:"category_id,omitempty" json:"category_id,omitempty"`
+	Kind       *GetTranscodeOverviewParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// GetTranscodeOverviewParamsKind defines parameters for GetTranscodeOverview.
+type GetTranscodeOverviewParamsKind string
 
 // CreateUserJSONBody defines parameters for CreateUser.
 type CreateUserJSONBody struct {
@@ -12435,6 +12459,9 @@ type ServerInterface interface {
 	// Put a converted file's original back. Refused when the original was purged or something else sits at its path. Administrator only.
 	// (POST /transcode/items/{media_object_id}/restore)
 	RestoreTranscodeItem(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
+	// The last 20 converted files and the next 20 the dispatcher will start, picked with the dispatcher's own rules. Administrator only.
+	// (GET /transcode/overview)
+	GetTranscodeOverview(w http.ResponseWriter, r *http.Request, params GetTranscodeOverviewParams)
 	// Per library counts and savings, how each kind of conversion is doing, the originals kept and the setups' warnings. Administrator only.
 	// (GET /transcode/summary)
 	GetTranscodeSummary(w http.ResponseWriter, r *http.Request)
@@ -15087,6 +15114,12 @@ func (_ Unimplemented) GetTranscodeItem(w http.ResponseWriter, r *http.Request, 
 // Put a converted file's original back. Refused when the original was purged or something else sits at its path. Administrator only.
 // (POST /transcode/items/{media_object_id}/restore)
 func (_ Unimplemented) RestoreTranscodeItem(w http.ResponseWriter, r *http.Request, mediaObjectId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// The last 20 converted files and the next 20 the dispatcher will start, picked with the dispatcher's own rules. Administrator only.
+// (GET /transcode/overview)
+func (_ Unimplemented) GetTranscodeOverview(w http.ResponseWriter, r *http.Request, params GetTranscodeOverviewParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28666,6 +28699,49 @@ func (siw *ServerInterfaceWrapper) RestoreTranscodeItem(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetTranscodeOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetTranscodeOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTranscodeOverviewParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "category_id", r.URL.Query(), &params.CategoryId)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "kind", r.URL.Query(), &params.Kind)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTranscodeOverview(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTranscodeSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetTranscodeSummary(w http.ResponseWriter, r *http.Request) {
 
@@ -32377,6 +32453,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/transcode/items/{media_object_id}/restore", wrapper.RestoreTranscodeItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/transcode/overview", wrapper.GetTranscodeOverview)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/transcode/summary", wrapper.GetTranscodeSummary)

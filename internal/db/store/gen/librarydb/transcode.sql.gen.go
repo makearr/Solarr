@@ -428,6 +428,117 @@ func (q *Queries) ListOldestTranscodeOriginals(ctx context.Context, limit int64)
 	return items, nil
 }
 
+const listRecentTranscodedItems = `-- name: ListRecentTranscodedItems :many
+SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
+       ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
+       ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
+FROM transcode_item ti
+JOIN media_object o ON o.id = ti.media_object_id
+JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE ti.state = 'done'
+  AND (CAST(?1 AS INTEGER) = 0 OR ti.category_id = ?1)
+  AND (CAST(?2 AS TEXT) = '' OR ti.kind = ?2)
+ORDER BY ti.finished_at DESC, ti.media_object_id DESC
+LIMIT ?3
+`
+
+type ListRecentTranscodedItemsParams struct {
+	CategoryID int64
+	Kind       string
+	PageSize   int64
+}
+
+type ListRecentTranscodedItemsRow struct {
+	MediaObjectID     int64
+	CategoryID        int64
+	Kind              string
+	State             string
+	Lane              string
+	TargetID          int64
+	SetupRevision     int64
+	ReasonsJson       string
+	PlanJson          string
+	WarningsJson      string
+	OverrideJson      string
+	Attempts          int64
+	Pass              int64
+	Interrupted       int64
+	FailureCode       string
+	LastError         string
+	FoundAt           int64
+	LastRunSeq        int64
+	ReplaceStage      string
+	WorkPath          string
+	OriginalRecycleID sql.NullInt64
+	OriginalSizeBytes int64
+	ResultSizeBytes   int64
+	ResultRatioPct    int64
+	Engine            string
+	EncodeSeconds     int64
+	FinishedAt        sql.NullInt64
+	UpdatedAt         int64
+	RootFolderID      int64
+	RelPath           string
+	SizeBytes         int64
+}
+
+// The last converted files, newest first: the same columns as ListTranscodeItems.
+func (q *Queries) ListRecentTranscodedItems(ctx context.Context, arg ListRecentTranscodedItemsParams) ([]ListRecentTranscodedItemsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecentTranscodedItems, arg.CategoryID, arg.Kind, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecentTranscodedItemsRow{}
+	for rows.Next() {
+		var i ListRecentTranscodedItemsRow
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.CategoryID,
+			&i.Kind,
+			&i.State,
+			&i.Lane,
+			&i.TargetID,
+			&i.SetupRevision,
+			&i.ReasonsJson,
+			&i.PlanJson,
+			&i.WarningsJson,
+			&i.OverrideJson,
+			&i.Attempts,
+			&i.Pass,
+			&i.Interrupted,
+			&i.FailureCode,
+			&i.LastError,
+			&i.FoundAt,
+			&i.LastRunSeq,
+			&i.ReplaceStage,
+			&i.WorkPath,
+			&i.OriginalRecycleID,
+			&i.OriginalSizeBytes,
+			&i.ResultSizeBytes,
+			&i.ResultRatioPct,
+			&i.Engine,
+			&i.EncodeSeconds,
+			&i.FinishedAt,
+			&i.UpdatedAt,
+			&i.RootFolderID,
+			&i.RelPath,
+			&i.SizeBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunningTranscodeItems = `-- name: ListRunningTranscodeItems :many
 SELECT media_object_id, category_id, kind, work_path, last_run_seq FROM transcode_item WHERE state = 'running' ORDER BY media_object_id
 `
@@ -650,6 +761,108 @@ func (q *Queries) ListTranscodeItems(ctx context.Context, arg ListTranscodeItems
 	items := []ListTranscodeItemsRow{}
 	for rows.Next() {
 		var i ListTranscodeItemsRow
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.CategoryID,
+			&i.Kind,
+			&i.State,
+			&i.Lane,
+			&i.TargetID,
+			&i.SetupRevision,
+			&i.ReasonsJson,
+			&i.PlanJson,
+			&i.WarningsJson,
+			&i.OverrideJson,
+			&i.Attempts,
+			&i.Pass,
+			&i.Interrupted,
+			&i.FailureCode,
+			&i.LastError,
+			&i.FoundAt,
+			&i.LastRunSeq,
+			&i.ReplaceStage,
+			&i.WorkPath,
+			&i.OriginalRecycleID,
+			&i.OriginalSizeBytes,
+			&i.ResultSizeBytes,
+			&i.ResultRatioPct,
+			&i.Engine,
+			&i.EncodeSeconds,
+			&i.FinishedAt,
+			&i.UpdatedAt,
+			&i.RootFolderID,
+			&i.RelPath,
+			&i.SizeBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTranscodeItemsByIDs = `-- name: ListTranscodeItemsByIDs :many
+SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
+       ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
+       ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
+FROM transcode_item ti
+JOIN media_object o ON o.id = ti.media_object_id
+JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE ti.media_object_id IN (SELECT value FROM json_each(?1))
+ORDER BY ti.media_object_id
+`
+
+type ListTranscodeItemsByIDsRow struct {
+	MediaObjectID     int64
+	CategoryID        int64
+	Kind              string
+	State             string
+	Lane              string
+	TargetID          int64
+	SetupRevision     int64
+	ReasonsJson       string
+	PlanJson          string
+	WarningsJson      string
+	OverrideJson      string
+	Attempts          int64
+	Pass              int64
+	Interrupted       int64
+	FailureCode       string
+	LastError         string
+	FoundAt           int64
+	LastRunSeq        int64
+	ReplaceStage      string
+	WorkPath          string
+	OriginalRecycleID sql.NullInt64
+	OriginalSizeBytes int64
+	ResultSizeBytes   int64
+	ResultRatioPct    int64
+	Engine            string
+	EncodeSeconds     int64
+	FinishedAt        sql.NullInt64
+	UpdatedAt         int64
+	RootFolderID      int64
+	RelPath           string
+	SizeBytes         int64
+}
+
+// Items by id, ids given as a JSON array: the same columns as ListTranscodeItems.
+func (q *Queries) ListTranscodeItemsByIDs(ctx context.Context, ids interface{}) ([]ListTranscodeItemsByIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTranscodeItemsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTranscodeItemsByIDsRow{}
+	for rows.Next() {
+		var i ListTranscodeItemsByIDsRow
 		if err := rows.Scan(
 			&i.MediaObjectID,
 			&i.CategoryID,

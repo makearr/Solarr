@@ -1008,6 +1008,8 @@ type Querier interface {
 	// in a WHERE, and decoding one bounded page in Go is the same discipline every
 	// cross-database composition here already uses.
 	ListQueuedWithNewestAttempt(ctx context.Context, arg ListQueuedWithNewestAttemptParams) ([]ListQueuedWithNewestAttemptRow, error)
+	// The last converted files, newest first: the same columns as ListTranscodeItems.
+	ListRecentTranscodedItems(ctx context.Context, arg ListRecentTranscodedItemsParams) ([]ListRecentTranscodedItemsRow, error)
 	// Everything auto-add ever added to a library: one read decides every candidate of a pass.
 	ListRecommendationAutoAddedKeys(ctx context.Context, categoryID int64) ([]ListRecommendationAutoAddedKeysRow, error)
 	ListRecommendationDismissals(ctx context.Context, userID int64) ([]ListRecommendationDismissalsRow, error)
@@ -1086,6 +1088,8 @@ type Querier interface {
 	// What the probe measured of the given files, enough for the coarse analysis; a file never measured has a NULL attribute id.
 	ListTranscodeFacts(ctx context.Context, ids interface{}) ([]ListTranscodeFactsRow, error)
 	ListTranscodeItems(ctx context.Context, arg ListTranscodeItemsParams) ([]ListTranscodeItemsRow, error)
+	// Items by id, ids given as a JSON array: the same columns as ListTranscodeItems.
+	ListTranscodeItemsByIDs(ctx context.Context, ids interface{}) ([]ListTranscodeItemsByIDsRow, error)
 	// Several items at once, ids given as a JSON array: the same columns as GetTranscodeItem.
 	ListTranscodeItemsOf(ctx context.Context, ids interface{}) ([]TranscodeItem, error)
 	ListTranscodeOriginalExpiries(ctx context.Context, recycleIds []int64) ([]ListTranscodeOriginalExpiriesRow, error)

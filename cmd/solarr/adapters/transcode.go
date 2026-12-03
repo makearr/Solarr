@@ -117,6 +117,39 @@ func (a Transcode) Items(ctx context.Context, query apiserver.TranscodeItemsQuer
 	if err != nil {
 		return nil, err
 	}
+	return a.viewsOf(ctx, listed)
+}
+
+// overviewSize is how many files each side of the overview lists.
+const overviewSize = 20
+
+// Overview answers the last converted files and the next ones the dispatcher will start, both narrowed by the filter.
+func (a Transcode) Overview(ctx context.Context, categoryID int64, kind string) (recent, upcoming []apiserver.TranscodeItemView, err error) {
+	done, err := a.Library.Recent(ctx, categoryID, kind, overviewSize)
+	if err != nil {
+		return nil, nil, err
+	}
+	if recent, err = a.viewsOf(ctx, done); err != nil {
+		return nil, nil, err
+	}
+	picks, err := a.Service.UpNext(ctx, categoryID, kind, overviewSize)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids := make([]int64, len(picks))
+	for i, pick := range picks {
+		ids[i] = pick.Candidate.MediaObjectID
+	}
+	next, err := a.Library.ListedByIDs(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	upcoming, err = a.viewsOf(ctx, next)
+	return recent, upcoming, err
+}
+
+// viewsOf turns listed items into views, with the originals still restorable and the converted copies marked.
+func (a Transcode) viewsOf(ctx context.Context, listed []library.TranscodeListed) ([]apiserver.TranscodeItemView, error) {
 	views := make([]apiserver.TranscodeItemView, len(listed))
 	var recycleIDs []int64
 	for i, one := range listed {
