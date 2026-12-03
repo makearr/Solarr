@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- File details: administrators get "Transcode now" for any file of a library with an audio or video target; it converts the file ahead of the queue with the library's target setup, also when the master switch or the library's transcoding is off, and also when the file already matches the target or failed before.
 - Transcode file list: a panel at the top shows the last 20 converted files and the next 20 that will be converted, taken with the dispatcher's own rules (library order and share, interrupted files first, blocked roots skipped); it follows the list's library filter.
 - Transcoding: two new library orders, "Maximum over the target" (files furthest above the target bitrate first) and "Minimum under the target" (files that only need another codec or container and are closest under the target bitrate first). Libraries are re-judged when their target changes; a file judged earlier shows no distance until then.
 - Statistics: the GPU chart now shows on Overview and Process whenever a GPU is passed in (0% while idle), and Intel xe GPUs (which report cycles, not nanoseconds) are read too.

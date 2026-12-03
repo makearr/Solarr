@@ -21,6 +21,8 @@ type fakeTranscodePipeline struct {
 	retryCount   int64
 	retryErr     error
 	restoreErr   error
+	runErr       error
+	ran          []int64
 	restored     []int64
 	resumedKind  string
 	lastOverview struct {
@@ -74,6 +76,11 @@ func (f *fakeTranscodePipeline) Restore(_ context.Context, id int64) error {
 	return f.restoreErr
 }
 
+func (f *fakeTranscodePipeline) Run(_ context.Context, id int64) error {
+	f.ran = append(f.ran, id)
+	return f.runErr
+}
+
 func (f *fakeTranscodePipeline) ResumeHealth(_ context.Context, kind string) error {
 	f.resumedKind = kind
 	return nil
@@ -103,6 +110,7 @@ func TestTranscodeItems_AreAdministratorOnly(t *testing.T) {
 		authedGet(t, cookies, "/api/v1/transcode/items/1"),
 		authedPost(t, cookies, "/api/v1/transcode/items/retry", `{}`),
 		authedPost(t, cookies, "/api/v1/transcode/items/1/restore", ``),
+		authedPost(t, cookies, "/api/v1/transcode/items/1/run", ``),
 		authedPost(t, cookies, "/api/v1/transcode/health/video/resume", ``),
 	} {
 		if recorder := fixture.do(request); recorder.Code != http.StatusForbidden {
@@ -212,5 +220,22 @@ func TestTranscodeItems_OverviewPassesTheFilterAndAnswersBothLists(t *testing.T)
 	}
 	if got := fixture.transcodeItems.lastOverview; got.categoryID != 4 || got.kind != "audio" {
 		t.Errorf("filter = %+v, want category 4 and audio", got)
+	}
+}
+
+func TestTranscodeItems_RunAnswersTheItemAndEachRefusalAsAProblem(t *testing.T) {
+	fixture, cookies := transcodeItemsFixture(t)
+	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/transcode/items/2/run", ``)); recorder.Code != http.StatusOK || len(fixture.transcodeItems.ran) != 1 || fixture.transcodeItems.ran[0] != 2 {
+		t.Errorf("run = %d %s, ran %v; want 200 and file 2 run", recorder.Code, recorder.Body, fixture.transcodeItems.ran)
+	}
+	for err, want := range map[error]int{
+		apiserver.ErrTranscodeNoTarget: http.StatusConflict,
+		apiserver.ErrTranscodeRunning:  http.StatusConflict,
+		apiserver.ErrTranscodeHeld:     http.StatusServiceUnavailable,
+	} {
+		fixture.transcodeItems.runErr = err
+		if recorder := fixture.do(authedPost(t, cookies, "/api/v1/transcode/items/2/run", ``)); recorder.Code != want {
+			t.Errorf("%v = %d, want %d", err, recorder.Code, want)
+		}
 	}
 }

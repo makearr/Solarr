@@ -8970,6 +8970,25 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
+  /transcode/items/{media_object_id}/run:
+    post:
+      operationId: runTranscodeItem
+      tags: [settings]
+      summary: Convert one file now, ahead of the queue, with its library's target setup, even when the master switch or the library's row is off and even when the file already matches the target. Administrator only.
+      parameters:
+        - { name: media_object_id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The item, now running.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TranscodeItem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /transcode/health/{kind}/resume:
     post:
       operationId: resumeTranscodeKind
@@ -17896,12 +17915,13 @@ components:
 
     TranscodeLibrarySummary:
       type: object
-      required: [category_id, name, enabled, counts, savings]
+      required: [category_id, name, kind, enabled, counts, savings]
       properties:
         category_id: { type: integer, format: int64 }
         name: { type: string }
         enabled: { type: boolean }
         target_id: { type: integer, format: int64 }
+        kind: { type: string, enum: [video, audio, comic, ebook], description: What the library's target converts. }
         counts: { $ref: "#/components/schemas/TranscodeCounts" }
         savings: { $ref: "#/components/schemas/TranscodeSavings" }
         warnings: { type: array, items: { $ref: "#/components/schemas/TranscodeWarning" } }

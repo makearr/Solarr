@@ -1294,6 +1294,14 @@ const (
 	TranscodeLibraryRowOrderSmallest         TranscodeLibraryRowOrder = "smallest"
 )
 
+// Defines values for TranscodeLibrarySummaryKind.
+const (
+	TranscodeLibrarySummaryKindAudio TranscodeLibrarySummaryKind = "audio"
+	TranscodeLibrarySummaryKindComic TranscodeLibrarySummaryKind = "comic"
+	TranscodeLibrarySummaryKindEbook TranscodeLibrarySummaryKind = "ebook"
+	TranscodeLibrarySummaryKindVideo TranscodeLibrarySummaryKind = "video"
+)
+
 // Defines values for TranscodeRetryOverrideEngine.
 const (
 	TranscodeRetryOverrideEngineAuto     TranscodeRetryOverrideEngine = "auto"
@@ -8234,14 +8242,20 @@ type TranscodeLibraryRowOrder string
 
 // TranscodeLibrarySummary defines model for TranscodeLibrarySummary.
 type TranscodeLibrarySummary struct {
-	CategoryId int64               `json:"category_id"`
-	Counts     TranscodeCounts     `json:"counts"`
-	Enabled    bool                `json:"enabled"`
-	Name       string              `json:"name"`
-	Savings    TranscodeSavings    `json:"savings"`
-	TargetId   *int64              `json:"target_id,omitempty"`
-	Warnings   *[]TranscodeWarning `json:"warnings,omitempty"`
+	CategoryId int64           `json:"category_id"`
+	Counts     TranscodeCounts `json:"counts"`
+	Enabled    bool            `json:"enabled"`
+
+	// Kind What the library's target converts.
+	Kind     TranscodeLibrarySummaryKind `json:"kind"`
+	Name     string                      `json:"name"`
+	Savings  TranscodeSavings            `json:"savings"`
+	TargetId *int64                      `json:"target_id,omitempty"`
+	Warnings *[]TranscodeWarning         `json:"warnings,omitempty"`
 }
+
+// TranscodeLibrarySummaryKind What the library's target converts.
+type TranscodeLibrarySummaryKind string
 
 // TranscodeManualValues The values of the filters set to manual, by filter kind and then parameter name.
 type TranscodeManualValues map[string]map[string]float32
@@ -12459,6 +12473,9 @@ type ServerInterface interface {
 	// Put a converted file's original back. Refused when the original was purged or something else sits at its path. Administrator only.
 	// (POST /transcode/items/{media_object_id}/restore)
 	RestoreTranscodeItem(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
+	// Convert one file now, ahead of the queue, with its library's target setup, even when the master switch or the library's row is off and even when the file already matches the target. Administrator only.
+	// (POST /transcode/items/{media_object_id}/run)
+	RunTranscodeItem(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
 	// The last 20 converted files and the next 20 the dispatcher will start, picked with the dispatcher's own rules. Administrator only.
 	// (GET /transcode/overview)
 	GetTranscodeOverview(w http.ResponseWriter, r *http.Request, params GetTranscodeOverviewParams)
@@ -15114,6 +15131,12 @@ func (_ Unimplemented) GetTranscodeItem(w http.ResponseWriter, r *http.Request, 
 // Put a converted file's original back. Refused when the original was purged or something else sits at its path. Administrator only.
 // (POST /transcode/items/{media_object_id}/restore)
 func (_ Unimplemented) RestoreTranscodeItem(w http.ResponseWriter, r *http.Request, mediaObjectId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Convert one file now, ahead of the queue, with its library's target setup, even when the master switch or the library's row is off and even when the file already matches the target. Administrator only.
+// (POST /transcode/items/{media_object_id}/run)
+func (_ Unimplemented) RunTranscodeItem(w http.ResponseWriter, r *http.Request, mediaObjectId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28699,6 +28722,39 @@ func (siw *ServerInterfaceWrapper) RestoreTranscodeItem(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// RunTranscodeItem operation middleware
+func (siw *ServerInterfaceWrapper) RunTranscodeItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "media_object_id" -------------
+	var mediaObjectId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "media_object_id", chi.URLParam(r, "media_object_id"), &mediaObjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "media_object_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunTranscodeItem(w, r, mediaObjectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTranscodeOverview operation middleware
 func (siw *ServerInterfaceWrapper) GetTranscodeOverview(w http.ResponseWriter, r *http.Request) {
 
@@ -32453,6 +32509,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/transcode/items/{media_object_id}/restore", wrapper.RestoreTranscodeItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/transcode/items/{media_object_id}/run", wrapper.RunTranscodeItem)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/transcode/overview", wrapper.GetTranscodeOverview)

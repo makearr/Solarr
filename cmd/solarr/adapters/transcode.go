@@ -55,7 +55,7 @@ func (a Transcode) Summary(ctx context.Context) (apiserver.TranscodeSummaryView,
 		if err != nil {
 			return apiserver.TranscodeSummaryView{}, err
 		}
-		view := apiserver.TranscodeLibraryView{CategoryID: one.CategoryID, TargetID: one.Target.ID, Name: one.Name, Enabled: one.Enabled, Counts: countsView(counts)}
+		view := apiserver.TranscodeLibraryView{CategoryID: one.CategoryID, TargetID: one.Target.ID, Name: one.Name, Kind: one.Kind(), Enabled: one.Enabled, Counts: countsView(counts)}
 		for _, total := range perKind {
 			if total.CategoryID == one.CategoryID {
 				view.Savings.Files += total.Files
@@ -250,6 +250,19 @@ func (a Transcode) Restore(ctx context.Context, id int64) error {
 		return apiserver.ErrTranscodePlaceTaken
 	case errors.Is(err, transcoder.ErrRootUnavailable):
 		return apiserver.ErrTranscodeFolder
+	}
+	return err
+}
+
+func (a Transcode) Run(ctx context.Context, id int64) error {
+	err := a.Service.RunNow(ctx, id)
+	switch {
+	case errors.Is(err, transcoder.ErrRunNoTarget):
+		return apiserver.ErrTranscodeNoTarget
+	case errors.Is(err, transcoder.ErrRunAlreadyRunning):
+		return apiserver.ErrTranscodeRunning
+	case errors.Is(err, transcoder.ErrRunUnavailable):
+		return apiserver.ErrTranscodeHeld
 	}
 	return err
 }

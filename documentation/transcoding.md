@@ -41,6 +41,14 @@ Settings > Scheduler lists a running conversion with the name of its file and th
 one adds a `transcoded` row to the History page (file name, engine, bytes saved) and a `transcode:<id>` event on the
 library topic that the interface may use to refresh.
 
+## Transcode now
+
+File details offer "Transcode now" (`POST /transcode/items/{id}/run`, administrators) for any file of a library with an
+audio or video target. The item gets `force` in its override: the file runs ahead of the queue (interactive job priority)
+with the library's target setup although the master switch or the library's row is off (safe mode and holds still stop
+it), no stream is copied and no skip rule ends the plan, so a file that already matches is encoded again (reason
+`forced_by_user`). A retry from the file list clears the flag.
+
 ## Originals and restore
 
 The original of a converted file stays in the recycle bin for the setup's retention (Settings > Transcode > originals;

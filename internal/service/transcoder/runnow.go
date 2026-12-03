@@ -1,0 +1,102 @@
+package transcoder
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
+)
+
+// The refusals of RunNow.
+var (
+	ErrRunNoTarget       = errors.New("transcoder: the file's library has no audio or video target")
+	ErrRunAlreadyRunning = errors.New("transcoder: the file is being converted")
+	ErrRunUnavailable    = errors.New("transcoder: conversions are held or the file cannot be reached")
+)
+
+// RunNow converts one file at a person's word, ahead of the queue and with its library's target setup, whether or not the
+// master switch or the library's own switch is on, and whatever its state: a file already at the target is encoded again.
+func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
+	if s.SafeMode || s.Held() != "" {
+		return ErrRunUnavailable
+	}
+	paths, err := s.Items.Paths(ctx, mediaObjectID)
+	if err != nil {
+		return err
+	}
+	var present []library.ObjectPath
+	for _, one := range paths {
+		if !one.Missing {
+			present = append(present, one)
+		}
+	}
+	if len(present) != 1 {
+		return ErrRunUnavailable
+	}
+	one, found, err := s.libraryOfRoot(ctx, present[0].RootFolderID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrRunNoTarget
+	}
+	existing, judged, err := s.Items.Get(ctx, mediaObjectID)
+	if err != nil {
+		return err
+	}
+	if judged && existing.State == library.TranscodeRunning {
+		return ErrRunAlreadyRunning
+	}
+	from := existing.State
+	if !judged {
+		stored, err := s.Settings.Setup(ctx, one.Target.ID)
+		if err != nil {
+			return err
+		}
+		item := library.JudgedTranscodeItem{
+			MediaObjectID: mediaObjectID, CategoryID: one.CategoryID, TargetID: one.Target.ID, SetupRevision: stored.Revision, Kind: one.Kind(),
+			State: library.TranscodeNeeded,
+		}
+		if err := s.Items.Judge(ctx, []library.JudgedTranscodeItem{item}); err != nil {
+			return err
+		}
+		from = library.TranscodeNeeded
+	}
+	override := Override{}
+	if judged && existing.OverrideJSON != "" {
+		if err := json.Unmarshal([]byte(existing.OverrideJSON), &override); err != nil {
+			return describe("read the retry settings", err)
+		}
+	}
+	override.Force = true
+	encoded, err := json.Marshal(override)
+	if err != nil {
+		return err
+	}
+	pick := Pick{LibraryID: one.CategoryID, Kind: one.Kind(), Candidate: Candidate{MediaObjectID: mediaObjectID}}
+	return s.begin(ctx, pick, from, jobs.PriorityInteractive, func(item *library.TranscodeItem) {
+		item.Attempts, item.Pass, item.Interrupted, item.OverrideJSON = 0, 0, false, string(encoded)
+	})
+}
+
+// libraryOfRoot is the library with an audio or video target that holds the root folder.
+func (s *Service) libraryOfRoot(ctx context.Context, rootID int64) (settings.TranscodeLibrary, bool, error) {
+	libraries, err := s.Settings.Libraries(ctx)
+	if err != nil {
+		return settings.TranscodeLibrary{}, false, err
+	}
+	for _, one := range libraries {
+		if kind := one.Kind(); (kind != KindVideo && kind != KindAudio) || !one.Supported() {
+			continue
+		}
+		roots := s.Settings.RootFolders(one.CategoryID)
+		if slices.ContainsFunc(roots, func(root settings.RootFolder) bool { return root.ID == rootID }) {
+			return one, true, nil
+		}
+	}
+	return settings.TranscodeLibrary{}, false, nil
+}

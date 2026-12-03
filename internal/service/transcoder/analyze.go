@@ -20,13 +20,26 @@ const frameRateSlack = 1.01
 
 // Analyze decides what converting this file to the target would do, and whether a conversion is needed at all.
 func Analyze(file transcode.File, target settings.QualityTarget, setup settings.TranscodeSetup, wanted Languages) Plan {
+	return analyze(file, target, setup, wanted, false)
+}
+
+// AnalyzeForced plans the conversion a person asked for: a file that already matches is encoded again, so no stream is copied and no skip rule ends the plan.
+func AnalyzeForced(file transcode.File, target settings.QualityTarget, setup settings.TranscodeSetup, wanted Languages) Plan {
+	setup.Streams.CopyVideoOnTarget, setup.Streams.CopyAudioOnTarget = false, false
+	return analyze(file, target, setup, wanted, true)
+}
+
+func analyze(file transcode.File, target settings.QualityTarget, setup settings.TranscodeSetup, wanted Languages, forced bool) Plan {
 	if kind := target.TranscodeKind(); kind == "other" || kind == "ebook" {
 		return Plan{Verdict: Blocked, Reasons: []Reason{{Code: ReasonUnsupportedTarget, Stream: -1}}}
 	}
-	if setup.Skip.TranscodedBefore && file.Tags[MarkerTag] != "" {
+	if !forced && setup.Skip.TranscodedBefore && file.Tags[MarkerTag] != "" {
 		return Plan{Verdict: NotNeeded, Reasons: []Reason{{Code: ReasonTranscodedBefore, Stream: -1, Have: file.Tags[MarkerTag]}}}
 	}
 	reasons, warnings := skipRules(file, target, setup, wanted)
+	if len(reasons) == 0 && forced {
+		reasons = []Reason{{Code: ReasonForcedByUser, Stream: -1}}
+	}
 	if len(reasons) == 0 {
 		return Plan{Verdict: NotNeeded, Warnings: warnings}
 	}
@@ -38,7 +51,7 @@ func Analyze(file transcode.File, target settings.QualityTarget, setup settings.
 		return Plan{Verdict: Blocked, Reasons: []Reason{*blocked}}
 	}
 	plan.Remux = !plan.EncodesVideo && !plan.EncodesAudio
-	if allCopied(plan) && len(plan.Dropped) == 0 && score.CanonicalContainer(file.Container) == score.CanonicalContainer(plan.Container) {
+	if !forced && allCopied(plan) && len(plan.Dropped) == 0 && score.CanonicalContainer(file.Container) == score.CanonicalContainer(plan.Container) {
 		return Plan{Verdict: NotNeeded, Reasons: []Reason{{Code: ReasonNothingToDo, Stream: -1}}, Warnings: warnings}
 	}
 	return plan

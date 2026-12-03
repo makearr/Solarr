@@ -32,6 +32,7 @@ const (
 	ReasonRangeUnknown     ReasonCode = "range_unknown"
 	ReasonNothingToDo      ReasonCode = "nothing_to_do"
 	ReasonRestoredByUser   ReasonCode = "restored_by_user"
+	ReasonForcedByUser     ReasonCode = "forced_by_user"
 )
 
 // Reasons a file is blocked.

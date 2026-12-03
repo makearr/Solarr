@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ok } from "@/api/client";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import { Chip } from "@/ui/Chip";
+import { useConfirm } from "@/ui/useConfirm";
 
 import { formatSize } from "./workFormat";
 
@@ -23,7 +24,7 @@ export function useExpertFiles(workId: number, categoryId: string | undefined) {
     retry: false,
     queryFn: () => ok(api.POST("/categories/{id}/rename", { params: { path: { id: Number(categoryId) } }, body: { preview: true, work_id: workId } })),
   });
-  return { expert, details: details.data?.files, renames: renames.isSuccess ? renames.data.roots.flatMap((root) => root.plan.moves) : undefined };
+  return { expert, categoryId, details: details.data?.files, renames: renames.isSuccess ? renames.data.roots.flatMap((root) => root.plan.moves) : undefined };
 }
 
 export type ExpertFiles = ReturnType<typeof useExpertFiles>;
@@ -59,6 +60,7 @@ export function ExpertFileInfo({ mediaObjectId, expert }: { mediaObjectId: numbe
         {detail.same_bytes === 0 && detail.same_picture === 0 && <span className="text-ink-muted">{t("fileExpert.noDuplicateCandidates")}</span>}
       </span>
       <TranscodedLine mediaObjectId={mediaObjectId} />
+      <TranscodeNow mediaObjectId={mediaObjectId} categoryId={expert.categoryId} />
     </span>
   );
 }
@@ -96,6 +98,46 @@ export function TranscodedLine({ mediaObjectId }: { mediaObjectId: number }) {
       ) : (
         t("transcode.line.gone")
       )}
+    </span>
+  );
+}
+
+/** "Transcode now" under a file of a library with an audio or video target: converts it ahead of the queue, even when it already matches.
+ *  Administrators only: others get a refusal, which shows nothing. */
+export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
+  const { ask, dialog } = useConfirm();
+  const queryClient = useQueryClient();
+  const summary = useQuery({ queryKey: ["transcode-summary"], retry: false, queryFn: () => ok(api.GET("/transcode/summary")) });
+  const run = useMutation({
+    mutationFn: () => ok(api.POST("/transcode/items/{media_object_id}/run", { params: { path: { media_object_id: mediaObjectId } } })),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["transcode-item", mediaObjectId] });
+      void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
+    },
+  });
+  const library = summary.data?.libraries.find((one) => String(one.category_id) === categoryId && (one.kind === "video" || one.kind === "audio"));
+  if (!library) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+      {dialog}
+      <button
+        type="button"
+        className="text-accent hover:underline disabled:opacity-60"
+        disabled={run.isPending || run.isSuccess}
+        onClick={() =>
+          ask({
+            title: t("transcode.now.title"),
+            consequence: t("transcode.now.consequence", { library: library.name }),
+            confirmLabel: t("transcode.now.confirm"),
+            danger: false,
+            run: () => run.mutate(),
+          })
+        }
+      >
+        {t("transcode.now.button")}
+      </button>
+      {run.isSuccess && t("transcode.now.started")}
+      {run.isError && <span className="text-danger">{t("transcode.now.failed")}</span>}
     </span>
   );
 }

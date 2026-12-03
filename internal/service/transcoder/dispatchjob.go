@@ -219,6 +219,16 @@ func (s *Service) lastServed(categoryID int64) int64 {
 
 // start marks the picked file running under a new run number and queues its conversion.
 func (s *Service) start(ctx context.Context, pick Pick) error {
+	err := s.begin(ctx, pick, library.TranscodeNeeded, jobs.PriorityLow, nil)
+	if errors.Is(err, library.ErrTranscodeState) || errors.Is(err, library.ErrNoTranscodeItem) {
+		return nil
+	}
+	return err
+}
+
+// begin moves the file from a state to running under a new run number and queues its conversion at the priority; more
+// edits the item in the same transition.
+func (s *Service) begin(ctx context.Context, pick Pick, from library.TranscodeState, priority jobs.Priority, more func(*library.TranscodeItem)) error {
 	stored, err := s.Items.Health(ctx, pick.Kind)
 	if err != nil {
 		return err
@@ -228,12 +238,12 @@ func (s *Service) start(ctx context.Context, pick Pick) error {
 		return err
 	}
 	id := pick.Candidate.MediaObjectID
-	err = s.Items.Transition(ctx, id, library.TranscodeNeeded, library.TranscodeRunning, func(item *library.TranscodeItem) {
+	err = s.Items.Transition(ctx, id, from, library.TranscodeRunning, func(item *library.TranscodeItem) {
 		item.LastRunSeq, item.LastError, item.FailureCode = stored.RunSeq, "", ""
+		if more != nil {
+			more(item)
+		}
 	})
-	if errors.Is(err, library.ErrTranscodeState) || errors.Is(err, library.ErrNoTranscodeItem) {
-		return nil
-	}
 	if err != nil {
 		return err
 	}
@@ -244,8 +254,8 @@ func (s *Service) start(ctx context.Context, pick Pick) error {
 	s.serveSeq++
 	s.served[pick.LibraryID] = s.serveSeq
 	s.mu.Unlock()
-	if _, err := EnqueueFile(ctx, s.Queue, id, pick.LibraryID); err != nil {
-		_ = s.Items.Transition(ctx, id, library.TranscodeRunning, library.TranscodeNeeded, nil)
+	if _, err := EnqueueFile(ctx, s.Queue, id, pick.LibraryID, priority); err != nil {
+		_ = s.Items.Transition(ctx, id, library.TranscodeRunning, from, nil)
 		return err
 	}
 	return nil

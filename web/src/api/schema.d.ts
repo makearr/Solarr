@@ -5826,6 +5826,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transcode/items/{media_object_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert one file now, ahead of the queue, with its library's target setup, even when the master switch or the library's row is off and even when the file already matches the target. Administrator only. */
+        post: operations["runTranscodeItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transcode/health/{kind}/resume": {
         parameters: {
             query?: never;
@@ -13549,6 +13566,11 @@ export interface components {
             enabled: boolean;
             /** Format: int64 */
             target_id?: number;
+            /**
+             * @description What the library's target converts.
+             * @enum {string}
+             */
+            kind: "video" | "audio" | "comic" | "ebook";
             counts: components["schemas"]["TranscodeCounts"];
             savings: components["schemas"]["TranscodeSavings"];
             warnings?: components["schemas"]["TranscodeWarning"][];
@@ -24608,6 +24630,33 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The restored item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscodeItem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    runTranscodeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_object_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item, now running. */
             200: {
                 headers: {
                     [name: string]: unknown;

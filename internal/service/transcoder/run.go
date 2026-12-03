@@ -33,13 +33,13 @@ type FilePayload struct {
 }
 
 // EnqueueFile submits the conversion of one file.
-func EnqueueFile(ctx context.Context, queue Queue, mediaObjectID, categoryID int64) (jobs.EnqueueResult, error) {
+func EnqueueFile(ctx context.Context, queue Queue, mediaObjectID, categoryID int64, priority jobs.Priority) (jobs.EnqueueResult, error) {
 	payload, err := json.Marshal(FilePayload{MediaObjectID: mediaObjectID})
 	if err != nil {
 		return jobs.EnqueueResult{}, describe("file payload", err)
 	}
 	return queue.Enqueue(ctx, jobs.Request{
-		Type: FileJobType, ActionKey: "transcode:" + strconv.FormatInt(mediaObjectID, 10), Priority: jobs.PriorityLow, Payload: payload, CategoryID: categoryID,
+		Type: FileJobType, ActionKey: "transcode:" + strconv.FormatInt(mediaObjectID, 10), Priority: priority, Payload: payload, CategoryID: categoryID,
 	})
 }
 
@@ -152,29 +152,30 @@ func (s *Service) runFile(ctx context.Context, id int64, progress *jobs.Progress
 // prepare loads what the conversion needs and settles the item itself when there is nothing to run; proceed is false then.
 func (s *Service) prepare(ctx context.Context, item library.TranscodeItem, progress *jobs.Progress) (*fileRun, bool, error) {
 	id := item.MediaObjectID
+	var override Override
+	if item.OverrideJSON != "" {
+		if err := json.Unmarshal([]byte(item.OverrideJSON), &override); err != nil {
+			return nil, false, describe("read the retry settings", err)
+		}
+	}
 	libraries, err := s.Settings.Libraries(ctx)
 	if err != nil {
 		return nil, false, err
 	}
 	var one *settings.TranscodeLibrary
 	for _, candidate := range libraries {
-		if candidate.CategoryID == item.CategoryID && candidate.Enabled && candidate.Supported() {
+		if candidate.CategoryID == item.CategoryID && (candidate.Enabled || override.Force) && candidate.Supported() {
 			one = &candidate
 		}
 	}
-	if !s.Settings.Global().Enabled || s.SafeMode || one == nil || s.Held() != "" {
+	if (!s.Settings.Global().Enabled && !override.Force) || s.SafeMode || one == nil || s.Held() != "" {
 		return nil, false, s.release(ctx, id)
 	}
 	stored, err := s.Settings.Setup(ctx, one.Target.ID)
 	if err != nil {
 		return nil, false, err
 	}
-	run := &fileRun{item: item, target: *one.Target, stored: stored, progress: progress, wanted: WantedLanguages(*one.Target, s.Settings.Languages(item.CategoryID))}
-	if item.OverrideJSON != "" {
-		if err := json.Unmarshal([]byte(item.OverrideJSON), &run.override); err != nil {
-			return nil, false, describe("read the retry settings", err)
-		}
-	}
+	run := &fileRun{item: item, target: *one.Target, stored: stored, override: override, progress: progress, wanted: WantedLanguages(*one.Target, s.Settings.Languages(item.CategoryID))}
 	paths, err := s.Items.Paths(ctx, id)
 	if err != nil {
 		return nil, false, err
@@ -254,6 +255,9 @@ func (s *Service) planOf(ctx context.Context, run *fileRun) (Plan, error) {
 		return Plan{}, err
 	}
 	s.resolveInterlace(ctx, run)
+	if run.override.Force {
+		return AnalyzeForced(run.source, run.target, run.setup(), run.wanted), nil
+	}
 	return Analyze(run.source, run.target, run.setup(), run.wanted), nil
 }
 

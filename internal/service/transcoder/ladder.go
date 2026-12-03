@@ -8,6 +8,8 @@ type Override struct {
 	VideoBitrateKbps int64   `json:"video_bitrate_kbps,omitempty"`
 	Preset           string  `json:"preset,omitempty"`
 	Engine           string  `json:"engine,omitempty"`
+	// Force is a person's "Transcode now": the file is encoded whatever the skip rules say, and runs while its library or the master switch is off.
+	Force bool `json:"force,omitempty"`
 }
 
 // PassSettings is what one pass of the ladder changes.

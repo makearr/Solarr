@@ -20,6 +20,9 @@ var (
 	ErrTranscodePlaceTaken    = errors.New("apiserver: something else sits where the original was")
 	ErrTranscodeFolder        = errors.New("apiserver: the library's folder is not reachable")
 	ErrTranscodeBadRetry      = errors.New("apiserver: the retry settings are not valid")
+	ErrTranscodeNoTarget      = errors.New("apiserver: the file's library has no audio or video target")
+	ErrTranscodeRunning       = errors.New("apiserver: the file is being converted")
+	ErrTranscodeHeld          = errors.New("apiserver: conversions are held or the file cannot be reached")
 )
 
 // TranscodeCountsView is how many files are in each state.
@@ -31,7 +34,7 @@ type TranscodeSavingsView struct{ Files, OriginalBytes, ResultBytes, EncodeSecon
 // TranscodeLibraryView is one library's line of the summary.
 type TranscodeLibraryView struct {
 	CategoryID, TargetID int64
-	Name                 string
+	Name, Kind           string
 	Enabled              bool
 	Counts               TranscodeCountsView
 	Savings              TranscodeSavingsView
@@ -103,6 +106,8 @@ type TranscodePipeline interface {
 	Overview(ctx context.Context, categoryID int64, kind string) (recent, upcoming []TranscodeItemView, err error)
 	Retry(ctx context.Context, query TranscodeRetryQuery) (int64, error)
 	Restore(ctx context.Context, id int64) error
+	// Run converts the file now, whatever the switches and its state say.
+	Run(ctx context.Context, id int64) error
 	ResumeHealth(ctx context.Context, kind string) error
 }
 
@@ -159,7 +164,7 @@ func (s *Server) GetTranscodeSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, library := range summary.Libraries {
 		one := gen.TranscodeLibrarySummary{
-			CategoryId: library.CategoryID, Name: library.Name, Enabled: library.Enabled, Counts: transcodeCounts(library.Counts), Savings: transcodeSavings(library.Savings),
+			CategoryId: library.CategoryID, Name: library.Name, Enabled: library.Enabled, Kind: gen.TranscodeLibrarySummaryKind(library.Kind), Counts: transcodeCounts(library.Counts), Savings: transcodeSavings(library.Savings),
 		}
 		if library.TargetID != 0 {
 			one.TargetId = &library.TargetID
@@ -435,6 +440,38 @@ func (s *Server) RestoreTranscodeItem(w http.ResponseWriter, r *http.Request, me
 		return
 	case errors.Is(err, ErrTranscodeFolder):
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the library's folder is not reachable or not writable")
+		return
+	case err != nil:
+		writeError(w, s.logger, err)
+		return
+	}
+	view, found, err := pipeline.Item(r.Context(), mediaObjectID)
+	if err != nil || !found {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, transcodeItem(view))
+}
+
+// RunTranscodeItem converts one file now. Administrator only.
+func (s *Server) RunTranscodeItem(w http.ResponseWriter, r *http.Request, mediaObjectID int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	pipeline, ok := s.transcodePipeline(w)
+	if !ok {
+		return
+	}
+	err := pipeline.Run(r.Context(), mediaObjectID)
+	switch {
+	case errors.Is(err, ErrTranscodeNoTarget):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "No target", "the file's library has no audio or video target to convert to")
+		return
+	case errors.Is(err, ErrTranscodeRunning):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already converting", "the file is being converted")
+		return
+	case errors.Is(err, ErrTranscodeHeld):
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "conversions are held, or the file is missing or linked from several places")
 		return
 	case err != nil:
 		writeError(w, s.logger, err)

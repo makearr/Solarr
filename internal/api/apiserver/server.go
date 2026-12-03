@@ -1003,6 +1003,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/transcode/items/retry", server.RetryTranscodeItems)
 			secured.Get("/transcode/items/{media_object_id}", wrapped.GetTranscodeItem)
 			secured.Post("/transcode/items/{media_object_id}/restore", wrapped.RestoreTranscodeItem)
+			secured.Post("/transcode/items/{media_object_id}/run", wrapped.RunTranscodeItem)
 			secured.Post("/transcode/health/{kind}/resume", wrapped.ResumeTranscodeKind)
 			secured.Get("/settings/transcode", server.GetTranscodeSettings)
 			secured.Put("/settings/transcode", server.SetTranscodeSettings)
