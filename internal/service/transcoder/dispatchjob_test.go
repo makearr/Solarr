@@ -115,3 +115,19 @@ func TestDispatch_AReadOnlyModeStartsNothingAndTheQueueResumesWhenItEnds(t *test
 		t.Errorf("err %v, file jobs %v; want the file started once the mode ended", err, fileJobs(p.queue))
 	}
 }
+
+// A window of candidates that cannot run (no slot in their lane) must not hide a runnable file behind it.
+func TestDispatch_ABlockedPrefixDoesNotHideARunnableFile(t *testing.T) {
+	p := newPipeline(t, musicTarget(), nil)
+	for id := int64(1); id <= 25; id++ {
+		needed(p, id, "a/"+strconv.FormatInt(100+id, 10)+".flac", false)
+		p.items.items[id].Lane = "nolane"
+	}
+	needed(p, 26, "z/last.flac", false)
+	if err := p.svc.Dispatch(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := fileJobs(p.queue); len(got) != 1 || got[0] != "transcode:26" {
+		t.Errorf("file jobs = %v, want only the runnable file 26 behind the 25 that cannot run", got)
+	}
+}

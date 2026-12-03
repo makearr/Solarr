@@ -3,6 +3,7 @@ package transcoder
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -94,6 +95,30 @@ func (s *Service) reconcileOnce(ctx context.Context) error {
 	return nil
 }
 
+// maxPickWindow bounds how far past a blocked prefix one dispatch looks.
+const maxPickWindow = pickWindow * 64
+
+// pickPastBlocked reads the first window of candidates and, while that whole window is unusable (every file on a blocked
+// root or in a lane without a free slot), a window twice as large, so a blocked prefix never hides a runnable file behind it.
+func (s *Service) pickPastBlocked(ctx context.Context, state DispatchState, order library.TranscodeOrder, categoryID int64, kind string) ([]library.TranscodePick, error) {
+	anyFree := false
+	for _, count := range state.Free {
+		anyFree = anyFree || count > 0
+	}
+	for window := int64(pickWindow); ; window *= 2 {
+		picks, err := s.Items.Pick(ctx, order, categoryID, kind, window)
+		if err != nil {
+			return nil, err
+		}
+		usable := slices.ContainsFunc(picks, func(pick library.TranscodePick) bool {
+			return state.Free[Lane(pick.Lane)] > 0 && !state.BlockedRoots[pick.RootFolderID]
+		})
+		if usable || !anyFree || int64(len(picks)) < window || window >= maxPickWindow {
+			return picks, nil
+		}
+	}
+}
+
 // dispatchState reads everything the choice of the next files depends on.
 func (s *Service) dispatchState(ctx context.Context, libraries []settings.TranscodeLibrary) (DispatchState, error) {
 	state := DispatchState{
@@ -128,7 +153,7 @@ func (s *Service) dispatchState(ctx context.Context, libraries []settings.Transc
 			Candidates: map[string][]Candidate{}, FarAway: map[string][]Candidate{},
 		}
 		kind := one.Kind()
-		picks, err := s.Items.Pick(ctx, library.TranscodeOrder(one.Order), one.CategoryID, kind, pickWindow)
+		picks, err := s.pickPastBlocked(ctx, state, library.TranscodeOrder(one.Order), one.CategoryID, kind)
 		if err != nil {
 			return state, err
 		}
