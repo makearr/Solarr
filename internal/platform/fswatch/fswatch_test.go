@@ -76,3 +76,39 @@ func TestWatcher_AMissingDirectoryIsAnErrorNotALimit(t *testing.T) {
 		t.Fatalf("err = %v, want a plain error", err)
 	}
 }
+
+func TestWatcher_AnIdleWatcherStillReportsALaterChange(t *testing.T) {
+	root := t.TempDir()
+	w, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close() //nolint:errcheck // test cleanup
+	if err := w.Add(root); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if err := os.WriteFile(filepath.Join(root, "late.flac"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if event := next(t, w); event.Name != "late.flac" || !event.Created {
+		t.Fatalf("event after idling = %+v", event)
+	}
+}
+
+func TestWatcher_AFullQueueStillLeavesOneOverflowMarker(t *testing.T) {
+	w := &Watcher{events: make(chan Event, eventBuffer+1)}
+	for range eventBuffer + 50 {
+		w.send(Event{Name: "x", Created: true})
+	}
+	if len(w.events) != eventBuffer+1 {
+		t.Fatalf("queue holds %d, want %d (events plus the marker)", len(w.events), eventBuffer+1)
+	}
+	var last Event
+	for range eventBuffer + 1 {
+		last = <-w.events
+	}
+	if !last.Overflow {
+		t.Errorf("last queued = %+v, want the Overflow marker", last)
+	}
+}

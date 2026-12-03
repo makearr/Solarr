@@ -26,6 +26,9 @@ type Event struct {
 	Overflow bool
 }
 
+// eventBuffer is how many events queue before more are dropped; one extra slot is kept for the overflow marker.
+const eventBuffer = 1024
+
 const watchMask = syscall.IN_CREATE | syscall.IN_CLOSE_WRITE | syscall.IN_DELETE | syscall.IN_MOVED_FROM |
 	syscall.IN_MOVED_TO | syscall.IN_DELETE_SELF | syscall.IN_MOVE_SELF | syscall.IN_ONLYDIR
 
@@ -47,7 +50,7 @@ func New() (*Watcher, error) {
 		return nil, fmt.Errorf("fswatch: init inotify: %w", err)
 	}
 	w := &Watcher{
-		file: os.NewFile(uintptr(fd), "inotify"), events: make(chan Event, 1024),
+		file: os.NewFile(uintptr(fd), "inotify"), events: make(chan Event, eventBuffer+1),
 		byPath: map[string]int{}, byID: map[int]string{},
 	}
 	go w.read()
@@ -186,14 +189,15 @@ func (w *Watcher) deliver(raw *syscall.InotifyEvent, name string) {
 	})
 }
 
+// send is called from the read goroutine only. Normal events never take the last slot, so a dropped event can always
+// leave one Overflow marker behind and the consumer is told to resync even when it was far behind.
 func (w *Watcher) send(event Event) {
+	if !event.Overflow && len(w.events) < eventBuffer {
+		w.events <- event
+		return
+	}
 	select {
-	case w.events <- event:
+	case w.events <- Event{Overflow: true}:
 	default:
-		// The reader is behind: drop this one and leave a single overflow marker if there is room.
-		select {
-		case w.events <- Event{Overflow: true}:
-		default:
-		}
 	}
 }
