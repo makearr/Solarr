@@ -398,12 +398,8 @@ func (s *Server) LoadMoreRecommendations(w http.ResponseWriter, r *http.Request)
 	}{added, exhausted})
 }
 
-// withinViewerAge leaves out the recommendations rated above the account's age limit, and the unrated ones unless a
+// withinAge leaves out the recommendations rated above the account's age limit, and the unrated ones unless a
 // library of the kids kind holds them; an account with no limit sees them all.
-func (s *Server) withinViewerAge(access authz.Access, items []DiscoverItem) []DiscoverItem {
-	return withinAge(viewerAgeOf(access), items)
-}
-
 func withinAge(limit *ViewerAge, items []DiscoverItem) []DiscoverItem {
 	if limit == nil {
 		return items
