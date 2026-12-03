@@ -80,10 +80,8 @@ func (s *Server) PatchGeneralSettings(w http.ResponseWriter, r *http.Request) {
 			writeError(w, s.logger, err)
 			return
 		}
-		if *body.Recommendations && s.discoverRefresher != nil {
-			if err := s.discoverRefresher.RefreshDiscover(r.Context(), 0); err != nil {
-				s.logger.Warn("discover refresh not queued", "error", err)
-			}
+		if *body.Recommendations && !s.queueDiscoverRefresh(w, r, 0) {
+			return
 		}
 	}
 	if body.SolarrMode != nil {

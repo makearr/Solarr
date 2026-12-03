@@ -110,10 +110,8 @@ func (s *Server) SetDiscoverSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, s.logger, err)
 		return
 	}
-	if global.Enabled && s.discoverRefresher != nil {
-		if err := s.discoverRefresher.RefreshDiscover(r.Context(), 0); err != nil {
-			s.logger.Warn("discover refresh not queued", "error", err)
-		}
+	if global.Enabled && !s.queueDiscoverRefresh(w, r, 0) {
+		return
 	}
 	out, err := s.discoverSettings(r.Context())
 	if err != nil {
@@ -121,6 +119,21 @@ func (s *Server) SetDiscoverSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, out)
+}
+
+// queueDiscoverRefresh asks for the refresh a saved setting calls for. A queue that refuses is answered, never hidden
+// behind a success: the settings are saved, the refresh is not coming.
+func (s *Server) queueDiscoverRefresh(w http.ResponseWriter, r *http.Request, categoryID int64) bool {
+	if s.discoverRefresher == nil {
+		return true
+	}
+	if err := s.discoverRefresher.RefreshDiscover(r.Context(), categoryID); err != nil {
+		s.logger.Warn("discover refresh not queued", "error", err)
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Saved, not refreshed",
+			"the settings are saved, but the refresh could not be queued; save again or refresh from the schedules")
+		return false
+	}
+	return true
 }
 
 // SetLibraryDiscoverSettings saves one library's Discover settings and refreshes its recommendations. Administrator only.
@@ -147,10 +160,8 @@ func (s *Server) SetLibraryDiscoverSettings(w http.ResponseWriter, r *http.Reque
 		writeError(w, s.logger, err)
 		return
 	}
-	if one.Enabled && s.discoverRefresher != nil {
-		if err := s.discoverRefresher.RefreshDiscover(r.Context(), categoryID); err != nil {
-			s.logger.Warn("discover refresh not queued", "error", err)
-		}
+	if one.Enabled && !s.queueDiscoverRefresh(w, r, categoryID) {
+		return
 	}
 	saved, err := s.auth.Settings.LibraryDiscover(r.Context(), categoryID)
 	if err != nil {

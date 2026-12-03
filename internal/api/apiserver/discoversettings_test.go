@@ -1,7 +1,9 @@
 package apiserver_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"reflect"
 	"testing"
@@ -81,5 +83,35 @@ func TestDiscoverSettings_SwitchLibraryAndGeneralShareOneState(t *testing.T) {
 	}
 	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/settings/discover/libraries/9999", string(raw))); recorder.Code != http.StatusNotFound {
 		t.Errorf("unknown library = %d, want 404", recorder.Code)
+	}
+}
+
+// fakeDiscoverRefresher records the refreshes asked for and fails them on request.
+type fakeDiscoverRefresher struct {
+	err   error
+	asked []int64
+}
+
+func (f *fakeDiscoverRefresher) RefreshDiscover(_ context.Context, categoryID int64) error {
+	f.asked = append(f.asked, categoryID)
+	return f.err
+}
+func (f *fakeDiscoverRefresher) ForgetDiscover(context.Context, int64) error { return nil }
+func (f *fakeDiscoverRefresher) MoreDiscover(context.Context, int64, string) (int, bool, error) {
+	return 0, true, nil
+}
+
+// Saved settings with a refresh that could not be queued are not reported as a plain success.
+func TestDiscoverSettings_ARefreshThatCannotBeQueuedIsNotASuccess(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	fixture.discoverRefresher.err = errors.New("queue unavailable")
+	recorder := fixture.do(authedPut(t, cookies, "/api/v1/settings/discover", `{"enabled":true,"exclude_genres":[],"exclude_networks":[],"classic_age_years":30,"min_rating":7.5,"min_votes":500,"auto_add_per_day":3,"auto_add_search":false}`))
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("put = %d, %s; want 503", recorder.Code, recorder.Body)
+	}
+	if !fixture.cache.Snapshot().DiscoverGlobal().Enabled {
+		t.Error("the settings were not kept although only the refresh failed")
 	}
 }

@@ -71,6 +71,7 @@ type worksFixture struct {
 	workDetail           *fakeWorkDetailReader
 	worksMonitor         *fakeWorksMonitor
 	workEditor           *fakeWorkEditor
+	discoverRefresher    *fakeDiscoverRefresher
 	wantedParts          *fakeWantedParts
 	search               *fakeSearchReader
 	unidentified         *fakeUnidentifiedReader
@@ -251,6 +252,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	workDetail := &fakeWorkDetailReader{}
 	worksMonitor := &fakeWorksMonitor{}
 	workEditor := &fakeWorkEditor{}
+	discoverRefresher := &fakeDiscoverRefresher{}
 	search := &fakeSearchReader{}
 	unidentified := &fakeUnidentifiedReader{}
 	unidentifiedResolver := &fakeUnidentifiedResolver{}
@@ -312,6 +314,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		WorkDetail:           workDetail,
 		WorksMonitor:         worksMonitor,
 		WorkEditor:           workEditor,
+		DiscoverRefresher:    discoverRefresher,
 		Duplicates:           fakeDuplicates{},
 		SimilarVideos:        similarVideos,
 		Links:                &fakeLinks{},
@@ -391,7 +394,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	}
 	return worksFixture{
 		hidden: hidden, tuned: tuned, definitions: definitions, webhooks: webhooks, inbound: inbound,
-		server: server, running: running, jobRegistry: jobRegistry, cache: cache, works: works, workDetail: workDetail, worksMonitor: worksMonitor, workEditor: workEditor,
+		server: server, running: running, jobRegistry: jobRegistry, cache: cache, works: works, workDetail: workDetail, worksMonitor: worksMonitor, workEditor: workEditor, discoverRefresher: discoverRefresher,
 		wantedParts: wantedParts, crossovers: crossovers, similarVideos: similarVideos, importLists: importLists,
 		search: search, unidentified: unidentified, unidentifiedResolver: unidentifiedResolver,
 		artwork: artwork, playback: playback, remoteImages: remoteImages, people: people, organisations: organisations, subscriber: subscriber, artistActions: artistActions,
