@@ -21,7 +21,7 @@ type Record struct {
 	People                          []Person
 	Organisations                   []Organisation
 	Parts                           []Part
-	// Dropped counts values a closed vocabulary had no word for.
+	// Dropped counts present values left out: a closed vocabulary had no word for them, or a number could not be read.
 	Dropped int
 }
 

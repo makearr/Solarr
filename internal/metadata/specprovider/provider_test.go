@@ -318,3 +318,15 @@ func TestAJSONArrayOfStringsFillsAListFieldWithoutASplit(t *testing.T) {
 		t.Errorf("genres = %v, %v", got.Genres, err)
 	}
 }
+
+// A present value that is not a number is counted as dropped, not read as zero; an absent one is simply absent.
+func TestAMalformedNumberIsCountedAsDroppedNotReadAsZero(t *testing.T) {
+	doer := &fake{answers: map[string]string{"/item/7": `{"id":7,"name":"X","score":"unknown","issues":[{"no":"first","name":"One"},{"name":"Two"}]}`}}
+	got, err := provider(t, jsonDefinition, doer).Item(t.Context(), "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Dropped != 2 || got.Rating.Value != 0 || len(got.Parts) != 2 {
+		t.Errorf("record = %+v, want the bad score and the bad part number dropped, the absent number not", got)
+	}
+}

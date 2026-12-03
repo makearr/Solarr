@@ -411,18 +411,23 @@ func (p *Provider) record(row extract.Node, op *Operation, variables *extract.Va
 		p.assign(&record, name, value, field)
 	}
 	var err error
-	if record.Parts, err = readSection(p, row, op.Parts, variables, partOf); err != nil {
+	var dropped int
+	if record.Parts, dropped, err = readSection(p, row, op.Parts, variables, partOf); err != nil {
 		return Record{}, err
 	}
-	if record.People, err = readSection(p, row, op.People, variables, personOf); err != nil {
+	record.Dropped += dropped
+	if record.People, dropped, err = readSection(p, row, op.People, variables, personOf); err != nil {
 		return Record{}, err
 	}
-	if record.Images, err = readSection(p, row, op.Images, variables, imageOf); err != nil {
+	record.Dropped += dropped
+	if record.Images, dropped, err = readSection(p, row, op.Images, variables, imageOf); err != nil {
 		return Record{}, err
 	}
-	if record.Organisations, err = readSection(p, row, op.Organisations, variables, organisationOf); err != nil {
+	record.Dropped += dropped
+	if record.Organisations, dropped, err = readSection(p, row, op.Organisations, variables, organisationOf); err != nil {
 		return Record{}, err
 	}
+	record.Dropped += dropped
 	for i := range record.Parts {
 		if record.Parts[i].IDs == nil {
 			record.Parts[i].IDs = map[string]string{}
@@ -441,7 +446,14 @@ func (p *Provider) assign(record *Record, name, value string, field Field) {
 		}
 		return out
 	}
-	number := func() int { n, _ := strconv.Atoi(strings.TrimSpace(value)); return n }
+	// A present value that is not a number is dropped and counted, never read as zero.
+	number := func() int {
+		n, err := strconv.Atoi(strings.TrimSpace(value))
+		if err != nil {
+			record.Dropped++
+		}
+		return n
+	}
 	base, namespace, _ := strings.Cut(name, ".")
 	switch base {
 	case "id":
@@ -480,7 +492,11 @@ func (p *Provider) assign(record *Record, name, value string, field Field) {
 	case "age_rating":
 		record.AgeRating = value
 	case "rating":
-		record.Rating.Value, _ = strconv.ParseFloat(strings.TrimSpace(value), 64)
+		rating, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if err != nil {
+			record.Dropped++
+		}
+		record.Rating.Value = rating
 	case "votes":
 		record.Rating.Votes = number()
 	case "page_count":
@@ -504,9 +520,10 @@ func listOrOne(field Field, value string, split func() []string) []string {
 	return []string{value}
 }
 
-func readSection[T any](p *Provider, row extract.Node, section *Section, variables *extract.Variables, build func(map[string]string) T) ([]T, error) {
+// readSection reads a section's rows; build answers each row with how many of its present values it had to drop.
+func readSection[T any](p *Provider, row extract.Node, section *Section, variables *extract.Variables, build func(map[string]string) (T, int)) ([]T, int, error) {
 	if section == nil {
-		return nil, nil
+		return nil, 0, nil
 	}
 	// A section reads from the item's own answer, so its rows are found from the row the item was read from.
 	var rows []extract.Node
@@ -525,16 +542,18 @@ func readSection[T any](p *Provider, row extract.Node, section *Section, variabl
 		}
 	}
 	var out []T
+	dropped := 0
 	for _, one := range rows {
 		values := map[string]string{}
 		for _, name := range sortedKeys(section.Fields) {
 			field := section.Fields[name]
 			value, ok, err := p.read(one, field, name, variables)
 			if err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			if mapped, known := field.Map[value]; len(field.Map) > 0 && ok {
 				if !known {
+					dropped++
 					continue
 				}
 				value = mapped
@@ -543,30 +562,45 @@ func readSection[T any](p *Provider, row extract.Node, section *Section, variabl
 				values[name] = value
 			}
 		}
-		out = append(out, build(values))
+		built, lost := build(values)
+		out = append(out, built)
+		dropped += lost
 	}
-	return out, nil
+	return out, dropped, nil
 }
 
-func partOf(values map[string]string) Part {
-	number, _ := strconv.ParseFloat(strings.TrimSpace(values["number"]), 64)
+// numberOr reads a present numeric field; a value that is no number counts as one dropped, an absent one as none.
+func numberOr[T int | float64](values map[string]string, name string, parse func(string) (T, error)) (T, int) {
+	text := strings.TrimSpace(values[name])
+	if text == "" {
+		return 0, 0
+	}
+	number, err := parse(text)
+	if err != nil {
+		return 0, 1
+	}
+	return number, 0
+}
+
+func partOf(values map[string]string) (Part, int) {
+	number, dropped := numberOr(values, "number", func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
 	part := Part{Kind: values["kind"], Number: number, Title: values["title"], Date: values["date"], Overview: values["overview"], IDs: map[string]string{}}
 	if id := values["id"]; id != "" {
 		part.IDs["own"] = id
 	}
-	return part
+	return part, dropped
 }
 
-func personOf(values map[string]string) Person {
-	return Person{Name: values["name"], Role: values["role"], ID: values["id"]}
+func personOf(values map[string]string) (Person, int) {
+	return Person{Name: values["name"], Role: values["role"], ID: values["id"]}, 0
 }
 
-func imageOf(values map[string]string) Image {
-	width, _ := strconv.Atoi(values["width"])
-	height, _ := strconv.Atoi(values["height"])
-	return Image{Kind: values["kind"], URL: values["url"], Language: values["language"], Width: width, Height: height}
+func imageOf(values map[string]string) (Image, int) {
+	width, lostWidth := numberOr(values, "width", strconv.Atoi)
+	height, lostHeight := numberOr(values, "height", strconv.Atoi)
+	return Image{Kind: values["kind"], URL: values["url"], Language: values["language"], Width: width, Height: height}, lostWidth + lostHeight
 }
 
-func organisationOf(values map[string]string) Organisation {
-	return Organisation{Name: values["name"], Role: values["role"]}
+func organisationOf(values map[string]string) (Organisation, int) {
+	return Organisation{Name: values["name"], Role: values["role"]}, 0
 }
