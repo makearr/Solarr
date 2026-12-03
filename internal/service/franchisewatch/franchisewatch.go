@@ -80,7 +80,7 @@ func (s Service) sweep(ctx context.Context) (added, failed int) {
 				continue
 			}
 			done[row.ID] = true
-			count, err := provider.MonitorFranchise(ctx, category.ID, row.ID, true)
+			count, err := provider.MonitorFranchise(media.WithAddBudget(ctx, AddLimit-added), category.ID, row.ID, true)
 			added += count
 			if err != nil && !errors.Is(err, media.ErrNotWired) {
 				failed++

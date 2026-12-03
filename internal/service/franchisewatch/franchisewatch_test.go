@@ -25,6 +25,8 @@ type franchisingType struct {
 	perFranchise int
 	failing      map[int64]error
 	calls        *[]call
+	// added records how many works each call added, when set.
+	added *[]int
 }
 
 func (f franchisingType) Descriptor() media.Descriptor { return media.Descriptor{Key: f.key} }
@@ -37,12 +39,19 @@ func (f franchisingType) FranchiseFacts(context.Context, []media.FranchiseRef) m
 	return nil
 }
 
-func (f franchisingType) MonitorFranchise(_ context.Context, categoryID, franchiseID int64, monitored bool) (int, error) {
+func (f franchisingType) MonitorFranchise(ctx context.Context, categoryID, franchiseID int64, monitored bool) (int, error) {
 	*f.calls = append(*f.calls, call{categoryID, franchiseID, monitored})
 	if err := f.failing[franchiseID]; err != nil {
 		return 0, err
 	}
-	return f.perFranchise, nil
+	count := 0
+	for count < f.perFranchise && !media.AddBudgetReached(ctx, count) {
+		count++
+	}
+	if f.added != nil {
+		*f.added = append(*f.added, count)
+	}
+	return count, nil
 }
 
 type plainType struct{}
@@ -114,5 +123,23 @@ func TestRun_OneFailingFranchiseNeverStopsTheOthers(t *testing.T) {
 	want := []call{{1, 1, true}, {1, 2, true}, {1, 3, true}}
 	if !reflect.DeepEqual(calls, want) {
 		t.Errorf("calls = %+v, want %+v", calls, want)
+	}
+}
+
+// One franchise with far more missing works than the limit adds only what is left of the budget; the next sweep goes on.
+func TestRun_AnOversizedFranchiseIsGivenOnlyTheRemainingBudget(t *testing.T) {
+	var calls []call
+	var added []int
+	registry, err := media.NewRegistry(franchisingType{key: "fake", perFranchise: 1000, calls: &calls, added: &added})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := []library.FranchiseRow{{ID: 1, Kind: library.FranchiseKind, Monitored: true}, {ID: 2, Kind: library.FranchiseKind, Monitored: true}}
+	service := franchisewatch.Service{Libraries: libraries{{ID: 1, MediaType: "fake"}}, Franchises: franchises{1: rows}, Media: registry, Logger: slog.New(slog.DiscardHandler)}
+	if err := service.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(added, []int{franchisewatch.AddLimit}) || len(calls) != 1 {
+		t.Errorf("added per call = %v over %d calls, want one call that added %d", added, len(calls), franchisewatch.AddLimit)
 	}
 }

@@ -680,6 +680,9 @@ func (f Franchising) MonitorFranchise(ctx context.Context, categoryID, franchise
 		category, _ := f.Categories.Category(categoryID)
 		profile := f.Categories.ProfileFor(category, f.DefaultProfileID)
 		for _, member := range absent {
+			if media.AddBudgetReached(ctx, added) {
+				break
+			}
 			ids := IDs{TVDB: member.TVDB}
 			if member.TVDB == 0 {
 				ids = IDs{TMDB: member.TMDB}

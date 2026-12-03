@@ -189,6 +189,9 @@ func (c Catalog) addMissing(ctx context.Context, category settings.Category, cat
 		if held[part.ID] || c.Service.IsExcluded(ctx, ids) {
 			continue
 		}
+		if media.AddBudgetReached(ctx, added) {
+			break
+		}
 		if _, err := c.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: MonitorMovieOnly}); err != nil {
 			return added, int64(len(detail.Parts)), fmt.Errorf("add %q: %w", part.Title, err)
 		}

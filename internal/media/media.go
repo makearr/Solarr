@@ -413,6 +413,19 @@ type Franchising interface {
 	MonitorFranchise(ctx context.Context, categoryID, franchiseID int64, monitored bool) (added int, err error)
 }
 
+type addBudgetKey struct{}
+
+// WithAddBudget limits how many works one franchise call may add; the rest are found missing again on the next call.
+func WithAddBudget(ctx context.Context, works int) context.Context {
+	return context.WithValue(ctx, addBudgetKey{}, works)
+}
+
+// AddBudgetReached says a call that has added this many works under WithAddBudget has used its allowance.
+func AddBudgetReached(ctx context.Context, added int) bool {
+	budget, limited := ctx.Value(addBudgetKey{}).(int)
+	return limited && added >= budget
+}
+
 // FranchiseFact is what a provider says of a franchise: its picture and how many works it has.
 type FranchiseFact struct {
 	PosterURL string

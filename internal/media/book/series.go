@@ -278,6 +278,9 @@ func (s SeriesBooks) MonitorFranchise(ctx context.Context, categoryID, franchise
 		}
 		catalog := works.Catalog{Source: catalogSource{s.Catalog.Service}, Categories: s.Catalog.Categories, DefaultProfileID: s.Catalog.DefaultProfileID}
 		for _, member := range missing {
+			if media.AddBudgetReached(ctx, added) {
+				break
+			}
 			if _, err := catalog.AddWork(ctx, media.AddRequest{
 				CategoryID: categoryID, Kind: s.Catalog.Service.Format.MediaType, Provider: member.Provider, ExternalID: member.ExternalID, Monitored: true,
 				Fallback: &media.Fallback{Title: member.Title, Year: member.Year},
