@@ -3,7 +3,9 @@ package works
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 
@@ -85,7 +87,10 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 	var seeded int64
 	var upgrade bool
 	if request.AcquisitionID != nil {
-		seeded, upgrade = i.seeded(ctx, *request.AcquisitionID)
+		var err error
+		if seeded, upgrade, err = i.seeded(ctx, *request.AcquisitionID); err != nil {
+			return batch.Result{}, fmt.Errorf("%s import: read the download's target: %w", i.config.MediaType, err)
+		}
 	}
 	type resolution struct {
 		workID     int64
@@ -170,17 +175,27 @@ func largestMedia(unit inspect.Unit) int64 {
 }
 
 // seeded is the work a download was grabbed for; upgrade says it was below its cutoff, so the download may add a
-// better version of what is held.
-func (i Importer) seeded(ctx context.Context, acquisitionID int64) (workID int64, upgrade bool) {
+// better version of what is held. A target that is genuinely gone leaves the download to content identification; a
+// failed read is an error, so it never downgrades a tracked download.
+func (i Importer) seeded(ctx context.Context, acquisitionID int64) (workID int64, upgrade bool, err error) {
 	acquisition, err := i.config.Acquisitions.Get(ctx, acquisitionID)
-	if err != nil || acquisition.DesiredItemID == nil {
-		return 0, false
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	if acquisition.DesiredItemID == nil {
+		return 0, false, nil
 	}
 	item, err := i.config.Desired.Get(ctx, *acquisition.DesiredItemID)
-	if err != nil {
-		return 0, false
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
 	}
-	return item.WorkID, item.State == StateUpgradable
+	if err != nil {
+		return 0, false, err
+	}
+	return item.WorkID, item.State == StateUpgradable, nil
 }
 
 // CommitHeld implements batch.HeldCommitter: the unit goes to the work named, else the one it resolved to.
@@ -201,7 +216,10 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 	}
 	var upgrade bool
 	if request.AcquisitionID != nil {
-		seeded, upgradable := i.seeded(ctx, *request.AcquisitionID)
+		seeded, upgradable, err := i.seeded(ctx, *request.AcquisitionID)
+		if err != nil {
+			return library.Placement{}, fmt.Errorf("%s import: read the download's target: %w", i.config.MediaType, err)
+		}
 		upgrade = upgradable && workID == seeded
 	}
 	placed, err := i.config.Units.Place(ctx, batch.Request{SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath}, request.Unit, workID, upgrade)

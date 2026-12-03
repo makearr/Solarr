@@ -3,6 +3,7 @@ package tv
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -149,9 +150,14 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 	var seeded int64
 	var upgrade bool
 	if request.AcquisitionID != nil {
-		seeded, upgrade = i.seedSeries(ctx, *request.AcquisitionID)
+		var err error
+		if seeded, upgrade, err = i.seedSeries(ctx, *request.AcquisitionID); err != nil {
+			return batch.Result{}, fmt.Errorf("tv import: read the download's target: %w", err)
+		}
 		if request.ReleaseTitle == "" {
-			request.ReleaseTitle, request.ExpectedParts = i.grabbed(ctx, *request.AcquisitionID)
+			if request.ReleaseTitle, request.ExpectedParts, err = i.grabbed(ctx, *request.AcquisitionID); err != nil {
+				return batch.Result{}, fmt.Errorf("tv import: read the download's release: %w", err)
+			}
 		}
 	}
 	type resolution struct {
@@ -270,12 +276,18 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 	}
 	var upgrade bool
 	if request.AcquisitionID != nil {
-		seeded, upgradable := i.seedSeries(ctx, *request.AcquisitionID)
+		seeded, upgradable, err := i.seedSeries(ctx, *request.AcquisitionID)
+		if err != nil {
+			return library.Placement{}, fmt.Errorf("tv import: read the download's target: %w", err)
+		}
 		upgrade = upgradable && workID == seeded
 	}
 	placeRequest := batch.Request{SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath}
 	if request.AcquisitionID != nil {
-		placeRequest.ReleaseTitle, placeRequest.ExpectedParts = i.grabbed(ctx, *request.AcquisitionID)
+		var err error
+		if placeRequest.ReleaseTitle, placeRequest.ExpectedParts, err = i.grabbed(ctx, *request.AcquisitionID); err != nil {
+			return library.Placement{}, fmt.Errorf("tv import: read the download's release: %w", err)
+		}
 	}
 	placed, err := i.placeUnit(ctx, placeRequest, request.Unit, workID, upgrade)
 	if errors.Is(err, errNothingToPlace) || errors.Is(err, errDuplicate) {
@@ -302,28 +314,40 @@ func firstMedia(unit inspect.Unit) string {
 }
 
 // grabbed is the release name a download was grabbed as and the episodes it was judged to hold; both empty when the
-// acquisition cannot be read.
-func (i Importer) grabbed(ctx context.Context, acquisitionID int64) (title string, parts []string) {
+// acquisition is gone, an error when it could not be read.
+func (i Importer) grabbed(ctx context.Context, acquisitionID int64) (title string, parts []string, err error) {
 	acquisition, err := i.config.Acquisitions.Get(ctx, acquisitionID)
-	if err != nil {
-		return "", nil
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil, nil
 	}
-	return acquisition.CandidateTitle, acquisition.Parts
+	if err != nil {
+		return "", nil, err
+	}
+	return acquisition.CandidateTitle, acquisition.Parts, nil
 }
 
 // seedSeries is the series a download was grabbed for: its desired item's work; upgrade says the item was below its
 // cutoff, so the download is meant to replace files it already has.
-func (i Importer) seedSeries(ctx context.Context, acquisitionID int64) (workID int64, upgrade bool) {
+func (i Importer) seedSeries(ctx context.Context, acquisitionID int64) (workID int64, upgrade bool, err error) {
 	acquisition, err := i.config.Acquisitions.Get(ctx, acquisitionID)
-	if err != nil || acquisition.DesiredItemID == nil {
-		return 0, false
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	if acquisition.DesiredItemID == nil {
+		return 0, false, nil
 	}
 	item, err := i.config.Desired.Get(ctx, *acquisition.DesiredItemID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
 	if err != nil {
-		return 0, false
+		return 0, false, err
 	}
 	// A season the cutoff job has not marked yet is still COMPLETE; its below-cutoff episodes stay replaceable by the per-episode check.
-	return item.WorkID, item.State == ItemStateUpgradable || item.State == "PARTIAL" || (item.State == ItemStateComplete && i.config.BelowCutoff != nil)
+	return item.WorkID, item.State == ItemStateUpgradable || item.State == "PARTIAL" || (item.State == ItemStateComplete && i.config.BelowCutoff != nil), nil
 }
 
 // screen holds one downloaded file against the checks Sonarr makes before it imports: still being unpacked, a whole

@@ -2,6 +2,7 @@ package movie_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"testing"
@@ -339,5 +340,26 @@ func TestImportOfAGrabbedDownloadPlacesItsLargestFolderBeforeAnExtra(t *testing.
 	}
 	if filmDecision := result.Decisions[1]; filmDecision.Decision != library.UnitCommit || result.Placements[1] == nil || filmDecision.WorkID == nil || *filmDecision.WorkID != added.WorkID {
 		t.Errorf("film = %+v, placement %+v; want it placed as the wanted film", filmDecision, result.Placements[1])
+	}
+}
+
+// brokenAcquisition fails every read, as a database error would.
+type brokenAcquisition struct{}
+
+func (brokenAcquisition) Get(context.Context, int64) (library.Acquisition, error) {
+	return library.Acquisition{}, errors.New("database busy")
+}
+
+// A failed read of a tracked download's target must not turn it into a download identified by its content.
+func TestImportOfATrackedDownloadWhoseTargetCannotBeReadFailsBeforePlacing(t *testing.T) {
+	importer, fsys, write, _, _ := newImporterOver(t, 1<<40, brokenAcquisition{})
+	acquisitionID := int64(1)
+	result, err := importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", UnitIDs: []int64{5}, AcquisitionID: &acquisitionID,
+		Units: []inspect.Unit{{Directory: "The.Example.Film.1999.1080p", Media: []inspect.File{write("The.Example.Film.1999.1080p/film.mkv")}}}})
+	if err == nil {
+		t.Fatalf("ImportBatch = %+v, nil; want the read failure", result.Decisions)
+	}
+	if _, statErr := fsys.Lstat("/library/The Example Film (1999)"); statErr == nil {
+		t.Error("the unit was placed despite the failed lookup")
 	}
 }
