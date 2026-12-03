@@ -498,3 +498,24 @@ func TestAnEntryThatCannotBeLookedUpSaysWhyInThePreview(t *testing.T) {
 		t.Errorf("reasons = %v, want the lookup error", reasons)
 	}
 }
+
+// A failed attempt is retried soon and never waits out the success cadence; a healthy run keeps its cadence.
+func TestAListWhoseSourceFailedIsTriedAgainSoonNotAfterTheCadence(t *testing.T) {
+	f := newSyncFixture(t, show(1, "First"))
+	f.tmdb.err = errors.New("timeout")
+	f.run(t, 0)
+	if len(f.added) != 0 {
+		t.Fatalf("a failing source added %v", f.addedIDs())
+	}
+	f.tmdb.err = nil
+	f.clock.Advance(10 * time.Minute)
+	f.run(t, 0)
+	if len(f.added) != 0 {
+		t.Errorf("retried after 10 minutes, before the failure retry: %v", f.addedIDs())
+	}
+	f.clock.Advance(25 * time.Minute)
+	f.run(t, 0)
+	if !reflect.DeepEqual(f.addedIDs(), []string{"tmdb:1"}) {
+		t.Errorf("after the failure retry added %v, want the list run again well within its 12-hour cadence", f.addedIDs())
+	}
+}

@@ -117,13 +117,29 @@ func (s Service) Run(ctx context.Context, job jobs.Job) error {
 	return nil
 }
 
-// due reports a list whose cadence has passed since its last run.
+// failureRetryAfter is how soon a list whose last run failed for a reason that can pass is tried again.
+const failureRetryAfter = 30 * time.Minute
+
+// retriesSoon says a failure may pass by itself; one the person must fix (a missing key, a gone list) waits for the cadence.
+func retriesSoon(failure Failure) bool {
+	return failure == FailureSourceUnavailable || failure == FailureOther
+}
+
+// due reports a list whose cadence has passed since its last run, or whose last run failed transiently and has waited
+// out the short failure retry: a failed attempt must not reset the success cadence.
 func (s Service) due(ctx context.Context, listID, cadenceHours int64, now time.Time) (bool, error) {
 	state, err := s.Records.State(ctx, listID)
 	if err != nil {
 		return false, err
 	}
-	return state.RunAt == 0 || now.Unix()-state.RunAt >= cadenceHours*int64(time.Hour/time.Second), nil
+	if state.RunAt == 0 {
+		return true, nil
+	}
+	wait := time.Duration(cadenceHours) * time.Hour
+	if retriesSoon(Failure(state.RunFailure)) {
+		wait = min(wait, failureRetryAfter)
+	}
+	return now.Sub(time.Unix(state.RunAt, 0)) >= wait, nil
 }
 
 // sync runs one list: reads it, adds up to runAdds of what is new, keeps what it made of each entry, records the run.
