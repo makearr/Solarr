@@ -105,7 +105,7 @@ func (s *Server) ListCalendar(w http.ResponseWriter, r *http.Request, params gen
 		writeError(w, s.logger, err)
 		return
 	}
-	rows = onlyViewable(s, r.Context(), access, rows, func(row CalendarRow) int64 { return row.WorkID })
+	rows = onlyViewable(r.Context(), s, access, rows, func(row CalendarRow) int64 { return row.WorkID })
 	views := make([]gen.CalendarEntry, len(rows))
 	for i, row := range rows {
 		view := gen.CalendarEntry{

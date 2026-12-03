@@ -85,7 +85,7 @@ func (s *Server) Search(w http.ResponseWriter, r *http.Request, params gen.Searc
 		return
 	}
 
-	writeJSON(w, s.logger, http.StatusOK, buildSearchResults(onlyViewable(s, r.Context(), access, rows, func(row SearchResultRow) int64 { return row.Work.ID })))
+	writeJSON(w, s.logger, http.StatusOK, buildSearchResults(onlyViewable(r.Context(), s, access, rows, func(row SearchResultRow) int64 { return row.Work.ID })))
 }
 
 // buildSearchResults never returns nil, so a query matching nothing encodes as "[]"

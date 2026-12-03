@@ -728,7 +728,7 @@ func (s *Server) keptFromWork(ctx context.Context, access authz.Access, workID i
 
 // onlyViewable is the one viewer-work filter every surface that lists works goes through: it drops the items whose work
 // the account is kept from.
-func onlyViewable[T any](s *Server, ctx context.Context, access authz.Access, items []T, workID func(T) int64) []T {
+func onlyViewable[T any](ctx context.Context, s *Server, access authz.Access, items []T, workID func(T) int64) []T {
 	if !viewerRestricted(access) {
 		return items
 	}

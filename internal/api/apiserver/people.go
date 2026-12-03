@@ -274,7 +274,7 @@ func (s *Server) GetPerson(w http.ResponseWriter, r *http.Request, id int64) {
 		writeError(w, s.logger, err)
 		return
 	}
-	credits = onlyViewable(s, r.Context(), access, credits, func(credit PersonCreditRow) int64 { return credit.Work.ID })
+	credits = onlyViewable(r.Context(), s, access, credits, func(credit PersonCreditRow) int64 { return credit.Work.ID })
 	discography, videos := s.splitLeveledSubtypes(credits)
 	detail.Credits = creditViews(discography, s.wall.Now())
 	if len(videos) > 0 {

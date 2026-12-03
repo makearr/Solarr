@@ -1,14 +1,14 @@
 package apiserver
 
 import (
-	"slices"
-
-	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 )
 
 func TestDecodeBody_AnswersTooLargeNotMalformed(t *testing.T) {

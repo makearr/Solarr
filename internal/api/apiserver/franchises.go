@@ -160,7 +160,7 @@ func (s *Server) withoutKeptMembers(ctx context.Context, access authz.Access, fr
 	if !viewerRestricted(access) {
 		return franchise
 	}
-	franchise.Members = onlyViewable(s, ctx, access, franchise.Members, func(member gen.FranchiseMember) int64 { return derefOr(member.WorkId, 0) })
+	franchise.Members = onlyViewable(ctx, s, access, franchise.Members, func(member gen.FranchiseMember) int64 { return derefOr(member.WorkId, 0) })
 	return franchise
 }
 
