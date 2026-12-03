@@ -698,3 +698,39 @@ func TestTranscodeItems_TheWritableCopyIsWhatPlayerJudgeAndRenameSeeAndARescanLe
 	}
 	check("after a full rescan")
 }
+
+func TestTranscodeItems_PickByDistanceToTheTargetBitrate(t *testing.T) {
+	items, _ := seedTranscode(t)
+	var judged []library.JudgedTranscodeItem
+	for id, figures := range map[int64]struct {
+		ratio  int64
+		format bool
+	}{1: {250, false}, 2: {90, true}, 3: {100, true}, 4: {150, true}, 5: {0, true}} {
+		item := judge(id, "video", library.TranscodeNeeded)
+		item.SizeRatioPct, item.FormatOnly = figures.ratio, figures.format
+		judged = append(judged, item)
+	}
+	if err := items.Judge(t.Context(), judged); err != nil {
+		t.Fatal(err)
+	}
+	ids := func(order library.TranscodeOrder) []int64 {
+		picks, err := items.Pick(t.Context(), order, 1, "video", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []int64
+		for _, pick := range picks {
+			out = append(out, pick.MediaObjectID)
+		}
+		return out
+	}
+	// Item 4 needs only a format change but sits over the target; item 5's bitrate is unknown.
+	for order, want := range map[library.TranscodeOrder][]int64{
+		library.OrderMostOverTarget:   {1, 4, 3, 2, 5},
+		library.OrderLeastUnderTarget: {3, 2, 5, 4, 1},
+	} {
+		if got := ids(order); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %v, want %v", order, got, want)
+		}
+	}
+}

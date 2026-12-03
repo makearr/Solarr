@@ -189,7 +189,10 @@ CREATE TABLE transcode_item (
   engine              TEXT    NOT NULL DEFAULT '',
   encode_seconds      INTEGER NOT NULL DEFAULT 0,
   finished_at         INTEGER,
-  updated_at          INTEGER NOT NULL
+  updated_at          INTEGER NOT NULL,
+  -- The file's overall bitrate as a percentage of the target's expected one (0 unknown), and whether only a codec or container differs: what the two target-distance orders sort by.
+  size_ratio_pct      INTEGER NOT NULL DEFAULT 0,
+  format_only         INTEGER NOT NULL DEFAULT 0 CHECK (format_only IN (0, 1))
 );
 CREATE INDEX transcode_item_by_state ON transcode_item(state, category_id, media_object_id);
 CREATE INDEX transcode_item_by_original ON transcode_item(original_recycle_id) WHERE original_recycle_id IS NOT NULL;

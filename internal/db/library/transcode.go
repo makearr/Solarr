@@ -72,6 +72,9 @@ type JudgedTranscodeItem struct {
 	Kind, Lane                                         string
 	State                                              TranscodeState
 	ReasonsJSON, PlanJSON, WarningsJSON                string
+	// SizeRatioPct is the file's bitrate over the target's expected one in percent, 0 when unknown; FormatOnly says only a codec or container differs.
+	SizeRatioPct int64
+	FormatOnly   bool
 }
 
 // TranscodeItems keeps the judged files and the counters that mirror their states.
@@ -123,6 +126,7 @@ func (t TranscodeItems) judgeOne(ctx context.Context, queries *librarydb.Queries
 		MediaObjectID: item.MediaObjectID, CategoryID: item.CategoryID, Kind: item.Kind, State: string(item.State), Lane: item.Lane,
 		TargetID: item.TargetID, SetupRevision: item.SetupRevision, ReasonsJson: item.ReasonsJSON, PlanJson: item.PlanJSON,
 		WarningsJson: item.WarningsJSON, FoundAt: now, UpdatedAt: now,
+		SizeRatioPct: item.SizeRatioPct, FormatOnly: boolToInt(item.FormatOnly),
 	})
 	if err != nil {
 		return err
@@ -473,6 +477,10 @@ const (
 	OrderOldest       TranscodeOrder = "oldest"
 	OrderNewest       TranscodeOrder = "newest"
 	OrderFound        TranscodeOrder = "found"
+	// OrderMostOverTarget leads with the files furthest above the target bitrate.
+	OrderMostOverTarget TranscodeOrder = "most_over_target"
+	// OrderLeastUnderTarget leads with the files that only need another format and sit closest under the target bitrate.
+	OrderLeastUnderTarget TranscodeOrder = "least_under_target"
 )
 
 // TranscodePick is a candidate for the dispatcher.
@@ -513,6 +521,18 @@ func (t TranscodeItems) Pick(ctx context.Context, order TranscodeOrder, category
 	case OrderNewest:
 		var rows []librarydb.PickNeededNewestRow
 		rows, err = reader.PickNeededNewest(ctx, librarydb.PickNeededNewestParams{CategoryID: categoryID, Kind: kind, Limit: limit})
+		for _, r := range rows {
+			add(r.MediaObjectID, r.Lane, r.LastRunSeq, r.RootFolderID, r.Interrupted, r.RelPath)
+		}
+	case OrderMostOverTarget:
+		var rows []librarydb.PickNeededMostOverTargetRow
+		rows, err = reader.PickNeededMostOverTarget(ctx, librarydb.PickNeededMostOverTargetParams{CategoryID: categoryID, Kind: kind, Limit: limit})
+		for _, r := range rows {
+			add(r.MediaObjectID, r.Lane, r.LastRunSeq, r.RootFolderID, r.Interrupted, r.RelPath)
+		}
+	case OrderLeastUnderTarget:
+		var rows []librarydb.PickNeededLeastUnderTargetRow
+		rows, err = reader.PickNeededLeastUnderTarget(ctx, librarydb.PickNeededLeastUnderTargetParams{CategoryID: categoryID, Kind: kind, Limit: limit})
 		for _, r := range rows {
 			add(r.MediaObjectID, r.Lane, r.LastRunSeq, r.RootFolderID, r.Interrupted, r.RelPath)
 		}

@@ -222,7 +222,7 @@ func (q *Queries) GetTranscodeHealth(ctx context.Context, kind string) (Transcod
 const getTranscodeItem = `-- name: GetTranscodeItem :one
 SELECT media_object_id, category_id, kind, state, lane, target_id, setup_revision, reasons_json, plan_json, warnings_json, override_json,
        attempts, pass, interrupted, failure_code, last_error, found_at, last_run_seq, replace_stage, work_path, original_recycle_id,
-       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at
+       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at, size_ratio_pct, format_only
 FROM transcode_item WHERE media_object_id = ?
 `
 
@@ -258,6 +258,8 @@ func (q *Queries) GetTranscodeItem(ctx context.Context, mediaObjectID int64) (Tr
 		&i.EncodeSeconds,
 		&i.FinishedAt,
 		&i.UpdatedAt,
+		&i.SizeRatioPct,
+		&i.FormatOnly,
 	)
 	return i, err
 }
@@ -697,7 +699,7 @@ func (q *Queries) ListTranscodeItems(ctx context.Context, arg ListTranscodeItems
 const listTranscodeItemsOf = `-- name: ListTranscodeItemsOf :many
 SELECT media_object_id, category_id, kind, state, lane, target_id, setup_revision, reasons_json, plan_json, warnings_json, override_json,
        attempts, pass, interrupted, failure_code, last_error, found_at, last_run_seq, replace_stage, work_path, original_recycle_id,
-       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at
+       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at, size_ratio_pct, format_only
 FROM transcode_item WHERE media_object_id IN (SELECT value FROM json_each(?1)) ORDER BY media_object_id
 `
 
@@ -740,6 +742,8 @@ func (q *Queries) ListTranscodeItemsOf(ctx context.Context, ids interface{}) ([]
 			&i.EncodeSeconds,
 			&i.FinishedAt,
 			&i.UpdatedAt,
+			&i.SizeRatioPct,
+			&i.FormatOnly,
 		); err != nil {
 			return nil, err
 		}
@@ -1002,6 +1006,119 @@ func (q *Queries) PickNeededLargest(ctx context.Context, arg PickNeededLargestPa
 	items := []PickNeededLargestRow{}
 	for rows.Next() {
 		var i PickNeededLargestRow
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.Lane,
+			&i.LastRunSeq,
+			&i.Interrupted,
+			&i.RootFolderID,
+			&i.RelPath,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pickNeededLeastUnderTarget = `-- name: PickNeededLeastUnderTarget :many
+SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
+FROM transcode_item ti
+JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
+ORDER BY ti.interrupted DESC,
+         (ti.format_only = 1 AND ti.size_ratio_pct BETWEEN 1 AND 100) DESC,
+         CASE WHEN ti.format_only = 1 AND ti.size_ratio_pct BETWEEN 1 AND 100 THEN -ti.size_ratio_pct ELSE ti.size_ratio_pct END,
+         ti.media_object_id
+LIMIT ?
+`
+
+type PickNeededLeastUnderTargetParams struct {
+	CategoryID int64
+	Kind       string
+	Limit      int64
+}
+
+type PickNeededLeastUnderTargetRow struct {
+	MediaObjectID int64
+	Lane          string
+	LastRunSeq    int64
+	Interrupted   int64
+	RootFolderID  int64
+	RelPath       string
+}
+
+// Files at or under the target that only need another codec or container first, the closest under it leading; the rest follow, nearest to the target first.
+func (q *Queries) PickNeededLeastUnderTarget(ctx context.Context, arg PickNeededLeastUnderTargetParams) ([]PickNeededLeastUnderTargetRow, error) {
+	rows, err := q.db.QueryContext(ctx, pickNeededLeastUnderTarget, arg.CategoryID, arg.Kind, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PickNeededLeastUnderTargetRow{}
+	for rows.Next() {
+		var i PickNeededLeastUnderTargetRow
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.Lane,
+			&i.LastRunSeq,
+			&i.Interrupted,
+			&i.RootFolderID,
+			&i.RelPath,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pickNeededMostOverTarget = `-- name: PickNeededMostOverTarget :many
+SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
+FROM transcode_item ti
+JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
+ORDER BY ti.interrupted DESC, ti.size_ratio_pct DESC, ti.media_object_id
+LIMIT ?
+`
+
+type PickNeededMostOverTargetParams struct {
+	CategoryID int64
+	Kind       string
+	Limit      int64
+}
+
+type PickNeededMostOverTargetRow struct {
+	MediaObjectID int64
+	Lane          string
+	LastRunSeq    int64
+	Interrupted   int64
+	RootFolderID  int64
+	RelPath       string
+}
+
+// Over the target by the largest share first; files of unknown bitrate (ratio 0) come last.
+func (q *Queries) PickNeededMostOverTarget(ctx context.Context, arg PickNeededMostOverTargetParams) ([]PickNeededMostOverTargetRow, error) {
+	rows, err := q.db.QueryContext(ctx, pickNeededMostOverTarget, arg.CategoryID, arg.Kind, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PickNeededMostOverTargetRow{}
+	for rows.Next() {
+		var i PickNeededMostOverTargetRow
 		if err := rows.Scan(
 			&i.MediaObjectID,
 			&i.Lane,
@@ -1405,8 +1522,8 @@ func (q *Queries) UpsertTranscodeHealth(ctx context.Context, arg UpsertTranscode
 const upsertTranscodeItem = `-- name: UpsertTranscodeItem :exec
 
 INSERT INTO transcode_item (media_object_id, category_id, kind, state, lane, target_id, setup_revision, reasons_json, plan_json, warnings_json,
-                            found_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            found_at, updated_at, size_ratio_pct, format_only)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (media_object_id) DO UPDATE SET
   attempts = CASE WHEN transcode_item.setup_revision <> excluded.setup_revision OR transcode_item.target_id <> excluded.target_id THEN 0 ELSE transcode_item.attempts END,
   pass = CASE WHEN transcode_item.setup_revision <> excluded.setup_revision OR transcode_item.target_id <> excluded.target_id THEN 0 ELSE transcode_item.pass END,
@@ -1420,6 +1537,8 @@ ON CONFLICT (media_object_id) DO UPDATE SET
   reasons_json = excluded.reasons_json,
   plan_json = excluded.plan_json,
   warnings_json = excluded.warnings_json,
+  size_ratio_pct = excluded.size_ratio_pct,
+  format_only = excluded.format_only,
   updated_at = excluded.updated_at
 WHERE transcode_item.state <> 'running'
 `
@@ -1437,6 +1556,8 @@ type UpsertTranscodeItemParams struct {
 	WarningsJson  string
 	FoundAt       int64
 	UpdatedAt     int64
+	SizeRatioPct  int64
+	FormatOnly    int64
 }
 
 // Transcoding: what was judged per file, how each kind is doing, and the picks the dispatcher makes. Column lists follow table order.
@@ -1455,6 +1576,8 @@ func (q *Queries) UpsertTranscodeItem(ctx context.Context, arg UpsertTranscodeIt
 		arg.WarningsJson,
 		arg.FoundAt,
 		arg.UpdatedAt,
+		arg.SizeRatioPct,
+		arg.FormatOnly,
 	)
 	return err
 }

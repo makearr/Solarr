@@ -1359,6 +1359,8 @@ const catalogue = {
   "transcode.order.smallest": "Smallest first",
   "transcode.order.oldest": "Oldest first",
   "transcode.order.newest": "Newest first",
+  "transcode.order.most_over_target": "Maximum over the target first",
+  "transcode.order.least_under_target": "Minimum under the target first",
   "transcode.auto": "Auto ({count})",
   "transcode.followHardware": "Follow the hardware",
   "transcode.cores": "{count} CPU cores available to Solarr in this container.",

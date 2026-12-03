@@ -1100,6 +1100,8 @@ type TranscodeItem struct {
 	EncodeSeconds     int64
 	FinishedAt        sql.NullInt64
 	UpdatedAt         int64
+	SizeRatioPct      int64
+	FormatOnly        int64
 }
 
 type VideoFrameHash struct {

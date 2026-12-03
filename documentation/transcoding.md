@@ -13,7 +13,10 @@ image, as a background task at the lowest priority (`nice 19`, `ionice` idle). T
 2. **Dispatch** (`transcode.dispatch`, the registered task `transcode`, every five minutes and after each conversion):
    settles what a restart interrupted (once), queues the analyses and starts as many files as the lanes have room for.
    Libraries by priority, then least recently served; inside a library by its order; interrupted files first; never
-   the file that ran last while another waits.
+   the file that ran last while another waits. Orders: found, alphabetical, largest, smallest, oldest, newest, and by
+   distance to the target bitrate: `most_over_target` (largest bitrate share above it first) and `least_under_target`
+   (files that need only a codec or container change and sit at or below it, the closest first); both sort on
+   `size_ratio_pct` and `format_only`, which the analysis stores per file.
 3. **Convert** (`transcode.file`, one job per file, never retried by the queue): probes the streams, analyses again with
    the real streams, checks free space against the root's reserve, picks the engine, then runs ffmpeg into
    `<root>/recycle-bin/.transcode/<id>.<pass>.<ext>`. A GPU step that fails in the first 5 % hands the file to the next

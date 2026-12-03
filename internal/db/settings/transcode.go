@@ -103,16 +103,18 @@ type TranscodeOrder string
 
 // The orders; found is the order the analysis recorded the files in.
 const (
-	OrderFound        TranscodeOrder = "found"
-	OrderAlphabetical TranscodeOrder = "alphabetical"
-	OrderLargest      TranscodeOrder = "largest"
-	OrderSmallest     TranscodeOrder = "smallest"
-	OrderOldest       TranscodeOrder = "oldest"
-	OrderNewest       TranscodeOrder = "newest"
+	OrderFound            TranscodeOrder = "found"
+	OrderAlphabetical     TranscodeOrder = "alphabetical"
+	OrderLargest          TranscodeOrder = "largest"
+	OrderSmallest         TranscodeOrder = "smallest"
+	OrderOldest           TranscodeOrder = "oldest"
+	OrderNewest           TranscodeOrder = "newest"
+	OrderMostOverTarget   TranscodeOrder = "most_over_target"
+	OrderLeastUnderTarget TranscodeOrder = "least_under_target"
 )
 
 // TranscodeOrders lists every order.
-var TranscodeOrders = []TranscodeOrder{OrderFound, OrderAlphabetical, OrderLargest, OrderSmallest, OrderOldest, OrderNewest}
+var TranscodeOrders = []TranscodeOrder{OrderFound, OrderAlphabetical, OrderLargest, OrderSmallest, OrderOldest, OrderNewest, OrderMostOverTarget, OrderLeastUnderTarget}
 
 // CategoryTranscode is one library's transcode row; a library without one is off with priority 0.
 type CategoryTranscode struct {
@@ -279,7 +281,7 @@ func (c *Cache) SetCategoryTranscode(ctx context.Context, row CategoryTranscode)
 		problems = append(problems, config.Problem{Path: "priority", Value: strconv.FormatInt(row.Priority, 10), Expectation: "-100 to 100"})
 	}
 	if !slices.Contains(TranscodeOrders, row.Order) {
-		problems = append(problems, config.Problem{Path: "order", Value: string(row.Order), Expectation: "one of found, alphabetical, largest, smallest, oldest, newest"})
+		problems = append(problems, config.Problem{Path: "order", Value: string(row.Order), Expectation: "one of found, alphabetical, largest, smallest, oldest, newest, most_over_target, least_under_target"})
 	}
 	if len(problems) > 0 {
 		return problems

@@ -13322,7 +13322,7 @@ export interface components {
             /** @description Higher runs first; equal priorities take turns. */
             priority: number;
             /** @enum {string} */
-            order: "found" | "alphabetical" | "largest" | "smallest" | "oldest" | "newest";
+            order: "found" | "alphabetical" | "largest" | "smallest" | "oldest" | "newest" | "most_over_target" | "least_under_target";
         };
         TranscodeLibrary: {
             /** Format: int64 */
@@ -13347,7 +13347,7 @@ export interface components {
             enabled: boolean;
             priority: number;
             /** @enum {string} */
-            order: "found" | "alphabetical" | "largest" | "smallest" | "oldest" | "newest";
+            order: "found" | "alphabetical" | "largest" | "smallest" | "oldest" | "newest" | "most_over_target" | "least_under_target";
         };
         TranscodeSettings: {
             global: components["schemas"]["TranscodeGlobalSettings"];

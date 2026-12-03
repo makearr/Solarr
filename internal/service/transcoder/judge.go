@@ -3,6 +3,7 @@ package transcoder
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/platform/transcode"
 )
@@ -13,11 +14,14 @@ type Judgement struct {
 	State                               string
 	Lane                                string
 	ReasonsJSON, PlanJSON, WarningsJSON string
+	// FormatOnly says every reason is a codec or container mismatch; SizeRatioPct is set by the caller that has the file.
+	FormatOnly   bool
+	SizeRatioPct int64
 }
 
 // Judge flattens a plan for storage; engine is the one the file would be encoded with, which decides the lane.
 func Judge(plan Plan, engine transcode.Accel) (Judgement, error) {
-	judgement := Judgement{State: string(plan.Verdict)}
+	judgement := Judgement{State: string(plan.Verdict), FormatOnly: formatOnly(plan)}
 	// The item row's lane column holds only cpu, gpu or audio; a comic's or an ebook's own lane follows from its kind.
 	if plan.Verdict == Needed {
 		judgement.Lane = string(plan.Lane(engine))
@@ -56,4 +60,14 @@ func ParsePlan(stored string) (Plan, error) {
 		return Plan{}, fmt.Errorf("transcoder: read the stored plan: %w", err)
 	}
 	return plan, nil
+}
+
+// formatOnly says a needed conversion exists only because of the container or a codec, not size, resolution, rate or language.
+func formatOnly(plan Plan) bool {
+	if plan.Verdict != Needed || len(plan.Reasons) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(plan.Reasons, func(reason Reason) bool {
+		return reason.Code != ReasonContainer && reason.Code != ReasonVideoCodec && reason.Code != ReasonAudioCodec
+	})
 }

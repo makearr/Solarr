@@ -3,8 +3,8 @@
 -- A judged row keeps its attempts, pass and result; a running one is not touched.
 -- name: UpsertTranscodeItem :exec
 INSERT INTO transcode_item (media_object_id, category_id, kind, state, lane, target_id, setup_revision, reasons_json, plan_json, warnings_json,
-                            found_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            found_at, updated_at, size_ratio_pct, format_only)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (media_object_id) DO UPDATE SET
   attempts = CASE WHEN transcode_item.setup_revision <> excluded.setup_revision OR transcode_item.target_id <> excluded.target_id THEN 0 ELSE transcode_item.attempts END,
   pass = CASE WHEN transcode_item.setup_revision <> excluded.setup_revision OR transcode_item.target_id <> excluded.target_id THEN 0 ELSE transcode_item.pass END,
@@ -18,20 +18,22 @@ ON CONFLICT (media_object_id) DO UPDATE SET
   reasons_json = excluded.reasons_json,
   plan_json = excluded.plan_json,
   warnings_json = excluded.warnings_json,
+  size_ratio_pct = excluded.size_ratio_pct,
+  format_only = excluded.format_only,
   updated_at = excluded.updated_at
 WHERE transcode_item.state <> 'running';
 
 -- name: GetTranscodeItem :one
 SELECT media_object_id, category_id, kind, state, lane, target_id, setup_revision, reasons_json, plan_json, warnings_json, override_json,
        attempts, pass, interrupted, failure_code, last_error, found_at, last_run_seq, replace_stage, work_path, original_recycle_id,
-       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at
+       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at, size_ratio_pct, format_only
 FROM transcode_item WHERE media_object_id = ?;
 
 -- Several items at once, ids given as a JSON array: the same columns as GetTranscodeItem.
 -- name: ListTranscodeItemsOf :many
 SELECT media_object_id, category_id, kind, state, lane, target_id, setup_revision, reasons_json, plan_json, warnings_json, override_json,
        attempts, pass, interrupted, failure_code, last_error, found_at, last_run_seq, replace_stage, work_path, original_recycle_id,
-       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at
+       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at, size_ratio_pct, format_only
 FROM transcode_item WHERE media_object_id IN (SELECT value FROM json_each(sqlc.arg(ids))) ORDER BY media_object_id;
 
 -- The mutable pipeline fields: everything a transition may change except the judged plan and the result.
@@ -113,6 +115,27 @@ FROM transcode_item ti
 JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC, ti.found_at, ti.media_object_id
+LIMIT ?;
+
+-- Over the target by the largest share first; files of unknown bitrate (ratio 0) come last.
+-- name: PickNeededMostOverTarget :many
+SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
+FROM transcode_item ti
+JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
+ORDER BY ti.interrupted DESC, ti.size_ratio_pct DESC, ti.media_object_id
+LIMIT ?;
+
+-- Files at or under the target that only need another codec or container first, the closest under it leading; the rest follow, nearest to the target first.
+-- name: PickNeededLeastUnderTarget :many
+SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
+FROM transcode_item ti
+JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
+ORDER BY ti.interrupted DESC,
+         (ti.format_only = 1 AND ti.size_ratio_pct BETWEEN 1 AND 100) DESC,
+         CASE WHEN ti.format_only = 1 AND ti.size_ratio_pct BETWEEN 1 AND 100 THEN -ti.size_ratio_pct ELSE ti.size_ratio_pct END,
+         ti.media_object_id
 LIMIT ?;
 
 -- The far end of the alphabet outside one top-level folder: a probe after failures must not land next to the files that failed.

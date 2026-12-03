@@ -1344,6 +1344,10 @@ type Querier interface {
 	PickNeededFarAway(ctx context.Context, arg PickNeededFarAwayParams) ([]PickNeededFarAwayRow, error)
 	PickNeededFound(ctx context.Context, arg PickNeededFoundParams) ([]PickNeededFoundRow, error)
 	PickNeededLargest(ctx context.Context, arg PickNeededLargestParams) ([]PickNeededLargestRow, error)
+	// Files at or under the target that only need another codec or container first, the closest under it leading; the rest follow, nearest to the target first.
+	PickNeededLeastUnderTarget(ctx context.Context, arg PickNeededLeastUnderTargetParams) ([]PickNeededLeastUnderTargetRow, error)
+	// Over the target by the largest share first; files of unknown bitrate (ratio 0) come last.
+	PickNeededMostOverTarget(ctx context.Context, arg PickNeededMostOverTargetParams) ([]PickNeededMostOverTargetRow, error)
 	PickNeededNewest(ctx context.Context, arg PickNeededNewestParams) ([]PickNeededNewestRow, error)
 	PickNeededOldest(ctx context.Context, arg PickNeededOldestParams) ([]PickNeededOldestRow, error)
 	PickNeededSmallest(ctx context.Context, arg PickNeededSmallestParams) ([]PickNeededSmallestRow, error)

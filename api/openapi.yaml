@@ -17682,7 +17682,7 @@ components:
       properties:
         enabled: { type: boolean }
         priority: { type: integer, minimum: -100, maximum: 100, description: Higher runs first; equal priorities take turns. }
-        order: { type: string, enum: [found, alphabetical, largest, smallest, oldest, newest] }
+        order: { type: string, enum: [found, alphabetical, largest, smallest, oldest, newest, most_over_target, least_under_target] }
 
     TranscodeLibrary:
       type: object
@@ -17698,7 +17698,7 @@ components:
         supported: { type: boolean, description: True when the library has a video, audio or comics target. }
         enabled: { type: boolean }
         priority: { type: integer }
-        order: { type: string, enum: [found, alphabetical, largest, smallest, oldest, newest] }
+        order: { type: string, enum: [found, alphabetical, largest, smallest, oldest, newest, most_over_target, least_under_target] }
 
     TranscodeSettings:
       type: object

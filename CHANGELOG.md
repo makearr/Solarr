@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Transcoding: two new library orders, "Maximum over the target" (files furthest above the target bitrate first) and "Minimum under the target" (files that only need another codec or container and are closest under the target bitrate first). Libraries are re-judged when their target changes; a file judged earlier shows no distance until then.
 - Statistics: the GPU chart now shows on Overview and Process whenever a GPU is passed in (0% while idle), and Intel xe GPUs (which report cycles, not nanoseconds) are read too.
 - Settings backups: one at startup, then at most one a day and only after a settings change, so a burst of changes no longer fills the rotation; the scan no longer takes a settings backup per root every six hours.
 - Add dialogs and follows for books, comics, adult libraries and music ask the library which results and releases it holds once per page, not once per result.

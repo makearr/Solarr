@@ -47,3 +47,30 @@ func TestJudge_NotNeededAndBlockedStoreTheirReasonsButNoLaneOrPlan(t *testing.T)
 		t.Error("garbage accepted")
 	}
 }
+
+func TestJudge_FormatOnlyIsSetWhenEveryReasonIsAContainerOrCodecMismatch(t *testing.T) {
+	reason := func(code transcoder.ReasonCode) transcoder.Reason { return transcoder.Reason{Code: code, Stream: -1} }
+	for name, plan := range map[string]transcoder.Plan{
+		"container and codec": {Verdict: transcoder.Needed, Reasons: []transcoder.Reason{reason(transcoder.ReasonContainer), reason(transcoder.ReasonAudioCodec)}},
+		"video codec":         {Verdict: transcoder.Needed, Reasons: []transcoder.Reason{reason(transcoder.ReasonVideoCodec)}},
+		"above the range":     {Verdict: transcoder.Needed, Reasons: []transcoder.Reason{reason(transcoder.ReasonVideoCodec), reason(transcoder.ReasonAboveRange)}},
+		"no reasons":          {Verdict: transcoder.Needed},
+		"not needed":          {Verdict: transcoder.NotNeeded, Reasons: []transcoder.Reason{reason(transcoder.ReasonContainer)}},
+	} {
+		want := name == "container and codec" || name == "video codec"
+		if got, _ := transcoder.Judge(plan, transcode.Software); got.FormatOnly != want {
+			t.Errorf("%s: FormatOnly = %v, want %v", name, got.FormatOnly, want)
+		}
+	}
+}
+
+func TestSizeRatioPct_IsTheFilesBitrateOverTheTargetsInWholePercent(t *testing.T) {
+	target := movieTarget()
+	file := sized(transcode.File{Container: "mp4"}, target, 1.5)
+	if got := transcoder.SizeRatioPct(file, target); got != 150 {
+		t.Errorf("ratio = %d, want 150", got)
+	}
+	if got := transcoder.SizeRatioPct(transcode.File{Container: "mp4"}, target); got != 0 {
+		t.Errorf("unmeasured ratio = %d, want 0", got)
+	}
+}

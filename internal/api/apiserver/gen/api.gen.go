@@ -1263,12 +1263,14 @@ const (
 
 // Defines values for TranscodeLibraryOrder.
 const (
-	TranscodeLibraryOrderAlphabetical TranscodeLibraryOrder = "alphabetical"
-	TranscodeLibraryOrderFound        TranscodeLibraryOrder = "found"
-	TranscodeLibraryOrderLargest      TranscodeLibraryOrder = "largest"
-	TranscodeLibraryOrderNewest       TranscodeLibraryOrder = "newest"
-	TranscodeLibraryOrderOldest       TranscodeLibraryOrder = "oldest"
-	TranscodeLibraryOrderSmallest     TranscodeLibraryOrder = "smallest"
+	TranscodeLibraryOrderAlphabetical     TranscodeLibraryOrder = "alphabetical"
+	TranscodeLibraryOrderFound            TranscodeLibraryOrder = "found"
+	TranscodeLibraryOrderLargest          TranscodeLibraryOrder = "largest"
+	TranscodeLibraryOrderLeastUnderTarget TranscodeLibraryOrder = "least_under_target"
+	TranscodeLibraryOrderMostOverTarget   TranscodeLibraryOrder = "most_over_target"
+	TranscodeLibraryOrderNewest           TranscodeLibraryOrder = "newest"
+	TranscodeLibraryOrderOldest           TranscodeLibraryOrder = "oldest"
+	TranscodeLibraryOrderSmallest         TranscodeLibraryOrder = "smallest"
 )
 
 // Defines values for TranscodeLibraryTargetKind.
@@ -1282,12 +1284,14 @@ const (
 
 // Defines values for TranscodeLibraryRowOrder.
 const (
-	TranscodeLibraryRowOrderAlphabetical TranscodeLibraryRowOrder = "alphabetical"
-	TranscodeLibraryRowOrderFound        TranscodeLibraryRowOrder = "found"
-	TranscodeLibraryRowOrderLargest      TranscodeLibraryRowOrder = "largest"
-	TranscodeLibraryRowOrderNewest       TranscodeLibraryRowOrder = "newest"
-	TranscodeLibraryRowOrderOldest       TranscodeLibraryRowOrder = "oldest"
-	TranscodeLibraryRowOrderSmallest     TranscodeLibraryRowOrder = "smallest"
+	TranscodeLibraryRowOrderAlphabetical     TranscodeLibraryRowOrder = "alphabetical"
+	TranscodeLibraryRowOrderFound            TranscodeLibraryRowOrder = "found"
+	TranscodeLibraryRowOrderLargest          TranscodeLibraryRowOrder = "largest"
+	TranscodeLibraryRowOrderLeastUnderTarget TranscodeLibraryRowOrder = "least_under_target"
+	TranscodeLibraryRowOrderMostOverTarget   TranscodeLibraryRowOrder = "most_over_target"
+	TranscodeLibraryRowOrderNewest           TranscodeLibraryRowOrder = "newest"
+	TranscodeLibraryRowOrderOldest           TranscodeLibraryRowOrder = "oldest"
+	TranscodeLibraryRowOrderSmallest         TranscodeLibraryRowOrder = "smallest"
 )
 
 // Defines values for TranscodeRetryOverrideEngine.

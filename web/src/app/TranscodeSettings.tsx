@@ -18,7 +18,7 @@ type LaneLimits = components["schemas"]["TranscodeLaneLimits"];
 type Counts = components["schemas"]["TranscodeCounts"];
 type Savings = components["schemas"]["TranscodeSavings"];
 
-const ORDERS = ["found", "alphabetical", "largest", "smallest", "oldest", "newest"] as const;
+const ORDERS = ["found", "alphabetical", "largest", "smallest", "oldest", "newest", "most_over_target", "least_under_target"] as const;
 /** The lanes in ceiling order: each limit counts the lanes before it, so it is at least the one before. */
 const LANES = ["cpu", "gpu", "audio", "books"] as const;
 const CODECS = ["h264", "hevc", "av1", "vp9"] as const;

@@ -203,6 +203,15 @@ func sizeRatio(file transcode.File, target settings.QualityTarget) (float64, boo
 	return ratio, known
 }
 
+// SizeRatioPct is sizeRatio in whole percent, 0 when the file or the target cannot say.
+func SizeRatioPct(file transcode.File, target settings.QualityTarget) int64 {
+	ratio, known := sizeRatio(file, target)
+	if !known {
+		return 0
+	}
+	return int64(math.Round(ratio * 100))
+}
+
 func containerRule(file transcode.File, target settings.QualityTarget) []Reason {
 	listed := containerList(target)
 	have := score.CanonicalContainer(file.Container)

@@ -134,6 +134,7 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 			if err != nil {
 				return err
 			}
+			judgement.SizeRatioPct = SizeRatioPct(file, *one.Target)
 			needed = needed || judgement.State == string(library.TranscodeNeeded)
 			judged = append(judged, judgedItem(object, categoryID, one.Target.ID, stored.Revision, object.Kind, judgement))
 		}
@@ -155,6 +156,7 @@ func judgedItem(object library.ObjectToAnalyze, categoryID, targetID, revision i
 	return library.JudgedTranscodeItem{
 		MediaObjectID: object.MediaObjectID, CategoryID: categoryID, TargetID: targetID, SetupRevision: revision, Kind: kind,
 		Lane: judgement.Lane, State: library.TranscodeState(judgement.State), ReasonsJSON: judgement.ReasonsJSON, PlanJSON: judgement.PlanJSON, WarningsJSON: judgement.WarningsJSON,
+		SizeRatioPct: judgement.SizeRatioPct, FormatOnly: judgement.FormatOnly,
 	}
 }
 
