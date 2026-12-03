@@ -27,6 +27,13 @@ SELECT media_object_id, category_id, kind, state, lane, target_id, setup_revisio
        original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at
 FROM transcode_item WHERE media_object_id = ?;
 
+-- Several items at once, ids given as a JSON array: the same columns as GetTranscodeItem.
+-- name: ListTranscodeItemsOf :many
+SELECT media_object_id, category_id, kind, state, lane, target_id, setup_revision, reasons_json, plan_json, warnings_json, override_json,
+       attempts, pass, interrupted, failure_code, last_error, found_at, last_run_seq, replace_stage, work_path, original_recycle_id,
+       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at
+FROM transcode_item WHERE media_object_id IN (SELECT value FROM json_each(sqlc.arg(ids))) ORDER BY media_object_id;
+
 -- The mutable pipeline fields: everything a transition may change except the judged plan and the result.
 -- name: SetTranscodeItemState :exec
 UPDATE transcode_item SET

@@ -44,6 +44,8 @@ type memItems struct {
 	bin *memBin
 	// restored is every restore the library was told of.
 	restored []library.RestoredFile
+	// manyReads counts the batch reads of items.
+	manyReads int
 	// getErr fails the next Get once, as a transient database error does.
 	getErr error
 }
@@ -278,6 +280,19 @@ func (m *memItems) pickable(categoryID int64, kind string) []library.TranscodePi
 		return picks[i].RelPath < picks[j].RelPath
 	})
 	return picks
+}
+
+func (m *memItems) GetMany(_ context.Context, ids []int64) (map[int64]library.TranscodeItem, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.manyReads++
+	out := map[int64]library.TranscodeItem{}
+	for _, id := range ids {
+		if item := m.items[id]; item != nil {
+			out[id] = *item
+		}
+	}
+	return out, nil
 }
 
 func (m *memItems) Pick(_ context.Context, _ library.TranscodeOrder, categoryID int64, kind string, limit int64) ([]library.TranscodePick, error) {

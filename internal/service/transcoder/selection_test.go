@@ -78,4 +78,7 @@ func TestRetry_RepeatedIdsCountOnceInPreviewAndApply(t *testing.T) {
 	if err != nil || applied != preview {
 		t.Errorf("applied = %d, %v; want the previewed %d", applied, err, preview)
 	}
+	if p.items.manyReads != 2 {
+		t.Errorf("item reads = %d for a preview and an apply of 4 ids, want one batch read each", p.items.manyReads)
+	}
 }

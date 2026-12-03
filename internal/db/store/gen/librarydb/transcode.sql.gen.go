@@ -694,6 +694,66 @@ func (q *Queries) ListTranscodeItems(ctx context.Context, arg ListTranscodeItems
 	return items, nil
 }
 
+const listTranscodeItemsOf = `-- name: ListTranscodeItemsOf :many
+SELECT media_object_id, category_id, kind, state, lane, target_id, setup_revision, reasons_json, plan_json, warnings_json, override_json,
+       attempts, pass, interrupted, failure_code, last_error, found_at, last_run_seq, replace_stage, work_path, original_recycle_id,
+       original_size_bytes, result_size_bytes, result_ratio_pct, engine, encode_seconds, finished_at, updated_at
+FROM transcode_item WHERE media_object_id IN (SELECT value FROM json_each(?1)) ORDER BY media_object_id
+`
+
+// Several items at once, ids given as a JSON array: the same columns as GetTranscodeItem.
+func (q *Queries) ListTranscodeItemsOf(ctx context.Context, ids interface{}) ([]TranscodeItem, error) {
+	rows, err := q.db.QueryContext(ctx, listTranscodeItemsOf, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TranscodeItem{}
+	for rows.Next() {
+		var i TranscodeItem
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.CategoryID,
+			&i.Kind,
+			&i.State,
+			&i.Lane,
+			&i.TargetID,
+			&i.SetupRevision,
+			&i.ReasonsJson,
+			&i.PlanJson,
+			&i.WarningsJson,
+			&i.OverrideJson,
+			&i.Attempts,
+			&i.Pass,
+			&i.Interrupted,
+			&i.FailureCode,
+			&i.LastError,
+			&i.FoundAt,
+			&i.LastRunSeq,
+			&i.ReplaceStage,
+			&i.WorkPath,
+			&i.OriginalRecycleID,
+			&i.OriginalSizeBytes,
+			&i.ResultSizeBytes,
+			&i.ResultRatioPct,
+			&i.Engine,
+			&i.EncodeSeconds,
+			&i.FinishedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTranscodeOriginalExpiries = `-- name: ListTranscodeOriginalExpiries :many
 SELECT id, expires_at FROM recycle_bin WHERE id IN (/*SLICE:recycle_ids*/?) AND restored_at IS NULL
 `

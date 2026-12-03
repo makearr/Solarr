@@ -21,6 +21,8 @@ type Items interface {
 	ObjectsToAnalyze(ctx context.Context, rootIDs []int64, targetID, setupRevision, afterID, pageSize int64) ([]library.ObjectToAnalyze, error)
 	Facts(ctx context.Context, ids []int64) (map[int64]library.ObjectFacts, error)
 	Get(ctx context.Context, mediaObjectID int64) (library.TranscodeItem, bool, error)
+	// GetMany answers the items among the ids in one read per chunk, by id.
+	GetMany(ctx context.Context, mediaObjectIDs []int64) (map[int64]library.TranscodeItem, error)
 	Transition(ctx context.Context, mediaObjectID int64, from, to library.TranscodeState, mutate func(*library.TranscodeItem)) error
 	SetJudgement(ctx context.Context, mediaObjectID int64, reasonsJSON, planJSON, warningsJSON string) error
 	SetJournal(ctx context.Context, mediaObjectID int64, stage, workPath string, recycleID int64) error

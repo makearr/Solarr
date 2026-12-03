@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -156,6 +157,26 @@ func (t TranscodeItems) Get(ctx context.Context, mediaObjectID int64) (Transcode
 		return TranscodeItem{}, false, fmt.Errorf("library: transcode item %d: %w", mediaObjectID, err)
 	}
 	return itemOf(row), true, nil
+}
+
+// GetMany answers the items among the ids, by id, one read per chunk; an id with no item is absent.
+func (t TranscodeItems) GetMany(ctx context.Context, mediaObjectIDs []int64) (map[int64]TranscodeItem, error) {
+	items := make(map[int64]TranscodeItem, len(mediaObjectIDs))
+	queries := librarydb.New(t.store.Read())
+	for chunk := range slices.Chunk(unique(mediaObjectIDs), pendingChunk) {
+		raw, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("library: transcode item ids: %w", err)
+		}
+		rows, err := queries.ListTranscodeItemsOf(ctx, string(raw))
+		if err != nil {
+			return nil, fmt.Errorf("library: %d transcode items: %w", len(chunk), err)
+		}
+		for _, row := range rows {
+			items[row.MediaObjectID] = itemOf(row)
+		}
+	}
+	return items, nil
 }
 
 // Transition changes an item from one state to another, applying mutate to its mutable fields, and moves the two counters in the same
