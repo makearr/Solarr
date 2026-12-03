@@ -16,26 +16,31 @@ export function EpubReader({ mediaObjectId }: { mediaObjectId: number }) {
   const { saved, save } = useReadingPosition(mediaObjectId);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
-  const started = useRef(false);
+  // The effect below starts the book once per file, when the saved place has loaded; later saves must not restart it.
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const loaded = saved !== undefined;
 
   useEffect(() => {
-    if (saved === undefined || started.current || !holder.current) return;
-    started.current = true;
+    if (!loaded || !holder.current) return;
     const target = holder.current;
     let cancelled = false;
     let destroy: (() => void) | undefined;
     void (async () => {
       try {
         const { default: ePub } = await import("epubjs");
+        if (cancelled) return;
         const book = ePub(fileUrl(mediaObjectId), { openAs: "epub" });
         const shown = book.renderTo(target, { width: "100%", height: "100%", flow: "paginated", spread: "auto" });
         rendition.current = shown;
         destroy = () => book.destroy();
         shown.on("relocated", (location: { start: { cfi: string } }) => {
           const progress = book.locations.length() > 0 ? book.locations.percentageFromCfi(location.start.cfi) : 0;
-          save(location.start.cfi, progress);
+          saveRef.current(location.start.cfi, progress);
         });
-        await shown.display(saved?.position || undefined);
+        await shown.display(savedRef.current?.position || undefined);
         if (cancelled) return;
         setReady(true);
         // Locations give the progress; they take a moment to compute and the reader works without them.
@@ -47,8 +52,9 @@ export function EpubReader({ mediaObjectId }: { mediaObjectId: number }) {
     return () => {
       cancelled = true;
       destroy?.();
+      rendition.current = null;
     };
-  }, [saved, mediaObjectId, save]);
+  }, [loaded, mediaObjectId]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

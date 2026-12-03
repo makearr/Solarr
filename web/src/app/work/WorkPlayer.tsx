@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { BookOpen, Music, Play } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { API_PREFIX } from "@/api/client";
 import { t } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 import { useLibrary } from "@/lib/useLibrary";
-import { useMediaTypes } from "@/lib/useMediaTypes";
-import { useUnsearched } from "@/lib/useUnsearched";
+import { useWorkUnsearched } from "@/lib/useUnsearched";
 
 import { usePlayer } from "../player/PlayerContext";
 import { formatClock, isPlayableExtension, isVideoExtension, resumeSecond, type PlayerItem } from "../player/playerModel";
@@ -22,7 +21,7 @@ type Entry = { file: PartFile; title: string; durationMs?: number };
 /** The way into a work's own files, right of its cover above the description: video plays in a frame, audio and
  *  ebooks show where the caller stopped, comics show the page they are on; the same engines as the player and reader. */
 export function WorkPlayer({ work, categoryId }: { work: Work; categoryId: string | undefined }) {
-  const unsearched = useUnsearched(useMediaTypes().find((entry) => entry.key === work.media_type), categoryId);
+  const unsearched = useWorkUnsearched(work.media_type, categoryId);
   const { parts } = useAllParts(work.id, undefined, work.part_count > 0);
   const entries: Entry[] = [
     ...(work.files ?? []).map((file) => ({ file, title: work.title, durationMs: work.runtime_ms ?? undefined })),
@@ -50,11 +49,14 @@ function PlayableStart({ work, entries, unsearched }: { work: Work; entries: Ent
   const target = entries[0]!;
   const saved = useReadingPosition(target.file.media_object_id).saved;
   const startSecond = resumeSecond(saved);
+  const { setInlineHost } = player;
+  const hostRef = useCallback((host: HTMLElement | null) => setInlineHost(host, work.id), [setInlineHost, work.id]);
   const playing = player.current !== null && player.inlineHost !== null;
   const video = isVideoExtension(target.file.extension);
   const [noFrame, setNoFrame] = useState(false);
   const queue: PlayerItem[] = entries.map((entry, index) => ({
     unsearched,
+    workId: work.id,
     mediaObjectId: entry.file.media_object_id,
     title: entry.title,
     durationMs: entry.durationMs,
@@ -64,7 +66,7 @@ function PlayableStart({ work, entries, unsearched }: { work: Work; entries: Ent
   const fraction = saved && saved.progress < 1 ? saved.progress : 0;
   return (
     <div className="flex flex-col gap-2">
-      <div ref={player.setInlineHost} className={playing ? "w-full max-w-xl" : "hidden"} data-testid="work-player-host" />
+      <div ref={hostRef} className={playing ? "w-full max-w-xl" : "hidden"} data-testid="work-player-host" />
       {!playing && (
         <div className={CARD}>
           <button

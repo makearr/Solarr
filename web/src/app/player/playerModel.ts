@@ -18,6 +18,8 @@ export type PlayerItem = {
   file?: components["schemas"]["PartFile"];
   /** Nothing is searched for in its library, so the player shows no target chip. */
   unsearched?: boolean;
+  /** The work page that launched it: only that page's own player card hosts it inline. */
+  workId?: number;
   /** Where to start, in seconds: the caller's saved place. */
   startSecond?: number;
 };
@@ -122,4 +124,18 @@ export function routeAfterFailure(
   info: { transcode_available: boolean },
 ): PlaybackRoute | null {
   return route === "direct" && info.transcode_available ? "transcode" : null;
+}
+
+export const VOLUME_KEY = "solarr.player.volume";
+
+/** The volume last chosen, 0 (muted) included; full when none was kept or the kept value is not a volume. */
+export function storedVolume(): number {
+  try {
+    const raw = localStorage.getItem(VOLUME_KEY);
+    if (raw === null) return 1;
+    const stored = Number(raw);
+    return Number.isFinite(stored) && stored >= 0 && stored <= 1 ? stored : 1;
+  } catch {
+    return 1;
+  }
 }

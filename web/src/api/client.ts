@@ -79,16 +79,27 @@ const SESSION_PROBES = ["/auth/login", "/me", "/auth/transport-key"].map((path) 
 let sessionEndedAt = -Infinity;
 
 // An expired or revoked session sends the interface back to sign-in: App shows Login once /me answers 401.
+function noteSessionEnd(response: Response): void {
+  if (response.status !== 401 || SESSION_PROBES.includes(new URL(response.url, "http://solarr.test").pathname)) return;
+  // A screen's worth of parallel 401s asks /me once.
+  if (Date.now() - sessionEndedAt < 2_000) return;
+  sessionEndedAt = Date.now();
+  void queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
+}
+
 api.use({
   onResponse({ response }) {
-    if (response.status !== 401 || SESSION_PROBES.includes(new URL(response.url, "http://solarr.test").pathname)) return undefined;
-    // A screen's worth of parallel 401s asks /me once.
-    if (Date.now() - sessionEndedAt < 2_000) return undefined;
-    sessionEndedAt = Date.now();
-    void queryClient.invalidateQueries({ queryKey: ["me"], exact: true });
+    noteSessionEnd(response);
     return undefined;
   },
 });
+
+/** A request the typed client cannot make (a file download, a raw YAML body); a 401 ends the session here just as it does there. */
+export async function fetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
+  const response = await fetch(`${API_PREFIX}${path}`, { credentials: "same-origin", ...init });
+  noteSessionEnd(response);
+  return response;
+}
 
 // Passwords and API keys are sealed for the server before they leave the browser (internal/api/auth/transport.go).
 api.use({

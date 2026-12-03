@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeSource, firstRoute, formatBitrate, formatClock, isPlayableExtension, isVideoExtension, resumeSecond, routeAfterFailure, transcodeUrl } from "./playerModel";
+import { describeSource, firstRoute, formatBitrate, formatClock, isPlayableExtension, isVideoExtension, resumeSecond, routeAfterFailure, storedVolume, transcodeUrl, VOLUME_KEY } from "./playerModel";
 
 describe("playerModel", () => {
   it("offers the player for media types only", () => {
@@ -51,5 +51,16 @@ describe("playerModel", () => {
     expect(resumeSecond({ position: "x", progress: 0.3 })).toBe(0);
     expect(resumeSecond(null)).toBe(0);
     expect(resumeSecond(undefined)).toBe(0);
+  });
+});
+
+describe("storedVolume", () => {
+  it("restores a volume of zero and falls back to full for none or nonsense", () => {
+    localStorage.removeItem(VOLUME_KEY);
+    expect(storedVolume()).toBe(1);
+    for (const [kept, want] of [["0", 0], ["0.4", 0.4], ["1", 1], ["2", 1], ["loud", 1]] as const) {
+      localStorage.setItem(VOLUME_KEY, kept);
+      expect(storedVolume(), kept).toBe(want);
+    }
   });
 });

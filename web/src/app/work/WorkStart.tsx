@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 import { Button } from "@/ui/Button";
 import { useLibrary } from "@/lib/useLibrary";
+import { useWorkUnsearched } from "@/lib/useUnsearched";
 
 import { usePlayer } from "../player/PlayerContext";
 import { isPlayableExtension, type PlayerItem } from "../player/playerModel";
@@ -18,6 +19,7 @@ type PartFile = components["schemas"]["PartFile"];
 export function WorkStart({ work, categoryId }: { work: Work; categoryId: string | undefined }) {
   const player = usePlayer();
   const kind = useLibrary(categoryId)?.kind;
+  const unsearched = useWorkUnsearched(work.media_type, categoryId);
   const { parts } = useAllParts(work.id, undefined, work.part_count > 0);
   const entries: { file: PartFile; title: string; durationMs?: number }[] = [
     ...(work.files ?? []).map((file) => ({ file, title: work.title, durationMs: work.runtime_ms ?? undefined })),
@@ -26,7 +28,7 @@ export function WorkStart({ work, categoryId }: { work: Work; categoryId: string
   const playable = entries.filter((entry) => isPlayableExtension(entry.file.extension));
   const readable = entries.find((entry) => readerKindOf(entry.file.extension) !== null);
   if (playable.length > 0) {
-    const queue: PlayerItem[] = playable.map((entry) => ({ mediaObjectId: entry.file.media_object_id, title: entry.title, durationMs: entry.durationMs, file: entry.file }));
+    const queue: PlayerItem[] = playable.map((entry) => ({ mediaObjectId: entry.file.media_object_id, title: entry.title, durationMs: entry.durationMs, file: entry.file, unsearched, workId: work.id }));
     return (
       <Button variant="primary" className="w-full" icon={<Play aria-hidden className="size-4" />} onClick={() => player.play(queue)}>
         {t("player.play")}

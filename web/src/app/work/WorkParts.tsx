@@ -70,6 +70,8 @@ export interface PartActions {
   /** Rows around a part's own, in its group: another series' episodes of the same crossover event, in watch order. */
   rowsAround?: (part: Part, placement: "before" | "after") => React.ReactNode;
   onCrossover?: (part: Part) => void;
+  /** The work the parts belong to: what it plays opens in that work's own player card. */
+  workId?: number;
 }
 
 /** Sonarr's season: a header with its monitoring, counts and searches, opening to its episodes. */
@@ -291,7 +293,7 @@ function PartRow({
         )}
         {part.file && (
           <>
-            <PlayButton extension={part.file.extension} item={{ mediaObjectId: part.file.media_object_id, title, durationMs: part.runtime_ms ?? undefined, file: part.file }} />
+            <PlayButton extension={part.file.extension} item={{ mediaObjectId: part.file.media_object_id, title, durationMs: part.runtime_ms ?? undefined, file: part.file, unsearched, workId: actions.workId }} />
             <ReadButton mediaObjectId={part.file.media_object_id} extension={part.file.extension} title={title} categoryId={categoryId} />
           </>
         )}

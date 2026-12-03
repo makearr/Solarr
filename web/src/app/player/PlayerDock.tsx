@@ -16,6 +16,8 @@ import { fileTagChips } from "../work/workFormat";
 import { usePlayer } from "./PlayerContext";
 import {
   QUALITIES,
+  VOLUME_KEY,
+  storedVolume,
   describeSource,
   firstRoute,
   formatClock,
@@ -37,8 +39,8 @@ type FilePlayback = components["schemas"]["FilePlayback"];
 export function PlayerDock() {
   const player = usePlayer();
   if (!player.current) return null;
-  // Keyed so a new file starts with a fresh route, position and error.
-  return <Dock key={player.current.mediaObjectId} item={player.current} />;
+  // Keyed by the launch as well as the file, so playing the same file again (from another place in it, say) starts with a fresh route, position and error.
+  return <Dock key={`${player.launch}:${player.current.mediaObjectId}`} item={player.current} />;
 }
 
 /** The placements of the page frame, and the one inside a work page. */
@@ -340,17 +342,6 @@ function floatingStyle(mode: Placement, box: DOMRect | null): React.CSSPropertie
 function sourceUrl(route: PlaybackRoute | null, mediaObjectId: number, offset: number, quality: Quality): string | undefined {
   if (route === null) return undefined;
   return route === "direct" ? streamUrl(mediaObjectId) : transcodeUrl(mediaObjectId, offset, quality);
-}
-
-const VOLUME_KEY = "solarr.player.volume";
-
-function storedVolume(): number {
-  try {
-    const stored = Number(localStorage.getItem(VOLUME_KEY));
-    return Number.isFinite(stored) && stored > 0 && stored <= 1 ? stored : 1;
-  } catch {
-    return 1;
-  }
 }
 
 function lengthOf(facts: FilePlayback | undefined, item: PlayerItem, element: HTMLVideoElement | null): number {

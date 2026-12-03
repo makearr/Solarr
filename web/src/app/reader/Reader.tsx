@@ -26,9 +26,9 @@ export function Reader() {
         </Button>
       </div>
       <div className="min-h-0 flex-1">
-        {kind === "comic" && <ComicReader mediaObjectId={id} rightToLeftDefault={search.rtl === "1"} />}
-        {kind === "epub" && <EpubReader mediaObjectId={id} />}
-        {kind === "pdf" && <PdfReader mediaObjectId={id} />}
+        {kind === "comic" && <ComicReader key={id} mediaObjectId={id} rightToLeftDefault={search.rtl === "1"} />}
+        {kind === "epub" && <EpubReader key={id} mediaObjectId={id} />}
+        {kind === "pdf" && <PdfReader key={id} mediaObjectId={id} />}
         {kind === null && <p className="p-6 text-sm text-danger">{t("reader.unsupported")}</p>}
       </div>
     </div>

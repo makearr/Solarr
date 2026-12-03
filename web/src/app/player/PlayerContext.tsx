@@ -14,9 +14,12 @@ type Player = {
   next: () => void;
   previous: () => void;
   close: () => void;
-  /** The element on a work page the player plays in, while the page shows one and the player was not moved out of it. */
+  /** Counts launches, so the same file played again is a new playback. */
+  launch: number;
+  /** The element on the launching work's page the player plays in, while that page shows one and the player was not moved out of it. */
   inlineHost: HTMLElement | null;
-  setInlineHost: (host: HTMLElement | null) => void;
+  /** A work page registers its player card as the host of the items its own launches queued (`workId`). */
+  setInlineHost: (host: HTMLElement | null, workId: number) => void;
   /** Moves the player out of its work page into a placement of the page frame. */
   leaveInline: (mode: PlayerMode) => void;
   setMode: (mode: PlayerMode) => void;
@@ -29,14 +32,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<readonly PlayerItem[]>([]);
   const [index, setIndex] = useState(0);
   const [storedMode, setStoredMode] = usePreference<PlayerMode>("player.mode", "bar");
-  const [host, setHost] = useState<HTMLElement | null>(null);
+  const [host, setHost] = useState<{ element: HTMLElement; workId: number } | null>(null);
   const [detached, setDetached] = useState(false);
+  const [launch, setLaunch] = useState(0);
   const mode = PLAYER_MODES.includes(storedMode) ? storedMode : "bar";
 
   const play = useCallback((items: readonly PlayerItem[], start = 0) => {
     setQueue(items);
     setIndex(start);
     setDetached(false);
+    setLaunch((at) => at + 1);
+  }, []);
+  const setInlineHost = useCallback((element: HTMLElement | null, workId: number) => {
+    setHost((current) => (element ? { element, workId } : current?.workId === workId ? null : current));
   }, []);
   const close = useCallback(() => setQueue([]), []);
   const next = useCallback(() => setIndex((at) => (at + 1 < queue.length ? at + 1 : at)), [queue.length]);
@@ -50,9 +58,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [setStoredMode],
   );
 
+  const current = queue[index] ?? null;
+  // Inline only while the page hosting the card is the one that launched what plays.
+  const inlineHost = !detached && host && current?.workId === host.workId ? host.element : null;
   const value = useMemo<Player>(
     () => ({
-      current: queue[index] ?? null,
+      current,
       hasPrevious: index > 0,
       hasNext: index + 1 < queue.length,
       mode,
@@ -60,12 +71,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       next,
       previous,
       close,
-      inlineHost: detached ? null : host,
-      setInlineHost: setHost,
+      launch,
+      inlineHost,
+      setInlineHost,
       leaveInline,
       setMode: setStoredMode,
     }),
-    [queue, index, mode, play, next, previous, close, setStoredMode, host, detached, leaveInline],
+    [current, index, queue.length, mode, play, next, previous, close, setStoredMode, inlineHost, launch, setInlineHost, leaveInline],
   );
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }

@@ -626,6 +626,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
       ? (part) => <CrossoverBadges partId={part.id} events={crossovers.data.events} links={crossovers.data.same_content} categoryId={categoryId} />
       : undefined,
     onCrossover: hasCrossovers && administrator && categoryId ? (part) => setCrossoverPart(part) : undefined,
+    workId: work.id,
     onMonitor: work.can_request && !unsearched ? (part, monitored) => monitor.mutate({ monitored, parts: [part.id] }) : undefined,
     onGrab: grouped && work.can_request && !unsearched ? (part, group) => grab.mutate({ group, part: part.id }) : undefined,
     onInteractive: grouped && work.can_request && !unsearched ? (part, group) => setInteractive({ scope: { group: group.ref, part: part.id }, title: `${work.title}, ${group.label} ${part.number ?? ""}` }) : undefined,
@@ -637,7 +638,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
   return (
     <div className="flex flex-col gap-4">
       {/* A work with no parts (a film, a scene) shows its file first, as a series shows each episode's. */}
-      {!grouped && !info?.part.one && <WholeFiles work={work} />}
+      {!grouped && !info?.part.one && <WholeFiles work={work} unsearched={unsearched} />}
       <CastStrip work={work} info={info} categoryId={categoryId} />
       <AlbumVideos externalIds={work.external_ids} categoryId={categoryId} />
       {categoryId && showCollections && <WorkCollections workId={work.id} categoryId={categoryId} />}
@@ -776,7 +777,8 @@ function FilesTab({ work, words, info, categoryId }: { work: Work; words: Vocabu
   const { parts, loading } = useAllParts(work.id, undefined);
   const expert = useExpertFiles(work.id, categoryId);
   const present = parts.filter((part) => part.file);
-  if (!info?.part.one) return <WholeFiles work={work} expert={expert} />;
+  const unsearched = useUnsearched(info, categoryId);
+  if (!info?.part.one) return <WholeFiles work={work} expert={expert} unsearched={unsearched} />;
   if (loading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
   if (present.length === 0) return <EmptyState title={`No ${words.parts} on disk yet.`} />;
   return (
@@ -800,7 +802,7 @@ function FilesTab({ work, words, info, categoryId }: { work: Work; words: Vocabu
               {part.file && <ExpertFileInfo mediaObjectId={part.file.media_object_id} expert={expert} />}
             </td>
             <td className="whitespace-nowrap py-1.5 text-right text-xs">
-              {part.file && <TargetChip file={part.file} short />}{" "}
+              {part.file && !unsearched && <TargetChip file={part.file} short />}{" "}
             </td>
           </tr>
         ))}
@@ -810,7 +812,7 @@ function FilesTab({ work, words, info, categoryId }: { work: Work; words: Vocabu
 }
 
 /** The files of a work with no parts (a movie): where each is and what the probe measured, a version each. */
-function WholeFiles({ work, expert }: { work: Work; expert?: ExpertFiles }) {
+function WholeFiles({ work, expert, unsearched }: { work: Work; expert?: ExpertFiles; unsearched: boolean }) {
   const files = work.files ?? [];
   if (files.length === 0) {
     return <EmptyState title={work.wanted?.monitored ? t("work.file.missing") : t("work.file.none")} />;
@@ -824,7 +826,7 @@ function WholeFiles({ work, expert }: { work: Work; expert?: ExpertFiles }) {
             <FileThumb mediaObjectId={file.media_object_id} kind="frame" wide placeholder />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex items-center gap-2">
-              <PlayButton extension={file.extension} item={{ mediaObjectId: file.media_object_id, title: work.title, durationMs: work.runtime_ms ?? undefined, file }} />
+              <PlayButton extension={file.extension} item={{ mediaObjectId: file.media_object_id, title: work.title, durationMs: work.runtime_ms ?? undefined, file, unsearched, workId: work.id }} />
               <ReadButton mediaObjectId={file.media_object_id} extension={file.extension} title={work.title} />
               {file.path && <span className="break-all font-mono text-xs">{file.path}</span>}
             </span>
@@ -832,7 +834,7 @@ function WholeFiles({ work, expert }: { work: Work; expert?: ExpertFiles }) {
               {fileTagChips(file).map((chip) => (
                 <Chip key={chip.text} tone={chip.tone} title={chip.title}>{chip.text}</Chip>
               ))}
-              <TargetChip file={file} />
+              {!unsearched && <TargetChip file={file} />}
             </span>
             {expert && <ExpertFileInfo mediaObjectId={file.media_object_id} expert={expert} />}
             </div>

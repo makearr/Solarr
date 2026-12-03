@@ -5,7 +5,8 @@ import { PageHeader } from "@/ui/PageHeader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "@/lib/i18n";
 
-import { api, API_PREFIX, ok } from "@/api/client";
+import { api, fetchRaw, ok } from "@/api/client";
+import { saveDownload } from "@/lib/saveDownload";
 import type { components } from "@/api/schema";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
@@ -45,13 +46,9 @@ export function Backups() {
   const download = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
-      const response = await fetch(`${API_PREFIX}/system/backups/latest`, { credentials: "same-origin" });
+      const response = await fetchRaw("/system/backups/latest");
       if (!response.ok) throw new Error(`download answered ${response.status}`);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(await response.blob());
-      link.download = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "solarr-backup.tar.zst";
-      link.click();
-      URL.revokeObjectURL(link.href);
+      saveDownload(await response.blob(), /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "solarr-backup.tar.zst");
     },
   });
 
@@ -157,22 +154,17 @@ function SettingsDocument() {
   const download = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
-      const response = await fetch(`${API_PREFIX}/settings/export`, { credentials: "same-origin" });
+      const response = await fetchRaw("/settings/export");
       if (!response.ok) throw new Error(`export answered ${response.status}`);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(await response.blob());
-      link.download = `solarr-settings-${new Date().toISOString().slice(0, 10)}.yml`;
-      link.click();
-      URL.revokeObjectURL(link.href);
+      saveDownload(await response.blob(), `solarr-settings-${new Date().toISOString().slice(0, 10)}.yml`);
     },
   });
 
   const restore = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async (file: File): Promise<ImportWarning[]> => {
-      const response = await fetch(`${API_PREFIX}/settings/import`, {
+      const response = await fetchRaw("/settings/import", {
         method: "POST",
-        credentials: "same-origin",
         headers: { "Content-Type": "application/yaml" },
         body: await file.text(),
       });

@@ -32,14 +32,20 @@ export function ComicReader({ mediaObjectId, rightToLeftDefault }: { mediaObject
     }
   }, [position, saved, pages.data, count]);
 
-  const go = useCallback(
-    (forward: boolean) => {
-      if (position === null) return;
-      const next = turn(position, count, double, forward);
+  // Every move keeps the place, a jump to the first or last page as much as a turn.
+  const moveTo = useCallback(
+    (next: number) => {
       setPosition(next);
       save(String(next), progressOf(next, count));
     },
-    [position, count, double, save],
+    [count, save],
+  );
+  const go = useCallback(
+    (forward: boolean) => {
+      if (position === null) return;
+      moveTo(turn(position, count, double, forward));
+    },
+    [position, count, double, moveTo],
   );
 
   useEffect(() => {
@@ -49,14 +55,14 @@ export function ComicReader({ mediaObjectId, rightToLeftDefault }: { mediaObject
       else if (event.key === "ArrowLeft") go(leftTurnsForward(rightToLeft));
       else if (event.key === " " || event.key === "PageDown") go(true);
       else if (event.key === "PageUp") go(false);
-      else if (event.key === "Home" && position !== null) setPosition(0);
-      else if (event.key === "End" && count > 0) setPosition(count - 1);
+      else if (event.key === "Home" && position !== null) moveTo(0);
+      else if (event.key === "End" && count > 0) moveTo(count - 1);
       else return;
       event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, rightToLeft, position, count]);
+  }, [go, moveTo, rightToLeft, position, count]);
 
   // The next spread is fetched while this one is read.
   useEffect(() => {
