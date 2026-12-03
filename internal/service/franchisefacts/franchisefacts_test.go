@@ -129,3 +129,31 @@ func TestRun_AsksAboutAtMostPerLibraryCollectionsAPass(t *testing.T) {
 		t.Errorf("asked = %v, want one call about %d collections", asked, franchisefacts.PerLibrary)
 	}
 }
+
+// A provider that could not be asked is retried within the hour; one that answered with nothing waits the week.
+func TestRun_AFailedLookupIsRetriedSoonAnEmptyAnswerWaitsAWeek(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	fake.Advance(30 * 24 * time.Hour)
+	var asked [][]int64
+	registry, err := media.NewRegistry(factsType{asked: &asked, facts: map[int64]media.FranchiseFact{10: {Failed: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := &store{
+		rows:   []library.FranchiseRow{{ID: 10, Kind: library.FranchiseKind}, {ID: 11, Kind: library.FranchiseKind}},
+		totals: map[int64]int64{}, posters: map[int64]string{}, checked: map[int64]int64{},
+	}
+	service := franchisefacts.Service{Libraries: libraries{{ID: 1, MediaType: "fake"}}, Franchises: rows, Media: registry, Clock: fake, Logger: slog.New(slog.DiscardHandler)}
+	if err := service.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	rows.rows[0].FactsCheckedAt, rows.rows[1].FactsCheckedAt = rows.checked[10], rows.checked[11]
+	fake.Advance(2 * time.Hour)
+	asked = nil
+	if err := service.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if want := [][]int64{{10}}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("two hours later asked %v, want only the failed collection %v", asked, want)
+	}
+}

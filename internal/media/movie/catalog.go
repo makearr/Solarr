@@ -218,9 +218,12 @@ func (c Catalog) FranchiseFacts(ctx context.Context, franchises []media.Franchis
 		if id <= 0 {
 			continue
 		}
-		if detail, err := c.Service.TMDB.Collection(ctx, id); err == nil {
-			found[franchise.ID] = media.FranchiseFact{PosterURL: tmdb.ImageURL(detail.PosterPath), Total: len(detail.Parts)}
+		detail, err := c.Service.TMDB.Collection(ctx, id)
+		if err != nil {
+			found[franchise.ID] = media.FranchiseFact{Failed: true}
+			continue
 		}
+		found[franchise.ID] = media.FranchiseFact{PosterURL: tmdb.ImageURL(detail.PosterPath), Total: len(detail.Parts)}
 	}
 	return found
 }

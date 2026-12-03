@@ -417,6 +417,8 @@ type Franchising interface {
 type FranchiseFact struct {
 	PosterURL string
 	Total     int
+	// Failed says the provider could not be asked, as opposed to answering with nothing; it is asked again soon.
+	Failed bool
 }
 
 // FranchiseRef names a franchise to a provider: its id here and its id there.

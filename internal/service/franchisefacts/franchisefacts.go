@@ -92,6 +92,13 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 				return ctx.Err()
 			}
 			fact, row := facts[ref.ID], byID[ref.ID]
+			if fact.Failed {
+				// Stamped so it falls due again after failureRetryAfter, not after the week a real answer earns.
+				if err := s.Franchises.SetFactsChecked(ctx, ref.ID, now.Add(failureRetryAfter-RecheckAfter).Unix()); err != nil {
+					logger.WarnContext(ctx, "collection facts retry not stamped", slog.Int64("franchise_id", ref.ID), slog.Any("error", err))
+				}
+				continue
+			}
 			if fact.Total > 0 && int64(fact.Total) != row.Total {
 				if err := s.Franchises.SetTotal(ctx, ref.ID, int64(fact.Total)); err == nil {
 					filled++
@@ -113,6 +120,9 @@ func (s Service) Run(ctx context.Context, _ jobs.Job) error {
 	logger.Info("collection facts pass finished", slog.Int("filled", filled))
 	return nil
 }
+
+// failureRetryAfter is how soon a franchise whose provider could not be asked is asked again.
+const failureRetryAfter = time.Hour
 
 // Enqueue submits the pass.
 func Enqueue(ctx context.Context, queue *jobs.Queue) (jobs.EnqueueResult, error) {

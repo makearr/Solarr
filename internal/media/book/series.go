@@ -255,7 +255,12 @@ func ordinal(value string) float64 {
 func (s SeriesBooks) FranchiseFacts(ctx context.Context, franchises []media.FranchiseRef) map[int64]media.FranchiseFact {
 	found := map[int64]media.FranchiseFact{}
 	for _, franchise := range franchises {
-		if members, err := s.members(ctx, franchise.ID); err == nil && len(members) > 0 {
+		members, err := s.members(ctx, franchise.ID)
+		if err != nil {
+			found[franchise.ID] = media.FranchiseFact{Failed: true}
+			continue
+		}
+		if len(members) > 0 {
 			found[franchise.ID] = media.FranchiseFact{Total: len(members)}
 		}
 	}
