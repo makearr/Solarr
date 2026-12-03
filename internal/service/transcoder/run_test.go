@@ -485,3 +485,16 @@ func TestRunFile_AReadOnlyModeHoldsTheItemWithoutAFailureAndItResumesWhenTheMode
 		t.Errorf("Held = %q after the mode ended, want none", reason)
 	}
 }
+
+// A file whose item could not be read when its job started is put back for the next dispatch, not left running.
+func TestRunFile_ATransientReadFailureReleasesTheRunningItem(t *testing.T) {
+	p := newPipeline(t, musicTarget(), nil)
+	p.items.items[1] = &library.TranscodeItem{MediaObjectID: 1, CategoryID: 3, Kind: "audio", State: library.TranscodeRunning}
+	p.items.getErr = errors.New("database busy")
+	if err := p.svc.RunFile(context.Background(), 1, nil); err == nil {
+		t.Fatal("RunFile hid the read failure")
+	}
+	if got := p.item(1).State; got != library.TranscodeNeeded {
+		t.Errorf("state = %q, want needed so the next dispatch retries it", got)
+	}
+}

@@ -116,6 +116,18 @@ func (s *Service) writableDestination(run *fileRun) (settings.RootFolder, bool) 
 // RunFile converts one file the dispatcher marked running. It returns nil after recording its own outcome; only a
 // cancelled context returns an error, which the queue does not count.
 func (s *Service) RunFile(ctx context.Context, id int64, progress *jobs.Progress) error {
+	err := s.runFile(ctx, id, progress)
+	if err != nil && ctx.Err() == nil {
+		// Reading or settling the item failed with the file still marked running; the job is not retried, so put it back
+		// for the next dispatch rather than leave it running until a restart.
+		if releaseErr := s.release(ctx, id); releaseErr != nil && !errors.Is(releaseErr, library.ErrTranscodeState) {
+			s.Logger.Warn("transcode: could not put an unsettled file back", "id", id, "error", releaseErr)
+		}
+	}
+	return err
+}
+
+func (s *Service) runFile(ctx context.Context, id int64, progress *jobs.Progress) error {
 	item, found, err := s.Items.Get(ctx, id)
 	if err != nil || !found || item.State != library.TranscodeRunning {
 		return err
