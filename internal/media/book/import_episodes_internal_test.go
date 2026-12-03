@@ -1,6 +1,7 @@
 package book
 
 import (
+	"context"
 	"log/slog"
 	"path"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 // A folder import into a news library places the files the way the scan does: one show, one part per episode.
@@ -45,7 +47,9 @@ func TestImport_AShowFolderBecomesOneShowWithItsEpisodesAsParts(t *testing.T) {
 		Shows: &ShowCache{Source: oneEpisodeFeed{}}, Format: Audiobook, Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened),
 		Desired: library.NewDesired(opened), Franchises: library.NewFranchises(opened), Exclusions: library.NewExclusions(opened), Clock: fake, Logger: slog.New(slog.DiscardHandler),
 	}
-	importing := placing{config: ImporterConfig{
+	tags := &countingTags{}
+	importing := placing{resolved: &resolvedEpisodes{}, config: ImporterConfig{
+		Tags: tags,
 		ImportDeps: works.ImportDeps{
 			FS: fsys, Physical: library.NewPhysical(opened), Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened),
 			Identity: identity, Desired: library.NewDesired(opened), Categories: newsImportCategories{}, Clock: fake,
@@ -65,6 +69,9 @@ func TestImport_AShowFolderBecomesOneShowWithItsEpisodesAsParts(t *testing.T) {
 	if err != nil || placement == nil || len(placement.MediaObjectIDs) != 2 {
 		t.Fatalf("Place = %+v, %v; want both episodes placed", placement, err)
 	}
+	if tags.calls != 1 {
+		t.Errorf("the unit's tags were read %d times across Resolve and Place, want once", tags.calls)
+	}
 	var shows, parts, attached int
 	row := opened.Read().QueryRowContext(t.Context(), `SELECT (SELECT COUNT(*) FROM work WHERE subtype = 'Show'), (SELECT COUNT(*) FROM work_part), (SELECT COUNT(*) FROM desired_item_file WHERE media_ref <> '')`)
 	if err := row.Scan(&shows, &parts, &attached); err != nil || shows != 1 || parts != 2 || attached != 2 {
@@ -77,6 +84,14 @@ func TestImport_AShowFolderBecomesOneShowWithItsEpisodesAsParts(t *testing.T) {
 	if err != nil || again == nil {
 		t.Errorf("a later episode of the same show: %+v, %v; want it placed", again, err)
 	}
+}
+
+// countingTags answers no tags and counts how often it was asked.
+type countingTags struct{ calls int }
+
+func (c *countingTags) ReadTags(_ context.Context, paths []string) ([]mediatool.Probe, error) {
+	c.calls++
+	return make([]mediatool.Probe, len(paths)), nil
 }
 
 type newsImportCategories struct{}

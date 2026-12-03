@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -52,11 +53,49 @@ type Importer struct {
 // placing is the book's part of works.Importer.
 type placing struct {
 	config ImporterConfig
+	// resolved carries the episodes Resolve placed to the Place that follows, so one import places a unit once.
+	resolved *resolvedEpisodes
+}
+
+// resolvedEpisodes holds the placements Resolve made until Place takes them; it is bounded because a unit that
+// resolves to nothing is never placed.
+type resolvedEpisodes struct {
+	mu    sync.Mutex
+	units map[string][]EpisodePlacement
+}
+
+const maxResolvedUnits = 64
+
+func unitKey(request batch.Request, files []inspect.File) string {
+	return fmt.Sprintf("%d\x00%s\x00%d\x00%s", request.CategoryID, request.SourcePath, len(files), files[0].RelPath)
+}
+
+func (r *resolvedEpisodes) keep(key string, placements []EpisodePlacement) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.units == nil || len(r.units) >= maxResolvedUnits {
+		r.units = map[string][]EpisodePlacement{}
+	}
+	r.units[key] = placements
+}
+
+func (r *resolvedEpisodes) take(key string) ([]EpisodePlacement, bool) {
+	if r == nil {
+		return nil, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	placements, found := r.units[key]
+	delete(r.units, key)
+	return placements, found
 }
 
 // NewImporter builds the importer.
 func NewImporter(config ImporterConfig) Importer {
-	units := placing{config: config}
+	units := placing{config: config, resolved: &resolvedEpisodes{}}
 	return Importer{works.NewImporter(works.ImporterConfig{
 		MediaType: "book", Noun: "book", GuessFloor: GuessFloor, Units: units,
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
@@ -206,7 +245,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 	}
 	var episodeOf []EpisodePlacement
 	if episodes {
-		episodeOf = p.episodesOf(ctx, request, files)
+		episodeOf = p.episodesFor(ctx, request, files, workID)
 	}
 	methods := p.config.Placer.Methods(request.Ladder)
 	var placed []placer.Placed
@@ -389,9 +428,26 @@ func (p placing) episodesOf(ctx context.Context, request batch.Request, files []
 	return p.config.Resolver.PlaceEpisodes(ctx, request.CategoryID, episodeFiles, nil)
 }
 
-// showOf is the show work the unit's episodes belong to, 0 when it cannot be stored.
+// episodesFor is the placement Resolve already made for this unit when it names the same show, else a fresh one.
+func (p placing) episodesFor(ctx context.Context, request batch.Request, files []inspect.File, workID int64) []EpisodePlacement {
+	if placements, found := p.resolved.take(unitKey(request, files)); found && len(placements) == len(files) && showOfPlacements(placements) == workID {
+		return placements
+	}
+	return p.episodesOf(ctx, request, files)
+}
+
+// showOf is the show work the unit's episodes belong to, 0 when it cannot be stored; the placements wait for Place.
 func (p placing) showOf(ctx context.Context, request batch.Request, files []inspect.File) int64 {
-	for _, one := range p.episodesOf(ctx, request, files) {
+	placements := p.episodesOf(ctx, request, files)
+	workID := showOfPlacements(placements)
+	if workID != 0 {
+		p.resolved.keep(unitKey(request, files), placements)
+	}
+	return workID
+}
+
+func showOfPlacements(placements []EpisodePlacement) int64 {
+	for _, one := range placements {
 		if one.WorkID != 0 {
 			return one.WorkID
 		}
