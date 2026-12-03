@@ -37,9 +37,8 @@ func (c CatalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 }
 
 // Held implements works.Source.
-func (c CatalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool) {
-	id, held, err := c.Service.Series.WorkByProviderID(ctx, MediaType, provider, externalID)
-	return id, err == nil && held
+func (c CatalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool, error) {
+	return c.Service.Series.WorkByProviderID(ctx, MediaType, provider, externalID)
 }
 
 // Monitor implements works.Source: Sonarr's options, every episode when none is chosen.

@@ -72,9 +72,8 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 }
 
 // Held implements works.Source.
-func (s catalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool) {
-	id, held, err := s.catalog.Service.Series.WorkByProviderID(ctx, MediaType, provider, externalID)
-	return id, err == nil && held
+func (s catalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool, error) {
+	return s.catalog.Service.Series.WorkByProviderID(ctx, MediaType, provider, externalID)
 }
 
 // Monitor implements works.Source: Radarr's three choices.

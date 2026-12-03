@@ -26,17 +26,18 @@ func (categories) Category(id int64) (settings.Category, bool) {
 func (categories) ProfileFor(settings.Category, int64) int64 { return 30 }
 
 type source struct {
-	added []works.Add
-	held  map[string]int64
+	added   []works.Add
+	held    map[string]int64
+	heldErr error
 }
 
 func (s *source) Lookup(context.Context, media.AddLookup) ([]media.AddCandidate, error) {
 	return []media.AddCandidate{{Provider: "p", ExternalID: "1"}, {Provider: "p", ExternalID: "2"}}, nil
 }
 
-func (s *source) Held(_ context.Context, _, externalID string) (int64, bool) {
+func (s *source) Held(_ context.Context, _, externalID string) (int64, bool, error) {
 	id, held := s.held[externalID]
-	return id, held
+	return id, held, s.heldErr
 }
 
 func (*source) Monitor() (string, string, func(string) bool) {
@@ -202,5 +203,14 @@ func TestCatalog_KeepsAProfileChosenOnPurposeAsTheWorksOverride(t *testing.T) {
 	}
 	if want := [][2]int64{{9, 5}}; !slices.Equal(log.got, want) {
 		t.Errorf("overrides = %v, want %v", log.got, want)
+	}
+}
+
+// A failed held-state read fails the lookup; it must not show the candidate as simply not held.
+func TestCatalog_LookupFailsWhenHeldStateCannotBeRead(t *testing.T) {
+	broken := &source{heldErr: errors.New("database busy")}
+	catalog := works.Catalog{Source: broken, Categories: categories{}, DefaultProfileID: 1}
+	if found, err := catalog.LookupWorks(t.Context(), media.AddLookup{Query: "an"}); err == nil {
+		t.Errorf("LookupWorks = %+v, nil; want the read failure", found)
 	}
 }

@@ -69,12 +69,12 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 }
 
 // Held implements works.Source.
-func (s catalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool) {
+func (s catalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool, error) {
 	ids, ok := s.service.Format.NamedIDs(provider, externalID)
 	if !ok {
-		return 0, false
+		return 0, false, nil
 	}
-	return s.service.WorkByIDs(ctx, ids)
+	return s.service.HeldByIDs(ctx, ids)
 }
 
 // Monitor implements works.Source: Readarr's three choices.

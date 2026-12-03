@@ -447,15 +447,25 @@ func (s Service) ApplyMonitor(ctx context.Context, workID int64, option MonitorO
 
 // WorkByIDs finds the held series any of the provider ids names.
 func (s Service) WorkByIDs(ctx context.Context, ids map[string]string) (int64, bool) {
+	id, held, _ := s.HeldByIDs(ctx, ids)
+	return id, held
+}
+
+// HeldByIDs is WorkByIDs that says a failed read instead of answering "not held".
+func (s Service) HeldByIDs(ctx context.Context, ids map[string]string) (int64, bool, error) {
 	for _, provider := range []string{ProviderComicVine, ProviderMetron, ProviderGCD, ProviderAniListManga, ProviderMangaUpdates, ProviderMangaDex, ProviderMAL} {
 		if ids[provider] == "" {
 			continue
 		}
-		if id, found, err := s.Series.WorkByProviderID(ctx, MediaType, provider, ids[provider]); err == nil && found {
-			return id, true
+		id, found, err := s.Series.WorkByProviderID(ctx, MediaType, provider, ids[provider])
+		if err != nil {
+			return 0, false, err
+		}
+		if found {
+			return id, true, nil
 		}
 	}
-	return 0, false
+	return 0, false, nil
 }
 
 // IsExcluded says a person removed a series by one of these ids and asked not to see it again.

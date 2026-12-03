@@ -65,7 +65,10 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 			continue
 		}
 		id := fmt.Sprint(series.ID)
-		_, held := source.Held(ctx, ProviderComicVine, id)
+		_, held, err := source.Held(ctx, ProviderComicVine, id)
+		if err != nil {
+			return nil, err
+		}
 		candidates = append(candidates, media.FollowCandidate{
 			Provider: ProviderComicVine, ExternalID: id, Title: series.Name, Year: int64(series.StartYear), PosterURL: series.CoverURL, Held: held,
 		})

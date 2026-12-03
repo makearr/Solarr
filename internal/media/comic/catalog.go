@@ -83,8 +83,8 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 }
 
 // Held implements works.Source.
-func (s catalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool) {
-	return s.service.WorkByIDs(ctx, map[string]string{provider: externalID})
+func (s catalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool, error) {
+	return s.service.HeldByIDs(ctx, map[string]string{provider: externalID})
 }
 
 // Monitor implements works.Source: Sonarr's wording.

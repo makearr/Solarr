@@ -20,7 +20,7 @@ type Source interface {
 	// Lookup finds works for a query; the candidates name the provider id they are added by and need no LibraryID.
 	Lookup(ctx context.Context, lookup media.AddLookup) ([]media.AddCandidate, error)
 	// Held is the library's work a provider id names, false when there is none.
-	Held(ctx context.Context, provider, externalID string) (int64, bool)
+	Held(ctx context.Context, provider, externalID string) (int64, bool, error)
 	// Monitor is the type's monitor options: the one an add takes when none is chosen, the one that monitors nothing,
 	// and whether an option is the type's.
 	Monitor() (fallback, none string, valid func(option string) bool)
@@ -81,7 +81,11 @@ func (c Catalog) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]med
 		return nil, err
 	}
 	for index, candidate := range candidates {
-		if id, held := c.Source.Held(ctx, candidate.Provider, candidate.ExternalID); held {
+		id, held, err := c.Source.Held(ctx, candidate.Provider, candidate.ExternalID)
+		if err != nil {
+			return nil, fmt.Errorf("works: is %s %s held: %w", candidate.Provider, candidate.ExternalID, err)
+		}
+		if held {
 			candidates[index].LibraryID = id
 		}
 	}

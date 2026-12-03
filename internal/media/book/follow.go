@@ -67,7 +67,10 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 			continue
 		}
 		provider := f.Authors.Format.Provider(ProviderOpenLibrary)
-		_, heldByID := source.Held(ctx, provider, doc.WorkID())
+		_, heldByID, err := source.Held(ctx, provider, doc.WorkID())
+		if err != nil {
+			return nil, err
+		}
 		candidates = append(candidates, media.FollowCandidate{
 			Provider: provider, ExternalID: doc.WorkID(), Title: doc.Title, Year: int64(doc.FirstPublishYear),
 			PosterURL: openlibrary.CoverURL(doc.CoverID), Role: RoleAuthor, Held: heldByID || held[foldTitle(doc.Title)],

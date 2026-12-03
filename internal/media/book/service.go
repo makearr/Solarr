@@ -865,12 +865,22 @@ func (s Service) IsExcluded(ctx context.Context, ids IDs) bool {
 
 // WorkByIDs is the work of the format a library holds under any of the ids.
 func (s Service) WorkByIDs(ctx context.Context, ids IDs) (int64, bool) {
+	id, held, _ := s.HeldByIDs(ctx, ids)
+	return id, held
+}
+
+// HeldByIDs is WorkByIDs that says a failed read instead of answering "not held".
+func (s Service) HeldByIDs(ctx context.Context, ids IDs) (int64, bool, error) {
 	for _, write := range s.Format.idWrites(ids) {
-		if id, held, err := s.Series.WorkByProviderID(ctx, s.Format.MediaType, write.Provider, write.ExternalID); err == nil && held {
-			return id, true
+		id, held, err := s.Series.WorkByProviderID(ctx, s.Format.MediaType, write.Provider, write.ExternalID)
+		if err != nil {
+			return 0, false, err
+		}
+		if held {
+			return id, true, nil
 		}
 	}
-	return 0, false
+	return 0, false, nil
 }
 
 func first(values []string) string {
