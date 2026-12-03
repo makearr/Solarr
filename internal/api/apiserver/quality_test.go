@@ -195,6 +195,10 @@ func TestListWorkParts_MarksFilesAgainstTheTargetAndCutoff(t *testing.T) {
 		aimTarget(t, fixture.cache, "music", settings.QualityTarget{AudioCodec: "aac", Container: "m4a", BitrateKbps: &bitrate, TolerancePct: 10})); err != nil {
 		t.Fatal(err)
 	}
+	// The cutoff profile is what ends upgrades only while the library does not search for upgrades below its target.
+	if err := fixture.cache.SetCategoryHunt(t.Context(), library.ID, settings.CategoryHunt{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
 	fixture.createUser(t, "admin", settings.RoleAdmin)
 	cookies := fixture.signIn(t, "admin")
 

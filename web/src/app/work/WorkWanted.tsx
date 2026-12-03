@@ -20,6 +20,7 @@ import {
 } from "../IndexViews";
 import { usePreference } from "@/lib/usePreference";
 import { PageHeader } from "@/ui/PageHeader";
+import { SearchingLink } from "./SearchingLink";
 import { EmptyState } from "@/ui/EmptyState";
 
 type Work = components["schemas"]["Work"];
@@ -164,6 +165,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
         }
         actions={
         <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+          <SearchingLink />
           {layout === "poster" && <PosterOptionsMenu options={posterOptions} onChange={setOptions} />}
           <IndexViewToggle view={layout} onChange={(next) => setView({ layout: next })} />
           {searchLibrary.isSuccess &&

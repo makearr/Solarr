@@ -136,6 +136,13 @@ type CategoryFileManagement struct {
 	ModuleOptions            string
 }
 
+type CategoryHunt struct {
+	CategoryID          int64
+	Enabled             int64
+	HuntOldMissing      sql.NullInt64
+	UpgradesBelowTarget int64
+}
+
 type CategoryMetadataSource struct {
 	CategoryID int64
 	Source     string

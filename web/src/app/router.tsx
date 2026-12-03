@@ -370,6 +370,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/network", component: lazyRouteComponent(() => import("./Settings"), "NetworkSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/player", component: lazyRouteComponent(() => import("./Settings"), "PlayerSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/webui", component: lazyRouteComponent(() => import("./Settings"), "WebUISettings") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/searching", component: lazyRouteComponent(() => import("./Settings"), "SearchingSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/transcode", component: lazyRouteComponent(() => import("./Settings"), "TranscodeSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/transcode/files", component: lazyRouteComponent(() => import("./Settings"), "TranscodeFilesPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/discover", component: lazyRouteComponent(() => import("./Settings"), "DiscoverSettingsPage") }),

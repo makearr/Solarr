@@ -320,6 +320,38 @@ func (q *Queries) ListCategoryBootlegOnly(ctx context.Context) ([]int64, error) 
 	return items, nil
 }
 
+const listCategoryHunt = `-- name: ListCategoryHunt :many
+SELECT category_id, enabled, hunt_old_missing, upgrades_below_target FROM category_hunt
+`
+
+func (q *Queries) ListCategoryHunt(ctx context.Context) ([]CategoryHunt, error) {
+	rows, err := q.db.QueryContext(ctx, listCategoryHunt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CategoryHunt{}
+	for rows.Next() {
+		var i CategoryHunt
+		if err := rows.Scan(
+			&i.CategoryID,
+			&i.Enabled,
+			&i.HuntOldMissing,
+			&i.UpgradesBelowTarget,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategoryMetadataSources = `-- name: ListCategoryMetadataSources :many
 SELECT category_id, source, ord FROM category_metadata_source ORDER BY category_id, ord
 `
@@ -602,6 +634,29 @@ INSERT OR IGNORE INTO category_bootleg_only (category_id) VALUES (?)
 
 func (q *Queries) SetCategoryBootlegOnly(ctx context.Context, categoryID int64) error {
 	_, err := q.db.ExecContext(ctx, setCategoryBootlegOnly, categoryID)
+	return err
+}
+
+const setCategoryHunt = `-- name: SetCategoryHunt :exec
+INSERT INTO category_hunt (category_id, enabled, hunt_old_missing, upgrades_below_target) VALUES (?, ?, ?, ?)
+ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled, hunt_old_missing = excluded.hunt_old_missing,
+  upgrades_below_target = excluded.upgrades_below_target
+`
+
+type SetCategoryHuntParams struct {
+	CategoryID          int64
+	Enabled             int64
+	HuntOldMissing      sql.NullInt64
+	UpgradesBelowTarget int64
+}
+
+func (q *Queries) SetCategoryHunt(ctx context.Context, arg SetCategoryHuntParams) error {
+	_, err := q.db.ExecContext(ctx, setCategoryHunt,
+		arg.CategoryID,
+		arg.Enabled,
+		arg.HuntOldMissing,
+		arg.UpgradesBelowTarget,
+	)
 	return err
 }
 

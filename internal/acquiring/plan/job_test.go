@@ -26,8 +26,11 @@ type env struct {
 	perHour  int
 	outcome  plan.Outcome
 	searched []int64
-	// gapsOff turns the search of old missing items off.
-	gapsOff bool
+	// gapsOff turns the search of old missing items off; gapsOffIn does it for one library only.
+	gapsOff   bool
+	gapsOffIn map[int64]bool
+	// shares, when set, are the libraries the hunt serves.
+	shares []plan.LibraryShare
 }
 
 func newEnv(t *testing.T) *env {
@@ -99,10 +102,10 @@ func (e *env) planPass(t *testing.T) {
 }
 
 func (e *env) huntJob() *plan.HuntJob {
-	return plan.NewHuntJob(plan.HuntConfig{
+	config := plan.HuntConfig{
 		Hunt: library.NewHunt(e.store), Clock: e.clock, Logger: slog.New(slog.DiscardHandler),
 		PerHour: func(context.Context) (int, error) { return e.perHour, nil },
-		Gaps:    func() bool { return !e.gapsOff },
+		Gaps:    func(categoryID int64) bool { return !e.gapsOff && !e.gapsOffIn[categoryID] },
 		Search: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
 			e.searched = append(e.searched, itemID)
 			if e.outcome == plan.OutcomeSearched {
@@ -110,7 +113,11 @@ func (e *env) huntJob() *plan.HuntJob {
 			}
 			return e.outcome, nil
 		},
-	})
+	}
+	if e.shares != nil {
+		config.Libraries = func(context.Context) ([]plan.LibraryShare, error) { return e.shares, nil }
+	}
+	return plan.NewHuntJob(config)
 }
 
 func run(t *testing.T, hunt *plan.HuntJob) {
@@ -381,6 +388,20 @@ func TestHuntSkipsOldMissingItemsWhenGapsAreOff(t *testing.T) {
 	run(t, e.huntJob())
 	if len(e.searched) != 1 {
 		t.Fatalf("searched %v with gaps on, want the album", e.searched)
+	}
+}
+
+func TestHuntSkipsOldMissingItemsOnlyOfTheLibraryThatTurnedThemOff(t *testing.T) {
+	e := newEnv(t)
+	skipped := e.albumIn(t, "Zanuvode", true, 1)
+	kept := e.albumIn(t, "Quilmora", true, 2)
+	e.planPass(t)
+	e.gapsOffIn = map[int64]bool{1: true}
+	e.shares = []plan.LibraryShare{{CategoryID: 1, Share: 1}, {CategoryID: 2, Share: 1}}
+
+	run(t, e.huntJob())
+	if len(e.searched) != 1 || e.searched[0] != kept || e.searched[0] == skipped {
+		t.Fatalf("searched %v, want only the album %d of the library that still searches old missing items", e.searched, kept)
 	}
 }
 

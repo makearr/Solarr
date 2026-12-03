@@ -42,7 +42,13 @@ func (p *process) registerPlanJobs(registry *jobs.Registry, executor *jobs.Execu
 		Mode: func(context.Context) (library.HuntMode, error) {
 			return library.HuntMode(p.cache.Snapshot().PrioritySettings().HuntMode), nil
 		},
-		Gaps:           func() bool { return p.cache.Snapshot().HuntGaps() },
+		Gaps: func(categoryID int64) bool {
+			snapshot := p.cache.Snapshot()
+			if category, found := snapshot.Category(categoryID); found && category.HuntOldMissing != nil {
+				return *category.HuntOldMissing
+			}
+			return snapshot.HuntGaps()
+		},
 		NewReleaseDays: func() int { return int(p.cache.Snapshot().PrioritySettings().NewReleaseDays) }, Clock: clock.NewSystem(), Logger: p.logger,
 		Interval: func() time.Duration {
 			return jobs.CadenceInterval(p.cache.Snapshot().ScheduleCadences(huntTaskKey, huntScheduleCron), huntScheduleCron, wall.Now())
@@ -52,7 +58,7 @@ func (p *process) registerPlanJobs(registry *jobs.Registry, executor *jobs.Execu
 			shares := make([]plan.LibraryShare, len(categories))
 			for index, category := range categories {
 				shares[index] = plan.LibraryShare{CategoryID: category.ID, Share: category.SearchShare}
-				if p.kindUnsearched(category) {
+				if p.kindUnsearched(category) || !category.HuntEnabled {
 					shares[index].Share = 0
 				}
 			}

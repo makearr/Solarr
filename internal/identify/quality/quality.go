@@ -5,6 +5,7 @@ package quality
 
 import (
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -32,6 +33,11 @@ func Judge(snapshot *settings.Snapshot, category settings.Category, facts score.
 		}
 	}
 	file.MeetsCutoff = file.MeetsTarget
+	if category.QualityTarget != nil && category.UpgradesBelowTarget {
+		// Only a file short of the target is upgrade-wanted; one above it is not, nor does a cutoff profile stop the search.
+		file.MeetsCutoff = !BelowTarget(*category.QualityTarget, facts.File)
+		return file, true
+	}
 	if !file.MeetsCutoff && category.QualityCutoffID != nil {
 		for _, id := range category.QualityProfileIDs {
 			if fits, _, _ := ProfileFits(snapshot, id, facts); fits {
@@ -232,4 +238,27 @@ func atLeastShare(target *int64, measuredBps int64, floor float64) bool {
 		return true
 	}
 	return float64(measuredBps)/1000 >= float64(*target)*floor
+}
+
+// BelowTarget says a file misses the target by falling short of it. A file that misses it only by being above it (a
+// larger picture, a higher frame rate, more audio channels) is not below: a transcode brings those down, and an upgrade
+// search would not improve them.
+func BelowTarget(target settings.QualityTarget, file score.FileFacts) bool {
+	if MeetsTarget(target, file) {
+		return false
+	}
+	if want, have := rung(target.Resolution), rung(file.Resolution); want >= 0 && have >= 0 && have < want {
+		file.Resolution = target.Resolution
+	}
+	for _, limit := range []float64{target.FrameRate, target.MaxFrameRate} {
+		if limit > 0 && file.FrameRate > limit*(1+frameRateMargin) {
+			file.FrameRate = limit
+		}
+	}
+	wantChannels, wantErr := strconv.ParseFloat(target.AudioChannels, 64)
+	haveChannels, haveErr := strconv.ParseFloat(file.AudioChannels, 64)
+	if wantErr == nil && haveErr == nil && haveChannels > wantChannels {
+		file.AudioChannels = target.AudioChannels
+	}
+	return !MeetsTarget(target, file)
 }

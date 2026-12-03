@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -578,6 +579,37 @@ func (c *Cache) SetCategoryIncludeBootlegOnly(ctx context.Context, id int64, inc
 			return queries.SetCategoryBootlegOnly(ctx, id)
 		}
 		return queries.ClearCategoryBootlegOnly(ctx, id)
+	})
+}
+
+// CategoryHunt is a library's own hunting choices.
+type CategoryHunt struct {
+	Enabled bool
+	// OldMissing is nil to follow the general switch.
+	OldMissing          *bool
+	UpgradesBelowTarget bool
+}
+
+// SetCategoryHunt stores a library's hunting choices, for the library and every further media type that follows it.
+func (c *Cache) SetCategoryHunt(ctx context.Context, id int64, hunt CategoryHunt) error {
+	members := c.Snapshot().LibraryCategories(id)
+	if len(members) == 0 {
+		return fmt.Errorf("%w: library %d", ErrNotFound, id)
+	}
+	oldMissing := sql.NullInt64{}
+	if hunt.OldMissing != nil {
+		oldMissing = sql.NullInt64{Int64: boolToInt(*hunt.OldMissing), Valid: true}
+	}
+	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		for _, member := range members {
+			err := queries.SetCategoryHunt(ctx, settingsdb.SetCategoryHuntParams{
+				CategoryID: member.ID, Enabled: boolToInt(hunt.Enabled), HuntOldMissing: oldMissing, UpgradesBelowTarget: boolToInt(hunt.UpgradesBelowTarget),
+			})
+			if err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

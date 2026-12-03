@@ -46,7 +46,7 @@ when the library's root folders have no space above their reserve.
 - **RSS freshness window** (Settings → Libraries → Priority; default 48 hours): an album an RSS feed first
   showed a release for counts as newly arrived for this long. The **Freshness window** (default 7 days) does the
   same for the release date.
-- **Automatic searches per hour** (Settings → Libraries → Automatic searching; default 30, 0 turns it off).
+- **Automatic searches per hour** (Settings → Searching; default 30, 0 turns it off). The same page lists every library with its own switch, share, choice on old missing items and "upgrades of files below the target": with a quality target, an item is upgrade-wanted only while a file falls short of it, and a file at or above the target is never searched.
   **Search every** (default 15 minutes) sets how often one starts.
 - Each run's searches are split **40% new releases, 40% older gaps, 20% upgrades** (items below the library's
   cutoff). A share one group leaves unused goes to the others.

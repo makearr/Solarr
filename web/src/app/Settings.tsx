@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
@@ -15,6 +16,7 @@ import { MetadataSettings } from "./MetadataSettings";
 import { Network } from "./Network";
 import { Streaming } from "./Streaming";
 import { Priority } from "./Priority";
+import { Searching } from "./Searching";
 import { UnwantedFiles } from "./UnwantedFiles";
 import { PageHeader } from "@/ui/PageHeader";
 import { useDensity } from "@/lib/density";
@@ -167,19 +169,9 @@ export function GeneralSettings() {
         </div>
       </Card>
       <Card title={t("settings.backgroundWork")} help="Switches for work Solarr does by itself. A search you start yourself works whatever these say.">
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            disabled={!general.data || change.isPending}
-            checked={general.data?.hunt_old_missing ?? true}
-            onChange={(event) => change.mutate({ hunt_old_missing: event.target.checked })}
-          />
-          <span>
-            {t("settings.searchOldMissing")}
-            <span className="block text-xs text-ink-muted">{t("settings.theAutomaticSearchAlso")}</span>
-          </span>
-        </label>
+        <p className="text-sm text-ink-muted">
+          {t("searching.movedHere")} <Link to="/settings/searching" className="text-accent hover:underline">{t("searching.link")}</Link>
+        </p>
         <div className="flex items-start justify-between gap-3">
         <label className="flex items-start gap-2 text-sm" title={general.data?.video_previews === true ? t("settings.hashFree") : undefined}>
           <input
@@ -283,6 +275,14 @@ export function DiscoverSettingsPage() {
   return (
     <SettingsPage title="Discover" requiredTier="normal">
       <DiscoverSettings />
+    </SettingsPage>
+  );
+}
+
+export function SearchingSettingsPage() {
+  return (
+    <SettingsPage title="Searching" requiredTier="normal">
+      <Searching />
     </SettingsPage>
   );
 }

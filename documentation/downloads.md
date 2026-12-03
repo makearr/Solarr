@@ -97,7 +97,7 @@ Two scheduled tasks (Settings -> Scheduler) do what Lidarr leaves to a person pr
   waits 6 hours, then 12, 24, doubling to a week. Tracks are never searched on their own.
 - **Search for what is missing** (every 15 minutes by default, **Search every** on the Automatic searching card)
   searches the most urgent eligible items, least recently searched first, and sends the best release as an
-  automatic grab. Each run spends its part of **Automatic searches per hour** (Settings -> Priority, default 30,
+  automatic grab. Each run spends its part of **Automatic searches per hour** (Settings -> Searching, default 30,
   0 = off: a quarter of it every 15 minutes), dealt to the libraries by their **search share** (default 1 each, 0
   none) by a weighted round robin that carries over between runs; what one library cannot use goes to the others.
   An item with a download already on its way costs nothing and is looked at again in an hour. Every search counts

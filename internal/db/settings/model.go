@@ -137,6 +137,12 @@ type Category struct {
 	MetadataSources []string
 	// IncludeBootlegOnly lists the release groups that only exist as bootlegs, promos or pseudo-releases; off by default.
 	IncludeBootlegOnly bool
+	// HuntEnabled is whether the automatic search serves the library at all; on unless the library says otherwise.
+	HuntEnabled bool
+	// HuntOldMissing is the library's own choice on searching missing items released before the freshness window; nil follows the general switch.
+	HuntOldMissing *bool
+	// UpgradesBelowTarget makes a file below the library's target the one thing an upgrade search looks for (and a file at or above it never); without a target the cutoff decides. On unless the library says otherwise.
+	UpgradesBelowTarget bool
 	// MusicVideos lists, searches and grabs video works of a music library; its own choice, else on only for the video kinds.
 	MusicVideos bool
 	// The *Inherited flags say the value above is its media type's default, not the library's own.

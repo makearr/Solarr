@@ -223,3 +223,14 @@ CREATE TABLE category_music_videos (
   category_id INTEGER PRIMARY KEY REFERENCES category(id) ON DELETE CASCADE,
   enabled     INTEGER NOT NULL
 );
+
+-- A library's own hunting choices; a library without a row takes the defaults.
+CREATE TABLE category_hunt (
+  category_id           INTEGER PRIMARY KEY REFERENCES category(id) ON DELETE CASCADE,
+  -- Off, the automatic search leaves the library alone (its share stays as it was set).
+  enabled               INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  -- Whether missing items released before the freshness window are searched; NULL follows the general switch.
+  hunt_old_missing      INTEGER CHECK (hunt_old_missing IN (0, 1)),
+  -- Files below the library's target are upgrade-wanted and nothing else is; off, the cutoff decides.
+  upgrades_below_target INTEGER NOT NULL DEFAULT 1 CHECK (upgrades_below_target IN (0, 1))
+);

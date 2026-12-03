@@ -16,6 +16,7 @@ import { InteractiveSearch } from "../InteractiveSearch";
 import { grabNote } from "./grabNote";
 import { fileTagChips } from "./workFormat";
 import { PageHeader } from "@/ui/PageHeader";
+import { SearchingLink } from "./SearchingLink";
 
 type Part = components["schemas"]["WantedPart"];
 
@@ -105,7 +106,9 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
       </div>
         }
         actions={
-        rows.length > 0 && (view === "cutoff" || view === "missing") ? (
+        <>
+        <SearchingLink />
+        {rows.length > 0 && (view === "cutoff" || view === "missing") ? (
           <button
             type="button"
             disabled={sweep !== null}
@@ -115,7 +118,8 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
             <Search aria-hidden className="size-3.5" />
             {sweep ? `Searching ${sweep.done + 1} of ${sweep.total}` : `Search listed ${words.groups}`}
           </button>
-        ) : undefined
+        ) : undefined}
+        </>
         }
       />
       <p className="text-xs text-ink-muted">

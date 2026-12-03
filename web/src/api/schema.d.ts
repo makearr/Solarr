@@ -1408,6 +1408,40 @@ export interface paths {
         patch: operations["updatePrioritySettings"];
         trace?: never;
     };
+    "/settings/searching": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every library with its own automatic-search choices, and the general switch they follow. Administrator only. */
+        get: operations["getSearchingSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/searching/libraries/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save one library's automatic-search choices (and those of the media types that follow it). Administrator only. */
+        put: operations["setLibrarySearching"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hunt/budget": {
         parameters: {
             query?: never;
@@ -12355,6 +12389,32 @@ export interface components {
             /** Format: int64 */
             background: number;
         };
+        SearchingLibraryChoices: {
+            /** @description Off, the automatic search leaves the library alone and keeps its share. */
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description The library's share of each run against the others'.
+             */
+            share: number;
+            /** @description Search missing items released before the freshness window; null follows the general switch. */
+            hunt_old_missing?: boolean | null;
+            /** @description Search for upgrades of files below the library's target, and only those; off, the cutoff decides. */
+            upgrades_below_target: boolean;
+        };
+        SearchingLibrary: components["schemas"]["SearchingLibraryChoices"] & {
+            /** Format: int64 */
+            category_id: number;
+            name: string;
+            media_type: string;
+            /** @description The library has a quality target; without one the cutoff decides what is upgraded. */
+            has_target: boolean;
+        };
+        SearchingSettings: {
+            /** @description The general switch for searching old missing items, which a library follows unless it says otherwise. */
+            hunt_old_missing: boolean;
+            libraries: components["schemas"]["SearchingLibrary"][];
+        };
         LibrarySearchShare: {
             /** Format: int64 */
             library_id: number;
@@ -16580,6 +16640,58 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getSearchingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchingSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setLibrarySearching: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchingLibraryChoices"];
+            };
+        };
+        responses: {
+            /** @description The library's row as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchingLibrary"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getHuntBudget: {

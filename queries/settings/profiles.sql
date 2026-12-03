@@ -133,6 +133,14 @@ DELETE FROM category_bootleg_only WHERE category_id = ?;
 -- name: ListCategoryMusicVideos :many
 SELECT category_id, enabled FROM category_music_videos;
 
+-- name: ListCategoryHunt :many
+SELECT category_id, enabled, hunt_old_missing, upgrades_below_target FROM category_hunt;
+
+-- name: SetCategoryHunt :exec
+INSERT INTO category_hunt (category_id, enabled, hunt_old_missing, upgrades_below_target) VALUES (?, ?, ?, ?)
+ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled, hunt_old_missing = excluded.hunt_old_missing,
+  upgrades_below_target = excluded.upgrades_below_target;
+
 -- name: SetCategoryMusicVideos :exec
 INSERT INTO category_music_videos (category_id, enabled) VALUES (?, ?)
 ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled;

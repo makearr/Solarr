@@ -995,6 +995,8 @@ func New(config Config) (*Server, error) {
 			secured.Put("/settings/discover", server.SetDiscoverSettings)
 			secured.Put("/settings/discover/libraries/{category_id}", wrapped.SetLibraryDiscoverSettings)
 			secured.Post("/settings/discover/libraries/{category_id}/preview", wrapped.PreviewLibraryDiscoverAutoAdd)
+			secured.Get("/settings/searching", server.GetSearchingSettings)
+			secured.Put("/settings/searching/libraries/{category_id}", wrapped.SetLibrarySearching)
 			secured.Get("/transcode/hardware", server.GetTranscodeHardware)
 			secured.Post("/transcode/hardware/detect", server.DetectTranscodeHardware)
 			secured.Get("/transcode/summary", server.GetTranscodeSummary)

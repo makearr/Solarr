@@ -139,6 +139,7 @@ type Querier interface {
 	ListCategoryDiscover(ctx context.Context) ([]CategoryDiscover, error)
 	ListCategoryDiscoverTypes(ctx context.Context) ([]CategoryDiscoverType, error)
 	ListCategoryFileManagement(ctx context.Context) ([]CategoryFileManagement, error)
+	ListCategoryHunt(ctx context.Context) ([]CategoryHunt, error)
 	ListCategoryMetadataSources(ctx context.Context) ([]CategoryMetadataSource, error)
 	ListCategoryMusicVideos(ctx context.Context) ([]CategoryMusicVideo, error)
 	ListCategoryQualityProfiles(ctx context.Context) ([]CategoryQualityProfile, error)
@@ -198,6 +199,7 @@ type Querier interface {
 	SetArrInstanceSyncResult(ctx context.Context, arg SetArrInstanceSyncResultParams) error
 	SetCategoryAccess(ctx context.Context, arg SetCategoryAccessParams) error
 	SetCategoryBootlegOnly(ctx context.Context, categoryID int64) error
+	SetCategoryHunt(ctx context.Context, arg SetCategoryHuntParams) error
 	SetCategoryKind(ctx context.Context, arg SetCategoryKindParams) error
 	SetCategoryLanguageProfile(ctx context.Context, arg SetCategoryLanguageProfileParams) error
 	SetCategoryLibrary(ctx context.Context, arg SetCategoryLibraryParams) error

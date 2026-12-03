@@ -208,6 +208,10 @@ type CategoryEntry struct {
 	QualityTargetAuto bool `yaml:"quality_target_auto,omitempty"`
 	// QualityUpgrades is written only when off, so documents from before it read as on.
 	QualityUpgrades *bool `yaml:"quality_upgrades,omitempty"`
+	// The hunting choices are written only when they differ from the defaults, so documents from before them read as the defaults.
+	UpgradesBelowTarget *bool `yaml:"upgrades_below_target,omitempty"`
+	AutomaticSearch     *bool `yaml:"automatic_search,omitempty"`
+	HuntOldMissing      *bool `yaml:"hunt_old_missing,omitempty"`
 	// PreferredProtocol and ProtocolDelayMinutes are the delay profile; both are omitted at their defaults.
 	PreferredProtocol    string `yaml:"preferred_protocol,omitempty"`
 	ProtocolDelayMinutes int64  `yaml:"protocol_delay_minutes,omitempty"`
@@ -635,6 +639,15 @@ func (c *Cache) Export() Document {
 			off := false
 			entry.QualityUpgrades = &off
 		}
+		if !category.UpgradesBelowTarget {
+			off := false
+			entry.UpgradesBelowTarget = &off
+		}
+		if !category.HuntEnabled {
+			off := false
+			entry.AutomaticSearch = &off
+		}
+		entry.HuntOldMissing = category.HuntOldMissing
 		entry.PreferredProtocol, entry.ProtocolDelayMinutes = category.PreferredProtocol, category.ProtocolDelayMinutes
 		if category.LanguageProfileID != nil {
 			entry.LanguageProfile = languageNameByID[*category.LanguageProfileID]
@@ -1299,6 +1312,21 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 			if category.QualityUpgrades != nil && !*category.QualityUpgrades {
 				if err := queries.SetCategoryQualityUpgrades(ctx, settingsdb.SetCategoryQualityUpgradesParams{ID: id}); err != nil {
 					return fmt.Errorf("category %q quality upgrades: %w", key, err)
+				}
+			}
+			if category.UpgradesBelowTarget != nil || category.AutomaticSearch != nil || category.HuntOldMissing != nil {
+				hunt := settingsdb.SetCategoryHuntParams{CategoryID: id, Enabled: 1, UpgradesBelowTarget: 1}
+				if category.AutomaticSearch != nil && !*category.AutomaticSearch {
+					hunt.Enabled = 0
+				}
+				if category.UpgradesBelowTarget != nil && !*category.UpgradesBelowTarget {
+					hunt.UpgradesBelowTarget = 0
+				}
+				if category.HuntOldMissing != nil {
+					hunt.HuntOldMissing = sql.NullInt64{Int64: boolToInt(*category.HuntOldMissing), Valid: true}
+				}
+				if err := queries.SetCategoryHunt(ctx, hunt); err != nil {
+					return fmt.Errorf("category %q hunting choices: %w", key, err)
 				}
 			}
 			if category.PreferredProtocol != "" || category.ProtocolDelayMinutes != 0 {

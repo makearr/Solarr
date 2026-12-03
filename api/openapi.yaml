@@ -2001,6 +2001,43 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /settings/searching:
+    get:
+      operationId: getSearchingSettings
+      tags: [settings]
+      summary: Every library with its own automatic-search choices, and the general switch they follow. Administrator only.
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchingSettings" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /settings/searching/libraries/{category_id}:
+    put:
+      operationId: setLibrarySearching
+      tags: [settings]
+      summary: Save one library's automatic-search choices (and those of the media types that follow it). Administrator only.
+      parameters:
+        - { name: category_id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SearchingLibraryChoices" }
+      responses:
+        "200":
+          description: The library's row as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchingLibrary" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /hunt/budget:
     get:
       operationId: getHuntBudget
@@ -16406,6 +16443,33 @@ components:
         user: { type: integer, format: int64, minimum: 1, maximum: 1000 }
         fresh: { type: integer, format: int64, minimum: 1, maximum: 1000 }
         background: { type: integer, format: int64, minimum: 1, maximum: 1000 }
+
+    SearchingLibraryChoices:
+      type: object
+      required: [enabled, share, upgrades_below_target]
+      properties:
+        enabled: { type: boolean, description: "Off, the automatic search leaves the library alone and keeps its share." }
+        share: { type: integer, format: int64, minimum: 0, maximum: 100, description: "The library's share of each run against the others'." }
+        hunt_old_missing: { type: boolean, nullable: true, description: "Search missing items released before the freshness window; null follows the general switch." }
+        upgrades_below_target: { type: boolean, description: "Search for upgrades of files below the library's target, and only those; off, the cutoff decides." }
+
+    SearchingLibrary:
+      allOf:
+        - { $ref: "#/components/schemas/SearchingLibraryChoices" }
+        - type: object
+          required: [category_id, name, media_type, has_target]
+          properties:
+            category_id: { type: integer, format: int64 }
+            name: { type: string }
+            media_type: { type: string }
+            has_target: { type: boolean, description: The library has a quality target; without one the cutoff decides what is upgraded. }
+
+    SearchingSettings:
+      type: object
+      required: [hunt_old_missing, libraries]
+      properties:
+        hunt_old_missing: { type: boolean, description: "The general switch for searching old missing items, which a library follows unless it says otherwise." }
+        libraries: { type: array, items: { $ref: "#/components/schemas/SearchingLibrary" } }
 
     LibrarySearchShare:
       type: object

@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -307,4 +308,37 @@ func TestMusicVideosAreOffUntilTheLibraryOrItsKindSaysOtherwise(t *testing.T) {
 // shippedOn is an order as a library asks it with the providers that ship switched off left out.
 func shippedOn(order []string) []string {
 	return slices.DeleteFunc(slices.Clone(order), func(key string) bool { return !settings.ProviderShipsOn(key) })
+}
+
+func TestSetCategoryHunt_DefaultsToOnAndIsKeptPerLibraryAcrossAReload(t *testing.T) {
+	cache, _ := newCache(t)
+	first, err := cache.CreateCategory(t.Context(), "movie", "Films", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := cache.CreateCategory(t.Context(), "movie", "Shorts", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := cache.Snapshot().Category(first.ID); !got.HuntEnabled || !got.UpgradesBelowTarget || got.HuntOldMissing != nil {
+		t.Fatalf("a new library = %+v, want hunting on, upgrades below the target on and the general switch followed", got)
+	}
+	off := false
+	if err := cache.SetCategoryHunt(t.Context(), first.ID, settings.CategoryHunt{Enabled: false, OldMissing: &off, UpgradesBelowTarget: false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.Reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	one, _ := cache.Snapshot().Category(first.ID)
+	other, _ := cache.Snapshot().Category(second.ID)
+	if one.HuntEnabled || one.UpgradesBelowTarget || one.HuntOldMissing == nil || *one.HuntOldMissing {
+		t.Errorf("first = %+v, want every choice off", one)
+	}
+	if !other.HuntEnabled || !other.UpgradesBelowTarget || other.HuntOldMissing != nil {
+		t.Errorf("second = %+v, want the defaults untouched", other)
+	}
+	if err := cache.SetCategoryHunt(t.Context(), 999, settings.CategoryHunt{}); !errors.Is(err, settings.ErrNotFound) {
+		t.Errorf("unknown library: %v, want ErrNotFound", err)
+	}
 }

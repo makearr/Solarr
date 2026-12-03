@@ -249,6 +249,11 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 		return nil, fmt.Errorf("settings: list music video choices: %w", err)
 	}
 
+	huntChoices, err := c.queries.ListCategoryHunt(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("settings: list hunting choices: %w", err)
+	}
+
 	stored, err := c.queries.ListInstanceSettings(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list instance settings: %w", err)
@@ -282,8 +287,8 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 	snapshot := newSnapshot(
 		convertUsers(users),
 		withTypeDefaults(
-			withMetadataSources(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)),
-				qualityLists, convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement), bootlegOnly), musicVideos), metadataSources),
+			withMetadataSources(withHunt(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)),
+				qualityLists, convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement), bootlegOnly), musicVideos), huntChoices), metadataSources),
 			policy, convertQualityTargets(qualityTargets), convertQualityProfiles(qualityProfiles), convertedLanguageProfiles),
 		convertRootFolders(rootFolders),
 		convertAttachments(attachments),
@@ -412,6 +417,15 @@ func convertCategories(rows []settingsdb.Category, naming map[int64]*NamingProfi
 		})
 	}
 	return categories
+}
+
+// nullBool turns a nullable 0/1 column into a pointer: nil is "not set".
+func nullBool(v sql.NullInt64) *bool {
+	if !v.Valid {
+		return nil
+	}
+	on := v.Int64 != 0
+	return &on
 }
 
 // nullInt64Ptr turns a nullable database column into the pointer form the
@@ -601,6 +615,20 @@ func withBootlegOnly(categories []Category, ids []int64) []Category {
 	for _, id := range ids {
 		if i := slices.IndexFunc(categories, func(category Category) bool { return category.ID == id }); i >= 0 {
 			categories[i].IncludeBootlegOnly = true
+		}
+	}
+	return categories
+}
+
+// withHunt settles each library's hunting choices: stored, else the defaults.
+func withHunt(categories []Category, choices []settingsdb.CategoryHunt) []Category {
+	for i := range categories {
+		categories[i].HuntEnabled, categories[i].UpgradesBelowTarget = true, true
+		for _, choice := range choices {
+			if choice.CategoryID == categories[i].ID {
+				categories[i].HuntEnabled, categories[i].UpgradesBelowTarget = choice.Enabled != 0, choice.UpgradesBelowTarget != 0
+				categories[i].HuntOldMissing = nullBool(choice.HuntOldMissing)
+			}
 		}
 	}
 	return categories

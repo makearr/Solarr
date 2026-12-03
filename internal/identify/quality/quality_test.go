@@ -255,3 +255,49 @@ func TestMeetsTarget_ComicPagesReachTheTargetsSizeAndUnknownIsFree(t *testing.T)
 		}
 	}
 }
+
+func TestBelowTarget_AFileAboveTheTargetIsNotBelowItButOneShortOfItIs(t *testing.T) {
+	target := settings.QualityTarget{Resolution: "1080p", VideoCodec: "h265", FrameRate: 30, AudioChannels: "2.0"}
+	base := score.FileFacts{Resolution: "1080p", VideoCodec: "h265", FrameRate: 30, AudioChannels: "2.0"}
+	with := func(change func(*score.FileFacts)) score.FileFacts {
+		file := base
+		change(&file)
+		return file
+	}
+	cases := []struct {
+		name string
+		file score.FileFacts
+		want bool
+	}{
+		{"on the target", base, false},
+		{"larger picture", with(func(f *score.FileFacts) { f.Resolution = "2160p" }), false},
+		{"smaller picture", with(func(f *score.FileFacts) { f.Resolution = "720p" }), true},
+		{"higher frame rate", with(func(f *score.FileFacts) { f.FrameRate = 60 }), false},
+		{"more channels", with(func(f *score.FileFacts) { f.AudioChannels = "5.1" }), false},
+		{"another codec", with(func(f *score.FileFacts) { f.VideoCodec = "h264" }), true},
+		{"larger picture and another codec", with(func(f *score.FileFacts) { f.Resolution, f.VideoCodec = "2160p", "h264" }), true},
+	}
+	for _, c := range cases {
+		if got := quality.BelowTarget(target, c.file); got != c.want {
+			t.Errorf("%s: BelowTarget = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestJudge_WithUpgradesBelowTargetOnlyAFileBelowTheTargetMissesTheCutoff(t *testing.T) {
+	target := settings.QualityTarget{Resolution: "1080p", VideoCodec: "h265"}
+	above := score.Facts{File: score.FileFacts{Resolution: "2160p", VideoCodec: "h265"}}
+	below := score.Facts{File: score.FileFacts{Resolution: "720p", VideoCodec: "h265"}}
+	cutoff := int64(5)
+	library := settings.Category{QualityTarget: &target, QualityCutoffID: &cutoff, UpgradesBelowTarget: true}
+	if judged, ok := quality.Judge(nil, library, above); !ok || judged.MeetsTarget || !judged.MeetsCutoff {
+		t.Errorf("above = %+v, %v; want a file above the target to meet the cutoff", judged, ok)
+	}
+	if judged, ok := quality.Judge(nil, library, below); !ok || judged.MeetsCutoff {
+		t.Errorf("below = %+v, %v; want a file below the target to miss the cutoff", judged, ok)
+	}
+	library.UpgradesBelowTarget = false
+	if judged, _ := quality.Judge(nil, library, above); judged.MeetsCutoff {
+		t.Errorf("above without the switch = %+v; want the old rule, where only the target or the profile list ends upgrades", judged)
+	}
+}

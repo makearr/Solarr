@@ -7422,6 +7422,50 @@ type SearchResult struct {
 	Work  Work    `json:"work"`
 }
 
+// SearchingLibrary defines model for SearchingLibrary.
+type SearchingLibrary struct {
+	CategoryId int64 `json:"category_id"`
+
+	// Enabled Off, the automatic search leaves the library alone and keeps its share.
+	Enabled bool `json:"enabled"`
+
+	// HasTarget The library has a quality target; without one the cutoff decides what is upgraded.
+	HasTarget bool `json:"has_target"`
+
+	// HuntOldMissing Search missing items released before the freshness window; null follows the general switch.
+	HuntOldMissing *bool  `json:"hunt_old_missing"`
+	MediaType      string `json:"media_type"`
+	Name           string `json:"name"`
+
+	// Share The library's share of each run against the others'.
+	Share int64 `json:"share"`
+
+	// UpgradesBelowTarget Search for upgrades of files below the library's target, and only those; off, the cutoff decides.
+	UpgradesBelowTarget bool `json:"upgrades_below_target"`
+}
+
+// SearchingLibraryChoices defines model for SearchingLibraryChoices.
+type SearchingLibraryChoices struct {
+	// Enabled Off, the automatic search leaves the library alone and keeps its share.
+	Enabled bool `json:"enabled"`
+
+	// HuntOldMissing Search missing items released before the freshness window; null follows the general switch.
+	HuntOldMissing *bool `json:"hunt_old_missing"`
+
+	// Share The library's share of each run against the others'.
+	Share int64 `json:"share"`
+
+	// UpgradesBelowTarget Search for upgrades of files below the library's target, and only those; off, the cutoff decides.
+	UpgradesBelowTarget bool `json:"upgrades_below_target"`
+}
+
+// SearchingSettings defines model for SearchingSettings.
+type SearchingSettings struct {
+	// HuntOldMissing The general switch for searching old missing items, which a library follows unless it says otherwise.
+	HuntOldMissing bool               `json:"hunt_old_missing"`
+	Libraries      []SearchingLibrary `json:"libraries"`
+}
+
 // SecretMask A credential, shown without ever exposing it (section 13.1). The raw value exists only between the database and the one outbound request that needs it.
 type SecretMask struct {
 	HasValue bool `json:"has_value"`
@@ -11127,6 +11171,9 @@ type PatchGeneralSettingsJSONRequestBody = GeneralSettings
 // SetImportDuplicatesJSONRequestBody defines body for SetImportDuplicates for application/json ContentType.
 type SetImportDuplicatesJSONRequestBody = ImportDuplicates
 
+// SetLibrarySearchingJSONRequestBody defines body for SetLibrarySearching for application/json ContentType.
+type SetLibrarySearchingJSONRequestBody = SearchingLibraryChoices
+
 // SetTranscodeSettingsJSONRequestBody defines body for SetTranscodeSettings for application/json ContentType.
 type SetTranscodeSettingsJSONRequestBody = TranscodeGlobalSettings
 
@@ -12341,6 +12388,12 @@ type ServerInterface interface {
 	// Every registered scalar setting (ADR-26) -- its tier, kind, default and help text.
 	// (GET /settings/registry)
 	ListSettingDefinitions(w http.ResponseWriter, r *http.Request)
+	// Every library with its own automatic-search choices, and the general switch they follow. Administrator only.
+	// (GET /settings/searching)
+	GetSearchingSettings(w http.ResponseWriter, r *http.Request)
+	// Save one library's automatic-search choices (and those of the media types that follow it). Administrator only.
+	// (PUT /settings/searching/libraries/{category_id})
+	SetLibrarySearching(w http.ResponseWriter, r *http.Request, categoryId int64)
 	// The transcode switch, lane limits, originals policy and every library with its target and transcode row. Administrator only.
 	// (GET /settings/transcode)
 	GetTranscodeSettings(w http.ResponseWriter, r *http.Request)
@@ -14867,6 +14920,18 @@ func (_ Unimplemented) SetImportDuplicates(w http.ResponseWriter, r *http.Reques
 // Every registered scalar setting (ADR-26) -- its tier, kind, default and help text.
 // (GET /settings/registry)
 func (_ Unimplemented) ListSettingDefinitions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Every library with its own automatic-search choices, and the general switch they follow. Administrator only.
+// (GET /settings/searching)
+func (_ Unimplemented) GetSearchingSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Save one library's automatic-search choices (and those of the media types that follow it). Administrator only.
+// (PUT /settings/searching/libraries/{category_id})
+func (_ Unimplemented) SetLibrarySearching(w http.ResponseWriter, r *http.Request, categoryId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27447,6 +27512,61 @@ func (siw *ServerInterfaceWrapper) ListSettingDefinitions(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetSearchingSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetSearchingSettings(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSearchingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetLibrarySearching operation middleware
+func (siw *ServerInterfaceWrapper) SetLibrarySearching(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "category_id" -------------
+	var categoryId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "category_id", chi.URLParam(r, "category_id"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetLibrarySearching(w, r, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTranscodeSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetTranscodeSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -32377,6 +32497,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/settings/registry", wrapper.ListSettingDefinitions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/searching", wrapper.GetSearchingSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/searching/libraries/{category_id}", wrapper.SetLibrarySearching)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/settings/transcode", wrapper.GetTranscodeSettings)
