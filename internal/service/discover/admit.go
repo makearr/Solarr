@@ -19,6 +19,7 @@ const (
 	ReasonAboveRating      Reason = "above_rating"
 	ReasonGenreExcluded    Reason = "genre_excluded"
 	ReasonNetworkExcluded  Reason = "network_excluded"
+	ReasonNetworkUnknown   Reason = "network_unknown"
 	ReasonLanguageUnwanted Reason = "language_unwanted"
 	ReasonOtherLibrary     Reason = "other_library"
 
@@ -106,6 +107,9 @@ func Admit(item media.Recommendation, rules Rules, facts Facts) Decision {
 		if containsFold(rules.ExcludeNetworks, network) {
 			rejections = append(rejections, Rejection{Reason: ReasonNetworkExcluded, Value: network})
 		}
+	}
+	if item.NetworksUnknown && len(rules.ExcludeNetworks) > 0 {
+		rejections = append(rejections, Rejection{Reason: ReasonNetworkUnknown})
 	}
 	if len(rules.OriginalLanguages) > 0 && item.Traits.OriginalLanguage != "" && !containsFold(rules.OriginalLanguages, item.Traits.OriginalLanguage) {
 		rejections = append(rejections, Rejection{Reason: ReasonLanguageUnwanted, Value: item.Traits.OriginalLanguage})

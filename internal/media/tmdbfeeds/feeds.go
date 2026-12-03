@@ -95,6 +95,8 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 				if f.TVDBProvider != "" && detail.TVDBID > 0 {
 					item.Provider, item.ExternalID = f.TVDBProvider, strconv.FormatInt(detail.TVDBID, 10)
 				}
+			} else {
+				item.NetworksUnknown = true
 			}
 		}
 		items = append(items, item)

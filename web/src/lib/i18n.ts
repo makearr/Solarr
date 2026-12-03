@@ -1462,6 +1462,7 @@ const catalogue = {
   "discover.reason.excluded": "On the exclusion list",
   "discover.reason.genre_excluded": "Genre {value} is excluded",
   "discover.reason.network_excluded": "Network {value} is excluded",
+  "discover.reason.network_unknown": "Networks could not be read, so the network exclusion cannot be checked",
   "discover.reason.language_unwanted": "Original language {value} is not wanted",
   "discover.reason.above_rating": "Age rating {value} is above the library's limit",
   "discover.reason.held_monitored": "Already in the library",

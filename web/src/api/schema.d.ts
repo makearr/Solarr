@@ -13767,7 +13767,7 @@ export interface components {
             rejections: components["schemas"]["DiscoverRejection"][];
         };
         DiscoverRejection: {
-            /** @description A code: below_rating, below_votes, daily_cap, already_auto_added, excluded, genre_excluded, network_excluded, language_unwanted, above_rating, held_monitored, other_library. */
+            /** @description A code: below_rating, below_votes, daily_cap, already_auto_added, excluded, genre_excluded, network_excluded, network_unknown, language_unwanted, above_rating, held_monitored, other_library. */
             reason: string;
             value?: string;
         };

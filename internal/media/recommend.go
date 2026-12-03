@@ -55,7 +55,9 @@ type Recommendation struct {
 	Rating   float64
 	Votes    int64
 	Networks []string
-	Traits   Traits
+	// NetworksUnknown says the networks could not be read, so an exclusion by network cannot be checked.
+	NetworksUnknown bool
+	Traits          Traits
 }
 
 // Recommending is the capability of a media type whose sources have charts to recommend from.

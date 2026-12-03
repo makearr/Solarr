@@ -3070,7 +3070,7 @@ type DiscoverLibrary struct {
 
 // DiscoverRejection defines model for DiscoverRejection.
 type DiscoverRejection struct {
-	// Reason A code: below_rating, below_votes, daily_cap, already_auto_added, excluded, genre_excluded, network_excluded, language_unwanted, above_rating, held_monitored, other_library.
+	// Reason A code: below_rating, below_votes, daily_cap, already_auto_added, excluded, genre_excluded, network_excluded, network_unknown, language_unwanted, above_rating, held_monitored, other_library.
 	Reason string  `json:"reason"`
 	Value  *string `json:"value,omitempty"`
 }
