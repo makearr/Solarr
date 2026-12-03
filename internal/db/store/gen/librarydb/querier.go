@@ -800,6 +800,8 @@ type Querier interface {
 	ListDueUnidentified(ctx context.Context, arg ListDueUnidentifiedParams) ([]IdentificationQueue, error)
 	ListDueWebhookPending(ctx context.Context, arg ListDueWebhookPendingParams) ([]WebhookPending, error)
 	ListEditionExternalIDs(ctx context.Context, editionID int64) ([]EditionExternalID, error)
+	// The external ids of several editions at once, ids given as a JSON array.
+	ListEditionExternalIDsOf(ctx context.Context, editionIds interface{}) ([]EditionExternalID, error)
 	// Works identified at release-group level only (the text search never picks an
 	// edition): no edition, and either not enriched yet (no credit) or with files on
 	// disk still waiting for an edition to be chosen. 'musicbrainz:release-group'
@@ -1169,6 +1171,8 @@ type Querier interface {
 	ListWorkOrganisationIDsInRole(ctx context.Context, arg ListWorkOrganisationIDsInRoleParams) ([]int64, error)
 	ListWorkPartDetails(ctx context.Context, partIds []int64) ([]WorkPartDetail, error)
 	ListWorkPartExternalIDs(ctx context.Context, partID int64) ([]WorkPartExternalID, error)
+	// The external ids of several parts at once, ids given as a JSON array: the rows of ListWorkPartExternalIDs for each.
+	ListWorkPartExternalIDsOf(ctx context.Context, partIds interface{}) ([]WorkPartExternalID, error)
 	ListWorkPartRefs(ctx context.Context, workID int64) ([]ListWorkPartRefsRow, error)
 	ListWorkPartTitles(ctx context.Context, partID int64) ([]WorkPartTitle, error)
 	// Every part's alternative titles for a whole work.

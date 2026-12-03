@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
@@ -213,13 +214,17 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 	if err != nil {
 		return WorkDetail{}, fmt.Errorf("library: work detail: editions: %w", err)
 	}
+	editionIDs := make([]int64, len(editions))
+	for index, edition := range editions {
+		editionIDs[index] = edition.ID
+	}
+	editionExternalIDsOf, err := externalIDsOfEditions(ctx, queries, editionIDs)
+	if err != nil {
+		return WorkDetail{}, fmt.Errorf("library: work detail: edition external ids: %w", err)
+	}
 	editionDetails := make([]EditionDetail, len(editions))
 	for index, edition := range editions {
-		editionExternalIDs, err := queries.ListEditionExternalIDs(ctx, edition.ID)
-		if err != nil {
-			return WorkDetail{}, fmt.Errorf("library: work detail: edition external ids: %w", err)
-		}
-		editionDetails[index] = EditionDetail{Edition: edition, ExternalIDs: editionExternalIDs}
+		editionDetails[index] = EditionDetail{Edition: edition, ExternalIDs: editionExternalIDsOf[edition.ID]}
 		switch detail, err := queries.GetEditionDetail(ctx, edition.ID); {
 		case err == nil:
 			editionDetails[index].Disambiguation, editionDetails[index].Packaging = detail.Disambiguation, detail.Packaging
@@ -499,13 +504,13 @@ func detailParts(ctx context.Context, queries *librarydb.Queries, id int64, part
 			editionOf[edition.CoveredRef] = &EditionRef{WorkID: edition.EditionWorkID, Title: edition.EditionTitle}
 		}
 	}
+	partExternalIDsOf, err := externalIDsOfParts(ctx, queries, partIDs)
+	if err != nil {
+		return nil, fmt.Errorf("library: work detail: part external ids: %w", err)
+	}
 	partDetails := make([]PartDetail, len(parts))
 	for index, part := range parts {
-		partExternalIDs, err := queries.ListWorkPartExternalIDs(ctx, part.ID)
-		if err != nil {
-			return nil, fmt.Errorf("library: work detail: part external ids: %w", err)
-		}
-		partDetails[index] = PartDetail{Part: part, ExternalIDs: partExternalIDs, Credits: creditsOf[part.ID], AltNumbers: altNumbersOf[part.ID],
+		partDetails[index] = PartDetail{Part: part, ExternalIDs: partExternalIDsOf[part.ID], Credits: creditsOf[part.ID], AltNumbers: altNumbersOf[part.ID],
 			MediumTitle: detailOf[part.ID].MediumTitle, ArtistCredit: detailOf[part.ID].ArtistCredit, InEdition: editionOf[part.MediaRef]}
 		if file, found := fileByRef[part.MediaRef]; found {
 			partDetails[index].File = &file
@@ -673,4 +678,42 @@ func (w Works) FileRates(ctx context.Context, categoryID int64) ([]FileRate, err
 		}
 	}
 	return rates, nil
+}
+
+// externalIDsOfEditions reads the external ids of editions, one read per chunk, by edition.
+func externalIDsOfEditions(ctx context.Context, queries *librarydb.Queries, editionIDs []int64) (map[int64][]librarydb.EditionExternalID, error) {
+	byEdition := map[int64][]librarydb.EditionExternalID{}
+	for chunk := range slices.Chunk(editionIDs, pendingChunk) {
+		raw, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := queries.ListEditionExternalIDsOf(ctx, string(raw))
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			byEdition[row.EditionID] = append(byEdition[row.EditionID], row)
+		}
+	}
+	return byEdition, nil
+}
+
+// externalIDsOfParts reads the external ids of parts, one read per chunk, by part.
+func externalIDsOfParts(ctx context.Context, queries *librarydb.Queries, partIDs []int64) (map[int64][]librarydb.WorkPartExternalID, error) {
+	byPart := map[int64][]librarydb.WorkPartExternalID{}
+	for chunk := range slices.Chunk(partIDs, pendingChunk) {
+		raw, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := queries.ListWorkPartExternalIDsOf(ctx, string(raw))
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			byPart[row.PartID] = append(byPart[row.PartID], row)
+		}
+	}
+	return byPart, nil
 }

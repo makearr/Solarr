@@ -1441,6 +1441,40 @@ func (q *Queries) ListEditionExternalIDs(ctx context.Context, editionID int64) (
 	return items, nil
 }
 
+const listEditionExternalIDsOf = `-- name: ListEditionExternalIDsOf :many
+SELECT provider, external_id, edition_id, confidence
+FROM edition_external_id WHERE edition_id IN (SELECT value FROM json_each(?1)) ORDER BY edition_id, provider, external_id
+`
+
+// The external ids of several editions at once, ids given as a JSON array.
+func (q *Queries) ListEditionExternalIDsOf(ctx context.Context, editionIds interface{}) ([]EditionExternalID, error) {
+	rows, err := q.db.QueryContext(ctx, listEditionExternalIDsOf, editionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EditionExternalID{}
+	for rows.Next() {
+		var i EditionExternalID
+		if err := rows.Scan(
+			&i.Provider,
+			&i.ExternalID,
+			&i.EditionID,
+			&i.Confidence,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEditionlessWorks = `-- name: ListEditionlessWorks :many
 SELECT x.work_id AS work_id, CAST(MIN(x.external_id) AS TEXT) AS release_group_mbid
 FROM work_external_id x
@@ -2046,6 +2080,40 @@ FROM work_part_external_id WHERE part_id = ? ORDER BY provider, external_id
 
 func (q *Queries) ListWorkPartExternalIDs(ctx context.Context, partID int64) ([]WorkPartExternalID, error) {
 	rows, err := q.db.QueryContext(ctx, listWorkPartExternalIDs, partID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkPartExternalID{}
+	for rows.Next() {
+		var i WorkPartExternalID
+		if err := rows.Scan(
+			&i.Provider,
+			&i.ExternalID,
+			&i.PartID,
+			&i.Confidence,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkPartExternalIDsOf = `-- name: ListWorkPartExternalIDsOf :many
+SELECT provider, external_id, part_id, confidence
+FROM work_part_external_id WHERE part_id IN (SELECT value FROM json_each(?1)) ORDER BY part_id, provider, external_id
+`
+
+// The external ids of several parts at once, ids given as a JSON array: the rows of ListWorkPartExternalIDs for each.
+func (q *Queries) ListWorkPartExternalIDsOf(ctx context.Context, partIds interface{}) ([]WorkPartExternalID, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkPartExternalIDsOf, partIds)
 	if err != nil {
 		return nil, err
 	}

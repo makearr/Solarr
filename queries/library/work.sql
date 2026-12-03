@@ -163,6 +163,11 @@ ON CONFLICT (provider, external_id) DO UPDATE SET
 SELECT provider, external_id, edition_id, confidence
 FROM edition_external_id WHERE edition_id = ? ORDER BY provider, external_id;
 
+-- The external ids of several editions at once, ids given as a JSON array.
+-- name: ListEditionExternalIDsOf :many
+SELECT provider, external_id, edition_id, confidence
+FROM edition_external_id WHERE edition_id IN (SELECT value FROM json_each(sqlc.arg(edition_ids))) ORDER BY edition_id, provider, external_id;
+
 -- Import revert's own use (todo 4.9): only ever called for an edition
 -- CommitUnit itself created (import_unit.edition_created), and only after
 -- every import_unit referencing it has been cleared (ClearImportUnitPlacement) --
@@ -313,6 +318,11 @@ ORDER BY p.work_id, p.sort_key, p.id;
 -- name: ListWorkPartExternalIDs :many
 SELECT provider, external_id, part_id, confidence
 FROM work_part_external_id WHERE part_id = ? ORDER BY provider, external_id;
+
+-- The external ids of several parts at once, ids given as a JSON array: the rows of ListWorkPartExternalIDs for each.
+-- name: ListWorkPartExternalIDsOf :many
+SELECT provider, external_id, part_id, confidence
+FROM work_part_external_id WHERE part_id IN (SELECT value FROM json_each(sqlc.arg(part_ids))) ORDER BY part_id, provider, external_id;
 
 -- name: AddWorkPartTitle :one
 INSERT INTO work_part_title (part_id, title, normalized, language, provider)
