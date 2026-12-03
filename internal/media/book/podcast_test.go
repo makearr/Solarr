@@ -185,3 +185,27 @@ func TestEpisodeOf_ReadsTheDayFromWhicheverDateTagStatesIt(t *testing.T) {
 		t.Errorf("a year alone gave %q", got)
 	}
 }
+
+// A date that cannot exist is no date: the next tag, then the file name, decide instead.
+func TestEpisodeOf_AnImpossibleDateTagFallsThrough(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	for name, tags := range map[string]mediatool.Tags{
+		"iso month and day 99":    {"date": "2025-99-99", "TRDA": "2025-08-03"},
+		"iso with letters":        {"date": "2025-ab-cd", "TRDA": "2025-08-03"},
+		"slash zero":              {"date": "2025/00/00", "TRDA": "2025-08-03"},
+		"rfc 31 Feb":              {"date": "31 Feb 2025", "TRDA": "2025-08-03"},
+		"rfc day 00":              {"date": "0 Jan 2025", "TRDA": "2025-08-03"},
+		"iso 29 Feb, not a leap":  {"date": "2025-02-29", "TRDA": "2025-08-03"},
+		"month 13 in a timestamp": {"date": "2025-13-01T00:00:00Z", "TRDA": "2025-08-03"},
+	} {
+		if got := book.EpisodeOf("Show/e.mp3", tags, now).Date; got != "2025-08-03" {
+			t.Errorf("%s: date = %q, want the later tag's 2025-08-03", name, got)
+		}
+	}
+	if got := book.EpisodeOf("Show/e.mp3", mediatool.Tags{"date": "2024-02-29"}, now).Date; got != "2024-02-29" {
+		t.Errorf("a leap day gave %q", got)
+	}
+	if got := book.EpisodeOf("Show/2025-08-03 Title.mp3", mediatool.Tags{"date": "2025-99-99"}, now).Date; got != "2025-08-03" {
+		t.Errorf("an impossible tag with a dated file name gave %q, want the file name's day", got)
+	}
+}

@@ -151,16 +151,13 @@ var (
 func dayOf(text string) string {
 	text = strings.TrimSpace(text)
 	if len(text) >= 10 && text[4] == '-' && text[7] == '-' {
-		return text[:10]
+		return calendarDay(text[:4], text[5:7], text[8:10])
 	}
 	if match := rfcDay.FindStringSubmatch(text); match != nil {
-		day, _ := strconv.Atoi(match[1])
-		return fmt.Sprintf("%s-%s-%02d", match[3], months[strings.ToLower(match[2])], day)
+		return calendarDay(match[3], months[strings.ToLower(match[2])], match[1])
 	}
 	if match := slashDay.FindStringSubmatch(text); match != nil {
-		month, _ := strconv.Atoi(match[2])
-		day, _ := strconv.Atoi(match[3])
-		return fmt.Sprintf("%s-%02d-%02d", match[1], month, day)
+		return calendarDay(match[1], match[2], match[3])
 	}
 	if len(text) >= 4 {
 		if _, err := strconv.Atoi(text[:4]); err == nil {
@@ -168,6 +165,21 @@ func dayOf(text string) string {
 		}
 	}
 	return ""
+}
+
+// calendarDay is the ISO day of a year, month and day that exist on the calendar (leap years included), else "": a
+// date that cannot be real is no date, so the next tag or the file name gets its say.
+func calendarDay(year, month, day string) string {
+	m, errMonth := strconv.ParseUint(month, 10, 8)
+	d, errDay := strconv.ParseUint(day, 10, 8)
+	if errMonth != nil || errDay != nil {
+		return ""
+	}
+	at, err := time.Parse("2006-01-02", fmt.Sprintf("%s-%02d-%02d", year, m, d))
+	if err != nil {
+		return ""
+	}
+	return at.Format("2006-01-02")
 }
 
 // showKnowledge is what the directory and the feed said of one show, or that they said nothing.
