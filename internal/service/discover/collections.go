@@ -39,8 +39,8 @@ func (s Service) refreshCollections(ctx context.Context, category settings.Categ
 		}
 		facts, workID, err := s.Judge.FactsOf(ctx, category, item)
 		if err != nil {
-			s.logger().WarnContext(ctx, "recommendation facts", slog.Int64("category_id", category.ID), slog.String("external_id", item.ExternalID), slog.Any("error", err))
-			continue
+			s.failFeed(ctx, ref, state, category.ID, "recommendation facts", err)
+			return
 		}
 		if Admit(item, rules, facts).Admitted {
 			admitted = append(admitted, poolItemOf(item, workID))

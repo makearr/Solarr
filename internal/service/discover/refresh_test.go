@@ -22,12 +22,13 @@ type config struct {
 	libraries []settings.LibraryDiscover
 	category  settings.Category
 	// disabled are the provider keys switched off.
-	disabled []string
+	disabled     []string
+	librariesErr error
 }
 
 func (c config) Global() settings.DiscoverGlobal { return c.global }
 func (c config) Libraries(context.Context) ([]settings.LibraryDiscover, error) {
-	return c.libraries, nil
+	return c.libraries, c.librariesErr
 }
 func (c config) Category(id int64) (settings.Category, bool) { return c.category, id == c.category.ID }
 func (c config) ProviderEnabled(key string) bool             { return !contains(c.disabled, key) }
@@ -94,14 +95,18 @@ func (s sources) Feeds(mediaType string) (media.Recommending, bool) {
 	return s.module, mediaType == "movie" && s.module != nil
 }
 
-type judge struct{ monitored map[string]bool }
+type judge struct {
+	monitored map[string]bool
+	// factsErr makes the library facts of that external id fail.
+	factsErr map[string]error
+}
 
 func (judge) RatingLimit(settings.Category) discover.RatingLimit {
 	return discover.RatingLimit{MaxAge: -1}
 }
 func (judge) DefaultLanguages(settings.Category) []string { return []string{"en"} }
 func (j judge) FactsOf(_ context.Context, _ settings.Category, item media.Recommendation) (discover.Facts, int64, error) {
-	return discover.Facts{Monitored: j.monitored[item.ExternalID]}, 0, nil
+	return discover.Facts{Monitored: j.monitored[item.ExternalID]}, 0, j.factsErr[item.ExternalID]
 }
 
 func titles(count int, prefix string) []media.Recommendation {
@@ -381,5 +386,44 @@ func TestRefreshLeavesTheFeedsOfASwitchedOffProviderUnread(t *testing.T) {
 	}
 	if len(second.asked) != 0 || len(p.replaced) != 1 || len(p.replaced[0].items) != 4 {
 		t.Errorf("second asked %d times, replaced = %+v", len(second.asked), p.replaced)
+	}
+}
+
+// A candidate whose library facts could not be read is neither admitted nor rejected: the old feed stays and the failure shows.
+func TestARefreshWhoseFactsFailKeepsTheOldFeedAndRecordsTheFailure(t *testing.T) {
+	m := &module{
+		feeds: []media.RecommendationFeed{{Type: media.RecommendTrending}},
+		pages: map[media.RecommendationType][][]media.Recommendation{media.RecommendTrending: {titles(3, "a")}},
+	}
+	p := &pool{}
+	failing := judge{factsErr: map[string]error{"a1": errors.New("database busy")}}
+	if err := service(enabledLibrary(5, "trending"), p, m, failing).Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.replaced) != 0 {
+		t.Errorf("replaced = %+v, want the feed left as it was", p.replaced)
+	}
+	if len(p.states) != 1 || p.states[0].LastError != discover.FailureOther {
+		t.Errorf("states = %+v, want the failure recorded", p.states)
+	}
+}
+
+func TestMoreReportsAFailedSettingsReadAndNeverAdvancesPastUnresolvedFacts(t *testing.T) {
+	m := &module{
+		feeds: []media.RecommendationFeed{{Type: media.RecommendTrending}},
+		pages: map[media.RecommendationType][][]media.Recommendation{media.RecommendTrending: {titles(2, "a"), titles(2, "b")}},
+	}
+	broken := enabledLibrary(5, "trending")
+	broken.librariesErr = errors.New("database busy")
+	if _, err := service(broken, &pool{}, m, judge{}).More(t.Context(), 1, ""); err == nil || errors.Is(err, discover.ErrNothingToRead) {
+		t.Errorf("a failed settings read = %v, want the failure, not ErrNothingToRead", err)
+	}
+	p := &pool{}
+	failing := judge{factsErr: map[string]error{"a1": errors.New("database busy")}}
+	if _, err := service(enabledLibrary(5, "trending"), p, m, failing).More(t.Context(), 1, ""); err == nil {
+		t.Error("More read past a candidate whose facts failed")
+	}
+	if len(p.appended) != 0 {
+		t.Errorf("appended = %+v, want nothing stored for the unresolved page", p.appended)
 	}
 }

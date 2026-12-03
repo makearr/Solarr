@@ -3,6 +3,7 @@ package discover
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -33,7 +34,10 @@ func (s Service) More(ctx context.Context, categoryID int64, listType string) (M
 	global := s.Config.Global()
 	category, found := s.Config.Category(categoryID)
 	libraries, err := s.Config.Libraries(ctx)
-	if err != nil || !found {
+	if err != nil {
+		return MoreResult{}, fmt.Errorf("discover: read the library settings: %w", err)
+	}
+	if !found {
 		return MoreResult{}, ErrNothingToRead
 	}
 	index := slices.IndexFunc(libraries, func(one settings.LibraryDiscover) bool { return one.CategoryID == categoryID && one.Enabled })
@@ -102,7 +106,8 @@ func (s Service) moreOfFeed(ctx context.Context, category settings.Category, lib
 			}
 			facts, workID, err := s.Judge.FactsOf(ctx, category, item)
 			if err != nil {
-				continue
+				// Nothing is stored yet, so the page is read again next time rather than passed over.
+				return 0, false, fmt.Errorf("discover: read the library's facts of %s: %w", item.ExternalID, err)
 			}
 			if Admit(item, rules, facts).Admitted {
 				pooled := poolItemOf(item, workID)

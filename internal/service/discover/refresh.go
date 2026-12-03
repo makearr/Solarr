@@ -244,8 +244,9 @@ func (s Service) refreshFeed(ctx context.Context, category settings.Category, li
 			}
 			facts, workID, err := s.Judge.FactsOf(ctx, category, item)
 			if err != nil {
-				s.logger().WarnContext(ctx, "recommendation facts", slog.Int64("category_id", category.ID), slog.String("external_id", item.ExternalID), slog.Any("error", err))
-				continue
+				// Unknown facts are not a rejection: the old feed stays and the failure shows until the next refresh.
+				s.failFeed(ctx, ref, state, category.ID, "recommendation facts", err)
+				return
 			}
 			if Admit(item, rules, facts).Admitted {
 				admitted = append(admitted, poolItemOf(item, workID))
@@ -261,6 +262,15 @@ func (s Service) refreshFeed(ctx context.Context, category settings.Category, li
 	}
 	if err := s.Pool.ReplaceFeed(ctx, ref, admitted, state, now); err != nil {
 		s.logger().WarnContext(ctx, "recommendation pool", slog.Int64("category_id", category.ID), slog.String("type", setting.Type), slog.Any("error", err))
+	}
+}
+
+// failFeed records why a feed's refresh stopped without replacing what it held.
+func (s Service) failFeed(ctx context.Context, ref library.FeedRef, state library.FeedState, categoryID int64, what string, err error) {
+	state.LastError = failureOf(err)
+	s.logger().WarnContext(ctx, what, slog.Int64("category_id", categoryID), slog.String("type", ref.Type), slog.Any("error", err))
+	if recordErr := s.Pool.SetFeedState(ctx, ref, state); recordErr != nil {
+		s.logger().WarnContext(ctx, "recommendation feed state", slog.Any("error", recordErr))
 	}
 }
 
