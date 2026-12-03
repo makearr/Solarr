@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -135,6 +136,10 @@ func (a Adder) addAlbum(ctx context.Context, category settings.Category, request
 	}
 	if err != nil {
 		return media.AddResult{}, fmt.Errorf("musicbrainz: %w", err)
+	}
+
+	if spokenword.Classify(spokenword.Signals{SecondaryTypes: releaseGroup.SecondaryTypes, Genres: genreNames(releaseGroup.Genres, releaseGroup.Tags)}).Spoken {
+		return media.AddResult{}, ErrSpokenWord
 	}
 
 	now := a.Clock.Now()

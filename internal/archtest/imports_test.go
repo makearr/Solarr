@@ -299,7 +299,7 @@ var allowedInternalImports = map[string][]string{
 	// The cutoff check of every media type: paging, state writes and counting once, each type judging its own.
 	"internal/acquiring/cutoff":   {"internal/db/library", "internal/db/settings", "internal/jobs"},
 	"internal/acquiring/dispatch": {"internal/db/statistics", "internal/acquiring/download", "internal/db/library", "internal/identify/model", "internal/identify/priority", "internal/platform/keyedlock", "internal/platform/httpx"},
-	"internal/media/music": {"internal/metadata/lrclib", "internal/moving/sidecar", "internal/metadata/specprovider", "internal/mediaserver", "internal/platform/iogate", "internal/platform/httpx", "internal/platform/filekind", "internal/importing/arrmap", "internal/importing/arrimport", "internal/db/statistics", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/acquiring/judge", "internal/platform/parallel",
+	"internal/media/music": {"internal/identify/spokenword", "internal/metadata/lrclib", "internal/moving/sidecar", "internal/metadata/specprovider", "internal/mediaserver", "internal/platform/iogate", "internal/platform/httpx", "internal/platform/filekind", "internal/importing/arrmap", "internal/importing/arrimport", "internal/db/statistics", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/acquiring/judge", "internal/platform/parallel",
 		"internal/media", "internal/media/works", "internal/acquiring/releasefacts", "internal/identify/parsemovie", "internal/acquiring/plan", "internal/acquiring/dispatch",
 		"internal/acquiring/indexer", "internal/acquiring/download", "internal/identify/priority",
 		"internal/platform/artwork", "internal/platform/clock", "internal/platform/fsx",
@@ -513,6 +513,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/comicinfo":   {},
 	"internal/media/comic":          {"internal/platform/artwork", "internal/identify/edition", "internal/identify/titlekey", "internal/metadata/wikidata", "internal/mediaserver", "internal/importing/arrmap", "internal/importing/arrimport", "internal/metadata/specprovider", "internal/moving/sidecar", "internal/identify/comicinfo", "internal/platform/archive", "internal/platform/fsx", "internal/media", "internal/db/settings", "internal/identify/model", "internal/moving/naming", "internal/media/works", "internal/db/library", "internal/jobs", "internal/media/picturesweep", "internal/platform/clock", "internal/metadata/anilist", "internal/metadata/comicvine", "internal/metadata/gcd", "internal/metadata/mangadex", "internal/metadata/mangaupdates", "internal/metadata/metron", "internal/identify/parsecomic", "internal/scanning/scan", "internal/platform/keyedlock", "internal/importing/batch", "internal/importing/inspect", "internal/importing/placer", "internal/importing/rules", "internal/moving/mover", "internal/acquiring/cutoff", "internal/acquiring/indexer", "internal/acquiring/judge", "internal/acquiring/rss", "internal/acquiring/releasefacts", "internal/identify/score", "internal/db/store/gen/librarydb", "internal/moving/renamejob"},
 	"internal/identify/bookmeta":    {"internal/platform/fsx"},
+	"internal/identify/spokenword":  {},
 	"internal/identify/titlekey":    {},
 	"internal/identify/parseadult":  {},
 	// Radarr's own keyless movie metadata service, the fallback behind TMDB.

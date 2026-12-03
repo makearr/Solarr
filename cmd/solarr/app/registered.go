@@ -1213,7 +1213,7 @@ func (p *process) tmdbFeeds(kind string) media.Recommending {
 // musicFeeds is the recommendation feeds of music libraries: Last.fm, ListenBrainz and Deezer side by side.
 func (p *process) musicFeeds() media.Recommending {
 	names := adapters.MusicNames{Provider: p.musicBrainzProvider()}
-	return media.JoinedFeeds{
+	joined := media.JoinedFeeds{
 		p.lastFMFeeds(),
 		lbfeeds.Feeds{
 			Charts:         listenbrainz.New(p.providerClient(providerListenBrainz, nil, httpx.ClientConfig{})),
@@ -1224,6 +1224,8 @@ func (p *process) musicFeeds() media.Recommending {
 			ArtistProvider: music.ProviderArtist, AlbumProvider: music.ProviderReleaseGroup,
 		},
 	}
+	// One classifier for every source: audio dramas and audiobooks are not music.
+	return music.WithoutSpokenWord{Inner: joined, Source: music.BrainzSpoken{Provider: p.musicBrainzProvider()}, Logger: p.logger}
 }
 
 // lastFMFeeds is the recommendation feeds of music libraries, from Last.fm's charts and the library's own artists and genres.

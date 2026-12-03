@@ -1,0 +1,31 @@
+package spokenword_test
+
+import (
+	"testing"
+
+	"github.com/makearr/Solarr/internal/identify/spokenword"
+)
+
+func TestClassify(t *testing.T) {
+	cases := []struct {
+		name    string
+		signals spokenword.Signals
+		want    spokenword.Verdict
+	}{
+		{"an album of songs", spokenword.Signals{SecondaryTypes: []string{"Live"}, Genres: []string{"rock", "pop"}}, spokenword.Verdict{}},
+		{"songs for children are music", spokenword.Signals{Genres: []string{"Kids", "Children's Music"}}, spokenword.Verdict{}},
+		{"audiobook secondary type", spokenword.Signals{SecondaryTypes: []string{"Audiobook"}}, spokenword.Verdict{Spoken: true}},
+		{"audio drama secondary type", spokenword.Signals{SecondaryTypes: []string{"Audio drama"}}, spokenword.Verdict{Spoken: true}},
+		{"spokenword secondary type", spokenword.Signals{SecondaryTypes: []string{"Compilation", "Spokenword"}}, spokenword.Verdict{Spoken: true}},
+		{"a source genre", spokenword.Signals{Genres: []string{"Hörspiel"}}, spokenword.Verdict{Spoken: true}},
+		{"an artist known for audio plays", spokenword.Signals{Genres: []string{"pop"}, ArtistGenres: []string{"audio play"}}, spokenword.Verdict{Spoken: true}},
+		{"a children's audio drama by genre", spokenword.Signals{Genres: []string{"Kinder", "Hörspiel"}}, spokenword.Verdict{Spoken: true, ForChildren: true}},
+		{"a children's audio drama by its artist", spokenword.Signals{SecondaryTypes: []string{"Audio drama"}, ArtistGenres: []string{"kids"}}, spokenword.Verdict{Spoken: true, ForChildren: true}},
+		{"nothing known", spokenword.Signals{}, spokenword.Verdict{}},
+	}
+	for _, c := range cases {
+		if got := spokenword.Classify(c.signals); got != c.want {
+			t.Errorf("%s: Classify = %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}

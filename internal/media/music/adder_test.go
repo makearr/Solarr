@@ -144,3 +144,24 @@ func TestAdder_AnAlbumIsAddedAndTheFailureToCreditItsArtistsIsLogged(t *testing.
 		t.Errorf("log = %q, want the artist failure named", line)
 	}
 }
+
+func TestAdder_RefusesAnAudioDramaAndAnAudiobookButAddsAnAlbumOfSongs(t *testing.T) {
+	for name, group := range map[string]musicbrainz.ReleaseGroup{
+		"a secondary type": {MBID: addedAlbumMBID, Title: "The Lantern Keeper", SecondaryTypes: []string{"Audio drama"}},
+		"a genre":          {MBID: addedAlbumMBID, Title: "The Lantern Keeper", Genres: []musicbrainz.Genre{{Name: "audiobook", Count: 3}}},
+	} {
+		adder, desired, _, _ := newAdder(t, &fakeSource{rg: group})
+		_, err := adder.AddWork(t.Context(), media.AddRequest{CategoryID: addLibraryID, Kind: music.AddKindAlbum, Provider: music.ProviderReleaseGroup, ExternalID: addedAlbumMBID, Monitored: true})
+		if !errors.Is(err, music.ErrSpokenWord) || !errors.Is(err, media.ErrInvalidAdd) {
+			t.Errorf("%s: err = %v, want ErrSpokenWord, which is also an invalid add", name, err)
+		}
+		if items, _ := desired.AlbumItemsForWork(t.Context(), 1); len(items) != 0 {
+			t.Errorf("%s: %d items were created, want none", name, len(items))
+		}
+	}
+	songs := musicbrainz.ReleaseGroup{MBID: addedAlbumMBID, Title: "Velvet Quarry", SecondaryTypes: []string{"Live"}, Genres: []musicbrainz.Genre{{Name: "kids", Count: 1}}}
+	adder, _, _, _ := newAdder(t, &fakeSource{rg: songs})
+	if _, err := adder.AddWork(t.Context(), media.AddRequest{CategoryID: addLibraryID, Kind: music.AddKindAlbum, Provider: music.ProviderReleaseGroup, ExternalID: addedAlbumMBID, Monitored: true}); err != nil {
+		t.Errorf("a live album for children: %v, want it added", err)
+	}
+}
