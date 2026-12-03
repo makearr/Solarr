@@ -148,6 +148,22 @@ func withExtension(relPath, extension string) string {
 	return strings.TrimSuffix(relPath, current) + "." + extension
 }
 
+// sameContent says the file at existing holds the same bytes as the output, by the library's own quick hash.
+func (s *Service) sameContent(output, existing string, existingSize, outputSize int64) (bool, error) {
+	if existingSize != outputSize {
+		return false, nil
+	}
+	want, err := library.QuickHash(s.FS, output, outputSize)
+	if err != nil {
+		return false, err
+	}
+	have, err := library.QuickHash(s.FS, existing, existingSize)
+	if err != nil {
+		return false, err
+	}
+	return want == have, nil
+}
+
 // finishAsCopy places an accepted result on the writable root of a file whose original is on a read-only one: the
 // original is never touched, moved or recycled, and the library gets the result as the item's file.
 func (s *Service) finishAsCopy(ctx context.Context, run *fileRun, result transcode.File, outcome Outcome, engine transcode.Accel, pass int, encodeSeconds int64, output string) error {
@@ -160,9 +176,13 @@ func (s *Service) finishAsCopy(ctx context.Context, run *fileRun, result transco
 		return describe("look for the converted copy's place", statErr)
 	}
 	if statErr == nil {
-		// A restart after the file was placed finds the converted file already there.
-		if taken.Size != result.SizeBytes {
-			s.discard(output)
+		// A restart after the file was placed finds the converted file already there; only the same content proves it,
+		// and any other file is a collision that leaves both files alone.
+		same, err := s.sameContent(output, finalAbs, taken.Size, result.SizeBytes)
+		if err != nil {
+			return describe("compare the converted copy with what is there", err)
+		}
+		if !same {
 			return s.failedWith(ctx, id, FailurePathTaken, finalRel)
 		}
 		s.discard(output)

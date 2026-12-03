@@ -1,8 +1,10 @@
 package transcoder_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"strings"
 	"testing"
 	"time"
@@ -496,5 +498,72 @@ func TestRunFile_ATransientReadFailureReleasesTheRunningItem(t *testing.T) {
 	}
 	if got := p.item(1).State; got != library.TranscodeNeeded {
 		t.Errorf("state = %q, want needed so the next dispatch retries it", got)
+	}
+}
+
+// usageByRoot answers the free space of each root separately, or an error for the root named in failing.
+type usageByRoot struct {
+	fsx.FS
+	free    map[string]int64
+	failing string
+}
+
+func (u usageByRoot) DiskUsage(root string) (int64, int64, error) {
+	if root == u.failing {
+		return 0, 0, errors.New("statfs failed")
+	}
+	return 1 << 40, u.free[root], nil
+}
+
+// The conversion writes under the work root, so that is the filesystem whose space decides; an unreadable capacity stops it.
+func TestRunFile_TheSpaceCheckLooksAtTheRootTheOutputIsWrittenTo(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		usage   usageByRoot
+		started bool
+	}{
+		{"low destination", usageByRoot{free: map[string]int64{"/lib": 1 << 40, "/lib2": 1_000_000}}, false},
+		{"low read-only source only", usageByRoot{free: map[string]int64{"/lib": 1_000_000, "/lib2": 1 << 40}}, true},
+		{"unreadable destination capacity", usageByRoot{free: map[string]int64{"/lib": 1 << 40, "/lib2": 1 << 40}, failing: "/lib2"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := readOnlyLibrary(t, true)
+			p.outputs(t, []int{800_000}, m4aResult)
+			tc.usage.FS = p.fs
+			p.svc.FS = tc.usage
+			if err := p.run(t, 1); err != nil {
+				t.Fatal(err)
+			}
+			if got := len(p.starter.Started()) > 0; got != tc.started {
+				t.Errorf("encode started = %v, want %v", got, tc.started)
+			}
+		})
+	}
+}
+
+// A file already at the copy's place that is not this conversion's output is a collision: both files stay.
+func TestRunFile_ASameSizeStrangerAtTheCopysPlaceIsACollisionAndBothFilesStay(t *testing.T) {
+	p := readOnlyLibrary(t, true)
+	p.outputs(t, []int{800_000}, m4aResult)
+	if err := p.fs.MkdirAll("/lib2/Album", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stranger, err := p.fs.Create("/lib2/Album/t1.m4a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = stranger.Write(bytes.Repeat([]byte("stranger"), 100_000))
+	_ = stranger.Close()
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	if item := p.item(1); item.State != library.TranscodeFailed || item.FailureCode != "path_taken" {
+		t.Errorf("item = %+v, want failed with path_taken", item)
+	}
+	if len(p.items.copies) != 0 {
+		t.Errorf("copies = %+v, want the stranger not registered as the conversion", p.items.copies)
+	}
+	if !p.exists("/lib2/Album/t1.m4a") || !p.exists("/lib2/recycle-bin/.transcode/1.0.m4a") {
+		t.Error("the existing file or the new output was thrown away")
 	}
 }

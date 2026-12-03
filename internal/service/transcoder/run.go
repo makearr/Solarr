@@ -227,8 +227,15 @@ func (s *Service) prepare(ctx context.Context, item library.TranscodeItem, progr
 			return nil, false, err
 		}
 	}
-	if _, free, err := s.FS.DiskUsage(root.Path); err == nil && free-run.info.Size < root.ReserveBytes() {
-		s.blockRoot(root.ID, s.Clock.Now().Add(diskFullHold))
+	// The output and its work files go to the work root, which is not the source's when that one is read-only; a
+	// capacity that cannot be read stops the start rather than authorising an unchecked encode.
+	work := run.workRoot()
+	_, free, usageErr := s.FS.DiskUsage(work.Path)
+	if usageErr != nil {
+		s.Logger.Warn("transcode: could not read the free space of the work root", "root", work.Path, "error", usageErr)
+	}
+	if usageErr != nil || free-run.info.Size < work.ReserveBytes() {
+		s.blockRoot(work.ID, s.Clock.Now().Add(diskFullHold))
 		return nil, false, s.release(ctx, id)
 	}
 	return run, true, nil
