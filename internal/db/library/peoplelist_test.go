@@ -495,3 +495,56 @@ func TestListPeople_NoArtworkWhenNoPictureIsCached(t *testing.T) {
 		t.Errorf("no artwork = %v, want %v", none, want)
 	}
 }
+
+// A person's credits come in keyset pages: each credit once across the pages, none missed, the last page without a cursor.
+func TestPeopleCreditsPage_WalksEveryCreditOnceInOrder(t *testing.T) {
+	opened, queries := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	people := library.NewPeople(opened)
+	personID, err := people.ResolvePerson(t.Context(), firstSeen, library.PersonLink{
+		Provider: "musicbrainz:artist", ExternalID: "artist-2", Person: library.PersonIdentity{Name: "Orin Vale"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const works = 7
+	for i := 0; i < works; i++ {
+		workID := newWorkForCredits(t, identity, queries, fmt.Sprintf("rg-page-%d", i))
+		createDesiredInCategory(t, opened, workID, 3)
+		if err := people.AddLeadCredit(t.Context(), workID, personID, "artist"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := people.Credits(t.Context(), personID, []int64{3})
+	if err != nil || len(all) != works {
+		t.Fatalf("all credits = %d, %v; want %d", len(all), err, works)
+	}
+	var walked []int64
+	var after *library.CreditCursor
+	for pages := 0; ; pages++ {
+		page, next, err := people.CreditsPage(t.Context(), personID, []int64{3}, after, 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page) > 3 {
+			t.Fatalf("a page of %d credits, want at most 3", len(page))
+		}
+		for _, credit := range page {
+			walked = append(walked, credit.ID)
+		}
+		if next == nil {
+			if pages != 2 {
+				t.Errorf("the last page came after %d pages, want 3 (3 + 3 + 1)", pages+1)
+			}
+			break
+		}
+		after = next
+	}
+	var want []int64
+	for _, credit := range all {
+		want = append(want, credit.ID)
+	}
+	if !slices.Equal(walked, want) {
+		t.Errorf("walked %v, want %v", walked, want)
+	}
+}

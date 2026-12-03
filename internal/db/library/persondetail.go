@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
@@ -127,9 +128,72 @@ func (p People) Get(ctx context.Context, id int64, visible []int64) (PersonProfi
 	return profile, rows.Err()
 }
 
-// Credits answers what a person did in the libraries the viewer may read: by library, role, then oldest work first.
-func (p People) Credits(ctx context.Context, id int64, visible []int64) ([]PersonCredit, error) {
+// CreditCursor is a position in a person's or organisation's credits: the sort key of the last group a page ended on.
+// An organisation's credits have no Character and sort the year newest first, so SortYear holds the negated year there.
+type CreditCursor struct {
+	CategoryID int64
+	Role       string
+	SortYear   int64
+	SortTitle  string
+	WorkID     int64
+	Character  string
+}
+
+func (c CreditCursor) arguments(width int) []any {
+	all := []any{c.CategoryID, c.Role, c.SortYear, c.SortTitle, c.WorkID, c.Character}
+	return all[:width]
+}
+
+// creditKeys reads the sort keys of one page of credit groups after a cursor, newest to oldest as the columns say, and the
+// cursor to continue from (nil on the last page). from is the FROM and WHERE of the groups, args its arguments.
+func creditKeys(ctx context.Context, reader *sql.DB, columns []string, from string, args []any, after *CreditCursor, limit int) ([]CreditCursor, *CreditCursor, error) {
+	list := strings.Join(columns, ", ")
+	query := from
+	if after != nil {
+		query += " AND (" + list + ") > (" + strings.TrimSuffix(strings.Repeat("?,", len(columns)), ",") + ")"
+		args = append(slices.Clone(args), after.arguments(len(columns))...)
+	}
+	rows, err := reader.QueryContext(ctx, "SELECT DISTINCT "+list+" "+query+" ORDER BY "+list+" LIMIT ?", append(slices.Clone(args), limit+1)...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var keys []CreditCursor
+	for rows.Next() {
+		var key CreditCursor
+		destinations := []any{&key.CategoryID, &key.Role, &key.SortYear, &key.SortTitle, &key.WorkID, &key.Character}[:len(columns)]
+		if err := rows.Scan(destinations...); err != nil {
+			return nil, nil, err
+		}
+		keys = append(keys, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	if len(keys) > limit {
+		keys = keys[:limit]
+		next := keys[limit-1]
+		return keys, &next, nil
+	}
+	return keys, nil, nil
+}
+
+// CreditsPage answers up to limit of what a person did in the libraries the viewer may read, from the cursor on: by
+// library, role, then oldest work first. The cursor to continue from is nil on the last page.
+func (p People) CreditsPage(ctx context.Context, id int64, visible []int64, after *CreditCursor, limit int) ([]PersonCredit, *CreditCursor, error) {
 	scope := inScope("d.category_id", visible)
+	columns := []string{"d.category_id", "c.role", "COALESCE(work.year, 0)", "work.sort_title", "work.id", "c.character"}
+	from := `FROM credit c JOIN work ON work.id = c.work_id JOIN desired_item d ON d.work_id = c.work_id AND ` + scope.sql + ` WHERE c.person_id = ?`
+	args := append(slices.Clone(scope.args), id)
+	keys, next, err := creditKeys(ctx, p.store.Read(), columns, from, args, after, limit)
+	if err != nil {
+		return nil, nil, fmt.Errorf("library: person %d credit page: %w", id, err)
+	}
+	if len(keys) == 0 {
+		return nil, nil, nil
+	}
+	first, last := keys[0], keys[len(keys)-1]
+	list := strings.Join(columns, ", ")
 	query := `SELECT DISTINCT d.category_id, c.role, c.character, COALESCE(pt.media_ref, ''), COALESCE(pt.sort_key, ''),
        ` + workColumns + `, work.subtype,
        ` + workStateColumn + `,
@@ -140,11 +204,13 @@ FROM credit c
 JOIN work ON work.id = c.work_id
 JOIN desired_item d ON d.work_id = c.work_id AND ` + scope.sql + `
 LEFT JOIN work_part pt ON pt.id = c.part_id AND c.part_id != 0
-WHERE c.person_id = ?
-ORDER BY d.category_id, c.role, work.year, work.sort_title, work.id, c.character, COALESCE(pt.sort_key, '')`
-	rows, err := p.store.Read().QueryContext(ctx, query, append(slices.Clone(scope.args), id)...)
+WHERE c.person_id = ? AND (` + list + `) >= (?,?,?,?,?,?) AND (` + list + `) <= (?,?,?,?,?,?)
+ORDER BY ` + list + `, COALESCE(pt.sort_key, '')`
+	arguments := append(append(slices.Clone(scope.args), id), first.arguments(6)...)
+	arguments = append(arguments, last.arguments(6)...)
+	rows, err := p.store.Read().QueryContext(ctx, query, arguments...)
 	if err != nil {
-		return nil, fmt.Errorf("library: person %d credits: %w", id, err)
+		return nil, nil, fmt.Errorf("library: person %d credits: %w", id, err)
 	}
 	defer func() { _ = rows.Close() }()
 	var credits []PersonCredit
@@ -156,7 +222,7 @@ ORDER BY d.category_id, c.role, work.year, work.sort_title, work.id, c.character
 			&row.ID, &row.MediaType, &row.CanonicalTitle, &row.SortTitle, &row.OriginalLanguage, &row.Year, &row.RuntimeMs,
 			&row.AddedAt, &row.UpdatedAt, &row.AddedBy, &row.Subtype, &row.WantedState, &row.OnDiskCount,
 			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Unverified); err != nil {
-			return nil, fmt.Errorf("library: scan person %d credit: %w", id, err)
+			return nil, nil, fmt.Errorf("library: scan person %d credit: %w", id, err)
 		}
 		last := len(credits) - 1
 		if last >= 0 && credits[last].CategoryID == credit.CategoryID && credits[last].ID == credit.ID &&
@@ -171,7 +237,7 @@ ORDER BY d.category_id, c.role, work.year, work.sort_title, work.id, c.character
 		}
 		credits = append(credits, credit)
 	}
-	return credits, rows.Err()
+	return credits, next, rows.Err()
 }
 
 // workImage is one picture a provider holds for a work, as the "images" field stores them.
@@ -253,4 +319,22 @@ func (w Works) RatingAges(ctx context.Context, workIDs []int64) (map[int64]int64
 		ages[id] = age
 	}
 	return ages, rows.Err()
+}
+
+// Credits answers every credit of a person in the libraries the viewer may read, for the callers that need them all
+// (the page of a person reads CreditsPage); it reads them a page at a time.
+func (p People) Credits(ctx context.Context, id int64, visible []int64) ([]PersonCredit, error) {
+	var all []PersonCredit
+	var after *CreditCursor
+	for {
+		page, next, err := p.CreditsPage(ctx, id, visible, after, 500)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, page...)
+		if next == nil {
+			return all, nil
+		}
+		after = next
+	}
 }

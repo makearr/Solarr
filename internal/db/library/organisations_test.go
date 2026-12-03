@@ -47,7 +47,7 @@ func TestOrganisations_AreSeenThroughTheLibrariesTheirWorksAreIn(t *testing.T) {
 	if _, err := organisations.Get(t.Context(), listed[0].ID, []int64{5}); !errors.Is(err, library.ErrOrganisationNotFound) {
 		t.Errorf("Get for a viewer of another library = %v, want not found", err)
 	}
-	credits, err := organisations.Credits(t.Context(), listed[0].ID, []int64{4})
+	credits, _, err := organisations.CreditsPage(t.Context(), listed[0].ID, []int64{4}, nil, 10)
 	if err != nil || len(credits) != 1 || credits[0].ID != result.WorkID || credits[0].Role != "network" {
 		t.Errorf("Credits = %+v, %v; want the one series", credits, err)
 	}

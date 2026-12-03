@@ -6244,6 +6244,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** The next page of an organisation's works, in the order of its detail. */
+        get: operations["listOrganisationCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{id}": {
         parameters: {
             query?: never;
@@ -6272,6 +6291,25 @@ export interface paths {
         };
         /** A page of people of one library, or of every library the caller may read (ADR-32). */
         get: operations["listPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** The next page of a person's credits, in the order of their detail. */
+        get: operations["listPersonCredits"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11370,7 +11408,18 @@ export interface components {
             };
             /** @description Only libraries the caller may read. */
             libraries: components["schemas"]["PersonLibrary"][];
+            /** @description The first page of its works; credits_next_cursor continues them. */
             credits: components["schemas"]["WorkCredit"][];
+            /** @description Opaque; pass it to /organisations/{id}/credits for the next page. Absent when this is all of them. */
+            credits_next_cursor?: string;
+        };
+        /** @description One page of what a person or organisation did, as the viewer may see it. */
+        CreditPage: {
+            credits: components["schemas"]["WorkCredit"][];
+            /** @description Credits whose work its media type lists on a level of its own, as in the person's detail. */
+            videos?: components["schemas"]["WorkCredit"][];
+            /** @description Opaque; absent on the last page. */
+            next_cursor?: string;
         };
         PersonDetail: components["schemas"]["Person"] & {
             /** @description From the providers, when one has it (ADR-8). */
@@ -11395,7 +11444,10 @@ export interface components {
             };
             /** @description Only libraries the caller may read; nothing reveals another. */
             libraries: components["schemas"]["PersonLibrary"][];
+            /** @description The first page of their credits; credits_next_cursor continues them. */
             credits: components["schemas"]["WorkCredit"][];
+            /** @description Opaque; pass it to /people/{id}/credits for the next page. Absent when this is all of them. */
+            credits_next_cursor?: string;
             /** @description The credits whose work its media type lists on a level of its own (a music library's concert and music videos), kept out of credits so a discography holds one kind of work. */
             videos?: components["schemas"]["WorkCredit"][];
         };
@@ -25285,6 +25337,33 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    listOrganisationCredits: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of works. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
     getOrganisation: {
         parameters: {
             query?: never;
@@ -25345,6 +25424,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    listPersonCredits: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of credits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditPage"];
                 };
             };
             400: components["responses"]["Problem"];

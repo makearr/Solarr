@@ -20,7 +20,10 @@ var ErrOrganisationNotFound = errors.New("apiserver: organisation not found")
 type OrganisationsReader interface {
 	ListOrganisations(ctx context.Context, query PeopleQuery, after paginate.TextCursor, limit int) ([]gen.OrganisationEntry, error)
 	// GetOrganisation answers one no library in visible knows of with ErrOrganisationNotFound.
-	GetOrganisation(ctx context.Context, id int64, visible []int64) (gen.OrganisationDetail, []PersonCreditRow, error)
+	GetOrganisation(ctx context.Context, id int64, visible []int64) (gen.OrganisationDetail, error)
+	// OrganisationCredits answers one page of its works in visible's libraries from an opaque cursor ("" is the first page),
+	// and the next page's cursor, "" on the last.
+	OrganisationCredits(ctx context.Context, id int64, visible []int64, cursor string, limit int) ([]PersonCreditRow, string, error)
 }
 
 // routeListOrganisations parses the query string into the generated parameters.
@@ -142,7 +145,7 @@ func (s *Server) GetOrganisation(w http.ResponseWriter, r *http.Request, id int6
 	if !ok {
 		return
 	}
-	detail, credits, err := s.organisations.GetOrganisation(r.Context(), id, visible)
+	detail, err := s.organisations.GetOrganisation(r.Context(), id, visible)
 	if errors.Is(err, ErrOrganisationNotFound) {
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such organisation")
 		return
@@ -156,7 +159,45 @@ func (s *Server) GetOrganisation(w http.ResponseWriter, r *http.Request, id int6
 		writeError(w, s.logger, err)
 		return
 	}
-	credits = onlyViewable(r.Context(), s, access, credits, func(credit PersonCreditRow) int64 { return credit.Work.ID })
+	credits, next, err := s.visibleCreditPage(r.Context(), access, func(ctx context.Context, cursor string, limit int) ([]PersonCreditRow, string, error) {
+		return s.organisations.OrganisationCredits(ctx, id, visible, cursor, limit)
+	}, "", creditsPageSize)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	detail.Credits = creditViews(credits, s.wall.Now())
+	if next != "" {
+		detail.CreditsNextCursor = &next
+	}
 	writeJSON(w, s.logger, http.StatusOK, detail)
+}
+
+// ListOrganisationCredits answers the next page of an organisation's works.
+func (s *Server) ListOrganisationCredits(w http.ResponseWriter, r *http.Request, id int64, params gen.ListOrganisationCreditsParams) {
+	if s.organisations == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "organisations are not available")
+		return
+	}
+	visible, ok := s.personVisibility(w, r)
+	if !ok {
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	credits, next, err := s.visibleCreditPage(r.Context(), access, func(ctx context.Context, cursor string, limit int) ([]PersonCreditRow, string, error) {
+		return s.organisations.OrganisationCredits(ctx, id, visible, cursor, limit)
+	}, derefOr(params.Cursor, ""), creditPageLimit(params.Limit))
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	page := gen.CreditPage{Credits: creditViews(credits, s.wall.Now())}
+	if next != "" {
+		page.NextCursor = &next
+	}
+	writeJSON(w, s.logger, http.StatusOK, page)
 }

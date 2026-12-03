@@ -2,6 +2,8 @@ package adapters
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -105,18 +107,14 @@ func (a People) ListPeople(ctx context.Context, query apiserver.PeopleQuery, aft
 	return views, nil
 }
 
-// GetPersonDetail maps one person and their credits in the libraries visible holds.
-func (a People) GetPersonDetail(ctx context.Context, id int64, visible []int64) (gen.PersonDetail, []apiserver.PersonCreditRow, error) {
+// GetPersonDetail maps one person in the libraries visible holds; their credits come a page at a time from PersonCredits.
+func (a People) GetPersonDetail(ctx context.Context, id int64, visible []int64) (gen.PersonDetail, error) {
 	profile, err := a.People.Get(ctx, id, visible)
 	if errors.Is(err, library.ErrPersonNotFound) {
-		return gen.PersonDetail{}, nil, fmt.Errorf("%w: %w", apiserver.ErrPersonNotFound, err)
+		return gen.PersonDetail{}, fmt.Errorf("%w: %w", apiserver.ErrPersonNotFound, err)
 	}
 	if err != nil {
-		return gen.PersonDetail{}, nil, err
-	}
-	credits, err := a.People.Credits(ctx, id, visible)
-	if err != nil {
-		return gen.PersonDetail{}, nil, err
+		return gen.PersonDetail{}, err
 	}
 	a.warm(ctx, profile)
 	view := gen.PersonDetail{
@@ -158,13 +156,26 @@ func (a People) GetPersonDetail(ctx context.Context, id int64, visible []int64) 
 		}
 		view.Facts, view.Links, view.Images = &facts, &links, &extras.Images
 	}
+	return view, nil
+}
+
+// PersonCredits maps one page of a person's credits, with the posters of its works read together.
+func (a People) PersonCredits(ctx context.Context, id int64, visible []int64, cursor string, limit int) ([]apiserver.PersonCreditRow, string, error) {
+	after, err := decodeCreditCursor(cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	credits, next, err := a.People.CreditsPage(ctx, id, visible, after, limit)
+	if err != nil {
+		return nil, "", err
+	}
 	ids := make([]int64, len(credits))
 	for i, credit := range credits {
 		ids[i] = credit.ID
 	}
 	posters, err := a.Works.Posters(ctx, ids)
 	if err != nil {
-		return gen.PersonDetail{}, nil, err
+		return nil, "", err
 	}
 	rows := make([]apiserver.PersonCreditRow, len(credits))
 	for i, credit := range credits {
@@ -174,7 +185,31 @@ func (a People) GetPersonDetail(ctx context.Context, id int64, visible []int64) 
 		}
 		rows[i].Work.PosterURL = posters[credit.ID]
 	}
-	return view, rows, nil
+	return rows, encodeCreditCursor(next), nil
+}
+
+// encodeCreditCursor makes a credit cursor opaque; "" for none.
+func encodeCreditCursor(cursor *library.CreditCursor) string {
+	if cursor == nil {
+		return ""
+	}
+	raw, _ := json.Marshal(cursor)
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+func decodeCreditCursor(token string) (*library.CreditCursor, error) {
+	if token == "" {
+		return nil, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return nil, fmt.Errorf("%w: not a cursor this server gave", paginate.ErrBadCursor)
+	}
+	var cursor library.CreditCursor
+	if err := json.Unmarshal(raw, &cursor); err != nil {
+		return nil, fmt.Errorf("%w: not a cursor this server gave", paginate.ErrBadCursor)
+	}
+	return &cursor, nil
 }
 
 // KnownFor maps what the library's media type knows the person for.

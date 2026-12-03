@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { PageHeader } from "@/ui/PageHeader";
 import { useConfirm } from "@/ui/useConfirm";
@@ -15,6 +15,8 @@ import { discCountOf, formatTrackNumber } from "@/lib/trackNumber";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { workLink } from "@/lib/workLink";
+import { useMoreCredits } from "@/lib/useMoreCredits";
+import { VirtualWall } from "./VirtualWall";
 
 import { t } from "@/lib/i18n";
 import { AddToLibrary } from "./work/AddToSolarr";
@@ -114,6 +116,7 @@ export function PersonPage() {
     },
   });
   const libraries = useLibraries();
+  const further = useMoreCredits("people", id, detail.data?.credits_next_cursor);
   const searchMissing = usePersonAction(id, "/people/{id}/search");
   const refresh = usePersonAction(id, "/people/{id}/refresh");
   const monitorAll = usePersonAction(id, "/people/{id}/monitor-all");
@@ -303,8 +306,10 @@ export function PersonPage() {
               key={categoryId}
               name={library?.name ?? "Library"}
               type={typeOf(library)}
-              credits={person.credits.filter((credit) => credit.category_id === categoryId)}
-              videos={(person.videos ?? []).filter((credit) => credit.category_id === categoryId)}
+              credits={[...person.credits, ...further.credits].filter((credit) => credit.category_id === categoryId)}
+              videos={[...(person.videos ?? []), ...further.videos].filter((credit) => credit.category_id === categoryId)}
+              hasMore={further.hasMore}
+              onNearEnd={further.fetchMore}
             />
           );
         })}
@@ -540,6 +545,23 @@ function usePersonAction(id: number, path: "/people/{id}/search" | "/people/{id}
   });
 }
 
+/** The lead works as one list of rows: a heading for each release type, then its works. */
+interface DiscographyRow {
+  label: string;
+  count: number;
+  work?: PersonWork;
+}
+
+function discographyRows(works: readonly PersonWork[]): DiscographyRow[] {
+  return groupDiscography(works).flatMap((group) => [{ label: group.label, count: group.works.length }, ...group.works.map((work) => ({ label: group.label, count: group.works.length, work }))]);
+}
+
+/** Asks for more once shown: a section with nothing of its own to scroll yet while later pages may hold its works. */
+function NearEnd({ onNearEnd }: { onNearEnd: () => void }) {
+  useEffect(() => onNearEnd(), [onNearEnd]);
+  return null;
+}
+
 /** A work once however many roles the person had in it: the first credit, with every role. */
 function onePerWork(credits: Credit[]): { credit: Credit; roles: string[] }[] {
   const out: { credit: Credit; roles: string[] }[] = [];
@@ -573,7 +595,7 @@ function sortWorks<T>(items: readonly T[], workOf: (item: T) => PersonWork, sort
 
 /** One library's part of the person: the lead role as that library lists it (an artist's discography by release
  *  type), every other role as a wall of the works, with the role chips when there are several. */
-function LibrarySection({ name, type, credits, videos }: { name: string; type?: MediaTypeInfo; credits: Credit[]; videos: Credit[] }) {
+function LibrarySection({ name, type, credits, videos, hasMore, onNearEnd }: { name: string; type?: MediaTypeInfo; credits: Credit[]; videos: Credit[]; hasMore: boolean; onNearEnd: () => void }) {
   const [role, setRole] = useState("");
   const roles = [...new Set(credits.map((credit) => credit.role))];
   const label = (key: string) => type?.roles.find((entry) => entry.key === key)?.label ?? key.replace(/_/g, " ");
@@ -592,7 +614,7 @@ function LibrarySection({ name, type, credits, videos }: { name: string; type?: 
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-2 text-sm font-semibold">
-          {name} <span className="font-normal text-ink-muted">· {workCount} {works.toLowerCase()}</span>
+          {name} <span className="font-normal text-ink-muted">· {workCount}{hasMore ? "+" : ""} {works.toLowerCase()}</span>
         </h2>
         {roles.length > 1 &&
           ["", ...roles].map((key) => (
@@ -623,29 +645,41 @@ function LibrarySection({ name, type, credits, videos }: { name: string; type?: 
           </span>
         )}
       </div>
-      {groupDiscography(leadWorks).map((group) => (
-        <div key={group.label} className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-            {group.label} ({group.works.length})
-          </h3>
-          <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
-            {group.works.map((work) => (
-              <AlbumRow key={work.id} work={work} />
-            ))}
-          </ul>
-        </div>
-      ))}
+      {leadWorks.length > 0 && (
+        <VirtualWall
+          items={discographyRows(leadWorks)}
+          itemKey={(row) => (row.work ? `work-${row.work.id}` : `head-${row.label}`)}
+          estimate={56}
+          gap={0}
+          onNearEnd={hasMore ? onNearEnd : undefined}
+          render={(row) =>
+            row.work ? (
+              <ul className="rounded-lg border border-border-subtle bg-surface">
+                <AlbumRow work={row.work} />
+              </ul>
+            ) : (
+              <h3 className="pt-3 text-xs font-medium uppercase tracking-wide text-ink-muted">
+                {row.label} ({row.count})
+              </h3>
+            )
+          }
+        />
+      )}
       <VideoRows
         videos={[...new Map(videos.map((credit) => [credit.work.id, { id: credit.work.id, title: credit.work.title, year: credit.work.year }])).values()]}
         categoryId={String(videos[0]?.category_id ?? "")}
       />
       {others.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4">
-          {others.map(({ credit, roles: held }) => (
-            <CreditTile key={credit.work.id} credit={credit} label={held.map(label).join(" · ")} />
-          ))}
-        </div>
+        <VirtualWall
+          items={others}
+          itemKey={(entry) => String(entry.credit.work.id)}
+          estimate={230}
+          columnWidth={136}
+          onNearEnd={hasMore ? onNearEnd : undefined}
+          render={({ credit, roles: held }) => <CreditTile credit={credit} label={held.map(label).join(" · ")} />}
+        />
       )}
+      {others.length === 0 && leadWorks.length === 0 && hasMore && <NearEnd onNearEnd={onNearEnd} />}
     </section>
   );
 }

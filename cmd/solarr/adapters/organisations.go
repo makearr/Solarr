@@ -54,18 +54,14 @@ func (a Organisations) ListOrganisations(ctx context.Context, query apiserver.Pe
 	return views, nil
 }
 
-// GetOrganisation maps one organisation and its works in the libraries visible holds.
-func (a Organisations) GetOrganisation(ctx context.Context, id int64, visible []int64) (gen.OrganisationDetail, []apiserver.PersonCreditRow, error) {
+// GetOrganisation maps one organisation in the libraries visible holds; its works come a page at a time from OrganisationCredits.
+func (a Organisations) GetOrganisation(ctx context.Context, id int64, visible []int64) (gen.OrganisationDetail, error) {
 	profile, err := a.Organisations.Get(ctx, id, visible)
 	if errors.Is(err, library.ErrOrganisationNotFound) {
-		return gen.OrganisationDetail{}, nil, fmt.Errorf("%w: %w", apiserver.ErrOrganisationNotFound, err)
+		return gen.OrganisationDetail{}, fmt.Errorf("%w: %w", apiserver.ErrOrganisationNotFound, err)
 	}
 	if err != nil {
-		return gen.OrganisationDetail{}, nil, err
-	}
-	credits, err := a.Organisations.Credits(ctx, id, visible)
-	if err != nil {
-		return gen.OrganisationDetail{}, nil, err
+		return gen.OrganisationDetail{}, err
 	}
 	view := gen.OrganisationDetail{
 		Id: profile.ID, Name: profile.Name, SortName: profile.SortName, Kind: profile.Kind, Monitored: profile.Monitored,
@@ -76,18 +72,31 @@ func (a Organisations) GetOrganisation(ctx context.Context, id int64, visible []
 	}
 	setString(&view.Country, profile.Country)
 	setString(&view.LogoUrl, profile.LogoURL)
+	return view, nil
+}
+
+// OrganisationCredits maps one page of an organisation's works, with their posters read together.
+func (a Organisations) OrganisationCredits(ctx context.Context, id int64, visible []int64, cursor string, limit int) ([]apiserver.PersonCreditRow, string, error) {
+	after, err := decodeCreditCursor(cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	credits, next, err := a.Organisations.CreditsPage(ctx, id, visible, after, limit)
+	if err != nil {
+		return nil, "", err
+	}
 	ids := make([]int64, len(credits))
 	for i, credit := range credits {
 		ids[i] = credit.ID
 	}
 	posters, err := a.Works.Posters(ctx, ids)
 	if err != nil {
-		return gen.OrganisationDetail{}, nil, err
+		return nil, "", err
 	}
 	rows := make([]apiserver.PersonCreditRow, len(credits))
 	for i, credit := range credits {
 		rows[i] = apiserver.PersonCreditRow{CategoryID: credit.CategoryID, Role: credit.Role, Work: personWorkRow(credit.DiscographyRow)}
 		rows[i].Work.PosterURL = posters[credit.ID]
 	}
-	return view, rows, nil
+	return rows, encodeCreditCursor(next), nil
 }

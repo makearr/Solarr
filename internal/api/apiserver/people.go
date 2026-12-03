@@ -111,8 +111,11 @@ type PersonCreditRow struct {
 type PeopleReader interface {
 	// ListPeople answers one page; the cursor's Sort is the sort value of the last row.
 	ListPeople(ctx context.Context, query PeopleQuery, after paginate.TextCursor, limit int) ([]gen.PersonEntry, error)
-	// GetPersonDetail answers a person no library in visible knows of with ErrPersonNotFound; credits are visible's only.
-	GetPersonDetail(ctx context.Context, id int64, visible []int64) (gen.PersonDetail, []PersonCreditRow, error)
+	// GetPersonDetail answers a person no library in visible knows of with ErrPersonNotFound.
+	GetPersonDetail(ctx context.Context, id int64, visible []int64) (gen.PersonDetail, error)
+	// PersonCredits answers one page of the person's credits in visible's libraries from an opaque cursor ("" is the
+	// first page), and the cursor of the next page, "" on the last. A cursor it did not give wraps paginate.ErrBadCursor.
+	PersonCredits(ctx context.Context, id int64, visible []int64, cursor string, limit int) ([]PersonCreditRow, string, error)
 	// KnownFor asks one library's media type what its providers know the person for; ErrPersonNotFound as above.
 	KnownFor(ctx context.Context, id, categoryID int64, visible []int64) ([]gen.KnownFor, error)
 }
@@ -260,7 +263,7 @@ func (s *Server) GetPerson(w http.ResponseWriter, r *http.Request, id int64) {
 	if !ok {
 		return
 	}
-	detail, credits, err := s.people.GetPersonDetail(r.Context(), id, visible)
+	detail, err := s.people.GetPersonDetail(r.Context(), id, visible)
 	if errors.Is(err, ErrPersonNotFound) {
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person")
 		return
@@ -274,14 +277,80 @@ func (s *Server) GetPerson(w http.ResponseWriter, r *http.Request, id int64) {
 		writeError(w, s.logger, err)
 		return
 	}
-	credits = onlyViewable(r.Context(), s, access, credits, func(credit PersonCreditRow) int64 { return credit.Work.ID })
+	credits, next, err := s.visibleCreditPage(r.Context(), access, func(ctx context.Context, cursor string, limit int) ([]PersonCreditRow, string, error) {
+		return s.people.PersonCredits(ctx, id, visible, cursor, limit)
+	}, "", creditsPageSize)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	discography, videos := s.splitLeveledSubtypes(credits)
 	detail.Credits = creditViews(discography, s.wall.Now())
 	if len(videos) > 0 {
 		views := creditViews(videos, s.wall.Now())
 		detail.Videos = &views
 	}
+	if next != "" {
+		detail.CreditsNextCursor = &next
+	}
 	writeJSON(w, s.logger, http.StatusOK, detail)
+}
+
+// ListPersonCredits answers the next page of a person's credits.
+func (s *Server) ListPersonCredits(w http.ResponseWriter, r *http.Request, id int64, params gen.ListPersonCreditsParams) {
+	if s.people == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "people are not available")
+		return
+	}
+	visible, ok := s.personVisibility(w, r)
+	if !ok {
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	credits, next, err := s.visibleCreditPage(r.Context(), access, func(ctx context.Context, cursor string, limit int) ([]PersonCreditRow, string, error) {
+		return s.people.PersonCredits(ctx, id, visible, cursor, limit)
+	}, derefOr(params.Cursor, ""), creditPageLimit(params.Limit))
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	discography, videos := s.splitLeveledSubtypes(credits)
+	page := gen.CreditPage{Credits: creditViews(discography, s.wall.Now())}
+	if len(videos) > 0 {
+		views := creditViews(videos, s.wall.Now())
+		page.Videos = &views
+	}
+	if next != "" {
+		page.NextCursor = &next
+	}
+	writeJSON(w, s.logger, http.StatusOK, page)
+}
+
+// creditsPageSize is how many credits a detail carries before the rest are asked for.
+const creditsPageSize = 60
+
+func creditPageLimit(asked *int) int { return min(max(derefOr(asked, creditsPageSize), 1), 200) }
+
+// visibleCreditPage reads credit pages until limit of them are ones the viewer may see or there are no more, so the
+// viewer's restrictions never leave a page short while more follows; the scan is bounded.
+func (s *Server) visibleCreditPage(ctx context.Context, access authz.Access, fetch func(ctx context.Context, cursor string, limit int) ([]PersonCreditRow, string, error), cursor string, limit int) ([]PersonCreditRow, string, error) {
+	var out []PersonCreditRow
+	for scans := 0; scans < maxDiscoverScan; scans++ {
+		rows, next, err := fetch(ctx, cursor, limit)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, onlyViewable(ctx, s, access, rows, func(credit PersonCreditRow) int64 { return credit.Work.ID })...)
+		cursor = next
+		if next == "" || len(out) >= limit {
+			return out, next, nil
+		}
+	}
+	return out, cursor, nil
 }
 
 // splitLeveledSubtypes parts the credits whose work its media type lists on a level of its own (music's videos) from the rest, so a discography holds one kind of work.

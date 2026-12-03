@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -42,12 +43,30 @@ func (f *fakePeopleReader) ListPeople(
 	return f.rows, nil
 }
 
-func (f *fakePeopleReader) GetPersonDetail(_ context.Context, id int64, visible []int64) (gen.PersonDetail, []apiserver.PersonCreditRow, error) {
+func (f *fakePeopleReader) GetPersonDetail(_ context.Context, id int64, visible []int64) (gen.PersonDetail, error) {
 	f.lastID, f.lastVisible = id, visible
 	if f.detailErr != nil {
-		return gen.PersonDetail{}, nil, f.detailErr
+		return gen.PersonDetail{}, f.detailErr
 	}
-	return f.detail, f.credits, nil
+	return f.detail, nil
+}
+
+// PersonCredits serves the credits a test set, the cursor being how many were served before.
+func (f *fakePeopleReader) PersonCredits(_ context.Context, _ int64, _ []int64, cursor string, limit int) ([]apiserver.PersonCreditRow, string, error) {
+	return pageOf(f.credits, cursor, limit)
+}
+
+// pageOf cuts one page from rows by a cursor that counts the rows served so far.
+func pageOf(rows []apiserver.PersonCreditRow, cursor string, limit int) ([]apiserver.PersonCreditRow, string, error) {
+	start, _ := strconv.Atoi(cursor)
+	if start >= len(rows) {
+		return nil, "", nil
+	}
+	end := min(start+limit, len(rows))
+	if end == len(rows) {
+		return rows[start:end], "", nil
+	}
+	return rows[start:end], strconv.Itoa(end), nil
 }
 
 func (f *fakePeopleReader) KnownFor(_ context.Context, id, _ int64, visible []int64) ([]gen.KnownFor, error) {
@@ -450,9 +469,13 @@ func (f *fakeOrganisationsReader) ListOrganisations(_ context.Context, query api
 	return []gen.OrganisationEntry{}, nil
 }
 
-func (f *fakeOrganisationsReader) GetOrganisation(_ context.Context, _ int64, visible []int64) (gen.OrganisationDetail, []apiserver.PersonCreditRow, error) {
+func (f *fakeOrganisationsReader) GetOrganisation(_ context.Context, _ int64, visible []int64) (gen.OrganisationDetail, error) {
 	f.lastVisible = visible
-	return gen.OrganisationDetail{}, f.credits, f.detailErr
+	return gen.OrganisationDetail{}, f.detailErr
+}
+
+func (f *fakeOrganisationsReader) OrganisationCredits(_ context.Context, _ int64, _ []int64, cursor string, limit int) ([]apiserver.PersonCreditRow, string, error) {
+	return pageOf(f.credits, cursor, limit)
 }
 
 // Organisations are read as the caller may see them, exactly as people are.
@@ -643,5 +666,64 @@ func TestGetPerson_ViewerRestrictionsAreReadOncePerRestrictionNotOncePerWork(t *
 	}
 	if fixture.workEditor.viewerReads != 1 {
 		t.Errorf("viewer-restriction reads = %d for 60 credits, want 1 (one blocked tag, no age limit)", fixture.workEditor.viewerReads)
+	}
+}
+
+// A person with more credits than a page gets a bounded first page and the rest from the cursor, each credit once.
+func TestGetPerson_CreditsComeInPagesAndTheCursorContinuesThemOnce(t *testing.T) {
+	fixture := newWorksFixture(t)
+	category, _ := fixture.createCategoryWithRoot(t, "Music", "/media/music")
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	fixture.people.detail = gen.PersonDetail{Id: 7, Name: "Vutu Doci", SortName: "Doci, Vutu", Aliases: []string{}, Genres: []string{}, Ids: map[string]string{}}
+	for id := int64(1); id <= 130; id++ {
+		fixture.people.credits = append(fixture.people.credits, apiserver.PersonCreditRow{CategoryID: category.ID, Role: "artist", Work: apiserver.PersonWorkRow{ID: id, MediaType: "music", Title: "Album", SortTitle: "album"}})
+	}
+	type page struct {
+		Credits []struct {
+			Work struct {
+				ID int64 `json:"id"`
+			} `json:"work"`
+		} `json:"credits"`
+		Next       *string `json:"credits_next_cursor"`
+		NextCursor *string `json:"next_cursor"`
+	}
+	read := func(target string) page {
+		recorder := fixture.do(authedGet(t, cookies, target))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s = %d (%s)", target, recorder.Code, recorder.Body)
+		}
+		var body page
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	first := read("/api/v1/people/7")
+	if len(first.Credits) != 60 || first.Next == nil {
+		t.Fatalf("first page has %d credits, cursor %v; want 60 and a cursor", len(first.Credits), first.Next)
+	}
+	seen := map[int64]int{}
+	for _, c := range first.Credits {
+		seen[c.Work.ID]++
+	}
+	cursor := *first.Next
+	for cursor != "" {
+		next := read("/api/v1/people/7/credits?cursor=" + cursor + "&limit=60")
+		for _, c := range next.Credits {
+			seen[c.Work.ID]++
+		}
+		cursor = ""
+		if next.NextCursor != nil {
+			cursor = *next.NextCursor
+		}
+	}
+	if len(seen) != 130 {
+		t.Errorf("credits seen = %d, want all 130", len(seen))
+	}
+	for id, count := range seen {
+		if count != 1 {
+			t.Errorf("work %d came %d times", id, count)
+		}
 	}
 }

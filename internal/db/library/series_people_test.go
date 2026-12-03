@@ -127,7 +127,7 @@ func TestTVNetworksCountSeriesAndCarryTheirLogo(t *testing.T) {
 	if index < 0 || networks[index].Works != 1 || networks[index].LogoURL != "https://example.test/n.png" {
 		t.Fatalf("other = %+v", networks)
 	}
-	credits, err := organisations.Credits(t.Context(), networks[index].ID, []int64{4})
+	credits, _, err := organisations.CreditsPage(t.Context(), networks[index].ID, []int64{4}, nil, 10)
 	if err != nil || len(credits) != 1 || credits[0].ID != workID {
 		t.Errorf("series on the network = %+v, %v", credits, err)
 	}

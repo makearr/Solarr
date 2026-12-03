@@ -2782,6 +2782,17 @@ type Credit struct {
 	Role       string  `json:"role"`
 }
 
+// CreditPage One page of what a person or organisation did, as the viewer may see it.
+type CreditPage struct {
+	Credits []WorkCredit `json:"credits"`
+
+	// NextCursor Opaque; absent on the last page.
+	NextCursor *string `json:"next_cursor,omitempty"`
+
+	// Videos Credits whose work its media type lists on a level of its own, as in the person's detail.
+	Videos *[]WorkCredit `json:"videos,omitempty"`
+}
+
 // Crossover defines model for Crossover.
 type Crossover struct {
 	// Gaps Part numbers nothing is known for.
@@ -5972,11 +5983,16 @@ type NumberingPlan struct {
 
 // OrganisationDetail defines model for OrganisationDetail.
 type OrganisationDetail struct {
-	Country *string           `json:"country,omitempty"`
-	Credits []WorkCredit      `json:"credits"`
-	Id      int64             `json:"id"`
-	Ids     map[string]string `json:"ids"`
-	Kind    string            `json:"kind"`
+	Country *string `json:"country,omitempty"`
+
+	// Credits The first page of its works; credits_next_cursor continues them.
+	Credits []WorkCredit `json:"credits"`
+
+	// CreditsNextCursor Opaque; pass it to /organisations/{id}/credits for the next page. Absent when this is all of them.
+	CreditsNextCursor *string           `json:"credits_next_cursor,omitempty"`
+	Id                int64             `json:"id"`
+	Ids               map[string]string `json:"ids"`
+	Kind              string            `json:"kind"`
 
 	// Libraries Only libraries the caller may read.
 	Libraries []PersonLibrary `json:"libraries"`
@@ -6205,12 +6221,17 @@ type PersonDetail struct {
 	Attributes *PersonAttributes `json:"attributes,omitempty"`
 
 	// Biography From the providers, when one has it (ADR-8).
-	Biography      *string      `json:"biography,omitempty"`
-	Born           *string      `json:"born,omitempty"`
-	Country        *string      `json:"country,omitempty"`
-	Credits        []WorkCredit `json:"credits"`
-	Died           *string      `json:"died,omitempty"`
-	Disambiguation *string      `json:"disambiguation,omitempty"`
+	Biography *string `json:"biography,omitempty"`
+	Born      *string `json:"born,omitempty"`
+	Country   *string `json:"country,omitempty"`
+
+	// Credits The first page of their credits; credits_next_cursor continues them.
+	Credits []WorkCredit `json:"credits"`
+
+	// CreditsNextCursor Opaque; pass it to /people/{id}/credits for the next page. Absent when this is all of them.
+	CreditsNextCursor *string `json:"credits_next_cursor,omitempty"`
+	Died              *string `json:"died,omitempty"`
+	Disambiguation    *string `json:"disambiguation,omitempty"`
 
 	// Facts The media type's own labelled facts of the person (a performer's height, hair, career), in its order.
 	Facts  *[]PersonFact `json:"facts,omitempty"`
@@ -9902,6 +9923,12 @@ type ListOrganisationsParamsSort string
 // ListOrganisationsParamsDir defines parameters for ListOrganisations.
 type ListOrganisationsParamsDir string
 
+// ListOrganisationCreditsParams defines parameters for ListOrganisationCredits.
+type ListOrganisationCreditsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // UnfollowOrganisationParams defines parameters for UnfollowOrganisation.
 type UnfollowOrganisationParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
@@ -9969,6 +9996,12 @@ type GetPersonArtworkParams struct {
 
 // GetPersonArtworkParamsSize defines parameters for GetPersonArtwork.
 type GetPersonArtworkParamsSize string
+
+// ListPersonCreditsParams defines parameters for ListPersonCredits.
+type ListPersonCreditsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // UnfollowPersonParams defines parameters for UnfollowPerson.
 type UnfollowPersonParams struct {
@@ -11960,6 +11993,9 @@ type ServerInterface interface {
 	// One organisation, with its works in each library the caller may read.
 	// (GET /organisations/{id})
 	GetOrganisation(w http.ResponseWriter, r *http.Request, id int64)
+	// The next page of an organisation's works, in the order of its detail.
+	// (GET /organisations/{id}/credits)
+	ListOrganisationCredits(w http.ResponseWriter, r *http.Request, id int64, params ListOrganisationCreditsParams)
 	// Stop following in one library. What was added stays.
 	// (DELETE /organisations/{id}/follow)
 	UnfollowOrganisation(w http.ResponseWriter, r *http.Request, id int64, params UnfollowOrganisationParams)
@@ -12005,6 +12041,9 @@ type ServerInterface interface {
 	// The pictures providers hold for this person, to pick one from.
 	// (GET /people/{id}/artwork/options)
 	GetPersonArtworkOptions(w http.ResponseWriter, r *http.Request, id int64)
+	// The next page of a person's credits, in the order of their detail.
+	// (GET /people/{id}/credits)
+	ListPersonCredits(w http.ResponseWriter, r *http.Request, id int64, params ListPersonCreditsParams)
 	// Stop following in one library. What was added stays.
 	// (DELETE /people/{id}/follow)
 	UnfollowPerson(w http.ResponseWriter, r *http.Request, id int64, params UnfollowPersonParams)
@@ -14171,6 +14210,12 @@ func (_ Unimplemented) GetOrganisation(w http.ResponseWriter, r *http.Request, i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// The next page of an organisation's works, in the order of its detail.
+// (GET /organisations/{id}/credits)
+func (_ Unimplemented) ListOrganisationCredits(w http.ResponseWriter, r *http.Request, id int64, params ListOrganisationCreditsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Stop following in one library. What was added stays.
 // (DELETE /organisations/{id}/follow)
 func (_ Unimplemented) UnfollowOrganisation(w http.ResponseWriter, r *http.Request, id int64, params UnfollowOrganisationParams) {
@@ -14258,6 +14303,12 @@ func (_ Unimplemented) ChoosePersonArtwork(w http.ResponseWriter, r *http.Reques
 // The pictures providers hold for this person, to pick one from.
 // (GET /people/{id}/artwork/options)
 func (_ Unimplemented) GetPersonArtworkOptions(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// The next page of a person's credits, in the order of their detail.
+// (GET /people/{id}/credits)
+func (_ Unimplemented) ListPersonCredits(w http.ResponseWriter, r *http.Request, id int64, params ListPersonCreditsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24045,6 +24096,58 @@ func (siw *ServerInterfaceWrapper) GetOrganisation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListOrganisationCredits operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganisationCredits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrganisationCreditsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "cursor", r.URL.Query(), &params.Cursor)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", r.URL.Query(), &params.Limit)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrganisationCredits(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UnfollowOrganisation operation middleware
 func (siw *ServerInterfaceWrapper) UnfollowOrganisation(w http.ResponseWriter, r *http.Request) {
 
@@ -24670,6 +24773,58 @@ func (siw *ServerInterfaceWrapper) GetPersonArtworkOptions(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPersonArtworkOptions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPersonCredits operation middleware
+func (siw *ServerInterfaceWrapper) ListPersonCredits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPersonCreditsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "cursor", r.URL.Query(), &params.Cursor)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", r.URL.Query(), &params.Limit)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPersonCredits(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31782,6 +31937,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/organisations/{id}", wrapper.GetOrganisation)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organisations/{id}/credits", wrapper.ListOrganisationCredits)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/organisations/{id}/follow", wrapper.UnfollowOrganisation)
 	})
 	r.Group(func(r chi.Router) {
@@ -31825,6 +31983,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/people/{id}/artwork/options", wrapper.GetPersonArtworkOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/people/{id}/credits", wrapper.ListPersonCredits)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/people/{id}/follow", wrapper.UnfollowPerson)

@@ -9564,6 +9564,28 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /organisations/{id}/credits:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: listOrganisationCredits
+      tags: [people]
+      summary: The next page of an organisation's works, in the order of its detail.
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        "200":
+          description: A page of works.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreditPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+
   /organisations/{id}:
     parameters:
       - name: id
@@ -9639,6 +9661,28 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PersonPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /people/{id}/credits:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: listPersonCredits
+      tags: [people]
+      summary: The next page of a person's credits, in the order of their detail.
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        "200":
+          description: A page of credits.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreditPage" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
 
@@ -15293,7 +15337,27 @@ components:
           description: Only libraries the caller may read.
         credits:
           type: array
+          description: The first page of its works; credits_next_cursor continues them.
           items: { $ref: "#/components/schemas/WorkCredit" }
+        credits_next_cursor:
+          type: string
+          description: Opaque; pass it to /organisations/{id}/credits for the next page. Absent when this is all of them.
+
+    CreditPage:
+      type: object
+      required: [credits]
+      description: One page of what a person or organisation did, as the viewer may see it.
+      properties:
+        credits:
+          type: array
+          items: { $ref: "#/components/schemas/WorkCredit" }
+        videos:
+          type: array
+          description: Credits whose work its media type lists on a level of its own, as in the person's detail.
+          items: { $ref: "#/components/schemas/WorkCredit" }
+        next_cursor:
+          type: string
+          description: Opaque; absent on the last page.
 
     PersonDetail:
       allOf:
@@ -15339,7 +15403,11 @@ components:
               description: Only libraries the caller may read; nothing reveals another.
             credits:
               type: array
+              description: The first page of their credits; credits_next_cursor continues them.
               items: { $ref: "#/components/schemas/WorkCredit" }
+            credits_next_cursor:
+              type: string
+              description: Opaque; pass it to /people/{id}/credits for the next page. Absent when this is all of them.
             videos:
               type: array
               description: The credits whose work its media type lists on a level of its own (a music library's concert and music videos), kept out of credits so a discography holds one kind of work.

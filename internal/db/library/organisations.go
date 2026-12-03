@@ -217,9 +217,22 @@ func (o Organisations) Get(ctx context.Context, id int64, visible []int64) (Orga
 	return profile, rows.Err()
 }
 
-// Credits answers the works an organisation is linked to in the libraries the viewer may read, newest first.
-func (o Organisations) Credits(ctx context.Context, id int64, visible []int64) ([]OrganisationCredit, error) {
+// CreditsPage answers up to limit of an organisation's works in the libraries the viewer may read, from the cursor on: by
+// library, role, then newest first. The cursor to continue from is nil on the last page.
+func (o Organisations) CreditsPage(ctx context.Context, id int64, visible []int64, after *CreditCursor, limit int) ([]OrganisationCredit, *CreditCursor, error) {
 	scope := inScope("d.category_id", visible)
+	columns := []string{"d.category_id", "wo.role", "-COALESCE(work.year, 0)", "work.sort_title", "work.id"}
+	from := `FROM work_organisation wo JOIN work ON work.id = wo.work_id JOIN desired_item d ON d.work_id = wo.work_id AND ` + scope.sql + ` WHERE wo.organisation_id = ?`
+	args := append(slices.Clone(scope.args), id)
+	keys, next, err := creditKeys(ctx, o.store.Read(), columns, from, args, after, limit)
+	if err != nil {
+		return nil, nil, fmt.Errorf("library: organisation %d work page: %w", id, err)
+	}
+	if len(keys) == 0 {
+		return nil, nil, nil
+	}
+	first, last := keys[0], keys[len(keys)-1]
+	list := strings.Join(columns, ", ")
 	query := `SELECT DISTINCT d.category_id, wo.role,
        ` + workColumns + `, work.subtype,
        ` + workStateColumn + `,
@@ -229,11 +242,13 @@ func (o Organisations) Credits(ctx context.Context, id int64, visible []int64) (
 FROM work_organisation wo
 JOIN work ON work.id = wo.work_id
 JOIN desired_item d ON d.work_id = wo.work_id AND ` + scope.sql + `
-WHERE wo.organisation_id = ?
-ORDER BY d.category_id, wo.role, work.year DESC, work.sort_title, work.id`
-	rows, err := o.store.Read().QueryContext(ctx, query, append(slices.Clone(scope.args), id)...)
+WHERE wo.organisation_id = ? AND (` + list + `) >= (?,?,?,?,?) AND (` + list + `) <= (?,?,?,?,?)
+ORDER BY ` + list
+	arguments := append(append(slices.Clone(scope.args), id), first.arguments(5)...)
+	arguments = append(arguments, last.arguments(5)...)
+	rows, err := o.store.Read().QueryContext(ctx, query, arguments...)
 	if err != nil {
-		return nil, fmt.Errorf("library: organisation %d works: %w", id, err)
+		return nil, nil, fmt.Errorf("library: organisation %d works: %w", id, err)
 	}
 	defer func() { _ = rows.Close() }()
 	var credits []OrganisationCredit
@@ -244,11 +259,11 @@ ORDER BY d.category_id, wo.role, work.year DESC, work.sort_title, work.id`
 			&row.ID, &row.MediaType, &row.CanonicalTitle, &row.SortTitle, &row.OriginalLanguage, &row.Year, &row.RuntimeMs,
 			&row.AddedAt, &row.UpdatedAt, &row.AddedBy, &row.Subtype, &row.WantedState, &row.OnDiskCount,
 			&row.PresentCount, &row.RequiredCount, &row.AvailableFrom, &row.Downloading, &row.Unverified); err != nil {
-			return nil, fmt.Errorf("library: scan organisation %d work: %w", id, err)
+			return nil, nil, fmt.Errorf("library: scan organisation %d work: %w", id, err)
 		}
 		credits = append(credits, credit)
 	}
-	return credits, rows.Err()
+	return credits, next, rows.Err()
 }
 
 func logoFromFields(raw sql.NullString) string {

@@ -30,6 +30,8 @@ import { FollowPanel } from "./FollowPanel";
 import { Poster } from "./Poster";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState } from "@/ui/EmptyState";
+import { useMoreCredits } from "@/lib/useMoreCredits";
+import { VirtualWall } from "./VirtualWall";
 
 type Organisation = components["schemas"]["OrganisationEntry"];
 
@@ -174,6 +176,7 @@ export function OrganisationPage() {
     queryFn: () => ok(api.GET("/organisations/{id}", { params: { path: { id } } })),
   });
   const libraries = useLibraries();
+  const further = useMoreCredits("organisations", id, detail.data?.credits_next_cursor);
   if (detail.isLoading) return <p className="p-4 text-sm text-ink-muted">Loading…</p>;
   if (detail.isError || !detail.data) return <p className="p-4 text-sm text-danger">{t("organisations.notFound")}</p>;
 
@@ -213,21 +216,24 @@ export function OrganisationPage() {
       {sectionIds.map((categoryId) => {
         const library = libraries.data?.find((entry) => entry.id === categoryId);
         const type = types.find((entry) => entry.key === library?.media_type);
-        const credits = organisation.credits.filter((credit) => credit.category_id === categoryId);
+        const credits = [...organisation.credits, ...further.credits].filter((credit) => credit.category_id === categoryId);
         const label = (role: string) => (role === "network" || role === "label" ? "" : role);
         return (
           <section key={categoryId} className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold">
               {library?.name ?? "Library"}{" "}
               <span className="font-normal text-ink-muted">
-                · {credits.length} {((credits.length === 1 ? type?.work.one : type?.work.many) ?? "works").toLowerCase()}
+                · {credits.length}{further.hasMore ? "+" : ""} {((credits.length === 1 ? type?.work.one : type?.work.many) ?? "works").toLowerCase()}
               </span>
             </h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4">
-              {credits.map((credit) => (
-                <CreditTile key={`${credit.work.id}-${credit.role}`} credit={credit} label={label(credit.role)} />
-              ))}
-            </div>
+            <VirtualWall
+              items={credits}
+              itemKey={(credit) => `${credit.work.id}-${credit.role}`}
+              estimate={230}
+              columnWidth={136}
+              onNearEnd={further.hasMore ? further.fetchMore : undefined}
+              render={(credit) => <CreditTile credit={credit} label={label(credit.role)} />}
+            />
           </section>
         );
       })}
