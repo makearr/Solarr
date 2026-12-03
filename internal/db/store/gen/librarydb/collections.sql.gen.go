@@ -951,6 +951,34 @@ func (q *Queries) ListClassificationsOfType(ctx context.Context, arg ListClassif
 	return items, nil
 }
 
+const listCollectionIDsOfWork = `-- name: ListCollectionIDsOfWork :many
+SELECT collection_id FROM collection_member WHERE work_id = ? ORDER BY collection_id
+`
+
+// The collections a work belongs to, any library.
+func (q *Queries) ListCollectionIDsOfWork(ctx context.Context, workID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listCollectionIDsOfWork, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var collection_id int64
+		if err := rows.Scan(&collection_id); err != nil {
+			return nil, err
+		}
+		items = append(items, collection_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCollectionLinkOrigins = `-- name: ListCollectionLinkOrigins :many
 SELECT low_id, high_id, reason, detail, created_at FROM collection_link_origin
 WHERE low_id = ?1 OR high_id = ?1 ORDER BY low_id, high_id
@@ -1252,14 +1280,16 @@ SELECT c.id, c.name, c.kind, c.monitored, c.complete_at AS total, c.poster_url, 
        CAST(COALESCE((SELECT e.external_id FROM collection_external_id e WHERE e.collection_id = c.id LIMIT 1), '') AS TEXT) AS external_id
 FROM collection c
 WHERE c.kind IN ('franchise', 'custom') AND c.media_type = ?1
-  AND (c.category_id = ?2
-       OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = ?2
+  AND (?2 = '' OR c.id IN (SELECT value FROM json_each(?2)))
+  AND (c.category_id = ?3
+       OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = ?3
                   WHERE m.collection_id = c.id))
 ORDER BY c.name, c.id
 `
 
 type ListCollectionsInCategoryParams struct {
 	MediaType  string
+	OnlyIds    interface{}
 	CategoryID int64
 }
 
@@ -1276,7 +1306,7 @@ type ListCollectionsInCategoryRow struct {
 
 // A library's collections: the provider's franchises with a work of the library, and the hand-made ones of the library.
 func (q *Queries) ListCollectionsInCategory(ctx context.Context, arg ListCollectionsInCategoryParams) ([]ListCollectionsInCategoryRow, error) {
-	rows, err := q.db.QueryContext(ctx, listCollectionsInCategory, arg.MediaType, arg.CategoryID)
+	rows, err := q.db.QueryContext(ctx, listCollectionsInCategory, arg.MediaType, arg.OnlyIds, arg.CategoryID)
 	if err != nil {
 		return nil, err
 	}

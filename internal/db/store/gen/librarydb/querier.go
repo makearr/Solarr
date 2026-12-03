@@ -735,6 +735,8 @@ type Querier interface {
 	// Genres stored before they were tags, a page of works at a time.
 	ListClassificationGenres(ctx context.Context, pageSize int64) ([]ListClassificationGenresRow, error)
 	ListClassificationsOfType(ctx context.Context, arg ListClassificationsOfTypeParams) ([]ListClassificationsOfTypeRow, error)
+	// The collections a work belongs to, any library.
+	ListCollectionIDsOfWork(ctx context.Context, workID int64) ([]int64, error)
 	ListCollectionLinkOrigins(ctx context.Context, id int64) ([]CollectionLinkOrigin, error)
 	ListCollectionLinkRefusals(ctx context.Context) ([]CollectionLinkRefusal, error)
 	// Collections of different libraries a person said are one (Babylon 5: its films and its series), both ways round.

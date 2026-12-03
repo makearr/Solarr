@@ -138,8 +138,43 @@ const CustomKind = "custom"
 // InCategory lists a library's collections with the works of each it holds, by name: the provider's franchises that
 // have a work of the library, and the library's own hand-made ones, empty or not.
 func (f Franchises) InCategory(ctx context.Context, mediaType string, categoryID int64) ([]FranchiseRow, error) {
+	return f.collections(ctx, mediaType, categoryID, nil)
+}
+
+// One answers one collection of the library as InCategory lists it, found false when the library does not list it; the
+// read is of that collection alone, whatever the library holds.
+func (f Franchises) One(ctx context.Context, mediaType string, categoryID, id int64) (FranchiseRow, bool, error) {
+	rows, err := f.collections(ctx, mediaType, categoryID, []int64{id})
+	if err != nil || len(rows) == 0 {
+		return FranchiseRow{}, false, err
+	}
+	return rows[0], true, nil
+}
+
+// OfWork answers the library's collections that hold the work, as InCategory lists them.
+func (f Franchises) OfWork(ctx context.Context, mediaType string, categoryID, workID int64) ([]FranchiseRow, error) {
+	ids, err := librarydb.New(f.store.Read()).ListCollectionIDsOfWork(ctx, workID)
+	if err != nil {
+		return nil, fmt.Errorf("library: collections of work %d: %w", workID, err)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return f.collections(ctx, mediaType, categoryID, ids)
+}
+
+// collections lists a library's collections with their members; only, when not nil, names the ones wanted.
+func (f Franchises) collections(ctx context.Context, mediaType string, categoryID int64, only []int64) ([]FranchiseRow, error) {
 	queries := librarydb.New(f.store.Read())
-	collections, err := queries.ListCollectionsInCategory(ctx, librarydb.ListCollectionsInCategoryParams{MediaType: mediaType, CategoryID: categoryID})
+	onlyIDs := ""
+	if only != nil {
+		raw, err := json.Marshal(only)
+		if err != nil {
+			return nil, fmt.Errorf("library: collection ids: %w", err)
+		}
+		onlyIDs = string(raw)
+	}
+	collections, err := queries.ListCollectionsInCategory(ctx, librarydb.ListCollectionsInCategoryParams{MediaType: mediaType, CategoryID: categoryID, OnlyIds: onlyIDs})
 	if err != nil {
 		return nil, fmt.Errorf("library: collections of category %d: %w", categoryID, err)
 	}

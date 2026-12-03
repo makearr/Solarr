@@ -72,7 +72,7 @@ func (a LibraryFranchises) OfWork(ctx context.Context, categoryID, workID int64)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := a.Store.InCategory(ctx, category.MediaType, categoryID)
+	rows, err := a.Store.OfWork(ctx, category.MediaType, categoryID, workID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,14 +95,12 @@ func (a LibraryFranchises) Get(ctx context.Context, categoryID, franchiseID int6
 	if err != nil {
 		return gen.Franchise{}, err
 	}
-	rows, err := a.Store.InCategory(ctx, category.MediaType, categoryID)
+	one, found, err := a.Store.One(ctx, category.MediaType, categoryID, franchiseID)
 	if err != nil {
 		return gen.Franchise{}, err
 	}
-	for _, row := range rows {
-		if row.ID != franchiseID {
-			continue
-		}
+	if found {
+		row := one
 		var missing []media.FranchiseMember
 		if provider, ok := a.capability(category); ok && row.Kind == library.FranchiseKind {
 			if missing, err = provider.MissingFranchiseMembers(ctx, categoryID, franchiseID); err != nil && !errors.Is(err, media.ErrNotWired) {
@@ -177,15 +175,13 @@ func (a LibraryFranchises) linksOf(ctx context.Context, franchiseID int64) ([]ge
 			if first == nil || category.ID == place.CategoryID {
 				first = &category
 			}
-			rows, err := a.Store.InCategory(ctx, place.MediaType, category.ID)
+			row, listed, err := a.Store.One(ctx, place.MediaType, category.ID, one.OtherID)
 			if err != nil {
 				return nil, err
 			}
-			for _, row := range rows {
-				if row.ID == one.OtherID && len(row.Members) > 0 {
-					links = append(links, a.linkView(ctx, one, category, row))
-					shown = true
-				}
+			if listed && len(row.Members) > 0 {
+				links = append(links, a.linkView(ctx, one, category, row))
+				shown = true
 			}
 		}
 		if !shown && first != nil {
@@ -299,11 +295,9 @@ func (a LibraryFranchises) inLibrary(ctx context.Context, categoryID, franchiseI
 	if err != nil {
 		return err
 	}
-	rows, err := a.Store.InCategory(ctx, category.MediaType, categoryID)
-	if err != nil {
+	if _, listed, err := a.Store.One(ctx, category.MediaType, categoryID, franchiseID); err != nil {
 		return err
-	}
-	if !slices.ContainsFunc(rows, func(row library.FranchiseRow) bool { return row.ID == franchiseID }) {
+	} else if !listed {
 		return apiserver.ErrNoFranchise
 	}
 	return nil

@@ -365,10 +365,15 @@ SELECT c.id, c.name, c.kind, c.monitored, c.complete_at AS total, c.poster_url, 
        CAST(COALESCE((SELECT e.external_id FROM collection_external_id e WHERE e.collection_id = c.id LIMIT 1), '') AS TEXT) AS external_id
 FROM collection c
 WHERE c.kind IN ('franchise', 'custom') AND c.media_type = sqlc.arg(media_type)
+  AND (sqlc.arg(only_ids) = '' OR c.id IN (SELECT value FROM json_each(sqlc.arg(only_ids))))
   AND (c.category_id = sqlc.arg(category_id)
        OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = sqlc.arg(category_id)
                   WHERE m.collection_id = c.id))
 ORDER BY c.name, c.id;
+
+-- The collections a work belongs to, any library.
+-- name: ListCollectionIDsOfWork :many
+SELECT collection_id FROM collection_member WHERE work_id = ? ORDER BY collection_id;
 
 -- The works of a library in the collections, monitored as the library's own item says, files counted.
 -- name: ListCollectionMembersInCategory :many
