@@ -14,6 +14,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
@@ -96,19 +97,27 @@ func (c *Cache) EnableNamingValidation(validate NamingValidator) {
 	c.validateNaming = validate
 }
 
-// backupOnChange is config.Backup's settings_on_change policy, in the form Cache
-// needs to act on it (ADR-25: settings.db is tiny and precious).
+// backupOnChange is config.Backup's settings_on_change policy: one backup at startup, then at most one per
+// backupInterval and only when a settings write followed the last (ADR-25: settings.db is tiny and precious).
 type backupOnChange struct {
-	dir  string
-	keep int
+	dir    string
+	keep   int
+	clock  clock.Clock
+	mu     sync.Mutex
+	lastAt time.Time
 }
 
-// EnableBackupOnChange backs up and prunes settings.db after every write, best-effort: a failed backup is logged, never returned; plain NewCache never backs up.
-func (c *Cache) EnableBackupOnChange(dir string, keep int, logger *slog.Logger) {
-	c.backupOnChange = &backupOnChange{dir: dir, keep: keep}
+const backupInterval = 24 * time.Hour
+
+// EnableBackupOnChange takes the startup backup of settings.db and from then on at most one a day, after a change; best-effort: a failed backup is logged, never returned; plain NewCache never backs up.
+func (c *Cache) EnableBackupOnChange(ctx context.Context, cl clock.Clock, dir string, keep int, logger *slog.Logger) {
+	c.backupOnChange = &backupOnChange{dir: dir, keep: keep, clock: cl}
 	if logger != nil {
 		c.logger = logger
 	}
+	c.backupOnChange.mu.Lock()
+	defer c.backupOnChange.mu.Unlock()
+	c.backupNow(ctx)
 }
 
 // EnableSecrets lets the cache seal and open *Arr keys; without it those paths refuse with ErrSecretsUnavailable rather than write a plaintext key.
@@ -547,18 +556,31 @@ func (c *Cache) writeFact(ctx context.Context, mutate func(context.Context, *set
 	return c.Reload(context.WithoutCancel(ctx))
 }
 
-// backupIfEnabled runs EnableBackupOnChange's policy. Best-effort: the settings
-// change already committed and reloaded, so a backup failure is logged and does not
-// unwind it.
+// backupIfEnabled backs up when a day has passed since the last backup: the backup holds every change made since,
+// so a burst of settings changes costs one copy.
 func (c *Cache) backupIfEnabled(ctx context.Context) {
-	if c.backupOnChange == nil {
+	policy := c.backupOnChange
+	if policy == nil {
 		return
 	}
-	if _, err := c.store.Backup(ctx, c.backupOnChange.dir, store.BackupRotation); err != nil {
+	policy.mu.Lock()
+	defer policy.mu.Unlock()
+	if policy.clock.Now().Sub(policy.lastAt) < backupInterval {
+		return
+	}
+	c.backupNow(ctx)
+}
+
+// backupNow copies and prunes; the caller holds the policy lock. Best-effort: the settings change already
+// committed and reloaded, so a failure is logged and does not unwind it.
+func (c *Cache) backupNow(ctx context.Context) {
+	policy := c.backupOnChange
+	policy.lastAt = policy.clock.Now()
+	if _, err := c.store.Backup(ctx, policy.dir, store.BackupRotation); err != nil {
 		c.logger.Error("settings backup on change failed", slog.Any("error", err))
 		return
 	}
-	if _, err := c.store.PruneBackups(c.backupOnChange.dir, c.backupOnChange.keep); err != nil {
+	if _, err := c.store.PruneBackups(policy.dir, policy.keep); err != nil {
 		c.logger.Error("settings backup rotation failed", slog.Any("error", err))
 	}
 }

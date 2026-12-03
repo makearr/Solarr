@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Settings backups: one at startup, then at most one a day and only after a settings change, so a burst of changes no longer fills the rotation; the scan no longer takes a settings backup per root every six hours.
 - Add dialogs and follows for books, comics, adult libraries and music ask the library which results and releases it holds once per page, not once per result.
 - People and organisation pages: a person or organisation with a large catalogue loads its first page of works at once and the rest as you scroll, and only the rows and tiles in view are drawn; each page reads its posters and viewer restrictions together.
 - Speed: person and franchise pages, add-dialog results, work details, follow previews, auto-add passes, transcode retries and media-server pushes read what they need in chunks instead of one database query per work, part or candidate; a single collection or a work's collections are read alone; Discover chart pages resolve their rows four at a time; Soulseek folders of thousands of files group in one pass.

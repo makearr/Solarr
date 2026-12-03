@@ -226,7 +226,7 @@ checkpoint because in WAL mode its rewrite lands in the log.
 Backups and the RAM-to-disk snapshots (`VACUUM INTO`) read on that same connection, one copy per database at a time, and
 never hold the writer. A copy pins the log while it runs, so checkpoints wait for it.
 
-`settings.db` is backed up on every change instead and pruned by `backup.keep_settings`. A value a sweep measured
+`settings.db` is backed up once at startup and then at most once a day, after a change, instead and pruned by `backup.keep_settings`. A value a sweep measured
 (root capacity, the cache measurement, placement affinity) is not a change in this sense and takes no backup, or it
 would push every real one out of the rotation. Backups are written `0600`, as the live file is.
 `config.yml`'s `backup.schedule` and `backup.keep` are still accepted but ignored, with a warning.

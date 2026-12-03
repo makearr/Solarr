@@ -17,7 +17,7 @@ import (
 
 // newCacheWithBackupDir is newCache plus access to the store and backup directory,
 // which EnableBackupOnChange's tests need to inspect and newCache does not expose.
-func newCacheWithBackupDir(t *testing.T) (*settings.Cache, *store.Store, string) {
+func newCacheWithBackupDir(t *testing.T) (*settings.Cache, *store.Store, string, *clock.Fake) {
 	t.Helper()
 	directory := t.TempDir()
 	backups := filepath.Join(directory, "backups")
@@ -46,7 +46,7 @@ func newCacheWithBackupDir(t *testing.T) (*settings.Cache, *store.Store, string)
 	if err != nil {
 		t.Fatalf("NewCache: %v", err)
 	}
-	return cache, opened, backups
+	return cache, opened, backups, fake
 }
 
 // rotationBackups counts only BackupRotation entries: Migrate's own pre-migration
@@ -68,7 +68,7 @@ func rotationBackups(t *testing.T, opened *store.Store, dir string) int {
 }
 
 func TestBackupOnChange_DisabledByDefault(t *testing.T) {
-	cache, opened, backups := newCacheWithBackupDir(t)
+	cache, opened, backups, _ := newCacheWithBackupDir(t)
 
 	if _, err := cache.CreateCategory(t.Context(), "music", "Music", 100); err != nil {
 		t.Fatalf("CreateCategory: %v", err)
@@ -79,27 +79,59 @@ func TestBackupOnChange_DisabledByDefault(t *testing.T) {
 	}
 }
 
-func TestBackupOnChange_BacksUpAfterAWrite(t *testing.T) {
-	cache, opened, backups := newCacheWithBackupDir(t)
-	cache.EnableBackupOnChange(backups, 5, nil)
+func TestBackupOnChange_OneAtStartupAndNoneForWritesWithinTheDay(t *testing.T) {
+	cache, opened, backups, fake := newCacheWithBackupDir(t)
+	cache.EnableBackupOnChange(t.Context(), fake, backups, 5, nil)
 
-	if _, err := cache.CreateCategory(t.Context(), "music", "Music", 100); err != nil {
-		t.Fatalf("CreateCategory: %v", err)
+	for index := range 5 {
+		if _, err := cache.CreateCategory(t.Context(), "music", fmt.Sprintf("Category %d", index), 100); err != nil {
+			t.Fatalf("CreateCategory: %v", err)
+		}
+		fake.Advance(time.Hour)
 	}
 
 	if count := rotationBackups(t, opened, backups); count != 1 {
-		t.Errorf("rotation backups = %d, want 1", count)
+		t.Errorf("rotation backups = %d, want 1 (the startup one)", count)
 	}
 }
 
-// Four writes with keep=3 must leave exactly 3 rotation backups: not 4 (rotation
-// never ran) and not fewer (the enforced minimum, retention.go, would explain 3 even
-// if pruning used the wrong keep, but not a number under that).
-func TestBackupOnChange_PrunesToKeep(t *testing.T) {
-	cache, opened, backups := newCacheWithBackupDir(t)
-	cache.EnableBackupOnChange(backups, 3, nil)
+func TestBackupOnChange_AWriteAfterADayBacksUpOnceForTheWholeBurst(t *testing.T) {
+	cache, opened, backups, fake := newCacheWithBackupDir(t)
+	cache.EnableBackupOnChange(t.Context(), fake, backups, 5, nil)
+	fake.Advance(25 * time.Hour)
 
 	for index := range 4 {
+		if _, err := cache.CreateCategory(t.Context(), "music", fmt.Sprintf("Category %d", index), 100); err != nil {
+			t.Fatalf("CreateCategory: %v", err)
+		}
+	}
+
+	if count := rotationBackups(t, opened, backups); count != 2 {
+		t.Errorf("rotation backups = %d, want 2 (startup, then one for the burst)", count)
+	}
+}
+
+func TestBackupOnChange_AScanFingerprintNeverBacksUp(t *testing.T) {
+	cache, opened, backups, fake := newCacheWithBackupDir(t)
+	cache.EnableBackupOnChange(t.Context(), fake, backups, 5, nil)
+	fake.Advance(48 * time.Hour)
+
+	if err := cache.SetScanFingerprint(t.Context(), fake, 1, "used=1;entries=2"); err != nil {
+		t.Fatalf("SetScanFingerprint: %v", err)
+	}
+
+	if count := rotationBackups(t, opened, backups); count != 1 {
+		t.Errorf("rotation backups = %d, want 1 (the startup one)", count)
+	}
+}
+
+// Writes spread over days with keep=3 must leave exactly 3 rotation backups.
+func TestBackupOnChange_PrunesToKeep(t *testing.T) {
+	cache, opened, backups, fake := newCacheWithBackupDir(t)
+	cache.EnableBackupOnChange(t.Context(), fake, backups, 3, nil)
+
+	for index := range 5 {
+		fake.Advance(25 * time.Hour)
 		name := fmt.Sprintf("Category %d", index)
 		if _, err := cache.CreateCategory(t.Context(), "music", name, 100); err != nil {
 			t.Fatalf("CreateCategory: %v", err)
@@ -115,9 +147,9 @@ func TestBackupOnChange_PrunesToKeep(t *testing.T) {
 // unlike CreateCategory above, it bypasses Cache's write/Reload path entirely because
 // API keys are not part of the Snapshot.
 func TestBackupOnChange_APIKeyTouchNeverBacksUp(t *testing.T) {
-	cache, opened, backups := newCacheWithBackupDir(t)
-	cache.EnableBackupOnChange(backups, 5, nil)
+	cache, opened, backups, _ := newCacheWithBackupDir(t)
 	fake := clock.NewFakeAtEpoch()
+	cache.EnableBackupOnChange(t.Context(), fake, backups, 5, nil)
 
 	user, err := cache.CreateUser(t.Context(), fake, "admin", "hash", settings.RoleAdmin)
 	if err != nil {
@@ -144,7 +176,7 @@ func TestBackupOnChange_APIKeyTouchNeverBacksUp(t *testing.T) {
 
 // A write that failed must not throttle the next use: only a recorded touch holds the five-minute window.
 func TestTouchAPIKey_AFailedWriteDoesNotSuppressTheNextTouch(t *testing.T) {
-	cache, opened, _ := newCacheWithBackupDir(t)
+	cache, opened, _, _ := newCacheWithBackupDir(t)
 	fake := clock.NewFakeAtEpoch()
 	user, err := cache.CreateUser(t.Context(), fake, "admin", "hash", settings.RoleAdmin)
 	if err != nil {

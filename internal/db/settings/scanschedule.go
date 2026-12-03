@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
@@ -56,5 +57,8 @@ func (c *Cache) SetScanFingerprint(ctx context.Context, cl clock.Clock, rootFold
 	if err != nil {
 		return err
 	}
-	return c.setPolicies(ctx, cl, map[string]string{KeyScanFingerprints: string(encoded)})
+	// A measurement of the disk, not a user's choice: it must not cost a settings backup per root per scan.
+	return c.writeFact(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return setInstanceSettings(ctx, queries, cl, map[string]string{KeyScanFingerprints: string(encoded)})
+	})
 }

@@ -13,7 +13,7 @@
 - **Calendar** of what airs or releases, with a subscribable link (and a comic pull list).
 - **Statistics** per library: completeness, biggest items, formats, growth, and a **health** page that names what is wrong: unreadable files (with ffprobe's message),
   missing tools, failing tasks, stale backups.
-- **Backups** of the databases, and a settings snapshot on every change.
+- **Backups** of the databases, and a settings snapshot at startup and once a day after a change.
 
 <p align="center"><img src="../screenshots/activity-jobs.png" alt="Activity, Jobs: every job with its pool and state" width="900"></p>
 

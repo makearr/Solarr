@@ -124,7 +124,7 @@ Any other key is `SOLARR_` plus its path in upper case, dots replaced by undersc
 | `SOLARR_MEMORY_TMPFS_DIR` | `/dev/shm/solarr` | The RAM directory; its size is the runtime's `shm_size` |
 | `SOLARR_DATABASE_WRITE_WARN` | `50ms` | A write transaction longer than this is logged |
 | `SOLARR_DATABASE_WRITE_HARD` | `2s` | A write transaction longer than this is a fault |
-| `SOLARR_BACKUP_SETTINGS_ON_CHANGE` | `true` | Snapshot `settings.db` on every change |
+| `SOLARR_BACKUP_SETTINGS_ON_CHANGE` | `true` | Snapshot `settings.db` at startup and once a day after a change |
 | `SOLARR_BACKUP_KEEP_SETTINGS` | `20` | Settings snapshots kept |
 | `SOLARR_BACKUP_BEFORE_MIGRATION` | `true` | Back up before a schema migration. Cannot be turned off |
 | `SOLARR_RETENTION_DECISIONS_FULL` | `90d` | How long full decision detail is kept before it is rolled up |
