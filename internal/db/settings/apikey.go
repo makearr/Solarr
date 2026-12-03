@@ -101,8 +101,16 @@ func (c *Cache) TouchAPIKey(ctx context.Context, cl clock.Clock, keyID int64) er
 				ID:         keyID,
 			})
 		})
-		if err != nil && c.logger != nil {
-			c.logger.Debug("could not record api key use", "key", keyID, "error", err)
+		if err != nil {
+			// Only a write that landed holds the throttle; a newer marker is some other attempt's and stays.
+			c.touchMu.Lock()
+			if c.touched[keyID].Equal(now) {
+				delete(c.touched, keyID)
+			}
+			c.touchMu.Unlock()
+			if c.logger != nil {
+				c.logger.Debug("could not record api key use", "key", keyID, "error", err)
+			}
 		}
 	}()
 	return nil

@@ -1,6 +1,8 @@
 package settings_test
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -137,5 +139,44 @@ func TestBackupOnChange_APIKeyTouchNeverBacksUp(t *testing.T) {
 	if after != before {
 		t.Errorf("rotation backups went from %d to %d after CreateAPIKey/TouchAPIKey, want unchanged",
 			before, after)
+	}
+}
+
+// A write that failed must not throttle the next use: only a recorded touch holds the five-minute window.
+func TestTouchAPIKey_AFailedWriteDoesNotSuppressTheNextTouch(t *testing.T) {
+	cache, opened, _ := newCacheWithBackupDir(t)
+	fake := clock.NewFakeAtEpoch()
+	user, err := cache.CreateUser(t.Context(), fake, "admin", "hash", settings.RoleAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := cache.CreateAPIKey(t.Context(), fake, user.ID, "test", "hash", "", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(statement string) {
+		t.Helper()
+		if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, statement)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TRIGGER refuse_touch BEFORE UPDATE ON api_key BEGIN SELECT RAISE(ABORT, 'busy'); END`)
+	if err := cache.TouchAPIKey(t.Context(), fake, key.ID); err != nil {
+		t.Fatal(err)
+	}
+	cache.FlushTouches()
+	exec(`DROP TRIGGER refuse_touch`)
+
+	fake.Advance(time.Second)
+	if err := cache.TouchAPIKey(t.Context(), fake, key.ID); err != nil {
+		t.Fatal(err)
+	}
+	cache.FlushTouches()
+	keys, err := cache.ListAPIKeys(t.Context(), user.ID)
+	if err != nil || len(keys) != 1 || keys[0].LastUsedAt.IsZero() {
+		t.Fatalf("keys = %+v, %v; want the second touch recorded after the first failed", keys, err)
 	}
 }

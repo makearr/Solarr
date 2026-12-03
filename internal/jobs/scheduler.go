@@ -73,31 +73,47 @@ func NewTaskRunner(task Task, source ScheduleSource, states *ScheduleStates, cl 
 // catchUpMinInterval is the cadence gap above which a missed fire is made up; a task firing more often is close enough to its next fire.
 const catchUpMinInterval = 15 * time.Minute
 
+// catchUpReadAttempts and catchUpRetryDelay bound how long a failed read of the schedule state is retried at startup.
+const (
+	catchUpReadAttempts = 4
+	catchUpRetryDelay   = 15 * time.Second
+)
+
 // catchUp fires once a run that fell due while the process was down. A task that fires at startup already did, so it is left alone.
-func (r *TaskRunner) catchUp(ctx context.Context) {
+// It answers true when the schedule state could not be read, so nothing was decided and the caller tries again.
+func (r *TaskRunner) catchUp(ctx context.Context) (retry bool) {
 	if !r.source.Enabled(r.task.Key) || r.source.RunAtStartup(r.task.Key, r.task.Startup == StartupOn) {
-		return
+		return false
 	}
 	state, found, err := r.states.Get(ctx, r.task.Key)
+	if err != nil {
+		r.logger.Warn("catch-up could not read the schedule state", slog.String("task", r.task.Key), slog.Any("error", err))
+		return true
+	}
 	now := r.clock.Now()
-	if err != nil || !found || state.NextRunAt == nil || !state.NextRunAt.Before(now) {
-		return
+	if !found || state.NextRunAt == nil || !state.NextRunAt.Before(now) {
+		return false
 	}
 	if state.LastRunAt != nil && !state.LastRunAt.Before(*state.NextRunAt) {
-		return
+		return false
 	}
 	if CadenceInterval(r.source.Cadences(r.task.Key, r.task.DefaultCadence), r.task.DefaultCadence, now) <= catchUpMinInterval {
-		return
+		return false
 	}
 	r.logger.Info("catching up a run missed while stopped", slog.String("task", r.task.Key), slog.Time("due", *state.NextRunAt))
 	if err := r.runOnce(ctx, r.task.Enqueue); err != nil {
 		r.logger.Debug("catch-up run skipped", slog.String("task", r.task.Key), slog.Any("error", err))
 	}
+	return false
 }
 
 // Run drives the loop until ctx ends.
 func (r *TaskRunner) Run(ctx context.Context) {
-	r.catchUp(ctx)
+	for attempt := 1; r.catchUp(ctx) && attempt < catchUpReadAttempts; attempt++ {
+		if err := r.clock.Sleep(ctx, catchUpRetryDelay); err != nil {
+			return
+		}
+	}
 	for {
 		schedule := r.resolveSchedule()
 		next := schedule.Next(r.clock.Now())
@@ -122,7 +138,7 @@ func (r *TaskRunner) Run(ctx context.Context) {
 			r.logger.Debug("schedule tick skipped: already running", slog.String("task", r.task.Key))
 			continue
 		}
-		r.fireAndRecord(ctx, r.task.Enqueue)
+		_ = r.fireAndRecord(ctx, r.task.Enqueue)
 		r.running.Unlock()
 	}
 }
@@ -166,8 +182,7 @@ func (r *TaskRunner) runOnce(ctx context.Context, enqueue func(context.Context) 
 		return ErrAlreadyRunning
 	}
 	defer r.running.Unlock()
-	r.fireAndRecord(ctx, enqueue)
-	return nil
+	return r.fireAndRecord(ctx, enqueue)
 }
 
 // RunNowFull is RunNow for a task's RunFull trigger (library scan's full rescan), sharing the running lock so full and ordinary runs never overlap.
@@ -182,8 +197,7 @@ func (r *TaskRunner) RunNowFull(ctx context.Context) error {
 		return ErrAlreadyRunning
 	}
 	defer r.running.Unlock()
-	r.fireAndRecord(ctx, r.task.RunFull)
-	return nil
+	return r.fireAndRecord(ctx, r.task.RunFull)
 }
 
 // Startup fires the task once at process start when it is enabled and set to. A heavy task (StartupDelay) waits
@@ -293,7 +307,9 @@ func (e earliest) Next(after time.Time) time.Time {
 	return next
 }
 
-func (r *TaskRunner) fireAndRecord(ctx context.Context, enqueue func(context.Context) (EnqueueResult, error)) {
+// fireAndRecord fires and records the outcome; the enqueue error is returned so a manual run can say it was not accepted,
+// while the schedule's own ticks keep it only in the recorded state.
+func (r *TaskRunner) fireAndRecord(ctx context.Context, enqueue func(context.Context) (EnqueueResult, error)) error {
 	start := r.clock.Now()
 	result, err := enqueue(WithTaskKey(ctx, r.task.Key))
 	duration := r.clock.Since(start)
@@ -313,4 +329,5 @@ func (r *TaskRunner) fireAndRecord(ctx context.Context, enqueue func(context.Con
 	if recordErr := r.states.RecordRun(recordCtx, r.task.Key, start, duration, outcome, errMsg, next); recordErr != nil {
 		r.logger.Warn("recording schedule state failed", slog.String("task", r.task.Key), slog.Any("error", recordErr))
 	}
+	return err
 }

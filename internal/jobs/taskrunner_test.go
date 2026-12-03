@@ -3,6 +3,7 @@ package jobs_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"os"
@@ -694,5 +695,64 @@ func TestTaskRunner_LogsAnInvalidCadenceOnce(t *testing.T) {
 	}
 	if got := strings.Count(logged.String(), "schedule override is invalid"); got != 2 {
 		t.Errorf("a different invalid cadence was logged %d times in all, want 2", got)
+	}
+}
+
+// A manual run reports an enqueue that was not accepted; the schedule state records the failed fire either way.
+func TestTaskRunner_RunNowReturnsTheEnqueueFailureAndRecordsIt(t *testing.T) {
+	states, fake := newScheduleStates(t)
+	boom := errors.New("queue unavailable")
+	task := jobs.Task{Key: "scan", DefaultCadence: "* * * * *", Enqueue: func(context.Context) (jobs.EnqueueResult, error) {
+		return jobs.EnqueueResult{}, boom
+	}}
+	runner := jobs.NewTaskRunner(task, newFakeScheduleSource(), states, fake, quietLogger())
+	if err := runner.RunNow(t.Context()); !errors.Is(err, boom) {
+		t.Fatalf("RunNow = %v, want the enqueue failure", err)
+	}
+	state, found, err := states.Get(t.Context(), "scan")
+	if err != nil || !found || state.LastOutcome != "error" {
+		t.Errorf("state = %+v, %v, %v; want the failed fire recorded as error", state, found, err)
+	}
+}
+
+// A failed read of the schedule state at startup is retried, so a run missed while stopped is still made up.
+func TestTaskRunner_CatchUpRetriesAFailedStateRead(t *testing.T) {
+	due := time.Unix(3600, 0).UTC()
+	states, opened, fake := newScheduleStatesWithStore(t)
+	fired := make(chan struct{}, 4)
+	task := jobs.Task{Key: "files", DefaultCadence: "30 4 * * *", Startup: jobs.StartupOff, Enqueue: func(context.Context) (jobs.EnqueueResult, error) {
+		fired <- struct{}{}
+		return jobs.EnqueueResult{}, nil
+	}}
+	fake.Advance(48 * time.Hour)
+	if err := states.SetNextRun(t.Context(), task.Key, due); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(statement string) {
+		t.Helper()
+		if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, statement)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`ALTER TABLE schedule_state RENAME TO schedule_state_away`)
+	runner := jobs.NewTaskRunner(task, newFakeScheduleSource(), states, fake, quietLogger())
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); runner.Run(ctx) }()
+	fake.BlockUntilWaiters(1)
+	exec(`ALTER TABLE schedule_state_away RENAME TO schedule_state`)
+	fake.Advance(time.Minute)
+	select {
+	case <-fired:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the missed run was never made up after the state became readable")
+	}
+	cancel()
+	<-done
+	if len(fired) != 0 {
+		t.Errorf("the catch-up fired %d extra times", len(fired))
 	}
 }
