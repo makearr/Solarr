@@ -2,6 +2,7 @@ package transcoder_test
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"io"
 	"path"
@@ -412,6 +413,8 @@ type memBin struct {
 	mu      sync.Mutex
 	entries map[int64]library.Entry
 	last    int64
+	// getErr fails the next Get once.
+	getErr error
 }
 
 // keptOriginals are the unrestored entries that hold a converted file's original, oldest first.
@@ -467,9 +470,13 @@ func (b *memBin) Put(_ context.Context, request library.PutRequest) (library.Ent
 func (b *memBin) Get(_ context.Context, id int64) (library.Entry, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if err := b.getErr; err != nil {
+		b.getErr = nil
+		return library.Entry{}, err
+	}
 	entry, found := b.entries[id]
 	if !found {
-		return library.Entry{}, fmt.Errorf("no entry %d", id)
+		return library.Entry{}, fmt.Errorf("no entry %d: %w", id, sql.ErrNoRows)
 	}
 	return entry, nil
 }

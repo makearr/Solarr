@@ -2,9 +2,11 @@ package transcoder_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
 const workFile = "/lib/recycle-bin/.transcode/1.0.m4a"
@@ -120,4 +122,65 @@ func TestReconcile_ReplaceStoppedBeforeTheBinEntryWasNotedFindsItByTheOriginalPa
 		t.Errorf("item = %+v, want done with the bin entry it found", item)
 	}
 	libraryHoldsOneFile(t, p, "Album/t1.m4a")
+}
+
+// A failed read of the recycle bin says nothing about the original: the restore journal and its id stay for the next pass.
+func TestReconcile_ATransientBinReadKeepsTheRestoreJournalAndTheOriginalsId(t *testing.T) {
+	p := converted(t)
+	entryID := p.item(1).OriginalRecycleID
+	if entryID == 0 {
+		t.Fatal("the conversion kept no original")
+	}
+	if err := p.items.SetJournal(context.Background(), 1, "restoring", "", entryID); err != nil {
+		t.Fatal(err)
+	}
+	p.bin.getErr = errors.New("database busy")
+	_ = p.svc.Reconcile(context.Background())
+	if got := p.item(1).OriginalRecycleID; got != entryID {
+		t.Errorf("original's recycle id = %d after a failed bin read, want %d kept", got, entryID)
+	}
+}
+
+// lstatFailing answers one path's Lstat with an I/O error, as a flaky share does.
+type lstatFailing struct {
+	fsx.FS
+	path string
+}
+
+func (l lstatFailing) Lstat(name string) (fsx.FileInfo, error) {
+	if name == l.path {
+		return fsx.FileInfo{}, errors.New("input/output error")
+	}
+	return l.FS.Lstat(name)
+}
+
+// A destination that could not be checked is never renamed over, and a converted copy that could not be checked is never unregistered.
+func TestAFailedDestinationCheckNeverReplacesOrUnregisters(t *testing.T) {
+	p := readOnlyLibrary(t, true)
+	p.outputs(t, []int{800_000}, m4aResult)
+	p.writeFile(t, "/lib2/Album/t1.m4a", 123)
+	p.svc.FS = lstatFailing{FS: p.fs, path: "/lib2/Album/t1.m4a"}
+	_ = p.run(t, 1)
+	info, err := p.fs.Stat("/lib2/Album/t1.m4a")
+	if err != nil || info.Size != 123 {
+		t.Fatalf("the unrelated file at the destination = %+v, %v; want it untouched at 123 bytes", info, err)
+	}
+	if len(p.items.copies) != 0 {
+		t.Errorf("copies = %+v, want none registered", p.items.copies)
+	}
+}
+
+func TestRestore_AFailedCopyCheckKeepsTheCopyRegistered(t *testing.T) {
+	p := readOnlyLibrary(t, true)
+	p.outputs(t, []int{800_000}, m4aResult)
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	p.svc.FS = lstatFailing{FS: p.fs, path: "/lib2/Album/t1.m4a"}
+	if err := p.svc.Restore(context.Background(), 1); err == nil {
+		t.Fatal("Restore hid the failed check")
+	}
+	if p.items.copyRestored[1] {
+		t.Error("the converted copy was unregistered although it could not be checked")
+	}
 }

@@ -46,7 +46,11 @@ func (s *Service) Restore(ctx context.Context, mediaObjectID int64) error {
 	}
 	resultAbs := path.Join(root.Path, resultRel)
 	if entry.OriginalPath != resultAbs {
-		if _, taken := s.FS.Lstat(entry.OriginalPath); taken == nil {
+		_, taken := s.FS.Lstat(entry.OriginalPath)
+		if taken != nil && !errors.Is(taken, fs.ErrNotExist) {
+			return describe("look for the original's place", taken)
+		}
+		if taken == nil {
 			return ErrOriginalBlocked
 		}
 	}
@@ -163,7 +167,12 @@ func (s *Service) restoreCopy(ctx context.Context, item library.TranscodeItem) e
 		return ErrRootUnavailable
 	}
 	copyAbs := path.Join(root.Path, copyRel)
-	if _, err := s.FS.Lstat(copyAbs); err == nil {
+	_, statErr := s.FS.Lstat(copyAbs)
+	if statErr != nil && !errors.Is(statErr, fs.ErrNotExist) {
+		// Only a confirmed absence skips recycling; anything else keeps the copy and its record for a retry.
+		return describe("look for the converted copy", statErr)
+	}
+	if statErr == nil {
 		rootID := root.ID
 		if _, err := s.Bin.Put(ctx, library.PutRequest{
 			RootPath: root.Path, OriginalPath: copyAbs, RootFolderID: &rootID, Reason: library.ReasonTranscodeReverted,

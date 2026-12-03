@@ -2,6 +2,7 @@ package transcoder
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path"
 	"strings"
@@ -158,8 +159,12 @@ func (s *Service) settleRestore(ctx context.Context, journalled library.Transcod
 		return false, err
 	}
 	entry, err := s.Bin.Get(ctx, item.OriginalRecycleID)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return true, s.Items.SetJournal(ctx, id, "", "", 0)
+	}
+	if err != nil {
+		// A failed read says nothing about the entry: keep the journal and the original's id for the next pass.
+		return false, err
 	}
 	if _, there := s.FS.Lstat(path.Join(root.Path, resultRel)); there == nil && entry.RestoredAt == nil {
 		return true, s.Items.SetJournal(ctx, id, "", "", item.OriginalRecycleID)

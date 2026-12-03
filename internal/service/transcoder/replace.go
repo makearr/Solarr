@@ -2,6 +2,8 @@ package transcoder
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"path"
 	"strings"
 	"time"
@@ -33,7 +35,11 @@ func (s *Service) finish(ctx context.Context, run *fileRun, result transcode.Fil
 	finalRel := withExtension(run.relPath, extensionOf(run.plan.Container))
 	finalAbs := path.Join(run.root.Path, finalRel)
 	if finalRel != run.relPath {
-		if _, taken := s.FS.Lstat(finalAbs); taken == nil {
+		_, taken := s.FS.Lstat(finalAbs)
+		if taken != nil && !errors.Is(taken, fs.ErrNotExist) {
+			return describe("look for the converted file's place", taken)
+		}
+		if taken == nil {
 			s.discard(output)
 			return s.failedWith(ctx, id, FailurePathTaken, finalRel)
 		}
@@ -148,7 +154,12 @@ func (s *Service) finishAsCopy(ctx context.Context, run *fileRun, result transco
 	id := run.item.MediaObjectID
 	finalRel := withExtension(run.relPath, extensionOf(run.plan.Container))
 	finalAbs := path.Join(run.dest.Path, finalRel)
-	if taken, err := s.FS.Lstat(finalAbs); err == nil {
+	taken, statErr := s.FS.Lstat(finalAbs)
+	if statErr != nil && !errors.Is(statErr, fs.ErrNotExist) {
+		// An unverified destination is never renamed over: the output stays for a retry.
+		return describe("look for the converted copy's place", statErr)
+	}
+	if statErr == nil {
 		// A restart after the file was placed finds the converted file already there.
 		if taken.Size != result.SizeBytes {
 			s.discard(output)
