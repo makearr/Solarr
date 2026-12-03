@@ -641,6 +641,15 @@ func (p *process) remoteImages() *remoteimage.Cache {
 	return &remoteimage.Cache{HTTP: client, FS: p.fsys, Dir: p.imagesDir(), CoverDir: p.config.Paths.MediaCoverDir, Clock: clock.NewSystem(), Hosts: remoteimage.DefaultHosts, Local: localImages{p: p}, Lookups: &p.imageLookups}
 }
 
+// backfillImages is the picture cache for background fills: one start per two bucket intervals across all of them,
+// which is half the image bucket's rate, so a viewer's wall of pictures is never starved by a fill.
+func (p *process) backfillImages() *remoteimage.Backfill {
+	p.backfillOnce.Do(func() {
+		p.backfill = &remoteimage.Backfill{Cache: p.remoteImages(), Gap: 2 * imageMinInterval, Clock: clock.NewSystem()}
+	})
+	return p.backfill
+}
+
 // unidentifiedTV places queued TV files by a person's choice.
 func (p *process) unidentifiedTV() adapters.UnidentifiedTV {
 	queue := library.NewUnidentified(p.library)

@@ -9,16 +9,13 @@ import (
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
-// PeoplePerWork is how many billed-first people of each work have their photo kept ready.
-const PeoplePerWork = 15
-
 // PictureSet is every provider picture a TV library shows, in the order a wall meets them.
 type PictureSet struct {
 	Posters, Backdrops, Logos, Photos []string
 }
 
 // PictureAddressesOf lists the poster of each work of a media type (the provider the page itself reads), the logo of each
-// organisation of a kind (networks, studios) and the photos of the people billed first in each work, at most maxPhotos.
+// organisation of a kind (networks, studios) and the photos of everyone credited on a work, newest works first, at most maxPhotos.
 func (r SeriesReader) PictureAddressesOf(ctx context.Context, mediaType, organisationKind string, maxPhotos int) (PictureSet, error) {
 	var set PictureSet
 	rows, err := r.store.Read().QueryContext(ctx,
@@ -89,8 +86,8 @@ ORDER BY f.work_id, CASE f.provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN
 	photos, err := r.store.Read().QueryContext(ctx,
 		`SELECT DISTINCT json_extract(p.fields_json, '$.image_url')
 FROM credit c JOIN person p ON p.id = c.person_id JOIN work w ON w.id = c.work_id AND w.media_type = ?
-WHERE c.part_id = 0 AND COALESCE(c.ord, 0) < ? AND json_extract(p.fields_json, '$.image_url') IS NOT NULL
-ORDER BY c.work_id DESC LIMIT ?`, mediaType, PeoplePerWork, maxPhotos)
+WHERE c.part_id = 0 AND json_extract(p.fields_json, '$.image_url') IS NOT NULL
+ORDER BY c.work_id DESC LIMIT ?`, mediaType, maxPhotos)
 	if err != nil {
 		return set, fmt.Errorf("library: photo addresses: %w", err)
 	}

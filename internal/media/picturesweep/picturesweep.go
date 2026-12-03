@@ -1,5 +1,5 @@
-// Package picturesweep keeps the posters, organisation logos and first-billed photos a library of one media type shows
-// in the picture cache, so a picture fetched when it is first seen does not cost the viewer the CDN's latency.
+// Package picturesweep keeps the posters, organisation logos and credited people's photos a library of one media type shows,
+// and the pictures of its Discover suggestions, in the picture cache, so a picture fetched when it is first seen does not cost the viewer the CDN's latency.
 package picturesweep
 
 import (
@@ -16,8 +16,10 @@ const (
 	perRun = 1500
 	// workers fetch side by side: a provider's CDN answers in about 0.7 s, so one at a time is seven posters a second at best.
 	workers = 6
-	// maxPhotos bounds the people whose photo is kept ready: the fifteen billed first in each work.
-	maxPhotos = 30000
+	// maxPhotos bounds the credited people whose photo is kept ready, newest works first.
+	maxPhotos = 250000
+	// maxSuggestions bounds the Discover suggestions whose picture is kept ready.
+	maxSuggestions = 2000
 )
 
 // Reader lists the picture addresses of a media type's works, organisations and billed-first people.
@@ -25,10 +27,18 @@ type Reader interface {
 	PictureAddressesOf(ctx context.Context, mediaType, organisationKind string, maxPhotos int) (library.PictureSet, error)
 }
 
-// Cache is the provider picture cache as the sweep needs it.
+// SuggestionReader is a Reader that also lists the pictures of the Discover suggestions of the media type's libraries.
+type SuggestionReader interface {
+	SuggestionPicturesOf(ctx context.Context, mediaType string, limit int) ([]string, error)
+}
+
+// Cache is the provider picture cache as the sweep needs it. A library item's picture is adopted into the kept store; a
+// suggestion's only goes to the cache the budget may evict.
 type Cache interface {
 	Stored(address string) bool
+	Cached(address string) bool
 	Adopt(ctx context.Context, address string) (string, error)
+	Ensure(ctx context.Context, address string) (string, error)
 }
 
 // Config is what a Job needs; OrganisationKind is the organisations whose logos are shown (networks, studios).
@@ -55,18 +65,41 @@ func New(config Config) *Job {
 	return &Job{config: config, logger: logger}
 }
 
+// fetch is one missing picture; keep says it belongs to a library item and is adopted into the kept store.
+type fetch struct {
+	address string
+	keep    bool
+}
+
 // Run fetches what is missing, posters first, at most perRun pictures.
 func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 	set, err := j.config.Reader.PictureAddressesOf(ctx, j.config.MediaType, j.config.OrganisationKind, maxPhotos)
 	if err != nil {
 		return err
 	}
-	var missing []string
-	for _, group := range [][]string{set.Posters, set.Backdrops, set.Logos, set.Photos} {
+	var suggestions []string
+	if reader, able := j.config.Reader.(SuggestionReader); able {
+		if suggestions, err = reader.SuggestionPicturesOf(ctx, j.config.MediaType, maxSuggestions); err != nil {
+			return err
+		}
+	}
+	// Posters, backdrops and logos first, then what Discover shows now, then the photos of everyone credited.
+	var missing []fetch
+	for _, group := range [][]string{set.Posters, set.Backdrops, set.Logos} {
 		for _, address := range group {
 			if !j.config.Cache.Stored(address) {
-				missing = append(missing, address)
+				missing = append(missing, fetch{address: address, keep: true})
 			}
+		}
+	}
+	for _, address := range suggestions {
+		if !j.config.Cache.Stored(address) && !j.config.Cache.Cached(address) {
+			missing = append(missing, fetch{address: address})
+		}
+	}
+	for _, address := range set.Photos {
+		if !j.config.Cache.Stored(address) {
+			missing = append(missing, fetch{address: address, keep: true})
 		}
 	}
 	total := len(missing)
@@ -78,7 +111,12 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		_, err := j.config.Cache.Adopt(ctx, missing[index])
+		var err error
+		if missing[index].keep {
+			_, err = j.config.Cache.Adopt(ctx, missing[index].address)
+		} else {
+			_, err = j.config.Cache.Ensure(ctx, missing[index].address)
+		}
 		return err
 	})
 	for _, err := range outcomes {

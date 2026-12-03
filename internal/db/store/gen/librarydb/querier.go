@@ -1018,6 +1018,9 @@ type Querier interface {
 	// The genre facet of a library and kind.
 	ListRecommendationGenreCounts(ctx context.Context, arg ListRecommendationGenreCountsParams) ([]ListRecommendationGenreCountsRow, error)
 	ListRecommendationGenresOf(ctx context.Context, ids interface{}) ([]RecommendationGenre, error)
+	// Discover's pool, feed state, dismissals and auto-add record. Column lists follow table order.
+	// The pictures of the suggestions the given libraries' Discover shows, the most popular first.
+	ListRecommendationPosters(ctx context.Context, arg ListRecommendationPostersParams) ([]string, error)
 	// What the person has not dismissed and is not already monitored; keyset on (popularity, id), no OFFSET.
 	ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]Recommendation, error)
 	// What an upgrade displaced in favour of this file and the bin still holds.
@@ -1661,7 +1664,6 @@ type Querier interface {
 	// What media server users have played. Column lists follow table order.
 	UpsertPlaybackState(ctx context.Context, arg UpsertPlaybackStateParams) error
 	UpsertProbeFailure(ctx context.Context, arg UpsertProbeFailureParams) error
-	// Discover's pool, feed state, dismissals and auto-add record. Column lists follow table order.
 	UpsertRecommendation(ctx context.Context, arg UpsertRecommendationParams) (int64, error)
 	UpsertRecommendationFeedItem(ctx context.Context, arg UpsertRecommendationFeedItemParams) error
 	UpsertSimilarReport(ctx context.Context, arg UpsertSimilarReportParams) error

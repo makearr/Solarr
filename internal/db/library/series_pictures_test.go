@@ -9,8 +9,8 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
-// Every picture of a work is listed, the poster first, and the photos of the fifteen people billed first and no more.
-func TestPictureAddressesOf_ListsEveryImageAndTheFirstFifteenPeople(t *testing.T) {
+// Every picture of a work is listed, the poster first, and the photo of everyone credited on it.
+func TestPictureAddressesOf_ListsEveryImageAndEveryCreditedPerson(t *testing.T) {
 	opened, _ := newLibrary(t)
 	var credits []library.SeriesCreditWrite
 	for order := 0; order < 17; order++ {
@@ -37,8 +37,11 @@ func TestPictureAddressesOf_ListsEveryImageAndTheFirstFifteenPeople(t *testing.T
 	if !reflect.DeepEqual(set.Posters, []string{"https://img.example/poster.jpg"}) || !reflect.DeepEqual(set.Backdrops, []string{"https://img.example/back.jpg"}) {
 		t.Errorf("posters %v backdrops %v, want the poster and the backdrop", set.Posters, set.Backdrops)
 	}
-	if len(set.Photos) != library.PeoplePerWork {
-		t.Errorf("%d photos, want %d", len(set.Photos), library.PeoplePerWork)
+	if len(set.Photos) != 17 {
+		t.Errorf("%d photos, want all 17 credited people's", len(set.Photos))
+	}
+	if limited, err := library.NewSeriesReader(opened).PictureAddressesOf(t.Context(), "tv", "network", 5); err != nil || len(limited.Photos) != 5 {
+		t.Errorf("photos with a limit of 5 = %d, %v; want 5", len(limited.Photos), err)
 	}
 }
 
@@ -130,5 +133,31 @@ func TestIdentityWorksByExternalIDsAndDesiredWantedAmong(t *testing.T) {
 	wanted, err := library.NewDesired(opened).WantedAmong(t.Context(), ids, 3)
 	if err != nil || !reflect.DeepEqual(wanted, map[int64]bool{ids[0]: true}) {
 		t.Errorf("wanted = %v, %v; want only the work with an item in library 3", wanted, err)
+	}
+}
+
+func TestPostersOf_ListsTheSuggestionPicturesOfTheGivenLibrariesMostPopularFirstWithoutRepeats(t *testing.T) {
+	opened, _ := newLibrary(t)
+	for _, row := range []struct {
+		category   int64
+		id, poster string
+		popularity float64
+	}{
+		{1, "a", "https://img.example/a.jpg", 5}, {1, "b", "https://img.example/b.jpg", 9}, {2, "c", "https://img.example/b.jpg", 1},
+		{2, "d", "https://img.example/d.jpg", 7}, {3, "e", "https://img.example/other-library.jpg", 99}, {1, "f", "", 50},
+	} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(),
+			`INSERT INTO recommendation (category_id, kind, provider, external_id, title, poster_url, popularity, fetched_at) VALUES (?, 'movie', 'tmdb', ?, 't', ?, ?, 0)`,
+			row.category, row.id, row.poster, row.popularity); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := library.NewRecommendations(opened).PostersOf(t.Context(), []int64{1, 2}, 10)
+	want := []string{"https://img.example/b.jpg", "https://img.example/d.jpg", "https://img.example/a.jpg"}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("posters = %v, %v; want %v", got, err, want)
+	}
+	if limited, _ := library.NewRecommendations(opened).PostersOf(t.Context(), []int64{1, 2}, 2); len(limited) != 2 {
+		t.Errorf("limit ignored: %v", limited)
 	}
 }

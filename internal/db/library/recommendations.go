@@ -609,3 +609,16 @@ func (r Recommendations) TopGenres(ctx context.Context, categoryID, limit int64)
 	}
 	return names, nil
 }
+
+// PostersOf answers the picture addresses of the suggestions the libraries' Discover shows, the most popular first, at most limit.
+func (r Recommendations) PostersOf(ctx context.Context, categoryIDs []int64, limit int64) ([]string, error) {
+	encoded, err := json.Marshal(categoryIDs)
+	if err != nil {
+		return nil, err
+	}
+	addresses, err := librarydb.New(r.store.Read()).ListRecommendationPosters(ctx, librarydb.ListRecommendationPostersParams{CategoryIds: string(encoded), PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: suggestion pictures: %w", err)
+	}
+	return addresses, nil
+}

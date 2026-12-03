@@ -1,5 +1,12 @@
 -- Discover's pool, feed state, dismissals and auto-add record. Column lists follow table order.
 
+-- The pictures of the suggestions the given libraries' Discover shows, the most popular first.
+-- name: ListRecommendationPosters :many
+SELECT poster_url FROM recommendation
+WHERE poster_url <> '' AND category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
+GROUP BY poster_url ORDER BY MAX(popularity) DESC, poster_url
+LIMIT sqlc.arg(page_size);
+
 -- name: UpsertRecommendation :one
 INSERT INTO recommendation (category_id, kind, provider, external_id, title, subtitle, overview, poster_url, year, released_on, popularity,
                             rating, votes, original_language, certification, networks_json, work_id, fetched_at)

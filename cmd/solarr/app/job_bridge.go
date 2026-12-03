@@ -27,5 +27,5 @@ func (p *process) enqueueBridge(ctx context.Context) (jobs.EnqueueResult, error)
 
 // tvArtworkJob is the sweep that keeps a TV library's posters, logos and photos in the picture cache.
 func (p *process) tvArtworkJob() media.JobRegistration {
-	return media.JobRegistration{Definition: tv.ArtworkDefinition, Handler: tv.NewArtworkJob(library.NewSeriesReader(p.library), p.remoteImages(), p.logger)}
+	return media.JobRegistration{Definition: tv.ArtworkDefinition, Handler: tv.NewArtworkJob(p.pictureReader(tv.MediaType), p.backfillImages(), p.logger)}
 }

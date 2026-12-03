@@ -24,6 +24,12 @@ func (f *fakePictures) Stored(address string) bool {
 	return f.have[address]
 }
 
+func (f *fakePictures) Cached(string) bool { return false }
+
+func (f *fakePictures) Ensure(_ context.Context, address string) (string, error) {
+	return f.Adopt(context.Background(), address)
+}
+
 func (f *fakePictures) Adopt(_ context.Context, address string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

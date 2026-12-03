@@ -1,0 +1,102 @@
+package picturesweep_test
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+	"sync"
+	"testing"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media/picturesweep"
+)
+
+type fakeReader struct {
+	set         library.PictureSet
+	suggestions []string
+}
+
+func (f fakeReader) PictureAddressesOf(context.Context, string, string, int) (library.PictureSet, error) {
+	return f.set, nil
+}
+
+func (f fakeReader) SuggestionPicturesOf(context.Context, string, int) ([]string, error) {
+	return f.suggestions, nil
+}
+
+type fakeCache struct {
+	mu      sync.Mutex
+	stored  map[string]bool
+	cached  map[string]bool
+	adopted []string
+	ensured []string
+}
+
+func (f *fakeCache) Stored(address string) bool { return f.stored[address] }
+func (f *fakeCache) Cached(address string) bool { return f.cached[address] }
+
+func (f *fakeCache) Adopt(_ context.Context, address string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.adopted = append(f.adopted, address)
+	return "key", nil
+}
+
+func (f *fakeCache) Ensure(_ context.Context, address string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ensured = append(f.ensured, address)
+	return "key", nil
+}
+
+func TestJob_KeepsLibraryPicturesAndLetsSuggestionsGoToTheEvictableCacheOnly(t *testing.T) {
+	reader := fakeReader{
+		set:         library.PictureSet{Posters: []string{"poster-a", "poster-kept"}, Logos: []string{"logo"}, Photos: []string{"photo-a", "photo-b"}},
+		suggestions: []string{"suggestion-new", "suggestion-cached", "suggestion-kept"},
+	}
+	cache := &fakeCache{stored: map[string]bool{"poster-kept": true, "suggestion-kept": true}, cached: map[string]bool{"suggestion-cached": true}}
+	if err := picturesweep.New(picturesweep.Config{MediaType: "tv", OrganisationKind: "network", Reader: reader, Cache: cache}).Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := sorted(cache.adopted); !reflect.DeepEqual(got, []string{"logo", "photo-a", "photo-b", "poster-a"}) {
+		t.Errorf("adopted = %v, want the library's missing pictures, every credited person's photo included", got)
+	}
+	if !reflect.DeepEqual(cache.ensured, []string{"suggestion-new"}) {
+		t.Errorf("ensured = %v, want only the suggestion neither kept nor cached", cache.ensured)
+	}
+}
+
+func TestJob_FetchesAtMostOneBatchAPassAndLeavesTheRestForTheNext(t *testing.T) {
+	var photos []string
+	for i := range 1600 {
+		photos = append(photos, fmt.Sprintf("photo-%d", i))
+	}
+	cache := &fakeCache{stored: map[string]bool{}, cached: map[string]bool{}}
+	job := picturesweep.New(picturesweep.Config{MediaType: "tv", Reader: fakeReader{set: library.PictureSet{Photos: photos}}, Cache: cache})
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(cache.adopted) != 1500 {
+		t.Fatalf("first pass fetched %d, want one batch of 1500", len(cache.adopted))
+	}
+	for _, address := range cache.adopted {
+		cache.stored[address] = true
+	}
+	cache.adopted = nil
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil || len(cache.adopted) != 100 {
+		t.Errorf("second pass fetched %d, %v; want the 100 left, resuming where the first stopped", len(cache.adopted), err)
+	}
+}
+
+func sorted(values []string) []string {
+	out := append([]string(nil), values...)
+	for i := range out {
+		for j := i + 1; j < len(out); j++ {
+			if out[j] < out[i] {
+				out[i], out[j] = out[j], out[i]
+			}
+		}
+	}
+	return out
+}

@@ -14,13 +14,16 @@ import (
 
 // Provider names of the clients built in this package; each is its own rate bucket.
 const (
-	providerWikidata        = "wikidata"
-	providerWikipedia       = "wikipedia"
-	providerWikimediaImage  = "wikimedia-image"
-	providerTheAudioDB      = "theaudiodb"
-	providerProwlarr        = "prowlarr"
-	providerPublicIP        = "public-ip"
-	providerImages          = "images"
+	providerWikidata       = "wikidata"
+	providerWikipedia      = "wikipedia"
+	providerWikimediaImage = "wikimedia-image"
+	providerTheAudioDB     = "theaudiodb"
+	providerProwlarr       = "prowlarr"
+	providerPublicIP       = "public-ip"
+	providerImages         = "images"
+
+	// imageMinInterval is the floor between two requests of the image bucket, which background fills take half of.
+	imageMinInterval        = 100 * time.Millisecond
 	providerSkyhook         = "skyhook"
 	providerTVmaze          = "tvmaze"
 	providerTMDB            = "tmdb"
@@ -76,7 +79,7 @@ var providerLimits = withMetadataPaces(map[string]httpx.Limits{
 	// LRCLIB asks for politeness only; one request a second.
 	providerLRCLIB: {MinInterval: time.Second},
 	// A wall of posters must not starve the metadata calls.
-	providerImages: {MinInterval: 100 * time.Millisecond},
+	providerImages: {MinInterval: imageMinInterval},
 })
 
 // whisparrTimeout is shorter than the shared one: a stuck search there held a scan worker for half a minute (2026-11-01).

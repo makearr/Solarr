@@ -94,6 +94,9 @@ type process struct {
 	resolverLocksMu sync.Mutex
 	// hunt is the search hunt, kept for the budget view.
 	hunt *plan.HuntJob
+	// backfill paces every background picture fill together; see backfillImages.
+	backfill     *remoteimage.Backfill
+	backfillOnce sync.Once
 	// blackholes keeps what blackhole downloads measured, because every poll builds its clients anew.
 	blackholes adapters.BlackholeMemo
 	// transports keeps the sockets of each download client and indexer between the calls that rebuild their clients.

@@ -747,6 +747,44 @@ func (q *Queries) ListRecommendationGenresOf(ctx context.Context, ids interface{
 	return items, nil
 }
 
+const listRecommendationPosters = `-- name: ListRecommendationPosters :many
+
+SELECT poster_url FROM recommendation
+WHERE poster_url <> '' AND category_id IN (SELECT value FROM json_each(?1))
+GROUP BY poster_url ORDER BY MAX(popularity) DESC, poster_url
+LIMIT ?2
+`
+
+type ListRecommendationPostersParams struct {
+	CategoryIds interface{}
+	PageSize    int64
+}
+
+// Discover's pool, feed state, dismissals and auto-add record. Column lists follow table order.
+// The pictures of the suggestions the given libraries' Discover shows, the most popular first.
+func (q *Queries) ListRecommendationPosters(ctx context.Context, arg ListRecommendationPostersParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listRecommendationPosters, arg.CategoryIds, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var poster_url string
+		if err := rows.Scan(&poster_url); err != nil {
+			return nil, err
+		}
+		items = append(items, poster_url)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecommendations = `-- name: ListRecommendations :many
 SELECT r.id, r.category_id, r.kind, r.provider, r.external_id, r.title, r.subtitle, r.overview, r.poster_url, r.year, r.released_on, r.popularity,
        r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at
@@ -1050,7 +1088,6 @@ func (q *Queries) UnignoreHeldWork(ctx context.Context, arg UnignoreHeldWorkPara
 }
 
 const upsertRecommendation = `-- name: UpsertRecommendation :one
-
 INSERT INTO recommendation (category_id, kind, provider, external_id, title, subtitle, overview, poster_url, year, released_on, popularity,
                             rating, votes, original_language, certification, networks_json, work_id, fetched_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -1083,7 +1120,6 @@ type UpsertRecommendationParams struct {
 	FetchedAt        int64
 }
 
-// Discover's pool, feed state, dismissals and auto-add record. Column lists follow table order.
 func (q *Queries) UpsertRecommendation(ctx context.Context, arg UpsertRecommendationParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, upsertRecommendation,
 		arg.CategoryID,
