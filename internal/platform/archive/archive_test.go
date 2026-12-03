@@ -418,3 +418,15 @@ func TestDetectMultipart_StandaloneRarIsNotASet(t *testing.T) {
 		t.Error("a standalone .rar with no .rNN sibling was detected as a multipart set")
 	}
 }
+
+func TestExtract_LeavesNoPartialFileWhenTheBudgetStopsAnEntry(t *testing.T) {
+	fsys, source, destDir := newSafetyFixture(t, map[string]string{"big.bin": "0123456789"})
+	limits := archive.DefaultLimits()
+	limits.MaxTotalBytes = 5
+	if err := archive.Extract(t.Context(), fsys, source, destDir, limits); err == nil {
+		t.Fatal("Extract succeeded despite exceeding MaxTotalBytes")
+	}
+	if _, err := os.Stat(filepath.Join(destDir, "big.bin")); err == nil {
+		t.Error("the half-written entry is still in the destination")
+	}
+}

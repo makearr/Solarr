@@ -92,3 +92,33 @@ func TestReadMemory_FallsBackToTheHostWhenTheContainerHasNoLimit(t *testing.T) {
 		t.Errorf("memory = %+v, err %v", memory, err)
 	}
 }
+
+func TestSync_RemovesADirectoryTheSourceNoLongerHolds(t *testing.T) {
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	for _, dir := range []string{"/ram", "/disk/gone/deeper", "/disk/kept"} {
+		if err := fsys.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, content := range map[string]string{"/disk/gone/a.webp": "x", "/disk/gone/deeper/b.webp": "y"} {
+		file, err := fsys.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = file.Write([]byte(content))
+		_ = file.Close()
+	}
+	if err := fsys.MkdirAll("/ram/kept", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	copied, removed, err := Sync(t.Context(), fsys, "/ram", "/disk")
+	if err != nil || copied != 0 || removed != 2 {
+		t.Fatalf("copied %d removed %d err %v, want 0, 2", copied, removed, err)
+	}
+	if _, err := fsys.Lstat("/disk/gone"); err == nil {
+		t.Error("the directory the source dropped is still in the target")
+	}
+	if _, err := fsys.Lstat("/disk/kept"); err != nil {
+		t.Errorf("a directory the source still holds was removed: %v", err)
+	}
+}

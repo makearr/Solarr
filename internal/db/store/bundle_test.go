@@ -124,3 +124,31 @@ func TestVerifyBundle_RefusesAMemberThatLeavesTheScratchDirectory(t *testing.T) 
 		}
 	}
 }
+
+func TestWriteBundle_TwoBundlesInOneSecondKeepBothAndListNewestFirst(t *testing.T) {
+	dir := t.TempDir()
+	member := filepath.Join(dir, "a.db")
+	if err := os.WriteFile(member, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(2_000_000, 0)
+	var paths []string
+	for range 3 {
+		path, err := store.WriteBundle(fsx.NewOS(), dir, at, []store.BundleMember{{Name: "a.db", Path: member}})
+		if err != nil {
+			t.Fatalf("WriteBundle: %v", err)
+		}
+		paths = append(paths, path)
+	}
+	listed, err := store.ListBundles(fsx.NewOS(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, info := range listed {
+		got = append(got, info.Path)
+	}
+	if want := []string{paths[2], paths[1], paths[0]}; !slices.Equal(got, want) {
+		t.Errorf("listed = %v, want %v", got, want)
+	}
+}

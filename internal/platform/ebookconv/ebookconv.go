@@ -13,6 +13,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/platform/boundedio"
 	"github.com/makearr/Solarr/internal/platform/zipbest"
 )
 
@@ -26,6 +27,9 @@ type Runner interface {
 var ErrNeedsPandoc = errors.New("ebookconv: this conversion needs pandoc, which is not installed (the -full image carries it)")
 
 const (
+	// maxMarkup and maxMember cap what is read into memory; past them the conversion fails instead of truncating.
+	maxMarkup = 64 << 20
+	maxMember = 512 << 20
 	pandoc    = "pandoc"
 	container = `<?xml version="1.0"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`
@@ -42,7 +46,7 @@ func Formats(runner Runner) (viaGo, viaPandoc []string) {
 
 // TextToEPUB writes a plain text as a one-chapter epub; blank lines separate paragraphs.
 func TextToEPUB(title string, text io.Reader, out io.Writer) error {
-	raw, err := io.ReadAll(io.LimitReader(text, 64<<20))
+	raw, err := boundedio.ReadAll(text, maxMarkup)
 	if err != nil {
 		return fmt.Errorf("ebookconv: read text: %w", err)
 	}
@@ -57,7 +61,7 @@ func TextToEPUB(title string, text io.Reader, out io.Writer) error {
 
 // HTMLToEPUB writes an html fragment (or page body) as a one-chapter epub.
 func HTMLToEPUB(title string, markup io.Reader, out io.Writer) error {
-	raw, err := io.ReadAll(io.LimitReader(markup, 64<<20))
+	raw, err := boundedio.ReadAll(markup, maxMarkup)
 	if err != nil {
 		return fmt.Errorf("ebookconv: read markup: %w", err)
 	}
@@ -114,7 +118,7 @@ func readFile(file *zip.File) ([]byte, error) {
 		return nil, fmt.Errorf("ebookconv: open %s: %w", file.Name, err)
 	}
 	defer func() { _ = opened.Close() }()
-	content, err := io.ReadAll(io.LimitReader(opened, 512<<20))
+	content, err := boundedio.ReadAll(opened, maxMember)
 	if err != nil {
 		return nil, fmt.Errorf("ebookconv: read %s: %w", file.Name, err)
 	}

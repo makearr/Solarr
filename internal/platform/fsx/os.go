@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -119,8 +120,18 @@ func (OS) DiskUsage(path string) (totalBytes, freeBytes int64, err error) {
 	if err := syscall.Statfs(path, &stat); err != nil {
 		return 0, 0, fmt.Errorf("fsx: disk usage %s: %w", path, err)
 	}
-	blockSize := stat.Bsize
-	return int64(stat.Blocks) * blockSize, int64(stat.Bavail) * blockSize, nil
+	return blockBytes(stat.Blocks, stat.Bsize), blockBytes(stat.Bavail, stat.Bsize), nil
+}
+
+// blockBytes is blocks times the block size, saturating at MaxInt64 so a huge filesystem never wraps negative.
+func blockBytes(blocks uint64, blockSize int64) int64 {
+	if blockSize <= 0 {
+		return 0
+	}
+	if blocks > uint64(math.MaxInt64)/uint64(blockSize) {
+		return math.MaxInt64
+	}
+	return int64(blocks) * blockSize
 }
 
 // FilesystemID is stat(2)'s device number.

@@ -43,6 +43,7 @@ func extractAs(ctx context.Context, fsys fsx.FS, source, destDir string, limits 
 	}
 
 	b := newBudget(fsys, source, info.Size, limits)
+	b.ctx = ctx
 	if format == FormatRar {
 		return extractRar(ctx, fsys, source, destDir, b)
 	}
@@ -87,6 +88,8 @@ func checkFreeSpace(fsys fsx.FS, destDir string, limits Limits) error {
 
 // budget enforces ADR-49's entry count, total uncompressed bytes and expansion ratio (against the archive's on-disk size, since not every format gives per-entry sizes) as bytes are written, so one oversized entry cannot pass between checks.
 type budget struct {
+	// ctx stops a single large entry mid-copy, not only between entries.
+	ctx               context.Context
 	limits            Limits
 	sourceBytes       int64
 	uncompressedTotal int64
@@ -130,6 +133,11 @@ type limitedWriter struct {
 }
 
 func (w *limitedWriter) Write(p []byte) (int, error) {
+	if w.budget.ctx != nil {
+		if err := w.budget.ctx.Err(); err != nil {
+			return 0, err
+		}
+	}
 	if err := w.budget.addBytes(int64(len(p))); err != nil {
 		return 0, err
 	}
@@ -161,6 +169,9 @@ func extractEntry(fsys fsx.FS, destDir, name string, isDir bool, src io.Reader, 
 	}
 	_, copyErr := io.Copy(&limitedWriter{dest: writer, budget: b}, src)
 	closeErr := writer.Close()
+	if copyErr != nil || closeErr != nil {
+		_ = fsys.Remove(resolved)
+	}
 	if copyErr != nil {
 		return fmt.Errorf("archive: extract %q: %w", name, copyErr)
 	}

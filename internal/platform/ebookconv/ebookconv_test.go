@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/platform/boundedio"
 	"github.com/makearr/Solarr/internal/platform/ebookconv"
 )
 
@@ -73,5 +74,26 @@ func TestPandocIsOptional(t *testing.T) {
 	}
 	if _, viaPandoc := ebookconv.Formats(noTools{}); len(viaPandoc) != 0 {
 		t.Errorf("pandoc formats without pandoc = %v", viaPandoc)
+	}
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { return len(p), nil }
+
+func TestMarkupOverTheCapFailsInsteadOfTruncating(t *testing.T) {
+	const limit = 64 << 20
+	var out bytes.Buffer
+	for name, convert := range map[string]func(io.Reader) error{
+		"text": func(r io.Reader) error { return ebookconv.TextToEPUB("t", r, &out) },
+		"html": func(r io.Reader) error { return ebookconv.HTMLToEPUB("t", r, &out) },
+	} {
+		var tooLarge *boundedio.TooLargeError
+		if err := convert(io.LimitReader(zeros{}, limit+1)); !errors.As(err, &tooLarge) {
+			t.Errorf("%s one byte over the cap: err = %v, want *boundedio.TooLargeError", name, err)
+		}
+		if out.Len() != 0 {
+			t.Errorf("%s wrote %d bytes of output before failing", name, out.Len())
+		}
 	}
 }
