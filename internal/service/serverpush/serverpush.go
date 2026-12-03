@@ -153,7 +153,7 @@ func (s Service) RecordWork(ctx context.Context, categoryID, workID int64, chang
 			folders = append(folders, folder)
 		}
 	}
-	return s.Record(ctx, categoryID, workID, change, folders)
+	return s.queue(ctx, targets, categoryID, workID, change, folders)
 }
 
 // Record queues paths (Solarr's own) for every server that takes files of the library, mapped to the server's paths.
@@ -164,6 +164,14 @@ func (s Service) Record(ctx context.Context, categoryID, workID int64, change st
 	targets, err := s.targets(ctx, categoryID)
 	if err != nil || len(targets) == 0 {
 		return err
+	}
+	return s.queue(ctx, targets, categoryID, workID, change, paths)
+}
+
+// queue writes the rows for targets already resolved, so one change reads the servers and their mappings once.
+func (s Service) queue(ctx context.Context, targets []target, categoryID, workID int64, change string, paths []string) error {
+	if len(paths) == 0 {
+		return nil
 	}
 	at := s.Clock.Now().Unix()
 	var rows []library.PendingPush

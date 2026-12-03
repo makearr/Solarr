@@ -19,9 +19,12 @@ type fakeSettings struct {
 	libraries map[int64][]settings.MediaServerLibrary
 	paths     map[int64][]settings.MediaServerPath
 	results   map[int64]string
+	// serverReads counts how often the servers were read.
+	serverReads int
 }
 
 func (f *fakeSettings) MediaServers(context.Context) ([]settings.MediaServer, error) {
+	f.serverReads++
 	return f.servers, nil
 }
 func (f *fakeSettings) AllMediaServerLibraries(context.Context) (map[int64][]settings.MediaServerLibrary, error) {
@@ -192,6 +195,18 @@ func TestRecordWork_UsesFoldersOfNewFilesForACreatedChange(t *testing.T) {
 	}
 	if len(queue.rows) != 1 || queue.rows[0].Path != "/data/shows/Show A/Season 2" {
 		t.Fatalf("rows = %+v", queue.rows)
+	}
+}
+
+// One queued change resolves its servers and their path mappings once, not once to check and again to queue.
+func TestRecordWork_ReadsTheServersOnce(t *testing.T) {
+	service, config, queue, _, _, fake := fixture()
+	queue.files = []library.WorkFilePlace{{RootFolderID: 1, RelPath: "Show A/Season 1/e1.mkv", CreatedAt: fake.Now().Unix()}}
+	if err := service.RecordWork(t.Context(), 7, 5, library.PendingCreated); err != nil {
+		t.Fatal(err)
+	}
+	if len(queue.rows) == 0 || config.serverReads != 1 {
+		t.Errorf("rows %d, server reads %d; want rows queued after one read of the servers", len(queue.rows), config.serverReads)
 	}
 }
 
