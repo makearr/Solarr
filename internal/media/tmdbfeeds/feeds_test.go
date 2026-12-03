@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -148,5 +150,35 @@ func TestAnimeTrendingIsThePopularJapaneseAnimationKeyedByTheTVDBWhereKnown(t *t
 	}
 	if got := []string{items[0].Provider + ":" + items[0].ExternalID, items[1].Provider + ":" + items[1].ExternalID}; !reflect.DeepEqual(got, []string{"tvdb:70", tmdb.KeySeries + ":8"}) {
 		t.Errorf("ids %v", got)
+	}
+}
+
+// A page's details are read at most four at a time and the rows keep the chart's order.
+func TestAPageOfDetailsIsReadWithBoundedConcurrencyAndInOrder(t *testing.T) {
+	var rows []tmdb.ListItem
+	for id := int64(1); id <= 12; id++ {
+		rows = append(rows, tmdb.ListItem{ID: id, Name: "Show"})
+	}
+	f := feeds(&charts{answer: tmdb.ListPage{TotalPages: 1, Items: rows}}, tmdb.MediaTV)
+	var running, peak atomic.Int64
+	f.Detail = func(_ context.Context, id int64) (tmdbfeeds.Detail, error) {
+		now := running.Add(1)
+		defer running.Add(-1)
+		for seen := peak.Load(); now > seen && !peak.CompareAndSwap(seen, now); seen = peak.Load() {
+		}
+		time.Sleep(5 * time.Millisecond)
+		return tmdbfeeds.Detail{Networks: []string{"Net"}}, nil
+	}
+	items, _, err := f.Recommend(t.Context(), media.RecommendQuery{Feed: media.RecommendationFeed{Type: media.RecommendTrending}, Page: 1})
+	if err != nil || len(items) != 12 {
+		t.Fatalf("items %d, %v", len(items), err)
+	}
+	for index, item := range items {
+		if item.ExternalID != strconv.Itoa(index+1) || len(item.Networks) != 1 {
+			t.Errorf("row %d = %+v, want the chart's order with its details", index, item)
+		}
+	}
+	if peak.Load() > 4 {
+		t.Errorf("%d details were read at once, want at most 4", peak.Load())
 	}
 }

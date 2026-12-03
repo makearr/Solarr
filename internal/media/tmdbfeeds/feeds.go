@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
 // sourceKey is the provider's key in the metadata settings, which switch the feeds off with the provider.
@@ -60,6 +61,9 @@ type Feeds struct {
 	TVDBProvider string
 }
 
+// detailWidth is how many of a page's rows have their details read at once.
+const detailWidth = 4
+
 var _ media.Recommending = Feeds{}
 
 var feedTypes = []media.RecommendationType{media.RecommendTrending, media.RecommendHighestRated, media.RecommendUpcoming, media.RecommendClassics}
@@ -86,20 +90,24 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 	if err != nil {
 		return nil, false, fmt.Errorf("tmdb %s %s: %w", f.Media, query.Feed.Type, err)
 	}
-	items := make([]media.Recommendation, 0, len(page.Items))
-	for _, entry := range page.Items {
-		item := f.recommendation(entry)
-		if f.Detail != nil {
-			if detail, err := f.Detail(ctx, entry.ID); err == nil {
-				item.Networks, item.Traits.Rating = detail.Networks, detail.Certification
-				if f.TVDBProvider != "" && detail.TVDBID > 0 {
-					item.Provider, item.ExternalID = f.TVDBProvider, strconv.FormatInt(detail.TVDBID, 10)
-				}
-			} else {
-				item.NetworksUnknown = true
+	items := make([]media.Recommendation, len(page.Items))
+	for index, entry := range page.Items {
+		items[index] = f.recommendation(entry)
+	}
+	if f.Detail != nil {
+		// A page's details are read a few at a time, in the page's own order, so one slow row never makes a page wait one row at a time.
+		parallel.Do(ctx, len(items), detailWidth, func(ctx context.Context, index int) error {
+			detail, err := f.Detail(ctx, page.Items[index].ID)
+			if err != nil {
+				items[index].NetworksUnknown = true
+				return nil
 			}
-		}
-		items = append(items, item)
+			items[index].Networks, items[index].Traits.Rating = detail.Networks, detail.Certification
+			if f.TVDBProvider != "" && detail.TVDBID > 0 {
+				items[index].Provider, items[index].ExternalID = f.TVDBProvider, strconv.FormatInt(detail.TVDBID, 10)
+			}
+			return nil
+		})
 	}
 	return items, query.Page < page.TotalPages, nil
 }

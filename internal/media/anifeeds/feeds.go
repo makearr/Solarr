@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
 // sourceKey is the provider's key in the metadata settings, which switch the feeds off with the provider.
@@ -24,6 +25,9 @@ const providerAniList = "anilist"
 
 // pageSize keeps the lookups one page costs small: every entry is resolved to the series the library adds it by.
 const pageSize = 20
+
+// resolveWidth is how many of a page's entries are matched to a series at once.
+const resolveWidth = 4
 
 // minPopularity is the number of lists an anime must be on to rank by score.
 const minPopularity = 20000
@@ -59,13 +63,21 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 	if err != nil {
 		return nil, false, fmt.Errorf("anilist %s: %w", query.Feed.Type, err)
 	}
-	items := make([]media.Recommendation, 0, len(entries))
-	for _, entry := range entries {
-		listed := listEntry(entry)
-		match, err := f.Resolve(ctx, listed)
+	// A page's entries are resolved a few at a time, so its latency is a fraction of one lookup per row; the order stays the chart's.
+	matches := make([]media.ListMatch, len(entries))
+	failures := parallel.Do(ctx, len(entries), resolveWidth, func(ctx context.Context, index int) error {
+		var err error
+		matches[index], err = f.Resolve(ctx, listEntry(entries[index]))
+		return err
+	})
+	for _, err := range failures {
 		if err != nil {
 			return nil, false, err
 		}
+	}
+	items := make([]media.Recommendation, 0, len(entries))
+	for index, entry := range entries {
+		match := matches[index]
 		if !match.Found {
 			continue
 		}
