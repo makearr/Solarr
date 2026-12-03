@@ -180,19 +180,18 @@ func (s Service) syncUser(ctx context.Context, server settings.MediaServer, read
 	}
 	newest := since
 	var outcome Outcome
+	// Pages come newest first and one work part can sit on several of them: the whole read is merged before it is stored,
+	// so an older page never replaces what a newer one said.
+	merged := &mergedStates{states: map[stateKey]*library.PlaybackState{}}
 	for offset := 0; ; offset += PageSize {
 		plays, done, err := reader.Played(ctx, userID, since, offset, PageSize)
 		if err != nil {
 			return outcome, err
 		}
-		states, unresolved, err := s.resolve(ctx, server.ID, userID, pairs, plays)
+		unresolved, err := s.resolve(ctx, server.ID, userID, pairs, plays, merged)
 		if err != nil {
 			return outcome, err
 		}
-		if err := s.Store.Upsert(ctx, states); err != nil {
-			return outcome, err
-		}
-		outcome.Stored += len(states)
 		outcome.Unresolved += unresolved
 		for _, play := range plays {
 			newest = max(newest, play.LastPlayed)
@@ -201,6 +200,11 @@ func (s Service) syncUser(ctx context.Context, server settings.MediaServer, read
 			break
 		}
 	}
+	stored := merged.list()
+	if err := s.Store.Upsert(ctx, stored); err != nil {
+		return outcome, err
+	}
+	outcome.Stored += len(stored)
 	if newest > since {
 		return outcome, s.Store.SetSince(ctx, server.ID, userID, newest)
 	}
@@ -209,20 +213,33 @@ func (s Service) syncUser(ctx context.Context, server settings.MediaServer, read
 
 type stateKey struct{ work, part int64 }
 
-// resolve turns plays into states by file path first, then by provider id; those that match nothing are counted.
-func (s Service) resolve(ctx context.Context, serverID int64, userID string, pairs []mediaserver.PathPair, plays []mediaserver.Play) ([]library.PlaybackState, int, error) {
+// mergedStates are the states of one read, one per work part, in the order first seen.
+type mergedStates struct {
+	states map[stateKey]*library.PlaybackState
+	order  []stateKey
+}
+
+func (m *mergedStates) list() []library.PlaybackState {
+	out := make([]library.PlaybackState, len(m.order))
+	for i, key := range m.order {
+		out[i] = *m.states[key]
+	}
+	return out
+}
+
+// resolve turns plays into states by file path first, then by provider id, folding them into merged; those that match
+// nothing are counted. Played and the count only grow; the position and length are the newest play's.
+func (s Service) resolve(ctx context.Context, serverID int64, userID string, pairs []mediaserver.PathPair, plays []mediaserver.Play, merged *mergedStates) (int, error) {
 	percent := s.Settings.MediaServerPlayedPercent()
 	if percent <= 0 {
 		percent = DefaultPlayedPercent
 	}
 	now := s.Clock.Now().Unix()
-	merged := map[stateKey]*library.PlaybackState{}
-	var order []stateKey
 	unresolved := 0
 	for _, play := range plays {
 		hit, ok, err := s.find(ctx, pairs, play)
 		if err != nil {
-			return nil, 0, err
+			return 0, err
 		}
 		if !ok {
 			unresolved++
@@ -233,22 +250,20 @@ func (s Service) resolve(ctx context.Context, serverID int64, userID string, pai
 		}
 		played := play.Played || play.DurationMS > 0 && play.PositionMS*100 >= play.DurationMS*percent
 		key := stateKey{hit.WorkID, hit.PartID}
-		state, seen := merged[key]
+		state, seen := merged.states[key]
 		if !seen {
 			state = &library.PlaybackState{ServerID: serverID, ServerUserID: userID, WorkID: hit.WorkID, PartID: hit.PartID, UpdatedAt: now}
-			merged[key] = state
-			order = append(order, key)
+			merged.states[key] = state
+			merged.order = append(merged.order, key)
 		}
 		state.Played = state.Played || played
 		state.PlayCount = max(state.PlayCount, play.PlayCount)
-		state.PositionMS, state.DurationMS = play.PositionMS, play.DurationMS
+		if play.LastPlayed >= state.LastPlayedAt {
+			state.PositionMS, state.DurationMS = play.PositionMS, play.DurationMS
+		}
 		state.LastPlayedAt = max(state.LastPlayedAt, play.LastPlayed)
 	}
-	states := make([]library.PlaybackState, len(order))
-	for i, key := range order {
-		states[i] = *merged[key]
-	}
-	return states, unresolved, nil
+	return unresolved, nil
 }
 
 func (s Service) find(ctx context.Context, pairs []mediaserver.PathPair, play mediaserver.Play) (library.PlaybackHit, bool, error) {

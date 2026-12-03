@@ -185,3 +185,27 @@ func TestSyncSkipsAConnectionWithTheSwitchOff(t *testing.T) {
 		t.Fatalf("err %v asked %v", err, reader.asked)
 	}
 }
+
+// pagedReader answers one slice of plays per page, newest page first.
+type pagedReader struct{ pages [][]mediaserver.Play }
+
+func (p pagedReader) Played(_ context.Context, _ string, _ int64, offset, _ int) ([]mediaserver.Play, bool, error) {
+	page := offset / playback.PageSize
+	return p.pages[page], page == len(p.pages)-1, nil
+}
+
+// An older play of the same part on a later page must not turn a played part back to unplayed or restore stale progress.
+func TestSyncKeepsTheNewestStateWhenAnOlderPageHasTheSamePart(t *testing.T) {
+	service, _, store, _ := setup(nil)
+	service.Clients = fakeClients{playback.Client{Lister: fakeLister{}, Reader: pagedReader{pages: [][]mediaserver.Play{
+		{{Path: "/media/tv/Show/s01e01.mkv", Played: true, PlayCount: 3, PositionMS: 90, DurationMS: 100, LastPlayed: 2000}},
+		{{Path: "/media/tv/Show/s01e01.mkv", Played: false, PlayCount: 1, PositionMS: 10, DurationMS: 100, LastPlayed: 1000}},
+	}}}}
+	if _, err := service.Sync(context.Background(), 3, false); err != nil {
+		t.Fatal(err)
+	}
+	want := []library.PlaybackState{{ServerID: 3, ServerUserID: "u1", WorkID: 1, PartID: 11, Played: true, PlayCount: 3, PositionMS: 90, DurationMS: 100, LastPlayedAt: 2000, UpdatedAt: 5000}}
+	if !reflect.DeepEqual(store.states, want) {
+		t.Errorf("states = %+v, want the newest page's state kept: %+v", store.states, want)
+	}
+}
