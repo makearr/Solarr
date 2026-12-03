@@ -219,10 +219,12 @@ func (k *showKnowledge) facts() *ShowFacts {
 	return facts
 }
 
-// maxKnownShows bounds what a long scan remembers of shows; a show the directory did not know is asked again after retryAfter.
+// maxKnownShows bounds what a long scan remembers of shows; a show the directory did not know is asked again after
+// retryAfter, and a lookup that failed after errorBackoff.
 const (
 	maxKnownShows = 500
 	retryAfter    = 24 * time.Hour
+	errorBackoff  = time.Minute
 )
 
 // ShowCache remembers each show's lookup so that a show of thousands of episodes costs one search and one feed read.
@@ -231,45 +233,152 @@ type ShowCache struct {
 	// Now is the clock; nil never expires an answer.
 	Now   func() time.Time
 	mu    sync.Mutex
-	known map[string]*showKnowledge
+	known map[string]*cacheEntry
+	// tick orders entries by use, so eviction drops the one used longest ago.
+	tick uint64
+}
+
+// cacheEntry is one show's lookup: in flight until ready closes, then immutable. A retry replaces the entry.
+type cacheEntry struct {
+	ready     chan struct{}
+	knowledge *showKnowledge
+	// failedAt is set when the directory or the feed could not be asked; such an entry is retried after errorBackoff.
+	failedAt time.Time
+	failed   bool
+	// abandoned says the asking caller's context ended first, so the answer is no answer.
+	abandoned bool
+	used      uint64
+}
+
+// settled says the lookup finished and its answer still stands at now.
+func (c *ShowCache) settled(e *cacheEntry, now time.Time) bool {
+	select {
+	case <-e.ready:
+	default:
+		return false
+	}
+	switch {
+	case e.abandoned:
+		return false
+	case e.failed:
+		return c.Now == nil || now.Sub(e.failedAt) < errorBackoff
+	case e.knowledge.show != nil:
+		return true
+	default:
+		return c.Now == nil || now.Sub(e.knowledge.asked) < retryAfter
+	}
 }
 
 // For answers what is known of a show, asking the directory and the feed once; nil for a cache without a source.
+// Only callers asking for the same show wait on each other; a cache hit never waits on another show's provider.
 func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge {
 	if c == nil || c.Source == nil {
 		return nil
 	}
 	key := PersonKey(title)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	now := time.Time{}
-	if c.Now != nil {
-		now = c.Now()
+	for {
+		now := time.Time{}
+		if c.Now != nil {
+			now = c.Now()
+		}
+		c.mu.Lock()
+		entry := c.known[key]
+		if entry != nil && c.settled(entry, now) {
+			c.tick++
+			entry.used = c.tick
+			c.mu.Unlock()
+			return entry.knowledge
+		}
+		if entry != nil {
+			select {
+			case <-entry.ready:
+			default:
+				c.mu.Unlock()
+				select {
+				case <-entry.ready:
+					if !entry.abandoned {
+						return entry.knowledge
+					}
+					continue
+				case <-ctx.Done():
+					return &showKnowledge{asked: now}
+				}
+			}
+		}
+		var previous *showKnowledge
+		if entry != nil && entry.failed && !entry.abandoned {
+			previous = entry.knowledge
+		}
+		fresh := &cacheEntry{ready: make(chan struct{})}
+		if c.known == nil {
+			c.known = map[string]*cacheEntry{}
+		}
+		if _, replacing := c.known[key]; !replacing && len(c.known) >= maxKnownShows {
+			c.evictLeastRecentlyUsed()
+		}
+		c.tick++
+		fresh.used = c.tick
+		c.known[key] = fresh
+		c.mu.Unlock()
+
+		fresh.knowledge, fresh.failed = c.lookup(ctx, title, key, now, previous)
+		if ctx.Err() != nil {
+			fresh.abandoned = true
+			c.mu.Lock()
+			if c.known[key] == fresh {
+				delete(c.known, key)
+			}
+			c.mu.Unlock()
+		}
+		fresh.failedAt = now
+		close(fresh.ready)
+		return fresh.knowledge
 	}
-	if known, found := c.known[key]; found && (known.show != nil || c.Now == nil || now.Sub(known.asked) < retryAfter) {
-		return known
+}
+
+// evictLeastRecentlyUsed drops the finished entry used longest ago; the caller holds the lock.
+func (c *ShowCache) evictLeastRecentlyUsed() {
+	oldest, found := "", false
+	var oldestUse uint64
+	for key, entry := range c.known {
+		select {
+		case <-entry.ready:
+		default:
+			continue
+		}
+		if !found || entry.used < oldestUse {
+			oldest, oldestUse, found = key, entry.used, true
+		}
 	}
-	if c.known == nil || len(c.known) >= maxKnownShows {
-		c.known = map[string]*showKnowledge{}
+	if found {
+		delete(c.known, oldest)
 	}
-	known := &showKnowledge{asked: now}
-	c.known[key] = known
-	shows, err := c.Source.Search(ctx, title, 5)
-	if err != nil {
-		return known
-	}
-	for index, one := range shows {
-		if PersonKey(one.Title) == key {
-			known.show = &shows[index]
-			break
+}
+
+// lookup asks the directory (unless a failed earlier attempt already found the show) and then the feed. failed says
+// one of them could not be asked, as opposed to answering that there is nothing.
+func (c *ShowCache) lookup(ctx context.Context, title, key string, now time.Time, previous *showKnowledge) (known *showKnowledge, failed bool) {
+	known = &showKnowledge{asked: now}
+	if previous != nil && previous.show != nil {
+		known.show = previous.show
+	} else {
+		shows, err := c.Source.Search(ctx, title, 5)
+		if err != nil {
+			return known, true
+		}
+		for index, one := range shows {
+			if PersonKey(one.Title) == key {
+				known.show = &shows[index]
+				break
+			}
 		}
 	}
 	if known.show == nil || known.show.FeedURL == "" {
-		return known
+		return known, false
 	}
 	feed, err := c.Source.ReadFeed(ctx, known.show.FeedURL)
 	if err != nil {
-		return known
+		return known, true
 	}
 	known.feed = &feed
 	known.episodes = map[string]podcast.Episode{}
@@ -287,7 +396,7 @@ func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge {
 			known.byDate[episode.Date[:10]] = append(known.byDate[episode.Date[:10]], episode)
 		}
 	}
-	return known
+	return known, false
 }
 
 // ShowBook is the show as one work, its episodes the parts: the feed's words fill what the tags lack.
