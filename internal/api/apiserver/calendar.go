@@ -3,7 +3,6 @@ package apiserver
 import (
 	"context"
 	"net/http"
-	"slices"
 	"strconv"
 	"time"
 
@@ -106,9 +105,7 @@ func (s *Server) ListCalendar(w http.ResponseWriter, r *http.Request, params gen
 		writeError(w, s.logger, err)
 		return
 	}
-	if viewerRestricted(access) {
-		rows = slices.DeleteFunc(rows, func(row CalendarRow) bool { return s.keptFromWork(r.Context(), access, row.WorkID) })
-	}
+	rows = onlyViewable(s, r.Context(), access, rows, func(row CalendarRow) int64 { return row.WorkID })
 	views := make([]gen.CalendarEntry, len(rows))
 	for i, row := range rows {
 		view := gen.CalendarEntry{

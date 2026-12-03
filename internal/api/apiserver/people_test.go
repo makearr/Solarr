@@ -442,6 +442,7 @@ type fakeOrganisationsReader struct {
 	lastQuery   apiserver.PeopleQuery
 	lastVisible []int64
 	detailErr   error
+	credits     []apiserver.PersonCreditRow
 }
 
 func (f *fakeOrganisationsReader) ListOrganisations(_ context.Context, query apiserver.PeopleQuery, _ paginate.TextCursor, _ int) ([]gen.OrganisationEntry, error) {
@@ -451,7 +452,7 @@ func (f *fakeOrganisationsReader) ListOrganisations(_ context.Context, query api
 
 func (f *fakeOrganisationsReader) GetOrganisation(_ context.Context, _ int64, visible []int64) (gen.OrganisationDetail, []apiserver.PersonCreditRow, error) {
 	f.lastVisible = visible
-	return gen.OrganisationDetail{}, nil, f.detailErr
+	return gen.OrganisationDetail{}, f.credits, f.detailErr
 }
 
 // Organisations are read as the caller may see them, exactly as people are.
@@ -579,5 +580,42 @@ func TestGetPerson_LeavesOutWorksOfASubtypeWithItsOwnLevel(t *testing.T) {
 	}
 	if len(body.Videos) != 1 || body.Videos[0].Work.ID != 42 {
 		t.Errorf("videos = %+v, want only work 42", body.Videos)
+	}
+}
+
+// An organisation page applies the same viewer filter as a person page: held works do not show.
+func TestGetOrganisation_LeavesOutCreditsOnHeldWorks(t *testing.T) {
+	fixture := newWorksFixture(t)
+	category, _ := fixture.createCategoryWithRoot(t, "Music", "/media/music")
+	user := fixture.createUser(t, "listener", settings.RoleReadonly)
+	if err := fixture.cache.SetCategoryAccess(t.Context(), user.ID, category.ID, settings.PermissionRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.cache.SetUserBlockedTags(t.Context(), user.ID, []settings.UserBlockedTag{{TagID: 1, Name: "Rock"}}); err != nil {
+		t.Fatal(err)
+	}
+	cookies := fixture.signIn(t, "listener")
+	fixture.organisations.credits = []apiserver.PersonCreditRow{
+		{CategoryID: category.ID, Role: "label", Work: apiserver.PersonWorkRow{ID: 41, MediaType: "music", Title: "Open Album", SortTitle: "open album"}},
+		{CategoryID: category.ID, Role: "label", Work: apiserver.PersonWorkRow{ID: 42, MediaType: "music", Title: "Kept Album", SortTitle: "kept album"}},
+	}
+	fixture.workEditor.carrying = map[int64]bool{42: true}
+
+	recorder := fixture.do(authedGet(t, cookies, "/api/v1/organisations/7"))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status %d (%s)", recorder.Code, recorder.Body)
+	}
+	var body struct {
+		Credits []struct {
+			Work struct {
+				ID int64 `json:"id"`
+			} `json:"work"`
+		} `json:"credits"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Credits) != 1 || body.Credits[0].Work.ID != 41 {
+		t.Errorf("credits %+v, want only work 41", body.Credits)
 	}
 }

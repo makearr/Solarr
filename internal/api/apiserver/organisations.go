@@ -151,6 +151,12 @@ func (s *Server) GetOrganisation(w http.ResponseWriter, r *http.Request, id int6
 		writeError(w, s.logger, err)
 		return
 	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	credits = onlyViewable(s, r.Context(), access, credits, func(credit PersonCreditRow) int64 { return credit.Work.ID })
 	detail.Credits = creditViews(credits, s.wall.Now())
 	writeJSON(w, s.logger, http.StatusOK, detail)
 }

@@ -269,15 +269,12 @@ func (s *Server) GetPerson(w http.ResponseWriter, r *http.Request, id int64) {
 		writeError(w, s.logger, err)
 		return
 	}
-	if access, err := authz.FromContext(r.Context()); err == nil && viewerRestricted(access) {
-		visibleCredits := make([]PersonCreditRow, 0, len(credits))
-		for _, credit := range credits {
-			if !s.keptFromWork(r.Context(), access, credit.Work.ID) {
-				visibleCredits = append(visibleCredits, credit)
-			}
-		}
-		credits = visibleCredits
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
 	}
+	credits = onlyViewable(s, r.Context(), access, credits, func(credit PersonCreditRow) int64 { return credit.Work.ID })
 	discography, videos := s.splitLeveledSubtypes(credits)
 	detail.Credits = creditViews(discography, s.wall.Now())
 	if len(videos) > 0 {

@@ -22,11 +22,11 @@ func TestAPersonsKnownForGoesToTheLibraryOfItsKind(t *testing.T) {
 		page int64
 		want int64
 	}{{"movie", series.ID, films.ID}, {"tv", series.ID, series.ID}, {"tv", films.ID, series.ID}, {"album", series.ID, 0}} {
-		if got := people.LibraryFor(one.kind, one.page); got != one.want {
+		if got := people.LibraryFor(one.kind, one.page, []int64{series.ID, films.ID}); got != one.want {
 			t.Errorf("LibraryFor(%q, page %d) = %d, want %d", one.kind, one.page, got, one.want)
 		}
 	}
-	if got := (adapters.People{}).LibraryFor("movie", 1); got != 0 {
+	if got := (adapters.People{}).LibraryFor("movie", 1, []int64{1}); got != 0 {
 		t.Errorf("an adapter with no categories answers %d, want none and no panic", got)
 	}
 }
@@ -42,7 +42,23 @@ func TestAnAlbumOnAPersonsPageGoesToTheMusicLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	people := adapters.People{Categories: adapters.Categories{Cache: cache}}
-	if got := people.LibraryFor("music", series.ID); got != songs.ID {
+	if got := people.LibraryFor("music", series.ID, []int64{series.ID, songs.ID}); got != songs.ID {
 		t.Errorf("LibraryFor(music, series page) = %d, want the music library %d", got, songs.ID)
+	}
+}
+
+func TestAKnownForTargetNeverPointsAtALibraryTheCallerCannotRead(t *testing.T) {
+	cache := newSweepCache(t)
+	series, err := cache.CreateCategory(t.Context(), "tv", "Series", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	films, err := cache.CreateCategory(t.Context(), "movie", "Movies", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	people := adapters.People{Categories: adapters.Categories{Cache: cache}}
+	if got := people.LibraryFor("movie", series.ID, []int64{series.ID}); got != 0 {
+		t.Errorf("a caller without the movie library got target %d (movies %d), want none", got, films.ID)
 	}
 }

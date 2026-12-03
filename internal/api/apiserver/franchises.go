@@ -160,14 +160,7 @@ func (s *Server) withoutKeptMembers(ctx context.Context, access authz.Access, fr
 	if !viewerRestricted(access) {
 		return franchise
 	}
-	kept := make([]gen.FranchiseMember, 0, len(franchise.Members))
-	for _, member := range franchise.Members {
-		if member.WorkId != nil && s.keptFromWork(ctx, access, *member.WorkId) {
-			continue
-		}
-		kept = append(kept, member)
-	}
-	franchise.Members = kept
+	franchise.Members = onlyViewable(s, ctx, access, franchise.Members, func(member gen.FranchiseMember) int64 { return derefOr(member.WorkId, 0) })
 	return franchise
 }
 
@@ -191,7 +184,11 @@ func (s *Server) GetFranchise(w http.ResponseWriter, r *http.Request, id int64, 
 		}
 		franchise.Links = &readable
 	}
-	access, _ := authz.FromContext(r.Context())
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	writeJSON(w, s.logger, http.StatusOK, s.withoutKeptMembers(r.Context(), access, withoutIgnoredMembers(franchise, s.ignoredIn(r.Context(), category.MediaType))))
 }
 

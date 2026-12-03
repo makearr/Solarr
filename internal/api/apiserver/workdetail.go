@@ -708,8 +708,11 @@ func viewerRestricted(access authz.Access) bool {
 // keptFromWork says the account may not see the work because it carries a tag the account is blocked from or its age
 // limit holds it back; a failed lookup keeps it hidden rather than shown.
 func (s *Server) keptFromWork(ctx context.Context, access authz.Access, workID int64) bool {
-	if s.workEditor == nil || !viewerRestricted(access) {
+	if !viewerRestricted(access) {
 		return false
+	}
+	if s.workEditor == nil {
+		return true
 	}
 	if ids := blockedTagIDs(access); len(ids) > 0 {
 		if carries, err := s.workEditor.WorkCarriesAnyTag(ctx, workID, ids); err != nil || carries {
@@ -721,6 +724,21 @@ func (s *Server) keptFromWork(ctx context.Context, access authz.Access, workID i
 		return err != nil || held
 	}
 	return false
+}
+
+// onlyViewable is the one viewer-work filter every surface that lists works goes through: it drops the items whose work
+// the account is kept from.
+func onlyViewable[T any](s *Server, ctx context.Context, access authz.Access, items []T, workID func(T) int64) []T {
+	if !viewerRestricted(access) {
+		return items
+	}
+	kept := make([]T, 0, len(items))
+	for _, item := range items {
+		if id := workID(item); id == 0 || !s.keptFromWork(ctx, access, id) {
+			kept = append(kept, item)
+		}
+	}
+	return kept
 }
 
 func (s *Server) workPermitted(

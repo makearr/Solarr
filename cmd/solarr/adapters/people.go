@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -204,7 +205,7 @@ func (a People) KnownFor(ctx context.Context, id, categoryID int64, visible []in
 		if title.AddType != "" {
 			addType = string(title.AddType)
 		}
-		if library := a.LibraryFor(addType, categoryID); library > 0 {
+		if library := a.LibraryFor(addType, categoryID, visible); library > 0 {
 			view.AddLibraryId = &library
 		}
 		setString(&view.PosterUrl, title.PosterURL)
@@ -250,17 +251,17 @@ func nonNil(values []string) []string {
 }
 
 // LibraryFor is the library a work of the media type is added to from a person's page: the page's own when it is of
-// that type, else the first that is, 0 when none.
-func (a People) LibraryFor(mediaType string, pageCategoryID int64) int64 {
+// that type, else the first the caller can read that is, 0 when none.
+func (a People) LibraryFor(mediaType string, pageCategoryID int64, visible []int64) int64 {
 	if a.Categories.Cache == nil {
 		return 0
 	}
 	snapshot := a.Categories.Cache.Snapshot()
-	if category, found := snapshot.Category(pageCategoryID); found && category.MediaType == mediaType {
+	if category, found := snapshot.Category(pageCategoryID); found && category.MediaType == mediaType && slices.Contains(visible, pageCategoryID) {
 		return pageCategoryID
 	}
 	for _, category := range snapshot.Categories() {
-		if category.MediaType == mediaType {
+		if category.MediaType == mediaType && slices.Contains(visible, category.ID) {
 			return category.ID
 		}
 	}
