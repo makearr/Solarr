@@ -108,23 +108,33 @@ func (p People) WorksHeldFromViewer(ctx context.Context, workIDs []int64, limit 
 	for chunk := range slices.Chunk(unique(workIDs), pendingChunk) {
 		works, workArguments, _ := membershipFragment("id IN (%s)", chunk)
 		keeps, keepArguments := limit.heldFromViewerSQL()
-		rows, err := p.store.Read().QueryContext(ctx, "SELECT id FROM work WHERE "+works+" AND "+keeps, append(workArguments, keepArguments...)...)
+		ids, err := p.readIDs(ctx, "SELECT id FROM work WHERE "+works+" AND "+keeps, append(workArguments, keepArguments...))
 		if err != nil {
 			return nil, fmt.Errorf("library: rating of %d works for an account: %w", len(chunk), err)
 		}
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
-				_ = rows.Close()
-				return nil, fmt.Errorf("library: scan a held work: %w", err)
-			}
+		for _, id := range ids {
 			held[id] = true
-		}
-		if err := rows.Close(); err != nil {
-			return nil, err
 		}
 	}
 	return held, nil
+}
+
+// readIDs runs a read-only query that selects one id column.
+func (p People) readIDs(ctx context.Context, query string, arguments []any) ([]int64, error) {
+	rows, err := p.store.Read().QueryContext(ctx, query, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // CountAboveRating answers how many of a library's works its maximum rating does not admit; a live count on purpose, as the

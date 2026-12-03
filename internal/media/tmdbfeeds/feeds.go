@@ -99,8 +99,8 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		parallel.Do(ctx, len(items), detailWidth, func(ctx context.Context, index int) error {
 			detail, err := f.Detail(ctx, page.Items[index].ID)
 			if err != nil {
-				items[index].NetworksUnknown = true
-				return nil
+				items[index].NetworksUnknown = true // the row is kept, marked: this call's error is not the page's
+				return nil                          //nolint:nilerr // one row's failed detail must not fail the page
 			}
 			items[index].Networks, items[index].Traits.Rating = detail.Networks, detail.Certification
 			if f.TVDBProvider != "" && detail.TVDBID > 0 {

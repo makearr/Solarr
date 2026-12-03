@@ -161,7 +161,7 @@ func TestAPageOfDetailsIsReadWithBoundedConcurrencyAndInOrder(t *testing.T) {
 	}
 	f := feeds(&charts{answer: tmdb.ListPage{TotalPages: 1, Items: rows}}, tmdb.MediaTV)
 	var running, peak atomic.Int64
-	f.Detail = func(_ context.Context, id int64) (tmdbfeeds.Detail, error) {
+	f.Detail = func(context.Context, int64) (tmdbfeeds.Detail, error) {
 		now := running.Add(1)
 		defer running.Add(-1)
 		for seen := peak.Load(); now > seen && !peak.CompareAndSwap(seen, now); seen = peak.Load() {

@@ -605,22 +605,14 @@ func (p People) WorksCarryingAnyTag(ctx context.Context, workIDs, tagIDs []int64
 	for chunk := range slices.Chunk(unique(workIDs), pendingChunk) {
 		works, workArguments, _ := membershipFragment("ta.subject_id IN (%s)", chunk)
 		tags, tagArguments, _ := membershipFragment("tc.ancestor_id IN (%s)", tagIDs)
-		rows, err := p.store.Read().QueryContext(ctx,
+		ids, err := p.readIDs(ctx,
 			`SELECT DISTINCT ta.subject_id FROM tag_assignment ta JOIN tag_closure tc ON tc.descendant_id = ta.tag_id
-			 WHERE ta.subject_type = 'work' AND `+works+` AND `+tags, append(workArguments, tagArguments...)...)
+			 WHERE ta.subject_type = 'work' AND `+works+` AND `+tags, append(workArguments, tagArguments...))
 		if err != nil {
 			return nil, fmt.Errorf("library: tags of %d works: %w", len(chunk), err)
 		}
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
-				_ = rows.Close()
-				return nil, fmt.Errorf("library: scan a work's tag: %w", err)
-			}
+		for _, id := range ids {
 			carrying[id] = true
-		}
-		if err := rows.Close(); err != nil {
-			return nil, err
 		}
 	}
 	return carrying, nil
