@@ -27,6 +27,11 @@ type Spec struct {
 	VideoKbps   int64
 	// HardwareDecode keeps frames on the GPU from decoding to encoding; the codecs the GPU cannot decode need it off.
 	HardwareDecode bool
+	// AudioTrack is the audio stream to carry, by its place among the file's audio streams.
+	AudioTrack int
+	// Remux copies the picture as it is (no encoder, no scaling) and only the sound is converted, or copied when CopyAudio says a browser plays it.
+	Remux     bool
+	CopyAudio bool
 }
 
 // ContentType is what the output is, for the response header.
@@ -46,7 +51,7 @@ const (
 // encoding does, which accepts every source codec and bit depth that hardware decode does not.
 func Args(spec Spec) []string {
 	args := []string{"-hide_banner", "-loglevel", "error", "-nostdin"}
-	if spec.Kind == Video {
+	if spec.Kind == Video && !spec.Remux {
 		args = append(args, deviceArgs(spec)...)
 	}
 	if spec.StartSecond > 0 {
@@ -58,8 +63,18 @@ func Args(spec Spec) []string {
 		return append(args, "-vn", "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", "pipe:1")
 	}
 
+	track := "0:a:" + strconv.Itoa(max(spec.AudioTrack, 0)) + "?"
+	if spec.Remux {
+		args = append(args, "-map", "0:v:0", "-map", track, "-c:v", "copy")
+		if spec.CopyAudio {
+			args = append(args, "-c:a", "copy")
+		} else {
+			args = append(args, "-c:a", "aac", "-b:a", fmt.Sprintf("%dk", audioKbps), "-ac", "2")
+		}
+		return append(args, "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1")
+	}
 	kbps := strconv.FormatInt(spec.VideoKbps, 10) + "k"
-	args = append(args, "-map", "0:v:0", "-map", "0:a:0?", "-vf", videoFilter(spec))
+	args = append(args, "-map", "0:v:0", "-map", track, "-vf", videoFilter(spec))
 	args = append(args, encoderArgs(spec.Accel)...)
 	args = append(args, "-b:v", kbps, "-maxrate", kbps, "-bufsize", strconv.FormatInt(spec.VideoKbps*2, 10)+"k",
 		"-g", strconv.Itoa(gopFrames),

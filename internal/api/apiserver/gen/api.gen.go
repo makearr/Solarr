@@ -3688,7 +3688,10 @@ type FileManagementSharedFileFallback string
 // FilePlayback defines model for FilePlayback.
 type FilePlayback struct {
 	AudioCodec *string `json:"audio_codec,omitempty"`
-	Container  *string `json:"container,omitempty"`
+
+	// AudioTracks The audio streams of a video with more than one; absent otherwise or when ffmpeg is missing.
+	AudioTracks *[]FilePlaybackAudioTrack `json:"audio_tracks,omitempty"`
+	Container   *string                   `json:"container,omitempty"`
 
 	// DirectPlayLikely The file's type and codecs are ones browsers play; the player still falls back to a conversion if this one cannot.
 	DirectPlayLikely bool `json:"direct_play_likely"`
@@ -3714,6 +3717,24 @@ type FilePlayback struct {
 
 // FilePlaybackKind defines model for FilePlayback.Kind.
 type FilePlaybackKind string
+
+// FilePlaybackAudioTrack defines model for FilePlaybackAudioTrack.
+type FilePlaybackAudioTrack struct {
+	Channels int    `json:"channels"`
+	Codec    string `json:"codec"`
+
+	// Default The file marks it to play unasked.
+	Default bool `json:"default"`
+
+	// Id What `audio_track` takes.
+	Id int `json:"id"`
+
+	// Language The code the track states
+	Language *string `json:"language,omitempty"`
+
+	// Title The track's own name.
+	Title *string `json:"title,omitempty"`
+}
 
 // FilePlaybackSubtitle defines model for FilePlaybackSubtitle.
 type FilePlaybackSubtitle struct {
@@ -9635,6 +9656,15 @@ type ListFavoritesParams struct {
 	SubjectType FavoriteSubject `form:"subject_type" json:"subject_type"`
 }
 
+// RemuxFileParams defines parameters for RemuxFile.
+type RemuxFileParams struct {
+	// Start Where to begin, in seconds.
+	Start *float64 `form:"start,omitempty" json:"start,omitempty"`
+
+	// AudioTrack The audio stream to carry, by its place among the file's audio streams.
+	AudioTrack *int `form:"audio_track,omitempty" json:"audio_track,omitempty"`
+}
+
 // GetFileSubtitleParams defines parameters for GetFileSubtitle.
 type GetFileSubtitleParams struct {
 	// Start Where a converted stream began, in seconds; the cue times are moved back by it.
@@ -9648,6 +9678,9 @@ type TranscodeFileParams struct {
 
 	// Quality How much of the picture to keep. original keeps the source's size and bitrate; the rest scale down and cap the bitrate. Audio ignores it.
 	Quality *TranscodeFileParamsQuality `form:"quality,omitempty" json:"quality,omitempty"`
+
+	// AudioTrack The audio stream to carry, by its place among the file's audio streams (the `id` of an entry of `audio_tracks`). Absent is the first.
+	AudioTrack *int `form:"audio_track,omitempty" json:"audio_track,omitempty"`
 }
 
 // TranscodeFileParamsQuality defines parameters for TranscodeFile.
@@ -11716,6 +11749,9 @@ type ServerInterface interface {
 	// "This is fake, get rid of it and make sure it never comes back" (architecture.md section 10.8/ADR-53 section 3). Administrator only.
 	// (POST /files/{mediaObjectId}/remove-block)
 	RemoveAndBlockFile(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
+	// The video as it is with the chosen audio track, streamed as it is made.
+	// (GET /files/{mediaObjectId}/remux)
+	RemuxFile(w http.ResponseWriter, r *http.Request, mediaObjectId int64, params RemuxFileParams)
 	// The file's own bytes, with byte ranges, for the browser to play as it is.
 	// (GET /files/{mediaObjectId}/stream)
 	StreamFile(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
@@ -13576,6 +13612,12 @@ func (_ Unimplemented) SetReadingPosition(w http.ResponseWriter, r *http.Request
 // "This is fake, get rid of it and make sure it never comes back" (architecture.md section 10.8/ADR-53 section 3). Administrator only.
 // (POST /files/{mediaObjectId}/remove-block)
 func (_ Unimplemented) RemoveAndBlockFile(w http.ResponseWriter, r *http.Request, mediaObjectId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// The video as it is with the chosen audio track, streamed as it is made.
+// (GET /files/{mediaObjectId}/remux)
+func (_ Unimplemented) RemuxFile(w http.ResponseWriter, r *http.Request, mediaObjectId int64, params RemuxFileParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20147,6 +20189,58 @@ func (siw *ServerInterfaceWrapper) RemoveAndBlockFile(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// RemuxFile operation middleware
+func (siw *ServerInterfaceWrapper) RemuxFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "mediaObjectId" -------------
+	var mediaObjectId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaObjectId", chi.URLParam(r, "mediaObjectId"), &mediaObjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaObjectId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemuxFileParams
+
+	// ------------- Optional query parameter "start" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "start", r.URL.Query(), &params.Start)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "start", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "audio_track" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "audio_track", r.URL.Query(), &params.AudioTrack)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "audio_track", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemuxFile(w, r, mediaObjectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StreamFile operation middleware
 func (siw *ServerInterfaceWrapper) StreamFile(w http.ResponseWriter, r *http.Request) {
 
@@ -20271,6 +20365,14 @@ func (siw *ServerInterfaceWrapper) TranscodeFile(w http.ResponseWriter, r *http.
 	err = runtime.BindQueryParameter("form", true, false, "quality", r.URL.Query(), &params.Quality)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "quality", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "audio_track" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "audio_track", r.URL.Query(), &params.AudioTrack)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "audio_track", Err: err})
 		return
 	}
 
@@ -31825,6 +31927,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/files/{mediaObjectId}/remove-block", wrapper.RemoveAndBlockFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/files/{mediaObjectId}/remux", wrapper.RemuxFile)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/files/{mediaObjectId}/stream", wrapper.StreamFile)

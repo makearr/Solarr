@@ -259,6 +259,8 @@ const catalogue = {
   "player.mode.bar": "Bar at the bottom",
   "player.mode.mini": "Small window in the corner",
   "player.mode.cinema": "Cinema: a large window over the page",
+  "player.audio": "Audio track",
+  "player.otherAudio": "chosen audio track",
   "player.subtitles": "Subtitles",
   "player.subtitles.off": "Off",
   "player.mode.full": "Full screen",

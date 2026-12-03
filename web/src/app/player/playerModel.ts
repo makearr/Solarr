@@ -77,8 +77,28 @@ export type Quality = "original" | "1080p" | "720p" | "480p";
 export const QUALITIES: readonly Quality[] = ["original", "1080p", "720p", "480p"];
 
 /** The converted stream from `startSecond`; a transcode has no length of its own, so a seek asks again from the new place. */
-export function transcodeUrl(mediaObjectId: number, startSecond: number, quality: Quality = "original"): string {
-  return `${API_PREFIX}/files/${mediaObjectId}/transcode?start=${Math.max(0, Math.floor(startSecond))}&quality=${quality}`;
+export function transcodeUrl(mediaObjectId: number, startSecond: number, quality: Quality = "original", audioTrack = 0): string {
+  const track = audioTrack > 0 ? `&audio_track=${audioTrack}` : "";
+  return `${API_PREFIX}/files/${mediaObjectId}/transcode?start=${Math.max(0, Math.floor(startSecond))}&quality=${quality}${track}`;
+}
+
+/** The picture as it is with another audio track, from `startSecond`: ffmpeg copies the video, so it works with transcoding off. */
+export function remuxUrl(mediaObjectId: number, startSecond: number, audioTrack: number): string {
+  return `${API_PREFIX}/files/${mediaObjectId}/remux?start=${Math.max(0, Math.floor(startSecond))}&audio_track=${audioTrack}`;
+}
+
+/** "English · Surround · 5.1" for an audio track menu entry. */
+export function audioTrackLabel(track: { id: number; language?: string; title?: string; codec: string; channels: number }): string {
+  let name = track.language ?? "";
+  if (name) {
+    try {
+      name = new Intl.DisplayNames(["en"], { type: "language" }).of(name) ?? name;
+    } catch {
+      // an unknown code stays as written
+    }
+  }
+  const layout = track.channels > 0 ? ` ${track.channels === 6 ? "5.1" : track.channels === 8 ? "7.1" : track.channels === 2 ? "stereo" : `${track.channels} ch`}` : "";
+  return [name, track.title && track.title !== name ? track.title : "", `${track.codec.toUpperCase()}${layout}`].filter(Boolean).join(" · ") || `Audio ${track.id + 1}`;
 }
 
 /** "6.2 Mbit/s" from kbit/s; "" when unknown. */
@@ -111,19 +131,29 @@ export function formatClock(seconds: number): string {
 }
 
 /** How the file reaches the browser: as it is, or converted by the server. */
-export type PlaybackRoute = "direct" | "transcode";
+export type PlaybackRoute = "direct" | "transcode" | "remux";
+
+/** Whether the server produces the stream as it is read, so it has no length of its own and a seek asks again from the new place. */
+export function isProduced(route: PlaybackRoute | null): boolean {
+  return route === "transcode" || route === "remux";
+}
+
+/** The route for another audio track: the picture copied when a browser plays it, else converted when it can be, else copied anyway. */
+export function routeForAudioTrack(info: { direct_play_likely: boolean; transcode_available: boolean }): PlaybackRoute {
+  return info.direct_play_likely || !info.transcode_available ? "remux" : "transcode";
+}
 
 /** The route to start with: the file as it is when a browser likely plays it, else the conversion if there is one. */
 export function firstRoute(info: { direct_play_likely: boolean; transcode_available: boolean }): PlaybackRoute {
   return info.direct_play_likely || !info.transcode_available ? "direct" : "transcode";
 }
 
-/** Whether a failed route has another to try: only the direct one has, and only when a conversion exists. */
+/** Whether a failed route has another to try: the direct and the copied-picture ones have the conversion, when one exists. */
 export function routeAfterFailure(
   route: PlaybackRoute,
   info: { transcode_available: boolean },
 ): PlaybackRoute | null {
-  return route === "direct" && info.transcode_available ? "transcode" : null;
+  return route !== "transcode" && info.transcode_available ? "transcode" : null;
 }
 
 export const VOLUME_KEY = "solarr.player.volume";

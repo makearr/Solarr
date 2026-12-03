@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeSource, firstRoute, formatBitrate, formatClock, isPlayableExtension, isVideoExtension, resumeSecond, routeAfterFailure, storedVolume, transcodeUrl, VOLUME_KEY } from "./playerModel";
+import { audioTrackLabel, describeSource, firstRoute, remuxUrl, routeForAudioTrack, formatBitrate, formatClock, isPlayableExtension, isVideoExtension, resumeSecond, routeAfterFailure, storedVolume, transcodeUrl, VOLUME_KEY } from "./playerModel";
 
 describe("playerModel", () => {
   it("offers the player for media types only", () => {
@@ -20,6 +20,8 @@ describe("playerModel", () => {
     expect(routeAfterFailure("direct", { transcode_available: true })).toBe("transcode");
     expect(routeAfterFailure("direct", { transcode_available: false })).toBeNull();
     expect(routeAfterFailure("transcode", { transcode_available: true })).toBeNull();
+    expect(routeAfterFailure("remux", { transcode_available: true })).toBe("transcode");
+    expect(routeAfterFailure("remux", { transcode_available: false })).toBeNull();
   });
 
   it("formats clocks", () => {
@@ -31,6 +33,19 @@ describe("playerModel", () => {
   it("asks a conversion to begin at a whole second", () => {
     expect(transcodeUrl(7, 90.9)).toBe("/api/v1/files/7/transcode?start=90&quality=original");
     expect(transcodeUrl(7, 0, "480p")).toBe("/api/v1/files/7/transcode?start=0&quality=480p");
+  });
+
+  it("asks for another audio track by its place, with or without a conversion", () => {
+    expect(transcodeUrl(7, 5, "original", 2)).toBe("/api/v1/files/7/transcode?start=5&quality=original&audio_track=2");
+    expect(remuxUrl(7, 90.9, 1)).toBe("/api/v1/files/7/remux?start=90&audio_track=1");
+    expect(routeForAudioTrack({ direct_play_likely: true, transcode_available: false })).toBe("remux");
+    expect(routeForAudioTrack({ direct_play_likely: false, transcode_available: true })).toBe("transcode");
+    expect(routeForAudioTrack({ direct_play_likely: false, transcode_available: false })).toBe("remux");
+  });
+
+  it("names an audio track by language, title and layout", () => {
+    expect(audioTrackLabel({ id: 0, title: "Commentary", codec: "ac3", channels: 6 })).toBe("Commentary · AC3 5.1");
+    expect(audioTrackLabel({ id: 1, codec: "aac", channels: 2 })).toBe("AAC stereo");
   });
 
   it("describes the original file by what was measured", () => {

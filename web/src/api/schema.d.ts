@@ -1113,6 +1113,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/{mediaObjectId}/remux": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaObjectId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * The video as it is with the chosen audio track, streamed as it is made.
+         * @description The picture is copied, never re-encoded, so this works with transcoding switched off (it needs ffmpeg and a free player stream slot). The chosen audio is copied when browsers play its codec, else made AAC stereo. Fragmented MP4; the length is unknown while it streams, so a player seeks by asking again with start. 429 when every stream slot is busy, 503 when ffmpeg is missing.
+         */
+        get: operations["remuxFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/streaming": {
         parameters: {
             query?: never;
@@ -7572,6 +7594,8 @@ export interface components {
             transcode_available: boolean;
             /** @description The text subtitles inside the file and beside it; absent when it has none or ffmpeg is missing. */
             subtitles?: components["schemas"]["FilePlaybackSubtitle"][];
+            /** @description The audio streams of a video with more than one; absent otherwise or when ffmpeg is missing. */
+            audio_tracks?: components["schemas"]["FilePlaybackAudioTrack"][];
         };
         WorkFileDetails: {
             files: components["schemas"]["WorkFileDetail"][];
@@ -7596,6 +7620,18 @@ export interface components {
             /** @description How the path was placed: hardlink, reflink or copy. */
             link_kind: string;
             primary: boolean;
+        };
+        FilePlaybackAudioTrack: {
+            /** @description What `audio_track` takes. */
+            id: number;
+            /** @description The code the track states */
+            language?: string;
+            /** @description The track's own name. */
+            title?: string;
+            codec: string;
+            channels: number;
+            /** @description The file marks it to play unasked. */
+            default: boolean;
         };
         FilePlaybackSubtitle: {
             /** @description What the subtitle path takes as its track. */
@@ -16074,6 +16110,8 @@ export interface operations {
                 start?: number;
                 /** @description How much of the picture to keep. original keeps the source's size and bitrate; the rest scale down and cap the bitrate. Audio ignores it. */
                 quality?: "original" | "1080p" | "720p" | "480p";
+                /** @description The audio stream to carry, by its place among the file's audio streams (the `id` of an entry of `audio_tracks`). Absent is the first. */
+                audio_track?: number;
             };
             header?: never;
             path: {
@@ -16091,6 +16129,37 @@ export interface operations {
                 content: {
                     "video/mp4": string;
                     "audio/mpeg": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    remuxFile: {
+        parameters: {
+            query?: {
+                /** @description Where to begin, in seconds. */
+                start?: number;
+                /** @description The audio stream to carry, by its place among the file's audio streams. */
+                audio_track?: number;
+            };
+            header?: never;
+            path: {
+                mediaObjectId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remuxed stream. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
                 };
             };
             401: components["responses"]["Problem"];

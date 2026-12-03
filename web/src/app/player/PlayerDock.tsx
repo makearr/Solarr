@@ -19,9 +19,13 @@ import {
   VOLUME_KEY,
   storedVolume,
   describeSource,
+  audioTrackLabel,
   firstRoute,
   formatClock,
+  isProduced,
+  remuxUrl,
   routeAfterFailure,
+  routeForAudioTrack,
   streamUrl,
   subtitleLabel,
   subtitleUrl,
@@ -85,6 +89,8 @@ function Dock({ item }: { item: PlayerItem }) {
   const [failed, setFailed] = useState(false);
   const [quality, setQuality] = useState<Quality>("original");
   const [subtitle, setSubtitle] = useState<number | null>(null);
+  // Null plays the file's own first track; another one is a stream made by the server from the same place.
+  const [audioTrack, setAudioTrack] = useState<number | null>(null);
   // Where a direct file resumes after a switch back from a converted stream, which restarts it at zero.
   const resumeAt = useRef(item.startSecond ?? 0);
   const place = useReadingPosition(item.mediaObjectId);
@@ -93,8 +99,14 @@ function Dock({ item }: { item: PlayerItem }) {
   const facts: FilePlayback | undefined = info.data;
   const isVideo = facts?.kind === "video";
   // A lower quality is always a conversion; the original goes the way the file likes.
-  const route = quality !== "original" && isVideo ? "transcode" : (chosenRoute ?? (facts ? firstRoute(facts) : null));
-  const position = route === "transcode" ? offset + clock : clock;
+  const route: PlaybackRoute | null =
+    quality !== "original" && isVideo
+      ? "transcode"
+      : audioTrack !== null && isVideo && facts
+        ? (chosenRoute === "transcode" ? "transcode" : routeForAudioTrack(facts))
+        : (chosenRoute ?? (facts ? firstRoute(facts) : null));
+  const produced = isProduced(route);
+  const position = produced ? offset + clock : clock;
   const length = lengthOf(facts, item, media.current);
   // The place is kept every ten seconds and when playback pauses or ends, so the work page can offer to resume.
   const keepPlace = (second: number, finished: boolean) => {
@@ -102,7 +114,7 @@ function Dock({ item }: { item: PlayerItem }) {
   };
 
   // React sets `muted` only when the element is created, and the element is re-keyed on every source change.
-  const chosenSource = sourceUrl(route, item.mediaObjectId, offset, quality);
+  const chosenSource = sourceUrl(route, item.mediaObjectId, offset, quality, audioTrack ?? 0);
   useEffect(() => {
     if (!media.current) return;
     media.current.muted = muted;
@@ -127,7 +139,7 @@ function Dock({ item }: { item: PlayerItem }) {
   }, [mode, player]);
 
   const seek = (second: number) => {
-    if (route === "transcode") {
+    if (produced) {
       setOffset(second);
       setClock(0);
     } else if (media.current) {
@@ -143,6 +155,14 @@ function Dock({ item }: { item: PlayerItem }) {
     setQuality(next);
   };
 
+  const chooseAudioTrack = (next: number | null) => {
+    resumeAt.current = position;
+    setOffset(position);
+    setClock(0);
+    setFailed(false);
+    setAudioTrack(next);
+  };
+
   const failedRoute = () => {
     const other = facts && route ? routeAfterFailure(route, facts) : null;
     if (other) {
@@ -155,6 +175,7 @@ function Dock({ item }: { item: PlayerItem }) {
     }
   };
 
+  const audioTracks = facts?.audio_tracks ?? [];
   const tracks = facts?.subtitles ?? [];
   const chosenTrack = tracks.find((track) => track.id === subtitle);
   const src = chosenSource;
@@ -164,7 +185,7 @@ function Dock({ item }: { item: PlayerItem }) {
     <section aria-label={t("player.label")} data-region="player" style={floatingStyle(mode, content)} className={`${mode === "bar" || mode === "inline" ? "relative" : ""} ${FRAME[mode]}`}>
       <video
         ref={media}
-        key={`${route}-${offset}-${quality}`}
+        key={`${route}-${offset}-${quality}-${audioTrack}`}
         src={src}
         autoPlay
         muted={muted}
@@ -174,13 +195,13 @@ function Dock({ item }: { item: PlayerItem }) {
           setClock(event.currentTarget.currentTime);
           if (event.timeStamp - lastSaved.current > 10_000) {
             lastSaved.current = event.timeStamp;
-            keepPlace(route === "transcode" ? offset + event.currentTarget.currentTime : event.currentTarget.currentTime, false);
+            keepPlace(produced ? offset + event.currentTarget.currentTime : event.currentTarget.currentTime, false);
           }
         }}
         onPlay={() => setPlaying(true)}
         onPause={(event) => {
           setPlaying(false);
-          keepPlace(route === "transcode" ? offset + event.currentTarget.currentTime : event.currentTarget.currentTime, false);
+          keepPlace(produced ? offset + event.currentTarget.currentTime : event.currentTarget.currentTime, false);
         }}
         onLoadedMetadata={(event) => {
           if (route === "direct" && resumeAt.current > 0) event.currentTarget.currentTime = resumeAt.current;
@@ -194,7 +215,7 @@ function Dock({ item }: { item: PlayerItem }) {
         onClick={() => togglePlay(media.current)}
       >
         {isVideo && chosenTrack && (
-          <track key={chosenTrack.id} kind="subtitles" default src={subtitleUrl(item.mediaObjectId, chosenTrack.id, route === "transcode" ? offset : 0)} srcLang={chosenTrack.language || undefined} label={subtitleLabel(chosenTrack)} />
+          <track key={chosenTrack.id} kind="subtitles" default src={subtitleUrl(item.mediaObjectId, chosenTrack.id, produced ? offset : 0)} srcLang={chosenTrack.language || undefined} label={subtitleLabel(chosenTrack)} />
         )}
       </video>
       {mode !== "bar" && mode !== "inline" && (
@@ -209,6 +230,7 @@ function Dock({ item }: { item: PlayerItem }) {
             <div className={`truncate text-xs ${mode === "full" ? "text-white/70" : "text-ink-muted"}`}>
               {[unplayable ? t("player.failed") : item.subtitle, facts ? describeSource(facts) : ""].filter(Boolean).join(" · ")}
               {!unplayable && route === "transcode" && ` · ${t("player.converted")}${quality === "original" ? "" : ` ${quality}`}`}
+              {!unplayable && route === "remux" && ` · ${t("player.otherAudio")}`}
             </div>
           </div>
           {mode === "inline" && <Modes mode={mode} onClose={player.close} />}
@@ -264,6 +286,21 @@ function Dock({ item }: { item: PlayerItem }) {
             {QUALITIES.map((choice) => (
               <option key={choice} value={choice} className="text-black">
                 {choice === "original" ? t("player.quality.original") : choice}
+              </option>
+            ))}
+          </select>
+        )}
+        {isVideo && audioTracks.length > 1 && (
+          <select
+            aria-label={t("player.audio")}
+            title={t("player.audio")}
+            value={audioTrack ?? audioTracks.find((track) => track.default)?.id ?? 0}
+            onChange={(event) => chooseAudioTrack(Number(event.target.value))}
+            className="shrink-0 self-start rounded border border-border-subtle bg-transparent px-1 py-0.5 text-xs"
+          >
+            {audioTracks.map((track) => (
+              <option key={track.id} value={track.id} className="text-black">
+                {audioTrackLabel(track)}
               </option>
             ))}
           </select>
@@ -339,9 +376,17 @@ function floatingStyle(mode: Placement, box: DOMRect | null): React.CSSPropertie
   return { right, bottom, width: Math.max(0, Math.min(wanted, available)) };
 }
 
-function sourceUrl(route: PlaybackRoute | null, mediaObjectId: number, offset: number, quality: Quality): string | undefined {
-  if (route === null) return undefined;
-  return route === "direct" ? streamUrl(mediaObjectId) : transcodeUrl(mediaObjectId, offset, quality);
+function sourceUrl(route: PlaybackRoute | null, mediaObjectId: number, offset: number, quality: Quality, audioTrack: number): string | undefined {
+  switch (route) {
+    case null:
+      return undefined;
+    case "direct":
+      return streamUrl(mediaObjectId);
+    case "remux":
+      return remuxUrl(mediaObjectId, offset, audioTrack);
+    default:
+      return transcodeUrl(mediaObjectId, offset, quality, audioTrack);
+  }
 }
 
 function lengthOf(facts: FilePlayback | undefined, item: PlayerItem, element: HTMLVideoElement | null): number {

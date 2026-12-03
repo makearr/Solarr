@@ -1602,6 +1602,10 @@ paths:
           in: query
           description: How much of the picture to keep. original keeps the source's size and bitrate; the rest scale down and cap the bitrate. Audio ignores it.
           schema: { type: string, enum: [original, 1080p, 720p, 480p], default: original }
+        - name: audio_track
+          in: query
+          description: The audio stream to carry, by its place among the file's audio streams (the `id` of an entry of `audio_tracks`). Absent is the first.
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
           description: The converted stream.
@@ -1609,6 +1613,41 @@ paths:
             video/mp4:
               schema: { type: string, format: binary }
             audio/mpeg:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /files/{mediaObjectId}/remux:
+    parameters:
+      - name: mediaObjectId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: remuxFile
+      tags: [library]
+      summary: The video as it is with the chosen audio track, streamed as it is made.
+      description: >-
+        The picture is copied, never re-encoded, so this works with transcoding switched off (it needs ffmpeg and a free
+        player stream slot). The chosen audio is copied when browsers play its codec, else made AAC stereo. Fragmented
+        MP4; the length is unknown while it streams, so a player seeks by asking again with start. 429 when every
+        stream slot is busy, 503 when ffmpeg is missing.
+      parameters:
+        - name: start
+          in: query
+          description: Where to begin, in seconds.
+          schema: { type: number, format: double, minimum: 0, default: 0 }
+        - name: audio_track
+          in: query
+          description: The audio stream to carry, by its place among the file's audio streams.
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: The remuxed stream.
+          content:
+            video/mp4:
               schema: { type: string, format: binary }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -11511,6 +11550,10 @@ components:
           type: array
           description: The text subtitles inside the file and beside it; absent when it has none or ffmpeg is missing.
           items: { $ref: "#/components/schemas/FilePlaybackSubtitle" }
+        audio_tracks:
+          type: array
+          description: The audio streams of a video with more than one; absent otherwise or when ffmpeg is missing.
+          items: { $ref: "#/components/schemas/FilePlaybackAudioTrack" }
 
     WorkFileDetails:
       type: object
@@ -11538,6 +11581,17 @@ components:
         path: { type: string }
         link_kind: { type: string, description: "How the path was placed: hardlink, reflink or copy." }
         primary: { type: boolean }
+
+    FilePlaybackAudioTrack:
+      type: object
+      required: [id, codec, channels, default]
+      properties:
+        id: { type: integer, description: "What `audio_track` takes." }
+        language: { type: string, description: The code the track states, when it states one. }
+        title: { type: string, description: The track's own name. }
+        codec: { type: string }
+        channels: { type: integer }
+        default: { type: boolean, description: The file marks it to play unasked. }
 
     FilePlaybackSubtitle:
       type: object

@@ -215,6 +215,10 @@ func (s *Server) TranscodeFile(w http.ResponseWriter, r *http.Request, _ int64, 
 	s.routeTranscodeFile(w, r)
 }
 
+func (s *Server) RemuxFile(w http.ResponseWriter, r *http.Request, _ int64, _ gen.RemuxFileParams) {
+	s.routeRemuxFile(w, r)
+}
+
 func (s *Server) GetFileSubtitle(w http.ResponseWriter, r *http.Request, _ int64, track int, params gen.GetFileSubtitleParams) {
 	s.routeGetFileSubtitle(w, r, track, derefOr(params.Start, 0))
 }
@@ -285,6 +289,7 @@ func (s *Server) routeGetFilePlayback(w http.ResponseWriter, r *http.Request) {
 	view.VideoCodec = nonEmpty(file.VideoCodec)
 	view.AudioCodec = nonEmpty(file.AudioCodec)
 	view.Subtitles = s.subtitleTracks(r.Context(), file, kind)
+	view.AudioTracks = s.audioTracks(r.Context(), file, kind)
 	writeJSON(w, s.logger, http.StatusOK, view)
 }
 
@@ -300,6 +305,24 @@ func (s *Server) subtitleTracks(ctx context.Context, file PlaybackFile, kind str
 	view := make([]gen.FilePlaybackSubtitle, len(tracks))
 	for index, track := range tracks {
 		view[index] = gen.FilePlaybackSubtitle{Id: track.ID, Language: nonEmpty(track.Language), Title: nonEmpty(track.Title), Codec: track.Codec, Default: track.Default}
+	}
+	return &view
+}
+
+// audioTracks are the audio streams of a video that has more than one, nil otherwise or when ffprobe cannot be asked.
+func (s *Server) audioTracks(ctx context.Context, file PlaybackFile, kind string) *[]gen.FilePlaybackAudioTrack {
+	if kind != "video" || s.transcoder == nil || !s.transcoder.Available() {
+		return nil
+	}
+	tracks, err := s.transcoder.AudioTracks(ctx, file.AbsolutePath)
+	if err != nil || len(tracks) < 2 {
+		return nil
+	}
+	view := make([]gen.FilePlaybackAudioTrack, len(tracks))
+	for index, track := range tracks {
+		view[index] = gen.FilePlaybackAudioTrack{
+			Id: track.ID, Language: nonEmpty(track.Language), Title: nonEmpty(track.Title), Codec: track.Codec, Channels: track.Channels, Default: track.Default,
+		}
 	}
 	return &view
 }
@@ -358,6 +381,11 @@ func (s *Server) routeTranscodeFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	audioTrack, err := parseAudioTrack(r.URL.Query().Get("audio_track"))
+	if err != nil {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "audio_track must be a whole number from 0")
+		return
+	}
 	policy := s.auth.Settings.Snapshot().StreamingSettings()
 	quality := r.URL.Query().Get("quality")
 	if quality != "" && !slices.Contains(qualityNames, quality) {
@@ -373,16 +401,57 @@ func (s *Server) routeTranscodeFile(w http.ResponseWriter, r *http.Request) {
 	spec := transcode.Spec{
 		Owner: fmt.Sprintf("%d/%s", access.UserID(), file.AbsolutePath),
 		Kind:  transcode.Kind(kind), Path: file.AbsolutePath, StartSecond: start,
-		Accel: resolution.Accel, Device: resolution.Device, MaxHeight: height, VideoKbps: kbps,
+		Accel: resolution.Accel, Device: resolution.Device, MaxHeight: height, VideoKbps: kbps, AudioTrack: audioTrack,
 	}
+	s.pipeStream(w, r, file, spec, policy.MaxSessions)
+}
 
+// routeRemuxFile streams the video as it is with the audio track the viewer chose. It needs ffmpeg but not the
+// transcoding switch: nothing is encoded but the sound, and only when browsers cannot play it as it is.
+func (s *Server) routeRemuxFile(w http.ResponseWriter, r *http.Request) {
+	file, kind, ok := s.playbackFile(w, r)
+	if !ok {
+		return
+	}
+	if kind != "video" {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "only a video has audio tracks to choose from")
+		return
+	}
+	if s.transcoder == nil || !s.transcoder.Available() {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "ffmpeg is not installed")
+		return
+	}
+	start, err := parseStart(r.URL.Query().Get("start"))
+	if err != nil {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "start must be a number of seconds")
+		return
+	}
+	audioTrack, err := parseAudioTrack(r.URL.Query().Get("audio_track"))
+	if err != nil {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "audio_track must be a whole number from 0")
+		return
+	}
+	copyAudio := false
+	if tracks, err := s.transcoder.AudioTracks(r.Context(), file.AbsolutePath); err == nil && audioTrack < len(tracks) {
+		copyAudio = codecIn(tracks[audioTrack].Codec, directAudioCodecs...)
+	}
+	access, _ := authz.FromContext(r.Context())
+	spec := transcode.Spec{
+		Owner: fmt.Sprintf("%d/%s", access.UserID(), file.AbsolutePath),
+		Kind:  transcode.Video, Path: file.AbsolutePath, StartSecond: start, AudioTrack: audioTrack, Remux: true, CopyAudio: copyAudio,
+	}
+	s.pipeStream(w, r, file, spec, s.auth.Settings.Snapshot().StreamingSettings().MaxSessions)
+}
+
+// pipeStream writes ffmpeg's output for the spec as it is made, taking one of the player's stream slots.
+func (s *Server) pipeStream(w http.ResponseWriter, r *http.Request, file PlaybackFile, spec transcode.Spec, maxSessions int64) {
 	s.clearWriteDeadline(w)
 	w.Header().Set("Content-Type", spec.ContentType())
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	flushing := &flushWriter{w: w, flusher: http.NewResponseController(w)}
 	// Headers go out with the first byte, so a refusal before that is still a proper status.
-	err = s.transcoder.Stream(r.Context(), flushing, spec, policy.MaxSessions)
+	err := s.transcoder.Stream(r.Context(), flushing, spec, maxSessions)
 	switch {
 	case err == nil:
 	case errors.Is(err, transcode.ErrBusy) && !flushing.started:
@@ -423,6 +492,17 @@ func transcodeTarget(quality string, policy settings.StreamingSettings, file Pla
 		kbps = min(max(file.VideoKbps, 1000), 40000)
 	}
 	return height, kbps
+}
+
+func parseAudioTrack(raw string) (int, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	track, err := strconv.Atoi(raw)
+	if err != nil || track < 0 || track > 255 {
+		return 0, errors.New("bad audio track")
+	}
+	return track, nil
 }
 
 func parseStart(raw string) (float64, error) {

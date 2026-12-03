@@ -1127,6 +1127,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/files/{mediaObjectId}/reading-position", server.routeGetReadingPosition)
 			secured.Put("/files/{mediaObjectId}/reading-position", server.routeSetReadingPosition)
 			secured.Get("/files/{mediaObjectId}/transcode", server.routeTranscodeFile)
+			secured.Get("/files/{mediaObjectId}/remux", server.routeRemuxFile)
 			secured.Get("/files/{mediaObjectId}/subtitles/{track}", server.routeSubtitleRequest)
 			secured.Get("/streaming", server.GetStreaming)
 			secured.Patch("/streaming", server.UpdateStreaming)

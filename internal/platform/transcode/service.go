@@ -275,7 +275,7 @@ func (s *Service) pipeWatched(ctx context.Context, counted *countingWriter, spec
 
 // attempts is spec first, then each simpler way to do the same job.
 func attempts(spec Spec) []Spec {
-	if spec.Kind != Video || spec.Accel == Software {
+	if spec.Kind != Video || spec.Accel == Software || spec.Remux {
 		return []Spec{spec}
 	}
 	var steps []Spec

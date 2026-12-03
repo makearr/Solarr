@@ -231,3 +231,25 @@ func TestPlayback_AFileInSeveralRootsPlaysFromTheOneTheCallerMayRead(t *testing.
 		t.Errorf("stream of a file only in a hidden root = %d, want 404", got)
 	}
 }
+
+func TestPlayback_RemuxIsRefusedForAudioAndWithoutFFmpegAndHiddenFromAStranger(t *testing.T) {
+	fixture := newWorksFixture(t)
+	category, root := fixture.createCategoryWithRoot(t, "Video", "/media/video")
+	viewer := fixture.createUser(t, "viewer", settings.RoleReadonly)
+	if err := fixture.cache.SetCategoryAccess(t.Context(), viewer.ID, category.ID, settings.PermissionRead); err != nil {
+		t.Fatalf("SetCategoryAccess: %v", err)
+	}
+	fixture.createUser(t, "stranger", settings.RoleReadonly)
+	viewerCookies, strangerCookies := fixture.signIn(t, "viewer"), fixture.signIn(t, "stranger")
+	fixture.playback.files = []apiserver.PlaybackFile{{MediaObjectID: 6, AbsolutePath: "/media/video/a.mkv", RootFolderID: root.ID}}
+	if got := fixture.do(authedGet(t, viewerCookies, "/api/v1/files/6/remux?audio_track=1")).Code; got != http.StatusServiceUnavailable {
+		t.Errorf("remux without ffmpeg = %d, want 503", got)
+	}
+	fixture.playback.files = []apiserver.PlaybackFile{{MediaObjectID: 7, AbsolutePath: "/media/video/a.flac", RootFolderID: root.ID}}
+	if got := fixture.do(authedGet(t, viewerCookies, "/api/v1/files/7/remux")).Code; got != http.StatusBadRequest {
+		t.Errorf("remux of an audio file = %d, want 400", got)
+	}
+	if got := fixture.do(authedGet(t, strangerCookies, "/api/v1/files/7/remux")).Code; got != http.StatusNotFound {
+		t.Errorf("remux of a file the caller cannot read = %d, want 404", got)
+	}
+}

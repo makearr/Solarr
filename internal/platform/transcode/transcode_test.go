@@ -445,3 +445,54 @@ func TestStream_AViewerWhoPausedIsNotAStall(t *testing.T) {
 		t.Fatalf("Stream = %v after the viewer resumed, want nil", err)
 	}
 }
+
+func TestArgs_RemuxCopiesThePictureAndCarriesTheChosenAudioTrack(t *testing.T) {
+	copyAudio := transcode.Args(transcode.Spec{
+		Kind: transcode.Video, Path: "/m/a.mkv", StartSecond: 12, AudioTrack: 2, Remux: true, CopyAudio: true,
+		Accel: transcode.VAAPI, Device: "/dev/dri/renderD128", MaxHeight: 720, VideoKbps: 4000,
+	})
+	wantCopy := []string{
+		"-hide_banner", "-loglevel", "error", "-nostdin",
+		"-ss", "12.000", "-protocol_whitelist", "file", "-i", "/m/a.mkv",
+		"-map", "0:v:0", "-map", "0:a:2?", "-c:v", "copy", "-c:a", "copy",
+		"-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1",
+	}
+	if !slices.Equal(copyAudio, wantCopy) {
+		t.Errorf("copying audio:\n%q\nwant\n%q", copyAudio, wantCopy)
+	}
+	convert := transcode.Args(transcode.Spec{Kind: transcode.Video, Path: "/m/a.mkv", AudioTrack: 1, Remux: true})
+	wantConvert := []string{
+		"-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file", "-i", "/m/a.mkv",
+		"-map", "0:v:0", "-map", "0:a:1?", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ac", "2",
+		"-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1",
+	}
+	if !slices.Equal(convert, wantConvert) {
+		t.Errorf("converting audio:\n%q\nwant\n%q", convert, wantConvert)
+	}
+}
+
+func TestArgs_ATranscodeCarriesTheChosenAudioTrack(t *testing.T) {
+	args := strings.Join(transcode.Args(transcode.Spec{Kind: transcode.Video, Path: "/a", Accel: transcode.Software, VideoKbps: 5000, AudioTrack: 3}), " ")
+	if !strings.Contains(args, "-map 0:a:3?") {
+		t.Errorf("args %q lack the chosen audio track", args)
+	}
+}
+
+type audioRunner struct{ fakeRunner }
+
+func (audioRunner) Run(context.Context, string, ...string) ([]byte, error) {
+	return []byte(`{"streams":[
+	 {"codec_name":"eac3","channels":6,"tags":{"language":"eng","title":"Surround"},"disposition":{"default":1}},
+	 {"codec_name":"aac","channels":2,"tags":{"language":"deu"},"disposition":{"default":0}}]}`), nil
+}
+
+func TestAudioTracks_ListEveryAudioStreamInFileOrder(t *testing.T) {
+	got, err := transcode.NewService(audioRunner{}, nil, fsx.NewMem(clock.NewFakeAtEpoch())).AudioTracks(t.Context(), "/m/film.mkv")
+	want := []transcode.AudioTrack{
+		{ID: 0, Language: "eng", Title: "Surround", Codec: "eac3", Channels: 6, Default: true},
+		{ID: 1, Language: "deu", Codec: "aac", Channels: 2},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("AudioTracks = %+v, %v; want %+v", got, err, want)
+	}
+}
