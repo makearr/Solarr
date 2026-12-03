@@ -3,7 +3,9 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -55,6 +57,36 @@ func (e Exclusions) Excluded(ctx context.Context, ids []ExternalIDWrite) (bool, 
 		}
 	}
 	return false, nil
+}
+
+// ExcludedAmong answers which of the ids carry an exclusion, one read per chunk of ids.
+func (e Exclusions) ExcludedAmong(ctx context.Context, ids []ExternalIDWrite) (map[ExternalIDWrite]bool, error) {
+	excluded := map[ExternalIDWrite]bool{}
+	wanted := make(map[ExternalIDWrite]bool, len(ids))
+	externals := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !wanted[id] {
+			wanted[id] = true
+			externals = append(externals, id.ExternalID)
+		}
+	}
+	queries := librarydb.New(e.store.Read())
+	for chunk := range slices.Chunk(externals, pendingChunk) {
+		raw, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("library: exclusion ids: %w", err)
+		}
+		rows, err := queries.ListWorkExclusionsOfIDs(ctx, string(raw))
+		if err != nil {
+			return nil, fmt.Errorf("library: excluded works: %w", err)
+		}
+		for _, row := range rows {
+			if key := (ExternalIDWrite{Provider: row.Provider, ExternalID: row.ExternalID}); wanted[key] {
+				excluded[key] = true
+			}
+		}
+	}
+	return excluded, nil
 }
 
 // Unexclude forgets the exclusion carried by any of the ids; the work may be added again.

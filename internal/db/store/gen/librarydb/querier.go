@@ -1139,6 +1139,8 @@ type Querier interface {
 	ListWorkClassifications(ctx context.Context, workID int64) ([]WorkClassification, error)
 	ListWorkDates(ctx context.Context, workID int64) ([]WorkDate, error)
 	ListWorkExclusions(ctx context.Context, mediaType string) ([]WorkExclusion, error)
+	// Which of several external ids carry an exclusion, for ids given as a JSON array; the caller matches the provider.
+	ListWorkExclusionsOfIDs(ctx context.Context, ids interface{}) ([]ListWorkExclusionsOfIDsRow, error)
 	ListWorkExternalIDs(ctx context.Context, workID int64) ([]WorkExternalID, error)
 	ListWorkFields(ctx context.Context, workID int64) ([]WorkField, error)
 	// The fields of several works at once: the same rows as ListWorkFields, for ids given as a JSON array.

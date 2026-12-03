@@ -371,3 +371,21 @@ func TestRecommendations_ADismissalOnlyHidesItsOwnMediaType(t *testing.T) {
 		t.Errorf("listed %d rows %+v, want only the tv library's copy", len(rows), rows)
 	}
 }
+
+// Which of many ids carry an exclusion is answered by provider and id together, from one read per chunk.
+func TestExclusions_ExcludedAmongMatchesProviderAndID(t *testing.T) {
+	opened, _ := newLibrary(t)
+	exclusions := library.NewExclusions(opened)
+	if err := exclusions.Exclude(t.Context(), time.Unix(1, 0), "movie", "Gone", []library.ExternalIDWrite{{Provider: "tmdb", ExternalID: "10"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := exclusions.ExcludedAmong(t.Context(), []library.ExternalIDWrite{
+		{Provider: "tmdb", ExternalID: "10"}, {Provider: "tvdb", ExternalID: "10"}, {Provider: "tmdb", ExternalID: "11"}, {Provider: "tmdb", ExternalID: "10"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[library.ExternalIDWrite]bool{{Provider: "tmdb", ExternalID: "10"}: true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("excluded = %v, want %v", got, want)
+	}
+}

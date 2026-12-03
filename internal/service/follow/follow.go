@@ -155,13 +155,13 @@ func (s Service) Preview(ctx context.Context, subject library.Subject, request R
 		return Preview{}, err
 	}
 	preview := Preview{Limit: module.FollowLimit(follow)}
+	skipping, err := s.skipperFor(ctx, candidates)
+	if err != nil {
+		return Preview{}, err
+	}
 	for _, candidate := range candidates {
-		skip, err := s.skipped(ctx, candidate)
-		if err != nil {
-			return Preview{}, err
-		}
 		switch {
-		case skip:
+		case skipping.skipped(candidate):
 			preview.Held++
 		case preview.Limit == 0 || len(preview.WouldAdd) < preview.Limit:
 			preview.WouldAdd = append(preview.WouldAdd, candidate)
@@ -172,12 +172,25 @@ func (s Service) Preview(ctx context.Context, subject library.Subject, request R
 	return preview, nil
 }
 
-// skipped reports a candidate the library holds or the user excluded.
-func (s Service) skipped(ctx context.Context, candidate media.FollowCandidate) (bool, error) {
-	if candidate.Held {
-		return true, nil
+// skipper decides, for one follow's candidates, which the library holds or the user excluded: one read for all of them.
+type skipper struct {
+	excluded map[library.ExternalIDWrite]bool
+}
+
+func (s Service) skipperFor(ctx context.Context, candidates []media.FollowCandidate) (skipper, error) {
+	ids := make([]library.ExternalIDWrite, 0, len(candidates))
+	for _, candidate := range candidates {
+		if !candidate.Held {
+			ids = append(ids, library.ExternalIDWrite{Provider: candidate.Provider, ExternalID: candidate.ExternalID})
+		}
 	}
-	return s.Exclusions.Excluded(ctx, []library.ExternalIDWrite{{Provider: candidate.Provider, ExternalID: candidate.ExternalID}})
+	excluded, err := s.Exclusions.ExcludedAmong(ctx, ids)
+	return skipper{excluded: excluded}, err
+}
+
+// skipped reports a candidate the library holds or the user excluded.
+func (k skipper) skipped(candidate media.FollowCandidate) bool {
+	return candidate.Held || k.excluded[library.ExternalIDWrite{Provider: candidate.Provider, ExternalID: candidate.ExternalID}]
 }
 
 // Follow follows the subject into the request's library, or changes the follow there, and runs it at once. When only the
@@ -273,15 +286,15 @@ func (s Service) expand(ctx context.Context, subscription library.Subscription, 
 	}
 	limit := module.FollowLimit(follow)
 	added := 0
+	skipping, err := s.skipperFor(ctx, candidates)
+	if err != nil {
+		return 0, err
+	}
 	for _, candidate := range candidates {
 		if limit > 0 && added == limit {
 			break
 		}
-		skip, err := s.skipped(ctx, candidate)
-		if err != nil {
-			return added, err
-		}
-		if skip {
+		if skipping.skipped(candidate) {
 			continue
 		}
 		if err := module.AddFollowed(ctx, follow, candidate); err != nil {

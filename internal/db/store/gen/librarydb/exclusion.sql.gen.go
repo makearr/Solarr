@@ -96,3 +96,36 @@ func (q *Queries) ListWorkExclusions(ctx context.Context, mediaType string) ([]W
 	}
 	return items, nil
 }
+
+const listWorkExclusionsOfIDs = `-- name: ListWorkExclusionsOfIDs :many
+SELECT provider, external_id FROM work_exclusion WHERE external_id IN (SELECT value FROM json_each(?1))
+`
+
+type ListWorkExclusionsOfIDsRow struct {
+	Provider   string
+	ExternalID string
+}
+
+// Which of several external ids carry an exclusion, for ids given as a JSON array; the caller matches the provider.
+func (q *Queries) ListWorkExclusionsOfIDs(ctx context.Context, ids interface{}) ([]ListWorkExclusionsOfIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkExclusionsOfIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkExclusionsOfIDsRow{}
+	for rows.Next() {
+		var i ListWorkExclusionsOfIDsRow
+		if err := rows.Scan(&i.Provider, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
