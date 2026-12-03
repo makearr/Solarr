@@ -530,6 +530,40 @@ func (q *Queries) ListIgnoredWorkIDs(ctx context.Context, arg ListIgnoredWorkIDs
 	return items, nil
 }
 
+const listRecommendationAutoAddedKeys = `-- name: ListRecommendationAutoAddedKeys :many
+SELECT kind, provider, external_id FROM recommendation_auto_add WHERE category_id = ?
+`
+
+type ListRecommendationAutoAddedKeysRow struct {
+	Kind       string
+	Provider   string
+	ExternalID string
+}
+
+// Everything auto-add ever added to a library: one read decides every candidate of a pass.
+func (q *Queries) ListRecommendationAutoAddedKeys(ctx context.Context, categoryID int64) ([]ListRecommendationAutoAddedKeysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecommendationAutoAddedKeys, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecommendationAutoAddedKeysRow{}
+	for rows.Next() {
+		var i ListRecommendationAutoAddedKeysRow
+		if err := rows.Scan(&i.Kind, &i.Provider, &i.ExternalID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecommendationDismissals = `-- name: ListRecommendationDismissals :many
 SELECT user_id, media_type, kind, provider, external_id, title, created_at FROM recommendation_dismissal WHERE user_id = ? ORDER BY created_at DESC, external_id
 `
@@ -1112,29 +1146,6 @@ type WasHeldWorkMonitoredBeforeIgnoreParams struct {
 // Whether the work was monitored when it was ignored.
 func (q *Queries) WasHeldWorkMonitoredBeforeIgnore(ctx context.Context, arg WasHeldWorkMonitoredBeforeIgnoreParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, wasHeldWorkMonitoredBeforeIgnore, arg.UserID, arg.WorkID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const wasRecommendationAutoAdded = `-- name: WasRecommendationAutoAdded :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND kind = ? AND provider = ? AND external_id = ?
-`
-
-type WasRecommendationAutoAddedParams struct {
-	CategoryID int64
-	Kind       string
-	Provider   string
-	ExternalID string
-}
-
-func (q *Queries) WasRecommendationAutoAdded(ctx context.Context, arg WasRecommendationAutoAddedParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, wasRecommendationAutoAdded,
-		arg.CategoryID,
-		arg.Kind,
-		arg.Provider,
-		arg.ExternalID,
-	)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err

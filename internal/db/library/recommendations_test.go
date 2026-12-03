@@ -198,10 +198,10 @@ func TestRecommendations_AutoAddRecordCountsPerDayAndRemembers(t *testing.T) {
 	if count, err := pool.AutoAddedSince(t.Context(), 1, 0); err != nil || count != 2 {
 		t.Errorf("since 0 = %d, %v", count, err)
 	}
-	if was, err := pool.WasAutoAdded(t.Context(), 1, "movie", "tmdb", "a"); err != nil || !was {
-		t.Errorf("was added = %v, %v", was, err)
+	if keys, err := pool.AutoAddedKeys(t.Context(), 1); err != nil || !keys[library.AutoAddKey("movie", "tmdb", "a")] {
+		t.Errorf("added keys = %v, %v", keys, err)
 	}
-	if was, _ := pool.WasAutoAdded(t.Context(), 2, "movie", "tmdb", "a"); was {
+	if keys, _ := pool.AutoAddedKeys(t.Context(), 2); keys[library.AutoAddKey("movie", "tmdb", "a")] {
 		t.Error("another library was told it was added")
 	}
 }

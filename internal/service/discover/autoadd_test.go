@@ -27,6 +27,7 @@ type autoPool struct {
 	paged bool
 	// counting makes AutoAddedSince include what was recorded, as the real store does.
 	counting bool
+	keyReads int
 	mu       sync.Mutex
 }
 
@@ -63,8 +64,15 @@ func (p *autoPool) AutoAddedSince(context.Context, int64, int64) (int64, error) 
 	}
 	return p.today, nil
 }
-func (p *autoPool) WasAutoAdded(_ context.Context, _ int64, _, _, externalID string) (bool, error) {
-	return p.before[externalID], nil
+func (p *autoPool) AutoAddedKeys(context.Context, int64) (map[string]bool, error) {
+	p.keyReads++
+	keys := map[string]bool{}
+	for id, was := range p.before {
+		if was {
+			keys[library.AutoAddKey("movie", "tmdb:movie", id)] = true
+		}
+	}
+	return keys, nil
 }
 
 type adder struct {
@@ -327,5 +335,20 @@ func TestAutoAddSkipsTheVotesGateOnlyForASourceWithoutVoteCounts(t *testing.T) {
 	}
 	if got := ids(add.requests); !reflect.DeepEqual(got, []string{"uncounted"}) {
 		t.Errorf("added %v, want the uncounted item only: 20 counted votes are still below the gate", got)
+	}
+}
+
+// The record of what was auto-added before is read once for a whole pass, not once per candidate.
+func TestAutoAddReadsWhatWasAddedBeforeOncePerPass(t *testing.T) {
+	var items []library.PoolRecommendation
+	for i := 0; i < 40; i++ {
+		items = append(items, pooled(fmt.Sprintf("m%d", i), 8, 5000))
+	}
+	svc, pool, _, _ := autoFixture(items...)
+	if _, err := svc.AutoAddPreview(t.Context(), svc.Config.(config).libraries[0]); err != nil {
+		t.Fatal(err)
+	}
+	if pool.keyReads != 1 {
+		t.Errorf("reads of the auto-added record = %d for 40 candidates, want 1", pool.keyReads)
 	}
 }

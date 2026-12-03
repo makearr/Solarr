@@ -152,8 +152,9 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- name: CountRecommendationAutoAddsSince :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND added_at >= ?;
 
--- name: WasRecommendationAutoAdded :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM recommendation_auto_add WHERE category_id = ? AND kind = ? AND provider = ? AND external_id = ?;
+-- Everything auto-add ever added to a library: one read decides every candidate of a pass.
+-- name: ListRecommendationAutoAddedKeys :many
+SELECT kind, provider, external_id FROM recommendation_auto_add WHERE category_id = ?;
 
 -- name: DeleteRecommendationsOfCategory :exec
 DELETE FROM recommendation WHERE category_id = ?;

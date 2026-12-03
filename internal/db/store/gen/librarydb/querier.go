@@ -1003,6 +1003,8 @@ type Querier interface {
 	// in a WHERE, and decoding one bounded page in Go is the same discipline every
 	// cross-database composition here already uses.
 	ListQueuedWithNewestAttempt(ctx context.Context, arg ListQueuedWithNewestAttemptParams) ([]ListQueuedWithNewestAttemptRow, error)
+	// Everything auto-add ever added to a library: one read decides every candidate of a pass.
+	ListRecommendationAutoAddedKeys(ctx context.Context, categoryID int64) ([]ListRecommendationAutoAddedKeysRow, error)
 	ListRecommendationDismissals(ctx context.Context, userID int64) ([]ListRecommendationDismissalsRow, error)
 	ListRecommendationFeedTypesOf(ctx context.Context, ids interface{}) ([]ListRecommendationFeedTypesOfRow, error)
 	ListRecommendationFeeds(ctx context.Context, categoryID int64) ([]RecommendationFeed, error)
@@ -1655,7 +1657,6 @@ type Querier interface {
 	UpsertWorkPart(ctx context.Context, arg UpsertWorkPartParams) (WorkPart, error)
 	// Whether the work was monitored when it was ignored.
 	WasHeldWorkMonitoredBeforeIgnore(ctx context.Context, arg WasHeldWorkMonitoredBeforeIgnoreParams) (int64, error)
-	WasRecommendationAutoAdded(ctx context.Context, arg WasRecommendationAutoAddedParams) (int64, error)
 	// A placeholder whose release no source knows any more, replaced by one chosen from the files:
 	// no longer a placeholder, so enrichment stops asking about it.
 	WithdrawEdition(ctx context.Context, id int64) error

@@ -483,15 +483,22 @@ func (r Recommendations) AutoAddedSince(ctx context.Context, categoryID, since i
 	return count, nil
 }
 
-// WasAutoAdded is whether auto-add ever added the item to the library.
-func (r Recommendations) WasAutoAdded(ctx context.Context, categoryID int64, kind, provider, externalID string) (bool, error) {
-	count, err := librarydb.New(r.store.Read()).WasRecommendationAutoAdded(ctx, librarydb.WasRecommendationAutoAddedParams{
-		CategoryID: categoryID, Kind: kind, Provider: provider, ExternalID: externalID,
-	})
+// AutoAddedKeys is every item auto-add ever added to the library, as the keys AutoAddKey makes, so a pass asks once.
+func (r Recommendations) AutoAddedKeys(ctx context.Context, categoryID int64) (map[string]bool, error) {
+	rows, err := librarydb.New(r.store.Read()).ListRecommendationAutoAddedKeys(ctx, categoryID)
 	if err != nil {
-		return false, fmt.Errorf("library: was auto-added: %w", err)
+		return nil, fmt.Errorf("library: auto-added items of library %d: %w", categoryID, err)
 	}
-	return count > 0, nil
+	keys := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		keys[AutoAddKey(row.Kind, row.Provider, row.ExternalID)] = true
+	}
+	return keys, nil
+}
+
+// AutoAddKey names one item among a library's auto-added ones.
+func AutoAddKey(kind, provider, externalID string) string {
+	return kind + "\x00" + provider + "\x00" + externalID
 }
 
 // ForgetCategory drops everything Discover holds for a library that was deleted.

@@ -20,7 +20,8 @@ type AutoAddPool interface {
 	List(ctx context.Context, query library.RecommendationQuery) ([]library.PoolRecommendation, error)
 	RecordAutoAdd(ctx context.Context, record library.AutoAddRecord) error
 	AutoAddedSince(ctx context.Context, categoryID, since int64) (int64, error)
-	WasAutoAdded(ctx context.Context, categoryID int64, kind, provider, externalID string) (bool, error)
+	// AutoAddedKeys is every item ever auto-added to the library, by library.AutoAddKey.
+	AutoAddedKeys(ctx context.Context, categoryID int64) (map[string]bool, error)
 }
 
 // AutoAdd is what adds recommendations by itself; a nil Service.AutoAdd leaves auto-add off.
@@ -141,6 +142,10 @@ func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGl
 	if !capped {
 		gates.PerDay = 0
 	}
+	everAdded, err := s.AutoAdd.Pool.AutoAddedKeys(ctx, category.ID)
+	if err != nil {
+		return nil, 0, err
+	}
 	spentToday, err := s.AutoAdd.Pool.AutoAddedSince(ctx, category.ID, s.Clock.Now().Add(-24*time.Hour).Unix())
 	if err != nil {
 		return nil, 0, err
@@ -181,7 +186,7 @@ func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGl
 	})
 	var out []PreviewItem
 	for _, one := range pool {
-		verdict, err := s.judgeAutoAdd(ctx, category, rules, gates, usable, one.item, one.listType, addedToday)
+		verdict, err := s.judgeAutoAdd(ctx, category, rules, gates, usable, one.item, one.listType, everAdded, addedToday)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -194,7 +199,7 @@ func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGl
 }
 
 func (s Service) judgeAutoAdd(ctx context.Context, category settings.Category, rules Rules, gates AutoAddGates, usable []media.RecommendationFeed,
-	pooled library.PoolRecommendation, listType string, addedToday int64) (PreviewItem, error) {
+	pooled library.PoolRecommendation, listType string, everAdded map[string]bool, addedToday int64) (PreviewItem, error) {
 	item := media.Recommendation{
 		Kind: pooled.Kind, Provider: pooled.Provider, ExternalID: pooled.ExternalID, Title: pooled.Title, Rating: pooled.Rating, Votes: pooled.Votes,
 		Networks: pooled.Networks, Traits: media.Traits{Genres: pooled.Genres, OriginalLanguage: pooled.OriginalLanguage, Rating: pooled.Certification},
@@ -204,10 +209,7 @@ func (s Service) judgeAutoAdd(ctx context.Context, category settings.Category, r
 		return PreviewItem{}, err
 	}
 	decision := Admit(item, rules, facts)
-	addedBefore, err := s.AutoAdd.Pool.WasAutoAdded(ctx, category.ID, pooled.Kind, pooled.Provider, pooled.ExternalID)
-	if err != nil {
-		return PreviewItem{}, err
-	}
+	addedBefore := everAdded[library.AutoAddKey(pooled.Kind, pooled.Provider, pooled.ExternalID)]
 	ofList := func(rated bool) bool {
 		return slices.ContainsFunc(usable, func(feed media.RecommendationFeed) bool {
 			return string(feed.Type) == listType && feed.Kind == pooled.Kind && feed.HasRating == rated
