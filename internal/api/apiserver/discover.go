@@ -156,7 +156,11 @@ func (s *Server) LookupWorks(w http.ResponseWriter, r *http.Request, params gen.
 		writeError(w, s.logger, err)
 		return
 	}
-	ignored := s.ignoredIn(r.Context(), category.MediaType)
+	ignored, err := s.ignoredIn(r.Context(), category.MediaType)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	views := make([]gen.AddCandidate, len(found))
 	for i, candidate := range found {
 		views[i] = gen.AddCandidate{

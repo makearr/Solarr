@@ -68,7 +68,11 @@ func (s *Server) ListCrossovers(w http.ResponseWriter, r *http.Request, params g
 		writeError(w, s.logger, err)
 		return
 	}
-	ignored := s.ignoredIn(r.Context(), category.MediaType)
+	ignored, err := s.ignoredIn(r.Context(), category.MediaType)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	for i := range events {
 		events[i] = withoutIgnoredParts(events[i], ignored)
 	}

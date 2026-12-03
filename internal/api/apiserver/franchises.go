@@ -102,7 +102,11 @@ func (s *Server) ListFranchises(w http.ResponseWriter, r *http.Request, params g
 			return
 		}
 	}
-	ignored := s.ignoredIn(r.Context(), category.MediaType)
+	ignored, err := s.ignoredIn(r.Context(), category.MediaType)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	for i := range franchises {
 		franchises[i] = s.withoutKeptMembers(r.Context(), access, withoutIgnoredMembers(franchises[i], ignored))
 	}
@@ -189,7 +193,12 @@ func (s *Server) GetFranchise(w http.ResponseWriter, r *http.Request, id int64, 
 		writeError(w, s.logger, err)
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, s.withoutKeptMembers(r.Context(), access, withoutIgnoredMembers(franchise, s.ignoredIn(r.Context(), category.MediaType))))
+	ignored, err := s.ignoredIn(r.Context(), category.MediaType)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, s.withoutKeptMembers(r.Context(), access, withoutIgnoredMembers(franchise, ignored)))
 }
 
 // CreateFranchise makes an empty collection by hand.

@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -118,20 +119,19 @@ func (s *Server) ignoreOwner(w http.ResponseWriter, r *http.Request, access auth
 }
 
 // ignoredIn is what the caller ignores of a media type; nothing when ignoring is not available or cannot be read.
-func (s *Server) ignoredIn(ctx context.Context, mediaType string) map[string]bool {
+func (s *Server) ignoredIn(ctx context.Context, mediaType string) (map[string]bool, error) {
 	if s.ignores == nil {
-		return nil
+		return nil, nil
 	}
 	access, err := authz.FromContext(ctx)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	keys, err := s.ignores.IgnoredKeys(ctx, access.UserID(), mediaType)
 	if err != nil {
-		s.logger.WarnContext(ctx, "ignored items unavailable", "error", err)
-		return nil
+		return nil, fmt.Errorf("apiserver: read the ignored items: %w", err)
 	}
-	return keys
+	return keys, nil
 }
 
 // ignoredKey is how one item is looked up among the ignored.
