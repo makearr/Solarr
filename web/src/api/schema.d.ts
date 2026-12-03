@@ -14313,6 +14313,8 @@ export interface components {
             crop: components["schemas"]["ImageCrop"];
         };
         ImageOptions: {
+            /** @description The address the picture in use was downloaded from */
+            current_url?: string;
             options: components["schemas"]["ImageOption"][];
         };
         ImageOption: {

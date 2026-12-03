@@ -508,6 +508,7 @@ type Querier interface {
 	GetActiveAcquisitionForItem(ctx context.Context, desiredItemID sql.NullInt64) (Acquisition, error)
 	GetArrImport(ctx context.Context, id int64) (ArrImport, error)
 	GetArtwork(ctx context.Context, arg GetArtworkParams) (string, error)
+	GetArtworkSource(ctx context.Context, arg GetArtworkSourceParams) (string, error)
 	GetAttributes(ctx context.Context, id int64) (MediaAttribute, error)
 	GetBlockedContent(ctx context.Context, id int64) (BlockedContent, error)
 	GetCertificationAge(ctx context.Context, arg GetCertificationAgeParams) (sql.NullInt64, error)

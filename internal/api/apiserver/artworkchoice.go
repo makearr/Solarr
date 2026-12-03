@@ -22,6 +22,9 @@ type ArtworkChoices interface {
 	// PickWork and PickPerson answer ErrImageNotOffered for an address that was not listed.
 	PickWork(ctx context.Context, workID int64, imageURL string) error
 	PickPerson(ctx context.Context, personID int64, imageURL string) error
+	// CurrentWork and CurrentPerson answer the address the picture in use came from, empty when unknown.
+	CurrentWork(ctx context.Context, workID int64) string
+	CurrentPerson(ctx context.Context, personID int64) string
 }
 
 // GetWorkArtworkOptions lists the covers providers hold for a work the caller can see.
@@ -30,7 +33,7 @@ func (s *Server) GetWorkArtworkOptions(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	options, err := s.artworkChoices.WorkOptions(r.Context(), id)
-	s.writeImageOptions(w, options, err)
+	s.writeImageOptions(w, options, s.artworkChoices.CurrentWork(r.Context(), id), err)
 }
 
 // ChooseWorkArtwork makes one of the offered covers the work's own. Administrator only: it replaces shared data.
@@ -54,7 +57,7 @@ func (s *Server) GetPersonArtworkOptions(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	options, err := s.artworkChoices.PersonOptions(r.Context(), id)
-	s.writeImageOptions(w, options, err)
+	s.writeImageOptions(w, options, s.artworkChoices.CurrentPerson(r.Context(), id), err)
 }
 
 // ChoosePersonArtwork makes one of the offered pictures the artist's own. Administrator only.
@@ -117,7 +120,7 @@ func (s *Server) decodeImagePick(w http.ResponseWriter, r *http.Request) (string
 	return body.Url, true
 }
 
-func (s *Server) writeImageOptions(w http.ResponseWriter, options []ImageOptionRow, err error) {
+func (s *Server) writeImageOptions(w http.ResponseWriter, options []ImageOptionRow, current string, err error) {
 	if errors.Is(err, ErrNotBuiltForMediaType) {
 		writeError(w, s.logger, err)
 		return
@@ -126,7 +129,7 @@ func (s *Server) writeImageOptions(w http.ResponseWriter, options []ImageOptionR
 		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "The providers could not be read", err.Error())
 		return
 	}
-	view := gen.ImageOptions{Options: make([]gen.ImageOption, len(options))}
+	view := gen.ImageOptions{Options: make([]gen.ImageOption, len(options)), CurrentUrl: nonEmpty(current)}
 	for index, option := range options {
 		view.Options[index] = gen.ImageOption{Url: option.URL, ThumbUrl: option.ThumbURL, Source: option.Source, Label: option.Label}
 	}

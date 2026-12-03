@@ -193,3 +193,29 @@ func TestImageCrops_AreKeptPerAddressAndReplacedAndRemoved(t *testing.T) {
 		t.Error("deleting one address removed another's crop")
 	}
 }
+
+func TestArtworks_SourceOfAnswersTheAddressAPictureCameFromAndNothingWhenNoneIsRecorded(t *testing.T) {
+	opened, _ := newLibrary(t)
+	for _, row := range []struct {
+		subject string
+		id      int64
+		source  any
+	}{{"work", 1, "https://img.example/cover.jpg"}, {"person", 1, nil}} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(),
+			`INSERT INTO artwork (subject_type, subject_id, kind, source_url, cache_key) VALUES (?, ?, 'cover', ?, 'k')`, row.subject, row.id, row.source); err != nil {
+			t.Fatal(err)
+		}
+	}
+	artworks := library.NewArtworks(opened)
+	if got, err := artworks.SourceOf(t.Context(), "work", 1); err != nil || got != "https://img.example/cover.jpg" {
+		t.Errorf("work source = %q, %v", got, err)
+	}
+	for _, none := range []struct {
+		subject string
+		id      int64
+	}{{"person", 1}, {"work", 2}} {
+		if got, err := artworks.SourceOf(t.Context(), none.subject, none.id); err != nil || got != "" {
+			t.Errorf("%s %d source = %q, %v; want none", none.subject, none.id, got, err)
+		}
+	}
+}

@@ -629,6 +629,23 @@ func (q *Queries) GetArtwork(ctx context.Context, arg GetArtworkParams) (string,
 	return cache_key, err
 }
 
+const getArtworkSource = `-- name: GetArtworkSource :one
+SELECT COALESCE(source_url, '') AS source_url FROM artwork WHERE subject_type = ? AND subject_id = ? AND kind = ?
+`
+
+type GetArtworkSourceParams struct {
+	SubjectType string
+	SubjectID   int64
+	Kind        string
+}
+
+func (q *Queries) GetArtworkSource(ctx context.Context, arg GetArtworkSourceParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, getArtworkSource, arg.SubjectType, arg.SubjectID, arg.Kind)
+	var source_url string
+	err := row.Scan(&source_url)
+	return source_url, err
+}
+
 const getCollection = `-- name: GetCollection :one
 SELECT id, media_type, name, kind, source, monitored, complete_at, added_at, poster_url, category_id, name_locked, facts_checked_at FROM collection WHERE id = ?
 `

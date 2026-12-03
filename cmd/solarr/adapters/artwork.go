@@ -46,6 +46,7 @@ func (a Artwork) GetPersonArtwork(ctx context.Context, personID int64) (apiserve
 // ArtworkChoices satisfies apiserver.ArtworkChoices: a work's pictures through its media type's Picturing, a person's
 // through music's choice, the one type with pictures of people to choose from.
 type ArtworkChoices struct {
+	Artworks  library.Artworks
 	Works     library.Works
 	Picturing func(mediaType string) (media.Picturing, bool)
 	People    *music.ArtworkChoice
@@ -75,6 +76,18 @@ func (a ArtworkChoices) WorkOptions(ctx context.Context, workID int64) ([]apiser
 func (a ArtworkChoices) PersonOptions(ctx context.Context, personID int64) ([]apiserver.ImageOptionRow, error) {
 	options, err := a.People.PersonOptions(ctx, personID)
 	return imageOptionRows(options), err
+}
+
+// CurrentWork is the address the work's recorded picture was downloaded from.
+func (a ArtworkChoices) CurrentWork(ctx context.Context, workID int64) string {
+	source, _ := a.Artworks.SourceOf(ctx, "work", workID)
+	return source
+}
+
+// CurrentPerson is the address the person's recorded picture was downloaded from.
+func (a ArtworkChoices) CurrentPerson(ctx context.Context, personID int64) string {
+	source, _ := a.Artworks.SourceOf(ctx, "person", personID)
+	return source
 }
 
 func (a ArtworkChoices) PickWork(ctx context.Context, workID int64, imageURL string) error {

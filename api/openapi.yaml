@@ -18664,6 +18664,7 @@ components:
       type: object
       required: [options]
       properties:
+        current_url: { type: string, description: The address the picture in use was downloaded from, when it is known; what Crop on the current picture works on. }
         options:
           type: array
           items: { $ref: "#/components/schemas/ImageOption" }

@@ -315,3 +315,15 @@ func (a Artworks) SubjectsBySource(ctx context.Context, address string) ([]Artwo
 	}
 	return subjects, nil
 }
+
+// SourceOf answers the address a work's or person's recorded picture was downloaded from; empty when it has none or none is recorded.
+func (a Artworks) SourceOf(ctx context.Context, subjectType string, subjectID int64) (string, error) {
+	source, err := librarydb.New(a.store.Read()).GetArtworkSource(ctx, librarydb.GetArtworkSourceParams{SubjectType: subjectType, SubjectID: subjectID, Kind: artworkKindCover})
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("library: artwork source: %w", err)
+	}
+	return source, nil
+}

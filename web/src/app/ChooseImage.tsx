@@ -113,6 +113,15 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                   className={`w-full rounded object-cover ${shape === "poster" ? "aspect-[2/3]" : "aspect-square"}`}
                 />
                 <span className="text-xs">{t("chooseImage.current")}</span>
+                {options.data?.current_url && (
+                  <button
+                    type="button"
+                    onClick={() => setCropping({ url: options.data?.current_url ?? "", label: t("chooseImage.current") })}
+                    className="rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
+                  >
+                    {t("crop.button")}
+                  </button>
+                )}
               </div>
             </li>
             {list.map((option) => (

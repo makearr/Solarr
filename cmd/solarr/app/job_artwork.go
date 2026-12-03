@@ -37,6 +37,7 @@ func (p *process) artworkJob() media.JobRegistration {
 		TheAudioDBCover: theAudioDBCover(p.theAudioDB()),
 		OnDone:          func(ctx context.Context) { _, _ = p.enqueueTagWriteback(ctx) },
 		Crops:           p.imageCrops().CropOf,
+		Pace:            p.backfillImages().Wait,
 	})
 	return media.JobRegistration{Definition: music.ArtworkDefinition, Handler: job}
 }

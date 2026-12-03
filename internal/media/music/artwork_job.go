@@ -77,6 +77,7 @@ type ArtworkJob struct {
 	theAudioDBCover artworkSource
 	onDone          func(context.Context)
 	crops           func(ctx context.Context, address string) (artwork.Crop, bool)
+	pace            func(ctx context.Context, address string) error
 }
 
 // EmbeddedPictureReader copies a file's own cover art out, or answers
@@ -114,6 +115,8 @@ type ArtworkJobConfig struct {
 	OnDone func(context.Context)
 	// Crops is optional: the part of a picture a person chose to keep, by the address it was downloaded from.
 	Crops func(ctx context.Context, address string) (artwork.Crop, bool)
+	// Pace is optional: holds a background download until its host's turn, so fills take half a host's rate.
+	Pace func(ctx context.Context, address string) error
 }
 
 // NewArtworkJob builds the handler.
@@ -125,7 +128,7 @@ func NewArtworkJob(config ArtworkJobConfig) *ArtworkJob {
 	return &ArtworkJob{
 		artworks: config.Artworks, coverArt: config.CoverArt, pictures: config.Pictures, roots: config.Roots,
 		http: config.HTTP, coverSources: config.CoverSources, theAudioDBCover: config.TheAudioDBCover,
-		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger, onDone: config.OnDone, crops: config.Crops,
+		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger, onDone: config.OnDone, crops: config.Crops, pace: config.Pace,
 	}
 }
 
@@ -341,6 +344,11 @@ func (j *ArtworkJob) processOne(ctx context.Context, candidate library.ArtworkCa
 
 // download reads one image, bounded by maxImageBytes.
 func (j *ArtworkJob) download(ctx context.Context, imageURL string) ([]byte, error) {
+	if j.pace != nil {
+		if err := j.pace(ctx, imageURL); err != nil {
+			return nil, err
+		}
+	}
 	response, err := j.http.Get(ctx, imageURL)
 	if err != nil {
 		return nil, fmt.Errorf("fetch image: %w", err)

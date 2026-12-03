@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/media/adult"
@@ -657,7 +658,7 @@ func (p *process) fullImageCrops() imageCrops {
 // which is half the image bucket's rate, so a viewer's wall of pictures is never starved by a fill.
 func (p *process) backfillImages() *remoteimage.Backfill {
 	p.backfillOnce.Do(func() {
-		p.backfill = &remoteimage.Backfill{Cache: p.remoteImages(), Gap: 2 * imageMinInterval, Clock: clock.NewSystem()}
+		p.backfill = &remoteimage.Backfill{Cache: p.remoteImages(), GapFor: backgroundImageGap, Clock: clock.NewSystem()}
 	})
 	return p.backfill
 }
@@ -771,4 +772,17 @@ func (p *process) animeIDs() func(ctx context.Context, tvdb int64) (anidb, mal, 
 		}
 		return links.AniDB, links.MAL, links.AniList
 	}
+}
+
+// hostImageIntervals are the image hosts that allow fewer requests than the image bucket: the Cover Art Archive asks for about one a second.
+var hostImageIntervals = map[string]time.Duration{"coverartarchive.org": time.Second, "archive.org": time.Second}
+
+// backgroundImageGap is half of a host's request rate: twice the least time it allows between two requests.
+func backgroundImageGap(host string) time.Duration {
+	for known, interval := range hostImageIntervals {
+		if host == known || strings.HasSuffix(host, "."+known) {
+			return 2 * interval
+		}
+	}
+	return 2 * imageMinInterval
 }

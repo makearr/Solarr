@@ -31,6 +31,8 @@ func (p *process) enrichJobs() []media.JobRegistration {
 	desired := library.NewDesired(p.library)
 	organisations := library.NewOrganisations(p.library)
 	job := music.NewEnrichJob(music.EnrichJobConfig{
+		Crops:           p.imageCrops().CropOf,
+		Pace:            p.backfillImages().Wait,
 		Identity:        library.NewIdentity(p.library),
 		People:          library.NewPeople(p.library),
 		Organisations:   &organisations,

@@ -4232,7 +4232,9 @@ type ImageOption struct {
 
 // ImageOptions defines model for ImageOptions.
 type ImageOptions struct {
-	Options []ImageOption `json:"options"`
+	// CurrentUrl The address the picture in use was downloaded from
+	CurrentUrl *string       `json:"current_url,omitempty"`
+	Options    []ImageOption `json:"options"`
 }
 
 // ImagePick defines model for ImagePick.

@@ -118,6 +118,8 @@ type EnrichJob struct {
 	checkpointEvery int
 	// editionlessAfter carries enrichEditionless' place between runs, so works that never gain an edition cannot hold every later one back.
 	editionlessAfter atomic.Int64
+	crops            func(ctx context.Context, address string) (artwork.Crop, bool)
+	pace             func(ctx context.Context, address string) error
 }
 
 // AlbumRating is one provider's rating of an album on the library's 0..10, with the people behind it.
@@ -199,6 +201,9 @@ type EnrichJobConfig struct {
 	ImagesDir string
 	Clock     clock.Clock
 	Logger    *slog.Logger
+	// Crops and Pace are optional, as on ArtworkJobConfig: the part of a picture to keep, and the host's turn for a download.
+	Crops func(ctx context.Context, address string) (artwork.Crop, bool)
+	Pace  func(ctx context.Context, address string) error
 }
 
 // NewEnrichJob builds the handler.
@@ -215,6 +220,7 @@ func NewEnrichJob(config EnrichJobConfig) *EnrichJob {
 		artistArt: config.ArtistArt,
 		tags:      config.Tags, roots: config.Roots, http: config.HTTP,
 		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger,
+		crops: config.Crops, pace: config.Pace,
 	}
 }
 
@@ -1081,6 +1087,11 @@ func (j *EnrichJob) fetchPersonImage(ctx context.Context, personID int64, imageU
 		return imageRecorded
 	}
 
+	if j.pace != nil {
+		if err := j.pace(ctx, imageURL); err != nil {
+			return imageFailed
+		}
+	}
 	response, err := j.http.Get(ctx, imageURL)
 	if err != nil {
 		j.logger.WarnContext(ctx, "person image fetch failed",
@@ -1104,7 +1115,13 @@ func (j *EnrichJob) fetchPersonImage(ctx context.Context, personID int64, imageU
 	}
 
 	// The same bytes will fail to decode next run too, so this is final.
-	sizes, err := artwork.Process(ctx, source)
+	var crop *artwork.Crop
+	if j.crops != nil {
+		if chosen, found := j.crops(ctx, imageURL); found {
+			crop = &chosen
+		}
+	}
+	sizes, err := artwork.ProcessCropped(ctx, source, crop)
 	if err != nil {
 		j.logger.WarnContext(ctx, "person image process failed",
 			slog.Int64("person_id", personID), slog.Any("error", err))

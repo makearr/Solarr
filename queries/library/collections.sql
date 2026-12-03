@@ -88,6 +88,9 @@ FROM artwork WHERE subject_type = ? AND subject_id = ? ORDER BY kind;
 -- name: GetArtwork :one
 SELECT cache_key FROM artwork WHERE subject_type = ? AND subject_id = ? AND kind = ?;
 
+-- name: GetArtworkSource :one
+SELECT COALESCE(source_url, '') AS source_url FROM artwork WHERE subject_type = ? AND subject_id = ? AND kind = ?;
+
 -- Cover art attaches to the work (subject_type='work'), but Cover Art Archive is
 -- queried by release (edition) MBID -- any refined (kind != 'unknown') edition
 -- with one is a usable source. is_default is never set to 1 anywhere in this
