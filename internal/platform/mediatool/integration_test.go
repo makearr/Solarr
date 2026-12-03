@@ -246,3 +246,37 @@ func TestHashAndPreview_AgainstRealFFmpeg(t *testing.T) {
 		}
 	}
 }
+
+// A conversion's marker and the MusicBrainz ids ffmpeg carries as freeform atoms are written back into an M4A as real
+// ----:com.apple.iTunes atoms: the helper once failed on every key its easy interface had no name for.
+func TestSolarrTag_WritesUnknownKeysIntoAnM4AAsFreeformAtoms(t *testing.T) {
+	requireFFmpeg(t)
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not on PATH")
+	}
+	if err := exec.CommandContext(t.Context(), "python3", "-c", "import mutagen").Run(); err != nil {
+		t.Skip("mutagen is not installed")
+	}
+	path := generate(t, t.TempDir(), "d.m4a", "aac")
+	edits := `[{"path":"` + path + `","set":{"solarr_transcoded":"film;4;1;2026-12-03","musicbrainz album artist id":"abc-123"}}]`
+	out, err := exec.CommandContext(t.Context(), "python3", "solarr-tag", edits).CombinedOutput()
+	if err != nil {
+		t.Fatalf("solarr-tag: %v: %s", err, out)
+	}
+	if !bytes.Contains(out, []byte(`"changed": ["solarr_transcoded", "musicbrainz album artist id"]`)) || bytes.Contains(out, []byte(`"error"`)) {
+		t.Fatalf("solarr-tag answered %s, want both keys written and no error", out)
+	}
+	probed, err := exec.CommandContext(t.Context(), "ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "default=nw=1", path).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"solarr_transcoded=film;4;1;2026-12-03", "MusicBrainz Album Artist Id=abc-123"} {
+		if !bytes.Contains(probed, []byte(want)) {
+			t.Errorf("the file lacks %q: %s", want, probed)
+		}
+	}
+	again, err := exec.CommandContext(t.Context(), "python3", "solarr-tag", edits).CombinedOutput()
+	if err != nil || !bytes.Contains(again, []byte(`"changed": []`)) {
+		t.Errorf("writing the same tags again changed something: %s, %v", again, err)
+	}
+}

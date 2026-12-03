@@ -18,12 +18,18 @@ var (
 // ImageCropView is the part of a picture to keep, as fractions of its width and height.
 type ImageCropView struct{ X, Y, Width, Height float64 }
 
+// ImageSubject names the work or person whose picture in use the address is, so its own recorded copy is made again; the zero value names none.
+type ImageSubject struct {
+	Type string
+	ID   int64
+}
+
 // ImageCrops keeps the crops people choose and makes the pictures again with them; cmd/solarr/adapters has the real one.
 type ImageCrops interface {
 	Get(ctx context.Context, address string) (ImageCropView, bool, error)
 	// Set keeps the crop and makes the picture again with it.
-	Set(ctx context.Context, address string, crop ImageCropView) error
-	Delete(ctx context.Context, address string) error
+	Set(ctx context.Context, address string, crop ImageCropView, subject ImageSubject) error
+	Delete(ctx context.Context, address string, subject ImageSubject) error
 	// Original is the picture as its provider serves it, with its content type.
 	Original(ctx context.Context, address string) ([]byte, string, error)
 }
@@ -86,7 +92,11 @@ func (s *Server) SetImageCrop(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with url and crop") {
 		return
 	}
-	err := crops.Set(r.Context(), body.Url, ImageCropView{X: body.Crop.X, Y: body.Crop.Y, Width: body.Crop.Width, Height: body.Crop.Height})
+	subject := ImageSubject{}
+	if body.SubjectType != nil && body.SubjectId != nil {
+		subject = ImageSubject{Type: string(*body.SubjectType), ID: *body.SubjectId}
+	}
+	err := crops.Set(r.Context(), body.Url, ImageCropView{X: body.Crop.X, Y: body.Crop.Y, Width: body.Crop.Width, Height: body.Crop.Height}, subject)
 	if s.cropProblem(w, err) {
 		return
 	}
@@ -102,7 +112,11 @@ func (s *Server) DeleteImageCrop(w http.ResponseWriter, r *http.Request, params 
 	if !ok {
 		return
 	}
-	if s.cropProblem(w, crops.Delete(r.Context(), params.Url)) {
+	subject := ImageSubject{}
+	if params.SubjectType != nil && params.SubjectId != nil {
+		subject = ImageSubject{Type: string(*params.SubjectType), ID: *params.SubjectId}
+	}
+	if s.cropProblem(w, crops.Delete(r.Context(), params.Url, subject)) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

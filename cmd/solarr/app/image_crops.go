@@ -20,6 +20,7 @@ type imageCrops struct {
 	// Music makes the covers and artist pictures of music again; optional.
 	Music interface {
 		Recrop(ctx context.Context, address string) error
+		RecropSubject(ctx context.Context, subjectType string, subjectID int64, address string) error
 	}
 	Clock clock.Clock
 }
@@ -40,32 +41,37 @@ func (c imageCrops) Get(ctx context.Context, address string) (apiserver.ImageCro
 }
 
 // Set implements apiserver.ImageCrops.
-func (c imageCrops) Set(ctx context.Context, address string, crop apiserver.ImageCropView) error {
+func (c imageCrops) Set(ctx context.Context, address string, crop apiserver.ImageCropView, subject apiserver.ImageSubject) error {
 	if !(artwork.Crop{X: crop.X, Y: crop.Y, Width: crop.Width, Height: crop.Height}).Valid() {
 		return apiserver.ErrBadImageCrop
 	}
 	if err := c.Store.Set(ctx, address, library.ImageCrop{X: crop.X, Y: crop.Y, Width: crop.Width, Height: crop.Height}, c.Clock.Now().Unix()); err != nil {
 		return err
 	}
-	return c.recrop(ctx, address)
+	return c.recrop(ctx, address, subject)
 }
 
 // Delete implements apiserver.ImageCrops.
-func (c imageCrops) Delete(ctx context.Context, address string) error {
+func (c imageCrops) Delete(ctx context.Context, address string, subject apiserver.ImageSubject) error {
 	if err := c.Store.Delete(ctx, address); err != nil {
 		return err
 	}
-	return c.recrop(ctx, address)
+	return c.recrop(ctx, address, subject)
 }
 
 // recrop makes the picture again wherever it is kept: the provider cache and the covers of music.
-func (c imageCrops) recrop(ctx context.Context, address string) error {
+func (c imageCrops) recrop(ctx context.Context, address string, subject apiserver.ImageSubject) error {
 	if err := c.Images.Recrop(ctx, address); err != nil {
 		return fmt.Errorf("remake the picture: %w", err)
 	}
 	if c.Music != nil {
 		if err := c.Music.Recrop(ctx, address); err != nil {
 			return fmt.Errorf("remake the covers: %w", err)
+		}
+		if subject.Type != "" {
+			if err := c.Music.RecropSubject(ctx, subject.Type, subject.ID, address); err != nil {
+				return fmt.Errorf("remake the picture in use: %w", err)
+			}
 		}
 	}
 	return nil

@@ -32,6 +32,22 @@ for key, name in (("artists", "ARTISTS"), ("albumartists", "ALBUMARTISTS")):
 
 FRONT_COVER = 3
 
+# Words Picard capitalises its freeform names with, for a key that arrives lowercase with spaces ("musicbrainz album artist id").
+PICARD_WORDS = {"musicbrainz": "MusicBrainz", "acoustid": "AcoustID", "id": "Id"}
+
+
+def freeform_name(key):
+    """The atom name an MP4 keeps a key under: a spaced lowercase key in Picard's capitals, any other as it is."""
+    if " " not in key or key != key.lower():
+        return key
+    return " ".join(PICARD_WORDS.get(word, word.capitalize()) for word in key.split(" "))
+
+
+def know_key(audio, key):
+    """Makes the easy MP4 interface take a key it has no name for, as a freeform atom (----:com.apple.iTunes:name)."""
+    if isinstance(audio.tags, EasyMP4Tags) and key.lower() not in EasyMP4Tags.Set:
+        EasyMP4Tags.RegisterFreeformKey(key.lower(), freeform_name(key))
+
 
 def present(audio, key):
     try:
@@ -62,10 +78,12 @@ def write_text(edit):
         audio.add_tags()
     changed = []
     for key, value in (edit.get("fill") or {}).items():
+        know_key(audio, key)
         if not present(audio, key):
             audio[key] = value
             changed.append(key)
     for key, value in (edit.get("set") or {}).items():
+        know_key(audio, key)
         if not same(key, present(audio, key), value):
             audio[key] = value
             changed.append(key)

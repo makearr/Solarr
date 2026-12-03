@@ -11111,6 +11111,11 @@ export interface components {
              * @description The work or person the library already holds for it.
              */
             library_id?: number;
+            /**
+             * @description Why the library would refuse to add it
+             * @enum {string}
+             */
+            refusal?: "spoken_word";
             suggestion?: components["schemas"]["LibrarySuggestion"];
             /** @description The caller (or an administrator, for everyone) ignores it: it is left out of Discover, collections and crossovers. */
             ignored?: boolean;
@@ -13792,6 +13797,11 @@ export interface components {
             encode_seconds?: number;
             /** Format: date-time */
             finished_at?: string;
+            /**
+             * @description Only in the "next" list of the overview, when the file is next in line but not started now, and why.
+             * @enum {string}
+             */
+            waiting?: "safe_mode" | "held" | "switch_off" | "library_off" | "backoff" | "probing";
             /** @description A done file whose original the recycle bin may still hold. */
             restorable: boolean;
             /**
@@ -14311,6 +14321,13 @@ export interface components {
         ImageCropRequest: {
             url: string;
             crop: components["schemas"]["ImageCrop"];
+            /**
+             * @description The work or person whose picture in use this is: its own recorded copy is made again too.
+             * @enum {string}
+             */
+            subject_type?: "work" | "person";
+            /** Format: int64 */
+            subject_id?: number;
         };
         ImageOptions: {
             /** @description The address the picture in use was downloaded from */
@@ -14326,6 +14343,11 @@ export interface components {
             source: string;
             /** @description What it shows */
             label: string;
+            /**
+             * @description What sort of picture it is, which sets the shape it is shown in and whether it can be cropped (not a logo or a disc); absent is the library's own shape.
+             * @enum {string}
+             */
+            kind?: "poster" | "portrait" | "backdrop" | "banner" | "logo" | "disc";
         };
         ImagePick: {
             /** @description One of the offered urls */
@@ -25956,6 +25978,8 @@ export interface operations {
         parameters: {
             query: {
                 url: string;
+                subject_type?: "work" | "person";
+                subject_id?: number;
             };
             header?: never;
             path?: never;

@@ -12,8 +12,9 @@ import (
 )
 
 type fakeImageCrops struct {
-	crops map[string]apiserver.ImageCropView
-	err   error
+	crops    map[string]apiserver.ImageCropView
+	err      error
+	subjects []apiserver.ImageSubject
 }
 
 func (f *fakeImageCrops) Get(_ context.Context, address string) (apiserver.ImageCropView, bool, error) {
@@ -21,7 +22,8 @@ func (f *fakeImageCrops) Get(_ context.Context, address string) (apiserver.Image
 	return crop, found, f.err
 }
 
-func (f *fakeImageCrops) Set(_ context.Context, address string, crop apiserver.ImageCropView) error {
+func (f *fakeImageCrops) Set(_ context.Context, address string, crop apiserver.ImageCropView, subject apiserver.ImageSubject) error {
+	f.subjects = append(f.subjects, subject)
 	if f.err != nil {
 		return f.err
 	}
@@ -32,7 +34,8 @@ func (f *fakeImageCrops) Set(_ context.Context, address string, crop apiserver.I
 	return nil
 }
 
-func (f *fakeImageCrops) Delete(_ context.Context, address string) error {
+func (f *fakeImageCrops) Delete(_ context.Context, address string, subject apiserver.ImageSubject) error {
+	f.subjects = append(f.subjects, subject)
 	delete(f.crops, address)
 	return f.err
 }
@@ -84,6 +87,12 @@ func TestImageCrop_IsSavedReadBackRemovedAndAnOutsideCropIsRefused(t *testing.T)
 	state = gen.ImageCropState{}
 	if json.Unmarshal(recorder.Body.Bytes(), &state) != nil || state.Crop != nil {
 		t.Errorf("after DELETE the crop is %+v, want none", state.Crop)
+	}
+	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/images/crop", `{"url":"`+address+`","crop":{"x":0,"y":0,"width":1,"height":1},"subject_type":"person","subject_id":7}`)); recorder.Code != http.StatusNoContent {
+		t.Fatalf("PUT with a subject = %d", recorder.Code)
+	}
+	if got := fixture.imageCrops.subjects[len(fixture.imageCrops.subjects)-1]; got != (apiserver.ImageSubject{Type: "person", ID: 7}) {
+		t.Errorf("the subject handed on = %+v, want person 7", got)
 	}
 	fixture.imageCrops.err = apiserver.ErrBadImageCrop
 	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/images/crop", `{"url":"`+address+`","crop":{"x":0.9,"y":0,"width":0.5,"height":1}}`)); recorder.Code != http.StatusBadRequest {

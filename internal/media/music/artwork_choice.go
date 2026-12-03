@@ -163,6 +163,37 @@ func (c *ArtworkChoice) Recrop(ctx context.Context, address string) error {
 	return nil
 }
 
+// RecropSubject makes the picture in use of one work or person from the address with its crop, when it has a recorded
+// picture: whatever a sweep or an earlier pick put there, its own copy shows the crop afterwards.
+func (c *ArtworkChoice) RecropSubject(ctx context.Context, subjectType string, subjectID int64, address string) error {
+	var has bool
+	switch subjectType {
+	case "work":
+		found, err := c.config.Artworks.GetForWork(ctx, subjectID)
+		has = found.Found
+		if err != nil {
+			return err
+		}
+	case "person":
+		found, err := c.config.Artworks.GetForPerson(ctx, subjectID)
+		has = found.Found
+		if err != nil {
+			return err
+		}
+	}
+	if !has {
+		return nil
+	}
+	source, err := c.store.download(ctx, address)
+	if err != nil {
+		return err
+	}
+	if subjectType == "work" {
+		return c.store.storeCover(ctx, subjectID, address, source)
+	}
+	return c.store.storeImage(ctx, subjectID, address, source)
+}
+
 // optionsError is the failures worth reporting: none when something was found, so one provider being
 // down does not hide what another listed.
 func optionsError(options []media.ImageOption, failures []error) error {

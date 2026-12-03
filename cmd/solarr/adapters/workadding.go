@@ -91,7 +91,7 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 		rows[i] = apiserver.AddCandidateRow{
 			Kind: candidate.Kind, Provider: candidate.Provider, ExternalID: candidate.ExternalID, Title: candidate.Title,
 			Subtitle: candidate.Subtitle, Overview: candidate.Overview, PosterURL: candidate.PosterURL, Status: candidate.Status,
-			Year: candidate.Year, LibraryID: candidate.LibraryID,
+			Year: candidate.Year, LibraryID: candidate.LibraryID, Refusal: candidate.Refusal,
 		}
 		if a.Suggest == nil {
 			continue
@@ -190,6 +190,8 @@ func notWired(err error) error {
 		return fmt.Errorf("%w: %w", apiserver.ErrSeriesSourceUnavailable, err)
 	case errors.Is(err, media.ErrUnknownCandidate):
 		return fmt.Errorf("%w: %w", apiserver.ErrCandidateNotFound, err)
+	case errors.Is(err, media.ErrSpokenWord):
+		return apiserver.ErrAddSpokenWord
 	case errors.Is(err, media.ErrInvalidAdd):
 		return fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	case errors.Is(err, media.ErrQueryTooShort):

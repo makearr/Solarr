@@ -164,3 +164,35 @@ func TestUpNext_ListsMoreFilesThanTheLanesHaveRoomForInTheDispatchersOrderAndSta
 		t.Errorf("limited preview = %d, want 2", len(limited))
 	}
 }
+
+func TestUpNext_ListsTheWaitingFilesWithWhyTheyWaitWhateverHoldsThemBack(t *testing.T) {
+	p := newPipeline(t, musicTarget(), nil)
+	needed(p, 1, "a/1.flac", false)
+	needed(p, 2, "b/2.flac", false)
+	waiting := func() []string {
+		got, err := p.svc.UpNext(context.Background(), 0, "", 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var reasons []string
+		for _, one := range got {
+			reasons = append(reasons, one.Waiting)
+		}
+		return reasons
+	}
+	if got := waiting(); !reflect.DeepEqual(got, []string{"", ""}) {
+		t.Fatalf("nothing holds them back, got %q", got)
+	}
+	_ = p.items.SaveHealth(context.Background(), library.TranscodeHealth{Kind: "audio", Mode: "backoff", BackoffUntil: p.clock.Now().Add(time.Hour).Unix()})
+	if got := waiting(); !reflect.DeepEqual(got, []string{"backoff", "backoff"}) {
+		t.Errorf("a kind in backoff: %q, want both listed as backoff", got)
+	}
+	p.settings.enabled = false
+	if got := waiting(); !reflect.DeepEqual(got, []string{"library_off", "library_off"}) {
+		t.Errorf("a library switched off: %q", got)
+	}
+	p.settings.global.Enabled = false
+	if got := waiting(); !reflect.DeepEqual(got, []string{"switch_off", "switch_off"}) {
+		t.Errorf("the master switch off: %q", got)
+	}
+}

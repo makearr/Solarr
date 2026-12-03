@@ -5,7 +5,7 @@ import { Check, Plus, Search } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import { remoteImage } from "@/lib/remoteImage";
 import { useLibraries } from "@/lib/resources";
 import { useLibrary } from "@/lib/useLibrary";
@@ -200,6 +200,8 @@ export function CandidateCard({
               <Link {...heldLink} className="inline-flex items-center gap-1 text-xs text-ok">
                 <Check aria-hidden className="size-3.5" /> {added ? "Added: open it" : "Already in your library"}
               </Link>
+            ) : candidate.refusal ? (
+              <span className="text-xs text-warn">{t(`add.refusal.${candidate.refusal}` as MessageKey)}</span>
             ) : (
               <span className="inline-flex flex-wrap items-center gap-2">
                 <Button icon={open ? undefined : <Plus aria-hidden className="size-3.5" />} onClick={onToggle}>

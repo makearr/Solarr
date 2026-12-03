@@ -9928,6 +9928,8 @@ paths:
       summary: Show the whole picture again. Administrator only.
       parameters:
         - { name: url, in: query, required: true, schema: { type: string } }
+        - { name: subject_type, in: query, schema: { type: string, enum: [work, person] } }
+        - { name: subject_id, in: query, schema: { type: integer, format: int64 } }
       responses:
         "204": { description: The crop is gone and the picture made again. }
         "400": { $ref: "#/components/responses/Problem" }
@@ -15066,6 +15068,7 @@ components:
         status: { type: string }
         year: { type: integer, format: int64 }
         library_id: { type: integer, format: int64, description: The work or person the library already holds for it. }
+        refusal: { type: string, enum: [spoken_word], description: Why the library would refuse to add it, so the interface does not offer Add. }
         suggestion: { $ref: "#/components/schemas/LibrarySuggestion" }
         ignored: { type: boolean, description: "The caller (or an administrator, for everyone) ignores it: it is left out of Discover, collections and crossovers." }
 
@@ -18161,6 +18164,10 @@ components:
         result_ratio_pct: { type: integer, format: int64 }
         encode_seconds: { type: integer, format: int64 }
         finished_at: { type: string, format: date-time }
+        waiting:
+          type: string
+          enum: [safe_mode, held, switch_off, library_off, backoff, probing]
+          description: Only in the "next" list of the overview, when the file is next in line but not started now, and why.
         restorable: { type: boolean, description: A done file whose original the recycle bin may still hold. }
         restorable_until: { type: string, format: date-time, description: When the kept original expires; only on a restorable file. }
         copy_path: { type: string, description: "Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file." }
@@ -18659,6 +18666,8 @@ components:
       properties:
         url: { type: string }
         crop: { $ref: "#/components/schemas/ImageCrop" }
+        subject_type: { type: string, enum: [work, person], description: "The work or person whose picture in use this is: its own recorded copy is made again too." }
+        subject_id: { type: integer, format: int64 }
 
     ImageOptions:
       type: object
@@ -18677,6 +18686,10 @@ components:
         thumb_url: { type: string, description: A small rendition to browse by. }
         source: { type: string, description: The provider, such as Cover Art Archive. }
         label: { type: string, description: What it shows, such as Front or Fanart 2. }
+        kind:
+          type: string
+          enum: [poster, portrait, backdrop, banner, logo, disc]
+          description: What sort of picture it is, which sets the shape it is shown in and whether it can be cropped (not a logo or a disc); absent is the library's own shape.
 
     ImagePick:
       type: object

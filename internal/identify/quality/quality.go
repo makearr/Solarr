@@ -247,6 +247,13 @@ func BelowTarget(target settings.QualityTarget, file score.FileFacts) bool {
 	if MeetsTarget(target, file) {
 		return false
 	}
+	if isLossless(file.AudioCodec) && isLossyAudio(target.AudioCodec) {
+		// Lossless is above any lossy target: a conversion only brings it down, so nothing is gained by searching.
+		file.AudioCodec, file.Extension, file.Container = target.AudioCodec, target.Container, target.Container
+		if target.BitrateKbps != nil {
+			file.AudioBitrate = max(file.AudioBitrate, *target.BitrateKbps*1000)
+		}
+	}
 	if want, have := rung(target.Resolution), rung(file.Resolution); want >= 0 && have >= 0 && have < want {
 		file.Resolution = target.Resolution
 	}
@@ -261,4 +268,21 @@ func BelowTarget(target settings.QualityTarget, file score.FileFacts) bool {
 		file.AudioChannels = target.AudioChannels
 	}
 	return !MeetsTarget(target, file)
+}
+
+var losslessAudioCodecs = []string{"flac", "alac", "wav", "pcm", "ape", "wavpack", "wv", "aiff", "tta", "dsd", "truehd", "mlp"}
+var lossyAudioCodecs = []string{"aac", "mp3", "opus", "vorbis", "ogg", "m4a", "ac3", "eac3", "wma", "mp2", "musepack"}
+
+func isLossless(codec string) bool { return codecNamed(codec, losslessAudioCodecs) }
+
+func isLossyAudio(codec string) bool { return codecNamed(codec, lossyAudioCodecs) }
+
+func codecNamed(codec string, names []string) bool {
+	codec = strings.ToLower(strings.TrimSpace(codec))
+	for _, name := range names {
+		if codec == name || strings.HasPrefix(codec, name+"_") {
+			return true
+		}
+	}
+	return false
 }

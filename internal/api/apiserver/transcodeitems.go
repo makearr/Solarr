@@ -75,6 +75,8 @@ type TranscodeItemView struct {
 	OriginalSizeBytes, ResultSizeBytes, ResultRatioPct, EncodeSeconds int64
 	FinishedAt                                                        int64
 	Restorable                                                        bool
+	// Waiting is why a file listed as next in line is not started now; empty when it will be.
+	Waiting string
 	// CopyPath is where the converted file lies when the original sits on a read-only root and was left there.
 	CopyPath        string
 	RestorableUntil time.Time
@@ -227,6 +229,10 @@ func transcodeItem(view TranscodeItemView) gen.TranscodeItem {
 	}
 	if view.Engine != "" {
 		out.Engine = &view.Engine
+	}
+	if view.Waiting != "" {
+		waiting := gen.TranscodeItemWaiting(view.Waiting)
+		out.Waiting = &waiting
 	}
 	out.OriginalSizeBytes, out.ResultSizeBytes, out.ResultRatioPct, out.EncodeSeconds = &view.OriginalSizeBytes, &view.ResultSizeBytes, &view.ResultRatioPct, &view.EncodeSeconds
 	if !view.RestorableUntil.IsZero() {

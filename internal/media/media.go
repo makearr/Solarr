@@ -253,6 +253,8 @@ type AddCandidate struct {
 	Year                                  int64
 	// LibraryID is the work or person already held for it, 0 when it is new.
 	LibraryID int64
+	// Refusal is a stable code for why the library would refuse to add it (RefusalSpokenWord); empty when it would not.
+	Refusal string
 	// Traits are what the source says that decides which library it belongs in.
 	Traits Traits
 }
@@ -548,6 +550,12 @@ var ErrSourceUnavailable = errors.New("media: the metadata sources are not avail
 
 // ErrInvalidAdd reports an add or lookup the type cannot take: an id it does not know, a monitor option it lacks.
 var ErrInvalidAdd = errors.New("media: that cannot be added")
+
+// RefusalSpokenWord marks a candidate that is an audio drama or audiobook.
+const RefusalSpokenWord = "spoken_word"
+
+// ErrSpokenWord is an add of an audio drama or audiobook to a music library; it is also an invalid add.
+var ErrSpokenWord = fmt.Errorf("%w: it is spoken word, not music", ErrInvalidAdd)
 
 // ErrUnknownCandidate reports an id to add that no metadata source knows, or one not shaped like the source's ids.
 var ErrUnknownCandidate = errors.New("media: no metadata source knows that id")

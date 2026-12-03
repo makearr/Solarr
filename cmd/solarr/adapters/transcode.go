@@ -137,14 +137,19 @@ func (a Transcode) Overview(ctx context.Context, categoryID int64, kind string) 
 		return nil, nil, err
 	}
 	ids := make([]int64, len(picks))
+	waiting := make(map[int64]string, len(picks))
 	for i, pick := range picks {
 		ids[i] = pick.Candidate.MediaObjectID
+		waiting[ids[i]] = pick.Waiting
 	}
 	next, err := a.Library.ListedByIDs(ctx, ids)
 	if err != nil {
 		return nil, nil, err
 	}
 	upcoming, err = a.viewsOf(ctx, next)
+	for i := range upcoming {
+		upcoming[i].Waiting = waiting[upcoming[i].MediaObjectID]
+	}
 	return recent, upcoming, err
 }
 

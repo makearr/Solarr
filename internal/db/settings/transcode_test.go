@@ -345,3 +345,21 @@ func TestTranscodeLimitsSavedByAPersonStopFollowingTheHardware(t *testing.T) {
 		t.Error("a manual row whose audio limit is under its GPU limit was accepted")
 	}
 }
+
+// Every order the validation lists must also pass the table's own CHECK, or the save is a 500.
+func TestEveryTranscodeOrderIsSavedAndReadBackThroughTheRealStore(t *testing.T) {
+	cache, _ := newCache(t)
+	films, _ := cache.CreateCategory(t.Context(), "movie", "Films", 10)
+	if len(settings.TranscodeOrders) < 8 {
+		t.Fatalf("only %d orders listed", len(settings.TranscodeOrders))
+	}
+	for _, order := range settings.TranscodeOrders {
+		if err := cache.SetCategoryTranscode(t.Context(), settings.CategoryTranscode{CategoryID: films.ID, Enabled: true, Order: order}); err != nil {
+			t.Errorf("saving order %q: %v", order, err)
+			continue
+		}
+		if rows, _ := cache.CategoryTranscodes(t.Context()); len(rows) != 1 || rows[0].Order != order {
+			t.Errorf("read back %+v after saving %q", rows, order)
+		}
+	}
+}

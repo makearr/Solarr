@@ -47,7 +47,7 @@ export function resizedCrop(anchorX: number, anchorY: number, pointerX: number, 
 type Drag = { kind: "move"; startX: number; startY: number; box: Crop } | { kind: "resize"; anchorX: number; anchorY: number };
 
 /** Choose the part of a picture to keep, in a box locked to the target aspect; saved per picture and applied where its sizes are made. */
-export function CropImage({ url, aspect, title, onClose, onSaved }: { url: string; aspect: number; title: string; onClose: () => void; onSaved?: () => void }) {
+export function CropImage({ url, aspect, subject, title, onClose, onSaved }: { url: string; aspect: number; subject?: { type: "work" | "person"; id: number }; title: string; onClose: () => void; onSaved?: () => void }) {
   const queryClient = useQueryClient();
   const saved = useQuery({
     queryKey: ["image-crop", url],
@@ -69,13 +69,13 @@ export function CropImage({ url, aspect, title, onClose, onSaved }: { url: strin
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {
-      if (box) await ok(api.PUT("/images/crop", { body: { url, crop: box } }));
+      if (box) await ok(api.PUT("/images/crop", { body: { url, crop: box, subject_type: subject?.type, subject_id: subject?.id } }));
     },
     onSuccess: finish,
   });
   const remove = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () => ok(api.DELETE("/images/crop", { params: { query: { url } } })),
+    mutationFn: () => ok(api.DELETE("/images/crop", { params: { query: { url, subject_type: subject?.type, subject_id: subject?.id } } })),
     onSuccess: finish,
   });
 

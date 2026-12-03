@@ -301,3 +301,28 @@ func TestJudge_WithUpgradesBelowTargetOnlyAFileBelowTheTargetMissesTheCutoff(t *
 		t.Errorf("above without the switch = %+v; want the old rule, where only the target or the profile list ends upgrades", judged)
 	}
 }
+
+func TestBelowTarget_LosslessIsAboveALossyTargetAndALossyFileIsBelowALosslessOne(t *testing.T) {
+	bitrate := int64(128)
+	aac := settings.QualityTarget{AudioCodec: "aac", Container: "m4a", BitrateKbps: &bitrate, TolerancePct: 10}
+	flac := score.FileFacts{AudioCodec: "flac", Container: "flac", Extension: "flac", AudioBitrate: 900_000, SampleRate: 44100}
+	if quality.BelowTarget(aac, flac) {
+		t.Error("a FLAC file against an AAC 128 target is below it; a conversion only brings it down")
+	}
+	pcm := score.FileFacts{AudioCodec: "pcm_s16le", Container: "wav", Extension: "wav"}
+	if quality.BelowTarget(aac, pcm) {
+		t.Error("a WAV file against an AAC target is below it")
+	}
+	mp3 := score.FileFacts{AudioCodec: "mp3", Container: "mp3", Extension: "mp3", AudioBitrate: 128_000}
+	if !quality.BelowTarget(aac, mp3) {
+		t.Error("an MP3 against an AAC target is not below it; it is another lossy codec")
+	}
+	lossless := settings.QualityTarget{AudioCodec: "flac", Container: "flac"}
+	if !quality.BelowTarget(lossless, mp3) {
+		t.Error("an MP3 against a FLAC target is not below it")
+	}
+	judged, _ := quality.Judge(nil, settings.Category{QualityTarget: &aac, UpgradesBelowTarget: true}, score.Facts{File: flac})
+	if !judged.MeetsCutoff {
+		t.Error("a FLAC album must not be upgrade-wanted in a library with an AAC target")
+	}
+}

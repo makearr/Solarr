@@ -12,6 +12,9 @@ var ErrRenameOff = errors.New("apiserver: renaming existing files is off for thi
 // another media type); answered as 400 with the reason.
 var ErrInvalidChoice = errors.New("apiserver: invalid choice")
 
+// ErrAddSpokenWord is an add of an audio drama or audiobook to a music library; the interface words it by its problem type.
+var ErrAddSpokenWord = errors.New("apiserver: spoken word is not music")
+
 // ErrSeriesNotFound is a series id that is not in the library asked about; answered as 404.
 var ErrSeriesNotFound = errors.New("apiserver: series not found")
 

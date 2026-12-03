@@ -126,3 +126,51 @@ func TestArtworkChoice_PacesTheDownloadAppliesTheChosenCropAndRecordsTheSourceAn
 		t.Errorf("width after Recrop = %d, want less than the whole picture's %d", got, whole)
 	}
 }
+
+func TestArtworkChoice_RecropSubjectRemakesThePictureInUseOnlyOfASubjectThatHasOne(t *testing.T) {
+	server := testImageServer(t)
+	_, opened, memFS := newArtworkJob(t, &fakeCoverArt{}, server.URL)
+	workID := refineWithReleaseMBIDForArtworkJob(t, library.NewIdentity(opened), "rg-1", "release-1")
+	parsed, _ := url.Parse(server.URL)
+	fake := clock.NewFakeAtEpoch()
+	client := httpx.NewClient(fake, httpx.NewGuard(nil, nil, []string{parsed.Hostname()}),
+		httpx.NewLimiter(fake, httpx.Config{}, func(time.Duration) time.Duration { return 0 }),
+		httpx.NewBreaker(fake, httpx.BreakerConfig{}), httpx.ClientConfig{Provider: "test-image-server", UserAgent: "test"})
+	cover := server.URL + "/cover.png"
+	artworks := library.NewArtworks(opened)
+	config := music.ArtworkChoiceConfig{Artworks: artworks, CoverArt: listedCoverArt{"release-group/rg-1": {{URL: cover}}}, HTTP: client, FS: memFS, ImagesDir: "/cache/images", Clock: fake}
+	if err := music.NewArtworkChoice(config).PickWorkPicture(t.Context(), workID, cover); err != nil {
+		t.Fatal(err)
+	}
+	widthOf := func(id int64) (int, bool) {
+		stored, found := artwork.FindFile(memFS, "/cache/images", fmt.Sprintf("work-%d-cover-full", id))
+		if !found {
+			return 0, false
+		}
+		file, _ := memFS.Open(stored)
+		defer func() { _ = file.Close() }()
+		data, _ := io.ReadAll(file)
+		decoded, err := artwork.Decode(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decoded.Bounds().Dx(), true
+	}
+	whole, _ := widthOf(workID)
+	config.Crops = func(context.Context, string) (artwork.Crop, bool) {
+		return artwork.Crop{X: 0.5, Y: 0, Width: 0.5, Height: 1}, true
+	}
+	cropping := music.NewArtworkChoice(config)
+	if err := cropping.RecropSubject(t.Context(), "work", workID+100, cover); err != nil {
+		t.Fatalf("a work without a picture: %v", err)
+	}
+	if _, found := widthOf(workID + 100); found {
+		t.Error("a picture was made for a work that had none")
+	}
+	if err := cropping.RecropSubject(t.Context(), "work", workID, cover); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := widthOf(workID); got >= whole {
+		t.Errorf("width after RecropSubject = %d, want less than %d", got, whole)
+	}
+}

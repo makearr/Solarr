@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -247,7 +247,7 @@ function NewResultRow({ result, kindLabel, libraryId, query }: { result: AddCand
         </span>
         <span className="truncate font-medium">{result.title}</span>
         <span className="truncate text-ink-muted">{[result.subtitle, result.year].filter(Boolean).join(" · ")}</span>
-        <span className="ml-auto shrink-0 text-xs text-ink-muted">{kindLabel} · Add</span>
+        <span className="ml-auto shrink-0 text-xs text-ink-muted">{kindLabel} · {result.refusal ? t(`add.refusal.${result.refusal}` as MessageKey) : "Add"}</span>
       </Link>
     </li>
   );

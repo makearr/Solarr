@@ -30,10 +30,17 @@ export function useExpertFiles(workId: number, categoryId: string | undefined) {
 export type ExpertFiles = ReturnType<typeof useExpertFiles>;
 
 export function ExpertFileInfo({ mediaObjectId, expert }: { mediaObjectId: number; expert: ExpertFiles }) {
-  if (!expert.expert) return null;
-  const detail = expert.details?.find((entry) => entry.media_object_id === mediaObjectId);
+  const detail = expert.expert ? expert.details?.find((entry) => entry.media_object_id === mediaObjectId) : undefined;
   const move = expert.renames?.find((entry) => entry.media_object_id === mediaObjectId);
-  if (!detail) return null;
+  // The conversion line and "Transcode now" are for administrators at every tier; the rest is the expert's.
+  if (!detail) {
+    return (
+      <span className="mt-1 flex flex-col gap-1">
+        <TranscodedLine mediaObjectId={mediaObjectId} />
+        <TranscodeNow mediaObjectId={mediaObjectId} categoryId={expert.categoryId} />
+      </span>
+    );
+  }
   return (
     <span className="mt-1 flex flex-col gap-1 rounded-md border border-border-subtle p-2 text-xs">
       {detail.paths.map((place) => (

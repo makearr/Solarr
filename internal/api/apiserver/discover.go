@@ -25,6 +25,8 @@ type AddCandidateRow struct {
 	Year                                  int64
 	// LibraryID is the work or person already held for it, 0 when new.
 	LibraryID int64
+	// Refusal says why the library would refuse the add (spoken_word); empty when it would not.
+	Refusal string
 	// Suggestion is the library it belongs in by the libraries' rules; nil when none says.
 	Suggestion *LibrarySuggestion
 }
@@ -173,6 +175,10 @@ func (s *Server) LookupWorks(w http.ResponseWriter, r *http.Request, params gen.
 		}
 		if candidate.LibraryID != 0 {
 			views[i].LibraryId = &candidate.LibraryID
+		}
+		if candidate.Refusal != "" {
+			refusal := gen.AddCandidateRefusal(candidate.Refusal)
+			views[i].Refusal = &refusal
 		}
 		if ignored[ignoredKey(candidate.Provider, candidate.ExternalID)] {
 			yes := true

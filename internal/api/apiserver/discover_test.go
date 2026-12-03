@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -20,6 +21,7 @@ type fakeWorkAdder struct {
 	lookups    int
 	lastLookup [3]string
 	adds       []apiserver.AddWorkRequest
+	addErr     error
 }
 
 func (f *fakeWorkAdder) Lookup(_ context.Context, categoryID int64, kind, query string, _ int) ([]apiserver.AddCandidateRow, error) {
@@ -34,7 +36,7 @@ func (f *fakeWorkAdder) Describe(context.Context, int64, string, string, string)
 
 func (f *fakeWorkAdder) Add(_ context.Context, request apiserver.AddWorkRequest) (apiserver.AddWorkResult, error) {
 	f.adds = append(f.adds, request)
-	return f.result, nil
+	return f.result, f.addErr
 }
 
 // A lookup reaches the library's adder with its kind and query and renders what it found; an empty kind is the
@@ -175,5 +177,22 @@ func TestDescribeWork_RendersThePreview(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("preview = %v, want %v", got, want)
+	}
+}
+
+func TestAddOfSpokenWordIsAProblemOfItsOwnTypeAndALookupCarriesTheRefusal(t *testing.T) {
+	fixture := newWorksFixture(t)
+	category, _ := fixture.createCategoryWithRoot(t, "Music", "/media/music")
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	fixture.workAdder.candidates = []apiserver.AddCandidateRow{{Kind: "album", Provider: "p", ExternalID: "rg-1", Title: "Audio play", Refusal: "spoken_word"}}
+	recorder := fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/works/lookup?category_id=%d&q=audio+play", category.ID)))
+	if !strings.Contains(recorder.Body.String(), `"refusal":"spoken_word"`) {
+		t.Errorf("lookup = %s, want the refusal named", recorder.Body)
+	}
+	fixture.workAdder.addErr = apiserver.ErrAddSpokenWord
+	recorder = fixture.do(authedPost(t, cookies, "/api/v1/works", fmt.Sprintf(`{"category_id":%d,"provider":"p","external_id":"rg-1","monitored":true}`, category.ID)))
+	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), `"type":"spoken-word"`) || strings.Contains(recorder.Body.String(), "apiserver:") {
+		t.Errorf("add = %d %s, want a 400 of type spoken-word without the raw error text", recorder.Code, recorder.Body)
 	}
 }

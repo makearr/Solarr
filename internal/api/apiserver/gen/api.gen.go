@@ -26,6 +26,11 @@ const (
 	AcquisitionProtocolUsenet  AcquisitionProtocol = "usenet"
 )
 
+// Defines values for AddCandidateRefusal.
+const (
+	AddCandidateRefusalSpokenWord AddCandidateRefusal = "spoken_word"
+)
+
 // Defines values for AddDownloaderRequestProtocol.
 const (
 	AddDownloaderRequestProtocolDdl     AddDownloaderRequestProtocol = "ddl"
@@ -426,6 +431,22 @@ const (
 const (
 	IgnoreHeldRequestSubjectPerson IgnoreHeldRequestSubject = "person"
 	IgnoreHeldRequestSubjectWork   IgnoreHeldRequestSubject = "work"
+)
+
+// Defines values for ImageCropRequestSubjectType.
+const (
+	ImageCropRequestSubjectTypePerson ImageCropRequestSubjectType = "person"
+	ImageCropRequestSubjectTypeWork   ImageCropRequestSubjectType = "work"
+)
+
+// Defines values for ImageOptionKind.
+const (
+	ImageOptionKindBackdrop ImageOptionKind = "backdrop"
+	ImageOptionKindBanner   ImageOptionKind = "banner"
+	ImageOptionKindDisc     ImageOptionKind = "disc"
+	ImageOptionKindLogo     ImageOptionKind = "logo"
+	ImageOptionKindPortrait ImageOptionKind = "portrait"
+	ImageOptionKindPoster   ImageOptionKind = "poster"
 )
 
 // Defines values for ImageSettingsFormat.
@@ -1261,6 +1282,16 @@ const (
 	TranscodeItemStateRunning   TranscodeItemState = "running"
 )
 
+// Defines values for TranscodeItemWaiting.
+const (
+	TranscodeItemWaitingBackoff    TranscodeItemWaiting = "backoff"
+	TranscodeItemWaitingHeld       TranscodeItemWaiting = "held"
+	TranscodeItemWaitingLibraryOff TranscodeItemWaiting = "library_off"
+	TranscodeItemWaitingProbing    TranscodeItemWaiting = "probing"
+	TranscodeItemWaitingSafeMode   TranscodeItemWaiting = "safe_mode"
+	TranscodeItemWaitingSwitchOff  TranscodeItemWaiting = "switch_off"
+)
+
 // Defines values for TranscodeLibraryOrder.
 const (
 	TranscodeLibraryOrderAlphabetical     TranscodeLibraryOrder = "alphabetical"
@@ -1505,6 +1536,12 @@ const (
 	TranscodeFileParamsQualityN480p    TranscodeFileParamsQuality = "480p"
 	TranscodeFileParamsQualityN720p    TranscodeFileParamsQuality = "720p"
 	TranscodeFileParamsQualityOriginal TranscodeFileParamsQuality = "original"
+)
+
+// Defines values for DeleteImageCropParamsSubjectType.
+const (
+	DeleteImageCropParamsSubjectTypePerson DeleteImageCropParamsSubjectType = "person"
+	DeleteImageCropParamsSubjectTypeWork   DeleteImageCropParamsSubjectType = "work"
 )
 
 // Defines values for GetRemoteImageParamsSize.
@@ -1782,7 +1819,10 @@ type AddCandidate struct {
 	Overview  *string `json:"overview,omitempty"`
 	PosterUrl *string `json:"poster_url,omitempty"`
 	Provider  string  `json:"provider"`
-	Status    *string `json:"status,omitempty"`
+
+	// Refusal Why the library would refuse to add it
+	Refusal *AddCandidateRefusal `json:"refusal,omitempty"`
+	Status  *string              `json:"status,omitempty"`
 
 	// Subtitle Tells candidates apart: an album's artist, an artist's disambiguation, a series' network.
 	Subtitle *string `json:"subtitle,omitempty"`
@@ -1792,6 +1832,9 @@ type AddCandidate struct {
 	Title      string             `json:"title"`
 	Year       *int64             `json:"year,omitempty"`
 }
+
+// AddCandidateRefusal Why the library would refuse to add it
+type AddCandidateRefusal string
 
 // AddDownloaderRequest defines model for AddDownloaderRequest.
 type AddDownloaderRequest struct {
@@ -4205,9 +4248,16 @@ type ImageCrop struct {
 // ImageCropRequest defines model for ImageCropRequest.
 type ImageCropRequest struct {
 	// Crop The part to keep, as fractions of the picture's width and height from its top left corner.
-	Crop ImageCrop `json:"crop"`
-	Url  string    `json:"url"`
+	Crop      ImageCrop `json:"crop"`
+	SubjectId *int64    `json:"subject_id,omitempty"`
+
+	// SubjectType The work or person whose picture in use this is: its own recorded copy is made again too.
+	SubjectType *ImageCropRequestSubjectType `json:"subject_type,omitempty"`
+	Url         string                       `json:"url"`
 }
+
+// ImageCropRequestSubjectType The work or person whose picture in use this is: its own recorded copy is made again too.
+type ImageCropRequestSubjectType string
 
 // ImageCropState defines model for ImageCropState.
 type ImageCropState struct {
@@ -4217,6 +4267,9 @@ type ImageCropState struct {
 
 // ImageOption defines model for ImageOption.
 type ImageOption struct {
+	// Kind What sort of picture it is, which sets the shape it is shown in and whether it can be cropped (not a logo or a disc); absent is the library's own shape.
+	Kind *ImageOptionKind `json:"kind,omitempty"`
+
 	// Label What it shows
 	Label string `json:"label"`
 
@@ -4229,6 +4282,9 @@ type ImageOption struct {
 	// Url The picture to download and keep.
 	Url string `json:"url"`
 }
+
+// ImageOptionKind What sort of picture it is, which sets the shape it is shown in and whether it can be cropped (not a logo or a disc); absent is the library's own shape.
+type ImageOptionKind string
 
 // ImageOptions defines model for ImageOptions.
 type ImageOptions struct {
@@ -8254,7 +8310,10 @@ type TranscodeItem struct {
 	ResultRatioPct  *int64             `json:"result_ratio_pct,omitempty"`
 	ResultSizeBytes *int64             `json:"result_size_bytes,omitempty"`
 	State           TranscodeItemState `json:"state"`
-	Warnings        *[]TranscodeReason `json:"warnings,omitempty"`
+
+	// Waiting Only in the "next" list of the overview, when the file is next in line but not started now, and why.
+	Waiting  *TranscodeItemWaiting `json:"waiting,omitempty"`
+	Warnings *[]TranscodeReason    `json:"warnings,omitempty"`
 }
 
 // TranscodeItemKind defines model for TranscodeItem.Kind.
@@ -8265,6 +8324,9 @@ type TranscodeItemLane string
 
 // TranscodeItemState defines model for TranscodeItem.State.
 type TranscodeItemState string
+
+// TranscodeItemWaiting Only in the "next" list of the overview, when the file is next in line but not started now, and why.
+type TranscodeItemWaiting string
 
 // TranscodeItemPage defines model for TranscodeItemPage.
 type TranscodeItemPage struct {
@@ -9800,8 +9862,13 @@ type ListIgnoresParams struct {
 
 // DeleteImageCropParams defines parameters for DeleteImageCrop.
 type DeleteImageCropParams struct {
-	Url string `form:"url" json:"url"`
+	Url         string                            `form:"url" json:"url"`
+	SubjectType *DeleteImageCropParamsSubjectType `form:"subject_type,omitempty" json:"subject_type,omitempty"`
+	SubjectId   *int64                            `form:"subject_id,omitempty" json:"subject_id,omitempty"`
 }
+
+// DeleteImageCropParamsSubjectType defines parameters for DeleteImageCrop.
+type DeleteImageCropParamsSubjectType string
 
 // GetImageCropParams defines parameters for GetImageCrop.
 type GetImageCropParams struct {
@@ -21283,6 +21350,22 @@ func (siw *ServerInterfaceWrapper) DeleteImageCrop(w http.ResponseWriter, r *htt
 	err = runtime.BindQueryParameter("form", true, true, "url", r.URL.Query(), &params.Url)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "url", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "subject_type" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "subject_type", r.URL.Query(), &params.SubjectType)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subject_type", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "subject_id" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "subject_id", r.URL.Query(), &params.SubjectId)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subject_id", Err: err})
 		return
 	}
 

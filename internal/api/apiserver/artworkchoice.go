@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -131,7 +132,7 @@ func (s *Server) writeImageOptions(w http.ResponseWriter, options []ImageOptionR
 	}
 	view := gen.ImageOptions{Options: make([]gen.ImageOption, len(options)), CurrentUrl: nonEmpty(current)}
 	for index, option := range options {
-		view.Options[index] = gen.ImageOption{Url: option.URL, ThumbUrl: option.ThumbURL, Source: option.Source, Label: option.Label}
+		view.Options[index] = gen.ImageOption{Url: option.URL, ThumbUrl: option.ThumbURL, Source: option.Source, Label: option.Label, Kind: imageKindOf(option.Label)}
 	}
 	writeJSON(w, s.logger, http.StatusOK, view)
 }
@@ -147,4 +148,26 @@ func (s *Server) writeImagePicked(w http.ResponseWriter, err error) {
 	default:
 		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "The image could not be fetched", err.Error())
 	}
+}
+
+// imageKindOf is the sort of picture an option's label names; nil for one that takes the library's own shape.
+func imageKindOf(label string) *gen.ImageOptionKind {
+	var kind gen.ImageOptionKind
+	switch strings.ToLower(strings.TrimSpace(label)) {
+	case "poster":
+		kind = gen.ImageOptionKindPoster
+	case "photo", "portrait":
+		kind = gen.ImageOptionKindPortrait
+	case "background", "backdrop", "fanart":
+		kind = gen.ImageOptionKindBackdrop
+	case "banner":
+		kind = gen.ImageOptionKindBanner
+	case "logo":
+		kind = gen.ImageOptionKindLogo
+	case "disc", "cd art":
+		kind = gen.ImageOptionKindDisc
+	default:
+		return nil
+	}
+	return &kind
 }

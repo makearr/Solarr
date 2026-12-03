@@ -12,6 +12,7 @@ import { remoteImage } from "@/lib/remoteImage";
 import { bumpArtwork } from "./artworkVersion";
 import { CoverArt } from "./CoverArt";
 import { CropImage } from "./CropImage";
+import { cropAspect, tileShape, type ImageKind } from "./imageKinds";
 
 type Subject = "works" | "people";
 
@@ -69,7 +70,7 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
     },
   });
 
-  const [cropping, setCropping] = useState<{ url: string; label: string } | null>(null);
+  const [cropping, setCropping] = useState<{ url: string; label: string; aspect: number; current: boolean } | null>(null);
   // A portrait for a person and a poster for a poster type; a cover is square.
   const aspect = subject === "people" || shape === "poster" ? 2 / 3 : 1;
   const list = options.data?.options ?? [];
@@ -116,7 +117,7 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                 {options.data?.current_url && (
                   <button
                     type="button"
-                    onClick={() => setCropping({ url: options.data?.current_url ?? "", label: t("chooseImage.current") })}
+                    onClick={() => setCropping({ url: options.data?.current_url ?? "", label: t("chooseImage.current"), aspect, current: true })}
                     className="rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
                   >
                     {t("crop.button")}
@@ -138,18 +139,20 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                     alt={option.label}
                     loading="lazy"
                     referrerPolicy="no-referrer"
-                    className={`w-full rounded object-cover ${shape === "poster" ? "aspect-[2/3]" : "aspect-square"}`}
+                    className={`w-full rounded ${tileShape(option.kind as ImageKind | undefined, aspect)}`}
                   />
                   <span className="text-xs">{option.label}</span>
                   <span className="text-xs text-ink-muted">{option.source}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setCropping({ url: option.url, label: option.label })}
-                  className="mt-1 w-full rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
-                >
-                  {t("crop.button")}
-                </button>
+                {cropAspect(option.kind as ImageKind | undefined, aspect) !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setCropping({ url: option.url, label: option.label, aspect: cropAspect(option.kind as ImageKind | undefined, aspect) ?? aspect, current: false })}
+                    className="mt-1 w-full rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
+                  >
+                    {t("crop.button")}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -158,7 +161,8 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
       {cropping && (
         <CropImage
           url={cropping.url}
-          aspect={aspect}
+          aspect={cropping.aspect}
+          subject={cropping.current ? { type: subject === "works" ? "work" : "person", id } : undefined}
           title={cropping.label || title}
           onClose={() => setCropping(null)}
           onSaved={() => bumpArtwork(subject, id)}

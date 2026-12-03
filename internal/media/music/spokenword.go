@@ -3,7 +3,6 @@ package music
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 
 	"github.com/makearr/Solarr/internal/identify/spokenword"
@@ -113,4 +112,4 @@ func (w WithoutSpokenWord) isSpoken(ctx context.Context, item media.Recommendati
 }
 
 // ErrSpokenWord is the refusal to add a spoken recording to a music library.
-var ErrSpokenWord = fmt.Errorf("%w: it is spoken word (an audio drama or audiobook), not music; add it to an audiobook library", media.ErrInvalidAdd)
+var ErrSpokenWord = media.ErrSpokenWord

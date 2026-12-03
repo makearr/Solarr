@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -163,5 +164,34 @@ func TestAdder_RefusesAnAudioDramaAndAnAudiobookButAddsAnAlbumOfSongs(t *testing
 	adder, _, _, _ := newAdder(t, &fakeSource{rg: songs})
 	if _, err := adder.AddWork(t.Context(), media.AddRequest{CategoryID: addLibraryID, Kind: music.AddKindAlbum, Provider: music.ProviderReleaseGroup, ExternalID: addedAlbumMBID, Monitored: true}); err != nil {
 		t.Errorf("a live album for children: %v, want it added", err)
+	}
+}
+
+type searchingSource struct {
+	fakeSource
+	found []musicbrainz.ReleaseGroupMatch
+}
+
+func (s *searchingSource) SearchReleaseGroupsByQuery(context.Context, string, int) ([]musicbrainz.ReleaseGroupMatch, error) {
+	return s.found, nil
+}
+
+func TestAdder_LookupMarksAnAudioDramaAndLeavesSongsUnmarked(t *testing.T) {
+	source := &searchingSource{found: []musicbrainz.ReleaseGroupMatch{
+		{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "rg-songs", Title: "Velvet Quarry", SecondaryTypes: []string{"Live"}}},
+		{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "rg-drama", Title: "The Lantern Keeper", SecondaryTypes: []string{"Audio drama"}}},
+		{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "rg-book", Title: "A Long Story", Genres: []musicbrainz.Genre{{Name: "audiobook"}}}},
+	}}
+	adder, _, _, _ := newAdder(t, source)
+	got, err := adder.LookupWorks(t.Context(), media.AddLookup{CategoryID: addLibraryID, Kind: music.AddKindAlbum, Query: "story", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refusals []string
+	for _, candidate := range got {
+		refusals = append(refusals, candidate.Refusal)
+	}
+	if want := []string{"", media.RefusalSpokenWord, media.RefusalSpokenWord}; !reflect.DeepEqual(refusals, want) {
+		t.Errorf("refusals = %q, want %q", refusals, want)
 	}
 }

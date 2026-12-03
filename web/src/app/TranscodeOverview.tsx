@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 
 import { formatSize } from "./work/workFormat";
 
@@ -41,6 +41,7 @@ function Side({ heading, empty, items, finished }: { heading: string; empty: str
             <li key={item.media_object_id} className="flex items-baseline justify-between gap-3 py-0.5">
               <span className="min-w-0 truncate" title={item.path}>
                 {item.path}
+                {item.waiting && <span className="ml-2 text-warn">{t(`transcode.waiting.${item.waiting}` as MessageKey)}</span>}
               </span>
               <span className="shrink-0 tabular-nums text-ink-muted">
                 {finished ? `${formatSize(item.original_size_bytes ?? 0)} → ${formatSize(item.result_size_bytes ?? 0)}` : formatSize(item.original_size_bytes ?? 0)}

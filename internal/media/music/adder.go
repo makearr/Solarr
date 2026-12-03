@@ -62,6 +62,9 @@ func (a Adder) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]media
 			Kind: AddKindAlbum, Provider: ProviderReleaseGroup, ExternalID: match.MBID,
 			Title: match.Title, Subtitle: match.ArtistCredit, Year: partialDateYear(match.FirstReleaseDate),
 		}
+		if spokenword.Classify(spokenword.Signals{SecondaryTypes: match.SecondaryTypes, Genres: genreNames(match.Genres, match.Tags)}).Spoken {
+			results[i].Refusal = media.RefusalSpokenWord
+		}
 		mbids[i] = match.MBID
 	}
 	held, err := a.Identity.WorksByExternalIDs(ctx, ProviderReleaseGroup, mbids)

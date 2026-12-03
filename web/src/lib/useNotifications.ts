@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { components } from "@/api/schema";
+import { t } from "@/lib/i18n";
 import { subscribe, type Connection } from "./eventStream";
 
 export type { Connection };
@@ -53,7 +54,8 @@ export function pushClientError(text: string) {
 
 /** What a problem body says to a person: its detail, else its title. */
 export function problemText(error: unknown): string {
-  const problem = error as { detail?: unknown; title?: unknown } | null | undefined;
+  const problem = error as { detail?: unknown; title?: unknown; type?: unknown } | null | undefined;
+  if (problem?.type === "spoken-word") return t("problem.spokenWord");
   for (const text of [problem?.detail, problem?.title]) if (typeof text === "string" && text !== "") return text;
   return error instanceof Error && error.message !== "" ? error.message : "The request failed";
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -19,7 +20,12 @@ func (fakeArtworkChoices) WorkOptions(context.Context, int64) ([]apiserver.Image
 }
 
 func (fakeArtworkChoices) PersonOptions(context.Context, int64) ([]apiserver.ImageOptionRow, error) {
-	return []apiserver.ImageOptionRow{{URL: "https://img.example/a.jpg", ThumbURL: "https://img.example/a.jpg", Source: "S", Label: "L"}}, nil
+	return []apiserver.ImageOptionRow{
+		{URL: "https://img.example/a.jpg", ThumbURL: "https://img.example/a.jpg", Source: "S", Label: "Front"},
+		{URL: "https://img.example/b.jpg", Source: "S", Label: "Logo"},
+		{URL: "https://img.example/c.jpg", Source: "S", Label: "Photo"},
+		{URL: "https://img.example/d.jpg", Source: "S", Label: "Background"},
+	}, nil
 }
 func (fakeArtworkChoices) PickWork(context.Context, int64, string) error   { return nil }
 func (fakeArtworkChoices) PickPerson(context.Context, int64, string) error { return nil }
@@ -45,8 +51,19 @@ func TestArtworkOptions_NameTheAddressOfThePictureInUseWhenItIsKnown(t *testing.
 		if options.CurrentUrl != nil {
 			got = *options.CurrentUrl
 		}
-		if got != want || len(options.Options) != 1 {
-			t.Errorf("person %s: current_url = %q with %d options, want %q and 1", id, got, len(options.Options), want)
+		if got != want || len(options.Options) != 4 {
+			t.Errorf("person %s: current_url = %q with %d options, want %q and 4", id, got, len(options.Options), want)
+		}
+		var kinds []string
+		for _, option := range options.Options {
+			kind := ""
+			if option.Kind != nil {
+				kind = string(*option.Kind)
+			}
+			kinds = append(kinds, kind)
+		}
+		if !reflect.DeepEqual(kinds, []string{"", "logo", "portrait", "backdrop"}) {
+			t.Errorf("person %s: kinds = %q, want none for a front cover, then logo, portrait, backdrop", id, kinds)
 		}
 	}
 }
