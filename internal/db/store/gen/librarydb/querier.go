@@ -587,7 +587,6 @@ type Querier interface {
 	GetUnidentified(ctx context.Context, mediaObjectID int64) (IdentificationQueue, error)
 	GetWork(ctx context.Context, id int64) (Work, error)
 	GetWorkBarcode(ctx context.Context, workID int64) (string, error)
-	// Resolving a provider id to a work is the first step of the Identifier chain (ADR-24).
 	GetWorkByExternalID(ctx context.Context, arg GetWorkByExternalIDParams) (Work, error)
 	// A work's certification, the one understood first; one work may carry a TV and a film rating.
 	GetWorkCertification(ctx context.Context, workID int64) (GetWorkCertificationRow, error)
@@ -990,6 +989,8 @@ type Querier interface {
 	// What subscription.expand needs to go from a subscribed person back to the
 	// provider id their discography is browsed by.
 	ListPersonExternalIDs(ctx context.Context, personID int64) ([]PersonExternalID, error)
+	// The people that several external ids of one provider name, ids given as a JSON array.
+	ListPersonIDsByExternalIDs(ctx context.Context, arg ListPersonIDsByExternalIDsParams) ([]ListPersonIDsByExternalIDsRow, error)
 	// The libraries holding a person's works, any role, by id.
 	ListPersonLibraryCategories(ctx context.Context, personID int64) ([]int64, error)
 	ListPlaceholderEditions(ctx context.Context, arg ListPlaceholderEditionsParams) ([]Edition, error)
@@ -1139,6 +1140,8 @@ type Querier interface {
 	ListWantedAlbumsByArtistName(ctx context.Context, arg ListWantedAlbumsByArtistNameParams) ([]int64, error)
 	// A library's missing parts, newest first: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
 	ListWantedParts(ctx context.Context, arg ListWantedPartsParams) ([]ListWantedPartsRow, error)
+	// Which of several works the library has an item for, work ids given as a JSON array.
+	ListWantedWorkIDsInCategory(ctx context.Context, arg ListWantedWorkIDsInCategoryParams) ([]int64, error)
 	ListWebhookPendingOf(ctx context.Context, arg ListWebhookPendingOfParams) ([]ListWebhookPendingOfRow, error)
 	// The files of a work with no parts (a movie): the primary files of its whole-work items, a version each.
 	ListWholeFilesForWork(ctx context.Context, workID int64) ([]ListWholeFilesForWorkRow, error)
@@ -1162,6 +1165,9 @@ type Querier interface {
 	// The files only this work holds: one a crossover episode shares with another work stays with it.
 	ListWorkFilesNotShared(ctx context.Context, workID int64) ([]int64, error)
 	ListWorkGenreTreesInCategory(ctx context.Context, categoryID int64) ([]ListWorkGenreTreesInCategoryRow, error)
+	// Resolving a provider id to a work is the first step of the Identifier chain (ADR-24).
+	// The works that several external ids of one provider name, ids given as a JSON array.
+	ListWorkIDsByExternalIDs(ctx context.Context, arg ListWorkIDsByExternalIDsParams) ([]ListWorkIDsByExternalIDsRow, error)
 	// The works a file counts towards.
 	ListWorkIDsOfObject(ctx context.Context, mediaObjectID int64) ([]int64, error)
 	// The works of one media type that several external ids of one provider name, ids given as a JSON array.

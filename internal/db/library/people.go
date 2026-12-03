@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -142,6 +143,26 @@ func (p People) FindByExternalID(ctx context.Context, provider, externalID strin
 		return 0, false, fmt.Errorf("library: find person %s:%s: %w", provider, externalID, err)
 	}
 	return person.ID, true, nil
+}
+
+// FindByExternalIDs answers the people that ids of one provider name, by id: one read per chunk.
+func (p People) FindByExternalIDs(ctx context.Context, provider string, externalIDs []string) (map[string]int64, error) {
+	found := map[string]int64{}
+	queries := librarydb.New(p.store.Read())
+	for chunk := range slices.Chunk(externalIDs, pendingChunk) {
+		raw, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("library: external ids: %w", err)
+		}
+		rows, err := queries.ListPersonIDsByExternalIDs(ctx, librarydb.ListPersonIDsByExternalIDsParams{Provider: provider, ExternalIds: string(raw)})
+		if err != nil {
+			return nil, fmt.Errorf("library: people of %d %s ids: %w", len(chunk), provider, err)
+		}
+		for _, row := range rows {
+			found[row.ExternalID] = row.PersonID
+		}
+	}
+	return found, nil
 }
 
 func findOrCreatePerson(

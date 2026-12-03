@@ -15,6 +15,11 @@ SELECT id, media_type, canonical_title, sort_title, original_language,
 FROM work WHERE id = ?;
 
 -- Resolving a provider id to a work is the first step of the Identifier chain (ADR-24).
+-- The works that several external ids of one provider name, ids given as a JSON array.
+-- name: ListWorkIDsByExternalIDs :many
+SELECT external_id, work_id FROM work_external_id
+WHERE provider = sqlc.arg(provider) AND external_id IN (SELECT value FROM json_each(sqlc.arg(external_ids)));
+
 -- name: GetWorkByExternalID :one
 SELECT w.id, w.media_type, w.canonical_title, w.sort_title, w.original_language,
        w.year, w.runtime_ms, w.added_at, w.updated_at, w.added_by, w.description,

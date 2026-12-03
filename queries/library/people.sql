@@ -76,6 +76,11 @@ INSERT INTO person_external_id (provider, external_id, person_id)
 VALUES (?, ?, ?)
 ON CONFLICT (provider, external_id) DO NOTHING;
 
+-- The people that several external ids of one provider name, ids given as a JSON array.
+-- name: ListPersonIDsByExternalIDs :many
+SELECT external_id, person_id FROM person_external_id
+WHERE provider = sqlc.arg(provider) AND external_id IN (SELECT value FROM json_each(sqlc.arg(external_ids)));
+
 -- name: GetPersonByExternalID :one
 SELECT p.id, p.name, p.sort_name, p.disambiguation, p.kind, p.gender, p.country,
        p.born, p.died, p.fields_json, p.monitored, p.added_at, p.name_locked

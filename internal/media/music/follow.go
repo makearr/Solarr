@@ -108,17 +108,23 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	}
 	category, haveCategory := f.Categories.Category(follow.CategoryID)
 	filters := EffectiveFilters(follow.FiltersJSON, category, haveCategory)
-	var candidates []media.FollowCandidate
+	var admitted []musicbrainz.ReleaseGroup
+	var keys []heldKey
 	for _, group := range groups {
 		if !filters.Admits(group) || (since != "" && releasedBefore(group.FirstReleaseDate, since)) {
 			continue
 		}
-		held, err := f.held(ctx, group.MBID, follow.CategoryID)
-		if err != nil {
-			return nil, err
-		}
+		admitted = append(admitted, group)
+		keys = append(keys, heldKey{ProviderReleaseGroup, group.MBID})
+	}
+	heldSet, err := f.heldAmong(ctx, keys, follow.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+	var candidates []media.FollowCandidate
+	for _, group := range admitted {
 		year, _ := strconv.ParseInt(strings.SplitN(group.FirstReleaseDate, "-", 2)[0], 10, 64)
-		candidate := media.FollowCandidate{Provider: ProviderReleaseGroup, ExternalID: group.MBID, Title: group.Title, Year: year, Held: held}
+		candidate := media.FollowCandidate{Provider: ProviderReleaseGroup, ExternalID: group.MBID, Title: group.Title, Year: year, Held: heldSet[heldKey{ProviderReleaseGroup, group.MBID}]}
 		if follow.SubjectType == "person" {
 			candidate.Role = CreditRoleArtist
 		}
@@ -170,12 +176,17 @@ func (f Following) videoCandidates(ctx context.Context, follow media.Follow) ([]
 		})
 	}
 	slices.SortStableFunc(candidates, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
+	keys := make([]heldKey, len(candidates))
+	for index, candidate := range candidates {
+		keys[index] = heldKey{candidate.Provider, candidate.ExternalID}
+	}
+	heldSet, err := f.heldAmong(ctx, keys, follow.CategoryID)
+	if err != nil {
+		return nil, err
+	}
 	missing := 0
 	for index := range candidates {
-		held, err := f.heldVideo(ctx, candidates[index], follow.CategoryID)
-		if err != nil {
-			return nil, err
-		}
+		held := heldSet[keys[index]]
 		if candidates[index].Held = held; !held {
 			if missing++; missing > videosPerRun {
 				return candidates[:index], nil
@@ -185,13 +196,37 @@ func (f Following) videoCandidates(ctx context.Context, follow media.Follow) ([]
 	return candidates, nil
 }
 
-// heldVideo reports whether the library already wants the video, monitored or not.
-func (f Following) heldVideo(ctx context.Context, candidate media.FollowCandidate, categoryID int64) (bool, error) {
-	workID, found, err := f.Identity.WorkByExternalID(ctx, candidate.Provider, candidate.ExternalID)
-	if err != nil || !found {
-		return false, err
+// heldKey names one thing a follow may already hold: a provider and its id.
+type heldKey struct{ provider, id string }
+
+// heldAmong says which of the ids the library already wants, monitored or not: one read per provider for the ids and one
+// for the items, however many candidates a discography has.
+func (f Following) heldAmong(ctx context.Context, keys []heldKey, categoryID int64) (map[heldKey]bool, error) {
+	byProvider := map[string][]string{}
+	for _, key := range keys {
+		byProvider[key.provider] = append(byProvider[key.provider], key.id)
 	}
-	return f.Desired.WantedIn(ctx, workID, categoryID)
+	workOf := map[heldKey]int64{}
+	var workIDs []int64
+	for provider, ids := range byProvider {
+		found, err := f.Identity.WorksByExternalIDs(ctx, provider, ids)
+		if err != nil {
+			return nil, err
+		}
+		for id, workID := range found {
+			workOf[heldKey{provider, id}] = workID
+			workIDs = append(workIDs, workID)
+		}
+	}
+	wanted, err := f.Desired.WantedAmong(ctx, workIDs, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	held := make(map[heldKey]bool, len(workOf))
+	for key, workID := range workOf {
+		held[key] = wanted[workID]
+	}
+	return held, nil
 }
 
 // addVideo makes the video a work of the followed artist with a monitored item for one file, in the library's video profile.
@@ -284,15 +319,6 @@ func (f Following) releaseGroupsOf(ctx context.Context, follow media.Follow) ([]
 		return groups, since, nil
 	}
 	return nil, "", nil
-}
-
-// held reports whether the library already wants the release group as an album, monitored or not.
-func (f Following) held(ctx context.Context, mbid string, categoryID int64) (bool, error) {
-	workID, found, err := f.Identity.WorkByExternalID(ctx, ProviderReleaseGroup, mbid)
-	if err != nil || !found {
-		return false, err
-	}
-	return f.Desired.WantedIn(ctx, workID, categoryID)
 }
 
 // AddFollowed implements media.Following: the release group becomes a work with a monitored album item.

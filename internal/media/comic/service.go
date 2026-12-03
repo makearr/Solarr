@@ -451,9 +451,12 @@ func (s Service) WorkByIDs(ctx context.Context, ids map[string]string) (int64, b
 	return id, held
 }
 
+// heldProviders are the providers whose ids name a series the library holds.
+var heldProviders = []string{ProviderComicVine, ProviderMetron, ProviderGCD, ProviderAniListManga, ProviderMangaUpdates, ProviderMangaDex, ProviderMAL}
+
 // HeldByIDs is WorkByIDs that says a failed read instead of answering "not held".
 func (s Service) HeldByIDs(ctx context.Context, ids map[string]string) (int64, bool, error) {
-	for _, provider := range []string{ProviderComicVine, ProviderMetron, ProviderGCD, ProviderAniListManga, ProviderMangaUpdates, ProviderMangaDex, ProviderMAL} {
+	for _, provider := range heldProviders {
 		if ids[provider] == "" {
 			continue
 		}

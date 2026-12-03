@@ -149,11 +149,24 @@ func (c Catalog) AddWork(ctx context.Context, request media.AddRequest) (media.A
 	return result, err
 }
 
-// HeldBy groups candidates by provider, asks lookup once per provider and answers the held ones by candidate index.
+// Key is one provider id a candidate may be held under.
+type Key struct{ Provider, ExternalID string }
+
+// HeldBy answers the held candidates by index when each is held under the one id it names.
 func HeldBy(ctx context.Context, candidates []media.AddCandidate, lookup func(provider string, externalIDs []string) (map[string]int64, error)) (map[int]int64, error) {
+	return HeldByKeys(ctx, candidates, func(candidate media.AddCandidate) []Key {
+		return []Key{{candidate.Provider, candidate.ExternalID}}
+	}, lookup)
+}
+
+// HeldByKeys groups the ids every candidate may be held under by provider, asks lookup once per provider and answers the
+// held candidates by index (the first of a candidate's keys that is held).
+func HeldByKeys(ctx context.Context, candidates []media.AddCandidate, keysOf func(media.AddCandidate) []Key, lookup func(provider string, externalIDs []string) (map[string]int64, error)) (map[int]int64, error) {
 	byProvider := map[string][]string{}
 	for _, candidate := range candidates {
-		byProvider[candidate.Provider] = append(byProvider[candidate.Provider], candidate.ExternalID)
+		for _, key := range keysOf(candidate) {
+			byProvider[key.Provider] = append(byProvider[key.Provider], key.ExternalID)
+		}
 	}
 	found := map[string]map[string]int64{}
 	for provider, ids := range byProvider {
@@ -168,8 +181,11 @@ func HeldBy(ctx context.Context, candidates []media.AddCandidate, lookup func(pr
 	}
 	out := map[int]int64{}
 	for index, candidate := range candidates {
-		if id, held := found[candidate.Provider][candidate.ExternalID]; held {
-			out[index] = id
+		for _, key := range keysOf(candidate) {
+			if id, held := found[key.Provider][key.ExternalID]; held {
+				out[index] = id
+				break
+			}
 		}
 	}
 	return out, nil

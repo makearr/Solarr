@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -85,6 +86,19 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 // Held implements works.Source.
 func (s catalogSource) Held(ctx context.Context, provider, externalID string) (int64, bool, error) {
 	return s.service.HeldByIDs(ctx, map[string]string{provider: externalID})
+}
+
+// HeldWorks implements works.HeldAmong: one read per provider for the whole page.
+func (s catalogSource) HeldWorks(ctx context.Context, candidates []media.AddCandidate) (map[int]int64, error) {
+	keys := func(candidate media.AddCandidate) []works.Key {
+		if !slices.Contains(heldProviders, candidate.Provider) || candidate.ExternalID == "" {
+			return nil
+		}
+		return []works.Key{{Provider: candidate.Provider, ExternalID: candidate.ExternalID}}
+	}
+	return works.HeldByKeys(ctx, candidates, keys, func(provider string, externalIDs []string) (map[string]int64, error) {
+		return s.service.Series.WorksByProviderIDs(ctx, MediaType, provider, externalIDs)
+	})
 }
 
 // Monitor implements works.Source: Sonarr's wording.

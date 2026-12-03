@@ -241,3 +241,28 @@ func TestCatalog_LookupAsksAPageSourceOnceForAllCandidates(t *testing.T) {
 		t.Errorf("found %+v asked %d, %v; want 2 candidates, the second held as 44, one question", found, page.asked, err)
 	}
 }
+
+// A candidate that may be held under several ids is answered by the first held one, with one read per provider.
+func TestHeldByKeys_AsksOncePerProviderAndAnswersByCandidate(t *testing.T) {
+	candidates := []media.AddCandidate{{Provider: "a", ExternalID: "1"}, {Provider: "a", ExternalID: "2"}, {Provider: "b", ExternalID: "3"}}
+	asked := map[string]int{}
+	keys := func(candidate media.AddCandidate) []works.Key {
+		return []works.Key{{Provider: candidate.Provider, ExternalID: candidate.ExternalID}, {Provider: "alt", ExternalID: candidate.ExternalID}}
+	}
+	held, err := works.HeldByKeys(t.Context(), candidates, keys, func(provider string, ids []string) (map[string]int64, error) {
+		asked[provider]++
+		switch provider {
+		case "a":
+			return map[string]int64{"2": 20}, nil
+		case "alt":
+			return map[string]int64{"3": 30}, nil
+		}
+		return nil, nil
+	})
+	if err != nil || len(held) != 2 || held[1] != 20 || held[2] != 30 {
+		t.Errorf("held = %v, %v; want candidate 1 as 20 and candidate 2 as 30", held, err)
+	}
+	if asked["a"] != 1 || asked["b"] != 1 || asked["alt"] != 1 {
+		t.Errorf("questions per provider = %v, want one each", asked)
+	}
+}

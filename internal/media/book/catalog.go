@@ -77,6 +77,25 @@ func (s catalogSource) Held(ctx context.Context, provider, externalID string) (i
 	return s.service.HeldByIDs(ctx, ids)
 }
 
+// HeldWorks implements works.HeldAmong: one read per provider for the whole page.
+func (s catalogSource) HeldWorks(ctx context.Context, candidates []media.AddCandidate) (map[int]int64, error) {
+	format := s.service.Format
+	keys := func(candidate media.AddCandidate) []works.Key {
+		ids, ok := format.NamedIDs(candidate.Provider, candidate.ExternalID)
+		if !ok {
+			return nil
+		}
+		var out []works.Key
+		for _, write := range format.idWrites(ids) {
+			out = append(out, works.Key{Provider: write.Provider, ExternalID: write.ExternalID})
+		}
+		return out
+	}
+	return works.HeldByKeys(ctx, candidates, keys, func(provider string, externalIDs []string) (map[string]int64, error) {
+		return s.service.Series.WorksByProviderIDs(ctx, format.MediaType, provider, externalIDs)
+	})
+}
+
 // Monitor implements works.Source: Readarr's three choices.
 func (catalogSource) Monitor() (string, string, func(string) bool) {
 	return string(MonitorBook), string(MonitorNone), func(option string) bool { return MonitorOption(option).Valid() }

@@ -325,6 +325,39 @@ func (q *Queries) ListPersonLibraryCategories(ctx context.Context, personID int6
 	return items, nil
 }
 
+const listWantedWorkIDsInCategory = `-- name: ListWantedWorkIDsInCategory :many
+SELECT DISTINCT work_id FROM desired_item WHERE category_id = ?1 AND work_id IN (SELECT value FROM json_each(?2))
+`
+
+type ListWantedWorkIDsInCategoryParams struct {
+	CategoryID int64
+	WorkIds    interface{}
+}
+
+// Which of several works the library has an item for, work ids given as a JSON array.
+func (q *Queries) ListWantedWorkIDsInCategory(ctx context.Context, arg ListWantedWorkIDsInCategoryParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listWantedWorkIDsInCategory, arg.CategoryID, arg.WorkIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var work_id int64
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkOrganisationIDsInRole = `-- name: ListWorkOrganisationIDsInRole :many
 SELECT organisation_id FROM work_organisation WHERE work_id = ? AND role = ? ORDER BY organisation_id
 `

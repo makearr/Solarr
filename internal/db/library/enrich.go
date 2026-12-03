@@ -3,8 +3,10 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -80,6 +82,26 @@ func (i Identity) WorkByExternalID(ctx context.Context, provider, externalID str
 		return 0, false, fmt.Errorf("library: work by external id: %w", err)
 	}
 	return work.ID, true, nil
+}
+
+// WorksByExternalIDs answers the works that ids of one provider name, by id: one read per chunk, for a page of candidates.
+func (i Identity) WorksByExternalIDs(ctx context.Context, provider string, externalIDs []string) (map[string]int64, error) {
+	found := map[string]int64{}
+	queries := librarydb.New(i.store.Read())
+	for chunk := range slices.Chunk(externalIDs, pendingChunk) {
+		raw, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("library: external ids: %w", err)
+		}
+		rows, err := queries.ListWorkIDsByExternalIDs(ctx, librarydb.ListWorkIDsByExternalIDsParams{Provider: provider, ExternalIds: string(raw)})
+		if err != nil {
+			return nil, fmt.Errorf("library: works of %d %s ids: %w", len(chunk), provider, err)
+		}
+		for _, row := range rows {
+			found[row.ExternalID] = row.WorkID
+		}
+	}
+	return found, nil
 }
 
 // FollowMergedIDs moves a work's and an edition's ids to what the provider now answers with (a

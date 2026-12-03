@@ -571,6 +571,26 @@ func (d Desired) WantedIn(ctx context.Context, workID, categoryID int64) (bool, 
 	return items > 0, nil
 }
 
+// WantedAmong answers which of the works the library has an item for, one read per chunk.
+func (d Desired) WantedAmong(ctx context.Context, workIDs []int64, categoryID int64) (map[int64]bool, error) {
+	wanted := map[int64]bool{}
+	queries := librarydb.New(d.store.Read())
+	for chunk := range slices.Chunk(unique(workIDs), pendingChunk) {
+		raw, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("library: work ids: %w", err)
+		}
+		ids, err := queries.ListWantedWorkIDsInCategory(ctx, librarydb.ListWantedWorkIDsInCategoryParams{CategoryID: categoryID, WorkIds: string(raw)})
+		if err != nil {
+			return nil, fmt.Errorf("library: items of %d works in library %d: %w", len(chunk), categoryID, err)
+		}
+		for _, id := range ids {
+			wanted[id] = true
+		}
+	}
+	return wanted, nil
+}
+
 // AlbumItemsForWork answers the album-level (SET) items of a work, one per category that wants it.
 func (d Desired) AlbumItemsForWork(ctx context.Context, workID int64) ([]librarydb.DesiredItem, error) {
 	items, err := librarydb.New(d.store.Read()).ListDesiredItemsForWork(ctx, workID)

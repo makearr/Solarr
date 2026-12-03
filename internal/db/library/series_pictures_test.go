@@ -107,3 +107,28 @@ func TestWorksByProviderIDs_AnswersTheHeldOnesOfOneTypeByTheirIDs(t *testing.T) 
 		t.Errorf("held = %v, %v; want only the tv work 10 as %d", got, err, held)
 	}
 }
+
+func TestIdentityWorksByExternalIDsAndDesiredWantedAmong(t *testing.T) {
+	opened, _ := newLibrary(t)
+	series := library.NewSeries(opened)
+	var ids []int64
+	for index := 0; index < 3; index++ {
+		result, err := series.Upsert(t.Context(), clock.NewFakeAtEpoch().Now(), library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: "tv", CanonicalTitle: fmt.Sprintf("W%d", index), SortTitle: fmt.Sprintf("w%d", index)},
+			IDs:  []library.ExternalIDWrite{{Provider: "musicbrainz:rg", ExternalID: fmt.Sprint("mb-", index)}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, result.WorkID)
+	}
+	createDesiredInCategory(t, opened, ids[0], 3)
+	found, err := library.NewIdentity(opened).WorksByExternalIDs(t.Context(), "musicbrainz:rg", []string{"mb-0", "mb-2", "mb-9"})
+	if err != nil || !reflect.DeepEqual(found, map[string]int64{"mb-0": ids[0], "mb-2": ids[2]}) {
+		t.Errorf("found = %v, %v", found, err)
+	}
+	wanted, err := library.NewDesired(opened).WantedAmong(t.Context(), ids, 3)
+	if err != nil || !reflect.DeepEqual(wanted, map[int64]bool{ids[0]: true}) {
+		t.Errorf("wanted = %v, %v; want only the work with an item in library 3", wanted, err)
+	}
+}

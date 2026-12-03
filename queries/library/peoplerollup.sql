@@ -37,6 +37,10 @@ SELECT category_id FROM person_library WHERE person_id = ? AND role = '' ORDER B
 -- name: ListOrganisationsOfWork :many
 SELECT DISTINCT organisation_id FROM work_organisation WHERE work_id = ? ORDER BY organisation_id;
 
+-- Which of several works the library has an item for, work ids given as a JSON array.
+-- name: ListWantedWorkIDsInCategory :many
+SELECT DISTINCT work_id FROM desired_item WHERE category_id = sqlc.arg(category_id) AND work_id IN (SELECT value FROM json_each(sqlc.arg(work_ids)));
+
 -- name: CountDesiredItemsInCategory :one
 SELECT CAST(COUNT(*) AS INTEGER) AS items FROM desired_item WHERE work_id = ? AND category_id = ?;
 

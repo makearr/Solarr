@@ -55,18 +55,20 @@ func (a Adder) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]media
 		return nil, fmt.Errorf("musicbrainz: %w", err)
 	}
 	results := make([]media.AddCandidate, len(matches))
+	mbids := make([]string, len(matches))
 	for i, match := range matches {
 		results[i] = media.AddCandidate{
 			Kind: AddKindAlbum, Provider: ProviderReleaseGroup, ExternalID: match.MBID,
 			Title: match.Title, Subtitle: match.ArtistCredit, Year: partialDateYear(match.FirstReleaseDate),
 		}
-		workID, found, err := a.Identity.WorkByExternalID(ctx, ProviderReleaseGroup, match.MBID)
-		if err != nil {
-			return nil, err
-		}
-		if found {
-			results[i].LibraryID = workID
-		}
+		mbids[i] = match.MBID
+	}
+	held, err := a.Identity.WorksByExternalIDs(ctx, ProviderReleaseGroup, mbids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range results {
+		results[i].LibraryID = held[results[i].ExternalID]
 	}
 	return results, nil
 }
@@ -78,18 +80,20 @@ func (a Adder) searchArtists(ctx context.Context, query string, limit int) ([]me
 		return nil, fmt.Errorf("musicbrainz: %w", err)
 	}
 	results := make([]media.AddCandidate, len(matches))
+	mbids := make([]string, len(matches))
 	for i, match := range matches {
 		results[i] = media.AddCandidate{
 			Kind: AddKindArtist, Provider: ProviderArtist, ExternalID: match.MBID,
 			Title: match.Name, Subtitle: match.Disambiguation, Year: partialDateYear(match.Born),
 		}
-		personID, found, err := a.People.FindByExternalID(ctx, ProviderArtist, match.MBID)
-		if err != nil {
-			return nil, err
-		}
-		if found {
-			results[i].LibraryID = personID
-		}
+		mbids[i] = match.MBID
+	}
+	known, err := a.People.FindByExternalIDs(ctx, ProviderArtist, mbids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range results {
+		results[i].LibraryID = known[results[i].ExternalID]
 	}
 	return results, nil
 }

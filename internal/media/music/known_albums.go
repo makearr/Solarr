@@ -39,12 +39,21 @@ func (k KnownAlbums) Albums(ctx context.Context, artistMBID string) ([]media.Kno
 	if err != nil {
 		return nil, fmt.Errorf("musicbrainz: albums of %s: %w", artistMBID, err)
 	}
-	var albums []media.KnownFor
+	var studio []musicbrainz.ReleaseGroup
+	mbids := make([]string, 0, len(groups))
 	for _, group := range groups {
-		if (group.PrimaryType != "Album" && group.PrimaryType != "EP") || len(group.SecondaryTypes) > 0 {
-			continue
+		if (group.PrimaryType == "Album" || group.PrimaryType == "EP") && len(group.SecondaryTypes) == 0 {
+			studio = append(studio, group)
+			mbids = append(mbids, group.MBID)
 		}
-		if _, held, err := k.Identity.WorkByExternalID(ctx, ProviderReleaseGroup, group.MBID); err != nil || held {
+	}
+	held, err := k.Identity.WorksByExternalIDs(ctx, ProviderReleaseGroup, mbids)
+	if err != nil {
+		return nil, err
+	}
+	var albums []media.KnownFor
+	for _, group := range studio {
+		if _, isHeld := held[group.MBID]; isHeld {
 			continue
 		}
 		albums = append(albums, media.KnownFor{

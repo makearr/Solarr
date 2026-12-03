@@ -1396,6 +1396,45 @@ func (q *Queries) ListPersonExternalIDs(ctx context.Context, personID int64) ([]
 	return items, nil
 }
 
+const listPersonIDsByExternalIDs = `-- name: ListPersonIDsByExternalIDs :many
+SELECT external_id, person_id FROM person_external_id
+WHERE provider = ?1 AND external_id IN (SELECT value FROM json_each(?2))
+`
+
+type ListPersonIDsByExternalIDsParams struct {
+	Provider    string
+	ExternalIds interface{}
+}
+
+type ListPersonIDsByExternalIDsRow struct {
+	ExternalID string
+	PersonID   int64
+}
+
+// The people that several external ids of one provider name, ids given as a JSON array.
+func (q *Queries) ListPersonIDsByExternalIDs(ctx context.Context, arg ListPersonIDsByExternalIDsParams) ([]ListPersonIDsByExternalIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPersonIDsByExternalIDs, arg.Provider, arg.ExternalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPersonIDsByExternalIDsRow{}
+	for rows.Next() {
+		var i ListPersonIDsByExternalIDsRow
+		if err := rows.Scan(&i.ExternalID, &i.PersonID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSubjectsForTagTree = `-- name: ListSubjectsForTagTree :many
 SELECT DISTINCT a.subject_type, a.subject_id
 FROM tag_assignment a

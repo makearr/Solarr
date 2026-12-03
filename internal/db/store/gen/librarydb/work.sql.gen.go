@@ -933,7 +933,6 @@ type GetWorkByExternalIDParams struct {
 	ExternalID string
 }
 
-// Resolving a provider id to a work is the first step of the Identifier chain (ADR-24).
 func (q *Queries) GetWorkByExternalID(ctx context.Context, arg GetWorkByExternalIDParams) (Work, error) {
 	row := q.db.QueryRowContext(ctx, getWorkByExternalID, arg.Provider, arg.ExternalID)
 	var i Work
@@ -2022,6 +2021,46 @@ func (q *Queries) ListWorkFilesNotShared(ctx context.Context, workID int64) ([]i
 			return nil, err
 		}
 		items = append(items, media_object_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkIDsByExternalIDs = `-- name: ListWorkIDsByExternalIDs :many
+SELECT external_id, work_id FROM work_external_id
+WHERE provider = ?1 AND external_id IN (SELECT value FROM json_each(?2))
+`
+
+type ListWorkIDsByExternalIDsParams struct {
+	Provider    string
+	ExternalIds interface{}
+}
+
+type ListWorkIDsByExternalIDsRow struct {
+	ExternalID string
+	WorkID     int64
+}
+
+// Resolving a provider id to a work is the first step of the Identifier chain (ADR-24).
+// The works that several external ids of one provider name, ids given as a JSON array.
+func (q *Queries) ListWorkIDsByExternalIDs(ctx context.Context, arg ListWorkIDsByExternalIDsParams) ([]ListWorkIDsByExternalIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkIDsByExternalIDs, arg.Provider, arg.ExternalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkIDsByExternalIDsRow{}
+	for rows.Next() {
+		var i ListWorkIDsByExternalIDsRow
+		if err := rows.Scan(&i.ExternalID, &i.WorkID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
