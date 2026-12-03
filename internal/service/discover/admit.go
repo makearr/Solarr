@@ -143,6 +143,8 @@ type AutoAddGates struct {
 type AutoAddFacts struct {
 	// HasRating is false when the feed's source carries no ratings, which skips the rating gate.
 	HasRating bool
+	// VotesUnknown is an item whose source states no vote count, which skips the votes gate.
+	VotesUnknown bool
 	// AddedBefore is auto-add having added the item to this library once already.
 	AddedBefore bool
 	// AddedToday is how many items auto-add added to the library in the last day.
@@ -155,7 +157,7 @@ func AutoAdmit(item media.Recommendation, gates AutoAddGates, facts AutoAddFacts
 	if facts.HasRating && item.Rating < gates.MinRating {
 		rejections = append(rejections, Rejection{Reason: ReasonBelowRating, Value: strconv.FormatFloat(item.Rating, 'f', 1, 64)})
 	}
-	if item.Votes < gates.MinVotes {
+	if !facts.VotesUnknown && item.Votes < gates.MinVotes {
 		rejections = append(rejections, Rejection{Reason: ReasonBelowVotes, Value: strconv.FormatInt(item.Votes, 10)})
 	}
 	if facts.AddedBefore {

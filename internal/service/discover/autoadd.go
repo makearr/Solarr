@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -31,10 +32,23 @@ type AutoAdd struct {
 	SearchAllowed func() bool
 	// AfterAdd runs once a library added something, so its counts follow; nil does nothing.
 	AfterAdd func(ctx context.Context)
+
+	// running serialises one library's runs: the daily budget is read and spent under it.
+	running sync.Map
 }
 
-// autoAddCandidates bounds how many pool items one list considers a run; the daily ceiling is far lower.
-const autoAddCandidates = 200
+// lockOf is the mutex of one library's auto-add runs.
+func (a *AutoAdd) lockOf(categoryID int64) *sync.Mutex {
+	lock, _ := a.running.LoadOrStore(categoryID, &sync.Mutex{})
+	return lock.(*sync.Mutex)
+}
+
+// autoAddCandidates is the size of one page of pool items read from a list, and autoAddPages how many pages one list
+// gives a run: the ceiling is far lower than the pool, so reading stops early, but a run goes past a first page nothing in passes.
+const (
+	autoAddCandidates = 200
+	autoAddPages      = 5
+)
 
 // PreviewItem is one pool item and what auto-add would do with it: add it, or why it is held back.
 type PreviewItem struct {
@@ -52,7 +66,8 @@ func (s Service) AutoAddPreview(ctx context.Context, lib settings.LibraryDiscove
 	if !found {
 		return nil, fmt.Errorf("discover: no library %d", lib.CategoryID)
 	}
-	return s.autoAddVerdicts(ctx, s.Config.Global(), lib, category)
+	items, _, err := s.autoAddVerdicts(ctx, s.Config.Global(), lib, category, true)
+	return items, err
 }
 
 // runAutoAdd adds what the gates admit, best rated first, up to the daily ceiling.
@@ -64,7 +79,11 @@ func (s Service) runAutoAdd(ctx context.Context, global settings.DiscoverGlobal,
 	if !ok {
 		return
 	}
-	verdicts, err := s.autoAddVerdicts(ctx, global, lib, category)
+	// One run at a time per library: the daily budget is read and spent under this lock, so overlapping refreshes never share it.
+	lock := s.AutoAdd.lockOf(category.ID)
+	lock.Lock()
+	defer lock.Unlock()
+	verdicts, addedToday, err := s.autoAddVerdicts(ctx, global, lib, category, false)
 	if err != nil {
 		s.logger().WarnContext(ctx, "auto-add", slog.Int64("category_id", category.ID), slog.Any("error", err))
 		return
@@ -74,6 +93,10 @@ func (s Service) runAutoAdd(ctx context.Context, global settings.DiscoverGlobal,
 	for _, verdict := range verdicts {
 		if !verdict.Decision.Admitted {
 			continue
+		}
+		// Only what was really added spends the day's budget; a candidate the adder refuses spends nothing.
+		if lib.AutoAddPerDay > 0 && addedToday >= lib.AutoAddPerDay {
+			break
 		}
 		item := verdict.Item
 		result, err := adder.AddWork(ctx, media.AddRequest{
@@ -88,6 +111,7 @@ func (s Service) runAutoAdd(ctx context.Context, global settings.DiscoverGlobal,
 			break
 		}
 		added = true
+		addedToday++
 		record := library.AutoAddRecord{
 			CategoryID: category.ID, Kind: item.Kind, Provider: item.Provider, ExternalID: item.ExternalID, Title: item.Title, Type: verdict.Type,
 			Rating: item.Rating, Votes: item.Votes, WorkID: result.WorkID, AddedAt: s.Clock.Now().Unix(),
@@ -104,19 +128,24 @@ func (s Service) runAutoAdd(ctx context.Context, global settings.DiscoverGlobal,
 }
 
 // autoAddVerdicts judges the pool items of every enabled list as one pool, best rated first (votes, then the pool's own
-// popularity order, break ties); the daily ceiling counts the items this pass would add, so a preview and a run agree.
-func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGlobal, lib settings.LibraryDiscover, category settings.Category) ([]PreviewItem, error) {
+// popularity order, break ties). A preview (capped) counts the items it would add toward the daily ceiling; a run judges
+// without it and spends the budget itself as adds succeed. It also answers how many were auto-added in the last day.
+func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGlobal, lib settings.LibraryDiscover, category settings.Category, capped bool) ([]PreviewItem, int64, error) {
 	module, ok := s.Sources.Feeds(category.MediaType)
 	if !ok {
-		return nil, nil
+		return nil, 0, nil
 	}
 	usable := s.usableFeeds(ctx, module, category.ID)
 	rules := s.rulesOf(global, lib, category)
 	gates := AutoAddGates{MinRating: lib.MinRating, MinVotes: lib.MinVotes, PerDay: lib.AutoAddPerDay}
-	addedToday, err := s.AutoAdd.Pool.AutoAddedSince(ctx, category.ID, s.Clock.Now().Add(-24*time.Hour).Unix())
-	if err != nil {
-		return nil, err
+	if !capped {
+		gates.PerDay = 0
 	}
+	spentToday, err := s.AutoAdd.Pool.AutoAddedSince(ctx, category.ID, s.Clock.Now().Add(-24*time.Hour).Unix())
+	if err != nil {
+		return nil, 0, err
+	}
+	addedToday := spentToday
 	type candidate struct {
 		item     library.PoolRecommendation
 		listType string
@@ -127,16 +156,24 @@ func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGl
 		if !setting.Enabled {
 			continue
 		}
-		items, err := s.AutoAdd.Pool.List(ctx, library.RecommendationQuery{CategoryIDs: []int64{category.ID}, Type: setting.Type, Limit: autoAddCandidates})
-		if err != nil {
-			return nil, err
-		}
-		for _, item := range items {
-			key := item.Kind + "\x00" + item.Provider + "\x00" + item.ExternalID
-			if !seen[key] {
-				seen[key] = true
-				pool = append(pool, candidate{item: item, listType: setting.Type})
+		query := library.RecommendationQuery{CategoryIDs: []int64{category.ID}, MediaTypes: map[int64]string{category.ID: category.MediaType}, Type: setting.Type, Limit: autoAddCandidates}
+		for page := 0; page < autoAddPages; page++ {
+			items, err := s.AutoAdd.Pool.List(ctx, query)
+			if err != nil {
+				return nil, 0, err
 			}
+			for _, item := range items {
+				key := item.Kind + "\x00" + item.Provider + "\x00" + item.ExternalID
+				if !seen[key] {
+					seen[key] = true
+					pool = append(pool, candidate{item: item, listType: setting.Type})
+				}
+			}
+			if len(items) < autoAddCandidates {
+				break
+			}
+			last := items[len(items)-1]
+			query.After = &library.RecommendationCursor{Popularity: last.Popularity, ID: last.ID}
 		}
 	}
 	slices.SortStableFunc(pool, func(a, b candidate) int {
@@ -146,14 +183,14 @@ func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGl
 	for _, one := range pool {
 		verdict, err := s.judgeAutoAdd(ctx, category, rules, gates, usable, one.item, one.listType, addedToday)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if verdict.Decision.Admitted {
 			addedToday++
 		}
 		out = append(out, verdict)
 	}
-	return out, nil
+	return out, spentToday, nil
 }
 
 func (s Service) judgeAutoAdd(ctx context.Context, category settings.Category, rules Rules, gates AutoAddGates, usable []media.RecommendationFeed,
@@ -176,9 +213,13 @@ func (s Service) judgeAutoAdd(ctx context.Context, category settings.Category, r
 			return string(feed.Type) == listType && feed.Kind == pooled.Kind && feed.HasRating == rated
 		})
 	}
+	// An item with no vote count from a source that may not state one is unknown, not unvoted.
+	votesUnknown := pooled.Votes == 0 && slices.ContainsFunc(usable, func(feed media.RecommendationFeed) bool {
+		return string(feed.Type) == listType && feed.Kind == pooled.Kind && feed.NoVoteCounts
+	})
 	// An unrated item of a list that also has an unrated source is taken to be that source's, so the rating gate skips it.
 	hasRating := ofList(true) && (pooled.Rating > 0 || !ofList(false))
-	auto := AutoAdmit(item, gates, AutoAddFacts{HasRating: hasRating, AddedBefore: addedBefore, AddedToday: addedToday})
+	auto := AutoAdmit(item, gates, AutoAddFacts{HasRating: hasRating, VotesUnknown: votesUnknown, AddedBefore: addedBefore, AddedToday: addedToday})
 	decision.Rejections = append(decision.Rejections, auto.Rejections...)
 	decision.Admitted = len(decision.Rejections) == 0
 	return PreviewItem{Item: pooled, Type: listType, Decision: decision}, nil

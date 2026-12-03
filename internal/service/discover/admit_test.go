@@ -108,6 +108,7 @@ func TestAutoAdmitGates(t *testing.T) {
 		{"a feed without ratings skips the rating gate", func(r *media.Recommendation) { r.Rating = 0 }, discover.AutoAddFacts{}, discover.Decision{Admitted: true}},
 		{"below votes", func(r *media.Recommendation) { r.Votes = 999 }, discover.AutoAddFacts{HasRating: true},
 			discover.Decision{Rejections: []discover.Rejection{{Reason: discover.ReasonBelowVotes, Value: "999"}}}},
+		{"a vote count the source cannot state skips the votes gate", func(r *media.Recommendation) { r.Votes = 0 }, discover.AutoAddFacts{HasRating: true, VotesUnknown: true}, discover.Decision{Admitted: true}},
 		{"added before", nil, discover.AutoAddFacts{HasRating: true, AddedBefore: true}, discover.Decision{Rejections: []discover.Rejection{{Reason: discover.ReasonAlreadyAutoAdded}}}},
 		{"daily ceiling reached", nil, discover.AutoAddFacts{HasRating: true, AddedToday: 3}, discover.Decision{Rejections: []discover.Rejection{{Reason: discover.ReasonDailyCap, Value: "3"}}}},
 		{"two short", func(r *media.Recommendation) { r.Rating, r.Votes = 5, 1 }, discover.AutoAddFacts{HasRating: true},

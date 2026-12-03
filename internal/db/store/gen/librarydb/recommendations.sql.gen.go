@@ -724,11 +724,12 @@ WHERE r.category_id IN (SELECT value FROM json_each(?1))
   AND (?5 = '' OR instr(lower(r.title), lower(?5)) > 0)
   AND (?6 = 0 OR r.popularity < ?7 OR (r.popularity = ?7 AND r.id < ?8))
   AND NOT EXISTS (SELECT 1 FROM recommendation_dismissal d
-                  WHERE d.user_id IN (?9, 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any'))
+                  WHERE d.user_id IN (?9, 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any')
+                    AND d.media_type = COALESCE(json_extract(?10, '$."' || r.category_id || '"'), d.media_type))
   AND NOT EXISTS (SELECT 1 FROM work_external_id e JOIN desired_item di ON di.work_id = e.work_id
                   WHERE e.provider = r.provider AND e.external_id = r.external_id AND di.monitored = 1)
 ORDER BY r.popularity DESC, r.id DESC
-LIMIT ?10
+LIMIT ?11
 `
 
 type ListRecommendationsParams struct {
@@ -741,6 +742,7 @@ type ListRecommendationsParams struct {
 	AfterPopularity float64
 	AfterID         int64
 	UserID          int64
+	MediaTypes      interface{}
 	PageSize        int64
 }
 
@@ -756,6 +758,7 @@ func (q *Queries) ListRecommendations(ctx context.Context, arg ListRecommendatio
 		arg.AfterPopularity,
 		arg.AfterID,
 		arg.UserID,
+		arg.MediaTypes,
 		arg.PageSize,
 	)
 	if err != nil {

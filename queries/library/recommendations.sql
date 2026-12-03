@@ -60,7 +60,8 @@ WHERE r.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
   AND (sqlc.arg(title) = '' OR instr(lower(r.title), lower(sqlc.arg(title))) > 0)
   AND (sqlc.arg(has_cursor) = 0 OR r.popularity < sqlc.arg(after_popularity) OR (r.popularity = sqlc.arg(after_popularity) AND r.id < sqlc.arg(after_id)))
   AND NOT EXISTS (SELECT 1 FROM recommendation_dismissal d
-                  WHERE d.user_id IN (sqlc.arg(user_id), 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any'))
+                  WHERE d.user_id IN (sqlc.arg(user_id), 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any')
+                    AND d.media_type = COALESCE(json_extract(sqlc.arg(media_types), '$."' || r.category_id || '"'), d.media_type))
   AND NOT EXISTS (SELECT 1 FROM work_external_id e JOIN desired_item di ON di.work_id = e.work_id
                   WHERE e.provider = r.provider AND e.external_id = r.external_id AND di.monitored = 1)
 ORDER BY r.popularity DESC, r.id DESC

@@ -19,7 +19,7 @@ var ErrNotFound = errors.New("anilist: not found")
 const (
 	endpoint         = "https://graphql.anilist.co"
 	maxResponseBytes = 4 << 20
-	mediaFields      = `id title{romaji english native} synonyms format episodes status seasonYear startDate{year} bannerImage coverImage{extraLarge} genres idMal averageScore popularity description(asHtml:false)`
+	mediaFields      = `id title{romaji english native} synonyms format episodes status seasonYear startDate{year} bannerImage coverImage{extraLarge} genres idMal averageScore popularity stats{scoreDistribution{amount}} description(asHtml:false)`
 	query            = `query($id:Int){Media(id:$id,type:ANIME){` + mediaFields + `}}`
 )
 
@@ -61,9 +61,24 @@ type Media struct {
 	Genres []string `json:"genres"`
 	IDMal  int64    `json:"idMal"`
 	// AverageScore is 0 to 100, 0 when unrated.
-	AverageScore int    `json:"averageScore"`
-	Popularity   int    `json:"popularity"`
-	Description  string `json:"description"`
+	AverageScore int `json:"averageScore"`
+	// Popularity is how many lists the entry is on, which is no rating count.
+	Popularity int `json:"popularity"`
+	Stats      struct {
+		ScoreDistribution []struct {
+			Amount int `json:"amount"`
+		} `json:"scoreDistribution"`
+	} `json:"stats"`
+	Description string `json:"description"`
+}
+
+// ScoreVotes is how many scores the average is made of, 0 when AniList states no distribution.
+func (m Media) ScoreVotes() int {
+	votes := 0
+	for _, bucket := range m.Stats.ScoreDistribution {
+		votes += bucket.Amount
+	}
+	return votes
 }
 
 // Titles lists every name the entry answers to, the three titles first, without repeats.

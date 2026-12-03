@@ -26,6 +26,12 @@ func entry(id int64, english, format string) anilist.Media {
 	var m anilist.Media
 	m.ID, m.Format, m.AverageScore, m.Popularity, m.SeasonYear, m.Genres = id, format, 84, 30000, 2024, []string{"Drama"}
 	m.Title.English, m.Title.Romaji = english, "Romaji "+english
+	// The score distribution is what the average is made of: 1000 votes, however many lists the entry is on.
+	m.Stats.ScoreDistribution = append(m.Stats.ScoreDistribution, struct {
+		Amount int `json:"amount"`
+	}{400}, struct {
+		Amount int `json:"amount"`
+	}{600})
 	return m
 }
 
@@ -47,7 +53,7 @@ func TestRecommendKeepsOnlyEntriesASeriesWasFoundFor(t *testing.T) {
 		t.Fatalf("err = %v, more = %v", err, more)
 	}
 	want := []media.Recommendation{{
-		Provider: "tvdb", ExternalID: "900", Title: "Example Ray", Year: 2024, Popularity: 30000, Votes: 30000, Rating: 8.4,
+		Provider: "tvdb", ExternalID: "900", Title: "Example Ray", Year: 2024, Popularity: 30000, Votes: 1000, Rating: 8.4,
 		Traits: media.Traits{Genres: []string{"Drama"}, OriginalLanguage: "ja", OriginCountries: []string{"JP"}, AniList: true},
 	}}
 	if !reflect.DeepEqual(items, want) {

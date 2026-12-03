@@ -47,11 +47,14 @@ func TestEveryListReadsMangaAndClassicsLookBackTheLibrarysAge(t *testing.T) {
 func TestAMangaIsAddedByItsAniListIdWithTheYearItStarted(t *testing.T) {
 	entry := anilist.Media{ID: 77, AverageScore: 84, Popularity: 9000, Genres: []string{"Drama"}}
 	entry.Title.Romaji = "Example Peak"
+	entry.Stats.ScoreDistribution = append(entry.Stats.ScoreDistribution, struct {
+		Amount int `json:"amount"`
+	}{250})
 	entry.StartDate.Year = 1999
 	feeds := mangafeeds.Feeds{Charts: &charts{entries: []anilist.Media{entry}}, Kind: "series", Provider: "anilist:manga", Clock: clock.NewFakeAtEpoch()}
 	got, more, err := feeds.Recommend(t.Context(), media.RecommendQuery{Feed: media.RecommendationFeed{Type: media.RecommendTrending}, Page: 1})
 	want := []media.Recommendation{{
-		Kind: "series", Provider: "anilist:manga", ExternalID: "77", Title: "Example Peak", Year: 1999, Popularity: 9000, Rating: 8.4, Votes: 9000,
+		Kind: "series", Provider: "anilist:manga", ExternalID: "77", Title: "Example Peak", Year: 1999, Popularity: 9000, Rating: 8.4, Votes: 250,
 		Traits: media.Traits{Genres: []string{"Drama"}, OriginalLanguage: "ja", OriginCountries: []string{"JP"}, AniList: true},
 	}}
 	if err != nil || !more || !reflect.DeepEqual(got, want) {

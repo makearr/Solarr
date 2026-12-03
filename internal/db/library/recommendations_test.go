@@ -347,3 +347,27 @@ func TestRecommendations_StoppingAnIgnoreReportsWhetherTheWorkWasMonitoredAndSta
 		}
 	}
 }
+
+// An ignore recorded for one media type hides nothing of another type, even with the same provider id.
+func TestRecommendations_ADismissalOnlyHidesItsOwnMediaType(t *testing.T) {
+	opened, _ := newLibrary(t)
+	pool := library.NewRecommendations(opened)
+	for _, category := range []int64{1, 2} {
+		ref := library.FeedRef{CategoryID: category, Kind: "movie", Type: "trending"}
+		if err := pool.ReplaceFeed(t.Context(), ref, []library.PoolItem{poolItem("a", 1)}, library.FeedState{FeedRef: ref}, 100); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := pool.Dismiss(t.Context(), library.RecommendationDismissal{UserID: 7, MediaType: "movie", Kind: "any", Provider: "tmdb", ExternalID: "a", CreatedAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.List(t.Context(), library.RecommendationQuery{
+		CategoryIDs: []int64{1, 2}, MediaTypes: map[int64]string{1: "movie", 2: "tv"}, UserID: 7, Limit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].CategoryID != 2 {
+		t.Errorf("listed %d rows %+v, want only the tv library's copy", len(rows), rows)
+	}
+}

@@ -44,7 +44,7 @@ var feedTypes = []media.RecommendationType{media.RecommendTrending, media.Recomm
 func (Feeds) RecommendationFeeds(context.Context, int64) ([]media.RecommendationFeed, map[media.RecommendationFeed]string) {
 	feeds := make([]media.RecommendationFeed, len(feedTypes))
 	for index, one := range feedTypes {
-		feeds[index] = media.RecommendationFeed{Type: one, Source: "AniList", SourceKey: sourceKey, HasRating: true}
+		feeds[index] = media.RecommendationFeed{Type: one, Source: "AniList", SourceKey: sourceKey, HasRating: true, NoVoteCounts: true}
 	}
 	return feeds, nil
 }
@@ -71,7 +71,7 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		}
 		items = append(items, media.Recommendation{
 			Provider: match.Provider, ExternalID: match.ExternalID, Title: title(entry), Overview: entry.Description, PosterURL: entry.CoverImage.ExtraLarge,
-			Year: int64(entry.SeasonYear), Popularity: float64(entry.Popularity), Rating: float64(entry.AverageScore) / 10, Votes: int64(entry.Popularity),
+			Year: int64(entry.SeasonYear), Popularity: float64(entry.Popularity), Rating: float64(entry.AverageScore) / 10, Votes: int64(entry.ScoreVotes()),
 			Traits: media.Traits{Genres: entry.Genres, OriginalLanguage: "ja", OriginCountries: []string{"JP"}, AniList: true},
 		})
 	}

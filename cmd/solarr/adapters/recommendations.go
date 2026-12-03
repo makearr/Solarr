@@ -13,6 +13,8 @@ type Recommendations struct {
 	Pool library.Recommendations
 	// AgeOf reads an item's certification with its library's media type; -1 when unrated or unreadable. Nil reads none.
 	AgeOf func(categoryID int64, certification string) int64
+	// MediaTypeOf is a library's media type, "" when unknown; ignores are scoped by it. Nil knows none.
+	MediaTypeOf func(categoryID int64) string
 }
 
 func (a Recommendations) discoverItem(row library.PoolRecommendation) apiserver.DiscoverItem {
@@ -31,6 +33,14 @@ func (a Recommendations) discoverItem(row library.PoolRecommendation) apiserver.
 func (a Recommendations) List(ctx context.Context, query apiserver.DiscoverQuery) ([]apiserver.DiscoverItem, error) {
 	request := library.RecommendationQuery{
 		CategoryIDs: query.CategoryIDs, Kind: query.Kind, Type: query.Type, Genre: query.Genre, Title: query.Title, UserID: query.UserID, Limit: query.Limit,
+	}
+	request.MediaTypes = map[int64]string{}
+	for _, id := range query.CategoryIDs {
+		if a.MediaTypeOf != nil {
+			if mediaType := a.MediaTypeOf(id); mediaType != "" {
+				request.MediaTypes[id] = mediaType
+			}
+		}
 	}
 	if query.HasCursor {
 		request.After = &library.RecommendationCursor{Popularity: query.AfterPopularity, ID: query.AfterID}

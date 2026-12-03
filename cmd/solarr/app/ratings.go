@@ -146,3 +146,12 @@ func (p *process) fitFile() func(mediaType, relPath string) float64 {
 		return fitter.Fit(unit)
 	}
 }
+
+// mediaTypeOf is a library's media type, empty for one that is gone.
+func (p *process) mediaTypeOf(categoryID int64) string {
+	category, found := p.cache.Snapshot().Category(categoryID)
+	if !found {
+		return ""
+	}
+	return category.MediaType
+}

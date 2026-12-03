@@ -2,8 +2,12 @@ package discover_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"reflect"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -19,19 +23,46 @@ type autoPool struct {
 	recorded []library.AutoAddRecord
 	today    int64
 	before   map[string]bool
+	// paged makes List honour the limit and the cursor, as the real pool does: items carry descending ids.
+	paged bool
+	// counting makes AutoAddedSince include what was recorded, as the real store does.
+	counting bool
+	mu       sync.Mutex
 }
 
 func (p *autoPool) List(_ context.Context, query library.RecommendationQuery) ([]library.PoolRecommendation, error) {
 	if p.byList != nil {
 		return p.byList[query.Type], nil
 	}
-	return p.items, nil
+	if !p.paged {
+		return p.items, nil
+	}
+	var page []library.PoolRecommendation
+	for _, item := range p.items {
+		if query.After != nil && item.ID >= query.After.ID {
+			continue
+		}
+		page = append(page, item)
+		if int64(len(page)) == query.Limit {
+			break
+		}
+	}
+	return page, nil
 }
 func (p *autoPool) RecordAutoAdd(_ context.Context, record library.AutoAddRecord) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	p.recorded = append(p.recorded, record)
 	return nil
 }
-func (p *autoPool) AutoAddedSince(context.Context, int64, int64) (int64, error) { return p.today, nil }
+func (p *autoPool) AutoAddedSince(context.Context, int64, int64) (int64, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.counting {
+		return p.today + int64(len(p.recorded)), nil
+	}
+	return p.today, nil
+}
 func (p *autoPool) WasAutoAdded(_ context.Context, _ int64, _, _, externalID string) (bool, error) {
 	return p.before[externalID], nil
 }
@@ -192,5 +223,109 @@ func TestAutoAddMergesEveryEnabledListAndTakesTheBestRatedFirst(t *testing.T) {
 	}
 	if want := []string{"best", "tie"}; !reflect.DeepEqual(previewed, want) {
 		t.Errorf("preview admits %v, want %v", previewed, want)
+	}
+}
+
+// refusing is an adder that turns one external id away as invalid.
+type refusing struct {
+	adder
+	refuse string
+}
+
+func (r *refusing) AddWork(ctx context.Context, request media.AddRequest) (media.AddResult, error) {
+	if request.ExternalID == r.refuse {
+		return media.AddResult{}, errors.Join(media.ErrInvalidAdd, errors.New("not addable"))
+	}
+	return r.adder.AddWork(ctx, request)
+}
+
+// A refused candidate spends none of the day's budget: the next one is added instead.
+func TestAutoAddARefusedCandidateDoesNotSpendTheDailyBudget(t *testing.T) {
+	svc, _, _, c := autoFixture(pooled("best", 9, 9000), pooled("next", 8, 900))
+	c.libraries[0].AutoAddPerDay = 1
+	taker := &refusing{refuse: "best"}
+	svc.AutoAdd.Adders = func(string) (media.Adding, bool) { return taker, true }
+	svc.Config = c
+	if err := svc.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(taker.requests); !reflect.DeepEqual(got, []string{"next"}) {
+		t.Errorf("added %v, want the refused one skipped and the next one added", got)
+	}
+}
+
+// A first page that fails every gate must not make the candidates behind it unreachable.
+func TestAutoAddLooksPastAFirstPageNothingInPasses(t *testing.T) {
+	var items []library.PoolRecommendation
+	for i := 0; i < 205; i++ {
+		item := pooled(fmt.Sprintf("weak%d", i), 3, 5000)
+		item.ID = int64(1000 - i)
+		items = append(items, item)
+	}
+	good := pooled("good", 9, 5000)
+	good.ID = 1
+	items = append(items, good)
+	svc, pool, add, _ := autoFixture(items...)
+	pool.paged = true
+	if err := svc.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(add.requests); !reflect.DeepEqual(got, []string{"good"}) {
+		t.Errorf("added %v, want the eligible item behind the first 200", got)
+	}
+}
+
+// slowAdder holds its first add until released, so a second run overlaps it.
+type slowAdder struct {
+	adder
+	mu      sync.Mutex
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (a *slowAdder) AddWork(ctx context.Context, request media.AddRequest) (media.AddResult, error) {
+	a.mu.Lock()
+	first := a.requests == nil
+	a.mu.Unlock()
+	if first {
+		close(a.entered)
+		<-a.release
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.adder.AddWork(ctx, request)
+}
+
+// Two refreshes of one library at the same time share one daily budget.
+func TestAutoAddOverlappingRunsShareOneDailyBudget(t *testing.T) {
+	svc, pool, _, c := autoFixture(pooled("a", 9, 9000), pooled("b", 8, 900))
+	pool.counting = true
+	c.libraries[0].AutoAddPerDay = 1
+	slow := &slowAdder{entered: make(chan struct{}), release: make(chan struct{})}
+	svc.AutoAdd.Adders = func(string) (media.Adding, bool) { return slow, true }
+	svc.Config = c
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = svc.Run(t.Context(), jobs.Job{}) }()
+	}
+	<-slow.entered
+	time.Sleep(50 * time.Millisecond)
+	close(slow.release)
+	wg.Wait()
+	if got := len(slow.requests); got != 1 {
+		t.Errorf("added %d works across two overlapping runs, want the daily budget of 1", got)
+	}
+}
+
+// A source that cannot state vote counts is not held to the votes gate for an item it gave none; a counted item still is.
+func TestAutoAddSkipsTheVotesGateOnlyForASourceWithoutVoteCounts(t *testing.T) {
+	svc, _, add, _ := autoFixture(pooled("uncounted", 8, 0), pooled("few", 8, 20))
+	svc.Sources = sources{&module{feeds: []media.RecommendationFeed{{Type: media.RecommendTrending, Kind: "movie", Source: "Example", HasRating: true, NoVoteCounts: true}}}}
+	if err := svc.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(add.requests); !reflect.DeepEqual(got, []string{"uncounted"}) {
+		t.Errorf("added %v, want the uncounted item only: 20 counted votes are still below the gate", got)
 	}
 }

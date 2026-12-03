@@ -29,6 +29,9 @@ type RecommendationFeed struct {
 	SourceKey string
 	// HasRating is false when the source carries no ratings, which skips the rating gate of auto-add.
 	HasRating bool
+	// NoVoteCounts is true when the source may not state how many ratings stand behind a score: an item of it with no
+	// count is unknown, not unvoted, so the votes gate of auto-add skips it.
+	NoVoteCounts bool
 }
 
 // RecommendQuery asks one page of a feed; the exclusions are hints a source may push down, never relied on.

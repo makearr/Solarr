@@ -175,7 +175,7 @@ func (s *Server) ListRecommendations(w http.ResponseWriter, r *http.Request, par
 	limit := int64(min(max(derefOr(params.Limit, 40), 1), 100))
 	query := DiscoverQuery{
 		CategoryIDs: categories, Kind: derefOr(params.Kind, ""), Genre: derefOr(params.Genre, ""), Title: derefOr(params.Q, ""),
-		UserID: access.UserID(), Limit: limit + 1,
+		UserID: access.UserID(),
 	}
 	if params.Type != nil {
 		query.Type = string(*params.Type)
@@ -188,22 +188,50 @@ func (s *Server) ListRecommendations(w http.ResponseWriter, r *http.Request, par
 		}
 		query.HasCursor, query.AfterPopularity, query.AfterID = true, cursor.Popularity, cursor.ID
 	}
-	items, err := s.discoverPool.List(r.Context(), query)
+	items, resume, err := s.visibleRecommendations(r.Context(), viewerAgeOf(access), query, limit)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
 	page := gen.RecommendationPage{Items: []gen.Recommendation{}}
-	if int64(len(items)) > limit {
-		items = items[:limit]
-		next := encodeDiscoverCursor(items[len(items)-1])
+	if resume != nil {
+		next := encodeDiscoverCursor(*resume)
 		page.NextCursor = &next
 	}
-	// The cursor is the page's last item as stored; the viewer's age limit only leaves some of the page out.
-	for _, item := range s.withinViewerAge(access, items) {
+	for _, item := range items {
 		page.Items = append(page.Items, recommendationView(item))
 	}
 	writeJSON(w, s.logger, http.StatusOK, page)
+}
+
+// maxDiscoverScan bounds how many raw pages one request reads to find what the viewer's age limit leaves visible.
+const maxDiscoverScan = 8
+
+// visibleRecommendations answers up to limit items the viewer may see, reading further raw pages when a page's items are
+// hidden by their age limit, so filtering never leaves a page empty while more follows. resume is the raw position to
+// continue from, nil once the pool has no more.
+func (s *Server) visibleRecommendations(ctx context.Context, age *ViewerAge, query DiscoverQuery, limit int64) (items []DiscoverItem, resume *DiscoverItem, err error) {
+	query.Limit = limit + 1
+	for scanned := 0; scanned < maxDiscoverScan; scanned++ {
+		raw, err := s.discoverPool.List(ctx, query)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, item := range withinAge(age, raw) {
+			items = append(items, item)
+			if int64(len(items)) > limit {
+				kept := items[:limit]
+				return kept, &kept[limit-1], nil
+			}
+		}
+		if int64(len(raw)) <= limit || len(raw) == 0 {
+			return items, nil, nil
+		}
+		last := raw[len(raw)-1]
+		query.HasCursor, query.AfterPopularity, query.AfterID = true, last.Popularity, last.ID
+		resume = &last
+	}
+	return items, resume, nil
 }
 
 // discoverCategories is the libraries with recommendations on that the caller may read.
@@ -260,12 +288,12 @@ func (s *Server) GetDiscoverDashboard(w http.ResponseWriter, r *http.Request, pa
 		if !one.Enabled || !access.CanSee(one.CategoryID) {
 			continue
 		}
-		items, err := s.discoverPool.List(r.Context(), DiscoverQuery{CategoryIDs: []int64{one.CategoryID}, UserID: access.UserID(), Limit: int64(limit)})
+		items, _, err := s.visibleRecommendations(r.Context(), viewerAgeOf(access), DiscoverQuery{CategoryIDs: []int64{one.CategoryID}, UserID: access.UserID()}, int64(limit))
 		if err != nil {
 			writeError(w, s.logger, err)
 			return
 		}
-		lists = append(lists, s.withinViewerAge(access, items))
+		lists = append(lists, items)
 	}
 	out := []gen.Recommendation{}
 	for round := 0; len(out) < limit; round++ {

@@ -64,7 +64,9 @@ type RecommendationCursor struct {
 
 // RecommendationQuery asks one page of the pool for one person; empty Kind, Type, Genre or Title do not narrow.
 type RecommendationQuery struct {
-	CategoryIDs              []int64
+	CategoryIDs []int64
+	// MediaTypes says each library's media type, so an ignore recorded for one type hides nothing of another's.
+	MediaTypes               map[int64]string
 	Kind, Type, Genre, Title string
 	UserID                   int64
 	After                    *RecommendationCursor
@@ -253,7 +255,15 @@ func (r Recommendations) List(ctx context.Context, query RecommendationQuery) ([
 	if err != nil {
 		return nil, fmt.Errorf("library: recommendation libraries: %w", err)
 	}
+	types, err := json.Marshal(query.MediaTypes)
+	if err != nil {
+		return nil, fmt.Errorf("library: recommendation media types: %w", err)
+	}
+	if query.MediaTypes == nil {
+		types = []byte("{}")
+	}
 	params := librarydb.ListRecommendationsParams{
+		MediaTypes:  string(types),
 		CategoryIds: string(ids), Kind: query.Kind, Type: query.Type, Genre: query.Genre, Title: query.Title, HasCursor: int64(0),
 		UserID: query.UserID, PageSize: query.Limit,
 	}
@@ -277,7 +287,7 @@ func (r Recommendations) List(ctx context.Context, query RecommendationQuery) ([
 	if err != nil {
 		return nil, fmt.Errorf("library: recommendation genres: %w", err)
 	}
-	types, err := queries.ListRecommendationFeedTypesOf(ctx, string(rawIDs))
+	feedTypes, err := queries.ListRecommendationFeedTypesOf(ctx, string(rawIDs))
 	if err != nil {
 		return nil, fmt.Errorf("library: recommendation types: %w", err)
 	}
@@ -285,7 +295,7 @@ func (r Recommendations) List(ctx context.Context, query RecommendationQuery) ([
 	for _, row := range genres {
 		genresOf[row.RecommendationID] = append(genresOf[row.RecommendationID], row.Genre)
 	}
-	for _, row := range types {
+	for _, row := range feedTypes {
 		typesOf[row.RecommendationID] = append(typesOf[row.RecommendationID], row.Type)
 	}
 	out := make([]PoolRecommendation, len(rows))
