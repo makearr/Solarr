@@ -2,7 +2,9 @@ package adapters
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -109,13 +111,16 @@ func (a LibraryFranchises) Get(ctx context.Context, categoryID, franchiseID int6
 		}
 		// What the provider lists is how many there are: keep it, so the list says "3 / 7" too.
 		if known := int64(len(row.Members) + len(missing)); len(missing) > 0 && known != row.Total {
-			if err := a.Store.SetTotal(ctx, row.ID, known); err == nil {
-				row.Total = known
+			if err := a.Store.SetTotal(ctx, row.ID, known); err != nil {
+				return gen.Franchise{}, err
 			}
+			row.Total = known
 		}
-		if detail, err := a.Store.Get(ctx, franchiseID); err == nil {
-			row.Description, row.Author, row.ExternalIDs = detail.Description, detail.Author, detail.ExternalIDs
+		detail, err := a.Store.Get(ctx, franchiseID)
+		if err != nil {
+			return gen.Franchise{}, err
 		}
+		row.Description, row.Author, row.ExternalIDs = detail.Description, detail.Author, detail.ExternalIDs
 		view := franchiseView(row, missing, a.Clock.Now())
 		origins, err := a.Store.MemberOrigins(ctx, franchiseID)
 		if err != nil {
@@ -157,8 +162,11 @@ func (a LibraryFranchises) linksOf(ctx context.Context, franchiseID int64) ([]ge
 	var links []gen.FranchiseLink
 	for _, one := range linked {
 		place, err := a.Store.PlaceOf(ctx, one.OtherID)
-		if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			continue
+		}
+		if err != nil {
+			return nil, err
 		}
 		shown := false
 		var first *settings.Category
@@ -181,9 +189,14 @@ func (a LibraryFranchises) linksOf(ctx context.Context, franchiseID int64) ([]ge
 			}
 		}
 		if !shown && first != nil {
-			if row, err := a.Store.Get(ctx, one.OtherID); err == nil {
-				links = append(links, a.linkView(ctx, one, *first, row))
+			row, err := a.Store.Get(ctx, one.OtherID)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
 			}
+			if err != nil {
+				return nil, err
+			}
+			links = append(links, a.linkView(ctx, one, *first, row))
 		}
 	}
 	return links, nil
@@ -325,7 +338,11 @@ func (a LibraryFranchises) AddMember(ctx context.Context, categoryID, franchiseI
 	if err := editable(a.Store.AddMember(ctx, franchiseID, workID)); err != nil {
 		return err
 	}
-	if row, err := a.Store.Get(ctx, franchiseID); err == nil && row.Monitored && a.MonitorWork != nil {
+	row, err := a.Store.Get(ctx, franchiseID)
+	if err != nil {
+		return fmt.Errorf("the work was added, but whether the collection is monitored could not be read: %w", err)
+	}
+	if row.Monitored && a.MonitorWork != nil {
 		return a.MonitorWork(ctx, workID)
 	}
 	return nil
