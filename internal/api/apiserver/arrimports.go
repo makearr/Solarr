@@ -268,8 +268,16 @@ func (s *Server) readArrSyncOptions(w http.ResponseWriter, r *http.Request) (Arr
 	if !s.decodeBody(w, r, maxImportBody, &body, "the sync options could not be read") {
 		return ArrSyncOptions{}, false
 	}
+	if body.Mode != nil && !oneOf(*body.Mode, gen.ArrSyncOptionsModeAdd, gen.ArrSyncOptionsModeMonitoring) {
+		s.writeBadEnum(w, "mode", string(gen.ArrSyncOptionsModeAdd), string(gen.ArrSyncOptionsModeMonitoring))
+		return ArrSyncOptions{}, false
+	}
 	options = ArrSyncOptions{Monitored: derefOr(body.Monitored, true), Unmonitored: derefOr(body.Unmonitored, false), Albums: "all"}
 	if body.Albums != nil {
+		if !oneOf(*body.Albums, gen.ArrSyncOptionsAlbumsAll, gen.ArrSyncOptionsAlbumsMissing, gen.ArrSyncOptionsAlbumsComplete) {
+			s.writeBadEnum(w, "albums", "all", "missing", "complete")
+			return ArrSyncOptions{}, false
+		}
 		options.Albums = string(*body.Albums)
 	}
 	for _, rewrite := range derefOr(body.PathRewrites, nil) {
@@ -771,6 +779,10 @@ func (s *Server) GetArrInstancePull(w http.ResponseWriter, r *http.Request, id i
 func (s *Server) SetArrInstancePull(w http.ResponseWriter, r *http.Request, id int64) {
 	var body gen.SetArrInstancePullJSONRequestBody
 	if !s.decodeBody(w, r, maxSetupBody, &body, "expected the pull options") {
+		return
+	}
+	if body.Albums != nil && !oneOf(*body.Albums, gen.ArrPullOptionsAlbumsAll, gen.ArrPullOptionsAlbumsMissing, gen.ArrPullOptionsAlbumsComplete) {
+		s.writeBadEnum(w, "albums", "all", "missing", "complete")
 		return
 	}
 	pull := settings.ArrPull{

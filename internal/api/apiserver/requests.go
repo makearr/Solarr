@@ -369,7 +369,10 @@ func (s *Server) DeclineRequest(w http.ResponseWriter, r *http.Request, _ int64)
 	var body struct {
 		Reason string `json:"reason"`
 	}
-	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&body)
+	if err := decodeOptionalJSONBody(w, r, &body, 1<<16); err != nil {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body could not be read")
+		return
+	}
 	changed, err := s.requests.Decline(r.Context(), record.ID, access.UserID(), body.Reason)
 	if err != nil {
 		writeError(w, s.logger, err)

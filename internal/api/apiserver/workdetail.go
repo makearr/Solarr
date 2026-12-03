@@ -1105,7 +1105,7 @@ func (s *Server) RemoveWork(w http.ResponseWriter, r *http.Request, id int64) {
 		CancelDownloads bool `json:"cancel_downloads"`
 	}
 	if r.Body != nil {
-		if err := decodeOptionalJSONBody(w, r, &body); err != nil {
+		if err := decodeOptionalJSONBody(w, r, &body, maxSetupBody); err != nil {
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body must be valid JSON")
 			return
 		}
@@ -1146,7 +1146,7 @@ func (s *Server) RemovePart(w http.ResponseWriter, r *http.Request, id, partID i
 	// An absent body keeps the file, matching RemoveWork.
 	var body gen.RemovePartJSONRequestBody
 	if r.Body != nil {
-		if err := decodeOptionalJSONBody(w, r, &body); err != nil {
+		if err := decodeOptionalJSONBody(w, r, &body, maxSetupBody); err != nil {
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body must be valid JSON")
 			return
 		}
@@ -1167,8 +1167,8 @@ func (s *Server) RemovePart(w http.ResponseWriter, r *http.Request, id, partID i
 
 // decodeOptionalJSONBody permits an empty body while requiring any supplied body to contain
 // exactly one JSON value. A second decode also forces the byte limit across trailing whitespace.
-func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, into any) error {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxSetupBody))
+func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, into any, limit int64) error {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	if err := decoder.Decode(into); err != nil {
 		if errors.Is(err, io.EOF) {
 			return nil

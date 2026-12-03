@@ -103,11 +103,15 @@ func (s *Server) ResolveCategoryDefects(w http.ResponseWriter, r *http.Request, 
 	if !s.decodeBody(w, r, maxImportBody, &body, "an action and the files are required") {
 		return
 	}
+	if !oneOf(body.Action, gen.DefectResolveRequestActionDelete, gen.DefectResolveRequestActionRerequest) {
+		s.writeBadEnum(w, "action", string(gen.DefectResolveRequestActionDelete), string(gen.DefectResolveRequestActionRerequest))
+		return
+	}
 	if len(body.Ids) == 0 {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "at least one file is required")
 		return
 	}
-	outcome, err := s.fileDefects.ResolveDefects(r.Context(), s.categoryRootIDs(id), body.Ids)
+	outcome, err := s.fileDefects.ResolveDefects(r.Context(), s.categoryRootIDs(id), distinctIDs(body.Ids))
 	if err != nil {
 		writeError(w, s.logger, err)
 		return

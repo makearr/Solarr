@@ -5,8 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -48,9 +51,16 @@ const (
 // decodeBody reads a JSON request body of at most limit bytes into body, or answers 413 for a body past the limit and
 // 400 with detail for one that is not JSON; false means the answer is written.
 func (s *Server) decodeBody(w http.ResponseWriter, r *http.Request, limit int64, body any, detail string) bool {
-	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(body)
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	err := decoder.Decode(body)
 	if err == nil {
-		return true
+		// One document only: trailing JSON or garbage is a malformed request, not something to ignore.
+		var extra json.RawMessage
+		if err = decoder.Decode(&extra); errors.Is(err, io.EOF) {
+			return true
+		} else if err == nil {
+			err = errTrailingJSON
+		}
 	}
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
@@ -60,6 +70,31 @@ func (s *Server) decodeBody(w http.ResponseWriter, r *http.Request, limit int64,
 	writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", detail)
 	return false
 }
+
+// oneOf says value is one of the allowed enum values; a request field the spec restricts is checked with it before any
+// side effect, so a typo is never read as a default.
+func oneOf[T ~string](value T, allowed ...T) bool { return slices.Contains(allowed, value) }
+
+// writeBadEnum answers 400 for a field outside its allowed values.
+func (s *Server) writeBadEnum(w http.ResponseWriter, field string, allowed ...string) {
+	writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request",
+		field+" must be one of: "+strings.Join(allowed, ", "))
+}
+
+// distinctIDs drops repeats from an explicit id set, keeping the first of each, so a count and an apply agree.
+func distinctIDs(ids []int64) []int64 {
+	seen := make(map[int64]struct{}, len(ids))
+	out := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if _, repeated := seen[id]; !repeated {
+			seen[id] = struct{}{}
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+var errTrailingJSON = errors.New("apiserver: data after the request's JSON document")
 
 // writeProblem renders an error as RFC 7807.
 func writeProblem(w http.ResponseWriter, logger *slog.Logger, status int, slug, title, detail string) {

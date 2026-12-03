@@ -4,6 +4,8 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Requests: a request body with anything after its JSON document is refused; a typo in the *Arr sync mode, album selector, held-ignore subject or defect action now answers 400 instead of running the broadest default; a transcode retry with a repeated file id counts and retries it once.
+- Podcasts: a slow show lookup no longer stalls every other lookup, a failed feed or directory read is retried within minutes instead of a day, and only the least recently used show leaves the cache; a hung job that ignores its cancel keeps its place until it really returns, so its retry never overlaps it.
 - Podcasts: an impossible date in a tag (month 13, 31 February, day 0) is ignored and the next tag or the file name gives the episode's day, instead of dating the episode wrongly.
 - Viewer restrictions: an organisation page no longer lists works your age limit or blocked tags hide, and a person or franchise page hides them even if your account cannot be read; a known-for Request button only targets a library you can read.
 - Data integrity: converting or repacking an ebook larger than the in-memory cap now fails instead of writing a truncated file; a cancelled archive extraction stops mid-file and leaves no half-written file; two backup bundles in one second both survive; the RAM-copy sync removes folders the source dropped; disk-size arithmetic cannot wrap negative.

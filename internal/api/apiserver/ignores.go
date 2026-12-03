@@ -157,6 +157,10 @@ func (s *Server) UnignoreHeld(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) changeHeldIgnore(w http.ResponseWriter, r *http.Request, body gen.IgnoreHeldRequest, ignored bool) {
+	if !oneOf(body.Subject, gen.IgnoreHeldRequestSubjectPerson, gen.IgnoreHeldRequestSubjectWork) {
+		s.writeBadEnum(w, "subject", string(gen.IgnoreHeldRequestSubjectWork), string(gen.IgnoreHeldRequestSubjectPerson))
+		return
+	}
 	access, err := authz.FromContext(r.Context())
 	if err != nil {
 		writeError(w, s.logger, err)

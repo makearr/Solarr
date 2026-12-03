@@ -1,6 +1,9 @@
 package apiserver
 
 import (
+	"slices"
+
+	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +21,9 @@ func TestDecodeBody_AnswersTooLargeNotMalformed(t *testing.T) {
 	}{
 		{"fits", `{"name":"a"}`, true, http.StatusOK},
 		{"malformed", `{"name":`, false, http.StatusBadRequest},
+		{"a second document", `{"name":"a"} {}`, false, http.StatusBadRequest},
+		{"trailing garbage", `{"name":"a"} x`, false, http.StatusBadRequest},
+		{"trailing whitespace", "{\"name\":\"a\"}  \n", true, http.StatusOK},
 		{"past the limit", `{"name":"` + strings.Repeat("a", 64) + `"}`, false, http.StatusRequestEntityTooLarge},
 	}
 	for _, test := range tests {
@@ -30,5 +36,22 @@ func TestDecodeBody_AnswersTooLargeNotMalformed(t *testing.T) {
 		if recorder.Code != test.wantStatus {
 			t.Errorf("%s: status = %d, want %d", test.name, recorder.Code, test.wantStatus)
 		}
+	}
+}
+
+func TestChangeHeldIgnore_AnAbsentOrUnknownSubjectIsRefusedBeforeAnySideEffect(t *testing.T) {
+	server := &Server{logger: slog.New(slog.DiscardHandler)}
+	for _, subject := range []gen.IgnoreHeldRequestSubject{"", "persn"} {
+		recorder := httptest.NewRecorder()
+		server.changeHeldIgnore(recorder, httptest.NewRequest(http.MethodPost, "/", nil), gen.IgnoreHeldRequest{Subject: subject, Id: 4, CategoryId: 1}, true)
+		if recorder.Code != http.StatusBadRequest {
+			t.Errorf("subject %q: status = %d, want 400", subject, recorder.Code)
+		}
+	}
+}
+
+func TestDistinctIDs_KeepsTheFirstOfEachInOrder(t *testing.T) {
+	if got := distinctIDs([]int64{3, 1, 3, 2, 1}); !slices.Equal(got, []int64{3, 1, 2}) {
+		t.Errorf("distinctIDs = %v, want [3 1 2]", got)
 	}
 }

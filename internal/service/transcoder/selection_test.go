@@ -66,3 +66,16 @@ func TestResumeHealth_EndsBackoff(t *testing.T) {
 		t.Errorf("health = %+v, want ok, no backoff and the run sequence kept", got)
 	}
 }
+
+func TestRetry_RepeatedIdsCountOnceInPreviewAndApply(t *testing.T) {
+	p := failedFiles(t)
+	selection := transcoder.Selection{IDs: []int64{1, 1, 3, 1}}
+	preview, err := p.svc.Retry(context.Background(), selection, transcoder.Override{}, false)
+	if err != nil || preview != 2 {
+		t.Fatalf("preview = %d, %v; want 2 distinct files", preview, err)
+	}
+	applied, err := p.svc.Retry(context.Background(), selection, transcoder.Override{}, true)
+	if err != nil || applied != preview {
+		t.Errorf("applied = %d, %v; want the previewed %d", applied, err, preview)
+	}
+}

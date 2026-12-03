@@ -54,7 +54,13 @@ func (s *Service) Retry(ctx context.Context, selection Selection, override Overr
 		return err
 	}
 	if len(selection.IDs) > 0 {
+		// A repeated id is one file: counted and retried once.
+		seen := make(map[int64]struct{}, len(selection.IDs))
 		for _, id := range selection.IDs {
+			if _, repeated := seen[id]; repeated {
+				continue
+			}
+			seen[id] = struct{}{}
 			item, found, err := s.Items.Get(ctx, id)
 			if err != nil {
 				return touched, err

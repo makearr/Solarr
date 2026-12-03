@@ -381,3 +381,25 @@ func jsonEqual(t *testing.T, got []byte, want string) bool {
 	}
 	return reflect.DeepEqual(a, b)
 }
+
+// A typo in an enum field is refused, never read as the broadest default.
+func TestSyncArrInstance_AnUnknownModeOrAlbumSelectorIsRefusedBeforeSyncing(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	for name, body := range map[string]string{
+		"mode":   `{"mode":"monitorng","unmonitored":true}`,
+		"albums": `{"albums":"mising"}`,
+	} {
+		if recorder := fixture.do(authedPost(t, cookies, "/api/v1/arr/instances/3/sync", body)); recorder.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", name, recorder.Code)
+		}
+	}
+	if fixture.arrSync.lastSyncOptions.Albums != "" {
+		t.Errorf("a refused request still reached the syncer: %+v", fixture.arrSync.lastSyncOptions)
+	}
+	pull := `{"present":true,"albums":"mising"}`
+	if recorder := fixture.do(authedPut(t, cookies, "/api/v1/arr/instances/3/pull", pull)); recorder.Code != http.StatusBadRequest {
+		t.Errorf("pull albums: status = %d, want 400", recorder.Code)
+	}
+}

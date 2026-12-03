@@ -3,9 +3,7 @@ package apiserver
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"path"
 	"slices"
@@ -541,7 +539,7 @@ func (s *Server) CommitHeldImportUnits(w http.ResponseWriter, r *http.Request, i
 	// The body is optional: no body at all means "commit every held unit".
 	var body gen.CommitHeldImportUnitsJSONRequestBody
 	if r.Body != nil {
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxImportBody)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		if err := decodeOptionalJSONBody(w, r, &body, maxImportBody); err != nil {
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
 				"Bad request", "the request body could not be read")
 			return
@@ -584,11 +582,11 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 
 	var as *ImportIdentity
 	var body gen.CommitImportUnitJSONRequestBody
-	switch err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxImportBody)).Decode(&body); {
-	case errors.Is(err, io.EOF): // no body: the unit's own top candidate
+	switch err := decodeOptionalJSONBody(w, r, &body, maxImportBody); {
 	case err != nil:
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the request body could not be read")
 		return
+	case body.Provider == "" && body.ExternalId == "": // no body: the unit's own top candidate
 	case body.Provider == "" || body.ExternalId == "":
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "provider and external_id are both needed")
 		return
