@@ -1158,6 +1158,8 @@ type Querier interface {
 	ListWorkGenreTreesInCategory(ctx context.Context, categoryID int64) ([]ListWorkGenreTreesInCategoryRow, error)
 	// The works a file counts towards.
 	ListWorkIDsOfObject(ctx context.Context, mediaObjectID int64) ([]int64, error)
+	// The works of one media type that several external ids of one provider name, ids given as a JSON array.
+	ListWorkIDsOfTypeByExternalIDs(ctx context.Context, arg ListWorkIDsOfTypeByExternalIDsParams) ([]ListWorkIDsOfTypeByExternalIDsRow, error)
 	// Every work of a media type with its name, for finding which belong together.
 	ListWorkNamesOfType(ctx context.Context, mediaType string) ([]ListWorkNamesOfTypeRow, error)
 	ListWorkOrganisationIDsInRole(ctx context.Context, arg ListWorkOrganisationIDsInRoleParams) ([]int64, error)

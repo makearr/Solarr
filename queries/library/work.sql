@@ -32,6 +32,12 @@ FROM work w
 JOIN work_external_id e ON e.work_id = w.id
 WHERE e.provider = ? AND e.external_id = ? AND w.media_type = ?;
 
+-- The works of one media type that several external ids of one provider name, ids given as a JSON array.
+-- name: ListWorkIDsOfTypeByExternalIDs :many
+SELECT e.external_id, e.work_id
+FROM work_external_id e JOIN work w ON w.id = e.work_id
+WHERE e.provider = sqlc.arg(provider) AND w.media_type = sqlc.arg(media_type) AND e.external_id IN (SELECT value FROM json_each(sqlc.arg(external_ids)));
+
 -- An import names an album it already knows by the canonical title and artist, never the tags.
 -- name: GetWorkNamingByExternalID :one
 SELECT w.canonical_title, w.year, p.name AS lead_person_name

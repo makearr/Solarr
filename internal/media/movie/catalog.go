@@ -76,6 +76,13 @@ func (s catalogSource) Held(ctx context.Context, provider, externalID string) (i
 	return s.catalog.Service.Series.WorkByProviderID(ctx, MediaType, provider, externalID)
 }
 
+// HeldWorks implements works.HeldAmong: one read per provider for the whole page.
+func (s catalogSource) HeldWorks(ctx context.Context, candidates []media.AddCandidate) (map[int]int64, error) {
+	return works.HeldBy(ctx, candidates, func(provider string, externalIDs []string) (map[string]int64, error) {
+		return s.catalog.Service.Series.WorksByProviderIDs(ctx, MediaType, provider, externalIDs)
+	})
+}
+
 // Monitor implements works.Source: Radarr's three choices.
 func (catalogSource) Monitor() (string, string, func(string) bool) {
 	return string(MonitorMovieOnly), string(MonitorNone), func(option string) bool { return MonitorOption(option).Valid() }

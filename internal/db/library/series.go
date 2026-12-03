@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -680,6 +681,27 @@ func (s Series) WorkByProviderID(ctx context.Context, mediaType, provider, exter
 		return 0, false, fmt.Errorf("library: look up work %s:%s: %w", provider, externalID, err)
 	}
 	return work.ID, true, nil
+}
+
+// WorksByProviderIDs answers the works of a media type that external ids of one provider name, by external id: one read per
+// chunk of ids, for a page of candidates instead of one read each.
+func (s Series) WorksByProviderIDs(ctx context.Context, mediaType, provider string, externalIDs []string) (map[string]int64, error) {
+	found := map[string]int64{}
+	queries := librarydb.New(s.store.Read())
+	for chunk := range slices.Chunk(externalIDs, pendingChunk) {
+		raw, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("library: provider ids: %w", err)
+		}
+		rows, err := queries.ListWorkIDsOfTypeByExternalIDs(ctx, librarydb.ListWorkIDsOfTypeByExternalIDsParams{Provider: provider, MediaType: mediaType, ExternalIds: string(raw)})
+		if err != nil {
+			return nil, fmt.Errorf("library: look up %d works of %s: %w", len(chunk), provider, err)
+		}
+		for _, row := range rows {
+			found[row.ExternalID] = row.WorkID
+		}
+	}
+	return found, nil
 }
 
 func graceSeconds(grace *time.Duration) sql.NullInt64 {

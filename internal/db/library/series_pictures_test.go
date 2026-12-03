@@ -85,3 +85,25 @@ func TestPosters_AnswersEveryWorksPosterAndLeavesOutThoseWithNone(t *testing.T) 
 		t.Errorf("posters = %v, want %v", posters, want)
 	}
 }
+
+func TestWorksByProviderIDs_AnswersTheHeldOnesOfOneTypeByTheirIDs(t *testing.T) {
+	opened, _ := newLibrary(t)
+	series := library.NewSeries(opened)
+	var held int64
+	for index, mediaType := range []string{"tv", "movie"} {
+		result, err := series.Upsert(t.Context(), clock.NewFakeAtEpoch().Now(), library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: mediaType, CanonicalTitle: "Work", SortTitle: "work"},
+			IDs:  []library.ExternalIDWrite{{Provider: "tmdb", ExternalID: fmt.Sprint(10 + index)}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if index == 0 {
+			held = result.WorkID
+		}
+	}
+	got, err := series.WorksByProviderIDs(t.Context(), "tv", "tmdb", []string{"10", "11", "12"})
+	if err != nil || !reflect.DeepEqual(got, map[string]int64{"10": held}) {
+		t.Errorf("held = %v, %v; want only the tv work 10 as %d", got, err, held)
+	}
+}

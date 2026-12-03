@@ -1998,6 +1998,47 @@ func (q *Queries) ListWorkFilesNotShared(ctx context.Context, workID int64) ([]i
 	return items, nil
 }
 
+const listWorkIDsOfTypeByExternalIDs = `-- name: ListWorkIDsOfTypeByExternalIDs :many
+SELECT e.external_id, e.work_id
+FROM work_external_id e JOIN work w ON w.id = e.work_id
+WHERE e.provider = ?1 AND w.media_type = ?2 AND e.external_id IN (SELECT value FROM json_each(?3))
+`
+
+type ListWorkIDsOfTypeByExternalIDsParams struct {
+	Provider    string
+	MediaType   string
+	ExternalIds interface{}
+}
+
+type ListWorkIDsOfTypeByExternalIDsRow struct {
+	ExternalID string
+	WorkID     int64
+}
+
+// The works of one media type that several external ids of one provider name, ids given as a JSON array.
+func (q *Queries) ListWorkIDsOfTypeByExternalIDs(ctx context.Context, arg ListWorkIDsOfTypeByExternalIDsParams) ([]ListWorkIDsOfTypeByExternalIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkIDsOfTypeByExternalIDs, arg.Provider, arg.MediaType, arg.ExternalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkIDsOfTypeByExternalIDsRow{}
+	for rows.Next() {
+		var i ListWorkIDsOfTypeByExternalIDsRow
+		if err := rows.Scan(&i.ExternalID, &i.WorkID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkPartExternalIDs = `-- name: ListWorkPartExternalIDs :many
 SELECT provider, external_id, part_id, confidence
 FROM work_part_external_id WHERE part_id = ? ORDER BY provider, external_id

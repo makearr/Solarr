@@ -41,6 +41,13 @@ func (c CatalogSource) Held(ctx context.Context, provider, externalID string) (i
 	return c.Service.Series.WorkByProviderID(ctx, MediaType, provider, externalID)
 }
 
+// HeldWorks implements works.HeldAmong: one read per provider for the whole page.
+func (c CatalogSource) HeldWorks(ctx context.Context, candidates []media.AddCandidate) (map[int]int64, error) {
+	return works.HeldBy(ctx, candidates, func(provider string, externalIDs []string) (map[string]int64, error) {
+		return c.Service.Series.WorksByProviderIDs(ctx, MediaType, provider, externalIDs)
+	})
+}
+
 // Monitor implements works.Source: Sonarr's options, every episode when none is chosen.
 func (CatalogSource) Monitor() (string, string, func(string) bool) {
 	return string(MonitorAll), string(MonitorNone), func(option string) bool { return MonitorOption(option).Valid() }

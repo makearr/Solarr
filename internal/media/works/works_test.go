@@ -214,3 +214,30 @@ func TestCatalog_LookupFailsWhenHeldStateCannotBeRead(t *testing.T) {
 		t.Errorf("LookupWorks = %+v, nil; want the read failure", found)
 	}
 }
+
+// batchSource answers held works for a whole page and counts the questions.
+type batchSource struct {
+	*source
+	asked int
+}
+
+func (b *batchSource) HeldWorks(_ context.Context, candidates []media.AddCandidate) (map[int]int64, error) {
+	b.asked++
+	out := map[int]int64{}
+	for index, candidate := range candidates {
+		if id, held := b.held[candidate.ExternalID]; held {
+			out[index] = id
+		}
+	}
+	return out, nil
+}
+
+// A page of candidates is decorated with one question to a source that can answer for the page.
+func TestCatalog_LookupAsksAPageSourceOnceForAllCandidates(t *testing.T) {
+	page := &batchSource{source: &source{held: map[string]int64{"2": 44}}}
+	catalog := works.Catalog{Source: page, Categories: categories{}, DefaultProfileID: 1}
+	found, err := catalog.LookupWorks(t.Context(), media.AddLookup{Query: "an"})
+	if err != nil || page.asked != 1 || len(found) != 2 || found[0].LibraryID != 0 || found[1].LibraryID != 44 {
+		t.Errorf("found %+v asked %d, %v; want 2 candidates, the second held as 44, one question", found, page.asked, err)
+	}
+}

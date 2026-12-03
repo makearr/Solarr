@@ -28,6 +28,12 @@ type Source interface {
 	Add(ctx context.Context, request Add) (media.AddResult, error)
 }
 
+// HeldAmong is a Source that can answer for a whole page of candidates at once; one that cannot is asked per candidate.
+type HeldAmong interface {
+	// HeldWorks answers the library's work for each candidate (by index) that it holds.
+	HeldWorks(ctx context.Context, candidates []media.AddCandidate) (map[int]int64, error)
+}
+
 // Describer is a Source that can describe a work by its provider id without adding it.
 type Describer interface {
 	Describe(ctx context.Context, request media.DescribeRequest) (media.WorkPreview, error)
@@ -80,6 +86,16 @@ func (c Catalog) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]med
 	if err != nil {
 		return nil, err
 	}
+	if batch, ok := c.Source.(HeldAmong); ok {
+		held, err := batch.HeldWorks(ctx, candidates)
+		if err != nil {
+			return nil, fmt.Errorf("works: which candidates are held: %w", err)
+		}
+		for index, id := range held {
+			candidates[index].LibraryID = id
+		}
+		return candidates, nil
+	}
 	for index, candidate := range candidates {
 		id, held, err := c.Source.Held(ctx, candidate.Provider, candidate.ExternalID)
 		if err != nil {
@@ -131,4 +147,30 @@ func (c Catalog) AddWork(ctx context.Context, request media.AddRequest) (media.A
 		}
 	}
 	return result, err
+}
+
+// HeldBy groups candidates by provider, asks lookup once per provider and answers the held ones by candidate index.
+func HeldBy(ctx context.Context, candidates []media.AddCandidate, lookup func(provider string, externalIDs []string) (map[string]int64, error)) (map[int]int64, error) {
+	byProvider := map[string][]string{}
+	for _, candidate := range candidates {
+		byProvider[candidate.Provider] = append(byProvider[candidate.Provider], candidate.ExternalID)
+	}
+	found := map[string]map[string]int64{}
+	for provider, ids := range byProvider {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		held, err := lookup(provider, ids)
+		if err != nil {
+			return nil, err
+		}
+		found[provider] = held
+	}
+	out := map[int]int64{}
+	for index, candidate := range candidates {
+		if id, held := found[candidate.Provider][candidate.ExternalID]; held {
+			out[index] = id
+		}
+	}
+	return out, nil
 }
