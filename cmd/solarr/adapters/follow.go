@@ -125,6 +125,8 @@ func translateFollowError(err error) error {
 		return fmt.Errorf("%w: %w", apiserver.ErrNotFollowable, err)
 	case errors.Is(err, follow.ErrInvalidOption):
 		return fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
+	case errors.Is(err, follow.ErrRunNotQueued):
+		return fmt.Errorf("%w: %w", apiserver.ErrFollowRunNotQueued, err)
 	case errors.Is(err, media.ErrNoFollowSource):
 		return fmt.Errorf("%w: %w", apiserver.ErrFollowSourceMissing, err)
 	}

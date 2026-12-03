@@ -133,6 +133,9 @@ func (s Service) filtersJSON(mediaType string, options map[string][]string) (str
 // ErrInvalidOption reports a follow option the media type does not offer.
 var ErrInvalidOption = errors.New("follow: invalid option")
 
+// ErrRunNotQueued says the follow was stored but its first run could not be queued; the next sweep still covers it, minus the search.
+var ErrRunNotQueued = errors.New("follow: the follow is saved but its first run could not be queued")
+
 // Preview answers what following the subject into the request's library would add, without following.
 func (s Service) Preview(ctx context.Context, subject library.Subject, request Request) (Preview, error) {
 	module, category, err := s.following(request.CategoryID)
@@ -177,7 +180,8 @@ func (s Service) skipped(ctx context.Context, candidate media.FollowCandidate) (
 	return s.Exclusions.Excluded(ctx, []library.ExternalIDWrite{{Provider: candidate.Provider, ExternalID: candidate.ExternalID}})
 }
 
-// Follow follows the subject into the request's library, or changes the follow there, and runs it at once.
+// Follow follows the subject into the request's library, or changes the follow there, and runs it at once. When only the
+// run could not be queued it answers the stored follow together with ErrRunNotQueued.
 func (s Service) Follow(ctx context.Context, subject library.Subject, userID int64, request Request) (library.Subscription, error) {
 	_, category, err := s.following(request.CategoryID)
 	if err != nil {
@@ -197,6 +201,7 @@ func (s Service) Follow(ctx context.Context, subject library.Subject, userID int
 	if s.Queue != nil {
 		if _, err := Enqueue(ctx, s.Queue, followed.ID, request.Search); err != nil {
 			s.logger().WarnContext(ctx, "follow: run the new follow", slog.Any("error", err))
+			return followed, fmt.Errorf("%w: %w", ErrRunNotQueued, err)
 		}
 	}
 	return followed, nil

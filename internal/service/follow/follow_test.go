@@ -197,3 +197,17 @@ func TestFollow_RunSkipsAFollowWithoutALibrary(t *testing.T) {
 		t.Errorf("a follow without a library added %v", f.added)
 	}
 }
+
+// A stored follow whose first run could not be queued is not a plain success: the caller is told, the follow stays.
+func TestFollow_ARunThatCannotBeQueuedIsReportedAndTheFollowStays(t *testing.T) {
+	f := newFixture(t)
+	opened := openLibrary(t)
+	f.service.Queue = jobs.NewQueue(opened, clock.NewFakeAtEpoch(), jobs.NewRegistry(), jobs.NoJitter)
+	followed, err := f.service.Follow(t.Context(), f.subject, 7, follow.Request{CategoryID: 1, Search: true})
+	if !errors.Is(err, follow.ErrRunNotQueued) {
+		t.Fatalf("err = %v, want ErrRunNotQueued", err)
+	}
+	if follows, err := f.service.Follows(t.Context(), f.subject, 7); err != nil || len(follows) != 1 || follows[0].ID != followed.ID {
+		t.Errorf("follows = %+v, %v; want the stored follow", follows, err)
+	}
+}

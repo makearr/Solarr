@@ -21,6 +21,9 @@ const (
 // ErrNotFollowable reports a library whose media type has nothing a follow could add: 400.
 var ErrNotFollowable = errors.New("apiserver: this library cannot follow anyone")
 
+// ErrFollowRunNotQueued reports a follow that is stored but whose first run, with its search, could not be queued: 503.
+var ErrFollowRunNotQueued = errors.New("apiserver: the follow is saved but its first run could not be queued")
+
 // ErrFollowSourceMissing reports a follow whose provider is not set up (no TMDB key, no artist id yet): 409.
 var ErrFollowSourceMissing = errors.New("apiserver: the provider a follow needs is not available")
 
@@ -75,6 +78,9 @@ func (s *Server) writeFollowError(w http.ResponseWriter, err error) {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
 	case errors.Is(err, ErrFollowSourceMissing):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Cannot follow yet", err.Error())
+	case errors.Is(err, ErrFollowRunNotQueued):
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Followed, not started",
+			"the follow is saved, but its first run could not be queued; the next sweep picks it up without the search")
 	default:
 		writeError(w, s.logger, err)
 	}
