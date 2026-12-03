@@ -6474,6 +6474,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/images/crop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The part of a picture a person chose to keep, if any. Administrator only. */
+        get: operations["getImageCrop"];
+        /** Keep only a part of a picture, applied when its sizes are made so every view shows it. Administrator only. */
+        put: operations["setImageCrop"];
+        post?: never;
+        /** Show the whole picture again. Administrator only. */
+        delete: operations["deleteImageCrop"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/images/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A provider's picture as it is served, uncropped, for choosing the part to keep. Administrator only. */
+        get: operations["getOriginalImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/people/{id}/artwork": {
         parameters: {
             query?: never;
@@ -14257,6 +14293,24 @@ export interface components {
             key: string;
             /** Format: int64 */
             count: number;
+        };
+        /** @description The part to keep, as fractions of the picture's width and height from its top left corner. */
+        ImageCrop: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            height: number;
+        };
+        ImageCropState: {
+            crop?: components["schemas"]["ImageCrop"];
+        };
+        ImageCropRequest: {
+            url: string;
+            crop: components["schemas"]["ImageCrop"];
         };
         ImageOptions: {
             options: components["schemas"]["ImageOption"][];
@@ -25844,6 +25898,105 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    getImageCrop: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The crop, absent when the whole picture is shown. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageCropState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setImageCrop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageCropRequest"];
+            };
+        };
+        responses: {
+            /** @description The crop is saved and the picture made again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    deleteImageCrop: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The crop is gone and the picture made again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getOriginalImage: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture as the provider serves it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getPersonArtwork: {

@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
+	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -39,6 +40,8 @@ type ArtworkChoiceConfig struct {
 	FS           fsx.FS
 	ImagesDir    string
 	Clock        clock.Clock
+	// Crops is optional: the part of a picture a person chose to keep, by its address.
+	Crops func(ctx context.Context, address string) (artwork.Crop, bool)
 }
 
 // ArtworkChoice lets the user browse the pictures providers hold for an album or artist and pick one;
@@ -51,7 +54,7 @@ type ArtworkChoice struct {
 // NewArtworkChoice builds it.
 func NewArtworkChoice(config ArtworkChoiceConfig) *ArtworkChoice {
 	return &ArtworkChoice{config: config, store: NewArtworkJob(ArtworkJobConfig{
-		Artworks: config.Artworks, HTTP: config.HTTP, FS: config.FS, ImagesDir: config.ImagesDir, Clock: config.Clock,
+		Artworks: config.Artworks, HTTP: config.HTTP, FS: config.FS, ImagesDir: config.ImagesDir, Clock: config.Clock, Crops: config.Crops,
 	})}
 }
 
@@ -132,6 +135,30 @@ func (c *ArtworkChoice) PickPerson(ctx context.Context, personID int64, imageURL
 		return err
 	}
 	return c.store.storeImage(ctx, personID, imageURL, source)
+}
+
+// Recrop makes again the pictures of the works and people that were downloaded from the address, with the crop now chosen.
+func (c *ArtworkChoice) Recrop(ctx context.Context, address string) error {
+	subjects, err := c.config.Artworks.SubjectsBySource(ctx, address)
+	if err != nil || len(subjects) == 0 {
+		return err
+	}
+	source, err := c.store.download(ctx, address)
+	if err != nil {
+		return err
+	}
+	for _, subject := range subjects {
+		switch subject.Type {
+		case "work":
+			err = c.store.storeCover(ctx, subject.ID, address, source)
+		case "person":
+			err = c.store.storeImage(ctx, subject.ID, address, source)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // optionsError is the failures worth reporting: none when something was found, so one provider being

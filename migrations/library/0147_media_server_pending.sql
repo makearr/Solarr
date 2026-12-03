@@ -252,3 +252,13 @@ CREATE TABLE transcode_copy (
   copy_id     INTEGER NOT NULL REFERENCES media_object(id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 CREATE INDEX transcode_copy_by_copy ON transcode_copy(copy_id);
+
+-- The part of a picture to keep, by the address it comes from, as fractions of its width and height: applied when the cached sizes are made, so every view shows it.
+CREATE TABLE image_crop (
+  address    TEXT    PRIMARY KEY,
+  x          REAL    NOT NULL,
+  y          REAL    NOT NULL,
+  width      REAL    NOT NULL,
+  height     REAL    NOT NULL,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;

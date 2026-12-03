@@ -38,6 +38,12 @@ type Doer interface {
 	Get(ctx context.Context, url string) (*http.Response, error)
 }
 
+// Crops is where the person's choice of the part of a picture to show is kept.
+type Crops interface {
+	// CropOf answers the crop of the picture at the address; false shows the whole picture.
+	CropOf(ctx context.Context, address string) (artwork.Crop, bool)
+}
+
 // Local fetches pictures a connection of the person's own serves, behind its sign-in; the address is never a provider's.
 type Local interface {
 	// Owns says the address is a picture of one of the person's connections.
@@ -61,6 +67,8 @@ type Cache struct {
 	Lookups *hitcount.Counter
 	// Clock dates a use of a cached picture, which Shrink goes by; without it uses are not recorded.
 	Clock clock.Clock
+	// Crops answers the part of a picture to keep when its sizes are made; optional.
+	Crops Crops
 
 	mu    sync.Mutex
 	locks map[string]*imageLock
@@ -145,7 +153,13 @@ func (c *Cache) ensure(ctx context.Context, address string, trusted bool) (strin
 	if err != nil {
 		return "", err
 	}
-	sizes, err := artwork.Process(ctx, source)
+	var crop *artwork.Crop
+	if c.Crops != nil {
+		if chosen, found := c.Crops.CropOf(ctx, address); found {
+			crop = &chosen
+		}
+	}
+	sizes, err := artwork.ProcessCropped(ctx, source, crop)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
@@ -181,6 +195,37 @@ func (c *Cache) renew(key string) {
 	for _, size := range []artwork.Size{artwork.Thumb, artwork.Small, artwork.Full} {
 		_ = c.FS.Chtimes(c.storedPath(key, size), now)
 	}
+}
+
+// Recrop makes the picture at the address be made again with the crop now chosen: its sizes are dropped, and fetched
+// again at once when they were kept for the library (the cache refetches on its next view).
+func (c *Cache) Recrop(ctx context.Context, address string) error {
+	key := Key(address)
+	release := c.lockFor(key)
+	wasStored := c.stored(key)
+	for _, dir := range []string{c.Dir, c.CoverDir} {
+		if dir == "" {
+			continue
+		}
+		for _, size := range []artwork.Size{artwork.Full, artwork.Small, artwork.Thumb} {
+			for range 4 { // one file per format the picture may have been kept in
+				found, ok := artwork.FindFile(c.FS, dir, stemOf(key, size))
+				if !ok {
+					break
+				}
+				if err := c.FS.Remove(found); err != nil {
+					release()
+					return fmt.Errorf("remoteimage: drop %s: %w", found, err)
+				}
+			}
+		}
+	}
+	release()
+	if wasStored {
+		_, err := c.Adopt(ctx, address)
+		return err
+	}
+	return nil
 }
 
 // Promote makes the picture a library item's: it moves from the cache to CoverDir without asking the provider, and is

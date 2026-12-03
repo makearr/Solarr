@@ -49,7 +49,9 @@ Compare discographies).
 
 On an album's, series' or artist's page, **Choose image** lists the pictures the metadata providers hold (Cover
 Art Archive, TheAudioDB, Wikidata; a series' posters from its TV sources). The one you pick is kept over later
-refreshes.
+refreshes. **Crop** beside a picture opens it with a box locked to the shape it is shown in (a portrait or poster 2:3,
+a cover square): drag the box over the part to keep, a face for instance, and save. The crop belongs to that picture's
+address; its cached sizes are made again with it, so every view shows it, and **Show the whole picture** removes it.
 
 ## Duplicates (🟡)
 

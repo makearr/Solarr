@@ -11,6 +11,7 @@ import { remoteImage } from "@/lib/remoteImage";
 
 import { bumpArtwork } from "./artworkVersion";
 import { CoverArt } from "./CoverArt";
+import { CropImage } from "./CropImage";
 
 type Subject = "works" | "people";
 
@@ -68,6 +69,9 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
     },
   });
 
+  const [cropping, setCropping] = useState<{ url: string; label: string } | null>(null);
+  // A portrait for a person and a poster for a poster type; a cover is square.
+  const aspect = subject === "people" || shape === "poster" ? 2 / 3 : 1;
   const list = options.data?.options ?? [];
   return (
     <Dialog.Root open onOpenChange={(next) => !next && onClose()}>
@@ -130,11 +134,27 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                   <span className="text-xs">{option.label}</span>
                   <span className="text-xs text-ink-muted">{option.source}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setCropping({ url: option.url, label: option.label })}
+                  className="mt-1 w-full rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
+                >
+                  {t("crop.button")}
+                </button>
               </li>
             ))}
           </ul>
         </Dialog.Content>
       </Dialog.Portal>
+      {cropping && (
+        <CropImage
+          url={cropping.url}
+          aspect={aspect}
+          title={cropping.label || title}
+          onClose={() => setCropping(null)}
+          onSaved={() => bumpArtwork(subject, id)}
+        />
+      )}
     </Dialog.Root>
   );
 }

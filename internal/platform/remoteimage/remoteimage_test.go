@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/remoteimage"
@@ -177,5 +178,61 @@ func TestAnAdoptedPictureOffTheProviderHostsIsFetchedOnceAndThenServed(t *testin
 		if _, err := cache.Adopt(t.Context(), address); !errors.Is(err, remoteimage.ErrNotAllowed) {
 			t.Errorf("%s: err = %v, want ErrNotAllowed", address, err)
 		}
+	}
+}
+
+type fixedCrops struct {
+	crop  artwork.Crop
+	found bool
+}
+
+func (f *fixedCrops) CropOf(context.Context, string) (artwork.Crop, bool) { return f.crop, f.found }
+
+func storedWidth(t *testing.T, fsys *fsx.Mem, key string) int {
+	t.Helper()
+	file, err := fsys.Open("/cache/images/" + key + "-full.webp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := artwork.Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return decoded.Bounds().Dx()
+}
+
+func TestAChosenCropIsAppliedWhenTheSizesAreMadeAndRecropMakesThemAgain(t *testing.T) {
+	fake := &fakeHTTP{body: picture(t)}
+	cache, fsys := newCache(t, fake)
+	crops := &fixedCrops{}
+	cache.Crops = crops
+	address := "https://image.tmdb.org/t/p/original/abc.jpg"
+
+	key, err := cache.Ensure(t.Context(), address)
+	if err != nil || storedWidth(t, fsys, key) != 300 {
+		t.Fatalf("without a crop the picture is whole: %v", err)
+	}
+	crops.crop, crops.found = artwork.Crop{X: 0.5, Y: 0, Width: 0.5, Height: 1}, true
+	if again, _ := cache.Ensure(t.Context(), address); storedWidth(t, fsys, again) != 300 || len(fake.asked) != 1 {
+		t.Fatal("a crop chosen later must not change a picture already made until Recrop")
+	}
+	if err := cache.Recrop(t.Context(), address); err != nil {
+		t.Fatal(err)
+	}
+	key, err = cache.Ensure(t.Context(), address)
+	if err != nil || storedWidth(t, fsys, key) != 150 || len(fake.asked) != 2 {
+		t.Errorf("after Recrop the width is %d with %d fetches, %v; want the right half (150) from a second fetch", storedWidth(t, fsys, key), len(fake.asked), err)
+	}
+	crops.found = false
+	if err := cache.Recrop(t.Context(), address); err != nil {
+		t.Fatal(err)
+	}
+	if key, _ = cache.Ensure(t.Context(), address); storedWidth(t, fsys, key) != 300 {
+		t.Error("removing the crop must bring the whole picture back")
 	}
 }

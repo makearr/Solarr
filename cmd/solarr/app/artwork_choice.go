@@ -34,6 +34,7 @@ func (p *process) musicPictures() *music.ArtworkChoice {
 	audioDBOn := func() bool { return *p.cache.Snapshot().MetadataSettings().TheAudioDB }
 	return music.NewArtworkChoice(music.ArtworkChoiceConfig{
 		Artworks: library.NewArtworks(p.library),
+		Crops:    p.imageCrops().CropOf,
 		CoverArt: musicbrainz.NewCoverArt(client, coverArtBaseURL),
 		AlbumImages: func(ctx context.Context, ask music.AlbumAsk) ([]media.ImageOption, error) {
 			var options []media.ImageOption

@@ -76,6 +76,7 @@ type ArtworkJob struct {
 	coverSources    func() []string
 	theAudioDBCover artworkSource
 	onDone          func(context.Context)
+	crops           func(ctx context.Context, address string) (artwork.Crop, bool)
 }
 
 // EmbeddedPictureReader copies a file's own cover art out, or answers
@@ -111,6 +112,8 @@ type ArtworkJobConfig struct {
 	TheAudioDBCover func(ctx context.Context, releaseGroupMBID string) (string, error)
 	// OnDone is optional: told when a sweep finished, so new covers reach the tag writer at once.
 	OnDone func(context.Context)
+	// Crops is optional: the part of a picture a person chose to keep, by the address it was downloaded from.
+	Crops func(ctx context.Context, address string) (artwork.Crop, bool)
 }
 
 // NewArtworkJob builds the handler.
@@ -122,7 +125,7 @@ func NewArtworkJob(config ArtworkJobConfig) *ArtworkJob {
 	return &ArtworkJob{
 		artworks: config.Artworks, coverArt: config.CoverArt, pictures: config.Pictures, roots: config.Roots,
 		http: config.HTTP, coverSources: config.CoverSources, theAudioDBCover: config.TheAudioDBCover,
-		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger, onDone: config.OnDone,
+		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger, onDone: config.OnDone, crops: config.Crops,
 	}
 }
 
@@ -357,7 +360,7 @@ func (j *ArtworkJob) download(ctx context.Context, imageURL string) ([]byte, err
 // bytes, however they were obtained. sourceURL is empty for art read from a file.
 func (j *ArtworkJob) storeCover(ctx context.Context, workID int64, sourceURL string, source []byte) error {
 	cacheKey := fmt.Sprintf("work-%d-cover", workID)
-	full, err := j.writeSizes(ctx, cacheKey, source)
+	full, err := j.writeSizes(ctx, cacheKey, source, j.cropOf(ctx, sourceURL))
 	if err != nil {
 		return err
 	}
@@ -367,16 +370,27 @@ func (j *ArtworkJob) storeCover(ctx context.Context, workID int64, sourceURL str
 // storeImage is storeCover for a person's image.
 func (j *ArtworkJob) storeImage(ctx context.Context, personID int64, sourceURL string, source []byte) error {
 	cacheKey := fmt.Sprintf("person-%d-cover", personID)
-	full, err := j.writeSizes(ctx, cacheKey, source)
+	full, err := j.writeSizes(ctx, cacheKey, source, j.cropOf(ctx, sourceURL))
 	if err != nil {
 		return err
 	}
 	return j.artworks.RecordForPerson(ctx, personID, sourceURL, cacheKey, full.Width, full.Height, j.clock.Now().Unix())
 }
 
-// writeSizes encodes source at every size under cacheKey and answers the full one.
-func (j *ArtworkJob) writeSizes(ctx context.Context, cacheKey string, source []byte) (artwork.Image, error) {
-	sizes, err := artwork.Process(ctx, source)
+// cropOf is the part of the picture at the address a person chose to keep; nil keeps all of it.
+func (j *ArtworkJob) cropOf(ctx context.Context, address string) *artwork.Crop {
+	if j.crops == nil || address == "" {
+		return nil
+	}
+	if crop, found := j.crops(ctx, address); found {
+		return &crop
+	}
+	return nil
+}
+
+// writeSizes encodes source, or the part of it the crop names, at every size under cacheKey and answers the full one.
+func (j *ArtworkJob) writeSizes(ctx context.Context, cacheKey string, source []byte, crop *artwork.Crop) (artwork.Image, error) {
+	sizes, err := artwork.ProcessCropped(ctx, source, crop)
 	if ctx.Err() != nil {
 		return artwork.Image{}, ctx.Err()
 	}

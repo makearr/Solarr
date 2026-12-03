@@ -452,6 +452,15 @@ type IdentificationQueue struct {
 	TriedSize      int64
 }
 
+type ImageCrop struct {
+	Address   string
+	X         float64
+	Y         float64
+	Width     float64
+	Height    float64
+	UpdatedAt int64
+}
+
 type ImportDecision struct {
 	ID                int64
 	DesiredItemID     int64

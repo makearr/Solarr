@@ -334,6 +334,7 @@ type Querier interface {
 	DeleteEditionCredits(ctx context.Context, editionID int64) error
 	DeleteFileDefect(ctx context.Context, mediaObjectID int64) error
 	DeleteFileRoles(ctx context.Context, mediaObjectID int64) error
+	DeleteImageCrop(ctx context.Context, address string) error
 	DeleteImportListEntries(ctx context.Context, listID int64) error
 	DeleteImportListState(ctx context.Context, listID int64) error
 	DeleteImportUnitExtras(ctx context.Context, unitID int64) error
@@ -535,6 +536,8 @@ type Querier interface {
 	GetHuntEntry(ctx context.Context, desiredItemID int64) (HuntQueue, error)
 	// The composite priority a held release goes out in (ADR-36).
 	GetHuntPriority(ctx context.Context, desiredItemID int64) (int64, error)
+	// The crop of a picture, by its address.
+	GetImageCrop(ctx context.Context, address string) (ImageCrop, error)
 	GetImportListState(ctx context.Context, listID int64) (ImportListState, error)
 	GetImportSession(ctx context.Context, id int64) (ImportSession, error)
 	GetImportUnit(ctx context.Context, id int64) (ImportUnit, error)
@@ -696,6 +699,8 @@ type Querier interface {
 	// The monitored artists credited on a wanted album released within the window.
 	ListArtistsWithFreshRelease(ctx context.Context, arg ListArtistsWithFreshReleaseParams) ([]int64, error)
 	ListArtworkForSubject(ctx context.Context, arg ListArtworkForSubjectParams) ([]Artwork, error)
+	// The works and people whose recorded picture came from an address, to make again when its crop changes.
+	ListArtworkSubjectsBySource(ctx context.Context, sourceUrl sql.NullString) ([]ListArtworkSubjectsBySourceRow, error)
 	// Audio files with no raw fingerprint yet. An empty one means fpcalc could not read the file; it is asked again only
 	// when the file's bytes change (SetMediaObjectContent clears it).
 	ListAudioWithoutFingerprint(ctx context.Context, arg ListAudioWithoutFingerprintParams) ([]ListAudioWithoutFingerprintRow, error)
@@ -1518,6 +1523,7 @@ type Querier interface {
 	SetHuntEligibleAfter(ctx context.Context, arg SetHuntEligibleAfterParams) error
 	// The hunt looks at an item again at a time the planner keeps (until a search is recorded).
 	SetHuntPostponed(ctx context.Context, arg SetHuntPostponedParams) error
+	SetImageCrop(ctx context.Context, arg SetImageCropParams) error
 	// From no category, or a no-op onto the same one -- the second form is what
 	// makes re-running the placement catch-up idempotent (a caller retrying
 	// after a transient placement failure, e.g. capacity not probed yet, sends

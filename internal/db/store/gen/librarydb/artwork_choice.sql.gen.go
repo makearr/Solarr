@@ -7,6 +7,7 @@ package librarydb
 
 import (
 	"context"
+	"database/sql"
 )
 
 const getPersonArtistMBID = `-- name: GetPersonArtistMBID :one
@@ -44,6 +45,39 @@ func (q *Queries) GetWorkReleaseGroupMBID(ctx context.Context, workID int64) (st
 	var release_group_mbid string
 	err := row.Scan(&release_group_mbid)
 	return release_group_mbid, err
+}
+
+const listArtworkSubjectsBySource = `-- name: ListArtworkSubjectsBySource :many
+SELECT subject_type, subject_id FROM artwork WHERE source_url = ? AND cache_key <> '' ORDER BY subject_type, subject_id
+`
+
+type ListArtworkSubjectsBySourceRow struct {
+	SubjectType string
+	SubjectID   int64
+}
+
+// The works and people whose recorded picture came from an address, to make again when its crop changes.
+func (q *Queries) ListArtworkSubjectsBySource(ctx context.Context, sourceUrl sql.NullString) ([]ListArtworkSubjectsBySourceRow, error) {
+	rows, err := q.db.QueryContext(ctx, listArtworkSubjectsBySource, sourceUrl)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListArtworkSubjectsBySourceRow{}
+	for rows.Next() {
+		var i ListArtworkSubjectsBySourceRow
+		if err := rows.Scan(&i.SubjectType, &i.SubjectID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listWorkReleaseMBIDs = `-- name: ListWorkReleaseMBIDs :many

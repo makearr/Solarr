@@ -296,3 +296,22 @@ func (a Artworks) ArtistMBID(ctx context.Context, personID int64) (string, error
 	}
 	return mbid, nil
 }
+
+// ArtworkSubject is a work or a person whose recorded picture came from an address.
+type ArtworkSubject struct {
+	Type string
+	ID   int64
+}
+
+// SubjectsBySource lists the works and people whose recorded picture was downloaded from the address.
+func (a Artworks) SubjectsBySource(ctx context.Context, address string) ([]ArtworkSubject, error) {
+	rows, err := librarydb.New(a.store.Read()).ListArtworkSubjectsBySource(ctx, sql.NullString{String: address, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("library: artwork by source: %w", err)
+	}
+	subjects := make([]ArtworkSubject, len(rows))
+	for i, row := range rows {
+		subjects[i] = ArtworkSubject{Type: row.SubjectType, ID: row.SubjectID}
+	}
+	return subjects, nil
+}

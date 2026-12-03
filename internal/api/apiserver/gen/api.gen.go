@@ -4194,6 +4194,27 @@ type IgnoredItem struct {
 	Provider   string `json:"provider"`
 }
 
+// ImageCrop The part to keep, as fractions of the picture's width and height from its top left corner.
+type ImageCrop struct {
+	Height float64 `json:"height"`
+	Width  float64 `json:"width"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+}
+
+// ImageCropRequest defines model for ImageCropRequest.
+type ImageCropRequest struct {
+	// Crop The part to keep, as fractions of the picture's width and height from its top left corner.
+	Crop ImageCrop `json:"crop"`
+	Url  string    `json:"url"`
+}
+
+// ImageCropState defines model for ImageCropState.
+type ImageCropState struct {
+	// Crop The part to keep, as fractions of the picture's width and height from its top left corner.
+	Crop *ImageCrop `json:"crop,omitempty"`
+}
+
 // ImageOption defines model for ImageOption.
 type ImageOption struct {
 	// Label What it shows
@@ -9775,6 +9796,21 @@ type ListIgnoresParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
 }
 
+// DeleteImageCropParams defines parameters for DeleteImageCrop.
+type DeleteImageCropParams struct {
+	Url string `form:"url" json:"url"`
+}
+
+// GetImageCropParams defines parameters for GetImageCrop.
+type GetImageCropParams struct {
+	Url string `form:"url" json:"url"`
+}
+
+// GetOriginalImageParams defines parameters for GetOriginalImage.
+type GetOriginalImageParams struct {
+	Url string `form:"url" json:"url"`
+}
+
 // GetRemoteImageParams defines parameters for GetRemoteImage.
 type GetRemoteImageParams struct {
 	Url  string                    `form:"url" json:"url"`
@@ -10967,6 +11003,9 @@ type UnignoreHeldJSONRequestBody = IgnoreHeldRequest
 // IgnoreHeldJSONRequestBody defines body for IgnoreHeld for application/json ContentType.
 type IgnoreHeldJSONRequestBody = IgnoreHeldRequest
 
+// SetImageCropJSONRequestBody defines body for SetImageCrop for application/json ContentType.
+type SetImageCropJSONRequestBody = ImageCropRequest
+
 // UpdateImportListJSONRequestBody defines body for UpdateImportList for application/json ContentType.
 type UpdateImportListJSONRequestBody = ImportListWrite
 
@@ -11821,6 +11860,18 @@ type ServerInterface interface {
 	// Ignore a work or person the library holds, so no list offers it as missing.
 	// (POST /ignores/held)
 	IgnoreHeld(w http.ResponseWriter, r *http.Request)
+	// Show the whole picture again. Administrator only.
+	// (DELETE /images/crop)
+	DeleteImageCrop(w http.ResponseWriter, r *http.Request, params DeleteImageCropParams)
+	// The part of a picture a person chose to keep, if any. Administrator only.
+	// (GET /images/crop)
+	GetImageCrop(w http.ResponseWriter, r *http.Request, params GetImageCropParams)
+	// Keep only a part of a picture, applied when its sizes are made so every view shows it. Administrator only.
+	// (PUT /images/crop)
+	SetImageCrop(w http.ResponseWriter, r *http.Request)
+	// A provider's picture as it is served, uncropped, for choosing the part to keep. Administrator only.
+	// (GET /images/original)
+	GetOriginalImage(w http.ResponseWriter, r *http.Request, params GetOriginalImageParams)
 	// A provider's picture (poster, photo, logo) from Solarr's own cache, fetched once on first use.
 	// (GET /images/remote)
 	GetRemoteImage(w http.ResponseWriter, r *http.Request, params GetRemoteImageParams)
@@ -13756,6 +13807,30 @@ func (_ Unimplemented) UnignoreHeld(w http.ResponseWriter, r *http.Request) {
 // Ignore a work or person the library holds, so no list offers it as missing.
 // (POST /ignores/held)
 func (_ Unimplemented) IgnoreHeld(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Show the whole picture again. Administrator only.
+// (DELETE /images/crop)
+func (_ Unimplemented) DeleteImageCrop(w http.ResponseWriter, r *http.Request, params DeleteImageCropParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// The part of a picture a person chose to keep, if any. Administrator only.
+// (GET /images/crop)
+func (_ Unimplemented) GetImageCrop(w http.ResponseWriter, r *http.Request, params GetImageCropParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Keep only a part of a picture, applied when its sizes are made so every view shows it. Administrator only.
+// (PUT /images/crop)
+func (_ Unimplemented) SetImageCrop(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// A provider's picture as it is served, uncropped, for choosing the part to keep. Administrator only.
+// (GET /images/original)
+func (_ Unimplemented) GetOriginalImage(w http.ResponseWriter, r *http.Request, params GetOriginalImageParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21169,6 +21244,154 @@ func (siw *ServerInterfaceWrapper) IgnoreHeld(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.IgnoreHeld(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteImageCrop operation middleware
+func (siw *ServerInterfaceWrapper) DeleteImageCrop(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteImageCropParams
+
+	// ------------- Required query parameter "url" -------------
+
+	if paramValue := r.URL.Query().Get("url"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "url"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "url", r.URL.Query(), &params.Url)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "url", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteImageCrop(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImageCrop operation middleware
+func (siw *ServerInterfaceWrapper) GetImageCrop(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetImageCropParams
+
+	// ------------- Required query parameter "url" -------------
+
+	if paramValue := r.URL.Query().Get("url"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "url"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "url", r.URL.Query(), &params.Url)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "url", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImageCrop(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetImageCrop operation middleware
+func (siw *ServerInterfaceWrapper) SetImageCrop(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetImageCrop(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOriginalImage operation middleware
+func (siw *ServerInterfaceWrapper) GetOriginalImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetOriginalImageParams
+
+	// ------------- Required query parameter "url" -------------
+
+	if paramValue := r.URL.Query().Get("url"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "url"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "url", r.URL.Query(), &params.Url)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "url", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOriginalImage(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31999,6 +32222,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ignores/held", wrapper.IgnoreHeld)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/images/crop", wrapper.DeleteImageCrop)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/images/crop", wrapper.GetImageCrop)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/images/crop", wrapper.SetImageCrop)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/images/original", wrapper.GetOriginalImage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/images/remote", wrapper.GetRemoteImage)

@@ -109,6 +109,7 @@ type worksFixture struct {
 	memoryCopies         *fakeMemoryCopies
 	workAdder            *fakeWorkAdder
 	transcodeItems       *fakeTranscodePipeline
+	imageCrops           *fakeImageCrops
 	requests             *fakeRequests
 	releaseFilters       *fakeReleaseFilters
 	arrSync              *fakeArrSync
@@ -294,6 +295,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	inbound := &fakeInbound{}
 	workAdder := &fakeWorkAdder{}
 	transcodeItems := &fakeTranscodePipeline{}
+	imageCrops := &fakeImageCrops{}
 	requests := &fakeRequests{}
 	releaseFilters := &fakeReleaseFilters{}
 	arrSync := &fakeArrSync{}
@@ -357,6 +359,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		MemoryCopies:         memoryCopies,
 		WorkAdder:            workAdder,
 		TranscodeItems:       transcodeItems,
+		ImageCrops:           imageCrops,
 		Requests:             requests,
 		WorkReleaseFilters:   releaseFilters,
 		ArrSync:              arrSync,
@@ -405,7 +408,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		drainStarter:       drainStarter, moveJobs: moveJobs, renameStarter: renameStarter, namingSchemes: namingSchemes, calendar: calendar,
 		history:       history,
 		queue:         queue,
-		libraryTracks: libraryTracks, scheduler: scheduler, cacheManager: cacheManager, diskManager: diskManager, taskHistory: taskHistory, memoryCopies: memoryCopies, workAdder: workAdder, transcodeItems: transcodeItems, requests: requests, releaseFilters: releaseFilters,
+		libraryTracks: libraryTracks, scheduler: scheduler, cacheManager: cacheManager, diskManager: diskManager, taskHistory: taskHistory, memoryCopies: memoryCopies, workAdder: workAdder, transcodeItems: transcodeItems, imageCrops: imageCrops, requests: requests, releaseFilters: releaseFilters,
 		arrSync: arrSync, indexerTester: indexerTester, downloaderTester: downloaderTester,
 		candidateSearcher: candidateSearcher, fsys: fsys, clock: fake,
 	}

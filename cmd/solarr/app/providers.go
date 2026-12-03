@@ -638,7 +638,19 @@ func (s sceneSource) Names(ctx context.Context, tvdbID int64) ([]string, error) 
 // remoteImages is the provider picture cache, on its own rate bucket so a wall of posters cannot starve the metadata calls.
 func (p *process) remoteImages() *remoteimage.Cache {
 	client := p.providerClient(providerImages, nil, httpx.ClientConfig{})
-	return &remoteimage.Cache{HTTP: client, FS: p.fsys, Dir: p.imagesDir(), CoverDir: p.config.Paths.MediaCoverDir, Clock: clock.NewSystem(), Hosts: remoteimage.DefaultHosts, Local: localImages{p: p}, Lookups: &p.imageLookups}
+	return &remoteimage.Cache{Crops: p.imageCrops(), HTTP: client, FS: p.fsys, Dir: p.imagesDir(), CoverDir: p.config.Paths.MediaCoverDir, Clock: clock.NewSystem(), Hosts: remoteimage.DefaultHosts, Local: localImages{p: p}, Lookups: &p.imageLookups}
+}
+
+// imageCrops is where the part of a picture to show is kept; the music covers are made again through the picker.
+func (p *process) imageCrops() imageCrops {
+	return imageCrops{Store: library.NewImageCrops(p.library), Clock: clock.NewSystem()}
+}
+
+// fullImageCrops is imageCrops with the pictures it remakes: the provider cache and music's covers.
+func (p *process) fullImageCrops() imageCrops {
+	crops := p.imageCrops()
+	crops.Images, crops.Music = p.remoteImages(), p.musicPictures()
+	return crops
 }
 
 // backfillImages is the picture cache for background fills: one start per two bucket intervals across all of them,

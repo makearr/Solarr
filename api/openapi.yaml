@@ -9892,6 +9892,65 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
+  /images/crop:
+    get:
+      operationId: getImageCrop
+      tags: [library]
+      summary: The part of a picture a person chose to keep, if any. Administrator only.
+      parameters:
+        - { name: url, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The crop, absent when the whole picture is shown.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImageCropState" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setImageCrop
+      tags: [library]
+      summary: Keep only a part of a picture, applied when its sizes are made so every view shows it. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImageCropRequest" }
+      responses:
+        "204": { description: The crop is saved and the picture made again. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteImageCrop
+      tags: [library]
+      summary: Show the whole picture again. Administrator only.
+      parameters:
+        - { name: url, in: query, required: true, schema: { type: string } }
+      responses:
+        "204": { description: The crop is gone and the picture made again. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /images/original:
+    get:
+      operationId: getOriginalImage
+      tags: [library]
+      summary: A provider's picture as it is served, uncropped, for choosing the part to keep. Administrator only.
+      parameters:
+        - { name: url, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The picture as the provider serves it.
+          content:
+            "image/*": { schema: { type: string, format: binary } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /people/{id}/artwork:
     parameters:
       - name: id
@@ -18578,6 +18637,28 @@ components:
       properties:
         key: { type: string }
         count: { type: integer, format: int64 }
+
+    ImageCrop:
+      type: object
+      description: The part to keep, as fractions of the picture's width and height from its top left corner.
+      required: [x, y, width, height]
+      properties:
+        x: { type: number, format: double, minimum: 0, maximum: 1 }
+        y: { type: number, format: double, minimum: 0, maximum: 1 }
+        width: { type: number, format: double, minimum: 0, maximum: 1 }
+        height: { type: number, format: double, minimum: 0, maximum: 1 }
+
+    ImageCropState:
+      type: object
+      properties:
+        crop: { $ref: "#/components/schemas/ImageCrop" }
+
+    ImageCropRequest:
+      type: object
+      required: [url, crop]
+      properties:
+        url: { type: string }
+        crop: { $ref: "#/components/schemas/ImageCrop" }
 
     ImageOptions:
       type: object

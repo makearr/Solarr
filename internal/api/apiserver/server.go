@@ -358,6 +358,8 @@ type Config struct {
 	CandidateSearcher CandidateSearcher
 	// RemoteImages serves provider pictures from the local cache. Optional: nil answers 503.
 	RemoteImages RemoteImages
+	// ImageCrops keeps the part of a picture to show. Optional: nil answers 503.
+	ImageCrops ImageCrops
 	// TVProviders reports and tests the TV metadata providers; without it those endpoints answer 503.
 	TVProviders TVProviders
 }
@@ -510,6 +512,7 @@ type Server struct {
 	inboundLimit            *windowLimiter
 	tvProviders             TVProviders
 	remoteImages            RemoteImages
+	imageCropper            ImageCrops
 	candidateSearcher       CandidateSearcher
 	// effectivePort is the port actually bound at startup (ADR-58); a port changed on the Network screen needs a restart to match.
 	effectivePort int
@@ -683,6 +686,7 @@ func New(config Config) (*Server, error) {
 		candidateSearcher:       config.CandidateSearcher,
 		tvProviders:             config.TVProviders,
 		remoteImages:            config.RemoteImages,
+		imageCropper:            config.ImageCrops,
 		effectivePort:           config.Port,
 		setupCode:               config.SetupCode,
 		healthPath:              base + APIPrefix + "/health",
@@ -995,6 +999,10 @@ func New(config Config) (*Server, error) {
 			secured.Put("/settings/discover", server.SetDiscoverSettings)
 			secured.Put("/settings/discover/libraries/{category_id}", wrapped.SetLibraryDiscoverSettings)
 			secured.Post("/settings/discover/libraries/{category_id}/preview", wrapped.PreviewLibraryDiscoverAutoAdd)
+			secured.Get("/images/crop", wrapped.GetImageCrop)
+			secured.Put("/images/crop", server.SetImageCrop)
+			secured.Delete("/images/crop", wrapped.DeleteImageCrop)
+			secured.Get("/images/original", wrapped.GetOriginalImage)
 			secured.Get("/settings/searching", server.GetSearchingSettings)
 			secured.Put("/settings/searching/libraries/{category_id}", wrapped.SetLibrarySearching)
 			secured.Get("/transcode/hardware", server.GetTranscodeHardware)

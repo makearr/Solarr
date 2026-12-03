@@ -161,3 +161,35 @@ func TestPostersOf_ListsTheSuggestionPicturesOfTheGivenLibrariesMostPopularFirst
 		t.Errorf("limit ignored: %v", limited)
 	}
 }
+
+func TestImageCrops_AreKeptPerAddressAndReplacedAndRemoved(t *testing.T) {
+	opened, _ := newLibrary(t)
+	crops := library.NewImageCrops(opened)
+	if _, found, err := crops.Get(t.Context(), "https://img.example/a.jpg"); err != nil || found {
+		t.Fatalf("a new address has a crop: %v, %v", found, err)
+	}
+	first := library.ImageCrop{X: 0.1, Y: 0.2, Width: 0.5, Height: 0.6}
+	second := library.ImageCrop{X: 0.3, Y: 0, Width: 0.4, Height: 1}
+	for _, set := range []struct {
+		address string
+		crop    library.ImageCrop
+	}{{"https://img.example/a.jpg", first}, {"https://img.example/b.jpg", second}, {"https://img.example/a.jpg", second}} {
+		if err := crops.Set(t.Context(), set.address, set.crop, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, _, _ := crops.Get(t.Context(), "https://img.example/a.jpg")
+	b, _, _ := crops.Get(t.Context(), "https://img.example/b.jpg")
+	if a != second || b != second {
+		t.Errorf("a = %+v b = %+v; want the later choice for a and b's own", a, b)
+	}
+	if err := crops.Delete(t.Context(), "https://img.example/a.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, _ := crops.Get(t.Context(), "https://img.example/a.jpg"); found {
+		t.Error("a deleted crop is still there")
+	}
+	if _, found, _ := crops.Get(t.Context(), "https://img.example/b.jpg"); !found {
+		t.Error("deleting one address removed another's crop")
+	}
+}
