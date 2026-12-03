@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -37,18 +37,25 @@ function GlobalNumber({ label, help, value, onChange }: { label: MessageKey; hel
   );
 }
 
+/** The server's answer replaces a draft only while the draft is still what the server last said; later edits stay as unsaved ones. */
+function useDraft<T>(server: T | undefined): [T | null, (next: T) => void] {
+  const [draft, setDraft] = useState<T | null>(null);
+  const baseline = useRef<T | undefined>(undefined);
+  useEffect(() => {
+    if (server === undefined) return;
+    const previous = baseline.current;
+    baseline.current = server;
+    setDraft((current) => (current === null || JSON.stringify(current) === JSON.stringify(previous) ? server : current));
+  }, [server]);
+  return [draft, setDraft];
+}
+
+const GLOBAL_DEFAULTS: Global = { enabled: false, exclude_genres: [], exclude_networks: [], classic_age_years: 25, min_rating: 7, min_votes: 1000, auto_add_per_day: 5, auto_add_search: false };
+
 /** Settings > Discover: the switch, what is never recommended and each library's lists and auto-add gates. */
 export function DiscoverSettings() {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["discover-settings"], queryFn: () => ok(api.GET("/settings/discover")) });
-  const [genres, setGenres] = useState<string[]>([]);
-  const [networks, setNetworks] = useState<string[]>([]);
-  useEffect(() => {
-    if (settings.data) {
-      setGenres(settings.data.global.exclude_genres);
-      setNetworks(settings.data.global.exclude_networks);
-    }
-  }, [settings.data]);
   const saveGlobal = useMutation({
     meta: { handlesErrors: true },
     mutationFn: (body: components["schemas"]["DiscoverGlobalSettings"]) => ok(api.PUT("/settings/discover", { body })),
@@ -59,11 +66,8 @@ export function DiscoverSettings() {
     },
   });
   const global = settings.data?.global;
-  const [draftGlobalOrNull, setDraftGlobal] = useState<Global | null>(null);
-  useEffect(() => {
-    if (settings.data) setDraftGlobal(settings.data.global);
-  }, [settings.data]);
-  const draftGlobal = draftGlobalOrNull ?? { enabled: false, exclude_genres: [], exclude_networks: [], classic_age_years: 25, min_rating: 7, min_votes: 1000, auto_add_per_day: 5, auto_add_search: false };
+  const [draftOrNull, setDraftGlobal] = useDraft<Global>(global);
+  const draftGlobal = draftOrNull ?? GLOBAL_DEFAULTS;
   return (
     <div className="flex flex-col gap-6">
       <Card title={t("discover.title")} help={t("discover.help")}>
@@ -72,7 +76,8 @@ export function DiscoverSettings() {
             type="checkbox"
             disabled={!global || saveGlobal.isPending}
             checked={global?.enabled ?? false}
-            onChange={(event) => global && saveGlobal.mutate({ ...global, enabled: event.target.checked })}
+            // The switch saves what is on screen with it, so a pending edit is neither lost nor left behind.
+            onChange={(event) => global && saveGlobal.mutate({ ...draftGlobal, enabled: event.target.checked })}
           />
           {t("discover.switch")}
         </label>
@@ -87,17 +92,13 @@ export function DiscoverSettings() {
           <input type="checkbox" checked={draftGlobal.auto_add_search} onChange={(event) => setDraftGlobal({ ...draftGlobal, auto_add_search: event.target.checked })} />
           {t("discover.autoAddSearch")}
         </label>
-        <TermChips label={t("discover.neverGenres")} value={genres} onChange={setGenres} suggestions={COMMON_GENRES} />
-        <TermChips label={t("discover.neverNetworks")} value={networks} onChange={setNetworks} />
-        <div>
-          <Button
-            variant="primary"
-            disabled={!global}
-            busy={saveGlobal.isPending}
-            onClick={() => global && saveGlobal.mutate({ ...draftGlobal, enabled: global.enabled, exclude_genres: genres, exclude_networks: networks })}
-          >
+        <TermChips label={t("discover.neverGenres")} value={draftGlobal.exclude_genres} onChange={(next) => setDraftGlobal({ ...draftGlobal, exclude_genres: next })} suggestions={COMMON_GENRES} />
+        <TermChips label={t("discover.neverNetworks")} value={draftGlobal.exclude_networks} onChange={(next) => setDraftGlobal({ ...draftGlobal, exclude_networks: next })} />
+        <div className="flex items-center gap-2">
+          <Button variant="primary" disabled={!global} busy={saveGlobal.isPending} onClick={() => global && saveGlobal.mutate({ ...draftGlobal, enabled: global.enabled })}>
             {t("discover.save")}
           </Button>
+          {saveGlobal.isError && <span role="alert" className="text-xs text-danger">{(saveGlobal.error as { detail?: string }).detail ?? t("discover.refused")}</span>}
         </div>
       </Card>
       {settings.data?.libraries.map((library) => <LibraryCard key={library.category_id} library={library} globalOn={global?.enabled ?? false} />)}
@@ -107,24 +108,18 @@ export function DiscoverSettings() {
 
 function LibraryCard({ library, globalOn }: { library: Library; globalOn: boolean }) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState(library);
-  const [genres, setGenres] = useState(library.exclude_genres);
-  const [networks, setNetworks] = useState(library.exclude_networks);
+  const [draftOrNull, setDraft] = useDraft<Library>(library);
+  const draft = draftOrNull ?? library;
   const poolGenres = useQuery({
     queryKey: ["discover-genres", library.category_id],
     queryFn: () => ok(api.GET("/discover/genres", { params: { query: { category_id: library.category_id } } })),
     enabled: library.enabled,
   });
-  useEffect(() => {
-    setDraft(library);
-    setGenres(library.exclude_genres);
-    setNetworks(library.exclude_networks);
-  }, [library]);
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: () => ok(api.PUT("/settings/discover/libraries/{category_id}", {
       params: { path: { category_id: library.category_id } },
-      body: { ...draft, exclude_genres: genres, exclude_networks: networks },
+      body: draft,
     })),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["discover-settings"] });
@@ -158,8 +153,8 @@ function LibraryCard({ library, globalOn }: { library: Library; globalOn: boolea
         value={draft.original_languages}
         onChange={(next) => setDraft({ ...draft, original_languages: next, languages_set: true })}
       />
-      <TermChips label={t("discover.libraryGenres")} value={genres} onChange={setGenres} suggestions={[...(poolGenres.data ?? []).map((one) => one.genre), ...COMMON_GENRES]} />
-      <TermChips label={t("discover.libraryNetworks")} value={networks} onChange={setNetworks} />
+      <TermChips label={t("discover.libraryGenres")} value={draft.exclude_genres} onChange={(next) => setDraft({ ...draft, exclude_genres: next })} suggestions={[...(poolGenres.data ?? []).map((one) => one.genre), ...COMMON_GENRES]} />
+      <TermChips label={t("discover.libraryNetworks")} value={draft.exclude_networks} onChange={(next) => setDraft({ ...draft, exclude_networks: next })} />
       {kinds.length > 1 && (
         <fieldset className="flex flex-wrap items-center gap-3 text-sm">
           <legend className="text-xs text-ink-muted">{t("discover.kinds")}</legend>
@@ -222,7 +217,7 @@ function LibraryCard({ library, globalOn }: { library: Library; globalOn: boolea
       </div>
       {previewing !== null && (
         <AutoAddPreview
-          library={{ ...draft, exclude_genres: genres, exclude_networks: networks }}
+          library={draft}
           onConfirm={() => setPreviewing(null)}
           onCancel={() => {
             setDraft({ ...draft, auto_add: false });
