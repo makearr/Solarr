@@ -547,3 +547,53 @@ func TestCompleteAndContinue_AFailedContinuationLeavesTheJobRunning(t *testing.T
 		t.Errorf("job = %+v, %v; want it still RUNNING", after, err)
 	}
 }
+
+// A handler that ignores its cancel keeps the job's lease and action key: the worker is freed, the retry waits for the
+// old attempt to return.
+func TestExecute_AnAbandonedHandlerStillOwnsItsJobUntilItReturns(t *testing.T) {
+	queue, fake := newQueue(t)
+	running := jobs.NewRunning(fake)
+	policy := jobs.StallPolicy{Floor: 10 * time.Minute, Restart: time.Minute}
+	executor := jobs.NewExecutor(queue, fake, jobs.ExecutorConfig{
+		Owner: "worker-1", LeaseTTL: 24 * time.Hour, Logger: quietLogger(), Running: running, Watchdog: fixedWatchdog(policy),
+	})
+	release := make(chan struct{})
+	executor.Handle(typeBackup, jobs.HandlerFunc(func(context.Context, jobs.Job) error {
+		<-release
+		return nil
+	}))
+	enqueued := mustEnqueue(t, queue, jobs.Request{Type: typeBackup})
+	claimed := claimOne(t, queue, jobs.PoolMaintenance, "worker-1")
+	finished := make(chan struct{})
+	go func() { executor.Execute(t.Context(), claimed); close(finished) }()
+	time.Sleep(50 * time.Millisecond)
+	for elapsed := time.Duration(0); elapsed < 12*time.Minute+45*time.Second; elapsed += 15 * time.Second {
+		fake.Advance(15 * time.Second)
+		time.Sleep(2 * time.Millisecond)
+	}
+	select {
+	case <-finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the worker was not freed")
+	}
+	held, err := queue.Get(t.Context(), enqueued.ID)
+	if err != nil || held.State != jobs.StateRunning {
+		t.Fatalf("while the old attempt runs: state %q, %v; want the job still running", held.State, err)
+	}
+	if again, err := queue.ClaimableIn(t.Context(), jobs.PoolMaintenance); err != nil || again != 0 {
+		t.Fatalf("claimable = %d, %v; want 0 while the old attempt is alive", again, err)
+	}
+
+	close(release)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if current, err := queue.Get(t.Context(), enqueued.ID); err == nil && current.State != jobs.StateRunning {
+			if current.State == jobs.StateFailed || current.Attempts != 1 {
+				t.Fatalf("state %q attempts %d, want it queued for another try", current.State, current.Attempts)
+			}
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the failure was never recorded after the old attempt returned")
+}

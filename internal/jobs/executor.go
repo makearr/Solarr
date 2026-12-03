@@ -180,11 +180,28 @@ func (e *Executor) Execute(ctx context.Context, job Job) {
 		e.runLog.RecordRun(string(job.Type), ranFrom, e.clock.Now())
 	}
 
-	paused := errors.Is(context.Cause(running), ErrPaused)
-	untrack()
-	stopRenewing()
-	<-renewalDone
+	settle := func(runErr error) {
+		paused := errors.Is(context.Cause(running), ErrPaused)
+		untrack()
+		stopRenewing()
+		<-renewalDone
+		e.record(ctx, job, attempt, taskKey, runErr, paused, logger)
+	}
+	var abandoned *abandonedRun
+	if errors.As(runErr, &abandoned) {
+		// The worker is free again, the job is not: its lease keeps renewing and its outcome is recorded only once the
+		// old attempt has returned, so a retry never overlaps it.
+		go func() {
+			<-abandoned.finished
+			settle(abandoned.stalled)
+		}()
+		return
+	}
+	settle(runErr)
+}
 
+// record writes the outcome of one attempt to the queue.
+func (e *Executor) record(ctx context.Context, job Job, attempt Attempt, taskKey string, runErr error, paused bool, logger *slog.Logger) {
 	shutdown := ctx.Err() != nil && errors.Is(runErr, context.Canceled)
 	// Recorded without cancellation: at shutdown the parent context ends too, and an unrecorded outcome waits out the lease.
 	ctx = context.WithoutCancel(ctx)
@@ -240,7 +257,8 @@ func (e *Executor) runWatched(ctx context.Context, handler Handler, job Job) err
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- e.runOnDisk(runCtx, handler, job) }()
+	finished := make(chan struct{})
+	go func() { done <- e.runOnDisk(runCtx, handler, job); close(finished) }()
 
 	ticker := e.clock.NewTicker(watchEvery)
 	defer ticker.Stop()
@@ -259,7 +277,7 @@ func (e *Executor) runWatched(ctx context.Context, handler Handler, job Job) err
 				if now.Sub(stalledAt) >= abandonGrace {
 					e.logger.Warn("a hung job did not stop when cancelled; no longer waiting for it",
 						slog.Int64("job_id", job.ID), slog.String("type", string(job.Type)))
-					return stalled
+					return &abandonedRun{stalled: stalled, finished: finished}
 				}
 				continue
 			}
@@ -274,6 +292,15 @@ func (e *Executor) runWatched(ctx context.Context, handler Handler, job Job) err
 		}
 	}
 }
+
+// abandonedRun is what runWatched returns for a hung handler that ignored its cancel: the executor stops waiting for it,
+// but finished closes only when it has really returned.
+type abandonedRun struct {
+	stalled  *StalledError
+	finished <-chan struct{}
+}
+
+func (a *abandonedRun) Error() string { return a.stalled.Error() }
 
 // hungFor is how long the job has been quiet when that is too long, else 0.
 func (e *Executor) hungFor(job Job, policy StallPolicy, now time.Time) time.Duration {
