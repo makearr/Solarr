@@ -133,3 +133,58 @@ func TestChildrenPollKeepsARunThatEndsBeforeTheNextMinuteSample(t *testing.T) {
 		t.Errorf("rates = %+v; want 200 read and 40 written a second and the video engine a tenth busy over the minute", rates)
 	}
 }
+
+func TestChildrenRatesReadXeCyclesAsAShareOfTheClassTotal(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	fsys := fsx.NewMem(fake)
+	for _, dir := range []string{"/proc/10", "/proc/11", "/proc/11/fdinfo"} {
+		if err := fsys.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, fsys, "/proc/10/stat", "10 (x) S 1 1 1 0 -1\n")
+	write(t, fsys, "/proc/11/stat", "11 (ffmpeg) S 10 1 1 0 -1\n")
+	write(t, fsys, "/proc/11/io", "rchar: 0\nwchar: 0\n")
+	set := func(busy, total int) {
+		write(t, fsys, "/proc/11/fdinfo/5", "drm-driver:\txe\ndrm-client-id:\t7\ndrm-cycles-vcs:\t"+strconv.Itoa(busy)+"\ndrm-total-cycles-vcs:\t"+strconv.Itoa(total)+"\ndrm-engine-capacity-vcs:\t2\n")
+	}
+	children := &Children{fsys: fsys, clock: fake, self: 10, io: map[int]childCounters{}, engines: map[string]int64{}}
+	set(1000, 4000)
+	children.Rates(t.Context())
+	fake.Advance(10 * time.Second)
+	set(1300, 5200)
+	rates, ok := children.Rates(t.Context())
+	if !ok {
+		t.Fatal("no rates")
+	}
+	if want := map[string]float64{"vcs": 25}; len(rates.GPUPercent) != 1 || rates.GPUPercent["vcs"] != want["vcs"] {
+		t.Errorf("gpu = %v, want %v (300 busy of 1200 elapsed cycles)", rates.GPUPercent, want)
+	}
+}
+
+func TestChildrenRatesShowAnIdleGPUAsZero(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	fsys := fsx.NewMem(fake)
+	for _, dir := range []string{"/proc/10", "/dev/dri"} {
+		if err := fsys.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, fsys, "/proc/10/stat", "10 (x) S 1 1 1 0 -1\n")
+	write(t, fsys, "/dev/dri/renderD128", "")
+	children := &Children{fsys: fsys, clock: fake, self: 10, io: map[int]childCounters{}, engines: map[string]int64{}}
+	children.Rates(t.Context())
+	fake.Advance(time.Minute)
+	rates, _ := children.Rates(t.Context())
+	if len(rates.GPUPercent) != 1 || rates.GPUPercent[IdleGPUScope] != 0 {
+		t.Errorf("gpu = %v, want only %q at 0", rates.GPUPercent, IdleGPUScope)
+	}
+	if err := fsys.Remove("/dev/dri/renderD128"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, fsys, "/dev/dri/card0", "")
+	fake.Advance(time.Minute)
+	if rates, _ = children.Rates(t.Context()); len(rates.GPUPercent) != 0 {
+		t.Errorf("gpu = %v, want none without a render device (a card node alone does not count)", rates.GPUPercent)
+	}
+}

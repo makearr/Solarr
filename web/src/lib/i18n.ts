@@ -946,6 +946,7 @@ const catalogue = {
   "systemStatistics.storageRead": "Conversions read",
   "systemStatistics.storageWrite": "Conversions written",
   "systemStatistics.gpu": "GPU used by Solarr's conversions",
+  "systemStatistics.gpuIdle": "GPU (idle)",
   "systemStatistics.cpu": "CPU used by Solarr",
   "systemStatistics.memory": "Memory used by Solarr",
   "systemStatistics.scansPerMin": "Scans finished per minute",

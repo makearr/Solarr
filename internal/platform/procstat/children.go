@@ -13,12 +13,20 @@ import (
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
+// IdleGPUScope is the GPU series' scope while no engine has been seen busy, so a present GPU always has a chart.
+const IdleGPUScope = "gpu"
+
 // ChildRates is what Solarr's own child processes (the ffmpeg runs) did between two samples.
 type ChildRates struct {
 	// ReadBytesPerSec and WriteBytesPerSec count the children's read(2) and write(2) traffic.
 	ReadBytesPerSec, WriteBytesPerSec float64
-	// GPUPercent is each GPU engine's busy share, of one engine, summed over the children using it; empty without a GPU in use.
+	// GPUPercent is each GPU engine's busy share, of one engine, summed over the children using it; IdleGPUScope at 0 when a GPU is present but unused, empty without a GPU.
 	GPUPercent map[string]float64
+}
+
+// cycleReading is one drm client's cumulative busy cycles of an engine class and the cycles that class ran in total.
+type cycleReading struct {
+	busy, total int64
 }
 
 type childCounters struct {
@@ -34,6 +42,10 @@ type Children struct {
 	io    map[int]childCounters
 	// engines are cumulative busy nanoseconds by process, drm client and engine, as the last poll saw them.
 	engines map[string]int64
+	// cycles are the xe driver's busy and elapsed engine cycles, keyed like engines; xe reports no nanoseconds.
+	cycles map[string]cycleReading
+	// polledAt is when Poll last ran, to turn a cycle share into time.
+	polledAt time.Time
 	// at is when Rates last answered; the accumulators hold what the polls since found.
 	at                time.Time
 	polled            bool
@@ -58,6 +70,9 @@ func (c *Children) Poll(ctx context.Context) {
 	}
 	io := map[int]childCounters{}
 	engines := map[string]int64{}
+	cycles := map[string]cycleReading{}
+	now := c.clock.Now()
+	elapsedNanoseconds := now.Sub(c.polledAt).Nanoseconds()
 	for _, pid := range pids {
 		counters := c.readIO(pid)
 		io[pid] = counters
@@ -66,19 +81,23 @@ func (c *Children) Poll(ctx context.Context) {
 			c.readAcc += max(0, counters.read-before.read)
 			c.writeAcc += max(0, counters.written-before.written)
 		}
-		for key, nanoseconds := range c.readEngines(pid) {
+		nanosecondReadings, cycleReadings := c.readEngines(pid)
+		for key, nanoseconds := range nanosecondReadings {
 			engines[key] = nanoseconds
 			if c.polled {
-				_, engine, _ := strings.Cut(key, "|")
-				_, engine, _ = strings.Cut(engine, "|")
-				if c.engineAcc == nil {
-					c.engineAcc = map[string]int64{}
-				}
-				c.engineAcc[engine] += max(0, nanoseconds-c.engines[key])
+				c.addEngineTime(key, max(0, nanoseconds-c.engines[key]))
+			}
+		}
+		for key, reading := range cycleReadings {
+			cycles[key] = reading
+			before := c.cycles[key]
+			if c.polled && reading.total > before.total {
+				busyShare := float64(max(0, reading.busy-before.busy)) / float64(reading.total-before.total)
+				c.addEngineTime(key, int64(busyShare*float64(elapsedNanoseconds)))
 			}
 		}
 	}
-	c.io, c.engines, c.polled = io, engines, true
+	c.io, c.engines, c.cycles, c.polled, c.polledAt = io, engines, cycles, true, now
 	if len(pids) > 0 && c.nvidia != "" {
 		for engine, percent := range c.nvidiaPercent(ctx, pids) {
 			if c.nvidiaPeak == nil {
@@ -87,6 +106,33 @@ func (c *Children) Poll(ctx context.Context) {
 			c.nvidiaPeak["nvidia "+engine] = max(c.nvidiaPeak["nvidia "+engine], percent)
 		}
 	}
+}
+
+// addEngineTime adds busy nanoseconds to the engine named in a "pid|client|engine" key.
+func (c *Children) addEngineTime(key string, nanoseconds int64) {
+	_, engine, _ := strings.Cut(key, "|")
+	_, engine, _ = strings.Cut(engine, "|")
+	if c.engineAcc == nil {
+		c.engineAcc = map[string]int64{}
+	}
+	c.engineAcc[engine] += nanoseconds
+}
+
+// hasGPU says whether a render device is passed in (or the NVIDIA tool is installed), so an idle GPU still reads 0.
+func (c *Children) hasGPU() bool {
+	if c.nvidia != "" {
+		return true
+	}
+	entries, err := c.fsys.ReadDir("/dev/dri")
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name, "renderD") {
+			return true
+		}
+	}
+	return false
 }
 
 // Rates answers what the children did, averaged over the time since the previous call (the figures Poll collected in
@@ -107,6 +153,9 @@ func (c *Children) Rates(ctx context.Context) (ChildRates, bool) {
 	}
 	for engine, percent := range peaks {
 		rates.GPUPercent[engine] = percent
+	}
+	if len(rates.GPUPercent) == 0 && c.hasGPU() {
+		rates.GPUPercent[IdleGPUScope] = 0
 	}
 	return rates, true
 }
@@ -185,15 +234,17 @@ func (c *Children) readIO(pid int) childCounters {
 	return counters
 }
 
-// readEngines is the cumulative busy nanoseconds of every drm engine a process holds open, keyed "pid|client|engine";
-// one client appearing on several file descriptors counts once.
-func (c *Children) readEngines(pid int) map[string]int64 {
+// readEngines is the cumulative busy time of every drm engine a process holds open, keyed "pid|client|engine": i915 and
+// amdgpu report nanoseconds (drm-engine-*), xe busy and total cycles (drm-cycles-*, drm-total-cycles-*); one client
+// appearing on several file descriptors counts once.
+func (c *Children) readEngines(pid int) (map[string]int64, map[string]cycleReading) {
 	directory := "/proc/" + strconv.Itoa(pid) + "/fdinfo"
 	entries, err := c.fsys.ReadDir(directory)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	engines := map[string]int64{}
+	cycles := map[string]cycleReading{}
 	for _, entry := range entries {
 		text, ok := c.readText(directory + "/" + entry.Name)
 		if !ok || !strings.Contains(text, "drm-") {
@@ -201,20 +252,30 @@ func (c *Children) readEngines(pid int) map[string]int64 {
 		}
 		client := ""
 		found := map[string]int64{}
+		foundCycles := map[string]cycleReading{}
 		for _, line := range strings.Split(text, "\n") {
 			name, value, cut := strings.Cut(line, ":")
 			if !cut {
 				continue
 			}
 			value = strings.TrimSpace(value)
+			number, parseErr := strconv.ParseInt(firstField(value), 10, 64)
 			switch {
 			case name == "drm-client-id":
 				client = value
+			case parseErr != nil:
 			case strings.HasPrefix(name, "drm-engine-") && !strings.HasPrefix(name, "drm-engine-capacity-"):
-				nanoseconds, _, _ := strings.Cut(value, " ")
-				if number, err := strconv.ParseInt(nanoseconds, 10, 64); err == nil {
-					found[strings.TrimPrefix(name, "drm-engine-")] = number
-				}
+				found[strings.TrimPrefix(name, "drm-engine-")] = number
+			case strings.HasPrefix(name, "drm-total-cycles-"):
+				class := strings.TrimPrefix(name, "drm-total-cycles-")
+				reading := foundCycles[class]
+				reading.total = number
+				foundCycles[class] = reading
+			case strings.HasPrefix(name, "drm-cycles-"):
+				class := strings.TrimPrefix(name, "drm-cycles-")
+				reading := foundCycles[class]
+				reading.busy = number
+				foundCycles[class] = reading
 			}
 		}
 		if client == "" {
@@ -223,8 +284,16 @@ func (c *Children) readEngines(pid int) map[string]int64 {
 		for engine, number := range found {
 			engines[strconv.Itoa(pid)+"|"+client+"|"+engine] = number
 		}
+		for class, reading := range foundCycles {
+			cycles[strconv.Itoa(pid)+"|"+client+"|"+class] = reading
+		}
 	}
-	return engines
+	return engines, cycles
+}
+
+func firstField(value string) string {
+	first, _, _ := strings.Cut(value, " ")
+	return first
 }
 
 // nvidiaPercent is the NVIDIA tool's busy share of the children's processes by unit (sm, enc, dec).

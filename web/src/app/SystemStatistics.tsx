@@ -26,7 +26,13 @@ export function SystemStatistics() {
   const libraries = scopesOf("library.items");
   const diskGroups = scopesOf("diskgroup.latency_ms");
   const watchGroups = scopesOf("diskgroup.watches");
-  const gpuEngines = scopesOf("gpu.percent");
+  // "gpu" is the idle scope: it stands for the whole device only until an engine has been seen busy.
+  const gpuScopes = scopesOf("gpu.percent");
+  const gpuEngines = gpuScopes.length > 1 ? gpuScopes.filter((scope) => scope !== "gpu") : gpuScopes;
+  const gpuChart: ChartSpec[] =
+    gpuEngines.length > 0
+      ? [{ title: t("systemStatistics.gpu"), format: "percent", lines: gpuEngines.map((engine) => ({ label: engine === "gpu" ? t("systemStatistics.gpuIdle") : engine, series: "gpu.percent", scope: engine })) }]
+      : [];
   const transcodeLibraries = scopesOf("transcode.files");
   const nameOf = (id: string) => categories.data?.find((category) => String(category.id) === id)?.name ?? id;
 
@@ -84,9 +90,7 @@ export function SystemStatistics() {
                   { label: t("systemStatistics.storageWrite"), series: "storage.bytes_per_sec", scope: "ffmpeg_write" },
                 ],
               },
-              ...(gpuEngines.length > 0
-                ? [{ title: t("systemStatistics.gpu"), format: "percent" as Format, lines: gpuEngines.map((engine) => ({ label: engine, series: "gpu.percent", scope: engine })) }]
-                : []),
+              ...gpuChart,
             ]}
           />
         </>
@@ -132,6 +136,7 @@ export function SystemStatistics() {
             single(t("systemStatistics.ioWrite"), "process.write_bytes_per_sec", "rate"),
             single(t("systemStatistics.diskRead"), "process.disk_read_bytes_per_sec", "rate"),
             single(t("systemStatistics.diskWrite"), "process.disk_write_bytes_per_sec", "rate"),
+            ...gpuChart,
           ]}
         />
       )}
