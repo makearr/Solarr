@@ -249,7 +249,7 @@ func TestHeldByKeys_AsksOncePerProviderAndAnswersByCandidate(t *testing.T) {
 	keys := func(candidate media.AddCandidate) []works.Key {
 		return []works.Key{{Provider: candidate.Provider, ExternalID: candidate.ExternalID}, {Provider: "alt", ExternalID: candidate.ExternalID}}
 	}
-	held, err := works.HeldByKeys(t.Context(), candidates, keys, func(provider string, ids []string) (map[string]int64, error) {
+	held, err := works.HeldByKeys(t.Context(), candidates, keys, func(provider string, _ []string) (map[string]int64, error) {
 		asked[provider]++
 		switch provider {
 		case "a":
