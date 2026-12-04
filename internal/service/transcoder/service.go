@@ -18,7 +18,7 @@ import (
 // Items is the judged files; library.TranscodeItems is the real one.
 type Items interface {
 	Judge(ctx context.Context, judged []library.JudgedTranscodeItem) error
-	ObjectsToAnalyze(ctx context.Context, rootIDs []int64, targetID, setupRevision, afterID, pageSize int64) ([]library.ObjectToAnalyze, error)
+	ObjectsToAnalyze(ctx context.Context, scope library.AnalyzeScope, targetID, setupRevision, afterID, pageSize int64) ([]library.ObjectToAnalyze, error)
 	Facts(ctx context.Context, ids []int64) (map[int64]library.ObjectFacts, error)
 	Get(ctx context.Context, mediaObjectID int64) (library.TranscodeItem, bool, error)
 	// GetMany answers the items among the ids in one read per chunk, by id.
@@ -55,6 +55,8 @@ type Settings interface {
 	Libraries(ctx context.Context) ([]settings.TranscodeLibrary, error)
 	Setup(ctx context.Context, targetID int64) (settings.StoredTranscodeSetup, error)
 	RootFolders(categoryID int64) []settings.RootFolder
+	// SharedWith are the other types of the library attached to a root of this category, and whether this category takes the files no work owns.
+	SharedWith(categoryID int64) (siblings []int64, takesUnowned bool)
 	RootFolder(id int64) (settings.RootFolder, bool)
 	// Roots are every configured root folder.
 	Roots() []settings.RootFolder

@@ -21,3 +21,19 @@ func TestArrInstancePullIn_ACompanionPullsEverythingUntilAPullIsStored(t *testin
 		t.Errorf("stored pull = %+v, want it kept in companion mode", got)
 	}
 }
+
+func TestSnapshotLabelOf_ALibraryOfSeveralTypesNamesEachRowByItsType(t *testing.T) {
+	cache, _ := newCache(t)
+	series, _ := cache.CreateCategory(t.Context(), "tv", "Mixed", 10)
+	films, err := cache.AddLibraryType(t.Context(), series.ID, "movie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	single, _ := cache.CreateCategory(t.Context(), "music", "Songs", 20)
+	snapshot := cache.Snapshot()
+	for id, want := range map[int64]string{series.ID: "Mixed · Series", films.ID: "Mixed · Movies", single.ID: "Songs"} {
+		if got := snapshot.LabelOf(id); got != want {
+			t.Errorf("LabelOf(%d) = %q, want %q", id, got, want)
+		}
+	}
+}

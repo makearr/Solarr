@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"path"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
@@ -209,6 +210,24 @@ func (s transcodeSettings) Retention(categoryID int64) time.Duration {
 
 func (s transcodeSettings) RootFolders(categoryID int64) []settings.RootFolder {
 	return s.cache.Snapshot().RootFoldersForCategory(categoryID)
+}
+
+// SharedWith are the other types of the library on a root this category is attached to; the lowest category id takes
+// the files no work owns.
+func (s transcodeSettings) SharedWith(categoryID int64) (siblings []int64, takesUnowned bool) {
+	snapshot := s.cache.Snapshot()
+	library := snapshot.LibraryOf(categoryID)
+	takesUnowned = true
+	for _, root := range snapshot.RootFoldersForCategory(categoryID) {
+		for _, other := range snapshot.CategoriesForRootFolder(root.ID) {
+			if other == categoryID || snapshot.LibraryOf(other) != library || slices.Contains(siblings, other) {
+				continue
+			}
+			siblings = append(siblings, other)
+			takesUnowned = takesUnowned && categoryID < other
+		}
+	}
+	return siblings, takesUnowned
 }
 
 // Languages are the library's language profile, else the instance default for its kind.

@@ -78,7 +78,9 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 	readsFiles := s.Settings.Global().Enabled && one.Enabled && !s.SafeMode
 	needed := false
 	for afterID := int64(0); ; {
-		page, err := s.Items.ObjectsToAnalyze(ctx, rootIDs, one.Target.ID, stored.Revision, afterID, analyzePage)
+		siblings, takesUnowned := s.Settings.SharedWith(categoryID)
+		scope := library.AnalyzeScope{CategoryID: categoryID, RootIDs: rootIDs, SiblingIDs: siblings, TakesUnowned: takesUnowned}
+		page, err := s.Items.ObjectsToAnalyze(ctx, scope, one.Target.ID, stored.Revision, afterID, analyzePage)
 		if err != nil || len(page) == 0 {
 			if err == nil && needed {
 				// Work found now is started now, not on the next scheduled run.

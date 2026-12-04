@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Transcode on a root shared by several types of a library: each file is counted and converted under the type whose work owns it (files no work owns go to the first type), and the rows are named "Library - Series" and "Library \u00b7 Movies". A file an adult screen holds in Review is not analyzed, queued or offered for conversion until it is resolved.
 - Adult titles, second part: the screen also reads the studios and people the adult library holds (a held studio in a file or folder name, or two held people), and runs during library scans too: a film or series library scan no longer registers a file the adult type claims, it waits in Review with the reason. A film or series work whose file the screen claims is listed under Belongs elsewhere with the adult library as its destination.
 - An import into a library of several types (series and films on one root) now gives each folder to the type that fits it: a season folder to the series type, a lone feature to the film type.
 - The Transcode entry under Manage shows for administrators at every tier.

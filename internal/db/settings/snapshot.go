@@ -289,6 +289,29 @@ func (s *Snapshot) LibraryOf(categoryID int64) int64 {
 	return categoryID
 }
 
+// memberTypeNames are the words a library's types are told apart by in a list that shows each type on its own row.
+var memberTypeNames = map[string]string{
+	"tv": "Series", "movie": "Movies", "music": "Music", "audiobook": "Audiobooks", "book": "Books", "adult": "Adult",
+	"comic": "Comics", "rom": "Games", "podcast": "Podcasts", "news": "News", "youtube": "YouTube",
+}
+
+// LabelOf is the name a list shows a category by: the library's name, with the type after it ("Anime - Series") when the
+// library holds several types and each has a row of its own.
+func (s *Snapshot) LabelOf(categoryID int64) string {
+	category, found := s.Category(categoryID)
+	if !found {
+		return ""
+	}
+	if len(s.LibraryCategories(categoryID)) < 2 {
+		return category.Name
+	}
+	kind := memberTypeNames[category.MediaType]
+	if kind == "" {
+		kind = category.MediaType
+	}
+	return category.Name + " \u00b7 " + kind
+}
+
 // LibraryCategories is every category of the library categoryID belongs to, its first category first.
 func (s *Snapshot) LibraryCategories(categoryID int64) []Category {
 	head := s.LibraryOf(categoryID)

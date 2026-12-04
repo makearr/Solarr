@@ -459,14 +459,29 @@ type ObjectToAnalyze struct {
 	Kind, RelPath                          string
 }
 
-// ObjectsToAnalyze answers one page of files under the roots, after the given id, that need judging.
-func (t TranscodeItems) ObjectsToAnalyze(ctx context.Context, rootIDs []int64, targetID, setupRevision, afterID, pageSize int64) ([]ObjectToAnalyze, error) {
-	encoded, err := json.Marshal(rootIDs)
+// AnalyzeScope is which files one library judges: the files under its roots, minus those another type of its library
+// owns on a root they share.
+type AnalyzeScope struct {
+	CategoryID int64
+	RootIDs    []int64
+	// SiblingIDs are the other types of the library attached to the same roots; empty for a root that is not shared.
+	SiblingIDs []int64
+	// TakesUnowned says a file no work of any sibling owns is this type's (one type of a shared root takes them).
+	TakesUnowned bool
+}
+
+// ObjectsToAnalyze answers one page of files in the scope, after the given id, that need judging.
+func (t TranscodeItems) ObjectsToAnalyze(ctx context.Context, scope AnalyzeScope, targetID, setupRevision, afterID, pageSize int64) ([]ObjectToAnalyze, error) {
+	encoded, err := json.Marshal(scope.RootIDs)
+	if err != nil {
+		return nil, err
+	}
+	siblings, err := json.Marshal(append([]int64{}, scope.SiblingIDs...))
 	if err != nil {
 		return nil, err
 	}
 	rows, err := librarydb.New(t.store.Read()).ListObjectsToAnalyze(ctx, librarydb.ListObjectsToAnalyzeParams{
-		AfterID: afterID, RootIds: string(encoded), TargetID: targetID, SetupRevision: setupRevision, PageSize: pageSize,
+		AfterID: afterID, RootIds: string(encoded), CategoryID: scope.CategoryID, SiblingIds: string(siblings), TakesUnowned: boolToInt(scope.TakesUnowned), TargetID: targetID, SetupRevision: setupRevision, PageSize: pageSize,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("library: files to analyse: %w", err)

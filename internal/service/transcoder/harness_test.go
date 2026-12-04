@@ -70,7 +70,7 @@ func (m *memItems) Judge(_ context.Context, judged []library.JudgedTranscodeItem
 	return nil
 }
 
-func (m *memItems) ObjectsToAnalyze(_ context.Context, _ []int64, _, _, afterID, pageSize int64) ([]library.ObjectToAnalyze, error) {
+func (m *memItems) ObjectsToAnalyze(_ context.Context, _ library.AnalyzeScope, _, _, afterID, pageSize int64) ([]library.ObjectToAnalyze, error) {
 	var page []library.ObjectToAnalyze
 	for _, object := range m.objects {
 		if object.MediaObjectID > afterID && int64(len(page)) < pageSize {
@@ -393,7 +393,9 @@ func (f *memSettings) all() []settings.RootFolder {
 	return []settings.RootFolder{memRoot}
 }
 func (f *memSettings) RootFolders(int64) []settings.RootFolder { return f.all() }
-func (f *memSettings) Roots() []settings.RootFolder            { return f.all() }
+
+func (f *memSettings) SharedWith(int64) ([]int64, bool) { return nil, true }
+func (f *memSettings) Roots() []settings.RootFolder     { return f.all() }
 func (f *memSettings) RootFolder(id int64) (settings.RootFolder, bool) {
 	for _, root := range f.all() {
 		if root.ID == id {

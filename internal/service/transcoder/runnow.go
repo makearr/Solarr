@@ -51,7 +51,11 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 	case copyReadOnly:
 		return ErrRunReadOnly
 	}
-	one, found, err := s.libraryOfRoot(ctx, chosen.RootFolderID)
+	existing, judged, err := s.Items.Get(ctx, mediaObjectID)
+	if err != nil {
+		return err
+	}
+	one, found, err := s.libraryOfRoot(ctx, chosen.RootFolderID, existing.CategoryID)
 	if err != nil {
 		return err
 	}
@@ -60,10 +64,6 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 	}
 	if !s.canConvertOn(one.CategoryID, chosen.RootFolderID) {
 		return ErrRunReadOnly
-	}
-	existing, judged, err := s.Items.Get(ctx, mediaObjectID)
-	if err != nil {
-		return err
 	}
 	if judged && existing.State == library.TranscodeRunning {
 		return ErrRunAlreadyRunning
@@ -100,22 +100,30 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 	})
 }
 
-// libraryOfRoot is the library with an audio or video target that holds the root folder.
-func (s *Service) libraryOfRoot(ctx context.Context, rootID int64) (settings.TranscodeLibrary, bool, error) {
+// libraryOfRoot is the library with an audio or video target that holds the root folder; of several types sharing it, the
+// one the file was judged for.
+func (s *Service) libraryOfRoot(ctx context.Context, rootID, preferCategoryID int64) (settings.TranscodeLibrary, bool, error) {
 	libraries, err := s.Settings.Libraries(ctx)
 	if err != nil {
 		return settings.TranscodeLibrary{}, false, err
 	}
+	var first settings.TranscodeLibrary
+	found := false
 	for _, one := range libraries {
 		if kind := one.Kind(); (kind != KindVideo && kind != KindAudio) || !one.Supported() {
 			continue
 		}
 		roots := s.Settings.RootFolders(one.CategoryID)
 		if slices.ContainsFunc(roots, func(root settings.RootFolder) bool { return root.ID == rootID }) {
-			return one, true, nil
+			if one.CategoryID == preferCategoryID {
+				return one, true, nil
+			}
+			if !found {
+				first, found = one, true
+			}
 		}
 	}
-	return settings.TranscodeLibrary{}, false, nil
+	return first, found, nil
 }
 
 // ConversionBlock says why a file cannot be converted at all, empty when it can: today only a library folder nothing can be written to.
@@ -124,7 +132,7 @@ func (s *Service) ConversionBlock(ctx context.Context, mediaObjectID int64) (str
 	if err != nil || len(paths) == 0 {
 		return "", err
 	}
-	one, found, err := s.libraryOfRoot(ctx, paths[0].RootFolderID)
+	one, found, err := s.libraryOfRoot(ctx, paths[0].RootFolderID, 0)
 	if err != nil || !found {
 		return "", err
 	}

@@ -341,7 +341,7 @@ func (c *Cache) TranscodeLibraries(ctx context.Context) ([]TranscodeLibrary, err
 	var out []TranscodeLibrary
 	for _, row := range rows {
 		if category, found := snapshot.Category(row.CategoryID); found {
-			out = append(out, TranscodeLibrary{CategoryTranscode: row, Name: category.Name, MediaType: category.MediaType, Target: category.QualityTarget})
+			out = append(out, TranscodeLibrary{CategoryTranscode: row, Name: snapshot.LabelOf(category.ID), MediaType: category.MediaType, Target: category.QualityTarget})
 		}
 	}
 	return out, nil

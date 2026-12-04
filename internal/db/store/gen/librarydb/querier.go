@@ -944,6 +944,7 @@ type Querier interface {
 	ListMusicPeopleWithUnfetchedImage(ctx context.Context, arg ListMusicPeopleWithUnfetchedImageParams) ([]ListMusicPeopleWithUnfetchedImageRow, error)
 	// The organisations a work is made or aired by, named.
 	ListNamedOrganisationsForWork(ctx context.Context, workID int64) ([]ListNamedOrganisationsForWorkRow, error)
+	// A file of a root shared by several types of one library is judged for the type whose work owns it; one no work owns, for the type taking the unowned.
 	// Audio, video and book (comic) files under the roots that were never judged, or were judged against another target or setup revision.
 	ListObjectsToAnalyze(ctx context.Context, arg ListObjectsToAnalyzeParams) ([]ListObjectsToAnalyzeRow, error)
 	ListOldestTranscodeOriginals(ctx context.Context, limit int64) ([]ListOldestTranscodeOriginalsRow, error)

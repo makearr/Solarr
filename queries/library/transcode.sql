@@ -52,6 +52,7 @@ WHERE media_object_id = ?;
 -- name: SetTranscodeItemJournal :exec
 UPDATE transcode_item SET replace_stage = ?, work_path = ?, original_recycle_id = ?, updated_at = ? WHERE media_object_id = ?;
 
+-- A file of a root shared by several types of one library is judged for the type whose work owns it; one no work owns, for the type taking the unowned.
 -- Audio, video and book (comic) files under the roots that were never judged, or were judged against another target or setup revision.
 -- name: ListObjectsToAnalyze :many
 SELECT o.id, o.size_bytes, o.kind, lp.root_folder_id, lp.rel_path
@@ -61,6 +62,12 @@ LEFT JOIN transcode_item ti ON ti.media_object_id = o.id
 WHERE o.id > sqlc.arg(after_id)
   AND lp.root_folder_id IN (SELECT value FROM json_each(sqlc.arg(root_ids)))
   AND o.kind IN ('video', 'audio', 'book')
+  AND (
+    EXISTS (SELECT 1 FROM work_file wf JOIN desired_item d ON d.work_id = wf.work_id WHERE wf.media_object_id = o.id AND d.category_id = sqlc.arg(category_id))
+    OR (sqlc.arg(takes_unowned) = 1 AND NOT EXISTS (
+      SELECT 1 FROM work_file wf JOIN desired_item d ON d.work_id = wf.work_id
+      WHERE wf.media_object_id = o.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(sibling_ids)))))
+  )
   AND (ti.media_object_id IS NULL OR (ti.state <> 'done' AND (ti.target_id <> sqlc.arg(target_id) OR ti.setup_revision <> sqlc.arg(setup_revision))))
 ORDER BY o.id
 LIMIT sqlc.arg(page_size);

@@ -332,14 +332,23 @@ LEFT JOIN transcode_item ti ON ti.media_object_id = o.id
 WHERE o.id > ?1
   AND lp.root_folder_id IN (SELECT value FROM json_each(?2))
   AND o.kind IN ('video', 'audio', 'book')
-  AND (ti.media_object_id IS NULL OR (ti.state <> 'done' AND (ti.target_id <> ?3 OR ti.setup_revision <> ?4)))
+  AND (
+    EXISTS (SELECT 1 FROM work_file wf JOIN desired_item d ON d.work_id = wf.work_id WHERE wf.media_object_id = o.id AND d.category_id = ?3)
+    OR (?4 = 1 AND NOT EXISTS (
+      SELECT 1 FROM work_file wf JOIN desired_item d ON d.work_id = wf.work_id
+      WHERE wf.media_object_id = o.id AND d.category_id IN (SELECT value FROM json_each(?5))))
+  )
+  AND (ti.media_object_id IS NULL OR (ti.state <> 'done' AND (ti.target_id <> ?6 OR ti.setup_revision <> ?7)))
 ORDER BY o.id
-LIMIT ?5
+LIMIT ?8
 `
 
 type ListObjectsToAnalyzeParams struct {
 	AfterID       int64
 	RootIds       interface{}
+	CategoryID    int64
+	TakesUnowned  interface{}
+	SiblingIds    interface{}
 	TargetID      int64
 	SetupRevision int64
 	PageSize      int64
@@ -353,11 +362,15 @@ type ListObjectsToAnalyzeRow struct {
 	RelPath      string
 }
 
+// A file of a root shared by several types of one library is judged for the type whose work owns it; one no work owns, for the type taking the unowned.
 // Audio, video and book (comic) files under the roots that were never judged, or were judged against another target or setup revision.
 func (q *Queries) ListObjectsToAnalyze(ctx context.Context, arg ListObjectsToAnalyzeParams) ([]ListObjectsToAnalyzeRow, error) {
 	rows, err := q.db.QueryContext(ctx, listObjectsToAnalyze,
 		arg.AfterID,
 		arg.RootIds,
+		arg.CategoryID,
+		arg.TakesUnowned,
+		arg.SiblingIds,
 		arg.TargetID,
 		arg.SetupRevision,
 		arg.PageSize,

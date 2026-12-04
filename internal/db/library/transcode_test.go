@@ -153,19 +153,19 @@ func TestTranscodeItems_PickOrdersTieBreakByIdAndInterruptedComeFirst(t *testing
 func TestTranscodeItems_ObjectsToAnalyzeSkipsJudgedRowsOfThisTargetAndPages(t *testing.T) {
 	items, _ := seedTranscode(t)
 	_ = items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(1, "video", library.TranscodeNeeded)})
-	page, err := items.ObjectsToAnalyze(t.Context(), []int64{7, 8}, 9, 2, 0, 2)
+	page, err := items.ObjectsToAnalyze(t.Context(), library.AnalyzeScope{CategoryID: 1, RootIDs: []int64{7, 8}, TakesUnowned: true}, 9, 2, 0, 2)
 	if err != nil || len(page) != 2 || page[0].MediaObjectID != 2 || page[1].MediaObjectID != 3 || page[0].RelPath != "show a/e1.mkv" {
 		t.Fatalf("page = %+v, %v; want files 2 and 3 (1 is judged)", page, err)
 	}
-	next, _ := items.ObjectsToAnalyze(t.Context(), []int64{7, 8}, 9, 2, page[1].MediaObjectID, 10)
+	next, _ := items.ObjectsToAnalyze(t.Context(), library.AnalyzeScope{CategoryID: 1, RootIDs: []int64{7, 8}, TakesUnowned: true}, 9, 2, page[1].MediaObjectID, 10)
 	if len(next) != 3 || next[0].MediaObjectID != 4 || next[1].Kind != "audio" || next[2].Kind != "book" {
 		t.Errorf("next = %+v; want 4, the audio file and the book (a comics library judges books; the service skips them elsewhere)", next)
 	}
-	stale, _ := items.ObjectsToAnalyze(t.Context(), []int64{7}, 9, 3, 0, 10)
+	stale, _ := items.ObjectsToAnalyze(t.Context(), library.AnalyzeScope{CategoryID: 1, RootIDs: []int64{7}, TakesUnowned: true}, 9, 3, 0, 10)
 	if len(stale) != 5 || stale[0].MediaObjectID != 1 {
 		t.Errorf("a new revision must re-judge file 1 too: %+v", stale)
 	}
-	if other, _ := items.ObjectsToAnalyze(t.Context(), []int64{8}, 9, 2, 0, 10); len(other) != 1 || other[0].MediaObjectID != 5 {
+	if other, _ := items.ObjectsToAnalyze(t.Context(), library.AnalyzeScope{CategoryID: 1, RootIDs: []int64{8}, TakesUnowned: true}, 9, 2, 0, 10); len(other) != 1 || other[0].MediaObjectID != 5 {
 		t.Errorf("roots filter = %+v", other)
 	}
 }
@@ -407,7 +407,7 @@ func TestTranscodeItems_AFailedFileJudgedAgainstANewSetupRevisionStartsOverButTh
 func TestTranscodeItems_AReAnalysisLeavesAFinishedItemDone(t *testing.T) {
 	items, opened := seedTranscode(t)
 	_ = items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(1, "video", library.TranscodeDone)})
-	stale, err := items.ObjectsToAnalyze(t.Context(), []int64{7}, 9, 3, 0, 10)
+	stale, err := items.ObjectsToAnalyze(t.Context(), library.AnalyzeScope{CategoryID: 1, RootIDs: []int64{7}, TakesUnowned: true}, 9, 3, 0, 10)
 	if err != nil || len(stale) != 4 || stale[0].MediaObjectID != 2 {
 		t.Errorf("a finished file is never re-selected: %+v, %v", stale, err)
 	}
@@ -809,19 +809,20 @@ func TestTranscodeItems_ARecycledFileIsNeverAnalyzedPickedListedOrConvertedNow(t
 		`INSERT INTO recycle_bin (id, original_path, recycled_path, reason, size_bytes, recycled_at, expires_at, media_object_id) VALUES (1, '/a', '/r/a', 'replaced', 1, 1, 99, 1), (2, '/b', '/r/b', 'replaced', 1, 1, 99, 3)`,
 		`UPDATE recycle_bin SET restored_at = 5 WHERE id = 2`,
 		`UPDATE library_path SET rel_path = 'recycle-bin/2026-12-04/9-e1.mkv' WHERE media_object_id = 2`,
+		`INSERT INTO identification_queue (media_object_id, root_folder_id, rel_path, candidates_json, first_seen_at, last_seen_at) VALUES (4, 7, 'show c/e1.mkv', '[{"strategy":"screen"}]', 1, 1)`,
 	}
 	for _, statement := range statements {
 		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
-	analyze, _ := items.ObjectsToAnalyze(t.Context(), []int64{7}, 10, 2, 0, 10)
+	analyze, _ := items.ObjectsToAnalyze(t.Context(), library.AnalyzeScope{CategoryID: 1, RootIDs: []int64{7}, TakesUnowned: true}, 10, 2, 0, 10)
 	var ids []int64
 	for _, one := range analyze {
 		ids = append(ids, one.MediaObjectID)
 	}
-	if !reflect.DeepEqual(ids, []int64{3, 4, 6}) {
-		t.Errorf("analyze = %v; want 3 (its entry was restored), 4 and 6 (another target re-judges every file)", ids)
+	if !reflect.DeepEqual(ids, []int64{3, 6}) {
+		t.Errorf("analyze = %v; want 3 (its entry was restored) and 6 (4 is held by a screen; another target re-judges every file)", ids)
 	}
 	picks, err := items.Pick(t.Context(), library.OrderAlphabetical, 1, "video", 10)
 	if err != nil || len(picks) != 1 || picks[0].MediaObjectID != 3 {
@@ -832,5 +833,38 @@ func TestTranscodeItems_ARecycledFileIsNeverAnalyzedPickedListedOrConvertedNow(t
 		if len(paths) != 1 || !paths[0].Missing {
 			t.Errorf("paths of %d = %+v; want one, marked missing", id, paths)
 		}
+	}
+}
+
+func TestTranscodeItems_AFileOfASharedRootIsJudgedForTheTypeWhoseWorkOwnsItAndAnUnownedOneForOneType(t *testing.T) {
+	items, opened := seedTranscode(t)
+	statements := []string{
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'tv', 'Series', 'series', 1, 1), (2, 'movie', 'Film', 'film', 1, 1)`,
+		`INSERT INTO desired_item (work_id, category_id, profile_id, state) VALUES (1, 10, 1, 'COMPLETE'), (2, 11, 1, 'COMPLETE')`,
+		`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (1, 1, 1), (2, 2, 1)`,
+	}
+	for _, statement := range statements {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	idsFor := func(scope library.AnalyzeScope) []int64 {
+		page, err := items.ObjectsToAnalyze(t.Context(), scope, 9, 2, 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []int64
+		for _, one := range page {
+			ids = append(ids, one.MediaObjectID)
+		}
+		return ids
+	}
+	series := library.AnalyzeScope{CategoryID: 10, RootIDs: []int64{7}, SiblingIDs: []int64{11}, TakesUnowned: true}
+	films := library.AnalyzeScope{CategoryID: 11, RootIDs: []int64{7}, SiblingIDs: []int64{10}}
+	if got := idsFor(series); !reflect.DeepEqual(got, []int64{1, 3, 4, 6}) {
+		t.Errorf("series judge %v, want its episode file 1 and the unowned 3, 4, 6", got)
+	}
+	if got := idsFor(films); !reflect.DeepEqual(got, []int64{2}) {
+		t.Errorf("films judge %v, want only its own file 2", got)
 	}
 }
