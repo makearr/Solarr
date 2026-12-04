@@ -37,6 +37,11 @@ const pickWindow = 20
 // Dispatch settles what a restart left, keeps every enabled library's analysis current and starts the next
 // conversions the lanes have room for. The master switch off does nothing at all.
 func (s *Service) Dispatch(ctx context.Context) error {
+	// Judging only reads what the probe stored, so it runs for every library with a target whatever the switches say:
+	// the counts and the "next" list then show what would happen before anything is switched on.
+	if err := s.enqueueJudging(ctx); err != nil {
+		return err
+	}
 	global := s.Settings.Global()
 	if s.SafeMode && global.Enabled && s.Logger != nil {
 		s.Logger.Info("skipped: safe mode", "job", string(DispatchJobType))
@@ -57,17 +62,29 @@ func (s *Service) Dispatch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, one := range libraries {
-		if _, err := EnqueueAnalyze(ctx, s.Queue, one.CategoryID); err != nil {
-			return err
-		}
-	}
 	state, err := s.dispatchState(ctx, libraries, s.Slots.Free())
 	if err != nil {
 		return err
 	}
 	for _, pick := range PickNext(state) {
 		if err := s.start(ctx, pick); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// enqueueJudging asks for the judging of every library that has a target; one already queued absorbs the ask.
+func (s *Service) enqueueJudging(ctx context.Context) error {
+	all, err := s.Settings.Libraries(ctx)
+	if err != nil {
+		return err
+	}
+	for _, one := range all {
+		if !one.Supported() {
+			continue
+		}
+		if _, err := EnqueueAnalyze(ctx, s.Queue, one.CategoryID); err != nil {
 			return err
 		}
 	}
@@ -122,7 +139,7 @@ func (s *Service) pickPastBlocked(ctx context.Context, state DispatchState, orde
 			return nil, err
 		}
 		usable := slices.ContainsFunc(picks, func(pick library.TranscodePick) bool {
-			return state.Free[Lane(pick.Lane)] > 0 && !state.BlockedRoots[pick.RootFolderID]
+			return state.Free[Lane(pick.Lane)] > 0 && !state.BlockedRoots[pick.RootFolderID] && !state.ReadOnlyRoots[pick.RootFolderID]
 		})
 		if usable || !anyFree || int64(len(picks)) < window || window >= maxPickWindow {
 			return picks, nil
@@ -133,7 +150,7 @@ func (s *Service) pickPastBlocked(ctx context.Context, state DispatchState, orde
 // dispatchState reads everything the choice of the next files depends on.
 func (s *Service) dispatchState(ctx context.Context, libraries []settings.TranscodeLibrary, free map[Lane]int) (DispatchState, error) {
 	state := DispatchState{
-		Enabled: true, Free: free, Health: map[string]Health{}, Running: map[string]int{}, LastRun: map[string]int64{}, BlockedRoots: s.rootsBlocked(),
+		Enabled: true, Free: free, Health: map[string]Health{}, Running: map[string]int{}, LastRun: map[string]int64{}, BlockedRoots: s.rootsBlocked(), ReadOnlyRoots: s.readOnlyRoots(libraries),
 	}
 	now := s.Clock.Now()
 	failedAt := map[string]int64{}

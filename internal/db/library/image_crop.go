@@ -28,6 +28,9 @@ func (c ImageCrops) Get(ctx context.Context, address string) (ImageCrop, bool, e
 	if err != nil {
 		return ImageCrop{}, false, fmt.Errorf("library: image crop: %w", err)
 	}
+	if row.Width == 0 {
+		return ImageCrop{}, false, nil // a crop taken away is kept as a tombstone, so the picture's version still changes
+	}
 	return ImageCrop{X: row.X, Y: row.Y, Width: row.Width, Height: row.Height}, true, nil
 }
 
@@ -40,9 +43,35 @@ func (c ImageCrops) Set(ctx context.Context, address string, crop ImageCrop, now
 	})
 }
 
-// Delete shows the whole picture again.
-func (c ImageCrops) Delete(ctx context.Context, address string) error {
+// Delete shows the whole picture again; the address keeps a row without a crop, so its version moves on.
+func (c ImageCrops) Delete(ctx context.Context, address string, now int64) error {
 	return c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).DeleteImageCrop(ctx, address)
+		return librarydb.New(tx).SetImageCrop(ctx, librarydb.SetImageCropParams{Address: address, UpdatedAt: now})
 	})
+}
+
+// ImageVersions are the versions pictures are asked for under: by address, and by the work or person whose own copy was made from it.
+type ImageVersions struct {
+	Addresses map[string]int64
+	Works     map[int64]int64
+	People    map[int64]int64
+}
+
+// Versions answers the version of every picture that has been cropped.
+func (c ImageCrops) Versions(ctx context.Context) (ImageVersions, error) {
+	rows, err := librarydb.New(c.store.Read()).ListImageCropVersions(ctx)
+	if err != nil {
+		return ImageVersions{}, fmt.Errorf("library: image versions: %w", err)
+	}
+	versions := ImageVersions{Addresses: map[string]int64{}, Works: map[int64]int64{}, People: map[int64]int64{}}
+	for _, row := range rows {
+		versions.Addresses[row.Address] = row.UpdatedAt
+		switch row.SubjectType {
+		case "work":
+			versions.Works[row.SubjectID] = max(versions.Works[row.SubjectID], row.UpdatedAt)
+		case "person":
+			versions.People[row.SubjectID] = max(versions.People[row.SubjectID], row.UpdatedAt)
+		}
+	}
+	return versions, nil
 }

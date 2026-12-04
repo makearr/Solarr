@@ -183,7 +183,7 @@ func TestImageCrops_AreKeptPerAddressAndReplacedAndRemoved(t *testing.T) {
 	if a != second || b != second {
 		t.Errorf("a = %+v b = %+v; want the later choice for a and b's own", a, b)
 	}
-	if err := crops.Delete(t.Context(), "https://img.example/a.jpg"); err != nil {
+	if err := crops.Delete(t.Context(), "https://img.example/a.jpg", 9); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, _ := crops.Get(t.Context(), "https://img.example/a.jpg"); found {
@@ -191,6 +191,33 @@ func TestImageCrops_AreKeptPerAddressAndReplacedAndRemoved(t *testing.T) {
 	}
 	if _, found, _ := crops.Get(t.Context(), "https://img.example/b.jpg"); !found {
 		t.Error("deleting one address removed another's crop")
+	}
+}
+
+// A picture's version must move on with every crop and with the crop's removal, and reach the copies made from it.
+func TestImageCrops_VersionsMoveOnWithEveryCropAndRemovalAndNameTheCopiesMadeFromThem(t *testing.T) {
+	opened, _ := newLibrary(t)
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `INSERT INTO artwork (subject_type, subject_id, kind, source_url, cache_key) VALUES ('work', 4, 'cover', 'https://img.example/a.jpg', 'k'), ('person', 8, 'cover', 'https://img.example/a.jpg', 'k2')`); err != nil {
+		t.Fatal(err)
+	}
+	crops := library.NewImageCrops(opened)
+	crop := library.ImageCrop{X: 0.1, Y: 0.1, Width: 0.5, Height: 0.5}
+	if err := crops.Set(t.Context(), "https://img.example/a.jpg", crop, 100); err != nil {
+		t.Fatal(err)
+	}
+	first, err := crops.Versions(t.Context())
+	if err != nil || first.Addresses["https://img.example/a.jpg"] != 100 || first.Works[4] != 100 || first.People[8] != 100 {
+		t.Fatalf("versions = %+v, %v; want 100 for the address and the work and person copies", first, err)
+	}
+	if err := crops.Delete(t.Context(), "https://img.example/a.jpg", 200); err != nil {
+		t.Fatal(err)
+	}
+	removed, _ := crops.Versions(t.Context())
+	if removed.Addresses["https://img.example/a.jpg"] != 200 || removed.Works[4] != 200 {
+		t.Errorf("after the removal = %+v; want the version moved to 200, not dropped", removed)
+	}
+	if _, found, _ := crops.Get(t.Context(), "https://img.example/a.jpg"); found {
+		t.Error("a removed crop still crops")
 	}
 }
 

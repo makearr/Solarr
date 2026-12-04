@@ -33,6 +33,15 @@ describe("Transcode now is offered at every tier", () => {
     expect(screen.queryByText(/other file/)).toBeNull();
   });
 
+  test("a panel with no expert state at all (the Overview's File panel, a parts list) shows it too", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ExpertFileInfo mediaObjectId={9} categoryId="3" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText("Transcode now")).toBeTruthy());
+  });
+
   test("a library without a conversion target shows nothing", async () => {
     const other = { expert: false, categoryId: "99", details: undefined, renames: undefined } as unknown as ExpertFiles;
     render(

@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
-import { bumpRemoteImages } from "@/lib/remoteImage";
+import { refreshImageVersions } from "@/lib/imageVersions";
 import { problemText } from "@/lib/useNotifications";
 
 /** The part of the picture to keep, as fractions of its width and height from the top left corner. */
@@ -60,9 +60,10 @@ export function CropImage({ url, aspect, subject, title, onClose, onSaved }: { u
   const frame = useRef<HTMLDivElement>(null);
 
   const box: Crop | null = chosen ?? (pictureAspect > 0 ? (saved.data?.crop ?? centredCrop(aspect, pictureAspect)) : null);
-  const finish = () => {
-    bumpRemoteImages();
-    void queryClient.invalidateQueries();
+  const finish = async () => {
+    // The new versions first, then every query that holds a picture's address renders it again.
+    await refreshImageVersions(queryClient);
+    await queryClient.invalidateQueries();
     onSaved?.();
     onClose();
   };

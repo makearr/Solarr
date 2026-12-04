@@ -6493,6 +6493,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/images/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The version of every picture that has had a crop, to add to its address so a browser that kept an older one asks again. */
+        get: operations["getImageVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/images/original": {
         parameters: {
             query?: never;
@@ -13798,10 +13815,10 @@ export interface components {
             /** Format: date-time */
             finished_at?: string;
             /**
-             * @description Only in the "next" list of the overview, when the file is next in line but not started now, and why.
+             * @description Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
              * @enum {string}
              */
-            waiting?: "safe_mode" | "held" | "switch_off" | "library_off" | "backoff" | "probing";
+            waiting?: "safe_mode" | "held" | "switch_off" | "library_off" | "read_only" | "backoff" | "probing";
             /** @description A done file whose original the recycle bin may still hold. */
             restorable: boolean;
             /**
@@ -14314,6 +14331,17 @@ export interface components {
             width: number;
             /** Format: double */
             height: number;
+        };
+        ImageVersions: {
+            addresses: {
+                [key: string]: number;
+            };
+            works: {
+                [key: string]: number;
+            };
+            people: {
+                [key: string]: number;
+            };
         };
         ImageCropState: {
             crop?: components["schemas"]["ImageCrop"];
@@ -25997,6 +26025,27 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getImageVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions by provider address and by the id of the work or person whose own copy was made from it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageVersions"];
+                };
+            };
+            401: components["responses"]["Problem"];
         };
     };
     getOriginalImage: {

@@ -19,6 +19,7 @@ import { PlayButton } from "../player/PlayButton";
 import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
 import { TargetChip } from "./TargetChip";
+import { ExpertFileInfo } from "./FileExpert";
 import { fileTagChips, formatDuration, formatMinutes, partState, sceneNumber, type PartState } from "./workFormat";
 
 type Part = components["schemas"]["WorkPart"];
@@ -265,6 +266,7 @@ function PartRow({
                 {!unsearched && <TargetChip file={part.file} />}
               </span>
             )}
+            {part.file && <ExpertFileInfo mediaObjectId={part.file.media_object_id} categoryId={categoryId} />}
             <PartCredits credits={part.credits ?? []} categoryId={categoryId} info={info} />
             {actions.badgesOf?.(part)}
           </div>

@@ -638,7 +638,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
   return (
     <div className="flex flex-col gap-4">
       {/* A work with no parts (a film, a scene) shows its file first, as a series shows each episode's. */}
-      {!grouped && !info?.part.one && <WholeFiles work={work} unsearched={unsearched} />}
+      {!grouped && !info?.part.one && <WholeFiles work={work} categoryId={categoryId} unsearched={unsearched} />}
       <CastStrip work={work} info={info} categoryId={categoryId} />
       <AlbumVideos externalIds={work.external_ids} categoryId={categoryId} />
       {categoryId && showCollections && <WorkCollections workId={work.id} categoryId={categoryId} />}
@@ -778,7 +778,7 @@ function FilesTab({ work, words, info, categoryId }: { work: Work; words: Vocabu
   const expert = useExpertFiles(work.id, categoryId);
   const present = parts.filter((part) => part.file);
   const unsearched = useUnsearched(info, categoryId);
-  if (!info?.part.one) return <WholeFiles work={work} expert={expert} unsearched={unsearched} />;
+  if (!info?.part.one) return <WholeFiles work={work} categoryId={categoryId} expert={expert} unsearched={unsearched} />;
   if (loading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
   if (present.length === 0) return <EmptyState title={`No ${words.parts} on disk yet.`} />;
   return (
@@ -812,7 +812,7 @@ function FilesTab({ work, words, info, categoryId }: { work: Work; words: Vocabu
 }
 
 /** The files of a work with no parts (a movie): where each is and what the probe measured, a version each. */
-function WholeFiles({ work, expert, unsearched }: { work: Work; expert?: ExpertFiles; unsearched: boolean }) {
+function WholeFiles({ work, categoryId, expert, unsearched }: { work: Work; categoryId: string | undefined; expert?: ExpertFiles; unsearched: boolean }) {
   const files = work.files ?? [];
   if (files.length === 0) {
     return <EmptyState title={work.wanted?.monitored ? t("work.file.missing") : t("work.file.none")} />;
@@ -836,7 +836,7 @@ function WholeFiles({ work, expert, unsearched }: { work: Work; expert?: ExpertF
               ))}
               {!unsearched && <TargetChip file={file} />}
             </span>
-            {expert && <ExpertFileInfo mediaObjectId={file.media_object_id} expert={expert} />}
+            <ExpertFileInfo mediaObjectId={file.media_object_id} expert={expert} categoryId={categoryId} />
             </div>
           </li>
         ))}

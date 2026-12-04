@@ -29,15 +29,16 @@ export function useExpertFiles(workId: number, categoryId: string | undefined) {
 
 export type ExpertFiles = ReturnType<typeof useExpertFiles>;
 
-export function ExpertFileInfo({ mediaObjectId, expert }: { mediaObjectId: number; expert: ExpertFiles }) {
-  const detail = expert.expert ? expert.details?.find((entry) => entry.media_object_id === mediaObjectId) : undefined;
-  const move = expert.renames?.find((entry) => entry.media_object_id === mediaObjectId);
+export function ExpertFileInfo({ mediaObjectId, expert, categoryId }: { mediaObjectId: number; expert?: ExpertFiles; categoryId?: string }) {
+  const library = expert?.categoryId ?? categoryId;
+  const detail = expert?.expert ? expert.details?.find((entry) => entry.media_object_id === mediaObjectId) : undefined;
+  const move = expert?.renames?.find((entry) => entry.media_object_id === mediaObjectId);
   // The conversion line and "Transcode now" are for administrators at every tier; the rest is the expert's.
   if (!detail) {
     return (
       <span className="mt-1 flex flex-col gap-1">
         <TranscodedLine mediaObjectId={mediaObjectId} />
-        <TranscodeNow mediaObjectId={mediaObjectId} categoryId={expert.categoryId} />
+        <TranscodeNow mediaObjectId={mediaObjectId} categoryId={library} />
       </span>
     );
   }
@@ -52,7 +53,7 @@ export function ExpertFileInfo({ mediaObjectId, expert }: { mediaObjectId: numbe
           {place.primary && detail.paths.length > 1 && <Chip>primary</Chip>}
         </span>
       ))}
-      {expert.renames !== undefined &&
+      {expert?.renames !== undefined &&
         (move ? (
           <span className="flex flex-col gap-0.5">
             <span className="text-warn">A rename would name it differently:</span>
@@ -67,7 +68,7 @@ export function ExpertFileInfo({ mediaObjectId, expert }: { mediaObjectId: numbe
         {detail.same_bytes === 0 && detail.same_picture === 0 && <span className="text-ink-muted">{t("fileExpert.noDuplicateCandidates")}</span>}
       </span>
       <TranscodedLine mediaObjectId={mediaObjectId} />
-      <TranscodeNow mediaObjectId={mediaObjectId} categoryId={expert.categoryId} />
+      <TranscodeNow mediaObjectId={mediaObjectId} categoryId={library} />
     </span>
   );
 }
@@ -115,6 +116,13 @@ export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: num
   const { ask, dialog } = useConfirm();
   const queryClient = useQueryClient();
   const summary = useQuery({ queryKey: ["transcode-summary"], retry: false, queryFn: () => ok(api.GET("/transcode/summary")) });
+  // The same read as the conversion line: an item that says its library folder is read-only cannot be converted.
+  const item = useQuery({
+    queryKey: ["transcode-item", mediaObjectId],
+    retry: false,
+    queryFn: () => ok(api.GET("/transcode/items/{media_object_id}", { params: { path: { media_object_id: mediaObjectId } } })),
+  });
+  const readOnly = item.data?.waiting === "read_only";
   const run = useMutation({
     mutationFn: () => ok(api.POST("/transcode/items/{media_object_id}/run", { params: { path: { media_object_id: mediaObjectId } } })),
     onSettled: () => {
@@ -130,7 +138,8 @@ export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: num
       <button
         type="button"
         className="text-accent hover:underline disabled:opacity-60"
-        disabled={run.isPending || run.isSuccess}
+        disabled={run.isPending || run.isSuccess || readOnly}
+        title={readOnly ? t("transcode.now.readOnly") : undefined}
         onClick={() =>
           ask({
             title: t("transcode.now.title"),
@@ -143,6 +152,7 @@ export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: num
       >
         {t("transcode.now.button")}
       </button>
+      {readOnly && <span>{t("transcode.now.readOnly")}</span>}
       {run.isSuccess && t("transcode.now.started")}
       {run.isError && <span className="text-danger">{t("transcode.now.failed")}</span>}
     </span>

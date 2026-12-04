@@ -12,8 +12,9 @@ const (
 	WaitHeld       = "held"
 	WaitSwitchOff  = "switch_off"
 	WaitLibraryOff = "library_off"
-	WaitBackoff    = "backoff"
-	WaitProbing    = "probing"
+
+	WaitBackoff = "backoff"
+	WaitProbing = "probing"
 )
 
 // Upcoming is a file the dispatcher would start next; Waiting says why it is not started now, empty when it will be.
@@ -46,6 +47,9 @@ func (s *Service) UpNext(ctx context.Context, categoryID int64, kind string, lim
 	if err != nil {
 		return nil, err
 	}
+	// Listed, not skipped: the preview says why a file on a read-only root waits.
+	readOnly := state.ReadOnlyRoots
+	state.ReadOnlyRoots = nil
 	kindMode := map[string]HealthMode{}
 	for name, health := range state.Health {
 		kindMode[name] = health.Mode
@@ -58,7 +62,7 @@ func (s *Service) UpNext(ctx context.Context, categoryID int64, kind string, lim
 		if (categoryID != 0 && pick.LibraryID != categoryID) || (kind != "" && pick.Kind != kind) {
 			continue
 		}
-		next = append(next, Upcoming{Pick: pick, Waiting: s.waitingReason(global.Enabled, enabled[pick.LibraryID], kindMode[pick.Kind])})
+		next = append(next, Upcoming{Pick: pick, Waiting: s.waitingReason(global.Enabled, enabled[pick.LibraryID], readOnly[pick.Candidate.RootFolderID], kindMode[pick.Kind])})
 		if len(next) == limit {
 			break
 		}
@@ -66,7 +70,7 @@ func (s *Service) UpNext(ctx context.Context, categoryID int64, kind string, lim
 	return next, nil
 }
 
-func (s *Service) waitingReason(switchOn, libraryOn bool, mode HealthMode) string {
+func (s *Service) waitingReason(switchOn, libraryOn, readOnly bool, mode HealthMode) string {
 	switch {
 	case s.SafeMode:
 		return WaitSafeMode
@@ -76,6 +80,8 @@ func (s *Service) waitingReason(switchOn, libraryOn bool, mode HealthMode) strin
 		return WaitSwitchOff
 	case !libraryOn:
 		return WaitLibraryOff
+	case readOnly:
+		return WaitReadOnly
 	case mode == ModeBackoff:
 		return WaitBackoff
 	case mode == ModeProbing:

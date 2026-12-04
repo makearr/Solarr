@@ -9936,6 +9936,19 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /images/versions:
+    get:
+      operationId: getImageVersions
+      tags: [library]
+      summary: The version of every picture that has had a crop, to add to its address so a browser that kept an older one asks again.
+      responses:
+        "200":
+          description: Versions by provider address and by the id of the work or person whose own copy was made from it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImageVersions" }
+        "401": { $ref: "#/components/responses/Problem" }
+
   /images/original:
     get:
       operationId: getOriginalImage
@@ -18166,8 +18179,8 @@ components:
         finished_at: { type: string, format: date-time }
         waiting:
           type: string
-          enum: [safe_mode, held, switch_off, library_off, backoff, probing]
-          description: Only in the "next" list of the overview, when the file is next in line but not started now, and why.
+          enum: [safe_mode, held, switch_off, library_off, read_only, backoff, probing]
+          description: Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
         restorable: { type: boolean, description: A done file whose original the recycle bin may still hold. }
         restorable_until: { type: string, format: date-time, description: When the kept original expires; only on a restorable file. }
         copy_path: { type: string, description: "Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file." }
@@ -18654,6 +18667,14 @@ components:
         y: { type: number, format: double, minimum: 0, maximum: 1 }
         width: { type: number, format: double, minimum: 0, maximum: 1 }
         height: { type: number, format: double, minimum: 0, maximum: 1 }
+
+    ImageVersions:
+      type: object
+      required: [addresses, works, people]
+      properties:
+        addresses: { type: object, additionalProperties: { type: integer, format: int64 } }
+        works: { type: object, additionalProperties: { type: integer, format: int64 } }
+        people: { type: object, additionalProperties: { type: integer, format: int64 } }
 
     ImageCropState:
       type: object

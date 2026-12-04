@@ -863,6 +863,8 @@ type Querier interface {
 	ListIgnoredPersonIDs(ctx context.Context, arg ListIgnoredPersonIDsParams) ([]ListIgnoredPersonIDsRow, error)
 	// Held works named by any ignore of the person or of everyone; everyone is 1 when an ignore for everyone names it.
 	ListIgnoredWorkIDs(ctx context.Context, arg ListIgnoredWorkIDsParams) ([]ListIgnoredWorkIDsRow, error)
+	// Every picture that has had a crop, even one removed again (width 0): the version its address, and the work or person copies made from it, are asked for under.
+	ListImageCropVersions(ctx context.Context) ([]ListImageCropVersionsRow, error)
 	ListImportDecisionsForWork(ctx context.Context, arg ListImportDecisionsForWorkParams) ([]ImportDecision, error)
 	// Import list entries and state (migration 0099, ADR-38). Column lists follow table order.
 	ListImportListEntries(ctx context.Context, listID int64) ([]ImportListEntry, error)

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
+	"github.com/makearr/Solarr/internal/api/authz"
 )
 
 // ErrBadImageCrop is a crop that does not lie inside the picture; ErrImageNotAllowed an address Solarr does not serve.
@@ -24,12 +26,20 @@ type ImageSubject struct {
 	ID   int64
 }
 
+// ImageVersionsView is what changes a cropped picture's address: by provider address, and by the work or person whose own copy it is.
+type ImageVersionsView struct {
+	Addresses     map[string]int64
+	Works, People map[int64]int64
+}
+
 // ImageCrops keeps the crops people choose and makes the pictures again with them; cmd/solarr/adapters has the real one.
 type ImageCrops interface {
 	Get(ctx context.Context, address string) (ImageCropView, bool, error)
 	// Set keeps the crop and makes the picture again with it.
 	Set(ctx context.Context, address string, crop ImageCropView, subject ImageSubject) error
 	Delete(ctx context.Context, address string, subject ImageSubject) error
+	// Versions are the versions pictures that have been cropped are asked for under.
+	Versions(ctx context.Context) (ImageVersionsView, error)
 	// Original is the picture as its provider serves it, with its content type.
 	Original(ctx context.Context, address string) ([]byte, string, error)
 }
@@ -138,4 +148,32 @@ func (s *Server) GetOriginalImage(w http.ResponseWriter, r *http.Request, params
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	_, _ = w.Write(bytes)
+}
+
+// GetImageVersions answers the versions of the pictures that have been cropped, which the interface adds to their
+// addresses so a browser that kept the uncropped one asks again. Any signed-in user may ask.
+func (s *Server) GetImageVersions(w http.ResponseWriter, r *http.Request) {
+	if _, err := authz.FromContext(r.Context()); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if s.imageCropper == nil {
+		writeJSON(w, s.logger, http.StatusOK, gen.ImageVersions{Addresses: map[string]int64{}, Works: map[string]int64{}, People: map[string]int64{}})
+		return
+	}
+	versions, err := s.imageCropper.Versions(r.Context())
+	if s.cropProblem(w, err) {
+		return
+	}
+	out := gen.ImageVersions{Addresses: versions.Addresses, Works: map[string]int64{}, People: map[string]int64{}}
+	for id, version := range versions.Works {
+		out.Works[strconv.FormatInt(id, 10)] = version
+	}
+	for id, version := range versions.People {
+		out.People[strconv.FormatInt(id, 10)] = version
+	}
+	if out.Addresses == nil {
+		out.Addresses = map[string]int64{}
+	}
+	writeJSON(w, s.logger, http.StatusOK, out)
 }

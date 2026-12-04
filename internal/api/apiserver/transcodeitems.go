@@ -23,6 +23,7 @@ var (
 	ErrTranscodeNoTarget      = errors.New("apiserver: the file's library has no audio or video target")
 	ErrTranscodeRunning       = errors.New("apiserver: the file is being converted")
 	ErrTranscodeHeld          = errors.New("apiserver: conversions are held or the file cannot be reached")
+	ErrTranscodeReadOnly      = errors.New("apiserver: the library folder is read-only")
 )
 
 // TranscodeCountsView is how many files are in each state.
@@ -475,6 +476,9 @@ func (s *Server) RunTranscodeItem(w http.ResponseWriter, r *http.Request, mediaO
 		return
 	case errors.Is(err, ErrTranscodeRunning):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already converting", "the file is being converted")
+		return
+	case errors.Is(err, ErrTranscodeReadOnly):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Read-only folder", "the library folder is read-only, so the file cannot be converted")
 		return
 	case errors.Is(err, ErrTranscodeHeld):
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "conversions are held, or the file is missing or linked from several places")

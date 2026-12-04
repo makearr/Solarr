@@ -1288,6 +1288,7 @@ const (
 	TranscodeItemWaitingHeld       TranscodeItemWaiting = "held"
 	TranscodeItemWaitingLibraryOff TranscodeItemWaiting = "library_off"
 	TranscodeItemWaitingProbing    TranscodeItemWaiting = "probing"
+	TranscodeItemWaitingReadOnly   TranscodeItemWaiting = "read_only"
 	TranscodeItemWaitingSafeMode   TranscodeItemWaiting = "safe_mode"
 	TranscodeItemWaitingSwitchOff  TranscodeItemWaiting = "switch_off"
 )
@@ -4330,6 +4331,13 @@ type ImageSettings struct {
 
 // ImageSettingsFormat The one format stored item pictures and video previews are written in; changing it converts the stored ones.
 type ImageSettingsFormat string
+
+// ImageVersions defines model for ImageVersions.
+type ImageVersions struct {
+	Addresses map[string]int64 `json:"addresses"`
+	People    map[string]int64 `json:"people"`
+	Works     map[string]int64 `json:"works"`
+}
 
 // ImportCandidate One IDENTIFY strategy's ranked answer for a unit.
 type ImportCandidate struct {
@@ -8311,7 +8319,7 @@ type TranscodeItem struct {
 	ResultSizeBytes *int64             `json:"result_size_bytes,omitempty"`
 	State           TranscodeItemState `json:"state"`
 
-	// Waiting Only in the "next" list of the overview, when the file is next in line but not started now, and why.
+	// Waiting Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
 	Waiting  *TranscodeItemWaiting `json:"waiting,omitempty"`
 	Warnings *[]TranscodeReason    `json:"warnings,omitempty"`
 }
@@ -8325,7 +8333,7 @@ type TranscodeItemLane string
 // TranscodeItemState defines model for TranscodeItem.State.
 type TranscodeItemState string
 
-// TranscodeItemWaiting Only in the "next" list of the overview, when the file is next in line but not started now, and why.
+// TranscodeItemWaiting Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
 type TranscodeItemWaiting string
 
 // TranscodeItemPage defines model for TranscodeItemPage.
@@ -11944,6 +11952,9 @@ type ServerInterface interface {
 	// A provider's picture (poster, photo, logo) from Solarr's own cache, fetched once on first use.
 	// (GET /images/remote)
 	GetRemoteImage(w http.ResponseWriter, r *http.Request, params GetRemoteImageParams)
+	// The version of every picture that has had a crop, to add to its address so a browser that kept an older one asks again.
+	// (GET /images/versions)
+	GetImageVersions(w http.ResponseWriter, r *http.Request)
 	// Remove an import list. Administrator only.
 	// (DELETE /import-lists/{id})
 	DeleteImportList(w http.ResponseWriter, r *http.Request, id int64)
@@ -13906,6 +13917,12 @@ func (_ Unimplemented) GetOriginalImage(w http.ResponseWriter, r *http.Request, 
 // A provider's picture (poster, photo, logo) from Solarr's own cache, fetched once on first use.
 // (GET /images/remote)
 func (_ Unimplemented) GetRemoteImage(w http.ResponseWriter, r *http.Request, params GetRemoteImageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// The version of every picture that has had a crop, to add to its address so a browser that kept an older one asks again.
+// (GET /images/versions)
+func (_ Unimplemented) GetImageVersions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21527,6 +21544,28 @@ func (siw *ServerInterfaceWrapper) GetRemoteImage(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRemoteImage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImageVersions operation middleware
+func (siw *ServerInterfaceWrapper) GetImageVersions(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImageVersions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32322,6 +32361,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/images/remote", wrapper.GetRemoteImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/images/versions", wrapper.GetImageVersions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/import-lists/{id}", wrapper.DeleteImportList)

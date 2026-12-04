@@ -40,6 +40,12 @@ func (f *fakeImageCrops) Delete(_ context.Context, address string, subject apise
 	return f.err
 }
 
+func (f *fakeImageCrops) Versions(context.Context) (apiserver.ImageVersionsView, error) {
+	return apiserver.ImageVersionsView{
+		Addresses: map[string]int64{"https://image.tmdb.org/a.jpg": 77}, Works: map[int64]int64{4: 77}, People: map[int64]int64{},
+	}, f.err
+}
+
 func (f *fakeImageCrops) Original(context.Context, string) ([]byte, string, error) {
 	return []byte("image bytes"), "image/jpeg", f.err
 }
@@ -101,5 +107,19 @@ func TestImageCrop_IsSavedReadBackRemovedAndAnOutsideCropIsRefused(t *testing.T)
 	fixture.imageCrops.err = apiserver.ErrImageUnavailable
 	if recorder := fixture.do(authedGet(t, cookies, "/api/v1/images/original?url="+address)); recorder.Code != http.StatusNotFound {
 		t.Errorf("an unavailable original = %d, want 404", recorder.Code)
+	}
+}
+
+func TestImageVersions_AnyUserGetsTheVersionsOfCroppedPicturesByAddressAndSubject(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "listener", settings.RoleReadonly)
+	cookies := fixture.signIn(t, "listener")
+	recorder := fixture.do(authedGet(t, cookies, "/api/v1/images/versions"))
+	var got gen.ImageVersions
+	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &got) != nil {
+		t.Fatalf("GET = %d %s", recorder.Code, recorder.Body)
+	}
+	if got.Addresses["https://image.tmdb.org/a.jpg"] != 77 || got.Works["4"] != 77 || len(got.People) != 0 {
+		t.Errorf("versions = %+v", got)
 	}
 }

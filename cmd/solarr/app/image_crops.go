@@ -45,7 +45,7 @@ func (c imageCrops) Set(ctx context.Context, address string, crop apiserver.Imag
 	if !(artwork.Crop{X: crop.X, Y: crop.Y, Width: crop.Width, Height: crop.Height}).Valid() {
 		return apiserver.ErrBadImageCrop
 	}
-	if err := c.Store.Set(ctx, address, library.ImageCrop{X: crop.X, Y: crop.Y, Width: crop.Width, Height: crop.Height}, c.Clock.Now().Unix()); err != nil {
+	if err := c.Store.Set(ctx, address, library.ImageCrop{X: crop.X, Y: crop.Y, Width: crop.Width, Height: crop.Height}, c.Clock.Now().UnixMilli()); err != nil {
 		return err
 	}
 	return c.recrop(ctx, address, subject)
@@ -53,7 +53,7 @@ func (c imageCrops) Set(ctx context.Context, address string, crop apiserver.Imag
 
 // Delete implements apiserver.ImageCrops.
 func (c imageCrops) Delete(ctx context.Context, address string, subject apiserver.ImageSubject) error {
-	if err := c.Store.Delete(ctx, address); err != nil {
+	if err := c.Store.Delete(ctx, address, c.Clock.Now().UnixMilli()); err != nil {
 		return err
 	}
 	return c.recrop(ctx, address, subject)
@@ -87,4 +87,10 @@ func (c imageCrops) Original(ctx context.Context, address string) ([]byte, strin
 		return nil, "", apiserver.ErrImageUnavailable
 	}
 	return source, http.DetectContentType(source), nil
+}
+
+// Versions implements apiserver.ImageCrops.
+func (c imageCrops) Versions(ctx context.Context) (apiserver.ImageVersionsView, error) {
+	versions, err := c.Store.Versions(ctx)
+	return apiserver.ImageVersionsView{Addresses: versions.Addresses, Works: versions.Works, People: versions.People}, err
 }

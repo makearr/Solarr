@@ -38,6 +38,48 @@ func (q *Queries) GetImageCrop(ctx context.Context, address string) (ImageCrop, 
 	return i, err
 }
 
+const listImageCropVersions = `-- name: ListImageCropVersions :many
+SELECT c.address, c.updated_at, COALESCE(a.subject_type, '') AS subject_type, CAST(COALESCE(a.subject_id, 0) AS INTEGER) AS subject_id
+FROM image_crop c LEFT JOIN artwork a ON a.source_url = c.address AND a.cache_key <> ''
+ORDER BY c.address, a.subject_type, a.subject_id
+`
+
+type ListImageCropVersionsRow struct {
+	Address     string
+	UpdatedAt   int64
+	SubjectType string
+	SubjectID   int64
+}
+
+// Every picture that has had a crop, even one removed again (width 0): the version its address, and the work or person copies made from it, are asked for under.
+func (q *Queries) ListImageCropVersions(ctx context.Context) ([]ListImageCropVersionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listImageCropVersions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListImageCropVersionsRow{}
+	for rows.Next() {
+		var i ListImageCropVersionsRow
+		if err := rows.Scan(
+			&i.Address,
+			&i.UpdatedAt,
+			&i.SubjectType,
+			&i.SubjectID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setImageCrop = `-- name: SetImageCrop :exec
 INSERT INTO image_crop (address, x, y, width, height, updated_at) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (address) DO UPDATE SET x = excluded.x, y = excluded.y, width = excluded.width, height = excluded.height, updated_at = excluded.updated_at

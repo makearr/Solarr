@@ -198,6 +198,11 @@ func (a Transcode) Item(ctx context.Context, id int64) (apiserver.TranscodeItemV
 	} else if ok {
 		view.ReasonsJSON, view.PlanJSON, view.WarningsJSON = fresh.ReasonsJSON, fresh.PlanJSON, fresh.WarningsJSON
 	}
+	if block, err := a.Service.ConversionBlock(ctx, id); err != nil {
+		return apiserver.TranscodeItemView{}, false, err
+	} else if block != "" && view.Waiting == "" {
+		view.Waiting = block
+	}
 	a.offerCopy(ctx, &view, item)
 	if view.Restorable {
 		expiries, err := a.Library.OriginalExpiries(ctx, []int64{item.OriginalRecycleID})
@@ -266,6 +271,8 @@ func (a Transcode) Run(ctx context.Context, id int64) error {
 		return apiserver.ErrTranscodeNoTarget
 	case errors.Is(err, transcoder.ErrRunAlreadyRunning):
 		return apiserver.ErrTranscodeRunning
+	case errors.Is(err, transcoder.ErrRunReadOnly):
+		return apiserver.ErrTranscodeReadOnly
 	case errors.Is(err, transcoder.ErrRunUnavailable):
 		return apiserver.ErrTranscodeHeld
 	}

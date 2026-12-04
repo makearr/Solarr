@@ -16,6 +16,7 @@ var (
 	ErrRunNoTarget       = errors.New("transcoder: the file's library has no audio or video target")
 	ErrRunAlreadyRunning = errors.New("transcoder: the file is being converted")
 	ErrRunUnavailable    = errors.New("transcoder: conversions are held or the file cannot be reached")
+	ErrRunReadOnly       = errors.New("transcoder: the library folder is read-only")
 )
 
 // RunNow converts one file at a person's word, ahead of the queue and with its library's target setup, whether or not the
@@ -43,6 +44,9 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 	}
 	if !found {
 		return ErrRunNoTarget
+	}
+	if !s.canConvertOn(one.CategoryID, present[0].RootFolderID) {
+		return ErrRunReadOnly
 	}
 	existing, judged, err := s.Items.Get(ctx, mediaObjectID)
 	if err != nil {
@@ -99,4 +103,20 @@ func (s *Service) libraryOfRoot(ctx context.Context, rootID int64) (settings.Tra
 		}
 	}
 	return settings.TranscodeLibrary{}, false, nil
+}
+
+// ConversionBlock says why a file cannot be converted at all, empty when it can: today only a library folder nothing can be written to.
+func (s *Service) ConversionBlock(ctx context.Context, mediaObjectID int64) (string, error) {
+	paths, err := s.Items.Paths(ctx, mediaObjectID)
+	if err != nil || len(paths) == 0 {
+		return "", err
+	}
+	one, found, err := s.libraryOfRoot(ctx, paths[0].RootFolderID)
+	if err != nil || !found {
+		return "", err
+	}
+	if !s.canConvertOn(one.CategoryID, paths[0].RootFolderID) {
+		return WaitReadOnly, nil
+	}
+	return "", nil
 }

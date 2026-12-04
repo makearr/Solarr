@@ -38,6 +38,8 @@ type DispatchState struct {
 	// LastRun is the run sequence of the file started last, per kind.
 	LastRun      map[string]int64
 	BlockedRoots map[int64]bool
+	// ReadOnlyRoots are roots no conversion can be written for: not writable, and no other writable root in the library.
+	ReadOnlyRoots map[int64]bool
 }
 
 // Pick is one file to start.
@@ -121,7 +123,7 @@ func pickFrom(state DispatchState, library LibraryQueue, free map[Lane]int, take
 func firstUsable(candidates []Candidate, state DispatchState, kind string, free map[Lane]int, taken map[int64]bool) (Candidate, bool) {
 	var heldBack *Candidate
 	for i, candidate := range candidates {
-		if taken[candidate.MediaObjectID] || free[candidate.Lane] <= 0 || state.BlockedRoots[candidate.RootFolderID] {
+		if taken[candidate.MediaObjectID] || free[candidate.Lane] <= 0 || state.BlockedRoots[candidate.RootFolderID] || state.ReadOnlyRoots[candidate.RootFolderID] {
 			continue
 		}
 		if last := state.LastRun[kind]; last != 0 && candidate.LastRunSeq == last {

@@ -52,16 +52,13 @@ func (h AnalyzeHandler) Run(ctx context.Context, job jobs.Job) error {
 // Analyze judges every audio and video file of the library that has no judgement for the current target and setup.
 // A file the probe has not read yet is left for the next run.
 func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.Progress) error {
-	if !s.Settings.Global().Enabled || s.SafeMode {
-		return nil
-	}
 	libraries, err := s.Settings.Libraries(ctx)
 	if err != nil {
 		return err
 	}
 	var one *settings.TranscodeLibrary
 	for _, candidate := range libraries {
-		if candidate.CategoryID == categoryID && candidate.Enabled && candidate.Supported() {
+		if candidate.CategoryID == categoryID && candidate.Supported() {
 			one = &candidate
 		}
 	}
@@ -77,6 +74,8 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 		rootIDs = append(rootIDs, root.ID)
 	}
 	wanted := WantedLanguages(*one.Target, s.Settings.Languages(categoryID))
+	// Only a comic is judged by reading its file; everything else is judged from the facts the probe stored.
+	readsFiles := s.Settings.Global().Enabled && one.Enabled && !s.SafeMode
 	needed := false
 	for afterID := int64(0); ; {
 		page, err := s.Items.ObjectsToAnalyze(ctx, rootIDs, one.Target.ID, stored.Revision, afterID, analyzePage)
@@ -113,6 +112,9 @@ func (s *Service) Analyze(ctx context.Context, categoryID int64, progress *jobs.
 				continue
 			}
 			if comics {
+				if !readsFiles {
+					continue // a comic is judged by opening its archive, which is not done while nothing is switched on
+				}
 				judgement, judgeable, err := s.judgeComic(ctx, object, *one.Target)
 				if err != nil {
 					return err

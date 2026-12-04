@@ -999,6 +999,7 @@ func New(config Config) (*Server, error) {
 			secured.Put("/settings/discover", server.SetDiscoverSettings)
 			secured.Put("/settings/discover/libraries/{category_id}", wrapped.SetLibraryDiscoverSettings)
 			secured.Post("/settings/discover/libraries/{category_id}/preview", wrapped.PreviewLibraryDiscoverAutoAdd)
+			secured.Get("/images/versions", server.GetImageVersions)
 			secured.Get("/images/crop", wrapped.GetImageCrop)
 			secured.Put("/images/crop", server.SetImageCrop)
 			secured.Delete("/images/crop", wrapped.DeleteImageCrop)

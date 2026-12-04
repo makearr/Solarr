@@ -1352,6 +1352,8 @@ const catalogue = {
   "transcode.files.restoreConfirm": "Put the original back and keep the converted file in the recycle bin? The original is kept until {date}.",
   "transcode.line.converted": "Converted by Solarr{when}: {original} down to {result}.",
   "transcode.now.button": "Transcode now",
+  "transcode.now.readOnly": "The library folder is read-only, so this file cannot be converted.",
+  "transcode.waiting.read_only": "waits: the library folder is read-only",
   "transcode.now.title": "Transcode this file now?",
   "transcode.now.consequence": "The file is converted to the target of {library} ahead of the queue, even when it already matches or the library's transcoding is off. The original goes to the recycle bin.",
   "transcode.now.confirm": "Transcode now",

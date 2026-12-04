@@ -2,17 +2,30 @@ package transcoder_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/service/transcoder"
 )
 
 func needed(p *pipeline, id int64, rel string, interrupted bool) {
 	p.items.items[id] = &library.TranscodeItem{MediaObjectID: id, CategoryID: 3, Kind: "audio", State: library.TranscodeNeeded, Lane: "audio", Interrupted: interrupted}
 	p.items.paths[id] = []library.ObjectPath{{RootFolderID: 7, RelPath: rel}}
+}
+
+func analysisJobs(q *queuedJobs) []string {
+	var keys []string
+	for _, request := range q.requests {
+		if request.Type == "transcode.analyze" {
+			keys = append(keys, request.ActionKey)
+		}
+	}
+	return keys
 }
 
 func fileJobs(q *queuedJobs) []string {
@@ -70,8 +83,11 @@ func TestDispatch_TheMasterSwitchOffQueuesNothing(t *testing.T) {
 	p := newPipeline(t, musicTarget(), nil)
 	needed(p, 1, "a/1.flac", false)
 	p.settings.global.Enabled = false
-	if err := p.svc.Dispatch(context.Background()); err != nil || len(p.queue.requests) != 0 || p.item(1).State != library.TranscodeNeeded {
-		t.Errorf("err %v, requests %d, state %s; want nothing started", err, len(p.queue.requests), p.item(1).State)
+	if err := p.svc.Dispatch(context.Background()); err != nil || len(fileJobs(p.queue)) != 0 || p.item(1).State != library.TranscodeNeeded {
+		t.Errorf("err %v, file jobs %v, state %s; want nothing started", err, fileJobs(p.queue), p.item(1).State)
+	}
+	if analyses := analysisJobs(p.queue); len(analyses) != 1 {
+		t.Errorf("analysis jobs = %v, want the library judged although the master switch is off", analyses)
 	}
 }
 
@@ -98,8 +114,8 @@ func TestDispatch_SafeModeQueuesNothingWithTheMasterSwitchOn(t *testing.T) {
 	p := newPipeline(t, musicTarget(), nil)
 	needed(p, 1, "a/1.flac", false)
 	p.svc.SafeMode = true
-	if err := p.svc.Dispatch(context.Background()); err != nil || len(p.queue.requests) != 0 || p.item(1).State != library.TranscodeNeeded {
-		t.Errorf("err %v, requests %d, state %s; want nothing started", err, len(p.queue.requests), p.item(1).State)
+	if err := p.svc.Dispatch(context.Background()); err != nil || len(fileJobs(p.queue)) != 0 || p.item(1).State != library.TranscodeNeeded {
+		t.Errorf("err %v, file jobs %v, state %s; want nothing started", err, fileJobs(p.queue), p.item(1).State)
 	}
 }
 
@@ -194,5 +210,30 @@ func TestUpNext_ListsTheWaitingFilesWithWhyTheyWaitWhateverHoldsThemBack(t *test
 	p.settings.global.Enabled = false
 	if got := waiting(); !reflect.DeepEqual(got, []string{"switch_off", "switch_off"}) {
 		t.Errorf("the master switch off: %q", got)
+	}
+}
+
+func TestReadOnlyRoot_IsSkippedByTheDispatcherListedWithWhyAndRefusesTranscodeNowUnlessAWritableRootTakesTheCopy(t *testing.T) {
+	p := newPipeline(t, musicTarget(), nil)
+	needed(p, 1, "a/1.flac", false)
+	p.settings.roots = []settings.RootFolder{{ID: 7, Path: "/lib", Online: true, Writable: false, WritableReason: "read-only file system"}}
+
+	if err := p.svc.Dispatch(context.Background()); err != nil || len(fileJobs(p.queue)) != 0 {
+		t.Fatalf("err %v, file jobs %v; want a file on a read-only root left alone", err, fileJobs(p.queue))
+	}
+	got, err := p.svc.UpNext(context.Background(), 0, "", 20)
+	if err != nil || len(got) != 1 || got[0].Waiting != transcoder.WaitReadOnly {
+		t.Errorf("up next = %+v, %v; want the file listed as waiting read_only", got, err)
+	}
+	if err := p.svc.RunNow(context.Background(), 1); !errors.Is(err, transcoder.ErrRunReadOnly) {
+		t.Errorf("RunNow = %v, want ErrRunReadOnly", err)
+	}
+	if block, err := p.svc.ConversionBlock(context.Background(), 1); err != nil || block != transcoder.WaitReadOnly {
+		t.Errorf("block = %q, %v", block, err)
+	}
+
+	p.settings.roots = append(p.settings.roots, settings.RootFolder{ID: 8, Path: "/second", Online: true, Writable: true})
+	if err := p.svc.Dispatch(context.Background()); err != nil || len(fileJobs(p.queue)) != 1 {
+		t.Errorf("err %v, file jobs %v; want the file converted onto the library's writable root", err, fileJobs(p.queue))
 	}
 }

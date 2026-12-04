@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RouterProvider } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { IMAGE_VERSIONS_KEY, loadImageVersions } from "@/lib/imageVersions";
 
 import { api, ok } from "@/api/client";
 import { About } from "./About";
@@ -36,6 +37,8 @@ export function App() {
     enabled: me.isSuccess,
     queryFn: () => ok(api.GET("/me/preferences")),
   });
+  // Before any picture is asked for: a cropped one is asked for under its version, or the browser shows the one it kept.
+  const imageVersions = useQuery({ queryKey: IMAGE_VERSIONS_KEY, enabled: me.isSuccess, queryFn: loadImageVersions, retry: false });
   const storedAssistant = (() => {
     try {
       const stored = preferences.data?.[WIZARD_KEY];
@@ -72,7 +75,7 @@ export function App() {
   // rest of the interface cannot load at all.
   if (setup.data.needs_administrator) return <Setup onDone={() => setSkipped(true)} />;
 
-  if (me.isLoading) return <Splash>Starting…</Splash>;
+  if (me.isLoading || (me.isSuccess && imageVersions.isLoading)) return <Splash>Starting…</Splash>;
   // An account exists but this caller has no session.
   if (me.error !== null) return <Login />;
 
