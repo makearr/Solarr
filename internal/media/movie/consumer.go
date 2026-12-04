@@ -18,6 +18,14 @@ import (
 // IsFeature reports a path worth probing as a movie: a video file that is not a sample, trailer or extra.
 func IsFeature(relPath string) bool { return filekind.IsFeature(relPath) }
 
+// ClaimOf is the scan claim of a root shared with other types: a feature is a film when nothing names episodes in it.
+func ClaimOf(relPath string) scan.Claim {
+	if IsFeature(relPath) {
+		return scan.ClaimWeak
+	}
+	return scan.ClaimNone
+}
+
 // ConsumerConfig is what a Consumer needs; every field but Logger is required.
 type ConsumerConfig struct {
 	// Resolver is the one the app builds per media type, shared with import and watch.

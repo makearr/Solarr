@@ -168,7 +168,7 @@ func (p *process) tvModule() tv.Module {
 	})
 	return tv.Module{Feeds: p.tmdbFeeds(tmdb.MediaTV), Registrations: p.tvJobs(), SourcesPaused: p.tvSourcesPaused, SceneNumberingDown: p.sceneNumberingDown, TMDBConfigured: func() bool { return p.cache.Snapshot().TMDBConfigured() },
 		Sweep: scan.Sweep{
-			Consumer: consumer, Include: tv.IsVideo,
+			Consumer: consumer, Include: tv.IsVideo, Claim: tv.ClaimOf(clock.NewSystem()),
 			OnSwept: p.afterSweep,
 			Housekeeping: housekeeping.Sweep{
 				Categories: adapters.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
@@ -474,7 +474,7 @@ func (p *process) movieModule() movie.Module {
 		Registrations:  p.movieJobs(),
 		TMDBConfigured: func() bool { return p.cache.Snapshot().TMDBConfigured() },
 		Sweep: scan.Sweep{
-			Consumer: consumer, Include: movie.IsFeature,
+			Consumer: consumer, Include: movie.IsFeature, Claim: movie.ClaimOf,
 			Housekeeping: housekeeping.Sweep{
 				Categories: adapters.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
 				Grain: movie.Module{}.Descriptor().WantedGrain, FS: p.fsys, Logger: p.logger,

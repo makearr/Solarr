@@ -1336,9 +1336,9 @@ func (c *Cache) AttachRootFolder(ctx context.Context, attachment CategoryRoot) e
 	if _, found := snapshot.RootFolder(attachment.RootFolderID); !found {
 		return fmt.Errorf("%w: root folder %d", ErrNotFound, attachment.RootFolderID)
 	}
-	// A root folder belongs to at most one library (user, 2026-09-30).
+	// A root folder belongs to at most one library (user, 2026-09-30); the types of one library may share it (user, 2026-12-04).
 	for _, existing := range snapshot.CategoryRoots() {
-		if existing.RootFolderID == attachment.RootFolderID && existing.CategoryID != attachment.CategoryID {
+		if existing.RootFolderID == attachment.RootFolderID && snapshot.LibraryOf(existing.CategoryID) != snapshot.LibraryOf(attachment.CategoryID) {
 			return fmt.Errorf("%w: root folder %d already belongs to library %d; remove it from there first",
 				ErrInUse, attachment.RootFolderID, existing.CategoryID)
 		}

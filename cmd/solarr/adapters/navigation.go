@@ -1,6 +1,8 @@
 package adapters
 
 import (
+	"context"
+	"errors"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -302,8 +304,17 @@ type MediaSweeps struct {
 	Cache    *settings.Cache
 }
 
-// SweepFor implements scan.Sweeps; a type that declares no consumer is not scanned.
+// SweepFor implements scan.Sweeps; a type that declares no consumer is not scanned. Its consumer hands each file to the
+// type of the library that claims it when several types of the library share the root.
 func (m MediaSweeps) SweepFor(categoryID int64) (scan.Sweep, bool) {
+	sweep, found := m.sweepOf(categoryID)
+	if found {
+		sweep.Consumer = sharedRootConsumer{sweeps: m, own: sweep.Consumer}
+	}
+	return sweep, found
+}
+
+func (m MediaSweeps) sweepOf(categoryID int64) (scan.Sweep, bool) {
 	category, found := m.Cache.Snapshot().Category(categoryID)
 	if !found {
 		return scan.Sweep{}, false
@@ -314,6 +325,42 @@ func (m MediaSweeps) SweepFor(categoryID int64) (scan.Sweep, bool) {
 	}
 	sweep := module.ScanSweep()
 	return sweep, sweep.Consumer != nil
+}
+
+// sharedRootConsumer splits a batch among the scanning types of one library that are attached to the root.
+type sharedRootConsumer struct {
+	sweeps MediaSweeps
+	own    scan.Consumer
+}
+
+// Observe implements scan.Consumer.
+func (c sharedRootConsumer) Observe(ctx context.Context, root settings.RootFolder, categoryID int64, batch []scan.Observed) error {
+	snapshot := c.sweeps.Cache.Snapshot()
+	library := snapshot.LibraryOf(categoryID)
+	var ids []int64
+	var consumers []scan.Consumer
+	var claims []func(string) scan.Claim
+	for _, id := range snapshot.CategoriesForRootFolder(root.ID) {
+		sweep, found := c.sweeps.sweepOf(id)
+		if !found || snapshot.LibraryOf(id) != library {
+			continue
+		}
+		claim := sweep.Claim
+		if claim == nil {
+			claim = func(string) scan.Claim { return scan.ClaimWeak }
+		}
+		ids, consumers, claims = append(ids, id), append(consumers, sweep.Consumer), append(claims, claim)
+	}
+	if len(ids) < 2 {
+		return c.own.Observe(ctx, root, categoryID, batch)
+	}
+	var errs []error
+	for i, part := range scan.SplitByClaim(batch, claims) {
+		if len(part) > 0 {
+			errs = append(errs, consumers[i].Observe(ctx, root, ids[i], part))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func mediaChoices(choices []media.Choice) []apiserver.MediaChoice {

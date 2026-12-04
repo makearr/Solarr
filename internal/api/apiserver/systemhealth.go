@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
+	"github.com/makearr/Solarr/internal/db/settings"
 )
 
 // HealthCheck is one thing wrong with this instance right now.
@@ -81,10 +82,23 @@ func (s *Server) settingsHealthChecks() []HealthCheck {
 		})
 	}
 	for _, category := range categories {
-		if len(snapshot.RootFoldersForCategory(category.ID)) == 0 {
+		if len(snapshot.RootFoldersForCategory(category.ID)) > 0 {
+			continue
+		}
+		switch {
+		case !libraryHasRoot(snapshot, category.ID):
+			// One error per library, on its first category.
+			if snapshot.LibraryOf(category.ID) == category.ID {
+				checks = append(checks, HealthCheck{
+					ID: fmt.Sprintf("category_without_root_%d", category.ID), Severity: HealthError,
+					Message: fmt.Sprintf("The library %q has no root folder, so nothing can be scanned or imported into it.", category.Name),
+					Link:    "/storage/folders",
+				})
+			}
+		default:
 			checks = append(checks, HealthCheck{
-				ID: fmt.Sprintf("category_without_root_%d", category.ID), Severity: HealthError,
-				Message: fmt.Sprintf("The library %q has no root folder, so nothing can be scanned or imported into it.", category.Name),
+				ID: fmt.Sprintf("category_without_root_%d", category.ID), Severity: HealthWarning,
+				Message: fmt.Sprintf("The %s part of the library %q has no root folder. Attach the library's root folder to it: a root may hold several types of one library.", category.MediaType, category.Name),
 				Link:    "/storage/folders",
 			})
 		}
@@ -124,4 +138,14 @@ func errorsFirst(checks []HealthCheck) []HealthCheck {
 		}
 	}
 	return ordered
+}
+
+// libraryHasRoot reports whether any type of the library categoryID belongs to has a root folder.
+func libraryHasRoot(snapshot *settings.Snapshot, categoryID int64) bool {
+	for _, member := range snapshot.LibraryCategories(categoryID) {
+		if len(snapshot.RootFoldersForCategory(member.ID)) > 0 {
+			return true
+		}
+	}
+	return false
 }

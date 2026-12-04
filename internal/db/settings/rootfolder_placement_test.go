@@ -229,6 +229,15 @@ func TestSetAcceptsNewForRootFolder_FlipsTheAttachmentAndRefusesASecondLibrary(t
 		t.Fatalf("attaching a root already in another library = %v, want ErrInUse", err)
 	}
 
+	// A further type of the same library may share it (2026-12-04).
+	films, err := cache.AddLibraryType(t.Context(), music.ID, "movie")
+	if err != nil {
+		t.Fatalf("AddLibraryType: %v", err)
+	}
+	if err := cache.AttachRootFolder(t.Context(), settings.CategoryRoot{CategoryID: films.ID, RootFolderID: root.ID, Weight: 1}); err != nil {
+		t.Fatalf("attaching the library's root to its further type = %v, want nil", err)
+	}
+
 	if err := cache.SetAcceptsNewForRootFolder(t.Context(), root.ID, false); err != nil {
 		t.Fatalf("SetAcceptsNewForRootFolder: %v", err)
 	}

@@ -22,6 +22,16 @@ import (
 // IsVideo reports a path worth probing as an episode: a video file that is not a sample or an extra.
 func IsVideo(relPath string) bool { return filekind.IsFeature(relPath) }
 
+// ClaimOf is the scan claim of a root shared with other types: a path that names episodes is firmly an episode's.
+func ClaimOf(clock clock.Clock) func(relPath string) scan.Claim {
+	return func(relPath string) scan.Claim {
+		if info, ok := parsetv.ParsePath(relPath, clock.Now()); ok && len(partKeys(info)) > 0 {
+			return scan.ClaimStrong
+		}
+		return scan.ClaimNone
+	}
+}
+
 // ConsumerConfig is what a Consumer needs; every field but Logger is required.
 type ConsumerConfig struct {
 	// Resolver is the one the app builds for TV, shared with import; the consumer adds its folder memory.

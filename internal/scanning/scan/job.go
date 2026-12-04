@@ -105,6 +105,8 @@ type Sweep struct {
 	Probe func(relPath string) bool
 	// GatherFiles, above zero, hands folders of few files to the consumer together, about this many at a time.
 	GatherFiles int
+	// Claim says how firmly a file is this type's when a root holds several types of one library; nil claims weakly.
+	Claim func(relPath string) Claim
 	// Housekeeping is optional.
 	Housekeeping Housekeeping
 	// OnSwept is optional: told after every sweep of a root, so derived counts catch up at once.

@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
@@ -47,14 +49,21 @@ func newSweepCache(t *testing.T) *settings.Cache {
 // namedConsumer tells two sweeps apart.
 type namedConsumer string
 
-func (namedConsumer) Observe(context.Context, settings.RootFolder, int64, []scan.Observed) error {
+func (n namedConsumer) Observe(_ context.Context, _ settings.RootFolder, _ int64, batch []scan.Observed) error {
+	for _, one := range batch {
+		observations = append(observations, string(n)+":"+one.File.RelPath)
+	}
 	return nil
 }
+
+// observations is what the consumers were handed, as "consumer:path".
+var observations []string
 
 // sweeping is a media type that scans with the consumer it names; an empty name declares no consumer.
 type sweeping struct {
 	key      media.Key
 	consumer namedConsumer
+	claim    func(string) scan.Claim
 }
 
 func (s sweeping) Descriptor() media.Descriptor { return media.Descriptor{Key: s.key} }
@@ -63,7 +72,7 @@ func (s sweeping) ScanSweep() scan.Sweep {
 	if s.consumer == "" {
 		return scan.Sweep{}
 	}
-	return scan.Sweep{Consumer: s.consumer}
+	return scan.Sweep{Consumer: s.consumer, Claim: s.claim}
 }
 
 // declared is a media type with a descriptor and nothing else.
@@ -90,23 +99,69 @@ func TestMediaSweeps_AnswersTheSweepOfTheLibrarysOwnMediaType(t *testing.T) {
 	}
 	sweeps := adapters.MediaSweeps{Registry: registry, Cache: cache}
 
-	type answer struct {
-		consumer scan.Consumer
-		found    bool
-	}
-	want := map[string]answer{
-		"music": {namedConsumer("music's"), true},
-		"tv":    {namedConsumer("tv's"), true},
-		// Declares the capability but no consumer, has no scanning at all, has no module.
-		"movie": {nil, false}, "book": {nil, false}, "comic": {nil, false},
-	}
+	// Declares the capability but no consumer, has no scanning at all, has no module: no sweep.
+	want := map[string]string{"music": "music's", "tv": "tv's", "movie": "", "book": "", "comic": ""}
 	for mediaType, expected := range want {
+		observations = nil
 		sweep, found := sweeps.SweepFor(ids[mediaType])
-		if got := (answer{sweep.Consumer, found}); got != expected {
-			t.Errorf("SweepFor(%s library) = %+v, want %+v", mediaType, got, expected)
+		if found != (expected != "") {
+			t.Errorf("SweepFor(%s library) found = %v", mediaType, found)
+			continue
+		}
+		if !found {
+			continue
+		}
+		if err := sweep.Consumer.Observe(t.Context(), settings.RootFolder{ID: 1}, ids[mediaType], []scan.Observed{{File: scan.Found{RelPath: "a.mkv"}}}); err != nil {
+			t.Fatalf("Observe: %v", err)
+		}
+		if !slices.Equal(observations, []string{expected + ":a.mkv"}) {
+			t.Errorf("SweepFor(%s library) handed the file to %v, want %s", mediaType, observations, expected)
 		}
 	}
 	if _, found := sweeps.SweepFor(9999); found {
 		t.Error("SweepFor answered a sweep for a category that does not exist")
+	}
+}
+
+func TestMediaSweeps_ARootSharedByTheTypesOfOneLibraryGivesEachFileToTheTypeThatClaimsIt(t *testing.T) {
+	cache := newSweepCache(t)
+	episodes := func(rel string) scan.Claim {
+		if strings.Contains(rel, "S01E") {
+			return scan.ClaimStrong
+		}
+		return scan.ClaimNone
+	}
+	registry, err := media.NewRegistry(
+		sweeping{key: "tv", consumer: "tv's", claim: episodes},
+		sweeping{key: "movie", consumer: "movie's", claim: func(string) scan.Claim { return scan.ClaimWeak }},
+	)
+	if err != nil {
+		t.Fatalf("NewRegistry: %v", err)
+	}
+	series, err := cache.CreateCategory(t.Context(), "tv", "Anime", 10)
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	films, err := cache.AddLibraryType(t.Context(), series.ID, "movie")
+	if err != nil {
+		t.Fatalf("AddLibraryType: %v", err)
+	}
+	root, err := cache.CreateRootFolder(t.Context(), "/media/anime", "")
+	if err != nil {
+		t.Fatalf("CreateRootFolder: %v", err)
+	}
+	for _, category := range []int64{series.ID, films.ID} {
+		if err := cache.AttachRootFolder(t.Context(), settings.CategoryRoot{CategoryID: category, RootFolderID: root.ID, Weight: 1}); err != nil {
+			t.Fatalf("AttachRootFolder: %v", err)
+		}
+	}
+	sweep, _ := adapters.MediaSweeps{Registry: registry, Cache: cache}.SweepFor(series.ID)
+	observations = nil
+	batch := []scan.Observed{{File: scan.Found{RelPath: "Show/S01E01.mkv"}}, {File: scan.Found{RelPath: "Film (2019)/Film.mkv"}}}
+	if err := sweep.Consumer.Observe(t.Context(), settings.RootFolder{ID: root.ID}, series.ID, batch); err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	if want := []string{"tv's:Show/S01E01.mkv", "movie's:Film (2019)/Film.mkv"}; !slices.Equal(observations, want) {
+		t.Errorf("observations = %v, want %v", observations, want)
 	}
 }

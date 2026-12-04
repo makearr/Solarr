@@ -3,6 +3,7 @@ package apiserver_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -171,5 +172,45 @@ func TestGetSystemHealth_WarnsWhenSigningInIsOff(t *testing.T) {
 	}
 	if !hasCheck(systemHealth(t, fixture, cookies), "sign_in_off") {
 		t.Fatal("no sign_in_off while signing in is off")
+	}
+}
+
+// A further type of a library that has a root is a warning to attach it, not an error; a library with none is one error.
+func TestGetSystemHealth_AMemberTypeWithoutARootIsAWarningWhileTheLibraryHasOne(t *testing.T) {
+	fixture := newWorksFixture(t)
+	series, err := fixture.cache.CreateCategory(t.Context(), "tv", "Shows", 100)
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	films, err := fixture.cache.AddLibraryType(t.Context(), series.ID, "movie")
+	if err != nil {
+		t.Fatalf("AddLibraryType: %v", err)
+	}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+
+	severities := map[string]string{}
+	collect := func() {
+		clear(severities)
+		for _, check := range systemHealth(t, fixture, cookies) {
+			if strings.HasPrefix(check.ID, "category_without_root") {
+				severities[check.ID] = check.Severity
+			}
+		}
+	}
+	collect()
+	if want := map[string]string{fmt.Sprintf("category_without_root_%d", series.ID): "error"}; !maps.Equal(severities, want) {
+		t.Fatalf("without any root = %v, want %v", severities, want)
+	}
+	root, err := fixture.cache.CreateRootFolder(t.Context(), "/media/shows", "")
+	if err != nil {
+		t.Fatalf("CreateRootFolder: %v", err)
+	}
+	if err := fixture.cache.AttachRootFolder(t.Context(), settings.CategoryRoot{CategoryID: series.ID, RootFolderID: root.ID, Weight: 1, AcceptsNew: true}); err != nil {
+		t.Fatalf("AttachRootFolder: %v", err)
+	}
+	collect()
+	if want := map[string]string{fmt.Sprintf("category_without_root_%d", films.ID): "warning"}; !maps.Equal(severities, want) {
+		t.Fatalf("with the series root = %v, want %v", severities, want)
 	}
 }
