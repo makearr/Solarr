@@ -111,7 +111,24 @@ func (i Importer) InspectTags(ctx context.Context, root string, relPaths []strin
 	if unreadable > 0 {
 		i.logger.Warn("music: files whose tags could not be read stay untagged for grouping", "root", root, "files", unreadable)
 	}
-	return grouper, err
+	if err != nil || i.config.Albums == nil || !splitAudioFolder(grouper, relPaths) {
+		return grouper, err
+	}
+	return i.keepNamedFolderWhole(ctx, root, relPaths, grouper), nil
+}
+
+// keepNamedFolderWhole is the grouper for a folder its tags split, kept one unit when its own name names a release
+// MusicBrainz holds with about its track count (a compilation of singles); a folder of loose singles stays split.
+func (i Importer) keepNamedFolderWhole(ctx context.Context, root string, relPaths []string, grouper inspect.TagGrouper) inspect.TagGrouper {
+	folder := path.Base(path.Join(root, commonDirectory(relPaths)))
+	releaseGroup, err := FolderRelease(ctx, i.config.Albums, folder, len(relPaths))
+	if err != nil {
+		i.logger.Warn("music: folder name could not be checked, its tags group it", "folder", folder, "error", err)
+	}
+	if releaseGroup == "" {
+		return grouper
+	}
+	return wholeFolderGrouper(grouper, relPaths, releaseGroup)
 }
 
 // probesFor reads the tags of the files, asking the tool only for those the inspection did not already read.
@@ -505,14 +522,20 @@ func (i Importer) albumRefiner(sourcePath string, relPaths []string, probes []me
 		byPath[relPaths[index]] = probe
 	}
 	return func(ctx context.Context, unit inspect.Unit, result model.ChainResult) (model.ChainResult, *AlbumPlacement) {
-		refined, placement, err := RefineUnitByAlbum(ctx, i.config.Albums, unit, byPath, result, threshold, seeds)
+		unitSeeds := seeds
+		if named := NamedReleaseOf(unit); named != "" {
+			// The folder names the release: the files' own ids name its singles, so only the whole tracklist may decide.
+			unitSeeds = append(slices.Clone(seeds), named)
+			result.Best = nil
+		}
+		refined, placement, err := RefineUnitByAlbum(ctx, i.config.Albums, unit, byPath, result, threshold, unitSeeds)
 		if err != nil {
 			i.logger.Warn("import album identification failed", slog.String("unit", unit.Directory), slog.Any("error", err))
 		}
 		// Still nothing: name the files from their audio (D12), as a scan does.
 		if refined.Best == nil && placement == nil {
 			audio, audioPlacement, err := RefineUnitByAudio(ctx, naming, unit, byPath,
-				func(relPath string) string { return path.Join(sourcePath, relPath) }, refined, threshold, seeds)
+				func(relPath string) string { return path.Join(sourcePath, relPath) }, refined, threshold, unitSeeds)
 			if err != nil {
 				i.logger.Warn("import audio identification failed", slog.String("unit", unit.Directory), slog.Any("error", err))
 			} else {

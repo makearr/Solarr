@@ -12,6 +12,8 @@ const (
 	SignalTrackContinuity   SignalKind = "track_continuity"
 	// SignalDiscStructure marks a Blu-ray or DVD folder (BDMV, VIDEO_TS) kept as one unit; Detail names the folders.
 	SignalDiscStructure SignalKind = "disc_structure"
+	// SignalNamedRelease keeps a folder whole because the media type's metadata confirms the release its name names; Detail is that release's id.
+	SignalNamedRelease SignalKind = "named_release"
 )
 
 // Signal is one piece of evidence that shaped a unit's boundary.

@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Importing a download folder of music: a compilation whose tracks carry each single's own tags (a folder named "Artist - Album (Year)") is kept as one album when its folder names a release MusicBrainz has with about as many tracks (within a tenth), and is matched as that album instead of being split into one unit per single; a folder of loose singles still splits by its tags. The unit shows the evidence `named_release`.
 - Best match import: a folder that the first library's lookup finds nothing for is now offered to the next best kinds of library (film, series, adult scene, album, audiobook) before it is left unmatched, and the folder shows the library that named it; so an unmarked scene, or a series filed like a film, is no longer lost to the film lookup.
 - Adult releases named `03 [studio] (id) names (14 02 2011)` (any day-first date in parentheses) are read, a release listed by the site under another studio on its day is matched by its performer, and one named by performers and then the scene's own title is matched to that scene listed within weeks.
 - Films named in their own language (a French release of a film the provider titles in English) are matched through the provider's original title, and a yearless film name (also a dotted one) drops its language words (`FRENCH`, `VOF`, `NORDIC`...) before the search.

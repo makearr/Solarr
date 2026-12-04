@@ -26,6 +26,15 @@ reaches it through the `inspect.TagGrouper` the music importer returns, so the w
    group there is, else form a last group of their own, which import marks ambiguous. A folder where no
    file names an album falls through to import's structural signals.
 
+Import only (2026-12-04): an all-audio folder these rules split into more than one group stays one unit
+when its own name parses as "Artist - Album" and a MusicBrainz release group of that artist and title
+(edit penalty at most 0.2 each; one search, up to three groups' releases read) has a release whose
+tracks, hidden pregaps not counted, are within a tenth of the folder's file count (at least one).
+That is a compilation of singles, each file tagged as its single; a folder of loose singles names no
+release of its size and stays split. The unit carries the signal `named_release` with the release
+group, which album matching then always scores, and the files' own ids no longer answer for it: only
+the whole tracklist identifies it (`music.FolderRelease`).
+
 Chosen 2026-11-19 by running the earlier scan rule, the earlier import rule and this one over the
 tags of the local test library and of a random sample of a full library. This rule changed no folder
 of the sample and four of the test library, each toward the other pipeline's tested behaviour: a
