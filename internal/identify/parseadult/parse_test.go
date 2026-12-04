@@ -98,8 +98,8 @@ func TestParseNameReadsADayFirstDateInParentheses(t *testing.T) {
 		name string
 		want parseadult.Info
 	}{
-		{"07 [night studio] (10242) ada vale, bo mann (31 08 2010)",
-			parseadult.Info{Studio: "night studio", Title: "ada vale, bo mann", Words: "ada vale, bo mann", Date: "2010-08-31", Year: 2010}},
+		{"03 [night studio] (55501) ada vale, bo mann (14 02 2011)",
+			parseadult.Info{Studio: "night studio", Title: "ada vale, bo mann", Words: "ada vale, bo mann", Date: "2011-02-14", Year: 2011}},
 		{"[Night Studio] Ada Vale (05.03.2019)", parseadult.Info{Studio: "Night Studio", Title: "Ada Vale", Words: "Ada Vale", Date: "2019-03-05", Year: 2019}},
 		{"Ada Vale (03-25-2019)", parseadult.Info{Title: "Ada Vale", Words: "Ada Vale", Date: "2019-03-25", Year: 2019}},
 	} {
