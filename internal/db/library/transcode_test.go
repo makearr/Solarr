@@ -770,3 +770,30 @@ func TestTranscodeItems_RecentIsNewestFinishedFirstAndByIDsKeepsTheGivenOrder(t 
 		t.Errorf("by ids = %v, %v; want 3 then 1, the unknown id left out", idsOf(byIDs), err)
 	}
 }
+
+func TestTranscodeItems_FiguresSumTheFinishedFilesOfARangePerLibraryAndEngine(t *testing.T) {
+	items, _ := seedTranscode(t)
+	for _, id := range []int64{1, 2, 3} {
+		if err := items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(id, "video", library.TranscodeNeeded)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := items.Transition(t.Context(), id, library.TranscodeNeeded, library.TranscodeDone, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	results := map[int64]library.TranscodeResult{
+		1: {OriginalSizeBytes: 300, ResultSizeBytes: 100, EncodeSeconds: 10, Engine: "qsv", FinishedAt: 150},
+		2: {OriginalSizeBytes: 100, ResultSizeBytes: 60, EncodeSeconds: 5, Engine: "qsv", FinishedAt: 160},
+		3: {OriginalSizeBytes: 200, ResultSizeBytes: 90, EncodeSeconds: 8, Engine: "software", FinishedAt: 999},
+	}
+	for id, result := range results {
+		if err := items.SetResult(t.Context(), id, result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := items.Figures(t.Context(), 100, 200)
+	want := []library.TranscodeFigure{{CategoryID: 1, Engine: "qsv", Files: 2, OriginalBytes: 400, ResultBytes: 160, EncodeSeconds: 15}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("figures = %+v, %v; want only the two qsv files inside the range: %+v", got, err, want)
+	}
+}

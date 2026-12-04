@@ -1102,6 +1102,8 @@ type Querier interface {
 	ListTranscodeDoneRatios(ctx context.Context, categoryID int64) ([]int64, error)
 	// What the probe measured of the given files, enough for the coarse analysis; a file never measured has a NULL attribute id.
 	ListTranscodeFacts(ctx context.Context, ids interface{}) ([]ListTranscodeFactsRow, error)
+	// What the finished conversions of a time range came to, per library and engine; the engine is the one that encoded.
+	ListTranscodeFigures(ctx context.Context, arg ListTranscodeFiguresParams) ([]ListTranscodeFiguresRow, error)
 	ListTranscodeItems(ctx context.Context, arg ListTranscodeItemsParams) ([]ListTranscodeItemsRow, error)
 	// Items by id, ids given as a JSON array: the same columns as ListTranscodeItems.
 	ListTranscodeItemsByIDs(ctx context.Context, ids interface{}) ([]ListTranscodeItemsByIDsRow, error)

@@ -4,6 +4,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 
+import { ConvertingNow } from "./ConvertingNow";
 import { formatSize } from "./work/workFormat";
 
 type Item = components["schemas"]["TranscodeItem"];
@@ -18,6 +19,9 @@ export function TranscodeOverview({ categoryId }: { categoryId?: number }) {
   return (
     <details open className="border-b border-border-subtle px-3 py-2 text-xs">
       <summary className="cursor-pointer select-none font-medium">{t("transcode.overview.title")}</summary>
+      <div className="mt-2">
+        <ConvertingNow />
+      </div>
       {overview.isError && <p className="py-2 text-ink-muted">{t("transcode.overview.readFailed")}</p>}
       {overview.data && (
         <div className="mt-2 grid gap-3 md:grid-cols-2">

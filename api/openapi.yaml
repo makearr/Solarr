@@ -8968,6 +8968,38 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /transcode/running:
+    get:
+      operationId: listRunningConversions
+      tags: [settings]
+      summary: The conversions running now with how far each is, as ffmpeg last reported; the same items arrive live as library events named transcode_progress:<id>. Administrator only.
+      responses:
+        "200":
+          description: The running conversions, the longest running first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunningConversions" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /transcode/figures:
+    get:
+      operationId: getTranscodeFigures
+      tags: [settings]
+      summary: What the finished conversions of a time range came to, in all and per library and engine. Administrator only.
+      parameters:
+        - { name: from, in: query, required: true, description: Unix seconds., schema: { type: integer, format: int64 } }
+        - { name: to, in: query, required: true, description: Unix seconds, excluded., schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The figures.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TranscodeFigures" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /transcode/items:
     get:
       operationId: listTranscodeItems
@@ -18184,6 +18216,50 @@ components:
         restorable: { type: boolean, description: A done file whose original the recycle bin may still hold. }
         restorable_until: { type: string, format: date-time, description: When the kept original expires; only on a restorable file. }
         copy_path: { type: string, description: "Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file." }
+
+    RunningConversion:
+      type: object
+      required: [media_object_id, category_id, library_name, path, kind, engine, pass, percent, speed, out_seconds, total_seconds, elapsed_seconds, eta_seconds]
+      properties:
+        media_object_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64 }
+        library_name: { type: string }
+        path: { type: string }
+        kind: { type: string }
+        engine: { type: string, description: "qsv, vaapi, nvenc or software." }
+        pass: { type: integer }
+        percent: { type: number, format: double }
+        speed: { type: number, format: double, description: Seconds of the file converted per second (x realtime); 0 until ffmpeg reports one. }
+        out_seconds: { type: number, format: double }
+        total_seconds: { type: number, format: double }
+        elapsed_seconds: { type: integer, format: int64 }
+        eta_seconds: { type: integer, format: int64, description: 0 when it cannot be said. }
+
+    RunningConversions:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RunningConversion" } }
+
+    TranscodeFigure:
+      type: object
+      required: [files, original_bytes, result_bytes, saved_bytes, encode_seconds, bytes_per_second]
+      properties:
+        name: { type: string, description: The library's name or the engine; absent in the total. }
+        files: { type: integer, format: int64 }
+        original_bytes: { type: integer, format: int64 }
+        result_bytes: { type: integer, format: int64 }
+        saved_bytes: { type: integer, format: int64 }
+        encode_seconds: { type: integer, format: int64 }
+        bytes_per_second: { type: integer, format: int64, description: The mean speed, original bytes converted per second of encoding. }
+
+    TranscodeFigures:
+      type: object
+      required: [total, libraries, engines]
+      properties:
+        total: { $ref: "#/components/schemas/TranscodeFigure" }
+        libraries: { type: array, items: { $ref: "#/components/schemas/TranscodeFigure" } }
+        engines: { type: array, items: { $ref: "#/components/schemas/TranscodeFigure" } }
 
     TranscodeOverview:
       type: object

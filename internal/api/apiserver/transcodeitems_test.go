@@ -23,6 +23,7 @@ type fakeTranscodePipeline struct {
 	restoreErr   error
 	runErr       error
 	ran          []int64
+	lastFigures  [2]int64
 	restored     []int64
 	resumedKind  string
 	lastOverview struct {
@@ -64,6 +65,18 @@ func (f *fakeTranscodePipeline) Item(_ context.Context, id int64) (apiserver.Tra
 func (f *fakeTranscodePipeline) Overview(_ context.Context, categoryID int64, kind string) ([]apiserver.TranscodeItemView, []apiserver.TranscodeItemView, error) {
 	f.lastOverview.categoryID, f.lastOverview.kind = categoryID, kind
 	return f.items[:1], f.items[1:], nil
+}
+
+func (f *fakeTranscodePipeline) Running(context.Context) ([]apiserver.TranscodeRunningView, error) {
+	return []apiserver.TranscodeRunningView{{MediaObjectID: 4, LibraryName: "Films", Path: "a/b.mkv", Engine: "qsv", Pass: 1, Percent: 41.5, Speed: 3.2, EtaSeconds: 90}}, nil
+}
+
+func (f *fakeTranscodePipeline) Figures(_ context.Context, from, to int64) (apiserver.TranscodeFiguresView, error) {
+	f.lastFigures = [2]int64{from, to}
+	return apiserver.TranscodeFiguresView{
+		Total:     apiserver.TranscodeFigureView{Files: 3, OriginalBytes: 900, ResultBytes: 300, EncodeSeconds: 30, BytesPerSecond: 30},
+		Libraries: []apiserver.TranscodeFigureView{{Name: "Films", Files: 3}}, Engines: []apiserver.TranscodeFigureView{{Name: "qsv", Files: 3}},
+	}, nil
 }
 
 func (f *fakeTranscodePipeline) Retry(_ context.Context, query apiserver.TranscodeRetryQuery) (int64, error) {
@@ -241,5 +254,33 @@ func TestTranscodeItems_RunAnswersTheItemAndEachRefusalAsAProblem(t *testing.T) 
 		if recorder := fixture.do(authedPost(t, cookies, "/api/v1/transcode/items/2/run", ``)); recorder.Code != want {
 			t.Errorf("%v = %d, want %d", err, recorder.Code, want)
 		}
+	}
+}
+
+func TestTranscodeRunningAndFigures_AreAdministratorOnlyAndAnswerWhatThePipelineSays(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "listener", settings.RoleReadonly)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	listener, admin := fixture.signIn(t, "listener"), fixture.signIn(t, "admin")
+	for _, path := range []string{"/api/v1/transcode/running", "/api/v1/transcode/figures?from=1&to=2"} {
+		if recorder := fixture.do(authedGet(t, listener, path)); recorder.Code != http.StatusForbidden {
+			t.Errorf("%s = %d, want 403", path, recorder.Code)
+		}
+	}
+	var running gen.RunningConversions
+	recorder := fixture.do(authedGet(t, admin, "/api/v1/transcode/running"))
+	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &running) != nil || len(running.Items) != 1 || running.Items[0].Engine != "qsv" || running.Items[0].Percent != 41.5 {
+		t.Fatalf("running = %d %s", recorder.Code, recorder.Body)
+	}
+	var figures gen.TranscodeFigures
+	recorder = fixture.do(authedGet(t, admin, "/api/v1/transcode/figures?from=100&to=200"))
+	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &figures) != nil || figures.Total.SavedBytes != 600 || len(figures.Libraries) != 1 || *figures.Engines[0].Name != "qsv" {
+		t.Fatalf("figures = %d %s", recorder.Code, recorder.Body)
+	}
+	if got := fixture.transcodeItems.lastFigures; got != [2]int64{100, 200} {
+		t.Errorf("range asked = %v, want 100 to 200", got)
+	}
+	if recorder := fixture.do(authedGet(t, admin, "/api/v1/transcode/figures?from=200&to=100")); recorder.Code != http.StatusBadRequest {
+		t.Errorf("an inverted range = %d, want 400", recorder.Code)
 	}
 }

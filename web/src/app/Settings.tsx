@@ -389,6 +389,7 @@ function DashboardWidgets() {
 }
 
 const FOOTER_LABELS: Record<FooterItem, string> = {
+  transcode: "Conversions",
   events: "What just happened (notifications)",
   work: "Work running now",
   queue: "Download queue",

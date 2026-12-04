@@ -7383,6 +7383,34 @@ type RuleCondition struct {
 // RuleConditionField defines model for RuleCondition.Field.
 type RuleConditionField string
 
+// RunningConversion defines model for RunningConversion.
+type RunningConversion struct {
+	CategoryId     int64 `json:"category_id"`
+	ElapsedSeconds int64 `json:"elapsed_seconds"`
+
+	// Engine qsv, vaapi, nvenc or software.
+	Engine string `json:"engine"`
+
+	// EtaSeconds 0 when it cannot be said.
+	EtaSeconds    int64   `json:"eta_seconds"`
+	Kind          string  `json:"kind"`
+	LibraryName   string  `json:"library_name"`
+	MediaObjectId int64   `json:"media_object_id"`
+	OutSeconds    float64 `json:"out_seconds"`
+	Pass          int     `json:"pass"`
+	Path          string  `json:"path"`
+	Percent       float64 `json:"percent"`
+
+	// Speed Seconds of the file converted per second (x realtime); 0 until ffmpeg reports one.
+	Speed        float64 `json:"speed"`
+	TotalSeconds float64 `json:"total_seconds"`
+}
+
+// RunningConversions defines model for RunningConversions.
+type RunningConversions struct {
+	Items []RunningConversion `json:"items"`
+}
+
 // RunningJob defines model for RunningJob.
 type RunningJob struct {
 	Done int64 `json:"done"`
@@ -8195,6 +8223,27 @@ type TranscodeEngineAvailability struct {
 
 // TranscodeEngineAvailabilityEngine defines model for TranscodeEngineAvailability.Engine.
 type TranscodeEngineAvailabilityEngine string
+
+// TranscodeFigure defines model for TranscodeFigure.
+type TranscodeFigure struct {
+	// BytesPerSecond The mean speed
+	BytesPerSecond int64 `json:"bytes_per_second"`
+	EncodeSeconds  int64 `json:"encode_seconds"`
+	Files          int64 `json:"files"`
+
+	// Name The library's name or the engine; absent in the total.
+	Name          *string `json:"name,omitempty"`
+	OriginalBytes int64   `json:"original_bytes"`
+	ResultBytes   int64   `json:"result_bytes"`
+	SavedBytes    int64   `json:"saved_bytes"`
+}
+
+// TranscodeFigures defines model for TranscodeFigures.
+type TranscodeFigures struct {
+	Engines   []TranscodeFigure `json:"engines"`
+	Libraries []TranscodeFigure `json:"libraries"`
+	Total     TranscodeFigure   `json:"total"`
+}
 
 // TranscodeFilterDef defines model for TranscodeFilterDef.
 type TranscodeFilterDef struct {
@@ -10445,6 +10494,15 @@ type MergeTagJSONBody struct {
 	IntoId int64 `json:"into_id"`
 }
 
+// GetTranscodeFiguresParams defines parameters for GetTranscodeFigures.
+type GetTranscodeFiguresParams struct {
+	// From Unix seconds.
+	From int64 `form:"from" json:"from"`
+
+	// To Unix seconds
+	To int64 `form:"to" json:"to"`
+}
+
 // ResumeTranscodeKindParamsKind defines parameters for ResumeTranscodeKind.
 type ResumeTranscodeKindParamsKind string
 
@@ -12672,6 +12730,9 @@ type ServerInterface interface {
 	// Replace a content profile; the targets tuned for it keep their own settings. Administrator only.
 	// (PUT /targetprofiles/{id})
 	UpdateTargetProfile(w http.ResponseWriter, r *http.Request, id int64)
+	// What the finished conversions of a time range came to, in all and per library and engine. Administrator only.
+	// (GET /transcode/figures)
+	GetTranscodeFigures(w http.ResponseWriter, r *http.Request, params GetTranscodeFiguresParams)
 	// What this machine can encode with, per engine and codec, and which filters this ffmpeg has. Administrator only.
 	// (GET /transcode/hardware)
 	GetTranscodeHardware(w http.ResponseWriter, r *http.Request)
@@ -12699,6 +12760,9 @@ type ServerInterface interface {
 	// The last 20 converted files and the next 20 the dispatcher will start, picked with the dispatcher's own rules. Administrator only.
 	// (GET /transcode/overview)
 	GetTranscodeOverview(w http.ResponseWriter, r *http.Request, params GetTranscodeOverviewParams)
+	// The conversions running now with how far each is, as ffmpeg last reported; the same items arrive live as library events named transcode_progress:<id>. Administrator only.
+	// (GET /transcode/running)
+	ListRunningConversions(w http.ResponseWriter, r *http.Request)
 	// Per library counts and savings, how each kind of conversion is doing, the originals kept and the setups' warnings. Administrator only.
 	// (GET /transcode/summary)
 	GetTranscodeSummary(w http.ResponseWriter, r *http.Request)
@@ -15360,6 +15424,12 @@ func (_ Unimplemented) UpdateTargetProfile(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// What the finished conversions of a time range came to, in all and per library and engine. Administrator only.
+// (GET /transcode/figures)
+func (_ Unimplemented) GetTranscodeFigures(w http.ResponseWriter, r *http.Request, params GetTranscodeFiguresParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // What this machine can encode with, per engine and codec, and which filters this ffmpeg has. Administrator only.
 // (GET /transcode/hardware)
 func (_ Unimplemented) GetTranscodeHardware(w http.ResponseWriter, r *http.Request) {
@@ -15411,6 +15481,12 @@ func (_ Unimplemented) RunTranscodeItem(w http.ResponseWriter, r *http.Request, 
 // The last 20 converted files and the next 20 the dispatcher will start, picked with the dispatcher's own rules. Administrator only.
 // (GET /transcode/overview)
 func (_ Unimplemented) GetTranscodeOverview(w http.ResponseWriter, r *http.Request, params GetTranscodeOverviewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// The conversions running now with how far each is, as ffmpeg last reported; the same items arrive live as library events named transcode_progress:<id>. Administrator only.
+// (GET /transcode/running)
+func (_ Unimplemented) ListRunningConversions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29051,6 +29127,63 @@ func (siw *ServerInterfaceWrapper) UpdateTargetProfile(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetTranscodeFigures operation middleware
+func (siw *ServerInterfaceWrapper) GetTranscodeFigures(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTranscodeFiguresParams
+
+	// ------------- Required query parameter "from" -------------
+
+	if paramValue := r.URL.Query().Get("from"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "from", r.URL.Query(), &params.From)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	if paramValue := r.URL.Query().Get("to"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "to", r.URL.Query(), &params.To)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTranscodeFigures(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTranscodeHardware operation middleware
 func (siw *ServerInterfaceWrapper) GetTranscodeHardware(w http.ResponseWriter, r *http.Request) {
 
@@ -29358,6 +29491,28 @@ func (siw *ServerInterfaceWrapper) GetTranscodeOverview(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTranscodeOverview(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRunningConversions operation middleware
+func (siw *ServerInterfaceWrapper) ListRunningConversions(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRunningConversions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33083,6 +33238,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/targetprofiles/{id}", wrapper.UpdateTargetProfile)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/transcode/figures", wrapper.GetTranscodeFigures)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/transcode/hardware", wrapper.GetTranscodeHardware)
 	})
 	r.Group(func(r chi.Router) {
@@ -33108,6 +33266,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/transcode/overview", wrapper.GetTranscodeOverview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/transcode/running", wrapper.ListRunningConversions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/transcode/summary", wrapper.GetTranscodeSummary)

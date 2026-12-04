@@ -10,7 +10,7 @@ export type Format = "number" | "bytes" | "rate" | "ms" | "percent";
 export const RANGES = ["hour", "6hours", "day", "week", "month"] as const;
 export type RangeKey = (typeof RANGES)[number];
 
-const SPAN_SECONDS: Record<RangeKey, number> = { hour: 3600, "6hours": 21600, day: 86400, week: 604800, month: 2592000 };
+export const SPAN_SECONDS: Record<RangeKey, number> = { hour: 3600, "6hours": 21600, day: 86400, week: 604800, month: 2592000 };
 
 export function formatValue(value: number, format: Format): string {
   switch (format) {

@@ -5814,6 +5814,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transcode/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The conversions running now with how far each is, as ffmpeg last reported; the same items arrive live as library events named transcode_progress:<id>. Administrator only. */
+        get: operations["listRunningConversions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transcode/figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the finished conversions of a time range came to, in all and per library and engine. Administrator only. */
+        get: operations["getTranscodeFigures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transcode/items": {
         parameters: {
             query?: never;
@@ -13828,6 +13862,63 @@ export interface components {
             restorable_until?: string;
             /** @description Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file. */
             copy_path?: string;
+        };
+        RunningConversion: {
+            /** Format: int64 */
+            media_object_id: number;
+            /** Format: int64 */
+            category_id: number;
+            library_name: string;
+            path: string;
+            kind: string;
+            /** @description qsv, vaapi, nvenc or software. */
+            engine: string;
+            pass: number;
+            /** Format: double */
+            percent: number;
+            /**
+             * Format: double
+             * @description Seconds of the file converted per second (x realtime); 0 until ffmpeg reports one.
+             */
+            speed: number;
+            /** Format: double */
+            out_seconds: number;
+            /** Format: double */
+            total_seconds: number;
+            /** Format: int64 */
+            elapsed_seconds: number;
+            /**
+             * Format: int64
+             * @description 0 when it cannot be said.
+             */
+            eta_seconds: number;
+        };
+        RunningConversions: {
+            items: components["schemas"]["RunningConversion"][];
+        };
+        TranscodeFigure: {
+            /** @description The library's name or the engine; absent in the total. */
+            name?: string;
+            /** Format: int64 */
+            files: number;
+            /** Format: int64 */
+            original_bytes: number;
+            /** Format: int64 */
+            result_bytes: number;
+            /** Format: int64 */
+            saved_bytes: number;
+            /** Format: int64 */
+            encode_seconds: number;
+            /**
+             * Format: int64
+             * @description The mean speed
+             */
+            bytes_per_second: number;
+        };
+        TranscodeFigures: {
+            total: components["schemas"]["TranscodeFigure"];
+            libraries: components["schemas"]["TranscodeFigure"][];
+            engines: components["schemas"]["TranscodeFigure"][];
         };
         TranscodeOverview: {
             /** @description Newest first. */
@@ -24817,6 +24908,56 @@ export interface operations {
                     "application/json": components["schemas"]["TranscodeOverview"];
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    listRunningConversions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The running conversions, the longest running first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningConversions"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getTranscodeFigures: {
+        parameters: {
+            query: {
+                /** @description Unix seconds. */
+                from: number;
+                /** @description Unix seconds */
+                to: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscodeFigures"];
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };

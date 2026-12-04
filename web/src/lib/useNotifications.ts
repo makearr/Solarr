@@ -96,7 +96,10 @@ export function useNotifications(): Stream {
     const unsubscribe = subscribe<Notification>({
       topics: [],
       onConnection: setConnection,
-      onEvents: (events) => {
+      onEvents: (all) => {
+        // A conversion's progress is the status bar's own item, not news.
+        const events = all.filter((event) => !event.entity.startsWith("transcode_progress:"));
+        if (events.length === 0) return;
         // The bus does not order one flush's own batch, so oldest-to-newest is
         // sorted here before reversing it into "most recent first".
         const ordered = [...events].sort((a, b) => a.id - b.id).reverse();

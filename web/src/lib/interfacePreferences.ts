@@ -19,7 +19,7 @@ export function useShowThumbnails(): [boolean, (value: boolean) => void] {
 }
 
 /** What the status bar can show, each its own switch and place in Settings -> Web UI (2026-10-24). */
-export const FOOTER_ITEMS = ["events", "work", "queue", "ip", "time", "version"] as const;
+export const FOOTER_ITEMS = ["events", "work", "queue", "transcode", "ip", "time", "version"] as const;
 export type FooterItem = (typeof FOOTER_ITEMS)[number];
 export interface FooterEntry {
   readonly item: FooterItem;

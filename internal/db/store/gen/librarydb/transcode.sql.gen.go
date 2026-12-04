@@ -685,6 +685,62 @@ func (q *Queries) ListTranscodeFacts(ctx context.Context, ids interface{}) ([]Li
 	return items, nil
 }
 
+const listTranscodeFigures = `-- name: ListTranscodeFigures :many
+SELECT category_id, engine, CAST(COUNT(*) AS INTEGER) AS files,
+       CAST(COALESCE(SUM(original_size_bytes), 0) AS INTEGER) AS original_bytes,
+       CAST(COALESCE(SUM(result_size_bytes), 0) AS INTEGER) AS result_bytes,
+       CAST(COALESCE(SUM(encode_seconds), 0) AS INTEGER) AS encode_seconds
+FROM transcode_item
+WHERE state = 'done' AND finished_at >= ?1 AND finished_at < ?2
+GROUP BY category_id, engine
+ORDER BY category_id, engine
+`
+
+type ListTranscodeFiguresParams struct {
+	FromAt sql.NullInt64
+	ToAt   sql.NullInt64
+}
+
+type ListTranscodeFiguresRow struct {
+	CategoryID    int64
+	Engine        string
+	Files         int64
+	OriginalBytes int64
+	ResultBytes   int64
+	EncodeSeconds int64
+}
+
+// What the finished conversions of a time range came to, per library and engine; the engine is the one that encoded.
+func (q *Queries) ListTranscodeFigures(ctx context.Context, arg ListTranscodeFiguresParams) ([]ListTranscodeFiguresRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTranscodeFigures, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTranscodeFiguresRow{}
+	for rows.Next() {
+		var i ListTranscodeFiguresRow
+		if err := rows.Scan(
+			&i.CategoryID,
+			&i.Engine,
+			&i.Files,
+			&i.OriginalBytes,
+			&i.ResultBytes,
+			&i.EncodeSeconds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTranscodeItems = `-- name: ListTranscodeItems :many
 SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
        ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,

@@ -71,6 +71,8 @@ const (
 
 // fileRun is everything one conversion reads, loaded once.
 type fileRun struct {
+	// pass is the pass the running encode belongs to.
+	pass     int
 	item     library.TranscodeItem
 	target   settings.QualityTarget
 	stored   settings.StoredTranscodeSetup
@@ -481,6 +483,7 @@ func (s *Service) encodeOn(ctx context.Context, run *fileRun, engine transcode.A
 	}
 	marker := transcode.MarkerValue(run.target.Name, run.stored.Revision, pass.Pass, s.Clock.Now().UTC().Format("2006-01-02"))
 	loudness := s.measureLoudness(ctx, run)
+	run.pass = pass.Pass
 	build := func(fullGPU bool) transcode.ConvertSpec {
 		return DropAbsentFilters(BuildSpec(BuildInput{
 			File: run.source, Plan: run.plan, Target: run.target, Setup: run.setup(), Pass: pass, Marker: marker, Encoder: support,
@@ -540,9 +543,16 @@ func (s *Service) runFFmpeg(ctx context.Context, run *fileRun, spec transcode.Co
 	}
 	total := int64(run.source.Duration.Seconds())
 	var reached atomic.Int64
+	id := run.item.MediaObjectID
+	s.Live.Begin(Running{
+		MediaObjectID: id, CategoryID: run.item.CategoryID, Path: run.relPath, Kind: run.item.Kind, Engine: string(spec.Engine), Pass: run.pass,
+		TotalSeconds: run.source.Duration.Seconds(), StartedAt: s.Clock.Now(),
+	}, s.Clock.Now())
+	defer s.Live.End(id)
 	process, err := s.Starter.Start(ctx, args, func(report transcode.Progress) {
 		reached.Store(int64(report.OutTime))
 		run.progress.Set(int64(report.OutTime.Seconds()), total)
+		s.Live.Update(id, report.OutTime.Seconds(), report.Speed, s.Clock.Now())
 	}, s.ScratchDir)
 	if err != nil {
 		return &earlyError{cause: err}

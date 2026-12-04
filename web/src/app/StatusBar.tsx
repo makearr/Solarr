@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Download, Globe, LoaderCircle } from "lucide-react";
+import { Clapperboard, Download, Globe, LoaderCircle } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -11,6 +11,8 @@ import { SKEW_TOLERANCE_MS, useServerClock } from "@/lib/useServerClock";
 import { useFooterItems, type FooterItem } from "@/lib/interfacePreferences";
 import { totalSpeed } from "@/lib/speedHistory";
 import { describe, historyNotification, useNotifications, type Connection } from "@/lib/useNotifications";
+
+import { useRunningConversions } from "@/lib/runningConversions";
 
 import { formatBytes, queueQuery } from "./Queue";
 
@@ -67,6 +69,15 @@ export function StatusBar() {
     refetchInterval: connection === "live" ? 10_000 : 3_000,
     retry: false,
   });
+  const conversions = useRunningConversions();
+  // Waiting files are only counted while the switch is on: switched off, nothing waits for a turn.
+  const transcodeSummary = useQuery({
+    queryKey: ["transcode-summary"],
+    queryFn: () => ok(api.GET("/transcode/summary")),
+    enabled: administrator && showing("transcode") && conversions.length > 0,
+    refetchInterval: 30_000,
+    retry: false,
+  });
   const [jobsOpen, setJobsOpen] = useState(false);
   const running = activity.data ?? [];
 
@@ -120,6 +131,12 @@ export function StatusBar() {
       <Link to="/activity/queue" title={t("statusBar.downloadQueue")} className="flex shrink-0 items-center gap-1.5 text-ink-muted hover:text-ink hover:underline">
         <Download aria-hidden className="size-3" />
         {queueItems === 0 ? "Queue idle" : `${queueItems} downloading${speed > 0 ? ` · ${formatBytes(speed)}/s` : ""}`}
+      </Link>
+    ),
+    transcode: conversions.length > 0 && (
+      <Link to="/settings/transcode/files" title={t("statusBar.conversions")} className="flex min-w-0 shrink items-center gap-1.5 text-ink-muted hover:text-ink hover:underline">
+        <Clapperboard aria-hidden className="size-3 shrink-0" />
+        <span className="truncate">{conversionLine(conversions, transcodeSummary.data?.enabled === true ? transcodeSummary.data.counts.needed : 0)}</span>
       </Link>
     ),
     ip: egress.data?.public_ip && (
@@ -244,4 +261,16 @@ function timeLeft(seconds: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest === 0 ? `about ${hours} h left` : `about ${hours} h ${rest} min left`;
+}
+
+/** "Converting 2 · 41% · Food Boy…" with the waiting count when there is one: the first file's own share and name. */
+export function conversionLine(running: readonly { path: string; percent: number; total_seconds: number }[], waiting: number): string {
+  const first = running[0];
+  if (!first) return "";
+  const name = first.path.split("/").pop() ?? first.path;
+  const parts = [t("statusBar.converting", { count: running.length })];
+  if (first.total_seconds > 0) parts.push(`${Math.floor(first.percent)}%`);
+  parts.push(name.length > 24 ? `${name.slice(0, 24)}…` : name);
+  if (waiting > 0) parts.push(t("statusBar.waiting", { count: waiting }));
+  return parts.join(" · ");
 }

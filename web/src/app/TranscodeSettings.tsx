@@ -1,3 +1,4 @@
+import { ConvertingNow } from "./ConvertingNow";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -57,6 +58,7 @@ export function TranscodeSettings() {
         <SafeModeBanner />
         <Banners summary={sum} />
       </Card>
+      <ConvertingNow />
       {sum && <Pipeline summary={sum} />}
       <p className="text-xs">
         <Link to="/settings/transcode/files" className="text-accent hover:underline">

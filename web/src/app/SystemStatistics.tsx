@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import { useCategories } from "@/lib/resources";
@@ -7,7 +7,9 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
 
 import { SystemLibraryFigures } from "./SystemLibraryFigures";
-import { Gauge, MetricChart, RANGES, formatValue, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
+import { ConvertingNow, clock } from "./ConvertingNow";
+import { formatBytes } from "./Queue";
+import { Gauge, MetricChart, RANGES, SPAN_SECONDS, formatValue, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
 
 const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache", "transcodes"] as const;
 type TabKey = (typeof TABS)[number];
@@ -33,7 +35,6 @@ export function SystemStatistics() {
     gpuEngines.length > 0
       ? [{ title: t("systemStatistics.gpu"), format: "percent", lines: gpuEngines.map((engine) => ({ label: engine === "gpu" ? t("systemStatistics.gpuIdle") : engine, series: "gpu.percent", scope: engine })) }]
       : [];
-  const transcodeLibraries = scopesOf("transcode.files");
   const nameOf = (id: string) => categories.data?.find((category) => String(category.id) === id)?.name ?? id;
 
   return (
@@ -69,7 +70,7 @@ export function SystemStatistics() {
 
       {tab === "overview" && (
         <>
-          <Gauges />
+          <Gauges gpuEngines={gpuEngines} />
           <Charts
             range={range}
             specs={[
@@ -161,19 +162,7 @@ export function SystemStatistics() {
           </>
         ))}
 
-      {tab === "transcodes" &&
-        (transcodeLibraries.length === 0 ? (
-          <p className="text-xs text-ink-muted">{t("systemStatistics.noData")}</p>
-        ) : (
-          <Charts
-            range={range}
-            specs={[
-              { title: t("systemStatistics.transcodedFiles"), format: "number", lines: [{ label: t("systemStatistics.allLibraries"), series: "transcode.files" }, ...transcodeLibraries.map((id) => ({ label: nameOf(id), series: "transcode.files", scope: id }))] },
-              { title: t("systemStatistics.transcodeSaved"), format: "bytes", lines: [{ label: t("systemStatistics.allLibraries"), series: "transcode.saved_bytes" }, ...transcodeLibraries.map((id) => ({ label: nameOf(id), series: "transcode.saved_bytes", scope: id }))] },
-              { title: t("systemStatistics.transcodeSeconds"), format: "number", lines: [{ label: t("systemStatistics.allLibraries"), series: "transcode.encode_seconds" }] },
-            ]}
-          />
-        ))}
+      {tab === "transcodes" && <TranscodesTab range={range} />}
 
       {tab === "cache" && (
         <Charts
@@ -282,7 +271,7 @@ function WatchFigure({ group }: { group: string }) {
 }
 
 /** What is in use right now, against the CPU's ceiling or the busiest minute of the last day. */
-function Gauges() {
+function Gauges({ gpuEngines }: { gpuEngines: readonly string[] }) {
   const cpu = useLatest("process.cpu_percent", "", "hour");
   const memory = { now: useLatest("process.resident_bytes", "", "hour"), day: useLatest("process.resident_bytes", "", "day") };
   const read = { now: useLatest("process.disk_read_bytes_per_sec", "", "hour"), day: useLatest("process.disk_read_bytes_per_sec", "", "day") };
@@ -292,12 +281,80 @@ function Gauges() {
   const note = t("systemStatistics.gaugeNote");
   const storage = read.now === undefined && write.now === undefined ? undefined : (read.now?.latest ?? 0) + (write.now?.latest ?? 0);
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${gpuEngines.length > 0 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
       <Gauge label={t("systemStatistics.gaugeCpu")} value={cpu?.latest} max={Math.max(100, cpu?.peak ?? 0)} format="percent" />
+      {gpuEngines.length > 0 && <GpuGauge engines={gpuEngines} />}
       <Gauge label={t("systemStatistics.gaugeMemory")} value={memory.now?.latest} max={memory.day?.peak ?? 0} format="bytes" note={note} />
       <Gauge label={t("systemStatistics.gaugeStorage")} value={storage} max={(read.day?.peak ?? 0) + (write.day?.peak ?? 0)} format="rate" note={note} />
       <Gauge label={t("systemStatistics.gaugeNetwork")} value={network.now?.latest} max={network.day?.peak ?? 0} format="rate" note={note} />
       <Gauge label={t("systemStatistics.gaugeDownloads")} value={downloads.now?.latest} max={downloads.day?.peak ?? 0} format="rate" note={note} />
+    </div>
+  );
+}
+
+/** Solarr's own GPU share: the busiest engine's latest minute, shown whenever a GPU is there (0% while idle). */
+function GpuGauge({ engines }: { engines: readonly string[] }) {
+  const results = useQueries({
+    queries: engines.map((scope) => ({
+      queryKey: ["system-metric", "gpu.percent", scope, "hour"],
+      queryFn: () => ok(api.GET("/statistics/system/series", { params: { query: { series: "gpu.percent", scope, range: "hour" } } })),
+      refetchInterval: 60_000,
+    })),
+  });
+  const latest = results.flatMap((result) => {
+    const points = result.data?.points ?? [];
+    return points.length > 0 ? [points[points.length - 1]!.value] : [];
+  });
+  return <Gauge label={t("systemStatistics.gaugeGpu")} value={latest.length > 0 ? Math.max(...latest) : undefined} max={100} format="percent" note={t("systemStatistics.gpuNote")} />;
+}
+
+/** The running conversions, then what the finished ones of the range came to: in all, per library and per engine. */
+function TranscodesTab({ range }: { range: RangeKey }) {
+  const figures = useQuery({
+    queryKey: ["transcode-figures", range],
+    queryFn: () => {
+      const to = Math.floor(Date.now() / 1000) + 1;
+      return ok(api.GET("/transcode/figures", { params: { query: { from: to - SPAN_SECONDS[range], to } } }));
+    },
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  return (
+    <div className="flex flex-col gap-4">
+      <ConvertingNow />
+      <section className="flex flex-col gap-1 text-xs">
+        <h2 className="text-sm font-medium">{t("systemStatistics.transcodeFigures")}</h2>
+        {figures.data ? (
+          figures.data.total.files === 0 ? (
+            <p className="text-ink-muted">{t("systemStatistics.noneConverted")}</p>
+          ) : (
+            <table className="w-full">
+              <thead>
+                <tr className="text-left text-ink-muted">
+                  {(["name", "files", "before", "after", "saved", "time", "speed"] as const).map((column) => (
+                    <th key={column} className="py-1 pr-3 font-normal">{t(`systemStatistics.figures.${column}` as MessageKey)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[{ ...figures.data.total, name: t("systemStatistics.allLibraries") }, ...figures.data.libraries, ...figures.data.engines].map((row, at) => (
+                  <tr key={`${at}-${row.name}`} className={`border-t border-border-subtle ${at === 0 ? "font-medium" : ""}`}>
+                    <td className="py-1 pr-3">{row.name}</td>
+                    <td className="py-1 pr-3 tabular-nums">{row.files}</td>
+                    <td className="py-1 pr-3 tabular-nums">{formatBytes(row.original_bytes)}</td>
+                    <td className="py-1 pr-3 tabular-nums">{formatBytes(row.result_bytes)}</td>
+                    <td className="py-1 pr-3 tabular-nums">{formatBytes(row.saved_bytes)}</td>
+                    <td className="py-1 pr-3 tabular-nums">{clock(row.encode_seconds)}</td>
+                    <td className="py-1 tabular-nums">{row.bytes_per_second > 0 ? `${formatBytes(row.bytes_per_second)}/s` : "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        ) : (
+          <p className="text-ink-muted">{figures.isError ? t("systemStatistics.figuresFailed") : t("systemStatistics.loading")}</p>
+        )}
+      </section>
     </div>
   );
 }

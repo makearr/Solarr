@@ -49,6 +49,7 @@ func (p *process) transcodeService() *transcoder.Service {
 			}, p.transcoder.Active, cl),
 			Queue: p.queue, FS: p.fsys, Clock: cl, Logger: p.logger, ScratchDir: filepath.Join(p.config.Paths.CacheDir, "transcode-work"),
 			SafeMode: p.config.SafeMode,
+			Live:     &transcoder.Live{Announce: p.announceConversion},
 			HeldReason: func() string {
 				if p.solarrMode().LibrariesReadOnly() {
 					return "read_only_mode"
@@ -246,4 +247,20 @@ func (p *process) enqueueTranscode(ctx context.Context) (jobs.EnqueueResult, err
 		p.logger.Warn("enqueue transcode dispatch", slog.Any("error", err))
 	}
 	return result, err
+}
+
+// announceConversion tells the interface a conversion's progress: a library event the status bar and the conversion lists read.
+func (p *process) announceConversion(one transcoder.Running, running bool) {
+	name := ""
+	if category, found := p.cache.Snapshot().Category(one.CategoryID); found {
+		name = category.Name
+	}
+	kind := "progress"
+	if !running {
+		kind = "finished"
+	}
+	p.bus.Publish(events.Event{
+		Topic: events.TopicLibrary, Entity: fmt.Sprintf("transcode_progress:%d", one.MediaObjectID), CategoryID: one.CategoryID, Kind: kind,
+		Data: adapters.RunningView(one, name, clock.NewSystem().Now()),
+	})
 }

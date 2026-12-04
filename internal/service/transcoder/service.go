@@ -122,12 +122,14 @@ type Service struct {
 	Tagger   Tagger
 	Bin      Bin
 	Reporter Reporter
-	Starter  transcode.Starter
-	Slots    *Slots
-	Queue    Queue
-	FS       fsx.FS
-	Clock    clock.Clock
-	Logger   *slog.Logger
+	// Live keeps the conversions in progress for the interface; nil keeps none.
+	Live    *Live
+	Starter transcode.Starter
+	Slots   *Slots
+	Queue   Queue
+	FS      fsx.FS
+	Clock   clock.Clock
+	Logger  *slog.Logger
 	// ScratchDir is where ffmpeg's temporary files go.
 	ScratchDir string
 	// SafeMode makes the whole pipeline do nothing, whatever the master switch says.

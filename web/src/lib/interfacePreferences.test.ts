@@ -5,7 +5,7 @@ import { DEFAULT_FOOTER, normaliseDashboard, normaliseFooter } from "./interface
 describe("normaliseFooter", () => {
   it("starts with the address and the clock hidden", () => {
     expect(DEFAULT_FOOTER).toEqual([
-      { item: "events", shown: true }, { item: "work", shown: true }, { item: "queue", shown: true },
+      { item: "events", shown: true }, { item: "work", shown: true }, { item: "queue", shown: true }, { item: "transcode", shown: true },
       { item: "ip", shown: false }, { item: "time", shown: false }, { item: "version", shown: true },
     ]);
   });
@@ -14,7 +14,7 @@ describe("normaliseFooter", () => {
     const stored = [{ item: "version", shown: false }, { item: "gone", shown: true }, { item: "ip", shown: true }, { item: "version", shown: true }];
     expect(normaliseFooter(stored as never)).toEqual([
       { item: "version", shown: false }, { item: "ip", shown: true },
-      { item: "events", shown: true }, { item: "work", shown: true }, { item: "queue", shown: true }, { item: "time", shown: false },
+      { item: "events", shown: true }, { item: "work", shown: true }, { item: "queue", shown: true }, { item: "transcode", shown: true }, { item: "time", shown: false },
     ]);
   });
 });

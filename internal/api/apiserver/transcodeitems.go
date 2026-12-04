@@ -107,6 +107,9 @@ type TranscodeRetryQuery struct {
 // TranscodePipeline is what the transcode page reads and changes, implemented over the pipeline in cmd/solarr/adapters.
 type TranscodePipeline interface {
 	Summary(ctx context.Context) (TranscodeSummaryView, error)
+	// Running lists the conversions in progress; Figures sums the finished ones of a time range.
+	Running(ctx context.Context) ([]TranscodeRunningView, error)
+	Figures(ctx context.Context, from, to int64) (TranscodeFiguresView, error)
 	Items(ctx context.Context, query TranscodeItemsQuery) ([]TranscodeItemView, error)
 	Item(ctx context.Context, id int64) (TranscodeItemView, bool, error)
 	// Overview is the last converted files and the next ones the dispatcher will start; a zero category or empty kind matches all.
@@ -526,4 +529,97 @@ func (s *Server) ResumeTranscodeKind(w http.ResponseWriter, r *http.Request, kin
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// TranscodeRunningView is one conversion in progress; it is also the data of its live event, so its names are the interface's.
+type TranscodeRunningView struct {
+	MediaObjectID  int64   `json:"media_object_id"`
+	CategoryID     int64   `json:"category_id"`
+	LibraryName    string  `json:"library_name"`
+	Path           string  `json:"path"`
+	Kind           string  `json:"kind"`
+	Engine         string  `json:"engine"`
+	Pass           int     `json:"pass"`
+	Percent        float64 `json:"percent"`
+	Speed          float64 `json:"speed"`
+	OutSeconds     float64 `json:"out_seconds"`
+	TotalSeconds   float64 `json:"total_seconds"`
+	ElapsedSeconds int64   `json:"elapsed_seconds"`
+	EtaSeconds     int64   `json:"eta_seconds"`
+}
+
+// TranscodeFigureView is what some finished conversions came to.
+type TranscodeFigureView struct {
+	Name                                                             string
+	Files, OriginalBytes, ResultBytes, EncodeSeconds, BytesPerSecond int64
+}
+
+// TranscodeFiguresView is the figures of a time range, in all and per library and engine.
+type TranscodeFiguresView struct {
+	Total              TranscodeFigureView
+	Libraries, Engines []TranscodeFigureView
+}
+
+func transcodeFigure(view TranscodeFigureView) gen.TranscodeFigure {
+	out := gen.TranscodeFigure{
+		Files: view.Files, OriginalBytes: view.OriginalBytes, ResultBytes: view.ResultBytes, SavedBytes: view.OriginalBytes - view.ResultBytes,
+		EncodeSeconds: view.EncodeSeconds, BytesPerSecond: view.BytesPerSecond,
+	}
+	if view.Name != "" {
+		out.Name = &view.Name
+	}
+	return out
+}
+
+// ListRunningConversions answers the conversions in progress. Administrator only.
+func (s *Server) ListRunningConversions(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	pipeline, ok := s.transcodePipeline(w)
+	if !ok {
+		return
+	}
+	running, err := pipeline.Running(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	out := gen.RunningConversions{Items: make([]gen.RunningConversion, len(running))}
+	for i, one := range running {
+		out.Items[i] = gen.RunningConversion{
+			MediaObjectId: one.MediaObjectID, CategoryId: one.CategoryID, LibraryName: one.LibraryName, Path: one.Path, Kind: one.Kind, Engine: one.Engine,
+			Pass: one.Pass, Percent: one.Percent, Speed: one.Speed, OutSeconds: one.OutSeconds, TotalSeconds: one.TotalSeconds,
+			ElapsedSeconds: one.ElapsedSeconds, EtaSeconds: one.EtaSeconds,
+		}
+	}
+	writeJSON(w, s.logger, http.StatusOK, out)
+}
+
+// GetTranscodeFigures answers what the finished conversions of a time range came to. Administrator only.
+func (s *Server) GetTranscodeFigures(w http.ResponseWriter, r *http.Request, params gen.GetTranscodeFiguresParams) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	pipeline, ok := s.transcodePipeline(w)
+	if !ok {
+		return
+	}
+	if params.To <= params.From {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "to must be after from")
+		return
+	}
+	figures, err := pipeline.Figures(r.Context(), params.From, params.To)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	out := gen.TranscodeFigures{Total: transcodeFigure(figures.Total), Libraries: []gen.TranscodeFigure{}, Engines: []gen.TranscodeFigure{}}
+	for _, one := range figures.Libraries {
+		out.Libraries = append(out.Libraries, transcodeFigure(one))
+	}
+	for _, one := range figures.Engines {
+		out.Engines = append(out.Engines, transcodeFigure(one))
+	}
+	writeJSON(w, s.logger, http.StatusOK, out)
 }

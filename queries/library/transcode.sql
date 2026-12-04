@@ -301,3 +301,14 @@ DELETE FROM desired_item_file WHERE media_object_id = ?;
 
 -- name: DeleteWorkFilesOfObject :exec
 DELETE FROM work_file WHERE media_object_id = ?;
+
+-- What the finished conversions of a time range came to, per library and engine; the engine is the one that encoded.
+-- name: ListTranscodeFigures :many
+SELECT category_id, engine, CAST(COUNT(*) AS INTEGER) AS files,
+       CAST(COALESCE(SUM(original_size_bytes), 0) AS INTEGER) AS original_bytes,
+       CAST(COALESCE(SUM(result_size_bytes), 0) AS INTEGER) AS result_bytes,
+       CAST(COALESCE(SUM(encode_seconds), 0) AS INTEGER) AS encode_seconds
+FROM transcode_item
+WHERE state = 'done' AND finished_at >= sqlc.arg(from_at) AND finished_at < sqlc.arg(to_at)
+GROUP BY category_id, engine
+ORDER BY category_id, engine;
