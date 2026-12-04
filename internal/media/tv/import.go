@@ -125,10 +125,7 @@ func (i Importer) NameMatches(ctx context.Context, request batch.Request) []batc
 	matches := make([]batch.NameMatch, len(request.Units))
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
 		unit := request.Units[index]
-		folder := path.Base(request.SourcePath)
-		if unit.Directory != "" {
-			folder = path.Base(unit.Directory)
-		}
+		folder := i.unitFolder(request.SourcePath, unit)
 		guess := FolderGuess{Path: path.Join(request.SourcePath, unit.Directory)}
 		if seasonFolder.MatchString(path.Base(unit.Directory)) {
 			guess.Path = path.Dir(guess.Path)
@@ -139,6 +136,29 @@ func (i Importer) NameMatches(ctx context.Context, request batch.Request) []batc
 		}
 	})
 	return matches
+}
+
+// unitFolder is the name a unit's series is looked up by: its own folder, the series folder above a season folder, and the
+// file's own name when the unit lies loose in a folder that is no release name (a download folder holding several shows).
+func (i Importer) unitFolder(sourcePath string, unit inspect.Unit) string {
+	folder := path.Base(sourcePath)
+	if unit.Directory != "" {
+		folder = path.Base(unit.Directory)
+		if seasonFolder.MatchString(folder) {
+			if parent := path.Dir(unit.Directory); parent != "." {
+				return path.Base(parent)
+			}
+			folder = path.Base(sourcePath)
+		}
+		return folder
+	}
+	if looksLikeRelease(folder) {
+		return folder
+	}
+	if info, ok := parsetv.Parse(path.Base(firstMedia(unit)), i.config.Clock.Now()); ok && info.SeriesTitle != "" {
+		return ""
+	}
+	return folder
 }
 
 // ImportBatch implements batch.Importer.
@@ -168,10 +188,7 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 	if seeded == 0 {
 		batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
 			unit := request.Units[index]
-			folder := path.Base(request.SourcePath)
-			if unit.Directory != "" {
-				folder = path.Base(unit.Directory)
-			}
+			folder := i.unitFolder(request.SourcePath, unit)
 			named := ShowNFOIDs(i.config.FS, path.Join(request.SourcePath, unit.Directory))
 			// A season or specials folder is placed with the series folder above it, so the two share one memory.
 			named.Path = path.Join(request.SourcePath, unit.Directory)

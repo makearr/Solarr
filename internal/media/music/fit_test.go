@@ -22,7 +22,7 @@ func TestImporter_Fit(t *testing.T) {
 		"an album":                {[]string{"A/01.flac", "A/02.mp3"}, batch.FitLikely},
 		"an audiobook's own file": {[]string{"B/book.m4b"}, batch.FitPossible},
 		"a video among the sound": {[]string{"A/01.flac", "A/clip.mkv"}, 0},
-		"videos alone":            {[]string{"A/clip.mkv", "A/live.mp4"}, batch.FitPossible},
+		"videos alone":            {[]string{"A/clip.mkv", "A/live.mp4"}, batch.FitFallback},
 	} {
 		unit := inspect.Unit{}
 		for _, file := range tc.files {

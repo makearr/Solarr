@@ -128,3 +128,21 @@ func TestPickCandidate_AnExtraAloneIsNeverExact(t *testing.T) {
 		t.Errorf("picked %v %q %v, want the extra, loosely", picked, pick.Title, confidence)
 	}
 }
+
+// A release named only by studio, day and performers is the studio's one scene of that day with one of those performers.
+func TestPickCandidate_AStudioDayAndPerformerNameTheScene(t *testing.T) {
+	info := parseadult.Info{Studio: "Night Studio", Date: "2020-05-08", Title: "Ada Vale Series", Words: "Ada Vale Series"}
+	listed := []Candidate{
+		{Title: "Lathering Ada", Studio: "Night Studio - Series", Date: "2020-05-08", Performers: []string{"Ada Vale"}},
+		{Title: "Other Day", Studio: "Night Studio", Date: "2020-07-01", Performers: []string{"Ada Vale"}, Rank: 1},
+		{Title: "Other Studio", Studio: "Day Studio", Date: "2020-05-08", Performers: []string{"Ada Vale"}, Rank: 2},
+	}
+	pick, confidence, picked := pickCandidate(listed, info)
+	if !picked || pick.Title != "Lathering Ada" || confidence != model.FolderLooseMatch {
+		t.Errorf("picked %v %q %v, want the scene of that studio on that day", picked, pick.Title, confidence)
+	}
+	listed = append(listed, Candidate{Title: "Second Scene", Studio: "Night Studio", Date: "2020-05-08", Performers: []string{"Ada Vale"}, Rank: 3})
+	if _, _, picked := pickCandidate(listed, info); picked {
+		t.Error("two scenes of the day with the performer: a person decides")
+	}
+}

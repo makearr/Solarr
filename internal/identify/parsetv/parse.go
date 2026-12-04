@@ -260,7 +260,7 @@ func parse(title string, now time.Time) (Info, bool) {
 		title = reverseTitle(title)
 	}
 	releaseTitle := removeFileExtension(title)
-	releaseTitle = strings.NewReplacer("【", "[", "】", "]").Replace(releaseTitle)
+	releaseTitle = strings.NewReplacer("【", "[", "】", "]", "&amp;", "&").Replace(releaseTitle)
 	for _, sub := range preSubRes {
 		if isMatch(sub.re, releaseTitle) {
 			releaseTitle = replace(sub.re, releaseTitle, sub.replacement)

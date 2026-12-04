@@ -270,7 +270,31 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 			return candidate, model.FolderLooseMatch, true
 		}
 	}
-	return Candidate{}, 0, false
+	return pickByDayAndPerformer(candidates, info)
+}
+
+// pickByDayAndPerformer is a release named only by its studio, its day and its performers: the one scene of that studio on
+// that day with a performer the name holds. A name giving a title is judged by the title instead.
+func pickByDayAndPerformer(candidates []Candidate, info parseadult.Info) (Candidate, float64, bool) {
+	if info.Date == "" || info.Studio == "" {
+		return Candidate{}, 0, false
+	}
+	var found []Candidate
+	for _, candidate := range candidates {
+		if candidate.Date == info.Date && namedIn(candidate.Performers, info.Words) > 0 && studioWithin(candidate.Studio, info.Studio) {
+			found = append(found, candidate)
+		}
+	}
+	if len(found) != 1 {
+		return Candidate{}, 0, false
+	}
+	return found[0], model.FolderLooseMatch, true
+}
+
+// studioWithin says a provider's studio is the file's own studio or one of its channels ("Studio - Series" for "Studio").
+func studioWithin(provider, named string) bool {
+	have, want := studioKey(provider), studioKey(named)
+	return want != "" && (have == want || strings.HasPrefix(have, want+" "))
 }
 
 // namesTitle is titleMatches against the file's title and against it as the name wrote it: a word the parser takes for a

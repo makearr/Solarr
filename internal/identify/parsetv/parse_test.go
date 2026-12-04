@@ -79,3 +79,10 @@ func TestParseDoesNotReadAReleaseYearAsACompactEpisode(t *testing.T) {
 		t.Errorf("compact numbering: got %+v ok=%v", info, ok)
 	}
 }
+
+func TestParseReadsAnHTMLAmpersandInTheTitle(t *testing.T) {
+	info, ok := Parse("Example &amp; Co S01E02 720p HDTV x264-GRP", corpusNow)
+	if !ok || info.SeriesTitle != "Example & Co" {
+		t.Errorf("got %q ok=%v", info.SeriesTitle, ok)
+	}
+}
