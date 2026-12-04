@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Importing a download folder: a comic archive (.cbz, .cbr) is given to the comic library by Best match instead of tying with the book library and being left without one.
 - Importing a download folder: a season folder is looked up by the series folder above it (not as a series named "Season 1"), an episode lying loose in a download folder is looked up by its own file name (not by the folder's), a film with no year in its name is offered to the film library before a music library's concert videos, `&amp;` in a release name reads as `&`, and an adult release named only by studio, day and performers is matched to the studio's one scene of that day with one of those performers.
 - Importing a download folder: a folder with nothing to import is no longer silently left out; it is listed as skipped with its reason (an empty folder, pictures only, only samples or stubs, only repair or release-info files from an unfinished download).
 - Importing a download folder: a film named with its release year ("Title 2009 1080p") is no longer read as season 20 episode 9 or as an episode range, so it is matched as a film and not sent to the TV library; each video lying loose in the download folder is its own item instead of one group named after the folder; an album kept as folders named 1, 2 (no "CD") is one album, not one per folder.

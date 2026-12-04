@@ -11,6 +11,9 @@ import (
 
 var _ batch.Fitter = Importer{}
 
+// comicArchives are ebook files a comic library takes, so a Best match import gives them to it and not to a book library.
+var comicArchives = map[string]bool{".cbz": true, ".cbr": true, ".cb7": true, ".cbt": true}
+
 // Fit implements batch.Fitter: ebook files are a book's; sound is an audiobook's when one is an .m4b, else more likely an
 // album's.
 func (i Importer) Fit(unit inspect.Unit) float64 {
@@ -23,7 +26,7 @@ func (i Importer) Fit(unit inspect.Unit) float64 {
 		fit = batch.FitPossible
 	}
 	for _, file := range unit.Media {
-		if filekind.Of(file.RelPath) != want {
+		if filekind.Of(file.RelPath) != want || comicArchives[strings.ToLower(path.Ext(file.RelPath))] {
 			return 0
 		}
 		if want == filekind.Audio && strings.EqualFold(path.Ext(file.RelPath), ".m4b") {

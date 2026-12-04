@@ -16,6 +16,7 @@ func TestImporter_Fit(t *testing.T) {
 		want     float64
 	}{
 		"an ebook":                     {ebooks, []string{"A/book.epub"}, batch.FitCertain},
+		"a comic archive is a comic's": {ebooks, []string{"A/issue.cbz"}, 0},
 		"an ebook beside sound":        {ebooks, []string{"A/book.pdf", "A/01.mp3"}, 0},
 		"an audiobook's own file":      {audiobooks, []string{"A/book.m4b"}, batch.FitCertain},
 		"sound an album usually holds": {audiobooks, []string{"A/01.mp3"}, batch.FitPossible},
