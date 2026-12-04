@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Settings, Libraries: each library is one collapsed line (name, kinds, root folders, health dot) that opens to its types; open libraries are remembered per user, with Expand all / Collapse all.
 - Companion mode (SOLARR_MODE=arr_companion): every Lidarr/Sonarr/Radarr/Whisparr connection now pulls its items automatically each hour, monitored and unmonitored, present and missing, unless you stored a pull of your own on it; a missing item arrives wanted with the *Arr's monitoring. Nothing is written to the *Arrs by the pull.
 - Importing: when an adult library exists, a video whose name or folder says XXX/porn, or whose fingerprint a stash-box server knows, is never matched as a film or episode: a Best match import sends it to the adult library, and an import into a film or series library holds it in Review with the reason.
 - Libraries holding several types (an Anime library with series and films) can now keep them in one folder: attach the library's root folder to each type. A scan gives every file to the type that fits (episode numbers or season folders mean a series, a lone feature a film, specials stay with their series), and a type without a root of its own is a warning instead of the "no root folder" error while its library has one.

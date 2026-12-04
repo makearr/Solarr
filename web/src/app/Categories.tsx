@@ -1,12 +1,13 @@
 import { t } from "@/lib/i18n";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
-import { invalidateWorkLists, useCategories, useLanguageProfiles, useQualityProfiles } from "@/lib/resources";
+import { invalidateWorkLists, useCategories, useLanguageProfiles, useQualityProfiles, useRootFolders } from "@/lib/resources";
+import { usePreference } from "@/lib/usePreference";
 import { useMediaType } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { RemoveButton } from "@/ui/RemoveButton";
@@ -49,6 +50,9 @@ export function Categories() {
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<number | null>(null);
   const categories = useCategories();
+  const [openLibraries, setOpenLibraries] = usePreference<number[]>("settings.libraries.open", []);
+  const roots = useRootFolders().data ?? [];
+  const health = useQuery({ queryKey: ["system-health"], queryFn: () => ok(api.GET("/system/health")) });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["categories"] });
 
@@ -107,45 +111,74 @@ export function Categories() {
     <Card title={t("categories.defaultLanguages")} help="What a library you add prefers to hear. Each library keeps its own language, set in its row below or on its Quality page; no quality profile is needed."><DefaultLanguagesEditor /></Card>
     <Card title={t("categories.everyLibrary")} help="A library holds one or more kinds of media (Anime: series and movies), each kind in its own root folders with its own quality, naming and searching; name, priority, maximum rating and access are the library's.">
       {categories.data && categories.data.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
-          {libraryOrder(categories.data).map((category) =>
-            editingId === category.id ? (
-              <li key={category.id} className="p-3">
-                <EditCategoryForm
-                  categoryId={category.id}
-                  isFurtherType={category.library_id != null}
-                  onDone={() => {
-                    setEditingId(null);
-                    invalidate();
-                  }}
-                  onCancel={() => setEditingId(null)}
-                />
-              </li>
-            ) : (
-              <Row
-                key={category.id}
-                category={category}
-                heldTypes={categories.data.filter((other) => other.id === category.id || other.library_id === category.id).map((other) => other.media_type)}
-                onEdit={() => setEditingId(category.id)}
-                onRemove={() => remove.mutate(category.id)}
-                mergeTargets={(categories.data ?? []).filter((other) => other.id !== category.id && other.media_type === category.media_type && other.library_id == null)}
-                onMerge={(into) => merge.mutate({ id: category.id, into })}
-                onMove={(direction) => {
-                  const heads = (categories.data ?? []).filter((other) => other.library_id == null).map((other) => other.id);
-                  const at = heads.indexOf(category.id);
-                  const to = at + direction;
-                  if (to < 0 || to >= heads.length) return;
-                  [heads[at], heads[to]] = [heads[to]!, heads[at]!];
-                  order.mutate(heads);
-                }}
-                busy={remove.isPending || merge.isPending || order.isPending}
-                onSearch={() => search.mutate(category.id)}
-                searchPending={search.isPending && search.variables === category.id}
-                searchMessage={searchMessages[category.id]}
-              />
-            ),
-          )}
-        </ul>
+        <>
+          <div className="flex justify-end gap-2">
+            <button type="button" className={collapseButton} onClick={() => setOpenLibraries(libraryGroups(categories.data ?? []).map((group) => group.head.id))}>
+              {t("categories.expandAll")}
+            </button>
+            <button type="button" className={collapseButton} onClick={() => setOpenLibraries([])}>
+              {t("categories.collapseAll")}
+            </button>
+          </div>
+          <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
+            {libraryGroups(categories.data).map((group) => {
+              const open = openLibraries.includes(group.head.id) || group.members.some((member) => member.id === editingId);
+              const checks = (health.data ?? []).filter((check) => group.members.some((member) => check.id === `category_without_root_${member.id}`));
+              return (
+                <li key={group.head.id}>
+                  <LibraryHeader
+                    group={group}
+                    roots={roots.filter((root) => (root.categories ?? []).some((entry) => group.members.some((member) => member.id === entry.id)))}
+                    severity={checks.some((check) => check.severity === "error") ? "error" : checks.length > 0 ? "warning" : "ok"}
+                    open={open}
+                    onToggle={() => setOpenLibraries(open ? openLibraries.filter((id) => id !== group.head.id) : [...openLibraries, group.head.id])}
+                  />
+                  {open && (
+                    <ul className="flex flex-col divide-y divide-border-subtle border-t border-border-subtle">
+                      {group.members.map((category) =>
+                        editingId === category.id ? (
+                          <li key={category.id} className="p-3">
+                            <EditCategoryForm
+                              categoryId={category.id}
+                              isFurtherType={category.library_id != null}
+                              onDone={() => {
+                                setEditingId(null);
+                                invalidate();
+                              }}
+                              onCancel={() => setEditingId(null)}
+                            />
+                          </li>
+                        ) : (
+                          <Row
+                            key={category.id}
+                            category={category}
+                            heldTypes={categories.data.filter((other) => other.id === category.id || other.library_id === category.id).map((other) => other.media_type)}
+                            onEdit={() => setEditingId(category.id)}
+                            onRemove={() => remove.mutate(category.id)}
+                            mergeTargets={(categories.data ?? []).filter((other) => other.id !== category.id && other.media_type === category.media_type && other.library_id == null)}
+                            onMerge={(into) => merge.mutate({ id: category.id, into })}
+                            onMove={(direction) => {
+                              const heads = (categories.data ?? []).filter((other) => other.library_id == null).map((other) => other.id);
+                              const at = heads.indexOf(category.id);
+                              const to = at + direction;
+                              if (to < 0 || to >= heads.length) return;
+                              [heads[at], heads[to]] = [heads[to]!, heads[at]!];
+                              order.mutate(heads);
+                            }}
+                            busy={remove.isPending || merge.isPending || order.isPending}
+                            onSearch={() => search.mutate(category.id)}
+                            searchPending={search.isPending && search.variables === category.id}
+                            searchMessage={searchMessages[category.id]}
+                          />
+                        ),
+                      )}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       ) : (
         <p className="rounded-lg border border-border-subtle bg-surface p-3 text-xs text-ink-muted">
           {t("categories.noCategoryIsConfigured")}
@@ -164,11 +197,50 @@ export function Categories() {
   );
 }
 
-/** Each library followed by the further media types it holds. */
-function libraryOrder(categories: readonly Category[]): Category[] {
+const collapseButton =
+  "rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink focus-visible:outline-2 " +
+  "focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+type LibraryGroup = { head: Category; members: Category[] };
+
+/** Each library with the further media types it holds, its first type first. */
+function libraryGroups(categories: readonly Category[]): LibraryGroup[] {
   return categories
     .filter((category) => category.library_id == null)
-    .flatMap((library) => [library, ...categories.filter((category) => category.library_id === library.id)]);
+    .map((head) => ({ head, members: [head, ...categories.filter((category) => category.library_id === head.id)] }));
+}
+
+/** A library's one-line header: name, kinds, root folders and a health dot; the whole line opens and closes it. */
+function LibraryHeader({
+  group,
+  roots,
+  severity,
+  open,
+  onToggle,
+}: {
+  group: LibraryGroup;
+  roots: readonly components["schemas"]["RootFolder"][];
+  severity: "ok" | "warning" | "error";
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const dot = severity === "error" ? "bg-danger" : severity === "warning" ? "bg-warn" : "bg-ok";
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent">
+      <Chevron aria-hidden className="size-4 shrink-0 text-ink-muted" />
+      <span className="truncate text-sm font-medium">{group.head.name}</span>
+      <span className="flex shrink-0 gap-1">
+        {group.members.map((member) => (
+          <span key={member.id} className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
+            {mediaTypeName(member.media_type)}
+          </span>
+        ))}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">{roots.length > 0 ? roots.map((root) => root.path).join(", ") : t("categories.noRoots")}</span>
+      <span role="img" aria-label={t(`categories.health.${severity}`)} title={t(`categories.health.${severity}`)} className={`size-2.5 shrink-0 rounded-full ${dot}`} />
+    </button>
+  );
 }
 
 function Row({
