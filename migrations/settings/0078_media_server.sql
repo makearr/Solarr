@@ -193,7 +193,7 @@ CREATE TABLE category_transcode (
   enabled     INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
   -- Higher runs first; equal priorities take turns.
   priority    INTEGER NOT NULL DEFAULT 0 CHECK (priority BETWEEN -100 AND 100),
-  list_order  TEXT    NOT NULL DEFAULT 'found'
+  list_order  TEXT    NOT NULL DEFAULT 'most_over_target'
               CHECK (list_order IN ('alphabetical', 'largest', 'smallest', 'oldest', 'newest', 'found', 'most_over_target', 'least_under_target'))
 );
 

@@ -169,7 +169,7 @@ func TestACategoryRowDefaultsToOffRoundTripsValidatesAndFollowsTheCategory(t *te
 	cache, _ := newCache(t)
 	films, _ := cache.CreateCategory(t.Context(), "movie", "Films", 10)
 	rows, err := cache.CategoryTranscodes(t.Context())
-	if err != nil || !reflect.DeepEqual(rows, []settings.CategoryTranscode{{CategoryID: films.ID, Order: settings.OrderFound}}) {
+	if err != nil || !reflect.DeepEqual(rows, []settings.CategoryTranscode{{CategoryID: films.ID, Order: settings.OrderMostOverTarget}}) {
 		t.Fatalf("default rows = %+v, %v", rows, err)
 	}
 	want := settings.CategoryTranscode{CategoryID: films.ID, Enabled: true, Priority: -5, Order: settings.OrderLargest}

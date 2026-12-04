@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Transcoding: "Maximum over the target" is now the default order of every library (new libraries and libraries never configured); an order you chose stays.
 - Transcoding: a file in a recycle bin, or with an unrestored recycle-bin entry, is never analyzed, queued, listed or converted (also not with Transcode now).
 - Comics: a series cover taken from the first page of its first issue can now be cropped like any other picture (Choose image, then Crop on the current picture); the page is read again from the file, and removing the crop shows the whole page again.
 - Importing a download folder of music: an album whose files fit no MusicBrainz tracklist and whose fingerprints match an album and a compilation equally is matched to the one its folder name gives (the folder year chooses between an original and a reissue), instead of waiting for review; folder names ending in a bit depth and sample rate such as `flac 16-44` are read correctly

@@ -113,6 +113,9 @@ const (
 	OrderLeastUnderTarget TranscodeOrder = "least_under_target"
 )
 
+// DefaultTranscodeOrder is the order of a library with no stored row: the files furthest over their target go first.
+const DefaultTranscodeOrder = OrderMostOverTarget
+
 // TranscodeOrders lists every order.
 var TranscodeOrders = []TranscodeOrder{OrderFound, OrderAlphabetical, OrderLargest, OrderSmallest, OrderOldest, OrderNewest, OrderMostOverTarget, OrderLeastUnderTarget}
 
@@ -262,7 +265,7 @@ func (c *Cache) CategoryTranscodes(ctx context.Context) ([]CategoryTranscode, er
 	}
 	var out []CategoryTranscode
 	for _, category := range c.Snapshot().Categories() {
-		one := CategoryTranscode{CategoryID: category.ID, Order: OrderFound}
+		one := CategoryTranscode{CategoryID: category.ID, Order: DefaultTranscodeOrder}
 		if row, found := saved[category.ID]; found {
 			one.Enabled, one.Priority, one.Order = row.Enabled == 1, row.Priority, TranscodeOrder(row.ListOrder)
 		}
