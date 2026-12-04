@@ -815,13 +815,13 @@ func (j *Job) commitCluster(
 	return nil
 }
 
-// offerToOtherTypes gives each unit its first type could not identify to the next best types' libraries in turn; the first
+// offerToOtherTypes gives each unit its first type found nothing at all for (no candidate to review) to the next best types' libraries in turn; the first
 // that names it takes it, in the result and on the unit's own row. A type that fails is skipped, the unit stays as it was.
 func (j *Job) offerToOtherTypes(ctx context.Context, request importbatch.Request, group importGroup, ids []int64, result *importbatch.Result) {
 	libraries := j.routableLibraries()
 	for k, i := range group.members {
 		decision := result.Decisions[k]
-		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil {
+		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil || decision.CandidatesJSON != "" {
 			continue
 		}
 		for _, other := range j.fallbacks(libraries, request.Units[k], group.mediaType) {

@@ -167,7 +167,10 @@ func TestManualCommitter_PlaceUnplacedPlacesEachRoutedUnitIntoItsOwnLibrary(t *t
 }
 
 // unidentifyingImporter fits a unit and names nothing in it.
-type unidentifyingImporter struct{ fitting fittingImporter }
+type unidentifyingImporter struct {
+	fitting    fittingImporter
+	candidates string
+}
 
 func (u *unidentifyingImporter) Fit(unit inspect.Unit) float64 { return u.fitting.Fit(unit) }
 
@@ -180,7 +183,7 @@ func (u *unidentifyingImporter) NameMatches(ctx context.Context, request batch.R
 func (u *unidentifyingImporter) ImportBatch(_ context.Context, request batch.Request) (batch.Result, error) {
 	result := batch.Result{Placements: make([]*library.Placement, len(request.Units))}
 	for index := range request.Units {
-		result.Decisions = append(result.Decisions, library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "nothing found"})
+		result.Decisions = append(result.Decisions, library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "nothing found", CandidatesJSON: u.candidates})
 	}
 	return result, nil
 }
@@ -191,7 +194,7 @@ func TestJob_BestMatchOffersAUnitNothingNamedToTheNextTypesLibrary(t *testing.T)
 	writeFile(t, fx.fsys, filepath.Join(root, "Film.2001.mkv"), 400*1024)
 	workID := seedWork(t, fx)
 	films := &unidentifyingImporter{fitting: fittingImporter{fits: map[string]float64{".mkv": 0.6}, floor: 300 * 1024}}
-	shows := &fittingImporter{fits: map[string]float64{".mkv": 0.1}, floor: 300 * 1024, workID: workID}
+	shows := &fittingImporter{fits: map[string]float64{".mkv": 0.3}, floor: 300 * 1024, workID: workID}
 	job := importjob.NewJob(importjob.Config{
 		FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
 		Importers: map[string]batch.Importer{"movie": films, "tv": shows}, Unassigned: "movie",
@@ -216,5 +219,33 @@ func TestJob_BestMatchOffersAUnitNothingNamedToTheNextTypesLibrary(t *testing.T)
 	}
 	if len(shows.handed) != 1 {
 		t.Errorf("the TV importer was handed %d units, want 1", len(shows.handed))
+	}
+}
+
+// A first type that found candidates leaves the choice to a person, and a type that only fits files of its kind is no second opinion.
+func TestJob_BestMatchDoesNotOfferWhatHadCandidatesOrToALooseFit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		candidates string
+		fit        float64
+	}{"candidates were found": {`[{"strategy":"parse"}]`, 0.5}, "only a loose fit": {"", 0.1}} {
+		fx := newFixture(t, "Film.2001.mkv")
+		writeFile(t, fx.fsys, filepath.Join(root, "Film.2001.mkv"), 400*1024)
+		workID := seedWork(t, fx)
+		films := &unidentifyingImporter{fitting: fittingImporter{fits: map[string]float64{".mkv": 0.6}, floor: 300 * 1024}, candidates: tc.candidates}
+		shows := &fittingImporter{fits: map[string]float64{".mkv": tc.fit}, floor: 300 * 1024, workID: workID}
+		job := importjob.NewJob(importjob.Config{
+			FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
+			Importers: map[string]batch.Importer{"movie": films, "tv": shows}, Unassigned: "movie",
+			Libraries: func() []importjob.Library {
+				return []importjob.Library{{CategoryID: 1, MediaType: "movie", General: true}, {CategoryID: 2, MediaType: "tv", General: true}}
+			},
+			Clock: fx.clock, Logger: slog.New(slog.DiscardHandler),
+		})
+		if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, BestMatch: true}); err != nil {
+			t.Fatalf("%s: Run: %v", name, err)
+		}
+		if len(shows.handed) != 0 {
+			t.Errorf("%s: the TV importer was handed %d units, want none", name, len(shows.handed))
+		}
 	}
 }

@@ -160,8 +160,8 @@ func (j *Job) loosestWalk(libraries []Library) (floor int64, books bool) {
 // maxFallbackTypes bounds the other media types a unit nothing identified is offered to.
 const maxFallbackTypes = 3
 
-// fallbacks are the other libraries' types that could take a unit the first type did not identify, the best fit first and
-// then the libraries' own order; a type none of whose files suit it is left out.
+// fallbacks are the other libraries' types that could take a unit the first type found nothing for, the best fit first and
+// then the libraries' own order; a type none of whose files suit it, or that claims it only loosely, is left out.
 func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string) []routed {
 	type option struct {
 		route routed
@@ -185,6 +185,11 @@ func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string) []
 		var fit float64
 		if fitter, ok := importer.(importbatch.Fitter); ok {
 			fit = fitter.Fit(narrowed)
+		}
+		// A type whose only claim is that the file is of its kind (a series for any video) names too loosely to be a second opinion;
+		// a type that claims nothing is asked only for video, which a lookup by names can still find.
+		if _, isVideo := inspect.LargestVideo(narrowed); fit > 0 && fit <= importbatch.FitFallback || fit == 0 && !isVideo {
+			continue
 		}
 		categoryID := chooseLibrary(libraries, library.MediaType)
 		options = append(options, option{fit: fit, route: routed{unit: narrowed, own: &categoryID, category: &categoryID, mediaType: library.MediaType, importer: importer}})
