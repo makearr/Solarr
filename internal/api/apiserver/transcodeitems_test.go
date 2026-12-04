@@ -229,9 +229,13 @@ func TestTranscodeItems_RunAnswersTheItemAndEachRefusalAsAProblem(t *testing.T) 
 		t.Errorf("run = %d %s, ran %v; want 200 and file 2 run", recorder.Code, recorder.Body, fixture.transcodeItems.ran)
 	}
 	for err, want := range map[error]int{
-		apiserver.ErrTranscodeNoTarget: http.StatusConflict,
-		apiserver.ErrTranscodeRunning:  http.StatusConflict,
-		apiserver.ErrTranscodeHeld:     http.StatusServiceUnavailable,
+		apiserver.ErrTranscodeNoTarget:     http.StatusConflict,
+		apiserver.ErrTranscodeRunning:      http.StatusConflict,
+		apiserver.ErrTranscodeHeld:         http.StatusServiceUnavailable,
+		apiserver.ErrTranscodeSafeMode:     http.StatusServiceUnavailable,
+		apiserver.ErrTranscodeMissing:      http.StatusConflict,
+		apiserver.ErrTranscodeLinkedCopies: http.StatusConflict,
+		apiserver.ErrTranscodeReadOnly:     http.StatusConflict,
 	} {
 		fixture.transcodeItems.runErr = err
 		if recorder := fixture.do(authedPost(t, cookies, "/api/v1/transcode/items/2/run", ``)); recorder.Code != want {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { components } from "@/api/schema";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import { subscribe, type Connection } from "./eventStream";
 
 export type { Connection };
@@ -56,6 +56,15 @@ export function pushClientError(text: string) {
 export function problemText(error: unknown): string {
   const problem = error as { detail?: unknown; title?: unknown; type?: unknown } | null | undefined;
   if (problem?.type === "spoken-word") return t("problem.spokenWord");
+  const transcode: Record<string, MessageKey | undefined> = {
+    "transcode-read-only": "transcode.now.readOnly",
+    "transcode-safe-mode": "transcode.now.safeMode",
+    "transcode-file-missing": "transcode.now.missing",
+    "transcode-linked-copies": "transcode.now.linked",
+  };
+  const known = typeof problem?.type === "string" ? transcode[problem.type] : undefined;
+  if (known) return t(known);
+  if (problem?.type === "transcode-held") return t("transcode.now.held", { reason: typeof problem.detail === "string" ? problem.detail : "" });
   for (const text of [problem?.detail, problem?.title]) if (typeof text === "string" && text !== "") return text;
   return error instanceof Error && error.message !== "" ? error.message : "The request failed";
 }

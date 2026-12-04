@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -22,7 +23,10 @@ var (
 	ErrTranscodeBadRetry      = errors.New("apiserver: the retry settings are not valid")
 	ErrTranscodeNoTarget      = errors.New("apiserver: the file's library has no audio or video target")
 	ErrTranscodeRunning       = errors.New("apiserver: the file is being converted")
-	ErrTranscodeHeld          = errors.New("apiserver: conversions are held or the file cannot be reached")
+	ErrTranscodeHeld          = errors.New("apiserver: conversions are held")
+	ErrTranscodeSafeMode      = errors.New("apiserver: safe mode is on")
+	ErrTranscodeMissing       = errors.New("apiserver: the file is not on disk")
+	ErrTranscodeLinkedCopies  = errors.New("apiserver: the file is on several writable folders")
 	ErrTranscodeReadOnly      = errors.New("apiserver: the library folder is read-only")
 )
 
@@ -478,10 +482,19 @@ func (s *Server) RunTranscodeItem(w http.ResponseWriter, r *http.Request, mediaO
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already converting", "the file is being converted")
 		return
 	case errors.Is(err, ErrTranscodeReadOnly):
-		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Read-only folder", "the library folder is read-only, so the file cannot be converted")
+		writeProblem(w, s.logger, http.StatusConflict, TypeTranscodeReadOnly, "Read-only folder", "the library folder is read-only")
+		return
+	case errors.Is(err, ErrTranscodeSafeMode):
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeTranscodeSafeMode, "Safe mode", "safe mode is on")
 		return
 	case errors.Is(err, ErrTranscodeHeld):
-		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "conversions are held, or the file is missing or linked from several places")
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeTranscodeHeld, "Conversions are held", strings.TrimPrefix(err.Error(), ErrTranscodeHeld.Error()+": "))
+		return
+	case errors.Is(err, ErrTranscodeMissing):
+		writeProblem(w, s.logger, http.StatusConflict, TypeTranscodeMissing, "File missing", "the file is not on disk")
+		return
+	case errors.Is(err, ErrTranscodeLinkedCopies):
+		writeProblem(w, s.logger, http.StatusConflict, TypeTranscodeLinkedCopies, "Several copies", "the file is on several writable folders")
 		return
 	case err != nil:
 		writeError(w, s.logger, err)

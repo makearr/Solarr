@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import { isTierVisible, useTier } from "@/lib/useTier";
+import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
+import { problemText } from "@/lib/useNotifications";
 import { useConfirm } from "@/ui/useConfirm";
 
 import { formatSize } from "./workFormat";
@@ -135,9 +137,7 @@ export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: num
   return (
     <span className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
       {dialog}
-      <button
-        type="button"
-        className="text-accent hover:underline disabled:opacity-60"
+      <Button
         disabled={run.isPending || run.isSuccess || readOnly}
         title={readOnly ? t("transcode.now.readOnly") : undefined}
         onClick={() =>
@@ -151,10 +151,10 @@ export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: num
         }
       >
         {t("transcode.now.button")}
-      </button>
+      </Button>
       {readOnly && <span>{t("transcode.now.readOnly")}</span>}
       {run.isSuccess && t("transcode.now.started")}
-      {run.isError && <span className="text-danger">{t("transcode.now.failed")}</span>}
+      {run.isError && <span className="text-danger">{problemText(run.error)}</span>}
     </span>
   );
 }

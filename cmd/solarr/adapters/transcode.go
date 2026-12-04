@@ -3,6 +3,8 @@ package adapters
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -273,8 +275,14 @@ func (a Transcode) Run(ctx context.Context, id int64) error {
 		return apiserver.ErrTranscodeRunning
 	case errors.Is(err, transcoder.ErrRunReadOnly):
 		return apiserver.ErrTranscodeReadOnly
-	case errors.Is(err, transcoder.ErrRunUnavailable):
-		return apiserver.ErrTranscodeHeld
+	case errors.Is(err, transcoder.ErrRunSafeMode):
+		return apiserver.ErrTranscodeSafeMode
+	case errors.Is(err, transcoder.ErrRunHeld):
+		return fmt.Errorf("%w: %s", apiserver.ErrTranscodeHeld, strings.TrimPrefix(err.Error(), transcoder.ErrRunHeld.Error()+": "))
+	case errors.Is(err, transcoder.ErrRunMissing):
+		return apiserver.ErrTranscodeMissing
+	case errors.Is(err, transcoder.ErrRunLinkedCopies):
+		return apiserver.ErrTranscodeLinkedCopies
 	}
 	return err
 }

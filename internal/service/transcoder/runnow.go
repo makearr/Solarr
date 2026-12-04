@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -15,15 +16,21 @@ import (
 var (
 	ErrRunNoTarget       = errors.New("transcoder: the file's library has no audio or video target")
 	ErrRunAlreadyRunning = errors.New("transcoder: the file is being converted")
-	ErrRunUnavailable    = errors.New("transcoder: conversions are held or the file cannot be reached")
+	ErrRunSafeMode       = errors.New("transcoder: safe mode is on")
+	ErrRunHeld           = errors.New("transcoder: conversions are held")
+	ErrRunMissing        = errors.New("transcoder: the file is not on disk")
+	ErrRunLinkedCopies   = errors.New("transcoder: the file is on several writable folders")
 	ErrRunReadOnly       = errors.New("transcoder: the library folder is read-only")
 )
 
 // RunNow converts one file at a person's word, ahead of the queue and with its library's target setup, whether or not the
 // master switch or the library's own switch is on, and whatever its state: a file already at the target is encoded again.
 func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
-	if s.SafeMode || s.Held() != "" {
-		return ErrRunUnavailable
+	if s.SafeMode {
+		return ErrRunSafeMode
+	}
+	if reason := s.Held(); reason != "" {
+		return fmt.Errorf("%w: %s", ErrRunHeld, reason)
 	}
 	paths, err := s.Items.Paths(ctx, mediaObjectID)
 	if err != nil {
@@ -35,17 +42,23 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 			present = append(present, one)
 		}
 	}
-	if len(present) != 1 {
-		return ErrRunUnavailable
+	chosen, choice := s.convertiblePath(present)
+	switch choice {
+	case copyMissing:
+		return ErrRunMissing
+	case copyLinked:
+		return ErrRunLinkedCopies
+	case copyReadOnly:
+		return ErrRunReadOnly
 	}
-	one, found, err := s.libraryOfRoot(ctx, present[0].RootFolderID)
+	one, found, err := s.libraryOfRoot(ctx, chosen.RootFolderID)
 	if err != nil {
 		return err
 	}
 	if !found {
 		return ErrRunNoTarget
 	}
-	if !s.canConvertOn(one.CategoryID, present[0].RootFolderID) {
+	if !s.canConvertOn(one.CategoryID, chosen.RootFolderID) {
 		return ErrRunReadOnly
 	}
 	existing, judged, err := s.Items.Get(ctx, mediaObjectID)

@@ -36,7 +36,13 @@ const (
 	TypeConflict  = "conflict"
 	// TypeSpokenWord tells the interface to word the refusal itself.
 	TypeSpokenWord = "spoken-word"
-	TypeBadRequest = "bad-request"
+	// The transcode refusals the interface words itself.
+	TypeTranscodeReadOnly     = "transcode-read-only"
+	TypeTranscodeSafeMode     = "transcode-safe-mode"
+	TypeTranscodeHeld         = "transcode-held"
+	TypeTranscodeMissing      = "transcode-file-missing"
+	TypeTranscodeLinkedCopies = "transcode-linked-copies"
+	TypeBadRequest            = "bad-request"
 	// TypePayloadTooLarge is a request body past the endpoint's limit.
 	TypePayloadTooLarge = "payload-too-large"
 	TypeUnavailable     = "unavailable"

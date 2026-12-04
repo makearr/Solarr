@@ -1,6 +1,9 @@
 package transcoder
 
-import "github.com/makearr/Solarr/internal/db/settings"
+import (
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+)
 
 // WaitReadOnly is why a file on a root nothing can be written to is not started.
 const WaitReadOnly = "read_only"
@@ -35,4 +38,38 @@ func (s *Service) readOnlyRoots(libraries []settings.TranscodeLibrary) map[int64
 		}
 	}
 	return blocked
+}
+
+// copyChoice is which of a file's paths to convert, or why none can be.
+type copyChoice int
+
+const (
+	copyChosen copyChoice = iota
+	copyMissing
+	copyLinked
+	copyReadOnly
+)
+
+// convertiblePath picks the copy to convert from a file's present paths: the only one, else the only one on a writable
+// root, so a file held on a read-only mount and on a writable root converts the writable one and the result lands there.
+func (s *Service) convertiblePath(present []library.ObjectPath) (library.ObjectPath, copyChoice) {
+	switch len(present) {
+	case 0:
+		return library.ObjectPath{}, copyMissing
+	case 1:
+		return present[0], copyChosen
+	}
+	var writable []library.ObjectPath
+	for _, one := range present {
+		if root, known := s.Settings.RootFolder(one.RootFolderID); known && writableRoot(root) {
+			writable = append(writable, one)
+		}
+	}
+	switch len(writable) {
+	case 0:
+		return library.ObjectPath{}, copyReadOnly
+	case 1:
+		return writable[0], copyChosen
+	}
+	return library.ObjectPath{}, copyLinked
 }

@@ -186,18 +186,21 @@ func (s *Service) prepare(ctx context.Context, item library.TranscodeItem, progr
 			present = append(present, one)
 		}
 	}
-	switch {
-	case len(present) == 0:
+	chosen, choice := s.convertiblePath(present)
+	switch choice {
+	case copyMissing:
 		return nil, false, s.blocked(ctx, id, FailureSourceMissing)
-	case len(present) > 1:
+	case copyLinked:
 		return nil, false, s.blocked(ctx, id, FailureLinkedCopies)
-	}
-	root, known := s.Settings.RootFolder(present[0].RootFolderID)
-	if !known || !root.Online {
-		s.blockRoot(present[0].RootFolderID, s.Clock.Now().Add(diskFullHold))
+	case copyReadOnly:
 		return nil, false, s.release(ctx, id)
 	}
-	run.root, run.relPath = root, present[0].RelPath
+	root, known := s.Settings.RootFolder(chosen.RootFolderID)
+	if !known || !root.Online {
+		s.blockRoot(chosen.RootFolderID, s.Clock.Now().Add(diskFullHold))
+		return nil, false, s.release(ctx, id)
+	}
+	run.root, run.relPath = root, chosen.RelPath
 	progress.SetSubject(path.Base(run.relPath))
 	run.abs = path.Join(root.Path, run.relPath)
 	if run.info, err = s.FS.Stat(run.abs); err != nil {

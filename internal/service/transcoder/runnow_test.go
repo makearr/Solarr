@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/service/transcoder"
 )
@@ -66,7 +67,54 @@ func TestRunNow_RefusesAFileWhoseLibraryHasNoTargetOrWhoseSourceIsGone(t *testin
 		t.Errorf("a comic library: %v, want ErrRunNoTarget", err)
 	}
 	q := newPipeline(t, musicTarget(), nil)
-	if err := q.svc.RunNow(t.Context(), 99); !errors.Is(err, transcoder.ErrRunUnavailable) {
-		t.Errorf("an unknown file: %v, want ErrRunUnavailable", err)
+	if err := q.svc.RunNow(t.Context(), 99); !errors.Is(err, transcoder.ErrRunMissing) {
+		t.Errorf("an unknown file: %v, want ErrRunMissing", err)
+	}
+}
+
+func TestRunNow_AFileOnAReadOnlyAndAWritableRootConvertsTheWritableCopyAndRefusesWhenBothAreReadOnly(t *testing.T) {
+	p := newPipeline(t, musicTarget(), nil)
+	p.add(t, 1, "Album/t1.flac", "audio", flacTrack(), 3_000_000)
+	p.items.items[1].State = library.TranscodeNeeded
+	p.items.paths[1] = []library.ObjectPath{{RootFolderID: 6, RelPath: "Album/t1.flac"}, {RootFolderID: 7, RelPath: "Album/t1.flac"}}
+	p.settings.roots = []settings.RootFolder{
+		{ID: 6, Path: "/readonly", Online: true, Writable: false},
+		{ID: 7, Path: "/lib", Online: true, Writable: true},
+	}
+	p.outputs(t, []int{800_000}, m4aResult)
+	if err := p.svc.RunNow(t.Context(), 1); err != nil {
+		t.Fatalf("RunNow with a read-only and a writable copy: %v", err)
+	}
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	if item := p.item(1); item.State != library.TranscodeDone || !p.exists("/lib/Album/t1.m4a") {
+		t.Errorf("item = %+v, m4a on the writable root %v; want the writable copy converted and the result there", item, p.exists("/lib/Album/t1.m4a"))
+	}
+
+	q := newPipeline(t, musicTarget(), nil)
+	q.add(t, 1, "Album/t1.flac", "audio", flacTrack(), 3_000_000)
+	q.items.items[1].State = library.TranscodeNeeded
+	q.items.paths[1] = []library.ObjectPath{{RootFolderID: 6, RelPath: "Album/t1.flac"}, {RootFolderID: 7, RelPath: "Album/t1.flac"}}
+	q.settings.roots = []settings.RootFolder{
+		{ID: 6, Path: "/readonly", Online: true, Writable: false},
+		{ID: 7, Path: "/lib", Online: true, Writable: false},
+	}
+	if err := q.svc.RunNow(t.Context(), 1); !errors.Is(err, transcoder.ErrRunReadOnly) {
+		t.Errorf("both copies read-only: %v, want ErrRunReadOnly", err)
+	}
+}
+
+func TestRunNow_SafeModeAndAHoldAreTheirOwnRefusals(t *testing.T) {
+	p := newPipeline(t, musicTarget(), nil)
+	p.add(t, 1, "Album/t1.flac", "audio", flacTrack(), 3_000_000)
+	p.svc.SafeMode = true
+	if err := p.svc.RunNow(t.Context(), 1); !errors.Is(err, transcoder.ErrRunSafeMode) {
+		t.Errorf("safe mode: %v, want ErrRunSafeMode", err)
+	}
+	p.svc.SafeMode = false
+	p.svc.HeldReason = func() string { return "a restore is running" }
+	if err := p.svc.RunNow(t.Context(), 1); !errors.Is(err, transcoder.ErrRunHeld) || !strings.Contains(err.Error(), "a restore is running") {
+		t.Errorf("held: %v, want ErrRunHeld naming the reason", err)
 	}
 }
