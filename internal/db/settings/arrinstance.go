@@ -168,6 +168,15 @@ func (i ArrInstance) Pull() ArrPull {
 	return options
 }
 
+// PullIn is the pull in a mode: a connection with none stored follows the *Arrs on the schedule in arr_companion mode,
+// monitored and unmonitored, present and missing; a stored pull is kept whatever the mode.
+func (i ArrInstance) PullIn(mode SolarrMode) ArrPull {
+	if i.SyncJSON == "" && mode == ModeArrCompanion {
+		return ArrPull{Present: true, Monitored: true, Unmonitored: true, Automatic: true, Albums: "all"}
+	}
+	return i.Pull()
+}
+
 // SetArrInstancePull stores a content connection's pull options.
 func (c *Cache) SetArrInstancePull(ctx context.Context, id int64, options ArrPull, at int64) error {
 	encoded, err := json.Marshal(options)

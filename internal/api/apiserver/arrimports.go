@@ -772,7 +772,7 @@ func (s *Server) GetArrInstancePull(w http.ResponseWriter, r *http.Request, id i
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such connection")
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, pullOptionsView(instance.Pull()))
+	writeJSON(w, s.logger, http.StatusOK, pullOptionsView(instance.PullIn(s.auth.Settings.Snapshot().SolarrMode())))
 }
 
 // SetArrInstancePull stores what a content connection brings in.

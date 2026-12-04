@@ -16,8 +16,8 @@ import (
 )
 
 // pullOptions is what a connection's stored pull asks of one import run.
-func pullOptions(instance settings.ArrInstance) apiserver.ArrSyncOptions {
-	pull := instance.Pull()
+func pullOptions(instance settings.ArrInstance, mode settings.SolarrMode) apiserver.ArrSyncOptions {
+	pull := instance.PullIn(mode)
 	options := apiserver.ArrSyncOptions{
 		Monitored: pull.Monitored, Unmonitored: pull.Unmonitored, Present: pull.Present, Albums: pull.Albums,
 		Indexers: pull.Indexers, DownloadClients: pull.DownloadClients, RootFolders: pull.RootFolders, ImportLists: pull.ImportLists,
@@ -41,7 +41,7 @@ func (a ArrSync) Pull(ctx context.Context, instanceID int64) (apiserver.ArrImpor
 	if err != nil {
 		return apiserver.ArrImportRun{}, err
 	}
-	return a.Sync(ctx, instanceID, pullOptions(instance))
+	return a.Sync(ctx, instanceID, pullOptions(instance, a.Cache.Snapshot().SolarrMode()))
 }
 
 // ArrPuller is the scheduled pull of every enabled content connection whose pull is automatic.
@@ -56,9 +56,10 @@ func (p ArrPuller) Run(ctx context.Context, _ jobs.Job) error {
 	if err != nil {
 		return err
 	}
+	mode := p.Sync.Cache.Snapshot().SolarrMode()
 	var failures []error
 	for _, instance := range instances {
-		if instance.App == settings.ArrAppProwlarr || !instance.Enabled || !instance.Pull().Automatic || !p.Sync.supported(instance.App) {
+		if instance.App == settings.ArrAppProwlarr || !instance.Enabled || !instance.PullIn(mode).Automatic || !p.Sync.supported(instance.App) {
 			continue
 		}
 		if _, err := p.Sync.Pull(ctx, instance.ID); err != nil && !errors.Is(err, apiserver.ErrArrSyncAlreadyRunning) {
