@@ -121,6 +121,18 @@ func TestConvertArgs_GPUUploadOnlyAndOtherEngines(t *testing.T) {
 		{"nvenc full", transcode.NVENC, true, transcode.VideoOut{Encoder: "hevc_nvenc", Preset: "slower", Rate: quality(28), Width: 1280, Height: 720, FPS: 24},
 			"-hwaccel cuda -hwaccel_output_format cuda -protocol_whitelist file -i /in.mkv -map 0:0 -map_metadata -1 -map_chapters 0" +
 				" -c:v:0 hevc_nvenc -preset p6 -rc vbr -cq 28 -b:v 0 -rc-lookahead 32 -spatial_aq 1 -filter:v:0 scale_cuda=1280:720,fps=24"},
+		{"qsv full, nothing to filter", transcode.QSV, true, transcode.VideoOut{Encoder: "hevc_qsv", Preset: "normal", Rate: quality(28)},
+			"-init_hw_device vaapi=va:/dev/dri/d -init_hw_device qsv=hw@va -hwaccel qsv -hwaccel_device hw -hwaccel_output_format qsv -protocol_whitelist file -i /in.mkv -map 0:0 -map_metadata -1 -map_chapters 0" +
+				" -c:v:0 hevc_qsv -preset medium -global_quality 28 -extbrc 1 -look_ahead_depth 40"},
+		{"qsv full, resize", transcode.QSV, true, transcode.VideoOut{Encoder: "hevc_qsv", Preset: "normal", Rate: quality(28), Width: 1280, Height: 720},
+			"-init_hw_device vaapi=va:/dev/dri/d -init_hw_device qsv=hw@va -hwaccel qsv -hwaccel_device hw -hwaccel_output_format qsv -protocol_whitelist file -i /in.mkv -map 0:0 -map_metadata -1 -map_chapters 0" +
+				" -c:v:0 hevc_qsv -preset medium -global_quality 28 -extbrc 1 -look_ahead_depth 40 -filter:v:0 vpp_qsv=w=1280:h=720:format=nv12"},
+		{"vaapi full, nothing to filter", transcode.VAAPI, true, transcode.VideoOut{Encoder: "hevc_vaapi", Rate: transcode.RateControl{Mode: transcode.RateModeQuality, Quality: 25, QualityMode: "cqp"}},
+			"-hwaccel vaapi -hwaccel_device /dev/dri/d -hwaccel_output_format vaapi -protocol_whitelist file -i /in.mkv -map 0:0 -map_metadata -1 -map_chapters 0" +
+				" -c:v:0 hevc_vaapi -rc_mode CQP -qp 25"},
+		{"nvenc full, nothing to filter", transcode.NVENC, true, transcode.VideoOut{Encoder: "hevc_nvenc", Preset: "slower", Rate: quality(28)},
+			"-hwaccel cuda -hwaccel_output_format cuda -protocol_whitelist file -i /in.mkv -map 0:0 -map_metadata -1 -map_chapters 0" +
+				" -c:v:0 hevc_nvenc -preset p6 -rc vbr -cq 28 -b:v 0 -rc-lookahead 32 -spatial_aq 1"},
 		{"nvenc upload", transcode.NVENC, false, transcode.VideoOut{Encoder: "h264_nvenc", Preset: "fast", Rate: transcode.RateControl{Mode: transcode.RateModeBitrate, BitrateKbps: 2000}},
 			"-protocol_whitelist file -i /in.mkv -map 0:0 -map_metadata -1 -map_chapters 0" +
 				" -c:v:0 h264_nvenc -preset p3 -rc vbr -b:v 2000k -maxrate 3000k -filter:v:0 format=nv12"},

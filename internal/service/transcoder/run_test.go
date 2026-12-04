@@ -273,12 +273,12 @@ func scriptedStarts(t *testing.T, p *pipeline, runs ...func(out string) transcod
 	}
 }
 
-func TestRunFile_AGPUStepThatFailsAtTwoPercentHandsTheFileToTheSoftwareStep(t *testing.T) {
+func TestRunFile_AGPUStepThatFailsAtTwoPercentRetriesWithCPUDecodeThenHandsTheFileToTheSoftwareStep(t *testing.T) {
 	p := gpuFilm(t, true)
-	scriptedStarts(t, p,
-		func(string) transcode.FakeRun {
-			return transcode.FakeRun{Err: &transcode.RunError{ExitCode: 1, LastLine: "no device"}, Reports: []transcode.Progress{{OutTime: 400 * time.Millisecond}}}
-		},
+	failing := func(string) transcode.FakeRun {
+		return transcode.FakeRun{Err: &transcode.RunError{ExitCode: 1, LastLine: "no device"}, Reports: []transcode.Progress{{OutTime: 400 * time.Millisecond}}}
+	}
+	scriptedStarts(t, p, failing, failing,
 		func(out string) transcode.FakeRun {
 			p.writeFile(t, out, 4_000_000)
 			p.prober.set(out, mp4Result(4_000_000))
@@ -288,11 +288,18 @@ func TestRunFile_AGPUStepThatFailsAtTwoPercentHandsTheFileToTheSoftwareStep(t *t
 		t.Fatal(err)
 	}
 	starts := p.starter.Started()
-	if item := p.item(1); item.State != library.TranscodeDone || item.Engine != "software" || len(starts) != 2 {
-		t.Errorf("item = %+v after %d starts, want done by the software step after two", item, len(starts))
+	if item := p.item(1); item.State != library.TranscodeDone || item.Engine != "software" || len(starts) != 3 {
+		t.Errorf("item = %+v after %d starts, want done by the software step after three", item, len(starts))
 	}
-	if joined := strings.Join(starts[0], " "); !strings.Contains(joined, "hevc_qsv") || strings.Contains(strings.Join(starts[1], " "), "hevc_qsv") {
-		t.Errorf("first start %q, second %q; want QSV first and software second", joined, strings.Join(starts[1], " "))
+	first, second, third := strings.Join(starts[0], " "), strings.Join(starts[1], " "), strings.Join(starts[2], " ")
+	if !strings.Contains(first, "-hwaccel qsv") || !strings.Contains(first, "-hwaccel_output_format qsv") {
+		t.Errorf("first start %q, want the source decoded on the QSV device", first)
+	}
+	if !strings.Contains(second, "hevc_qsv") || strings.Contains(second, "-hwaccel") || !strings.Contains(second, "hwupload") {
+		t.Errorf("second start %q, want QSV encoding of a picture decoded on the CPU", second)
+	}
+	if strings.Contains(third, "hevc_qsv") {
+		t.Errorf("third start %q, want the software encoder", third)
 	}
 }
 
@@ -317,8 +324,8 @@ func TestRunFile_WithoutTheCPUFallbackAFailedGPUStepEndsTheRunAndABrokenEngineFa
 	if err := p.run(t, 1); err != nil {
 		t.Fatal(err)
 	}
-	if len(p.starter.Started()) != 1 {
-		t.Errorf("started %d times, want only the GPU step", len(p.starter.Started()))
+	if len(p.starter.Started()) != 2 {
+		t.Errorf("started %d times, want the GPU step with the device decoding and again with the CPU decoding, no software encoder", len(p.starter.Started()))
 	}
 	broken := newPipeline(t, movieTarget(), fakeHW{transcode.Software: {Working: false}})
 	broken.add(t, 1, "Film/f.mkv", "video", filmSource(), 10_000_000)
@@ -565,5 +572,25 @@ func TestRunFile_ASameSizeStrangerAtTheCopysPlaceIsACollisionAndBothFilesStay(t 
 	}
 	if !p.exists("/lib2/Album/t1.m4a") || !p.exists("/lib2/recycle-bin/.transcode/1.0.m4a") {
 		t.Error("the existing file or the new output was thrown away")
+	}
+}
+
+func TestRunFile_APictureTheDeviceCannotDecodeIsDecodedOnTheCPUFromTheFirstStart(t *testing.T) {
+	hardware := fakeHW{transcode.Software: {Working: true, TenBit: true}, transcode.QSV: {Working: true, TenBit: true}}
+	p := newPipeline(t, movieTarget(), hardware)
+	source := filmSource()
+	source.Streams[0].BitDepth = 10 // 10-bit H.264 has no hardware decoder
+	p.add(t, 1, "Film/f.mkv", "video", source, 10_000_000)
+	scriptedStarts(t, p, func(out string) transcode.FakeRun {
+		p.writeFile(t, out, 4_000_000)
+		p.prober.set(out, mp4Result(4_000_000))
+		return transcode.FakeRun{Reports: []transcode.Progress{{OutTime: 20 * time.Second}}}
+	})
+	if err := p.run(t, 1); err != nil {
+		t.Fatal(err)
+	}
+	starts := p.starter.Started()
+	if len(starts) != 1 || strings.Contains(strings.Join(starts[0], " "), "-hwaccel") || !strings.Contains(strings.Join(starts[0], " "), "hevc_qsv") {
+		t.Errorf("starts = %v, want one QSV encode of a CPU-decoded picture", starts)
 	}
 }

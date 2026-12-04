@@ -488,7 +488,7 @@ func (s *Service) encodeOn(ctx context.Context, run *fileRun, engine transcode.A
 		}), s.availableFilters())
 	}
 	specs := []transcode.ConvertSpec{build(false)}
-	if engine != transcode.Software && transcode.CanDecodeOnGPU(engine) && allOnGPU(engine, specs[0]) {
+	if engine != transcode.Software && transcode.CanKeepFramesOnGPU(engine) && sourceDecodesOnGPU(run.source) && allOnGPU(engine, specs[0]) {
 		specs = []transcode.ConvertSpec{build(true), specs[0]}
 	}
 	var last error
@@ -512,6 +512,14 @@ func (s *Service) device(engine transcode.Accel) string {
 		return ""
 	}
 	return s.Devices(engine)
+}
+
+// sourceDecodesOnGPU says the picture the conversion reads is one the GPU's decoder takes.
+func sourceDecodesOnGPU(file transcode.File) bool {
+	for _, stream := range realVideo(file) {
+		return transcode.HardwareDecodable(stream.Codec, stream.BitDepth)
+	}
+	return false
 }
 
 // allOnGPU says every encoded video stream has GPU forms of its filters.

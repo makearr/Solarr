@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -153,7 +154,14 @@ export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: num
         {t("transcode.now.button")}
       </Button>
       {readOnly && <span>{t("transcode.now.readOnly")}</span>}
-      {run.isSuccess && t("transcode.now.started")}
+      {run.isSuccess && (
+        <span>
+          {t("transcode.now.started")}{" "}
+          <Link to="/settings/transcode/files" className="text-accent hover:underline">
+            {t("transcode.now.follow")}
+          </Link>
+        </span>
+      )}
       {run.isError && <span className="text-danger">{problemText(run.error)}</span>}
     </span>
   );
