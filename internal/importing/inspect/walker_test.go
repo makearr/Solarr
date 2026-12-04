@@ -508,3 +508,24 @@ func TestLeftoverReason(t *testing.T) {
 		}
 	}
 }
+
+func TestWalker_AnInspectedFolderWithoutMediaIsReportedItself(t *testing.T) {
+	cases := map[string]struct {
+		files  []string
+		reason string
+	}{
+		"release-info files only": {[]string{"a.diz", "b.diz"}, inspect.LeftoverIncomplete},
+		"pictures in a subfolder": {[]string{"Pics/a.jpg", "Pics/b.jpg"}, inspect.LeftoverPictures},
+		"pictures at the top":     {[]string{"a.jpg", "b.jpg", "c.jpg"}, inspect.LeftoverPictures},
+		"repair files":            {[]string{"r.par2", "r.nzb"}, inspect.LeftoverIncomplete},
+	}
+	for name, tc := range cases {
+		units, _ := walkAll(t, newTree(t, tc.files...), inspect.WalkOptions{})
+		if len(units) != 1 || units[0].Leftover != tc.reason || len(units[0].Media) != 0 {
+			t.Errorf("%s: units = %+v, want one leftover unit %q", name, units, tc.reason)
+		}
+	}
+	if units, _ := walkAll(t, newTree(t, "Album/01 a.flac"), inspect.WalkOptions{}); len(units) != 1 || units[0].Leftover != "" {
+		t.Errorf("an album: units = %+v, want only the album", units)
+	}
+}
