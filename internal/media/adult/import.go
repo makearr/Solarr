@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
@@ -37,6 +38,8 @@ type ImporterConfig struct {
 // file below the studio's folder, and records it as the scene's. What it cannot place waits in the Review queue.
 type Importer struct {
 	works.Importer
+	files        fsx.FS
+	fingerprints Service
 }
 
 // placing is the scene's part of works.Importer.
@@ -46,7 +49,7 @@ type placing struct {
 
 // NewImporter builds the importer.
 func NewImporter(config ImporterConfig) Importer {
-	return Importer{works.NewImporter(works.ImporterConfig{
+	return Importer{files: config.FS, fingerprints: config.Resolver.Service, Importer: works.NewImporter(works.ImporterConfig{
 		MediaType: MediaType, Noun: "scene", GuessFloor: GuessFloor, Units: placing{config: config},
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}

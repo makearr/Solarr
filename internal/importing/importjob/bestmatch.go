@@ -1,6 +1,7 @@
 package importjob
 
 import (
+	"context"
 	"slices"
 
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
@@ -27,6 +28,8 @@ type routed struct {
 	importer  importbatch.Importer
 	// skip is why no library takes the unit; "" for one that is handed to its importer.
 	skip string
+	// hold is why a screening type claimed the unit while the session chose another library: it waits for a person.
+	hold string
 }
 
 // routeBySession hands every unit to the session's library, or to the unassigned type while it has none.
@@ -221,4 +224,32 @@ func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string, ha
 		routes = append(routes, found.route)
 	}
 	return routes
+}
+
+// screenRoutes lets each type that screens (batch.Screener) with a library of its own claim the units routed to other
+// types before any of them commits: a session without a library hands the unit to the claimant, a session that chose
+// another library holds it for a person.
+func (j *Job) screenRoutes(ctx context.Context, sourcePath string, sessionHasLibrary bool, routes []routed) {
+	libraries := j.routableLibraries()
+	for mediaType, importer := range j.importers {
+		screener, ok := importer.(importbatch.Screener)
+		if !ok || !slices.ContainsFunc(libraries, func(library Library) bool { return library.MediaType == mediaType }) {
+			continue
+		}
+		categoryID := chooseLibrary(libraries, mediaType)
+		for i := range routes {
+			route := &routes[i]
+			if route.importer == nil || route.skip != "" || route.hold != "" || route.mediaType == mediaType {
+				continue
+			}
+			why := screener.Screen(ctx, categoryID, sourcePath, narrowFor(importer, route.unit))
+			switch {
+			case why == "":
+			case sessionHasLibrary:
+				route.hold = "looks like a " + mediaType + " release (" + why + "), which this library does not take"
+			default:
+				*route = routed{unit: narrowFor(importer, route.unit), own: &categoryID, category: &categoryID, mediaType: mediaType, importer: importer}
+			}
+		}
+	}
 }

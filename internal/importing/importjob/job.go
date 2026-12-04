@@ -697,6 +697,8 @@ func (j *Job) commitCluster(
 		routes = j.routeBySession(session.CategoryID, batch)
 	}
 
+	j.screenRoutes(ctx, sourcePath, session.CategoryID != nil, routes)
+
 	for i := range routes {
 		if routes[i].unit.Leftover != "" {
 			routes[i].skip = routes[i].unit.Leftover
@@ -747,6 +749,10 @@ func (j *Job) commitCluster(
 		}
 		if reason != "" {
 			decisions[i] = library.UnitDecision{UnitID: ids[i], Decision: library.UnitSkip, Reason: reason}
+			continue
+		}
+		if route.hold != "" {
+			decisions[i] = library.UnitDecision{UnitID: ids[i], Decision: library.UnitQueue, Reason: route.hold}
 			continue
 		}
 		if detail, isDisc := discStructureOf(route.unit); isDisc {

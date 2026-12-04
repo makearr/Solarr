@@ -3,6 +3,9 @@ package adult
 import (
 	"testing"
 
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/platform/fsx"
+
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
 
@@ -172,5 +175,48 @@ func TestPickCandidate_TheTitleAtTheEndOfAReleaseNamesTheStudiosScene(t *testing
 	listed[0].Date = "2022-01-01"
 	if _, _, picked := pickCandidate(listed, info); picked {
 		t.Error("a scene listed a year earlier is not this release")
+	}
+}
+
+func TestImporter_ScreenClaimsAMarkedAFolderNamedOrAFingerprintedVideoAndNoOther(t *testing.T) {
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	if err := fsys.MkdirAll("/in/Film (2001)", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := make([]byte, 300<<10)
+	for i := range body {
+		body[i] = byte(i % 251)
+	}
+	file, err := fsys.Create("/in/Film (2001)/Film (2001).mkv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = file.Write(body)
+	_ = file.Close()
+	hash, err := library.OSHash(fsys, "/in/Film (2001)/Film (2001).mkv", int64(len(body)))
+	if err != nil || hash == "" {
+		t.Fatalf("OSHash = %q, %v", hash, err)
+	}
+	server := &fakeServer{byPrints: map[string]stashbox.Scene{hash: stashScene()}}
+	service := Service{Servers: map[string]Server{ProviderStashDB: server}, Sources: []string{ProviderStashDB}}
+	importer := NewImporter(ImporterConfig{FS: fsys, Resolver: Resolver{Service: service}})
+	size := int64(len(body))
+	unit := func(directory, file string) inspect.Unit {
+		return inspect.Unit{Directory: directory, Media: []inspect.File{{RelPath: directory + "/" + file, SizeBytes: size}}}
+	}
+	for name, tc := range map[string]struct {
+		unit inspect.Unit
+		want string
+	}{
+		"marked XXX in the file":   {unit("Other", "Name.XXX.1080p.mkv"), "its name is marked XXX"},
+		"marked XXX in the folder": {unit("Name XXX", "a.mkv"), "its name is marked XXX"},
+		"a folder naming it adult": {unit("porn/Name", "a.mkv"), "its folder names it adult"},
+		"a known fingerprint":      {unit("Film (2001)", "Film (2001).mkv"), "a stash-box server knows its fingerprint"},
+		"a plain film":             {unit("Other", "Other (2002).mkv"), ""},
+		"sound":                    {inspect.Unit{Directory: "XXX", Media: []inspect.File{{RelPath: "XXX/a.flac", SizeBytes: size}}}, ""},
+	} {
+		if got := importer.Screen(t.Context(), 0, "/in", tc.unit); got != tc.want {
+			t.Errorf("%s: screen = %q, want %q", name, got, tc.want)
+		}
 	}
 }

@@ -265,6 +265,12 @@ type Fitter interface {
 	Fit(unit inspect.Unit) float64
 }
 
+// Screener is an Importer whose type claims units before another type commits them (ADR-23): Screen answers why a unit
+// is this type's, "" when it is not. categoryID is the library of this type that would take it.
+type Screener interface {
+	Screen(ctx context.Context, categoryID int64, sourcePath string, unit inspect.Unit) string
+}
+
 // ReasonNoLibraryFits skips a unit of a Best match import that no library's media type takes.
 const ReasonNoLibraryFits = "no library holds what this is"
 
