@@ -24,6 +24,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/arrimport"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/book"
 	"github.com/makearr/Solarr/internal/media/movie"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -651,6 +652,14 @@ func (p *process) imageCrops() imageCrops {
 func (p *process) fullImageCrops() imageCrops {
 	crops := p.imageCrops()
 	crops.Images, crops.Music = p.remoteImages(), p.musicPictures()
+	works := library.NewWorks(p.library)
+	crops.Embedded = func(ctx context.Context, workID int64) (media.EmbeddedPicturing, bool) {
+		mediaType, err := works.MediaTypeOf(ctx, workID)
+		if err != nil {
+			return nil, false
+		}
+		return media.Capability[media.EmbeddedPicturing](p.media, media.Key(mediaType))
+	}
 	return crops
 }
 

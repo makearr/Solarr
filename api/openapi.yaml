@@ -9990,7 +9990,7 @@ paths:
         - { name: url, in: query, required: true, schema: { type: string } }
       responses:
         "200":
-          description: The picture as the provider serves it.
+          description: The picture as the provider serves it, or as read again from the work's own file for an embedded:work-N address.
           content:
             "image/*": { schema: { type: string, format: binary } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -18770,7 +18770,7 @@ components:
       type: object
       required: [options]
       properties:
-        current_url: { type: string, description: The address the picture in use was downloaded from, when it is known; what Crop on the current picture works on. }
+        current_url: { type: string, description: "The address the picture in use came from, when it is known: a provider's, or embedded:work-N for one taken from the work's own file. What Crop on the current picture works on." }
         options:
           type: array
           items: { $ref: "#/components/schemas/ImageOption" }

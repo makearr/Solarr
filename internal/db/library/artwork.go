@@ -114,6 +114,18 @@ func (a Artworks) NeedingEmbeddedArtwork(
 	return candidates, nil
 }
 
+// EmbeddedArtworkFile answers the file a work's picture is taken from inside, the one NeedingEmbeddedArtwork names; false without a file.
+func (a Artworks) EmbeddedArtworkFile(ctx context.Context, workID int64) (EmbeddedArtworkCandidate, bool, error) {
+	row, err := librarydb.New(a.store.Read()).GetWorkEmbeddedArtworkFile(ctx, workID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EmbeddedArtworkCandidate{}, false, nil
+	}
+	if err != nil {
+		return EmbeddedArtworkCandidate{}, false, fmt.Errorf("library: embedded artwork file of work %d: %w", workID, err)
+	}
+	return EmbeddedArtworkCandidate{WorkID: row.WorkID, RootFolderID: row.RootFolderID, RelPath: row.RelPath}, true, nil
+}
+
 // PersonArtworkCandidate is a person with a MusicBrainz artist id to look an
 // image up by, and no recorded image yet.
 type PersonArtworkCandidate struct {

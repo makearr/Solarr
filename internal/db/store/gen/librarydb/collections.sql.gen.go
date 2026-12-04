@@ -752,6 +752,30 @@ func (q *Queries) GetGroupReputation(ctx context.Context, releaseGroup string) (
 	return i, err
 }
 
+const getWorkEmbeddedArtworkFile = `-- name: GetWorkEmbeddedArtworkFile :one
+SELECT f.work_id AS work_id, lp.root_folder_id AS root_folder_id, lp.rel_path AS rel_path
+FROM work_file f
+JOIN library_path lp ON lp.id = (
+    SELECT MIN(lp2.id) FROM library_path lp2 WHERE lp2.media_object_id = f.media_object_id
+  )
+WHERE f.work_id = ?1
+  AND f.media_object_id = (SELECT MIN(f2.media_object_id) FROM work_file f2 WHERE f2.work_id = f.work_id)
+`
+
+type GetWorkEmbeddedArtworkFileRow struct {
+	WorkID       int64
+	RootFolderID int64
+	RelPath      string
+}
+
+// The file a work's picture is taken from inside: the same file ListWorksNeedingEmbeddedArtwork names, whatever the work's cover.
+func (q *Queries) GetWorkEmbeddedArtworkFile(ctx context.Context, workID int64) (GetWorkEmbeddedArtworkFileRow, error) {
+	row := q.db.QueryRowContext(ctx, getWorkEmbeddedArtworkFile, workID)
+	var i GetWorkEmbeddedArtworkFileRow
+	err := row.Scan(&i.WorkID, &i.RootFolderID, &i.RelPath)
+	return i, err
+}
+
 const linkCollectionExternalID = `-- name: LinkCollectionExternalID :exec
 INSERT INTO collection_external_id (provider, external_id, collection_id) VALUES (?, ?, ?)
 ON CONFLICT (provider, external_id) DO NOTHING

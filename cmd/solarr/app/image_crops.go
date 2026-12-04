@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/remoteimage"
@@ -22,7 +23,26 @@ type imageCrops struct {
 		Recrop(ctx context.Context, address string) error
 		RecropSubject(ctx context.Context, subjectType string, subjectID int64, address string) error
 	}
-	Clock clock.Clock
+	// Embedded is the media type of a work whose picture is taken from inside its files; optional.
+	Embedded func(ctx context.Context, workID int64) (media.EmbeddedPicturing, bool)
+	Clock    clock.Clock
+}
+
+// embedded answers who remakes a picture taken from inside a work's files: ok false for a provider's address,
+// ErrImageNotAllowed for such an address no media type can read.
+func (c imageCrops) embedded(ctx context.Context, address string) (media.EmbeddedPicturing, int64, bool, error) {
+	workID, ok := media.ParseEmbeddedArtworkAddress(address)
+	if !ok {
+		return nil, 0, false, nil
+	}
+	if c.Embedded == nil {
+		return nil, 0, true, apiserver.ErrImageNotAllowed
+	}
+	picturing, found := c.Embedded(ctx, workID)
+	if !found {
+		return nil, 0, true, apiserver.ErrImageNotAllowed
+	}
+	return picturing, workID, true, nil
 }
 
 // CropOf is remoteimage.Crops and music's: the crop kept for the address, false for the whole picture.
@@ -45,6 +65,9 @@ func (c imageCrops) Set(ctx context.Context, address string, crop apiserver.Imag
 	if !(artwork.Crop{X: crop.X, Y: crop.Y, Width: crop.Width, Height: crop.Height}).Valid() {
 		return apiserver.ErrBadImageCrop
 	}
+	if _, _, _, err := c.embedded(ctx, address); err != nil {
+		return err
+	}
 	if err := c.Store.Set(ctx, address, library.ImageCrop{X: crop.X, Y: crop.Y, Width: crop.Width, Height: crop.Height}, c.Clock.Now().UnixMilli()); err != nil {
 		return err
 	}
@@ -61,6 +84,16 @@ func (c imageCrops) Delete(ctx context.Context, address string, subject apiserve
 
 // recrop makes the picture again wherever it is kept: the provider cache and the covers of music.
 func (c imageCrops) recrop(ctx context.Context, address string, subject apiserver.ImageSubject) error {
+	picturing, workID, isEmbedded, err := c.embedded(ctx, address)
+	if isEmbedded {
+		if err != nil {
+			return err
+		}
+		if err := picturing.RemakeEmbeddedPicture(ctx, workID); err != nil {
+			return fmt.Errorf("remake the picture from the file: %w", err)
+		}
+		return nil
+	}
 	if err := c.Images.Recrop(ctx, address); err != nil {
 		return fmt.Errorf("remake the picture: %w", err)
 	}
@@ -79,6 +112,16 @@ func (c imageCrops) recrop(ctx context.Context, address string, subject apiserve
 
 // Original implements apiserver.ImageCrops.
 func (c imageCrops) Original(ctx context.Context, address string) ([]byte, string, error) {
+	if picturing, workID, isEmbedded, err := c.embedded(ctx, address); isEmbedded {
+		if err != nil {
+			return nil, "", err
+		}
+		source, err := picturing.EmbeddedPicture(ctx, workID)
+		if err != nil {
+			return nil, "", apiserver.ErrImageUnavailable
+		}
+		return source, http.DetectContentType(source), nil
+	}
 	source, err := c.Images.Original(ctx, address)
 	switch {
 	case errors.Is(err, remoteimage.ErrNotAllowed):

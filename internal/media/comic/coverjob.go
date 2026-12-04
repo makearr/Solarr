@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/archive"
 	"github.com/makearr/Solarr/internal/platform/artwork"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -63,6 +64,8 @@ type CoverJobConfig struct {
 	ImagesDir string
 	Clock     clock.Clock
 	Logger    *slog.Logger
+	// Crops is optional: the part of a picture a person chose to keep, by its address.
+	Crops func(ctx context.Context, address string) (artwork.Crop, bool)
 }
 
 // CoverJob gives a series without a cover of its own the first page of its first issue, so a series only a catalogue
@@ -135,16 +138,60 @@ func (j *CoverJob) one(ctx context.Context, candidate library.EmbeddedArtworkCan
 	if pictures, err := j.config.Pictures.Pictures(ctx, candidate.WorkID); err == nil && pictures["poster"] != "" {
 		return errPosterWins
 	}
-	root, found := j.config.Roots.RootFolder(candidate.RootFolderID)
-	if !found {
-		return errCoverRoot
-	}
-	page, err := firstPage(ctx, j.config.FS, path.Join(root.Path, candidate.RelPath))
+	page, err := j.pageOf(ctx, candidate)
 	if err != nil {
 		return err
 	}
-	cacheKey := fmt.Sprintf("work-%d-cover", candidate.WorkID)
-	sizes, err := artwork.Process(ctx, page)
+	return j.store(ctx, candidate.WorkID, page)
+}
+
+// Page reads the page a series' cover is taken from again, uncropped, for choosing the part to keep.
+func (j *CoverJob) Page(ctx context.Context, workID int64) ([]byte, error) {
+	candidate, found, err := j.config.Artworks.EmbeddedArtworkFile(ctx, workID)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, errNoCoverPage
+	}
+	return j.pageOf(ctx, candidate)
+}
+
+// Remake makes a series' cover again with the crop now kept, when the cover in use is its first page.
+func (j *CoverJob) Remake(ctx context.Context, workID int64) error {
+	current, err := j.config.Artworks.CurrentSource(ctx, "work", workID)
+	if err != nil {
+		return err
+	}
+	if current != media.EmbeddedArtworkAddress(workID) {
+		return nil
+	}
+	page, err := j.Page(ctx, workID)
+	if err != nil {
+		return err
+	}
+	return j.store(ctx, workID, page)
+}
+
+func (j *CoverJob) pageOf(ctx context.Context, candidate library.EmbeddedArtworkCandidate) ([]byte, error) {
+	root, found := j.config.Roots.RootFolder(candidate.RootFolderID)
+	if !found {
+		return nil, errCoverRoot
+	}
+	return firstPage(ctx, j.config.FS, path.Join(root.Path, candidate.RelPath))
+}
+
+// store writes the page, cropped as kept for its address, at every size as the series' cover and records the address.
+func (j *CoverJob) store(ctx context.Context, workID int64, page []byte) error {
+	address := media.EmbeddedArtworkAddress(workID)
+	var crop *artwork.Crop
+	if j.config.Crops != nil {
+		if chosen, found := j.config.Crops(ctx, address); found {
+			crop = &chosen
+		}
+	}
+	cacheKey := fmt.Sprintf("work-%d-cover", workID)
+	sizes, err := artwork.ProcessCropped(ctx, page, crop)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -167,7 +214,7 @@ func (j *CoverJob) one(ctx context.Context, candidate library.EmbeddedArtworkCan
 		}
 	}
 	full := sizes[artwork.Full]
-	return j.config.Artworks.Record(ctx, candidate.WorkID, "", cacheKey, full.Width, full.Height, j.config.Clock.Now().Unix())
+	return j.config.Artworks.Record(ctx, workID, address, cacheKey, full.Width, full.Height, j.config.Clock.Now().Unix())
 }
 
 func coverSizeName(size artwork.Size) string {

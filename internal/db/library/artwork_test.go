@@ -383,6 +383,38 @@ func TestNeedingEmbeddedArtwork_ExcludesAWorkWithACover(t *testing.T) {
 	}
 }
 
+func TestEmbeddedArtworkFile_NamesTheFileWhateverTheCover(t *testing.T) {
+	opened, _ := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	artworks := library.NewArtworks(opened)
+	mediaObjectID := registerFileForArtwork(t, library.NewPhysical(opened), 2, "Ofelu/Ofelu 001.cbz", "q4")
+	workIDs, err := identity.ResolveWorks(t.Context(), firstSeen, []library.WorkLink{{
+		Provider: "musicbrainz:release-group", ExternalID: "rg-file", Confidence: 1.0,
+		Work:         library.WorkIdentity{MediaType: "music", CanonicalTitle: "Ofelu", SortTitle: "ofelu"},
+		RootFolderID: 2, MediaObjectID: mediaObjectID,
+	}})
+	if err != nil {
+		t.Fatalf("ResolveWorks: %v", err)
+	}
+	if err := artworks.Record(t.Context(), workIDs[0], "embedded:work-1", "work-1-cover", 500, 750, 1); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+
+	type answer struct {
+		File  library.EmbeddedArtworkCandidate
+		Found bool
+	}
+	file, found, err := artworks.EmbeddedArtworkFile(t.Context(), workIDs[0])
+	want := answer{library.EmbeddedArtworkCandidate{WorkID: workIDs[0], RootFolderID: 2, RelPath: "Ofelu/Ofelu 001.cbz"}, true}
+	if err != nil || (answer{file, found}) != want {
+		t.Fatalf("EmbeddedArtworkFile = %+v, %v, want %+v", answer{file, found}, err, want)
+	}
+	file, found, err = artworks.EmbeddedArtworkFile(t.Context(), workIDs[0]+1)
+	if err != nil || (answer{file, found}) != (answer{}) {
+		t.Fatalf("EmbeddedArtworkFile of a work without a file = %+v, %v, want nothing", answer{file, found}, err)
+	}
+}
+
 func TestWorkFileLocations_AnswersTheRecordedFilesPathsForTheNamedWorks(t *testing.T) {
 	opened, _ := newLibrary(t)
 	identity := library.NewIdentity(opened)

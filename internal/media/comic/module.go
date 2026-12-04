@@ -65,6 +65,26 @@ type Module struct {
 	Rename *RenameConfig
 	// Follow adds a followed creator's series to a library; nil leaves creators unfollowable.
 	Follow *Following
+	// Covers takes a series' cover from the first page of its first issue; nil leaves those covers uncroppable.
+	Covers *CoverJob
+}
+
+var _ media.EmbeddedPicturing = Module{}
+
+// EmbeddedPicture implements media.EmbeddedPicturing: the first page a series' cover is taken from.
+func (m Module) EmbeddedPicture(ctx context.Context, workID int64) ([]byte, error) {
+	if m.Covers == nil {
+		return nil, media.ErrNotWired
+	}
+	return m.Covers.Page(ctx, workID)
+}
+
+// RemakeEmbeddedPicture implements media.EmbeddedPicturing.
+func (m Module) RemakeEmbeddedPicture(ctx context.Context, workID int64) error {
+	if m.Covers == nil {
+		return media.ErrNotWired
+	}
+	return m.Covers.Remake(ctx, workID)
 }
 
 var _ media.Following = Module{}

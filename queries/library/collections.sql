@@ -224,6 +224,16 @@ WHERE f.work_id > sqlc.arg(after_id)
 ORDER BY f.work_id
 LIMIT sqlc.arg(page_size);
 
+-- The file a work's picture is taken from inside: the same file ListWorksNeedingEmbeddedArtwork names, whatever the work's cover.
+-- name: GetWorkEmbeddedArtworkFile :one
+SELECT f.work_id AS work_id, lp.root_folder_id AS root_folder_id, lp.rel_path AS rel_path
+FROM work_file f
+JOIN library_path lp ON lp.id = (
+    SELECT MIN(lp2.id) FROM library_path lp2 WHERE lp2.media_object_id = f.media_object_id
+  )
+WHERE f.work_id = sqlc.arg(work_id)
+  AND f.media_object_id = (SELECT MIN(f2.media_object_id) FROM work_file f2 WHERE f2.work_id = f.work_id);
+
 -- name: RecordArtworkMiss :exec
 INSERT INTO artwork_miss (subject_type, subject_id, source, missed_at) VALUES ('work', ?, ?, ?)
 ON CONFLICT (subject_type, subject_id, source) DO UPDATE SET missed_at = excluded.missed_at;

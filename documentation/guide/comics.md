@@ -7,6 +7,7 @@ Create a library of kind **Comics** or **Manga** (the adult kinds ask for a conf
 - **Pull list**: the Calendar with weeks starting on Wednesday, for your comic libraries.
 - **Quality**: pick a CBZ target (any page size, SD, HD, manga HD); a file whose pages are smaller than the target is an upgrade candidate.
 - **Library options** (File Management): *Date type* (store or cover date), *A collected edition satisfies its issues*, and *Kavita and Komga files* (series.json and ComicInfo.xml, fill or replace).
+- **Cover**: a series without a provider poster shows the first page of its first issue. **Choose image → Crop** on that current picture crops it like any other cover; the page is read again from the file and the cover is made again with the crop.
 - **Reading lists**: on the Story arcs page, *Import reading list* takes a ComicRack `.cbl` file, shows which books you hold and keeps those in order.
 
 The model and the providers are in [comics.md](../comics.md).

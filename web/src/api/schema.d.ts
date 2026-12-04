@@ -14449,7 +14449,7 @@ export interface components {
             subject_id?: number;
         };
         ImageOptions: {
-            /** @description The address the picture in use was downloaded from */
+            /** @description The address the picture in use came from, when it is known: a provider's, or embedded:work-N for one taken from the work's own file. What Crop on the current picture works on. */
             current_url?: string;
             options: components["schemas"]["ImageOption"][];
         };
@@ -26200,7 +26200,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The picture as the provider serves it. */
+            /** @description The picture as the provider serves it, or as read again from the work's own file for an embedded:work-N address. */
             200: {
                 headers: {
                     [name: string]: unknown;

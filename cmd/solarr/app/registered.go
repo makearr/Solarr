@@ -1032,9 +1032,14 @@ func (p *process) comicModule() comic.Module {
 	if creators, ok := service.ComicVine.(comic.CreatorSource); ok {
 		follow = &comic.Following{Source: creators, People: library.NewPeople(p.library), Catalog: catalog}
 	}
+	comicCovers := comic.NewCoverJob(comic.CoverJobConfig{
+		Artworks: library.NewArtworks(p.library), Pictures: library.NewWorks(p.library), Roots: adapters.Roots{Cache: p.cache},
+		FS: p.fsys, ImagesDir: p.config.Paths.MediaCoverDir, Clock: clock.NewSystem(), Logger: p.logger, Crops: p.imageCrops().CropOf,
+	})
 	return comic.Module{
 		Feeds:       mangafeeds.Feeds{Charts: p.aniListClient(), Kind: comic.AddKindSeries, Provider: comic.ProviderAniListManga, Clock: clock.NewSystem()},
 		Follow:      follow,
+		Covers:      comicCovers,
 		ReaderFiles: readerFiles,
 		Rename:      &comic.RenameConfig{Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem()},
 		Feed: comic.Feed{
@@ -1066,10 +1071,7 @@ func (p *process) comicModule() comic.Module {
 		Registrations: []media.JobRegistration{
 			{Definition: comic.RefreshDefinition(), Handler: comic.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
 			{Definition: comic.ArtworkDefinition(), Handler: comic.NewArtworkJob(p.pictureReader(comic.MediaType), p.backfillImages(), p.logger)},
-			{Definition: comic.CoverDefinition, Handler: comic.NewCoverJob(comic.CoverJobConfig{
-				Artworks: library.NewArtworks(p.library), Pictures: library.NewWorks(p.library), Roots: adapters.Roots{Cache: p.cache},
-				FS: p.fsys, ImagesDir: p.config.Paths.MediaCoverDir, Clock: clock.NewSystem(), Logger: p.logger,
-			})},
+			{Definition: comic.CoverDefinition, Handler: comicCovers},
 			{Definition: comic.ReaderFilesDefinition, Handler: comic.ReaderFilesJob{
 				Writer:    *readerFiles,
 				Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },

@@ -596,6 +596,8 @@ type Querier interface {
 	GetWorkByExternalID(ctx context.Context, arg GetWorkByExternalIDParams) (Work, error)
 	// A work's certification, the one understood first; one work may carry a TV and a film rating.
 	GetWorkCertification(ctx context.Context, workID int64) (GetWorkCertificationRow, error)
+	// The file a work's picture is taken from inside: the same file ListWorksNeedingEmbeddedArtwork names, whatever the work's cover.
+	GetWorkEmbeddedArtworkFile(ctx context.Context, workID int64) (GetWorkEmbeddedArtworkFileRow, error)
 	GetWorkExternalIDByProvider(ctx context.Context, arg GetWorkExternalIDByProviderParams) (WorkExternalID, error)
 	GetWorkMergeSuggestion(ctx context.Context, workID int64) (GetWorkMergeSuggestionRow, error)
 	// An import names an album it already knows by the canonical title and artist, never the tags.

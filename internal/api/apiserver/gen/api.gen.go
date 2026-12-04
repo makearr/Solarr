@@ -4289,7 +4289,7 @@ type ImageOptionKind string
 
 // ImageOptions defines model for ImageOptions.
 type ImageOptions struct {
-	// CurrentUrl The address the picture in use was downloaded from
+	// CurrentUrl The address the picture in use came from, when it is known: a provider's, or embedded:work-N for one taken from the work's own file. What Crop on the current picture works on.
 	CurrentUrl *string       `json:"current_url,omitempty"`
 	Options    []ImageOption `json:"options"`
 }
