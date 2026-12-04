@@ -140,6 +140,9 @@ func parse(name string, thisYear int) (Info, bool) {
 	titlePart, year := splitTitle(work, thisYear)
 	info.Year = year
 	title := cleanSeparators(titlePart)
+	if year == 0 {
+		title = withoutTrailingLanguageTags(title)
+	}
 	if title == "" {
 		return info, false
 	}
@@ -305,7 +308,7 @@ func splitTitle(work string, thisYear int) (title string, year int) {
 		}
 		return before, mustYear(scan[start:end])
 	}
-	return withoutTrailingLanguageTags(strings.TrimSpace(scan)), 0
+	return strings.TrimSpace(scan), 0
 }
 
 // languageTags are the words a release adds after a yearless title to say which language it carries.
