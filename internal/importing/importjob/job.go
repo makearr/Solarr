@@ -822,7 +822,8 @@ func (j *Job) offerToOtherTypes(ctx context.Context, request importbatch.Request
 	libraries := j.routableLibraries()
 	for k, i := range group.members {
 		decision := result.Decisions[k]
-		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil || decision.Confidence >= request.Threshold {
+		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil || decision.Confidence >= request.Threshold ||
+			namesItsType(group.importer, request.Units[k]) {
 			continue
 		}
 		floor := secondOpinionFloor(request.Threshold)

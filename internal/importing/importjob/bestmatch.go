@@ -157,6 +157,12 @@ func (j *Job) loosestWalk(libraries []Library) (floor int64, books bool) {
 	return floor, books
 }
 
+// namesItsType says the unit's name claims its own type outright (a scene saying XXX): another type matching its words is a namesake.
+func namesItsType(importer importbatch.Importer, unit inspect.Unit) bool {
+	fitter, ok := importer.(importbatch.Fitter)
+	return ok && fitter.Fit(unit) >= importbatch.FitDecisive
+}
+
 // maxFallbackTypes bounds the other media types a unit nothing was found for is offered to; one its own type found
 // candidates for is offered to the best fitting other type only, each a provider lookup more.
 const (

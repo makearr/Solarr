@@ -1,6 +1,7 @@
 package importjob_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -244,6 +245,7 @@ func TestJob_BestMatchOffersAWeakUnitToASurerType(t *testing.T) {
 		threshold        float64
 		incumbent        float64
 		candidates       string
+		ownFit           float64
 		tvFit, tvSure    float64
 		ignoresThreshold bool
 		places           bool
@@ -286,6 +288,10 @@ func TestJob_BestMatchOffersAWeakUnitToASurerType(t *testing.T) {
 			threshold: 1, incumbent: 0.95, candidates: `[{"strategy":"parse","confidence":0.95}]`, tvFit: 0.3, tvSure: 0.95, ignoresThreshold: true,
 			want: offerOutcome{category: 1, tvAsked: []float64{1}},
 		},
+		"a unit naming its own type outright is not offered": {
+			threshold: 0.9, incumbent: 0.6, candidates: `[{"strategy":"parse","confidence":0.6}]`, ownFit: batch.FitDecisive, tvFit: 0.3, tvSure: 1,
+			want: offerOutcome{category: 1},
+		},
 		"an answer clearing a strict threshold": {
 			threshold: 1, incumbent: 0.95, candidates: `[{"strategy":"parse","confidence":0.95}]`, tvFit: 0.3, tvSure: 1,
 			want: offerOutcome{category: 2, hasWork: true, tvAsked: []float64{1}},
@@ -294,8 +300,9 @@ func TestJob_BestMatchOffersAWeakUnitToASurerType(t *testing.T) {
 		fx := newFixture(t, "Film.2001.mkv")
 		writeFile(t, fx.fsys, filepath.Join(root, "Film.2001.mkv"), 400*1024)
 		workID := seedWork(t, fx)
+		ownFit := cmp.Or(tc.ownFit, 0.6)
 		films := &unidentifyingImporter{
-			fitting: fittingImporter{fits: map[string]float64{".mkv": 0.6}, floor: 300 * 1024}, candidates: tc.candidates, confidence: tc.incumbent,
+			fitting: fittingImporter{fits: map[string]float64{".mkv": ownFit}, floor: 300 * 1024}, candidates: tc.candidates, confidence: tc.incumbent,
 		}
 		shows := &judgingImporter{
 			fitting: fittingImporter{fits: map[string]float64{".mkv": tc.tvFit}, floor: 300 * 1024, workID: workID}, sure: tc.tvSure, ignoresThreshold: tc.ignoresThreshold, places: tc.places,
