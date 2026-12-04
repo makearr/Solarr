@@ -33,8 +33,8 @@ const STATES = [
   ["blocked", "transcode.blocked"],
 ] as const satisfies readonly (readonly [keyof Counts, MessageKey])[];
 
-/** Settings > Transcode: the switch and how it is doing, the libraries, the lane limits, the originals kept and the hardware. */
-export function TranscodeSettings() {
+/** The settings and summary the Transcode tabs share; both are cached, so each tab reads them without a second request. */
+function useTranscodeData() {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["transcode-settings"], queryFn: () => ok(api.GET("/settings/transcode")) });
   const summary = useQuery({ queryKey: ["transcode-summary"], queryFn: () => ok(api.GET("/transcode/summary")), refetchInterval: 15_000 });
@@ -46,8 +46,13 @@ export function TranscodeSettings() {
       void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
     },
   });
+  return { settings, summary: summary.data, saveGlobal };
+}
+
+/** Transcode > Overview: the switch and how it is doing, what is converting now, the pipeline and the savings. */
+export function TranscodeOverviewTab() {
+  const { settings, summary: sum, saveGlobal } = useTranscodeData();
   const global = settings.data?.global;
-  const sum = summary.data;
   return (
     <div className="flex flex-col gap-6">
       <Card
@@ -60,12 +65,17 @@ export function TranscodeSettings() {
       </Card>
       <ConvertingNow />
       {sum && <Pipeline summary={sum} />}
-      <p className="text-xs">
-        <Link to="/settings/transcode/files" className="text-accent hover:underline">
-          {t("transcode.filesLink")}
-        </Link>
-      </p>
       {sum && <Statistics summary={sum} />}
+    </div>
+  );
+}
+
+/** Transcode > Settings: the libraries, the lane limits, the originals kept and the hardware. */
+export function TranscodeSettingsTab() {
+  const { settings, summary: sum, saveGlobal } = useTranscodeData();
+  const global = settings.data?.global;
+  return (
+    <div className="flex flex-col gap-6">
       <LibrariesCard libraries={settings.data?.libraries ?? []} />
       {global && <ParallelCard global={global} onSave={(next) => saveGlobal.mutate(next)} busy={saveGlobal.isPending} />}
       {global && <OriginalsCard global={global} held={sum?.originals_bytes ?? 0} count={sum?.originals_count ?? 0} nextExpiry={sum?.originals_next_expiry} onSave={(next) => saveGlobal.mutate(next)} busy={saveGlobal.isPending} />}
@@ -160,7 +170,7 @@ function Pipeline({ summary }: { summary: components["schemas"]["TranscodeSummar
                 <td className="py-1.5 pr-3">{row.name}</td>
                 {STATES.map(([state]) => (
                   <td key={state} className="px-2 py-1.5 text-right tabular-nums">
-                    <Link to="/settings/transcode/files" search={{ state, ...(row.key ? { library: String(row.key) } : {}) }} className="hover:underline">
+                    <Link to="/transcode" search={{ page: "files", state, ...(row.key ? { library: String(row.key) } : {}) }} className="hover:underline">
                       {row.counts[state].toLocaleString()}
                     </Link>
                   </td>

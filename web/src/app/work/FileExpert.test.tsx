@@ -55,8 +55,8 @@ describe("Transcode now is offered at every tier", () => {
     // The dialog's own confirm button carries the same label.
     const labelled = await screen.findAllByText("Transcode now");
     fireEvent.click(labelled[labelled.length - 1] as HTMLElement);
-    const link = await screen.findByText("Follow it under Settings, Transcode.");
-    expect(link.closest("a")?.getAttribute("href")).toBe("/settings/transcode/files");
+    const link = await screen.findByText("Follow it under Manage, Transcode.");
+    expect(link.closest("a")?.getAttribute("href")).toBe("/transcode");
   });
 
   test("a library without a conversion target shows nothing", async () => {

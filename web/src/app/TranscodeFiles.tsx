@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { api } from "@/api/client";
@@ -14,7 +13,6 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle, labelStyle } from "@/ui/form";
 
-import { TranscodeOverview } from "./TranscodeOverview";
 import { formatSize } from "./work/workFormat";
 import { useConfirm } from "@/ui/useConfirm";
 
@@ -33,7 +31,7 @@ const STATES = [
 
 const quietButton = "rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink";
 
-/** Settings > Transcode > Files: every judged file, what is to happen to it and why, with retry and restore. */
+/** Transcode > Files: every judged file, what is to happen to it and why, with retry and restore. */
 export function TranscodeFiles() {
   const { ask, dialog } = useConfirm();
   const queryClient = useQueryClient();
@@ -145,9 +143,6 @@ export function TranscodeFiles() {
       {dialog}
       <h1 className="sr-only">{t("transcode.filesLink")}</h1>
       <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle p-3">
-        <Link to="/settings/transcode" className="text-xs text-ink-muted hover:text-ink">
-          {t("transcode.setup.back")}
-        </Link>
         <select aria-label={t("transcode.files.state")} className={`${inputStyle} text-xs`} value={list.query.filters.state ?? ""} onChange={(event) => list.filterBy("state", event.target.value)}>
           <option value="">{t("transcode.files.anyState")}</option>
           {STATES.map(([state, label]) => (
@@ -192,7 +187,6 @@ export function TranscodeFiles() {
           </button>
         </div>
       </div>
-      <TranscodeOverview categoryId={list.query.filters.library ? Number(list.query.filters.library) : undefined} />
       {failure && <p role="alert" className="px-3 py-1 text-xs text-danger">{failure}</p>}
       {notice && <p role="status" className="px-3 py-1 text-xs text-ok">{notice}</p>}
       <div className="min-h-0 flex-1">

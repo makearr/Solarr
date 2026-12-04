@@ -12,6 +12,7 @@ import {
   Cable,
   Users,
   ChartLine,
+  Clapperboard,
   type LucideIcon,
 } from "lucide-react";
 
@@ -180,6 +181,9 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
             collapsed={collapsed}
             active={visibleTabs(CONNECTIONS, viewer).some((entry) => isAt(entry, place)) && !routeParams.categoryId}
           />
+        )}
+        {administrator && isTierVisible(tier, "expert") && (
+          <NavLink to="/transcode" icon={Clapperboard} label={t("nav.transcode")} collapsed={collapsed} active={path === "/transcode"} />
         )}
         {administrator && (
           <NavLink to="/users" icon={Users} label={t("nav.users")} collapsed={collapsed} active={path === "/users"} />

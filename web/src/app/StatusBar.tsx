@@ -134,7 +134,7 @@ export function StatusBar() {
       </Link>
     ),
     transcode: conversions.length > 0 && (
-      <Link to="/settings/transcode/files" title={t("statusBar.conversions")} className="flex min-w-0 shrink items-center gap-1.5 text-ink-muted hover:text-ink hover:underline">
+      <Link to="/transcode" search={{ page: "files" }} title={t("statusBar.conversions")} className="flex min-w-0 shrink items-center gap-1.5 text-ink-muted hover:text-ink hover:underline">
         <Clapperboard aria-hidden className="size-3 shrink-0" />
         <span className="truncate">{conversionLine(conversions, transcodeSummary.data?.enabled === true ? transcodeSummary.data.counts.needed : 0)}</span>
       </Link>

@@ -130,4 +130,4 @@ See [memory-copies.md](memory-copies.md) for the risks, the 20% room rule and th
 
 ## GPU devices for conversion
 
-Transcoding uses VAAPI or QSV when the container sees a render node: pass `--device /dev/dri` and add the render group (`--group-add <gid of /dev/dri/renderD128>`; also `video` where the node is group video). Settings > Transcode > Hardware shows what was found and which codecs each engine really encoded in a test; without a device the GPU engines are greyed with the reason and software encoding is used. NVENC needs an ffmpeg build the image does not ship.
+Transcoding uses VAAPI or QSV when the container sees a render node: pass `--device /dev/dri` and add the render group (`--group-add <gid of /dev/dri/renderD128>`; also `video` where the node is group video). Transcode > Settings > Hardware shows what was found and which codecs each engine really encoded in a test; without a device the GPU engines are greyed with the reason and software encoding is used. NVENC needs an ffmpeg build the image does not ship.

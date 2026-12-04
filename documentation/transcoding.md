@@ -51,7 +51,7 @@ it), no stream is copied and no skip rule ends the plan, so a file that already 
 
 ## Originals and restore
 
-The original of a converted file stays in the recycle bin for the setup's retention (Settings > Transcode > originals;
+The original of a converted file stays in the recycle bin for the setup's retention (Transcode > Settings > originals;
 0 days follows the library's own bin retention). When the bin holds more converted originals than the size cap, the oldest
 are purged after each conversion until it fits (0 = no cap). Restoring puts the converted file in the bin (reason
 `transcode_reverted`, the library's retention), brings the original out, gives the library the original's size, hash and

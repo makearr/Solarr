@@ -371,8 +371,22 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/player", component: lazyRouteComponent(() => import("./Settings"), "PlayerSettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/webui", component: lazyRouteComponent(() => import("./Settings"), "WebUISettings") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/searching", component: lazyRouteComponent(() => import("./Settings"), "SearchingSettingsPage") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings/transcode", component: lazyRouteComponent(() => import("./Settings"), "TranscodeSettingsPage") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/settings/transcode/files", component: lazyRouteComponent(() => import("./Settings"), "TranscodeFilesPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/transcode", component: lazyRouteComponent(() => import("./Transcode"), "Transcode") }),
+  // Transcode moved out of Settings to its own page with tabs 2026-12-04.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/settings/transcode",
+    beforeLoad: () => {
+      throw redirect({ to: "/transcode", search: { page: "settings" } });
+    },
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/settings/transcode/files",
+    beforeLoad: ({ search }) => {
+      throw redirect({ to: "/transcode", search: { ...(search as Record<string, unknown>), page: "files" } });
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/discover", component: lazyRouteComponent(() => import("./Settings"), "DiscoverSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/metadata", component: lazyRouteComponent(() => import("./Settings"), "MetadataSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/providers", component: lazyRouteComponent(() => import("./ProviderDefinitions"), "ProviderDefinitionsPage") }),

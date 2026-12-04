@@ -60,7 +60,6 @@ export const SETTINGS: Section = {
     { group: "Media", label: "Metadata", path: "/settings/metadata", tier: "expert", administrator: true },
     { group: "Media", label: "Discover", path: "/settings/discover", tier: "normal", administrator: true },
     { group: "Media", label: "Searching", path: "/settings/searching", tier: "normal", administrator: true },
-    { group: "Media", label: "Transcode", path: "/settings/transcode", tier: "expert", administrator: true },
     { group: "Media", label: "Player", path: "/settings/player", tier: "normal", administrator: true },
     { group: "Media", label: "Tags", path: "/settings/tags", tier: "normal", administrator: true },
     { group: "Media", label: "Blocklists", path: "/settings/blocklists", tier: "expert", administrator: true },

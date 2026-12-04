@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Transcode is now its own entry under Manage, with tabs Overview, Queue (the next 20 files with what holds each back), Files, History (ratio, engine and time of recent conversions, and failures with a retry) and Settings; the old Settings > Transcode addresses redirect.
 - Settings, Libraries: each library is one collapsed line (name, kinds, root folders, health dot) that opens to its types; open libraries are remembered per user, with Expand all / Collapse all.
 - Companion mode (SOLARR_MODE=arr_companion): every Lidarr/Sonarr/Radarr/Whisparr connection now pulls its items automatically each hour, monitored and unmonitored, present and missing, unless you stored a pull of your own on it; a missing item arrives wanted with the *Arr's monitoring. Nothing is written to the *Arrs by the pull.
 - Importing: when an adult library exists, a video whose name or folder says XXX/porn, or whose fingerprint a stash-box server knows, is never matched as a film or episode: a Best match import sends it to the adult library, and an import into a film or series library holds it in Review with the reason.
