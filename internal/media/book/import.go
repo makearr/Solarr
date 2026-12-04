@@ -120,6 +120,8 @@ var (
 // Resolve implements works.UnitPlacer: the book from its file's name (an ebook) or its folder's (an audiobook), else
 // from the download's own name.
 func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
+	resolver := p.config.Resolver
+	resolver.Threshold = request.Floor(resolver.Threshold)
 	files := p.bookFiles(unit)
 	if len(files) == 0 {
 		return 0, nil
@@ -136,14 +138,14 @@ func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspec
 				info = withTags(info, probes[0].Tags)
 			}
 		}
-		workID, found := p.config.Resolver.Resolve(ctx, request.CategoryID, info)
+		workID, found := resolver.Resolve(ctx, request.CategoryID, info)
 		if workID != 0 {
 			return workID, nil
 		}
 		candidates = found
 	}
 	if info, ok := parsebook.Parse(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
-		if workID, found := p.config.Resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || len(candidates) == 0 {
+		if workID, found := resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || len(candidates) == 0 {
 			return workID, found
 		}
 	}

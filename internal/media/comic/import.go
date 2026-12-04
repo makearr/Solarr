@@ -112,6 +112,8 @@ func downloadClaims(request batch.Request) []parsecomic.Claim {
 // Resolve implements works.UnitPlacer: the series from the first file's embedded ids, name and folders, else from the
 // download's own name.
 func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
+	resolver := p.config.Resolver
+	resolver.Threshold = request.Floor(resolver.Threshold)
 	files := comicFiles(unit)
 	if len(files) == 0 {
 		return 0, nil
@@ -126,7 +128,7 @@ func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspec
 			}
 		}
 	}
-	return p.config.Resolver.Resolve(ctx, request.CategoryID, ev)
+	return resolver.Resolve(ctx, request.CategoryID, ev)
 }
 
 // ResolveByName implements works.UnitPlacer: the series from the first file's name and folders, without opening the archive.

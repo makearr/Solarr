@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path"
 	"testing"
 
@@ -361,5 +362,33 @@ func TestImportOfATrackedDownloadWhoseTargetCannotBeReadFailsBeforePlacing(t *te
 	}
 	if _, statErr := fsys.Lstat("/library/The Example Film (1999)"); statErr == nil {
 		t.Error("the unit was placed despite the failed lookup")
+	}
+}
+
+// A second opinion raises the request's threshold: a loose match (a year off by one) is then neither added nor placed, and
+// the decision says how sure the importer is of what it holds instead.
+func TestImportAtARaisedThresholdHoldsALooseMatch(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		threshold float64
+		want      library.UnitDecision
+		placed    bool
+	}{
+		{"the session's", 0.9, library.UnitDecision{UnitID: 5, Decision: library.UnitCommit, Confidence: 1}, true},
+		{"a second opinion's", math.Nextafter(0.9, 1), library.UnitDecision{UnitID: 5, Decision: library.UnitQueue, Confidence: 0.6, Reason: "no film of the library was found in it"}, false},
+	} {
+		importer, _, write, _ := newImporter(t)
+		unit := inspect.Unit{Directory: "The.Example.Film.1998.1080p", Media: []inspect.File{write("The.Example.Film.1998.1080p/The.Example.Film.1998.1080p.mkv")}}
+		result, err := importer.ImportBatch(t.Context(), batch.Request{
+			SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{5}, Threshold: c.threshold,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got := result.Decisions[0]
+		got.WorkID, got.CandidatesJSON = nil, ""
+		if got != c.want || (result.Placements[0] != nil) != c.placed {
+			t.Errorf("%s: decision = %+v, placed %v; want %+v, placed %v", c.name, result.Decisions[0], result.Placements[0] != nil, c.want, c.placed)
+		}
 	}
 }

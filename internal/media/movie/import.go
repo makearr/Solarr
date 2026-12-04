@@ -62,6 +62,8 @@ var (
 
 // Resolve implements works.UnitPlacer: the film from its folder and file names, and the ids an nfo beside the file names.
 func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
+	resolver := p.config.Resolver
+	resolver.Threshold = request.Floor(resolver.Threshold)
 	file := works.LargestFile(unit.Media)
 	if file == nil {
 		return 0, nil
@@ -70,7 +72,7 @@ func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspec
 	if !ok {
 		return 0, nil
 	}
-	return p.config.Resolver.Resolve(ctx, request.CategoryID, info, NFOIDs(p.config.FS, path.Join(request.SourcePath, file.RelPath)))
+	return resolver.Resolve(ctx, request.CategoryID, info, NFOIDs(p.config.FS, path.Join(request.SourcePath, file.RelPath)))
 }
 
 // ResolveByName implements works.UnitPlacer: Resolve without the nfo beside the file.

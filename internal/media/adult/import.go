@@ -63,6 +63,8 @@ var (
 
 // Resolve implements works.UnitPlacer: the scene from its file's fingerprint and name, else from the download's name.
 func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
+	resolver := p.config.Resolver
+	resolver.Threshold = request.Floor(resolver.Threshold)
 	file := works.LargestFile(unit.Media)
 	if file == nil {
 		return 0, nil
@@ -71,14 +73,14 @@ func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspec
 	var candidates []model.Identification
 	info, parsed := parseadult.ParsePath(file.RelPath)
 	if parsed || oshash != "" {
-		workID, found := p.config.Resolver.Resolve(ctx, request.CategoryID, info, oshash)
+		workID, found := resolver.Resolve(ctx, request.CategoryID, info, oshash)
 		if workID != 0 {
 			return workID, nil
 		}
 		candidates = found
 	}
 	if release, ok := parseadult.ParseName(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
-		if workID, found := p.config.Resolver.Resolve(ctx, request.CategoryID, release, ""); workID != 0 || len(candidates) == 0 {
+		if workID, found := resolver.Resolve(ctx, request.CategoryID, release, ""); workID != 0 || len(candidates) == 0 {
 			return workID, found
 		}
 	}

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"path"
 	"slices"
 	"strconv"
@@ -815,34 +816,46 @@ func (j *Job) commitCluster(
 	return nil
 }
 
-// offerToOtherTypes gives each unit its first type found nothing at all for (no candidate to review) to the next best types' libraries in turn; the first
-// that names it takes it, in the result and on the unit's own row. A type that fails is skipped, the unit stays as it was.
+// offerToOtherTypes asks the next best types, in turn and at secondOpinionFloor, for each unit its own type held below the
+// threshold with no work; the first that resolves it takes the unit and its row (documentation/guide/importing.md).
 func (j *Job) offerToOtherTypes(ctx context.Context, request importbatch.Request, group importGroup, ids []int64, result *importbatch.Result) {
 	libraries := j.routableLibraries()
 	for k, i := range group.members {
 		decision := result.Decisions[k]
-		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil || decision.CandidatesJSON != "" {
+		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil || decision.Confidence >= request.Threshold {
 			continue
 		}
-		for _, other := range j.fallbacks(libraries, request.Units[k], group.mediaType) {
+		floor := secondOpinionFloor(request.Threshold)
+		for _, other := range j.fallbacks(libraries, request.Units[k], group.mediaType, decision.Confidence > 0) {
 			asked := request
-			asked.Units, asked.UnitIDs, asked.Names, asked.CategoryID = []inspect.Unit{other.unit}, []int64{ids[i]}, nil, *other.category
+			asked.Units, asked.UnitIDs, asked.Names, asked.CategoryID, asked.Threshold = []inspect.Unit{other.unit}, []int64{ids[i]}, nil, *other.category, floor
 			found, err := other.importer.ImportBatch(ctx, asked)
-			if err != nil || len(found.Decisions) != 1 {
-				continue
-			}
-			named := found.Decisions[0]
-			if named.Decision != library.UnitCommit && named.WorkID == nil && found.Placements[0] == nil {
+			if err != nil || len(found.Decisions) != 1 || !secondOpinionTakes(found.Decisions[0], found.Placements[0], floor) {
 				continue
 			}
 			if err := j.sessions.SetUnitCategory(ctx, ids[i], *other.category); err != nil {
 				j.logger.Warn("import: could not move a unit to the library that identified it", slog.Int64("unit_id", ids[i]), slog.Any("error", err))
 				continue
 			}
-			result.Decisions[k], result.Placements[k] = named, found.Placements[0]
+			result.Decisions[k], result.Placements[k] = found.Decisions[0], found.Placements[0]
 			break
 		}
 	}
+}
+
+// secondOpinionFloor is what another type must be sure of to take a weakly held unit: the threshold, which the incumbent
+// is below (so a tie keeps it), and strictly more than a loose match (never a switch on a loose fit).
+func secondOpinionFloor(threshold float64) float64 {
+	return max(threshold, math.Nextafter(model.FolderLooseMatch, math.Inf(1)))
+}
+
+// secondOpinionTakes says another type's answer takes the unit: what it placed is always recorded (it was asked at floor),
+// else it must have resolved a work at least that sure.
+func secondOpinionTakes(named library.UnitDecision, placed *library.Placement, floor float64) bool {
+	if placed != nil {
+		return true
+	}
+	return (named.Decision == library.UnitCommit || named.WorkID != nil) && named.Confidence >= floor
 }
 
 // unitMedia are a unit's media files with paths relative to its own folder.

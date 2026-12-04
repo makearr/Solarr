@@ -229,7 +229,8 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 		return batch.Result{}, fmt.Errorf("music: probe batch: %w", err)
 	}
 	tags := UnitTagSourceFor(request.SourcePath, probes)
-	cfg := model.ChainConfig{AcceptThreshold: DefaultAcceptThreshold, AmbiguityThreshold: request.Threshold}
+	// A second opinion raises request.Threshold; the chain must not stop early on a candidate it would then refuse.
+	cfg := model.ChainConfig{AcceptThreshold: max(DefaultAcceptThreshold, request.Threshold), AmbiguityThreshold: request.Threshold}
 	refine := i.albumRefiner(request.SourcePath, relPaths, probes, request.Threshold, i.provenanceSeeds(ctx, request.AcquisitionID))
 
 	decisions := make([]library.UnitDecision, len(request.Units))
@@ -569,6 +570,7 @@ func identifyUnit(
 	var candidatesJSON string
 	if err == nil {
 		decision = model.Decide(result)
+		confidence = batch.BestConfidence(result.Candidates)
 		if result.Best != nil {
 			confidence = result.Best.Confidence
 		}

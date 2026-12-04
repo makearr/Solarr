@@ -186,6 +186,8 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 	}
 	resolved := make([]resolution, len(request.Units))
 	if seeded == 0 {
+		resolver := i.config.Resolver
+		resolver.Threshold = request.Floor(resolver.Threshold)
 		batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
 			unit := request.Units[index]
 			folder := i.unitFolder(request.SourcePath, unit)
@@ -195,7 +197,7 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			if seasonFolder.MatchString(path.Base(unit.Directory)) {
 				named.Path = path.Dir(named.Path)
 			}
-			resolved[index].workID, resolved[index].candidates = i.config.Resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)
+			resolved[index].workID, resolved[index].candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)
 		})
 	}
 	for index, unit := range request.Units {
@@ -205,8 +207,8 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			workID, candidates = resolved[index].workID, resolved[index].candidates
 		}
 		if workID <= 0 {
+			decision.Confidence, decision.CandidatesJSON = batch.BestConfidence(candidates), library.CandidatesJSON(candidates)
 			result.Decisions[index] = decision
-			result.Decisions[index].CandidatesJSON = library.CandidatesJSON(candidates)
 			continue
 		}
 		if seeded == 0 && request.NameOf(index).Disagrees(workID, nil) {
@@ -215,7 +217,7 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			continue
 		}
 		if request.Preview {
-			decision.Reason = batch.ReasonPreview
+			decision.Reason, decision.Confidence = batch.ReasonPreview, 1
 			decision.WorkID = &workID
 			result.Decisions[index] = decision
 			continue
@@ -232,12 +234,12 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			result.Decisions[index] = decision
 		case errors.Is(err, errUnnamed):
 			// Held for a person: the files are good, only the episode cannot be told from any name.
-			decision.WorkID = &workID
+			decision.WorkID, decision.Confidence = &workID, 1
 			decision.Reason = "which episode this is could not be told from its name"
 			result.Decisions[index] = decision
 		case errors.As(err, &refused):
 			// Held for a person with the rule that refused it, as Sonarr leaves such a file in the download folder.
-			decision.WorkID = &workID
+			decision.WorkID, decision.Confidence = &workID, 1
 			decision.Reason = refused.Error()
 			result.Decisions[index] = decision
 		case errors.Is(err, placer.ErrNoRoot), errors.As(err, &untitled):

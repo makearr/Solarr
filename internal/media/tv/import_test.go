@@ -3,6 +3,7 @@ package tv_test
 import (
 	"context"
 	"errors"
+	"math"
 	"path"
 	"slices"
 	"testing"
@@ -247,6 +248,49 @@ func TestPreviewHoldsTheUnitForAPersonWithoutPlacingIt(t *testing.T) {
 	}
 	if d := result.Decisions[0]; d.Decision != library.UnitQueue || d.Reason != batch.ReasonPreview || result.Placements[0] != nil {
 		t.Errorf("decision = %+v", d)
+	}
+}
+
+// A preview resolves the series and says how sure it is; asked above what any match reaches, the series is neither added
+// nor named and the decision carries the best candidate's confidence.
+func TestImportReportsHowSureItIsAndResolvesNothingBelowTheRequestsThreshold(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		threshold float64
+		want      library.UnitDecision
+		resolved  bool
+	}{
+		{"the session's", 0.9, library.UnitDecision{UnitID: 1, Decision: library.UnitQueue, Confidence: 1, Reason: batch.ReasonPreview}, true},
+		{"above an exact match", math.Nextafter(1, 2), library.UnitDecision{UnitID: 1, Decision: library.UnitQueue, Confidence: 0.6, Reason: "no episode of a known series was found in it"}, false},
+	} {
+		service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+		fake := clock.NewFakeAtEpoch()
+		fake.Set(addNow)
+		fsys := fsx.NewMem(fake)
+		_ = fsys.MkdirAll("/downloads/Example Show", 0o755)
+		reader := library.NewSeriesReader(opened)
+		importer := tv.NewImporter(tv.ImporterConfig{
+			FS: fsys, Roots: oneRoot{}, Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
+			Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
+			Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, Categories: categories{}},
+			Categories: categories{}, Clock: fake,
+		})
+		unit := inspect.Unit{Directory: "Example Show", Media: []inspect.File{{RelPath: "Example Show/Example Show S01E01.mkv", SizeBytes: 5, Class: inspect.ClassMedia}}}
+		result, err := importer.ImportBatch(t.Context(), batch.Request{
+			CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{1}, Preview: true, Threshold: c.threshold,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got := result.Decisions[0]
+		resolved := got.WorkID != nil
+		got.WorkID, got.CandidatesJSON = nil, ""
+		if got != c.want || resolved != c.resolved || result.Placements[0] != nil {
+			t.Errorf("%s: decision = %+v, resolved %v; want %+v, resolved %v", c.name, result.Decisions[0], resolved, c.want, c.resolved)
+		}
+		if list, _ := seriesIn(t.Context(), opened, 3); len(list) != map[bool]int{true: 1}[c.resolved] {
+			t.Errorf("%s: the library holds %d series", c.name, len(list))
+		}
 	}
 }
 

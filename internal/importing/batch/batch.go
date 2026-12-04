@@ -62,7 +62,8 @@ type Request struct {
 	Preview bool
 	// Ladder overrides the configured transfer methods when set.
 	Ladder []string
-	// Threshold is the session's confidence a unit must reach to be placed without a person.
+	// Threshold is the confidence a unit must reach to be placed without a person: the session's, or higher for another
+	// type's second opinion. An importer neither adds nor places a work it is less sure of (Floor).
 	Threshold float64
 	// AddUnidentified asks for what nothing identified to be added as unverified, when the type can (D6).
 	AddUnidentified bool
@@ -76,6 +77,27 @@ func (r Request) NameOf(index int) NameMatch {
 		return r.Names[index]
 	}
 	return NameMatch{}
+}
+
+// Floor is the confidence a resolver of this request needs before it adds or places a work: the configured one (nil takes
+// the default), or the request's own when that is higher, as for a second opinion.
+func (r Request) Floor(configured func() float64) func() float64 {
+	return func() float64 {
+		floor := model.FolderLooseMatch
+		if configured != nil {
+			floor = configured()
+		}
+		return max(floor, r.Threshold)
+	}
+}
+
+// BestConfidence is how sure an importer is of a unit it holds with these candidates: the best one's confidence, 0 for none.
+func BestConfidence(candidates []model.Identification) float64 {
+	var best float64
+	for _, candidate := range candidates {
+		best = max(best, candidate.Confidence)
+	}
+	return best
 }
 
 // NameMatchFloor is the confidence a name-only match needs to show its work on a unit before its files are read.

@@ -157,12 +157,16 @@ func (j *Job) loosestWalk(libraries []Library) (floor int64, books bool) {
 	return floor, books
 }
 
-// maxFallbackTypes bounds the other media types a unit nothing identified is offered to.
-const maxFallbackTypes = 3
+// maxFallbackTypes bounds the other media types a unit nothing was found for is offered to; one its own type found
+// candidates for is offered to the best fitting other type only, each a provider lookup more.
+const (
+	maxFallbackTypes  = 3
+	maxSecondOpinions = 1
+)
 
-// fallbacks are the other libraries' types that could take a unit the first type found nothing for, the best fit first and
-// then the libraries' own order; a type none of whose files suit it, or that claims it only loosely, is left out.
-func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string) []routed {
+// fallbacks are the other types that could take a unit its first type held weakly, best fit first, then the libraries' order;
+// a type claiming it only loosely (a series for any video) is asked too, since no loose match clears secondOpinionFloor.
+func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string, hadCandidates bool) []routed {
 	type option struct {
 		route routed
 		fit   float64
@@ -186,9 +190,8 @@ func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string) []
 		if fitter, ok := importer.(importbatch.Fitter); ok {
 			fit = fitter.Fit(narrowed)
 		}
-		// A type whose only claim is that the file is of its kind (a series for any video) names too loosely to be a second opinion;
-		// a type that claims nothing is asked only for video, which a lookup by names can still find.
-		if _, isVideo := inspect.LargestVideo(narrowed); fit > 0 && fit <= importbatch.FitFallback || fit == 0 && !isVideo {
+		// A type that claims nothing is asked only for video, which a lookup by names can still find.
+		if _, isVideo := inspect.LargestVideo(narrowed); fit == 0 && !isVideo {
 			continue
 		}
 		categoryID := chooseLibrary(libraries, library.MediaType)
@@ -203,8 +206,12 @@ func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string) []
 		}
 		return 0
 	})
-	routes := make([]routed, 0, min(len(options), maxFallbackTypes))
-	for _, found := range options[:min(len(options), maxFallbackTypes)] {
+	limit := maxFallbackTypes
+	if hadCandidates {
+		limit = maxSecondOpinions
+	}
+	routes := make([]routed, 0, min(len(options), limit))
+	for _, found := range options[:min(len(options), limit)] {
 		routes = append(routes, found.route)
 	}
 	return routes

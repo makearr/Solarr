@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"path"
 	"path/filepath"
 	"reflect"
@@ -166,10 +167,11 @@ func TestManualCommitter_PlaceUnplacedPlacesEachRoutedUnitIntoItsOwnLibrary(t *t
 	}
 }
 
-// unidentifyingImporter fits a unit and names nothing in it.
+// unidentifyingImporter fits a unit and holds it with no work, as sure of it as confidence (its best candidate).
 type unidentifyingImporter struct {
 	fitting    fittingImporter
 	candidates string
+	confidence float64
 }
 
 func (u *unidentifyingImporter) Fit(unit inspect.Unit) float64 { return u.fitting.Fit(unit) }
@@ -183,69 +185,149 @@ func (u *unidentifyingImporter) NameMatches(ctx context.Context, request batch.R
 func (u *unidentifyingImporter) ImportBatch(_ context.Context, request batch.Request) (batch.Result, error) {
 	result := batch.Result{Placements: make([]*library.Placement, len(request.Units))}
 	for index := range request.Units {
-		result.Decisions = append(result.Decisions, library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "nothing found", CandidatesJSON: u.candidates})
+		result.Decisions = append(result.Decisions, library.UnitDecision{
+			UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "nothing found", Confidence: u.confidence, CandidatesJSON: u.candidates,
+		})
 	}
 	return result, nil
 }
 
-// A unit the best fitting type could not name is offered to the next type, and a type that names it takes the unit and its row.
-func TestJob_BestMatchOffersAUnitNothingNamedToTheNextTypesLibrary(t *testing.T) {
-	fx := newFixture(t, "Film.2001.mkv")
-	writeFile(t, fx.fsys, filepath.Join(root, "Film.2001.mkv"), 400*1024)
-	workID := seedWork(t, fx)
-	films := &unidentifyingImporter{fitting: fittingImporter{fits: map[string]float64{".mkv": 0.6}, floor: 300 * 1024}}
-	shows := &fittingImporter{fits: map[string]float64{".mkv": 0.3}, floor: 300 * 1024, workID: workID}
-	job := importjob.NewJob(importjob.Config{
-		FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
-		Importers: map[string]batch.Importer{"movie": films, "tv": shows}, Unassigned: "movie",
-		Libraries: func() []importjob.Library {
-			return []importjob.Library{{CategoryID: 1, MediaType: "movie", General: true}, {CategoryID: 2, MediaType: "tv", General: true}}
-		},
-		Clock: fx.clock, Logger: slog.New(slog.DiscardHandler),
-	})
-	if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, BestMatch: true}); err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	done, err := fx.sessions().List(t.Context(), library.ImportDone, false)
-	if err != nil || len(done) != 1 {
-		t.Fatalf("sessions = %+v, %v", done, err)
-	}
-	units, err := fx.sessions().ListUnits(t.Context(), done[0].ID)
-	if err != nil || len(units) != 1 {
-		t.Fatalf("units = %+v, %v", units, err)
-	}
-	if units[0].CategoryID == nil || *units[0].CategoryID != 2 || units[0].WorkID == nil && units[0].Decision == library.UnitQueue && units[0].Reason == "nothing found" {
-		t.Errorf("unit = %+v, want it moved to the TV library and taken", units[0])
-	}
-	if len(shows.handed) != 1 {
-		t.Errorf("the TV importer was handed %d units, want 1", len(shows.handed))
-	}
+// judgingImporter is a second opinion as sure of a unit as sure: it resolves its work and holds it unplaced, and, as a
+// real importer does, resolves nothing below the threshold it is asked at unless ignoresThreshold.
+type judgingImporter struct {
+	fitting          fittingImporter
+	sure             float64
+	ignoresThreshold bool
+	places           bool
+	askedAt          []float64
 }
 
-// A first type that found candidates leaves the choice to a person, and a type that only fits files of its kind is no second opinion.
-func TestJob_BestMatchDoesNotOfferWhatHadCandidatesOrToALooseFit(t *testing.T) {
+func (u *judgingImporter) Fit(unit inspect.Unit) float64 { return u.fitting.Fit(unit) }
+
+func (u *judgingImporter) MediaSizeFloorBytes() int64 { return u.fitting.floor }
+
+func (u *judgingImporter) NameMatches(ctx context.Context, request batch.Request) []batch.NameMatch {
+	return u.fitting.NameMatches(ctx, request)
+}
+
+func (u *judgingImporter) ImportBatch(_ context.Context, request batch.Request) (batch.Result, error) {
+	result := batch.Result{Placements: make([]*library.Placement, len(request.Units))}
+	for index := range request.Units {
+		u.askedAt = append(u.askedAt, request.Threshold)
+		decision := library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "held", Confidence: u.sure}
+		if u.sure >= request.Threshold || u.ignoresThreshold {
+			decision.WorkID = &u.fitting.workID
+		}
+		if u.places && decision.WorkID != nil {
+			decision.Decision = library.UnitCommit
+			result.Placements[index] = &library.Placement{WorkID: u.fitting.workID}
+		}
+		result.Decisions = append(result.Decisions, decision)
+	}
+	return result, nil
+}
+
+// offerOutcome is what a Best match import made of a film unit its own type held: the library its row ended in, whether
+// it carries a work, and the thresholds each other type was asked at.
+type offerOutcome struct {
+	category int64
+	hasWork  bool
+	tvAsked  []float64
+	adult    []float64
+}
+
+// A unit its own type held weakly goes to another type only when that one is strictly surer and clears the threshold,
+// never on a loose match; a unit nothing was found for may ask several types, a weak match only the best fitting one.
+func TestJob_BestMatchOffersAWeakUnitToASurerType(t *testing.T) {
+	above := func(x float64) float64 { return math.Nextafter(x, 2) }
 	for name, tc := range map[string]struct {
-		candidates string
-		fit        float64
-	}{"candidates were found": {`[{"strategy":"parse"}]`, 0.5}, "only a loose fit": {"", 0.1}} {
+		threshold        float64
+		incumbent        float64
+		candidates       string
+		tvFit, tvSure    float64
+		ignoresThreshold bool
+		places           bool
+		adultSure        float64
+		want             offerOutcome
+	}{
+		"nothing found, another type sure": {
+			threshold: 0.9, tvFit: 0.3, tvSure: 1,
+			want: offerOutcome{category: 2, hasWork: true, tvAsked: []float64{above(0.9)}},
+		},
+		"nothing found, a type claiming any video and sure": {
+			threshold: 0.9, tvFit: 0.1, tvSure: 1,
+			want: offerOutcome{category: 2, hasWork: true, tvAsked: []float64{above(0.9)}},
+		},
+		"nothing found, another type only loosely sure, then the next": {
+			threshold: 0.9, tvFit: 0.3, tvSure: 0.9, adultSure: 0.95,
+			want: offerOutcome{category: 3, hasWork: true, tvAsked: []float64{above(0.9)}, adult: []float64{above(0.9)}},
+		},
+		"a loose answer from a type that ignores the threshold": {
+			threshold: 0.9, tvFit: 0.3, tvSure: 0.9, ignoresThreshold: true,
+			want: offerOutcome{category: 1, tvAsked: []float64{above(0.9)}, adult: []float64{above(0.9)}},
+		},
+		"what another type placed is recorded however sure it says it is": {
+			threshold: 0.9, tvFit: 0.3, tvSure: 0.9, ignoresThreshold: true, places: true,
+			want: offerOutcome{category: 2, hasWork: true, tvAsked: []float64{above(0.9)}},
+		},
+		"weak candidates, another type surer": {
+			threshold: 0.9, incumbent: 0.6, candidates: `[{"strategy":"parse","confidence":0.6}]`, tvFit: 0.3, tvSure: 0.95,
+			want: offerOutcome{category: 2, hasWork: true, tvAsked: []float64{above(0.9)}},
+		},
+		"weak candidates ask the best fitting type only": {
+			threshold: 0.9, incumbent: 0.6, candidates: `[{"strategy":"parse","confidence":0.6}]`, tvFit: 0.3, tvSure: 0.5, adultSure: 1,
+			want: offerOutcome{category: 1, tvAsked: []float64{above(0.9)}},
+		},
+		"a match sure past the threshold is not offered": {
+			threshold: 0.9, incumbent: 0.95, candidates: `[{"strategy":"parse","confidence":0.95}]`, tvFit: 0.3, tvSure: 1,
+			want: offerOutcome{category: 1},
+		},
+		"an answer no surer than the weak incumbent": {
+			threshold: 1, incumbent: 0.95, candidates: `[{"strategy":"parse","confidence":0.95}]`, tvFit: 0.3, tvSure: 0.95, ignoresThreshold: true,
+			want: offerOutcome{category: 1, tvAsked: []float64{1}},
+		},
+		"an answer clearing a strict threshold": {
+			threshold: 1, incumbent: 0.95, candidates: `[{"strategy":"parse","confidence":0.95}]`, tvFit: 0.3, tvSure: 1,
+			want: offerOutcome{category: 2, hasWork: true, tvAsked: []float64{1}},
+		},
+	} {
 		fx := newFixture(t, "Film.2001.mkv")
 		writeFile(t, fx.fsys, filepath.Join(root, "Film.2001.mkv"), 400*1024)
 		workID := seedWork(t, fx)
-		films := &unidentifyingImporter{fitting: fittingImporter{fits: map[string]float64{".mkv": 0.6}, floor: 300 * 1024}, candidates: tc.candidates}
-		shows := &fittingImporter{fits: map[string]float64{".mkv": tc.fit}, floor: 300 * 1024, workID: workID}
+		films := &unidentifyingImporter{
+			fitting: fittingImporter{fits: map[string]float64{".mkv": 0.6}, floor: 300 * 1024}, candidates: tc.candidates, confidence: tc.incumbent,
+		}
+		shows := &judgingImporter{
+			fitting: fittingImporter{fits: map[string]float64{".mkv": tc.tvFit}, floor: 300 * 1024, workID: workID}, sure: tc.tvSure, ignoresThreshold: tc.ignoresThreshold, places: tc.places,
+		}
+		scenes := &judgingImporter{fitting: fittingImporter{fits: map[string]float64{".mkv": 0.05}, floor: 300 * 1024, workID: workID}, sure: tc.adultSure}
 		job := importjob.NewJob(importjob.Config{
-			FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
-			Importers: map[string]batch.Importer{"movie": films, "tv": shows}, Unassigned: "movie",
+			FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(tc.threshold), Packs: library.NewPacks(fx.store),
+			Importers: map[string]batch.Importer{"movie": films, "tv": shows, "adult": scenes}, Unassigned: "movie",
 			Libraries: func() []importjob.Library {
-				return []importjob.Library{{CategoryID: 1, MediaType: "movie", General: true}, {CategoryID: 2, MediaType: "tv", General: true}}
+				return []importjob.Library{
+					{CategoryID: 1, MediaType: "movie", General: true}, {CategoryID: 2, MediaType: "tv", General: true}, {CategoryID: 3, MediaType: "adult", General: true},
+				}
 			},
 			Clock: fx.clock, Logger: slog.New(slog.DiscardHandler),
 		})
 		if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, BestMatch: true}); err != nil {
 			t.Fatalf("%s: Run: %v", name, err)
 		}
-		if len(shows.handed) != 0 {
-			t.Errorf("%s: the TV importer was handed %d units, want none", name, len(shows.handed))
+		done, err := fx.sessions().List(t.Context(), library.ImportDone, false)
+		if err != nil || len(done) != 1 {
+			t.Fatalf("%s: sessions = %+v, %v", name, done, err)
+		}
+		units, err := fx.sessions().ListUnits(t.Context(), done[0].ID)
+		if err != nil || len(units) != 1 {
+			t.Fatalf("%s: units = %+v, %v", name, units, err)
+		}
+		got := offerOutcome{category: 1, hasWork: units[0].WorkID != nil, tvAsked: shows.askedAt, adult: scenes.askedAt}
+		if units[0].CategoryID != nil {
+			got.category = *units[0].CategoryID
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: got %+v, want %+v", name, got, tc.want)
 		}
 	}
 }

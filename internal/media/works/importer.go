@@ -111,8 +111,8 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			workID, candidates = resolved[index].workID, resolved[index].candidates
 		}
 		if workID <= 0 {
+			decision.Confidence, decision.CandidatesJSON = batch.BestConfidence(candidates), library.CandidatesJSON(candidates)
 			result.Decisions[index] = decision
-			result.Decisions[index].CandidatesJSON = library.CandidatesJSON(candidates)
 			continue
 		}
 		decision.WorkID = &workID
@@ -133,7 +133,8 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			decision.Decision, decision.Reason, decision.WorkID = library.UnitSkip, batch.ReasonNothingNew, nil
 			result.Decisions[index] = decision
 		case errors.As(err, &refused):
-			decision.Reason = refused.Error()
+			// The work is resolved, its resolver sure past request.Threshold; only the import rules hold the files.
+			decision.Reason, decision.Confidence = refused.Error(), 1
 			result.Decisions[index] = decision
 		case errors.Is(err, placer.ErrNoRoot):
 			result.Decisions[index] = batch.WaitToPlace(decision, workID, err)
