@@ -149,6 +149,10 @@ UPDATE import_unit SET decision = sqlc.arg(decision), confidence = sqlc.arg(conf
                         candidates_json = sqlc.arg(candidates_json), reason = sqlc.arg(reason)
 WHERE id = sqlc.arg(id);
 
+-- A Best match unit that its first library's type could not identify, taken by the next best type's library.
+-- name: SetImportUnitCategory :exec
+UPDATE import_unit SET category_id = sqlc.arg(category_id) WHERE id = sqlc.arg(id);
+
 -- Every unit this session decided COMMIT but has not yet actually placed --
 -- decision alone means "confidence cleared the threshold", not "in the
 -- library" (job.go's own doc comment); work_id staying NULL after DECIDE is

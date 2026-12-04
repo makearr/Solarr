@@ -156,3 +156,51 @@ func (j *Job) loosestWalk(libraries []Library) (floor int64, books bool) {
 	}
 	return floor, books
 }
+
+// maxFallbackTypes bounds the other media types a unit nothing identified is offered to.
+const maxFallbackTypes = 3
+
+// fallbacks are the other libraries' types that could take a unit the first type did not identify, the best fit first and
+// then the libraries' own order; a type none of whose files suit it is left out.
+func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string) []routed {
+	type option struct {
+		route routed
+		fit   float64
+	}
+	var options []option
+	var seen []string
+	for _, library := range libraries {
+		if library.MediaType == tried || slices.Contains(seen, library.MediaType) {
+			continue
+		}
+		seen = append(seen, library.MediaType)
+		importer := j.importers[library.MediaType]
+		if importer == nil {
+			continue
+		}
+		narrowed := narrowFor(importer, unit)
+		if len(narrowed.Media) == 0 {
+			continue
+		}
+		var fit float64
+		if fitter, ok := importer.(importbatch.Fitter); ok {
+			fit = fitter.Fit(narrowed)
+		}
+		categoryID := chooseLibrary(libraries, library.MediaType)
+		options = append(options, option{fit: fit, route: routed{unit: narrowed, own: &categoryID, category: &categoryID, mediaType: library.MediaType, importer: importer}})
+	}
+	slices.SortStableFunc(options, func(a, b option) int {
+		switch {
+		case a.fit > b.fit:
+			return -1
+		case a.fit < b.fit:
+			return 1
+		}
+		return 0
+	})
+	routes := make([]routed, 0, min(len(options), maxFallbackTypes))
+	for _, found := range options[:min(len(options), maxFallbackTypes)] {
+		routes = append(routes, found.route)
+	}
+	return routes
+}

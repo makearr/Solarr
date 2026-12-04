@@ -29,6 +29,8 @@ alone before anything is looked up:
 | A video named with a title and a year, or any other video | Movies (TV only when there is no movie library) |
 | A video named `XXX`, or by its day as a scene is | Adult |
 
+A folder the first library's lookup finds nothing for is offered, one library at a time and at most three, to the other kinds its files could be (film, series, scene, album, audiobook); the first lookup that names it takes it, and the folder then shows that library. Comic archives go to Comics, never to Books.
+
 Among several libraries of that kind, a library without rules or an age limit (the general one) comes before one
 that has them (Anime, Kids), then the one with the higher priority. A folder whose files fit two kinds equally
 waits for a library, as below; one that no library holds is skipped. Each folder in the review says which library

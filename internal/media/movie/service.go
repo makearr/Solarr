@@ -350,12 +350,14 @@ func (s Service) completeIDs(ctx context.Context, ids IDs) IDs {
 
 // Candidate is one movie a search found.
 type Candidate struct {
-	TMDBID   int64
-	IMDbID   string
-	Title    string
-	Year     int
-	Overview string
-	Poster   string
+	TMDBID int64
+	IMDbID string
+	Title  string
+	// OriginalTitle is the title in the film's own language, empty when the provider gives none.
+	OriginalTitle string
+	Year          int
+	Overview      string
+	Poster        string
 	// Traits say which library it belongs in.
 	Traits media.Traits
 }
@@ -373,7 +375,7 @@ func (s Service) Search(ctx context.Context, term string, year, limit int) ([]Ca
 			candidates := make([]Candidate, 0, len(hits))
 			for _, hit := range hits {
 				candidates = append(candidates, Candidate{
-					TMDBID: hit.ID, Title: hit.Title, Year: yearOf(hit.ReleaseDate), Overview: hit.Overview, Poster: tmdb.ImageURL(hit.PosterPath),
+					TMDBID: hit.ID, Title: hit.Title, OriginalTitle: hit.OriginalTitle, Year: yearOf(hit.ReleaseDate), Overview: hit.Overview, Poster: tmdb.ImageURL(hit.PosterPath),
 					Traits: media.Traits{Genres: tmdb.Genres(hit.GenreIDs), OriginalLanguage: hit.OriginalLanguage},
 				})
 			}

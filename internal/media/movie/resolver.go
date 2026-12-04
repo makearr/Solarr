@@ -268,7 +268,7 @@ func pickCandidate(candidates []Candidate, info parsemovie.Info) (Candidate, flo
 		wanted[parsetv.CleanTitle(title)], wanted[titleKey(title)] = true, true
 	}
 	named := func(candidate Candidate) bool {
-		return wanted[parsetv.CleanTitle(candidate.Title)] || wanted[titleKey(candidate.Title)]
+		return wanted[parsetv.CleanTitle(candidate.Title)] || wanted[titleKey(candidate.Title)] || namesOriginalTitle(candidate, info)
 	}
 	if info.Year == 0 {
 		var sole Candidate
@@ -303,6 +303,35 @@ func pickCandidate(candidates []Candidate, info parsemovie.Info) (Candidate, flo
 		return candidates[0], model.FolderLooseMatch, true
 	}
 	return Candidate{}, 0, false
+}
+
+// namesOriginalTitle says the film's title in its own language is the name the file carries: a release names a foreign
+// film as its country does, where the provider's own title is English ("Asterix Et Obelix" for "Asterix & Obelix").
+func namesOriginalTitle(candidate Candidate, info parsemovie.Info) bool {
+	if candidate.OriginalTitle == "" {
+		return false
+	}
+	original := titleWords(candidate.OriginalTitle)
+	for _, title := range append([]string{info.Title}, info.AllTitles...) {
+		if words := titleWords(title); len(words) > 0 && slices.Equal(words, original) {
+			return true
+		}
+	}
+	return false
+}
+
+// connectorWords are the words that join two names in the languages releases come in, read as one.
+var connectorWords = map[string]bool{"and": true, "et": true, "und": true, "y": true, "e": true, "en": true, "och": true}
+
+// titleWords is a title's accent-folded words with every connector as "and".
+func titleWords(title string) []string {
+	words := strings.Fields(titlekey.Fold(title, titlekey.Words))
+	for i, word := range words {
+		if connectorWords[word] {
+			words[i] = "and"
+		}
+	}
+	return words
 }
 
 // titleKey is a title's letters and digits alone, apostrophes gone ("Straight A's" is "Straight As"): CleanTitle also drops

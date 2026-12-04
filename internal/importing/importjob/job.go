@@ -787,6 +787,9 @@ func (j *Job) commitCluster(
 			j.abandonUnrecorded(ctx, sessionID, ids, groups[position:], recordedAny, err)
 			return fmt.Errorf("importjob: import batch: %w", err)
 		}
+		if bestMatch && session.CategoryID == nil {
+			j.offerToOtherTypes(ctx, request, group, ids, &result)
+		}
 		groupDecisions := make([]library.UnitDecision, len(group.members))
 		for k := range group.members {
 			groupDecisions[k] = result.Decisions[k]
@@ -810,6 +813,36 @@ func (j *Job) commitCluster(
 	}
 	j.publishProgress(ctx, sessionID, importPhaseWalking, batch[len(batch)-1].Directory)
 	return nil
+}
+
+// offerToOtherTypes gives each unit its first type could not identify to the next best types' libraries in turn; the first
+// that names it takes it, in the result and on the unit's own row. A type that fails is skipped, the unit stays as it was.
+func (j *Job) offerToOtherTypes(ctx context.Context, request importbatch.Request, group importGroup, ids []int64, result *importbatch.Result) {
+	libraries := j.routableLibraries()
+	for k, i := range group.members {
+		decision := result.Decisions[k]
+		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil {
+			continue
+		}
+		for _, other := range j.fallbacks(libraries, request.Units[k], group.mediaType) {
+			asked := request
+			asked.Units, asked.UnitIDs, asked.Names, asked.CategoryID = []inspect.Unit{other.unit}, []int64{ids[i]}, nil, *other.category
+			found, err := other.importer.ImportBatch(ctx, asked)
+			if err != nil || len(found.Decisions) != 1 {
+				continue
+			}
+			named := found.Decisions[0]
+			if named.Decision != library.UnitCommit && named.WorkID == nil && found.Placements[0] == nil {
+				continue
+			}
+			if err := j.sessions.SetUnitCategory(ctx, ids[i], *other.category); err != nil {
+				j.logger.Warn("import: could not move a unit to the library that identified it", slog.Int64("unit_id", ids[i]), slog.Any("error", err))
+				continue
+			}
+			result.Decisions[k], result.Placements[k] = named, found.Placements[0]
+			break
+		}
+	}
 }
 
 // unitMedia are a unit's media files with paths relative to its own folder.

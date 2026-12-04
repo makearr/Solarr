@@ -93,3 +93,17 @@ func TestPickCandidateReportsALooseConfidenceForAYearOffByOne(t *testing.T) {
 		t.Errorf("exact: confidence %v, ok %v; want exact", confidence, ok)
 	}
 }
+
+func TestPickCandidateTakesAFilmByItsOriginalTitleWhenTheReleaseIsNamedInThatLanguage(t *testing.T) {
+	hits := []Candidate{{TMDBID: 1, Title: "Elexa & Friends: Save the Day", OriginalTitle: "Elexa & Amis : Au Service de Sa Majesté", Year: 2012}}
+	got, confidence, ok := pickCandidate(hits, parsemovie.Info{Title: "Elexa Et Amis Au Service De Sa Majeste", Year: 2012})
+	if !ok || got.TMDBID != 1 || confidence != model.FolderExactMatch {
+		t.Errorf("picked %+v %v (%v), want the film at the exact match", got, confidence, ok)
+	}
+	if _, _, ok := pickCandidate(hits, parsemovie.Info{Title: "Elexa Et Amis Au Service De Sa Majeste", Year: 2016}); ok {
+		t.Error("another year is not taken")
+	}
+	if _, _, ok := pickCandidate(hits, parsemovie.Info{Title: "Elexa Et Amis", Year: 2012}); ok {
+		t.Error("a title that is only part of the original is not the whole of it")
+	}
+}

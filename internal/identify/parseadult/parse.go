@@ -4,6 +4,7 @@
 package parseadult
 
 import (
+	"fmt"
 	"path"
 	"regexp"
 	"strconv"
@@ -35,6 +36,9 @@ var (
 	// libraryName is "[Studio] Title (2020-05-14)" or "Title (2018)", with the performer a multi-scene name ends in
 	// ("... (2020-05-14) - Ada Vale"): the studio in brackets is optional and may be empty.
 	libraryName = regexp.MustCompile(`^(?:\[([^\]]*)\]\s*)?(.*?)\s*\((\d{4})(?:-(\d{2})-(\d{2}))?\)(?:\s*-\s*(.+))?$`)
+	// dayFirstName is "07 [Studio] (10242) Names (31 08 2010)": an optional number, the studio in brackets, an optional site id,
+	// the words, and a day-first date in parentheses with any of space . _ - / between its parts.
+	dayFirstName = regexp.MustCompile(`^(?:\d{1,3}\s+)?(?:\[([^\]]*)\]\s*)?(?:\(\d+\)\s*)?(.*?)\s*\((\d{1,2})[ ._/-](\d{1,2})[ ._/-](\d{4})\)\s*$`)
 	// releaseName is "Studio.20.05.14.rest" with a two or four digit year.
 	releaseName = regexp.MustCompile(`^([A-Za-z0-9]+)[. _-](\d{4}|\d{2})[. _-](\d{2})[. _-](\d{2})[. _-](.+)$`)
 	// qualityStart ends the title words of a release name.
@@ -82,11 +86,41 @@ func ParseName(name string) (Info, bool) {
 		}
 		return info, info.Title != ""
 	}
+	if info, ok := parseDayFirst(name); ok {
+		return info, true
+	}
 	if info, ok := ParseRelease(name); ok {
 		return info, true
 	}
 	title := tidy(name)
 	return Info{Title: title}, title != ""
+}
+
+// parseDayFirst reads a name whose date is written day first in parentheses; a first part above 12 can only be the day,
+// a second above 12 only the day of a month-first date, and two parts of 12 or less are read day first.
+func parseDayFirst(name string) (Info, bool) {
+	match := dayFirstName.FindStringSubmatch(name)
+	if match == nil {
+		return Info{}, false
+	}
+	first, _ := strconv.Atoi(match[3])
+	second, _ := strconv.Atoi(match[4])
+	day, month := first, second
+	if second > 12 && first <= 12 {
+		day, month = second, first
+	}
+	if month < 1 || month > 12 || day < 1 || day > 31 {
+		return Info{}, false
+	}
+	words := tidy(match[2])
+	if words == "" {
+		return Info{}, false
+	}
+	year, _ := strconv.Atoi(match[5])
+	return Info{
+		Studio: strings.TrimSpace(match[1]), Title: words, Words: words, Year: year,
+		Date: fmt.Sprintf("%04d-%02d-%02d", year, month, day),
+	}, true
 }
 
 // ParseRelease reads a scene group's release name.

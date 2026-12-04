@@ -270,18 +270,55 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 			return candidate, model.FolderLooseMatch, true
 		}
 	}
-	return pickByDayAndPerformer(candidates, info)
+	if pick, confidence, ok := pickByDayAndPerformer(candidates, info); ok {
+		return pick, confidence, true
+	}
+	return pickByTitleTail(candidates, info)
 }
 
 // pickByDayAndPerformer is a release named only by its studio, its day and its performers: the one scene of that studio on
-// that day with a performer the name holds. A name giving a title is judged by the title instead.
+// that day with a performer the name holds, else the one scene of any studio (a studio releases content a site lists under
+// another name). A name giving a title is judged by the title instead.
 func pickByDayAndPerformer(candidates []Candidate, info parseadult.Info) (Candidate, float64, bool) {
+	if info.Date == "" {
+		return Candidate{}, 0, false
+	}
+	var onDay, ofStudio []Candidate
+	for _, candidate := range candidates {
+		if candidate.Date != info.Date || namedIn(candidate.Performers, info.Words) == 0 {
+			continue
+		}
+		onDay = append(onDay, candidate)
+		if studioWithin(candidate.Studio, info.Studio) {
+			ofStudio = append(ofStudio, candidate)
+		}
+	}
+	for _, found := range [][]Candidate{ofStudio, onDay} {
+		if len(found) == 1 {
+			return found[0], model.FolderLooseMatch, true
+		}
+	}
+	return Candidate{}, 0, false
+}
+
+// titleTailDays is how far a release's day may lie from the site's listing when the release's words end in the scene's title.
+const titleTailDays = 45
+
+// minTailTitleWords is how many words a title needs to be named by the tail of a release's words alone.
+const minTailTitleWords = 3
+
+// pickByTitleTail is a release whose words are performers followed by the scene's own title, of the file's studio and listed
+// within weeks of the release's day: scene groups date a release by their own upload, a site by the scene's first showing.
+func pickByTitleTail(candidates []Candidate, info parseadult.Info) (Candidate, float64, bool) {
 	if info.Date == "" || info.Studio == "" {
 		return Candidate{}, 0, false
 	}
+	words := numberedKey(info.Words)
 	var found []Candidate
 	for _, candidate := range candidates {
-		if candidate.Date == info.Date && namedIn(candidate.Performers, info.Words) > 0 && studioWithin(candidate.Studio, info.Studio) {
+		key := numberedKey(extraPrefix.ReplaceAllString(candidate.Title, ""))
+		if len(strings.Fields(key)) >= minTailTitleWords && studioWithin(candidate.Studio, info.Studio) && candidate.Date != "" &&
+			withinDays(info.Date, candidate.Date, titleTailDays) && strings.HasSuffix(words, " "+key) {
 			found = append(found, candidate)
 		}
 	}

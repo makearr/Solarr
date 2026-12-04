@@ -305,7 +305,23 @@ func splitTitle(work string, thisYear int) (title string, year int) {
 		}
 		return before, mustYear(scan[start:end])
 	}
-	return strings.TrimSpace(scan), 0
+	return withoutTrailingLanguageTags(strings.TrimSpace(scan)), 0
+}
+
+// languageTags are the words a release adds after a yearless title to say which language it carries.
+var languageTags = map[string]bool{
+	"french": true, "truefrench": true, "vof": true, "vff": true, "vfq": true, "vfi": true, "vostfr": true, "german": true, "nordic": true,
+	"swedish": true, "danish": true, "norwegian": true, "finnish": true, "dutch": true, "italian": true, "spanish": true,
+	"latino": true, "castellano": true, "portuguese": true, "dual": true, "multi": true, "russian": true, "polish": true, "turkish": true,
+}
+
+// withoutTrailingLanguageTags cuts the language words a name ends its title with when no year ends it ("Title FRENCH").
+func withoutTrailingLanguageTags(title string) string {
+	words := strings.Fields(title)
+	for len(words) > 1 && languageTags[strings.ToLower(strings.Trim(words[len(words)-1], ".-_()[]"))] {
+		words = words[:len(words)-1]
+	}
+	return strings.Join(words, " ")
 }
 
 // yearTokens are the spans of the four-digit years in text that stand alone, so "2049.2017" holds two.

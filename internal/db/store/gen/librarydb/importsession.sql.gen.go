@@ -1251,6 +1251,21 @@ func (q *Queries) SetImportSessionUnitsEstimated(ctx context.Context, arg SetImp
 	return err
 }
 
+const setImportUnitCategory = `-- name: SetImportUnitCategory :exec
+UPDATE import_unit SET category_id = ?1 WHERE id = ?2
+`
+
+type SetImportUnitCategoryParams struct {
+	CategoryID sql.NullInt64
+	ID         int64
+}
+
+// A Best match unit that its first library's type could not identify, taken by the next best type's library.
+func (q *Queries) SetImportUnitCategory(ctx context.Context, arg SetImportUnitCategoryParams) error {
+	_, err := q.db.ExecContext(ctx, setImportUnitCategory, arg.CategoryID, arg.ID)
+	return err
+}
+
 const setImportUnitDecision = `-- name: SetImportUnitDecision :exec
 UPDATE import_unit SET decision = ?1, confidence = ?2,
                         work_id = ?3, edition_id = ?4,

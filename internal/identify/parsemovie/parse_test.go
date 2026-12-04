@@ -17,6 +17,8 @@ func TestParse(t *testing.T) {
 		{"The.Example.Film.1999.1080p.BluRay.x264-GROUP", "The Example Film", 1999, "", "GROUP"},
 		{"The Example Film (1999)", "The Example Film", 1999, "", ""},
 		{"The Example Film (1999).mkv", "The Example Film", 1999, "", ""},
+		{"Example Film The Movie FRENCH DVDRip XviD-GRP", "Example Film The Movie", 0, "", "GRP"},
+		{"The French Connection 1971 1080p BluRay x264-GRP", "The French Connection", 1971, "", "GRP"},
 		{"Example &amp; Co 2017 1080p WEB-DL H264-GRP", "Example & Co", 2017, "", "GRP"},
 		{"Sample.Runner.2049.2017.2160p.UHD.BluRay.x265-TERMINAL", "Sample Runner 2049", 2017, "", "TERMINAL"},
 		{"2001.A.Cfago.Utenkoa.1968.1080p.BluRay.x264-AMIABLE", "2001 A Cfago Utenkoa", 1968, "", "AMIABLE"},

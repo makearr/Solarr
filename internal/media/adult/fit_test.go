@@ -145,4 +145,32 @@ func TestPickCandidate_AStudioDayAndPerformerNameTheScene(t *testing.T) {
 	if _, _, picked := pickCandidate(listed, info); picked {
 		t.Error("two scenes of the day with the performer: a person decides")
 	}
+	// No scene of the named studio that day: the one scene of the day with the performer is it.
+	listed = []Candidate{
+		{Title: "Public Pool", Studio: "Other Site", Date: "2020-05-08", Performers: []string{"Ada Vale"}},
+		{Title: "Someone Else", Studio: "Other Site", Date: "2020-05-08", Performers: []string{"Bo Mann"}, Rank: 1},
+	}
+	if pick, _, picked := pickCandidate(listed, info); !picked || pick.Title != "Public Pool" {
+		t.Errorf("picked %v %q, want the day's one scene with the performer", picked, pick.Title)
+	}
+	listed = append(listed, Candidate{Title: "Public Pool 2", Studio: "Third Site", Date: "2020-05-08", Performers: []string{"Ada Vale"}, Rank: 2})
+	if _, _, picked := pickCandidate(listed, info); picked {
+		t.Error("two scenes of the day with the performer at other studios: a person decides")
+	}
+}
+
+// A release dated by its group's upload, whose words are performers and then the scene's title, names the studio's scene listed weeks earlier.
+func TestPickCandidate_TheTitleAtTheEndOfAReleaseNamesTheStudiosScene(t *testing.T) {
+	info := parseadult.Info{Studio: "Night Studio", Date: "2023-07-01", Title: "Ada Vale And Bo Mann Fun In The Sun", Words: "Ada Vale And Bo Mann Fun In The Sun"}
+	listed := []Candidate{
+		{Title: "Fun In The Sun", Studio: "Night Studio", Date: "2023-06-07"},
+		{Title: "Fun Day By The Sea", Studio: "Night Studio", Date: "2023-05-06", Rank: 1},
+	}
+	if pick, confidence, picked := pickCandidate(listed, info); !picked || pick.Title != "Fun In The Sun" || confidence != model.FolderLooseMatch {
+		t.Errorf("picked %v %q %v, want the title at the end", picked, pick.Title, confidence)
+	}
+	listed[0].Date = "2022-01-01"
+	if _, _, picked := pickCandidate(listed, info); picked {
+		t.Error("a scene listed a year earlier is not this release")
+	}
 }

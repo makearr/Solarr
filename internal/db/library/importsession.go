@@ -281,6 +281,17 @@ func (s ImportSessions) SetUnitDecisions(ctx context.Context, sessionID int64, d
 	return nil
 }
 
+// SetUnitCategory moves a unit to another library: a Best match unit the first type's importer could not identify and the next best type's did.
+func (s ImportSessions) SetUnitCategory(ctx context.Context, unitID, categoryID int64) error {
+	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).SetImportUnitCategory(ctx, librarydb.SetImportUnitCategoryParams{ID: unitID, CategoryID: sql.NullInt64{Int64: categoryID, Valid: true}})
+	})
+	if err != nil {
+		return fmt.Errorf("library: set the library of import unit %d: %w", unitID, err)
+	}
+	return nil
+}
+
 // Placement is one unit's CommitUnit result: the import_unit columns plus every media_object row import_unit_file must remember for a revert (ADR-48).
 type Placement struct {
 	WorkID         int64
