@@ -35,6 +35,15 @@ release of its size and stays split. The unit carries the signal `named_release`
 group, which album matching then always scores, and the files' own ids no longer answer for it: only
 the whole tracklist identifies it (`music.FolderRelease`).
 
+Import only (2026-12-04): a unit no tracklist fitted (a vinyl rip whose lengths differ from MusicBrainz's)
+whose fingerprints name two or more release groups equally (an album and a compilation holding the same
+recordings) is settled on the one of those groups the folder's name names, confirmed the same way (title,
+artist, track count). When the folder names several of the tied groups (an original and its reissue in a
+group of its own), the folder's year must match exactly one group's first release year; otherwise the
+unit stays tied and goes to review. The choice carries the evidence `tie_break` = `folder_name` and the
+tie-break confidence 0.90, so it commits at the default threshold and never above an untied match
+(`music.BreakTieByFolder`).
+
 Chosen 2026-11-19 by running the earlier scan rule, the earlier import rule and this one over the
 tags of the local test library and of a random sample of a full library. This rule changed no folder
 of the sample and four of the test library, each toward the other pipeline's tested behaviour: a

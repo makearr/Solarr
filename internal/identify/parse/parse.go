@@ -42,8 +42,8 @@ var (
 	bitDepthRe   = regexp.MustCompile(`^(8|16|24|32)bit$`)
 	sampleRateRe = regexp.MustCompile(`^(\d+(?:\.\d+)?)khz$`)
 	// hiResPairRe is the scene's bare "-24-192-" for 24-bit/192kHz: two adjacent
-	// numbers that mean nothing apart and are each ambiguous alone.
-	hiResPairRe = regexp.MustCompile(`([-_ \[(])(8|16|24|32)([-_ ])(44|48|88|96|176|192|352)([-_ \])])`)
+	// numbers that mean nothing apart and are each ambiguous alone; a folder name may end on one ("... flac 16-44").
+	hiResPairRe = regexp.MustCompile(`([-_ \[(])(8|16|24|32)([-_ ])(44|48|88|96|176|192|352)([-_ \])]|$)`)
 	// bitDepthSpelledRe reads "24-bit" and "24 bit" as the "24bit" the vocabulary knows; hiResWordRe "Hi-Res" as one word.
 	bitDepthSpelledRe = regexp.MustCompile(`(?i)\b(8|16|24|32)[- ]bit\b`)
 	hiResWordRe       = regexp.MustCompile(`(?i)\bhi-res\b`)
@@ -537,7 +537,15 @@ func isPlausibleGroupTag(word string) bool {
 // tokens the claim vocabulary already reads, so "192" is not taken for a kbps
 // claim and "24" is not left to be absorbed into the album title.
 func normalizeHiResPair(s string) string {
-	return hiResPairRe.ReplaceAllString(s, "${1}${2}bit${3}${4}khz${5}")
+	return hiResPairRe.ReplaceAllStringFunc(s, func(pair string) string {
+		parts := hiResPairRe.FindStringSubmatch(pair)
+		separator := parts[3]
+		// After a space, "16-44" would stay one word no vocabulary reads; the scene's own dashes still split it.
+		if parts[1] == " " {
+			separator = " "
+		}
+		return parts[1] + parts[2] + "bit" + separator + parts[4] + "khz" + parts[5]
+	})
 }
 
 // claimField tries every vocabulary in turn against one already-lowercased word

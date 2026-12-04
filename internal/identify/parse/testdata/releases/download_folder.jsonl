@@ -272,3 +272,4 @@
 {"input":"PE Fid-La Kamipi-DELUXE EDITION-16BIT-WEB-FLAC-2012-OBZEN","artist":"PE Fid","album":"La Kamipi","year":2012,"format":"flac","lossless":true,"source":"web","edition":"deluxe edition","release_group":"OBZEN","bit_depth":16,"min_confidence":0.9}
 {"input":"PE Fid-The Very Zatitud [2014] FLAC","artist":"PE Fid","album":"The Very Zatitud","year":2014,"format":"flac","lossless":true,"min_confidence":0.9}
 {"input":"dafof vecuca-HUTOGEP VUFI FIZUDIV 2-24BIT-WEB-FLAC-YumYum","artist":"dafof vecuca","album":"HUTOGEP VUFI FIZUDIV 2","format":"flac","lossless":true,"source":"web","release_group":"YumYum","bit_depth":24,"min_confidence":0.9}
+{"input":"Ixu Band - Kafu Hits - 2001  (2017) flac 16-44","artist":"Ixu Band","album":"Kafu Hits","year":2001,"year_end":2017,"format":"flac","lossless":true,"sample_rate":44000,"bit_depth":16,"min_confidence":0.9}

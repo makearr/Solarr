@@ -542,6 +542,15 @@ func (i Importer) albumRefiner(sourcePath string, relPaths []string, probes []me
 				refined, placement = audio, audioPlacement
 			}
 		}
+		// No tracklist fitted and the fingerprints name an album and its namesake equally: the folder's name may choose.
+		if refined.Best == nil && placement == nil {
+			folder := path.Base(path.Join(sourcePath, commonDirectory(unitPaths(unit))))
+			broken, err := BreakTieByFolder(ctx, i.config.Albums, refined, folder, len(unit.Media), threshold)
+			if err != nil {
+				i.logger.Warn("import folder name could not be checked", slog.String("unit", unit.Directory), slog.Any("error", err))
+			}
+			refined = broken
+		}
 		return refined, placement
 	}
 }
