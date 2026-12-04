@@ -69,6 +69,8 @@ type clusterFiles struct {
 	children []string
 	// other are the sidecars and artwork of the disc subfolders, which follow the unit the parent makes of them.
 	other []File
+	// produced says the folder, or one below it, was made into units: media was found there.
+	produced bool
 }
 
 // walkerRun is one Walk call's mutable state, kept off Walker so a Walker
@@ -136,6 +138,7 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 	var bubbled clusterFiles
 	var discFolders []string
 	numbered := numberedDiscFolders(dirs)
+	producedBelow := false
 	for _, entry := range dirs {
 		if isDiscStructureFolder(entry.Name) {
 			discMedia, discOther, err := w.readWholeTree(ctx, path.Join(relative, entry.Name))
@@ -154,6 +157,7 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 		if err != nil {
 			return clusterFiles{}, err
 		}
+		producedBelow = producedBelow || child.produced || len(child.media) > 0
 		if len(child.media) > 0 {
 			bubbled.media = append(bubbled.media, child.media...)
 			bubbled.children = append(bubbled.children, child.children...)
@@ -174,14 +178,22 @@ func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (cl
 		return clusterFiles{media: allMedia, children: []string{relative}, other: ownOther}, nil
 	}
 
-	if len(allMedia) == 0 && len(looseVideos) == 0 {
-		return clusterFiles{}, nil
+	if len(allMedia) == 0 && len(looseVideos) == 0 && (relative == "" || strings.Contains(relative, "/") || producedBelow) {
+		return clusterFiles{produced: producedBelow}, nil
 	}
 
 	// Captured before updating reached: resumeFrom names the last committed cluster, so that cluster is skipped too and only strictly later ones are new; checked only among cluster-root candidates since w.cursor is set nowhere else.
 	shouldEmit := w.reached
 	if relative == w.resumeFrom {
 		w.reached = true
+	}
+	if len(allMedia) == 0 && len(looseVideos) == 0 {
+		leftover, found, err := w.leftoverUnit(ctx, relative)
+		if err != nil || !found {
+			return clusterFiles{}, err
+		}
+		_, err = w.emitUnits(ctx, []Unit{leftover}, relative, shouldEmit)
+		return clusterFiles{}, err
 	}
 
 	var extra *Signal
@@ -230,7 +242,20 @@ func (w *walkerRun) emitUnits(ctx context.Context, units []Unit, relative string
 		w.cursor = relative
 		w.emitted += len(units)
 	}
-	return clusterFiles{}, nil
+	return clusterFiles{produced: len(units) > 0}, nil
+}
+
+// leftoverUnit is a top-level folder with no media anywhere below it, as a unit that says why it holds nothing to import.
+func (w *walkerRun) leftoverUnit(ctx context.Context, relative string) (Unit, bool, error) {
+	_, other, err := w.readWholeTree(ctx, relative)
+	if err != nil {
+		return Unit{}, false, err
+	}
+	reason, found := LeftoverReason(other)
+	if !found {
+		return Unit{}, false, nil
+	}
+	return Unit{Directory: relative, Other: other, Leftover: reason, Evidence: Evidence{Signals: []Signal{{Kind: SignalDirectoryBoundary}}}}, true, nil
 }
 
 // looseUnits is one unit per loose video.

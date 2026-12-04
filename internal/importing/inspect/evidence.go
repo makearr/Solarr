@@ -37,4 +37,6 @@ type Unit struct {
 	// Other is every non-media file in Directory or its merged children, kept as evidence rather than discarded (ADR-48).
 	Other    []File
 	Evidence Evidence
+	// Leftover is why a folder with no media at all is not an import (LeftoverReason); such a unit carries its files in Other only.
+	Leftover string
 }

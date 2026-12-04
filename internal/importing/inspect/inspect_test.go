@@ -294,7 +294,8 @@ func TestRun_AnEbookIsMediaOnlyForABookLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(music.Units) != 1 || len(music.Units[0].Media) != 1 || music.Units[0].Media[0].RelPath != "Album/01 Track.flac" {
+	if len(music.Units) != 2 || len(music.Units[0].Media) != 1 || music.Units[0].Media[0].RelPath != "Album/01 Track.flac" ||
+		len(music.Units[1].Media) != 0 || music.Units[1].Leftover != inspect.LeftoverIncomplete {
 		t.Errorf("a booklet or a novel became media of a music import: %+v", music.Units)
 	}
 	books, err := inspect.Run(t.Context(), tr.fsys, root, inspect.Options{Books: true})

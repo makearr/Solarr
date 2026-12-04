@@ -469,3 +469,42 @@ func TestWalker_NumberedFoldersMergeAsDiscsButALoneOneDoesNot(t *testing.T) {
 		t.Errorf("numbered folders not starting at 1: got %d units, want 2", len(units))
 	}
 }
+
+func TestWalker_AFolderWithoutMediaIsReportedWithItsReason(t *testing.T) {
+	tr := newTree(t,
+		"Set One/a.jpg", "Set One/b.jpg", "Unfinished/rel.par2", "Unfinished/rel.nzb",
+		"Album/01 a.flac", "Album/cover.jpg", "Album/Scans/x.jpg",
+	)
+	units, _ := walkAll(t, tr, inspect.WalkOptions{})
+	got := map[string]string{}
+	for _, unit := range units {
+		got[unit.Directory] = unit.Leftover
+		if unit.Leftover != "" && len(unit.Media) != 0 {
+			t.Errorf("%s: leftover unit holds media %+v", unit.Directory, unit.Media)
+		}
+	}
+	want := map[string]string{"Album": "", "Set One": inspect.LeftoverPictures, "Unfinished": inspect.LeftoverIncomplete}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("units = %v, want %v", got, want)
+	}
+}
+
+func TestLeftoverReason(t *testing.T) {
+	cases := []struct {
+		name   string
+		files  []inspect.File
+		reason string
+		ok     bool
+	}{
+		{"nothing", nil, inspect.LeftoverEmpty, true},
+		{"pictures", []inspect.File{{Class: inspect.ClassArtwork}, {Class: inspect.ClassArtwork}, {Class: inspect.ClassSidecar}}, inspect.LeftoverPictures, true},
+		{"a sample", []inspect.File{{Class: inspect.ClassJunk}, {Class: inspect.ClassArtwork}}, inspect.LeftoverTooSmall, true},
+		{"repair files", []inspect.File{{Class: inspect.ClassUnknown}, {Class: inspect.ClassSidecar}}, inspect.LeftoverIncomplete, true},
+		{"an archive may unpack", []inspect.File{{Class: inspect.ClassArchive}, {Class: inspect.ClassArtwork}}, "", false},
+	}
+	for _, c := range cases {
+		if reason, ok := inspect.LeftoverReason(c.files); reason != c.reason || ok != c.ok {
+			t.Errorf("%s: got %q %v, want %q %v", c.name, reason, ok, c.reason, c.ok)
+		}
+	}
+}

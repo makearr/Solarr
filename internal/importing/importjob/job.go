@@ -696,6 +696,11 @@ func (j *Job) commitCluster(
 		routes = j.routeBySession(session.CategoryID, batch)
 	}
 
+	for i := range routes {
+		if routes[i].unit.Leftover != "" {
+			routes[i].skip = routes[i].unit.Leftover
+		}
+	}
 	sharing := map[string]int{}
 	for _, route := range routes {
 		sharing[route.unit.Directory]++
@@ -713,9 +718,13 @@ func (j *Job) commitCluster(
 		for _, f := range route.unit.Media {
 			bytes += f.SizeBytes
 		}
+		fileCount := int64(len(route.unit.Media))
+		if route.unit.Leftover != "" {
+			fileCount = int64(len(route.unit.Other))
+		}
 		newUnits[i] = library.NewUnit{
 			RelPath: route.unit.Directory, Shape: string(inspect.ShapeOf(route.unit)),
-			FileCount: int64(len(route.unit.Media)), Bytes: bytes, EvidenceJSON: string(evidenceJSON), CategoryID: route.own,
+			FileCount: fileCount, Bytes: bytes, EvidenceJSON: string(evidenceJSON), CategoryID: route.own,
 		}
 		if sharing[route.unit.Directory] > 1 {
 			newUnits[i].Media = unitMedia(route.unit)
