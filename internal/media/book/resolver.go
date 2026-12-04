@@ -46,6 +46,8 @@ type Resolver struct {
 	Threshold func() float64
 	// Languages are the editions the library prefers, best first (ISO 639-1); nil prefers none.
 	Languages func(categoryID int64) []string
+	// TitleOfIDs answers the title the providers give an id; nil asks the service. It exists so a test needs no provider.
+	TitleOfIDs func(ctx context.Context, categoryID int64, ids IDs) (title string, ok bool)
 }
 
 // Resolve answers the work a parsed name is: 0 when it could not be placed, in which case the candidates say what was
@@ -54,6 +56,9 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 	ids := IDs{ISBN: info.ISBN, ASIN: info.ASIN}
 	if !r.Service.Format.ByFolder {
 		ids.ASIN = ""
+	}
+	if info.EmbeddedISBN && !ids.Empty() && !r.embeddedISBNAgrees(ctx, categoryID, ids, info) {
+		info.ISBN, ids.ISBN, info.EmbeddedISBN = "", "", false
 	}
 	if r.Locks != nil {
 		key := strconv.FormatInt(categoryID, 10) + "|" + parsebook.CleanTitle(info.Title) + "|" + PersonKey(info.Author)
@@ -83,6 +88,59 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 		}
 	}
 	return 0, r.identifications(found.candidates, found.reading)
+}
+
+// embeddedISBNAgrees is false when the book a file's own ISBN names has nothing in common with what its name reads as:
+// such files exist mis-tagged with another book's ISBN. Unknown (no name reading, no answer) trusts the id.
+func (r Resolver) embeddedISBNAgrees(ctx context.Context, categoryID int64, ids IDs, info parsebook.Info) bool {
+	readings := nameReadings(info)
+	if len(readings) == 0 {
+		return true
+	}
+	var title string
+	var ok bool
+	if r.TitleOfIDs != nil {
+		title, ok = r.TitleOfIDs(ctx, categoryID, ids)
+	} else if book, err := r.Service.FetchFor(ctx, categoryID, ids, Hint{}); err == nil {
+		title, ok = book.Title, true
+	}
+	if !ok || strings.TrimSpace(title) == "" {
+		return true
+	}
+	return slices.ContainsFunc(readings, func(reading string) bool { return titlesShareWords(reading, title) })
+}
+
+// nameReadings are the titles the file's name reads as, whatever its own metadata then put first.
+func nameReadings(info parsebook.Info) []string {
+	if info.TitleUnbacked {
+		return info.NameTitles
+	}
+	return slices.DeleteFunc(append([]string{info.Title}, info.Titles...), func(reading string) bool { return strings.TrimSpace(reading) == "" })
+}
+
+// titlesShareWords is true when one title holds at least two thirds of the other's words (the shorter counted).
+func titlesShareWords(a, b string) bool {
+	wordsA, wordsB := significantWords(a), significantWords(b)
+	if len(wordsA) == 0 || len(wordsB) == 0 {
+		return false
+	}
+	shared := 0
+	for word := range wordsA {
+		if wordsB[word] {
+			shared++
+		}
+	}
+	return shared*3 >= min(len(wordsA), len(wordsB))*2
+}
+
+func significantWords(title string) map[string]bool {
+	words := map[string]bool{}
+	for _, word := range strings.Fields(parsebook.CleanTitle(title)) {
+		if len([]rune(word)) >= 3 {
+			words[word] = true
+		}
+	}
+	return words
 }
 
 // capBelowThreshold keeps a title that only the file's own metadata gave out of an automatic placement: such files exist mis-tagged.

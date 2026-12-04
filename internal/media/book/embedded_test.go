@@ -29,7 +29,7 @@ func TestWithEmbedded_ACalibreSidecarsIdsAndTitleLeadTheNamesReading(t *testing.
 	named := parsebook.Info{Author: "Invented Tale", Title: "Mara Quell"}
 	got := withEmbedded(context.Background(), fsys, "/lib/Mara Quell/Invented Tale/Invented Tale - Mara Quell.epub", named)
 	want := parsebook.Info{
-		Author: "Mara Quell", Title: "Invented Tale", Titles: []string{"Invented Tale", "Mara Quell"}, ISBN: "9780306406157", TitleUnbacked: true, NameTitles: []string{"Mara Quell"},
+		Author: "Mara Quell", Title: "Invented Tale", Titles: []string{"Invented Tale", "Mara Quell"}, ISBN: "9780306406157", EmbeddedISBN: true, TitleUnbacked: true, NameTitles: []string{"Mara Quell"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("withEmbedded = %+v, want %+v", got, want)
@@ -47,7 +47,7 @@ func TestWithTags_AnAudiobooksTagsLeadTheFolderNamesReading(t *testing.T) {
 	tags := mediatool.Tags{"album": "Invented Tale", "album_artist": "Mara Quell", "artist": "Narrator Person", "ASIN": "b01abc1234", "isbn": "9780306406157"}
 	got := withTags(named, tags)
 	want := parsebook.Info{
-		Author: "Mara Quell", Title: "Invented Tale", Titles: []string{"Invented Tale", "Rip 2019"}, ISBN: "9780306406157", ASIN: "B01ABC1234", TitleUnbacked: true, NameTitles: []string{"Rip 2019"},
+		Author: "Mara Quell", Title: "Invented Tale", Titles: []string{"Invented Tale", "Rip 2019"}, ISBN: "9780306406157", EmbeddedISBN: true, ASIN: "B01ABC1234", TitleUnbacked: true, NameTitles: []string{"Rip 2019"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("withTags = %+v, want %+v", got, want)

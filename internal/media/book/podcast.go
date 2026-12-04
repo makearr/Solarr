@@ -17,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/metadata/podcast"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -321,7 +322,7 @@ func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge {
 		c.known[key] = fresh
 		c.mu.Unlock()
 
-		fresh.knowledge, fresh.failed = c.lookup(ctx, title, key, now, previous)
+		fresh.knowledge, fresh.failed = c.lookup(ctx, title, now, previous)
 		if ctx.Err() != nil {
 			fresh.abandoned = true
 			c.mu.Lock()
@@ -357,7 +358,7 @@ func (c *ShowCache) evictLeastRecentlyUsed() {
 
 // lookup asks the directory (unless a failed earlier attempt already found the show) and then the feed. failed says
 // one of them could not be asked, as opposed to answering that there is nothing.
-func (c *ShowCache) lookup(ctx context.Context, title, key string, now time.Time, previous *showKnowledge) (known *showKnowledge, failed bool) {
+func (c *ShowCache) lookup(ctx context.Context, title string, now time.Time, previous *showKnowledge) (known *showKnowledge, failed bool) {
 	known = &showKnowledge{asked: now}
 	if previous != nil && previous.show != nil {
 		known.show = previous.show
@@ -367,7 +368,7 @@ func (c *ShowCache) lookup(ctx context.Context, title, key string, now time.Time
 			return known, true
 		}
 		for index, one := range shows {
-			if PersonKey(one.Title) == key {
+			if sameShowTitle(one.Title, title) {
 				known.show = &shows[index]
 				break
 			}
@@ -397,6 +398,12 @@ func (c *ShowCache) lookup(ctx context.Context, title, key string, now time.Time
 		}
 	}
 	return known, false
+}
+
+// sameShowTitle says a directory's title is the folder's show: the same words, whatever separates them ("Show: Title" and
+// "Show - Title" are one show).
+func sameShowTitle(listed, named string) bool {
+	return PersonKey(listed) == PersonKey(named) || titlekey.Fold(listed, titlekey.Words) == titlekey.Fold(named, titlekey.Words)
 }
 
 // ShowBook is the show as one work, its episodes the parts: the feed's words fill what the tags lack.

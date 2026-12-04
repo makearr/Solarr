@@ -38,7 +38,7 @@ func withTags(info parsebook.Info, tags mediatool.Tags) parsebook.Info {
 
 func layered(info parsebook.Info, meta bookmeta.Meta) parsebook.Info {
 	if meta.ISBN != "" {
-		info.ISBN = meta.ISBN
+		info.ISBN, info.EmbeddedISBN = meta.ISBN, true
 	}
 	if meta.ASIN != "" {
 		info.ASIN = meta.ASIN
