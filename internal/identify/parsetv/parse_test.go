@@ -63,3 +63,19 @@ func TestCleanTitleMatchesPunctuationAndArticles(t *testing.T) {
 		t.Errorf("percent: %q", got)
 	}
 }
+
+func TestParseDoesNotReadAReleaseYearAsACompactEpisode(t *testing.T) {
+	for _, name := range []string{
+		"Example Film 2009 720p BluRay x264-GRP.mkv",
+		"Example Film.1987.1080p.WEB-DL.mp4",
+		"Example Film (2012) [1080p] [BluRay]/Example.Film.2012.1080p.BluRay.mp4",
+	} {
+		if info, ok := ParsePath(name, corpusNow); ok {
+			t.Errorf("%q parsed as an episode: %+v", name, info)
+		}
+	}
+	info, ok := Parse("Example Show 1103 720p HDTV x264-GRP", corpusNow)
+	if !ok || info.SeasonNumber != 11 || !reflect.DeepEqual(info.EpisodeNumbers, []int{3}) {
+		t.Errorf("compact numbering: got %+v ok=%v", info, ok)
+	}
+}

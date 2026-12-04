@@ -188,6 +188,9 @@ func Parse(title string, now time.Time) (Info, bool) {
 		return cached.info.clone(), cached.ok
 	}
 	info, ok := parse(title, now)
+	if ok && numberingIsReleaseYear(info, title) {
+		info, ok = Info{}, false
+	}
 	parsed.Lock()
 	if len(parsed.results) >= maxParsed {
 		clear(parsed.results)
@@ -195,6 +198,29 @@ func Parse(title string, now time.Time) (Info, bool) {
 	parsed.results[key] = parsedResult{info: info.clone(), ok: ok}
 	parsed.Unlock()
 	return info, ok
+}
+
+var releaseYearRe = compile(`(?<![\d])(?<year>(?:19|20)\d{2})(?![\d])`, 0)
+
+// numberingIsReleaseYear says the episode numbers were read out of a year in the name ("Title 1987 1080p" as episodes 19 to 87,
+// or 1987 as an absolute number): a film's release year is not numbering.
+func numberingIsReleaseYear(info Info, title string) bool {
+	if len(info.Seasons) > 1 || info.AirDate != "" {
+		return false
+	}
+	for _, m := range allMatches(releaseYearRe, title) {
+		text, _ := groupValue(m, "year")
+		year, _ := strconv.Atoi(text)
+		century, rest := year/100, year%100
+		if containsInt(info.AbsoluteNumbers, year) {
+			return true
+		}
+		episodes := info.EpisodeNumbers
+		if len(episodes) > 1 && episodes[0] == century && episodes[len(episodes)-1] == rest {
+			return true
+		}
+	}
+	return false
 }
 
 // parsed remembers recent answers: an RSS feed lists mostly the releases it listed last time, several indexers list the

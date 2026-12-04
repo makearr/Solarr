@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
 )
@@ -99,7 +101,7 @@ func (Walker) Walk(
 		resumeFrom: state.Cursor, reached: state.Cursor == "",
 	}
 
-	_, err := w.visit(ctx, "")
+	_, err := w.visit(ctx, "", false)
 	result := WalkResult{State: WalkState{Cursor: w.cursor}, UnitsEmitted: w.emitted}
 	if err != nil {
 		return result, err
@@ -116,7 +118,8 @@ func (Walker) Walk(
 // visit walks one directory post-order (every subdirectory fully processed
 // before this directory decides anything), matching mergeDiscSubfolders' own
 // rule that a parent's merge decision needs its children's files already known.
-func (w *walkerRun) visit(ctx context.Context, relative string) (clusterFiles, error) {
+func (w *walkerRun) visit(ctx context.Context, relative string, asDisc bool) (clusterFiles, error) {
+	// asDisc: the folder is a number-only disc folder of its parent.
 	if err := ctx.Err(); err != nil {
 		return clusterFiles{}, err
 	}
@@ -132,6 +135,7 @@ func (w *walkerRun) visit(ctx context.Context, relative string) (clusterFiles, e
 
 	var bubbled clusterFiles
 	var discFolders []string
+	numbered := numberedDiscFolders(dirs)
 	for _, entry := range dirs {
 		if isDiscStructureFolder(entry.Name) {
 			discMedia, discOther, err := w.readWholeTree(ctx, path.Join(relative, entry.Name))
@@ -146,7 +150,7 @@ func (w *walkerRun) visit(ctx context.Context, relative string) (clusterFiles, e
 		if isSubtitleFolder(entry.Name) {
 			ownOther = append(ownOther, w.subtitleFiles(path.Join(relative, entry.Name))...)
 		}
-		child, err := w.visit(ctx, path.Join(relative, entry.Name))
+		child, err := w.visit(ctx, path.Join(relative, entry.Name), numbered[entry.Name])
 		if err != nil {
 			return clusterFiles{}, err
 		}
@@ -157,15 +161,20 @@ func (w *walkerRun) visit(ctx context.Context, relative string) (clusterFiles, e
 		}
 	}
 
+	// The download folder itself is no release: each video lying loose in it is its own unit.
+	var looseVideos []File
+	if relative == "" {
+		ownMedia, looseVideos = splitLooseVideos(ownMedia)
+	}
 	allMedia := append(append([]File(nil), ownMedia...), bubbled.media...)
 
-	if relative != "" && discSubfolderRe.MatchString(path.Base(relative)) {
+	if relative != "" && (asDisc || discSubfolderRe.MatchString(path.Base(relative))) {
 		// Defer to the parent, exactly mergeDiscSubfolders' own rule -- a
 		// directory shaped like "CD1" never becomes a unit on its own.
 		return clusterFiles{media: allMedia, children: []string{relative}, other: ownOther}, nil
 	}
 
-	if len(allMedia) == 0 {
+	if len(allMedia) == 0 && len(looseVideos) == 0 {
 		return clusterFiles{}, nil
 	}
 
@@ -180,6 +189,9 @@ func (w *walkerRun) visit(ctx context.Context, relative string) (clusterFiles, e
 		extra = &Signal{Kind: SignalDiscSubfolder, Detail: strings.Join(bubbled.children, ", ")}
 	}
 	var units []Unit
+	if len(allMedia) == 0 {
+		return w.emitUnits(ctx, looseUnits(relative, looseVideos), relative, shouldEmit)
+	}
 	if err := iogate.OnDisk(ctx, "", []string{absolute}, func() error {
 		tags := w.opts.Tags
 		if w.opts.TagsFor != nil && len(allMedia) > 1 {
@@ -206,7 +218,11 @@ func (w *walkerRun) visit(ctx context.Context, relative string) (clusterFiles, e
 	for i := range units {
 		units[i].Other = ownOther
 	}
+	return w.emitUnits(ctx, append(units, looseUnits(relative, looseVideos)...), relative, shouldEmit)
+}
 
+// emitUnits hands a cluster's units on, unless a resume already did.
+func (w *walkerRun) emitUnits(ctx context.Context, units []Unit, relative string, shouldEmit bool) (clusterFiles, error) {
 	if shouldEmit {
 		if err := w.emit(ctx, units); err != nil {
 			return clusterFiles{}, err
@@ -215,6 +231,27 @@ func (w *walkerRun) visit(ctx context.Context, relative string) (clusterFiles, e
 		w.emitted += len(units)
 	}
 	return clusterFiles{}, nil
+}
+
+// looseUnits is one unit per loose video.
+func looseUnits(relative string, videos []File) []Unit {
+	units := make([]Unit, len(videos))
+	for i, video := range videos {
+		units[i] = Unit{Directory: relative, Media: []File{video}, Evidence: Evidence{Signals: []Signal{{Kind: SignalDirectoryBoundary}}}}
+	}
+	return units
+}
+
+// splitLooseVideos separates the video files from the rest of a directory's media.
+func splitLooseVideos(media []File) (rest, videos []File) {
+	for _, file := range media {
+		if filekind.Of(file.RelPath) == filekind.Video {
+			videos = append(videos, file)
+		} else {
+			rest = append(rest, file)
+		}
+	}
+	return rest, videos
 }
 
 // readDirectory lists one directory the way every inspection reads a download: sorted, a symlink never followed, a file
@@ -269,6 +306,23 @@ func readDirectory(
 		}
 	}
 	return media, other, dirs, nil
+}
+
+// bareNumberRe is a folder named by its number alone.
+var bareNumberRe = regexp.MustCompile(`^\d{1,2}$`)
+
+// numberedDiscFolders are the number-only subfolders when two or more start at 1; a lone "1" is an album of that name.
+func numberedDiscFolders(dirs []fsx.DirEntry) map[string]bool {
+	found := map[string]bool{}
+	for _, entry := range dirs {
+		if bareNumberRe.MatchString(entry.Name) {
+			found[entry.Name] = true
+		}
+	}
+	if len(found) < 2 || (!found["1"] && !found["01"]) {
+		return nil
+	}
+	return found
 }
 
 // isDiscStructureFolder names the folders a Blu-ray or DVD keeps its streams in; the disc is one unit, never its clips.

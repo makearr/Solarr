@@ -426,3 +426,46 @@ func TestInspection_RunWalkAndSplitDirectoryAgreeOnTheSameTree(t *testing.T) {
 		})
 	}
 }
+
+func TestWalker_EachLooseVideoInTheDownloadFolderIsItsOwnUnit(t *testing.T) {
+	tr := newTree(t,
+		"Example.Show.S01E01.1080p.mkv", "Example.Show.S01E02.1080p.mkv", "Example.Film.2001.720p.mp4",
+		"Some Album/01 One.flac", "Some Album/02 Two.flac",
+	)
+	units, _ := walkAll(t, tr, inspect.WalkOptions{})
+	var loose []string
+	for _, unit := range units {
+		if unit.Directory == "" {
+			if len(unit.Media) != 1 {
+				t.Errorf("loose unit holds %d files, want 1: %+v", len(unit.Media), unit)
+			}
+			loose = append(loose, unit.Media[0].RelPath)
+		}
+	}
+	slices.Sort(loose)
+	want := []string{"Example.Film.2001.720p.mp4", "Example.Show.S01E01.1080p.mkv", "Example.Show.S01E02.1080p.mkv"}
+	if !reflect.DeepEqual(loose, want) {
+		t.Errorf("loose units = %v, want %v", loose, want)
+	}
+	if len(units) != 4 {
+		t.Errorf("got %d units, want 3 loose videos and the album: %+v", len(units), units)
+	}
+}
+
+func TestWalker_NumberedFoldersMergeAsDiscsButALoneOneDoesNot(t *testing.T) {
+	set := newTree(t, "Example Band - Live/1/01 a.flac", "Example Band - Live/1/02 b.flac", "Example Band - Live/2/01 c.flac", "Example Band - Live/Artwork/front.jpg")
+	units, _ := walkAll(t, set, inspect.WalkOptions{})
+	if len(units) != 1 || units[0].Directory != "Example Band - Live" || len(units[0].Media) != 3 {
+		t.Errorf("numbered discs: got %+v, want one unit of 3 files at the album folder", units)
+	}
+	lone := newTree(t, "Example Band/1/01 a.flac", "Example Band/1/02 b.flac")
+	units, _ = walkAll(t, lone, inspect.WalkOptions{})
+	if len(units) != 1 || units[0].Directory != "Example Band/1" {
+		t.Errorf("lone numbered folder: got %+v, want the unit at Example Band/1", units)
+	}
+	notFromOne := newTree(t, "Example Band/3/01 a.flac", "Example Band/4/01 b.flac")
+	units, _ = walkAll(t, notFromOne, inspect.WalkOptions{})
+	if len(units) != 2 {
+		t.Errorf("numbered folders not starting at 1: got %d units, want 2", len(units))
+	}
+}
