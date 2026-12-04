@@ -1,6 +1,11 @@
 package scan
 
-import "strings"
+import (
+	"context"
+	"strings"
+
+	"github.com/makearr/Solarr/internal/db/settings"
+)
 
 // Claim is how firmly a media type says a file is its own when one root holds several types of a library.
 type Claim int
@@ -58,4 +63,10 @@ func ownerOf(claims []Claim) (int, bool) {
 func topFolder(relPath string) (string, bool) {
 	folder, _, nested := strings.Cut(relPath, "/")
 	return folder, nested
+}
+
+// FileScreener is a media type that claims files of another type's root before that type registers them (ADR-23): one
+// reason per observed file, "" for a file it does not claim. categoryID is its own library the file would go to.
+type FileScreener interface {
+	ScreenFiles(ctx context.Context, categoryID int64, root settings.RootFolder, batch []Observed) []string
 }

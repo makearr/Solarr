@@ -14,6 +14,9 @@ type Library struct {
 	MediaType  string
 	// General is a library no rule narrows, neither its kind's rules nor a rating limit: a type's unit goes there first.
 	General bool
+	// LibraryID is the first category of the library this one belongs to (itself when it is the first); the types of one
+	// library share it.
+	LibraryID int64
 	// Rank is the library's priority, lower first, which chooses among several of one type.
 	Rank int64
 }
@@ -32,14 +35,51 @@ type routed struct {
 	hold string
 }
 
-// routeBySession hands every unit to the session's library, or to the unassigned type while it has none.
+// routeBySession hands every unit to the session's library, or to the unassigned type while it has none. A library of
+// several types (series and films on one root) gives each unit to the type that fits it best, the session's own on a tie.
 func (j *Job) routeBySession(categoryID *int64, batch []inspect.Unit) []routed {
 	importer, mediaType := j.importerFor(categoryID)
+	members := j.membersOf(categoryID)
 	routes := make([]routed, len(batch))
 	for i, unit := range batch {
 		routes[i] = routed{unit: narrowFor(importer, unit), category: categoryID, mediaType: mediaType, importer: importer}
+		if len(members) < 2 {
+			continue
+		}
+		fitting, tied := j.bestFit(members, unit)
+		if fitting == "" || tied || fitting == mediaType {
+			continue
+		}
+		memberID := chooseLibrary(members, fitting)
+		fitter := j.importers[fitting]
+		routes[i] = routed{unit: narrowFor(fitter, unit), own: &memberID, category: &memberID, mediaType: fitting, importer: fitter}
 	}
 	return routes
+}
+
+// membersOf is the libraries of the types the session's library holds; none for a session without a library or a
+// library of one type.
+func (j *Job) membersOf(categoryID *int64) []Library {
+	if categoryID == nil {
+		return nil
+	}
+	all := j.routableLibraries()
+	var head int64
+	for _, one := range all {
+		if one.CategoryID == *categoryID {
+			head = one.LibraryID
+		}
+	}
+	if head == 0 {
+		return nil
+	}
+	var members []Library
+	for _, one := range all {
+		if one.LibraryID == head {
+			members = append(members, one)
+		}
+	}
+	return members
 }
 
 // routeByFit is Best match: each unit goes to a library of the type that fits it best; a tie between types leaves it

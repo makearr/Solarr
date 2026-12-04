@@ -25,6 +25,11 @@ type Suggester struct {
 	Unidentified library.Unidentified
 	// FitFile is how well a file suits a media type on the import scale (0 not at all, 1 decisively).
 	FitFile func(mediaType, relPath string) float64
+	// ScreenType and ScreenPath let a library's works whose file names the screening type claims be listed as belonging
+	// to its library; Paths reads one file path per work. Any nil leaves the screen out.
+	ScreenType string
+	ScreenPath func(ctx context.Context, relPath string) string
+	Paths      func(ctx context.Context, categoryID int64) (map[int64]string, error)
 }
 
 // facts are what a suggestion reads of a work, from a lookup or from what the library holds.
@@ -219,8 +224,18 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 		if err != nil {
 			return apiserver.LibraryCheck{}, err
 		}
+		claimed, err := s.Screened(ctx, category)
+		if err != nil {
+			return apiserver.LibraryCheck{}, err
+		}
 		own := s.rulesOf(snapshot, category)
 		for _, work := range works {
+			if suggestion, isClaimed := claimed[work.WorkID]; isClaimed {
+				result.Misplaced = append(result.Misplaced, apiserver.MisplacedWork{
+					WorkID: work.WorkID, Title: work.Title, MediaType: work.MediaType, FromCategoryID: category.ID, Suggestion: suggestion,
+				})
+				continue
+			}
 			known := facts{
 				genres: work.Genres, language: work.Language, aniList: work.AniList, ratingAge: work.RatingAge, ratingKnown: true,
 			}
@@ -241,6 +256,31 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 	}
 	slices.SortFunc(result.MissingKinds, func(a, b apiserver.MissingKind) int { return int(b.Works - a.Works) })
 	return result, nil
+}
+
+// Screened is the works of a library of another type whose file names the screening type claims, each with the library
+// of that type it belongs in; empty without such a library.
+func (s Suggester) Screened(ctx context.Context, category settings.Category) (map[int64]apiserver.LibrarySuggestion, error) {
+	snapshot := s.Settings.Snapshot()
+	targets := snapshot.CategoryIDsOf(s.ScreenType)
+	if s.ScreenPath == nil || s.Paths == nil || len(targets) == 0 || category.MediaType == s.ScreenType {
+		return nil, nil
+	}
+	target, found := snapshot.Category(targets[0])
+	if !found {
+		return nil, nil
+	}
+	paths, err := s.Paths(ctx, category.ID)
+	if err != nil {
+		return nil, err
+	}
+	claimed := map[int64]apiserver.LibrarySuggestion{}
+	for workID, relPath := range paths {
+		if why := s.ScreenPath(ctx, relPath); why != "" {
+			claimed[workID] = apiserver.LibrarySuggestion{CategoryID: target.ID, Name: target.Name, Reason: why}
+		}
+	}
+	return claimed, nil
 }
 
 // countMissingKinds counts the work toward each kind of library its type ships rules for, matches, and has none of.
@@ -283,7 +323,7 @@ func (s Suggester) ImportLibraries() []importjob.Library {
 	libraries := make([]importjob.Library, len(categories))
 	for i, category := range categories {
 		libraries[i] = importjob.Library{
-			CategoryID: category.ID, MediaType: category.MediaType, Rank: s.rank(snapshot, snapshot.LibraryOf(category.ID)),
+			CategoryID: category.ID, LibraryID: snapshot.LibraryOf(category.ID), MediaType: category.MediaType, Rank: s.rank(snapshot, snapshot.LibraryOf(category.ID)),
 			General: len(s.rulesOf(snapshot, category)) == 0 && category.MaxAge == nil,
 		}
 	}

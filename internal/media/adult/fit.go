@@ -6,9 +6,12 @@ import (
 	"regexp"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/platform/filekind"
+	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
 var (
@@ -46,18 +49,76 @@ func (i Importer) Screen(ctx context.Context, categoryID int64, sourcePath strin
 	if !ok {
 		return ""
 	}
-	if adultMarker.MatchString(feature.RelPath) || adultMarker.MatchString(unit.Directory) {
+	if why := i.screenName(ctx, unit.Directory, feature.RelPath); why != "" {
+		return why
+	}
+	return i.screenFingerprints(ctx, categoryID, map[int]string{0: path.Join(sourcePath, feature.RelPath)}, []int64{feature.SizeBytes})[0]
+}
+
+// ScreenPath is the claim a library file's path makes by its name alone, with no file read and no server asked.
+func (i Importer) ScreenPath(ctx context.Context, relPath string) string {
+	return i.screenName(ctx, path.Dir(relPath), relPath)
+}
+
+// screenName is the claim a file's name and folders make alone, with no file read.
+func (i Importer) screenName(ctx context.Context, directory, relPath string) string {
+	if adultMarker.MatchString(relPath) || adultMarker.MatchString(directory) {
 		return "its name is marked XXX"
 	}
-	if adultFolder.MatchString(unit.Directory + "/" + feature.RelPath) {
+	if adultFolder.MatchString(directory + "/" + relPath) {
 		return "its folder names it adult"
 	}
-	hash, err := library.OSHash(i.files, path.Join(sourcePath, feature.RelPath), feature.SizeBytes)
-	if err != nil || hash == "" {
-		return ""
+	return i.held.claim(ctx, directory+" "+path.Base(relPath))
+}
+
+// screenFingerprints asks the servers about the files at absolute paths (by index, sizes parallel) in one batch.
+func (i Importer) screenFingerprints(ctx context.Context, categoryID int64, paths map[int]string, sizes []int64) map[int]string {
+	hashes := map[string][]int{}
+	var asked []string
+	for index, absolute := range paths {
+		hash, err := library.OSHash(i.files, absolute, sizes[index])
+		if err != nil || hash == "" {
+			continue
+		}
+		if hashes[hash] == nil {
+			asked = append(asked, hash)
+		}
+		hashes[hash] = append(hashes[hash], index)
 	}
-	if len(i.fingerprints.ByFingerprints(ctx, categoryID, []string{hash})[hash]) > 0 {
-		return "a stash-box server knows its fingerprint"
+	reasons := map[int]string{}
+	if len(asked) == 0 {
+		return reasons
 	}
-	return ""
+	for hash, scenes := range i.fingerprints.ByFingerprints(ctx, categoryID, asked) {
+		if len(scenes) == 0 {
+			continue
+		}
+		for _, index := range hashes[hash] {
+			reasons[index] = "a stash-box server knows its fingerprint"
+		}
+	}
+	return reasons
+}
+
+var _ scan.FileScreener = Importer{}
+
+// ScreenFiles implements scan.FileScreener for a scan of another type's root: names first, then the servers once for
+// the batch's videos that no name claimed.
+func (i Importer) ScreenFiles(ctx context.Context, categoryID int64, root settings.RootFolder, batch []scan.Observed) []string {
+	reasons := make([]string, len(batch))
+	paths := map[int]string{}
+	sizes := make([]int64, len(batch))
+	for index, observed := range batch {
+		rel := observed.File.RelPath
+		if filekind.Of(rel) != filekind.Video {
+			continue
+		}
+		if reasons[index] = i.screenName(ctx, path.Dir(rel), rel); reasons[index] == "" {
+			paths[index], sizes[index] = path.Join(root.Path, rel), observed.File.SizeBytes
+		}
+	}
+	for index, why := range i.screenFingerprints(ctx, categoryID, paths, sizes) {
+		reasons[index] = why
+	}
+	return reasons
 }

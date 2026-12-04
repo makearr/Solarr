@@ -1294,7 +1294,7 @@ func (p *process) fileRemover() adapters.RemoveAndBlock {
 func (p *process) vanishedFiles() adapters.VanishedFiles {
 	return adapters.VanishedFiles{
 		Scans: library.NewScans(p.library), Physical: library.NewPhysical(p.library),
-		Sweeps: adapters.MediaSweeps{Registry: p.media, Cache: p.cache}, Cache: p.cache, Logger: p.logger,
+		Sweeps: p.mediaSweeps(), Cache: p.cache, Logger: p.logger,
 	}
 }
 

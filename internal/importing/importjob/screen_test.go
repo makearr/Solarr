@@ -72,3 +72,31 @@ func TestJob_AScreeningTypesUnitInAFilmSessionWaitsForAPerson(t *testing.T) {
 		t.Errorf("scene unit = %+v, want queued with the screen's reason", got)
 	}
 }
+
+// An import into a library of series and films gives a season folder to the series type and a lone feature to the film
+// type, the session's own type taking what fits neither.
+func TestJob_AnImportIntoALibraryOfTwoTypesGivesEachUnitToTheTypeThatFitsIt(t *testing.T) {
+	fx := newFixture(t, "Season Folder/a.mkv", "Lone Feature/b.mp4")
+	workID := seedWork(t, fx)
+	series := &fittingImporter{fits: map[string]float64{".mkv": 0.9, ".mp4": 0.1}, workID: workID}
+	films := &fittingImporter{fits: map[string]float64{".mkv": 0.3, ".mp4": 0.6}, workID: workID}
+	job := importjob.NewJob(importjob.Config{
+		FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
+		Importers: map[string]batch.Importer{"tv": series, "movie": films}, Unassigned: "tv",
+		MediaTypeOf: func(id int64) string { return map[int64]string{1: "tv", 2: "movie"}[id] },
+		Libraries: func() []importjob.Library {
+			return []importjob.Library{{CategoryID: 1, LibraryID: 1, MediaType: "tv", General: true}, {CategoryID: 2, LibraryID: 1, MediaType: "movie", General: true}}
+		},
+		Clock: fx.clock, Logger: slog.New(slog.DiscardHandler),
+	})
+	catID := int64(1)
+	if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, CategoryID: &catID}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if want := []handedUnit{{"Season Folder", 1, 1}}; !reflect.DeepEqual(series.handed, want) {
+		t.Errorf("series were handed %+v, want %+v", series.handed, want)
+	}
+	if want := []handedUnit{{"Lone Feature", 2, 1}}; !reflect.DeepEqual(films.handed, want) {
+		t.Errorf("films were handed %+v, want %+v", films.handed, want)
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -30,6 +31,8 @@ const defaultSceneMinutes = 20
 type ImporterConfig struct {
 	works.ImportDeps
 	Resolver Resolver
+	// Held are the studios and people the adult library names, for the screen; nil leaves that signal out.
+	Held HeldNames
 	// Probe measures a downloaded file for the sample and audio checks; nil skips those two checks.
 	Probe func(ctx context.Context, absolutePath string) (measured mediatool.Measured, ok bool)
 }
@@ -40,6 +43,7 @@ type Importer struct {
 	works.Importer
 	files        fsx.FS
 	fingerprints Service
+	held         *heldCache
 }
 
 // placing is the scene's part of works.Importer.
@@ -49,7 +53,7 @@ type placing struct {
 
 // NewImporter builds the importer.
 func NewImporter(config ImporterConfig) Importer {
-	return Importer{files: config.FS, fingerprints: config.Resolver.Service, Importer: works.NewImporter(works.ImporterConfig{
+	return Importer{files: config.FS, fingerprints: config.Resolver.Service, held: newHeldCache(config.Held, config.Clock), Importer: works.NewImporter(works.ImporterConfig{
 		MediaType: MediaType, Noun: "scene", GuessFloor: GuessFloor, Units: placing{config: config},
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}
@@ -186,4 +190,11 @@ func NamingFacts(ctx context.Context, reader library.SeriesReader, categoryID, w
 		}
 	}
 	return facts, nil
+}
+
+func newHeldCache(source HeldNames, cl clock.Clock) *heldCache {
+	if source == nil || cl == nil {
+		return nil
+	}
+	return &heldCache{source: source, clock: cl}
 }

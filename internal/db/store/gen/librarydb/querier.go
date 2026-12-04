@@ -851,9 +851,13 @@ type Querier interface {
 	ListHashedVideos(ctx context.Context, version int64) ([]ListHashedVideosRow, error)
 	// The parts of a work that a held collected edition stands for, with the edition's work and title.
 	ListHeldCoverageOfWork(ctx context.Context, workID int64) ([]ListHeldCoverageOfWorkRow, error)
+	// The people credited on the works of one media type.
+	ListHeldCreditedNames(ctx context.Context, mediaType string) ([]string, error)
 	// The artists with something held in a library, and the release groups they hold there: what a discography is
 	// compared against. A held work without a release-group id yields an empty id.
 	ListHeldReleaseGroupsByArtist(ctx context.Context, categoryID int64) ([]ListHeldReleaseGroupsByArtistRow, error)
+	// The studios named on the works of one media type, for telling that a file belongs to them by its name.
+	ListHeldStudioNames(ctx context.Context, mediaType string) ([]string, error)
 	// When each of a work's desired items was last searched, for the album
 	// detail's own "last searched" column. Absent means never.
 	ListHuntSearchTimesForWork(ctx context.Context, workID int64) ([]ListHuntSearchTimesForWorkRow, error)
@@ -1212,6 +1216,8 @@ type Querier interface {
 	ListWorkParts(ctx context.Context, workID int64) ([]WorkPart, error)
 	// One page of a work's parts, in one group (its parts "<group>:..."), or all of them with group ''.
 	ListWorkPartsPage(ctx context.Context, arg ListWorkPartsPageParams) ([]WorkPart, error)
+	// One path per work held in a library, for screening what the work's files are named.
+	ListWorkPathsInCategory(ctx context.Context, categoryID int64) ([]ListWorkPathsInCategoryRow, error)
 	// One work's files on one root, each by its primary path: a rename scoped to one work.
 	ListWorkPathsOnRoot(ctx context.Context, arg ListWorkPathsOnRootParams) ([]ListWorkPathsOnRootRow, error)
 	// The works of a media type with the id a provider knows them by, to ask Wikidata which franchise each is part of.

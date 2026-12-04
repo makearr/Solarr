@@ -302,6 +302,16 @@ func facetView(facet media.Facet) gen.Facet {
 type MediaSweeps struct {
 	Registry *media.Registry
 	Cache    *settings.Cache
+	// Screener claims files for ScreenType's libraries before the other types register them, and Hold records what it
+	// claimed; both nil screen nothing.
+	Screener   scan.FileScreener
+	ScreenType string
+	Hold       ScreenHolder
+}
+
+// ScreenHolder keeps claimed files out of a library, each with the reason it was claimed.
+type ScreenHolder interface {
+	Hold(ctx context.Context, root settings.RootFolder, files []scan.Observed, reasons []string) error
 }
 
 // SweepFor implements scan.Sweeps; a type that declares no consumer is not scanned. Its consumer hands each file to the
@@ -324,7 +334,43 @@ func (m MediaSweeps) sweepOf(categoryID int64) (scan.Sweep, bool) {
 		return scan.Sweep{}, false
 	}
 	sweep := module.ScanSweep()
+	if sweep.Consumer != nil && m.Screener != nil && category.MediaType != m.ScreenType {
+		sweep.Consumer = screeningConsumer{screens: m, inner: sweep.Consumer}
+	}
 	return sweep, sweep.Consumer != nil
+}
+
+// screeningConsumer lets the screening type claim a batch's files first: they are held for a person, never registered
+// as the type's own works. Without a library of the screening type nothing is claimed.
+type screeningConsumer struct {
+	screens MediaSweeps
+	inner   scan.Consumer
+}
+
+// Observe implements scan.Consumer.
+func (c screeningConsumer) Observe(ctx context.Context, root settings.RootFolder, categoryID int64, batch []scan.Observed) error {
+	targets := c.screens.Cache.Snapshot().CategoryIDsOf(c.screens.ScreenType)
+	if len(targets) == 0 {
+		return c.inner.Observe(ctx, root, categoryID, batch)
+	}
+	reasons := c.screens.Screener.ScreenFiles(ctx, targets[0], root, batch)
+	var rest, claimed []scan.Observed
+	var why []string
+	for i, observed := range batch {
+		if i < len(reasons) && reasons[i] != "" {
+			claimed, why = append(claimed, observed), append(why, reasons[i])
+			continue
+		}
+		rest = append(rest, observed)
+	}
+	var errs []error
+	if len(claimed) > 0 {
+		errs = append(errs, c.screens.Hold.Hold(ctx, root, claimed, why))
+	}
+	if len(rest) > 0 {
+		errs = append(errs, c.inner.Observe(ctx, root, categoryID, rest))
+	}
+	return errors.Join(errs...)
 }
 
 // sharedRootConsumer splits a batch among the scanning types of one library that are attached to the root.

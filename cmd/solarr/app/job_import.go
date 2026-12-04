@@ -414,7 +414,7 @@ func (p *process) adultImporter() adult.Importer {
 			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 		}),
-		Resolver:   p.adultResolver(),
+		Resolver: p.adultResolver(), Held: library.NewHeldNames(p.library),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured, AfterPlacing: p.afterPlacing,
@@ -524,4 +524,20 @@ func (p *process) libraryKind(categoryID int64) string {
 		return ""
 	}
 	return category.Kind
+}
+
+// mediaSweeps answers the sweep of each library's type, the adult type claiming its files in other types' roots.
+func (p *process) mediaSweeps() adapters.MediaSweeps {
+	return adapters.MediaSweeps{
+		Registry: p.media, Cache: p.cache, Screener: p.adultImporter(), ScreenType: adult.MediaType,
+		Hold: adapters.ScreenHold{FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Clock: clock.NewSystem()},
+	}
+}
+
+// screenType is the media type whose library claims files of the others by their names.
+func (p *process) screenType() string { return adult.MediaType }
+
+// screenPath is that type's claim on a library path by its name alone.
+func (p *process) screenPath(ctx context.Context, relPath string) string {
+	return p.adultImporter().ScreenPath(ctx, relPath)
 }

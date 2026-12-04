@@ -4,6 +4,9 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Adult titles, second part: the screen also reads the studios and people the adult library holds (a held studio in a file or folder name, or two held people), and runs during library scans too: a film or series library scan no longer registers a file the adult type claims, it waits in Review with the reason. A film or series work whose file the screen claims is listed under Belongs elsewhere with the adult library as its destination.
+- An import into a library of several types (series and films on one root) now gives each folder to the type that fits it: a season folder to the series type, a lone feature to the film type.
+- The Transcode entry under Manage shows for administrators at every tier.
 - Books: an ISBN read from a file's own metadata is no longer trusted when the book it names has nothing in common with the file's name (a mis-tagged PDF was attached to another book); such a file now waits for Review. Podcasts: a show whose folder spells "Show - Title" finds its directory entry listed as "Show: Title" (feed, artwork and episode titles now attach).
 - Transcode is now its own entry under Manage, with tabs Overview, Queue (the next 20 files with what holds each back), Files, History (ratio, engine and time of recent conversions, and failures with a retry) and Settings; the old Settings > Transcode addresses redirect.
 - Settings, Libraries: each library is one collapsed line (name, kinds, root folders, health dot) that opens to its types; open libraries are remembered per user, with Expand all / Collapse all.

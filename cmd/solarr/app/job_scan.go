@@ -30,7 +30,7 @@ func (p *process) registerScanJob(ctx context.Context, registry *jobs.Registry, 
 		Scans:    library.NewScans(p.library),
 		Roots:    adapters.Roots{Cache: p.cache},
 		Tool:     p.tool,
-		Sweeps:   adapters.MediaSweeps{Registry: p.media, Cache: p.cache},
+		Sweeps:   p.mediaSweeps(),
 		Physical: library.NewPhysical(p.library),
 		// The probe job is registered after this one, and no scan runs before both are.
 		Measurements: scanMeasurements{p},

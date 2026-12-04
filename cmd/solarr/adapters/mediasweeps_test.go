@@ -165,3 +165,57 @@ func TestMediaSweeps_ARootSharedByTheTypesOfOneLibraryGivesEachFileToTheTypeThat
 		t.Errorf("observations = %v, want %v", observations, want)
 	}
 }
+
+type claimsNamed struct{}
+
+func (claimsNamed) ScreenFiles(_ context.Context, _ int64, _ settings.RootFolder, batch []scan.Observed) []string {
+	reasons := make([]string, len(batch))
+	for i, one := range batch {
+		if strings.Contains(one.File.RelPath, "claimed") {
+			reasons[i] = "it says so"
+		}
+	}
+	return reasons
+}
+
+type recordingHold struct{ held []string }
+
+func (h *recordingHold) Hold(_ context.Context, _ settings.RootFolder, files []scan.Observed, reasons []string) error {
+	for i, one := range files {
+		h.held = append(h.held, one.File.RelPath+"|"+reasons[i])
+	}
+	return nil
+}
+
+func TestMediaSweeps_AFileTheScreeningTypeClaimsIsHeldAndNeverReachesTheTypeOfThatRoot(t *testing.T) {
+	cache := newSweepCache(t)
+	registry, err := media.NewRegistry(sweeping{key: "movie", consumer: "movie's"}, sweeping{key: "adult", consumer: "adult's"})
+	if err != nil {
+		t.Fatalf("NewRegistry: %v", err)
+	}
+	films, err := cache.CreateCategory(t.Context(), "movie", "Films", 10)
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	hold := &recordingHold{}
+	sweeps := adapters.MediaSweeps{Registry: registry, Cache: cache, Screener: claimsNamed{}, ScreenType: "adult", Hold: hold}
+	batch := []scan.Observed{{File: scan.Found{RelPath: "a/claimed.mkv"}}, {File: scan.Found{RelPath: "b/plain.mkv"}}}
+	observe := func() {
+		observations, hold.held = nil, nil
+		sweep, _ := sweeps.SweepFor(films.ID)
+		if err := sweep.Consumer.Observe(t.Context(), settings.RootFolder{ID: 1}, films.ID, batch); err != nil {
+			t.Fatalf("Observe: %v", err)
+		}
+	}
+	observe()
+	if !slices.Equal(observations, []string{"movie's:a/claimed.mkv", "movie's:b/plain.mkv"}) || len(hold.held) != 0 {
+		t.Errorf("without an adult library: observed %v, held %v; want both files to the type", observations, hold.held)
+	}
+	if _, err := cache.CreateCategory(t.Context(), "adult", "Scenes", 20); err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	observe()
+	if !slices.Equal(observations, []string{"movie's:b/plain.mkv"}) || !slices.Equal(hold.held, []string{"a/claimed.mkv|it says so"}) {
+		t.Errorf("with an adult library: observed %v, held %v; want the claimed file held and the other observed", observations, hold.held)
+	}
+}
