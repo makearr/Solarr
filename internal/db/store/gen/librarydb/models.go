@@ -570,6 +570,13 @@ type LibraryPath struct {
 	MissingSince  sql.NullInt64
 }
 
+type LiveLibraryPath struct {
+	ID            int64
+	MediaObjectID int64
+	RootFolderID  int64
+	RelPath       string
+}
+
 type LyricsAttempt struct {
 	MediaObjectID int64
 	AttemptedAt   int64

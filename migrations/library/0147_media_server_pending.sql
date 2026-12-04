@@ -262,3 +262,12 @@ CREATE TABLE image_crop (
   height     REAL    NOT NULL,
   updated_at INTEGER NOT NULL
 ) WITHOUT ROWID;
+
+-- The one definition of a file that is in the library and may be judged, picked or listed for conversion: its primary
+-- path is present, outside every recycle bin, and the file has no unrestored recycle-bin entry.
+CREATE VIEW live_library_path AS
+SELECT lp.id, lp.media_object_id, lp.root_folder_id, lp.rel_path
+FROM library_path lp
+WHERE lp.is_primary = 1 AND lp.missing_since IS NULL
+  AND substr(lp.rel_path, 1, 12) <> 'recycle-bin/' AND substr(lp.rel_path, 1, 11) <> 'quarantine/'
+  AND NOT EXISTS (SELECT 1 FROM recycle_bin rb WHERE rb.media_object_id = lp.media_object_id AND rb.restored_at IS NULL);

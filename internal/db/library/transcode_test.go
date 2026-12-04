@@ -797,3 +797,40 @@ func TestTranscodeItems_FiguresSumTheFinishedFilesOfARangePerLibraryAndEngine(t 
 		t.Errorf("figures = %+v, %v; want only the two qsv files inside the range: %+v", got, err, want)
 	}
 }
+
+func TestTranscodeItems_ARecycledFileIsNeverAnalyzedPickedListedOrConvertedNow(t *testing.T) {
+	items, opened := seedTranscode(t)
+	for _, id := range []int64{1, 2, 3} {
+		if err := items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(id, "video", library.TranscodeNeeded)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	statements := []string{
+		`INSERT INTO recycle_bin (id, original_path, recycled_path, reason, size_bytes, recycled_at, expires_at, media_object_id) VALUES (1, '/a', '/r/a', 'replaced', 1, 1, 99, 1), (2, '/b', '/r/b', 'replaced', 1, 1, 99, 3)`,
+		`UPDATE recycle_bin SET restored_at = 5 WHERE id = 2`,
+		`UPDATE library_path SET rel_path = 'recycle-bin/2026-12-04/9-e1.mkv' WHERE media_object_id = 2`,
+	}
+	for _, statement := range statements {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	analyze, _ := items.ObjectsToAnalyze(t.Context(), []int64{7}, 10, 2, 0, 10)
+	var ids []int64
+	for _, one := range analyze {
+		ids = append(ids, one.MediaObjectID)
+	}
+	if !reflect.DeepEqual(ids, []int64{3, 4, 6}) {
+		t.Errorf("analyze = %v; want 3 (its entry was restored), 4 and 6 (another target re-judges every file)", ids)
+	}
+	picks, err := items.Pick(t.Context(), library.OrderAlphabetical, 1, "video", 10)
+	if err != nil || len(picks) != 1 || picks[0].MediaObjectID != 3 {
+		t.Errorf("picks = %+v, %v; want only file 3", picks, err)
+	}
+	for _, id := range []int64{1, 2} {
+		paths, _ := items.Paths(t.Context(), id)
+		if len(paths) != 1 || !paths[0].Missing {
+			t.Errorf("paths of %d = %+v; want one, marked missing", id, paths)
+		}
+	}
+}

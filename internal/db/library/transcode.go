@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -245,15 +246,26 @@ type ObjectPath struct {
 	Missing      bool
 }
 
+// InRecycleBin reports a root-relative path inside a root's recycle bin, current or legacy.
+func InRecycleBin(relPath string) bool {
+	return strings.HasPrefix(relPath, RecycleBinDirectory+"/") || strings.HasPrefix(relPath, LegacyRecycleBinDirectory+"/")
+}
+
 // Paths answers every path of a file, the primary one first.
 func (t TranscodeItems) Paths(ctx context.Context, mediaObjectID int64) ([]ObjectPath, error) {
 	rows, err := librarydb.New(t.store.Read()).ListPathsForObject(ctx, mediaObjectID)
 	if err != nil {
 		return nil, fmt.Errorf("library: paths of file %d: %w", mediaObjectID, err)
 	}
+	recycled, err := librarydb.New(t.store.Read()).ObjectHasRecycleEntry(ctx, sql.NullInt64{Int64: mediaObjectID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("library: recycle entries of file %d: %w", mediaObjectID, err)
+	}
 	var live, all []ObjectPath
 	for _, row := range rows {
-		one := ObjectPath{RootFolderID: row.RootFolderID, RelPath: row.RelPath, Missing: row.MissingSince.Valid}
+		// A recycled file is as good as gone: nothing converts bytes the bin holds.
+		one := ObjectPath{RootFolderID: row.RootFolderID, RelPath: row.RelPath,
+			Missing: row.MissingSince.Valid || recycled || InRecycleBin(row.RelPath)}
 		all = append(all, one)
 		if !one.Missing {
 			live = append(live, one)

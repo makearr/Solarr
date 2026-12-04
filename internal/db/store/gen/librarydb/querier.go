@@ -1362,6 +1362,8 @@ type Querier interface {
 	// Revalidated at dispatch, so an expired entry is never handed to a downloader.
 	NextReady(ctx context.Context, arg NextReadyParams) ([]ReadyQueue, error)
 	NoteMissingRecount(ctx context.Context, arg NoteMissingRecountParams) error
+	// A file with an unrestored recycle-bin entry, or lying in a recycle bin, is never converted.
+	ObjectHasRecycleEntry(ctx context.Context, mediaObjectID sql.NullInt64) (bool, error)
 	// Pause, resume and cancel say how many rows changed so a job in the wrong state is told apart from a missing one.
 	PauseMoveJob(ctx context.Context, id int64) (int64, error)
 	PickNeededAlphabetical(ctx context.Context, arg PickNeededAlphabeticalParams) ([]PickNeededAlphabeticalRow, error)

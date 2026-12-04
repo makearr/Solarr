@@ -56,7 +56,7 @@ UPDATE transcode_item SET replace_stage = ?, work_path = ?, original_recycle_id 
 -- name: ListObjectsToAnalyze :many
 SELECT o.id, o.size_bytes, o.kind, lp.root_folder_id, lp.rel_path
 FROM media_object o
-JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = o.id
 LEFT JOIN transcode_item ti ON ti.media_object_id = o.id
 WHERE o.id > sqlc.arg(after_id)
   AND lp.root_folder_id IN (SELECT value FROM json_each(sqlc.arg(root_ids)))
@@ -68,7 +68,7 @@ LIMIT sqlc.arg(page_size);
 -- name: PickNeededAlphabetical :many
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC, lp.rel_path, ti.media_object_id
 LIMIT ?;
@@ -77,7 +77,7 @@ LIMIT ?;
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC, o.size_bytes DESC, ti.media_object_id
 LIMIT ?;
@@ -86,7 +86,7 @@ LIMIT ?;
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC, o.size_bytes, ti.media_object_id
 LIMIT ?;
@@ -95,7 +95,7 @@ LIMIT ?;
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC, o.first_seen_at, ti.media_object_id
 LIMIT ?;
@@ -104,7 +104,7 @@ LIMIT ?;
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC, o.first_seen_at DESC, ti.media_object_id
 LIMIT ?;
@@ -112,7 +112,7 @@ LIMIT ?;
 -- name: PickNeededFound :many
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC, ti.found_at, ti.media_object_id
 LIMIT ?;
@@ -121,7 +121,7 @@ LIMIT ?;
 -- name: PickNeededMostOverTarget :many
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC, ti.size_ratio_pct DESC, ti.media_object_id
 LIMIT ?;
@@ -130,7 +130,7 @@ LIMIT ?;
 -- name: PickNeededLeastUnderTarget :many
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
 ORDER BY ti.interrupted DESC,
          (ti.format_only = 1 AND ti.size_ratio_pct BETWEEN 1 AND 100) DESC,
@@ -142,7 +142,7 @@ LIMIT ?;
 -- name: PickNeededFarAway :many
 SELECT ti.media_object_id, ti.lane, ti.last_run_seq, ti.interrupted, lp.root_folder_id, lp.rel_path
 FROM transcode_item ti
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'needed' AND ti.category_id = ? AND ti.kind = ?
   AND NOT (lp.root_folder_id = sqlc.arg(avoid_root_id) AND substr(lp.rel_path, 1, length(CAST(sqlc.arg(avoid_prefix) AS TEXT))) = sqlc.arg(avoid_prefix))
 ORDER BY lp.rel_path DESC, ti.media_object_id DESC
@@ -155,7 +155,7 @@ SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target
        ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.media_object_id > sqlc.arg(after_id)
   AND (CAST(sqlc.arg(category_id) AS INTEGER) = 0 OR ti.category_id = sqlc.arg(category_id))
   AND (CAST(sqlc.arg(state) AS TEXT) = '' OR ti.state = sqlc.arg(state))
@@ -172,7 +172,7 @@ SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target
        ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.state = 'done'
   AND (CAST(sqlc.arg(category_id) AS INTEGER) = 0 OR ti.category_id = sqlc.arg(category_id))
   AND (CAST(sqlc.arg(kind) AS TEXT) = '' OR ti.kind = sqlc.arg(kind))
@@ -187,7 +187,7 @@ SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target
        ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
-JOIN library_path lp ON lp.media_object_id = ti.media_object_id AND lp.is_primary = 1 AND lp.missing_since IS NULL
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
 WHERE ti.media_object_id IN (SELECT value FROM json_each(sqlc.arg(ids)))
 ORDER BY ti.media_object_id;
 
@@ -282,6 +282,10 @@ ON CONFLICT (media_object_id) DO UPDATE SET size_bytes = excluded.size_bytes, in
 -- name: InsertTranscodeCopy :exec
 INSERT INTO transcode_copy (original_id, copy_id) VALUES (?, ?)
 ON CONFLICT (original_id) DO UPDATE SET copy_id = excluded.copy_id;
+
+-- A file with an unrestored recycle-bin entry, or lying in a recycle bin, is never converted.
+-- name: ObjectHasRecycleEntry :one
+SELECT EXISTS (SELECT 1 FROM recycle_bin WHERE media_object_id = ? AND restored_at IS NULL);
 
 -- name: GetTranscodeCopyPath :one
 SELECT c.copy_id, lp.root_folder_id, lp.rel_path
