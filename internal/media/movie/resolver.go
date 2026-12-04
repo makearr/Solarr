@@ -306,7 +306,7 @@ func pickCandidate(candidates []Candidate, info parsemovie.Info) (Candidate, flo
 }
 
 // namesOriginalTitle says the film's title in its own language is the name the file carries: a release names a foreign
-// film as its country does, where the provider's own title is English ("Asterix Et Obelix" for "Asterix & Obelix").
+// film as its country does, where the provider's own title is English ("Elexa Et Amis" for "Elexa & Friends").
 func namesOriginalTitle(candidate Candidate, info parsemovie.Info) bool {
 	if candidate.OriginalTitle == "" {
 		return false
