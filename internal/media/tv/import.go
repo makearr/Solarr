@@ -486,7 +486,8 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			continue
 		}
 		keys := scene.partKeys(info)
-		if own, titled := titleOutranksNumber(detail.Episodes, media.RelPath, keys); titled {
+		own, titled := titleOutranksNumber(detail.Episodes, media.RelPath, keys)
+		if titled {
 			keys = own
 		}
 		parts, _, err := i.config.Series.ResolveParts(ctx, workID, keys)
@@ -514,7 +515,10 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		}
 		// An upgrade brings a second file for an episode below the cutoff; the cutoff check keeps the better one once both
 		// are measured.
-		fresh := slices.DeleteFunc(slices.Clone(parts), func(part library.ResolvedPart) bool { return present[part.MediaRef] && !replaceableHere[part.MediaRef] })
+		// A file its title puts on an episode already held is kept beside it, as a scan keeps it; the Duplicates list offers the choice.
+		fresh := slices.DeleteFunc(slices.Clone(parts), func(part library.ResolvedPart) bool {
+			return present[part.MediaRef] && !replaceableHere[part.MediaRef] && !titled
+		})
 		if len(fresh) == 0 {
 			continue
 		}

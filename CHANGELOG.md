@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- A downloaded or manually identified TV file whose name carries an episode title now follows the title like a scan does: an import keeps it beside the file already held for that episode (both under Duplicates) instead of skipping it, and Identify, when the episode comes from the name, uses the titled episode.
 - The status bar no longer shows the last finished conversion ("Converted: file (qsv, 5.2 GB saved)") as if it were happening; with nothing live it shows the last download, and a conversion only while one runs.
 - A file on a read-only library folder with no writable folder to copy to now says so beside "Transcode now" (button disabled, with the reason) even when nothing has judged it yet, and the Transcode pages' retry buttons are disabled for such files too.
 - Deleting a library now removes its records instead of refusing: its works, wanted items, file records and follows end, its folders detach (and can then be deleted) and users' access to it is revoked; the files on disk are never touched and the confirmation says how many works and files go. Records left behind by an earlier deletion end at startup. A deleted library's id is never reused (settings schema: `category` is rebuilt with AUTOINCREMENT in migration 0078).

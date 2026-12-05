@@ -39,7 +39,8 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 	for _, number := range episodes {
 		keys = append(keys, library.PartKey{MediaRef: MediaRef(season, number)})
 	}
-	if len(keys) == 0 {
+	named := len(keys) == 0
+	if named {
 		info, ok := parsetv.ParsePath(entry.RelPath, i.Clock.Now())
 		if keys = partKeys(info); !ok || len(keys) == 0 {
 			return 0, ErrNoEpisodes
@@ -48,6 +49,11 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 	workID, err := i.series(ctx, categoryID, ids)
 	if err != nil {
 		return 0, err
+	}
+	// Episodes a person gave stand; the ones the name states give way to the title it carries, as in a scan.
+	if named {
+		look := secondLook{reader: i.Service.Reader, categoryID: categoryID, workID: workID, now: i.Clock.Now()}
+		keys = look.byTitleOverNumber(ctx, entry.RelPath, keys)
 	}
 	keepMonitoring := false
 	if category, found := i.Categories.Category(categoryID); found {

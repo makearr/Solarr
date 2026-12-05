@@ -2,6 +2,7 @@ package tv_test
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -58,5 +59,43 @@ func TestAPersonPlacesAQueuedFileByChoosingTheSeriesAndTheEpisodeTheNameDoesNotS
 	left, err := librarydb.New(opened.Read()).CountUnidentified(t.Context(), librarydb.CountUnidentifiedParams{FilterRootFolders: 0, RootFolderIds: "[]"})
 	if err != nil || left != 0 {
 		t.Errorf("queued = %d, err = %v; the file leaves the queue", left, err)
+	}
+}
+
+// An episode the name states gives way to the exact title it carries; one a person names stands.
+func TestIdentify_TheTitleInTheNameOutranksItsNumberButNotThePersonsChoice(t *testing.T) {
+	series := secondLookSeries()
+	consumer, opened, fsys := newConsumer(t, searchSkyhook{series: series})
+	root := settings.RootFolder{ID: 1, Path: scanRoot, Online: true}
+	// Past every season, so the scan leaves it for a person.
+	name := "Weekend Special/S01E40 - Cold Harbour.mkv"
+	if err := consumer.Observe(t.Context(), root, 3, []scan.Observed{writeVideo(t, fsys, name)}); err != nil {
+		t.Fatal(err)
+	}
+	queue := library.NewUnidentified(opened)
+	rows, err := queue.List(t.Context(), nil, paginate.Cursor{}, 10)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("queued = %+v, err = %v", rows, err)
+	}
+	fake := clock.NewFakeAtEpoch()
+	fake.Set(addNow)
+	service := tv.Service{Skyhook: searchSkyhook{series: series}, TVmaze: fakeTVmaze{err: tvmaze.ErrNotFound}, Series: library.NewSeries(opened), Exclusions: library.NewExclusions(opened), Reader: library.NewSeriesReader(opened), Desired: library.NewDesired(opened), Clock: fake}
+	identifier := tv.Identifier{Service: service, Unidentified: queue, Clock: fake, DefaultProfileID: 1, Categories: categories{}}
+	workID, err := identifier.Resolve(t.Context(), 3, rows[0], tv.IDs{TVDB: 1234}, 0, nil)
+	if err != nil || workID == 0 {
+		t.Fatalf("workID = %d, err = %v", workID, err)
+	}
+	detail, err := library.NewSeriesReader(opened).Get(t.Context(), 3, workID, addNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var present []int
+	for _, episode := range detail.Episodes {
+		if episode.Present {
+			present = append(present, episode.Season*100+episode.Number)
+		}
+	}
+	if !reflect.DeepEqual(present, []int{102}) {
+		t.Errorf("present = %v, want only S01E02, the episode its title names", present)
 	}
 }

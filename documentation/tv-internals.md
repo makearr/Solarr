@@ -280,6 +280,13 @@ An import queues a pass for just the series it placed episodes of (`EnqueueServe
 
 A scan names a series folder by, in order: an id in the folder name (`{tvdb-N}`, `[tmdbid-N]`, `{imdb-ttN}`), the ids in the folder's `tvshow.nfo` (`ShowNFOIDs`), a series the library holds under that title, then a provider search.
 
+## The title outranks the number (`titleOutranksNumber`)
+
+A single-numbered file whose name carries an episode title that exactly (case, punctuation, quotes ignored) names one episode other than its
+number's belongs to the titled episode, inside a season too. The scan, an import (`placeUnit`) and a manual Identify that takes the episodes from
+the name apply it; episodes a person types stand. When the titled episode is already held, the file is kept beside the held one (both listed under
+Manage > Files > Duplicates) instead of being skipped as nothing new.
+
 ## Episodes a provider drops (`library.Series.PruneParts`, `Service.pruneVanished`)
 
 A refresh used to keep every part, so an episode TheTVDB deleted or renumbered stayed as a phantom wanted episode. After a refresh

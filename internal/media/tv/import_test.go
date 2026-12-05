@@ -634,3 +634,62 @@ func TestImportPlacesASpecialsFolderOnTheSeriesItsSeasonFolderWasPlacedOn(t *tes
 		t.Errorf("series = %v, want the specials on the season folder's series", placed)
 	}
 }
+
+// A download whose name title puts it on an episode the series already holds is kept beside the held file, as a scan keeps it,
+// instead of being skipped as nothing new.
+func TestImportKeepsAFileItsTitlePutsOnAHeldEpisodeBesideTheHeldOne(t *testing.T) {
+	series := secondLookSeries()
+	service, opened := newService(t, searchSkyhook{series: series}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	fake := clock.NewFakeAtEpoch()
+	fake.Set(addNow)
+	fsys := fsx.NewMem(fake)
+	for _, dir := range []string{"/downloads", "/library"} {
+		if err := fsys.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(rel, content string) inspect.File {
+		abs := path.Join("/downloads", rel)
+		_ = fsys.MkdirAll(path.Dir(abs), 0o755)
+		file, err := fsys.Create(abs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = file.Write([]byte(content))
+		_ = file.Close()
+		return inspect.File{RelPath: rel, SizeBytes: int64(len(content)), Class: inspect.ClassMedia}
+	}
+	reader := library.NewSeriesReader(opened)
+	free, total := int64(1<<40), int64(1<<40)
+	importer := tv.NewImporter(tv.ImporterConfig{
+		FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &total}},
+		Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
+		Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
+		Categories: categories{}, Clock: fake,
+	})
+	run := func(unitID int64, directory, name, content string) batch.Result {
+		unit := inspect.Unit{Directory: directory, Media: []inspect.File{write(directory+"/"+name, content)}}
+		result, err := importer.ImportBatch(t.Context(), batch.Request{
+			SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{unitID},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	title := series.Title
+	first := run(1, title+" S01", title+" - S01E02 - Cold Harbour.mkv", "the held copy")
+	if first.Placements[0] == nil {
+		t.Fatalf("the first file was not placed: %+v", first.Decisions[0])
+	}
+	// Numbered as the first episode, titled as the second, which is held: placed beside it, nothing new for the first.
+	second := run(2, title+" S01 again", title+" - S01E01 - Cold Harbour.mkv", "another copy of it")
+	if d := second.Decisions[0]; d.Decision != library.UnitCommit || second.Placements[0] == nil || len(second.Placements[0].MediaObjectIDs) != 1 {
+		t.Fatalf("second file: decision %+v, placement %+v; want it placed beside the held one", d, second.Placements[0])
+	}
+	list, err := seriesIn(t.Context(), opened, 3)
+	if err != nil || len(list) != 1 || list[0].Counts.Present != 1 {
+		t.Errorf("episodes present = %+v, %v; want the one titled episode only, the first stays empty", list, err)
+	}
+}
