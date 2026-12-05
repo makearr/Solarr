@@ -336,6 +336,25 @@ func TestClassify_AFileInASampleFolderIsJunk(t *testing.T) {
 	}
 }
 
+// A release's own sample and a tracker's promo clip are named for what they are, and no real feature is.
+func TestClassify_ASampleOrPromoClipByNameIsJunk(t *testing.T) {
+	const big = 80 * 1024 * 1024
+	for relPath, want := range map[string]inspect.Class{
+		"Rel/sample.avi":                      inspect.ClassJunk,
+		"Rel/rel.name-sample.mkv":             inspect.ClassJunk,
+		"Rel/ETRG.mp4":                        inspect.ClassJunk,
+		"Rel/RARBG.com.mp4":                   inspect.ClassJunk,
+		"Rel/www.example-tracker.org.mkv":     inspect.ClassJunk,
+		"Rel/The Sample Film 2019.mkv":        inspect.ClassMedia,
+		"Rel/07 - Sample.flac":                inspect.ClassMedia,
+		"Rel/Film.2019.1080p.BluRay.x264.mkv": inspect.ClassMedia,
+	} {
+		if got := inspect.Classify(relPath, big, 0); got != want {
+			t.Errorf("Classify(%q) = %s, want %s", relPath, got, want)
+		}
+	}
+}
+
 // The artwork and sidecars of a disc subfolder follow the album the discs make.
 func TestWalker_TheSidecarsOfDiscSubfoldersFollowTheAlbum(t *testing.T) {
 	tr := newTree(t, "Album/CD1/01.flac", "Album/CD1/cover.jpg", "Album/CD2/01.flac", "Album/CD2/rip.log", "Album/folder.jpg")

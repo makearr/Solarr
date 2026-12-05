@@ -72,7 +72,9 @@ var (
 	tmdbInName = regexp.MustCompile(`(?i)[\[{(]\s*tmdb(?:id)?[-= ]?(\d+)\s*[\]})]`)
 	imdbInName = regexp.MustCompile(`(?i)[\[{(]\s*imdb(?:id)?[-= ]?(tt\d+)\s*[\]})]`)
 	yearInName = regexp.MustCompile(`\s*[\[(]((?:19|20)\d{2})[\])]\s*$`)
-	bracketIDs = regexp.MustCompile(`(?i)\s*[\[{(]\s*(?:tvdb|tmdb|imdb|tvmaze)(?:id)?[-= ]?[\w]+\s*[\]})]`)
+	// seasonInName is a season ("Show - Season 3", "Show S03", "Show (Season 3)") or a whole run ("Show Complete Series") a folder adds to the series' title.
+	seasonInName = regexp.MustCompile(`(?i)[\s._-]*[\[(]?\s*(?:(?:season|series|saison|staffel)[\s._-]*\d{1,2}|s\d{1,2}|complete(?:[\s._-]*series)?)\s*[\])]?\s*$`)
+	bracketIDs   = regexp.MustCompile(`(?i)\s*[\[{(]\s*(?:tvdb|tmdb|imdb|tvmaze)(?:id)?[-= ]?[\w]+\s*[\]})]`)
 )
 
 // GuessFolder reads a series folder name: the title, a trailing year and an embedded TheTVDB, TMDB or IMDb id
@@ -92,6 +94,9 @@ func GuessFolder(name string) FolderGuess {
 	if m := yearInName.FindStringSubmatch(title); m != nil {
 		guess.Year, _ = strconv.Atoi(m[1])
 		title = strings.TrimSpace(yearInName.ReplaceAllString(title, ""))
+	}
+	if stripped := strings.TrimRight(seasonInName.ReplaceAllString(title, ""), " ._-"); stripped != "" {
+		title = stripped
 	}
 	guess.Title = title
 	return guess

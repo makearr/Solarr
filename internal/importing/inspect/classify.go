@@ -79,7 +79,7 @@ func classify(relPath string, sizeBytes, floor int64, books bool) Class {
 	kind := filekind.Of(name)
 	switch {
 	case kind == filekind.Audio || kind == filekind.Video || (books && kind == filekind.Book):
-		if sizeBytes < floor || inSampleFolder(relPath) {
+		if sizeBytes < floor || inSampleFolder(relPath) || (kind == filekind.Video && isReleaseAdvert(name)) {
 			return ClassJunk
 		}
 		return ClassMedia
@@ -103,6 +103,21 @@ func classify(relPath string, sizeBytes, floor int64, books bool) Class {
 func inSampleFolder(relPath string) bool {
 	segments := strings.Split(path.Dir(relPath), "/")
 	return slices.ContainsFunc(segments, func(segment string) bool { return strings.EqualFold(segment, "sample") })
+}
+
+// releaseGroupAdverts are the groups whose releases carry a promo clip named after the group.
+var releaseGroupAdverts = map[string]bool{"etrg": true, "rarbg": true, "yts": true, "yify": true, "ettv": true, "eztv": true}
+
+// siteStem is a file name that is only a web address, as a tracker's promo clip is named.
+var siteStem = regexp.MustCompile(`(?i)^(?:www\.)?[a-z0-9-]+\.(?:com|net|org|cc|me|to|am|ag|io|tv|xyz)$`)
+
+// isReleaseAdvert says a video's name is a release's own sample or a tracker's promo clip, which no probe is needed to tell from the feature.
+func isReleaseAdvert(name string) bool {
+	stem := strings.ToLower(strings.TrimSuffix(name, path.Ext(name)))
+	if stem == "sample" || releaseGroupAdverts[stem] || siteStem.MatchString(stem) {
+		return true
+	}
+	return strings.HasSuffix(stem, "-sample") || strings.HasSuffix(stem, ".sample") || strings.HasSuffix(stem, "_sample")
 }
 
 // File is one file Run found, classified.

@@ -23,6 +23,8 @@ func TestPickCandidateTakesALoneTitleWithoutAYearAndABoundedTitleInTheExactYear(
 		want       int64
 	}{
 		{"no year, one exact title", parsemovie.Info{Title: "Die Sipf 2 Die Harter"}, hits("Die Sipf 2: Die Harter", "Die Sipf"), 1},
+		{"no year, the provider's only hit ends the name", parsemovie.Info{Title: "Studio Ceh Ujrp Kelo Puxa of Loaf and Death"}, hits("Kelo Puxa of Loaf and Death"), 1},
+		{"no year, a tail shared among several hits", parsemovie.Info{Title: "Studio Ceh Ujrp Kelo Puxa of Loaf and Death"}, hits("Kelo Puxa of Loaf and Death", "Other"), 0},
 		{"no year, two films of that title", parsemovie.Info{Title: "Crash"}, hits("Crash", "Crash"), 0},
 		{"folder ends with the provider title", parsemovie.Info{Title: "Almeeg of Vix 3 Dguzoli Haheix", Year: 2012}, hits("Dguzoli Haheix"), 1},
 		{"folder begins the provider title", parsemovie.Info{Title: "Kajuh Xikkevuodp Kuruimebr", Year: 2012}, hits("Kajuh Xikkevuodp Kuruimebr: Delivery of Prodigious Bribe"), 1},

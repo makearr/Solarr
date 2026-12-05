@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Import from a download or archive folder: a tracker or release-group promo clip (a file named after the group or a web address, or "-sample") is no longer counted as the film, so such a folder reads as holding nothing instead of being routed to music; a film file named with only part of the provider title ("Studio Title") is identified when the provider lists it as the only hit; a series folder named "Show - Season 3" or "Show S03" is looked up by the series name.
 - Best match no longer files an audiobook as an album: a folder whose files run chapter-long (20 minutes or more on average) is held as spoken word below the threshold, so the audiobook library is asked for it, even when a music release of the same name exists.
 - A TV episode or film whose name merely contains a name credited in the adult library (an episode title with a common first name) is no longer refused or rerouted as an adult release: credited names are no adult signal on their own, a studio, adult folder, XXX mark or fingerprint still are. The refusal text says "an adult release".
 - Removing or merging a library no longer fails with an internal error when scheduled tasks are waiting in the queue.

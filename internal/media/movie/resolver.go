@@ -260,7 +260,7 @@ func (r Resolver) add(ctx context.Context, categoryID int64, ids IDs) int64 {
 const rankedWell = 3
 
 // pickCandidate chooses the first hit with the named title and a year that agrees, when it is among the provider's top
-// few. With no year named it chooses the one hit of that title, if no other hit shares it; with no such hit, the
+// few. With no year named it chooses the one hit of that title, if no other hit shares it, or the provider's only hit when its title ends the name; with no such hit, the
 // provider's first, when its year is exactly the named one and one title is the other's beginning or end.
 func pickCandidate(candidates []Candidate, info parsemovie.Info) (Candidate, float64, bool) {
 	wanted := map[string]bool{}
@@ -277,6 +277,10 @@ func pickCandidate(candidates []Candidate, info parsemovie.Info) (Candidate, flo
 			if rank < rankedWell && named(candidate) {
 				sole, same = candidate, same+1
 			}
+		}
+		if same == 0 && len(candidates) == 1 && (wordsBound(info.Title, candidates[0].Title) || wordsBound(candidates[0].Title, info.Title)) {
+			// The one film the provider lists for the whole name, whose title the name only prefixes ("Studio Name Film Title").
+			return candidates[0], model.FolderLooseMatch, true
 		}
 		if same != 1 {
 			return Candidate{}, 0, false

@@ -274,6 +274,12 @@ func TestGuessFolderReadsYearAndIDs(t *testing.T) {
 		"Example Show [tmdbid-4455]":       {Title: "Example Show", TMDBID: 4455},
 		"Example Show (2001) {tmdb-9}":     {Title: "Example Show", Year: 2001, TMDBID: 9},
 		"Example Show [imdbid-tt0903747]":  {Title: "Example Show", IMDbID: "tt0903747"},
+		"Example Show Season 3":            {Title: "Example Show"},
+		"Example Show - Season 10":         {Title: "Example Show"},
+		"Example Show (Season 2) (2010)":   {Title: "Example Show", Year: 2010},
+		"Example Show - S03":               {Title: "Example Show"},
+		"Example Show Complete Series":     {Title: "Example Show"},
+		"Season 3":                         {Title: "Season 3"},
 	}
 	for name, want := range cases {
 		if got := tv.GuessFolder(name); got != want {
