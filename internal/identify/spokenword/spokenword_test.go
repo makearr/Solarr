@@ -2,6 +2,7 @@ package spokenword_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/identify/spokenword"
 )
@@ -13,6 +14,8 @@ func TestClassify(t *testing.T) {
 		want    spokenword.Verdict
 	}{
 		{"an album of songs", spokenword.Signals{SecondaryTypes: []string{"Live"}, Genres: []string{"rock", "pop"}}, spokenword.Verdict{}},
+		{"songs minutes long", spokenword.Signals{MeanTrackLength: 9 * time.Minute}, spokenword.Verdict{}},
+		{"files hours long", spokenword.Signals{MeanTrackLength: 61 * time.Minute}, spokenword.Verdict{Spoken: true}},
 		{"songs for children are music", spokenword.Signals{Genres: []string{"Kids", "Children's Music"}}, spokenword.Verdict{}},
 		{"audiobook secondary type", spokenword.Signals{SecondaryTypes: []string{"Audiobook"}}, spokenword.Verdict{Spoken: true}},
 		{"audio drama secondary type", spokenword.Signals{SecondaryTypes: []string{"Audio drama"}}, spokenword.Verdict{Spoken: true}},

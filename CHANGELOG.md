@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Best match no longer files an audiobook as an album: a folder whose files run chapter-long (20 minutes or more on average) is held as spoken word below the threshold, so the audiobook library is asked for it, even when a music release of the same name exists.
 - A TV episode or film whose name merely contains a name credited in the adult library (an episode title with a common first name) is no longer refused or rerouted as an adult release: credited names are no adult signal on their own, a studio, adult folder, XXX mark or fingerprint still are. The refusal text says "an adult release".
 - Removing or merging a library no longer fails with an internal error when scheduled tasks are waiting in the queue.
 - Manage > Files tabs show how many files wait on each check (Unidentified, Duplicates, Defective, Belongs elsewhere), kept by the counter sweep rather than counted on every visit, and Defective is now one list over all libraries (with the library filter) like Unidentified.

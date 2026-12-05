@@ -376,3 +376,30 @@ func TestImporter_ImportBatch_TheFolderNameSettlesAFingerprintTie(t *testing.T) 
 		}
 	}
 }
+
+// Files that run chapter-long are read aloud, not sung: the unit is held below the threshold so an audiobook library is asked.
+func TestImporter_ImportBatch_ChapterLongFilesAreHeldAsSpokenWordWhateverTheAlbumLooksLike(t *testing.T) {
+	tool, relPaths := singlesTool("/in/Rel", false)
+	for path, probe := range tool.byPath {
+		probe.Measured.Duration = 61 * time.Minute
+		tool.byPath[path] = probe
+	}
+	lookup := compilationLookup("Kafu Hits", "Ixu Band", 6)
+	lookup.groupOf = map[string]string{singleARelease: "rg-single-a", singleBRelease: "rg-single-b"}
+	unit := inspect.Unit{Directory: "Rel", Evidence: inspect.Evidence{Signals: []inspect.Signal{{Kind: inspect.SignalNamedRelease, Detail: "rg-comp"}}}}
+	for _, relPath := range relPaths {
+		unit.Media = append(unit.Media, inspect.File{RelPath: "Rel/" + relPath, Class: inspect.ClassMedia})
+	}
+	committer := &matchedCommitter{}
+	importer := music.NewImporter(music.ImporterConfig{Tool: tool, Albums: lookup, Committer: committer})
+
+	result, err := importer.ImportBatch(t.Context(), batch.Request{
+		SourcePath: "/in", CategoryID: 3, Units: []inspect.Unit{unit}, UnitIDs: []int64{9}, Threshold: 0.9, Preview: true,
+	})
+	if err != nil {
+		t.Fatalf("ImportBatch: %v", err)
+	}
+	if got := result.Decisions[0]; got.Decision != library.UnitQueue || got.Reason != music.ReasonSpokenWord || got.Confidence >= 0.9 || len(committer.committed) != 0 {
+		t.Errorf("decision %+v, committed %+v; want the unit held below the threshold as spoken word", got, committer.committed)
+	}
+}

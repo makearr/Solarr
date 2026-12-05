@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -254,6 +255,14 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			decisions[index] = library.UnitDecision{UnitID: request.UnitIDs[index], Decision: string(model.DecisionFailed)}
 		}
 	}
+	lengths := meanTrackLengths(request.Units, probes)
+	// A spoken recording is held below the threshold so another type is asked for it, a preview included.
+	for index, decision := range decisions {
+		sure := decision.Decision == library.UnitCommit || (decision.Decision == library.UnitQueue && decision.Confidence >= request.Threshold)
+		if sure && i.spokenWord(ctx, results[index].Best, lengths[index]) {
+			decisions[index].Decision, decisions[index].Reason, decisions[index].Confidence = library.UnitQueue, ReasonSpokenWord, spokenHeldConfidence
+		}
+	}
 	if request.Preview {
 		holdForReview(decisions)
 	}
@@ -262,12 +271,6 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 		if decision.Decision == library.UnitCommit && results[index].Best != nil &&
 			request.NameOf(index).Disagrees(0, results[index].Best.ExternalID) {
 			decisions[index].Decision, decisions[index].Reason = library.UnitQueue, batch.ReasonNameDisagrees
-		}
-	}
-
-	for index, decision := range decisions {
-		if decision.Decision == library.UnitCommit && i.spokenWord(ctx, results[index].Best) {
-			decisions[index].Decision, decisions[index].Reason = library.UnitQueue, ReasonSpokenWord
 		}
 	}
 
@@ -320,13 +323,41 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 // ReasonSpokenWord holds a unit that identified as an audio drama or audiobook: it belongs in an audiobook library, not a music one.
 const ReasonSpokenWord = "spoken word, not music: it belongs in an audiobook library"
 
-// spokenWord says the identified album is spoken word; an album whose signals cannot be read is trusted.
-func (i Importer) spokenWord(ctx context.Context, best *model.Identification) bool {
-	if i.config.Spoken == nil || best == nil || best.ExternalID == nil || best.ExternalID.Provider != ProviderReleaseGroup {
-		return false
+// spokenHeldConfidence is what a unit held as spoken word keeps: below any threshold, so another type is asked.
+const spokenHeldConfidence = 0.5
+
+// spokenWord says the unit is spoken word: its files run chapter-long, or the identified album reads as such; an album
+// whose signals cannot be read is trusted.
+func (i Importer) spokenWord(ctx context.Context, best *model.Identification, meanLength time.Duration) bool {
+	signals := spokenword.Signals{MeanTrackLength: meanLength}
+	if i.config.Spoken != nil && best != nil && best.ExternalID != nil && best.ExternalID.Provider == ProviderReleaseGroup {
+		if read, err := i.config.Spoken.ReleaseGroupSignals(ctx, best.ExternalID.ExternalID); err == nil {
+			read.MeanTrackLength = meanLength
+			signals = read
+		}
 	}
-	signals, err := i.config.Spoken.ReleaseGroupSignals(ctx, best.ExternalID.ExternalID)
-	return err == nil && spokenword.Classify(signals).Spoken
+	return spokenword.Classify(signals).Spoken
+}
+
+// meanTrackLengths is each unit's mean file length over the probes read for the batch's files in unit order, 0 for a unit none were measured for.
+func meanTrackLengths(units []inspect.Unit, probes []mediatool.Probe) []time.Duration {
+	lengths := make([]time.Duration, len(units))
+	at := 0
+	for index, unit := range units {
+		var total time.Duration
+		measured := 0
+		for range unit.Media {
+			if at < len(probes) && probes[at].Err == nil && probes[at].Measured.Duration > 0 {
+				total += probes[at].Measured.Duration
+				measured++
+			}
+			at++
+		}
+		if measured > 0 {
+			lengths[index] = total / time.Duration(measured)
+		}
+	}
+	return lengths
 }
 
 // ReasonVideoUnit is why a unit of video files is not identified as an album: it is recorded as video works until a lookup names them.

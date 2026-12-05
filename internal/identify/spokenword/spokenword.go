@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Signals are what a source states of an album or an artist; the caller fills what it has.
@@ -19,7 +20,12 @@ type Signals struct {
 	Title string
 	// SiblingTitles are the titles of the credited artists' other albums: many numbered episodes mark an audio drama series.
 	SiblingTitles []string
+	// MeanTrackLength is the mean length of the recording's own files, 0 when not measured: an album's tracks run minutes, a read book's hours.
+	MeanTrackLength time.Duration
 }
+
+// spokenTrackLength is the mean file length from which a recording is read aloud and not sung: chapters run far longer than songs.
+const spokenTrackLength = 20 * time.Minute
 
 // siblingEpisodesNeeded is how many numbered albums of one artist make the artist an audio drama series.
 const siblingEpisodesNeeded = 3
@@ -56,7 +62,7 @@ var childrenGenres = []string{"kids", "children", "kinder", "enfants", "niños",
 func Classify(signals Signals) Verdict {
 	spoken := containsAny(signals.SecondaryTypes, spokenSecondaryTypes) ||
 		containsAny(signals.Genres, spokenGenres) || containsAny(signals.ArtistGenres, spokenGenres) ||
-		episodeTitle.MatchString(signals.Title) || numberedEpisodes(signals.SiblingTitles) >= siblingEpisodesNeeded
+		signals.MeanTrackLength >= spokenTrackLength || episodeTitle.MatchString(signals.Title) || numberedEpisodes(signals.SiblingTitles) >= siblingEpisodesNeeded
 	if !spoken {
 		return Verdict{}
 	}
