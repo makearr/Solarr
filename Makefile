@@ -9,10 +9,10 @@
 DOCKER_DNS  ?=
 DNS_FLAGS   := $(foreach server,$(DOCKER_DNS),--dns $(server))
 
-GO_IMAGE    ?= golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666
-NODE_IMAGE  ?= node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
-SQLC_IMAGE  ?= sqlc/sqlc:1.31.1@sha256:70f53171d27b2424e9358869975455a6e955a5aa8e58a998a270a6e34e525537
-LINT_IMAGE  ?= golangci/golangci-lint:v2.15.0@sha256:fbfcfd12a6f8d7f1b97b3362ca80fc2a244d46863148c73cb88e7793af96c481
+GO_IMAGE    ?= golang:1
+NODE_IMAGE  ?= node:lts-alpine
+SQLC_IMAGE  ?= sqlc/sqlc:latest
+LINT_IMAGE  ?= golangci/golangci-lint:latest
 
 # Generator versions are pinned, not floated: generated output is committed, so a generator that
 # changes its formatting turns every unrelated build red on the CI staleness check (ADR-31).
@@ -41,7 +41,7 @@ RUN_NODE_ROOT := docker run --rm -u $(UID):$(GID) $(DNS_FLAGS) $(MOUNT) \
 
 .PHONY: help verify build test race bench bench-drivers lint vet fmt fmt-check sqlc sqlc-check \
         api web web-test web-dev e2e image image-local push scan-image builder binfmt milestone version cache-init clean-cache deps tidy \
-        license-check
+        license-check pull
 
 # Version is year.month.release.build, YYYY.MM.R.BBBB (documentation/versioning.md). Never parse
 # it as one decimal; build is a zero-padded string, so arithmetic goes through expr and pad4.
@@ -107,7 +107,11 @@ cache-init:
 	   done'
 
 ## ---- the gate: everything that must pass before a subsystem is "done" ----
-verify: fmt-check vet lint test sqlc-check license-check  ## Full check, as CI runs it
+verify: pull fmt-check vet lint test sqlc-check license-check  ## Full check, as CI runs it
+
+# Images track channels, not versions: each verify picks up the newest toolchain.
+pull:       ## Refresh the floating toolchain images
+	@for i in $(GO_IMAGE) $(NODE_IMAGE) $(SQLC_IMAGE) $(LINT_IMAGE); do docker pull -q $$i >/dev/null || exit 1; done
 
 license-check: ## Fail if the About page's embedded LICENSE/ATTRIBUTION copies drifted from the root
 	@diff -q LICENSE internal/api/apiserver/legal/LICENSE >/dev/null || \
@@ -213,13 +217,13 @@ image:      ## Release (user's word only): secrets scan, multi-arch, ghcr + Dock
 	@# Each platform's filesystem is scanned for private keys before anything is pushed.
 	@rm -rf $(SCAN_DIR) && mkdir -p $(SCAN_DIR)
 	@for p in $(subst $(comma), ,$(PLATFORMS)); do \
-	  docker buildx build --builder $(BUILDER) --platform $$p $(RELEASE_ARGS) \
+	  docker buildx build --builder $(BUILDER) --pull --platform $$p $(RELEASE_ARGS) \
 	    --output type=tar,dest=$(SCAN_DIR)/$${p##*/}.tar . || exit 1; \
 	  ./scripts/scan-image-secrets.sh $(SCAN_DIR)/$${p##*/}.tar || exit 1; \
 	done; rm -rf $(SCAN_DIR)
 	@echo "$(TOKEN)" | docker login ghcr.io -u makearr --password-stdin
 	@printf '%s' '$(call hub_field,password)' | docker login docker.io -u '$(HUB_USER)' --password-stdin
-	docker buildx build --builder $(BUILDER) --push --platform $(PLATFORMS) $(RELEASE_ARGS) \
+	docker buildx build --builder $(BUILDER) --pull --push --platform $(PLATFORMS) $(RELEASE_ARGS) \
 	  -t $(IMAGE):$(NEXT_VERSION) -t $(IMAGE):latest \
 	  -t $(HUB_IMAGE):$(NEXT_VERSION) -t $(HUB_IMAGE):latest .
 	@NEXT_VERSION=$(NEXT_VERSION) MILESTONE="$(MILESTONE)" RELEASE_NOTES="$(RELEASE_NOTES)" ./scripts/release.sh
@@ -243,12 +247,12 @@ image-local: ## Local single-arch build: allows a dirty tree, advances only the 
 	@# buildx can still build and run the image it is about to deploy.
 	@if [ -n "$(HAS_BUILDX)" ]; then \
 	  $(MAKE) --no-print-directory builder; \
-	  docker buildx build --builder $(BUILDER) --load --platform linux/$(ARCH) \
+	  docker buildx build --builder $(BUILDER) --pull --load --platform linux/$(ARCH) \
 	    --build-arg VERSION=$(BUILD_VERSION)$(DIRTY) --build-arg COMMIT=$(COMMIT) \
 	    --build-arg BUILD_DATE=$(BUILD_DATE) -t $(IMAGE):dev . || exit 1; \
 	else \
 	  echo "buildx not found; building single-arch with the legacy builder"; \
-	  docker build --build-arg VERSION=$(BUILD_VERSION)$(DIRTY) --build-arg COMMIT=$(COMMIT) \
+	  docker build --pull --build-arg VERSION=$(BUILD_VERSION)$(DIRTY) --build-arg COMMIT=$(COMMIT) \
 	    --build-arg BUILD_DATE=$(BUILD_DATE) --build-arg TARGETARCH=$(ARCH) \
 	    -t $(IMAGE):dev . || exit 1; \
 	fi

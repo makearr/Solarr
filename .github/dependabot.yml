@@ -1,10 +1,25 @@
+# Docker images track channel tags and refresh on every build, so they need no PRs.
+# main is the last release; development and dependency bumps land on dev.
 version: 2
 updates:
-  - package-ecosystem: docker
-    directory: /
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: dev
     schedule:
       interval: weekly
+    groups:
+      web:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
+    target-branch: dev
     schedule:
       interval: weekly
