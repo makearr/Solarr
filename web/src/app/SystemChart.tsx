@@ -2,6 +2,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, ok } from "@/api/client";
+import { bucketSeconds, fillSeries } from "@/lib/fillSeries";
 import { t } from "@/lib/i18n";
 
 import { formatBytes } from "./Queue";
@@ -67,13 +68,18 @@ export function MetricChart({ title, lines, range, format }: { title: string; li
   const [hidden, setHidden] = useState<readonly number[]>([]);
   const [hover, setHover] = useState<number | null>(null);
   const spanSeconds = SPAN_SECONDS[range];
-  const loaded: Points[] = results.map((result) => result.data?.points ?? []);
+  const measured: Points[] = results.map((result) => result.data?.points ?? []);
+  const lastMeasured = Math.max(0, ...measured.flatMap((points) => points.map((point) => point.at)));
+  const step = bucketSeconds(spanSeconds);
+  // A series that stopped being measured runs on as zero up to now, less two buckets so the one being measured is not drawn as a drop.
+  const end = lastMeasured > 0 ? Math.max(lastMeasured, Math.floor(Date.now() / 1000 / step) * step - 2 * step) : 0;
+  const start = end - spanSeconds;
+  // Every line gets a point for every bucket, zero where nothing was measured, so a gap is never drawn as a slope.
+  const loaded: Points[] = measured.map((points) => (points.length > 0 ? fillSeries(points, start, end, step) : []));
   const shown = lines.map((_, index) => index).filter((index) => !hidden.includes(index) && loaded[index]!.length > 0);
   const all = shown.flatMap((index) => loaded[index]!);
   const pending = results.some((result) => result.isPending);
   const toggle = (index: number) => setHidden((current) => (current.includes(index) ? current.filter((one) => one !== index) : [...current, index]));
-  const end = all.length > 0 ? Math.max(...all.map((point) => point.at)) : 0;
-  const start = end - spanSeconds;
   const max = Math.max(...all.map((point) => point.value), 0) || 1;
   const x = (at: number) => ((at - start) / spanSeconds) * WIDTH;
   const y = (value: number) => HEIGHT - (value / max) * (HEIGHT - 8) - 4;

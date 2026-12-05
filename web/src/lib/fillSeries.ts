@@ -1,0 +1,21 @@
+export interface SeriesPoint {
+  readonly at: number;
+  readonly value: number;
+}
+
+/** Spacing of the buckets the server keeps: a point a minute up to two days, a point an hour beyond. */
+export function bucketSeconds(spanSeconds: number): number {
+  return spanSeconds <= 2 * 86400 ? 60 : 3600;
+}
+
+/** Every bucket of [start, end] holds its measured value, or zero where nothing was measured: a period without data is
+ *  drawn as nothing happening, never as a straight line between its neighbours. */
+export function fillSeries(points: readonly SeriesPoint[], start: number, end: number, step: number): SeriesPoint[] {
+  const measured = new Map<number, number>();
+  for (const point of points) measured.set(Math.round(point.at / step), point.value);
+  const filled: SeriesPoint[] = [];
+  for (let bucket = Math.ceil(start / step); bucket * step <= end; bucket++) {
+    filled.push({ at: bucket * step, value: measured.get(bucket) ?? 0 });
+  }
+  return filled;
+}

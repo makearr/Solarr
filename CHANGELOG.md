@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Statistics graphs show periods without data as zero instead of a straight line between the points either side.
 - The status bar drops a finished conversion: while one shows, the list is checked against the server every 15 seconds, so a missed event cannot keep it there.
 - The status bar, the dashboard and Activity > Queue count and time only Solarr's own downloads: another app's downloads in the same client no longer add to the number or the speed.
 - Going to another page while the player is full screen (audio or video) docks it into the status-bar player and shows the page, instead of keeping the screen covered.
