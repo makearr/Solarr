@@ -33,3 +33,12 @@ func TestClassify(t *testing.T) {
 		}
 	}
 }
+
+func TestNumberedEpisode(t *testing.T) {
+	for title, want := range map[string]string{"Folge 012: Das Schloss": "12", "Episode 7": "7", "Teil 0": "0", "Greatest Hits 2": ""} {
+		got, ok := spokenword.NumberedEpisode(title)
+		if got != want || ok != (want != "") {
+			t.Errorf("NumberedEpisode(%q) = %q, %v; want %q", title, got, ok, want)
+		}
+	}
+}

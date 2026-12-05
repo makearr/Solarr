@@ -16,6 +16,11 @@ import (
 // rather than sharing MusicBrainz's 1 req/s.
 const CoverArtName = "coverartarchive"
 
+// ReleaseGroupCoverURL is the Cover Art Archive's front cover of a release group, 250 pixels wide; it answers 404 when none exists.
+func ReleaseGroupCoverURL(releaseGroupMBID string) string {
+	return "https://coverartarchive.org/release-group/" + releaseGroupMBID + "/front-250"
+}
+
 // ErrNoCoverArt reports a release the Cover Art Archive has nothing for --
 // section 21.6 treats a missing image as a normal placeholder case, not a
 // failure worth logging loudly.

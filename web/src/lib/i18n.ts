@@ -744,6 +744,7 @@ const catalogue = {
   "problem.spokenWord": "This is spoken word (an audio drama or audiobook), not music. Add it to an audiobook library.",
   "add.refusal.spoken_word": "Spoken word: not music",
   "add.refusal.addTo": "Add to {name}",
+  "add.refusal.addedTo": "Added to {name}: open it",
   "crop.button": "Crop",
   "crop.title": "Crop: {title}",
   "crop.close": "Close",

@@ -16,10 +16,12 @@ const (
 	ProviderITunes            = "itunes"
 	ProviderFantLab           = "fantlab"
 	ProviderBookBrainz        = "bookbrainz"
-	ProviderWikidata          = "wikidata"
-	ProviderPodcast           = "podcast"
-	ProviderPodcastShow       = "podcast:show"
-	ProviderPodcastFeed       = "podcast:feed"
+	// ProviderMusicBrainz is the release group an audio drama episode is, under the name the music library knows it by.
+	ProviderMusicBrainz = "musicbrainz:release-group"
+	ProviderWikidata    = "wikidata"
+	ProviderPodcast     = "podcast"
+	ProviderPodcastShow = "podcast:show"
+	ProviderPodcastFeed = "podcast:feed"
 	// ProviderSeries keeps a book series on its collection row, by Wikidata's item or the provider's own name for it.
 	ProviderSeries = "book:series"
 	// ProviderPerson names an author or narrator by their name, so one writer is one person in every book library.
@@ -55,6 +57,8 @@ type IDs struct {
 	ITunes      string
 	FantLab     string
 	BookBrainz  string
+	// MusicBrainz is a release group (audio drama episodes are listed only there); only an audiobook library writes it.
+	MusicBrainz string
 	// Podcast names an episode by its show and its feed guid or title; only a podcast library writes it.
 	Podcast string
 	// Archive is the Internet Archive item an Open Library doc names; it is learnt per fetch, never stored.

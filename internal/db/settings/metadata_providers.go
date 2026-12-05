@@ -190,7 +190,7 @@ var MetadataProviders = []MetadataProvider{
 		PerMinute: 600, Published: "none published (its DroppedNeedle pool documents 10 a second)"},
 	{Key: SourceLidarrProxy, Label: "Lidarr's metadata service", MediaTypes: []string{"music"}, Carries: []string{"artists", "albums", "tracklists", "genres", "images", "links"},
 		PerMinute: 240, Published: "none published; shared by every Lidarr"},
-	{Key: SourceMusicBrainz, Label: "MusicBrainz", MediaTypes: []string{"music"}, Carries: []string{"artists", "albums", "tracklists", "credits", "genres", "links"},
+	{Key: SourceMusicBrainz, Label: "MusicBrainz", MediaTypes: []string{"music", "audiobook"}, Carries: []string{"artists", "albums", "tracklists", "credits", "genres", "links", "audio drama episodes"},
 		PerMinute: 60, MaxPerMinute: 60, Published: "1 a second; faster gets the address blocked"},
 	{Key: TVSourceSkyhook, Label: "Sonarr's SkyHook", MediaTypes: []string{"tv"}, Carries: []string{"series", "seasons", "episodes", "air dates", "images", "ids"},
 		PerMinute: 600, Published: "none published; shared by every Sonarr"},
@@ -459,6 +459,10 @@ func DefaultMetadataSources(mediaType, kind string) []string {
 	case "book":
 		return slices.Clone(DefaultBookSources)
 	case "audiobook":
+		// MusicBrainz alone lists numbered audio drama episodes, so the libraries made for them ask it.
+		if kind == "audio_drama" || kind == "kids" {
+			return append(slices.Clone(DefaultAudiobookSources), SourceMusicBrainz)
+		}
 		return slices.Clone(DefaultAudiobookSources)
 	case "adult":
 		return slices.Clone(DefaultAdultSources)

@@ -325,7 +325,7 @@ export function AddToLibrary({
 }: {
   candidate: AddSubject;
   categoryId: string;
-  onDone: () => void;
+  onDone: (result?: AddResult) => void;
 }) {
   const library = useLibrary(categoryId);
   const mediaTypes = useMediaTypes();

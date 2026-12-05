@@ -486,6 +486,8 @@ func (f Format) CandidateID(ids IDs) (provider, externalID string) {
 		return f.Provider(ProviderFantLab), ids.FantLab
 	case ids.BookBrainz != "":
 		return f.Provider(ProviderBookBrainz), ids.BookBrainz
+	case ids.MusicBrainz != "" && f.ByFolder:
+		return f.Provider(ProviderMusicBrainz), ids.MusicBrainz
 	}
 	return "", ""
 }
@@ -511,6 +513,8 @@ func (f Format) NamedIDs(provider, externalID string) (IDs, bool) {
 		return IDs{FantLab: externalID}, externalID != ""
 	case ProviderBookBrainz:
 		return IDs{BookBrainz: externalID}, externalID != ""
+	case ProviderMusicBrainz:
+		return IDs{MusicBrainz: strings.ToLower(externalID)}, f.ByFolder && uuidPattern.MatchString(externalID)
 	case ProviderISBN:
 		isbn := strings.ReplaceAll(externalID, "-", "")
 		return IDs{ISBN: isbn}, len(isbn) == 13

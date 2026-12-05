@@ -3,6 +3,7 @@ package spokenword
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -24,7 +25,17 @@ type Signals struct {
 const siblingEpisodesNeeded = 3
 
 // episodeTitle matches a title numbered as an episode in the vocabularies audio dramas are published in.
-var episodeTitle = regexp.MustCompile(`(?i)\b(folge|episode|episodio|épisode|aflevering|afsnit|avsnitt|odcinek|teil)\s+\d{1,4}\b`)
+var episodeTitle = regexp.MustCompile(`(?i)\b(folge|episode|episodio|épisode|aflevering|afsnit|avsnitt|odcinek|teil)\s+(\d{1,4})\b`)
+
+// NumberedEpisode reads the episode number a title carries ("Folge 012: ..." is "12").
+func NumberedEpisode(title string) (string, bool) {
+	found := episodeTitle.FindStringSubmatch(title)
+	if found == nil {
+		return "", false
+	}
+	number, err := strconv.Atoi(found[2])
+	return strconv.Itoa(number), err == nil
+}
 
 // Verdict is whether the recording is spoken word, and whether it is made for children.
 type Verdict struct {

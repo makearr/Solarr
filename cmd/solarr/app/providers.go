@@ -467,13 +467,14 @@ func (p *process) bookService(format book.Format) book.Service {
 		catalog := audible.New(audibleClient, audibleClient, nil)
 		appleBooks := itunes.New(p.providerClient(providerITunes, nil, httpx.ClientConfig{}))
 		fantLab := fantlab.New(p.providerClient(providerFantLab, nil, httpx.ClientConfig{}))
+		musicBrainz := p.musicBrainzProvider()
 		bookBrainz := bookbrainz.New(p.providerClient(providerBookBrainz, nil, httpx.ClientConfig{}))
 		hardcoverClient := hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover))
 		shows := &book.ShowCache{Now: clock.NewSystem().Now, Source: podcast.New(p.providerClient(providerITunes, nil, httpx.ClientConfig{}), p.providerClient(providerPodcastFeeds, nil, httpx.ClientConfig{}))}
 		p.bookShared = map[string]book.Service{}
 		for _, each := range book.Formats {
 			p.bookShared[each.MediaType] = book.Service{
-				Format: each, OpenLibrary: openLibrary, GoogleBooks: googleBooks, Audible: catalog, ITunes: appleBooks, FantLab: fantLab, BookBrainz: bookBrainz, Hardcover: hardcoverClient, Archive: internetarchive.New(p.providerClient(providerInternetArchive, nil, httpx.ClientConfig{})), Wikidata: p.wikidataFacts(), Local: p.localMetadata(), Records: p.bookRecords, Shows: shows,
+				Format: each, OpenLibrary: openLibrary, GoogleBooks: googleBooks, Audible: catalog, ITunes: appleBooks, FantLab: fantLab, BookBrainz: bookBrainz, MusicBrainz: musicBrainz, MusicBrainzOn: func() bool { return p.cache.Snapshot().ProviderEnabled(settings.SourceMusicBrainz) }, Hardcover: hardcoverClient, Archive: internetarchive.New(p.providerClient(providerInternetArchive, nil, httpx.ClientConfig{})), Wikidata: p.wikidataFacts(), Local: p.localMetadata(), Records: p.bookRecords, Shows: shows,
 				PriorityFor: func(categoryID int64) []string {
 					snapshot := p.cache.Snapshot()
 					category, found := snapshot.Category(categoryID)

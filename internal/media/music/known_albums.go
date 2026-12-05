@@ -59,7 +59,7 @@ func (k KnownAlbums) Albums(ctx context.Context, artistMBID string) ([]media.Kno
 		albums = append(albums, media.KnownFor{
 			Provider: ProviderReleaseGroup, ExternalID: group.MBID, Kind: "album", AddType: MediaType,
 			Title: group.Title, Year: int64(yearOf(group.FirstReleaseDate)), Role: group.PrimaryType,
-			PosterURL: "https://coverartarchive.org/release-group/" + group.MBID + "/front-250",
+			PosterURL: musicbrainz.ReleaseGroupCoverURL(group.MBID),
 		})
 	}
 	slices.SortStableFunc(albums, func(a, b media.KnownFor) int { return int(b.Year - a.Year) })

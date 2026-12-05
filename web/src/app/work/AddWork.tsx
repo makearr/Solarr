@@ -18,7 +18,7 @@ import { ExternalTitle } from "../ExternalItem";
 import { IgnoreButton } from "@/ui/IgnoreButton";
 
 import { useDebouncedValue } from "../useDebouncedValue";
-import { AddToSolarr } from "./AddToSolarr";
+import { AddToLibrary, AddToSolarr } from "./AddToSolarr";
 import { IncompleteDiscographies } from "./IncompleteDiscographies";
 import { PageHeader } from "@/ui/PageHeader";
 
@@ -164,6 +164,9 @@ export function CandidateCard({
   // A type's first add kind is its works; another (music's artists) adds a person to follow.
   const person = candidate.kind !== info.add_kinds[0]?.key;
   const [added, setAdded] = useState<components["schemas"]["AddWorkResult"]>();
+  // A spoken recording a music library refuses is added straight to the audiobook library it belongs in.
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [addedElsewhere, setAddedElsewhere] = useState<components["schemas"]["AddWorkResult"]>();
   const held = candidate.library_id ?? added?.work_id ?? added?.person_id;
   const heldLink =
     person
@@ -203,15 +206,18 @@ export function CandidateCard({
             ) : candidate.refusal ? (
               <span className="inline-flex flex-wrap items-center gap-2 text-xs text-warn">
                 {t(`add.refusal.${candidate.refusal}` as MessageKey)}
-                {candidate.suggestion && (
+                {candidate.suggestion && addedElsewhere?.work_id ? (
                   <Link
-                    to="/library/$categoryId/discover"
-                    params={{ categoryId: String(candidate.suggestion.category_id) }}
-                    search={{ q: candidate.title }}
-                    className="rounded-md border border-border-subtle px-2 py-0.5 text-ink hover:bg-surface"
+                    to="/library/$categoryId/works/$workId"
+                    params={{ categoryId: String(candidate.suggestion.category_id), workId: String(addedElsewhere.work_id) }}
+                    className="inline-flex items-center gap-1 text-ok"
                   >
-                    {t("add.refusal.addTo", { name: candidate.suggestion.name })}
+                    <Check aria-hidden className="size-3.5" /> {t("add.refusal.addedTo", { name: candidate.suggestion.name })}
                   </Link>
+                ) : (
+                  candidate.suggestion && (
+                    <Button onClick={() => setSuggestOpen(true)}>{t("add.refusal.addTo", { name: candidate.suggestion.name })}</Button>
+                  )
                 )}
               </span>
             ) : (
@@ -229,6 +235,16 @@ export function CandidateCard({
           </div>
         </div>
       </div>
+      {suggestOpen && candidate.suggestion && (
+        <AddToLibrary
+          candidate={candidate}
+          categoryId={String(candidate.suggestion.category_id)}
+          onDone={(result) => {
+            if (result?.work_id) setAddedElsewhere(result);
+            setSuggestOpen(false);
+          }}
+        />
+      )}
       {open && held === undefined && (
         <AddToSolarr candidate={candidate} categoryId={categoryId} libraries={libraries} info={info} person={person} onAdded={setAdded} onClose={onToggle} />
       )}

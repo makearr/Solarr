@@ -98,7 +98,10 @@ type Service struct {
 	ITunes      ITunesSource
 	FantLab     FantLabSource
 	BookBrainz  BrainzSource
-	Hardcover   HardcoverSource
+	// MusicBrainz lists the audio drama episodes the catalogues lack; nil asks none. MusicBrainzOn says the provider is switched on.
+	MusicBrainz   SpokenReleaseSource
+	MusicBrainzOn func() bool
+	Hardcover     HardcoverSource
 	// Archive fills description, subjects and a cover from the Internet Archive; nil skips it.
 	Archive ArchiveSource
 	// Local asks the media servers the library takes metadata from; nil asks none.
@@ -150,6 +153,9 @@ type Hint struct {
 // one only filling what is missing. A failing source is skipped; only all failing is an error.
 func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs, hint Hint) (Book, error) {
 	order := s.order(categoryID)
+	if ids.MusicBrainz != "" && !slices.Contains(order, settings.SourceMusicBrainz) && s.MusicBrainzOn != nil && s.MusicBrainzOn() {
+		order = append(slices.Clone(order), settings.SourceMusicBrainz)
+	}
 	answers := map[string]Book{}
 	var failed []string
 	if ask := slices.Contains(order, settings.BookSourceAudible); ask && s.Audible != nil && ids.ASIN != "" {
@@ -275,6 +281,8 @@ func (s Service) ask(ctx context.Context, name string, ids IDs, hint Hint, faile
 		return s.askFantLab(ctx, ids, hint, report)
 	case settings.BookSourceBookBrainz:
 		return s.askBookBrainz(ctx, ids, hint, report)
+	case settings.SourceMusicBrainz:
+		return s.askMusicBrainz(ctx, ids, hint, report)
 	case settings.BookSourceHardcover:
 		return s.askHardcover(ctx, ids, hint, report)
 	}
@@ -562,7 +570,7 @@ func (s Service) SearchUntil(ctx context.Context, categoryID int64, title, autho
 	}
 	var failure error
 	var found []Candidate
-	for _, name := range s.searchOrder(categoryID) {
+	for _, name := range s.searchOrderFor(categoryID, title) {
 		hits, err := s.searchOne(ctx, name, title, author, limit)
 		if err != nil {
 			failure = err
@@ -663,6 +671,8 @@ func (s Service) searchOne(ctx context.Context, name, title, author string, limi
 			candidates = append(candidates, Candidate{IDs: IDs{FantLab: strconv.FormatInt(match.WorkID, 10)}, Title: cmp.Or(match.Name, match.RussianName),
 				Author: cmp.Or(match.AuthorName, match.AuthorRus), Year: match.Year, Cover: match.Cover()})
 		}
+	case settings.SourceMusicBrainz:
+		return s.searchMusicBrainz(ctx, title, author, limit)
 	case settings.BookSourceBookBrainz:
 		if s.BookBrainz == nil {
 			return nil, nil
@@ -803,7 +813,7 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Book, e
 func failedSupplier(stored IDs, failed []string) (string, bool) {
 	holds := map[string]string{
 		settings.BookSourceOpenLibrary: stored.OpenLibrary, settings.BookSourceGoogleBooks: stored.GoogleBooks, settings.BookSourceAudible: stored.ASIN,
-		settings.BookSourceITunes: stored.ITunes, settings.BookSourceFantLab: stored.FantLab, settings.BookSourceBookBrainz: stored.BookBrainz, settings.BookSourceHardcover: stored.Hardcover,
+		settings.BookSourceITunes: stored.ITunes, settings.BookSourceFantLab: stored.FantLab, settings.BookSourceBookBrainz: stored.BookBrainz, settings.BookSourceHardcover: stored.Hardcover, settings.SourceMusicBrainz: stored.MusicBrainz,
 	}
 	for _, name := range failed {
 		if holds[name] != "" {
@@ -828,7 +838,7 @@ func refreshedAnotherBook(storedTitle, fetchedTitle string, stored, fetched IDs)
 func sharesAnID(a, b IDs) bool {
 	pairs := [][2]string{
 		{a.OpenLibrary, b.OpenLibrary}, {a.GoogleBooks, b.GoogleBooks}, {a.ASIN, b.ASIN}, {a.ISBN, b.ISBN},
-		{a.Goodreads, b.Goodreads}, {a.Hardcover, b.Hardcover}, {a.ITunes, b.ITunes}, {a.FantLab, b.FantLab}, {a.BookBrainz, b.BookBrainz},
+		{a.Goodreads, b.Goodreads}, {a.Hardcover, b.Hardcover}, {a.ITunes, b.ITunes}, {a.FantLab, b.FantLab}, {a.BookBrainz, b.BookBrainz}, {a.MusicBrainz, b.MusicBrainz},
 	}
 	return slices.ContainsFunc(pairs, func(pair [2]string) bool { return pair[0] != "" && pair[0] == pair[1] })
 }
