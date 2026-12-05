@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
+import type { components } from "@/api/schema";
+import { reasonText } from "@/lib/transcodeReason";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
@@ -113,6 +115,29 @@ export function TranscodedLine({ mediaObjectId }: { mediaObjectId: number }) {
   );
 }
 
+/** The server's judgement of one file against its library's target, the same one the Transcode pages list; the reasons say what is out of range. */
+function TranscodeVerdict({ item, judged }: { item: components["schemas"]["TranscodeItem"] | undefined; judged: boolean }) {
+  if (!item && judged) return null;
+  const needed = item !== undefined && ["needed", "running", "failed", "blocked"].includes(item.state);
+  const label = !item
+    ? t("transcode.now.verdict.unjudged")
+    : item.state === "done"
+      ? t("transcode.now.verdict.done")
+      : needed
+        ? t("transcode.now.verdict.needed")
+        : t("transcode.now.verdict.notNeeded");
+  const why = item?.reasons.map(reasonText).join("; ");
+  return (
+    <span
+      title={why}
+      className={`rounded-full border px-2 py-0.5 ${needed ? "border-warn text-warn" : "border-border-subtle"}`}
+    >
+      {label}
+      {needed && why ? `: ${why}` : ""}
+    </span>
+  );
+}
+
 /** "Transcode now" under a file of a library with an audio or video target: converts it ahead of the queue, even when it already matches.
  *  Administrators only: others get a refusal, which shows nothing. */
 export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: number; categoryId: string | undefined }) {
@@ -153,6 +178,7 @@ export function TranscodeNow({ mediaObjectId, categoryId }: { mediaObjectId: num
       >
         {t("transcode.now.button")}
       </Button>
+      <TranscodeVerdict item={item.data} judged={!item.isError} />
       {readOnly && <span>{t("transcode.now.readOnly")}</span>}
       {run.isSuccess && (
         <span>

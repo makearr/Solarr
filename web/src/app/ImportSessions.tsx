@@ -1,0 +1,696 @@
+import { useRef, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, ChevronDown, ChevronRight, Undo2, X } from "lucide-react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { api, ok } from "@/api/client";
+import { t } from "@/lib/i18n";
+import type { components } from "@/api/schema";
+import { factsOf } from "@/lib/identificationEvidence";
+import { useLibraryLabel } from "@/lib/libraryLabel";
+import { invalidateWorkLists, useCategories, useImportSettings } from "@/lib/resources";
+import { useLibrary } from "@/lib/useLibrary";
+import { useMediaTypes } from "@/lib/useMediaTypes";
+import { Dialog } from "@/ui/Dialog";
+import { inputStyle } from "@/ui/form";
+import { IdentificationCandidates } from "./IdentificationCandidates";
+import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
+import type { TransferMethod } from "./ImportRules";
+import { useConfirm } from "@/ui/useConfirm";
+
+type ImportSession = components["schemas"]["ImportSession"];
+type ImportUnit = components["schemas"]["ImportUnit"];
+
+/** todo 4.21's own SSE shape (internal/importing/importjob.ImportProgress),
+ *  one "topic: job" event per cluster committed. */
+export interface ImportProgress {
+  session_id: number;
+  phase: "walking" | "done" | "cancelled" | "failed" | "placing" | "placed";
+  current_unit?: string;
+}
+
+
+const RUNNING_STATES = new Set<ImportSession["state"]>(["INSPECTING", "CANCELLING"]);
+// A session that has stopped walking: the only kind that can be reverted, and
+// the only kind whose held units are final enough to commit by hand. REVERTED
+// is deliberately not one -- nothing may be placed into it again.
+const FINISHED_STATES = new Set<ImportSession["state"]>(["DONE", "FAILED", "CANCELLED"]);
+
+/** Rate from measured throughput, absent while the sample is small (todo
+ *  4.21's own wording) -- no total is known ahead of time (units_estimated
+ *  is a cheap, tag-free, possibly-undercounting pre-count, not a real
+ *  count), so this reads units_committed+queued+skipped+failed against
+ *  started_at rather than trusting any single "N of M" framing. */
+function describeProgress(session: ImportSession): string | null {
+  const processed =
+    session.units_committed + session.units_queued + session.units_skipped + session.units_failed;
+  const minSampleUnits = 5;
+  const minSampleMs = 10_000;
+  const elapsedMs = Date.now() - new Date(session.started_at).getTime();
+  if (processed < minSampleUnits || elapsedMs < minSampleMs) return null;
+
+  const perMinute = processed / (elapsedMs / 60_000);
+  const rate = `~${Math.max(1, Math.round(perMinute))} units/min`;
+
+  const estimated = session.units_estimated;
+  if (estimated === undefined || estimated <= processed) return rate;
+  const remainingMinutes = (estimated - processed) / perMinute;
+  if (!Number.isFinite(remainingMinutes) || remainingMinutes <= 0) return rate;
+  const eta =
+    remainingMinutes < 1 ? "<1 min left" : `~${Math.round(remainingMinutes)} min left`;
+  return `${rate} · ${eta} (of ~${estimated} est.)`;
+}
+
+export function SessionList({
+  selectedId,
+  onSelect,
+  liveProgress,
+}: {
+  selectedId: number | null;
+  onSelect: (id: number) => void;
+  liveProgress: Record<number, ImportProgress>;
+}) {
+  // "Needs attention" is the default; everything ever run is on the other tab.
+  const { sessions: tab } = useSearch({ strict: false }) as { sessions?: string };
+  const navigate = useNavigate();
+  const attention = tab !== "all";
+  const sessions = useInfiniteQuery({
+    queryKey: ["import-sessions", { attention }],
+    queryFn: ({ pageParam }) => ok(api.GET("/import/sessions", {
+      params: {
+        query: {
+          attention,
+          limit: SESSION_PAGE,
+          ...(pageParam ? { before_started_at: pageParam.startedAt, before_id: pageParam.id } : {}),
+        },
+      },
+    })),
+    initialPageParam: null as { startedAt: number; id: number } | null,
+    getNextPageParam: (page) => {
+      const last = page[page.length - 1];
+      return page.length < SESSION_PAGE || !last
+        ? undefined
+        : { startedAt: Math.floor(Date.parse(last.started_at) / 1000), id: last.id };
+    },
+    // Only the first page is polled, and only while something on it runs; events cover the rest.
+    refetchInterval: (query) =>
+      query.state.data?.pages[0]?.some((session) => RUNNING_STATES.has(session.state)) ? 5000 : false,
+  });
+  const rows = sessions.data?.pages.flat() ?? [];
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => SESSION_ROW_ESTIMATE,
+    getItemKey: (index) => rows[index]?.id ?? index,
+    overscan: 6,
+  });
+  const queryClient = useQueryClient();
+  const dismissFinished = useMutation({
+    mutationFn: () => ok(api.POST("/import/sessions/dismiss")),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["import-sessions"] }),
+  });
+
+  return (
+    <div className="flex max-h-[75vh] w-full shrink-0 flex-col gap-2 md:sticky md:top-0 md:w-96">
+      <SessionTabs
+        attention={attention}
+        onChange={(next) =>
+          void navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, sessions: next ? undefined : "all" }) })
+        }
+      />
+      {attention && rows.some((session) => !RUNNING_STATES.has(session.state)) && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={dismissFinished.isPending}
+            onClick={() => dismissFinished.mutate()}
+            title={t("import.dismissFinishedHelp")}
+            className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50"
+          >
+            {t("import.dismissFinished")}
+          </button>
+          {dismissFinished.isSuccess && <span className="text-xs text-ok">{t("import.dismissedCount", { count: dismissFinished.data.count })}</span>}
+        </div>
+      )}
+      {sessions.isLoading && <Message>Loading sessions…</Message>}
+      {sessions.error !== null && <Message>{t("import.sessionsCouldNotBe")}</Message>}
+      {sessions.data && rows.length === 0 && (
+        <Message>{attention ? "Nothing needs you." : "No import has run yet."}</Message>
+      )}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((item) => {
+            const session = rows[item.index];
+            if (!session) return null;
+            return (
+              <div
+                key={session.id}
+                ref={virtualizer.measureElement}
+                data-index={item.index}
+                className="absolute inset-x-0 pb-2"
+                style={{ transform: `translateY(${item.start}px)` }}
+              >
+                <SessionRow
+                  session={session}
+                  selected={selectedId === session.id}
+                  onSelect={() => onSelect(session.id)}
+                  progress={liveProgress[session.id]}
+                />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {sessions.hasNextPage && (
+        <button
+          type="button"
+          disabled={sessions.isFetchingNextPage}
+          onClick={() => void sessions.fetchNextPage()}
+          className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50"
+        >
+          {sessions.isFetchingNextPage ? "Loading…" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+const SESSION_PAGE = 50;
+const SESSION_ROW_ESTIMATE = 76;
+
+/** The two views of the session list: what needs the user, and everything ever run. */
+export function SessionTabs({ attention, onChange }: { attention: boolean; onChange: (attention: boolean) => void }) {
+  return (
+    <div className="flex gap-1" role="tablist" aria-label={t("import.importsShown")}>
+      {[
+        { id: true, label: "Needs attention" },
+        { id: false, label: "All" },
+      ].map((entry) => (
+        <button
+          key={entry.label}
+          type="button"
+          role="tab"
+          aria-selected={entry.id === attention}
+          onClick={() => onChange(entry.id)}
+          className={`rounded-md border px-2 py-1 text-xs ${
+            entry.id === attention ? "border-accent text-ink" : "border-border-subtle text-ink-muted hover:text-ink"
+          }`}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SessionRow({
+  session,
+  selected,
+  onSelect,
+  progress,
+}: {
+  session: ImportSession;
+  selected: boolean;
+  onSelect: () => void;
+  progress: ImportProgress | undefined;
+}) {
+  const { ask, dialog } = useConfirm();
+  const queryClient = useQueryClient();
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
+
+  const cancel = useMutation({
+    mutationFn: async () => {
+      await ok(api.POST("/import/sessions/{id}/cancel", { params: { path: { id: session.id } } }));
+    },
+    onSuccess: invalidate,
+  });
+
+  const revert = useMutation({
+    mutationFn: async () => {
+      await ok(api.POST("/import/sessions/{id}/revert", { params: { path: { id: session.id } } }));
+    },
+    onSuccess: () => {
+      invalidate();
+      void queryClient.invalidateQueries({ queryKey: ["import-units", session.id] });
+      // Placed or taken back: the library's lists and counts move with it.
+      invalidateWorkLists(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["unidentified"] });
+    },
+  });
+
+  const dismiss = useMutation({
+    mutationFn: async () => {
+      await ok(api.POST("/import/sessions/{id}/dismiss", { params: { path: { id: session.id } } }));
+    },
+    onSuccess: invalidate,
+  });
+
+  const commitHeld = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: () => ok(api.POST("/import/sessions/{id}/commit", {
+      params: { path: { id: session.id } },
+      body: {},
+    })),
+    onSuccess: invalidate,
+  });
+  const placing = commitHeld.isPending || (commitHeld.isSuccess && progress?.phase === "placing");
+
+  return (
+    <div
+      className={`flex flex-col gap-1.5 rounded-lg border p-3 text-left text-xs ${
+        selected ? "border-accent bg-surface" : "border-border-subtle bg-surface hover:border-accent/50"
+      }`}
+    >
+      {dialog}
+      <div className="flex items-start gap-2">
+        <button
+          type="button"
+          onClick={onSelect}
+          className="flex min-w-0 flex-1 flex-col gap-1 text-left focus-visible:outline-2
+                     focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <span className="truncate font-mono text-sm text-ink" title={session.source_path}>
+            {session.source_path}
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <StateBadge state={session.state} />
+            <span className="text-ink-muted">{session.origin}</span>
+          </span>
+          <span className="text-ink-muted">
+            {session.units_committed} committed / {session.units_queued} queued /{" "}
+            {session.units_skipped} skipped / {session.units_failed} failed /{" "}
+            {session.units_total} total
+          </span>
+          {RUNNING_STATES.has(session.state) && progress?.current_unit && (
+            <span className="truncate text-ink-muted" title={progress.current_unit}>
+              now: {progress.current_unit}
+            </span>
+          )}
+          {RUNNING_STATES.has(session.state) && describeProgress(session) && (
+            <span className="text-ink-muted">{describeProgress(session)}</span>
+          )}
+          {session.error && <span className="text-danger">{session.error}</span>}
+          {!selected && session.units_total > 0 && (
+            <span className="text-accent">Show what was found →</span>
+          )}
+        </button>
+        {RUNNING_STATES.has(session.state) && (
+          <button
+            type="button"
+            onClick={() => cancel.mutate()}
+            disabled={cancel.isPending}
+            title={t("import.cancelThisImport")}
+            className="shrink-0 rounded-md p-1 text-ink-muted hover:text-danger disabled:opacity-50
+                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <Ban aria-hidden className="size-3.5" />
+          </button>
+        )}
+        {session.state !== "INSPECTING" && session.state !== "CANCELLING" && (
+          <button
+            type="button"
+            onClick={() => dismiss.mutate()}
+            disabled={dismiss.isPending}
+            title={t("import.dismissThisSessionIt")}
+            className="shrink-0 rounded-md p-1 text-ink-muted hover:text-ink disabled:opacity-50
+                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <X aria-hidden className="size-3.5" />
+          </button>
+        )}
+        {FINISHED_STATES.has(session.state) && session.units_committed > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              ask({
+                title: "Revert this session?",
+                consequence: "Every placed file moves back through the recycle bin.",
+                confirmLabel: "Revert",
+                run: () => revert.mutate(),
+              })
+            }
+            disabled={revert.isPending}
+            title={t("import.revertThisSession")}
+            className="shrink-0 rounded-md p-1 text-ink-muted hover:text-danger disabled:opacity-50
+                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <Undo2 aria-hidden className="size-3.5" />
+          </button>
+        )}
+      </div>
+      {session.category_id === undefined && session.state !== "REVERTED" && (
+        <AssignCategory sessionId={session.id} />
+      )}
+      {FINISHED_STATES.has(session.state) && session.units_queued > 0 && session.category_id !== undefined && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              ask({
+                title: `Commit all ${session.units_queued} held units?`,
+                consequence: "Each is placed using its top-ranked candidate.",
+                confirmLabel: "Commit all",
+                danger: false,
+                run: () => commitHeld.mutate(),
+              })
+            }
+            disabled={placing}
+            className="rounded-md border border-border-subtle px-2 py-1 text-ink hover:border-accent
+                       disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2
+                       focus-visible:outline-accent"
+          >
+            {placing ? "Placing…" : `Commit all ${session.units_queued} held`}
+          </button>
+          {commitHeld.data?.already_queued && (
+            <span className="text-ink-muted">A placement of this import was already running.</span>
+          )}
+          {commitHeld.isError && <span className="text-danger">{t("import.thatCouldNotBe2")}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** todo 4.9's "assign a category later": a session that started with
+ *  "decide per unit" gets one from here, which also places every unit it
+ *  already decided COMMIT but never placed. */
+function AssignCategory({ sessionId }: { sessionId: number }) {
+  const libraryLabel = useLibraryLabel();
+  const queryClient = useQueryClient();
+  const categories = useCategories();
+  const [categoryId, setCategoryId] = useState<number | "">("");
+
+  const assign = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (id: number) => ok(api.POST("/import/sessions/{id}/category", {
+      params: { path: { id: sessionId } },
+      body: { category_id: id },
+    })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
+      void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
+    },
+  });
+
+  return (
+    <div className="flex items-center gap-1.5 border-t border-border-subtle pt-1.5">
+      <select
+        className={`${inputStyle} flex-1`}
+        value={categoryId}
+        disabled={assign.isPending}
+        onChange={(event) => setCategoryId(event.target.value === "" ? "" : Number(event.target.value))}
+      >
+        <option value="">{t("import.noCategoryYet")}</option>
+        {categories.data?.map((category) => (
+          <option key={category.id} value={category.id}>
+            {libraryLabel(category)}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        disabled={categoryId === "" || assign.isPending}
+        onClick={() => categoryId !== "" && assign.mutate(categoryId)}
+        className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
+                   disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        Assign
+      </button>
+      {assign.isError && <span className="text-danger">{t("import.couldNotAssign")}</span>}
+      {assign.isSuccess && <span className="text-ink-muted">Placing what was already decided…</span>}
+    </div>
+  );
+}
+
+export function UnitList({ sessionId }: { sessionId: number }) {
+  const units = useQuery({
+    queryKey: ["import-units", sessionId],
+    queryFn: () => ok(api.GET("/import/sessions/{id}/units", {
+      params: { path: { id: sessionId }, query: { limit: 200 } },
+    })),
+  });
+
+  const queryClient = useQueryClient();
+  const session = useQuery({
+    queryKey: ["import-session", sessionId],
+    queryFn: () => ok(api.GET("/import/sessions/{id}", { params: { path: { id: sessionId } } })),
+  });
+  const categoryId = session.data?.category_id ?? null;
+  const importSettings = useImportSettings();
+  // "Place all identified" (asked 2026-09-30): every waiting unit matched at or above the import's own
+  // confidence; the uncertain ones stay for review.
+  const threshold = importSettings.data?.auto_commit_confidence ?? 0.9;
+  const identified = (units.data ?? []).filter(
+    (unit) => unit.decision === "QUEUE" && (unit.candidates?.length ?? 0) > 0 && unit.confidence >= threshold,
+  );
+  const placeAll = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async (ids: number[]) => {
+      for (const unitId of ids) {
+        await ok(api.POST("/import/sessions/{id}/units/{unitId}/commit", {
+          params: { path: { id: sessionId, unitId } },
+        }));
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
+      void queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
+      invalidateWorkLists(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["unidentified"] });
+    },
+  });
+
+  return (
+    <div className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface">
+      {units.data && units.data.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-3 py-2 text-xs text-ink-muted">
+          <span className="flex-1">{describeSessionTransfers(units.data)}</span>
+          {placeAll.isError && <span className="text-danger">{t("import.placingStoppedAtA")}</span>}
+          <button
+            type="button"
+            disabled={identified.length === 0 || placeAll.isPending}
+            onClick={() => placeAll.mutate(identified.map((unit) => unit.id))}
+            title={`Places every waiting unit identified at ${Math.round(threshold * 100)}% confidence or more; the rest stay for review`}
+            className="rounded-md bg-accent px-2.5 py-1 text-accent-ink disabled:opacity-50"
+          >
+            {placeAll.isPending ? "Placing…" : `Place all identified (${identified.length})`}
+          </button>
+        </div>
+      )}
+      {units.isLoading && <Message>Loading units…</Message>}
+      {units.error !== null && <Message>{t("import.unitsCouldNotBe")}</Message>}
+      {units.data && units.data.length === 0 && <Message>{t("import.nothingFoundUnderThis")}</Message>}
+      {units.data && units.data.length > 0 && (
+        <ul className="divide-y divide-border-subtle">
+          {units.data.map((unit) => (
+            <UnitRow key={unit.id} sessionId={sessionId} unit={unit} categoryId={categoryId} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Past tense, because it already happened: "reflinked", not "reflink". The
+ *  whole point of recording the method is that a reflink and a copy look
+ *  identical on disk, so the word has to come from the record. */
+const TRANSFER_PAST: Record<TransferMethod, string> = {
+  reflink: "reflinked",
+  hardlink: "hardlinked",
+  move: "moved",
+  copy: "copied",
+  symlink: "symlinked",
+};
+
+/** How this session's files actually got into the library, counted across
+ *  every unit -- a reflink and a copy are indistinguishable on disk, so the
+ *  commit overview has to say which one placed them (2026-09-19 review).
+ *  Units committed before the method was recorded carry none, and are
+ *  reported as such rather than guessed at. */
+function describeSessionTransfers(units: ImportUnit[]): string {
+  const files = new Map<TransferMethod, number>();
+  for (const unit of units) {
+    for (const entry of unit.transfer_methods ?? []) {
+      files.set(entry.method, (files.get(entry.method) ?? 0) + entry.files);
+    }
+  }
+  if (files.size === 0) return "Nothing placed yet, so no import method to report.";
+  const parts = [...files].map(([method, count]) => `${count} ${TRANSFER_PAST[method]}`);
+  return `Imported by: ${parts.join(", ")}`;
+}
+
+function describeTransfer(methods: { method: TransferMethod; files: number }[]): string {
+  if (methods.length === 1) return TRANSFER_PAST[methods[0]!.method];
+  return methods.map((m) => `${m.files} ${TRANSFER_PAST[m.method]}`).join(", ");
+}
+
+function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId: number; unit: ImportUnit; categoryId: number | null }) {
+  const [expanded, setExpanded] = useState(false);
+  const [identifying, setIdentifying] = useState(false);
+  const queryClient = useQueryClient();
+  // A Best match import routed the unit to a library of its own; the rest go where the session does.
+  const categoryId = unit.category_id ?? sessionCategoryId;
+  const library = useLibrary(categoryId === null ? undefined : String(categoryId));
+  // Only a type whose held units are committed by hand offers Commit anyway and Identify as.
+  const mediaType = useMediaTypes().find((type) => type.key === library?.media_type);
+  const commitsHeld = mediaType?.commits_held_imports === true;
+  // Below the type's floor a guess is named by a person (Identify as), never placed as it stands.
+  const topGuess = Math.max(0, ...(unit.candidates ?? []).map((candidate) => candidate.confidence));
+  const guessPlaceable = unit.work_id != null || topGuess >= (mediaType?.commit_guess_floor ?? 0);
+
+  const commit = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async (as?: IdentityChoice) => {
+      await ok(api.POST("/import/sessions/{id}/units/{unitId}/commit", {
+        params: { path: { id: sessionId, unitId: unit.id } },
+        ...(as ? { body: { provider: as.provider, external_id: as.external_id } } : {}),
+      }));
+    },
+    onSuccess: () => {
+      setIdentifying(false);
+      void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
+      void queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
+    },
+  });
+
+  return (
+    <li className="flex flex-col gap-1.5 px-3 py-2.5 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setExpanded((value) => !value)}
+          className="flex flex-1 flex-wrap items-center gap-2 text-left focus-visible:outline-2
+                     focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {expanded ? (
+            <ChevronDown aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
+          ) : (
+            <ChevronRight aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
+          )}
+          <span className="font-mono text-sm text-ink">{unit.rel_path || "(this folder)"}</span>
+          {matchedAlbum(unit) && <span className="text-ink">→ {matchedAlbum(unit)}</span>}
+          <ShapeBadge shape={unit.shape} />
+          <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} />
+          {unit.category_id != null && library && <span className="text-ink-muted">in {library.name}</span>}
+          <span className="text-ink-muted">
+            {unit.file_count} files, {Math.round(unit.confidence * 100)}% confidence
+          </span>
+          {(unit.transfer_methods?.length ?? 0) > 0 && (
+            <span className="text-ink-muted">{describeTransfer(unit.transfer_methods!)}</span>
+          )}
+        </button>
+        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && (
+          <button
+            type="button"
+            onClick={() => commit.mutate()}
+            disabled={commit.isPending}
+            title={t("import.placeItAsIts")}
+            className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
+                       disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {commit.isPending ? "Committing…" : "Commit anyway"}
+          </button>
+        )}
+        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && categoryId !== null && (
+          <button
+            type="button"
+            onClick={() => setIdentifying(true)}
+            title={t("import.searchForWhatThese")}
+            className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
+                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Identify as…
+          </button>
+        )}
+      </div>
+      {identifying && categoryId !== null && (
+        <Dialog title="Identify as…" width="wide" onClose={() => setIdentifying(false)}>
+          <IdentifyAs
+            categoryId={categoryId}
+            guess={queryFromPath(`${unit.rel_path}/`)}
+            busy={commit.isPending}
+            failed={commit.isError ? ((commit.error as { detail?: string }).detail ?? "That could not be placed. Pick another or try again.") : null}
+            onPlace={(choice) => commit.mutate(choice)}
+          />
+        </Dialog>
+      )}
+      {commit.isError && <span className="text-danger">{(commit.error as { detail?: string }).detail ?? "That could not be committed."}</span>}
+      {expanded && (
+        <div className="flex flex-col gap-1 rounded-md bg-canvas p-2 text-ink-muted">
+          {unit.evidence?.signals && unit.evidence.signals.length > 0 ? (
+            <ul className="flex flex-col gap-0.5">
+              {unit.evidence.signals.map((signal, index) => (
+                <li key={index}>
+                  <span className="font-medium text-ink">{signal.kind}</span>
+                  {signal.detail && `: ${signal.detail}`}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span>{t("import.noEvidenceRecorded")}</span>
+          )}
+          {unit.candidates && unit.candidates.length > 0 && (
+            <div className="border-t border-border-subtle pt-1">
+              <IdentificationCandidates candidates={unit.candidates} />
+            </div>
+          )}
+          {unit.reason && unit.reason !== "IDENTIFYING" && <span>Reason: {unit.reason}</span>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+// What the unit was matched to, visible without expanding: a preview that hides the album is no preview (2026-09-29).
+function matchedAlbum(unit: ImportUnit): string | undefined {
+  const facts = factsOf(unit.candidates?.[0]?.evidence);
+  // A series guess is named by the title its search read (kind "parse").
+  return [facts.artist, facts.title].filter(Boolean).join(" — ") || facts.parse || undefined;
+}
+
+function StateBadge({ state }: { state: ImportSession["state"] }) {
+  const isTerminal = state === "DONE" || state === "FAILED" || state === "REVERTED" || state === "CANCELLED";
+  return (
+    <span
+      className={`rounded-full border px-1.5 py-px text-[0.6875rem] ${
+        state === "FAILED"
+          ? "border-danger text-danger"
+          : isTerminal
+            ? "border-border-subtle text-ink-muted"
+            : "border-accent text-accent"
+      }`}
+    >
+      {state}
+    </span>
+  );
+}
+
+function ShapeBadge({ shape }: { shape: ImportUnit["shape"] }) {
+  return (
+    <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
+      {shape}
+    </span>
+  );
+}
+
+function DecisionBadge({ decision, identifying }: { decision: ImportUnit["decision"]; identifying: boolean }) {
+  return (
+    <span
+      className={`rounded-full border px-1.5 py-px text-[0.6875rem] ${
+        decision === "COMMIT"
+          ? "border-accent text-accent"
+          : decision === "FAILED"
+            ? "border-danger text-danger"
+            : "border-border-subtle text-ink-muted"
+      }`}
+    >
+      {identifying ? t("import.identifying") : decision}
+    </span>
+  );
+}
+
+function Message({ children }: { children: React.ReactNode }) {
+  return <p className="p-3 text-xs text-ink-muted">{children}</p>;
+}
+
