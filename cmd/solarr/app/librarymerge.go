@@ -24,3 +24,17 @@ func (m libraryMerger) Merge(ctx context.Context, from, into int64) (int64, erro
 	}
 	return moved, nil
 }
+
+// libraryRemover ends a deleted library's records and cancels the jobs still waiting under it.
+type libraryRemover struct {
+	removals library.CategoryRemovals
+	queue    *jobs.Queue
+}
+
+func (m libraryRemover) Remove(ctx context.Context, categoryID int64, rootFolderIDs []int64) error {
+	if _, err := m.removals.Remove(ctx, categoryID, rootFolderIDs); err != nil {
+		return err
+	}
+	_, err := m.queue.CancelWaitingForCategory(ctx, categoryID, fmt.Sprintf("library %d was deleted", categoryID))
+	return err
+}

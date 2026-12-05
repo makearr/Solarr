@@ -579,3 +579,68 @@ func TestSetCategoryTVMonitor_DefaultsToExistingValidatesAndExportsOnlyWhenChang
 		t.Error("an unknown category was accepted")
 	}
 }
+
+// Removing a library revokes its access grants and detaches its roots instead of refusing, and its id is never given to a later library.
+func TestRemoveCategory_DetachesRootsRevokesGrantsAndNeverReusesTheID(t *testing.T) {
+	cache, fake := newCache(t)
+	ctx := t.Context()
+	doomed, err := cache.CreateCategory(ctx, "music", "Doomed", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := cache.CreateCategory(ctx, "movie", "Other", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := cache.CreateRootFolder(ctx, "/media/own", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := cache.CreateRootFolder(ctx, "/media/second", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere, err := cache.CreateRootFolder(ctx, "/media/elsewhere", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, attach := range []settings.CategoryRoot{
+		{CategoryID: doomed.ID, RootFolderID: own.ID, Weight: 1, AcceptsNew: true},
+		{CategoryID: doomed.ID, RootFolderID: second.ID, Weight: 1, AcceptsNew: true},
+		{CategoryID: other.ID, RootFolderID: elsewhere.ID, Weight: 1, AcceptsNew: true},
+	} {
+		if err := cache.AttachRootFolder(ctx, attach); err != nil {
+			t.Fatal(err)
+		}
+	}
+	user, err := cache.CreateUser(ctx, fake, "avs", "hash", settings.RoleAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SetCategoryAccess(ctx, user.ID, doomed.ID, settings.PermissionManage); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Snapshot().ExclusiveRootFolderIDs(doomed.ID); len(got) != 2 {
+		t.Errorf("exclusive roots = %v, want both roots of the library", got)
+	}
+
+	if err := cache.RemoveCategory(ctx, doomed.ID); err != nil {
+		t.Fatalf("RemoveCategory: %v", err)
+	}
+	if got := cache.Snapshot().DetachedRootFolderIDs(); len(got) != 2 {
+		t.Errorf("detached roots = %v, want both roots of the library, still existing", got)
+	}
+	if err := cache.DeleteRootFolder(ctx, own.ID); err != nil {
+		t.Errorf("the detached root cannot be deleted: %v", err)
+	}
+	if err := cache.DeleteCategory(ctx, other.ID); !errors.Is(err, settings.ErrInUse) {
+		t.Errorf("DeleteCategory with a root attached = %v, want it still refused", err)
+	}
+	reborn, err := cache.CreateCategory(ctx, "music", "Doomed", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reborn.ID <= other.ID {
+		t.Errorf("new library id = %d, want above %d: ids of deleted libraries are never reused", reborn.ID, other.ID)
+	}
+}

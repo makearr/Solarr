@@ -8062,8 +8062,12 @@ paths:
       tags: [settings]
       summary: Remove a category. Administrator only.
       description: >-
-        Refused, naming what still uses it, while any root folder is
-        attached or any user holds explicit access (Invariant 41).
+        Ends the library's records (wanted items, works only it held, file
+        records on its own root folders; files on disk are never touched),
+        revokes every user's access and detaches its root folders. Refused,
+        naming what still uses it, while a placement rule, download folder,
+        linked *Arr instance, import list or further media type names it
+        (Invariant 41). A deleted library's id is never given to a later one.
       responses:
         "204": { description: Removed. }
         "401": { $ref: "#/components/responses/Problem" }

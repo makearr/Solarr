@@ -201,6 +201,37 @@ func (s *Snapshot) AcquisitionHeadroom(categoryID int64) (bytes int64, measured 
 	return bytes, measured
 }
 
+// ExclusiveRootFolderIDs are the roots only this library uses: what a removal of it leaves without a library.
+func (s *Snapshot) ExclusiveRootFolderIDs(categoryID int64) []int64 {
+	var ids []int64
+	for _, attachment := range s.categoryRoot {
+		if attachment.CategoryID == categoryID && len(s.CategoriesForRootFolder(attachment.RootFolderID)) == 1 {
+			ids = append(ids, attachment.RootFolderID)
+		}
+	}
+	return ids
+}
+
+// DetachedRootFolderIDs are the roots no library uses.
+func (s *Snapshot) DetachedRootFolderIDs() []int64 {
+	var ids []int64
+	for _, folder := range s.rootFolders {
+		if len(s.CategoriesForRootFolder(folder.ID)) == 0 {
+			ids = append(ids, folder.ID)
+		}
+	}
+	return ids
+}
+
+// CategoryIDs are the ids of every library.
+func (s *Snapshot) CategoryIDs() []int64 {
+	ids := make([]int64, len(s.categories))
+	for i, category := range s.categories {
+		ids[i] = category.ID
+	}
+	return ids
+}
+
 // CategoriesForRootFolder returns attached category ids in attachment order, the reverse of RootFoldersForCategory, for ADR-51 drain destination scoping.
 func (s *Snapshot) CategoriesForRootFolder(rootFolderID int64) []int64 {
 	var categoryIDs []int64

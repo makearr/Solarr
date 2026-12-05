@@ -75,6 +75,15 @@ items, requests, collections, import sessions, moves and follows of the first be
 attached to the second, its access grants are dropped and it is removed. A work both held is wanted once. Files stay where
 they are; each library's rollups are recomputed.
 
+## Deleting a library
+
+`DELETE /categories/{id}` (Settings, Libraries, remove) ends the library's records in `library.db` (`library.CategoryRemovals`): its wanted
+items, the works only it held, the file records on the root folders only it used, requests, collections, import sessions, moves, follows, transcode
+items and Discover rows. Then its access grants are revoked and its root folders detach, and the library goes; a detached root can be deleted.
+Files on disk are never touched, and adding the folder again and scanning restores the records. A placement rule, download folder, linked *Arr
+instance, import list or further media type still refuses it. Library ids are never reused (`category` is AUTOINCREMENT). At startup, records
+naming a library that no longer exists end the same way, together with the file records of roots no library uses.
+
 ## Prowlarr sync
 
 A Prowlarr connection keeps indexers in step instead of importing a library. Under the connection, choose what follows:

@@ -436,25 +436,35 @@ func (c *Cache) SetCategoryTVMonitor(ctx context.Context, id int64, policy strin
 
 // DeleteCategory removes a category, or refuses and says what still uses it (Invariant 41).
 func (c *Cache) DeleteCategory(ctx context.Context, id int64) error {
+	return c.deleteCategory(ctx, id, false)
+}
+
+// RemoveCategory removes a library whose records are already ended: its root folders detach and its access grants are revoked, the rest still refuses.
+func (c *Cache) RemoveCategory(ctx context.Context, id int64) error {
+	return c.deleteCategory(ctx, id, true)
+}
+
+func (c *Cache) deleteCategory(ctx context.Context, id int64, detach bool) error {
 	if _, found := c.Snapshot().Category(id); !found {
 		return fmt.Errorf("%w: category %d", ErrNotFound, id)
 	}
 
-	roots, err := c.queries.CountRootFoldersInCategory(ctx, id)
-	if err != nil {
-		return fmt.Errorf("settings: count roots for category %d: %w", id, err)
-	}
-	grants, err := c.queries.CountUsersWithCategoryAccess(ctx, id)
-	if err != nil {
-		return fmt.Errorf("settings: count access for category %d: %w", id, err)
-	}
-
 	var references []Reference
-	if roots > 0 {
-		references = append(references, Reference{Kind: "attached root folders", Count: roots})
-	}
-	if grants > 0 {
-		references = append(references, Reference{Kind: "user access grants", Count: grants})
+	if !detach {
+		roots, err := c.queries.CountRootFoldersInCategory(ctx, id)
+		if err != nil {
+			return fmt.Errorf("settings: count roots for category %d: %w", id, err)
+		}
+		grants, err := c.queries.CountUsersWithCategoryAccess(ctx, id)
+		if err != nil {
+			return fmt.Errorf("settings: count access for category %d: %w", id, err)
+		}
+		if roots > 0 {
+			references = append(references, Reference{Kind: "attached root folders", Count: roots})
+		}
+		if grants > 0 {
+			references = append(references, Reference{Kind: "user access grants", Count: grants})
+		}
 	}
 	if members := len(c.Snapshot().LibraryCategories(id)) - 1; members > 0 && c.Snapshot().LibraryOf(id) == id {
 		references = append(references, Reference{Kind: "further media types of the library", Count: int64(members)})
@@ -473,6 +483,14 @@ func (c *Cache) DeleteCategory(ctx context.Context, id int64) error {
 		return fmt.Errorf("settings: read category %d: %w", id, err)
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		if detach {
+			if err := queries.DropCategoryRootFolders(ctx, id); err != nil {
+				return err
+			}
+			if err := queries.DropCategoryAccess(ctx, id); err != nil {
+				return err
+			}
+		}
 		if err := queries.DeleteExclusionPatternsForCategory(ctx, sql.NullInt64{Int64: id, Valid: true}); err != nil {
 			return err
 		}
@@ -485,6 +503,27 @@ func (c *Cache) DeleteCategory(ctx context.Context, id int64) error {
 		}
 		return nil
 	})
+}
+
+// CheckRemoveCategory says whether RemoveCategory would go through, so nothing is ended in the library file for a refused removal.
+func (c *Cache) CheckRemoveCategory(ctx context.Context, id int64) error {
+	snapshot := c.Snapshot()
+	if _, found := snapshot.Category(id); !found {
+		return fmt.Errorf("%w: category %d", ErrNotFound, id)
+	}
+	var references []Reference
+	if members := len(snapshot.LibraryCategories(id)) - 1; members > 0 && snapshot.LibraryOf(id) == id {
+		references = append(references, Reference{Kind: "further media types of the library", Count: int64(members)})
+	}
+	used, err := c.categoryRowCounts(ctx, id)
+	if err != nil {
+		return err
+	}
+	references = append(references, used...)
+	if len(references) > 0 {
+		return &InUseError{Entity: "category", ID: id, References: references}
+	}
+	return nil
 }
 
 // CreateQualityProfile validates only what settings.db must never hold (a name and syntactically valid JSON, ADR-44); deep shape validation belongs to internal/identify/score.

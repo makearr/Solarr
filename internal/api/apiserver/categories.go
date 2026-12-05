@@ -407,21 +407,44 @@ func (s *Server) applyKindLanguage(ctx context.Context, updated settings.Categor
 	return updated, nil
 }
 
-// DeleteCategory removes a category (administrator only), refused with the
-// references that still hold it (Invariant 41, settings.ErrInUse via
-// writeError).
+// CategoryRemover ends what the library file holds for a library about to be deleted: its records, never its files on disk.
+type CategoryRemover interface {
+	Remove(ctx context.Context, categoryID int64, rootFolderIDs []int64) error
+}
+
+// DeleteCategory removes a library (administrator only): its records in the library file end, its access grants are revoked and
+// its root folders detach. What settings still names (placement rules, download folders, linked *Arrs, import lists) refuses it.
 func (s *Server) DeleteCategory(w http.ResponseWriter, r *http.Request, id int64) {
 	if !s.requireAdministrator(w, r) {
 		return
 	}
-	if err := s.auth.Settings.DeleteCategory(r.Context(), id); err != nil {
+	settingsStore := s.auth.Settings
+	if s.categoryRemover == nil {
+		if err := settingsStore.DeleteCategory(r.Context(), id); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+		if s.discoverRefresher != nil {
+			if err := s.discoverRefresher.ForgetDiscover(r.Context(), id); err != nil {
+				s.logger.Warn("discover recommendations of a deleted library not dropped", "category", id, "error", err)
+			}
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err := settingsStore.CheckRemoveCategory(r.Context(), id); err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
-	if s.discoverRefresher != nil {
-		if err := s.discoverRefresher.ForgetDiscover(r.Context(), id); err != nil {
-			s.logger.Warn("discover recommendations of a deleted library not dropped", "category", id, "error", err)
-		}
+	// Both halves finish once begun: the first ends records that cannot be brought back but by a rescan.
+	ctx := context.WithoutCancel(r.Context())
+	if err := s.categoryRemover.Remove(ctx, id, settingsStore.Snapshot().ExclusiveRootFolderIDs(id)); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if err := settingsStore.RemoveCategory(ctx, id); err != nil {
+		writeError(w, s.logger, err)
+		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

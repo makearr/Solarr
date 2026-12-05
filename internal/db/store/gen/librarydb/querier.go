@@ -442,12 +442,18 @@ type Querier interface {
 	DropCategoryCollections(ctx context.Context, categoryID int64) error
 	DropCategoryDesiredItems(ctx context.Context, categoryID int64) error
 	DropCategoryImportSessions(ctx context.Context, categoryID sql.NullInt64) error
+	DropCategoryMediaServerPending(ctx context.Context, categoryID int64) error
 	DropCategoryMoveJobs(ctx context.Context, categoryID sql.NullInt64) error
 	DropCategoryOrganisations(ctx context.Context, categoryID int64) error
 	DropCategoryPeople(ctx context.Context, categoryID int64) error
 	DropCategoryRequests(ctx context.Context, categoryID sql.NullInt64) error
 	DropCategorySubscriptions(ctx context.Context, categoryID sql.NullInt64) error
+	DropCategoryTranscodeItems(ctx context.Context, categoryID int64) error
+	DropLibraryPathsByID(ctx context.Context, pathIds interface{}) error
+	DropRootLinksOfWorks(ctx context.Context, arg DropRootLinksOfWorksParams) error
+	DropUnpathedMediaObjects(ctx context.Context, objectIds interface{}) error
 	DropUnplacedItemFiles(ctx context.Context, arg DropUnplacedItemFilesParams) error
+	DropWantedItemsOfWorks(ctx context.Context, arg DropWantedItemsOfWorksParams) error
 	// A work's items move to another library and take its profile; an item the target already has (a copy made before)
 	// is dropped from the source instead (plan 10-libraries L3).
 	DropWorkItemsTheTargetHas(ctx context.Context, arg DropWorkItemsTheTargetHasParams) error
@@ -493,6 +499,11 @@ type Querier interface {
 	FinishMoveJob(ctx context.Context, arg FinishMoveJobParams) error
 	// Only a completed sweep moves the watermark and clears the cursor.
 	FinishScan(ctx context.Context, arg FinishScanParams) error
+	ForgetCategoryInImportUnits(ctx context.Context, categoryID sql.NullInt64) error
+	ForgetObjectsInAcquisitions(ctx context.Context, objectIds interface{}) error
+	ForgetPathsInAcquisitions(ctx context.Context, pathIds interface{}) error
+	ForgetWorksInImports(ctx context.Context, workIds interface{}) error
+	ForgetWorksInPackItems(ctx context.Context, workIds interface{}) error
 	// A request approved and carried out in one step: the work it created is recorded with the decision.
 	FulfillRequest(ctx context.Context, arg FulfillRequestParams) (int64, error)
 	GetAcquisition(ctx context.Context, id int64) (Acquisition, error)
@@ -825,6 +836,7 @@ type Querier interface {
 	ListFileDefectRoots(ctx context.Context, ids interface{}) ([]ListFileDefectRootsRow, error)
 	// The defective files on the given roots, the primary path of each and the work it belongs to; keyset on the media object id.
 	ListFileDefects(ctx context.Context, arg ListFileDefectsParams) ([]ListFileDefectsRow, error)
+	ListFilePathsOfWorksOnRoots(ctx context.Context, arg ListFilePathsOfWorksOnRootsParams) ([]ListFilePathsOfWorksOnRootsRow, error)
 	// A work's files with where each claims to sit, for aligning them once its tracklist exists.
 	ListFileTrackClaimsForWork(ctx context.Context, workID int64) ([]FileTrackClaim, error)
 	// Of these works, the ones no file holds and no person asked for.
@@ -942,6 +954,8 @@ type Querier interface {
 	ListMoveJobs(ctx context.Context, arg ListMoveJobsParams) ([]ListMoveJobsRow, error)
 	// The credited people of music works that have a picture address and none recorded yet, lowest id first.
 	ListMusicPeopleWithUnfetchedImage(ctx context.Context, arg ListMusicPeopleWithUnfetchedImageParams) ([]ListMusicPeopleWithUnfetchedImageRow, error)
+	// Every library id the library file still names: what a removed library leaves behind.
+	ListNamedCategoryIDs(ctx context.Context) ([]int64, error)
 	// The organisations a work is made or aired by, named.
 	ListNamedOrganisationsForWork(ctx context.Context, workID int64) ([]ListNamedOrganisationsForWorkRow, error)
 	// A file of a root shared by several types of one library is judged for the type whose work owns it; one no work owns, for the type taking the unowned.
@@ -1046,6 +1060,8 @@ type Querier interface {
 	ListRecycledInFavourOf(ctx context.Context, replacedByMediaObjectID sql.NullInt64) ([]RecycleBin, error)
 	// Pairs of works a provider says are related (an anime's sequel, its spin-off).
 	ListRelatedWorkPairs(ctx context.Context, mediaType string) ([]ListRelatedWorkPairsRow, error)
+	// The works a library ends: the ones it wants and the ones filed under its own root folders.
+	ListRemovalWorkIDs(ctx context.Context, arg ListRemovalWorkIDsParams) ([]int64, error)
 	// A rename's files: each primary file on a root still there, with every part of one library it covers, a page of
 	// files at a time (all of one file's rows on one page); work_id narrows to one work, 0 is every work.
 	ListRenameFilesOnRoot(ctx context.Context, arg ListRenameFilesOnRootParams) ([]ListRenameFilesOnRootRow, error)
@@ -1272,6 +1288,8 @@ type Querier interface {
 	ListWorksToCheckForCollections(ctx context.Context, arg ListWorksToCheckForCollectionsParams) ([]ListWorksToCheckForCollectionsRow, error)
 	// The works holding a file one sweep found gone, so their counts can follow.
 	ListWorksWithPathsMissingSince(ctx context.Context, arg ListWorksWithPathsMissingSinceParams) ([]int64, error)
+	// A work still wanted, filed on a root folder or holding a file stays; the others are the library's own and go.
+	ListWorksWithoutPresence(ctx context.Context, workIds interface{}) ([]int64, error)
 	MarkAcquisitionMissing(ctx context.Context, arg MarkAcquisitionMissingParams) error
 	MarkAnimeChecked(ctx context.Context, arg MarkAnimeCheckedParams) error
 	// A library's rating limit changed: its items are planned again, a batch at a time.
@@ -1364,6 +1382,7 @@ type Querier interface {
 	// category_id narrows to one library, zero for every library.
 	// oldest_searched, the default.
 	NextHuntByOldestSearched(ctx context.Context, arg NextHuntByOldestSearchedParams) ([]HuntQueue, error)
+	NextLibraryPathsOnRoots(ctx context.Context, arg NextLibraryPathsOnRootsParams) ([]NextLibraryPathsOnRootsRow, error)
 	// Oldest (insertion order, via rowid on a WITHOUT ROWID table's own implicit
 	// ordering by the primary key) pending item first -- Apply works through a
 	// job's own items one at a time, resumable: a restart just asks again.

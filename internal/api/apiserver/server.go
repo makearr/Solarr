@@ -326,6 +326,8 @@ type Config struct {
 	SyncMediaServerPlayback func(ctx context.Context, serverID int64) error
 	// CategoryMerger moves what the library holds for one category to another; nil leaves merging unavailable.
 	CategoryMerger CategoryMerger
+	// CategoryRemover ends a deleted library's records in the library file; nil deletes only the settings.
+	CategoryRemover CategoryRemover
 	// LibraryHealth answers todo 4.8's own aggregate report (unprobed files,
 	// unmatched files, incomplete works, roots near reserve, blocked hashes
 	// found in the library). Optional: without it, the endpoint answers 503.
@@ -491,6 +493,7 @@ type Server struct {
 	watchState              WatchStateReads
 	syncMediaServerPlayback func(ctx context.Context, serverID int64) error
 	categoryMerger          CategoryMerger
+	categoryRemover         CategoryRemover
 	libraryHealth           LibraryHealth
 	systemHealth            SystemHealthSource
 	blocklist               Blocklist
@@ -664,6 +667,7 @@ func New(config Config) (*Server, error) {
 		afterMediaServerDelete:  config.AfterMediaServerDelete,
 		syncMediaServerPlayback: config.SyncMediaServerPlayback,
 		categoryMerger:          config.CategoryMerger,
+		categoryRemover:         config.CategoryRemover,
 		libraryHealth:           config.LibraryHealth,
 		systemHealth:            config.SystemHealth,
 		blocklist:               config.Blocklist,

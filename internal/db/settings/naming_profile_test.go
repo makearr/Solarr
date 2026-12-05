@@ -86,7 +86,7 @@ func TestSetCategoryNaming_RefusedByTheValidator(t *testing.T) {
 	}
 }
 
-func TestDeleteCategory_TakesItsNamingProfileWithIt(t *testing.T) {
+func TestDeleteCategory_ALaterLibraryCanBeNamedAgain(t *testing.T) {
 	cache, _ := newCache(t)
 	category, _ := cache.CreateCategory(t.Context(), "music", "Music", 10)
 	if err := cache.SetCategoryNaming(t.Context(), category.ID, musicNaming("{Track Title}")); err != nil {
@@ -95,11 +95,7 @@ func TestDeleteCategory_TakesItsNamingProfileWithIt(t *testing.T) {
 	if err := cache.DeleteCategory(t.Context(), category.ID); err != nil {
 		t.Fatalf("DeleteCategory: %v", err)
 	}
-	// SQLite reuses the freed id, so a leftover "library-<id>" profile would collide on UNIQUE.
 	again, _ := cache.CreateCategory(t.Context(), "music", "Music", 10)
-	if again.ID != category.ID {
-		t.Fatalf("id %d was not reused (got %d), so this test proves nothing", category.ID, again.ID)
-	}
 	if err := cache.SetCategoryNaming(t.Context(), again.ID, musicNaming("{Track Title}")); err != nil {
 		t.Fatalf("SetCategoryNaming after delete: %v", err)
 	}

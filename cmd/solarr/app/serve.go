@@ -852,6 +852,7 @@ func (p *process) startServer(ctx context.Context) error {
 	p.startBackupSchedules()
 	go p.transcodeService().Slots.Run(stopping)
 	go p.detectTranscodeHardware(stopping)
+	go p.endOrphanedLibraries(stopping)
 
 	dispatcherDone := make(chan struct{})
 	go func() {
@@ -1003,8 +1004,9 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		MediaServerClients: p.mediaServerClients, AfterMediaServerDelete: p.forgetMediaServer,
 		WatchState: adapters.WatchState{Store: library.NewPlayback(p.library)}, SyncMediaServerPlayback: func(ctx context.Context, id int64) error { return p.syncMediaServerPlayback(ctx, id, true) },
 		ArrCompanion: p.arrSync(), AfterWrite: p.memory.requestSync,
-		CategoryMerger: libraryMerger{merges: library.NewCategoryMerges(p.library), queue: p.queue},
-		Prowlarr:       adapters.Prowlarr{Cache: p.cache, List: p.listProwlarr},
+		CategoryMerger:  libraryMerger{merges: library.NewCategoryMerges(p.library), queue: p.queue},
+		CategoryRemover: libraryRemover{removals: library.NewCategoryRemovals(p.library), queue: p.queue},
+		Prowlarr:        adapters.Prowlarr{Cache: p.cache, List: p.listProwlarr},
 		ArrConnections: adapters.Prowlarr{
 			Cache: p.cache, List: p.listProwlarr, Proxies: p.listProwlarrProxies, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(),
 		},
@@ -1367,6 +1369,19 @@ func (p *process) detectTranscodeHardware(ctx context.Context) {
 	for _, row := range p.transcoder.DetectEncoders(ctx) {
 		p.logger.Debug("transcode encoder matrix", slog.String("engine", string(row.Engine)), slog.String("codec", string(row.Codec)),
 			slog.Bool("working", row.Working), slog.String("detail", row.Detail))
+	}
+}
+
+// endOrphanedLibraries ends, once at startup, the records of libraries that no longer exist (a removal that was interrupted or made by an earlier build).
+func (p *process) endOrphanedLibraries(ctx context.Context) {
+	snapshot := p.cache.Snapshot()
+	removed, err := library.NewCategoryRemovals(p.library).RemoveOrphans(context.WithoutCancel(ctx), snapshot.CategoryIDs(), snapshot.DetachedRootFolderIDs())
+	if err != nil {
+		p.logger.Warn("records of deleted libraries not ended", slog.Any("error", err))
+		return
+	}
+	if removed.Works > 0 || removed.Files > 0 {
+		p.logger.Info("ended the records of deleted libraries", slog.Int64("works", removed.Works), slog.Int64("files", removed.Files))
 	}
 }
 

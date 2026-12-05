@@ -367,7 +367,7 @@ function Row({
           </button>
         </div>
         <div className="flex items-center">
-          <RemoveButton aria-label={`Remove ${category.name}`} confirm={{ title: "Remove this library?", body: `Removes the library ${category.name} from Solarr.` }} onClick={onRemove} disabled={busy} />
+          <RemoveButton aria-label={`Remove ${category.name}`} confirm={{ title: t("categories.removeTitle"), body: t("categories.removeBody", { name: category.name, works: category.works ?? 0, files: category.files ?? 0 }) }} onClick={onRemove} disabled={busy} />
         </div>
       </div>
       {openPanel === "folders" && <LibraryFolders category={category} />}
