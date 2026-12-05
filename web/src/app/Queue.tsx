@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
+import { ownSpeed } from "@/lib/speedHistory";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import type { components } from "@/api/schema";
 import { Download } from "lucide-react";
@@ -64,7 +65,9 @@ function ClientList({ clients, items }: { clients: readonly QueueClient[]; items
   }
   return (
     <ul className="flex flex-wrap gap-2 text-xs">
-      {clients.map((client) => (
+      {clients.map((client) => {
+        const mine = items.filter((item) => item.client === client.name);
+        return (
         <li key={client.id} className="flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-3 py-2">
           <span className="font-medium text-ink">{client.name}</span>
           {client.error ? (
@@ -75,13 +78,14 @@ function ClientList({ clients, items }: { clients: readonly QueueClient[]; items
             <span className="text-warn">paused -- nothing downloads until it is resumed in the client</span>
           ) : (
             <span className="text-ink-muted">
-              {client.speed_bytes_per_sec > 0 ? `${formatBytes(client.speed_bytes_per_sec)}/s` : "idle"} ·{" "}
-              {client.items} in its queue · {formatBytes(client.size_left_bytes)} left
+              {ownSpeed(mine) > 0 ? `${formatBytes(ownSpeed(mine))}/s` : "idle"} ·{" "}
+              {mine.length} of Solarr's · {formatBytes(mine.reduce((sum, item) => sum + (item.size_left_bytes ?? 0), 0))} left
             </span>
           )}
-          <PauseMine client={client} items={items.filter((item) => item.client === client.name)} />
+          <PauseMine client={client} items={mine} />
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }

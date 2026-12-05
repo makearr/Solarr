@@ -6953,13 +6953,16 @@ type QueueItem struct {
 	EtaSeconds *int64 `json:"eta_seconds,omitempty"`
 
 	// Id The acquisition id.
-	Id            int64          `json:"id"`
-	Indexer       *string        `json:"indexer,omitempty"`
-	ReleaseTitle  string         `json:"release_title"`
-	SizeBytes     *int64         `json:"size_bytes,omitempty"`
-	SizeLeftBytes *int64         `json:"size_left_bytes,omitempty"`
-	State         QueueItemState `json:"state"`
-	WorkId        *int64         `json:"work_id,omitempty"`
+	Id            int64   `json:"id"`
+	Indexer       *string `json:"indexer,omitempty"`
+	ReleaseTitle  string  `json:"release_title"`
+	SizeBytes     *int64  `json:"size_bytes,omitempty"`
+	SizeLeftBytes *int64  `json:"size_left_bytes,omitempty"`
+
+	// SpeedBytesPerSec This download's own speed; absent when the client does not say it apart from other downloads in the client.
+	SpeedBytesPerSec *int64         `json:"speed_bytes_per_sec,omitempty"`
+	State            QueueItemState `json:"state"`
+	WorkId           *int64         `json:"work_id,omitempty"`
 }
 
 // QueueItemClientState The client's own view; absent while the client does not list it.

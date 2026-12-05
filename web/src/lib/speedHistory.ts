@@ -15,6 +15,11 @@ export function totalSpeed(clients: readonly { paused: boolean; speed_bytes_per_
   return clients.reduce((sum, client) => (client.paused || client.error ? sum : sum + client.speed_bytes_per_sec), 0);
 }
 
+/** ownSpeed adds up the speed of Solarr's own downloads, never what other apps download in the same client. */
+export function ownSpeed(items: readonly { speed_bytes_per_sec?: number }[]): number {
+  return items.reduce((sum, item) => sum + (item.speed_bytes_per_sec ?? 0), 0);
+}
+
 /** sparkPath draws the readings as an SVG area path in a width × height box, the peak at the top. */
 export function sparkPath(samples: readonly SpeedSample[], width: number, height: number): string {
   if (samples.length < 2) return "";

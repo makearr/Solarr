@@ -133,6 +133,9 @@ func (a Queue) read(ctx context.Context, workID *int64) (apiserver.QueueSnapshot
 		if entry.Reported {
 			row.ClientState = string(entry.Download.State)
 			row.SizeBytes, row.SizeLeftBytes = entry.Download.SizeBytes, entry.Download.SizeLeftBytes
+			if entry.Download.State == download.StateDownloading {
+				row.SpeedBytesPerSec = entry.Download.SpeedBytesPerSec
+			}
 			if speed := speeds[entry.Acquisition.DownloaderID]; entry.Download.State == download.StateDownloading &&
 				speed > 0 && row.SizeLeftBytes > 0 {
 				eta := row.SizeLeftBytes / speed
@@ -144,11 +147,45 @@ func (a Queue) read(ctx context.Context, workID *int64) (apiserver.QueueSnapshot
 		}
 		rows[i] = row
 	}
+	shareClientSpeed(rows, entries, statuses)
 	held, err := a.held(ctx, describe, workID, workOf)
 	if err != nil {
 		return apiserver.QueueSnapshot{}, err
 	}
 	return apiserver.QueueSnapshot{Rows: rows, Clients: clients, Held: held}, nil
+}
+
+// shareClientSpeed gives the downloads of a client that names no speed per download their part of the client's speed,
+// but only when the client holds nothing else: with another app's downloads beside them the split would be a guess.
+func shareClientSpeed(rows []apiserver.QueueRow, entries []poll.Entry, statuses []poll.ClientStatus) {
+	for _, status := range statuses {
+		if status.Status.Paused || status.Status.SpeedBytesPerSec <= 0 {
+			continue
+		}
+		var mine []int
+		unnamed := true
+		for i, entry := range entries {
+			if entry.Acquisition.DownloaderID != status.ID || !entry.Reported {
+				continue
+			}
+			mine = append(mine, i)
+			if rows[i].SpeedBytesPerSec > 0 {
+				unnamed = false
+			}
+		}
+		if !unnamed || len(mine) != status.Status.Items {
+			continue
+		}
+		var downloading []int
+		for _, i := range mine {
+			if entries[i].Download.State == download.StateDownloading {
+				downloading = append(downloading, i)
+			}
+		}
+		for _, i := range downloading {
+			rows[i].SpeedBytesPerSec = status.Status.SpeedBytesPerSec / int64(len(downloading))
+		}
+	}
 }
 
 func (a Queue) held(

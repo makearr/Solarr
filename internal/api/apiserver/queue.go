@@ -35,9 +35,11 @@ type QueueRow struct {
 	ClientState    string
 	SizeBytes      int64
 	SizeLeftBytes  int64
-	ETASeconds     *int64
-	Error          string
-	AddedAt        time.Time
+	// SpeedBytesPerSec is this download's own speed; zero when it is not known apart from the client's.
+	SpeedBytesPerSec int64
+	ETASeconds       *int64
+	Error            string
+	AddedAt          time.Time
 }
 
 // QueueClientRow is one download client's own queue.
@@ -152,6 +154,9 @@ func (s *Server) ListQueue(w http.ResponseWriter, r *http.Request, params gen.Li
 		}
 		if row.SizeBytes > 0 {
 			item.SizeBytes, item.SizeLeftBytes = &row.SizeBytes, &row.SizeLeftBytes
+		}
+		if row.SpeedBytesPerSec > 0 {
+			item.SpeedBytesPerSec = &row.SpeedBytesPerSec
 		}
 		body.Items = append(body.Items, item)
 	}

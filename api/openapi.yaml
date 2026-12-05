@@ -13737,6 +13737,7 @@ components:
           enum: [queued, downloading, paused, processing, completed, failed]
         size_bytes: { type: integer, format: int64 }
         size_left_bytes: { type: integer, format: int64 }
+        speed_bytes_per_sec: { type: integer, format: int64, description: This download's own speed; absent when the client does not say it apart from other downloads in the client. }
         eta_seconds:
           type: integer
           format: int64

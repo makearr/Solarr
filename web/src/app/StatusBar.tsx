@@ -9,7 +9,7 @@ import type { components } from "@/api/schema";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { SKEW_TOLERANCE_MS, useServerClock } from "@/lib/useServerClock";
 import { useFooterItems, type FooterItem } from "@/lib/interfacePreferences";
-import { totalSpeed } from "@/lib/speedHistory";
+import { ownSpeed } from "@/lib/speedHistory";
 import { describe, historyNotification, useNotifications, type Connection } from "@/lib/useNotifications";
 
 import { useRunningConversions } from "@/lib/runningConversions";
@@ -84,7 +84,7 @@ export function StatusBar() {
   const latest = recent[0];
   const idle = lastDownload.data ? describe(historyNotification(lastDownload.data)) : "No downloads yet";
   const queueItems = queue.data?.items.length ?? 0;
-  const speed = queue.data ? totalSpeed(queue.data.clients) : 0;
+  const speed = queue.data ? ownSpeed(queue.data.items) : 0;
   const nodes: Record<FooterItem, React.ReactNode> = {
     events: (
       <button

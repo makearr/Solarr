@@ -9871,6 +9871,11 @@ export interface components {
             size_left_bytes?: number;
             /**
              * Format: int64
+             * @description This download's own speed; absent when the client does not say it apart from other downloads in the client.
+             */
+            speed_bytes_per_sec?: number;
+            /**
+             * Format: int64
              * @description At the client's current speed; absent when paused, stopped or unknown.
              */
             eta_seconds?: number;

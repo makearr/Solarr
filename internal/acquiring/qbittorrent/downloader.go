@@ -86,7 +86,7 @@ func downloadsOf(torrents []Torrent) []download.Download {
 		downloads[i] = download.Download{
 			ClientRef: torrent.Hash, Name: torrent.Name, Category: torrent.Category, State: stateOf(torrent.State),
 			SizeBytes: torrent.Size, SizeLeftBytes: torrent.AmountLeft,
-			Ratio: torrent.Ratio, SeedingSeconds: torrent.SeedingTime,
+			Ratio: torrent.Ratio, SeedingSeconds: torrent.SeedingTime, SpeedBytesPerSec: torrent.DLSpeed,
 		}
 		if downloads[i].State == download.StateCompleted {
 			downloads[i].Path = torrent.ContentPath

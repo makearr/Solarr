@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { t } from "@/lib/i18n";
 
-import { appendSample, sparkPath, totalSpeed, type SpeedSample } from "@/lib/speedHistory";
+import { appendSample, ownSpeed, sparkPath, type SpeedSample } from "@/lib/speedHistory";
 import { labelStyle } from "@/ui/form";
 
 import { formatBytes, formatDuration, ProgressBar, statusLabel, useQueue, GLANCE_REFRESH_MS } from "./Queue";
@@ -17,12 +17,13 @@ export function DashboardDownloads() {
   const queue = useQueue(undefined, GLANCE_REFRESH_MS);
   const [samples, setSamples] = useState<SpeedSample[]>([]);
   const clients = queue.data?.clients;
+  const ownItems = queue.data?.items;
   const updatedAt = queue.dataUpdatedAt;
 
   useEffect(() => {
-    if (clients === undefined || clients.length === 0) return;
-    setSamples((previous) => appendSample(previous, { at: updatedAt, bytesPerSec: totalSpeed(clients) }));
-  }, [clients, updatedAt]);
+    if (clients === undefined || clients.length === 0 || ownItems === undefined) return;
+    setSamples((previous) => appendSample(previous, { at: updatedAt, bytesPerSec: ownSpeed(ownItems) }));
+  }, [clients, ownItems, updatedAt]);
 
   if (!queue.data) return null;
   const { items } = queue.data;
@@ -35,7 +36,7 @@ export function DashboardDownloads() {
       </p>
     );
   }
-  const speed = totalSpeed(queue.data.clients);
+  const speed = ownSpeed(items);
   // Clients download in parallel, so the last one to finish sets when the queue is empty.
   const etas = items.flatMap((item) => (item.eta_seconds != null ? [item.eta_seconds] : []));
   const drainSeconds = speed > 0 && etas.length > 0 ? Math.max(...etas) : undefined;
@@ -54,19 +55,22 @@ export function DashboardDownloads() {
       </div>
 
       <ul className={labelStyle}>
-        {queue.data.clients.map((client) => (
+        {queue.data.clients.map((client) => {
+          const mine = items.filter((item) => item.client === client.name);
+          return (
           <li key={client.id} className="flex flex-wrap gap-x-2">
             <span className="text-ink">{client.name}</span>
             {client.error ? (
               <span className="text-danger">{client.error}</span>
             ) : (
               <span>
-                {client.paused ? "paused" : client.speed_bytes_per_sec > 0 ? `${formatBytes(client.speed_bytes_per_sec)}/s` : "idle"} ·{" "}
-                {client.items} in its queue · {formatBytes(client.size_left_bytes)} left
+                {client.paused ? "paused" : ownSpeed(mine) > 0 ? `${formatBytes(ownSpeed(mine))}/s` : "idle"} ·{" "}
+                {mine.length} of Solarr's · {formatBytes(mine.reduce((sum, item) => sum + (item.size_left_bytes ?? 0), 0))} left
               </span>
             )}
           </li>
-        ))}
+          );
+        })}
       </ul>
 
       {ordered.length > 0 && (

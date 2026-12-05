@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appendSample, sparkPath, totalSpeed } from "./speedHistory";
+import { appendSample, ownSpeed, sparkPath, totalSpeed } from "./speedHistory";
 
 describe("appendSample", () => {
   it("keeps the newest readings and skips a repeated one", () => {
@@ -31,5 +31,12 @@ describe("sparkPath", () => {
       "M0,20 L0.0,20.0 L50.0,10.0 L100.0,0.0 L100,20 Z",
     );
     expect(sparkPath([{ at: 1, bytesPerSec: 5 }], 100, 20)).toBe("");
+  });
+});
+
+describe("ownSpeed", () => {
+  it("adds only Solarr's own downloads, whatever the client reports as a whole", () => {
+    expect(ownSpeed([{ speed_bytes_per_sec: 40 }, {}, { speed_bytes_per_sec: 2 }])).toBe(42);
+    expect(ownSpeed([])).toBe(0);
   });
 });
