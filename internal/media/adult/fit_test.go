@@ -250,3 +250,18 @@ func TestImporter_ScreenClaimsAFileNamingAHeldStudioButNeverOnlyHeldPeopleOrASho
 		}
 	}
 }
+
+// A person who points an import at a folder named for adult content has said what is in it, whatever its files are called.
+func TestImporter_ScreenClaimsAUnitFromASourceFolderNamedAdult(t *testing.T) {
+	importer := NewImporter(ImporterConfig{ImportDeps: works.ImportDeps{FS: fsx.NewMem(clock.NewFakeAtEpoch()), Clock: clock.NewFakeAtEpoch()}})
+	unit := inspect.Unit{Directory: "", Media: []inspect.File{{RelPath: "Ada Vale tease.mp4", SizeBytes: 900}}}
+	for source, want := range map[string]string{
+		"/mnt/in/porn/ada":    "the folder it was imported from names it adult",
+		"/mnt/in/pornography": "",
+		"/mnt/in/films":       "",
+	} {
+		if got := importer.Screen(t.Context(), 0, source, unit); got != want {
+			t.Errorf("source %s: screen = %q, want %q", source, got, want)
+		}
+	}
+}

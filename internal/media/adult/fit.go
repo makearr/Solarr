@@ -52,6 +52,9 @@ func (i Importer) Screen(ctx context.Context, categoryID int64, sourcePath strin
 	if why := i.screenName(ctx, unit.Directory, feature.RelPath); why != "" {
 		return why
 	}
+	if adultFolder.MatchString(sourcePath) {
+		return "the folder it was imported from names it adult"
+	}
 	return i.screenFingerprints(ctx, categoryID, map[int]string{0: path.Join(sourcePath, feature.RelPath)}, []int64{feature.SizeBytes})[0]
 }
 
