@@ -4,6 +4,8 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Spoken word is kept out of music by every route: a Lidarr pull skips audio dramas and audiobooks, and an import that identifies a unit as one holds it instead of placing it. In the add search, a refused audio drama now suggests your audiobook library (Audio drama, or Children's for kids' ones) when you have one.
+- New libraries also get the delete-empty-folders and release-date defaults when a media type is added to an existing library.
 - Every library index has the preset filters Available, Missing, Wanted (monitored and missing), Missing items (some parts here, some not), Unmonitored and Needs transcoding in its status filter, beside Downloading and Not yet released; the Fresh button is now "Freshly added".
 - Manage has a Files entry with tabs Import (including the imports that need attention) and Recycle bin; both moved out of Settings > Storage and their old addresses forward to it.
 - Tables with a header row (Transcode files, History, Activity, Unidentified, people, studios, libraries): drag a column edge to resize it; the widths are kept for your account. A transcode file's name now opens its work.

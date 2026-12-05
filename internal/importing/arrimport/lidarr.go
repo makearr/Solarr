@@ -68,6 +68,9 @@ type LidarrAlbum struct {
 	ArtistID       int64  `json:"artistId"`
 	ForeignAlbumID string `json:"foreignAlbumId"`
 	Monitored      bool   `json:"monitored"`
+	// SecondaryTypes and Genres are what Lidarr knows of the album from MusicBrainz, read to tell spoken word from music.
+	SecondaryTypes []string `json:"secondaryTypes"`
+	Genres         []string `json:"genres"`
 	Statistics     struct {
 		TrackFileCount  int64 `json:"trackFileCount"`
 		TotalTrackCount int64 `json:"totalTrackCount"`

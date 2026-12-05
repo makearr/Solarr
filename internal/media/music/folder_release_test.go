@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -216,6 +217,30 @@ func TestImporter_ImportBatch_AFolderKeptWholeIsMatchedAsTheReleaseItNames(t *te
 	want := []model.ExternalID{{Provider: music.ProviderReleaseGroup, ExternalID: "rg-comp", Confidence: result.Decisions[0].Confidence}}
 	if result.Decisions[0].Decision != library.UnitCommit || !reflect.DeepEqual(committer.committed, want) {
 		t.Errorf("decision %+v, committed %+v; want the unit committed as rg-comp", result.Decisions[0], committer.committed)
+	}
+}
+
+// An identified release group that reads as spoken word is held, never committed to a music library.
+func TestImporter_ImportBatch_ASpokenWordReleaseIsHeldNotCommitted(t *testing.T) {
+	tool, relPaths := singlesTool("/in/Rel", false)
+	lookup := compilationLookup("Kafu Hits", "Ixu Band", 6)
+	lookup.groupOf = map[string]string{singleARelease: "rg-single-a", singleBRelease: "rg-single-b"}
+	unit := inspect.Unit{Directory: "Rel", Evidence: inspect.Evidence{Signals: []inspect.Signal{{Kind: inspect.SignalNamedRelease, Detail: "rg-comp"}}}}
+	for _, relPath := range relPaths {
+		unit.Media = append(unit.Media, inspect.File{RelPath: "Rel/" + relPath, Class: inspect.ClassMedia})
+	}
+	committer := &matchedCommitter{}
+	spoken := fakeSpoken{albums: map[string]spokenword.Signals{"rg-comp": {Title: "Folge 4: Das Rätsel"}}}
+	importer := music.NewImporter(music.ImporterConfig{Tool: tool, Albums: lookup, Committer: committer, Spoken: spoken})
+
+	result, err := importer.ImportBatch(t.Context(), batch.Request{
+		SourcePath: "/in", CategoryID: 3, Units: []inspect.Unit{unit}, UnitIDs: []int64{9}, Threshold: 0.9,
+	})
+	if err != nil {
+		t.Fatalf("ImportBatch: %v", err)
+	}
+	if got := result.Decisions[0]; got.Decision != library.UnitQueue || got.Reason != music.ReasonSpokenWord || len(committer.committed) != 0 {
+		t.Errorf("decision %+v, committed %+v; want the unit held as spoken word", got, committer.committed)
 	}
 }
 

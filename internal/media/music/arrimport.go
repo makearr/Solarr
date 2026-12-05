@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/importing/arrimport"
 	"github.com/makearr/Solarr/internal/importing/arrmap"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -57,7 +58,17 @@ func (l LidarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 				return counts, fmt.Errorf("list albums: %w", err)
 			}
 			var failures []string
+			siblings := make([]string, len(albums))
+			for index, album := range albums {
+				siblings[index] = album.Title
+			}
 			for _, album := range albums {
+				// Spoken word is not music: the same verdict as Discover, import and the add search keeps it out of a music library.
+				if spokenword.Classify(spokenword.Signals{
+					SecondaryTypes: album.SecondaryTypes, Genres: album.Genres, Title: album.Title, SiblingTitles: siblings,
+				}).Spoken {
+					continue
+				}
 				wanted := (album.Monitored && options.Monitored) || (!album.Monitored && options.Unmonitored) || (options.Present && album.Statistics.TrackFileCount > 0)
 				if !wanted || !albumWanted(album, options.Albums) {
 					continue

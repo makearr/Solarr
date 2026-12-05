@@ -96,7 +96,12 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 		if a.Suggest == nil {
 			continue
 		}
-		suggestion, found, err := a.Suggest(ctx, mediaType, candidate.Traits)
+		// A spoken recording a music library refuses is suggested to the audiobook library its traits fit.
+		suggestedType := mediaType
+		if candidate.Refusal == string(media.RefusalSpokenWord) {
+			suggestedType = "book"
+		}
+		suggestion, found, err := a.Suggest(ctx, suggestedType, candidate.Traits)
 		if err != nil {
 			return nil, err
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -53,7 +54,9 @@ type ImporterConfig struct {
 	Provenance func(ctx context.Context, acquisitionID int64) ([]string, error)
 	// Profile holds a download that named no format to what the probe finds; nil trusts every release.
 	Profile *ProfileGate
-	Logger  *slog.Logger
+	// Spoken is the spoken-word check of an identified album; nil trusts every identification.
+	Spoken SpokenSource
+	Logger *slog.Logger
 }
 
 // ProfileGate is the check at import of a release that claimed no format: the probe decides against the library's profiles.
@@ -262,6 +265,12 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 		}
 	}
 
+	for index, decision := range decisions {
+		if decision.Decision == library.UnitCommit && i.spokenWord(ctx, results[index].Best) {
+			decisions[index].Decision, decisions[index].Reason = library.UnitQueue, ReasonSpokenWord
+		}
+	}
+
 	placements := make([]*library.Placement, len(request.Units))
 	if request.CategoryID == 0 || i.config.Committer == nil {
 		return batch.Result{Decisions: decisions, Placements: placements}, nil
@@ -306,6 +315,18 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 		placements[index] = i.placement(request.UnitIDs[index], placed)
 	}
 	return batch.Result{Decisions: decisions, Placements: placements}, nil
+}
+
+// ReasonSpokenWord holds a unit that identified as an audio drama or audiobook: it belongs in an audiobook library, not a music one.
+const ReasonSpokenWord = "spoken word, not music: it belongs in an audiobook library"
+
+// spokenWord says the identified album is spoken word; an album whose signals cannot be read is trusted.
+func (i Importer) spokenWord(ctx context.Context, best *model.Identification) bool {
+	if i.config.Spoken == nil || best == nil || best.ExternalID == nil || best.ExternalID.Provider != ProviderReleaseGroup {
+		return false
+	}
+	signals, err := i.config.Spoken.ReleaseGroupSignals(ctx, best.ExternalID.ExternalID)
+	return err == nil && spokenword.Classify(signals).Spoken
 }
 
 // ReasonVideoUnit is why a unit of video files is not identified as an album: it is recorded as video works until a lookup names them.

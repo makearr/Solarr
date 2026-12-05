@@ -280,6 +280,9 @@ func (s *Server) AddLibraryType(w http.ResponseWriter, r *http.Request, id int64
 		}
 	}
 	member, err := s.auth.Settings.AddLibraryType(r.Context(), id, body.MediaType)
+	if err == nil {
+		err = s.applyNewLibraryFileDefaults(r.Context(), member.ID, info.FileSettings)
+	}
 	kindApplied := false
 	if categories := s.auth.Settings.Snapshot().LibraryCategories(id); err == nil && len(categories) > 0 {
 		// Unless one is asked for, the further type takes the library's kind when its type has one: Anime's movies are anime films.

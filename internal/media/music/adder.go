@@ -62,8 +62,10 @@ func (a Adder) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]media
 			Kind: AddKindAlbum, Provider: ProviderReleaseGroup, ExternalID: match.MBID,
 			Title: match.Title, Subtitle: match.ArtistCredit, Year: partialDateYear(match.FirstReleaseDate),
 		}
-		if spokenword.Classify(spokenword.Signals{SecondaryTypes: match.SecondaryTypes, Genres: genreNames(match.Genres, match.Tags), Title: match.Title}).Spoken {
+		if verdict := spokenword.Classify(spokenword.Signals{SecondaryTypes: match.SecondaryTypes, Genres: genreNames(match.Genres, match.Tags), Title: match.Title}); verdict.Spoken {
 			results[i].Refusal = media.RefusalSpokenWord
+			// Traits for an audiobook library's rules: where the spoken recording belongs instead.
+			results[i].Traits = media.Traits{Genres: spokenGenreTraits(verdict)}
 		}
 		mbids[i] = match.MBID
 	}
@@ -75,6 +77,15 @@ func (a Adder) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]media
 		results[i].LibraryID = held[results[i].ExternalID]
 	}
 	return results, nil
+}
+
+// spokenGenreTraits are the genres an audiobook library's rules read a spoken recording by: audio dramas, and children's ones.
+func spokenGenreTraits(verdict spokenword.Verdict) []string {
+	genres := []string{"Drama", "Radio Play"}
+	if verdict.ForChildren {
+		genres = append(genres, "Children's")
+	}
+	return genres
 }
 
 // searchArtists is LookupWorks' artist half; the disambiguation tells apart the artists who share a name.
