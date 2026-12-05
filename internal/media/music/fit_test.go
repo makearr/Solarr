@@ -19,14 +19,19 @@ func TestImporter_Fit(t *testing.T) {
 		files []string
 		want  float64
 	}{
-		"an album":                {[]string{"A/01.flac", "A/02.mp3"}, batch.FitLikely},
-		"an audiobook's own file": {[]string{"B/book.m4b"}, batch.FitPossible},
-		"a video among the sound": {[]string{"A/01.flac", "A/clip.mkv"}, 0},
-		"videos alone":            {[]string{"A/clip.mkv", "A/live.mp4"}, batch.FitFallback},
+		"an album":                    {[]string{"A/01.flac", "A/02.mp3"}, batch.FitLikely},
+		"an audiobook's own file":     {[]string{"B/book.m4b"}, batch.FitPossible},
+		"a video among the sound":     {[]string{"A/01.flac", "A/clip.mkv"}, 0},
+		"videos alone":                {[]string{"A/clip.mkv", "A/live.mp4"}, batch.FitFallback},
+		"clips below the video floor": {[]string{"A/short.mkv"}, 0},
 	} {
 		unit := inspect.Unit{}
 		for _, file := range tc.files {
-			unit.Media = append(unit.Media, inspect.File{RelPath: file})
+			size := int64(batch.VideoSizeFloorBytes)
+			if file == "A/short.mkv" {
+				size = 1 << 20
+			}
+			unit.Media = append(unit.Media, inspect.File{RelPath: file, SizeBytes: size})
 		}
 		if got := importer.Fit(unit); got != tc.want {
 			t.Errorf("%s: fit %v, want %v", name, got, tc.want)

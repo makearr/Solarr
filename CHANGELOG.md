@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Best match no longer files a short video clip (under 30 MB) as a music video when no film, series or adult library takes it: it is skipped as fitting no library.
 - Best match: files imported from a folder whose own path names adult content (porn, xxx, nsfw) are offered to the adult library even when no file name says so.
 - Import from a download or archive folder: a tracker or release-group promo clip (a file named after the group or a web address, or "-sample") is no longer counted as the film, so such a folder reads as holding nothing instead of being routed to music; a film file named with only part of the provider title ("Studio Title") is identified when the provider lists it as the only hit; a series folder named "Show - Season 3" or "Show S03" is looked up by the series name.
 - Best match no longer files an audiobook as an album: a folder whose files run chapter-long (20 minutes or more on average) is held as spoken word below the threshold, so the audiobook library is asked for it, even when a music release of the same name exists.
