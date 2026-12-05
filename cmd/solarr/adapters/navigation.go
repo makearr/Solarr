@@ -240,7 +240,7 @@ func (m MediaTypes) List() []apiserver.MediaTypeInfo {
 		}
 		for _, setting := range descriptor.FileSettings {
 			info.FileSettings = append(info.FileSettings, apiserver.FileSetting{
-				Key: string(setting.Key), Label: setting.Label, Help: setting.Help, Options: mediaChoices(setting.Options),
+				Key: string(setting.Key), Label: setting.Label, Help: setting.Help, Options: mediaChoices(setting.Options), NewLibraryDefault: setting.NewLibraryDefault,
 			})
 		}
 		info.ScanMonitor = apiserver.ScanMonitor{

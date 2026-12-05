@@ -164,6 +164,8 @@ type FileSetting struct {
 	Label   string
 	Help    string
 	Options []Choice
+	// NewLibraryDefault is the value a library created from now on starts with ("on" for a switch, a choice's key otherwise); empty keeps the setting's own default.
+	NewLibraryDefault string
 }
 
 // ScanSetting names the library setting a type's scan reads to monitor what it finds.

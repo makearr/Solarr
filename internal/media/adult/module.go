@@ -110,7 +110,7 @@ func (m Module) ApplyMonitorOption(ctx context.Context, _, workID int64, option 
 // fileSettings are the Media Management settings a library of scenes has.
 func fileSettings() []media.FileSetting {
 	return []media.FileSetting{
-		{Key: media.FileDeleteEmptyFolders, Label: "Delete Empty Folders", Help: "Delete a studio or scene folder left empty when its files are deleted."},
+		{Key: media.FileDeleteEmptyFolders, Label: "Delete Empty Folders", Help: "Delete a studio or scene folder left empty when its files are deleted.", NewLibraryDefault: "on"},
 		{Key: media.FileUnmonitorDeleted, Label: "Unmonitor Deleted Scenes", Help: "A scene whose file is deleted from disk is unmonitored instead of being fetched again."},
 		{Key: media.FileImportExtraFiles, Label: "Import Extra Files", Help: "Bring files found beside the scene along with it, such as its poster, subtitles or nfo."},
 		{Key: media.FileExtraFileExtensions, Label: "Extra File Extensions", Help: "Comma separated, such as srt,nfo,jpg."},

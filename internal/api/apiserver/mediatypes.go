@@ -150,6 +150,8 @@ type MediaChoice struct{ Key, Label string }
 type FileSetting struct {
 	Key, Label, Help string
 	Options          []MediaChoice
+	// NewLibraryDefault is the value a new library of the type starts with; empty keeps the core default.
+	NewLibraryDefault string
 }
 
 // ScanMonitor is the library setting a type's scan monitors by, with its values in the type's words.

@@ -253,6 +253,9 @@ func TestCreateCategory_AddsACategoryAdministratorsCanSeeImmediately(t *testing.
 	if category.Name != "Music" {
 		t.Errorf("stored category = %+v, want Name=Music", category)
 	}
+	if got := category.FileManagement; got.ChangeFileDate != settings.FileDateReleaseDate || !got.DeleteEmptyFolders {
+		t.Errorf("new library file management = %+v, want release-date file dates and empty folders deleted", got)
+	}
 }
 
 // An omitted priority_rank must place the new category after every existing

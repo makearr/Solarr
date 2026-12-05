@@ -141,7 +141,7 @@ func (m Module) ApplyMonitorOption(ctx context.Context, _, workID int64, option 
 // fileSettings are Readarr's Media Management settings as a book library has them.
 func (f Format) fileSettings() []media.FileSetting {
 	return []media.FileSetting{
-		{Key: media.FileDeleteEmptyFolders, Label: "Delete Empty Folders", Help: "Delete an author or book folder left empty when its files are deleted."},
+		{Key: media.FileDeleteEmptyFolders, Label: "Delete Empty Folders", Help: "Delete an author or book folder left empty when its files are deleted.", NewLibraryDefault: "on"},
 		{Key: media.FileUnmonitorDeleted, Label: "Unmonitor Deleted " + f.Many, Help: "A " + lower(f.One) + " whose files are deleted from disk is unmonitored instead of being fetched again."},
 		{Key: media.FileImportExtraFiles, Label: "Import Extra Files", Help: "Bring files found beside the " + lower(f.One) + " along with it, such as its cover or an OPF file."},
 		{Key: media.FileExtraFileExtensions, Label: "Extra File Extensions", Help: "Comma separated, such as jpg,opf,cue."},

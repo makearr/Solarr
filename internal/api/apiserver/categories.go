@@ -86,6 +86,11 @@ func (s *Server) CreateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := s.applyNewLibraryFileDefaults(r.Context(), created.ID, info.FileSettings); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+
 	if kind.Key != "" {
 		if created, err = s.applyKind(r.Context(), created, kind); err != nil {
 			writeError(w, s.logger, err)
@@ -105,6 +110,29 @@ func (s *Server) CreateCategory(w http.ResponseWriter, r *http.Request) {
 		Id: created.ID, MediaType: created.MediaType, Name: created.Name, Kind: strPtr(created.Kind),
 		Works: &works, Files: &files,
 	})
+}
+
+// applyNewLibraryFileDefaults starts a new library on the values its media type names for the File Management settings;
+// existing libraries keep what they have.
+func (s *Server) applyNewLibraryFileDefaults(ctx context.Context, categoryID int64, fileSettings []FileSetting) error {
+	management := settings.DefaultFileManagement
+	changed := false
+	for _, setting := range fileSettings {
+		switch setting.Key {
+		case "delete_empty_folders":
+			if setting.NewLibraryDefault == "on" {
+				management.DeleteEmptyFolders, changed = true, true
+			}
+		case "change_file_date":
+			if setting.NewLibraryDefault == string(settings.FileDateReleaseDate) {
+				management.ChangeFileDate, changed = settings.FileDateReleaseDate, true
+			}
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return s.auth.Settings.SetCategoryFileManagement(ctx, categoryID, management)
 }
 
 // nextCategoryPriorityRank puts an omitted rank after all categories; reads through access because archtest forbids the raw snapshot in handlers.
