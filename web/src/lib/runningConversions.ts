@@ -28,11 +28,19 @@ export function applyProgress(held: readonly RunningConversion[], event: Progres
   return at < 0 ? [...rest, row] : [...held.slice(0, at), row, ...held.slice(at + 1).filter((one) => one.media_object_id !== id)];
 }
 
-/** The conversions running now: read once, then kept current by the live stream, never by polling. Administrators only. */
+/** How often a shown list is checked against the server, so one missed or reordered event cannot pin a finished conversion. */
+export const RECONCILE_MS = 15_000;
+
+/** The check interval for what is held: only while something shows, since an empty list has nothing to pin. */
+export function reconcileInterval(held: readonly RunningConversion[] | undefined): number | false {
+  return held && held.length > 0 ? RECONCILE_MS : false;
+}
+
+/** The conversions running now: read once, kept current by the live stream, and checked against the server while one shows. Administrators only. */
 export function useRunningConversions(): RunningConversion[] {
   const administrator = useIsAdministrator();
   const queryClient = useQueryClient();
-  const running = useQuery({ queryKey: KEY, enabled: administrator, retry: false, queryFn: async () => (await ok(api.GET("/transcode/running"))).items });
+  const running = useQuery({ queryKey: KEY, enabled: administrator, retry: false, refetchInterval: (query) => reconcileInterval(query.state.data), queryFn: async () => (await ok(api.GET("/transcode/running"))).items });
   useEffect(() => {
     if (!administrator) return;
     return subscribe<ProgressEvent>({

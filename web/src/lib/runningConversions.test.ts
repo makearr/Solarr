@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyProgress, type RunningConversion } from "./runningConversions";
+import { applyProgress, RECONCILE_MS, reconcileInterval, type RunningConversion } from "./runningConversions";
 
 const row = (id: number, percent: number): RunningConversion => ({
   media_object_id: id, category_id: 1, library_name: "Films", path: `f${id}.mkv`, kind: "video", engine: "qsv", pass: 1, percent, speed: 2,
@@ -16,5 +16,13 @@ describe("applyProgress", () => {
     expect(held.map((one) => [one.media_object_id, one.percent])).toEqual([[1, 30], [2, 50]]);
     held = applyProgress(held, { topic: "library", entity: "transcode_progress:1", kind: "finished", data: row(1, 99) });
     expect(held.map((one) => one.media_object_id)).toEqual([2]);
+  });
+});
+
+describe("reconcileInterval", () => {
+  it("checks the server only while a conversion is shown", () => {
+    expect(reconcileInterval(undefined)).toBe(false);
+    expect(reconcileInterval([])).toBe(false);
+    expect(reconcileInterval([row(1, 10)])).toBe(RECONCILE_MS);
   });
 });
