@@ -138,6 +138,18 @@ describe("the list's view state", () => {
     );
   });
 
+  // A list inside a tabbed page: switching to Overview was the symptom of dropping ?page=.
+  test("a filter change keeps the search keys the list does not own", async () => {
+    const { seen, router } = mount({ search: "?page=files" });
+    await waitFor(() => expect(seen.list).toBeDefined());
+
+    await act(async () => {
+      seen.list?.filterBy("state", "failed");
+    });
+
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ page: "files", state: "failed" }));
+  });
+
   // Or the selection acts on rows the user can no longer see.
   test("changing a filter clears the selection", async () => {
     const { seen } = mount();

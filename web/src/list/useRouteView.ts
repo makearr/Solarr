@@ -53,9 +53,18 @@ export function useRouteView(filterKeys: readonly string[]): ViewState {
   const setQuery = useCallback(
     (next: query.ListQuery) => {
       // replace, not push: changing a filter is not a navigation to go back from.
-      void navigate({ to: ".", search: query.toRouteSearch(next), replace: true });
+      // Keys the list does not own (a tabbed page's ?page=) survive: only its own filters and sort are replaced.
+      const owned = new Set([...filterKeys, "sort", "dir"]);
+      void navigate({
+        to: ".",
+        search: ((previous: Record<string, unknown>) => ({
+          ...Object.fromEntries(Object.entries(previous).filter(([key]) => !owned.has(key))),
+          ...query.toRouteSearch(next),
+        })) as never,
+        replace: true,
+      });
     },
-    [navigate],
+    [navigate, filterKeys],
   );
 
   return { query: current, setQuery };

@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Choosing a filter inside a tabbed page (Transcode > Files) no longer jumps back to the first tab: every list keeps the page parameters it does not own.
 - Kids' audio dramas no longer show up as music suggestions or addable albums: a numbered episode title ("Folge 12") or an artist with several numbered albums now marks a recording as spoken word, besides the genres MusicBrainz states.
 - Import never places what nothing identified: the "Add unrecognised folders" option is gone. Folders no source recognised stay where they are and wait in Import > needs attention until identified by hand; albums already added unverified stay and can be listed with the "Identified" filter.
 - Transcode on a root shared by several types of a library: each file is counted and converted under the type whose work owns it (files no work owns go to the first type), and the rows are named "Library - Series" and "Library \u00b7 Movies". A file an adult screen holds in Review is not analyzed, queued or offered for conversion until it is resolved.
