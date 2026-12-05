@@ -18044,8 +18044,8 @@ export interface operations {
                 wanted?: boolean;
                 /** @description Only works whose monitored album has every track but a file below the library's cutoff (UPGRADABLE; Lidarr's Wanted -> Cutoff Unmet). Wanted, by contrast, is MISSING or PARTIAL. */
                 cutoff_unmet?: boolean;
-                /** @description The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here). Unset lists every work. */
-                status?: "present" | "wanted" | "downloading" | "upcoming";
+                /** @description The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is monitored and missing. Unset lists every work. */
+                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
                 /** @description Only the works the library's maximum rating does not admit (held, never searched); needs category_id. */
                 above_rating?: boolean;
                 /** @description Only the works with an item that carries a quality profile of its own (an override), not the library's. */

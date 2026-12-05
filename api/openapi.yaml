@@ -3029,8 +3029,10 @@ paths:
           in: query
           description: >-
             The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way),
-            downloading, or upcoming (not released yet and not here). Unset lists every work.
-          schema: { type: string, enum: [present, wanted, downloading, upcoming] }
+            downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete
+            (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is
+            monitored and missing. Unset lists every work.
+          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode] }
         - name: above_rating
           in: query
           description: Only the works the library's maximum rating does not admit (held, never searched); needs category_id.

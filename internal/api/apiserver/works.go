@@ -78,7 +78,7 @@ type WorksFilter struct {
 	Wanted bool
 	// CutoffUnmet restricts to albums whose files fall short of the library's cutoff (M1d).
 	CutoffUnmet bool
-	// Status keeps the works showing this availability (present, wanted, downloading, upcoming); "" any.
+	// Status keeps the works showing this availability (present, wanted, downloading, upcoming) or one preset (missing, incomplete, unmonitored, needs_transcode); "" any.
 	Status string
 	// TagIDs are tags a work must carry (or one below each), ExcludedTagIDs tags it must not: the list's chips.
 	TagIDs, ExcludedTagIDs []int64

@@ -573,11 +573,17 @@ func membershipStrings(template string, names []string) (string, []any, bool) {
 
 // The pieces of a row's availability (apiserver.albumStatus) as SQL, over the same monitored item the list shows.
 const (
-	workAllHereSQL      = "(" + workStateExpression + " IN ('COMPLETE', 'UPGRADABLE'))"
-	workUpcomingSQL     = "(COALESCE(" + workAvailableFromExpression + ", 0) > ? AND NOT " + workAllHereSQL + ")"
-	workDownloadingSQL  = "EXISTS (SELECT 1 FROM acquisition a JOIN desired_item adi ON adi.id = a.desired_item_id WHERE adi.work_id = work.id AND a.state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED'))"
-	workPresentSQL      = "(" + workAllHereSQL + " OR (" + workStateExpression + " IS NULL AND EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id WHERE wf.work_id = work.id AND lp.missing_since IS NULL)))"
-	workStateExpression = "(SELECT di.state FROM desired_item di WHERE di.work_id = work.id AND di.monitored = 1 ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1)"
+	workAllHereSQL     = "(" + workStateExpression + " IN ('COMPLETE', 'UPGRADABLE'))"
+	workUpcomingSQL    = "(COALESCE(" + workAvailableFromExpression + ", 0) > ? AND NOT " + workAllHereSQL + ")"
+	workDownloadingSQL = "EXISTS (SELECT 1 FROM acquisition a JOIN desired_item adi ON adi.id = a.desired_item_id WHERE adi.work_id = work.id AND a.state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED'))"
+	workPresentSQL     = "(" + workAllHereSQL + " OR (" + workStateExpression + " IS NULL AND EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id WHERE wf.work_id = work.id AND lp.missing_since IS NULL)))"
+	// workMonitoredSQL is "has a monitored item" as the list's monitored filter reads it; the preset filters build on it.
+	workMonitoredSQL = "EXISTS (SELECT 1 FROM desired_item mon WHERE mon.work_id = work.id AND mon.monitored = 1 AND mon.satisfaction_kind = 'SET')"
+	// workOnDiskSQL is "some file of the work is on disk".
+	workOnDiskSQL = "EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id WHERE wf.work_id = work.id AND lp.missing_since IS NULL)"
+	// workNeedsTranscodeSQL is "a file of the work is judged to need converting".
+	workNeedsTranscodeSQL = "EXISTS (SELECT 1 FROM work_file wf JOIN transcode_item ti ON ti.media_object_id = wf.media_object_id WHERE wf.work_id = work.id AND ti.state = 'needed')"
+	workStateExpression   = "(SELECT di.state FROM desired_item di WHERE di.work_id = work.id AND di.monitored = 1 ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1)"
 
 	workAvailableFromExpression = "(SELECT di.available_from FROM desired_item di WHERE di.work_id = work.id AND di.monitored = 1 ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1)"
 )
@@ -592,6 +598,14 @@ func addStatus(predicates *store.Predicates, status string, now int64) {
 	case "present":
 		predicates.Add("("+"NOT "+workUpcomingSQL+" AND NOT "+workDownloadingSQL+" AND "+workPresentSQL+")", now)
 	case "wanted":
-		predicates.Add("("+"NOT "+workUpcomingSQL+" AND NOT "+workDownloadingSQL+" AND NOT "+workPresentSQL+")", now)
+		predicates.Add("("+workMonitoredSQL+" AND NOT "+workUpcomingSQL+" AND NOT "+workDownloadingSQL+" AND NOT "+workPresentSQL+")", now)
+	case "missing":
+		predicates.Add("NOT " + workOnDiskSQL)
+	case "incomplete":
+		predicates.Add("(" + workStateExpression + " = 'PARTIAL')")
+	case "unmonitored":
+		predicates.Add("NOT " + workMonitoredSQL)
+	case "needs_transcode":
+		predicates.Add(workNeedsTranscodeSQL)
 	}
 }

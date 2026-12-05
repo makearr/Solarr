@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Every library index has the preset filters Available, Missing, Wanted (monitored and missing), Missing items (some parts here, some not), Unmonitored and Needs transcoding in its status filter, beside Downloading and Not yet released; the Fresh button is now "Freshly added".
 - Manage has a Files entry with tabs Import (including the imports that need attention) and Recycle bin; both moved out of Settings > Storage and their old addresses forward to it.
 - Tables with a header row (Transcode files, History, Activity, Unidentified, people, studios, libraries): drag a column edge to resize it; the widths are kept for your account. A transcode file's name now opens its work.
 - Statistics graphs show periods without data as zero instead of a straight line between the points either side.

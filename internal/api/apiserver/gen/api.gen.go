@@ -1711,10 +1711,14 @@ const (
 
 // Defines values for ListWorksParamsStatus.
 const (
-	ListWorksParamsStatusDownloading ListWorksParamsStatus = "downloading"
-	ListWorksParamsStatusPresent     ListWorksParamsStatus = "present"
-	ListWorksParamsStatusUpcoming    ListWorksParamsStatus = "upcoming"
-	ListWorksParamsStatusWanted      ListWorksParamsStatus = "wanted"
+	ListWorksParamsStatusDownloading    ListWorksParamsStatus = "downloading"
+	ListWorksParamsStatusIncomplete     ListWorksParamsStatus = "incomplete"
+	ListWorksParamsStatusMissing        ListWorksParamsStatus = "missing"
+	ListWorksParamsStatusNeedsTranscode ListWorksParamsStatus = "needs_transcode"
+	ListWorksParamsStatusPresent        ListWorksParamsStatus = "present"
+	ListWorksParamsStatusUnmonitored    ListWorksParamsStatus = "unmonitored"
+	ListWorksParamsStatusUpcoming       ListWorksParamsStatus = "upcoming"
+	ListWorksParamsStatusWanted         ListWorksParamsStatus = "wanted"
 )
 
 // Defines values for ListWorksParamsWatched.
@@ -10632,7 +10636,7 @@ type ListWorksParams struct {
 	// CutoffUnmet Only works whose monitored album has every track but a file below the library's cutoff (UPGRADABLE; Lidarr's Wanted -> Cutoff Unmet). Wanted, by contrast, is MISSING or PARTIAL.
 	CutoffUnmet *bool `form:"cutoff_unmet,omitempty" json:"cutoff_unmet,omitempty"`
 
-	// Status The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here). Unset lists every work.
+	// Status The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is monitored and missing. Unset lists every work.
 	Status *ListWorksParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
 	// AboveRating Only the works the library's maximum rating does not admit (held, never searched); needs category_id.

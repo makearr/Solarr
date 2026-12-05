@@ -1225,3 +1225,48 @@ func TestWanted_AVideoWorkIsWantedOnlyInALibraryThatSwitchedVideosOn(t *testing.
 		}
 	}
 }
+
+// The preset filters of every library index: missing is nothing on disk, incomplete some parts here and some not,
+// wanted monitored and missing, unmonitored no monitored item.
+func TestList_StatusPresetsMissingIncompleteWantedAndUnmonitored(t *testing.T) {
+	opened, _ := newLibrary(t)
+	works := library.NewWorks(opened)
+
+	wanted := createWork(t, opened, "music", "Wanted Album")
+	createDesired(t, opened, wanted.ID, "SET", 10)
+
+	partial := createWork(t, opened, "music", "Partial Album")
+	partialItem := createDesired(t, opened, partial.ID, "SET", 10)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		return q.SetDesiredItemState(ctx, librarydb.SetDesiredItemStateParams{ID: partialItem.ID, State: "PARTIAL", PresentCount: 4})
+	})
+
+	unmonitored := createWork(t, opened, "music", "Unmonitored Album")
+	unmonitoredItem := createDesired(t, opened, unmonitored.ID, "SET", 10)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		return q.SetDesiredItemMonitored(ctx, librarydb.SetDesiredItemMonitoredParams{Monitored: 0, ID: unmonitoredItem.ID})
+	})
+
+	titles := func(status string) []string {
+		page, err := works.List(t.Context(), library.WorkFilter{Status: status, Now: 1_000_000}, library.WorkCursor{}, 100)
+		if err != nil {
+			t.Fatalf("%s: %v", status, err)
+		}
+		var out []string
+		for _, one := range page {
+			out = append(out, one.CanonicalTitle)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for status, want := range map[string][]string{
+		"wanted":      {"Partial Album", "Wanted Album"},
+		"incomplete":  {"Partial Album"},
+		"unmonitored": {"Unmonitored Album"},
+		"missing":     {"Partial Album", "Unmonitored Album", "Wanted Album"},
+	} {
+		if got := titles(status); !slices.Equal(got, want) {
+			t.Errorf("status %q lists %v, want %v", status, got, want)
+		}
+	}
+}

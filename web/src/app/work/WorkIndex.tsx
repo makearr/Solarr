@@ -100,8 +100,11 @@ export function sortChoicesOf(info: MediaTypeInfo | undefined): [string, string]
   return choices;
 }
 
-function statusFilter(value: string | undefined): "present" | "wanted" | "downloading" | "upcoming" | undefined {
-  return value === "present" || value === "wanted" || value === "downloading" || value === "upcoming" ? value : undefined;
+const STATUS_PRESETS = ["present", "missing", "wanted", "incomplete", "unmonitored", "needs_transcode", "downloading", "upcoming"] as const;
+type StatusPreset = (typeof STATUS_PRESETS)[number];
+
+function statusFilter(value: string | undefined): StatusPreset | undefined {
+  return STATUS_PRESETS.find((preset) => preset === value);
 }
 
 function watchedFilter(value: string | undefined): "yes" | "no" | "in_progress" | undefined {
@@ -239,7 +242,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
           title={t("workIndex.outWithinTheLast")}
           onClick={() => setFilter("fresh", routeView.query.filters.fresh === "1" ? "" : "1")}
         >
-          Fresh
+          {t("workIndex.freshlyAdded")}
         </Button>
         <ToolbarFavorites active={routeView.query.filters.favorite === "only"} onChange={(active) => setFilter("favorite", active ? "only" : "")} />
         <select
@@ -249,10 +252,11 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
           className="rounded-md border border-border-subtle bg-surface px-2 py-1 text-sm"
         >
           <option value="">{t("workIndex.status.any")}</option>
-          <option value="present">{t("workIndex.status.present")}</option>
-          <option value="wanted">{t("workIndex.status.wanted")}</option>
-          <option value="downloading">{t("workIndex.status.downloading")}</option>
-          <option value="upcoming">{t("workIndex.status.upcoming")}</option>
+          {STATUS_PRESETS.map((preset) => (
+            <option key={preset} value={preset}>
+              {t(`workIndex.status.${preset}`)}
+            </option>
+          ))}
         </select>
         <ToolbarSearch value={routeView.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder="Title contains…" label={`Filter ${words.works} by title`} />
         {library?.rating_limit?.max_age != null && (
