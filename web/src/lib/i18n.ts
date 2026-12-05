@@ -743,6 +743,7 @@ const catalogue = {
   "chooseImage.noProviderHasA": "No provider offers another picture for this.",
   "problem.spokenWord": "This is spoken word (an audio drama or audiobook), not music. Add it to an audiobook library.",
   "add.refusal.spoken_word": "Spoken word: not music",
+  "add.refusal.addTo": "Add to {name}",
   "crop.button": "Crop",
   "crop.title": "Crop: {title}",
   "crop.close": "Close",

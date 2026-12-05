@@ -201,7 +201,19 @@ export function CandidateCard({
                 <Check aria-hidden className="size-3.5" /> {added ? "Added: open it" : "Already in your library"}
               </Link>
             ) : candidate.refusal ? (
-              <span className="text-xs text-warn">{t(`add.refusal.${candidate.refusal}` as MessageKey)}</span>
+              <span className="inline-flex flex-wrap items-center gap-2 text-xs text-warn">
+                {t(`add.refusal.${candidate.refusal}` as MessageKey)}
+                {candidate.suggestion && (
+                  <Link
+                    to="/library/$categoryId/discover"
+                    params={{ categoryId: String(candidate.suggestion.category_id) }}
+                    search={{ q: candidate.title }}
+                    className="rounded-md border border-border-subtle px-2 py-0.5 text-ink hover:bg-surface"
+                  >
+                    {t("add.refusal.addTo", { name: candidate.suggestion.name })}
+                  </Link>
+                )}
+              </span>
             ) : (
               <span className="inline-flex flex-wrap items-center gap-2">
                 <Button icon={open ? undefined : <Plus aria-hidden className="size-3.5" />} onClick={onToggle}>

@@ -34,6 +34,9 @@ type OrganisationFilter struct {
 	FavoriteUserID int64
 	// NameContains narrows to organisations whose name contains it, any case.
 	NameContains string
+	// Status keeps the organisations with a work in the scope showing this status or preset; Now is when "not yet released" is read.
+	Status string
+	Now    int64
 	// Sort is name, works or latest.
 	Sort string
 	Desc bool
@@ -104,6 +107,17 @@ func composeOrganisations(filter OrganisationFilter, after PeopleCursor, pageSiz
 		predicates.Add("(EXISTS (SELECT 1"+rows+") OR (o.monitored = 1 AND EXISTS (SELECT 1 FROM subscription s"+
 			" WHERE s.subject_type = 'organisation' AND s.subject_id = o.id AND s.enabled = 1 AND "+followed.sql+")))",
 			append(slices.Clone(rowArgs), followed.args...)...)
+	}
+	if fragment, arguments, ok := statusPredicate(filter.Status, filter.Now); ok {
+		inCategory := inScope("d.category_id", scope)
+		roleClause, roleArguments := "", []any(nil)
+		if len(filter.Roles) > 0 {
+			marks, roleArgs := placeholders(filter.Roles)
+			roleClause, roleArguments = " AND so.role IN ("+marks+")", roleArgs
+		}
+		predicates.Add("EXISTS (SELECT 1 FROM work_organisation so JOIN work ON work.id = so.work_id WHERE so.organisation_id = o.id"+roleClause+
+			" AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = so.work_id AND "+inCategory.sql+") AND "+fragment+")",
+			append(append(roleArguments, inCategory.args...), arguments...)...)
 	}
 	predicates.AddIf(filter.FavoriteUserID != 0, favoriteSQL(FavoriteOrganisation, "o.id"), filter.FavoriteUserID)
 	if filter.Monitored != nil {

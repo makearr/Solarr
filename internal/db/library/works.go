@@ -588,24 +588,32 @@ const (
 	workAvailableFromExpression = "(SELECT di.available_from FROM desired_item di WHERE di.work_id = work.id AND di.monitored = 1 ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1)"
 )
 
-// addStatus narrows the list to one availability; upcoming outranks downloading, which outranks present, as on the rows.
-func addStatus(predicates *store.Predicates, status string, now int64) {
+// statusPredicate is the SQL over a work (alias work) that holds for one status or preset, with its arguments; false for none.
+func statusPredicate(status string, now int64) (string, []any, bool) {
 	switch status {
 	case "upcoming":
-		predicates.Add(workUpcomingSQL, now)
+		return workUpcomingSQL, []any{now}, true
 	case "downloading":
-		predicates.Add("("+"NOT "+workUpcomingSQL+" AND "+workDownloadingSQL+")", now)
+		return "(" + "NOT " + workUpcomingSQL + " AND " + workDownloadingSQL + ")", []any{now}, true
 	case "present":
-		predicates.Add("("+"NOT "+workUpcomingSQL+" AND NOT "+workDownloadingSQL+" AND "+workPresentSQL+")", now)
+		return "(" + "NOT " + workUpcomingSQL + " AND NOT " + workDownloadingSQL + " AND " + workPresentSQL + ")", []any{now}, true
 	case "wanted":
-		predicates.Add("("+workMonitoredSQL+" AND NOT "+workUpcomingSQL+" AND NOT "+workDownloadingSQL+" AND NOT "+workPresentSQL+")", now)
+		return "(" + workMonitoredSQL + " AND NOT " + workUpcomingSQL + " AND NOT " + workDownloadingSQL + " AND NOT " + workPresentSQL + ")", []any{now}, true
 	case "missing":
-		predicates.Add("NOT " + workOnDiskSQL)
+		return "NOT " + workOnDiskSQL, nil, true
 	case "incomplete":
-		predicates.Add("(" + workStateExpression + " = 'PARTIAL')")
+		return "(" + workStateExpression + " = 'PARTIAL')", nil, true
 	case "unmonitored":
-		predicates.Add("NOT " + workMonitoredSQL)
+		return "NOT " + workMonitoredSQL, nil, true
 	case "needs_transcode":
-		predicates.Add(workNeedsTranscodeSQL)
+		return workNeedsTranscodeSQL, nil, true
+	}
+	return "", nil, false
+}
+
+// addStatus narrows the list to one availability or preset; upcoming outranks downloading, which outranks present, as on the rows.
+func addStatus(predicates *store.Predicates, status string, now int64) {
+	if fragment, arguments, ok := statusPredicate(status, now); ok {
+		predicates.Add(fragment, arguments...)
 	}
 }

@@ -14,6 +14,8 @@ import (
 
 // Organisations satisfies apiserver.OrganisationsReader over library.Organisations.
 type Organisations struct {
+	// Now is the clock the "not yet released" status is read at.
+	Now           func() int64
 	Organisations library.Organisations
 	Works         library.Works
 }
@@ -32,7 +34,7 @@ func (a Organisations) ListOrganisations(ctx context.Context, query apiserver.Pe
 	}
 	rows, err := a.Organisations.List(ctx, library.OrganisationFilter{
 		Visible: query.Visible, Category: query.Category, Roles: query.Roles, Monitored: query.Monitored, FavoriteUserID: query.FavoriteUserID,
-		NameContains: query.NameContains, Sort: query.Sort, Desc: query.Desc,
+		NameContains: query.NameContains, Status: query.Status, Now: instant(a.Now), Sort: query.Sort, Desc: query.Desc,
 	}, cursor, limit)
 	if err != nil {
 		return nil, err

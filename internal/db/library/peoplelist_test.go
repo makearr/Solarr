@@ -548,3 +548,32 @@ func TestPeopleCreditsPage_WalksEveryCreditOnceInOrder(t *testing.T) {
 		t.Errorf("walked %v, want %v", walked, want)
 	}
 }
+
+// An artist matches a status preset when one of their albums does: missing items is an artist with an incomplete album.
+func TestListPeople_StatusPresetMatchesAnArtistWhenOneOfTheirAlbumsDoes(t *testing.T) {
+	opened, _ := newLibrary(t)
+	people := library.NewPeople(opened)
+	partial := createWork(t, opened, "music", "Partial")
+	partialItem := createDesiredInCategory(t, opened, partial.ID, 1)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		return q.SetDesiredItemState(ctx, librarydb.SetDesiredItemStateParams{ID: partialItem.ID, State: "PARTIAL", PresentCount: 2})
+	})
+	whole := createWork(t, opened, "music", "Whole")
+	createDesiredInCategory(t, opened, whole.ID, 1)
+
+	withGap := resolvePersonNamed(t, people, "artist-gap", "With Gap")
+	without := resolvePersonNamed(t, people, "artist-whole", "Without Gap")
+	for _, credit := range []struct{ work, person int64 }{{partial.ID, withGap}, {whole.ID, without}} {
+		if err := people.AddCredit(t.Context(), credit.work, credit.person, "artist", 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := people.List(t.Context(), library.PeopleFilter{Roles: []string{"artist"}, Category: 1, Status: "incomplete"}, library.PeopleCursor{}, 50)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != withGap {
+		t.Errorf("incomplete artists = %+v, want only the artist with the partial album", got)
+	}
+}

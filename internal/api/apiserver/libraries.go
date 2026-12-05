@@ -304,6 +304,8 @@ type ArtistsFilter struct {
 	Where string
 	// FavoriteUserID keeps only the artists this user hearted, 0 any.
 	FavoriteUserID int64
+	// Status keeps the artists with an album showing this status or preset.
+	Status string
 }
 
 // ArtistsCursor is a position in the Artists level, ordered by sort name.
@@ -463,14 +465,14 @@ func (s *Server) ListLibraryLevel(w http.ResponseWriter, r *http.Request, id int
 	favoriteUser := favoriteViewer(params.Favorite, access)
 	switch found.Entity {
 	case model.LevelEntityWork:
-		s.listLibraryLevelWorks(w, r, found, rootFolderIDs, categoryIDs, cursor, limit, sort, direction, derefOr(params.Where, ""), favoriteUser)
+		s.listLibraryLevelWorks(w, r, found, rootFolderIDs, categoryIDs, cursor, limit, sort, direction, derefOr(params.Where, ""), favoriteUser, enumString(params.Status), derefOr(params.Fresh, false))
 	case model.LevelEntityWorkPart:
 		s.listLibraryLevelTracks(w, r, TracksFilter{
 			RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, Descending: direction == SortDescending,
 			Search: derefOr(params.Q, ""), Where: derefOr(params.Where, ""), FavoriteUserID: favoriteUser,
 		}, cursor, limit)
 	case model.LevelEntityPerson:
-		s.listLibraryLevelArtists(w, r, rootFolderIDs, categoryIDs, cursor, limit, direction == SortDescending, params.Monitored, derefOr(params.Where, ""), favoriteUser)
+		s.listLibraryLevelArtists(w, r, rootFolderIDs, categoryIDs, cursor, limit, direction == SortDescending, params.Monitored, derefOr(params.Where, ""), favoriteUser, enumString(params.Status))
 	default:
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
 			"Unavailable", "this level has no reader wired up yet")
@@ -499,7 +501,7 @@ func (s *Server) findLevel(mediaType, key string) (model.Level, bool) {
 // list implementation.
 func (s *Server) listLibraryLevelWorks(
 	w http.ResponseWriter, r *http.Request, level model.Level, rootFolderIDs, categoryIDs []int64,
-	cursor levelCursor, limit int, sort WorkSort, direction SortDirection, where string, favoriteUser int64,
+	cursor levelCursor, limit int, sort WorkSort, direction SortDirection, where string, favoriteUser int64, status string, fresh bool,
 ) {
 	if s.works == nil {
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
@@ -518,7 +520,7 @@ func (s *Server) listLibraryLevelWorks(
 	rows, err := s.works.ListWorks(r.Context(),
 		WorksFilter{
 			RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs,
-			Sort: sort, Direction: direction, Where: where, FavoriteUserID: favoriteUser,
+			Sort: sort, Direction: direction, Where: where, FavoriteUserID: favoriteUser, Status: status, Fresh: fresh,
 			Subtypes: level.Subtypes, ExceptSubtypes: level.ExceptSubtypes,
 			ViewerAge: viewerAge,
 		},
@@ -592,7 +594,7 @@ func (s *Server) listLibraryLevelTracks(w http.ResponseWriter, r *http.Request, 
 // LibraryArtistsReader.
 func (s *Server) listLibraryLevelArtists(
 	w http.ResponseWriter, r *http.Request, rootFolderIDs, categoryIDs []int64, cursor levelCursor, limit int,
-	descending bool, monitored *bool, where string, favoriteUser int64,
+	descending bool, monitored *bool, where string, favoriteUser int64, status string,
 ) {
 	if s.libraryArtists == nil {
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
@@ -600,7 +602,7 @@ func (s *Server) listLibraryLevelArtists(
 		return
 	}
 	rows, err := s.libraryArtists.ListLibraryArtists(r.Context(),
-		ArtistsFilter{RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, Descending: descending, Monitored: monitored, Where: where, FavoriteUserID: favoriteUser},
+		ArtistsFilter{RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, Descending: descending, Monitored: monitored, Where: where, FavoriteUserID: favoriteUser, Status: status},
 		ArtistsCursor{SortName: cursor.field(0), ID: cursor.id}, limit+1)
 	if err != nil {
 		writeError(w, s.logger, err)

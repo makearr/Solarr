@@ -56,8 +56,12 @@ type PeopleFilter struct {
 	// NameContains narrows to people whose name contains it, any case.
 	NameContains string
 	Where        []listfilter.Condition
-	Sort         string
-	Desc         bool
+	// Status keeps the people with a work in the scope that shows this status or preset (the work list's own), so an
+	// artist is "missing items" when one of their albums is; Now is the instant "not yet released" is read at.
+	Status string
+	Now    int64
+	Sort   string
+	Desc   bool
 }
 
 // PeopleCursor is a position in the list: the sort value (the name, or a number) and the id that breaks ties.
@@ -263,6 +267,17 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 	if filter.NameContains != "" {
 		like := containsPattern(filter.NameContains)
 		predicates.Add("(LOWER(p.name) LIKE ? ESCAPE '\\' OR LOWER(p.sort_name) LIKE ? ESCAPE '\\')", like, like)
+	}
+	if fragment, arguments, ok := statusPredicate(filter.Status, filter.Now); ok {
+		scope := inScope("d.category_id", query.scope)
+		marks, roleArgs := placeholders(filter.Roles)
+		roleClause, roleArguments := "", []any(nil)
+		if len(filter.Roles) > 0 {
+			roleClause, roleArguments = " AND sc.role IN ("+marks+")", roleArgs
+		}
+		predicates.Add("EXISTS (SELECT 1 FROM credit sc JOIN work ON work.id = sc.work_id WHERE sc.person_id = p.id"+roleClause+
+			" AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = sc.work_id AND "+scope.sql+") AND "+fragment+")",
+			append(append(roleArguments, scope.args...), arguments...)...)
 	}
 	for _, condition := range filter.Where {
 		part := query.condition(condition)

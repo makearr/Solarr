@@ -1076,12 +1076,13 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		UnreadableFiles:          unreadableFiles{process: p},
 		ConfigPath:               p.configPath,
 		People: adapters.People{
+			Now:    func() int64 { return p.now().Unix() },
 			People: library.NewPeople(p.library), Works: library.NewWorks(p.library), Roles: adapters.MediaTypes{Registry: p.media}.RoleKeys,
 			Categories: adapters.Categories{Cache: p.cache},
 			Profiling:  adapters.MediaTypes{Registry: p.media}.ProfilingIn(adapters.Categories{Cache: p.cache}),
 			Clock:      clock.NewSystem(), Warm: p.warmPerson,
 		},
-		Organisations: adapters.Organisations{Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library)},
+		Organisations: adapters.Organisations{Now: func() int64 { return p.now().Unix() }, Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library)},
 		ArtistActions: adapters.ArtistActions{
 			People: library.NewPeople(p.library), Monitor: p.worksMonitor(), Queue: p.queue,
 		},
@@ -1164,7 +1165,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Navigation:     adapters.MediaTypes{Registry: p.media},
 		MediaTypes:     adapters.MediaTypes{Registry: p.media},
 		LibraryTracks:  adapters.Tracks{Tracks: library.NewTrackParts(p.library)},
-		LibraryArtists: adapters.Artists{People: library.NewPeople(p.library)},
+		LibraryArtists: adapters.Artists{People: library.NewPeople(p.library), Now: func() int64 { return p.now().Unix() }},
 		RenameStarter:  adapters.Rename{Registry: p.media, Settings: p.cache, Engine: p.renameEngine()},
 		LibraryMover: adapters.LibraryMove{
 			Registry: p.media, Settings: p.cache, Engine: p.renameEngine(), Works: library.NewWorks(p.library),

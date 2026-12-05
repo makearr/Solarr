@@ -4,6 +4,9 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- The preset filters (Available, Missing, Wanted, Missing items, Unmonitored, Needs transcoding, Downloading, Not yet released) are on every library index: artists, authors and other people, studios and publishers, as well as works. A person or studio matches when any of their works does, so Missing items lists the artists with an incomplete album.
+- Manage > Files shows for administrators at every tier (only Transcode is advanced and up).
+- A spoken-word result in the music add search now carries an "Add to <audiobook library>" button that opens that library's add search with the title filled in.
 - Every data table can be sorted by clicking a header (ascending, descending, back) and its columns dragged wider or narrower, with the widths kept for your account: Queue and its waiting releases, Transcode history and conversions running, Disk settings, Transcode settings, transcode figures, Arr import preview and identification candidates. Transcode > Files sorts on the server by file, state, size and attempts.
 - Spoken word is kept out of music by every route: a Lidarr pull skips audio dramas and audiobooks, and an import that identifies a unit as one holds it instead of placing it. In the add search, a refused audio drama now suggests your audiobook library (Audio drama, or Children's for kids' ones) when you have one.
 - New libraries also get the delete-empty-folders and release-date defaults when a media type is added to an existing library.

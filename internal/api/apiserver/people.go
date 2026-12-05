@@ -33,8 +33,10 @@ type PeopleQuery struct {
 	NameContains string
 	// Where is the custom filter as the JSON the request carried; malformed answers ErrInvalidChoice.
 	Where string
-	Sort  string
-	Desc  bool
+	// Status keeps the people or organisations with a work showing this status or preset.
+	Status string
+	Sort   string
+	Desc   bool
 }
 
 // PersonWorkRow is one work in a person's discography, plus the artist
@@ -208,8 +210,8 @@ func (s *Server) ListPeople(w http.ResponseWriter, r *http.Request, params gen.L
 	query := PeopleQuery{
 		Visible: visible, Category: derefOr(params.Category, 0), Monitored: params.Monitored, NameContains: derefOr(params.Q, ""),
 		Where: derefOr(params.Where, ""), Sort: string(derefOr(params.Sort, gen.ListPeopleParamsSortName)),
-		FavoriteUserID: favoriteViewer(params.Favorite, access),
-		Desc:           derefOr(params.Dir, gen.ListPeopleParamsDirAsc) == gen.ListPeopleParamsDirDesc,
+		FavoriteUserID: favoriteViewer(params.Favorite, access), Status: enumString(params.Status),
+		Desc: derefOr(params.Dir, gen.ListPeopleParamsDirAsc) == gen.ListPeopleParamsDirDesc,
 	}
 	for _, role := range strings.Split(derefOr(params.Role, ""), ",") {
 		if role = strings.TrimSpace(role); role != "" {

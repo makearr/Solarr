@@ -18,6 +18,8 @@ import { PosterGrid } from "@/list/PosterGrid";
 import { useGridMetrics } from "@/list/useGridMetrics";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useRouteView } from "@/list/useRouteView";
+import { statusFilter } from "@/lib/statusPresets";
+import { StatusPresetSelect } from "./StatusPresetSelect";
 import { Toolbar, ToolbarAdd, ToolbarFavorites, ToolbarSearch, ToolbarSelect, ToolbarSort } from "@/ui/Toolbar";
 import { HeartButton } from "@/ui/HeartButton";
 
@@ -34,7 +36,7 @@ type Person = components["schemas"]["PersonEntry"];
 type Role = MediaTypeInfo["roles"][number];
 type SortKey = "name" | "works" | "latest" | "added";
 
-const FILTER_KEYS: readonly string[] = ["role", "monitored", "favorite", "q", "where", "from"];
+const FILTER_KEYS: readonly string[] = ["role", "monitored", "favorite", "q", "where", "from", "status"];
 const SORT_LABEL: Record<SortKey, string> = { name: "Name", works: "Works", latest: "Newest work", added: "Added" };
 /** "everyone" in the address: no role chosen, which for a library with a lead role is not its default. */
 const EVERYONE = "all";
@@ -134,6 +136,7 @@ export function PeopleIndex() {
               sort,
               dir: query.direction,
               where: filters.where || undefined,
+              status: statusFilter(filters.status),
               cursor,
               limit: 100,
             },
@@ -204,6 +207,7 @@ export function PeopleIndex() {
           <option value="true">Followed</option>
           <option value="false">Not followed</option>
         </ToolbarSelect>
+        <StatusPresetSelect value={view.query.filters.status ?? ""} onChange={(value) => setFilter("status", value)} />
         <ToolbarFavorites active={view.query.filters.favorite === "only"} onChange={(active) => setFilter("favorite", active ? "only" : "")} />
         <ToolbarSearch value={view.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder="Name contains…" label="Filter people by name" />
         <CustomFilterMenu fields={filterFields} storageKey={`people.${scope}`} where={view.query.filters.where ?? ""} quick={{ q: view.query.filters.q ?? "" }} onChange={(where, quick) => view.setQuery({ ...view.query, filters: { ...view.query.filters, where, q: quick?.q ?? "" } })} />

@@ -1585,6 +1585,18 @@ const (
 	ListLibraryLevelParamsDirDesc ListLibraryLevelParamsDir = "desc"
 )
 
+// Defines values for ListLibraryLevelParamsStatus.
+const (
+	ListLibraryLevelParamsStatusDownloading    ListLibraryLevelParamsStatus = "downloading"
+	ListLibraryLevelParamsStatusIncomplete     ListLibraryLevelParamsStatus = "incomplete"
+	ListLibraryLevelParamsStatusMissing        ListLibraryLevelParamsStatus = "missing"
+	ListLibraryLevelParamsStatusNeedsTranscode ListLibraryLevelParamsStatus = "needs_transcode"
+	ListLibraryLevelParamsStatusPresent        ListLibraryLevelParamsStatus = "present"
+	ListLibraryLevelParamsStatusUnmonitored    ListLibraryLevelParamsStatus = "unmonitored"
+	ListLibraryLevelParamsStatusUpcoming       ListLibraryLevelParamsStatus = "upcoming"
+	ListLibraryLevelParamsStatusWanted         ListLibraryLevelParamsStatus = "wanted"
+)
+
 // Defines values for SetMyTierJSONBodyTier.
 const (
 	SetMyTierJSONBodyTierAdvanced SetMyTierJSONBodyTier = "advanced"
@@ -1608,6 +1620,18 @@ const (
 	ListMoveJobsParamsStatePAUSED    ListMoveJobsParamsState = "PAUSED"
 	ListMoveJobsParamsStatePLANNED   ListMoveJobsParamsState = "PLANNED"
 	ListMoveJobsParamsStateRUNNING   ListMoveJobsParamsState = "RUNNING"
+)
+
+// Defines values for ListOrganisationsParamsStatus.
+const (
+	ListOrganisationsParamsStatusDownloading    ListOrganisationsParamsStatus = "downloading"
+	ListOrganisationsParamsStatusIncomplete     ListOrganisationsParamsStatus = "incomplete"
+	ListOrganisationsParamsStatusMissing        ListOrganisationsParamsStatus = "missing"
+	ListOrganisationsParamsStatusNeedsTranscode ListOrganisationsParamsStatus = "needs_transcode"
+	ListOrganisationsParamsStatusPresent        ListOrganisationsParamsStatus = "present"
+	ListOrganisationsParamsStatusUnmonitored    ListOrganisationsParamsStatus = "unmonitored"
+	ListOrganisationsParamsStatusUpcoming       ListOrganisationsParamsStatus = "upcoming"
+	ListOrganisationsParamsStatusWanted         ListOrganisationsParamsStatus = "wanted"
 )
 
 // Defines values for ListOrganisationsParamsSort.
@@ -1635,6 +1659,18 @@ const (
 const (
 	ListPeopleParamsDirAsc  ListPeopleParamsDir = "asc"
 	ListPeopleParamsDirDesc ListPeopleParamsDir = "desc"
+)
+
+// Defines values for ListPeopleParamsStatus.
+const (
+	ListPeopleParamsStatusDownloading    ListPeopleParamsStatus = "downloading"
+	ListPeopleParamsStatusIncomplete     ListPeopleParamsStatus = "incomplete"
+	ListPeopleParamsStatusMissing        ListPeopleParamsStatus = "missing"
+	ListPeopleParamsStatusNeedsTranscode ListPeopleParamsStatus = "needs_transcode"
+	ListPeopleParamsStatusPresent        ListPeopleParamsStatus = "present"
+	ListPeopleParamsStatusUnmonitored    ListPeopleParamsStatus = "unmonitored"
+	ListPeopleParamsStatusUpcoming       ListPeopleParamsStatus = "upcoming"
+	ListPeopleParamsStatusWanted         ListPeopleParamsStatus = "wanted"
 )
 
 // Defines values for GetPersonArtworkParamsSize.
@@ -10082,6 +10118,12 @@ type ListLibraryLevelParams struct {
 	// Monitored At the Artists level, only monitored (true) or only unmonitored (false) artists; absent means both. Other levels ignore it.
 	Monitored *bool `form:"monitored,omitempty" json:"monitored,omitempty"`
 
+	// Status One status or preset, as GET /works reads it. At the Artists level an artist matches when any of their albums does (missing items: an artist with an incomplete album). The Tracks level ignores it.
+	Status *ListLibraryLevelParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Fresh At the Albums level, only works released within the freshness window. Other levels ignore it.
+	Fresh *bool `form:"fresh,omitempty" json:"fresh,omitempty"`
+
 	// Favorite Only what the caller hearted, at the Albums, Artists and Tracks levels. Other levels ignore it.
 	Favorite *bool `form:"favorite,omitempty" json:"favorite,omitempty"`
 
@@ -10097,6 +10139,9 @@ type ListLibraryLevelParamsSort string
 
 // ListLibraryLevelParamsDir defines parameters for ListLibraryLevel.
 type ListLibraryLevelParamsDir string
+
+// ListLibraryLevelParamsStatus defines parameters for ListLibraryLevel.
+type ListLibraryLevelParamsStatus string
 
 // ListUnidentifiedParams defines parameters for ListUnidentified.
 type ListUnidentifiedParams struct {
@@ -10210,8 +10255,11 @@ type ListOrganisationsParams struct {
 	Category *int64 `form:"category,omitempty" json:"category,omitempty"`
 
 	// Role Comma-separated roles (network, label, studio, publisher); any when absent.
-	Role      *string `form:"role,omitempty" json:"role,omitempty"`
-	Monitored *bool   `form:"monitored,omitempty" json:"monitored,omitempty"`
+	Role *string `form:"role,omitempty" json:"role,omitempty"`
+
+	// Status Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an incomplete work).
+	Status    *ListOrganisationsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Monitored *bool                          `form:"monitored,omitempty" json:"monitored,omitempty"`
 
 	// Favorite Only what the caller hearted.
 	Favorite *bool `form:"favorite,omitempty" json:"favorite,omitempty"`
@@ -10226,6 +10274,9 @@ type ListOrganisationsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListOrganisationsParamsStatus defines parameters for ListOrganisations.
+type ListOrganisationsParamsStatus string
 
 // ListOrganisationsParamsSort defines parameters for ListOrganisations.
 type ListOrganisationsParamsSort string
@@ -10282,9 +10333,12 @@ type ListPeopleParams struct {
 	From *string `form:"from,omitempty" json:"from,omitempty"`
 
 	// Cursor From `next_cursor` of the previous page. Absent on the first page.
-	Cursor    *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit     *int    `form:"limit,omitempty" json:"limit,omitempty"`
-	Monitored *bool   `form:"monitored,omitempty" json:"monitored,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Status Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an incomplete work).
+	Status    *ListPeopleParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Monitored *bool                   `form:"monitored,omitempty" json:"monitored,omitempty"`
 
 	// Favorite Only what the caller hearted.
 	Favorite *bool `form:"favorite,omitempty" json:"favorite,omitempty"`
@@ -10298,6 +10352,9 @@ type ListPeopleParamsSort string
 
 // ListPeopleParamsDir defines parameters for ListPeople.
 type ListPeopleParamsDir string
+
+// ListPeopleParamsStatus defines parameters for ListPeople.
+type ListPeopleParamsStatus string
 
 // GetPersonArtworkParams defines parameters for GetPersonArtwork.
 type GetPersonArtworkParams struct {
@@ -23260,6 +23317,22 @@ func (siw *ServerInterfaceWrapper) ListLibraryLevel(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "status", r.URL.Query(), &params.Status)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "fresh" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "fresh", r.URL.Query(), &params.Fresh)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fresh", Err: err})
+		return
+	}
+
 	// ------------- Optional query parameter "favorite" -------------
 
 	err = runtime.BindQueryParameter("form", true, false, "favorite", r.URL.Query(), &params.Favorite)
@@ -24686,6 +24759,14 @@ func (siw *ServerInterfaceWrapper) ListOrganisations(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "status", r.URL.Query(), &params.Status)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		return
+	}
+
 	// ------------- Optional query parameter "monitored" -------------
 
 	err = runtime.BindQueryParameter("form", true, false, "monitored", r.URL.Query(), &params.Monitored)
@@ -25266,6 +25347,14 @@ func (siw *ServerInterfaceWrapper) ListPeople(w http.ResponseWriter, r *http.Req
 	err = runtime.BindQueryParameter("form", true, false, "limit", r.URL.Query(), &params.Limit)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "status", r.URL.Query(), &params.Status)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
 		return
 	}
 

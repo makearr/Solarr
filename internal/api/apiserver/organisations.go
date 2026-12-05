@@ -98,8 +98,8 @@ func (s *Server) ListOrganisations(w http.ResponseWriter, r *http.Request, param
 	query := PeopleQuery{
 		Visible: visible, Category: derefOr(params.Category, 0), Monitored: params.Monitored, NameContains: derefOr(params.Q, ""),
 		Sort:           string(derefOr(params.Sort, gen.ListOrganisationsParamsSortName)),
-		FavoriteUserID: favoriteViewer(params.Favorite, access),
-		Desc:           derefOr(params.Dir, gen.ListOrganisationsParamsDirAsc) == gen.ListOrganisationsParamsDirDesc,
+		FavoriteUserID: favoriteViewer(params.Favorite, access), Status: enumString(params.Status),
+		Desc: derefOr(params.Dir, gen.ListOrganisationsParamsDirAsc) == gen.ListOrganisationsParamsDirDesc,
 	}
 	for _, role := range strings.Split(derefOr(params.Role, ""), ",") {
 		if role = strings.TrimSpace(role); role != "" {

@@ -37,6 +37,7 @@ import {
   POSTER_WIDTHS, PosterOptionsMenu, RowActions, posterRowHeight, workEntry, type IndexView, type PosterOptions,
 } from "../IndexViews";
 import { formatBytes } from "../Queue";
+import { STATUS_PRESETS, statusFilter } from "@/lib/statusPresets";
 import { TagChips } from "../TagChips";
 import { WatchBadge } from "../WatchBadge";
 import { PersonFilter } from "../PersonFilter";
@@ -100,12 +101,6 @@ export function sortChoicesOf(info: MediaTypeInfo | undefined): [string, string]
   return choices;
 }
 
-const STATUS_PRESETS = ["present", "missing", "wanted", "incomplete", "unmonitored", "needs_transcode", "downloading", "upcoming"] as const;
-type StatusPreset = (typeof STATUS_PRESETS)[number];
-
-function statusFilter(value: string | undefined): StatusPreset | undefined {
-  return STATUS_PRESETS.find((preset) => preset === value);
-}
 
 function watchedFilter(value: string | undefined): "yes" | "no" | "in_progress" | undefined {
   return value === "yes" || value === "no" || value === "in_progress" ? value : undefined;

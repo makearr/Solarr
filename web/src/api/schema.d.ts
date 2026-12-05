@@ -23248,6 +23248,10 @@ export interface operations {
                 dir?: "asc" | "desc";
                 /** @description At the Artists level, only monitored (true) or only unmonitored (false) artists; absent means both. Other levels ignore it. */
                 monitored?: boolean;
+                /** @description One status or preset, as GET /works reads it. At the Artists level an artist matches when any of their albums does (missing items: an artist with an incomplete album). The Tracks level ignores it. */
+                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
+                /** @description At the Albums level, only works released within the freshness window. Other levels ignore it. */
+                fresh?: boolean;
                 /** @description Only what the caller hearted, at the Albums, Artists and Tracks levels. Other levels ignore it. */
                 favorite?: boolean;
                 /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold. Albums: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status. Artists: name, country (text); albums_wanted, albums_complete (number); monitored (bool). Tracks: title, album, artist (text); year (number); monitored, has_file (bool). Other levels ignore it. */
@@ -25849,6 +25853,8 @@ export interface operations {
                 category?: number;
                 /** @description Comma-separated roles (network, label, studio, publisher); any when absent. */
                 role?: string;
+                /** @description Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an incomplete work). */
+                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
                 monitored?: boolean;
                 /** @description Only what the caller hearted. */
                 favorite?: boolean;
@@ -25949,6 +25955,8 @@ export interface operations {
                 /** @description From `next_cursor` of the previous page. Absent on the first page. */
                 cursor?: string;
                 limit?: number;
+                /** @description Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an incomplete work). */
+                status?: "present" | "wanted" | "downloading" | "upcoming" | "missing" | "incomplete" | "unmonitored" | "needs_transcode";
                 monitored?: boolean;
                 /** @description Only what the caller hearted. */
                 favorite?: boolean;

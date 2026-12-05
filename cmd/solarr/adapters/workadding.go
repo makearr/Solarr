@@ -93,15 +93,17 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 			Subtitle: candidate.Subtitle, Overview: candidate.Overview, PosterURL: candidate.PosterURL, Status: candidate.Status,
 			Year: candidate.Year, LibraryID: candidate.LibraryID, Refusal: candidate.Refusal,
 		}
+		// A spoken recording a music library refuses goes to an audiobook library: the one its traits fit, else the first.
+		if candidate.Refusal == media.RefusalSpokenWord {
+			if suggestion, found := a.audiobookLibraryFor(ctx, candidate.Traits); found {
+				rows[i].Suggestion = &suggestion
+			}
+			continue
+		}
 		if a.Suggest == nil {
 			continue
 		}
-		// A spoken recording a music library refuses is suggested to the audiobook library its traits fit.
-		suggestedType := mediaType
-		if candidate.Refusal == string(media.RefusalSpokenWord) {
-			suggestedType = "book"
-		}
-		suggestion, found, err := a.Suggest(ctx, suggestedType, candidate.Traits)
+		suggestion, found, err := a.Suggest(ctx, mediaType, candidate.Traits)
 		if err != nil {
 			return nil, err
 		}
@@ -110,6 +112,25 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 		}
 	}
 	return rows, nil
+}
+
+// audiobookLibraryFor is the audiobook library a spoken recording belongs in: the one whose rules its traits fit (Audio drama,
+// Children's), else the first audiobook library.
+func (a WorkAdding) audiobookLibraryFor(ctx context.Context, traits media.Traits) (apiserver.LibrarySuggestion, bool) {
+	const audiobooks = "audiobook"
+	reason := "an audio drama or audiobook is not music"
+	if a.Suggest != nil {
+		if suggestion, found, err := a.Suggest(ctx, audiobooks, traits); err == nil && found {
+			suggestion.Reason = reason
+			return suggestion, true
+		}
+	}
+	for _, category := range a.Categories.Cache.Snapshot().Categories() {
+		if category.MediaType == audiobooks && category.LibraryID == 0 {
+			return apiserver.LibrarySuggestion{CategoryID: category.ID, Name: category.Name, Reason: reason}, true
+		}
+	}
+	return apiserver.LibrarySuggestion{}, false
 }
 
 // Describe asks the library's type to describe one lookup result; a type that cannot is not wired for it.

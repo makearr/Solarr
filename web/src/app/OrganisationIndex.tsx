@@ -18,6 +18,8 @@ import { PosterGrid } from "@/list/PosterGrid";
 import { useGridMetrics } from "@/list/useGridMetrics";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useRouteView } from "@/list/useRouteView";
+import { statusFilter } from "@/lib/statusPresets";
+import { StatusPresetSelect } from "./StatusPresetSelect";
 import { Toolbar, ToolbarFavorites, ToolbarSearch, ToolbarSelect, ToolbarSort } from "@/ui/Toolbar";
 import { HeartButton } from "@/ui/HeartButton";
 
@@ -35,7 +37,7 @@ import { VirtualWall } from "./VirtualWall";
 
 type Organisation = components["schemas"]["OrganisationEntry"];
 
-const ORGANISATION_FILTER_KEYS: readonly string[] = ["q", "monitored", "favorite", "from"];
+const ORGANISATION_FILTER_KEYS: readonly string[] = ["q", "monitored", "favorite", "from", "status"];
 
 /** A library's organisations (networks, labels, studios): most works first, on the same wall as every other level. */
 export function OrganisationIndex() {
@@ -69,6 +71,7 @@ export function OrganisationIndex() {
             q: query.filters.q || undefined,
             from: query.filters.from || undefined,
             monitored: query.filters.monitored ? query.filters.monitored === "true" : undefined,
+            status: statusFilter(query.filters.status),
             favorite: query.filters.favorite === "only" ? true : undefined,
             sort: sort as "name" | "works" | "latest",
             dir: descending ? "desc" : "asc",
@@ -110,6 +113,7 @@ export function OrganisationIndex() {
   return (
     <div ref={frameRef} className="flex h-full flex-col">
       <Toolbar title={many}>
+        <StatusPresetSelect value={view.query.filters.status ?? ""} onChange={(value) => setFilter("status", value)} />
         <ToolbarSelect label="Show" value={view.query.filters.monitored ?? ""} onChange={(value) => setFilter("monitored", value)}>
           <option value="">All</option>
           <option value="true">Followed</option>

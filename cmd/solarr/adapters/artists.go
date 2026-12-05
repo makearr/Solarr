@@ -13,7 +13,11 @@ import (
 const artistCreditRole = "artist"
 
 // Artists satisfies apiserver.LibraryArtistsReader over library.People.
-type Artists struct{ People library.People }
+type Artists struct {
+	People library.People
+	// Now is the clock the "not yet released" status is read at.
+	Now func() int64
+}
 
 func (a Artists) ListLibraryArtists(
 	ctx context.Context, filter apiserver.ArtistsFilter, cursor apiserver.ArtistsCursor, pageSize int,
@@ -25,7 +29,7 @@ func (a Artists) ListLibraryArtists(
 	rows, err := a.People.List(ctx,
 		library.PeopleFilter{
 			Visible: filter.CategoryIDs, Roles: []string{artistCreditRole}, Monitored: filter.Monitored, Where: where,
-			Desc: filter.Descending, FavoriteUserID: filter.FavoriteUserID,
+			Desc: filter.Descending, FavoriteUserID: filter.FavoriteUserID, Status: filter.Status, Now: instant(a.Now),
 		},
 		library.PeopleCursor{Name: cursor.SortName, ID: cursor.ID, Set: cursor.SortName != "" || cursor.ID != 0}, pageSize)
 	if err != nil {
@@ -41,4 +45,12 @@ func (a Artists) ListLibraryArtists(
 		}
 	}
 	return views, nil
+}
+
+// instant reads a unix-seconds clock; a reader built without one asks for nothing time-dependent.
+func instant(now func() int64) int64 {
+	if now == nil {
+		return 0
+	}
+	return now()
 }

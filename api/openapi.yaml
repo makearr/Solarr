@@ -7611,6 +7611,16 @@ paths:
           in: query
           description: At the Artists level, only monitored (true) or only unmonitored (false) artists; absent means both. Other levels ignore it.
           schema: { type: boolean }
+        - name: status
+          in: query
+          description: >-
+            One status or preset, as GET /works reads it. At the Artists level an artist matches when any of their albums
+            does (missing items: an artist with an incomplete album). The Tracks level ignores it.
+          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode] }
+        - name: fresh
+          in: query
+          description: At the Albums level, only works released within the freshness window. Other levels ignore it.
+          schema: { type: boolean }
         - name: favorite
           in: query
           description: Only what the caller hearted, at the Albums, Artists and Tracks levels. Other levels ignore it.
@@ -9675,6 +9685,12 @@ paths:
           in: query
           description: Comma-separated roles (network, label, studio, publisher); any when absent.
           schema: { type: string }
+        - name: status
+          in: query
+          description: >-
+            Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an
+            incomplete work).
+          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode] }
         - name: monitored
           in: query
           schema: { type: boolean }
@@ -9792,6 +9808,12 @@ paths:
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: status
+          in: query
+          description: >-
+            Only those with a work showing this status or preset, as GET /works reads it (missing items: one with an
+            incomplete work).
+          schema: { type: string, enum: [present, wanted, downloading, upcoming, missing, incomplete, unmonitored, needs_transcode] }
         - name: monitored
           in: query
           schema: { type: boolean }
