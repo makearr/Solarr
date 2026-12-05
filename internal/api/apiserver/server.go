@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1416,6 +1417,19 @@ func (s *Server) routeListJobs(w http.ResponseWriter, r *http.Request) {
 // worksSortPattern is the spec's pattern for GET /works' sort.
 var worksSortPattern = regexp.MustCompile(`^(title|year|added|artist|searched|imported|size|profile|status|genre|tag|facet:[a-z_]+)$`)
 
+// listStatuses are the statuses and presets a list's `status` parameter may name.
+var listStatuses = []string{"present", "wanted", "downloading", "upcoming", "missing", "incomplete", "unmonitored", "needs_transcode"}
+
+// readListStatus reads a list's optional `status`; an unknown value is answered 400 and false is returned.
+func (s *Server) readListStatus(w http.ResponseWriter, r *http.Request) (status string, ok bool) {
+	raw := r.URL.Query().Get("status")
+	if raw != "" && !slices.Contains(listStatuses, raw) {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "status must be one of "+strings.Join(listStatuses, ", "))
+		return "", false
+	}
+	return raw, true
+}
+
 func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	var params gen.ListWorksParams
@@ -1532,6 +1546,15 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("above_rating"); raw != "" {
 		above := raw == "true"
 		params.AboveRating = &above
+	}
+
+	status, ok := s.readListStatus(w, r)
+	if !ok {
+		return
+	}
+	if status != "" {
+		typed := gen.ListWorksParamsStatus(status)
+		params.Status = &typed
 	}
 
 	s.ListWorks(w, r, params)

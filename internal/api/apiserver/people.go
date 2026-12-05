@@ -182,6 +182,14 @@ func (s *Server) routeListPeople(w http.ResponseWriter, r *http.Request) {
 		dir := gen.ListPeopleParamsDir(raw)
 		params.Dir = &dir
 	}
+	status, ok := s.readListStatus(w, r)
+	if !ok {
+		return
+	}
+	if status != "" {
+		typed := gen.ListPeopleParamsStatus(status)
+		params.Status = &typed
+	}
 	s.ListPeople(w, r, params)
 }
 

@@ -419,6 +419,18 @@ func (s *Server) routeListLibraryLevel(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("q"); raw != "" {
 		params.Q = &raw
 	}
+	status, ok := s.readListStatus(w, r)
+	if !ok {
+		return
+	}
+	if status != "" {
+		typed := gen.ListLibraryLevelParamsStatus(status)
+		params.Status = &typed
+	}
+	if raw := query.Get("fresh"); raw != "" {
+		fresh := raw == "true"
+		params.Fresh = &fresh
+	}
 	s.ListLibraryLevel(w, r, id, level, params)
 }
 

@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- The status filters (Available, Missing, Wanted, Missing items, Unmonitored, Needs transcoding) now actually filter the works, artists, studios and level lists; the hand-written list routes had dropped the parameter, and an unknown status is now refused.
 - The preset filters (Available, Missing, Wanted, Missing items, Unmonitored, Needs transcoding, Downloading, Not yet released) are on every library index: artists, authors and other people, studios and publishers, as well as works. A person or studio matches when any of their works does, so Missing items lists the artists with an incomplete album.
 - Manage > Files shows for administrators at every tier (only Transcode is advanced and up).
 - A spoken-word result in the music add search now carries an "Add to <audiobook library>" button that opens that library's add search with the title filled in.

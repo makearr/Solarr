@@ -876,3 +876,24 @@ func (f *fakeUnreadableFiles) Retry(context.Context) (int64, error) {
 	f.calls++
 	return f.count, nil
 }
+
+// The status filter reaches the reader through the real router, and an unknown one is refused, not ignored.
+func TestListWorks_StatusReachesTheReaderAndAnUnknownOneIsRefused(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createCategoryWithRoot(t, "Music", "/media/music")
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+
+	for _, status := range []string{"present", "missing", "wanted", "incomplete", "unmonitored", "needs_transcode"} {
+		recorder := fixture.do(authedGet(t, cookies, "/api/v1/works?status="+status))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("status=%s: %d (%s)", status, recorder.Code, recorder.Body)
+		}
+		if got := fixture.works.lastFilter.Status; got != status {
+			t.Errorf("status=%s reached the reader as %q", status, got)
+		}
+	}
+	if recorder := fixture.do(authedGet(t, cookies, "/api/v1/works?status=bogus")); recorder.Code != http.StatusBadRequest {
+		t.Errorf("status=bogus = %d, want 400", recorder.Code)
+	}
+}

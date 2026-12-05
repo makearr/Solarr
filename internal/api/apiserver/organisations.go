@@ -71,6 +71,14 @@ func (s *Server) routeListOrganisations(w http.ResponseWriter, r *http.Request) 
 		dir := gen.ListOrganisationsParamsDir(raw)
 		params.Dir = &dir
 	}
+	status, ok := s.readListStatus(w, r)
+	if !ok {
+		return
+	}
+	if status != "" {
+		typed := gen.ListOrganisationsParamsStatus(status)
+		params.Status = &typed
+	}
 	s.ListOrganisations(w, r, params)
 }
 
