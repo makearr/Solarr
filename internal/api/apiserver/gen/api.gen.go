@@ -3056,6 +3056,9 @@ type DefaultLanguages struct {
 
 // DefectItem defines model for DefectItem.
 type DefectItem struct {
+	// CategoryId The library the file is in; the one to resolve it through.
+	CategoryId *int64 `json:"category_id,omitempty"`
+
 	// Detail What the tool said; empty for an empty file.
 	Detail string `json:"detail"`
 
@@ -3849,6 +3852,16 @@ type FilePlaybackSubtitle struct {
 
 	// Title The track's own name, or the subtitle file's name.
 	Title *string `json:"title,omitempty"`
+}
+
+// FilesCounts defines model for FilesCounts.
+type FilesCounts struct {
+	BelongsElsewhere *int64 `json:"belongs_elsewhere,omitempty"`
+	Defective        *int64 `json:"defective,omitempty"`
+
+	// Duplicates Tracks held more than once.
+	Duplicates   *int64 `json:"duplicates,omitempty"`
+	Unidentified *int64 `json:"unidentified,omitempty"`
 }
 
 // FitLevel On the target, a little off it (the right codec at another bitrate, or a resolution in the same bracket), or far off it.
@@ -10146,6 +10159,20 @@ type ListLibraryLevelParamsDir string
 // ListLibraryLevelParamsStatus defines parameters for ListLibraryLevel.
 type ListLibraryLevelParamsStatus string
 
+// ListDefectsParams defines parameters for ListDefects.
+type ListDefectsParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// CategoryId Narrows to one library; one the caller cannot read answers 404.
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+}
+
+// GetFilesCountsParams defines parameters for GetFilesCounts.
+type GetFilesCountsParams struct {
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+}
+
 // ListUnidentifiedParams defines parameters for ListUnidentified.
 type ListUnidentifiedParams struct {
 	// Cursor From `next_cursor` of the previous page. Absent on the first page. There is no offset parameter and there will not be one.
@@ -12268,6 +12295,12 @@ type ServerInterface interface {
 	// Change a media type's defaults; a field left out stays as it is. Administrator only.
 	// (PUT /library-type-defaults/{mediaType})
 	SetLibraryTypeDefaults(w http.ResponseWriter, r *http.Request, mediaType string)
+	// Files of every library the caller can read (or one) that the scan found broken or incomplete (read only).
+	// (GET /library/defects)
+	ListDefects(w http.ResponseWriter, r *http.Request, params ListDefectsParams)
+	// How many files wait on each Manage > Files check, from the counters the housekeeping sweep keeps (never a live count).
+	// (GET /library/files-counts)
+	GetFilesCounts(w http.ResponseWriter, r *http.Request, params GetFilesCountsParams)
 	// Probe coverage, unmatched files, incomplete works, roots near reserve and blocked hashes still in the library (todo 4.8).
 	// (GET /library/health)
 	GetLibraryHealth(w http.ResponseWriter, r *http.Request)
@@ -14389,6 +14422,18 @@ func (_ Unimplemented) ListLibraryTypeDefaults(w http.ResponseWriter, r *http.Re
 // Change a media type's defaults; a field left out stays as it is. Administrator only.
 // (PUT /library-type-defaults/{mediaType})
 func (_ Unimplemented) SetLibraryTypeDefaults(w http.ResponseWriter, r *http.Request, mediaType string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Files of every library the caller can read (or one) that the scan found broken or incomplete (read only).
+// (GET /library/defects)
+func (_ Unimplemented) ListDefects(w http.ResponseWriter, r *http.Request, params ListDefectsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// How many files wait on each Manage > Files check, from the counters the housekeeping sweep keeps (never a live count).
+// (GET /library/files-counts)
+func (_ Unimplemented) GetFilesCounts(w http.ResponseWriter, r *http.Request, params GetFilesCountsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23417,6 +23462,92 @@ func (siw *ServerInterfaceWrapper) SetLibraryTypeDefaults(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetLibraryTypeDefaults(w, r, mediaType)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDefects operation middleware
+func (siw *ServerInterfaceWrapper) ListDefects(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDefectsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "cursor", r.URL.Query(), &params.Cursor)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", r.URL.Query(), &params.Limit)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "category_id", r.URL.Query(), &params.CategoryId)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDefects(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFilesCounts operation middleware
+func (siw *ServerInterfaceWrapper) GetFilesCounts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFilesCountsParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "category_id", r.URL.Query(), &params.CategoryId)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFilesCounts(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32822,6 +32953,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/library-type-defaults/{mediaType}", wrapper.SetLibraryTypeDefaults)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/defects", wrapper.ListDefects)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/files-counts", wrapper.GetFilesCounts)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/library/health", wrapper.GetLibraryHealth)

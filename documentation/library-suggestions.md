@@ -47,4 +47,8 @@ rule matching anywhere suggests nothing. The API only suggests a library the cal
 - Add from the dashboard preselects the suggested library, its reason beside it; a library's own Add says "Fits Anime
   better" with a link.
 - Files -> **Belongs elsewhere** lists the library's works whose rules point to another library, to move or copy one
+- The Manage > Files tabs show how many files wait (Unidentified, Duplicates, Defective, Belongs elsewhere) from counters, never a live count:
+  the category-counter sweep (`library.reconcile_category_counts`) keeps `files_unidentified` and `files_defective` per library and records
+  `files_duplicates` (tracks held more than once) and `files_belongs_elsewhere` (`library.CategoryCounters.Record`); `GET /library/files-counts`
+  sums them. A figure not counted yet shows none. Defective is one list over every library (`GET /library/defects`, library filter).
   or all (L3), and a kind of library none exists of although works here would go there ("No Documentary library").

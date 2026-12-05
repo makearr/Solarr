@@ -440,6 +440,7 @@ type Querier interface {
 	DismissImportSession(ctx context.Context, arg DismissImportSessionParams) (int64, error)
 	DismissRecommendation(ctx context.Context, arg DismissRecommendationParams) error
 	DropCategoryCollections(ctx context.Context, categoryID int64) error
+	DropCategoryCounters(ctx context.Context, scope string) error
 	DropCategoryDesiredItems(ctx context.Context, categoryID int64) error
 	DropCategoryImportSessions(ctx context.Context, categoryID sql.NullInt64) error
 	DropCategoryMediaServerPending(ctx context.Context, categoryID int64) error

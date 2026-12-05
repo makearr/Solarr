@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const dropCategoryCounters = `-- name: DropCategoryCounters :exec
+DELETE FROM counter WHERE scope = ?
+`
+
+func (q *Queries) DropCategoryCounters(ctx context.Context, scope string) error {
+	_, err := q.db.ExecContext(ctx, dropCategoryCounters, scope)
+	return err
+}
+
 const dropCategoryMediaServerPending = `-- name: DropCategoryMediaServerPending :exec
 DELETE FROM media_server_pending WHERE category_id = ?
 `

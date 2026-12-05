@@ -6096,6 +6096,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/defects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Files of every library the caller can read (or one) that the scan found broken or incomplete (read only).
+         * @description The same list as one library's, across libraries, each item naming its library. Cursor-paged by file id.
+         */
+        get: operations["listDefects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/files-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many files wait on each Manage > Files check, from the counters the housekeeping sweep keeps (never a live count).
+         * @description Summed over the libraries the caller can read, or one with category_id. A figure the sweep has not counted yet is absent.
+         */
+        get: operations["getFilesCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories/{id}/defects/resolve": {
         parameters: {
             query?: never;
@@ -14201,6 +14241,24 @@ export interface components {
              * @description Unix seconds.
              */
             detected_at: number;
+            /**
+             * Format: int64
+             * @description The library the file is in; the one to resolve it through.
+             */
+            category_id?: number;
+        };
+        FilesCounts: {
+            /** Format: int64 */
+            unidentified?: number;
+            /**
+             * Format: int64
+             * @description Tracks held more than once.
+             */
+            duplicates?: number;
+            /** Format: int64 */
+            defective?: number;
+            /** Format: int64 */
+            belongs_elsewhere?: number;
         };
         DefectResolveRequest: {
             /** @enum {string} */
@@ -25374,6 +25432,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DefectPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listDefects: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                /** @description Narrows to one library; one the caller cannot read answers 404. */
+                category_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of defective files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefectPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getFilesCounts: {
+        parameters: {
+            query?: {
+                category_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesCounts"];
                 };
             };
             401: components["responses"]["Problem"];

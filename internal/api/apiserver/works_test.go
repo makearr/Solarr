@@ -53,7 +53,9 @@ func (f *fakeWorksReader) ListWorks(
 // grants) to a Server backed by a fakeWorksReader, so category visibility runs
 // through the real repository layer while the library answer stays a fake.
 type worksFixture struct {
-	crossovers *fakeCrossovers
+	defects       *fakeDefects
+	filesCounters *fakeFilesCounters
+	crossovers    *fakeCrossovers
 	// hidden names the providers a custom descriptor switched off, as "kind/key".
 	hidden map[string]bool
 	// tuned is what a custom descriptor narrows, as "kind/key".
@@ -256,6 +258,8 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	discoverRefresher := &fakeDiscoverRefresher{}
 	search := &fakeSearchReader{}
 	unidentified := &fakeUnidentifiedReader{}
+	defects := &fakeDefects{}
+	filesCounters := &fakeFilesCounters{}
 	unidentifiedResolver := &fakeUnidentifiedResolver{}
 	artwork := &fakeArtworkReader{}
 	playback := &fakePlayback{}
@@ -322,6 +326,8 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		Links:                &fakeLinks{},
 		Search:               search,
 		Unidentified:         unidentified,
+		FileDefects:          defects,
+		FilesCounters:        filesCounters,
 		UnidentifiedResolver: unidentifiedResolver,
 		Artwork:              artwork,
 		Playback:             playback,
@@ -400,7 +406,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		hidden: hidden, tuned: tuned, definitions: definitions, webhooks: webhooks, inbound: inbound,
 		server: server, running: running, jobRegistry: jobRegistry, cache: cache, works: works, workDetail: workDetail, worksMonitor: worksMonitor, workEditor: workEditor, discoverRefresher: discoverRefresher,
 		wantedParts: wantedParts, crossovers: crossovers, similarVideos: similarVideos, importLists: importLists,
-		search: search, unidentified: unidentified, unidentifiedResolver: unidentifiedResolver,
+		defects: defects, filesCounters: filesCounters, search: search, unidentified: unidentified, unidentifiedResolver: unidentifiedResolver,
 		artwork: artwork, playback: playback, remoteImages: remoteImages, people: people, organisations: organisations, subscriber: subscriber, artistActions: artistActions,
 		follower:       follower,
 		blockedContent: blockedContent, favorites: favorites, packs: packs, removeAndBlocker: removeAndBlocker, watchState: watchState,

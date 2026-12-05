@@ -53,8 +53,8 @@ func TestCategoryCounters_CountsWorksAndFilesForTheScopedRoots(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
-	if len(corrections) != 16 {
-		t.Fatalf("corrections = %+v, want 16 (works+works_wanted+files+files_offline+parts+artists for each of 2 categories, and the library's four)", corrections)
+	if len(corrections) != 20 {
+		t.Fatalf("corrections = %+v, want 20 (works+works_wanted+files+files_offline+parts+artists+the two check figures for each of 2 categories, and the library's four)", corrections)
 	}
 	for _, want := range []struct {
 		metric string
@@ -409,5 +409,18 @@ func TestCategoryCounters_CountsWorksBySubtype(t *testing.T) {
 	}
 	if got, ok := correctionFor(corrections, stale); !ok || got.Now != 0 || got.Was != 4 {
 		t.Errorf("%s = %+v, ok=%v, want zeroed from 4", stale, got, ok)
+	}
+}
+
+// Figures a caller works out with the settings rules are stored in the category's scope and read back with the others.
+func TestCategoryCounters_RecordKeepsTheRuleFigures(t *testing.T) {
+	opened, _ := newLibrary(t)
+	counters := library.NewCategoryCounters(opened, clock.NewFakeAtEpoch())
+	if _, err := counters.Record(t.Context(), 4, map[string]int64{library.MetricFilesDuplicates: 3, library.MetricFilesBelongsElsewhere: 1}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := library.NewCounters(opened).Counters(t.Context(), "category:4")
+	if err != nil || got[library.MetricFilesDuplicates] != 3 || got[library.MetricFilesBelongsElsewhere] != 1 || len(got) != 2 {
+		t.Errorf("counters = %v, %v; want the two recorded figures", got, err)
 	}
 }

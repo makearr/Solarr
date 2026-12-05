@@ -71,3 +71,6 @@ SELECT CAST(category_id AS INTEGER) AS category_id FROM (
   UNION SELECT category_id FROM media_server_pending UNION SELECT category_id FROM recommendation UNION SELECT category_id FROM recommendation_feed
   UNION SELECT category_id FROM recommendation_auto_add
 ) WHERE category_id IS NOT NULL AND category_id > 0 ORDER BY category_id;
+
+-- name: DropCategoryCounters :exec
+DELETE FROM counter WHERE scope = ?;

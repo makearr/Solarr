@@ -6,6 +6,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 func rowCount(t *testing.T, opened *store.Store, query string) int {
@@ -45,6 +46,9 @@ func TestCategoryRemoval_EndsTheLibraryAndKeepsWhatIsShared(t *testing.T) {
 		`INSERT INTO transcode_item (media_object_id, category_id, kind, state, target_id, setup_revision, found_at, updated_at) VALUES (1, 7, 'video', 'needed', 1, 1, 1, 1)`,
 	)
 
+	if _, err := library.NewCategoryCounters(opened, clock.NewFakeAtEpoch()).Record(t.Context(), 7, map[string]int64{"works": 3}); err != nil {
+		t.Fatal(err)
+	}
 	removed, err := library.NewCategoryRemovals(opened).Remove(t.Context(), 7, []int64{70})
 	if err != nil {
 		t.Fatal(err)
@@ -66,6 +70,9 @@ func TestCategoryRemoval_EndsTheLibraryAndKeepsWhatIsShared(t *testing.T) {
 		if got := rowCount(t, opened, query); got != want {
 			t.Errorf("%s = %d, want %d", query, got, want)
 		}
+	}
+	if left, err := library.NewCounters(opened).Counters(t.Context(), "category:7"); err != nil || len(left) != 0 {
+		t.Errorf("counters of the removed library = %v, %v; want none", left, err)
 	}
 	if _, err := library.NewCategoryRemovals(opened).Remove(t.Context(), 7, []int64{70}); err != nil {
 		t.Errorf("a second removal of the same library: %v", err)

@@ -183,6 +183,7 @@ func (r CategoryRemovals) dropCategoryRows(ctx context.Context, categoryID int64
 			func() error { return queries.DropCategoryOrganisations(ctx, categoryID) },
 			func() error { return queries.DropCategoryTranscodeItems(ctx, categoryID) },
 			func() error { return queries.DropCategoryMediaServerPending(ctx, categoryID) },
+			func() error { return queries.DropCategoryCounters(ctx, fmt.Sprintf("category:%d", categoryID)) },
 		}
 		for _, step := range steps {
 			if err := step(); err != nil {

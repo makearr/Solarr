@@ -9282,6 +9282,49 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /library/defects:
+    get:
+      operationId: listDefects
+      tags: [library]
+      summary: Files of every library the caller can read (or one) that the scan found broken or incomplete (read only).
+      description: >-
+        The same list as one library's, across libraries, each item naming its library. Cursor-paged by file id.
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - name: category_id
+          in: query
+          description: Narrows to one library; one the caller cannot read answers 404.
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: A page of defective files.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DefectPage" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/files-counts:
+    get:
+      operationId: getFilesCounts
+      tags: [library]
+      summary: How many files wait on each Manage > Files check, from the counters the housekeeping sweep keeps (never a live count).
+      description: >-
+        Summed over the libraries the caller can read, or one with category_id. A figure the sweep has not counted yet is absent.
+      parameters:
+        - name: category_id
+          in: query
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The figures.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FilesCounts" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /categories/{id}/defects/resolve:
     parameters:
       - name: id
@@ -18545,6 +18588,15 @@ components:
         reason: { type: string, enum: [unreadable, empty, decode_error] }
         detail: { type: string, description: What the tool said; empty for an empty file. }
         detected_at: { type: integer, format: int64, description: Unix seconds. }
+        category_id: { type: integer, format: int64, description: The library the file is in; the one to resolve it through. }
+
+    FilesCounts:
+      type: object
+      properties:
+        unidentified: { type: integer, format: int64 }
+        duplicates: { type: integer, format: int64, description: Tracks held more than once. }
+        defective: { type: integer, format: int64 }
+        belongs_elsewhere: { type: integer, format: int64 }
 
     DefectResolveRequest:
       type: object

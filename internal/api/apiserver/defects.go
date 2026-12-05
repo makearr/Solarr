@@ -44,21 +44,40 @@ func (s *Server) ListCategoryDefects(w http.ResponseWriter, r *http.Request, id 
 		writeError(w, s.logger, err)
 		return
 	}
+	s.serveDefects(w, r, s.categoryRootIDs(id), params.Cursor, params.Limit)
+}
+
+// ListDefects answers a page of the defective files of every library the caller can read, or of one.
+func (s *Server) ListDefects(w http.ResponseWriter, r *http.Request, params gen.ListDefectsParams) {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	roots, _, err := s.visibility(access, params.CategoryId)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	s.serveDefects(w, r, roots, params.Cursor, params.Limit)
+}
+
+// serveDefects pages the defective files on the roots; each names the first library its root belongs to.
+func (s *Server) serveDefects(w http.ResponseWriter, r *http.Request, roots []int64, cursor *string, requested *int) {
 	if s.fileDefects == nil {
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "defective files are not available")
 		return
 	}
 	var after int64
-	if params.Cursor != nil && *params.Cursor != "" {
-		parsed, err := strconv.ParseInt(*params.Cursor, 10, 64)
+	if cursor != nil && *cursor != "" {
+		parsed, err := strconv.ParseInt(*cursor, 10, 64)
 		if err != nil || parsed < 0 {
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "cursor is not one this server gave")
 			return
 		}
 		after = parsed
 	}
-	limit := min(max(derefOr(params.Limit, defectPageLimit), 1), 200)
-	roots := s.categoryRootIDs(id)
+	limit := min(max(derefOr(requested, defectPageLimit), 1), 200)
 	rows, err := s.fileDefects.ListDefects(r.Context(), roots, after, limit+1)
 	if err != nil {
 		writeError(w, s.logger, err)
@@ -75,11 +94,16 @@ func (s *Server) ListCategoryDefects(w http.ResponseWriter, r *http.Request, id 
 		next := strconv.FormatInt(rows[len(rows)-1].MediaObjectID, 10)
 		page.NextCursor = &next
 	}
+	snapshot := s.auth.Settings.Snapshot()
 	for _, row := range rows {
-		page.Items = append(page.Items, gen.DefectItem{
+		item := gen.DefectItem{
 			MediaObjectId: row.MediaObjectID, WorkId: row.WorkID, WorkTitle: row.WorkTitle, Path: row.RelPath, SizeBytes: row.SizeBytes,
 			Reason: gen.DefectItemReason(row.Reason), Detail: row.Detail, DetectedAt: row.DetectedAt,
-		})
+		}
+		if owners := snapshot.CategoriesForRootFolder(row.RootFolderID); len(owners) > 0 {
+			item.CategoryId = &owners[0]
+		}
+		page.Items = append(page.Items, item)
 	}
 	writeJSON(w, s.logger, http.StatusOK, page)
 }

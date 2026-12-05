@@ -328,6 +328,8 @@ type Config struct {
 	CategoryMerger CategoryMerger
 	// CategoryRemover ends a deleted library's records in the library file; nil deletes only the settings.
 	CategoryRemover CategoryRemover
+	// FilesCounters answers the Manage > Files tab figures from the counters; nil leaves them unavailable.
+	FilesCounters FilesCounters
 	// LibraryHealth answers todo 4.8's own aggregate report (unprobed files,
 	// unmatched files, incomplete works, roots near reserve, blocked hashes
 	// found in the library). Optional: without it, the endpoint answers 503.
@@ -494,6 +496,7 @@ type Server struct {
 	syncMediaServerPlayback func(ctx context.Context, serverID int64) error
 	categoryMerger          CategoryMerger
 	categoryRemover         CategoryRemover
+	filesCounters           FilesCounters
 	libraryHealth           LibraryHealth
 	systemHealth            SystemHealthSource
 	blocklist               Blocklist
@@ -668,6 +671,7 @@ func New(config Config) (*Server, error) {
 		syncMediaServerPlayback: config.SyncMediaServerPlayback,
 		categoryMerger:          config.CategoryMerger,
 		categoryRemover:         config.CategoryRemover,
+		filesCounters:           config.FilesCounters,
 		libraryHealth:           config.LibraryHealth,
 		systemHealth:            config.SystemHealth,
 		blocklist:               config.Blocklist,
@@ -991,6 +995,8 @@ func New(config Config) (*Server, error) {
 			secured.Delete("/ignores", wrapped.DeleteIgnore)
 			secured.Post("/ignores/held", server.IgnoreHeld)
 			secured.Delete("/ignores/held", server.UnignoreHeld)
+			secured.Get("/library/defects", wrapped.ListDefects)
+			secured.Get("/library/files-counts", wrapped.GetFilesCounts)
 			secured.Get("/categories/{id}/defects", wrapped.ListCategoryDefects)
 			secured.Post("/categories/{id}/defects/resolve", wrapped.ResolveCategoryDefects)
 			secured.Get("/categories/{id}/similar-videos", server.routeGetCategorySimilarVideos)

@@ -91,7 +91,8 @@ export function FilesDuplicates() {
 }
 
 export function FilesDefective() {
-  return <PerLibrary render={(categoryId) => <DefectsBody categoryId={categoryId} embedded />} />;
+  const { category_id: selected } = useSearch({ strict: false }) as { category_id?: string | number };
+  return <DefectsBody categoryId={selected === undefined ? undefined : String(selected)} embedded />;
 }
 
 export function FilesBelongsElsewhere() {

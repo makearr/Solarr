@@ -134,13 +134,23 @@ func (c CategoryCounters) reconcileScope(
 	if err != nil {
 		return nil, fmt.Errorf("count works by subtype: %w", err)
 	}
+	unidentified, err := reader.CountUnidentified(ctx, librarydb.CountUnidentifiedParams{FilterRootFolders: 1, RootFolderIds: string(encodedRootFolderIDs)})
+	if err != nil {
+		return nil, fmt.Errorf("count unidentified files: %w", err)
+	}
+	defective, err := reader.CountFileDefects(ctx, string(encodedRootFolderIDs))
+	if err != nil {
+		return nil, fmt.Errorf("count defective files: %w", err)
+	}
 	truth := map[string]int64{
-		"works":         works,
-		"works_wanted":  wanted,
-		"files":         sumFor(filesByRoot, scope.RootFolderIDs),
-		"files_offline": sumFor(filesByRoot, scope.OfflineRootFolderIDs),
-		"parts":         parts,
-		"artists":       artists,
+		MetricFilesUnidentified: unidentified,
+		MetricFilesDefective:    defective,
+		"works":                 works,
+		"works_wanted":          wanted,
+		"files":                 sumFor(filesByRoot, scope.RootFolderIDs),
+		"files_offline":         sumFor(filesByRoot, scope.OfflineRootFolderIDs),
+		"parts":                 parts,
+		"artists":               artists,
 	}
 	for _, row := range subtypes {
 		truth[SubtypeMetric(row.Subtype)] = row.Total
@@ -190,6 +200,19 @@ func (c CategoryCounters) writeScope(ctx context.Context, reader *librarydb.Quer
 		return nil, err
 	}
 	return corrections, nil
+}
+
+// The figures of the Manage > Files checks, per category scope; the first two come from the sweep itself, the others from Record.
+const (
+	MetricFilesUnidentified     = "files_unidentified"
+	MetricFilesDefective        = "files_defective"
+	MetricFilesDuplicates       = "files_duplicates"
+	MetricFilesBelongsElsewhere = "files_belongs_elsewhere"
+)
+
+// Record stores figures only a caller with settings.db rules can work out (the duplicate and misplaced counts) in a category's scope.
+func (c CategoryCounters) Record(ctx context.Context, categoryID int64, figures map[string]int64) ([]Correction, error) {
+	return c.writeScope(ctx, librarydb.New(c.store.Read()), c.clock.Now().Unix(), fmt.Sprintf("category:%d", categoryID), figures)
 }
 
 const subtypeMetricPrefix = "works.subtype."

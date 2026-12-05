@@ -27,28 +27,45 @@ export function Defects() {
   return <DefectsBody categoryId={categoryId} />;
 }
 
-/** One library's defective files; `embedded` drops the page header and padding for a section of Manage > Files. */
-export function DefectsBody({ categoryId, embedded = false }: { categoryId: string; embedded?: boolean }) {
-  const library = useLibrary(categoryId);
+/** The defective files of one library, or of every library without `categoryId`; `embedded` drops the page header and padding for Manage > Files. */
+export function DefectsBody({ categoryId, embedded = false }: { categoryId?: string; embedded?: boolean }) {
+  const library = useLibrary(categoryId ?? "");
   const queryClient = useQueryClient();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [confirming, setConfirming] = useState<Action>();
   const list = useInfiniteQuery({
-    queryKey: ["defects", categoryId],
+    queryKey: ["defects", categoryId ?? "all"],
     initialPageParam: "",
     queryFn: ({ pageParam }) =>
-      ok(api.GET("/categories/{id}/defects", { params: { path: { id: Number(categoryId) }, query: { cursor: pageParam || undefined, limit: 100 } } })),
+      ok(api.GET("/library/defects", { params: { query: { category_id: categoryId ? Number(categoryId) : undefined, cursor: pageParam || undefined, limit: 100 } } })),
     getNextPageParam: (page) => page.next_cursor,
   });
   const rows: Defect[] = list.data?.pages.flatMap((page) => page.items) ?? [];
   const total = list.data?.pages[0]?.total ?? 0;
   const resolve = useMutation({
-    mutationFn: (action: Action) => ok(api.POST("/categories/{id}/defects/resolve", { params: { path: { id: Number(categoryId) } }, body: { action, ids: [...chosen] } })),
+    // A file is resolved through its own library, so the chosen ones go out one library at a time.
+    mutationFn: async (action: Action) => {
+      const byLibrary = new Map<number, number[]>();
+      for (const row of rows) {
+        if (!chosen.has(row.media_object_id)) continue;
+        const library = row.category_id ?? Number(categoryId);
+        byLibrary.set(library, [...(byLibrary.get(library) ?? []), row.media_object_id]);
+      }
+      const results = await Promise.all(
+        [...byLibrary].map(([id, ids]) => ok(api.POST("/categories/{id}/defects/resolve", { params: { path: { id } }, body: { action, ids } }))),
+      );
+      return {
+        resolved: results.reduce((sum, one) => sum + one.resolved, 0),
+        work_ids: results.flatMap((one) => one.work_ids),
+        problems: results.flatMap((one) => one.problems),
+      };
+    },
     onSuccess: (result, action) => {
       setChosen(new Set());
       setConfirming(undefined);
-      void queryClient.invalidateQueries({ queryKey: ["defects", categoryId] });
+      void queryClient.invalidateQueries({ queryKey: ["defects"] });
+      void queryClient.invalidateQueries({ queryKey: ["files-counts"] });
       invalidateWorkLists(queryClient);
       // Searching is best effort: the server refuses it where searching is stopped or not permitted.
       if (action === "rerequest") for (const id of result.work_ids) void api.POST("/works/{id}/grab", { params: { path: { id } } });
