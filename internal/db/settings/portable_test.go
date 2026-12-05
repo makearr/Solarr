@@ -806,3 +806,46 @@ func TestDocument_RefusesARootInTwoLibraries(t *testing.T) {
 		t.Fatalf("a root in two libraries gave %d problems, want 1: %v", len(problems), problems)
 	}
 }
+
+// A library's share of the search budget and its own split travel with the document; one on the general split exports no split.
+func TestDocument_RoundTrips_IncludesSearchShareAndSplit(t *testing.T) {
+	cache, _ := newCache(t)
+	own := mustCategory(t, cache, "music", "Music", 10)
+	general := mustCategory(t, cache, "tv", "Shows", 20)
+	if err := cache.SetCategorySearch(t.Context(), own.ID, settings.CategorySearch{Share: 3, Split: settings.SearchSplit{New: 5, Gap: 0, Upgrade: 2}}); err != nil {
+		t.Fatal(err)
+	}
+
+	exported := cache.Export()
+	encoded, err := yaml.Marshal(exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded settings.Document
+	if err := yaml.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if problems := decoded.Validate(netip.Addr{}); len(problems) > 0 {
+		t.Fatalf("our own export does not validate: %v", problems)
+	}
+	fresh, freshClock := newCache(t)
+	if err := fresh.Import(t.Context(), freshClock, netip.Addr{}, decoded); err != nil {
+		t.Fatal(err)
+	}
+
+	byName := map[string]settings.Category{}
+	for _, category := range fresh.Snapshot().Categories() {
+		byName[category.Name] = category
+	}
+	if got := byName["Music"]; got.SearchShare != 3 || got.SearchSplitDefault || got.SearchSplit != (settings.SearchSplit{New: 5, Gap: 0, Upgrade: 2}) {
+		t.Errorf("own split after the round trip = share %d default %v split %+v, want 3, off, 5-0-2", got.SearchShare, got.SearchSplitDefault, got.SearchSplit)
+	}
+	if got := byName["Shows"]; got.SearchShare != 1 || !got.SearchSplitDefault {
+		t.Errorf("general split after the round trip = share %d default %v, want 1 and following the general split", got.SearchShare, got.SearchSplitDefault)
+	}
+	for _, category := range exported.Categories {
+		if category.Name == general.Name && (category.SearchShare != nil || category.SearchSplit != nil) {
+			t.Errorf("a library on the defaults exported %+v, want neither key", category)
+		}
+	}
+}
