@@ -24,6 +24,11 @@ const ROW_HEIGHT = 60;
 /** Files the scan found broken or incomplete, with why; re-request them (recycle, wanted again, searched) or delete them. */
 export function Defects() {
   const { categoryId } = useParams({ strict: false }) as { categoryId: string };
+  return <DefectsBody categoryId={categoryId} />;
+}
+
+/** One library's defective files; `embedded` drops the page header and padding for a section of Manage > Files. */
+export function DefectsBody({ categoryId, embedded = false }: { categoryId: string; embedded?: boolean }) {
   const library = useLibrary(categoryId);
   const queryClient = useQueryClient();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -52,8 +57,8 @@ export function Defects() {
   const virtualizer = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_HEIGHT, overscan: 8 });
   const toggle = (id: number) => setChosen((current) => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-3 p-6">
-      <PageHeader title={t("defects.title", { library: library?.name ?? "" })} subtitle={t("defects.intro")} />
+    <div className={embedded ? "flex flex-col gap-3 p-3" : "mx-auto flex max-w-5xl flex-col gap-3 p-6"}>
+      {embedded ? <p className="text-xs text-ink-muted">{t("defects.intro")}</p> : <PageHeader title={t("defects.title", { library: library?.name ?? "" })} subtitle={t("defects.intro")} />}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="tabular-nums text-ink-muted">{t("defects.count", { count: total })}</span>
         <Button disabled={rows.length === 0} onClick={() => setChosen(chosen.size === rows.length ? new Set() : new Set(rows.map((row) => row.media_object_id)))}>

@@ -274,6 +274,11 @@ function GroupList({ groups, render }: { groups: Group[]; render: (group: Group)
 
 export function Duplicates() {
   const { categoryId } = useParams({ strict: false }) as { categoryId?: string };
+  return <DuplicatesBody categoryId={categoryId} />;
+}
+
+/** One library's duplicates; `embedded` drops the page header and padding for a section of Manage > Files. */
+export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: string; embedded?: boolean }) {
   const library = useLibrary(categoryId);
   const info = useMediaTypes().find((type) => type.key === library?.media_type);
   const words = vocabularyOf(info);
@@ -287,9 +292,9 @@ export function Duplicates() {
   });
   const data = report.data;
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+    <div className={embedded ? "flex flex-col gap-4 p-3" : "mx-auto flex max-w-4xl flex-col gap-4 p-6"}>
       <header className="flex flex-col gap-1">
-        <PageHeader title="Duplicates" />
+        {!embedded && <PageHeader title="Duplicates" />}
         <p className="text-sm text-ink-muted">
           {info?.duplicates_by_name
             ? `The same recording stored more than once: the same audio by its fingerprint (the same artist and title until a file is fingerprinted), lengths within a few seconds, in any format and on any ${words.work}.`

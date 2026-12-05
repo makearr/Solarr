@@ -44,7 +44,7 @@ export function LibraryCheckAll() {
   );
 }
 
-function LibraryCheckBody({ id }: { id: number }) {
+export function LibraryCheckBody({ id }: { id: number }) {
   const administrator = useIsAdministrator();
   const queryClient = useQueryClient();
   const mediaTypes = useMediaTypes();
