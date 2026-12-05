@@ -605,6 +605,10 @@ type TranscodeFilter struct {
 	Search     string
 	AfterID    int64
 	PageSize   int64
+	// Sort (path, state, size, attempts) orders the page by that instead of the id; Offset is then the page's position.
+	Sort       string
+	Descending bool
+	Offset     int64
 }
 
 // TranscodeListed is an item with where its file lies.
@@ -620,6 +624,9 @@ type TranscodeListed struct {
 
 // List answers one page of items by id.
 func (t TranscodeItems) List(ctx context.Context, filter TranscodeFilter) ([]TranscodeListed, error) {
+	if filter.Sort != "" {
+		return t.listSorted(ctx, filter)
+	}
 	rows, err := librarydb.New(t.store.Read()).ListTranscodeItems(ctx, librarydb.ListTranscodeItemsParams{
 		AfterID: filter.AfterID, CategoryID: filter.CategoryID, State: string(filter.State), Kind: filter.Kind, Search: filter.Search, PageSize: filter.PageSize,
 	})
@@ -629,6 +636,25 @@ func (t TranscodeItems) List(ctx context.Context, filter TranscodeFilter) ([]Tra
 	out := make([]TranscodeListed, len(rows))
 	for i, row := range rows {
 		out[i] = listedOf(row)
+	}
+	return out, nil
+}
+
+func (t TranscodeItems) listSorted(ctx context.Context, filter TranscodeFilter) ([]TranscodeListed, error) {
+	descending := int64(0)
+	if filter.Descending {
+		descending = 1
+	}
+	rows, err := librarydb.New(t.store.Read()).ListTranscodeItemsSorted(ctx, librarydb.ListTranscodeItemsSortedParams{
+		CategoryID: filter.CategoryID, State: string(filter.State), Kind: filter.Kind, Search: filter.Search,
+		Descending: descending, Sort: filter.Sort, PageSize: filter.PageSize, PageOffset: filter.Offset,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: list transcode items sorted: %w", err)
+	}
+	out := make([]TranscodeListed, len(rows))
+	for i, row := range rows {
+		out[i] = listedOf(librarydb.ListTranscodeItemsRow(row))
 	}
 	return out, nil
 }

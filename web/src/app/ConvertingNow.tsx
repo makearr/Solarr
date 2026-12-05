@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { DataTable, type DataColumn } from "@/ui/DataTable";
 import { useRunningConversions, type RunningConversion } from "@/lib/runningConversions";
 
 /** m:ss or h:mm:ss for a whole number of seconds; a dash when unknown. */
@@ -20,42 +21,19 @@ export function ConvertingNow({ title = true }: { title?: boolean }) {
       {running.length === 0 ? (
         <p className="text-ink-muted">{t("transcode.running.none")}</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="text-left text-ink-muted">
-                {(["file", "library", "engine", "pass", "done", "speed", "elapsed", "left"] as const).map((column) => (
-                  <th key={column} className="py-1 pr-3 font-normal">
-                    {t(`transcode.running.${column}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {running.map((one) => (
-                <RunningRow key={one.media_object_id} one={one} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable name="transcode-running" columns={RUNNING_COLUMNS} rows={running} rowKey={(one) => one.media_object_id} searchPrefix="running_" />
       )}
     </section>
   );
 }
 
-function RunningRow({ one }: { one: RunningConversion }) {
-  return (
-    <tr className="border-t border-border-subtle align-top">
-      <td className="max-w-[24rem] truncate py-1 pr-3" title={one.path}>
-        {one.path}
-      </td>
-      <td className="py-1 pr-3">{one.library_name}</td>
-      <td className="py-1 pr-3">{one.engine}</td>
-      <td className="py-1 pr-3 tabular-nums">{one.pass}</td>
-      <td className="py-1 pr-3 tabular-nums">{one.total_seconds > 0 ? `${Math.floor(one.percent)}%` : "-"}</td>
-      <td className="py-1 pr-3 tabular-nums">{one.speed > 0 ? `${one.speed.toFixed(one.speed < 10 ? 1 : 0)}x` : "-"}</td>
-      <td className="py-1 pr-3 tabular-nums">{clock(one.elapsed_seconds)}</td>
-      <td className="py-1 tabular-nums">{clock(one.eta_seconds)}</td>
-    </tr>
-  );
-}
+const RUNNING_COLUMNS: readonly DataColumn<RunningConversion>[] = [
+  { key: "file", header: t("transcode.running.file"), width: 320, render: (one) => <span title={one.path}>{one.path}</span>, sortValue: (one) => one.path },
+  { key: "library", header: t("transcode.running.library"), render: (one) => one.library_name, sortValue: (one) => one.library_name },
+  { key: "engine", header: t("transcode.running.engine"), render: (one) => one.engine, sortValue: (one) => one.engine },
+  { key: "pass", header: t("transcode.running.pass"), render: (one) => one.pass, sortValue: (one) => one.pass, align: "right" },
+  { key: "done", header: t("transcode.running.done"), render: (one) => (one.total_seconds > 0 ? `${Math.floor(one.percent)}%` : "-"), sortValue: (one) => one.percent, align: "right" },
+  { key: "speed", header: t("transcode.running.speed"), render: (one) => (one.speed > 0 ? `${one.speed.toFixed(one.speed < 10 ? 1 : 0)}x` : "-"), sortValue: (one) => one.speed, align: "right" },
+  { key: "elapsed", header: t("transcode.running.elapsed"), render: (one) => clock(one.elapsed_seconds), sortValue: (one) => one.elapsed_seconds, align: "right" },
+  { key: "left", header: t("transcode.running.left"), render: (one) => clock(one.eta_seconds), sortValue: (one) => one.eta_seconds, align: "right" },
+];

@@ -8,6 +8,7 @@ import { ownSpeed } from "@/lib/speedHistory";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import type { components } from "@/api/schema";
 import { Download } from "lucide-react";
+import { DataTable, type DataColumn } from "@/ui/DataTable";
 import { EmptyState } from "@/ui/EmptyState";
 
 type QueueItem = components["schemas"]["QueueItem"];
@@ -118,30 +119,81 @@ function PauseMine({ client, items }: { client: QueueClient; items: readonly Que
   );
 }
 
+const statusRank = (item: QueueItem) => item.state;
+
+const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
+  {
+    key: "title",
+    header: "Title",
+    sortValue: (item) => [item.artist, item.album].filter(Boolean).join(" — "),
+    render: (item) =>
+      item.work_id != null ? (
+        <Link to="/works/$id" params={{ id: String(item.work_id) }} className="text-ink hover:underline">
+          {[item.artist, item.album].filter(Boolean).join(" — ") || "Untitled"}
+        </Link>
+      ) : (
+        (item.album ?? "")
+      ),
+  },
+  {
+    key: "release",
+    header: "Release",
+    width: 320,
+    sortValue: (item) => item.release_title,
+    render: (item) => (
+      <>
+        <span className="block truncate" title={item.release_title}>
+          {item.release_title}
+        </span>
+        {item.error && (
+          <span className={clientCannotUseItsDisk(item) ? "block text-warn" : "block text-danger"}>
+            {item.error}
+            {item.state === "IMPORTING" && (
+              <>
+                {" "}
+                <Link to="/files" search={{ page: "import" }} className="underline">
+                  Review
+                </Link>
+              </>
+            )}
+          </span>
+        )}
+      </>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    sortValue: statusRank,
+    render: (item) => <span className={clientCannotUseItsDisk(item) ? "text-warn" : undefined}>{statusLabel(item)}</span>,
+  },
+  {
+    key: "progress",
+    header: "Progress",
+    width: 160,
+    sortValue: (item) => (item.size_bytes ? 1 - (item.size_left_bytes ?? 0) / item.size_bytes : null),
+    render: (item) => <ProgressBar item={item} />,
+  },
+  {
+    key: "left",
+    header: "Time left",
+    sortValue: (item) => item.eta_seconds,
+    render: (item) => <span className="text-ink-muted">{item.eta_seconds != null ? formatDuration(item.eta_seconds) : ""}</span>,
+  },
+  {
+    key: "route",
+    header: "From → to",
+    sortValue: (item) => [item.indexer, item.client].filter(Boolean).join(" → "),
+    render: (item) => <span className="text-ink-muted">{[item.indexer, item.client].filter(Boolean).join(" → ")}</span>,
+  },
+  { key: "actions", header: "", width: 140, align: "right", render: (item) => <RemoveCell item={item} /> },
+];
+
 function QueueTable({ items }: { items: readonly QueueItem[] }) {
-  return (
-    <table className="w-full text-left text-xs">
-      <thead className="text-ink-muted">
-        <tr className="border-b border-border-subtle">
-          <th className="px-2 py-1.5 font-medium">Title</th>
-          <th className="px-2 py-1.5 font-medium">Release</th>
-          <th className="px-2 py-1.5 font-medium">Status</th>
-          <th className="px-2 py-1.5 font-medium">Progress</th>
-          <th className="px-2 py-1.5 font-medium">Time left</th>
-          <th className="px-2 py-1.5 font-medium">From → to</th>
-          <th className="px-2 py-1.5" />
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => (
-          <QueueRow key={item.id} item={item} />
-        ))}
-      </tbody>
-    </table>
-  );
+  return <DataTable name="queue" columns={QUEUE_COLUMNS} rows={items} rowKey={(item) => item.id} />;
 }
 
-function QueueRow({ item }: { item: QueueItem }) {
+function RemoveCell({ item }: { item: QueueItem }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [blocklist, setBlocklist] = useState(false);
@@ -160,86 +212,57 @@ function QueueRow({ item }: { item: QueueItem }) {
   });
   // An import held for a person moves nothing; only that kind of importing item carries a note.
   const removable = item.state !== "IMPORTING" || Boolean(item.error);
-
-  return (
-    <tr className="border-b border-border-subtle align-top">
-      <td className="px-2 py-2">
-        {item.work_id != null ? (
-          <Link to="/works/$id" params={{ id: String(item.work_id) }} className="text-ink hover:underline">
-            {[item.artist, item.album].filter(Boolean).join(" — ") || "Untitled"}
-          </Link>
-        ) : (
-          (item.album ?? "")
-        )}
-      </td>
-      <td className="max-w-80 px-2 py-2">
-        <span className="block truncate" title={item.release_title}>
-          {item.release_title}
+  if (confirming) {
+    return (
+      <span className="flex flex-col items-end gap-1 whitespace-normal">
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={blocklist} onChange={(event) => setBlocklist(event.target.checked)} />
+          {t("queue.blocklistThisReleaseAnd")}
+        </label>
+        <span className="flex gap-1.5">
+          <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className="rounded-md bg-danger px-2 py-0.5 text-accent-ink disabled:opacity-50">
+            Remove
+          </button>
+          <button type="button" onClick={() => setConfirming(false)} className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink">
+            Cancel
+          </button>
         </span>
-        {item.error && (
-          <span className={clientCannotUseItsDisk(item) ? "block text-warn" : "block text-danger"}>
-            {item.error}
-            {item.state === "IMPORTING" && (
-              <>
-                {" "}
-                <Link to="/files" search={{ page: "import" }} className="underline">
-                  Review
-                </Link>
-              </>
-            )}
-          </span>
-        )}
-      </td>
-      <td className={clientCannotUseItsDisk(item) ? "px-2 py-2 text-warn" : "px-2 py-2"}>{statusLabel(item)}</td>
-      <td className="w-40 px-2 py-2">
-        <ProgressBar item={item} />
-      </td>
-      <td className="px-2 py-2 text-ink-muted">{item.eta_seconds != null ? formatDuration(item.eta_seconds) : ""}</td>
-      <td className="px-2 py-2 text-ink-muted">{[item.indexer, item.client].filter(Boolean).join(" → ")}</td>
-      <td className="px-2 py-2 text-right">
-        {confirming ? (
-          <span className="flex flex-col items-end gap-1">
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={blocklist} onChange={(event) => setBlocklist(event.target.checked)} />
-              {t("queue.blocklistThisReleaseAnd")}
-            </label>
-            <span className="flex gap-1.5">
-              <button
-                type="button"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate()}
-                className="rounded-md bg-danger px-2 py-0.5 text-accent-ink disabled:opacity-50"
-              >
-                Remove
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
-              >
-                Cancel
-              </button>
-            </span>
-            {remove.isError && <span className="text-danger">{t("queue.itCouldNotBe")}</span>}
-          </span>
-        ) : (
-          removable && (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              title={t("queue.removeFromTheDownload")}
-              className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-danger"
-            >
-              Remove
-            </button>
-          )
-        )}
-      </td>
-    </tr>
-  );
+        {remove.isError && <span className="text-danger">{t("queue.itCouldNotBe")}</span>}
+      </span>
+    );
+  }
+  return removable ? (
+    <button type="button" onClick={() => setConfirming(true)} title={t("queue.removeFromTheDownload")} className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-danger">
+      Remove
+    </button>
+  ) : null;
 }
 
 const ORIGIN_LABELS: Record<HeldRelease["origin"], string> = { user: "You", rss: "RSS", automatic: "Automatic" };
+
+type HeldRow = { release: HeldRelease; position: number };
+
+const HELD_COLUMNS: readonly DataColumn<HeldRow>[] = [
+  { key: "position", header: "#", width: 48, align: "right", sortValue: (row) => row.position, render: (row) => <span className="text-ink-muted">{row.position}</span> },
+  {
+    key: "title",
+    header: "Title",
+    sortValue: (row) => [row.release.artist, row.release.album].filter(Boolean).join(" — "),
+    render: ({ release }) =>
+      release.work_id != null ? (
+        <Link to="/works/$id" params={{ id: String(release.work_id) }} className="text-ink hover:underline">
+          {[release.artist, release.album].filter(Boolean).join(" — ") || "Untitled"}
+        </Link>
+      ) : (
+        (release.album ?? "")
+      ),
+  },
+  { key: "release", header: "Release", width: 320, sortValue: (row) => row.release.release_title, render: ({ release }) => <span className="text-ink-muted" title={release.release_title}>{release.release_title}</span> },
+  { key: "size", header: "Size", sortValue: (row) => row.release.size_bytes, render: ({ release }) => <span className="text-ink-muted">{release.size_bytes != null ? formatBytes(release.size_bytes) : ""}</span> },
+  { key: "origin", header: "Asked by", sortValue: (row) => ORIGIN_LABELS[row.release.origin], render: ({ release }) => ORIGIN_LABELS[release.origin] },
+  { key: "indexer", header: "Indexer", sortValue: (row) => row.release.indexer, render: ({ release }) => <span className="text-ink-muted">{release.indexer ?? ""}</span> },
+  { key: "since", header: "Waiting since", sortValue: (row) => Date.parse(row.release.held_at), render: ({ release }) => <span className="text-ink-muted">{new Date(release.held_at).toLocaleString()}</span> },
+];
 
 /** ADR-57's HELD: found and chosen, waiting because the client already has as many as it may. */
 function HeldList({ held }: { held: readonly HeldRelease[] }) {
@@ -255,46 +278,7 @@ function HeldList({ held }: { held: readonly HeldRelease[] }) {
       {held.length === 0 ? (
         <Message>{t("queue.nothingIsWaiting")}</Message>
       ) : (
-        <table className="w-full text-left text-xs">
-          <thead className="text-ink-muted">
-            <tr className="border-b border-border-subtle">
-              <th className="w-8 px-2 py-1.5 text-right font-medium">#</th>
-              <th className="px-2 py-1.5 font-medium">Title</th>
-              <th className="px-2 py-1.5 font-medium">Release</th>
-              <th className="px-2 py-1.5 font-medium">Size</th>
-              <th className="px-2 py-1.5 font-medium">Asked by</th>
-              <th className="px-2 py-1.5 font-medium">Indexer</th>
-              <th className="px-2 py-1.5 font-medium">Waiting since</th>
-            </tr>
-          </thead>
-          <tbody>
-            {held.map((release, index) => (
-              <tr key={`${release.work_id ?? 0}-${release.release_title}`} className="border-b border-border-subtle">
-                <td className="px-2 py-1.5 text-right text-ink-muted">{index + 1}</td>
-                <td className="px-2 py-1.5">
-                  {release.work_id != null ? (
-                    <Link to="/works/$id" params={{ id: String(release.work_id) }} className="text-ink hover:underline">
-                      {[release.artist, release.album].filter(Boolean).join(" — ") || "Untitled"}
-                    </Link>
-                  ) : (
-                    (release.album ?? "")
-                  )}
-                </td>
-                <td className="max-w-80 px-2 py-1.5">
-                  <span className="block truncate text-ink-muted" title={release.release_title}>
-                    {release.release_title}
-                  </span>
-                </td>
-                <td className="px-2 py-1.5 text-ink-muted">
-                  {release.size_bytes != null ? formatBytes(release.size_bytes) : ""}
-                </td>
-                <td className="px-2 py-1.5">{ORIGIN_LABELS[release.origin]}</td>
-                <td className="px-2 py-1.5 text-ink-muted">{release.indexer ?? ""}</td>
-                <td className="px-2 py-1.5 text-ink-muted">{new Date(release.held_at).toLocaleString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable name="queue-held" columns={HELD_COLUMNS} rows={held.map((release, index) => ({ release, position: index + 1 }))} rowKey={(row) => `${row.release.work_id ?? 0}-${row.release.release_title}`} searchPrefix="held_" />
       )}
     </section>
   );

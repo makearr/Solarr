@@ -7,6 +7,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t, tOr, type MessageKey } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
+import { DataTable } from "@/ui/DataTable";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 import { SafeModeBanner } from "./SafeModeBanner";
@@ -17,7 +18,6 @@ type Global = components["schemas"]["TranscodeGlobalSettings"];
 type Library = components["schemas"]["TranscodeLibrary"];
 type LaneLimits = components["schemas"]["TranscodeLaneLimits"];
 type Counts = components["schemas"]["TranscodeCounts"];
-type Savings = components["schemas"]["TranscodeSavings"];
 
 const ORDERS = ["found", "alphabetical", "largest", "smallest", "oldest", "newest", "most_over_target", "least_under_target"] as const;
 /** The lanes in ceiling order: each limit counts the lanes before it, so it is at least the one before. */
@@ -151,97 +151,68 @@ function Pipeline({ summary }: { summary: components["schemas"]["TranscodeSummar
   const rows = [{ key: 0, name: t("transcode.allLibraries"), counts: summary.counts }, ...summary.libraries.map((library) => ({ key: library.category_id, name: library.name, counts: library.counts }))];
   return (
     <Card title={t("transcode.pipeline")} help={t("transcode.pipelineHelp")}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-ink-muted">
-              <th className="py-1 pr-3 font-normal" />
-              {STATES.map(([, label]) => (
-                <th key={label} className="px-2 py-1 text-right font-normal">
-                  {t(label)}
-                </th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key} className="border-t border-border-subtle">
-                <td className="py-1.5 pr-3">{row.name}</td>
-                {STATES.map(([state]) => (
-                  <td key={state} className="px-2 py-1.5 text-right tabular-nums">
-                    <Link to="/transcode" search={{ page: "files", state, ...(row.key ? { library: String(row.key) } : {}) }} className="hover:underline">
-                      {row.counts[state].toLocaleString()}
-                    </Link>
-                  </td>
-                ))}
-                <td className="py-1.5 pl-2 text-right">
-                  {row.counts.failed + row.counts.blocked > 0 &&
-                    (asking === row.key ? (
-                      <span className="flex items-center justify-end gap-2 text-xs">
-                        {count === 0 ? t("transcode.retryNone") : t("transcode.retryConfirm", { count: count ?? 0 })}
-                        <Button variant="primary" busy={retry.isPending} disabled={count === 0} onClick={() => retry.mutate(row.key)}>
-                          {t("transcode.retryFailed")}
-                        </Button>
-                        <Button onClick={() => setAsking(null)}>{t("transcode.cancel")}</Button>
-                      </span>
-                    ) : (
-                      <Button busy={preview.isPending} onClick={() => preview.mutate(row.key)}>
-                        {t("transcode.retryFailed")}
-                      </Button>
-                    ))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        name="transcode-pipeline"
+        searchPrefix="pipeline_"
+        rows={rows}
+        rowKey={(row) => row.key}
+        columns={[
+          { key: "name", header: "", width: 180, sortValue: (row) => row.name, render: (row) => row.name },
+          ...STATES.map(([state, label]) => ({
+            key: state,
+            header: t(label),
+            align: "right" as const,
+            sortValue: (row: (typeof rows)[number]) => row.counts[state],
+            render: (row: (typeof rows)[number]) => (
+              <Link to="/transcode" search={{ page: "files", state, ...(row.key ? { library: String(row.key) } : {}) }} className="hover:underline">
+                {row.counts[state].toLocaleString()}
+              </Link>
+            ),
+          })),
+          {
+            key: "retry",
+            header: "",
+            width: 280,
+            align: "right" as const,
+            render: (row: (typeof rows)[number]) =>
+              row.counts.failed + row.counts.blocked > 0 &&
+              (asking === row.key ? (
+                <span className="flex items-center justify-end gap-2 whitespace-normal text-xs">
+                  {count === 0 ? t("transcode.retryNone") : t("transcode.retryConfirm", { count: count ?? 0 })}
+                  <Button variant="primary" busy={retry.isPending} disabled={count === 0} onClick={() => retry.mutate(row.key)}>
+                    {t("transcode.retryFailed")}
+                  </Button>
+                  <Button onClick={() => setAsking(null)}>{t("transcode.cancel")}</Button>
+                </span>
+              ) : (
+                <Button busy={preview.isPending} onClick={() => preview.mutate(row.key)}>
+                  {t("transcode.retryFailed")}
+                </Button>
+              )),
+          },
+        ]}
+      />
     </Card>
-  );
-}
-
-function SavingsCells({ savings }: { savings: Savings }) {
-  return (
-    <>
-      <td className="px-2 py-1.5 text-right tabular-nums">{savings.files.toLocaleString()}</td>
-      <td className="px-2 py-1.5 text-right tabular-nums">{formatSize(savings.original_bytes)}</td>
-      <td className="px-2 py-1.5 text-right tabular-nums">{formatSize(savings.result_bytes)}</td>
-      <td className="px-2 py-1.5 text-right tabular-nums">
-        {formatSize(savings.saved_bytes)} ({savings.saved_pct} %)
-      </td>
-    </>
   );
 }
 
 function Statistics({ summary }: { summary: components["schemas"]["TranscodeSummary"] }) {
   return (
     <Card title={t("transcode.statistics")} help={t("transcode.statisticsHelp")}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-ink-muted">
-              <th className="py-1 pr-3 font-normal" />
-              {(["transcode.files", "transcode.original", "transcode.result", "transcode.saved"] as const).map((key) => (
-                <th key={key} className="px-2 py-1 text-right font-normal">
-                  {t(key)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-t border-border-subtle font-medium">
-              <td className="py-1.5 pr-3">{t("transcode.allLibraries")}</td>
-              <SavingsCells savings={summary.totals} />
-            </tr>
-            {summary.libraries.map((library) => (
-              <tr key={library.category_id} className="border-t border-border-subtle">
-                <td className="py-1.5 pr-3">{library.name}</td>
-                <SavingsCells savings={library.savings} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        name="transcode-savings"
+        searchPrefix="savings_"
+        rows={[{ id: 0, name: t("transcode.allLibraries"), savings: summary.totals }, ...summary.libraries.map((library) => ({ id: library.category_id, name: library.name, savings: library.savings }))]}
+        rowKey={(row) => row.id}
+        rowClassName={(row) => (row.id === 0 ? "font-medium" : "")}
+        columns={[
+          { key: "name", header: "", width: 180, sortValue: (row) => row.name, render: (row) => row.name },
+          { key: "files", header: t("transcode.files"), align: "right", sortValue: (row) => row.savings.files, render: (row) => row.savings.files.toLocaleString() },
+          { key: "original", header: t("transcode.original"), align: "right", sortValue: (row) => row.savings.original_bytes, render: (row) => formatSize(row.savings.original_bytes) },
+          { key: "result", header: t("transcode.result"), align: "right", sortValue: (row) => row.savings.result_bytes, render: (row) => formatSize(row.savings.result_bytes) },
+          { key: "saved", header: t("transcode.saved"), align: "right", sortValue: (row) => row.savings.saved_bytes, render: (row) => `${formatSize(row.savings.saved_bytes)} (${row.savings.saved_pct} %)` },
+        ]}
+      />
     </Card>
   );
 }
@@ -447,41 +418,29 @@ function HardwareCard() {
             )}
           </p>
         ))}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-ink-muted">
-              <th className="py-1 pr-3 font-normal">{t("transcode.engine")}</th>
-              {CODECS.map((codec) => (
-                <th key={codec} className="px-2 py-1 font-normal">
-                  {codec.toUpperCase()}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ENGINES.map((engine) => (
-              <tr key={engine} className="border-t border-border-subtle">
-                <td className="py-1.5 pr-3">{engine}</td>
-                {CODECS.map((codec) => {
-                  const support = row(engine, codec);
-                  return (
-                    <td key={codec} className="px-2 py-1.5 align-top text-xs">
-                      {support?.working ? (
-                        <span className="text-ok">
-                          ✓ {support.ten_bit ? t("transcode.tenBit") : ""} {support.lookahead ? t("transcode.lookahead") : ""}
-                        </span>
-                      ) : (
-                        <span className="text-ink-muted">{support?.detail ?? t("transcode.unavailable")}</span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        name="transcode-hardware"
+        searchPrefix="hardware_"
+        rows={[...ENGINES]}
+        rowKey={(engine) => engine}
+        columns={[
+          { key: "engine", header: t("transcode.engine"), sortValue: (engine) => engine, render: (engine) => engine },
+          ...CODECS.map((codec) => ({
+            key: codec,
+            header: codec.toUpperCase(),
+            render: (engine: (typeof ENGINES)[number]) => {
+              const support = row(engine, codec);
+              return support?.working ? (
+                <span className="text-xs text-ok">
+                  ✓ {support.ten_bit ? t("transcode.tenBit") : ""} {support.lookahead ? t("transcode.lookahead") : ""}
+                </span>
+              ) : (
+                <span className="text-xs text-ink-muted">{support?.detail ?? t("transcode.unavailable")}</span>
+              );
+            },
+          })),
+        ]}
+      />
       <div>
         <Button busy={detect.isPending} onClick={() => detect.mutate()}>
           {t("transcode.detect")}

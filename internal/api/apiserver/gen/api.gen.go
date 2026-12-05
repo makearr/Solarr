@@ -1691,6 +1691,20 @@ const (
 	ListTranscodeItemsParamsKindVideo ListTranscodeItemsParamsKind = "video"
 )
 
+// Defines values for ListTranscodeItemsParamsSort.
+const (
+	ListTranscodeItemsParamsSortAttempts ListTranscodeItemsParamsSort = "attempts"
+	ListTranscodeItemsParamsSortPath     ListTranscodeItemsParamsSort = "path"
+	ListTranscodeItemsParamsSortSize     ListTranscodeItemsParamsSort = "size"
+	ListTranscodeItemsParamsSortState    ListTranscodeItemsParamsSort = "state"
+)
+
+// Defines values for ListTranscodeItemsParamsDir.
+const (
+	ListTranscodeItemsParamsDirAsc  ListTranscodeItemsParamsDir = "asc"
+	ListTranscodeItemsParamsDirDesc ListTranscodeItemsParamsDir = "desc"
+)
+
 // Defines values for GetTranscodeOverviewParamsKind.
 const (
 	GetTranscodeOverviewParamsKindAudio GetTranscodeOverviewParamsKind = "audio"
@@ -10539,6 +10553,10 @@ type ListTranscodeItemsParams struct {
 	// Q Case-insensitive part of the path.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
+	// Sort Order by this instead of the id; the cursor is then a position, not an id.
+	Sort *ListTranscodeItemsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+	Dir  *ListTranscodeItemsParamsDir  `form:"dir,omitempty" json:"dir,omitempty"`
+
 	// Cursor From `next_cursor` of the previous page. Absent on the first page.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
@@ -10549,6 +10567,12 @@ type ListTranscodeItemsParamsState string
 
 // ListTranscodeItemsParamsKind defines parameters for ListTranscodeItems.
 type ListTranscodeItemsParamsKind string
+
+// ListTranscodeItemsParamsSort defines parameters for ListTranscodeItems.
+type ListTranscodeItemsParamsSort string
+
+// ListTranscodeItemsParamsDir defines parameters for ListTranscodeItems.
+type ListTranscodeItemsParamsDir string
 
 // GetTranscodeOverviewParams defines parameters for GetTranscodeOverview.
 type GetTranscodeOverviewParams struct {
@@ -29330,6 +29354,22 @@ func (siw *ServerInterfaceWrapper) ListTranscodeItems(w http.ResponseWriter, r *
 	err = runtime.BindQueryParameter("form", true, false, "q", r.URL.Query(), &params.Q)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "sort", r.URL.Query(), &params.Sort)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "dir", r.URL.Query(), &params.Dir)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
 		return
 	}
 

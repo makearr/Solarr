@@ -9012,6 +9012,8 @@ paths:
         - { name: category_id, in: query, schema: { type: integer, format: int64 } }
         - { name: kind, in: query, schema: { type: string, enum: [video, audio] } }
         - { name: q, in: query, description: Case-insensitive part of the path., schema: { type: string } }
+        - { name: sort, in: query, description: "Order by this instead of the id; the cursor is then a position, not an id.", schema: { type: string, enum: [path, state, size, attempts] } }
+        - { name: dir, in: query, schema: { type: string, enum: [asc, desc], default: asc } }
         - { name: cursor, in: query, description: From `next_cursor` of the previous page. Absent on the first page., schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
       responses:

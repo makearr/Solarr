@@ -37,7 +37,14 @@ func TestEveryStatement_NeverScansABigTableInsideAJoin(t *testing.T) {
 		if rows, known := sizes[table]; known {
 			return rows
 		}
-		sizes[table] = count(t, opened, table)
+		// A scanned name that is no table is a one-row subquery alias.
+		var tables int64
+		if err := opened.Read().QueryRowContext(t.Context(), "SELECT count(*) FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?", table).Scan(&tables); err != nil {
+			t.Fatal(err)
+		}
+		if tables > 0 {
+			sizes[table] = count(t, opened, table)
+		}
 		return sizes[table]
 	}
 

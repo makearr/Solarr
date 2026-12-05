@@ -7,6 +7,7 @@ import { api, ok } from "@/api/client";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import type { components } from "@/api/schema";
 
+import { DataTable } from "@/ui/DataTable";
 import { Button } from "@/ui/Button";
 
 import { formatBytes } from "./Queue";
@@ -97,24 +98,28 @@ function DiskSettings() {
 
       <Card title={t("diskSettings.detectedLayout")} help="Each folder Solarr uses, and the disk group it was placed in. Type the same group name on two rows to make them share a disk; clear a row to go back to the detected group.">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="text-ink-muted">
-              <tr>
-                <th className="py-1 pr-3 font-medium">Path</th>
-                <th className="py-1 pr-3 font-medium">Filesystem</th>
-                <th className="py-1 pr-3 font-medium">Space</th>
-                <th className="py-1 pr-3 font-medium">Why</th>
-                <th className="py-1 font-medium">Group</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.paths.map((row) => (
-                <tr key={row.path} className="border-t border-border-subtle align-top">
-                  <td className="py-1.5 pr-3 font-mono">{row.path}</td>
-                  <td className="py-1.5 pr-3">{row.fs_type || "unknown"}{row.pool ? `, ${row.pool}` : ""}{row.disk ? `, disk ${row.disk}` : ""}</td>
-                  <td className="py-1.5 pr-3 whitespace-nowrap">{row.total_bytes > 0 ? `${formatBytes(row.free_bytes)} free of ${formatBytes(row.total_bytes)}` : "-"}</td>
-                  <td className="py-1.5 pr-3 text-ink-muted">{row.evidence}</td>
-                  <td className="py-1.5">
+          <DataTable
+            name="disk-paths"
+            searchPrefix="paths_"
+            rows={data.paths}
+            rowKey={(row) => row.path}
+            columns={[
+              { key: "path", header: "Path", width: 280, sortValue: (row) => row.path, render: (row) => <span className="font-mono">{row.path}</span> },
+              {
+                key: "fs",
+                header: "Filesystem",
+                sortValue: (row) => row.fs_type,
+                render: (row) => `${row.fs_type || "unknown"}${row.pool ? `, ${row.pool}` : ""}${row.disk ? `, disk ${row.disk}` : ""}`,
+              },
+              { key: "space", header: "Space", sortValue: (row) => row.free_bytes, render: (row) => (row.total_bytes > 0 ? `${formatBytes(row.free_bytes)} free of ${formatBytes(row.total_bytes)}` : "-") },
+              { key: "why", header: "Why", sortValue: (row) => row.evidence, render: (row) => <span className="text-ink-muted">{row.evidence}</span> },
+              {
+                key: "group",
+                header: "Group",
+                width: 240,
+                sortValue: (row) => groups[row.path] ?? row.group,
+                render: (row) => (
+                  <>
                     <input
                       aria-label={`Disk group of ${row.path}`}
                       className="w-40 rounded border border-border-subtle bg-surface px-2 py-1 font-mono"
@@ -123,11 +128,11 @@ function DiskSettings() {
                       onChange={(event) => setGroups({ ...groups, [row.path]: event.target.value })}
                     />
                     {row.overridden && <span className="ml-2 text-warn">corrected</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </>
+                ),
+              },
+            ]}
+          />
         </div>
         <div className="flex items-center gap-3">
           <Button disabled={!dirty || save.isPending} onClick={() => save.mutate(corrections)}>
@@ -141,28 +146,24 @@ function DiskSettings() {
         title="Latency"
         help="How long a directory read takes per disk group. Solarr measures only while work is waiting for that disk, so an idle drive is left to spin down; Measure now touches every disk once."
       >
-        <table className="w-full text-left text-xs">
-          <thead className="text-ink-muted">
-            <tr>
-              <th className="py-1 pr-3 font-medium">Group</th>
-              <th className="py-1 pr-3 font-medium">Last</th>
-              <th className="py-1 pr-3 font-medium">Average</th>
-              <th className="py-1 pr-3 font-medium">Readings</th>
-              <th className="py-1 font-medium">Measured</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.latencies.map((row) => (
-              <tr key={row.group} className="border-t border-border-subtle">
-                <td className="py-1.5 pr-3 font-mono">{row.group}</td>
-                <td className="py-1.5 pr-3">{row.measured_at ? `${row.last_ms.toFixed(1)} ms` : "-"}</td>
-                <td className="py-1.5 pr-3">{row.samples > 0 ? `${row.mean_ms.toFixed(1)} ms` : "-"}</td>
-                <td className="py-1.5 pr-3">{row.samples}</td>
-                <td className="py-1.5">{row.error ? <span className="text-danger">{row.error}</span> : row.measured_at ? new Date(row.measured_at * 1000).toLocaleString() : "never"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          name="disk-latency"
+          searchPrefix="latency_"
+          rows={data.latencies}
+          rowKey={(row) => row.group}
+          columns={[
+            { key: "group", header: "Group", sortValue: (row) => row.group, render: (row) => <span className="font-mono">{row.group}</span> },
+            { key: "last", header: "Last", sortValue: (row) => (row.measured_at ? row.last_ms : null), render: (row) => (row.measured_at ? `${row.last_ms.toFixed(1)} ms` : "-") },
+            { key: "avg", header: "Average", sortValue: (row) => (row.samples > 0 ? row.mean_ms : null), render: (row) => (row.samples > 0 ? `${row.mean_ms.toFixed(1)} ms` : "-") },
+            { key: "readings", header: "Readings", align: "right", sortValue: (row) => row.samples, render: (row) => row.samples },
+            {
+              key: "measured",
+              header: "Measured",
+              sortValue: (row) => row.measured_at,
+              render: (row) => (row.error ? <span className="text-danger">{row.error}</span> : row.measured_at ? new Date(row.measured_at * 1000).toLocaleString() : "never"),
+            },
+          ]}
+        />
         <div>
           <Button disabled={measure.isPending} onClick={() => measure.mutate()}>
             Measure now
@@ -177,30 +178,25 @@ function DiskSettings() {
         {data.timings.length === 0 ? (
           <p className="text-xs text-ink-muted">{t("diskSettings.timingsEmpty")}</p>
         ) : (
-          <table className="w-full text-left text-xs">
-            <thead className="text-ink-muted">
-              <tr>
-                <th className="py-1 pr-3 font-medium">{t("diskSettings.timingsFolder")}</th>
-                <th className="py-1 pr-3 font-medium">{t("diskSettings.timingsCalls")}</th>
-                <th className="py-1 pr-3 font-medium">{t("diskSettings.timingsRecent")}</th>
-                <th className="py-1 pr-3 font-medium">{t("diskSettings.timingsBaseline")}</th>
-                <th className="py-1 pr-3 font-medium">{t("diskSettings.timingsLoad")}</th>
-                <th className="py-1 font-medium">{t("diskSettings.timingsThroughput")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.timings.map((row) => (
-                <tr key={row.path} className="border-t border-border-subtle">
-                  <td className="py-1.5 pr-3 font-mono">{row.path}</td>
-                  <td className="py-1.5 pr-3">{Math.round(row.ops_per_min)}</td>
-                  <td className="py-1.5 pr-3">{row.recent_ms > 0 ? `${row.recent_ms.toFixed(2)} ms` : "-"}</td>
-                  <td className="py-1.5 pr-3">{row.baseline_ms > 0 ? `${row.baseline_ms.toFixed(2)} ms` : t("diskSettings.timingsLearning")}</td>
-                  <td className={`py-1.5 pr-3 ${row.degradation > 1.5 ? "text-warn" : ""}`}>{row.degradation > 1.05 ? t("diskSettings.timingsSlower", { x: row.degradation.toFixed(1) }) : t("diskSettings.timingsNormal")}</td>
-                  <td className="py-1.5">{`${formatBytes(row.bytes_per_sec)}/s`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            name="disk-timings"
+            searchPrefix="timings_"
+            rows={data.timings}
+            rowKey={(row) => row.path}
+            columns={[
+              { key: "path", header: t("diskSettings.timingsFolder"), width: 280, sortValue: (row) => row.path, render: (row) => <span className="font-mono">{row.path}</span> },
+              { key: "calls", header: t("diskSettings.timingsCalls"), align: "right", sortValue: (row) => row.ops_per_min, render: (row) => Math.round(row.ops_per_min) },
+              { key: "recent", header: t("diskSettings.timingsRecent"), sortValue: (row) => row.recent_ms, render: (row) => (row.recent_ms > 0 ? `${row.recent_ms.toFixed(2)} ms` : "-") },
+              { key: "baseline", header: t("diskSettings.timingsBaseline"), sortValue: (row) => row.baseline_ms, render: (row) => (row.baseline_ms > 0 ? `${row.baseline_ms.toFixed(2)} ms` : t("diskSettings.timingsLearning")) },
+              {
+                key: "load",
+                header: t("diskSettings.timingsLoad"),
+                sortValue: (row) => row.degradation,
+                render: (row) => <span className={row.degradation > 1.5 ? "text-warn" : ""}>{row.degradation > 1.05 ? t("diskSettings.timingsSlower", { x: row.degradation.toFixed(1) }) : t("diskSettings.timingsNormal")}</span>,
+              },
+              { key: "throughput", header: t("diskSettings.timingsThroughput"), sortValue: (row) => row.bytes_per_sec, render: (row) => `${formatBytes(row.bytes_per_sec)}/s` },
+            ]}
+          />
         )}
       </Card>
 
@@ -225,26 +221,31 @@ function DiskSettings() {
             )}
           </select>
         </label>
-        <table className="w-full text-left text-xs">
-          <thead className="text-ink-muted">
-            <tr>
-              <th className="py-1 pr-3 font-medium">Root</th>
-              <th className="py-1 pr-3 font-medium">Last scan</th>
-              <th className="py-1 pr-3 font-medium">Watched</th>
-              <th className="py-1 font-medium">Now</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.scan.roots.map((row) => (
-              <tr key={row.root_folder_id} className="border-t border-border-subtle">
-                <td className="py-1.5 pr-3 font-mono">{row.path}</td>
-                <td className="py-1.5 pr-3">{row.last_scan ? new Date(row.last_scan * 1000).toLocaleString() : "never"}</td>
-                <td className="py-1.5 pr-3">{row.watching ? `yes, down to ${DEPTH_NAMES[row.covered_depth] ?? `level ${row.covered_depth}`}` : row.live ? t("diskSettings.watchingNotTrusted") : "no"}</td>
-                <td className="py-1.5">{row.due ? "due" : "up to date"} <span className="text-ink-muted">({WHY[row.why] ?? row.why})</span></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          name="disk-scans"
+          searchPrefix="scans_"
+          rows={data.scan.roots}
+          rowKey={(row) => row.root_folder_id}
+          columns={[
+            { key: "root", header: "Root", width: 280, sortValue: (row) => row.path, render: (row) => <span className="font-mono">{row.path}</span> },
+            { key: "last", header: "Last scan", sortValue: (row) => row.last_scan, render: (row) => (row.last_scan ? new Date(row.last_scan * 1000).toLocaleString() : "never") },
+            {
+              key: "watched",
+              header: "Watched",
+              render: (row) => (row.watching ? `yes, down to ${DEPTH_NAMES[row.covered_depth] ?? `level ${row.covered_depth}`}` : row.live ? t("diskSettings.watchingNotTrusted") : "no"),
+            },
+            {
+              key: "now",
+              header: "Now",
+              sortValue: (row) => (row.due ? 0 : 1),
+              render: (row) => (
+                <>
+                  {row.due ? "due" : "up to date"} <span className="text-ink-muted">({WHY[row.why] ?? row.why})</span>
+                </>
+              ),
+            },
+          ]}
+        />
       </Card>
 
       <Card title={t("diskSettings.inotifyWatches")} help="Solarr watches folders for changes so it does not have to rescan; it never takes more than half of what the host allows.">

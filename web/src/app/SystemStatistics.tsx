@@ -1,9 +1,11 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 
+import type { components } from "@/api/schema";
 import { api, ok } from "@/api/client";
 import { useCategories } from "@/lib/resources";
 import { t, type MessageKey } from "@/lib/i18n";
+import { DataTable, type DataColumn } from "@/ui/DataTable";
 import { PageHeader } from "@/ui/PageHeader";
 
 import { SystemLibraryFigures } from "./SystemLibraryFigures";
@@ -328,28 +330,13 @@ function TranscodesTab({ range }: { range: RangeKey }) {
           figures.data.total.files === 0 ? (
             <p className="text-ink-muted">{t("systemStatistics.noneConverted")}</p>
           ) : (
-            <table className="w-full">
-              <thead>
-                <tr className="text-left text-ink-muted">
-                  {(["name", "files", "before", "after", "saved", "time", "speed"] as const).map((column) => (
-                    <th key={column} className="py-1 pr-3 font-normal">{t(`systemStatistics.figures.${column}` as MessageKey)}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[{ ...figures.data.total, name: t("systemStatistics.allLibraries") }, ...figures.data.libraries, ...figures.data.engines].map((row, at) => (
-                  <tr key={`${at}-${row.name}`} className={`border-t border-border-subtle ${at === 0 ? "font-medium" : ""}`}>
-                    <td className="py-1 pr-3">{row.name}</td>
-                    <td className="py-1 pr-3 tabular-nums">{row.files}</td>
-                    <td className="py-1 pr-3 tabular-nums">{formatBytes(row.original_bytes)}</td>
-                    <td className="py-1 pr-3 tabular-nums">{formatBytes(row.result_bytes)}</td>
-                    <td className="py-1 pr-3 tabular-nums">{formatBytes(row.saved_bytes)}</td>
-                    <td className="py-1 pr-3 tabular-nums">{clock(row.encode_seconds)}</td>
-                    <td className="py-1 tabular-nums">{row.bytes_per_second > 0 ? `${formatBytes(row.bytes_per_second)}/s` : "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              name="transcode-figures"
+              columns={FIGURE_COLUMNS}
+              rows={[{ ...figures.data.total, name: t("systemStatistics.allLibraries") }, ...figures.data.libraries, ...figures.data.engines]}
+              rowKey={(row) => row.name ?? ""}
+              rowClassName={(row) => (row.name === t("systemStatistics.allLibraries") ? "font-medium" : "")}
+            />
           )
         ) : (
           <p className="text-ink-muted">{figures.isError ? t("systemStatistics.figuresFailed") : t("systemStatistics.loading")}</p>
@@ -358,3 +345,15 @@ function TranscodesTab({ range }: { range: RangeKey }) {
     </div>
   );
 }
+
+type FigureRow = components["schemas"]["TranscodeFigure"];
+
+const FIGURE_COLUMNS: readonly DataColumn<FigureRow>[] = [
+  { key: "name", header: t("systemStatistics.figures.name"), sortValue: (row) => row.name, render: (row) => row.name },
+  { key: "files", header: t("systemStatistics.figures.files"), align: "right", sortValue: (row) => row.files, render: (row) => row.files },
+  { key: "before", header: t("systemStatistics.figures.before"), align: "right", sortValue: (row) => row.original_bytes, render: (row) => formatBytes(row.original_bytes) },
+  { key: "after", header: t("systemStatistics.figures.after"), align: "right", sortValue: (row) => row.result_bytes, render: (row) => formatBytes(row.result_bytes) },
+  { key: "saved", header: t("systemStatistics.figures.saved"), align: "right", sortValue: (row) => row.saved_bytes, render: (row) => formatBytes(row.saved_bytes) },
+  { key: "time", header: t("systemStatistics.figures.time"), align: "right", sortValue: (row) => row.encode_seconds, render: (row) => clock(row.encode_seconds) },
+  { key: "speed", header: t("systemStatistics.figures.speed"), align: "right", sortValue: (row) => row.bytes_per_second, render: (row) => (row.bytes_per_second > 0 ? `${formatBytes(row.bytes_per_second)}/s` : "-") },
+];

@@ -1116,6 +1116,8 @@ type Querier interface {
 	ListTranscodeItemsByIDs(ctx context.Context, ids interface{}) ([]ListTranscodeItemsByIDsRow, error)
 	// Several items at once, ids given as a JSON array: the same columns as GetTranscodeItem.
 	ListTranscodeItemsOf(ctx context.Context, ids interface{}) ([]TranscodeItem, error)
+	// The same page in an order a person chose, by position: a sort key is not unique, so a cursor by id cannot follow it.
+	ListTranscodeItemsSorted(ctx context.Context, arg ListTranscodeItemsSortedParams) ([]ListTranscodeItemsSortedRow, error)
 	ListTranscodeOriginalExpiries(ctx context.Context, recycleIds []int64) ([]ListTranscodeOriginalExpiriesRow, error)
 	// The same, only the files a wanted album holds that met no track: a file already aligned has nothing to gain from
 	// being read again, and on a first import that was half the library (live_test 35).

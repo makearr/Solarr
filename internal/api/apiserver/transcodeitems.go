@@ -93,6 +93,10 @@ type TranscodeItemView struct {
 type TranscodeItemsQuery struct {
 	State, Kind, Search       string
 	CategoryID, AfterID, Size int64
+	// Sort orders by path, state, size or attempts; the cursor is then a position (Offset), not an id.
+	Sort       string
+	Descending bool
+	Offset     int64
 }
 
 // TranscodeRetryQuery is a retry: the ids or the filter, the files left out, the other settings and whether to only count.
@@ -301,6 +305,11 @@ func (s *Server) ListTranscodeItems(w http.ResponseWriter, r *http.Request, para
 		}
 		query.AfterID = after
 	}
+	if params.Sort != nil {
+		query.Sort = string(*params.Sort)
+		query.Descending = params.Dir != nil && *params.Dir == gen.ListTranscodeItemsParamsDirDesc
+		query.Offset, query.AfterID = query.AfterID, 0
+	}
 	// One more than a page tells whether there is a next one.
 	query.Size++
 	views, err := pipeline.Items(r.Context(), query)
@@ -312,6 +321,9 @@ func (s *Server) ListTranscodeItems(w http.ResponseWriter, r *http.Request, para
 	if int64(len(views)) >= query.Size {
 		views = views[:query.Size-1]
 		cursor := strconv.FormatInt(views[len(views)-1].MediaObjectID, 10)
+		if query.Sort != "" {
+			cursor = strconv.FormatInt(query.Offset+query.Size-1, 10)
+		}
 		out.NextCursor = &cursor
 	}
 	for _, view := range views {

@@ -24986,6 +24986,9 @@ export interface operations {
                 kind?: "video" | "audio";
                 /** @description Case-insensitive part of the path. */
                 q?: string;
+                /** @description Order by this instead of the id; the cursor is then a position, not an id. */
+                sort?: "path" | "state" | "size" | "attempts";
+                dir?: "asc" | "desc";
                 /** @description From `next_cursor` of the previous page. Absent on the first page. */
                 cursor?: string;
                 limit?: number;

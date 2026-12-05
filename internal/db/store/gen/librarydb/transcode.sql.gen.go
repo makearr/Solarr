@@ -1049,6 +1049,142 @@ func (q *Queries) ListTranscodeItemsOf(ctx context.Context, ids interface{}) ([]
 	return items, nil
 }
 
+const listTranscodeItemsSorted = `-- name: ListTranscodeItemsSorted :many
+SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
+       ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
+       ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes,
+       CAST(COALESCE((SELECT wf.work_id FROM work_file wf WHERE wf.media_object_id = ti.media_object_id ORDER BY wf.work_id LIMIT 1), 0) AS INTEGER) AS work_id
+FROM transcode_item ti
+CROSS JOIN (SELECT CAST(?1 AS TEXT) AS sort_by, CAST(?2 AS INTEGER) AS descending) pick
+JOIN media_object o ON o.id = ti.media_object_id
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
+WHERE (CAST(?3 AS INTEGER) = 0 OR ti.category_id = ?3)
+  AND (CAST(?4 AS TEXT) = '' OR ti.state = ?4)
+  AND (CAST(?5 AS TEXT) = '' OR ti.kind = ?5)
+  AND (CAST(?6 AS TEXT) = '' OR instr(lower(lp.rel_path), lower(CAST(?6 AS TEXT))) > 0)
+ORDER BY CASE WHEN pick.descending = 0 THEN
+           CASE pick.sort_by WHEN 'path' THEN lp.rel_path WHEN 'state' THEN ti.state
+             WHEN 'size' THEN printf('%020d', o.size_bytes) ELSE printf('%020d', ti.attempts) END END,
+         CASE WHEN pick.descending = 1 THEN
+           CASE pick.sort_by WHEN 'path' THEN lp.rel_path WHEN 'state' THEN ti.state
+             WHEN 'size' THEN printf('%020d', o.size_bytes) ELSE printf('%020d', ti.attempts) END END DESC,
+         ti.media_object_id
+LIMIT ?8 OFFSET ?7
+`
+
+type ListTranscodeItemsSortedParams struct {
+	Sort       string
+	Descending int64
+	CategoryID int64
+	State      string
+	Kind       string
+	Search     string
+	PageOffset int64
+	PageSize   int64
+}
+
+type ListTranscodeItemsSortedRow struct {
+	MediaObjectID     int64
+	CategoryID        int64
+	Kind              string
+	State             string
+	Lane              string
+	TargetID          int64
+	SetupRevision     int64
+	ReasonsJson       string
+	PlanJson          string
+	WarningsJson      string
+	OverrideJson      string
+	Attempts          int64
+	Pass              int64
+	Interrupted       int64
+	FailureCode       string
+	LastError         string
+	FoundAt           int64
+	LastRunSeq        int64
+	ReplaceStage      string
+	WorkPath          string
+	OriginalRecycleID sql.NullInt64
+	OriginalSizeBytes int64
+	ResultSizeBytes   int64
+	ResultRatioPct    int64
+	Engine            string
+	EncodeSeconds     int64
+	FinishedAt        sql.NullInt64
+	UpdatedAt         int64
+	RootFolderID      int64
+	RelPath           string
+	SizeBytes         int64
+	WorkID            int64
+}
+
+// The same page in an order a person chose, by position: a sort key is not unique, so a cursor by id cannot follow it.
+func (q *Queries) ListTranscodeItemsSorted(ctx context.Context, arg ListTranscodeItemsSortedParams) ([]ListTranscodeItemsSortedRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTranscodeItemsSorted,
+		arg.Sort,
+		arg.Descending,
+		arg.CategoryID,
+		arg.State,
+		arg.Kind,
+		arg.Search,
+		arg.PageOffset,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTranscodeItemsSortedRow{}
+	for rows.Next() {
+		var i ListTranscodeItemsSortedRow
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.CategoryID,
+			&i.Kind,
+			&i.State,
+			&i.Lane,
+			&i.TargetID,
+			&i.SetupRevision,
+			&i.ReasonsJson,
+			&i.PlanJson,
+			&i.WarningsJson,
+			&i.OverrideJson,
+			&i.Attempts,
+			&i.Pass,
+			&i.Interrupted,
+			&i.FailureCode,
+			&i.LastError,
+			&i.FoundAt,
+			&i.LastRunSeq,
+			&i.ReplaceStage,
+			&i.WorkPath,
+			&i.OriginalRecycleID,
+			&i.OriginalSizeBytes,
+			&i.ResultSizeBytes,
+			&i.ResultRatioPct,
+			&i.Engine,
+			&i.EncodeSeconds,
+			&i.FinishedAt,
+			&i.UpdatedAt,
+			&i.RootFolderID,
+			&i.RelPath,
+			&i.SizeBytes,
+			&i.WorkID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTranscodeOriginalExpiries = `-- name: ListTranscodeOriginalExpiries :many
 SELECT id, expires_at FROM recycle_bin WHERE id IN (/*SLICE:recycle_ids*/?) AND restored_at IS NULL
 `

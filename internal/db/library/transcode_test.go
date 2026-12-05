@@ -3,6 +3,7 @@ package library_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -196,6 +197,34 @@ func TestTranscodeItems_ListFiltersByStateKindAndSearchWithACursor(t *testing.T)
 	}
 	if got := list(library.TranscodeFilter{AfterID: 2}); !reflect.DeepEqual(got, []int64{5}) {
 		t.Errorf("cursor = %v", got)
+	}
+}
+
+func TestTranscodeItems_ListSortedFollowsTheChosenOrderByPosition(t *testing.T) {
+	items, _ := seedTranscode(t)
+	_ = items.Judge(t.Context(), []library.JudgedTranscodeItem{judge(1, "video", library.TranscodeNeeded), judge(2, "video", library.TranscodeFailed), judge(5, "audio", library.TranscodeNeeded)})
+	paths := func(filter library.TranscodeFilter) []string {
+		rows, err := items.List(t.Context(), filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, row := range rows {
+			out = append(out, row.RelPath)
+		}
+		return out
+	}
+	ascending := paths(library.TranscodeFilter{Sort: "path", PageSize: 10})
+	descending := paths(library.TranscodeFilter{Sort: "path", Descending: true, PageSize: 10})
+	if len(ascending) != 3 || !slices.IsSorted(ascending) {
+		t.Fatalf("ascending = %v, want three paths in order", ascending)
+	}
+	slices.Reverse(descending)
+	if !reflect.DeepEqual(ascending, descending) {
+		t.Errorf("descending reversed = %v, want %v", descending, ascending)
+	}
+	if got := paths(library.TranscodeFilter{Sort: "path", PageSize: 10, Offset: 2}); !reflect.DeepEqual(got, ascending[2:]) {
+		t.Errorf("from position 2 = %v, want %v", got, ascending[2:])
 	}
 }
 

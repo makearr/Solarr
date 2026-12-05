@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { DataTable, type DataColumn } from "@/ui/DataTable";
 import {
   editionSummary,
   factsOf,
@@ -29,82 +30,87 @@ export function IdentificationCandidates({
   busy?: boolean;
 }) {
   if (candidates.length === 0) return null;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
-        <thead className="text-ink-muted">
-          <tr className="border-b border-border-subtle">
-            <th className="px-2 py-1 font-medium">Album</th>
-            <th className="px-2 py-1 font-medium">Artist</th>
-            <th className="px-2 py-1 font-medium">Edition</th>
-            <th className="px-2 py-1 font-medium">Files matched</th>
-            <th className="px-2 py-1 font-medium">Verdict</th>
-            <th className="px-2 py-1 font-medium">Found by</th>
-            {onChoose && <th className="px-2 py-1" />}
-          </tr>
-        </thead>
-        <tbody>
-          {candidates.map((candidate, index) => {
-            const facts = factsOf(candidate.evidence);
-            const isReleaseGroup = candidate.provider === RELEASE_GROUP && candidate.external_id !== undefined;
-            return (
-              <tr key={`${candidate.external_id ?? candidate.strategy}-${index}`} className="border-b border-border-subtle align-top">
-                <td className="px-2 py-1.5">
-                  <div className="text-ink">
-                    {isReleaseGroup ? (
-                      <a
-                        href={`https://musicbrainz.org/release-group/${candidate.external_id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:underline"
-                      >
-                        {facts.title || candidate.external_id}
-                      </a>
-                    ) : (
-                      (facts.title ?? facts.parse ?? candidate.external_id ?? candidate.strategy)
-                    )}
-                  </div>
-                  {facts.release_type && <div className="text-ink-muted">{facts.release_type}</div>}
-                  {(facts.date || facts.studio) && (
-                    <div className="text-ink-muted">
-                      {[facts.date && t("identify.dated", { date: facts.date }), facts.studio].filter(Boolean).join(", ")}
-                    </div>
-                  )}
-                </td>
-                <td className="px-2 py-1.5">{facts.artist}</td>
-                <td className="px-2 py-1.5 text-ink-muted">{editionSummary(facts)}</td>
-                <td className="px-2 py-1.5">
-                  {facts.files_matched ?? `${Math.round(candidate.confidence * 100)}% confidence`}
-                  {facts.files_supported && (
-                    <div className="text-ink-muted">{facts.files_supported} by title or recording</div>
-                  )}
-                </td>
-                <td className="px-2 py-1.5">
-                  {verdictOf(facts)}
-                  {facts.distance && <div className="text-ink-muted">distance {facts.distance}</div>}
-                </td>
-                <td className="px-2 py-1.5 text-ink-muted">{recallLabel(facts.recall)}</td>
-                {onChoose && (
-                  <td className="px-2 py-1.5 text-right">
-                    {isReleaseGroup && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => onChoose(candidate)}
-                        className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink
-                                   disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2
-                                   focus-visible:outline-accent"
-                      >
-                        {t("identify.useAlbum")}
-                      </button>
-                    )}
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+  const isReleaseGroup = (candidate: IdentificationCandidateView) => candidate.provider === RELEASE_GROUP && candidate.external_id !== undefined;
+  const columns: DataColumn<IdentificationCandidateView>[] = [
+    {
+      key: "album",
+      header: "Album",
+      width: 260,
+      sortValue: (candidate) => factsOf(candidate.evidence).title,
+      render: (candidate) => {
+        const facts = factsOf(candidate.evidence);
+        return (
+          <>
+            <div className="text-ink">
+              {isReleaseGroup(candidate) ? (
+                <a href={`https://musicbrainz.org/release-group/${candidate.external_id}`} target="_blank" rel="noreferrer" className="hover:underline">
+                  {facts.title || candidate.external_id}
+                </a>
+              ) : (
+                (facts.title ?? facts.parse ?? candidate.external_id ?? candidate.strategy)
+              )}
+            </div>
+            {facts.release_type && <div className="text-ink-muted">{facts.release_type}</div>}
+            {(facts.date || facts.studio) && (
+              <div className="text-ink-muted">{[facts.date && t("identify.dated", { date: facts.date }), facts.studio].filter(Boolean).join(", ")}</div>
+            )}
+          </>
+        );
+      },
+    },
+    { key: "artist", header: "Artist", sortValue: (candidate) => factsOf(candidate.evidence).artist, render: (candidate) => factsOf(candidate.evidence).artist },
+    { key: "edition", header: "Edition", render: (candidate) => <span className="text-ink-muted">{editionSummary(factsOf(candidate.evidence))}</span> },
+    {
+      key: "files",
+      header: "Files matched",
+      sortValue: (candidate) => candidate.confidence,
+      render: (candidate) => {
+        const facts = factsOf(candidate.evidence);
+        return (
+          <>
+            {facts.files_matched ?? `${Math.round(candidate.confidence * 100)}% confidence`}
+            {facts.files_supported && <div className="text-ink-muted">{facts.files_supported} by title or recording</div>}
+          </>
+        );
+      },
+    },
+    {
+      key: "verdict",
+      header: "Verdict",
+      render: (candidate) => {
+        const facts = factsOf(candidate.evidence);
+        return (
+          <>
+            {verdictOf(facts)}
+            {facts.distance && <div className="text-ink-muted">distance {facts.distance}</div>}
+          </>
+        );
+      },
+    },
+    { key: "found", header: "Found by", render: (candidate) => <span className="text-ink-muted">{recallLabel(factsOf(candidate.evidence).recall)}</span> },
+    ...(onChoose
+      ? [
+          {
+            key: "choose",
+            header: "",
+            width: 110,
+            align: "right" as const,
+            render: (candidate: IdentificationCandidateView) =>
+              isReleaseGroup(candidate) ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onChoose(candidate)}
+                  className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink
+                             disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2
+                             focus-visible:outline-accent"
+                >
+                  {t("identify.useAlbum")}
+                </button>
+              ) : null,
+          },
+        ]
+      : []),
+  ];
+  return <DataTable name="identification-candidates" columns={columns} rows={candidates} rowKey={(candidate) => `${candidate.external_id ?? candidate.strategy}-${candidates.indexOf(candidate)}`} searchPrefix="candidates_" />;
 }

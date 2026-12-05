@@ -2,11 +2,11 @@ import type { components } from "@/api/schema";
 import { useLibraries, useQualityProfiles } from "@/lib/resources";
 import { useLibraryLabel } from "@/lib/libraryLabel";
 import { t } from "@/lib/i18n";
+import { DataTable } from "@/ui/DataTable";
 
 type Preview = components["schemas"]["ArrImportPreview"];
 
 const input = "rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs";
-const cell = "border-b border-border-subtle px-2 py-1";
 
 /** The chosen Solarr profile per *Arr profile; null is the library's own. */
 export type ProfileChoice = Record<number, number | null>;
@@ -54,35 +54,31 @@ export function ArrImportPreviewPanel({
         {unplaced > 0 && `; ${unplaced} under a folder no library uses are skipped`}.
       </p>
 
-      <table className="w-full text-left">
-        <thead className="text-ink-muted">
-          <tr>
-            <th className={cell}>{appName}'s folder</th>
-            <th className={cell}>Here</th>
-            <th className={cell}>Library</th>
-            <th className={`${cell} text-right`}>New</th>
-            <th className={`${cell} text-right`}>In Solarr</th>
-            <th className={`${cell} text-right`}>No id</th>
-          </tr>
-        </thead>
-        <tbody>
-          {preview.roots.map((root) => (
-            <tr key={root.path}>
-              <td className={`${cell} font-mono`}>{root.path}</td>
-              <td className={`${cell} font-mono`}>{root.local_path}</td>
-              <td className={cell}>
+      <DataTable
+        name="arr-import-roots"
+        columns={[
+          { key: "path", header: `${appName}'s folder`, sortValue: (root) => root.path, render: (root) => <span className="font-mono">{root.path}</span> },
+          { key: "local", header: "Here", sortValue: (root) => root.local_path, render: (root) => <span className="font-mono">{root.local_path}</span> },
+          {
+            key: "library",
+            header: "Library",
+            sortValue: (root) => libraryName(root.library_id) ?? "",
+            render: (root) => (
+              <>
                 {libraryName(root.library_id) ?? (
                   <span className="text-warn">{root.chosen > 0 ? "No library uses this folder: add it above" : "None"}</span>
                 )}
                 {root.library_id != null && root.root_folder_id == null && <span className="text-ink-muted"> (not a root folder here yet)</span>}
-              </td>
-              <td className={`${cell} text-right tabular-nums`}>{root.new}</td>
-              <td className={`${cell} text-right tabular-nums`}>{root.in_library}</td>
-              <td className={`${cell} text-right tabular-nums`}>{root.without_id}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </>
+            ),
+          },
+          { key: "new", header: "New", align: "right", sortValue: (root) => root.new, render: (root) => root.new },
+          { key: "in", header: "In Solarr", align: "right", sortValue: (root) => root.in_library, render: (root) => root.in_library },
+          { key: "noid", header: "No id", align: "right", sortValue: (root) => root.without_id, render: (root) => root.without_id },
+        ]}
+        rows={preview.roots}
+        rowKey={(root) => root.path}
+      />
 
       {preview.profiles.length > 0 && (
         <div className="flex flex-col gap-1">

@@ -172,6 +172,30 @@ WHERE ti.media_object_id > sqlc.arg(after_id)
 ORDER BY ti.media_object_id
 LIMIT sqlc.arg(page_size);
 
+-- The same page in an order a person chose, by position: a sort key is not unique, so a cursor by id cannot follow it.
+-- name: ListTranscodeItemsSorted :many
+SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
+       ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
+       ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes,
+       CAST(COALESCE((SELECT wf.work_id FROM work_file wf WHERE wf.media_object_id = ti.media_object_id ORDER BY wf.work_id LIMIT 1), 0) AS INTEGER) AS work_id
+FROM transcode_item ti
+CROSS JOIN (SELECT CAST(sqlc.arg(sort) AS TEXT) AS sort_by, CAST(sqlc.arg(descending) AS INTEGER) AS descending) pick
+JOIN media_object o ON o.id = ti.media_object_id
+JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
+WHERE (CAST(sqlc.arg(category_id) AS INTEGER) = 0 OR ti.category_id = sqlc.arg(category_id))
+  AND (CAST(sqlc.arg(state) AS TEXT) = '' OR ti.state = sqlc.arg(state))
+  AND (CAST(sqlc.arg(kind) AS TEXT) = '' OR ti.kind = sqlc.arg(kind))
+  AND (CAST(sqlc.arg(search) AS TEXT) = '' OR instr(lower(lp.rel_path), lower(CAST(sqlc.arg(search) AS TEXT))) > 0)
+ORDER BY CASE WHEN pick.descending = 0 THEN
+           CASE pick.sort_by WHEN 'path' THEN lp.rel_path WHEN 'state' THEN ti.state
+             WHEN 'size' THEN printf('%020d', o.size_bytes) ELSE printf('%020d', ti.attempts) END END,
+         CASE WHEN pick.descending = 1 THEN
+           CASE pick.sort_by WHEN 'path' THEN lp.rel_path WHEN 'state' THEN ti.state
+             WHEN 'size' THEN printf('%020d', o.size_bytes) ELSE printf('%020d', ti.attempts) END END DESC,
+         ti.media_object_id
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
 -- The last converted files, newest first: the same columns as ListTranscodeItems.
 -- name: ListRecentTranscodedItems :many
 SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,

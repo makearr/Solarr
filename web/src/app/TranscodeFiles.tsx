@@ -32,6 +32,9 @@ const STATES = [
 
 const quietButton = "rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink";
 
+/** The columns the server can order by. */
+const SORTS = ["path", "state", "size", "attempts"] as const;
+
 /** Transcode > Files: every judged file, what is to happen to it and why, with retry and restore. */
 export function TranscodeFiles() {
   const { ask, dialog } = useConfirm();
@@ -56,6 +59,8 @@ export function TranscodeFiles() {
               state: (query.filters.state || undefined) as Item["state"] | undefined,
               category_id: query.filters.library ? Number(query.filters.library) : undefined,
               q: query.filters.q || undefined,
+              sort: SORTS.find((one) => one === query.sort),
+              dir: query.sort ? query.direction : undefined,
             },
           },
           signal,
@@ -106,6 +111,7 @@ export function TranscodeFiles() {
     {
       key: "path",
       header: t("transcode.files.file"),
+      sortable: true,
       render: (item) =>
         item.work_id != null ? (
           <Link to="/works/$id" params={{ id: String(item.work_id) }} className="block truncate hover:underline" title={item.path} onClick={(event) => event.stopPropagation()}>
@@ -115,16 +121,17 @@ export function TranscodeFiles() {
           <span className="block truncate" title={item.path}>{item.path}</span>
         ),
     },
-    { key: "state", header: t("transcode.files.state"), width: "7rem", render: (item) => <StateBadge item={item} /> },
+    { key: "state", header: t("transcode.files.state"), sortable: true, width: "7rem", render: (item) => <StateBadge item={item} /> },
     { key: "why", header: t("transcode.files.why"), render: (item) => <span className="block truncate" title={item.reasons.map(reasonText).join("; ")}>{item.reasons.map(reasonText).join("; ")}</span> },
     {
       key: "size",
       header: t("transcode.files.size"),
+      sortable: true,
       width: "11rem",
       render: (item) =>
         item.state === "done" ? `${formatSize(item.original_size_bytes ?? 0)} → ${formatSize(item.result_size_bytes ?? 0)}` : formatSize(item.original_size_bytes ?? 0),
     },
-    { key: "attempts", header: t("transcode.files.attempts"), width: "4rem", render: (item) => (item.attempts > 0 ? item.attempts : item.pass > 1 ? item.pass : "") },
+    { key: "attempts", header: t("transcode.files.attempts"), sortable: true, width: "4rem", render: (item) => (item.attempts > 0 ? item.attempts : item.pass > 1 ? item.pass : "") },
     { key: "error", header: t("transcode.files.error"), render: (item) => <span className="block truncate text-danger" title={lastErrorText(item.last_error || item.failure_code || "")}>{lastErrorText(item.last_error || item.failure_code || "")}</span> },
     {
       key: "actions",

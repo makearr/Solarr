@@ -115,6 +115,7 @@ func itemView(item library.TranscodeItem, relPath string) apiserver.TranscodeIte
 func (a Transcode) Items(ctx context.Context, query apiserver.TranscodeItemsQuery) ([]apiserver.TranscodeItemView, error) {
 	listed, err := a.Library.List(ctx, library.TranscodeFilter{
 		CategoryID: query.CategoryID, State: library.TranscodeState(query.State), Kind: query.Kind, Search: query.Search, AfterID: query.AfterID, PageSize: query.Size,
+		Sort: query.Sort, Descending: query.Descending, Offset: query.Offset,
 	})
 	if err != nil {
 		return nil, err

@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t, type MessageKey } from "@/lib/i18n";
 import { lastErrorText } from "@/lib/transcodeReason";
 import { Button } from "@/ui/Button";
+import { DataTable, type DataColumn } from "@/ui/DataTable";
 
 import { formatSize } from "./work/workFormat";
 
@@ -48,6 +50,32 @@ const seconds = (value: number | undefined) => {
   return minutes > 0 ? `${minutes} min ${value % 60} s` : `${value} s`;
 };
 
+const HISTORY_COLUMNS: readonly DataColumn<Item>[] = [
+  {
+    key: "file",
+    header: t("transcode.files.file"),
+    width: 420,
+    sortValue: (item) => item.path,
+    render: (item) =>
+      item.work_id != null ? (
+        <Link to="/works/$id" params={{ id: String(item.work_id) }} title={item.path} className="hover:underline">
+          {item.path}
+        </Link>
+      ) : (
+        <span title={item.path}>{item.path}</span>
+      ),
+  },
+  {
+    key: "ratio",
+    header: t("transcode.history.ratio"),
+    align: "right",
+    sortValue: (item) => item.result_ratio_pct,
+    render: (item) => <span title={`${formatSize(item.original_size_bytes ?? 0)} → ${formatSize(item.result_size_bytes ?? 0)}`}>{item.result_ratio_pct != null ? `${item.result_ratio_pct}%` : "-"}</span>,
+  },
+  { key: "engine", header: t("transcode.history.engine"), sortValue: (item) => item.engine, render: (item) => item.engine ?? "-" },
+  { key: "duration", header: t("transcode.history.duration"), align: "right", sortValue: (item) => item.encode_seconds, render: (item) => seconds(item.encode_seconds) },
+];
+
 /** Transcode > History: what was converted lately (ratio, engine, time) and what failed, with a retry. */
 export function TranscodeHistory() {
   const queryClient = useQueryClient();
@@ -72,30 +100,7 @@ export function TranscodeHistory() {
         {recent.length === 0 ? (
           <p className="text-sm text-ink-muted">{t("transcode.overview.recentEmpty")}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-ink-muted">
-                <th className="py-1 font-normal">{t("transcode.files.file")}</th>
-                <th className="px-2 py-1 text-right font-normal">{t("transcode.history.ratio")}</th>
-                <th className="px-2 py-1 font-normal">{t("transcode.history.engine")}</th>
-                <th className="px-2 py-1 text-right font-normal">{t("transcode.history.duration")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent.map((item) => (
-                <tr key={item.media_object_id} className="border-t border-border-subtle">
-                  <td className="max-w-0 truncate py-1.5" title={item.path}>
-                    {item.path}
-                  </td>
-                  <td className="whitespace-nowrap px-2 text-right tabular-nums" title={`${formatSize(item.original_size_bytes ?? 0)} → ${formatSize(item.result_size_bytes ?? 0)}`}>
-                    {item.result_ratio_pct != null ? `${item.result_ratio_pct}%` : "-"}
-                  </td>
-                  <td className="px-2">{item.engine ?? "-"}</td>
-                  <td className="whitespace-nowrap px-2 text-right tabular-nums">{seconds(item.encode_seconds)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable name="transcode-history" columns={HISTORY_COLUMNS} rows={recent} rowKey={(item) => item.media_object_id} searchPrefix="history_" />
         )}
       </section>
       <section aria-label={t("transcode.history.failed")}>

@@ -2,9 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { DataTable, type DataColumn } from "@/ui/DataTable";
 
 type Decision = components["schemas"]["ImportDecisionRecord"];
 type Side = components["schemas"]["ReplacementSide"];
+
+type SideRow = { dimension: string; arrived: string; incumbent: string };
+
+const SIDES: readonly DataColumn<SideRow>[] = [
+  { key: "dimension", header: "Quality", render: (row) => <span className="text-ink-muted">{row.dimension}</span> },
+  { key: "arrived", header: "Arrived", render: (row) => row.arrived },
+  { key: "incumbent", header: "Owned", render: (row) => row.incumbent },
+];
 
 /** Pain point 18: each time a download and an owned file contested a part, the two side by side and the tier that decided. */
 export function ReplacementHistory({ workId }: { workId: number }) {
@@ -23,29 +32,16 @@ export function ReplacementHistory({ workId }: { workId: number }) {
               <span className={decision.outcome === "IMPORT" ? "text-ok" : "text-warn"}>{headline(decision)}</span>{" "}
               <span className="text-ink-muted">{new Date(decision.decided_at).toLocaleString()}</span>
             </p>
-            <table className="w-full text-left">
-              <thead className="text-ink-muted">
-                <tr>
-                  <th className="pr-3 font-normal">Quality</th>
-                  <th className="pr-3 font-normal">Arrived</th>
-                  <th className="font-normal">Owned</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows(decision.arrived, decision.incumbent).map((row) => (
-                  <tr key={row.dimension} className={row.dimension === decision.decided_by ? "font-medium" : ""}>
-                    <td className="pr-3 text-ink-muted">{row.dimension}</td>
-                    <td className="pr-3">{row.arrived}</td>
-                    <td>{row.incumbent}</td>
-                  </tr>
-                ))}
-                <tr className={decision.decided_by === "score" ? "font-medium" : ""}>
-                  <td className="pr-3 text-ink-muted">score</td>
-                  <td className="pr-3">{decision.arrived.score.toFixed(1)}</td>
-                  <td>{decision.incumbent.score.toFixed(1)}</td>
-                </tr>
-              </tbody>
-            </table>
+            <DataTable
+              name="replacement-history"
+              columns={SIDES}
+              rows={[
+                ...rows(decision.arrived, decision.incumbent),
+                { dimension: "score", arrived: decision.arrived.score.toFixed(1), incumbent: decision.incumbent.score.toFixed(1) },
+              ]}
+              rowKey={(row) => row.dimension}
+              rowClassName={(row) => (row.dimension === decision.decided_by ? "font-medium" : "")}
+            />
           </li>
         ))}
       </ul>
