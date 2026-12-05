@@ -1,4 +1,7 @@
-import { Fragment } from "react";
+import { Fragment, useRef, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
+
+import { usePreference } from "@/lib/usePreference";
 
 import type { LibraryList } from "./useLibraryList";
 import type { Id } from "./selection";
@@ -13,7 +16,17 @@ export interface Column<T> {
   readonly width?: string;
 }
 
-/** The dense view. Presentational only (section 21.2). */
+/** The narrowest a dragged column may get. */
+const MIN_COLUMN_PX = 48;
+
+/** A short stable key of the column set, so each table of a page keeps its own widths. */
+function columnsKey(columns: readonly { key: string }[]): string {
+  let hash = 0;
+  for (const char of columns.map((column) => column.key).join(",")) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash.toString(36);
+}
+
+/** The dense view. Presentational only (section 21.2). Columns can be dragged wider or narrower; the widths are kept per person. */
 export function ListTable<T>({
   list,
   columns,
@@ -23,8 +36,34 @@ export function ListTable<T>({
   columns: readonly Column<T>[];
   idOf: (item: T) => Id;
 }) {
-  const template = columns.map((column) => column.width ?? "1fr").join(" ");
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const [stored, storeWidths] = usePreference<Record<string, number>>(`table.widths${pathname.replaceAll("/", ".")}.${columnsKey(columns)}`, {});
+  // While a column is dragged its width follows the pointer without a save per movement.
+  const [dragging, setDragging] = useState<Record<string, number> | null>(null);
+  const widths = dragging ?? stored;
+  const headerCells = useRef<Record<string, HTMLDivElement | null>>({});
+  const template = columns.map((column) => (widths[column.key] ? `${widths[column.key]}px` : (column.width ?? "1fr"))).join(" ");
   const narrow = useNarrow();
+
+  const startResize = (key: string, event: React.PointerEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startWidth = headerCells.current[key]?.getBoundingClientRect().width ?? MIN_COLUMN_PX;
+    let latest = { ...stored };
+    const move = (moved: PointerEvent) => {
+      latest = { ...stored, [key]: Math.max(MIN_COLUMN_PX, Math.round(startWidth + moved.clientX - startX)) };
+      setDragging(latest);
+    };
+    const finish = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      setDragging(null);
+      storeWidths(latest);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+  };
 
   // Density is the point of this view and cannot survive the width, so below the
   // breakpoint the same rows are rendered as cards (section 21.8).
@@ -42,19 +81,37 @@ export function ListTable<T>({
       >
         <span />
         {columns.map((column) => (
-          <button
+          <div
             key={column.key}
-            type="button"
-            disabled={!column.sortable}
-            onClick={() => list.sortBy(column.key)}
-            className="flex items-center gap-1 text-left enabled:hover:text-ink
-                       disabled:cursor-default"
+            ref={(element) => {
+              headerCells.current[column.key] = element;
+            }}
+            role="columnheader"
+            aria-sort={list.query.sort === column.key ? (list.query.direction === "asc" ? "ascending" : "descending") : undefined}
+            className="relative flex min-w-0 items-center"
           >
-            {column.header}
-            {list.query.sort === column.key && (
-              <span aria-hidden>{list.query.direction === "asc" ? "▲" : "▼"}</span>
+            <button
+              type="button"
+              disabled={!column.sortable}
+              onClick={() => list.sortBy(column.key)}
+              className="flex min-w-0 items-center gap-1 truncate text-left enabled:hover:text-ink
+                         disabled:cursor-default"
+            >
+              {column.header}
+              {list.query.sort === column.key && (
+                <span aria-hidden>{list.query.direction === "asc" ? "▲" : "▼"}</span>
+              )}
+            </button>
+            {column.header !== "" && (
+              <span
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={`Resize ${column.header}`}
+                onPointerDown={(event) => startResize(column.key, event)}
+                className="absolute -right-2 inset-y-0 w-3 cursor-col-resize touch-none hover:bg-accent/30"
+              />
             )}
-          </button>
+          </div>
         ))}
       </div>
 

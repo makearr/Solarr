@@ -8388,6 +8388,9 @@ type TranscodeItem struct {
 	// Waiting Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
 	Waiting  *TranscodeItemWaiting `json:"waiting,omitempty"`
 	Warnings *[]TranscodeReason    `json:"warnings,omitempty"`
+
+	// WorkId The work the file belongs to; absent when none owns it.
+	WorkId *int64 `json:"work_id,omitempty"`
 }
 
 // TranscodeItemKind defines model for TranscodeItem.Kind.

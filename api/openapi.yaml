@@ -18207,6 +18207,7 @@ components:
       properties:
         media_object_id: { type: integer, format: int64 }
         category_id: { type: integer, format: int64 }
+        work_id: { type: integer, format: int64, description: The work the file belongs to; absent when none owns it. }
         path: { type: string, description: Relative to its root folder. }
         kind: { type: string, enum: [video, audio] }
         state: { type: string, enum: [needed, running, done, not_needed, failed, blocked] }

@@ -71,7 +71,9 @@ type TranscodeSummaryView struct {
 
 // TranscodeItemView is one judged file; the reasons, warnings and plan are the JSON the pipeline stored.
 type TranscodeItemView struct {
-	MediaObjectID, CategoryID                                         int64
+	MediaObjectID, CategoryID int64
+	// WorkID is the work the file belongs to, 0 for none.
+	WorkID                                                            int64
 	Path, Kind, State, Lane                                           string
 	ReasonsJSON, WarningsJSON, PlanJSON                               string
 	Attempts, Pass                                                    int64
@@ -228,6 +230,9 @@ func transcodeItem(view TranscodeItemView) gen.TranscodeItem {
 		if json.Unmarshal([]byte(view.PlanJSON), &plan) == nil {
 			out.Plan = &plan
 		}
+	}
+	if view.WorkID != 0 {
+		out.WorkId = &view.WorkID
 	}
 	if view.FailureCode != "" {
 		out.FailureCode = &view.FailureCode

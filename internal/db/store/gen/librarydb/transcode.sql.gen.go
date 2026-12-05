@@ -445,7 +445,8 @@ const listRecentTranscodedItems = `-- name: ListRecentTranscodedItems :many
 SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
        ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
        ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
-       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes,
+       CAST(COALESCE((SELECT wf.work_id FROM work_file wf WHERE wf.media_object_id = ti.media_object_id ORDER BY wf.work_id LIMIT 1), 0) AS INTEGER) AS work_id
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
 JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
@@ -494,6 +495,7 @@ type ListRecentTranscodedItemsRow struct {
 	RootFolderID      int64
 	RelPath           string
 	SizeBytes         int64
+	WorkID            int64
 }
 
 // The last converted files, newest first: the same columns as ListTranscodeItems.
@@ -538,6 +540,7 @@ func (q *Queries) ListRecentTranscodedItems(ctx context.Context, arg ListRecentT
 			&i.RootFolderID,
 			&i.RelPath,
 			&i.SizeBytes,
+			&i.WorkID,
 		); err != nil {
 			return nil, err
 		}
@@ -758,7 +761,8 @@ const listTranscodeItems = `-- name: ListTranscodeItems :many
 SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
        ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
        ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
-       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes,
+       CAST(COALESCE((SELECT wf.work_id FROM work_file wf WHERE wf.media_object_id = ti.media_object_id ORDER BY wf.work_id LIMIT 1), 0) AS INTEGER) AS work_id
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
 JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
@@ -812,6 +816,7 @@ type ListTranscodeItemsRow struct {
 	RootFolderID      int64
 	RelPath           string
 	SizeBytes         int64
+	WorkID            int64
 }
 
 func (q *Queries) ListTranscodeItems(ctx context.Context, arg ListTranscodeItemsParams) ([]ListTranscodeItemsRow, error) {
@@ -862,6 +867,7 @@ func (q *Queries) ListTranscodeItems(ctx context.Context, arg ListTranscodeItems
 			&i.RootFolderID,
 			&i.RelPath,
 			&i.SizeBytes,
+			&i.WorkID,
 		); err != nil {
 			return nil, err
 		}
@@ -880,7 +886,8 @@ const listTranscodeItemsByIDs = `-- name: ListTranscodeItemsByIDs :many
 SELECT ti.media_object_id, ti.category_id, ti.kind, ti.state, ti.lane, ti.target_id, ti.setup_revision, ti.reasons_json, ti.plan_json,
        ti.warnings_json, ti.override_json, ti.attempts, ti.pass, ti.interrupted, ti.failure_code, ti.last_error, ti.found_at, ti.last_run_seq,
        ti.replace_stage, ti.work_path, ti.original_recycle_id, ti.original_size_bytes, ti.result_size_bytes, ti.result_ratio_pct, ti.engine,
-       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes
+       ti.encode_seconds, ti.finished_at, ti.updated_at, lp.root_folder_id, lp.rel_path, o.size_bytes,
+       CAST(COALESCE((SELECT wf.work_id FROM work_file wf WHERE wf.media_object_id = ti.media_object_id ORDER BY wf.work_id LIMIT 1), 0) AS INTEGER) AS work_id
 FROM transcode_item ti
 JOIN media_object o ON o.id = ti.media_object_id
 JOIN live_library_path lp ON lp.media_object_id = ti.media_object_id
@@ -920,6 +927,7 @@ type ListTranscodeItemsByIDsRow struct {
 	RootFolderID      int64
 	RelPath           string
 	SizeBytes         int64
+	WorkID            int64
 }
 
 // Items by id, ids given as a JSON array: the same columns as ListTranscodeItems.
@@ -964,6 +972,7 @@ func (q *Queries) ListTranscodeItemsByIDs(ctx context.Context, ids interface{}) 
 			&i.RootFolderID,
 			&i.RelPath,
 			&i.SizeBytes,
+			&i.WorkID,
 		); err != nil {
 			return nil, err
 		}

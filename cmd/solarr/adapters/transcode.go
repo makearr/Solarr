@@ -161,6 +161,7 @@ func (a Transcode) viewsOf(ctx context.Context, listed []library.TranscodeListed
 	var recycleIDs []int64
 	for i, one := range listed {
 		views[i] = itemView(one.Item, one.RelPath)
+		views[i].WorkID = one.WorkID
 		if views[i].OriginalSizeBytes == 0 {
 			views[i].OriginalSizeBytes = one.SizeBytes
 		}

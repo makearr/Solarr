@@ -13827,6 +13827,11 @@ export interface components {
             media_object_id: number;
             /** Format: int64 */
             category_id: number;
+            /**
+             * Format: int64
+             * @description The work the file belongs to; absent when none owns it.
+             */
+            work_id?: number;
             /** @description Relative to its root folder. */
             path: string;
             /** @enum {string} */

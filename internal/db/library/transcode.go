@@ -614,6 +614,8 @@ type TranscodeListed struct {
 	RelPath      string
 	// SizeBytes is the file's size now.
 	SizeBytes int64
+	// WorkID is the work the file belongs to, 0 for none.
+	WorkID int64
 }
 
 // List answers one page of items by id.
@@ -668,7 +670,7 @@ func (t TranscodeItems) ListedByIDs(ctx context.Context, ids []int64) ([]Transco
 }
 
 func listedOf(row librarydb.ListTranscodeItemsRow) TranscodeListed {
-	return TranscodeListed{RootFolderID: row.RootFolderID, RelPath: row.RelPath, SizeBytes: row.SizeBytes, Item: itemOf(librarydb.TranscodeItem{
+	return TranscodeListed{RootFolderID: row.RootFolderID, RelPath: row.RelPath, SizeBytes: row.SizeBytes, WorkID: row.WorkID, Item: itemOf(librarydb.TranscodeItem{
 		MediaObjectID: row.MediaObjectID, CategoryID: row.CategoryID, Kind: row.Kind, State: row.State, Lane: row.Lane, TargetID: row.TargetID,
 		SetupRevision: row.SetupRevision, ReasonsJson: row.ReasonsJson, PlanJson: row.PlanJson, WarningsJson: row.WarningsJson,
 		OverrideJson: row.OverrideJson, Attempts: row.Attempts, Pass: row.Pass, Interrupted: row.Interrupted, FailureCode: row.FailureCode,
