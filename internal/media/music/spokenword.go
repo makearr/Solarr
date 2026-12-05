@@ -37,7 +37,7 @@ func (m BrainzSpoken) ReleaseGroupSignals(ctx context.Context, mbid string) (spo
 	if err != nil {
 		return spokenword.Signals{}, err
 	}
-	signals := spokenword.Signals{SecondaryTypes: group.SecondaryTypes, Genres: genreNames(group.Genres, group.Tags)}
+	signals := spokenword.Signals{SecondaryTypes: group.SecondaryTypes, Genres: genreNames(group.Genres, group.Tags), Title: group.Title}
 	for _, credit := range group.ArtistCredit {
 		if credit.MBID == "" {
 			continue
@@ -47,6 +47,9 @@ func (m BrainzSpoken) ReleaseGroupSignals(ctx context.Context, mbid string) (spo
 			continue // the album's own signals stand when an artist cannot be read
 		}
 		signals.ArtistGenres = append(signals.ArtistGenres, genreNames(artist.Genres, nil)...)
+		if !spokenword.Classify(signals).Spoken {
+			signals.SiblingTitles = append(signals.SiblingTitles, m.siblingTitles(ctx, credit.MBID)...)
+		}
 	}
 	return signals, nil
 }
@@ -57,7 +60,24 @@ func (m BrainzSpoken) ArtistSignals(ctx context.Context, mbid string) (spokenwor
 	if err != nil {
 		return spokenword.Signals{}, err
 	}
-	return spokenword.Signals{ArtistGenres: genreNames(artist.Genres, nil)}, nil
+	signals := spokenword.Signals{ArtistGenres: genreNames(artist.Genres, nil)}
+	if !spokenword.Classify(signals).Spoken {
+		signals.SiblingTitles = m.siblingTitles(ctx, mbid)
+	}
+	return signals, nil
+}
+
+// siblingTitles are the titles of an artist's release groups; an artist whose albums cannot be listed has none.
+func (m BrainzSpoken) siblingTitles(ctx context.Context, artistMBID string) []string {
+	groups, err := m.Provider.ArtistReleaseGroups(ctx, musicbrainz.PriorityBackfill, artistMBID)
+	if err != nil {
+		return nil
+	}
+	titles := make([]string, len(groups))
+	for i, group := range groups {
+		titles[i] = group.Title
+	}
+	return titles
 }
 
 // WithoutSpokenWord drops audio dramas and audiobooks from every music feed: they are not music, and an audiobook
@@ -97,6 +117,9 @@ func (w WithoutSpokenWord) isSpoken(ctx context.Context, item media.Recommendati
 	switch item.Provider {
 	case ProviderReleaseGroup:
 		signals, err = w.Source.ReleaseGroupSignals(ctx, item.ExternalID)
+		if signals.Title == "" {
+			signals.Title = item.Title
+		}
 	case ProviderArtist:
 		signals, err = w.Source.ArtistSignals(ctx, item.ExternalID)
 	default:

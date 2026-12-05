@@ -1,7 +1,10 @@
 // Package spokenword tells spoken recordings (audio dramas, audiobooks, read-aloud stories) from music, by what sources say of them.
 package spokenword
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // Signals are what a source states of an album or an artist; the caller fills what it has.
 type Signals struct {
@@ -11,7 +14,17 @@ type Signals struct {
 	Genres []string
 	// ArtistGenres are the genre and tag names of the credited artists: an artist known for audio plays makes each album of theirs one.
 	ArtistGenres []string
+	// Title is the album's own title: a numbered episode ("Folge 12") is a series of recordings read aloud.
+	Title string
+	// SiblingTitles are the titles of the credited artists' other albums: many numbered episodes mark an audio drama series.
+	SiblingTitles []string
 }
+
+// siblingEpisodesNeeded is how many numbered albums of one artist make the artist an audio drama series.
+const siblingEpisodesNeeded = 3
+
+// episodeTitle matches a title numbered as an episode in the vocabularies audio dramas are published in.
+var episodeTitle = regexp.MustCompile(`(?i)\b(folge|episode|episodio|épisode|aflevering|afsnit|avsnitt|odcinek|teil)\s+\d{1,4}\b`)
 
 // Verdict is whether the recording is spoken word, and whether it is made for children.
 type Verdict struct {
@@ -31,11 +44,22 @@ var childrenGenres = []string{"kids", "children", "kinder", "enfants", "niños",
 // recording spoken; a children's genre beside it makes it a children's one. A children's genre alone is music for children.
 func Classify(signals Signals) Verdict {
 	spoken := containsAny(signals.SecondaryTypes, spokenSecondaryTypes) ||
-		containsAny(signals.Genres, spokenGenres) || containsAny(signals.ArtistGenres, spokenGenres)
+		containsAny(signals.Genres, spokenGenres) || containsAny(signals.ArtistGenres, spokenGenres) ||
+		episodeTitle.MatchString(signals.Title) || numberedEpisodes(signals.SiblingTitles) >= siblingEpisodesNeeded
 	if !spoken {
 		return Verdict{}
 	}
 	return Verdict{Spoken: true, ForChildren: containsAny(signals.Genres, childrenGenres) || containsAny(signals.ArtistGenres, childrenGenres)}
+}
+
+func numberedEpisodes(titles []string) int {
+	count := 0
+	for _, title := range titles {
+		if episodeTitle.MatchString(title) {
+			count++
+		}
+	}
+	return count
 }
 
 func containsAny(names, wanted []string) bool {

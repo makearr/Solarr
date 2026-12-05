@@ -62,7 +62,7 @@ func (a Adder) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]media
 			Kind: AddKindAlbum, Provider: ProviderReleaseGroup, ExternalID: match.MBID,
 			Title: match.Title, Subtitle: match.ArtistCredit, Year: partialDateYear(match.FirstReleaseDate),
 		}
-		if spokenword.Classify(spokenword.Signals{SecondaryTypes: match.SecondaryTypes, Genres: genreNames(match.Genres, match.Tags)}).Spoken {
+		if spokenword.Classify(spokenword.Signals{SecondaryTypes: match.SecondaryTypes, Genres: genreNames(match.Genres, match.Tags), Title: match.Title}).Spoken {
 			results[i].Refusal = media.RefusalSpokenWord
 		}
 		mbids[i] = match.MBID
@@ -141,7 +141,7 @@ func (a Adder) addAlbum(ctx context.Context, category settings.Category, request
 		return media.AddResult{}, fmt.Errorf("musicbrainz: %w", err)
 	}
 
-	if spokenword.Classify(spokenword.Signals{SecondaryTypes: releaseGroup.SecondaryTypes, Genres: genreNames(releaseGroup.Genres, releaseGroup.Tags)}).Spoken {
+	if spokenword.Classify(spokenword.Signals{SecondaryTypes: releaseGroup.SecondaryTypes, Genres: genreNames(releaseGroup.Genres, releaseGroup.Tags), Title: releaseGroup.Title}).Spoken {
 		return media.AddResult{}, ErrSpokenWord
 	}
 

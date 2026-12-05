@@ -44,12 +44,14 @@ func TestWithoutSpokenWord_DropsAudioDramasAndTheirArtistsFromAnyFeedAndKeepsWha
 	}
 	inner := fakeRecommending{items: []media.Recommendation{
 		item(music.ProviderReleaseGroup, "songs"), item(music.ProviderReleaseGroup, "drama"), item(music.ProviderReleaseGroup, "unknown"),
+		{Provider: music.ProviderReleaseGroup, ExternalID: "numbered", Title: "Folge 7: Der Schatz"},
 		item(music.ProviderArtist, "singer"), item(music.ProviderArtist, "narrator"), item("tmdb", "elsewhere"),
 	}}
 	filter := music.WithoutSpokenWord{Inner: inner, Source: fakeSpoken{
 		albums: map[string]spokenword.Signals{
-			"songs": {Genres: []string{"rock"}},
-			"drama": {SecondaryTypes: []string{"Audio drama"}},
+			"songs":    {Genres: []string{"rock"}},
+			"drama":    {SecondaryTypes: []string{"Audio drama"}},
+			"numbered": {Genres: []string{"pop"}},
 		},
 		artists: map[string]spokenword.Signals{"singer": {ArtistGenres: []string{"pop"}}, "narrator": {ArtistGenres: []string{"audio play"}}},
 	}}
