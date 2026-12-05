@@ -141,3 +141,24 @@ func (s *Service) ConversionBlock(ctx context.Context, mediaObjectID int64) (str
 	}
 	return "", nil
 }
+
+// ConversionBlockOn is ConversionBlock for a file whose library and root are already known.
+func (s *Service) ConversionBlockOn(categoryID, rootID int64) string {
+	if s.canConvertOn(categoryID, rootID) {
+		return ""
+	}
+	return WaitReadOnly
+}
+
+// ConversionTarget is the library and kind a file would be converted under and why it cannot be, for a file nothing has judged; found is false when no library with an audio or video target holds it.
+func (s *Service) ConversionTarget(ctx context.Context, mediaObjectID int64) (categoryID int64, kind, block string, found bool, err error) {
+	paths, err := s.Items.Paths(ctx, mediaObjectID)
+	if err != nil || len(paths) == 0 {
+		return 0, "", "", false, err
+	}
+	one, found, err := s.libraryOfRoot(ctx, paths[0].RootFolderID, 0)
+	if err != nil || !found {
+		return 0, "", "", false, err
+	}
+	return one.CategoryID, one.Kind(), s.ConversionBlockOn(one.CategoryID, paths[0].RootFolderID), true, nil
+}

@@ -5213,7 +5213,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a category. Administrator only.
-         * @description Refused, naming what still uses it, while any root folder is attached or any user holds explicit access (Invariant 41).
+         * @description Ends the library's records (wanted items, works only it held, file records on its own root folders; files on disk are never touched), revokes every user's access and detaches its root folders. Refused, naming what still uses it, while a placement rule, download folder, linked *Arr instance, import list or further media type names it (Invariant 41). A deleted library's id is never given to a later one.
          */
         delete: operations["deleteCategory"];
         options?: never;
@@ -5872,7 +5872,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One judged file with the plan its conversion follows. Administrator only. */
+        /**
+         * One judged file with the plan its conversion follows. Administrator only.
+         * @description A file nothing has judged is answered only when it cannot be converted at all (state not_needed, waiting read_only); any other unjudged file is 404.
+         */
         get: operations["getTranscodeItem"];
         put?: never;
         post?: never;
@@ -13865,7 +13868,7 @@ export interface components {
             /** Format: date-time */
             finished_at?: string;
             /**
-             * @description Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
+             * @description Why the file is not started now (read_only also on a single item and in every list, whenever the library folder nothing can be written to holds the file and no other root of the library can take a copy); in the "next" list of the overview for every file waiting.
              * @enum {string}
              */
             waiting?: "safe_mode" | "held" | "switch_off" | "library_off" | "read_only" | "backoff" | "probing";

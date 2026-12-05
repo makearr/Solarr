@@ -8442,7 +8442,7 @@ type TranscodeItem struct {
 	ResultSizeBytes *int64             `json:"result_size_bytes,omitempty"`
 	State           TranscodeItemState `json:"state"`
 
-	// Waiting Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
+	// Waiting Why the file is not started now (read_only also on a single item and in every list, whenever the library folder nothing can be written to holds the file and no other root of the library can take a copy); in the "next" list of the overview for every file waiting.
 	Waiting  *TranscodeItemWaiting `json:"waiting,omitempty"`
 	Warnings *[]TranscodeReason    `json:"warnings,omitempty"`
 
@@ -8459,7 +8459,7 @@ type TranscodeItemLane string
 // TranscodeItemState defines model for TranscodeItem.State.
 type TranscodeItemState string
 
-// TranscodeItemWaiting Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
+// TranscodeItemWaiting Why the file is not started now (read_only also on a single item and in every list, whenever the library folder nothing can be written to holds the file and no other root of the library can take a copy); in the "next" list of the overview for every file waiting.
 type TranscodeItemWaiting string
 
 // TranscodeItemPage defines model for TranscodeItemPage.

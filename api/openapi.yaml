@@ -9045,6 +9045,9 @@ paths:
       operationId: getTranscodeItem
       tags: [settings]
       summary: One judged file with the plan its conversion follows. Administrator only.
+      description: >-
+        A file nothing has judged is answered only when it cannot be converted at all (state not_needed, waiting read_only);
+        any other unjudged file is 404.
       parameters:
         - { name: media_object_id, in: path, required: true, schema: { type: integer, format: int64 } }
       responses:
@@ -18252,7 +18255,7 @@ components:
         waiting:
           type: string
           enum: [safe_mode, held, switch_off, library_off, read_only, backoff, probing]
-          description: Why the file is not started now (read_only also on a single item whose library folder nothing can be written to); in the "next" list of the overview for every file waiting.
+          description: Why the file is not started now (read_only also on a single item and in every list, whenever the library folder nothing can be written to holds the file and no other root of the library can take a copy); in the "next" list of the overview for every file waiting.
         restorable: { type: boolean, description: A done file whose original the recycle bin may still hold. }
         restorable_until: { type: string, format: date-time, description: When the kept original expires; only on a restorable file. }
         copy_path: { type: string, description: "Where the converted file lies when the original is on a read-only root and stays there; restoring then recycles this copy and makes the original the item's file." }

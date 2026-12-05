@@ -115,7 +115,7 @@ export function TranscodeHistory() {
                   <span className="block truncate" title={item.path}>{item.path}</span>
                   <span className="block truncate text-xs text-danger">{lastErrorText(item.last_error || item.failure_code || "")}</span>
                 </span>
-                <Button busy={retry.isPending} onClick={() => retry.mutate(item)}>
+                <Button busy={retry.isPending} disabled={item.waiting === "read_only"} title={item.waiting === "read_only" ? t("transcode.now.readOnly") : undefined} onClick={() => retry.mutate(item)}>
                   {t("transcode.files.retry")}
                 </Button>
               </li>

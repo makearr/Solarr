@@ -231,6 +231,9 @@ func TestReadOnlyRoot_IsSkippedByTheDispatcherListedWithWhyAndRefusesTranscodeNo
 	if block, err := p.svc.ConversionBlock(context.Background(), 1); err != nil || block != transcoder.WaitReadOnly {
 		t.Errorf("block = %q, %v", block, err)
 	}
+	if category, kind, block, found, err := p.svc.ConversionTarget(context.Background(), 1); err != nil || !found || block != transcoder.WaitReadOnly || kind != "audio" || category == 0 {
+		t.Errorf("target = %d %q %q %v, %v; want the audio library and read_only", category, kind, block, found, err)
+	}
 
 	p.settings.roots = append(p.settings.roots, settings.RootFolder{ID: 8, Path: "/second", Online: true, Writable: true})
 	if err := p.svc.Dispatch(context.Background()); err != nil || len(fileJobs(p.queue)) != 1 {

@@ -143,7 +143,13 @@ export function TranscodeFiles() {
             {t("transcode.files.details")}
           </button>
           {item.state === "failed" && (
-            <button type="button" className={quietButton} disabled={retryOne.isPending} onClick={() => retryOne.mutate(item)}>
+            <button
+              type="button"
+              className={quietButton}
+              disabled={retryOne.isPending || item.waiting === "read_only"}
+              title={item.waiting === "read_only" ? t("transcode.now.readOnly") : undefined}
+              onClick={() => retryOne.mutate(item)}
+            >
               {t("transcode.files.retry")}
             </button>
           )}

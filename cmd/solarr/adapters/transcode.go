@@ -172,6 +172,9 @@ func (a Transcode) viewsOf(ctx context.Context, listed []library.TranscodeListed
 	}
 	for i, one := range listed {
 		a.offerCopy(ctx, &views[i], one.Item)
+		if views[i].Waiting == "" {
+			views[i].Waiting = a.Service.ConversionBlockOn(one.Item.CategoryID, one.RootFolderID)
+		}
 	}
 	expiries, err := a.Library.OriginalExpiries(ctx, recycleIDs)
 	if err != nil {
@@ -185,8 +188,11 @@ func (a Transcode) viewsOf(ctx context.Context, listed []library.TranscodeListed
 
 func (a Transcode) Item(ctx context.Context, id int64) (apiserver.TranscodeItemView, bool, error) {
 	item, found, err := a.Library.Get(ctx, id)
-	if err != nil || !found {
+	if err != nil {
 		return apiserver.TranscodeItemView{}, false, err
+	}
+	if !found {
+		return a.unjudged(ctx, id)
 	}
 	paths, err := a.Library.Paths(ctx, id)
 	if err != nil {
@@ -216,6 +222,25 @@ func (a Transcode) Item(ctx context.Context, id int64) (apiserver.TranscodeItemV
 		a.markRestorable(&view, item.OriginalRecycleID, expiries)
 	}
 	return view, true, nil
+}
+
+// unjudged answers a file nothing judged only when it cannot be converted at all, so the reason shows before anyone asks for a conversion.
+func (a Transcode) unjudged(ctx context.Context, id int64) (apiserver.TranscodeItemView, bool, error) {
+	categoryID, kind, block, found, err := a.Service.ConversionTarget(ctx, id)
+	if err != nil || !found || block == "" {
+		return apiserver.TranscodeItemView{}, false, err
+	}
+	paths, err := a.Library.Paths(ctx, id)
+	if err != nil {
+		return apiserver.TranscodeItemView{}, false, err
+	}
+	relPath := ""
+	if len(paths) > 0 {
+		relPath = paths[0].RelPath
+	}
+	return apiserver.TranscodeItemView{
+		MediaObjectID: id, CategoryID: categoryID, Path: relPath, Kind: kind, State: string(library.TranscodeNotNeeded), Waiting: block,
+	}, true, nil
 }
 
 // offerCopy lets an item converted off a read-only root be put back: its copy goes to the bin and the original stays.

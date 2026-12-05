@@ -118,6 +118,8 @@ export function TranscodedLine({ mediaObjectId }: { mediaObjectId: number }) {
 /** The server's judgement of one file against its library's target, the same one the Transcode pages list; the reasons say what is out of range. */
 function TranscodeVerdict({ item, judged }: { item: components["schemas"]["TranscodeItem"] | undefined; judged: boolean }) {
   if (!item && judged) return null;
+  // A file the server only knows cannot be converted: the warning beside it says so instead of a verdict.
+  if (item?.state === "not_needed" && item.waiting === "read_only") return null;
   const needed = item !== undefined && ["needed", "running", "failed", "blocked"].includes(item.state);
   const label = !item
     ? t("transcode.now.verdict.unjudged")
