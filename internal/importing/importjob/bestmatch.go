@@ -3,6 +3,7 @@ package importjob
 import (
 	"context"
 	"slices"
+	"strings"
 
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -286,10 +287,18 @@ func (j *Job) screenRoutes(ctx context.Context, sourcePath string, sessionHasLib
 			switch {
 			case why == "":
 			case sessionHasLibrary:
-				route.hold = "looks like a " + mediaType + " release (" + why + "), which this library does not take"
+				route.hold = "looks like " + withArticle(mediaType) + " release (" + why + "), which this library does not take"
 			default:
 				*route = routed{unit: narrowFor(importer, route.unit), own: &categoryID, category: &categoryID, mediaType: mediaType, importer: importer}
 			}
 		}
 	}
+}
+
+// withArticle puts "a" or "an" before a media type's name.
+func withArticle(name string) string {
+	if strings.ContainsRune("aeiou", rune(name[0])) {
+		return "an " + name
+	}
+	return "a " + name
 }

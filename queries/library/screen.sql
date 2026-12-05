@@ -6,14 +6,6 @@ JOIN work w ON w.id = wo.work_id
 WHERE w.media_type = ?
 ORDER BY o.name;
 
--- The people credited on the works of one media type.
--- name: ListHeldCreditedNames :many
-SELECT DISTINCT p.name FROM person p
-JOIN credit c ON c.person_id = p.id
-JOIN work w ON w.id = c.work_id
-WHERE w.media_type = ?
-ORDER BY p.name;
-
 -- One path per work held in a library, for screening what the work's files are named.
 -- name: ListWorkPathsInCategory :many
 SELECT f.work_id, CAST(MIN(lp.rel_path) AS TEXT) AS rel_path

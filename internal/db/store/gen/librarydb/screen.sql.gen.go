@@ -9,38 +9,6 @@ import (
 	"context"
 )
 
-const listHeldCreditedNames = `-- name: ListHeldCreditedNames :many
-SELECT DISTINCT p.name FROM person p
-JOIN credit c ON c.person_id = p.id
-JOIN work w ON w.id = c.work_id
-WHERE w.media_type = ?
-ORDER BY p.name
-`
-
-// The people credited on the works of one media type.
-func (q *Queries) ListHeldCreditedNames(ctx context.Context, mediaType string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listHeldCreditedNames, mediaType)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		items = append(items, name)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listHeldStudioNames = `-- name: ListHeldStudioNames :many
 SELECT DISTINCT o.name FROM organisation o
 JOIN work_organisation wo ON wo.organisation_id = o.id

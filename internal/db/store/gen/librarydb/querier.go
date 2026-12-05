@@ -864,8 +864,6 @@ type Querier interface {
 	ListHashedVideos(ctx context.Context, version int64) ([]ListHashedVideosRow, error)
 	// The parts of a work that a held collected edition stands for, with the edition's work and title.
 	ListHeldCoverageOfWork(ctx context.Context, workID int64) ([]ListHeldCoverageOfWorkRow, error)
-	// The people credited on the works of one media type.
-	ListHeldCreditedNames(ctx context.Context, mediaType string) ([]string, error)
 	// The artists with something held in a library, and the release groups they hold there: what a discography is
 	// compared against. A held work without a release-group id yields an empty id.
 	ListHeldReleaseGroupsByArtist(ctx context.Context, categoryID int64) ([]ListHeldReleaseGroupsByArtistRow, error)

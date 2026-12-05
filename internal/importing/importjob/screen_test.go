@@ -68,7 +68,7 @@ func TestJob_AScreeningTypesUnitInAFilmSessionWaitsForAPerson(t *testing.T) {
 	}
 	done, _ := fx.sessions().List(t.Context(), library.ImportDone, false)
 	got := routedUnits(t, fx, done[0].ID)["Scene"]
-	if got.decision != library.UnitQueue || !strings.Contains(got.cause, "looks like a adult release (its folder says so)") {
+	if got.decision != library.UnitQueue || !strings.Contains(got.cause, "looks like an adult release (its folder says so)") {
 		t.Errorf("scene unit = %+v, want queued with the screen's reason", got)
 	}
 }

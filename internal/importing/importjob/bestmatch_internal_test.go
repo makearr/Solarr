@@ -19,3 +19,11 @@ func TestChooseLibrary(t *testing.T) {
 		}
 	}
 }
+
+func TestWithArticle(t *testing.T) {
+	for name, want := range map[string]string{"adult": "an adult", "film": "a film", "anime": "an anime", "tv": "a tv"} {
+		if got := withArticle(name); got != want {
+			t.Errorf("withArticle(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

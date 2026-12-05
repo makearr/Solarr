@@ -223,26 +223,27 @@ func TestImporter_ScreenClaimsAMarkedAFolderNamedOrAFingerprintedVideoAndNoOther
 	}
 }
 
-type fixedNames struct{ studios, people []string }
+type fixedNames struct{ studios []string }
 
-func (f fixedNames) Of(context.Context, string) ([]string, []string, error) {
-	return f.studios, f.people, nil
+func (f fixedNames) Of(context.Context, string) ([]string, error) {
+	return f.studios, nil
 }
 
-func TestImporter_ScreenClaimsAFileNamingAHeldStudioOrSeveralHeldPeopleButNotOneOrAShortName(t *testing.T) {
+func TestImporter_ScreenClaimsAFileNamingAHeldStudioButNeverOnlyHeldPeopleOrAShortName(t *testing.T) {
 	importer := NewImporter(ImporterConfig{
-		Held:       fixedNames{studios: []string{"Invented Pictures", "Red"}, people: []string{"Ada Vale", "Bo Marsh", "Cy"}},
+		Held:       fixedNames{studios: []string{"Invented Pictures", "Red"}},
 		ImportDeps: works.ImportDeps{FS: fsx.NewMem(clock.NewFakeAtEpoch()), Clock: clock.NewFakeAtEpoch()},
 	})
 	unit := func(file string) inspect.Unit {
 		return inspect.Unit{Directory: "In", Media: []inspect.File{{RelPath: "In/" + file, SizeBytes: 900}}}
 	}
 	for name, tc := range map[string]struct{ file, want string }{
-		"a held studio":      {"Invented.Pictures.20.05.14.mp4", "it names the studio invented pictures, held in the adult library"},
-		"two held people":    {"Ada Vale and Bo Marsh.mp4", "it names people credited in the adult library"},
-		"one held person":    {"Ada Vale.mp4", ""},
-		"a studio too short": {"Red Planet (2001).mkv", ""},
-		"nothing held":       {"Film (2001).mkv", ""},
+		"a held studio":   {"Invented.Pictures.20.05.14.mp4", "it names the studio invented pictures, held in the adult library"},
+		"two held people": {"Ada Vale and Bo Marsh.mp4", ""},
+		"a credited name inside an episode title": {"The Team - 1x03 - The Trouble with Ada Vale.mkv", ""},
+		"one held person":                         {"Ada Vale.mp4", ""},
+		"a studio too short":                      {"Red Planet (2001).mkv", ""},
+		"nothing held":                            {"Film (2001).mkv", ""},
 	} {
 		if got := importer.Screen(t.Context(), 0, "/in", unit(tc.file)); got != tc.want {
 			t.Errorf("%s: screen = %q, want %q", name, got, tc.want)
