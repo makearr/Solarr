@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import { Maximize2, PanelBottom, PictureInPicture2, Pause, Play, RectangleHorizontal, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 
 import { api, ok } from "@/api/client";
@@ -42,9 +43,22 @@ type FilePlayback = components["schemas"]["FilePlayback"];
  *  lower right corner, or the whole screen. */
 export function PlayerDock() {
   const player = usePlayer();
+  useDockOnNavigation();
   if (!player.current) return null;
   // Keyed by the launch as well as the file, so playing the same file again (from another place in it, say) starts with a fresh route, position and error.
   return <Dock key={`${player.launch}:${player.current.mediaObjectId}`} item={player.current} />;
+}
+
+/** Going to another page while the player fills the screen docks it into the bar and shows the page; never the reverse. */
+export function useDockOnNavigation() {
+  const player = usePlayer();
+  const path = useLocation({ select: (location) => location.pathname });
+  const last = useRef(path);
+  useEffect(() => {
+    if (last.current === path) return;
+    last.current = path;
+    if (player.mode === "full") player.setMode("bar");
+  }, [path, player]);
 }
 
 /** The placements of the page frame, and the one inside a work page. */

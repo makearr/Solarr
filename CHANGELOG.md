@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Going to another page while the player is full screen (audio or video) docks it into the status-bar player and shows the page, instead of keeping the screen covered.
 - Searching: the split of each automatic run over new releases, gaps and upgrades is now editable (default 2-2-1, the old 40/40/20), and every library has its own share for each of the three kinds, shown with its percentage per column. A library keeps its current share in all three after the update (dev databases: settings schema edited in place).
 - New libraries start with "Delete empty folders" on and "Change file date" set to the release or air date (for the types that have the option); libraries that exist keep their settings.
 - Transcode: a visible "Retry failed (N)" button on every tab retries all failed files at once, and failed rows in Files have their own Retry.
