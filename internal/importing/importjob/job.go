@@ -75,9 +75,6 @@ type Payload struct {
 	Preview bool `json:"preview,omitempty"`
 	// TransferLadder is a download folder's own order; empty keeps the Import screen's.
 	TransferLadder []string `json:"transfer_ladder,omitempty"`
-	// NoUnverified keeps a folder nothing identified out of the library; by default an Import-screen
-	// run adds it as an unverified album (D6). Negative, so a resumed session keeps the default.
-	NoUnverified bool `json:"no_unverified,omitempty"`
 	// Only limits the import to these files, relative to SourcePath: the finished ones of a download that stalled.
 	Only []string `json:"only,omitempty"`
 	// BestMatch routes each unit of a session without a library to the library that fits it, instead of holding it.
@@ -425,7 +422,7 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 			j.walkOptions(payload),
 			func(ctx context.Context, batch []inspect.Unit) error {
 				err := j.commitCluster(ctx, sessionID, payload.SourcePath, threshold, payload.Preview,
-					unverifiedWanted(payload), payload.BestMatch, payload.TransferLadder, batch)
+					payload.BestMatch, payload.TransferLadder, batch)
 				j.reportProgress(ctx, sessionID, job.Progress)
 				return err
 			})
@@ -680,7 +677,7 @@ func (j *Job) poisonedByExclusion(unit inspect.Unit, mediaType string, categoryI
 // their media type to identify, decide and place. The session's category is read here rather than taken from the
 // payload: a library assigned while the session walks places every cluster after it.
 func (j *Job) commitCluster(
-	ctx context.Context, sessionID int64, sourcePath string, threshold float64, preview, unverified, bestMatch bool,
+	ctx context.Context, sessionID int64, sourcePath string, threshold float64, preview, bestMatch bool,
 	ladder []string, batch []inspect.Unit,
 ) error {
 	session, err := j.sessions.Get(ctx, sessionID)
@@ -779,7 +776,7 @@ func (j *Job) commitCluster(
 	for position, group := range groups {
 		request := importbatch.Request{
 			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: sourcePath,
-			Preview: preview, Ladder: ladder, Threshold: threshold, AddUnidentified: unverified,
+			Preview: preview, Ladder: ladder, Threshold: threshold,
 		}
 		if group.category != nil {
 			request.CategoryID = *group.category
@@ -928,12 +925,6 @@ func (j *Job) routableLibraries() []Library {
 		return nil
 	}
 	return j.libraries()
-}
-
-// unverifiedWanted is D6's rule: only a run started from the Import screen, not a preview, and not
-// switched off, adds what nothing identified. A finished download was grabbed for a known album.
-func unverifiedWanted(payload Payload) bool {
-	return payload.Origin == library.ImportOriginManual && !payload.Preview && !payload.NoUnverified
 }
 
 // Import progress phases (todo 4.21's own SSE shape).

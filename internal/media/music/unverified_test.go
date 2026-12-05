@@ -15,8 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
-// D6: a folder nothing identified is still an album in the library, named by its tags, with its
-// artist, never searched for; identified later, its files move onto the real album and it goes.
+// D6 (import no longer adds them): an existing unverified album, identified later, has its files moved onto the real album and goes.
 func TestUnverifiedAlbum_IsAddedThenMovedOntoTheIdentifiedOne(t *testing.T) {
 	committer, opened, fsys := newCommitter(t, true)
 	writeCommitSourceFile(t, fsys, "Katupoken/KI Pecezinu/01 Sesoge.flac", []byte("one"))
@@ -33,21 +32,17 @@ func TestUnverifiedAlbum_IsAddedThenMovedOntoTheIdentifiedOne(t *testing.T) {
 	})
 	queries := librarydb.New(opened.Read())
 
-	unverified, err := committer.CommitUnverifiedUnit(t.Context(), commitSourceRoot, unit, tags, commitCategoryID, nil)
+	// A work scanned in place (or imported before unverified albums stopped being added) is the starting point.
+	unverified, err := committer.CommitMatchedUnit(t.Context(), commitSourceRoot, unit, model.Identification{
+		Strategy: "unverified", Confidence: 0.5,
+		ExternalID: &model.ExternalID{Provider: music.ProviderLocalAlbum, ExternalID: "/in/katupoken/ki pecezinu|ki pecezinu", Confidence: 0.5},
+	}, tags, commitCategoryID, nil, nil)
 	if err != nil {
-		t.Fatalf("CommitUnverifiedUnit: %v", err)
+		t.Fatalf("CommitMatchedUnit: %v", err)
 	}
 	ids, err := queries.ListWorkExternalIDs(t.Context(), unverified.WorkID)
 	if err != nil || len(ids) != 1 || ids[0].Provider != music.ProviderLocalAlbum {
 		t.Fatalf("external ids = %+v, %v; want one %s id and no provider's", ids, err, music.ProviderLocalAlbum)
-	}
-	items, err := queries.ListDesiredItemsForWork(t.Context(), unverified.WorkID)
-	if err != nil || len(items) == 0 || items[0].Monitored != 0 {
-		t.Fatalf("items = %+v, %v; want the album item unmonitored (D17)", items, err)
-	}
-	credits, err := queries.ListCreditsForWorkWithPerson(t.Context(), unverified.WorkID)
-	if err != nil || len(credits) != 1 || credits[0].PersonName != "Katupoken" {
-		t.Fatalf("credits = %+v, %v; want the tagged artist", credits, err)
 	}
 
 	identified, err := committer.IdentifyUnverified(t.Context(), unverified.WorkID, model.Identification{

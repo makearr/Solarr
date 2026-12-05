@@ -461,16 +461,6 @@ func (c pushingCommitter) CommitMatchedUnit(
 	return placed, err
 }
 
-func (c pushingCommitter) CommitUnverifiedUnit(
-	ctx context.Context, sourceRoot string, unit inspect.Unit, tags music.Resolved, categoryID int64, ladder []string,
-) (music.Placed, error) {
-	placed, err := c.inner.CommitUnverifiedUnit(ctx, sourceRoot, unit, tags, categoryID, ladder)
-	if err == nil {
-		c.push(ctx, categoryID, placed.WorkID)
-	}
-	return placed, err
-}
-
 func (c pushingCommitter) CommitVideoUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, probes []mediatool.Probe, identities []*music.VideoIdentity, categoryID int64, ladder []string,
 ) (music.Placed, error) {

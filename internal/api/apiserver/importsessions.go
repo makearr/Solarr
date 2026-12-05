@@ -109,9 +109,8 @@ type ImportPlacementJob struct {
 // separate from ImportSessionLister, since a real caller might reasonably
 // want reads without the write (or the reverse).
 type ImportInspector interface {
-	// addUnverified is D6: a folder nothing identified still becomes an unverified album.
 	// InspectImport reports alreadyQueued when an identical import of the path is waiting or running, which absorbs this one.
-	InspectImport(ctx context.Context, sourcePath, origin string, categoryID *int64, preview, addUnverified, bestMatch bool) (alreadyQueued bool, err error)
+	InspectImport(ctx context.Context, sourcePath, origin string, categoryID *int64, preview, bestMatch bool) (alreadyQueued bool, err error)
 }
 
 // ImportSessionQuery is one page of sessions: newest first, after the cursor's (started_at, id) when HasCursor.
@@ -236,7 +235,7 @@ func (s *Server) InspectImport(w http.ResponseWriter, r *http.Request) {
 
 	preview := body.Preview != nil && *body.Preview
 	alreadyQueued, err := s.importInspector.InspectImport(r.Context(), body.SourcePath, origin, body.CategoryId, preview,
-		derefOr(body.AddUnverified, false), derefOr(body.BestMatch, false))
+		derefOr(body.BestMatch, false))
 	if err != nil {
 		writeError(w, s.logger, err)
 		return

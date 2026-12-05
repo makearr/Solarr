@@ -4401,9 +4401,6 @@ type ImportEvidenceSignal struct {
 
 // ImportInspectRequest Where to look, and what kind of import this is (ADR-48).
 type ImportInspectRequest struct {
-	// AddUnverified A folder nothing identified still becomes an album, named by its own tags or folder and marked unverified (D6); not searched for, identified later from the review. Only for a manual, non-preview run.
-	AddUnverified *bool `json:"add_unverified,omitempty"`
-
 	// BestMatch Without a `category_id`, route each unit to a library of the media type its files fit best: a library no rule narrows before one that is, then by priority. A unit that fits two types equally waits for a library; one no library's type takes is skipped.
 	BestMatch *bool `json:"best_match,omitempty"`
 

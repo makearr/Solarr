@@ -116,7 +116,7 @@ func TestCommitCluster_ALaterTypesFailureKeepsTheEarlierUnitAndHoldsItsOwn(t *te
 		{Directory: "Album", Media: []inspect.File{{RelPath: "Album/01.flac", SizeBytes: 5 << 20}}},
 		{Directory: "Show", Media: []inspect.File{{RelPath: "Show/e01.mkv", SizeBytes: 5 << 20}}},
 	}
-	err := job.commitCluster(t.Context(), sessionID, "/dl", 0.9, false, false, true, nil, batch)
+	err := job.commitCluster(t.Context(), sessionID, "/dl", 0.9, false, true, nil, batch)
 	if err == nil {
 		t.Fatal("commitCluster succeeded, want the tv batch's failure")
 	}

@@ -65,8 +65,6 @@ type Request struct {
 	// Threshold is the confidence a unit must reach to be placed without a person: the session's, or higher for another
 	// type's second opinion. An importer neither adds nor places a work it is less sure of (Floor).
 	Threshold float64
-	// AddUnidentified asks for what nothing identified to be added as unverified, when the type can (D6).
-	AddUnidentified bool
 	// Names is what the name stage matched each unit to before any file was read, parallel to Units; nil when it ran for none.
 	Names []NameMatch
 }

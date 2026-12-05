@@ -29,10 +29,9 @@ type UnitCommitter interface {
 	) (Placed, error)
 }
 
-// UnverifiedCommitter is a UnitCommitter that also adds what nothing identified as an unverified album, and moves
-// one onto the album later chosen for it (D6).
+// UnverifiedCommitter is a UnitCommitter that also moves an unverified album onto the album later chosen for it;
+// nothing adds one at import any more, so only works scanned in place or imported earlier are left.
 type UnverifiedCommitter interface {
-	CommitUnverifiedUnit(ctx context.Context, sourceRoot string, unit inspect.Unit, tags Resolved, categoryID int64, ladder []string) (Placed, error)
 	IdentifyUnverified(ctx context.Context, fromWorkID int64, best model.Identification, categoryID int64) (Placed, error)
 }
 
@@ -305,26 +304,6 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			continue
 		}
 		placements[index] = i.placement(request.UnitIDs[index], placed)
-	}
-	if unverified, ok := i.config.Committer.(UnverifiedCommitter); ok && request.AddUnidentified {
-		for index, decision := range decisions {
-			if decision.Decision != library.UnitQueue || len(request.Units[index].Media) == 0 {
-				continue
-			}
-			var placed Placed
-			var err error
-			if isVideoUnit(request.Units[index]) {
-				placed, err = i.commitVideoUnit(ctx, request, index, relPaths, probes, videoIdentities[index])
-			} else {
-				placed, err = unverified.CommitUnverifiedUnit(ctx, request.SourcePath, request.Units[index], tags, request.CategoryID, request.Ladder)
-			}
-			if err != nil {
-				i.logger.Warn("import: could not add an unverified album", slog.Int64("unit_id", request.UnitIDs[index]),
-					slog.String("path", request.Units[index].Directory), slog.Any("error", err))
-				continue
-			}
-			placements[index] = i.placement(request.UnitIDs[index], placed)
-		}
 	}
 	return batch.Result{Decisions: decisions, Placements: placements}, nil
 }

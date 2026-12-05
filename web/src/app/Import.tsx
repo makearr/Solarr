@@ -615,9 +615,6 @@ function InspectForm() {
   // Best match routes by content; Decide later leaves every unit waiting for a library.
   const [decideLater, setDecideLater] = useState(false);
   const [preview, setPreview] = useState(false);
-  // D6: what nothing identified still becomes an album, marked unverified.
-  // Off by default (asked 2026-09-30): an unrecognised folder waits for review unless asked for.
-  const [addUnverified, setAddUnverified] = useState(false);
   // Instead of moving files: the folder itself becomes a root of the chosen library and is scanned in place.
   const [asRoot, setAsRoot] = useState(false);
   const categories = useCategories();
@@ -651,7 +648,6 @@ function InspectForm() {
           category_id: categoryId === "" ? undefined : categoryId,
           best_match: categoryId === "" && !decideLater,
           preview,
-          add_unverified: addUnverified && !preview,
         },
       }));
     },
@@ -732,13 +728,6 @@ function InspectForm() {
           help="Nothing is placed until you say so: every folder waits below with its candidates."
         >
           <Switch label="Preview first" checked={preview} onChange={setPreview} />
-        </SettingRow>
-        <SettingRow
-          label="Add unrecognised folders"
-          help="A folder no metadata source recognises (an album in a music library, a series or movie elsewhere) is still added, named by its own tags or folder name and marked unverified. Identify it later from the review below."
-          disabled={preview}
-        >
-          <Switch label="Add unrecognised folders" checked={addUnverified && !preview} disabled={preview} onChange={setAddUnverified} />
         </SettingRow>
         <SettingRow
           label="Add as a root instead of moving"

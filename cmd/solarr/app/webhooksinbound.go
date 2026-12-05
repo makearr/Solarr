@@ -259,7 +259,7 @@ func (a inboundWebhookAdmin) importFolder(ctx context.Context, grant inboundGran
 		if err := inspector.CheckSource(resolved); err != nil {
 			return jobs.EnqueueResult{}, err
 		}
-		payload := importjob.Payload{SourcePath: resolved, Origin: library.ImportOriginWatched, NoUnverified: true}
+		payload := importjob.Payload{SourcePath: resolved, Origin: library.ImportOriginWatched}
 		if len(grant.CategoryIDs) == 1 {
 			payload.CategoryID = &grant.CategoryIDs[0]
 		} else {

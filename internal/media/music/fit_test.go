@@ -37,7 +37,6 @@ func TestImporter_Fit(t *testing.T) {
 // recordingVideoCommitter stands in for the committer of a batch of video.
 type recordingVideoCommitter struct {
 	music.UnitCommitter
-	music.UnverifiedCommitter
 	units []inspect.Unit
 }
 
@@ -46,14 +45,14 @@ func (r *recordingVideoCommitter) CommitVideoUnit(_ context.Context, _ string, u
 	return music.Placed{WorkID: 42, WorkCreated: true}, nil
 }
 
-// A unit of video is never matched as an album: it waits as a queued unit and, when unidentified units are added, lands as video works.
-func TestImporter_ImportBatch_AVideoUnitIsAddedUnverifiedNotMatchedAsAnAlbum(t *testing.T) {
+// A unit of video is never matched as an album: when no video is named it waits as a queued unit and is placed nowhere.
+func TestImporter_ImportBatch_AVideoUnitIsHeldNotMatchedAsAnAlbum(t *testing.T) {
 	committer := &recordingVideoCommitter{}
 	importer := music.NewImporter(music.ImporterConfig{Tool: fakeTagTool{}, Committer: committer})
 	unit := inspect.Unit{Directory: "Rel", Media: []inspect.File{{RelPath: "Rel/Katupoken - Sesoge.mkv", SizeBytes: 5}}}
 
 	result, err := importer.ImportBatch(t.Context(), batch.Request{
-		SourcePath: "/in", CategoryID: 3, Units: []inspect.Unit{unit}, UnitIDs: []int64{9}, Threshold: 0.9, AddUnidentified: true,
+		SourcePath: "/in", CategoryID: 3, Units: []inspect.Unit{unit}, UnitIDs: []int64{9}, Threshold: 0.9,
 	})
 	if err != nil {
 		t.Fatalf("ImportBatch: %v", err)
@@ -62,7 +61,7 @@ func TestImporter_ImportBatch_AVideoUnitIsAddedUnverifiedNotMatchedAsAnAlbum(t *
 	if !reflect.DeepEqual(result.Decisions, []library.UnitDecision{wantDecision}) {
 		t.Errorf("decisions = %+v, want %+v", result.Decisions, wantDecision)
 	}
-	if len(committer.units) != 1 || result.Placements[0] == nil || result.Placements[0].WorkID != 42 {
-		t.Errorf("committed %d units, placements %+v; want the video unit placed as work 42", len(committer.units), result.Placements)
+	if len(committer.units) != 0 || result.Placements[0] != nil {
+		t.Errorf("committed %d units, placements %+v; want nothing placed", len(committer.units), result.Placements)
 	}
 }

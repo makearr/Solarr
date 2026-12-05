@@ -441,13 +441,13 @@ func (a ImportInspector) CheckSource(sourcePath string) error {
 }
 
 func (a ImportInspector) InspectImport(
-	ctx context.Context, sourcePath, origin string, categoryID *int64, preview, addUnverified, bestMatch bool,
+	ctx context.Context, sourcePath, origin string, categoryID *int64, preview, bestMatch bool,
 ) (bool, error) {
 	if err := a.CheckSource(sourcePath); err != nil {
 		return false, err
 	}
 	result, err := importjob.Enqueue(ctx, a.Queue, importjob.Payload{
-		SourcePath: sourcePath, Origin: origin, CategoryID: categoryID, Preview: preview, NoUnverified: !addUnverified,
+		SourcePath: sourcePath, Origin: origin, CategoryID: categoryID, Preview: preview,
 		BestMatch: bestMatch,
 	})
 	return result.Duplicate, err
