@@ -182,7 +182,7 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
             active={visibleTabs(CONNECTIONS, viewer).some((entry) => isAt(entry, place)) && !routeParams.categoryId}
           />
         )}
-        {administrator && (
+        {administrator && isTierVisible(viewer.tier, "advanced") && (
           <NavLink to="/transcode" icon={Clapperboard} label={t("nav.transcode")} collapsed={collapsed} active={path === "/transcode"} />
         )}
         {administrator && (

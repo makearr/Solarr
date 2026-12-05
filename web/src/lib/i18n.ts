@@ -1390,6 +1390,7 @@ const catalogue = {
   "transcode.files.readFailed": "Could not read the file list.",
   "transcode.files.loading": "Loading files\u2026",
   "transcode.files.retry": "Retry",
+  "transcode.tierGate": "Transcode is part of the advanced tier and above; raise your tier to use it.",
   "transcode.retryAllFailed": "Retry failed ({count})",
   "transcode.files.retryWith": "Retry with\u2026",
   "transcode.files.restore": "Restore original",

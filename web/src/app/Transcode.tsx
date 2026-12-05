@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { t } from "@/lib/i18n";
+import { isTierVisible, useTier } from "@/lib/useTier";
 
 import { RetryFailed } from "./TranscodeRetryFailed";
 import { TranscodeFiles } from "./TranscodeFiles";
@@ -14,7 +15,9 @@ export type TranscodePage = (typeof TRANSCODE_PAGES)[number];
 export function Transcode() {
   const navigate = useNavigate();
   const { page } = useSearch({ strict: false }) as { page?: string };
+  const tier = useTier();
   const active: TranscodePage = TRANSCODE_PAGES.find((one) => one === page) ?? "overview";
+  if (!isTierVisible(tier, "advanced")) return <p className="p-6 text-sm text-ink-muted">{t("transcode.tierGate")}</p>;
   return (
     <div className="flex h-full flex-col">
       <h1 className="sr-only">{t("transcode.page")}</h1>
