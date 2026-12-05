@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Transcode: a visible "Retry failed (N)" button on every tab retries all failed files at once, and failed rows in Files have their own Retry.
 - Choosing a filter inside a tabbed page (Transcode > Files) no longer jumps back to the first tab: every list keeps the page parameters it does not own.
 - Kids' audio dramas no longer show up as music suggestions or addable albums: a numbered episode title ("Folge 12") or an artist with several numbered albums now marks a recording as spoken word, besides the genres MusicBrainz states.
 - Import never places what nothing identified: the "Add unrecognised folders" option is gone. Folders no source recognised stay where they are and wait in Import > needs attention until identified by hand; albums already added unverified stay and can be listed with the "Identified" filter.

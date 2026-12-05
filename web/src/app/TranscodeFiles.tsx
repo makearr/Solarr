@@ -78,6 +78,16 @@ export function TranscodeFiles() {
       void queryClient.invalidateQueries({ queryKey: ["transcode-files"] });
     },
   });
+  const retryOne = useMutation({
+    mutationFn: async (item: Item) => {
+      const { error } = await api.POST("/transcode/items/retry", { body: { ids: [item.media_object_id] } });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["transcode-files"] });
+    },
+  });
   const restore = useMutation({
     mutationFn: async (item: Item) => {
       const { error } = await api.POST("/transcode/items/{media_object_id}/restore", { params: { path: { media_object_id: item.media_object_id } } });
@@ -113,6 +123,11 @@ export function TranscodeFiles() {
           <button type="button" className={quietButton} onClick={() => setDetail(item)}>
             {t("transcode.files.details")}
           </button>
+          {item.state === "failed" && (
+            <button type="button" className={quietButton} disabled={retryOne.isPending} onClick={() => retryOne.mutate(item)}>
+              {t("transcode.files.retry")}
+            </button>
+          )}
           {item.restorable && (
             <button
               type="button"

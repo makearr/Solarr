@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { t } from "@/lib/i18n";
 
+import { RetryFailed } from "./TranscodeRetryFailed";
 import { TranscodeFiles } from "./TranscodeFiles";
 import { TranscodeHistory, TranscodeQueue } from "./TranscodeOverview";
 import { TranscodeOverviewTab, TranscodeSettingsTab } from "./TranscodeSettings";
@@ -31,6 +32,7 @@ export function Transcode() {
             {t(`transcode.tab.${one}`)}
           </button>
         ))}
+        <RetryFailed />
       </nav>
       {active === "files" ? (
         <div className="min-h-0 flex-1">

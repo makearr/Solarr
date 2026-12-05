@@ -1390,6 +1390,7 @@ const catalogue = {
   "transcode.files.readFailed": "Could not read the file list.",
   "transcode.files.loading": "Loading files\u2026",
   "transcode.files.retry": "Retry",
+  "transcode.retryAllFailed": "Retry failed ({count})",
   "transcode.files.retryWith": "Retry with\u2026",
   "transcode.files.restore": "Restore original",
   "transcode.files.restoreCopyConfirm": "Make {original} the file again and move the converted copy {copy} to the recycle bin? The original was never touched.",
