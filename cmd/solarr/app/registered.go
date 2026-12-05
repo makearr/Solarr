@@ -1214,6 +1214,12 @@ func (p *process) tmdbFeeds(kind string) media.Recommending {
 
 // musicFeeds is the recommendation feeds of music libraries: Last.fm, ListenBrainz and Deezer side by side.
 func (p *process) musicFeeds() media.Recommending {
+	// One classifier for every source: audio dramas and audiobooks are not music.
+	return music.WithoutSpokenWord{Inner: p.unfilteredMusicFeeds(), Source: music.BrainzSpoken{Provider: p.musicBrainzProvider()}, Logger: p.logger}
+}
+
+// unfilteredMusicFeeds is every music chart before spoken word is taken out of it.
+func (p *process) unfilteredMusicFeeds() media.JoinedFeeds {
 	names := adapters.MusicNames{Provider: p.musicBrainzProvider()}
 	joined := media.JoinedFeeds{
 		p.lastFMFeeds(),
@@ -1226,8 +1232,49 @@ func (p *process) musicFeeds() media.Recommending {
 			ArtistProvider: music.ProviderArtist, AlbumProvider: music.ProviderReleaseGroup,
 		},
 	}
-	// One classifier for every source: audio dramas and audiobooks are not music.
-	return music.WithoutSpokenWord{Inner: joined, Source: music.BrainzSpoken{Provider: p.musicBrainzProvider()}, Logger: p.logger}
+	return joined
+}
+
+// spokenFeeds offers an audiobook library what music's charts name that is spoken word: the Audio drama and Children's
+// libraries, else the first audiobook library, as for a refused album in the add search.
+func (p *process) spokenFeeds(format book.Format) media.Recommending {
+	return music.SpokenFeeds{
+		Inner: p.unfilteredMusicFeeds(), Source: music.BrainzSpoken{Provider: p.musicBrainzProvider()}, Logger: p.logger, AddKind: format.MediaType, Provider: format.Provider(book.ProviderMusicBrainz),
+		MusicCategory: func() int64 {
+			for _, category := range p.cache.Snapshot().Categories() {
+				if category.MediaType == "music" && category.LibraryID == 0 {
+					return category.ID
+				}
+			}
+			return 0
+		},
+		Offered: func(categoryID int64) bool {
+			return spokenWordLibrary(p.cache.Snapshot().Categories(), format.MediaType, categoryID)
+		},
+	}
+}
+
+// spokenWordLibrary says the audiobook library is where spoken-word albums go: one of the kinds made for them, or the
+// first audiobook library when there is none.
+func spokenWordLibrary(categories []settings.Category, mediaType string, categoryID int64) bool {
+	var first int64
+	madeForIt, isOne := false, false
+	for _, category := range categories {
+		if category.MediaType != mediaType || category.LibraryID != 0 {
+			continue
+		}
+		if category.Kind == "audio_drama" || category.Kind == "kids" {
+			madeForIt = true
+			isOne = isOne || category.ID == categoryID
+		}
+		if first == 0 {
+			first = category.ID
+		}
+	}
+	if madeForIt {
+		return isOne
+	}
+	return first == categoryID
 }
 
 // lastFMFeeds is the recommendation feeds of music libraries, from Last.fm's charts and the library's own artists and genres.
@@ -1292,7 +1339,7 @@ func (p *process) bookFeeds(format book.Format) media.Recommending {
 	}
 	if format.ByFolder {
 		client := p.providerClient(providerAudible, nil, httpx.ClientConfig{})
-		return append(media.JoinedFeeds{audiblefeeds.Feeds{Charts: audible.New(client, client, nil), Kind: format.MediaType, Clock: clock.NewSystem()}}, joined...)
+		return append(media.JoinedFeeds{audiblefeeds.Feeds{Charts: audible.New(client, client, nil), Kind: format.MediaType, Clock: clock.NewSystem()}}, append(joined, p.spokenFeeds(format))...)
 	}
 	return joined
 }

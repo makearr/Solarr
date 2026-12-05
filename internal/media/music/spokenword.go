@@ -112,26 +112,101 @@ func (w WithoutSpokenWord) Recommend(ctx context.Context, query media.RecommendQ
 }
 
 func (w WithoutSpokenWord) isSpoken(ctx context.Context, item media.Recommendation) bool {
+	verdict, _ := spokenVerdictOf(ctx, w.Source, w.Logger, item)
+	return verdict.Spoken
+}
+
+// spokenVerdictOf classifies one music recommendation; known is false for an item that is no album or artist or whose signals cannot be read.
+func spokenVerdictOf(ctx context.Context, source SpokenSource, logger *slog.Logger, item media.Recommendation) (verdict spokenword.Verdict, known bool) {
 	var signals spokenword.Signals
 	var err error
 	switch item.Provider {
 	case ProviderReleaseGroup:
-		signals, err = w.Source.ReleaseGroupSignals(ctx, item.ExternalID)
+		signals, err = source.ReleaseGroupSignals(ctx, item.ExternalID)
 		if signals.Title == "" {
 			signals.Title = item.Title
 		}
 	case ProviderArtist:
-		signals, err = w.Source.ArtistSignals(ctx, item.ExternalID)
+		signals, err = source.ArtistSignals(ctx, item.ExternalID)
 	default:
-		return false
+		return spokenword.Verdict{}, false
 	}
 	if err != nil {
-		if w.Logger != nil && !errors.Is(err, context.Canceled) {
-			w.Logger.Debug("spoken-word check skipped", slog.String("id", item.ExternalID), slog.Any("error", err))
+		if logger != nil && !errors.Is(err, context.Canceled) {
+			logger.Debug("spoken-word check skipped", slog.String("id", item.ExternalID), slog.Any("error", err))
 		}
-		return false
+		return spokenword.Verdict{}, false
 	}
-	return spokenword.Classify(signals).Spoken
+	return spokenword.Classify(signals), true
+}
+
+// SpokenFeeds offers an audiobook library the spoken-word albums the music feeds name, which music libraries drop: the
+// same lists, kept to what the one classifier calls spoken, added as audiobooks by their release group.
+type SpokenFeeds struct {
+	// Inner is the music feeds before the spoken-word filter.
+	Inner  media.Recommending
+	Source SpokenSource
+	// MusicCategory is the music library whose feeds are read, 0 when there is none.
+	MusicCategory func() int64
+	// Offered says the audiobook library takes them: the Audio drama and Children's ones, else the first.
+	Offered func(categoryID int64) bool
+	// AddKind is the audiobook type's add kind, and Provider the name it keeps a release group under, so held albums are told.
+	AddKind, Provider string
+	Logger            *slog.Logger
+}
+
+var _ media.Recommending = SpokenFeeds{}
+
+// RecommendationFeeds implements media.Recommending: the music feeds of albums, relabelled as audiobooks.
+func (f SpokenFeeds) RecommendationFeeds(ctx context.Context, categoryID int64) ([]media.RecommendationFeed, map[media.RecommendationFeed]string) {
+	music := f.MusicCategory()
+	if music == 0 || !f.Offered(categoryID) {
+		return nil, nil
+	}
+	usable, unavailable := f.Inner.RecommendationFeeds(ctx, music)
+	var feeds []media.RecommendationFeed
+	for _, feed := range usable {
+		if feed.Kind == AddKindAlbum {
+			feed.Kind = f.AddKind
+			feeds = append(feeds, feed)
+		}
+	}
+	notes := map[media.RecommendationFeed]string{}
+	for feed, reason := range unavailable {
+		if feed.Kind == AddKindAlbum {
+			feed.Kind = f.AddKind
+			notes[feed] = reason
+		}
+	}
+	return feeds, notes
+}
+
+// Recommend implements media.Recommending.
+func (f SpokenFeeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
+	music := f.MusicCategory()
+	if music == 0 {
+		return nil, false, media.ErrNotWired
+	}
+	query.CategoryID = music
+	query.Feed.Kind = AddKindAlbum
+	items, more, err := f.Inner.Recommend(ctx, query)
+	if err != nil {
+		return nil, more, err
+	}
+	var spoken []media.Recommendation
+	for _, item := range items {
+		if item.Provider != ProviderReleaseGroup {
+			continue
+		}
+		verdict, _ := spokenVerdictOf(ctx, f.Source, f.Logger, item)
+		if !verdict.Spoken {
+			continue
+		}
+		item.Kind, item.Provider = f.AddKind, f.Provider
+		item.Traits.Genres = spokenGenreTraits(verdict)
+		spoken = append(spoken, item)
+	}
+	return spoken, more, nil
 }
 
 // ErrSpokenWord is the refusal to add a spoken recording to a music library.

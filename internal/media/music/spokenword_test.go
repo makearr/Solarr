@@ -67,3 +67,47 @@ func TestWithoutSpokenWord_DropsAudioDramasAndTheirArtistsFromAnyFeedAndKeepsWha
 		t.Errorf("kept %v, want %v", ids, want)
 	}
 }
+
+type chartFeeds struct{ items []media.Recommendation }
+
+var chartFeed = media.RecommendationFeed{Type: media.RecommendTrending, Kind: music.AddKindAlbum, Source: "Charts", SourceKey: "charts"}
+
+func (chartFeeds) RecommendationFeeds(context.Context, int64) ([]media.RecommendationFeed, map[media.RecommendationFeed]string) {
+	artists := media.RecommendationFeed{Type: media.RecommendTrending, Kind: music.AddKindArtist, Source: "Charts", SourceKey: "charts"}
+	return []media.RecommendationFeed{chartFeed, artists}, nil
+}
+
+func (f chartFeeds) Recommend(_ context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
+	if query.CategoryID != 5 || query.Feed != chartFeed {
+		return nil, false, errors.New("asked the wrong library or feed")
+	}
+	return f.items, false, nil
+}
+
+func TestSpokenFeeds_OffersTheSpokenAlbumsOfTheMusicChartsAsAudiobooks(t *testing.T) {
+	feeds := music.SpokenFeeds{
+		Inner: chartFeeds{items: []media.Recommendation{
+			{Provider: music.ProviderReleaseGroup, ExternalID: "songs", Title: "Songs"},
+			{Provider: music.ProviderReleaseGroup, ExternalID: "kids", Title: "Folge 3: Der Wald", Kind: music.AddKindAlbum},
+			{Provider: music.ProviderArtist, ExternalID: "narrator", Title: "Narrator"},
+		}},
+		Source:        fakeSpoken{albums: map[string]spokenword.Signals{"songs": {Genres: []string{"rock"}}, "kids": {Genres: []string{"Kinder"}, Title: "Folge 3: Der Wald"}}},
+		MusicCategory: func() int64 { return 5 }, Offered: func(id int64) bool { return id == 9 }, AddKind: "audiobook", Provider: "musicbrainz:release-group:audiobook",
+	}
+	usable, _ := feeds.RecommendationFeeds(t.Context(), 9)
+	want := media.RecommendationFeed{Type: media.RecommendTrending, Kind: "audiobook", Source: "Charts", SourceKey: "charts"}
+	if !reflect.DeepEqual(usable, []media.RecommendationFeed{want}) {
+		t.Fatalf("feeds = %+v, want only the album list as an audiobook one", usable)
+	}
+	if other, _ := feeds.RecommendationFeeds(t.Context(), 10); len(other) != 0 {
+		t.Errorf("a library that is not offered them got %+v", other)
+	}
+	got, _, err := feeds.Recommend(t.Context(), media.RecommendQuery{CategoryID: 9, Feed: want})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantItems := []media.Recommendation{{Provider: "musicbrainz:release-group:audiobook", ExternalID: "kids", Title: "Folge 3: Der Wald", Kind: "audiobook", Traits: media.Traits{Genres: []string{"Drama", "Radio Play", "Children's"}}}}
+	if !reflect.DeepEqual(got, wantItems) {
+		t.Errorf("items = %+v, want %+v", got, wantItems)
+	}
+}
