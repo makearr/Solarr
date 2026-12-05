@@ -46,13 +46,13 @@ export function StatusBar() {
     enabled: showing("ip") && administrator,
   });
 
-  // A fresh page has heard nothing live yet; the last download is still what just happened.
+  // A fresh page has heard nothing live yet; the last download is still what just happened. A conversion is not one, and is shown only while it runs.
   const lastDownload = useQuery({
     queryKey: ["history", "latest"],
     queryFn: async () => {
-      const { data, error } = await api.GET("/history", { params: { query: { limit: 1 } } });
+      const { data, error } = await api.GET("/history", { params: { query: { limit: 50 } } });
       if (error) throw error;
-      return data.items[0] ?? null;
+      return lastDownloadOf(data.items);
     },
     staleTime: 60_000,
   });
@@ -261,6 +261,11 @@ function timeLeft(seconds: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest === 0 ? `about ${hours} h left` : `about ${hours} h ${rest} min left`;
+}
+
+/** The newest history entry that is a download: a finished conversion is not what "just happened" on a fresh page. */
+export function lastDownloadOf<Entry extends { kind: string }>(entries: Entry[]): Entry | null {
+  return entries.find((entry) => entry.kind !== "transcoded") ?? null;
 }
 
 /** "Converting 2 · 41% · Food Boy…" with the waiting count when there is one: the first file's own share and name. */

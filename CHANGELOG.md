@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- The status bar no longer shows the last finished conversion ("Converted: file (qsv, 5.2 GB saved)") as if it were happening; with nothing live it shows the last download, and a conversion only while one runs.
 - A file on a read-only library folder with no writable folder to copy to now says so beside "Transcode now" (button disabled, with the reason) even when nothing has judged it yet, and the Transcode pages' retry buttons are disabled for such files too.
 - Deleting a library now removes its records instead of refusing: its works, wanted items, file records and follows end, its folders detach (and can then be deleted) and users' access to it is revoked; the files on disk are never touched and the confirmation says how many works and files go. Records left behind by an earlier deletion end at startup. A deleted library's id is never reused (settings schema: `category` is rebuilt with AUTOINCREMENT in migration 0078).
 - Manage > Files gains Unidentified, Duplicates, Defective and Belongs elsewhere beside Import and Recycle bin, over all libraries at once with a library filter; they are the same pages as under All Libraries and each library's Files. Two files on one episode (or track, or film) show under Duplicates with the choice of which to keep.
