@@ -51,8 +51,9 @@ when the library's root folders have no space above their reserve.
 - Each run's searches are split over **new releases, older gaps and upgrades** (items below the library's
   cutoff) by weights you set on the same page (default 2-2-1, so 40% / 40% / 20%). A kind that leaves its part
   unused hands it to the others.
-- Each library has a **share** in each of the three kinds (default 1 each; 2 gets twice as many, 0 none). What one
-  library cannot use goes to the others.
+- Each library has one **share** of the whole budget (default 1; 2 gets twice as many searches, 0 none) and, with
+  **Use default** switched off, its own new/gaps/upgrades split and old-missing choice for its part; with it on (the
+  default) it follows the general split and choice. What one library cannot use goes to the others.
 - **Automatic search order** (same section): oldest or newest searched, oldest or newest release, or a random
   pick among the oldest searched.
 - **Backoff:** an album just searched waits 6 hours, then 12, 24, doubling to a week. After a failed download it

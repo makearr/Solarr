@@ -97,7 +97,7 @@ export function Searching() {
         </p>
       )}
       {saveGlobal.isError && <p className="text-sm text-danger">{t("importLists.refused")}</p>}
-      <LibraryTable libraries={searching.data.libraries} />
+      <LibraryTable libraries={searching.data.libraries} general={priority.data.search_split ?? DEFAULT_SPLIT} generalOldMissing={searching.data.hunt_old_missing} />
     </section>
   );
 }
@@ -191,10 +191,8 @@ function GlobalCard({
   );
 }
 
-function LibraryTable({ libraries }: { libraries: SearchingLibrary[] }) {
-  const totals = Object.fromEntries(
-    SEARCH_KINDS.map((kind) => [kind, libraries.reduce((sum, library) => sum + (library.enabled ? library.shares[kind] : 0), 0)]),
-  ) as Record<SearchKind, number>;
+function LibraryTable({ libraries, general, generalOldMissing }: { libraries: SearchingLibrary[]; general: SearchSplit; generalOldMissing: boolean }) {
+  const shareTotal = libraries.reduce((sum, library) => sum + (library.enabled ? library.share : 0), 0);
   return (
     <Card title={t("searching.libraries")} help={t("searching.libraryHelp")}>
       <div className="overflow-x-auto">
@@ -203,9 +201,11 @@ function LibraryTable({ libraries }: { libraries: SearchingLibrary[] }) {
             <tr className="text-left text-xs text-ink-muted">
               <th className="py-1 pr-3 font-normal">{t("searching.library")}</th>
               <th className="py-1 pr-3 font-normal">{t("searching.on")}</th>
+              <th className="py-1 pr-3 font-normal">{t("searching.shareColumn")}</th>
+              <th className="py-1 pr-3 font-normal">{t("searching.useDefault")}</th>
               {SEARCH_KINDS.map((kind) => (
                 <th key={kind} className="py-1 pr-3 font-normal">
-                  {t(`searching.share.${kind}`)}
+                  {t(`searching.split.${kind}`)}
                 </th>
               ))}
               <th className="py-1 pr-3 font-normal">{t("searching.oldMissing")}</th>
@@ -214,7 +214,13 @@ function LibraryTable({ libraries }: { libraries: SearchingLibrary[] }) {
           </thead>
           <tbody>
             {libraries.map((library) => (
-              <LibraryRow key={`${library.category_id}/${library.enabled}/${JSON.stringify(library.shares)}/${library.hunt_old_missing}/${library.upgrades_below_target}`} library={library} totals={totals} />
+              <LibraryRow
+                key={`${library.category_id}/${library.enabled}/${library.share}/${JSON.stringify(library.split)}/${library.use_default}/${library.hunt_old_missing}/${library.upgrades_below_target}`}
+                library={library}
+                shareTotal={shareTotal}
+                general={general}
+                generalOldMissing={generalOldMissing}
+              />
             ))}
           </tbody>
         </table>
@@ -225,9 +231,20 @@ function LibraryTable({ libraries }: { libraries: SearchingLibrary[] }) {
 
 const FOLLOW = "follow";
 
-function LibraryRow({ library, totals }: { library: SearchingLibrary; totals: Record<SearchKind, number> }) {
+function LibraryRow({
+  library,
+  shareTotal,
+  general,
+  generalOldMissing,
+}: {
+  library: SearchingLibrary;
+  shareTotal: number;
+  general: SearchSplit;
+  generalOldMissing: boolean;
+}) {
   const queryClient = useQueryClient();
-  const [shares, setShares] = useState(library.shares);
+  const [share, setShare] = useState(library.share);
+  const [split, setSplit] = useState(library.split);
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: (change: Partial<components["schemas"]["SearchingLibraryChoices"]>) =>
@@ -236,7 +253,9 @@ function LibraryRow({ library, totals }: { library: SearchingLibrary; totals: Re
           params: { path: { category_id: library.category_id } },
           body: {
             enabled: library.enabled,
-            shares: library.shares,
+            share: library.share,
+            split: library.split,
+            use_default: library.use_default,
             hunt_old_missing: library.hunt_old_missing,
             upgrades_below_target: library.upgrades_below_target,
             ...change,
@@ -246,6 +265,11 @@ function LibraryRow({ library, totals }: { library: SearchingLibrary; totals: Re
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["searching"] }),
   });
   const name = library.name;
+  // The default shown greyed is the general split; the library's own is kept for when it is switched off again.
+  const shown = library.use_default ? general : split;
+  const shownTotal = shown.new + shown.gap + shown.upgrade;
+  const ofBudget = (kind: SearchKind) =>
+    library.enabled && shareTotal > 0 && shownTotal > 0 ? percentOf(library.share * shown[kind], shareTotal * shownTotal) : "-";
   return (
     <tr className="border-t border-border-subtle align-top">
       <th scope="row" className="py-2 pr-3 text-left font-medium">
@@ -261,6 +285,30 @@ function LibraryRow({ library, totals }: { library: SearchingLibrary; totals: Re
           onChange={(event) => save.mutate({ enabled: event.target.checked })}
         />
       </td>
+      <td className="py-2 pr-3">
+        <span className="flex items-center gap-1.5">
+          <input
+            type="number"
+            min={0}
+            max={100}
+            aria-label={t("searching.shareOf", { name })}
+            value={share}
+            onChange={(event) => setShare(Number(event.target.value))}
+            onBlur={() => share !== library.share && save.mutate({ share })}
+            className={`${inputStyle} w-20`}
+          />
+          <span className="w-10 tabular-nums text-xs text-ink-muted">{library.enabled ? percentOf(library.share, shareTotal) : "-"}</span>
+        </span>
+      </td>
+      <td className="py-2 pr-3">
+        <input
+          type="checkbox"
+          aria-label={t("searching.useDefaultOf", { name })}
+          checked={library.use_default}
+          disabled={save.isPending}
+          onChange={(event) => save.mutate({ use_default: event.target.checked })}
+        />
+      </td>
       {SEARCH_KINDS.map((kind) => (
         <td key={kind} className="py-2 pr-3">
           <span className="flex items-center gap-1.5">
@@ -269,24 +317,27 @@ function LibraryRow({ library, totals }: { library: SearchingLibrary; totals: Re
               min={0}
               max={100}
               aria-label={t(`searching.shareOf.${kind}`, { name })}
-              value={shares[kind]}
-              onChange={(event) => setShares({ ...shares, [kind]: Number(event.target.value) })}
-              onBlur={() => shares[kind] !== library.shares[kind] && save.mutate({ shares })}
-              className={`${inputStyle} w-20`}
+              value={shown[kind]}
+              disabled={library.use_default}
+              onChange={(event) => setSplit({ ...split, [kind]: Number(event.target.value) })}
+              onBlur={() => split[kind] !== library.split[kind] && save.mutate({ split })}
+              className={`${inputStyle} w-16 disabled:opacity-50`}
             />
-            <span className="w-10 tabular-nums text-xs text-ink-muted">{library.enabled ? percentOf(library.shares[kind], totals[kind]) : "-"}</span>
+            <span className="w-10 tabular-nums text-xs text-ink-muted" title={t("searching.ofBudget")}>
+              {ofBudget(kind)}
+            </span>
           </span>
         </td>
       ))}
       <td className="py-2 pr-3">
         <select
           aria-label={t("searching.oldMissingOf", { name })}
-          className={`${inputStyle} text-xs`}
-          value={library.hunt_old_missing === null || library.hunt_old_missing === undefined ? FOLLOW : library.hunt_old_missing ? "yes" : "no"}
-          disabled={save.isPending}
+          className={`${inputStyle} text-xs disabled:opacity-50`}
+          value={library.use_default || library.hunt_old_missing === null || library.hunt_old_missing === undefined ? FOLLOW : library.hunt_old_missing ? "yes" : "no"}
+          disabled={save.isPending || library.use_default}
           onChange={(event) => save.mutate({ hunt_old_missing: event.target.value === FOLLOW ? null : event.target.value === "yes" })}
         >
-          <option value={FOLLOW}>{t("searching.followGeneral")}</option>
+          <option value={FOLLOW}>{library.use_default ? (generalOldMissing ? t("searching.yes") : t("searching.no")) : t("searching.followGeneral")}</option>
           <option value="yes">{t("searching.yes")}</option>
           <option value="no">{t("searching.no")}</option>
         </select>

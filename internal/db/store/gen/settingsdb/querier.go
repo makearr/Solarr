@@ -214,7 +214,7 @@ type Querier interface {
 	SetCategoryRank(ctx context.Context, arg SetCategoryRankParams) error
 	SetCategoryRatingLimit(ctx context.Context, arg SetCategoryRatingLimitParams) error
 	SetCategoryRules(ctx context.Context, arg SetCategoryRulesParams) error
-	SetCategorySearchShare(ctx context.Context, arg SetCategorySearchShareParams) error
+	SetCategorySearch(ctx context.Context, arg SetCategorySearchParams) error
 	SetCategoryTVMonitor(ctx context.Context, arg SetCategoryTVMonitorParams) error
 	SetCategoryTarget(ctx context.Context, arg SetCategoryTargetParams) error
 	SetCategoryTargetAuto(ctx context.Context, categoryID int64) error

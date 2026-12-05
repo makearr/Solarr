@@ -16632,15 +16632,6 @@ components:
         gap: { type: integer, format: int64, minimum: 0, maximum: 100 }
         upgrade: { type: integer, format: int64, minimum: 0, maximum: 100 }
 
-    LibrarySearchShares:
-      type: object
-      required: [new, gap, upgrade]
-      description: A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
-      properties:
-        new: { type: integer, format: int64, minimum: 0, maximum: 100 }
-        gap: { type: integer, format: int64, minimum: 0, maximum: 100 }
-        upgrade: { type: integer, format: int64, minimum: 0, maximum: 100 }
-
     RequestShares:
       type: object
       required: [user, fresh, background]
@@ -16656,11 +16647,13 @@ components:
 
     SearchingLibraryChoices:
       type: object
-      required: [enabled, shares, upgrades_below_target]
+      required: [enabled, share, split, use_default, upgrades_below_target]
       properties:
-        enabled: { type: boolean, description: "Off, the automatic search leaves the library alone and keeps its shares." }
-        shares: { $ref: "#/components/schemas/LibrarySearchShares" }
-        hunt_old_missing: { type: boolean, nullable: true, description: "Search missing items released before the freshness window; null follows the general switch." }
+        enabled: { type: boolean, description: "Off, the automatic search leaves the library alone and keeps its share." }
+        share: { type: integer, format: int64, minimum: 0, maximum: 100, description: "The library's weight in the total search budget against the other enabled libraries' (0 is never searched)." }
+        split: { $ref: "#/components/schemas/SearchSplit", description: "The library's own split of its part of the budget; kept while use_default is on, used when it is off." }
+        use_default: { type: boolean, description: "The library follows the general split and the general old-missing switch; on, hunt_old_missing is stored as null." }
+        hunt_old_missing: { type: boolean, nullable: true, description: "Search missing items released before the freshness window; null follows the general switch (always null while use_default is on)." }
         upgrades_below_target: { type: boolean, description: "Search for upgrades of files below the library's target, and only those; off, the cutoff decides." }
 
     SearchingLibrary:
@@ -16683,11 +16676,11 @@ components:
 
     LibrarySearchShare:
       type: object
-      required: [library_id, shares]
+      required: [library_id, share]
       properties:
         library_id: { type: integer, format: int64 }
         name: { type: string, description: Answered; ignored on a PATCH. }
-        shares: { $ref: "#/components/schemas/LibrarySearchShares" }
+        share: { type: integer, format: int64, minimum: 0, maximum: 100 }
 
     MetadataSource:
       type: string

@@ -64,7 +64,7 @@ func (s *Server) UpdatePrioritySettings(w http.ResponseWriter, r *http.Request) 
 	}
 	if body.SearchShares != nil {
 		for _, share := range *body.SearchShares {
-			err := s.auth.Settings.SetCategorySearchShares(r.Context(), share.LibraryId, searchShares(share.Shares))
+			err := s.auth.Settings.SetCategorySearchShare(r.Context(), share.LibraryId, share.Share)
 			if err == nil {
 				err = s.auth.Settings.SyncLibrary(r.Context(), share.LibraryId)
 			}
@@ -108,8 +108,7 @@ func (s *Server) prioritySettingsView() gen.PrioritySettings {
 			continue // a further media type shares its library's share
 		}
 		name := category.Name
-		shares = append(shares, gen.LibrarySearchShare{LibraryId: category.ID, Name: &name,
-			Shares: gen.LibrarySearchShares{New: category.SearchShares.New, Gap: category.SearchShares.Gap, Upgrade: category.SearchShares.Upgrade}})
+		shares = append(shares, gen.LibrarySearchShare{LibraryId: category.ID, Name: &name, Share: category.SearchShare})
 	}
 	return gen.PrioritySettings{
 		UserRequestWeight: stored.UserRequestWeight, NewReleaseWeight: stored.NewReleaseWeight,

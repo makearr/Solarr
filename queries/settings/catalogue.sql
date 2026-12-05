@@ -1,13 +1,13 @@
 -- name: ListCategories :many
 SELECT id, media_type, name, priority_rank, quality_profile_id, language_profile_id,
        monitor_discovered, naming_profile_id, monitor_release_types, quality_cutoff_profile_id, quality_upgrades,
-       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share_new, max_age, allow_unrated, library_id, rules_json, search_share_gap, search_share_upgrade
+       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share, max_age, allow_unrated, library_id, rules_json, search_split_new, search_split_gap, search_split_upgrade, search_split_default
 FROM category ORDER BY priority_rank, name;
 
 -- name: GetCategory :one
 SELECT id, media_type, name, priority_rank, quality_profile_id, language_profile_id,
        monitor_discovered, naming_profile_id, monitor_release_types, quality_cutoff_profile_id, quality_upgrades,
-       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share_new, max_age, allow_unrated, library_id, rules_json, search_share_gap, search_share_upgrade
+       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share, max_age, allow_unrated, library_id, rules_json, search_split_new, search_split_gap, search_split_upgrade, search_split_default
 FROM category WHERE id = ?;
 
 -- name: CreateCategory :one
@@ -15,10 +15,10 @@ INSERT INTO category (media_type, name, priority_rank)
 VALUES (?, ?, ?)
 RETURNING id, media_type, name, priority_rank, quality_profile_id, language_profile_id,
           monitor_discovered, naming_profile_id, monitor_release_types, quality_cutoff_profile_id, quality_upgrades,
-       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share_new, max_age, allow_unrated, library_id, rules_json, search_share_gap, search_share_upgrade;
+       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share, max_age, allow_unrated, library_id, rules_json, search_split_new, search_split_gap, search_split_upgrade, search_split_default;
 
--- name: SetCategorySearchShare :exec
-UPDATE category SET search_share_new = ?, search_share_gap = ?, search_share_upgrade = ? WHERE id = ?;
+-- name: SetCategorySearch :exec
+UPDATE category SET search_share = ?, search_split_new = ?, search_split_gap = ?, search_split_upgrade = ?, search_split_default = ? WHERE id = ?;
 
 -- name: UpdateCategory :exec
 UPDATE category SET name = ?, priority_rank = ? WHERE id = ?;
@@ -42,9 +42,11 @@ UPDATE category SET
   priority_rank = (SELECT p.priority_rank FROM category p WHERE p.id = sqlc.arg(head_id)),
   max_age       = (SELECT p.max_age FROM category p WHERE p.id = sqlc.arg(head_id)),
   allow_unrated = (SELECT p.allow_unrated FROM category p WHERE p.id = sqlc.arg(head_id)),
-  search_share_new     = (SELECT p.search_share_new FROM category p WHERE p.id = sqlc.arg(head_id)),
-  search_share_gap     = (SELECT p.search_share_gap FROM category p WHERE p.id = sqlc.arg(head_id)),
-  search_share_upgrade = (SELECT p.search_share_upgrade FROM category p WHERE p.id = sqlc.arg(head_id))
+  search_share         = (SELECT p.search_share FROM category p WHERE p.id = sqlc.arg(head_id)),
+  search_split_new     = (SELECT p.search_split_new FROM category p WHERE p.id = sqlc.arg(head_id)),
+  search_split_gap     = (SELECT p.search_split_gap FROM category p WHERE p.id = sqlc.arg(head_id)),
+  search_split_upgrade = (SELECT p.search_split_upgrade FROM category p WHERE p.id = sqlc.arg(head_id)),
+  search_split_default = (SELECT p.search_split_default FROM category p WHERE p.id = sqlc.arg(head_id))
 WHERE category.library_id = sqlc.arg(head_id);
 
 -- name: SetCategoryRank :exec

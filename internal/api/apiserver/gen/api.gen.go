@@ -5393,17 +5393,8 @@ type LibrarySearchShare struct {
 	LibraryId int64 `json:"library_id"`
 
 	// Name Answered; ignored on a PATCH.
-	Name *string `json:"name,omitempty"`
-
-	// Shares A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
-	Shares LibrarySearchShares `json:"shares"`
-}
-
-// LibrarySearchShares A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
-type LibrarySearchShares struct {
-	Gap     int64 `json:"gap"`
-	New     int64 `json:"new"`
-	Upgrade int64 `json:"upgrade"`
+	Name  *string `json:"name,omitempty"`
+	Share int64   `json:"share"`
 }
 
 // LibrarySuggestion The library a work belongs in by the libraries' rules (ADR-56), and why; absent when no rule says. Only libraries the caller may add to are suggested.
@@ -7633,37 +7624,49 @@ type SearchSplit struct {
 type SearchingLibrary struct {
 	CategoryId int64 `json:"category_id"`
 
-	// Enabled Off, the automatic search leaves the library alone and keeps its shares.
+	// Enabled Off, the automatic search leaves the library alone and keeps its share.
 	Enabled bool `json:"enabled"`
 
 	// HasTarget The library has a quality target; without one the cutoff decides what is upgraded.
 	HasTarget bool `json:"has_target"`
 
-	// HuntOldMissing Search missing items released before the freshness window; null follows the general switch.
+	// HuntOldMissing Search missing items released before the freshness window; null follows the general switch (always null while use_default is on).
 	HuntOldMissing *bool  `json:"hunt_old_missing"`
 	MediaType      string `json:"media_type"`
 	Name           string `json:"name"`
 
-	// Shares A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
-	Shares LibrarySearchShares `json:"shares"`
+	// Share The library's weight in the total search budget against the other enabled libraries' (0 is never searched).
+	Share int64 `json:"share"`
+
+	// Split Relative weights of each automatic search run over new releases, gaps (missing items released before the freshness window) and upgrades; what one leaves unused goes to the others. Default 2-2-1. Always answered; omitted on a PATCH leaves it alone.
+	Split SearchSplit `json:"split"`
 
 	// UpgradesBelowTarget Search for upgrades of files below the library's target, and only those; off, the cutoff decides.
 	UpgradesBelowTarget bool `json:"upgrades_below_target"`
+
+	// UseDefault The library follows the general split and the general old-missing switch; on, hunt_old_missing is stored as null.
+	UseDefault bool `json:"use_default"`
 }
 
 // SearchingLibraryChoices defines model for SearchingLibraryChoices.
 type SearchingLibraryChoices struct {
-	// Enabled Off, the automatic search leaves the library alone and keeps its shares.
+	// Enabled Off, the automatic search leaves the library alone and keeps its share.
 	Enabled bool `json:"enabled"`
 
-	// HuntOldMissing Search missing items released before the freshness window; null follows the general switch.
+	// HuntOldMissing Search missing items released before the freshness window; null follows the general switch (always null while use_default is on).
 	HuntOldMissing *bool `json:"hunt_old_missing"`
 
-	// Shares A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
-	Shares LibrarySearchShares `json:"shares"`
+	// Share The library's weight in the total search budget against the other enabled libraries' (0 is never searched).
+	Share int64 `json:"share"`
+
+	// Split Relative weights of each automatic search run over new releases, gaps (missing items released before the freshness window) and upgrades; what one leaves unused goes to the others. Default 2-2-1. Always answered; omitted on a PATCH leaves it alone.
+	Split SearchSplit `json:"split"`
 
 	// UpgradesBelowTarget Search for upgrades of files below the library's target, and only those; off, the cutoff decides.
 	UpgradesBelowTarget bool `json:"upgrades_below_target"`
+
+	// UseDefault The library follows the general split and the general old-missing switch; on, hunt_old_missing is stored as null.
+	UseDefault bool `json:"use_default"`
 }
 
 // SearchingSettings defines model for SearchingSettings.

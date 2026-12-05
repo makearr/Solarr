@@ -53,17 +53,15 @@ func (p *process) registerPlanJobs(registry *jobs.Registry, executor *jobs.Execu
 		Interval: func() time.Duration {
 			return jobs.CadenceInterval(p.cache.Snapshot().ScheduleCadences(huntTaskKey, huntScheduleCron), huntScheduleCron, wall.Now())
 		},
-		Split: func() plan.Split {
-			split := p.cache.Snapshot().SearchSplit()
-			return plan.Split{New: split.New, Gap: split.Gap, Upgrade: split.Upgrade}
-		},
 		Libraries: func(context.Context) ([]plan.LibraryShare, error) {
-			categories := p.cache.Snapshot().Categories()
+			snapshot := p.cache.Snapshot()
+			general := snapshot.SearchSplit()
+			categories := snapshot.Categories()
 			shares := make([]plan.LibraryShare, len(categories))
 			for index, category := range categories {
-				shares[index] = plan.LibraryShare{CategoryID: category.ID, New: category.SearchShares.New, Gap: category.SearchShares.Gap, Upgrade: category.SearchShares.Upgrade}
-				if p.kindUnsearched(category) || !category.HuntEnabled {
-					shares[index] = plan.LibraryShare{CategoryID: category.ID}
+				shares[index] = plan.LibraryShare{CategoryID: category.ID}
+				if !p.kindUnsearched(category) && category.HuntEnabled {
+					shares[index] = libraryShare(category.ID, category.SearchShare, category.EffectiveSplit(general))
 				}
 			}
 			return shares, nil
@@ -301,4 +299,18 @@ func (p *process) kindUnsearched(category settings.Category) bool {
 		}
 	}
 	return false
+}
+
+// shareScale keeps a library's weights whole numbers when its share is spread over a split.
+const shareScale = 1000
+
+// libraryShare spreads a library's share of the whole budget over its split: the three weights add up to the share
+// (times shareScale), so a library's part of the budget follows its share and the kinds within it follow the split.
+func libraryShare(categoryID, share int64, split settings.SearchSplit) plan.LibraryShare {
+	total := split.New + split.Gap + split.Upgrade
+	if share <= 0 || total <= 0 {
+		return plan.LibraryShare{CategoryID: categoryID}
+	}
+	of := func(weight int64) int64 { return share * weight * shareScale / total }
+	return plan.LibraryShare{CategoryID: categoryID, New: of(split.New), Gap: of(split.Gap), Upgrade: of(split.Upgrade)}
 }

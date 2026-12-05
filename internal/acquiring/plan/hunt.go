@@ -55,9 +55,7 @@ type HuntConfig struct {
 	Gaps func(categoryID int64) bool
 	// Interval is how often the hunt runs; each run spends its part of the hourly budget. Nil spends it all at once.
 	Interval func() time.Duration
-	// Split weighs new releases, gaps and upgrades against each other; nil is 2-2-1.
-	Split func() Split
-	// Libraries are the libraries searched and their shares; nil searches every library as one.
+	// Libraries are the libraries searched and their weights; nil searches every library as one, split 2-2-1.
 	Libraries func(ctx context.Context) ([]LibraryShare, error)
 	// Search searches one item and sends what it finds, re-checking first that it is still wanted.
 	Search func(ctx context.Context, itemID int64) (Outcome, error)
@@ -67,13 +65,8 @@ type HuntConfig struct {
 	Logger *slog.Logger
 }
 
-// Split weighs the three kinds of search of each run against each other; only the ratios matter.
-type Split struct{ New, Gap, Upgrade int64 }
-
-// DefaultSplit is 2-2-1: new releases and gaps twice as much as upgrades.
-var DefaultSplit = Split{New: 2, Gap: 2, Upgrade: 1}
-
-// LibraryShare is a library's weight in each kind of search of a run; only the ratios between libraries matter.
+// LibraryShare is a library's weight in each kind of search of a run: its share of the total budget spread over its own
+// split of new releases, gaps and upgrades. Only the ratios between all the weights matter.
 type LibraryShare struct {
 	CategoryID        int64
 	New, Gap, Upgrade int64
@@ -168,7 +161,7 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 	if left <= 0 {
 		return nil
 	}
-	libraries := []LibraryShare{{New: 1, Gap: 1, Upgrade: 1}}
+	libraries := []LibraryShare{{New: 2, Gap: 2, Upgrade: 1}}
 	if j.config.Libraries != nil {
 		if libraries, err = j.config.Libraries(ctx); err != nil {
 			return fmt.Errorf("plan: hunt libraries: %w", err)
@@ -192,15 +185,20 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 		{name: ShareUpgrade, class: ClassUpgrade},
 	}
 	searched, looked := 0, 0
-	// Rounded up for the missing shares, so a budget of one goes to a missing album, not to an upgrade.
-	split := DefaultSplit
-	if j.config.Split != nil {
-		split = j.config.Split()
+	// A library with old missing items off has no weight in gaps, so the kinds' budgets follow the libraries that search them.
+	libraries = slices.Clone(libraries)
+	var split LibraryShare
+	for index := range libraries {
+		if j.config.Gaps != nil && !j.config.Gaps(libraries[index].CategoryID) {
+			libraries[index].Gap = 0
+		}
+		split.New, split.Gap, split.Upgrade = split.New+libraries[index].New, split.Gap+libraries[index].Gap, split.Upgrade+libraries[index].Upgrade
 	}
 	total := split.New + split.Gap + split.Upgrade
 	if total <= 0 {
-		split, total = DefaultSplit, 5
+		return nil
 	}
+	// Rounded up for the missing shares, so a budget of one goes to a missing album, not to an upgrade.
 	budgets := []int{int((int64(left)*split.New + total - 1) / total), 0, 0}
 	budgets[1] = min(int((int64(left)*split.Gap+total-1)/total), left-budgets[0])
 	budgets[2] = left - budgets[0] - budgets[1]
@@ -212,8 +210,7 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 			exhausted[index] = map[int64]bool{}
 		}
 		open := slices.DeleteFunc(slices.Clone(libraries), func(library LibraryShare) bool {
-			gapsOff := shares[index].name == ShareGap && j.config.Gaps != nil && !j.config.Gaps(library.CategoryID)
-			return gapsOff || exhausted[index][library.CategoryID] || library.of(shares[index].name) <= 0
+			return exhausted[index][library.CategoryID] || library.of(shares[index].name) <= 0
 		})
 		slices.SortStableFunc(open, func(a, b LibraryShare) int {
 			return cmp.Compare(b.of(shares[index].name), a.of(shares[index].name))

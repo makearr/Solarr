@@ -12523,15 +12523,6 @@ export interface components {
             /** Format: int64 */
             upgrade: number;
         };
-        /** @description A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way). */
-        LibrarySearchShares: {
-            /** Format: int64 */
-            new: number;
-            /** Format: int64 */
-            gap: number;
-            /** Format: int64 */
-            upgrade: number;
-        };
         /** @description Relative weights of the outbound request lanes (user, 2026-11-05): what a person asked for or is viewing, new content (aired in the last 48 hours or due within a week, RSS, new releases) and background fill. When all three wait on a busy provider each is served in proportion; a lane nobody waits in gives its part to the others. Default 70/20/10. Always answered; omitted on a PATCH leaves them alone. */
         RequestShares: {
             /** Format: int64 */
@@ -12542,10 +12533,18 @@ export interface components {
             background: number;
         };
         SearchingLibraryChoices: {
-            /** @description Off, the automatic search leaves the library alone and keeps its shares. */
+            /** @description Off, the automatic search leaves the library alone and keeps its share. */
             enabled: boolean;
-            shares: components["schemas"]["LibrarySearchShares"];
-            /** @description Search missing items released before the freshness window; null follows the general switch. */
+            /**
+             * Format: int64
+             * @description The library's weight in the total search budget against the other enabled libraries' (0 is never searched).
+             */
+            share: number;
+            /** @description The library's own split of its part of the budget; kept while use_default is on, used when it is off. */
+            split: components["schemas"]["SearchSplit"];
+            /** @description The library follows the general split and the general old-missing switch; on, hunt_old_missing is stored as null. */
+            use_default: boolean;
+            /** @description Search missing items released before the freshness window; null follows the general switch (always null while use_default is on). */
             hunt_old_missing?: boolean | null;
             /** @description Search for upgrades of files below the library's target, and only those; off, the cutoff decides. */
             upgrades_below_target: boolean;
@@ -12568,7 +12567,8 @@ export interface components {
             library_id: number;
             /** @description Answered; ignored on a PATCH. */
             name?: string;
-            shares: components["schemas"]["LibrarySearchShares"];
+            /** Format: int64 */
+            share: number;
         };
         /**
          * @description A metadata source. brainzmash and musicbrainz-proxy are third-party proxies of musicbrainz; musicbrainz is the direct upstream and cannot be removed from the order, only reordered.

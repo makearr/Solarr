@@ -489,3 +489,35 @@ func TestBudgetAnswersWhileAHuntRuns(t *testing.T) {
 	close(release)
 	<-done
 }
+
+// Each library's own split shapes its part of the budget: the kinds' budgets are the libraries' weights added up, so a
+// library that only upgrades is given the upgrade part of the budget, whatever the other library leaves unused.
+func TestHuntBudgetsTheKindsByTheLibrariesOwnSplit(t *testing.T) {
+	e := newEnv(t)
+	e.perHour = 6
+	var upgrades, missing []int64
+	for index := range 4 {
+		id := e.albumIn(t, fmt.Sprintf("Upgrade %d", index), true, 1)
+		if err := library.NewDesired(e.store).SetAlbumState(t.Context(), id, "UPGRADABLE", 1); err != nil {
+			t.Fatal(err)
+		}
+		upgrades = append(upgrades, id)
+		missing = append(missing, e.albumIn(t, fmt.Sprintf("Missing %d", index), true, 2))
+	}
+	e.planPass(t)
+	e.shares = []plan.LibraryShare{{CategoryID: 1, Upgrade: 1000}, {CategoryID: 2, New: 1000, Gap: 1000}}
+
+	run(t, e.huntJob())
+	count := func(of []int64) int {
+		found := 0
+		for _, id := range e.searched {
+			if slices.Contains(of, id) {
+				found++
+			}
+		}
+		return found
+	}
+	if got := [2]int{count(upgrades), count(missing)}; got != [2]int{2, 4} {
+		t.Errorf("searches in the upgrading and the missing library = %v, want [2 4]", got)
+	}
+}

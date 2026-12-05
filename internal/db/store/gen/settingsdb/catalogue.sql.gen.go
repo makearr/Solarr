@@ -77,7 +77,7 @@ INSERT INTO category (media_type, name, priority_rank)
 VALUES (?, ?, ?)
 RETURNING id, media_type, name, priority_rank, quality_profile_id, language_profile_id,
           monitor_discovered, naming_profile_id, monitor_release_types, quality_cutoff_profile_id, quality_upgrades,
-       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share_new, max_age, allow_unrated, library_id, rules_json, search_share_gap, search_share_upgrade
+       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share, max_age, allow_unrated, library_id, rules_json, search_split_new, search_split_gap, search_split_upgrade, search_split_default
 `
 
 type CreateCategoryParams struct {
@@ -105,13 +105,15 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		&i.ProtocolDelayMinutes,
 		&i.TvMonitor,
 		&i.Kind,
-		&i.SearchShareNew,
+		&i.SearchShare,
 		&i.MaxAge,
 		&i.AllowUnrated,
 		&i.LibraryID,
 		&i.RulesJson,
-		&i.SearchShareGap,
-		&i.SearchShareUpgrade,
+		&i.SearchSplitNew,
+		&i.SearchSplitGap,
+		&i.SearchSplitUpgrade,
+		&i.SearchSplitDefault,
 	)
 	return i, err
 }
@@ -209,7 +211,7 @@ func (q *Queries) DetachRootFolderFromCategory(ctx context.Context, arg DetachRo
 const getCategory = `-- name: GetCategory :one
 SELECT id, media_type, name, priority_rank, quality_profile_id, language_profile_id,
        monitor_discovered, naming_profile_id, monitor_release_types, quality_cutoff_profile_id, quality_upgrades,
-       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share_new, max_age, allow_unrated, library_id, rules_json, search_share_gap, search_share_upgrade
+       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share, max_age, allow_unrated, library_id, rules_json, search_split_new, search_split_gap, search_split_upgrade, search_split_default
 FROM category WHERE id = ?
 `
 
@@ -232,13 +234,15 @@ func (q *Queries) GetCategory(ctx context.Context, id int64) (Category, error) {
 		&i.ProtocolDelayMinutes,
 		&i.TvMonitor,
 		&i.Kind,
-		&i.SearchShareNew,
+		&i.SearchShare,
 		&i.MaxAge,
 		&i.AllowUnrated,
 		&i.LibraryID,
 		&i.RulesJson,
-		&i.SearchShareGap,
-		&i.SearchShareUpgrade,
+		&i.SearchSplitNew,
+		&i.SearchSplitGap,
+		&i.SearchSplitUpgrade,
+		&i.SearchSplitDefault,
 	)
 	return i, err
 }
@@ -262,7 +266,7 @@ func (q *Queries) GetPlacementAffinity(ctx context.Context, arg GetPlacementAffi
 const listCategories = `-- name: ListCategories :many
 SELECT id, media_type, name, priority_rank, quality_profile_id, language_profile_id,
        monitor_discovered, naming_profile_id, monitor_release_types, quality_cutoff_profile_id, quality_upgrades,
-       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share_new, max_age, allow_unrated, library_id, rules_json, search_share_gap, search_share_upgrade
+       preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share, max_age, allow_unrated, library_id, rules_json, search_split_new, search_split_gap, search_split_upgrade, search_split_default
 FROM category ORDER BY priority_rank, name
 `
 
@@ -291,13 +295,15 @@ func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
 			&i.ProtocolDelayMinutes,
 			&i.TvMonitor,
 			&i.Kind,
-			&i.SearchShareNew,
+			&i.SearchShare,
 			&i.MaxAge,
 			&i.AllowUnrated,
 			&i.LibraryID,
 			&i.RulesJson,
-			&i.SearchShareGap,
-			&i.SearchShareUpgrade,
+			&i.SearchSplitNew,
+			&i.SearchSplitGap,
+			&i.SearchSplitUpgrade,
+			&i.SearchSplitDefault,
 		); err != nil {
 			return nil, err
 		}
@@ -497,22 +503,26 @@ func (q *Queries) SetCategoryRules(ctx context.Context, arg SetCategoryRulesPara
 	return err
 }
 
-const setCategorySearchShare = `-- name: SetCategorySearchShare :exec
-UPDATE category SET search_share_new = ?, search_share_gap = ?, search_share_upgrade = ? WHERE id = ?
+const setCategorySearch = `-- name: SetCategorySearch :exec
+UPDATE category SET search_share = ?, search_split_new = ?, search_split_gap = ?, search_split_upgrade = ?, search_split_default = ? WHERE id = ?
 `
 
-type SetCategorySearchShareParams struct {
-	SearchShareNew     int64
-	SearchShareGap     int64
-	SearchShareUpgrade int64
+type SetCategorySearchParams struct {
+	SearchShare        int64
+	SearchSplitNew     int64
+	SearchSplitGap     int64
+	SearchSplitUpgrade int64
+	SearchSplitDefault int64
 	ID                 int64
 }
 
-func (q *Queries) SetCategorySearchShare(ctx context.Context, arg SetCategorySearchShareParams) error {
-	_, err := q.db.ExecContext(ctx, setCategorySearchShare,
-		arg.SearchShareNew,
-		arg.SearchShareGap,
-		arg.SearchShareUpgrade,
+func (q *Queries) SetCategorySearch(ctx context.Context, arg SetCategorySearchParams) error {
+	_, err := q.db.ExecContext(ctx, setCategorySearch,
+		arg.SearchShare,
+		arg.SearchSplitNew,
+		arg.SearchSplitGap,
+		arg.SearchSplitUpgrade,
+		arg.SearchSplitDefault,
 		arg.ID,
 	)
 	return err
@@ -679,9 +689,11 @@ UPDATE category SET
   priority_rank = (SELECT p.priority_rank FROM category p WHERE p.id = ?1),
   max_age       = (SELECT p.max_age FROM category p WHERE p.id = ?1),
   allow_unrated = (SELECT p.allow_unrated FROM category p WHERE p.id = ?1),
-  search_share_new     = (SELECT p.search_share_new FROM category p WHERE p.id = ?1),
-  search_share_gap     = (SELECT p.search_share_gap FROM category p WHERE p.id = ?1),
-  search_share_upgrade = (SELECT p.search_share_upgrade FROM category p WHERE p.id = ?1)
+  search_share         = (SELECT p.search_share FROM category p WHERE p.id = ?1),
+  search_split_new     = (SELECT p.search_split_new FROM category p WHERE p.id = ?1),
+  search_split_gap     = (SELECT p.search_split_gap FROM category p WHERE p.id = ?1),
+  search_split_upgrade = (SELECT p.search_split_upgrade FROM category p WHERE p.id = ?1),
+  search_split_default = (SELECT p.search_split_default FROM category p WHERE p.id = ?1)
 WHERE category.library_id = ?1
 `
 

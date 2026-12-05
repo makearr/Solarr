@@ -235,8 +235,9 @@ CREATE TABLE category_hunt (
   upgrades_below_target INTEGER NOT NULL DEFAULT 1 CHECK (upgrades_below_target IN (0, 1))
 );
 
--- A library's share of the automatic searches is one weight per kind of search: new releases, gaps and upgrades.
-ALTER TABLE category RENAME COLUMN search_share TO search_share_new;
-ALTER TABLE category ADD COLUMN search_share_gap INTEGER NOT NULL DEFAULT 1 CHECK (search_share_gap BETWEEN 0 AND 100);
-ALTER TABLE category ADD COLUMN search_share_upgrade INTEGER NOT NULL DEFAULT 1 CHECK (search_share_upgrade BETWEEN 0 AND 100);
-UPDATE category SET search_share_gap = search_share_new, search_share_upgrade = search_share_new;
+-- A library's part of the automatic search budget is search_share (a weight against the other libraries'); inside it the
+-- budget splits over new releases, gaps and upgrades by the library's own split, or by the general one while search_split_default is on.
+ALTER TABLE category ADD COLUMN search_split_new INTEGER NOT NULL DEFAULT 2 CHECK (search_split_new BETWEEN 0 AND 100);
+ALTER TABLE category ADD COLUMN search_split_gap INTEGER NOT NULL DEFAULT 2 CHECK (search_split_gap BETWEEN 0 AND 100);
+ALTER TABLE category ADD COLUMN search_split_upgrade INTEGER NOT NULL DEFAULT 1 CHECK (search_split_upgrade BETWEEN 0 AND 100);
+ALTER TABLE category ADD COLUMN search_split_default INTEGER NOT NULL DEFAULT 1 CHECK (search_split_default IN (0, 1));

@@ -181,18 +181,31 @@ func (c *Cache) SetCategoryMonitorDiscovered(ctx context.Context, id int64, poli
 	})
 }
 
-// SearchShares are a library's weights in the three kinds of automatic search: new releases, gaps and upgrades.
-type SearchShares struct{ New, Gap, Upgrade int64 }
+// CategorySearch is a library's part in the automatic searches: its weight in the total budget and how that part splits.
+type CategorySearch struct {
+	Share int64
+	Split SearchSplit
+	// UseDefault follows the general split (and the general old-missing switch) instead of Split.
+	UseDefault bool
+}
 
-// SetCategorySearchShares sets a library's weights in the automatic searches, each 0 (none) to 100.
-func (c *Cache) SetCategorySearchShares(ctx context.Context, id int64, shares SearchShares) error {
+// EffectiveSplit is the split a library's part of the budget goes by: the general one, or its own.
+func (c Category) EffectiveSplit(general SearchSplit) SearchSplit {
+	if c.SearchSplitDefault {
+		return general
+	}
+	return c.SearchSplit
+}
+
+// SetCategorySearch sets a library's share of the search budget and its own split, each 0 (none) to 100.
+func (c *Cache) SetCategorySearch(ctx context.Context, id int64, search CategorySearch) error {
 	if _, found := c.Snapshot().Category(id); !found {
 		return fmt.Errorf("%w: category %d", ErrNotFound, id)
 	}
 	var problems config.Problems
-	for path, share := range map[string]int64{"search_share_new": shares.New, "search_share_gap": shares.Gap, "search_share_upgrade": shares.Upgrade} {
-		if share < 0 || share > maxSearchShare {
-			problems = append(problems, config.Problem{Path: path, Value: strconv.FormatInt(share, 10),
+	for path, weight := range map[string]int64{"search_share": search.Share, "search_split_new": search.Split.New, "search_split_gap": search.Split.Gap, "search_split_upgrade": search.Split.Upgrade} {
+		if weight < 0 || weight > maxSearchShare {
+			problems = append(problems, config.Problem{Path: path, Value: strconv.FormatInt(weight, 10),
 				Expectation: "0 (none) to " + strconv.Itoa(maxSearchShare)})
 		}
 	}
@@ -200,10 +213,20 @@ func (c *Cache) SetCategorySearchShares(ctx context.Context, id int64, shares Se
 		return problems
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategorySearchShare(ctx, settingsdb.SetCategorySearchShareParams{
-			SearchShareNew: shares.New, SearchShareGap: shares.Gap, SearchShareUpgrade: shares.Upgrade, ID: id,
+		return queries.SetCategorySearch(ctx, settingsdb.SetCategorySearchParams{
+			SearchShare: search.Share, SearchSplitNew: search.Split.New, SearchSplitGap: search.Split.Gap,
+			SearchSplitUpgrade: search.Split.Upgrade, SearchSplitDefault: boolToInt(search.UseDefault), ID: id,
 		})
 	})
+}
+
+// SetCategorySearchShare changes only a library's weight in the search budget; its split stays as it was.
+func (c *Cache) SetCategorySearchShare(ctx context.Context, id, share int64) error {
+	category, found := c.Snapshot().Category(id)
+	if !found {
+		return fmt.Errorf("%w: category %d", ErrNotFound, id)
+	}
+	return c.SetCategorySearch(ctx, id, CategorySearch{Share: share, Split: category.SearchSplit, UseDefault: category.SearchSplitDefault})
 }
 
 // maxSearchShare bounds a library's search share; a weight, so only the ratios matter.

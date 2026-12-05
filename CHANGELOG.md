@@ -4,6 +4,7 @@ Version is `YYYY.MM.R.BBBB` (year.month.release.build) from 2026-10-31 (`YYYY.MM
 Earlier entries use older schemes; those at and below `0.0.x` predate both and are left as history, unconverted.
 
 ## Unreleased
+- Settings > Searching: each library now has one Share of the search budget plus a "Use default" box; on (the default) it follows the general split and old-missing choice shown greyed, off it has its own New/Gaps/Upgrades split and old-missing choice. The percentages shown are parts of the whole budget. Schema: the per-kind library shares are replaced by one share and an own split (dev databases need recreating); exported settings carry `search_share` and `search_split`.
 - Next to "Transcode now" a file shows whether it needs transcoding (needed with the reasons, not needed, already converted), from the same verdict the Transcode pages use.
 - Manage > Files > Import is less cluttered: the folder, library and Import button come first, origin, preview and add-as-root sit under Options, and the rules imports are judged by are folded away.
 - A TV file whose name carries an episode title that matches exactly one episode of the series now belongs to that episode, whatever number it carries (numbering is likelier wrong than the title), inside a season as well as past its end; when that episode already has a file, both are kept and the episode holds two.

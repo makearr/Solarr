@@ -212,6 +212,10 @@ type CategoryEntry struct {
 	UpgradesBelowTarget *bool `yaml:"upgrades_below_target,omitempty"`
 	AutomaticSearch     *bool `yaml:"automatic_search,omitempty"`
 	HuntOldMissing      *bool `yaml:"hunt_old_missing,omitempty"`
+	// SearchShare is the library's weight in the search budget (default 1); SearchSplit is its own split, present only
+	// when it does not follow the general one.
+	SearchShare *int64            `yaml:"search_share,omitempty"`
+	SearchSplit *SearchSplitEntry `yaml:"search_split,omitempty"`
 	// PreferredProtocol and ProtocolDelayMinutes are the delay profile; both are omitted at their defaults.
 	PreferredProtocol    string `yaml:"preferred_protocol,omitempty"`
 	ProtocolDelayMinutes int64  `yaml:"protocol_delay_minutes,omitempty"`
@@ -648,6 +652,13 @@ func (c *Cache) Export() Document {
 			entry.AutomaticSearch = &off
 		}
 		entry.HuntOldMissing = category.HuntOldMissing
+		if category.SearchShare != 1 {
+			share := category.SearchShare
+			entry.SearchShare = &share
+		}
+		if !category.SearchSplitDefault {
+			entry.SearchSplit = &SearchSplitEntry{New: category.SearchSplit.New, Gap: category.SearchSplit.Gap, Upgrade: category.SearchSplit.Upgrade}
+		}
 		entry.PreferredProtocol, entry.ProtocolDelayMinutes = category.PreferredProtocol, category.ProtocolDelayMinutes
 		if category.LanguageProfileID != nil {
 			entry.LanguageProfile = languageNameByID[*category.LanguageProfileID]
@@ -1329,6 +1340,21 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 					return fmt.Errorf("category %q hunting choices: %w", key, err)
 				}
 			}
+			if category.SearchShare != nil || category.SearchSplit != nil {
+				search := settingsdb.SetCategorySearchParams{
+					SearchShare: 1, SearchSplitNew: DefaultSearchSplit.New, SearchSplitGap: DefaultSearchSplit.Gap,
+					SearchSplitUpgrade: DefaultSearchSplit.Upgrade, SearchSplitDefault: 1, ID: id,
+				}
+				if category.SearchShare != nil {
+					search.SearchShare = *category.SearchShare
+				}
+				if split := category.SearchSplit; split != nil {
+					search.SearchSplitNew, search.SearchSplitGap, search.SearchSplitUpgrade, search.SearchSplitDefault = split.New, split.Gap, split.Upgrade, 0
+				}
+				if err := queries.SetCategorySearch(ctx, search); err != nil {
+					return fmt.Errorf("category %q search share: %w", key, err)
+				}
+			}
 			if category.PreferredProtocol != "" || category.ProtocolDelayMinutes != 0 {
 				if err := queries.SetCategoryProtocolDelay(ctx, settingsdb.SetCategoryProtocolDelayParams{
 					PreferredProtocol: category.PreferredProtocol, ProtocolDelayMinutes: category.ProtocolDelayMinutes, ID: id,
@@ -1576,4 +1602,11 @@ func exportedMediaType(mediaType string) string {
 		return ""
 	}
 	return mediaType
+}
+
+// SearchSplitEntry is a library's own split of its part of the search budget.
+type SearchSplitEntry struct {
+	New     int64 `yaml:"new"`
+	Gap     int64 `yaml:"gap"`
+	Upgrade int64 `yaml:"upgrade"`
 }

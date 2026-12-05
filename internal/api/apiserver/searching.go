@@ -12,12 +12,10 @@ import (
 func searchingLibrary(category settings.Category) gen.SearchingLibrary {
 	return gen.SearchingLibrary{
 		CategoryId: category.ID, Name: category.Name, MediaType: category.MediaType, HasTarget: category.QualityTarget != nil,
-		Enabled: category.HuntEnabled, Shares: gen.LibrarySearchShares{New: category.SearchShares.New, Gap: category.SearchShares.Gap, Upgrade: category.SearchShares.Upgrade}, HuntOldMissing: category.HuntOldMissing, UpgradesBelowTarget: category.UpgradesBelowTarget,
+		Enabled: category.HuntEnabled, Share: category.SearchShare,
+		Split:      gen.SearchSplit{New: category.SearchSplit.New, Gap: category.SearchSplit.Gap, Upgrade: category.SearchSplit.Upgrade},
+		UseDefault: category.SearchSplitDefault, HuntOldMissing: category.HuntOldMissing, UpgradesBelowTarget: category.UpgradesBelowTarget,
 	}
-}
-
-func searchShares(view gen.LibrarySearchShares) settings.SearchShares {
-	return settings.SearchShares{New: view.New, Gap: view.Gap, Upgrade: view.Upgrade}
 }
 
 // GetSearchingSettings answers every library's automatic-search choices beside the general switch they follow. Administrator only.
@@ -42,7 +40,7 @@ func (s *Server) SetLibrarySearching(w http.ResponseWriter, r *http.Request, cat
 		return
 	}
 	var body gen.SearchingLibraryChoices
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected enabled, shares and upgrades_below_target") {
+	if !s.decodeBody(w, r, maxSetupBody, &body, "expected enabled, share, split, use_default and upgrades_below_target") {
 		return
 	}
 	snapshot := s.auth.Settings.Snapshot()
@@ -52,13 +50,19 @@ func (s *Server) SetLibrarySearching(w http.ResponseWriter, r *http.Request, cat
 		return
 	}
 	// The share is checked first, so a refused share changes nothing.
-	err := s.auth.Settings.SetCategorySearchShares(r.Context(), categoryID, searchShares(body.Shares))
+	err := s.auth.Settings.SetCategorySearch(r.Context(), categoryID, settings.CategorySearch{
+		Share: body.Share, Split: settings.SearchSplit{New: body.Split.New, Gap: body.Split.Gap, Upgrade: body.Split.Upgrade}, UseDefault: body.UseDefault,
+	})
 	if err == nil {
 		err = s.auth.Settings.SyncLibrary(r.Context(), categoryID)
 	}
 	if err == nil {
+		oldMissing := body.HuntOldMissing
+		if body.UseDefault {
+			oldMissing = nil
+		}
 		err = s.auth.Settings.SetCategoryHunt(r.Context(), categoryID, settings.CategoryHunt{
-			Enabled: body.Enabled, OldMissing: body.HuntOldMissing, UpgradesBelowTarget: body.UpgradesBelowTarget,
+			Enabled: body.Enabled, OldMissing: oldMissing, UpgradesBelowTarget: body.UpgradesBelowTarget,
 		})
 	}
 	var problems config.Problems
