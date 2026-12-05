@@ -225,6 +225,44 @@ func (l *secondLook) continued(ctx context.Context, relPath string) (model.Ident
 	}, true
 }
 
+// titleOutranksNumber is the one episode a single-numbered file's name titles exactly when its number points to another
+// episode: numbering is likelier wrong than the title. Nothing when the title is the numbered episode's own or names
+// no unique episode.
+func titleOutranksNumber(episodes []library.SeriesEpisode, relPath string, keys []library.PartKey) ([]library.PartKey, bool) {
+	if len(keys) != 1 || keys[0].MediaRef == "" {
+		return nil, false
+	}
+	title := fileEpisodeTitle(relPath)
+	if len(title) < shortestTitleKey {
+		return nil, false
+	}
+	var found []library.SeriesEpisode
+	for _, episode := range episodes {
+		if episode.Season > 0 && episodeTitled(episode, title) {
+			found = append(found, episode)
+		}
+	}
+	if len(found) != 1 {
+		return nil, false
+	}
+	ref := MediaRef(found[0].Season, found[0].Number)
+	if ref == keys[0].MediaRef {
+		return nil, false
+	}
+	return []library.PartKey{{MediaRef: ref}}, true
+}
+
+// byTitleOverNumber is titleOutranksNumber over the series this look reads.
+func (l *secondLook) byTitleOverNumber(ctx context.Context, relPath string, keys []library.PartKey) []library.PartKey {
+	if len(keys) != 1 || len(fileEpisodeTitle(relPath)) < shortestTitleKey {
+		return keys
+	}
+	if own, found := titleOutranksNumber(l.series(ctx).Episodes, relPath, keys); found {
+		return own
+	}
+	return keys
+}
+
 // titledEpisode is the one episode the title a file's name carries after its number names, the stronger evidence.
 func titledEpisode(episodes []library.SeriesEpisode, relPath string) (int, []int, bool) {
 	title := fileEpisodeTitle(relPath)

@@ -485,7 +485,11 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			unparsed++
 			continue
 		}
-		parts, _, err := i.config.Series.ResolveParts(ctx, workID, scene.partKeys(info))
+		keys := scene.partKeys(info)
+		if own, titled := titleOutranksNumber(detail.Episodes, media.RelPath, keys); titled {
+			keys = own
+		}
+		parts, _, err := i.config.Series.ResolveParts(ctx, workID, keys)
 		if err != nil {
 			return nil, err
 		}

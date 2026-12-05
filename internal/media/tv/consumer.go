@@ -184,6 +184,9 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 		for _, i := range indexes {
 			info, ok := parsetv.ParsePath(readable[i].File.RelPath, now)
 			keys := partKeys(info)
+			if series != 0 && ok {
+				keys = look.byTitleOverNumber(ctx, readable[i].File.RelPath, keys)
+			}
 			if series != 0 && (!ok || len(keys) == 0) && model.AcceptsFolderMatch(model.FolderExactMatch, c.resolver.Threshold) {
 				probe := readable[i].Probe
 				if keys = look.byTags(ctx, probe.Tags); len(keys) == 0 {
@@ -205,6 +208,8 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 				return fmt.Errorf("tv: %w", err)
 			}
 			attached += result.Attached
+			// Episodes read before this attach would call the files just placed absent.
+			look.read = false
 			matched += len(links) - len(result.Unresolved)
 			if result.Shared > 0 && c.config.SharedFiles != nil {
 				if err := c.config.SharedFiles(ctx); err != nil {

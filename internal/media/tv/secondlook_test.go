@@ -71,14 +71,15 @@ func TestScan_ANumberPastTheSeasonsEndIsOfferedAsTheEpisodeItCountsOnTo(t *testi
 		writeVideo(t, fsys, series.Title+"/Season 02/"+series.Title+" - S02E01.mkv"),
 		writeVideo(t, fsys, series.Title+"/Season 01/"+series.Title+" - S01E03.mkv"),
 		writeVideo(t, fsys, series.Title+"/Season 01/"+series.Title+" - S01E40.mkv"),
+		// The title it carries outranks the count, which would run past the last season: it is placed, not queued.
 		writeVideo(t, fsys, series.Title+"/Season 01/"+series.Title+" - S01E41 - Cold Harbour.mkv"),
 	}
 	if err := consumer.Observe(t.Context(), root, 3, batch); err != nil {
 		t.Fatal(err)
 	}
 	queue, err := library.NewUnidentified(opened).List(t.Context(), []int64{1}, paginate.Cursor{}, 10)
-	if err != nil || len(queue) != 3 {
-		t.Fatalf("queue = %+v, %v; want the three files past the season", queue, err)
+	if err != nil || len(queue) != 2 {
+		t.Fatalf("queue = %+v, %v; want the two untitled files past the season", queue, err)
 	}
 	for _, row := range queue {
 		switch row.RelPath {
@@ -100,6 +101,33 @@ func TestScan_ANumberPastTheSeasonsEndIsOfferedAsTheEpisodeItCountsOnTo(t *testi
 				t.Errorf("%s runs past the last season, yet was offered %+v", row.RelPath, row.Candidates)
 			}
 		}
+	}
+}
+
+// A file numbered as one episode but titled exactly as another belongs to the titled one, inside a season too; the
+// title it shares with the numbered episode, or one several episodes share, changes nothing.
+func TestScan_TheTitleOutranksTheNumberInsideASeason(t *testing.T) {
+	series := secondLookSeries()
+	consumer, opened, fsys := newConsumer(t, searchSkyhook{series: series})
+	root := settings.RootFolder{ID: 1, Path: scanRoot, Online: true}
+	batch := []scan.Observed{
+		writeVideo(t, fsys, series.Title+"/Season 01/"+series.Title+" - S01E01 - The Long Road.mkv"),
+		writeVideo(t, fsys, series.Title+"/Season 01/"+series.Title+" - S01E02 - The Long Road!.mkv"),
+		writeVideo(t, fsys, series.Title+"/Season 02/"+series.Title+" - S02E02 - Same Name.mkv"),
+	}
+	if err := consumer.Observe(t.Context(), root, 3, batch); err != nil {
+		t.Fatal(err)
+	}
+	if waiting := waitingPaths(t, opened); len(waiting) != 0 {
+		t.Errorf("waiting = %v, want none", waiting)
+	}
+	list, err := seriesIn(t.Context(), opened, 3)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list = %+v, %v", list, err)
+	}
+	// Both Long Road files sit on S01E01; S01E02 stays empty; the shared title keeps its number (S02E02).
+	if c := list[0].Counts; c.Present != 2 {
+		t.Errorf("present = %d, want 2 (S01E01 and S02E02)", c.Present)
 	}
 }
 
