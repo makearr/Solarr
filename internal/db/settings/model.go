@@ -100,8 +100,8 @@ type Category struct {
 	TVMonitor string
 	// Kind is the library's kind within its media type, one the type declares (TV: "anime"); "" is none.
 	Kind string
-	// SearchShare is the library's share of each automatic search run, weighed against the others'; 0 is none.
-	SearchShare int64
+	// SearchShares are the library's weights in each kind of automatic search, weighed against the other libraries'; 0 is none.
+	SearchShares SearchShares
 	// MaxAge is the oldest youngest-viewer age a work may admit (13 for PG-13), nil for no limit; AllowUnrated lets in
 	// a work with no rating understood.
 	MaxAge       *int64

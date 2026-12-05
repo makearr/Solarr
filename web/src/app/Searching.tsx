@@ -12,6 +12,16 @@ import { Card, Field, SaveBar } from "./SettingsCard";
 type PrioritySettings = components["schemas"]["PrioritySettings"];
 type HuntMode = NonNullable<PrioritySettings["hunt_mode"]>;
 type SearchingLibrary = components["schemas"]["SearchingLibrary"];
+type SearchSplit = components["schemas"]["SearchSplit"];
+type SearchKind = keyof SearchSplit;
+
+const SEARCH_KINDS: readonly SearchKind[] = ["new", "gap", "upgrade"];
+const DEFAULT_SPLIT: SearchSplit = { new: 2, gap: 2, upgrade: 1 };
+
+/** A weight's part of the whole, as a whole percent; "-" when nothing is weighed. */
+function percentOf(weight: number, total: number): string {
+  return total > 0 ? `${Math.round((weight / total) * 100)}%` : "-";
+}
 
 // The automatic search's run interval choices; each divides the hour, so the runs are evenly spaced.
 const HUNT_MINUTES = [5, 10, 15, 20, 30, 60] as const;
@@ -48,9 +58,9 @@ export function Searching() {
 
   const saveGlobal = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async (change: { perHour: number; mode: HuntMode; minutes: number | undefined; oldMissing: boolean }) => {
+    mutationFn: async (change: { perHour: number; mode: HuntMode; minutes: number | undefined; oldMissing: boolean; split: SearchSplit }) => {
       if (!priority.data || !searching.data) return;
-      await ok(api.PATCH("/priority", { body: { ...priority.data, searches_per_hour: change.perHour, hunt_mode: change.mode, search_shares: undefined } }));
+      await ok(api.PATCH("/priority", { body: { ...priority.data, searches_per_hour: change.perHour, hunt_mode: change.mode, search_split: change.split, search_shares: undefined } }));
       if (change.minutes !== undefined && change.minutes !== huntMinutes(huntCadences)) {
         await ok(api.PATCH("/schedules/{key}", { params: { path: { key: HUNT_TASK } }, body: { cadences: [huntCadence(change.minutes)] } }));
       }
@@ -68,7 +78,7 @@ export function Searching() {
     <section className="flex flex-col gap-4">
       <SafeModeBanner />
       <GlobalCard
-        key={`${huntCadences?.join("|")}/${priority.data.searches_per_hour}/${priority.data.hunt_mode}/${searching.data.hunt_old_missing}`}
+        key={`${huntCadences?.join("|")}/${priority.data.searches_per_hour}/${priority.data.hunt_mode}/${searching.data.hunt_old_missing}/${JSON.stringify(priority.data.search_split)}`}
         priority={priority.data}
         minutes={huntMinutes(huntCadences)}
         oldMissing={searching.data.hunt_old_missing}
@@ -104,15 +114,22 @@ function GlobalCard({
   minutes: number | undefined;
   oldMissing: boolean;
   busy: boolean;
-  onSave: (change: { perHour: number; mode: HuntMode; minutes: number | undefined; oldMissing: boolean }) => void;
+  onSave: (change: { perHour: number; mode: HuntMode; minutes: number | undefined; oldMissing: boolean; split: SearchSplit }) => void;
 }) {
   const [minutes, setMinutes] = useState(storedMinutes);
   const [perHour, setPerHour] = useState(priority.searches_per_hour ?? 30);
   const [mode, setMode] = useState<HuntMode>(priority.hunt_mode ?? "oldest_searched");
   const [oldMissing, setOldMissing] = useState(storedOldMissing);
+  const storedSplit = priority.search_split ?? DEFAULT_SPLIT;
+  const [split, setSplit] = useState<SearchSplit>(storedSplit);
+  const splitTotal = split.new + split.gap + split.upgrade;
   const dirty =
-    minutes !== storedMinutes || perHour !== (priority.searches_per_hour ?? 30) || mode !== (priority.hunt_mode ?? "oldest_searched") || oldMissing !== storedOldMissing;
-  const submit = () => onSave({ perHour, mode, minutes, oldMissing });
+    minutes !== storedMinutes ||
+    perHour !== (priority.searches_per_hour ?? 30) ||
+    mode !== (priority.hunt_mode ?? "oldest_searched") ||
+    oldMissing !== storedOldMissing ||
+    SEARCH_KINDS.some((kind) => split[kind] !== storedSplit[kind]);
+  const submit = () => onSave({ perHour, mode, minutes, oldMissing, split });
   return (
     <form
       className="flex flex-col gap-3"
@@ -146,6 +163,21 @@ function GlobalCard({
             </select>
           </Field>
         </div>
+        <div className="flex flex-wrap items-start gap-4">
+          {SEARCH_KINDS.map((kind) => (
+            <Field key={kind} label={t(`searching.split.${kind}`)} help={percentOf(split[kind], splitTotal)} className="w-32">
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={split[kind]}
+                onChange={(event) => setSplit({ ...split, [kind]: Number(event.target.value) })}
+                className={inputStyle}
+              />
+            </Field>
+          ))}
+          <p className="min-w-64 flex-1 text-xs text-ink-muted">{t("searching.splitHelp")}</p>
+        </div>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={oldMissing} onChange={(event) => setOldMissing(event.target.checked)} />
           <span>
@@ -160,7 +192,9 @@ function GlobalCard({
 }
 
 function LibraryTable({ libraries }: { libraries: SearchingLibrary[] }) {
-  const total = libraries.reduce((sum, library) => sum + (library.enabled ? library.share : 0), 0);
+  const totals = Object.fromEntries(
+    SEARCH_KINDS.map((kind) => [kind, libraries.reduce((sum, library) => sum + (library.enabled ? library.shares[kind] : 0), 0)]),
+  ) as Record<SearchKind, number>;
   return (
     <Card title={t("searching.libraries")} help={t("searching.libraryHelp")}>
       <div className="overflow-x-auto">
@@ -169,14 +203,18 @@ function LibraryTable({ libraries }: { libraries: SearchingLibrary[] }) {
             <tr className="text-left text-xs text-ink-muted">
               <th className="py-1 pr-3 font-normal">{t("searching.library")}</th>
               <th className="py-1 pr-3 font-normal">{t("searching.on")}</th>
-              <th className="py-1 pr-3 font-normal">{t("searching.share")}</th>
+              {SEARCH_KINDS.map((kind) => (
+                <th key={kind} className="py-1 pr-3 font-normal">
+                  {t(`searching.share.${kind}`)}
+                </th>
+              ))}
               <th className="py-1 pr-3 font-normal">{t("searching.oldMissing")}</th>
               <th className="py-1 font-normal">{t("searching.upgradesBelowTarget")}</th>
             </tr>
           </thead>
           <tbody>
             {libraries.map((library) => (
-              <LibraryRow key={`${library.category_id}/${library.enabled}/${library.share}/${library.hunt_old_missing}/${library.upgrades_below_target}`} library={library} total={total} />
+              <LibraryRow key={`${library.category_id}/${library.enabled}/${JSON.stringify(library.shares)}/${library.hunt_old_missing}/${library.upgrades_below_target}`} library={library} totals={totals} />
             ))}
           </tbody>
         </table>
@@ -187,9 +225,9 @@ function LibraryTable({ libraries }: { libraries: SearchingLibrary[] }) {
 
 const FOLLOW = "follow";
 
-function LibraryRow({ library, total }: { library: SearchingLibrary; total: number }) {
+function LibraryRow({ library, totals }: { library: SearchingLibrary; totals: Record<SearchKind, number> }) {
   const queryClient = useQueryClient();
-  const [share, setShare] = useState(library.share);
+  const [shares, setShares] = useState(library.shares);
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: (change: Partial<components["schemas"]["SearchingLibraryChoices"]>) =>
@@ -198,7 +236,7 @@ function LibraryRow({ library, total }: { library: SearchingLibrary; total: numb
           params: { path: { category_id: library.category_id } },
           body: {
             enabled: library.enabled,
-            share: library.share,
+            shares: library.shares,
             hunt_old_missing: library.hunt_old_missing,
             upgrades_below_target: library.upgrades_below_target,
             ...change,
@@ -223,21 +261,23 @@ function LibraryRow({ library, total }: { library: SearchingLibrary; total: numb
           onChange={(event) => save.mutate({ enabled: event.target.checked })}
         />
       </td>
-      <td className="py-2 pr-3">
-        <span className="flex items-center gap-1.5">
-          <input
-            type="number"
-            min={0}
-            max={100}
-            aria-label={t("searching.shareOf", { name })}
-            value={share}
-            onChange={(event) => setShare(Number(event.target.value))}
-            onBlur={() => share !== library.share && save.mutate({ share })}
-            className={`${inputStyle} w-20`}
-          />
-          <span className="w-10 tabular-nums text-xs text-ink-muted">{library.enabled && total > 0 ? `${Math.round((library.share / total) * 100)}%` : "-"}</span>
-        </span>
-      </td>
+      {SEARCH_KINDS.map((kind) => (
+        <td key={kind} className="py-2 pr-3">
+          <span className="flex items-center gap-1.5">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              aria-label={t(`searching.shareOf.${kind}`, { name })}
+              value={shares[kind]}
+              onChange={(event) => setShares({ ...shares, [kind]: Number(event.target.value) })}
+              onBlur={() => shares[kind] !== library.shares[kind] && save.mutate({ shares })}
+              className={`${inputStyle} w-20`}
+            />
+            <span className="w-10 tabular-nums text-xs text-ink-muted">{library.enabled ? percentOf(library.shares[kind], totals[kind]) : "-"}</span>
+          </span>
+        </td>
+      ))}
       <td className="py-2 pr-3">
         <select
           aria-label={t("searching.oldMissingOf", { name })}

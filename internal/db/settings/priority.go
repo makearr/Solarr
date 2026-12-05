@@ -24,6 +24,10 @@ const (
 	KeySearchesPerHour = "search.automatic_per_hour"
 	// KeyHuntMode is the order the automatic search takes wanted items in (section 9.3).
 	KeyHuntMode = "search.hunt_mode"
+	// The weights that split each automatic search run over new releases, gaps and upgrades.
+	KeySearchSplitNew     = "search.split.new"
+	KeySearchSplitGap     = "search.split.gap"
+	KeySearchSplitUpgrade = "search.split.upgrade"
 	// The weights of the outbound request lanes: what a person is doing, new content, background fill.
 	KeyRequestShareUser       = "network.request_share.user"
 	KeyRequestShareFresh      = "network.request_share.fresh"
@@ -38,6 +42,14 @@ type RequestShares struct{ User, Fresh, Background int64 }
 var DefaultRequestShares = RequestShares{User: 70, Fresh: 20, Background: 10}
 
 const maxRequestShare = 1000
+
+// SearchSplit weighs the three kinds of automatic search against each other: new releases, gaps and upgrades.
+type SearchSplit struct{ New, Gap, Upgrade int64 }
+
+// DefaultSearchSplit is 2-2-1; maxSearchSplit bounds a typo.
+var DefaultSearchSplit = SearchSplit{New: 2, Gap: 2, Upgrade: 1}
+
+const maxSearchSplit = 100
 
 // HuntModes are the orders section 9.3 names; the first is the default.
 var HuntModes = []string{"oldest_searched", "newest_searched", "oldest_release", "newest_release", "random_oldest_searched"}
@@ -72,6 +84,8 @@ type PrioritySettings struct {
 	HuntMode string
 	// RequestShares weigh the outbound request lanes; nil on a write leaves them alone.
 	RequestShares *RequestShares
+	// SearchSplit weighs new releases, gaps and upgrades in each run; nil on a write leaves it alone.
+	SearchSplit *SearchSplit
 }
 
 // PrioritySettings reads the configured policy, or the shipped defaults for
@@ -80,7 +94,9 @@ func (s *Snapshot) PrioritySettings() PrioritySettings {
 	perHour := s.policyInt(KeySearchesPerHour, DefaultSearchesPerHour)
 	rssHours := s.policyInt(KeyRSSFreshHours, DefaultRSSFreshHours)
 	shares := s.RequestShares()
+	split := s.SearchSplit()
 	return PrioritySettings{
+		SearchSplit:       &split,
 		RequestShares:     &shares,
 		SearchesPerHour:   &perHour,
 		RSSFreshHours:     &rssHours,
@@ -99,6 +115,15 @@ func (s *Snapshot) RequestShares() RequestShares {
 		User:       s.policyInt(KeyRequestShareUser, DefaultRequestShares.User),
 		Fresh:      s.policyInt(KeyRequestShareFresh, DefaultRequestShares.Fresh),
 		Background: s.policyInt(KeyRequestShareBackground, DefaultRequestShares.Background),
+	}
+}
+
+// SearchSplit reads the split of each automatic search run, or the shipped 2-2-1.
+func (s *Snapshot) SearchSplit() SearchSplit {
+	return SearchSplit{
+		New:     s.policyInt(KeySearchSplitNew, DefaultSearchSplit.New),
+		Gap:     s.policyInt(KeySearchSplitGap, DefaultSearchSplit.Gap),
+		Upgrade: s.policyInt(KeySearchSplitUpgrade, DefaultSearchSplit.Upgrade),
 	}
 }
 
@@ -136,6 +161,11 @@ func (c *Cache) SetPrioritySettings(ctx context.Context, cl clock.Clock, ps Prio
 		values[KeyRequestShareUser] = strconv.FormatInt(shares.User, 10)
 		values[KeyRequestShareFresh] = strconv.FormatInt(shares.Fresh, 10)
 		values[KeyRequestShareBackground] = strconv.FormatInt(shares.Background, 10)
+	}
+	if split := ps.SearchSplit; split != nil {
+		values[KeySearchSplitNew] = strconv.FormatInt(split.New, 10)
+		values[KeySearchSplitGap] = strconv.FormatInt(split.Gap, 10)
+		values[KeySearchSplitUpgrade] = strconv.FormatInt(split.Upgrade, 10)
 	}
 	return c.setPolicies(ctx, cl, values)
 }
@@ -185,6 +215,18 @@ func validatePrioritySettings(ps PrioritySettings) config.Problems {
 					Path: name, Value: strconv.FormatInt(share, 10), Expectation: "1 to " + strconv.Itoa(maxRequestShare) + ", so no lane is ever shut out",
 				})
 			}
+		}
+	}
+	if split := ps.SearchSplit; split != nil {
+		for name, weight := range map[string]int64{"search_split_new": split.New, "search_split_gap": split.Gap, "search_split_upgrade": split.Upgrade} {
+			if weight < 0 || weight > maxSearchSplit {
+				problems = append(problems, config.Problem{
+					Path: name, Value: strconv.FormatInt(weight, 10), Expectation: "0 to " + strconv.Itoa(maxSearchSplit),
+				})
+			}
+		}
+		if split.New+split.Gap+split.Upgrade == 0 {
+			problems = append(problems, config.Problem{Path: "search_split", Value: "0-0-0", Expectation: "at least one weight above zero"})
 		}
 	}
 	if ps.HuntMode != "" && !slices.Contains(HuntModes, ps.HuntMode) {

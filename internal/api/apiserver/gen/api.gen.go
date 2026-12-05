@@ -5341,8 +5341,15 @@ type LibrarySearchShare struct {
 	// Name Answered; ignored on a PATCH.
 	Name *string `json:"name,omitempty"`
 
-	// Share 0 is never searched automatically. Default 1.
-	Share int64 `json:"share"`
+	// Shares A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
+	Shares LibrarySearchShares `json:"shares"`
+}
+
+// LibrarySearchShares A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
+type LibrarySearchShares struct {
+	Gap     int64 `json:"gap"`
+	New     int64 `json:"new"`
+	Upgrade int64 `json:"upgrade"`
 }
 
 // LibrarySuggestion The library a work belongs in by the libraries' rules (ADR-56), and why; absent when no rule says. Only libraries the caller may add to are suggested.
@@ -6514,7 +6521,7 @@ type PrioritySettings struct {
 	// GapWeight Bigger is more urgent. Default 20.
 	GapWeight int64 `json:"gap_weight"`
 
-	// HuntMode The order the automatic search takes wanted albums in within a share of the budget (new releases 40%, gaps 40%, upgrades 20%, what one leaves unused going to the others). Default oldest_searched. Always answered; omitted on a PATCH leaves it alone.
+	// HuntMode The order the automatic search takes wanted albums in within a share of the budget (split by `search_split`, what one leaves unused going to the others). Default oldest_searched. Always answered; omitted on a PATCH leaves it alone.
 	HuntMode *PrioritySettingsHuntMode `json:"hunt_mode,omitempty"`
 
 	// NewReleaseDays Days after release an item still counts as new rather than a gap. Default 7.
@@ -6532,6 +6539,9 @@ type PrioritySettings struct {
 	// SearchShares Each library's share of every automatic search run, weighed against the others' (user, 2026-10-23). Always answered, every library; on a PATCH only the libraries listed change.
 	SearchShares *[]LibrarySearchShare `json:"search_shares,omitempty"`
 
+	// SearchSplit Relative weights of each automatic search run over new releases, gaps (missing items released before the freshness window) and upgrades; what one leaves unused goes to the others. Default 2-2-1. Always answered; omitted on a PATCH leaves it alone.
+	SearchSplit *SearchSplit `json:"search_split,omitempty"`
+
 	// SearchesPerHour Missing items searched automatically each hour, most urgent first, spread over the hunt task's runs (every 15 minutes by default, Settings -> Scheduler); 0 turns automatic searching off. Default 30. Always answered; omitted on a PATCH leaves it alone.
 	SearchesPerHour *int64 `json:"searches_per_hour,omitempty"`
 
@@ -6542,7 +6552,7 @@ type PrioritySettings struct {
 	UserRequestWeight int64 `json:"user_request_weight"`
 }
 
-// PrioritySettingsHuntMode The order the automatic search takes wanted albums in within a share of the budget (new releases 40%, gaps 40%, upgrades 20%, what one leaves unused going to the others). Default oldest_searched. Always answered; omitted on a PATCH leaves it alone.
+// PrioritySettingsHuntMode The order the automatic search takes wanted albums in within a share of the budget (split by `search_split`, what one leaves unused going to the others). Default oldest_searched. Always answered; omitted on a PATCH leaves it alone.
 type PrioritySettingsHuntMode string
 
 // Problem RFC 7807. Every error uses this, including 404 and 405.
@@ -7555,11 +7565,18 @@ type SearchResult struct {
 	Work  Work    `json:"work"`
 }
 
+// SearchSplit Relative weights of each automatic search run over new releases, gaps (missing items released before the freshness window) and upgrades; what one leaves unused goes to the others. Default 2-2-1. Always answered; omitted on a PATCH leaves it alone.
+type SearchSplit struct {
+	Gap     int64 `json:"gap"`
+	New     int64 `json:"new"`
+	Upgrade int64 `json:"upgrade"`
+}
+
 // SearchingLibrary defines model for SearchingLibrary.
 type SearchingLibrary struct {
 	CategoryId int64 `json:"category_id"`
 
-	// Enabled Off, the automatic search leaves the library alone and keeps its share.
+	// Enabled Off, the automatic search leaves the library alone and keeps its shares.
 	Enabled bool `json:"enabled"`
 
 	// HasTarget The library has a quality target; without one the cutoff decides what is upgraded.
@@ -7570,8 +7587,8 @@ type SearchingLibrary struct {
 	MediaType      string `json:"media_type"`
 	Name           string `json:"name"`
 
-	// Share The library's share of each run against the others'.
-	Share int64 `json:"share"`
+	// Shares A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
+	Shares LibrarySearchShares `json:"shares"`
 
 	// UpgradesBelowTarget Search for upgrades of files below the library's target, and only those; off, the cutoff decides.
 	UpgradesBelowTarget bool `json:"upgrades_below_target"`
@@ -7579,14 +7596,14 @@ type SearchingLibrary struct {
 
 // SearchingLibraryChoices defines model for SearchingLibraryChoices.
 type SearchingLibraryChoices struct {
-	// Enabled Off, the automatic search leaves the library alone and keeps its share.
+	// Enabled Off, the automatic search leaves the library alone and keeps its shares.
 	Enabled bool `json:"enabled"`
 
 	// HuntOldMissing Search missing items released before the freshness window; null follows the general switch.
 	HuntOldMissing *bool `json:"hunt_old_missing"`
 
-	// Share The library's share of each run against the others'.
-	Share int64 `json:"share"`
+	// Shares A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way).
+	Shares LibrarySearchShares `json:"shares"`
 
 	// UpgradesBelowTarget Search for upgrades of files below the library's target, and only those; off, the cutoff decides.
 	UpgradesBelowTarget bool `json:"upgrades_below_target"`

@@ -20,7 +20,7 @@ func TestPrioritySettings_DefaultsWhenNothingIsStored(t *testing.T) {
 	if got.SearchesPerHour == nil || *got.SearchesPerHour != settings.DefaultSearchesPerHour {
 		t.Errorf("SearchesPerHour = %v, want %d", got.SearchesPerHour, settings.DefaultSearchesPerHour)
 	}
-	got.RSSFreshHours, got.SearchesPerHour, got.RequestShares = nil, nil, nil
+	got.RSSFreshHours, got.SearchesPerHour, got.RequestShares, got.SearchSplit = nil, nil, nil, nil
 	if got != want {
 		t.Errorf("PrioritySettings = %+v, want the shipped defaults %+v", got, want)
 	}
@@ -84,7 +84,7 @@ func TestSetPrioritySettings_RoundTrips(t *testing.T) {
 		t.Fatalf("SetPrioritySettings: %v", err)
 	}
 	got := cache.Snapshot().PrioritySettings()
-	got.RSSFreshHours, got.SearchesPerHour, got.RequestShares = nil, nil, nil
+	got.RSSFreshHours, got.SearchesPerHour, got.RequestShares, got.SearchSplit = nil, nil, nil, nil
 	if got != want {
 		t.Errorf("PrioritySettings = %+v, want %+v", got, want)
 	}
@@ -130,6 +130,31 @@ func TestSetPrioritySettings_TheRequestSharesDefaultKeepAndNeverShutALaneOut(t *
 	for _, bad := range []settings.RequestShares{{User: 0, Fresh: 20, Background: 10}, {User: 70, Fresh: 20, Background: 0}, {User: 5000, Fresh: 1, Background: 1}} {
 		withShares.RequestShares = &bad
 		if err := cache.SetPrioritySettings(t.Context(), cl, withShares); err == nil {
+			t.Errorf("SetPrioritySettings accepted %+v", bad)
+		}
+	}
+}
+
+func TestSetPrioritySettings_TheSearchSplitDefaultsKeepsAndRefusesNothingToSearch(t *testing.T) {
+	cache, cl := newCache(t)
+	if got := cache.Snapshot().SearchSplit(); got != settings.DefaultSearchSplit {
+		t.Fatalf("SearchSplit = %+v, want %+v", got, settings.DefaultSearchSplit)
+	}
+	base := settings.PrioritySettings{UserRequestWeight: 40, NewReleaseWeight: 30, GapWeight: 20, UpgradeWeight: 10, NewReleaseDays: 7}
+	withSplit := base
+	withSplit.SearchSplit = &settings.SearchSplit{New: 5, Gap: 0, Upgrade: 1}
+	if err := cache.SetPrioritySettings(t.Context(), cl, withSplit); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SetPrioritySettings(t.Context(), cl, base); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Snapshot().SearchSplit(); got != *withSplit.SearchSplit {
+		t.Errorf("SearchSplit = %+v, want %+v kept when left out", got, *withSplit.SearchSplit)
+	}
+	for _, bad := range []settings.SearchSplit{{}, {New: -1, Gap: 1, Upgrade: 1}, {New: 101, Gap: 1, Upgrade: 1}} {
+		withSplit.SearchSplit = &bad
+		if err := cache.SetPrioritySettings(t.Context(), cl, withSplit); err == nil {
 			t.Errorf("SetPrioritySettings accepted %+v", bad)
 		}
 	}

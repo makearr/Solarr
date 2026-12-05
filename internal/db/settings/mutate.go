@@ -181,17 +181,28 @@ func (c *Cache) SetCategoryMonitorDiscovered(ctx context.Context, id int64, poli
 	})
 }
 
-// SetCategorySearchShare sets a library's share of the automatic searches, 0 (none) to 100.
-func (c *Cache) SetCategorySearchShare(ctx context.Context, id, share int64) error {
+// SearchShares are a library's weights in the three kinds of automatic search: new releases, gaps and upgrades.
+type SearchShares struct{ New, Gap, Upgrade int64 }
+
+// SetCategorySearchShares sets a library's weights in the automatic searches, each 0 (none) to 100.
+func (c *Cache) SetCategorySearchShares(ctx context.Context, id int64, shares SearchShares) error {
 	if _, found := c.Snapshot().Category(id); !found {
 		return fmt.Errorf("%w: category %d", ErrNotFound, id)
 	}
-	if share < 0 || share > maxSearchShare {
-		return config.Problems{{Path: "search_share", Value: strconv.FormatInt(share, 10),
-			Expectation: "0 (none) to " + strconv.Itoa(maxSearchShare)}}
+	var problems config.Problems
+	for path, share := range map[string]int64{"search_share_new": shares.New, "search_share_gap": shares.Gap, "search_share_upgrade": shares.Upgrade} {
+		if share < 0 || share > maxSearchShare {
+			problems = append(problems, config.Problem{Path: path, Value: strconv.FormatInt(share, 10),
+				Expectation: "0 (none) to " + strconv.Itoa(maxSearchShare)})
+		}
+	}
+	if len(problems) > 0 {
+		return problems
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategorySearchShare(ctx, settingsdb.SetCategorySearchShareParams{SearchShare: share, ID: id})
+		return queries.SetCategorySearchShare(ctx, settingsdb.SetCategorySearchShareParams{
+			SearchShareNew: shares.New, SearchShareGap: shares.Gap, SearchShareUpgrade: shares.Upgrade, ID: id,
+		})
 	})
 }
 

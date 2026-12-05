@@ -55,6 +55,8 @@ type HuntConfig struct {
 	Gaps func(categoryID int64) bool
 	// Interval is how often the hunt runs; each run spends its part of the hourly budget. Nil spends it all at once.
 	Interval func() time.Duration
+	// Split weighs new releases, gaps and upgrades against each other; nil is 2-2-1.
+	Split func() Split
 	// Libraries are the libraries searched and their shares; nil searches every library as one.
 	Libraries func(ctx context.Context) ([]LibraryShare, error)
 	// Search searches one item and sends what it finds, re-checking first that it is still wanted.
@@ -65,10 +67,27 @@ type HuntConfig struct {
 	Logger *slog.Logger
 }
 
-// LibraryShare is a library's weight in each run's searches; only the ratios between libraries matter.
+// Split weighs the three kinds of search of each run against each other; only the ratios matter.
+type Split struct{ New, Gap, Upgrade int64 }
+
+// DefaultSplit is 2-2-1: new releases and gaps twice as much as upgrades.
+var DefaultSplit = Split{New: 2, Gap: 2, Upgrade: 1}
+
+// LibraryShare is a library's weight in each kind of search of a run; only the ratios between libraries matter.
 type LibraryShare struct {
-	CategoryID int64
-	Share      int64
+	CategoryID        int64
+	New, Gap, Upgrade int64
+}
+
+// of is the library's weight in one kind of search.
+func (l LibraryShare) of(share string) int64 {
+	switch share {
+	case ShareNewRelease:
+		return l.New
+	case ShareGap:
+		return l.Gap
+	}
+	return l.Upgrade
 }
 
 // HuntJob searches the most urgent eligible items, within the hourly budget.
@@ -80,8 +99,13 @@ type HuntJob struct {
 	mu sync.Mutex
 	// searched is each search of the last window; a restart forgets it, costing one window at most.
 	searched []spentSearch
-	// credit is each library's standing in splitByShare's round robin.
-	credit map[int64]int64
+	// credit is each library's standing in splitByShare's round robin, per kind of search.
+	credit map[creditKey]int64
+}
+
+type creditKey struct {
+	share      string
+	categoryID int64
 }
 
 // spentSearch is one search the budget paid for, and which share of it.
@@ -144,13 +168,11 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 	if left <= 0 {
 		return nil
 	}
-	libraries := []LibraryShare{{Share: 1}}
+	libraries := []LibraryShare{{New: 1, Gap: 1, Upgrade: 1}}
 	if j.config.Libraries != nil {
 		if libraries, err = j.config.Libraries(ctx); err != nil {
 			return fmt.Errorf("plan: hunt libraries: %w", err)
 		}
-		libraries = slices.DeleteFunc(libraries, func(library LibraryShare) bool { return library.Share <= 0 })
-		slices.SortStableFunc(libraries, func(a, b LibraryShare) int { return cmp.Compare(b.Share, a.Share) })
 	}
 	mode := library.HuntOldestSearched
 	if j.config.Mode != nil {
@@ -171,8 +193,16 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 	}
 	searched, looked := 0, 0
 	// Rounded up for the missing shares, so a budget of one goes to a missing album, not to an upgrade.
-	budgets := []int{(left*newReleasePercent + 99) / 100, 0, 0}
-	budgets[1] = min((left*gapPercent+99)/100, left-budgets[0])
+	split := DefaultSplit
+	if j.config.Split != nil {
+		split = j.config.Split()
+	}
+	total := split.New + split.Gap + split.Upgrade
+	if total <= 0 {
+		split, total = DefaultSplit, 5
+	}
+	budgets := []int{int((int64(left)*split.New + total - 1) / total), 0, 0}
+	budgets[1] = min(int((int64(left)*split.Gap+total-1)/total), left-budgets[0])
 	budgets[2] = left - budgets[0] - budgets[1]
 	// Each share is split over the libraries by their weights (user, 2026-10-23); a library that runs out of a share's
 	// items is left out of that share's later deals.
@@ -183,9 +213,12 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 		}
 		open := slices.DeleteFunc(slices.Clone(libraries), func(library LibraryShare) bool {
 			gapsOff := shares[index].name == ShareGap && j.config.Gaps != nil && !j.config.Gaps(library.CategoryID)
-			return gapsOff || exhausted[index][library.CategoryID]
+			return gapsOff || exhausted[index][library.CategoryID] || library.of(shares[index].name) <= 0
 		})
-		parts := j.splitByShare(budget, open)
+		slices.SortStableFunc(open, func(a, b LibraryShare) int {
+			return cmp.Compare(b.of(shares[index].name), a.of(shares[index].name))
+		})
+		parts := j.splitByShare(shares[index].name, budget, open)
 		for position, library := range open {
 			part := min(parts[position], left-searched)
 			if part <= 0 {
@@ -209,13 +242,14 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 	}
 	// What a share or a library leaves unused goes to the others, split the same way, until nothing more is found.
 	for round := 0; searched < left && round <= len(shares)*len(libraries); round++ {
-		before := searched
+		before, leftOut := searched, exhaustedCount(exhausted)
 		for index := range shares {
 			if err := spend(index, left-searched); err != nil {
 				return err
 			}
 		}
-		if searched == before {
+		// A library found empty this round leaves its part to the others in the next, so that too is progress.
+		if searched == before && exhaustedCount(exhausted) == leftOut {
 			break
 		}
 	}
@@ -223,6 +257,14 @@ func (j *HuntJob) Run(ctx context.Context, job jobs.Job) error {
 		j.config.Logger.Info("plan: hunt done", "looked", looked, "searched", searched, "budget_left", left-searched)
 	}
 	return nil
+}
+
+func exhaustedCount(exhausted []map[int64]bool) int {
+	count := 0
+	for _, libraries := range exhausted {
+		count += len(libraries)
+	}
+	return count
 }
 
 // perRun is one run's part of the hourly budget, rounded up so a small budget still searches.
@@ -239,39 +281,33 @@ func (j *HuntJob) perRun(perHour int) int {
 
 // splitByShare deals budget out one search at a time by smooth weighted round robin over the libraries' shares; the
 // credits carry over between runs, so even a budget of one per run comes out in proportion over time.
-func (j *HuntJob) splitByShare(budget int, libraries []LibraryShare) []int {
+func (j *HuntJob) splitByShare(share string, budget int, libraries []LibraryShare) []int {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	parts := make([]int, len(libraries))
 	var total int64
 	for _, library := range libraries {
-		total += library.Share
+		total += library.of(share)
 	}
 	if total == 0 {
 		return parts
 	}
 	if j.credit == nil {
-		j.credit = map[int64]int64{}
+		j.credit = map[creditKey]int64{}
 	}
 	for range max(budget, 0) {
 		best := 0
 		for index, library := range libraries {
-			j.credit[library.CategoryID] += library.Share
-			if j.credit[library.CategoryID] > j.credit[libraries[best].CategoryID] {
+			j.credit[creditKey{share, library.CategoryID}] += library.of(share)
+			if j.credit[creditKey{share, library.CategoryID}] > j.credit[creditKey{share, libraries[best].CategoryID}] {
 				best = index
 			}
 		}
-		j.credit[libraries[best].CategoryID] -= total
+		j.credit[creditKey{share, libraries[best].CategoryID}] -= total
 		parts[best]++
 	}
 	return parts
 }
-
-// Section 9.4's split of each window's budget: new releases, gaps and upgrades.
-const (
-	newReleasePercent = 40
-	gapPercent        = 40
-)
 
 // share is one slice of the queue the budget is split over: a class, and for missing albums the release-date range
 // that makes them new releases or gaps.

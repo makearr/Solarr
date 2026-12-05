@@ -12500,13 +12500,32 @@ export interface components {
              */
             searches_per_hour?: number;
             /**
-             * @description The order the automatic search takes wanted albums in within a share of the budget (new releases 40%, gaps 40%, upgrades 20%, what one leaves unused going to the others). Default oldest_searched. Always answered; omitted on a PATCH leaves it alone.
+             * @description The order the automatic search takes wanted albums in within a share of the budget (split by `search_split`, what one leaves unused going to the others). Default oldest_searched. Always answered; omitted on a PATCH leaves it alone.
              * @enum {string}
              */
             hunt_mode?: "oldest_searched" | "newest_searched" | "oldest_release" | "newest_release" | "random_oldest_searched";
+            search_split?: components["schemas"]["SearchSplit"];
             /** @description Each library's share of every automatic search run, weighed against the others' (user, 2026-10-23). Always answered, every library; on a PATCH only the libraries listed change. */
             search_shares?: components["schemas"]["LibrarySearchShare"][];
             request_shares?: components["schemas"]["RequestShares"];
+        };
+        /** @description Relative weights of each automatic search run over new releases, gaps (missing items released before the freshness window) and upgrades; what one leaves unused goes to the others. Default 2-2-1. Always answered; omitted on a PATCH leaves it alone. */
+        SearchSplit: {
+            /** Format: int64 */
+            new: number;
+            /** Format: int64 */
+            gap: number;
+            /** Format: int64 */
+            upgrade: number;
+        };
+        /** @description A library's weight in each kind of automatic search, against the other libraries' (0 is never searched that way). */
+        LibrarySearchShares: {
+            /** Format: int64 */
+            new: number;
+            /** Format: int64 */
+            gap: number;
+            /** Format: int64 */
+            upgrade: number;
         };
         /** @description Relative weights of the outbound request lanes (user, 2026-11-05): what a person asked for or is viewing, new content (aired in the last 48 hours or due within a week, RSS, new releases) and background fill. When all three wait on a busy provider each is served in proportion; a lane nobody waits in gives its part to the others. Default 70/20/10. Always answered; omitted on a PATCH leaves them alone. */
         RequestShares: {
@@ -12518,13 +12537,9 @@ export interface components {
             background: number;
         };
         SearchingLibraryChoices: {
-            /** @description Off, the automatic search leaves the library alone and keeps its share. */
+            /** @description Off, the automatic search leaves the library alone and keeps its shares. */
             enabled: boolean;
-            /**
-             * Format: int64
-             * @description The library's share of each run against the others'.
-             */
-            share: number;
+            shares: components["schemas"]["LibrarySearchShares"];
             /** @description Search missing items released before the freshness window; null follows the general switch. */
             hunt_old_missing?: boolean | null;
             /** @description Search for upgrades of files below the library's target, and only those; off, the cutoff decides. */
@@ -12548,11 +12563,7 @@ export interface components {
             library_id: number;
             /** @description Answered; ignored on a PATCH. */
             name?: string;
-            /**
-             * Format: int64
-             * @description 0 is never searched automatically. Default 1.
-             */
-            share: number;
+            shares: components["schemas"]["LibrarySearchShares"];
         };
         /**
          * @description A metadata source. brainzmash and musicbrainz-proxy are third-party proxies of musicbrainz; musicbrainz is the direct upstream and cannot be removed from the order, only reordered.

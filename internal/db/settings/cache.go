@@ -404,7 +404,7 @@ func convertCategories(rows []settingsdb.Category, naming map[int64]*NamingProfi
 			MonitorDiscovered:   row.MonitorDiscovered,
 			TVMonitor:           row.TvMonitor,
 			Kind:                row.Kind,
-			SearchShare:         row.SearchShare,
+			SearchShares:        SearchShares{New: row.SearchShareNew, Gap: row.SearchShareGap, Upgrade: row.SearchShareUpgrade},
 			MaxAge:              nullInt64Ptr(row.MaxAge),
 			AllowUnrated:        row.AllowUnrated != 0,
 			LibraryID:           row.LibraryID.Int64,

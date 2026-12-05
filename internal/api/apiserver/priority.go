@@ -40,6 +40,7 @@ func (s *Server) UpdatePrioritySettings(w http.ResponseWriter, r *http.Request) 
 		settings.KeyPriorityGapWeight, settings.KeyPriorityUpgradeWeight, settings.KeyPriorityNewReleaseDays,
 		settings.KeySearchesPerHour, settings.KeyHuntMode, settings.KeyRSSFreshHours,
 		settings.KeyRequestShareUser, settings.KeyRequestShareFresh, settings.KeyRequestShareBackground,
+		settings.KeySearchSplitNew, settings.KeySearchSplitGap, settings.KeySearchSplitUpgrade,
 	); err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -53,6 +54,9 @@ func (s *Server) UpdatePrioritySettings(w http.ResponseWriter, r *http.Request) 
 	if shares := body.RequestShares; shares != nil {
 		wanted.RequestShares = &settings.RequestShares{User: shares.User, Fresh: shares.Fresh, Background: shares.Background}
 	}
+	if split := body.SearchSplit; split != nil {
+		wanted.SearchSplit = &settings.SearchSplit{New: split.New, Gap: split.Gap, Upgrade: split.Upgrade}
+	}
 	// Checked before the shares are written, so a refused change applies nothing.
 	if err := settings.ValidatePrioritySettings(wanted); err != nil {
 		s.writePriorityProblems(w, err)
@@ -60,7 +64,7 @@ func (s *Server) UpdatePrioritySettings(w http.ResponseWriter, r *http.Request) 
 	}
 	if body.SearchShares != nil {
 		for _, share := range *body.SearchShares {
-			err := s.auth.Settings.SetCategorySearchShare(r.Context(), share.LibraryId, share.Share)
+			err := s.auth.Settings.SetCategorySearchShares(r.Context(), share.LibraryId, searchShares(share.Shares))
 			if err == nil {
 				err = s.auth.Settings.SyncLibrary(r.Context(), share.LibraryId)
 			}
@@ -96,6 +100,7 @@ func (s *Server) writePriorityProblems(w http.ResponseWriter, err error) {
 func (s *Server) prioritySettingsView() gen.PrioritySettings {
 	snapshot := s.auth.Settings.Snapshot()
 	stored := snapshot.PrioritySettings()
+	split := snapshot.SearchSplit()
 	huntMode := gen.PrioritySettingsHuntMode(stored.HuntMode)
 	shares := []gen.LibrarySearchShare{}
 	for _, category := range snapshot.Categories() {
@@ -103,13 +108,15 @@ func (s *Server) prioritySettingsView() gen.PrioritySettings {
 			continue // a further media type shares its library's share
 		}
 		name := category.Name
-		shares = append(shares, gen.LibrarySearchShare{LibraryId: category.ID, Name: &name, Share: category.SearchShare})
+		shares = append(shares, gen.LibrarySearchShare{LibraryId: category.ID, Name: &name,
+			Shares: gen.LibrarySearchShares{New: category.SearchShares.New, Gap: category.SearchShares.Gap, Upgrade: category.SearchShares.Upgrade}})
 	}
 	return gen.PrioritySettings{
 		UserRequestWeight: stored.UserRequestWeight, NewReleaseWeight: stored.NewReleaseWeight,
 		GapWeight: stored.GapWeight, UpgradeWeight: stored.UpgradeWeight, NewReleaseDays: stored.NewReleaseDays,
 		SearchesPerHour: stored.SearchesPerHour, RssFreshHours: stored.RSSFreshHours, HuntMode: &huntMode,
 		SearchShares:  &shares,
+		SearchSplit:   &gen.SearchSplit{New: split.New, Gap: split.Gap, Upgrade: split.Upgrade},
 		RequestShares: &gen.RequestShares{User: stored.RequestShares.User, Fresh: stored.RequestShares.Fresh, Background: stored.RequestShares.Background},
 	}
 }

@@ -113,6 +113,7 @@ func TestNewDefaultRegistry_CoversEveryKnownScalarSetting(t *testing.T) {
 		settings.KeyPriorityUserRequestWeight, settings.KeyPriorityNewReleaseWeight,
 		settings.KeyPriorityGapWeight, settings.KeyPriorityUpgradeWeight, settings.KeySearchesPerHour, settings.KeyHuntMode, settings.KeyPriorityNewReleaseDays, settings.KeyRSSFreshHours,
 		settings.KeyRequestShareUser, settings.KeyRequestShareFresh, settings.KeyRequestShareBackground,
+		settings.KeySearchSplitNew, settings.KeySearchSplitGap, settings.KeySearchSplitUpgrade,
 		settings.KeyBrainzMashUserAgent, settings.KeyMetadataSourceOrder,
 		settings.KeyMetadataCoverSources, settings.KeyMetadataTVSources, settings.KeyMetadataMovieSources, settings.KeyMetadataWikidata, settings.KeyMetadataLanguage, settings.KeyDiscoverEnabled, settings.KeyDiscoverExcludeGenres, settings.KeyDiscoverExcludeNetworks, settings.KeyMetadataAcoustID, settings.KeyMetadataDisabledProviders, settings.KeyMetadataProviderPaces, settings.KeyLibraryTypeDefaults, settings.KeyMDBListAPIKey, settings.KeyOMDbAPIKey, settings.KeyFanartAPIKey, settings.KeyGoogleBooksAPIKey, settings.KeyHardcoverAPIKey, settings.KeyStashDBAPIKey, settings.KeyThePornDBAPIKey, settings.KeyFansDBAPIKey, settings.KeyComicVineAPIKey, settings.KeyMetronAccount, settings.KeyLastFMAPIKey, settings.KeyDiscogsToken, settings.KeySpotifyClient, settings.KeyMALClientID, settings.KeyAniDBClient,
 		settings.KeyAcoustIDAPIKey, settings.KeyMetadataTheAudioDB, settings.KeyTheAudioDBAPIKey,

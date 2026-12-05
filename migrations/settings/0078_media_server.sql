@@ -234,3 +234,9 @@ CREATE TABLE category_hunt (
   -- Files below the library's target are upgrade-wanted and nothing else is; off, the cutoff decides.
   upgrades_below_target INTEGER NOT NULL DEFAULT 1 CHECK (upgrades_below_target IN (0, 1))
 );
+
+-- A library's share of the automatic searches is one weight per kind of search: new releases, gaps and upgrades.
+ALTER TABLE category RENAME COLUMN search_share TO search_share_new;
+ALTER TABLE category ADD COLUMN search_share_gap INTEGER NOT NULL DEFAULT 1 CHECK (search_share_gap BETWEEN 0 AND 100);
+ALTER TABLE category ADD COLUMN search_share_upgrade INTEGER NOT NULL DEFAULT 1 CHECK (search_share_upgrade BETWEEN 0 AND 100);
+UPDATE category SET search_share_gap = search_share_new, search_share_upgrade = search_share_new;

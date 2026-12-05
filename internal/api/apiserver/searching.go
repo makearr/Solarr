@@ -12,8 +12,12 @@ import (
 func searchingLibrary(category settings.Category) gen.SearchingLibrary {
 	return gen.SearchingLibrary{
 		CategoryId: category.ID, Name: category.Name, MediaType: category.MediaType, HasTarget: category.QualityTarget != nil,
-		Enabled: category.HuntEnabled, Share: category.SearchShare, HuntOldMissing: category.HuntOldMissing, UpgradesBelowTarget: category.UpgradesBelowTarget,
+		Enabled: category.HuntEnabled, Shares: gen.LibrarySearchShares{New: category.SearchShares.New, Gap: category.SearchShares.Gap, Upgrade: category.SearchShares.Upgrade}, HuntOldMissing: category.HuntOldMissing, UpgradesBelowTarget: category.UpgradesBelowTarget,
 	}
+}
+
+func searchShares(view gen.LibrarySearchShares) settings.SearchShares {
+	return settings.SearchShares{New: view.New, Gap: view.Gap, Upgrade: view.Upgrade}
 }
 
 // GetSearchingSettings answers every library's automatic-search choices beside the general switch they follow. Administrator only.
@@ -38,7 +42,7 @@ func (s *Server) SetLibrarySearching(w http.ResponseWriter, r *http.Request, cat
 		return
 	}
 	var body gen.SearchingLibraryChoices
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected enabled, share and upgrades_below_target") {
+	if !s.decodeBody(w, r, maxSetupBody, &body, "expected enabled, shares and upgrades_below_target") {
 		return
 	}
 	snapshot := s.auth.Settings.Snapshot()
@@ -48,7 +52,7 @@ func (s *Server) SetLibrarySearching(w http.ResponseWriter, r *http.Request, cat
 		return
 	}
 	// The share is checked first, so a refused share changes nothing.
-	err := s.auth.Settings.SetCategorySearchShare(r.Context(), categoryID, body.Share)
+	err := s.auth.Settings.SetCategorySearchShares(r.Context(), categoryID, searchShares(body.Shares))
 	if err == nil {
 		err = s.auth.Settings.SyncLibrary(r.Context(), categoryID)
 	}

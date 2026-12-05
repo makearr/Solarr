@@ -73,11 +73,13 @@ type Category struct {
 	ProtocolDelayMinutes   int64
 	TvMonitor              string
 	Kind                   string
-	SearchShare            int64
+	SearchShareNew         int64
 	MaxAge                 sql.NullInt64
 	AllowUnrated           int64
 	LibraryID              sql.NullInt64
 	RulesJson              sql.NullString
+	SearchShareGap         int64
+	SearchShareUpgrade     int64
 }
 
 type CategoryBootlegOnly struct {

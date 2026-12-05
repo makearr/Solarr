@@ -464,6 +464,19 @@ func NewDefaultRegistry() *Registry {
 			HelpText: "Outbound requests to a busy provider are served in these proportions when all three kinds are waiting; a kind nobody waits for gives its part to the others.",
 		})
 	}
+	for key, split := range map[string]struct {
+		name  string
+		value int64
+	}{
+		KeySearchSplitNew:     {"Search split: new releases", DefaultSearchSplit.New},
+		KeySearchSplitGap:     {"Search split: gaps", DefaultSearchSplit.Gap},
+		KeySearchSplitUpgrade: {"Search split: upgrades", DefaultSearchSplit.Upgrade},
+	} {
+		registry.MustRegister(SettingDef{
+			Key: key, Kind: KindInt, Tier: TierAdvanced, Name: split.name, Default: fmt.Sprintf("%d", split.value),
+			HelpText: "Each automatic search run is split over new releases, gaps and upgrades in these proportions; what one leaves unused goes to the others.",
+		})
+	}
 	registry.MustRegister(SettingDef{
 		Key: KeyHuntMode, Kind: KindString, Tier: TierAdvanced,
 		Name:     "Automatic search order",

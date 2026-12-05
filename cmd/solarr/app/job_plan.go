@@ -53,13 +53,17 @@ func (p *process) registerPlanJobs(registry *jobs.Registry, executor *jobs.Execu
 		Interval: func() time.Duration {
 			return jobs.CadenceInterval(p.cache.Snapshot().ScheduleCadences(huntTaskKey, huntScheduleCron), huntScheduleCron, wall.Now())
 		},
+		Split: func() plan.Split {
+			split := p.cache.Snapshot().SearchSplit()
+			return plan.Split{New: split.New, Gap: split.Gap, Upgrade: split.Upgrade}
+		},
 		Libraries: func(context.Context) ([]plan.LibraryShare, error) {
 			categories := p.cache.Snapshot().Categories()
 			shares := make([]plan.LibraryShare, len(categories))
 			for index, category := range categories {
-				shares[index] = plan.LibraryShare{CategoryID: category.ID, Share: category.SearchShare}
+				shares[index] = plan.LibraryShare{CategoryID: category.ID, New: category.SearchShares.New, Gap: category.SearchShares.Gap, Upgrade: category.SearchShares.Upgrade}
 				if p.kindUnsearched(category) || !category.HuntEnabled {
-					shares[index].Share = 0
+					shares[index] = plan.LibraryShare{CategoryID: category.ID}
 				}
 			}
 			return shares, nil

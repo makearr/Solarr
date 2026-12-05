@@ -342,7 +342,7 @@ func TestHuntDealsSearchesToLibrariesByShare(t *testing.T) {
 		inLibrary[e.albumIn(t, fmt.Sprintf("Movies %d", index), true, 3)] = 3
 	}
 	e.planPass(t)
-	shares := []plan.LibraryShare{{CategoryID: 1, Share: 3}, {CategoryID: 2, Share: 1}, {CategoryID: 3, Share: 0}}
+	shares := []plan.LibraryShare{{CategoryID: 1, New: 3, Gap: 3, Upgrade: 3}, {CategoryID: 2, New: 1, Gap: 1, Upgrade: 1}, {CategoryID: 3}}
 	hunt := plan.NewHuntJob(plan.HuntConfig{
 		Hunt: library.NewHunt(e.store), Clock: e.clock, Logger: slog.New(slog.DiscardHandler),
 		PerHour:   func(context.Context) (int, error) { return e.perHour, nil },
@@ -374,6 +374,29 @@ func TestHuntDealsSearchesToLibrariesByShare(t *testing.T) {
 	}
 }
 
+// A library's weight is per kind of search: with no share in upgrades its upgrades wait while its gaps are still searched.
+func TestHuntDealsEachKindOfSearchByTheLibrariesShareInIt(t *testing.T) {
+	e := newEnv(t)
+	e.perHour = 10
+	noUpgrades := e.albumIn(t, "Gap", true, 1)
+	upgradeIn := func(title string, categoryID int64) int64 {
+		id := e.albumIn(t, title, true, categoryID)
+		if err := library.NewDesired(e.store).SetAlbumState(t.Context(), id, "UPGRADABLE", 1); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	blocked := upgradeIn("Blocked upgrade", 1)
+	allowed := upgradeIn("Allowed upgrade", 2)
+	e.planPass(t)
+	e.shares = []plan.LibraryShare{{CategoryID: 1, New: 1, Gap: 1}, {CategoryID: 2, New: 1, Gap: 1, Upgrade: 1}}
+
+	run(t, e.huntJob())
+	if !slices.Contains(e.searched, noUpgrades) || !slices.Contains(e.searched, allowed) || slices.Contains(e.searched, blocked) {
+		t.Fatalf("searched %v, want the gap %d and the upgrade %d but not the upgrade %d of the library with no upgrade share", e.searched, noUpgrades, allowed, blocked)
+	}
+}
+
 func TestHuntSkipsOldMissingItemsWhenGapsAreOff(t *testing.T) {
 	e := newEnv(t)
 	e.album(t, "Zanuvode", true)
@@ -397,7 +420,7 @@ func TestHuntSkipsOldMissingItemsOnlyOfTheLibraryThatTurnedThemOff(t *testing.T)
 	kept := e.albumIn(t, "Quilmora", true, 2)
 	e.planPass(t)
 	e.gapsOffIn = map[int64]bool{1: true}
-	e.shares = []plan.LibraryShare{{CategoryID: 1, Share: 1}, {CategoryID: 2, Share: 1}}
+	e.shares = []plan.LibraryShare{{CategoryID: 1, New: 1, Gap: 1, Upgrade: 1}, {CategoryID: 2, New: 1, Gap: 1, Upgrade: 1}}
 
 	run(t, e.huntJob())
 	if len(e.searched) != 1 || e.searched[0] != kept || e.searched[0] == skipped {
