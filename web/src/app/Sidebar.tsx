@@ -13,6 +13,7 @@ import {
   Users,
   ChartLine,
   Clapperboard,
+  FolderOpen,
   type LucideIcon,
 } from "lucide-react";
 
@@ -184,6 +185,9 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
         )}
         {administrator && isTierVisible(viewer.tier, "advanced") && (
           <NavLink to="/transcode" icon={Clapperboard} label={t("nav.transcode")} collapsed={collapsed} active={path === "/transcode"} />
+        )}
+        {administrator && isTierVisible(viewer.tier, "advanced") && (
+          <NavLink to="/files" icon={FolderOpen} label={t("nav.files")} collapsed={collapsed} active={path === "/files"} />
         )}
         {administrator && (
           <NavLink to="/users" icon={Users} label={t("nav.users")} collapsed={collapsed} active={path === "/users"} />

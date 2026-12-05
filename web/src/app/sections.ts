@@ -64,11 +64,9 @@ export const SETTINGS: Section = {
     { group: "Media", label: "Tags", path: "/settings/tags", tier: "normal", administrator: true },
     { group: "Media", label: "Blocklists", path: "/settings/blocklists", tier: "expert", administrator: true },
     { group: "Storage", label: "Folders", path: "/storage/folders", tier: "advanced", administrator: true },
-    { group: "Storage", label: "Import", path: "/storage/import", tier: "advanced", administrator: true },
     { group: "Storage", label: "Duplicates", path: "/storage/duplicates", tier: "advanced", administrator: true },
     { group: "Storage", label: "Belongs elsewhere", path: "/storage/belongs-elsewhere", tier: "advanced", administrator: true },
     { group: "Storage", label: "Rename", path: "/storage/rename", tier: "advanced", administrator: true },
-    { group: "Storage", label: "Recycle bin", path: "/storage/recycle-bin", tier: "advanced", administrator: true },
     // Every library's waiting files at once; one library's are under its own Files.
     { group: "Storage", label: "Unidentified", path: "/unidentified", tier: "advanced" },
     { group: "System", label: "General", path: "/settings/general", tier: "normal", administrator: true },

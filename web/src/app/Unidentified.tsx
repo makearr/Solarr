@@ -181,8 +181,8 @@ function HeldImports({ categoryId }: { categoryId?: number }) {
             </span>
             <span>{session.units_queued} held</span>
             <Link
-              to="/storage/import"
-              search={{ session: session.id }}
+              to="/files"
+              search={{ page: "import", session: session.id }}
               className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
             >
               Review

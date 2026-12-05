@@ -281,11 +281,25 @@ const routes = [
       throw redirect({ to: "/storage/folders" });
     },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/storage/import", component: Import }),
+  // Import and the recycle bin moved to Manage > Files 2026-12-05.
+  createRoute({ getParentRoute: () => rootRoute, path: "/files", component: lazyRouteComponent(() => import("./Files"), "Files") }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/storage/import",
+    beforeLoad: ({ search }) => {
+      throw redirect({ to: "/files", search: { ...(search as Record<string, unknown>), page: "import" } });
+    },
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: "/storage/belongs-elsewhere", component: lazyRouteComponent(() => import("./LibraryCheck"), "LibraryCheckAll") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/storage/rename", component: lazyRouteComponent(() => import("./RenameAll"), "RenameAll") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/storage/duplicates", component: lazyRouteComponent(() => import("./VideoDuplicates"), "VideoDuplicates") }),
-  createRoute({ getParentRoute: () => rootRoute, path: "/storage/recycle-bin", component: lazyRouteComponent(() => import("./RecycleBin"), "RecycleBin") }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/storage/recycle-bin",
+    beforeLoad: ({ search }) => {
+      throw redirect({ to: "/files", search: { ...(search as Record<string, unknown>), page: "recycle-bin" } });
+    },
+  }),
   // Packs moved to each library 2026-09-11; redirected rather than 404ing,
   // same as /import and /moves below.
   createRoute({

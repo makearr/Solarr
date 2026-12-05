@@ -182,7 +182,7 @@ function QueueRow({ item }: { item: QueueItem }) {
             {item.state === "IMPORTING" && (
               <>
                 {" "}
-                <Link to="/storage/import" className="underline">
+                <Link to="/files" search={{ page: "import" }} className="underline">
                   Review
                 </Link>
               </>
