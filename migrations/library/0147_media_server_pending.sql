@@ -273,3 +273,26 @@ WHERE lp.is_primary = 1 AND lp.missing_since IS NULL
   AND substr(lp.rel_path, 1, 12) <> 'recycle-bin/' AND substr(lp.rel_path, 1, 11) <> 'quarantine/'
   AND NOT EXISTS (SELECT 1 FROM recycle_bin rb WHERE rb.media_object_id = lp.media_object_id AND rb.restored_at IS NULL)
   AND NOT EXISTS (SELECT 1 FROM identification_queue q WHERE q.media_object_id = lp.media_object_id AND q.candidates_json LIKE '%"strategy":"screen"%');
+
+-- A file's raw Chromaprint values, apart from media_object: inline they were nine tenths of its bytes and every read of
+-- the columns after them walked their overflow pages. No row: not fingerprinted yet; an empty one: fpcalc could not read
+-- the file (asked again only when its bytes change).
+CREATE TABLE media_object_fingerprint (
+  media_object_id INTEGER PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
+  audio_fp        BLOB    NOT NULL
+);
+INSERT INTO media_object_fingerprint (media_object_id, audio_fp)
+SELECT id, audio_fp FROM media_object WHERE audio_fp IS NOT NULL;
+ALTER TABLE media_object DROP COLUMN audio_fp;
+-- Never written: fingerprints and probes keep their own progress, and oshash is the exact identity (ADR-35).
+DROP INDEX media_object_unfp;
+ALTER TABLE media_object DROP COLUMN fingerprinted_at;
+ALTER TABLE media_object DROP COLUMN content_hash;
+
+-- identification_queue_due (root_folder_id, next_try_at) serves every lookup by root alone.
+DROP INDEX identification_queue_root;
+
+-- An *Arr run keeps only the items a revert acts on (something created) and parked payloads; a matched item is in the
+-- run's counts. Recurring companion pulls recorded every matched item of the app on every run.
+DELETE FROM arr_import_item
+WHERE person_created = 0 AND work_created = 0 AND desired_item_created = 0 AND payload_json IS NULL;

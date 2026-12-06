@@ -623,12 +623,9 @@ type MediaObject struct {
 	ID                    int64
 	SizeBytes             int64
 	QuickHash             string
-	ContentHash           sql.NullString
 	Oshash                sql.NullString
 	Phash                 sql.NullInt64
-	AudioFp               []byte
 	AudioFpPrefix         sql.NullInt64
-	FingerprintedAt       sql.NullInt64
 	ClaimedAttributesID   sql.NullInt64
 	MeasuredAttributesID  sql.NullInt64
 	AttributeMismatchJson sql.NullString
@@ -641,6 +638,11 @@ type MediaObject struct {
 	FirstSeenAt           int64
 	VerifiedAt            sql.NullInt64
 	Kind                  sql.NullString
+}
+
+type MediaObjectFingerprint struct {
+	MediaObjectID int64
+	AudioFp       []byte
 }
 
 type MediaObjectInterlace struct {

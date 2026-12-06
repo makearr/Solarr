@@ -21,10 +21,6 @@ DELETE FROM playback_sync WHERE server_id = ?;
 DELETE FROM playback_state WHERE (server_id, server_user_id, work_id, part_id) IN (
   SELECT p.server_id, p.server_user_id, p.work_id, p.part_id FROM playback_state p WHERE p.server_id = ? LIMIT 200);
 
--- name: DeletePlaybackStateOfUserChunk :execrows
-DELETE FROM playback_state WHERE (server_id, server_user_id, work_id, part_id) IN (
-  SELECT p.server_id, p.server_user_id, p.work_id, p.part_id FROM playback_state p WHERE p.server_id = ? AND p.server_user_id = ? LIMIT 200);
-
 -- name: ResolvePlaybackFile :one
 SELECT wf.work_id,
   CAST(COALESCE((SELECT wp.id FROM desired_item_file dif

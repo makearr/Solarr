@@ -164,10 +164,6 @@ ON CONFLICT (provider, external_id) DO UPDATE SET
   edition_id = excluded.edition_id,
   confidence = excluded.confidence;
 
--- name: ListEditionExternalIDs :many
-SELECT provider, external_id, edition_id, confidence
-FROM edition_external_id WHERE edition_id = ? ORDER BY provider, external_id;
-
 -- The external ids of several editions at once, ids given as a JSON array.
 -- name: ListEditionExternalIDsOf :many
 SELECT provider, external_id, edition_id, confidence

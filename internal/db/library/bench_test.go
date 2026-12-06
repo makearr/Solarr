@@ -324,21 +324,6 @@ func BenchmarkFindMediaObjectsByQuickHash(b *testing.B) {
 	}
 }
 
-// The resumable fingerprint cursor reads through a partial index over 500k rows (ADR-35).
-func BenchmarkListUnfingerprinted(b *testing.B) {
-	queries := librarydb.New(corpus(b).Read())
-
-	b.ReportAllocs()
-	b.ResetTimer()
-	for b.Loop() {
-		if _, err := queries.ListUnfingerprinted(b.Context(), librarydb.ListUnfingerprintedParams{
-			AfterID: 0, PageSize: listPageSize,
-		}); err != nil {
-			b.Fatalf("ListUnfingerprinted: %v", err)
-		}
-	}
-}
-
 func BenchmarkCounterLookup(b *testing.B) {
 	counters := library.NewCounters(corpus(b))
 

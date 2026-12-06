@@ -64,6 +64,8 @@ func TestOpen_AppliesPragmasToEveryPooledConnection(t *testing.T) {
 			{"foreign_keys", "1"},
 			{"synchronous", "1"},
 			{"temp_store", "2"},
+			{"journal_size_limit", "16777216"},
+			{"mmap_size", "268435456"},
 		} {
 			var got string
 			if err := conn.QueryRowContext(t.Context(), "PRAGMA "+expectation.pragma).Scan(&got); err != nil {

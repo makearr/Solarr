@@ -306,6 +306,8 @@ type Querier interface {
 	// A refresh rewrites the numbers one provider gave a part, so a mapping it dropped goes too.
 	DeleteAltNumberingByProvider(ctx context.Context, arg DeleteAltNumberingByProviderParams) error
 	DeleteArrLinksForInstance(ctx context.Context, instanceID int64) error
+	// What was derived from a file's old bytes goes with them (SetMediaObjectContent).
+	DeleteAudioFingerprint(ctx context.Context, mediaObjectID int64) error
 	DeleteClassificationValue(ctx context.Context, arg DeleteClassificationValueParams) error
 	DeleteCollection(ctx context.Context, id int64) error
 	DeleteCollectionDeclaredKeys(ctx context.Context, arg DeleteCollectionDeclaredKeysParams) error
@@ -318,7 +320,6 @@ type Querier interface {
 	DeleteCollectionMembers(ctx context.Context, collectionID int64) error
 	DeleteCrossoverExcluded(ctx context.Context, arg DeleteCrossoverExcludedParams) error
 	DeleteCrossoverFamilyChecks(ctx context.Context) error
-	DeleteCrossoverMissingPart(ctx context.Context, arg DeleteCrossoverMissingPartParams) error
 	DeleteCrossoverMissingParts(ctx context.Context, collectionID int64) error
 	DeleteCrossoverNotSame(ctx context.Context, arg DeleteCrossoverNotSameParams) error
 	DeleteCustomCollection(ctx context.Context, id int64) (int64, error)
@@ -364,7 +365,6 @@ type Querier interface {
 	// are attached to it and still await identification (D6).
 	DeletePlacedUnidentified(ctx context.Context) error
 	DeletePlaybackStateChunk(ctx context.Context, serverID int64) (int64, error)
-	DeletePlaybackStateOfUserChunk(ctx context.Context, arg DeletePlaybackStateOfUserChunkParams) (int64, error)
 	DeletePlaybackSyncOf(ctx context.Context, serverID int64) error
 	DeleteProbeFailure(ctx context.Context, mediaObjectID int64) error
 	DeleteRecommendationAutoAddsOfCategory(ctx context.Context, categoryID int64) error
@@ -513,11 +513,6 @@ type Querier interface {
 	GetAcquisitionMissingSince(ctx context.Context, acquisitionID int64) (int64, error)
 	// Retention: decisions age into decision_rollup, then go; a candidate goes once nothing refers to it.
 	GetAcquisitionStall(ctx context.Context, acquisitionID int64) (AcquisitionStall, error)
-	// Checked before CreateAcquisition so a caller gets a clean, mapped refusal
-	// rather than the acquisition_one_inflight unique index's own raw
-	// constraint error (Invariant 15) -- the same "check first" shape
-	// CreateCategory's own category(media_type, name) guard already uses.
-	GetActiveAcquisitionForItem(ctx context.Context, desiredItemID sql.NullInt64) (Acquisition, error)
 	GetArrImport(ctx context.Context, id int64) (ArrImport, error)
 	GetArtwork(ctx context.Context, arg GetArtworkParams) (string, error)
 	GetArtworkSource(ctx context.Context, arg GetArtworkSourceParams) (string, error)
@@ -800,8 +795,6 @@ type Querier interface {
 	ListCrossoverMemberGuesses(ctx context.Context, collectionIds []int64) ([]CrossoverMemberGuess, error)
 	// The event each episode of an event is in, to keep one episode out of two events.
 	ListCrossoverMemberPartOwners(ctx context.Context, mediaType string) ([]ListCrossoverMemberPartOwnersRow, error)
-	// The episodes already in an event of a media type.
-	ListCrossoverMemberParts(ctx context.Context, mediaType string) ([]int64, error)
 	ListCrossoverMissingParts(ctx context.Context, collectionIds []int64) ([]CrossoverMissingPart, error)
 	// Every pair of episodes a person said are not one broadcast, as the parts they are now.
 	ListCrossoverNotSameParts(ctx context.Context) ([]ListCrossoverNotSamePartsRow, error)
@@ -820,7 +813,6 @@ type Querier interface {
 	// The queued files whose automatic retry is due; ListUnidentified without the due test lists them all.
 	ListDueUnidentified(ctx context.Context, arg ListDueUnidentifiedParams) ([]IdentificationQueue, error)
 	ListDueWebhookPending(ctx context.Context, arg ListDueWebhookPendingParams) ([]WebhookPending, error)
-	ListEditionExternalIDs(ctx context.Context, editionID int64) ([]EditionExternalID, error)
 	// The external ids of several editions at once, ids given as a JSON array.
 	ListEditionExternalIDsOf(ctx context.Context, editionIds interface{}) ([]EditionExternalID, error)
 	// Works identified at release-group level only (the text search never picks an
@@ -1142,9 +1134,6 @@ type Querier interface {
 	ListUnattachedAudioFiles(ctx context.Context, categoryID int64) ([]ListUnattachedAudioFilesRow, error)
 	// Media objects not yet given a kind, oldest first, each with its primary path: what the start-up pass classifies.
 	ListUnclassifiedMediaObjects(ctx context.Context, arg ListUnclassifiedMediaObjectsParams) ([]ListUnclassifiedMediaObjectsRow, error)
-	// Fingerprint generation is the lowest-priority background work and resumable,
-	// so it asks for the next unfingerprinted rows rather than scanning (ADR-35).
-	ListUnfingerprinted(ctx context.Context, arg ListUnfingerprintedParams) ([]MediaObject, error)
 	// filter_root_folders=0 means unfiltered; =1 filters to root_folder_ids, which is
 	// empty when the caller can see nothing -- same ADR-27 shape as search.sql's
 	// SearchWorks, json_each passing a Go slice as a JSON array.
@@ -1351,7 +1340,6 @@ type Querier interface {
 	// A member someone added by hand stays by hand when both collections held it.
 	MoveCollectionMembers(ctx context.Context, arg MoveCollectionMembersParams) error
 	MoveCollectionsToCategory(ctx context.Context, arg MoveCollectionsToCategoryParams) error
-	MoveCrossoverMissingParts(ctx context.Context, arg MoveCrossoverMissingPartsParams) error
 	// An item the kept work has no counterpart for moves over whole, without the dropped work's edition.
 	MoveDesiredItemToWork(ctx context.Context, arg MoveDesiredItemToWorkParams) error
 	MoveDesiredItemsToCategory(ctx context.Context, arg MoveDesiredItemsToCategoryParams) error
@@ -1533,6 +1521,7 @@ type Querier interface {
 	SetArrImportState(ctx context.Context, arg SetArrImportStateParams) error
 	SetArrLinkSynced(ctx context.Context, arg SetArrLinkSyncedParams) error
 	SetAudioFingerprint(ctx context.Context, arg SetAudioFingerprintParams) error
+	SetAudioFingerprintPrefix(ctx context.Context, arg SetAudioFingerprintPrefixParams) error
 	SetCertificationAge(ctx context.Context, arg SetCertificationAgeParams) error
 	// The claimed half (todo 4.2): derived once per release folder at scan time,
 	// from the release name rather than the file's own bytes, so it needs no
@@ -1559,7 +1548,6 @@ type Querier interface {
 	SetDesiredProfileOverrideForWork(ctx context.Context, arg SetDesiredProfileOverrideForWorkParams) error
 	SetDesiredTargetOverride(ctx context.Context, arg SetDesiredTargetOverrideParams) error
 	SetEditionDetail(ctx context.Context, arg SetEditionDetailParams) error
-	SetFingerprints(ctx context.Context, arg SetFingerprintsParams) error
 	SetGenreTreeSeed(ctx context.Context, arg SetGenreTreeSeedParams) error
 	SetGroupReputation(ctx context.Context, arg SetGroupReputationParams) error
 	SetHuntEligibleAfter(ctx context.Context, arg SetHuntEligibleAfterParams) error

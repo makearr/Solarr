@@ -122,6 +122,13 @@ name's claim and ffprobe's finding are two rows of one shape and ADR-39 compares
 field. A release name states no duration and no exact pixel dimensions, so the columns that
 moved had no claimed counterpart to be compared against anyway.
 
+A file's raw audio fingerprint (Chromaprint, up to about 4 KB) lives in `media_object_fingerprint`, not on
+`media_object`. Inline it was nine tenths of the table's bytes, and SQLite reads a row's later columns through the
+overflow pages of a large value before them, so every read of the measurements paid for the fingerprint. Apart, a
+library of 330,000 files keeps `media_object` at about 40 MB, and a full pass over its measurements went from 226 to
+under 30 ms. No row means not fingerprinted yet; an empty value means fpcalc could not read the file. New bytes drop it
+(`resetObjectContent`). `audio_fp_prefix`, the lookup key, stays on `media_object`.
+
 ## Crossing the boundary
 
 `library.db` references `settings.db` rows by integer id and **carries no foreign key** — a
@@ -158,6 +165,15 @@ per-connection default. The pools and shares are in `cmd/solarr/app/serve.go`:
 
 `TestDatabaseProfiles_StayUnderTheOneCacheCeiling` fails if the connections' sizes added up pass the ceiling.
 
+Two more pragmas, set on every connection and checked at start-up like the rest (`internal/db/store/dsn.go`):
+
+- **`journal_size_limit`** equals the log limit (16 MiB). Automatic checkpointing is off and the checkpointer copies
+  frames out beside the writer, but a log that a long reader let grow kept its largest size on disk without this:
+  a live instance carried a 4.7 GB log beside a 2.2 GB database, and the writer took the "log over its limit" path on
+  every 64th commit for good. SQLite now trims the file back whenever the log restarts.
+- **`mmap_size`** of 256 MiB: reads map the file instead of copying pages through `read()`. Safe because databases
+  are on local disk by design; an I/O error on the file then ends the process instead of failing one query.
+
 **The driver is not configurable.** It is chosen by a build tag (`internal/db/store/
 driver_modernc.go` and `driver_ncruces.go`, ADR-5) and reported at startup and in
 `/api/v1/about`. `config.yml` naming one would be a setting that decides nothing.
@@ -192,6 +208,13 @@ keys, indexes, CHECKs, rows) both to the chain and to a live database. The origi
 The last squash (2026-11-22: library 0146, settings 0077, jobs 0010, statistics 0008, metadata 0004) folded every
 later migration into the previous baselines in Python's `sqlite3`, comments kept, columns added by `ALTER TABLE` written
 inline. Only a database at those versions upgrades; anything older (release 2026.11.1.0882 included) is refused, by the user's decision.
+
+Between releases each directory holds the shipped baseline and **at most one** further file, edited in place on
+`dev` (a development database may need recreating). `TestEveryDatabase_KeepsTheShippedBaselineAndOneChangeFile` pins
+the checksum of every shipped baseline, so editing one fails the build instead of every upgraded instance's start-up;
+a release that squashes again updates the pins. Squashing across a release is not possible while its databases are
+owed an upgrade: a database that applied only the old baseline is refused by a newer one (`ErrPredatesBaseline`), so
+a fresh database runs two files until the next release folds them into one.
 
 Every migration is preceded by a backup, and a failure restores from it rather than leaving a
 half-applied schema (Invariant 7).

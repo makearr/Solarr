@@ -1557,37 +1557,6 @@ func (q *Queries) ListCreatorLinksOfType(ctx context.Context, mediaType string) 
 	return items, nil
 }
 
-const listCrossoverMemberParts = `-- name: ListCrossoverMemberParts :many
-SELECT m.part_id
-FROM collection_member m
-JOIN collection c ON c.id = m.collection_id
-WHERE c.kind = 'crossover' AND c.media_type = ? AND m.part_id != 0
-`
-
-// The episodes already in an event of a media type.
-func (q *Queries) ListCrossoverMemberParts(ctx context.Context, mediaType string) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, listCrossoverMemberParts, mediaType)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var part_id int64
-		if err := rows.Scan(&part_id); err != nil {
-			return nil, err
-		}
-		items = append(items, part_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listDifferentContentPairs = `-- name: ListDifferentContentPairs :many
 SELECT from_id, to_id FROM relationship WHERE kind = 'different_content' AND from_type = 'part' AND to_type = 'part'
 `

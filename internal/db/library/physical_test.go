@@ -290,48 +290,6 @@ func TestClaimedAndMeasuredAttributesBothSurvive(t *testing.T) {
 	}
 }
 
-// Fingerprinting is the lowest-priority background work and must be resumable,
-// so it asks for the next unfingerprinted rows rather than scanning (ADR-35).
-func TestFingerprintingResumesWhereItStopped(t *testing.T) {
-	opened, queries := newLibrary(t)
-	for index := range 5 {
-		createObject(t, opened, "quick-"+string(rune('a'+index)), int64(index))
-	}
-
-	first, err := queries.ListUnfingerprinted(t.Context(),
-		librarydb.ListUnfingerprintedParams{AfterID: 0, PageSize: 2})
-	if err != nil {
-		t.Fatalf("ListUnfingerprinted: %v", err)
-	}
-	if len(first) != 2 {
-		t.Fatalf("%d rows, want 2", len(first))
-	}
-
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		for _, row := range first {
-			if err := q.SetFingerprints(ctx, librarydb.SetFingerprintsParams{
-				ID:              row.ID,
-				Oshash:          sql.NullString{String: "os-hash", Valid: true},
-				FingerprintedAt: sql.NullInt64{Int64: 9, Valid: true},
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-
-	// Done work does not come back, so a restart makes progress rather than
-	// re-fingerprinting from the beginning.
-	remaining, err := queries.ListUnfingerprinted(t.Context(),
-		librarydb.ListUnfingerprintedParams{AfterID: 0, PageSize: 10})
-	if err != nil {
-		t.Fatalf("ListUnfingerprinted: %v", err)
-	}
-	if len(remaining) != 3 {
-		t.Errorf("%d rows still queued, want 3", len(remaining))
-	}
-}
-
 // oshash is exact identity with no decoding, and is how the same bytes at a new
 // path are recognised without reading them again (ADR-35).
 func TestOshashResolvesToItsObject(t *testing.T) {
@@ -339,11 +297,7 @@ func TestOshashResolvesToItsObject(t *testing.T) {
 	object := createObject(t, opened, "quick-1", 4096)
 
 	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		return q.SetFingerprints(ctx, librarydb.SetFingerprintsParams{
-			ID:              object.ID,
-			Oshash:          sql.NullString{String: "abc123", Valid: true},
-			FingerprintedAt: sql.NullInt64{Int64: 5, Valid: true},
-		})
+		return q.SetOshash(ctx, librarydb.SetOshashParams{Oshash: sql.NullString{String: "abc123", Valid: true}, ID: object.ID})
 	})
 
 	found, err := queries.GetMediaObjectByOshash(t.Context(),

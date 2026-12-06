@@ -111,8 +111,11 @@ func (a ArrImports) Start(ctx context.Context, instanceID int64, app string, sta
 	return id, nil
 }
 
-// AddItem records one entity per write: *Arr libraries are small, and per-item recording keeps partial progress visible and survivable.
+// AddItem records, one write each, the items a revert acts on or that park a payload; any other answers id 0 unrecorded.
 func (a ArrImports) AddItem(ctx context.Context, importID int64, item NewArrImportItem, at int64) (int64, error) {
+	if !item.PersonCreated && !item.WorkCreated && !item.DesiredItemCreated && item.PayloadJSON == "" {
+		return 0, nil
+	}
 	var id int64
 	err := a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		row, err := librarydb.New(tx).AddArrImportItem(ctx, librarydb.AddArrImportItemParams{

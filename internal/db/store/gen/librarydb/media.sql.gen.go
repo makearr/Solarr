@@ -47,7 +47,7 @@ func (q *Queries) AddLibraryPath(ctx context.Context, arg AddLibraryPathParams) 
 }
 
 const countAudioFingerprints = `-- name: CountAudioFingerprints :one
-SELECT CAST(COUNT(*) AS INTEGER) AS total, CAST(COALESCE(SUM(CASE WHEN o.audio_fp IS NULL THEN 1 ELSE 0 END), 0) AS INTEGER) AS pending
+SELECT CAST(COUNT(*) AS INTEGER) AS total, CAST(COALESCE(SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM media_object_fingerprint fp WHERE fp.media_object_id = o.id) THEN 1 ELSE 0 END), 0) AS INTEGER) AS pending
 FROM media_object o
 WHERE o.kind = 'audio' AND EXISTS (SELECT 1 FROM library_path lp WHERE lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
                                     AND lp.root_folder_id IN (SELECT value FROM json_each(?1)))
@@ -306,24 +306,21 @@ func (q *Queries) CountVideoWithoutOshash(ctx context.Context) (int64, error) {
 }
 
 const createMediaObject = `-- name: CreateMediaObject :execlastid
-INSERT INTO media_object (id, size_bytes, quick_hash, content_hash, oshash, phash,
-                          audio_fp, audio_fp_prefix, fingerprinted_at,
+INSERT INTO media_object (id, size_bytes, quick_hash, oshash, phash,
+                          audio_fp_prefix,
                           claimed_attributes_id, measured_attributes_id,
                           attribute_mismatch_json, duration_ms, width, height,
                           video_bitrate, audio_bitrate, overall_bitrate,
                           first_seen_at, verified_at, kind)
-VALUES ((SELECT MAX(COALESCE((SELECT MAX(id) FROM media_object), 0), COALESCE((SELECT value FROM id_high_water WHERE name = 'media_object'), 0)) + 1), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES ((SELECT MAX(COALESCE((SELECT MAX(id) FROM media_object), 0), COALESCE((SELECT value FROM id_high_water WHERE name = 'media_object'), 0)) + 1), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateMediaObjectParams struct {
 	SizeBytes             int64
 	QuickHash             string
-	ContentHash           sql.NullString
 	Oshash                sql.NullString
 	Phash                 sql.NullInt64
-	AudioFp               []byte
 	AudioFpPrefix         sql.NullInt64
-	FingerprintedAt       sql.NullInt64
 	ClaimedAttributesID   sql.NullInt64
 	MeasuredAttributesID  sql.NullInt64
 	AttributeMismatchJson sql.NullString
@@ -344,12 +341,9 @@ func (q *Queries) CreateMediaObject(ctx context.Context, arg CreateMediaObjectPa
 	result, err := q.db.ExecContext(ctx, createMediaObject,
 		arg.SizeBytes,
 		arg.QuickHash,
-		arg.ContentHash,
 		arg.Oshash,
 		arg.Phash,
-		arg.AudioFp,
 		arg.AudioFpPrefix,
-		arg.FingerprintedAt,
 		arg.ClaimedAttributesID,
 		arg.MeasuredAttributesID,
 		arg.AttributeMismatchJson,
@@ -379,6 +373,16 @@ func (q *Queries) DeleteAllProbeFailures(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const deleteAudioFingerprint = `-- name: DeleteAudioFingerprint :exec
+DELETE FROM media_object_fingerprint WHERE media_object_id = ?
+`
+
+// What was derived from a file's old bytes goes with them (SetMediaObjectContent).
+func (q *Queries) DeleteAudioFingerprint(ctx context.Context, mediaObjectID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteAudioFingerprint, mediaObjectID)
+	return err
 }
 
 const deleteLibraryPath = `-- name: DeleteLibraryPath :exec
@@ -454,8 +458,8 @@ func (q *Queries) DeleteStaleDestinationPath(ctx context.Context, arg DeleteStal
 }
 
 const findMediaObjectsByQuickHash = `-- name: FindMediaObjectsByQuickHash :many
-SELECT id, size_bytes, quick_hash, content_hash, oshash, phash, audio_fp,
-       audio_fp_prefix, fingerprinted_at, claimed_attributes_id,
+SELECT id, size_bytes, quick_hash, oshash, phash,
+       audio_fp_prefix, claimed_attributes_id,
        measured_attributes_id, attribute_mismatch_json, duration_ms, width,
        height, video_bitrate, audio_bitrate, overall_bitrate,
        first_seen_at, verified_at, kind
@@ -476,12 +480,9 @@ func (q *Queries) FindMediaObjectsByQuickHash(ctx context.Context, quickHash str
 			&i.ID,
 			&i.SizeBytes,
 			&i.QuickHash,
-			&i.ContentHash,
 			&i.Oshash,
 			&i.Phash,
-			&i.AudioFp,
 			&i.AudioFpPrefix,
-			&i.FingerprintedAt,
 			&i.ClaimedAttributesID,
 			&i.MeasuredAttributesID,
 			&i.AttributeMismatchJson,
@@ -571,8 +572,8 @@ func (q *Queries) GetAttributes(ctx context.Context, id int64) (MediaAttribute, 
 }
 
 const getMediaObject = `-- name: GetMediaObject :one
-SELECT id, size_bytes, quick_hash, content_hash, oshash, phash, audio_fp,
-       audio_fp_prefix, fingerprinted_at, claimed_attributes_id,
+SELECT id, size_bytes, quick_hash, oshash, phash,
+       audio_fp_prefix, claimed_attributes_id,
        measured_attributes_id, attribute_mismatch_json, duration_ms, width,
        height, video_bitrate, audio_bitrate, overall_bitrate,
        first_seen_at, verified_at, kind
@@ -586,12 +587,9 @@ func (q *Queries) GetMediaObject(ctx context.Context, id int64) (MediaObject, er
 		&i.ID,
 		&i.SizeBytes,
 		&i.QuickHash,
-		&i.ContentHash,
 		&i.Oshash,
 		&i.Phash,
-		&i.AudioFp,
 		&i.AudioFpPrefix,
-		&i.FingerprintedAt,
 		&i.ClaimedAttributesID,
 		&i.MeasuredAttributesID,
 		&i.AttributeMismatchJson,
@@ -609,8 +607,8 @@ func (q *Queries) GetMediaObject(ctx context.Context, id int64) (MediaObject, er
 }
 
 const getMediaObjectByOshash = `-- name: GetMediaObjectByOshash :one
-SELECT id, size_bytes, quick_hash, content_hash, oshash, phash, audio_fp,
-       audio_fp_prefix, fingerprinted_at, claimed_attributes_id,
+SELECT id, size_bytes, quick_hash, oshash, phash,
+       audio_fp_prefix, claimed_attributes_id,
        measured_attributes_id, attribute_mismatch_json, duration_ms, width,
        height, video_bitrate, audio_bitrate, overall_bitrate,
        first_seen_at, verified_at, kind
@@ -625,12 +623,9 @@ func (q *Queries) GetMediaObjectByOshash(ctx context.Context, oshash sql.NullStr
 		&i.ID,
 		&i.SizeBytes,
 		&i.QuickHash,
-		&i.ContentHash,
 		&i.Oshash,
 		&i.Phash,
-		&i.AudioFp,
 		&i.AudioFpPrefix,
-		&i.FingerprintedAt,
 		&i.ClaimedAttributesID,
 		&i.MeasuredAttributesID,
 		&i.AttributeMismatchJson,
@@ -829,7 +824,8 @@ const listAudioWithoutFingerprint = `-- name: ListAudioWithoutFingerprint :many
 SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
-WHERE o.audio_fp IS NULL AND o.kind = 'audio' AND o.id > ?1
+WHERE NOT EXISTS (SELECT 1 FROM media_object_fingerprint fp WHERE fp.media_object_id = o.id)
+  AND o.kind = 'audio' AND o.id > ?1
 ORDER BY o.id
 LIMIT ?2
 `
@@ -1574,70 +1570,6 @@ func (q *Queries) ListUnclassifiedMediaObjects(ctx context.Context, arg ListUncl
 	return items, nil
 }
 
-const listUnfingerprinted = `-- name: ListUnfingerprinted :many
-SELECT id, size_bytes, quick_hash, content_hash, oshash, phash, audio_fp,
-       audio_fp_prefix, fingerprinted_at, claimed_attributes_id,
-       measured_attributes_id, attribute_mismatch_json, duration_ms, width,
-       height, video_bitrate, audio_bitrate, overall_bitrate,
-       first_seen_at, verified_at, kind
-FROM media_object
-WHERE fingerprinted_at IS NULL AND id > ?1
-ORDER BY id
-LIMIT ?2
-`
-
-type ListUnfingerprintedParams struct {
-	AfterID  int64
-	PageSize int64
-}
-
-// Fingerprint generation is the lowest-priority background work and resumable,
-// so it asks for the next unfingerprinted rows rather than scanning (ADR-35).
-func (q *Queries) ListUnfingerprinted(ctx context.Context, arg ListUnfingerprintedParams) ([]MediaObject, error) {
-	rows, err := q.db.QueryContext(ctx, listUnfingerprinted, arg.AfterID, arg.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []MediaObject{}
-	for rows.Next() {
-		var i MediaObject
-		if err := rows.Scan(
-			&i.ID,
-			&i.SizeBytes,
-			&i.QuickHash,
-			&i.ContentHash,
-			&i.Oshash,
-			&i.Phash,
-			&i.AudioFp,
-			&i.AudioFpPrefix,
-			&i.FingerprintedAt,
-			&i.ClaimedAttributesID,
-			&i.MeasuredAttributesID,
-			&i.AttributeMismatchJson,
-			&i.DurationMs,
-			&i.Width,
-			&i.Height,
-			&i.VideoBitrate,
-			&i.AudioBitrate,
-			&i.OverallBitrate,
-			&i.FirstSeenAt,
-			&i.VerifiedAt,
-			&i.Kind,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listUnmeasured = `-- name: ListUnmeasured :many
 SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
 FROM media_object o
@@ -2320,17 +2252,31 @@ func (q *Queries) RootLibraryBytes(ctx context.Context, rootFolderID int64) (int
 }
 
 const setAudioFingerprint = `-- name: SetAudioFingerprint :exec
-UPDATE media_object SET audio_fp = ?, audio_fp_prefix = ? WHERE id = ?
+INSERT INTO media_object_fingerprint (media_object_id, audio_fp) VALUES (?, ?)
+ON CONFLICT (media_object_id) DO UPDATE SET audio_fp = excluded.audio_fp
 `
 
 type SetAudioFingerprintParams struct {
+	MediaObjectID int64
 	AudioFp       []byte
+}
+
+func (q *Queries) SetAudioFingerprint(ctx context.Context, arg SetAudioFingerprintParams) error {
+	_, err := q.db.ExecContext(ctx, setAudioFingerprint, arg.MediaObjectID, arg.AudioFp)
+	return err
+}
+
+const setAudioFingerprintPrefix = `-- name: SetAudioFingerprintPrefix :exec
+UPDATE media_object SET audio_fp_prefix = ? WHERE id = ?
+`
+
+type SetAudioFingerprintPrefixParams struct {
 	AudioFpPrefix sql.NullInt64
 	ID            int64
 }
 
-func (q *Queries) SetAudioFingerprint(ctx context.Context, arg SetAudioFingerprintParams) error {
-	_, err := q.db.ExecContext(ctx, setAudioFingerprint, arg.AudioFp, arg.AudioFpPrefix, arg.ID)
+func (q *Queries) SetAudioFingerprintPrefix(ctx context.Context, arg SetAudioFingerprintPrefixParams) error {
+	_, err := q.db.ExecContext(ctx, setAudioFingerprintPrefix, arg.AudioFpPrefix, arg.ID)
 	return err
 }
 
@@ -2350,33 +2296,6 @@ type SetClaimedAttributesParams struct {
 // compare against.
 func (q *Queries) SetClaimedAttributes(ctx context.Context, arg SetClaimedAttributesParams) error {
 	_, err := q.db.ExecContext(ctx, setClaimedAttributes, arg.ClaimedAttributesID, arg.ID)
-	return err
-}
-
-const setFingerprints = `-- name: SetFingerprints :exec
-UPDATE media_object
-SET oshash = ?, phash = ?, audio_fp = ?, audio_fp_prefix = ?, fingerprinted_at = ?
-WHERE id = ?
-`
-
-type SetFingerprintsParams struct {
-	Oshash          sql.NullString
-	Phash           sql.NullInt64
-	AudioFp         []byte
-	AudioFpPrefix   sql.NullInt64
-	FingerprintedAt sql.NullInt64
-	ID              int64
-}
-
-func (q *Queries) SetFingerprints(ctx context.Context, arg SetFingerprintsParams) error {
-	_, err := q.db.ExecContext(ctx, setFingerprints,
-		arg.Oshash,
-		arg.Phash,
-		arg.AudioFp,
-		arg.AudioFpPrefix,
-		arg.FingerprintedAt,
-		arg.ID,
-	)
 	return err
 }
 
@@ -2453,8 +2372,8 @@ func (q *Queries) SetMediaObjectBytes(ctx context.Context, arg SetMediaObjectByt
 
 const setMediaObjectContent = `-- name: SetMediaObjectContent :exec
 UPDATE media_object
-SET size_bytes = ?, quick_hash = ?, oshash = ?, content_hash = NULL, phash = NULL, audio_fp = NULL,
-    audio_fp_prefix = NULL, fingerprinted_at = NULL, measured_attributes_id = NULL
+SET size_bytes = ?, quick_hash = ?, oshash = ?, phash = NULL,
+    audio_fp_prefix = NULL, measured_attributes_id = NULL
 WHERE id = ?
 `
 

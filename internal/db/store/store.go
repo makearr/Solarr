@@ -34,6 +34,8 @@ const (
 	// Where a checkpoint switches from copying frames to rewinding the file, which
 	// waits for readers. Four times SQLite's own 1000-page threshold.
 	defaultLogSizeLimitBytes = 16 << 20
+	// Reads map the file instead of copying pages through read(); databases are on local disk by design (settled.md).
+	defaultMmapSizeBytes = 256 << 20
 	// The checkpointer walks the log rather than querying, so a reader's cache would
 	// be a megabyte per database of nothing (documentation/database-layout.md).
 	checkpointCacheSizeKB = 2048
@@ -66,8 +68,11 @@ type Config struct {
 	CheckpointEveryCommits int
 
 	// LogSizeLimitBytes is where a checkpoint starts rewinding the log rather than
-	// only copying out of it.
+	// only copying out of it, and the size SQLite trims the log file back to when it restarts.
 	LogSizeLimitBytes int64
+
+	// MmapSizeBytes is how much of the file reads map instead of copying.
+	MmapSizeBytes int64
 
 	// OnBudgetExceeded is called when a transaction passes WriteHard (Invariant 2).
 	OnBudgetExceeded func(TransactionReport)
@@ -104,6 +109,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.LogSizeLimitBytes <= 0 {
 		c.LogSizeLimitBytes = defaultLogSizeLimitBytes
+	}
+	if c.MmapSizeBytes <= 0 {
+		c.MmapSizeBytes = defaultMmapSizeBytes
 	}
 	if c.Logger == nil {
 		c.Logger = slog.Default()

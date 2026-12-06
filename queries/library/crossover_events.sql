@@ -39,16 +39,10 @@ ON CONFLICT (collection_id, provider, external_id, season, episode) DO UPDATE SE
 -- name: DeleteCrossoverMissingParts :exec
 DELETE FROM crossover_missing_part WHERE collection_id = ?;
 
--- name: DeleteCrossoverMissingPart :exec
-DELETE FROM crossover_missing_part WHERE collection_id = ? AND provider = ? AND external_id = ? AND season = ? AND episode = ?;
-
 -- name: ListCrossoverMissingParts :many
 SELECT collection_id, number, provider, external_id, series_title, season, episode, title, air_date
 FROM crossover_missing_part WHERE collection_id IN (sqlc.slice(collection_ids))
 ORDER BY collection_id, number, air_date, series_title;
-
--- name: MoveCrossoverMissingParts :exec
-UPDATE OR IGNORE crossover_missing_part SET collection_id = ? WHERE collection_id = ?;
 
 -- name: AddCrossoverNotSame :exec
 INSERT OR IGNORE INTO crossover_not_same (low_work_id, low_ref, high_work_id, high_ref, created_at) VALUES (?, ?, ?, ?, ?);

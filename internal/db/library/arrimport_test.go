@@ -305,3 +305,29 @@ func TestArrImports_OneRunningPerInstance(t *testing.T) {
 		t.Errorf("start after finish = %v", err)
 	}
 }
+
+// A run keeps what a revert acts on and parked payloads; an item it only matched is in its counts, not its items.
+func TestArrImports_AddItemKeepsOnlyWhatARevertNeeds(t *testing.T) {
+	opened, _ := newLibrary(t)
+	imports := library.NewArrImports(opened)
+	importID, err := imports.Start(t.Context(), 7, "sonarr", 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matched, err := imports.AddItem(t.Context(), importID, library.NewArrImportItem{
+		Kind: library.ArrImportItemSeries, SourceID: "1", Title: "Matched Only",
+	}, 1001)
+	if err != nil || matched != 0 {
+		t.Fatalf("AddItem(matched) = %d, %v; want 0 unrecorded", matched, err)
+	}
+	parked, err := imports.AddItem(t.Context(), importID, library.NewArrImportItem{
+		Kind: library.ArrImportItemSeries, SourceID: "2", Title: "Parked", PayloadJSON: `{"id":2}`,
+	}, 1002)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := imports.ListItems(t.Context(), importID)
+	if err != nil || len(items) != 1 || items[0].ID != parked || items[0].Title != "Parked" {
+		t.Errorf("items = %+v, %v; want only the parked one", items, err)
+	}
+}

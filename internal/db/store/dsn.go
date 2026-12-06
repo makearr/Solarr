@@ -25,6 +25,9 @@ func buildDSN(config Config, cacheSizeKB int, immediateTransactions bool) string
 		// Off, because SQLite checkpoints inside whichever transaction crosses the
 		// threshold: checkpointLoop does it on its own schedule instead.
 		"wal_autocheckpoint(0)",
+		// Without it a log that once grew keeps its size on disk, and logExceedsLimit stays true for good.
+		fmt.Sprintf("journal_size_limit(%d)", config.LogSizeLimitBytes),
+		fmt.Sprintf("mmap_size(%d)", config.MmapSizeBytes),
 	}
 
 	parameters := make([]string, 0, len(pragmas)+1)

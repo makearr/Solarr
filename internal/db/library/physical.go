@@ -221,7 +221,7 @@ func remeasured(ctx context.Context, queries *librarydb.Queries, existing librar
 		return RegisteredFile{}, fmt.Errorf("list paths of object: %w", err)
 	}
 	if len(paths) <= 1 {
-		if err := queries.SetMediaObjectContent(ctx, librarydb.SetMediaObjectContentParams{
+		if err := resetObjectContent(ctx, queries, librarydb.SetMediaObjectContentParams{
 			SizeBytes: file.SizeBytes, QuickHash: file.QuickHash, Oshash: sql.NullString{String: file.OSHash, Valid: file.OSHash != ""},
 			ID: existing.MediaObjectID,
 		}); err != nil {
@@ -379,8 +379,12 @@ func (p Physical) ListAudioWithoutFingerprint(ctx context.Context, afterID int64
 // again until its bytes change).
 func (p Physical) SetAudioFingerprint(ctx context.Context, mediaObjectID int64, values []uint32) error {
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).SetAudioFingerprint(ctx, librarydb.SetAudioFingerprintParams{
-			AudioFp: EncodeFingerprint(values), AudioFpPrefix: sql.NullInt64{Int64: int64(prefixOf(values)), Valid: len(values) > 0}, ID: mediaObjectID,
+		queries := librarydb.New(tx)
+		if err := queries.SetAudioFingerprint(ctx, librarydb.SetAudioFingerprintParams{MediaObjectID: mediaObjectID, AudioFp: EncodeFingerprint(values)}); err != nil {
+			return err
+		}
+		return queries.SetAudioFingerprintPrefix(ctx, librarydb.SetAudioFingerprintPrefixParams{
+			AudioFpPrefix: sql.NullInt64{Int64: int64(prefixOf(values)), Valid: len(values) > 0}, ID: mediaObjectID,
 		})
 	})
 	if err != nil {
@@ -1098,4 +1102,12 @@ func (p Physical) PlaybackFacts(ctx context.Context, mediaObjectID int64) (Playb
 	}
 	facts.Container, facts.VideoCodec, facts.AudioCodec = row.Container.String, row.VideoCodec.String, row.AudioCodec.String
 	return facts, nil
+}
+
+// resetObjectContent gives an object new bytes and drops what was derived from the old ones, its fingerprint included.
+func resetObjectContent(ctx context.Context, queries *librarydb.Queries, content librarydb.SetMediaObjectContentParams) error {
+	if err := queries.SetMediaObjectContent(ctx, content); err != nil {
+		return err
+	}
+	return queries.DeleteAudioFingerprint(ctx, content.ID)
 }

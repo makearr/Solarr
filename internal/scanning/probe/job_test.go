@@ -777,7 +777,11 @@ func TestJob_RunFingerprintsAudioOnceAndRemembersAFileItCannotRead(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := library.DecodeFingerprint(good.AudioFp); !slices.Equal(got, []uint32{7, 8, 9}) || good.AudioFpPrefix.Int64 != 7 {
+	var stored []byte
+	if err := opened.Read().QueryRowContext(t.Context(), "SELECT audio_fp FROM media_object_fingerprint WHERE media_object_id = ?", good.ID).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if got := library.DecodeFingerprint(stored); !slices.Equal(got, []uint32{7, 8, 9}) || good.AudioFpPrefix.Int64 != 7 {
 		t.Errorf("good fingerprint = %v prefix %d, want [7 8 9] prefix 7", got, good.AudioFpPrefix.Int64)
 	}
 	again, err := physical.ListAudioWithoutFingerprint(t.Context(), 0, 10)

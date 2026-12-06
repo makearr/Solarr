@@ -2,7 +2,9 @@ package migrations_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"log/slog"
 	"path/filepath"
 	"regexp"
@@ -36,6 +38,81 @@ func TestEveryDatabase_StartsFromABaseline(t *testing.T) {
 				t.Errorf("%s: migration %d is a second baseline", name, later.Version)
 			}
 		}
+	}
+}
+
+// The baselines shipped in release 2026.11.2.1311: a database that release created recorded these checksums, and any
+// change to the file makes it refuse to start (ErrMigrationChanged). Only a release that squashes again changes them.
+var shippedBaselines = map[string]string{
+	"settings":   "fd830220c0df817c29d246c1a32dfc7f259f528ff89843f23dd80cb56970c3da",
+	"jobs":       "b7e8562bf234d5662cbb0540eb28be18605777c113d5751560ffc7561f91e880",
+	"library":    "9d75131e522930678e88227fa7c617453d65da0ae7c40a0ca5318b7f3d72a926",
+	"metadata":   "db8b1ef811144a2ed924dd744c982aa8b63ef21cc50dc82f0c879b149ce0ec0c",
+	"statistics": "7ff5346b3bdc01d91af2e0fafc0c59de54da8944066854ada2c487b8a1fbc469",
+}
+
+// Upgrades are owed from the last release only: its baseline unchanged, then at most one file of changes per database.
+func TestEveryDatabase_KeepsTheShippedBaselineAndOneChangeFile(t *testing.T) {
+	for name, load := range map[string]func() (store.Owner, error){
+		"settings": migrations.Settings, "jobs": migrations.Jobs, "library": migrations.Library,
+		"metadata": migrations.Metadata, "statistics": migrations.Statistics,
+	} {
+		owner, err := load()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		sum := sha256.Sum256([]byte(owner.Migrations[0].Up))
+		if got := hex.EncodeToString(sum[:]); got != shippedBaselines[name] {
+			t.Errorf("%s: baseline %d is %s, but the release shipped %s", name, owner.Migrations[0].Version, got[:12], shippedBaselines[name][:12])
+		}
+		if len(owner.Migrations) > 2 {
+			t.Errorf("%s: %d migrations after the baseline, want at most one edited in place", name, len(owner.Migrations)-1)
+		}
+	}
+}
+
+// A library from the release keeps its fingerprints in their own table, loses the columns nothing wrote, and its *Arr
+// runs keep only the items a revert acts on.
+func TestLibraryMigration_UpgradesAReleaseDatabase(t *testing.T) {
+	ctx := t.Context()
+	owner, err := migrations.Library()
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := store.Open(ctx, clock.NewFakeAtEpoch(), store.Config{
+		Name: "library", Path: filepath.Join(t.TempDir(), "library.db"), ReadPoolSize: 2, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = opened.Close() })
+	release := owner
+	release.Migrations = owner.Migrations[:1]
+	if err := store.Migrate(ctx, opened, t.TempDir(), release); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`INSERT INTO media_object (id, size_bytes, quick_hash, audio_fp, first_seen_at) VALUES (1, 10, 'a', x'0102', 1), (2, 10, 'b', NULL, 1)`,
+		`INSERT INTO arr_import (id, instance_id, app, state, started_at) VALUES (1, 1, 'sonarr', 'DONE', 1)`,
+		`INSERT INTO arr_import_item (import_id, kind, source_id, title, work_created, payload_json, created_at) VALUES
+		 (1, 'series', '1', 'Created', 1, NULL, 1), (1, 'series', '2', 'Matched', 0, NULL, 1), (1, 'series', '3', 'Parked', 0, '{}', 1)`,
+	} {
+		if _, err := opened.Read().ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Migrate(ctx, opened, t.TempDir(), owner); err != nil {
+		t.Fatal(err)
+	}
+	read := func(query string) []string { return queryStrings(ctx, t, opened.Read(), query) }
+	if got := read(`SELECT media_object_id || ':' || hex(audio_fp) FROM media_object_fingerprint`); !slices.Equal(got, []string{"1:0102"}) {
+		t.Errorf("fingerprints = %v, want object 1's", got)
+	}
+	if got := read(`SELECT name FROM pragma_table_info('media_object') WHERE name IN ('audio_fp', 'fingerprinted_at', 'content_hash')`); len(got) != 0 {
+		t.Errorf("media_object still has %v", got)
+	}
+	if got := read(`SELECT title FROM arr_import_item ORDER BY id`); !slices.Equal(got, []string{"Created", "Parked"}) {
+		t.Errorf("arr import items = %v, want Created and Parked", got)
 	}
 }
 

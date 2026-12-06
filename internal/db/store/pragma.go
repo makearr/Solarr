@@ -25,6 +25,8 @@ func (s *Store) expectations(cacheSizeKB int) []pragmaExpectation {
 		{"page_size", fmt.Sprint(s.config.PageSize)},
 		{"cache_size", fmt.Sprint(-cacheSizeKB)},
 		{"wal_autocheckpoint", "0"},
+		{"journal_size_limit", fmt.Sprint(s.config.LogSizeLimitBytes)},
+		{"mmap_size", fmt.Sprint(s.config.MmapSizeBytes)},
 	}
 }
 

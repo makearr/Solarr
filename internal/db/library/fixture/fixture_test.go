@@ -158,21 +158,6 @@ func TestBuild_RepeatsSomeSortTitles(t *testing.T) {
 	}
 }
 
-// ADR-35's fingerprint cursor has to have something to resume from at any scale.
-func TestBuild_LeavesSomeFilesUnfingerprinted(t *testing.T) {
-	opened := openBuilt(t, build(t, small))
-
-	var pending int64
-	err := opened.Read().QueryRowContext(t.Context(),
-		"SELECT count(*) FROM media_object WHERE fingerprinted_at IS NULL").Scan(&pending)
-	if err != nil {
-		t.Fatalf("count unfingerprinted: %v", err)
-	}
-	if pending == 0 || pending == int64(small.Files) {
-		t.Errorf("unfingerprinted files = %d of %d, want some but not all", pending, small.Files)
-	}
-}
-
 // Invariant 2: generation is bulk work, and bulk work is what breaches a budget
 // first. Wiring the report to the test is only possible from the caller's config.
 func TestPopulate_KeepsEveryTransactionInsideTheHardBudget(t *testing.T) {

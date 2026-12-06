@@ -8,8 +8,10 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 version upgrades the databases of the release before it in place.
 
 **Upgrading from 2026.11.2.1311** (2026-11-22)**:** the databases are upgraded on first start (settings: libraries get an
-AUTOINCREMENT id that is never reused, API keys a lifetime, searching one share per library). Everyone signs in once
-more, because the session cookie is now named per instance. Existing libraries keep their settings; the new defaults
+AUTOINCREMENT id that is never reused, API keys a lifetime, searching one share per library; library: audio
+fingerprints move to a table of their own and *Arr import history keeps only what a revert needs, which takes several
+seconds on a large library; the provider cache gets its IMDb ratings table without touching the released file, which
+would otherwise have refused to start). Everyone signs in once more, because the session cookie is now named per instance. Existing libraries keep their settings; the new defaults
 below apply to fresh installs and new libraries.
 
 ### New media types
@@ -73,6 +75,17 @@ below apply to fresh installs and new libraries.
   adult scenes match more naming styles.
 - First scans are several times faster on network storage and with Wikidata, and a slow read no longer leaves a
   healthy file out of the library.
+
+### Faster and smaller
+
+- The library database is markedly smaller and faster: audio fingerprints no longer sit inside every file's row (on a
+  library of 330,000 files that row table shrank from 860 MB to 40 MB, and passes over file measurements run about
+  ten times faster), two duplicate indexes are gone, and reads use memory-mapped I/O.
+- *Arr imports, including companion mode's hourly pulls, record only the items they created or parked (what a revert
+  undoes) instead of every matched item on every run: one write instead of tens of thousands per pull, and on a large
+  library about 200 MB less.
+- A database's write-ahead log is trimmed back to 16 MB once it has been checkpointed, instead of keeping the largest
+  size it ever reached (a live instance carried a 4.7 GB log).
 
 ### Fixes
 

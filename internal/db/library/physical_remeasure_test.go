@@ -21,6 +21,19 @@ func TestRegisterBatch_AKnownPathChangedInPlaceIsRemeasured(t *testing.T) {
 	if first[0].ContentChanged {
 		t.Error("a new path reported ContentChanged")
 	}
+	if err := physical.SetAudioFingerprint(t.Context(), first[0].MediaObjectID, []uint32{1, 2, 3}); err != nil {
+		t.Fatal(err)
+	}
+	fingerprints := func() int {
+		var count int
+		if err := opened.Read().QueryRowContext(t.Context(), "SELECT count(*) FROM media_object_fingerprint WHERE media_object_id = ?", first[0].MediaObjectID).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	if fingerprints() != 1 {
+		t.Fatal("the fingerprint was not stored")
+	}
 
 	file.SizeBytes, file.QuickHash = 9, "after"
 	second, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{file})
@@ -36,6 +49,9 @@ func TestRegisterBatch_AKnownPathChangedInPlaceIsRemeasured(t *testing.T) {
 	}
 	if object.SizeBytes != 9 || object.QuickHash != "after" {
 		t.Errorf("object = size %d hash %q, want 9 / after", object.SizeBytes, object.QuickHash)
+	}
+	if fingerprints() != 0 || object.AudioFpPrefix.Valid {
+		t.Error("the old bytes' fingerprint outlived them")
 	}
 
 	third, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{file})

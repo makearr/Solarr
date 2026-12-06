@@ -230,8 +230,7 @@ func TestDuplicates_AudioFingerprintsDecideBeforeTitles(t *testing.T) {
 			if err != nil || f.print == nil {
 				return err
 			}
-			_, err = tx.ExecContext(ctx, `UPDATE media_object SET audio_fp = ? WHERE id = ?`, library.EncodeFingerprint(f.print), object.ID)
-			return err
+			return librarydb.New(tx).SetAudioFingerprint(ctx, librarydb.SetAudioFingerprintParams{MediaObjectID: object.ID, AudioFp: library.EncodeFingerprint(f.print)})
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -250,9 +249,10 @@ func TestDuplicates_AudioFingerprintsDecideBeforeTitles(t *testing.T) {
 		if err := librarydb.New(tx).LinkWorkFile(ctx, librarydb.LinkWorkFileParams{WorkID: album.ID, MediaObjectID: loose.ID, FirstSeenAt: 1}); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE media_object SET duration_ms = 200000, audio_fp = ? WHERE id = ?`,
-			library.EncodeFingerprint(noisy(studio, 3, 5)), loose.ID)
-		return err
+		if _, err := tx.ExecContext(ctx, `UPDATE media_object SET duration_ms = 200000 WHERE id = ?`, loose.ID); err != nil {
+			return err
+		}
+		return librarydb.New(tx).SetAudioFingerprint(ctx, librarydb.SetAudioFingerprintParams{MediaObjectID: loose.ID, AudioFp: library.EncodeFingerprint(noisy(studio, 3, 5))})
 	})
 	if err != nil {
 		t.Fatal(err)

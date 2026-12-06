@@ -118,29 +118,6 @@ func (q *Queries) DeleteCrossoverFamilyChecks(ctx context.Context) error {
 	return err
 }
 
-const deleteCrossoverMissingPart = `-- name: DeleteCrossoverMissingPart :exec
-DELETE FROM crossover_missing_part WHERE collection_id = ? AND provider = ? AND external_id = ? AND season = ? AND episode = ?
-`
-
-type DeleteCrossoverMissingPartParams struct {
-	CollectionID int64
-	Provider     string
-	ExternalID   string
-	Season       int64
-	Episode      int64
-}
-
-func (q *Queries) DeleteCrossoverMissingPart(ctx context.Context, arg DeleteCrossoverMissingPartParams) error {
-	_, err := q.db.ExecContext(ctx, deleteCrossoverMissingPart,
-		arg.CollectionID,
-		arg.Provider,
-		arg.ExternalID,
-		arg.Season,
-		arg.Episode,
-	)
-	return err
-}
-
 const deleteCrossoverMissingParts = `-- name: DeleteCrossoverMissingParts :exec
 DELETE FROM crossover_missing_part WHERE collection_id = ?
 `
@@ -522,20 +499,6 @@ func (q *Queries) ListCrossoverNotSameParts(ctx context.Context) ([]ListCrossove
 		return nil, err
 	}
 	return items, nil
-}
-
-const moveCrossoverMissingParts = `-- name: MoveCrossoverMissingParts :exec
-UPDATE OR IGNORE crossover_missing_part SET collection_id = ? WHERE collection_id = ?
-`
-
-type MoveCrossoverMissingPartsParams struct {
-	CollectionID   int64
-	CollectionID_2 int64
-}
-
-func (q *Queries) MoveCrossoverMissingParts(ctx context.Context, arg MoveCrossoverMissingPartsParams) error {
-	_, err := q.db.ExecContext(ctx, moveCrossoverMissingParts, arg.CollectionID, arg.CollectionID_2)
-	return err
 }
 
 const setCollectionSource = `-- name: SetCollectionSource :exec

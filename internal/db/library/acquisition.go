@@ -189,14 +189,14 @@ func (a Acquisitions) LargestFailedBytes(ctx context.Context, desiredItemID, sin
 
 // InFlightForItem answers the desired item's download still on its way, if it has one (Invariant 15).
 func (a Acquisitions) InFlightForItem(ctx context.Context, desiredItemID int64) (Acquisition, bool, error) {
-	row, err := librarydb.New(a.store.Read()).GetActiveAcquisitionForItem(ctx, nullInt64(&desiredItemID))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Acquisition{}, false, nil
-	}
+	open, err := librarydb.New(a.store.Read()).ListActiveAcquisitionsForItem(ctx, nullInt64(&desiredItemID))
 	if err != nil {
 		return Acquisition{}, false, fmt.Errorf("library: in-flight acquisition for item %d: %w", desiredItemID, err)
 	}
-	return acquisitionFromRow(row), true, nil
+	if len(open) == 0 {
+		return Acquisition{}, false, nil
+	}
+	return acquisitionFromRow(open[0]), true, nil
 }
 
 // Conflicts says whether a download covering parts (empty: the whole item) would overlap one of the item's in flight.

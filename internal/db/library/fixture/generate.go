@@ -288,16 +288,11 @@ func insertFiles(ctx context.Context, opened *store.Store, plans []*workPlan, at
 			serial := plan.id*1000 + int64(part)
 			attribute := attributes[serial%int64(len(attributes))]
 
-			// A tenth stay unfingerprinted, so the resumable ADR-35 cursor has work
-			// to find at every scale.
-			fingerprinted := sql.NullInt64{Int64: baseEpoch, Valid: serial%10 != 0}
-
 			objectID, err := queries.CreateMediaObject(ctx, librarydb.CreateMediaObjectParams{
 				SizeBytes:            3_000_000 + serial%40_000_000,
 				QuickHash:            fmt.Sprintf("q%012x", serial),
 				Oshash:               text(fmt.Sprintf("os%012x", serial)),
 				AudioFpPrefix:        number(serial % 65536),
-				FingerprintedAt:      fingerprinted,
 				ClaimedAttributesID:  number(attribute),
 				MeasuredAttributesID: number(attribute),
 				DurationMs:           number(120_000 + serial%480_000),

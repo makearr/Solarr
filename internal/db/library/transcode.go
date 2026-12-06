@@ -293,7 +293,7 @@ func (t TranscodeItems) ReplaceBytes(ctx context.Context, replaced ReplacedFile)
 	now := t.clock.Now().Unix()
 	err := t.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
-		if err := queries.SetMediaObjectContent(ctx, librarydb.SetMediaObjectContentParams{SizeBytes: replaced.SizeBytes, QuickHash: replaced.QuickHash, ID: replaced.MediaObjectID}); err != nil {
+		if err := resetObjectContent(ctx, queries, librarydb.SetMediaObjectContentParams{SizeBytes: replaced.SizeBytes, QuickHash: replaced.QuickHash, ID: replaced.MediaObjectID}); err != nil {
 			return err
 		}
 		if replaced.NewRelPath != replaced.OldRelPath {
@@ -396,7 +396,7 @@ func (t TranscodeItems) RestoreBytes(ctx context.Context, restored RestoredFile)
 	now := t.clock.Now().Unix()
 	err := t.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
-		if err := queries.SetMediaObjectContent(ctx, librarydb.SetMediaObjectContentParams{SizeBytes: restored.SizeBytes, QuickHash: restored.QuickHash, ID: restored.MediaObjectID}); err != nil {
+		if err := resetObjectContent(ctx, queries, librarydb.SetMediaObjectContentParams{SizeBytes: restored.SizeBytes, QuickHash: restored.QuickHash, ID: restored.MediaObjectID}); err != nil {
 			return err
 		}
 		if restored.OriginalRel != restored.ResultRelPath {

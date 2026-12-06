@@ -26,17 +26,17 @@ FROM media_attributes WHERE id = ?;
 -- Returning the row costs four times the insert itself at import scale, so this is
 -- execlastid: documentation/benchmarks.md.
 -- name: CreateMediaObject :execlastid
-INSERT INTO media_object (id, size_bytes, quick_hash, content_hash, oshash, phash,
-                          audio_fp, audio_fp_prefix, fingerprinted_at,
+INSERT INTO media_object (id, size_bytes, quick_hash, oshash, phash,
+                          audio_fp_prefix,
                           claimed_attributes_id, measured_attributes_id,
                           attribute_mismatch_json, duration_ms, width, height,
                           video_bitrate, audio_bitrate, overall_bitrate,
                           first_seen_at, verified_at, kind)
-VALUES ((SELECT MAX(COALESCE((SELECT MAX(id) FROM media_object), 0), COALESCE((SELECT value FROM id_high_water WHERE name = 'media_object'), 0)) + 1), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES ((SELECT MAX(COALESCE((SELECT MAX(id) FROM media_object), 0), COALESCE((SELECT value FROM id_high_water WHERE name = 'media_object'), 0)) + 1), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: GetMediaObject :one
-SELECT id, size_bytes, quick_hash, content_hash, oshash, phash, audio_fp,
-       audio_fp_prefix, fingerprinted_at, claimed_attributes_id,
+SELECT id, size_bytes, quick_hash, oshash, phash,
+       audio_fp_prefix, claimed_attributes_id,
        measured_attributes_id, attribute_mismatch_json, duration_ms, width,
        height, video_bitrate, audio_bitrate, overall_bitrate,
        first_seen_at, verified_at, kind
@@ -44,8 +44,8 @@ FROM media_object WHERE id = ?;
 
 -- The cheap identity check an incremental scan runs before reading a file.
 -- name: FindMediaObjectsByQuickHash :many
-SELECT id, size_bytes, quick_hash, content_hash, oshash, phash, audio_fp,
-       audio_fp_prefix, fingerprinted_at, claimed_attributes_id,
+SELECT id, size_bytes, quick_hash, oshash, phash,
+       audio_fp_prefix, claimed_attributes_id,
        measured_attributes_id, attribute_mismatch_json, duration_ms, width,
        height, video_bitrate, audio_bitrate, overall_bitrate,
        first_seen_at, verified_at, kind
@@ -53,8 +53,8 @@ FROM media_object WHERE quick_hash = ?;
 
 -- oshash is exact identity: the same bytes, with no decoding (ADR-35).
 -- name: GetMediaObjectByOshash :one
-SELECT id, size_bytes, quick_hash, content_hash, oshash, phash, audio_fp,
-       audio_fp_prefix, fingerprinted_at, claimed_attributes_id,
+SELECT id, size_bytes, quick_hash, oshash, phash,
+       audio_fp_prefix, claimed_attributes_id,
        measured_attributes_id, attribute_mismatch_json, duration_ms, width,
        height, video_bitrate, audio_bitrate, overall_bitrate,
        first_seen_at, verified_at, kind
@@ -84,24 +84,6 @@ ON CONFLICT (media_object_id) DO UPDATE SET
 -- compare against.
 -- name: SetClaimedAttributes :exec
 UPDATE media_object SET claimed_attributes_id = ? WHERE id = ?;
-
--- Fingerprint generation is the lowest-priority background work and resumable,
--- so it asks for the next unfingerprinted rows rather than scanning (ADR-35).
--- name: ListUnfingerprinted :many
-SELECT id, size_bytes, quick_hash, content_hash, oshash, phash, audio_fp,
-       audio_fp_prefix, fingerprinted_at, claimed_attributes_id,
-       measured_attributes_id, attribute_mismatch_json, duration_ms, width,
-       height, video_bitrate, audio_bitrate, overall_bitrate,
-       first_seen_at, verified_at, kind
-FROM media_object
-WHERE fingerprinted_at IS NULL AND id > sqlc.arg(after_id)
-ORDER BY id
-LIMIT sqlc.arg(page_size);
-
--- name: SetFingerprints :exec
-UPDATE media_object
-SET oshash = ?, phash = ?, audio_fp = ?, audio_fp_prefix = ?, fingerprinted_at = ?
-WHERE id = ?;
 
 -- The measured half of ADR-39 is the lowest-priority background work, resumable
 -- the same way fingerprinting is (todo 4.2): a cursor on media_object.id rather
@@ -166,19 +148,28 @@ LIMIT sqlc.arg(page_size);
 SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
-WHERE o.audio_fp IS NULL AND o.kind = 'audio' AND o.id > sqlc.arg(after_id)
+WHERE NOT EXISTS (SELECT 1 FROM media_object_fingerprint fp WHERE fp.media_object_id = o.id)
+  AND o.kind = 'audio' AND o.id > sqlc.arg(after_id)
 ORDER BY o.id
 LIMIT sqlc.arg(page_size);
 
 -- How many audio files of the roots have a fingerprint, and how many are still waiting for the sweep.
 -- name: CountAudioFingerprints :one
-SELECT CAST(COUNT(*) AS INTEGER) AS total, CAST(COALESCE(SUM(CASE WHEN o.audio_fp IS NULL THEN 1 ELSE 0 END), 0) AS INTEGER) AS pending
+SELECT CAST(COUNT(*) AS INTEGER) AS total, CAST(COALESCE(SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM media_object_fingerprint fp WHERE fp.media_object_id = o.id) THEN 1 ELSE 0 END), 0) AS INTEGER) AS pending
 FROM media_object o
 WHERE o.kind = 'audio' AND EXISTS (SELECT 1 FROM library_path lp WHERE lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
                                     AND lp.root_folder_id IN (SELECT value FROM json_each(sqlc.arg(root_folder_ids))));
 
 -- name: SetAudioFingerprint :exec
-UPDATE media_object SET audio_fp = ?, audio_fp_prefix = ? WHERE id = ?;
+INSERT INTO media_object_fingerprint (media_object_id, audio_fp) VALUES (?, ?)
+ON CONFLICT (media_object_id) DO UPDATE SET audio_fp = excluded.audio_fp;
+
+-- name: SetAudioFingerprintPrefix :exec
+UPDATE media_object SET audio_fp_prefix = ? WHERE id = ?;
+
+-- What was derived from a file's old bytes goes with them (SetMediaObjectContent).
+-- name: DeleteAudioFingerprint :exec
+DELETE FROM media_object_fingerprint WHERE media_object_id = ?;
 
 -- The files the probe sweep still has to read, counted for its progress: ListUnmeasured, ListStaleProbes,
 -- ListStaleVideoProbes and ListVideoWithoutOshash without their page.
@@ -270,8 +261,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 -- fingerprint and probe jobs measure it again.
 -- name: SetMediaObjectContent :exec
 UPDATE media_object
-SET size_bytes = ?, quick_hash = ?, oshash = ?, content_hash = NULL, phash = NULL, audio_fp = NULL,
-    audio_fp_prefix = NULL, fingerprinted_at = NULL, measured_attributes_id = NULL
+SET size_bytes = ?, quick_hash = ?, oshash = ?, phash = NULL,
+    audio_fp_prefix = NULL, measured_attributes_id = NULL
 WHERE id = ?;
 
 -- A file whose tags were rewritten in place has new bytes under the same identity: only what names the bytes changes.

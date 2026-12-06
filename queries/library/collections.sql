@@ -562,13 +562,6 @@ WHERE w.media_type = sqlc.arg(media_type) AND p.title IS NOT NULL AND p.date IS 
   AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = p.work_id AND d.category_id = sqlc.arg(category_id))
   AND (SELECT COUNT(*) FROM collection_member m WHERE m.collection_id = f.collection_id AND m.part_id = 0) > 1;
 
--- The episodes already in an event of a media type.
--- name: ListCrossoverMemberParts :many
-SELECT m.part_id
-FROM collection_member m
-JOIN collection c ON c.id = m.collection_id
-WHERE c.kind = 'crossover' AND c.media_type = ? AND m.part_id != 0;
-
 -- Every pair of episodes a person said are not one broadcast.
 -- name: ListDifferentContentPairs :many
 SELECT from_id, to_id FROM relationship WHERE kind = 'different_content' AND from_type = 'part' AND to_type = 'part';

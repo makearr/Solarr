@@ -92,6 +92,37 @@ func TestWriter_KeepsTheLogBoundedUnderSustainedWrites(t *testing.T) {
 	}
 }
 
+// A log a long reader let grow is trimmed back once checkpoints catch up, instead of keeping its largest size on disk.
+func TestWriter_TrimsALogThatOnceGrew(t *testing.T) {
+	opened, path := openAtKnownPath(t, func(config *store.Config) {
+		config.LogSizeLimitBytes = logLimit
+		config.CheckpointEveryCommits = 8
+	})
+	reader, err := opened.Read().Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := reader.BeginTx(t.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows int
+	if err := snapshot.QueryRowContext(t.Context(), "SELECT count(*) FROM payload").Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	fillInCommits(t, opened, commitsUnderTest)
+	if grown := logSize(t, path); grown <= logCeiling {
+		t.Fatalf("the log stayed at %d bytes behind a held reader, so this test proves nothing", grown)
+	}
+	_ = snapshot.Rollback()
+	_ = reader.Close()
+
+	fillInCommits(t, opened, 40)
+	if size := logSize(t, path); size > logCeiling {
+		t.Errorf("the log kept %d bytes after the reader let go, over the %d ceiling", size, logCeiling)
+	}
+}
+
 // The same writes with checkpointing pushed out of reach, to show the test above is
 // measuring the checkpoint rather than a log that was never going to grow.
 func TestWriter_WithoutCheckpointingTheLogGrowsPastThatBound(t *testing.T) {

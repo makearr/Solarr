@@ -23,24 +23,6 @@ func (q *Queries) DeletePlaybackStateChunk(ctx context.Context, serverID int64) 
 	return result.RowsAffected()
 }
 
-const deletePlaybackStateOfUserChunk = `-- name: DeletePlaybackStateOfUserChunk :execrows
-DELETE FROM playback_state WHERE (server_id, server_user_id, work_id, part_id) IN (
-  SELECT p.server_id, p.server_user_id, p.work_id, p.part_id FROM playback_state p WHERE p.server_id = ? AND p.server_user_id = ? LIMIT 200)
-`
-
-type DeletePlaybackStateOfUserChunkParams struct {
-	ServerID     int64
-	ServerUserID string
-}
-
-func (q *Queries) DeletePlaybackStateOfUserChunk(ctx context.Context, arg DeletePlaybackStateOfUserChunkParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deletePlaybackStateOfUserChunk, arg.ServerID, arg.ServerUserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const deletePlaybackSyncOf = `-- name: DeletePlaybackSyncOf :exec
 DELETE FROM playback_sync WHERE server_id = ?
 `
