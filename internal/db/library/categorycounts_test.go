@@ -3,6 +3,7 @@ package library_test
 import (
 	"context"
 	"database/sql"
+	"maps"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -422,5 +423,25 @@ func TestCategoryCounters_RecordKeepsTheRuleFigures(t *testing.T) {
 	got, err := library.NewCounters(opened).Counters(t.Context(), "category:4")
 	if err != nil || got[library.MetricFilesDuplicates] != 3 || got[library.MetricFilesBelongsElsewhere] != 1 || len(got) != 2 {
 		t.Errorf("counters = %v, %v; want the two recorded figures", got, err)
+	}
+}
+
+// Record stores only the figures it is given: the subtype counters a reconcile wrote before it stay as they are.
+func TestCategoryCounters_RecordLeavesTheSubtypeCountersAlone(t *testing.T) {
+	opened, _ := newLibrary(t)
+	counters := library.NewCategoryCounters(opened, clock.NewFakeAtEpoch())
+	album := library.SubtypeMetric("Album")
+	if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).SetCounter(ctx, librarydb.SetCounterParams{Scope: "category:4", Metric: album, Value: 3, UpdatedAt: 1})
+	}); err != nil {
+		t.Fatalf("SetCounter: %v", err)
+	}
+	if _, err := counters.Record(t.Context(), 4, map[string]int64{library.MetricFilesDuplicates: 1}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := library.NewCounters(opened).Counters(t.Context(), "category:4")
+	want := map[string]int64{album: 3, library.MetricFilesDuplicates: 1}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("counters = %v, %v; want %v", got, err, want)
 	}
 }

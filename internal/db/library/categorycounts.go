@@ -155,8 +155,25 @@ func (c CategoryCounters) reconcileScope(
 	for _, row := range subtypes {
 		truth[SubtypeMetric(row.Subtype)] = row.Total
 	}
+	if err := zeroStaleSubtypes(ctx, reader, scopeKey, truth); err != nil {
+		return nil, err
+	}
 
 	return c.writeScope(ctx, reader, now, scopeKey, truth)
+}
+
+// zeroStaleSubtypes sets a stored subtype counter no work has any more to 0 in a full count, rather than leaving its old figure.
+func zeroStaleSubtypes(ctx context.Context, reader *librarydb.Queries, scopeKey string, truth map[string]int64) error {
+	existingRows, err := reader.ListCountersForScope(ctx, scopeKey)
+	if err != nil {
+		return err
+	}
+	for _, row := range existingRows {
+		if _, current := truth[row.Metric]; !current && strings.HasPrefix(row.Metric, subtypeMetricPrefix) {
+			truth[row.Metric] = 0
+		}
+	}
+	return nil
 }
 
 // writeScope stores the figures of one counter scope that differ from what is stored and answers each correction.
@@ -168,13 +185,6 @@ func (c CategoryCounters) writeScope(ctx context.Context, reader *librarydb.Quer
 	stored := make(map[string]int64, len(existingRows))
 	for _, row := range existingRows {
 		stored[row.Metric] = row.Value
-	}
-
-	// A subtype that no longer has a work is zeroed rather than left at its old figure.
-	for metric := range stored {
-		if _, current := truth[metric]; !current && strings.HasPrefix(metric, subtypeMetricPrefix) {
-			truth[metric] = 0
-		}
 	}
 
 	var corrections []Correction
