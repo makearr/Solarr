@@ -4,6 +4,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+## 2026.12.1.1816 — 2026-12-06
+
 **Public beta.** The core functionality and the database schema are confirmed stable. From this release on, every
 version upgrades the databases of the release before it in place.
 
@@ -93,3 +95,4 @@ Hundreds of smaller fixes, among them: album and show counts in the sidebar and 
 downloads; errors are no longer reported as success; request bodies and options are validated strictly; ebooks and
 archives are never written truncated; a blackhole download that resumes writing is no longer taken as complete;
 removing a title also removes its running downloads; tabs and filters keep their place.
+
