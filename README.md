@@ -43,7 +43,8 @@ one click.
 - **It judges the file, not the release name.** Fake "1080p" upgrades are refused; ties keep what you have; no upgrade loops.
 - **Nothing is deleted behind your back.** Everything goes to a recycle bin first, and every byte is stored once.
 - **Fast with huge libraries.** A filtered page of a 500,000-file library comes back in a few milliseconds.
-- **Private.** No telemetry, no accounts, no phoning home. It contacts only what you configure.
+- **Private.** No telemetry, no accounts, no phoning home: privacy and localhost first. It contacts only the metadata
+  providers, indexers and download clients you configure. Don't take our word for it: point your own AI at the code.
 
 ## Quick start
 
@@ -158,8 +159,10 @@ In order of how much it helps:
 7. **Point an AI agent at the code** to hunt for bugs, performance traps and security vulnerabilities, and send the report.
 
 Security vulnerabilities go **privately** through [GitHub's advisory form](https://github.com/makearr/Solarr/security/advisories/new),
-not a public issue ([SECURITY.md](SECURITY.md)). Code contributions: [CONTRIBUTING.md](CONTRIBUTING.md). And of course:
-star the repository and tell a friend with a messy hard drive.
+not a public issue ([SECURITY.md](SECURITY.md)). Pull requests are welcome, but **ask first** (open an issue) before you
+build a feature: anything that touches Solarr's core values (safety, privacy, the generic core) may be declined, however
+good the code. Details: [CONTRIBUTING.md](CONTRIBUTING.md). And of course: star the repository and tell a friend with
+a messy hard drive.
 
 ### Let your AI agent do the legwork
 
@@ -183,7 +186,8 @@ Let's be honest up front: **Solarr would not exist without AI**, and the interes
 human decision: the functionality, the generic core with media types as declarations, the database architecture (the
 four-way split, WAL mode, the priority writer queue), the quality model, the safety rules.
 
-- **[Claude Code](https://claude.com/claude-code)** wrote the code, the tests, the migrations and the documentation against that design.
+- **[Claude Code](https://claude.com/claude-code)** wrote the code, the tests, the migrations and the documentation against that design,
+  mostly with Claude Opus on a Pro plan. Yes, one Pro plan. Its usage limits have become the project's sprint planning.
 - **Claude Fable 5.2** helped plan the advanced features: working out designs, poking holes in them, and writing the plans the code was built from.
 - **Other AI agents** (OpenAI Codex, Qwen Code and others) are used as a second pair of eyes for bug and security
   vulnerability hunting. Agents from different vendors disagree in useful ways.
@@ -200,7 +204,10 @@ four-way split, WAL mode, the priority writer queue), the quality model, the saf
 | Go | about 500,000 lines, of which about 165,000 are tests |
 | TypeScript (web interface) | about 86,000 lines |
 | Commits | over 3,500 |
-| Docker image | about 196 MB to download, 514 MB on disk (the development build of December 2026) |
+| Docker image | about 196 MB to download, 514 MB on disk (December 2026) |
+
+**Want to support Solarr?** Gift a Claude subscription: the compute goes straight into the project, and it is the only
+fuel this thing runs on. Ask through a GitHub issue where to send it.
 
 The ideas, the taste and the stubbornness are human; the typing is very much not. Read the
 [coding standards](documentation/coding-standards.md) and judge the result yourself.

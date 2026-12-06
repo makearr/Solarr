@@ -25,15 +25,23 @@ test("a fresh install can be set up, and lands on the dashboard", async ({ page 
   await page.getByLabel("Repeat password").fill(PASSWORD);
   await page.getByRole("button", { name: /create/i }).click();
 
-  // The languages step asks what the user wants; this run keeps the default and goes on.
-  await expect(page.getByRole("heading", { name: /Your languages/ })).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
+  // The assistant's fresh start: keep the default languages, make one Music library on the writable root, skip the rest.
+  await page.getByText("Fresh start").click();
+  await expect(page.getByRole("heading", { name: "Which languages do you want?" })).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 
-  // The *Arr step is skippable and this install has no *Arr to connect to.
-  await page.getByRole("button", { name: /skip/i }).first().click();
-
-  await page.getByLabel("Path").fill(LIBRARY_ROOT);
-  await page.getByRole("button", { name: /add/i }).first().click();
+  await expect(page.getByRole("heading", { name: "Where is your media?" })).toBeVisible();
+  await page.getByRole("button", { name: "Add a library" }).click();
+  await page.getByLabel("Library folder").fill(LIBRARY_ROOT);
+  await page.keyboard.press("Escape");
+  for (const heading of ["How good should your files be?", "Find and download", "Optional features"]) {
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Finish setup" }).click();
+  await expect(page.getByRole("heading", { name: "All set up" })).toBeVisible();
+  await page.getByRole("button", { name: "Go to the library" }).click();
 
   await expect(page.getByRole("heading", { name: "Set up Solarr" })).toBeHidden();
 });
@@ -45,7 +53,7 @@ test("a library can be created at the default tier", async ({ page }) => {
   await signIn(page);
   await page.goto("/libraries");
 
-  await expect(page.getByRole("heading", { name: "Libraries" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Libraries", level: 1 })).toBeVisible();
 
   // TV, not Music: the wizard has already made a Music library, so adding
   // one here would be refused as a duplicate and a Music assertion would
@@ -66,22 +74,23 @@ test("the default tier shows the whole library tree", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
 
-  const nav = page.getByRole("navigation");
+  const nav = page.getByRole("navigation").first();
   await nav.getByText("Music", { exact: true }).first().click();
 
-  // After its levels a library has Wanted, Insights, Files and Settings; their pages are tabs (2026-10-04).
-  for (const entry of ["Artists", "Albums", "Tracks", "Labels", "Wanted", "Insights", "Files"]) {
+  // The sidebar lists a library's levels; its other pages are the tabs above every level (2026-12).
+  for (const entry of ["Artists", "Albums", "Tracks", "Labels"]) {
     // A level shows its count beside its name once the library has been counted.
     await expect(nav.getByRole("link", { name: new RegExp(`^${entry}( [\\d,]+)?$`) })).toBeVisible();
   }
-  await expect(nav.getByRole("link", { name: "Settings", exact: true })).toHaveCount(1);
-
-  // Unidentified is what Files opens on at the default tier; Packs is expert only and Import advanced.
-  await nav.getByRole("link", { name: "Files", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /unidentified/i }).first()).toBeVisible();
-  for (const entry of ["Packs", "Import"]) {
-    await expect(page.getByRole("link", { name: entry, exact: true })).toBeHidden();
+  await nav.getByRole("link", { name: /^Albums( [\d,]+)?$/ }).click();
+  for (const tab of ["Browse", "Wanted", "Insights", "Files"]) {
+    await expect(page.getByRole("link", { name: new RegExp(`^${tab}( [\\d,]+)?$`) }).last()).toBeVisible();
   }
+
+  // Unidentified is what a library's Files opens on; Packs is expert only.
+  await page.getByRole("link", { name: /^Files( [\d,]+)?$/ }).last().click();
+  await expect(page.getByRole("link", { name: /^Unidentified/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Packs", exact: true })).toBeHidden();
 });
 
 // The whole import path end to end, without placing anything until asked:
@@ -93,19 +102,24 @@ test("a folder previews, commits and reverts", async ({ page }) => {
   await page.getByLabel("Source path").fill(DOWNLOAD_FIXTURE);
   // The path picker's list covers the options below it until it is closed.
   await page.keyboard.press("Escape");
-  await page.getByText("Preview first").click();
-  await page.getByRole("button", { name: "Import", exact: true }).click();
+  // Preview is folded under Options since 2026-12.
+  await page.getByText("Options", { exact: true }).click();
+  await page.getByRole("switch", { name: "Preview first" }).click();
+  await page.locator("button", { hasText: /^Import$/ }).last().click();
 
-  const held = page.getByRole("button", { name: /commit all \d+ held/i });
+  // The session's units show once it is picked in the list.
+  await expect(page.getByText(DOWNLOAD_FIXTURE).first()).toBeVisible({ timeout: 90_000 });
+  await page.getByText(DOWNLOAD_FIXTURE).first().click();
+  const held = page.getByRole("button", { name: /place all identified \([1-9]\d*\)/i });
   await expect(held).toBeVisible({ timeout: 90_000 });
 
   page.once("dialog", (dialog) => dialog.accept());
   await held.click();
-  await expect(page.getByText(/\d+ committed/)).toBeVisible();
+  await expect(page.getByText(/[1-9]\d* committed/)).toBeVisible({ timeout: 60_000 });
 
   await expect(page.getByTitle("Revert this session")).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByTitle("Revert this session").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
   await expect(page.getByText("REVERTED").first()).toBeVisible({ timeout: 60_000 });
 });
 
