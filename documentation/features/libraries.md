@@ -15,7 +15,8 @@ its metadata providers and who may see it. You can have any number of them.
 | **TV** | Series, anime, documentary, reality, kids, daily | Series, seasons, episodes, networks, cast; anime with absolute numbering and anime ids |
 | **Movies** | Movies, anime, documentary, kids | Films, editions (director's cut, extended), collections and franchises |
 | **Books** | General, kids | Authors, series (including the books a series still lacks), covers |
-| **Audiobooks** | General, kids | Like books, plus narrators |
+| **Audiobooks** | General, kids, audio drama, lectures, non-fiction | Like books, plus narrators |
+| **Podcasts** | Podcasts, news | Shows and their episodes, grouped by season or year, with the feed's cover, description and dates; your downloaded episodes organised and playable (no feed subscription yet) |
 | **Comics** | Comics, manga, adult comics, hentai | Series, issues, volumes, chapters, annuals, collected editions, a pull list |
 | **Adult** (off by default) | Scenes, movies | Scenes, films, studios, performers |
 
@@ -33,6 +34,7 @@ its metadata providers and who may see it. You can have any number of them.
 |---|---|
 | [![An album page](../screenshots/album.png)](../screenshots/album.png) **An album**: every track, what is on disk and what is still missing | [![An artist page](../screenshots/artist.png)](../screenshots/artist.png) **An artist**: albums complete or missing, and Follow for new releases |
 | [![A series wall](../screenshots/tv-series.png)](../screenshots/tv-series.png) **A TV library** as a poster wall | [![A book wall](../screenshots/books.png)](../screenshots/books.png) **Books**: authors, series and covers |
+| [![A podcast page](../screenshots/podcast.png)](../screenshots/podcast.png) **A podcast**: the show's feed cover and description, episodes by year | |
 
 ## Benefits
 

@@ -22,9 +22,10 @@
 
 - **Try it without burning bridges.** Run both side by side, mount your library read-only, decide later.
 - **Keep your download stack.** SABnzbd, qBittorrent and Prowlarr stay exactly as they are.
-- **Keep specialised tools where they fit.** Chaptarr and Tdarr are not Solarr connections today. Keep using Chaptarr
-  for chapters and Tdarr for its independent transcode workflows while Solarr manages the library around them.
-- **One app replaces five or six**, plus Huntarr-style search tools, because hunting is built in.
+- **Fewer tools to run.** Chaptarr and Narratarr (books and audiobooks) are covered by book and audiobook libraries,
+  Tdarr by built-in transcoding to a per-library target. They have no Solarr connection: point a library at their
+  folders and Solarr adopts what is there; Tdarr can keep running its own workflows beside it.
+- **One app replaces eight or nine**, plus Huntarr-style search tools, because hunting is built in.
 
 ## What you get beyond the \*Arrs
 
@@ -52,21 +53,23 @@
 | Deployment | One .NET app per media type | One Go binary, four small SQLite databases |
 | Kapowarr | Comic series can be imported | Comics and manga live with the rest of the library |
 | Prowlarr | Indexer and proxy manager | Its indexers, proxies and compatible clients can stay synced |
-| Chaptarr / Tdarr | Chapter and independent transcoding tools | No direct connection yet; use alongside Solarr where needed |
-| **Maturity** | Years in production | **Early alpha** |
+| Chaptarr / Narratarr | Book and audiobook managers | Book and audiobook libraries; their folders are adopted by a scan, no direct connection |
+| Tdarr | Library-wide transcode workflows | Built-in transcoding to each library's target, originals restorable; Tdarr can run beside it |
+| **Maturity** | Years in production | **Public beta**: core and database stable, upgrade path guaranteed from here |
 
 ## Technical details
 
 - **REST, not database files.** Solarr talks to each \*Arr's own API with its API key; it never opens their SQLite
   databases, and only ever sends `GET` requests unless you switch on sending monitoring back.
-- **Not API-compatible, on purpose.** The \*Arrs' data model cannot express editions, packs, or one file shared between
-  libraries; emulating their API would mean inheriting those limits.
+- **Not API-compatible today.** The \*Arrs' data model cannot express editions, packs, or one file shared between
+  libraries, so Solarr's own API is its own. Arr-compatible endpoints for tools written against the \*Arrs are under
+  consideration as an addition, not a replacement.
 - **Readarr:** books and audiobooks arrive by Goodreads id with their monitoring and library mapping.
 - **Kapowarr:** comic series arrive by ComicVine id, with their monitored state and folder mapping. Its indexers and
   download clients are not imported.
 - **Prowlarr:** indexers, proxies and compatible download clients can be synchronised; it is not treated as a library
   manager.
-- **Chaptarr and Tdarr:** Solarr does not currently offer a connection, import or configuration sync for either tool.
+- **Chaptarr, Narratarr and Tdarr:** no connection, import or configuration sync; their libraries are adopted by scanning their folders.
 - **Measured:** about 4,000 films and 1,000 series came across in 29 to 38 minutes, paced by the metadata providers.
 
 Further reading: [arr-import](../arr-import.md), [Solarr mode](../solarr-mode.md), [configuration export](../configuration-export.md).

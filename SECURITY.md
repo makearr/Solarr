@@ -14,7 +14,7 @@ You will get an answer as soon as the one-person team behind Solarr can manage, 
 
 ## Supported versions
 
-Solarr is an early alpha. Fixes go into the next build on the `dev` branch and the next release; there are no
+Solarr is in public beta. Fixes go into the next build on the `dev` branch and the next release; there are no
 backports to older releases.
 
 ## Scope

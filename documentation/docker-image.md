@@ -36,14 +36,14 @@ More in [container runtime](container-runtime.md) and [startup checks](startup-c
 
 | | Measured |
 |---|---|
-| Download from Docker Hub (compressed, amd64 / arm64) | about **84 MB / 81 MB** (first release) |
-| On disk after pulling | about **187 MB** |
-| The Solarr binary itself, web interface included | about **36 MB** |
+| Download (compressed, amd64) | about **196 MB** (development build, December 2026) |
+| On disk after pulling | about **514 MB** |
+| The Solarr binary itself, web interface included | about **52 MB** |
 
 The Go binary is static (`CGO_ENABLED=0`) with the interface embedded: no .NET runtime, no Node, no database server, no
 message broker. The rest is a small Alpine base plus the few tools Solarr needs: `ffprobe`/`ffmpeg` (measuring files,
 the player, transcoding), `fpcalc` (audio fingerprints) and a tag writer. GPU drivers for Intel and AMD are included and
-cost nothing unless you pass a device in. Each addition is weighed against its size (the tag writer was accepted at
+use no memory or CPU unless you pass a device in, but they are most of the image's size (Mesa with LLVM, about 260 MB). Each addition is weighed against its size (the tag writer was accepted at
 +57 MB and is noted as such in the Dockerfile). Details: [media tools](media-tools.md).
 
 ## Memory

@@ -88,7 +88,7 @@ A root folder keeps **8 GB free** by default: automatic downloads stop before th
 ## 3. Starting from an Arr stack later? (optional)
 
 Under **Connections → Arr**, connect each supported app in turn. Prowlarr synchronises indexers rather than importing a
-library; Chaptarr and Tdarr do not have Solarr connections yet.
+library; Chaptarr, Narratarr and Tdarr have no Solarr connection: point a library at their folders instead.
 
 1. Enter its address and API key.
 2. Press **Preview**. This reads the *Arr and changes nothing. It shows what is new, what is already here, and

@@ -3,7 +3,7 @@
 <h1 align="center">Solarr</h1>
 
 <p align="center"><b>Your media library, managed properly.</b><br>
-Music, TV, anime, movies, books, audiobooks and comics. One app. No more <code>New folder (3)</code>.</p>
+Music, TV, anime, movies, books, audiobooks, comics and podcasts. One app. No more <code>New folder (3)</code>.</p>
 
 <p align="center">
 <a href="#quick-start">Quick start</a> ·
@@ -12,7 +12,7 @@ Music, TV, anime, movies, books, audiobooks and comics. One app. No more <code>N
 <a href="#how-you-can-help">How you can help</a>
 </p>
 
-<p align="center"><img src="documentation/screenshots/dashboard.png" alt="The Solarr dashboard: what needs attention, what is scanning, and what was recently added" width="900"></p>
+<p align="center"><img src="documentation/screenshots/tour.gif" alt="A short tour of Solarr: the dashboard, the movie wall, a movie page, a series page and the album wall" width="900"></p>
 
 ## What is Solarr?
 
@@ -25,12 +25,14 @@ Solarr is a **self-hosted media manager**. You point it at the folders where you
 5. **lets you browse and play** it all in a fast web interface.
 
 Think of Solarr as one place for the media-management parts of your stack. It replaces the separate Lidarr, Sonarr,
-Radarr, Readarr and Whisparr workflows; can bring in comics from Kapowarr; and keeps Prowlarr as your indexer manager.
+Radarr, Readarr, Chaptarr, Narratarr, Kapowarr and Whisparr workflows, and keeps Prowlarr as your indexer manager.
 Every decision shows its reasons, every irreversible step is previewed first, and nearly everything can be undone in
 one click.
 
-> ⚠️ **Early alpha.** Solarr is young and moves fast. Mount your library **read-only** (or point Solarr at a copy) until
-> you trust it. It will not eat your files, but you should not have to take a stranger's word for that.
+> 🧪 **Public beta.** The core functionality is confirmed stable, and so is the database: the schema is settled and
+> works, and every future version will come with a stable upgrade path from the last release. Solarr still moves fast,
+> so mount your library **read-only** (or point Solarr at a copy) until you trust it. It will not eat your files, but
+> you should not have to take a stranger's word for that.
 
 ## Why you might like it
 
@@ -79,7 +81,8 @@ arrive. Afterwards the dashboard tells you what is still missing, such as an ind
 | [![Album wall](documentation/screenshots/music-albums.png)](documentation/screenshots/music-albums.png) **Music**: albums as a poster wall, table or overview, with filters and bulk edit | [![Series page](documentation/screenshots/tv-series-page.png)](documentation/screenshots/tv-series-page.png) **A series**: ratings from every source, cast, seasons and the file behind each episode |
 | [![Movie wall](documentation/screenshots/movies.png)](documentation/screenshots/movies.png) **Movies**: posters, editions, collections and franchises | [![Book wall](documentation/screenshots/books.png)](documentation/screenshots/books.png) **Books and audiobooks**: authors, series, covers and narrators |
 | [![Import preview](documentation/screenshots/import-preview.png)](documentation/screenshots/import-preview.png) **Import**: a preview of what each folder becomes, before anything moves | [![Indexer catalogue](documentation/screenshots/indexer-catalog.png)](documentation/screenshots/indexer-catalog.png) **Indexers**: from Prowlarr, or from the built-in catalogue |
-| [![Quality](documentation/screenshots/quality-settings.png)](documentation/screenshots/quality-settings.png) **Quality**: pick a target and you are done; profiles when you want more | [![Light theme](documentation/screenshots/tv-series-page-light.png)](documentation/screenshots/tv-series-page-light.png) **Light or dark**, following your system |
+| [![Podcast](documentation/screenshots/podcast.png)](documentation/screenshots/podcast.png) **Podcasts**: shows and episodes with the feed's cover, description and dates | [![Dashboard](documentation/screenshots/dashboard.png)](documentation/screenshots/dashboard.png) **Dashboard**: recently added, every library at a glance, what needs attention |
+| [![Quality](documentation/screenshots/quality-settings.png)](documentation/screenshots/quality-settings.png) **Quality**: pick a target and you are done; profiles when you want more | [![Light theme](documentation/screenshots/tv-series-page-light.png)](documentation/screenshots/tv-series-page-light.png) **Themes**: Nord by default; light, dark, Arr-style and more under *Appearance* |
 
 <sub>Screenshots are from a demo instance with silent and blank placeholder files, which is why every episode is the
 same tiny 720p file.</sub>
@@ -93,7 +96,7 @@ The full list: [documentation/features](documentation/features/README.md).
 
 | Feature | What you get |
 |---|---|
-| [**Libraries and media types**](documentation/features/libraries.md) | Music, TV, anime, movies, books, audiobooks, comics and manga (adult optional, off by default). Any number of libraries, mixed types allowed, one file shared by two libraries |
+| [**Libraries and media types**](documentation/features/libraries.md) | Music, TV, anime, movies, books, audiobooks, comics and manga, podcasts (adult optional, off by default). Any number of libraries, mixed types allowed, one file shared by two libraries |
 | [**Recognition and import**](documentation/features/recognition.md) | Any folder, any depth. Embedded ids, whole-tracklist matching, tags, optional audio fingerprints. Preview first, undo the whole import in one click |
 | [**Metadata**](documentation/features/metadata.md) | Several providers per library in an order you choose; free keyless sources out of the box; ratings, pictures, collections and franchises |
 | [**Hunting and downloads**](documentation/features/hunting.md) | A planner searches within an hourly budget, plus RSS sync and upgrade hunting. Prowlarr, Newznab/Torznab or the built-in indexer catalogue; SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and more |
@@ -120,18 +123,22 @@ The full list: [documentation/features](documentation/features/README.md).
 
 ## Coming from an Arr stack?
 
-Solarr brings the library-management work of **Lidarr, Sonarr, Radarr, Readarr and Whisparr** into one app. It can also
-import comic series from **Kapowarr** and sync your indexers, proxies and compatible download clients from **Prowlarr**.
-It feels familiar on purpose: add dialogs, monitor options, naming tokens, Wanted, *Cutoff unmet* and quality profiles
-are all here.
+Solarr brings the library-management work of **Lidarr, Sonarr, Radarr, Readarr, Chaptarr, Narratarr, Kapowarr and
+Whisparr** into one app, and keeps **Prowlarr** as your indexer manager. It imports your Lidarr, Sonarr, Radarr, Readarr,
+Whisparr, Kapowarr and Mylar3 setup, and syncs your indexers, proxies and compatible download clients from Prowlarr. It feels
+familiar on purpose: add dialogs, monitor options, naming tokens, Wanted, *Cutoff unmet* and quality profiles are all here.
 
-**Chaptarr** and **Tdarr** remain useful companion tools: Chaptarr can continue handling chapters, while Tdarr can run
-its own library-wide transcode workflows. Solarr has its own metadata, player and target-quality/transcoding features,
-but does not currently import or sync either application's configuration.
+| You use | In Solarr |
+|---|---|
+| Lidarr, Sonarr, Radarr, Whisparr | Music, series, anime, movies and adult libraries; what they monitor, their folders, profiles, naming, indexers and download clients imported |
+| Readarr, Chaptarr, Narratarr | Book and audiobook libraries with authors, series and narrators; Readarr is imported, Chaptarr and Narratarr libraries are adopted by scanning their folders |
+| Kapowarr, Mylar3 | Comic and manga libraries with a pull list; comic series imported |
+| Prowlarr | Stays your indexer manager; indexers, proxies and download clients synced |
+| **Tdarr** | Built-in **transcoding**: pick a target quality per library and Solarr converts in the background (GPU on Intel and AMD), keeps the originals restorable and never re-converts a file already at target. Tdarr can keep running its own workflows beside it |
 
 The safest way to try it is beside your current stack: let Solarr read the supported connections, keep your library
-read-only at first, and decide later. It is not a port or an API-compatible replacement; the Arr data model cannot
-express editions, packs or one file shared between libraries. Details and the comparison table are in
+read-only at first, and decide later. It is not a port; the Arr data model cannot express editions, packs or one file
+shared between libraries. Details and the comparison table are in
 [moving from an Arr stack](documentation/features/arr-migration.md).
 
 ## How you can help
@@ -189,13 +196,25 @@ four-way split, WAL mode, the priority writer queue), the quality model, the saf
 
 | | |
 |---|---|
-| Development started | 31 August 2026 (about 12 weeks ago, as of the end of November 2026) |
-| Go | about 380,000 lines, of which about 150,000 are tests |
-| TypeScript (web interface) | about 50,000 lines |
-| Commits | over 3,000 |
+| Development started | 31 August 2026 (over three months ago, as of December 2026) |
+| Go | about 500,000 lines, of which about 165,000 are tests |
+| TypeScript (web interface) | about 86,000 lines |
+| Commits | over 3,500 |
+| Docker image | about 196 MB to download, 514 MB on disk (the development build of December 2026) |
 
 The ideas, the taste and the stubbornness are human; the typing is very much not. Read the
 [coding standards](documentation/coding-standards.md) and judge the result yourself.
+
+## What may come next
+
+Bigger features under consideration, in no particular order and with no promises:
+
+- **More media types**: music videos, sports videos and magazines.
+- **Worker nodes**: federated Solarr instances sharing the work (recognition, transcoding) across several machines.
+- **Arr-compatible API endpoints**, so tools written for the Arr stack can talk to Solarr.
+- **A better built-in media player.**
+
+Want one of these sooner, or something else entirely? [Open an issue](https://github.com/makearr/Solarr/issues).
 
 ## Documentation
 
