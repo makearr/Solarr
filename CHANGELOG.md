@@ -7,12 +7,12 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 **Public beta.** The core functionality and the database schema are confirmed stable. From this release on, every
 version upgrades the databases of the release before it in place.
 
-**Upgrading from 2026.11.2.1311** (2026-11-22)**:** the databases are upgraded on first start (settings: libraries get an
-AUTOINCREMENT id that is never reused, API keys a lifetime, searching one share per library; library: audio
-fingerprints move to a table of their own and *Arr import history keeps only what a revert needs, which takes several
-seconds on a large library; the provider cache gets its IMDb ratings table without touching the released file, which
-would otherwise have refused to start). Everyone signs in once more, because the session cookie is now named per instance. Existing libraries keep their settings; the new defaults
-below apply to fresh installs and new libraries.
+**Upgrading from 2026.11.2.1311** (2026-11-22)**:** the databases are upgraded on first start, after a backup of each.
+On a large library this takes a few seconds: audio fingerprints move to a table of their own and the *Arr import history
+keeps only what a revert needs. Libraries get ids that are never reused, API keys a lifetime, searching one share per
+library, and the provider cache a table for IMDb ratings. Everyone signs in once more, because the session cookie is now
+named per instance. Existing libraries keep their settings; the new defaults below apply to fresh installs and new
+libraries.
 
 ### New media types
 
