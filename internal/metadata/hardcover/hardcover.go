@@ -372,3 +372,62 @@ func (c Client) SeriesBooks(ctx context.Context, name string) ([]SeriesBook, err
 	}
 	return books, nil
 }
+
+// AuthorBook is one book an author wrote, as Hardcover lists it.
+type AuthorBook struct {
+	ID    int64
+	Title string
+	Year  int
+}
+
+// authorBooksPage is how many contributions one request reads.
+const authorBooksPage = 100
+
+// AuthorBooks lists the books written by the author of exactly that name who has the most books, most-read first, at
+// most limit of them; a lookalike name is not guessed, and without a key nothing is asked.
+func (c Client) AuthorBooks(ctx context.Context, name string, limit int) ([]AuthorBook, error) {
+	if !c.Configured() || strings.TrimSpace(name) == "" || limit <= 0 {
+		return nil, nil
+	}
+	var authors struct {
+		Authors []struct {
+			ID int64 `json:"id"`
+		} `json:"authors"`
+	}
+	const findAuthor = `query ($name: String!) { authors(where: {name: {_eq: $name}}, order_by: {books_count: desc}, limit: 1) { id } }`
+	if err := c.query(ctx, findAuthor, map[string]any{"name": strings.TrimSpace(name)}, &authors); err != nil {
+		return nil, err
+	}
+	if len(authors.Authors) == 0 {
+		return nil, nil
+	}
+	const listBooks = `query ($author: Int!, $n: Int!, $offset: Int!) { contributions(where: {author_id: {_eq: $author}, book: {canonical_id: {_is_null: true}}, _or: [{contribution: {_is_null: true}}, {contribution: {_eq: "Author"}}]}, order_by: {book: {users_count: desc}}, limit: $n, offset: $offset) { book { id title release_year } } }`
+	var books []AuthorBook
+	seen := map[int64]bool{}
+	for offset := 0; len(books) < limit; offset += authorBooksPage {
+		var page struct {
+			Contributions []struct {
+				Book *struct {
+					ID    int64  `json:"id"`
+					Title string `json:"title"`
+					Year  int    `json:"release_year"`
+				} `json:"book"`
+			} `json:"contributions"`
+		}
+		variables := map[string]any{"author": authors.Authors[0].ID, "n": authorBooksPage, "offset": offset}
+		if err := c.query(ctx, listBooks, variables, &page); err != nil {
+			return books, err
+		}
+		for _, contribution := range page.Contributions {
+			if contribution.Book == nil || seen[contribution.Book.ID] || len(books) == limit {
+				continue
+			}
+			seen[contribution.Book.ID] = true
+			books = append(books, AuthorBook{ID: contribution.Book.ID, Title: contribution.Book.Title, Year: contribution.Book.Year})
+		}
+		if len(page.Contributions) < authorBooksPage {
+			break
+		}
+	}
+	return books, nil
+}

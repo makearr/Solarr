@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
+	"github.com/makearr/Solarr/internal/metadata/hardcover"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
 )
 
@@ -21,7 +23,14 @@ const (
 type Following struct {
 	Authors AuthorWorks
 	Catalog Catalog
+	// Hardcover lists an author's books as a second source beside Open Library; nil lists none.
+	Hardcover interface {
+		AuthorBooks(ctx context.Context, name string, limit int) ([]hardcover.AuthorBook, error)
+	}
 }
+
+// hardcoverBooksPerFollow bounds what one follow reads from Hardcover.
+const hardcoverBooksPerFollow = 500
 
 // FollowLimit implements media.Following.
 func (Following) FollowLimit(media.Follow) int {
@@ -70,6 +79,29 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 			Provider: provider, ExternalID: doc.WorkID(), Title: doc.Title, Year: int64(doc.FirstPublishYear),
 			PosterURL: openlibrary.CoverURL(doc.CoverID), Role: RoleAuthor, Held: heldByID || held[foldTitle(doc.Title)],
 		})
+	}
+	if f.Hardcover != nil {
+		listed, err := f.Hardcover.AuthorBooks(ctx, person.Name, hardcoverBooksPerFollow)
+		// A source that cannot answer leaves the other's list whole; the next sweep asks again.
+		if err != nil {
+			listed = nil
+		}
+		var more []media.FollowCandidate
+		provider := f.Authors.Format.Provider(ProviderHardcover)
+		for _, one := range listed {
+			if since > 0 && one.Year < since {
+				continue
+			}
+			id := strconv.FormatInt(one.ID, 10)
+			_, heldByID, err := source.Held(ctx, provider, id)
+			if err != nil {
+				return nil, err
+			}
+			more = append(more, media.FollowCandidate{
+				Provider: provider, ExternalID: id, Title: one.Title, Year: int64(one.Year), Role: RoleAuthor, Held: heldByID || held[foldTitle(one.Title)],
+			})
+		}
+		candidates = works.UnionFollowCandidates(candidates, more)
 	}
 	slices.SortStableFunc(candidates, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
 	return candidates, nil
