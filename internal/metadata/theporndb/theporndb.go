@@ -158,7 +158,9 @@ func (c Client) SearchMovies(ctx context.Context, term string, limit int) ([]Mov
 }
 
 // Movie reads one film by id.
-func (c Client) Movie(ctx context.Context, id string) (Movie, error) { return c.one(ctx, "/movies/", id) }
+func (c Client) Movie(ctx context.Context, id string) (Movie, error) {
+	return c.one(ctx, "/movies/", id)
+}
 
 // Jav reads one JAV title by id; the films' route does not know them.
 func (c Client) Jav(ctx context.Context, id string) (Movie, error) { return c.one(ctx, "/jav/", id) }
