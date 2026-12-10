@@ -57,7 +57,7 @@ func (s Subscriptions) ListEnabledOldestRead(ctx context.Context) ([]Subscriptio
 	}
 	out := make([]Subscription, len(rows))
 	for index, row := range rows {
-		out[index] = subscriptionFrom(librarydb.Subscription(row))
+		out[index] = subscriptionFrom(row)
 	}
 	return out, nil
 }

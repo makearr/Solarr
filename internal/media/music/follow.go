@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/arrimport"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -65,9 +66,14 @@ type Following struct {
 	VideoProfile     func(category settings.Category) int64
 	DefaultProfileID int64
 	Clock            clock.Clock
+	// Listed answers the albums a connected Lidarr lists for an artist; nil asks none.
+	Listed ArrAlbumListing
 	// Search is optional; without it a follow asking for a search only adds.
 	Search ArtistSearch
 }
+
+// ArrAlbumListing lists the albums the connected Lidarr instances hold for an artist, by the artist's MusicBrainz id.
+type ArrAlbumListing func(ctx context.Context, categoryID int64, artistMBID string) ([]arrimport.LidarrAlbum, error)
 
 // followOptions are what a music follow offers; the keys are SubscriptionFilters' own, so stored follows keep reading.
 var followOptions = []media.FollowOption{
@@ -108,10 +114,11 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	}
 	category, haveCategory := f.Categories.Category(follow.CategoryID)
 	filters := EffectiveFilters(follow.FiltersJSON, category, haveCategory)
+	groups, listed := f.withListedByLidarr(ctx, follow, groups)
 	var admitted []musicbrainz.ReleaseGroup
 	var keys []heldKey
 	for _, group := range groups {
-		if !filters.Admits(group) || (since != "" && releasedBefore(group.FirstReleaseDate, since)) {
+		if (!filters.Admits(group) && !listed[group.MBID]) || (since != "" && releasedBefore(group.FirstReleaseDate, since)) {
 			continue
 		}
 		admitted = append(admitted, group)
@@ -139,6 +146,48 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 		candidates = append(candidates, videos...)
 	}
 	return candidates, nil
+}
+
+// withListedByLidarr adds the albums a connected Lidarr lists for the artist and MusicBrainz's discography lacks, and
+// answers which release groups Lidarr lists: they are brought in whatever the follow's release-type filter says.
+func (f Following) withListedByLidarr(ctx context.Context, follow media.Follow, groups []musicbrainz.ReleaseGroup) ([]musicbrainz.ReleaseGroup, map[string]bool) {
+	if f.Listed == nil || follow.SubjectType != "person" {
+		return groups, nil
+	}
+	artistMBID, ok, err := f.People.ExternalIDFor(ctx, follow.SubjectID, ProviderArtist)
+	if err != nil || !ok {
+		return groups, nil
+	}
+	albums, err := f.Listed(ctx, follow.CategoryID, artistMBID)
+	if err != nil || len(albums) == 0 {
+		return groups, nil
+	}
+	known := make(map[string]bool, len(groups))
+	for _, group := range groups {
+		known[group.MBID] = true
+	}
+	listed := make(map[string]bool, len(albums))
+	for _, album := range albums {
+		if album.ForeignAlbumID == "" {
+			continue
+		}
+		listed[album.ForeignAlbumID] = true
+		if !known[album.ForeignAlbumID] {
+			known[album.ForeignAlbumID] = true
+			groups = append(slices.Clone(groups), musicbrainz.ReleaseGroup{
+				MBID: album.ForeignAlbumID, Title: album.Title, FirstReleaseDate: leadingDate(album.ReleaseDate),
+			})
+		}
+	}
+	return groups, listed
+}
+
+// leadingDate is the date part of an ISO timestamp.
+func leadingDate(timestamp string) string {
+	if len(timestamp) >= 10 {
+		return timestamp[:10]
+	}
+	return timestamp
 }
 
 // videoCandidates are the artist's music videos and concert films the library lacks, newest first and at most

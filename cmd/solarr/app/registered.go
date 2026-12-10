@@ -115,7 +115,9 @@ func (p *process) musicModule() music.Module {
 		Desired: library.NewDesired(p.library), Settings: p.cache, Recycle: p.recycleSuperseded,
 		Clock: clock.NewSystem(), Logger: p.logger,
 	}
+	lidarrListing := &adapters.LidarrListing{Cache: p.cache, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(), Logger: p.logger}
 	following := music.Following{
+		Listed: lidarrListing.AlbumsOf,
 		People: people, Organisations: library.NewOrganisations(p.library), Identity: library.NewIdentity(p.library), Desired: &desired,
 		Categories:  adapters.Categories{Cache: p.cache},
 		Discography: provider, Videos: provider, DefaultProfileID: p.defaultQualityProfileID, Clock: clock.NewSystem(),

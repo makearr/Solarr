@@ -50,7 +50,7 @@ type Service struct {
 	// SweepBudget is how many follows one sweep reads, the longest unread first; nil or 0 reads them all.
 	SweepBudget func() int
 	Clock       clock.Clock
-	Logger *slog.Logger
+	Logger      *slog.Logger
 }
 
 // Request is what a follow asks for in one library.

@@ -296,3 +296,9 @@ DROP INDEX identification_queue_root;
 -- run's counts. Recurring companion pulls recorded every matched item of the app on every run.
 DELETE FROM arr_import_item
 WHERE person_created = 0 AND work_created = 0 AND desired_item_created = 0 AND payload_json IS NULL;
+
+-- When a follow was last read for new titles: the sweep reads the longest-unread follows first.
+CREATE TABLE subscription_read (
+  subscription_id INTEGER PRIMARY KEY REFERENCES subscription(id) ON DELETE CASCADE,
+  read_at         INTEGER NOT NULL
+);

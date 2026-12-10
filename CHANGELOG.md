@@ -4,7 +4,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
-- The follow sweep reads at most 100 follows per run (setting "Follows read per sweep", 0 reads all), the longest unread first, so a library with hundreds of followed people no longer spends hours in one sweep; the rest are read by the following sweeps. Schema: new table `subscription_read` in the library database.
+- Following an artist now always brings in every album a connected Lidarr lists for that artist, also the singles, live and compilation releases the follow's release-type filter would leave out, and albums MusicBrainz's list lacks.
+- The follow sweep reads at most 100 follows per run (setting "Follows read per sweep", 0 reads all), the longest unread first, so a library with hundreds of followed people no longer spends hours in one sweep; the rest are read by the following sweeps. Schema: new table `subscription_read` in the library database (dev databases need the library migration edited in place).
 - A provider that is backing off after errors no longer stalls imports and scans for minutes: background work waits at most 10 seconds, then leaves that file for a later retry; what you open in the interface still waits up to 2 minutes.
 - A performer added from one server is now found at ThePornDB by exact name (and birthday), so their full catalog there is followed too. A person page's library heading showed only the credits loaded so far ("28+"); it now shows the real count while the rest loads.
 - Following a TV actor, an author, a comic creator or a label adds up to 200 titles a run (it was 5, or 25 for a back-catalogue follow), and an author's page lists up to 500 other books read from up to 2,000 of their works at Open Library.

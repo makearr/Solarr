@@ -68,6 +68,8 @@ type LidarrAlbum struct {
 	ArtistID       int64  `json:"artistId"`
 	ForeignAlbumID string `json:"foreignAlbumId"`
 	Monitored      bool   `json:"monitored"`
+	// ReleaseDate is an ISO timestamp, empty for an album with no date.
+	ReleaseDate string `json:"releaseDate"`
 	// SecondaryTypes and Genres are what Lidarr knows of the album from MusicBrainz, read to tell spoken word from music.
 	SecondaryTypes []string `json:"secondaryTypes"`
 	Genres         []string `json:"genres"`

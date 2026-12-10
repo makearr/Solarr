@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/importing/arrimport"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
@@ -351,5 +352,36 @@ func TestFollowing_VideosAreWantedOnlyWhereTheLibrarySwitchedThemOn(t *testing.T
 	again, err := following.FollowCandidates(t.Context(), followed)
 	if err != nil || len(again) != 3 || again[1].Held != true || again[2].Held != true || again[0].Held {
 		t.Errorf("after adding, candidates = %+v, %v; want both videos held and the album not", again, err)
+	}
+}
+
+// An album a connected Lidarr lists is brought in past the release-type filter, also when MusicBrainz's list lacks it.
+func TestFollowing_AnAlbumLidarrListsIsAdmittedWhateverTheFilterSays(t *testing.T) {
+	source := &fakeDiscographySource{groups: []musicbrainz.ReleaseGroup{
+		{MBID: "rg-album", Title: "First", PrimaryType: "Album", FirstReleaseDate: "1999"},
+		{MBID: "rg-live", Title: "Live From a Tent", PrimaryType: "Album", SecondaryTypes: []string{"Live"}},
+		{MBID: "rg-other-live", Title: "Another Tent", PrimaryType: "Album", SecondaryTypes: []string{"Live"}},
+	}}
+	following, opened := newFollowing(t, source, fixedCategory{ID: 1, MediaType: "music", MonitorReleaseTypes: []string{"Album"}})
+	following.Listed = func(_ context.Context, categoryID int64, artistMBID string) ([]arrimport.LidarrAlbum, error) {
+		if categoryID != 1 || artistMBID != "katupoken-mbid" {
+			t.Errorf("asked for category %d artist %q", categoryID, artistMBID)
+		}
+		return []arrimport.LidarrAlbum{
+			{ForeignAlbumID: "rg-live", Title: "Live From a Tent"},
+			{ForeignAlbumID: "rg-unknown", Title: "Only Lidarr Has It", ReleaseDate: "2004-03-02T00:00:00Z"},
+		}, nil
+	}
+	artist := artistWithID(t, opened, "katupoken-mbid")
+
+	candidates, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: artist, CategoryID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := candidateIDs(candidates); !slices.Equal(got, []string{"rg-unknown", "rg-album", "rg-live"}) {
+		t.Errorf("candidates = %v, want the album plus the two Lidarr lists, newest first; the unlisted live release stays out", got)
+	}
+	if candidates[0].Year != 2004 {
+		t.Errorf("year of the Lidarr-only album = %d, want 2004", candidates[0].Year)
 	}
 }
