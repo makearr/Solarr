@@ -98,6 +98,17 @@ const maxRetryAfter = 6 * time.Hour
 // fails the request instead, so a scan is not held for hours by an enrichment source.
 const maxBlockingPause = 2 * time.Minute
 
+// maxBackgroundBlockingPause is the same limit for work nobody waits at a screen for (import inspect, scans, sweeps):
+// the unit fails fast and stays unsure for a retry instead of holding a worker for the whole backoff.
+const maxBackgroundBlockingPause = 10 * time.Second
+
+func blockingPauseFor(priority Priority) time.Duration {
+	if priority > PriorityFresh {
+		return maxBackgroundBlockingPause
+	}
+	return maxBlockingPause
+}
+
 // PausedError reports a provider asked to be left alone until a time too far off to wait for.
 type PausedError struct {
 	Provider string
@@ -133,7 +144,7 @@ func (l *Limiter) tryTake(provider string, priority Priority) (time.Duration, er
 	now := l.clock.Now()
 
 	if budget.pausedUntil.After(now) {
-		if pause := budget.pausedUntil.Sub(now); pause > maxBlockingPause {
+		if pause := budget.pausedUntil.Sub(now); pause > blockingPauseFor(priority) {
 			return 0, &PausedError{Provider: provider, Until: budget.pausedUntil}
 		}
 		return budget.pausedUntil.Sub(now), nil

@@ -224,6 +224,25 @@ func TestLimiter_APauseTooLongToWaitForIsReportedNotWaitedOut(t *testing.T) {
 	}
 }
 
+func TestLimiter_BackgroundWorkFailsFastOnAShortPauseInteractiveWaitsItOut(t *testing.T) {
+	limiter, _ := newLimiter(httpx.Config{Defaults: httpx.Limits{}})
+	limiter.Observe("flaky", httpx.Outcome{Success: false, RetryAfter: 60 * time.Second})
+
+	var paused *httpx.PausedError
+	if _, err := limiter.Acquire(httpx.WithPriority(t.Context(), httpx.PriorityBackground), "flaky"); !errors.As(err, &paused) {
+		t.Fatalf("background Acquire in a 60 s pause = %v, want a PausedError", err)
+	}
+	if _, err := limiter.Acquire(httpx.WithPriority(t.Context(), httpx.PriorityUnset), "flaky"); !errors.As(err, &paused) {
+		t.Fatalf("unmarked Acquire in a 60 s pause = %v, want a PausedError", err)
+	}
+
+	userCtx, cancel := context.WithCancel(httpx.WithPriority(t.Context(), httpx.PriorityUser))
+	cancel()
+	if _, err := limiter.Acquire(userCtx, "flaky"); errors.As(err, &paused) {
+		t.Fatalf("interactive Acquire in a 60 s pause failed fast with %v, want it to wait", err)
+	}
+}
+
 func TestLimiter_BackoffGrowsWithConsecutiveFailures(t *testing.T) {
 	limiter, fake := newLimiter(httpx.Config{
 		Defaults: httpx.Limits{},
