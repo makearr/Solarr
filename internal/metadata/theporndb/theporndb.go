@@ -115,6 +115,8 @@ type Movie struct {
 	Site        *Site       `json:"site"`
 	Tags        []Tag       `json:"tags"`
 	Directors   []Director  `json:"directors"`
+	// Type is "Scene", "Movie" or "JAV".
+	Type string `json:"type"`
 }
 
 func (c Client) get(ctx context.Context, path string, query url.Values, into any) error {
@@ -167,4 +169,83 @@ func (c Client) Movie(ctx context.Context, id string) (Movie, error) {
 		return Movie{}, ErrNotFound
 	}
 	return found.Data, nil
+}
+
+// Kind is a list of the REST API: scenes, films or JAV titles.
+type Kind string
+
+// The three lists a performer's or site's titles are read from.
+const (
+	KindScenes Kind = "scenes"
+	KindMovies Kind = "movies"
+	KindJav    Kind = "jav"
+)
+
+// CatalogPageSize is the most the API gives one page of a list.
+const CatalogPageSize = 25
+
+// CatalogFilter narrows a list to a performer or a site by the number the API filters by (not the uuid).
+type CatalogFilter struct{ PerformerID, SiteID int }
+
+// CatalogPage is one page of a list; LastPage is the page count, so the walk knows where it ends.
+type CatalogPage struct {
+	Items    []Movie
+	LastPage int
+	Total    int
+}
+
+// Catalog reads one page (from 1) of the scenes, films or JAV titles of a performer or site.
+func (c Client) Catalog(ctx context.Context, kind Kind, filter CatalogFilter, page int) (CatalogPage, error) {
+	query := url.Values{"per_page": {fmt.Sprint(CatalogPageSize)}, "page": {fmt.Sprint(max(page, 1))}}
+	switch {
+	case filter.PerformerID != 0:
+		query.Set("performer_id", fmt.Sprint(filter.PerformerID))
+	case filter.SiteID != 0:
+		query.Set("site_id", fmt.Sprint(filter.SiteID))
+	default:
+		return CatalogPage{}, nil
+	}
+	var found struct {
+		Data []Movie `json:"data"`
+		Meta struct {
+			LastPage int `json:"last_page"`
+			Total    int `json:"total"`
+		} `json:"meta"`
+	}
+	if err := c.get(ctx, "/"+string(kind), query, &found); err != nil {
+		return CatalogPage{}, err
+	}
+	return CatalogPage{Items: found.Data, LastPage: found.Meta.LastPage, Total: found.Meta.Total}, nil
+}
+
+// PerformerNumber is the number the API filters a performer by, read from the performer's uuid.
+func (c Client) PerformerNumber(ctx context.Context, uuid string) (int, error) {
+	var found struct {
+		Data struct {
+			ID int `json:"_id"`
+		} `json:"data"`
+	}
+	if err := c.get(ctx, "/performers/"+url.PathEscape(uuid), nil, &found); err != nil {
+		return 0, err
+	}
+	if found.Data.ID == 0 {
+		return 0, ErrNotFound
+	}
+	return found.Data.ID, nil
+}
+
+// SiteNumber is the number the API filters a site by, read from the site's uuid.
+func (c Client) SiteNumber(ctx context.Context, uuid string) (int, error) {
+	var found struct {
+		Data struct {
+			ID int `json:"id"`
+		} `json:"data"`
+	}
+	if err := c.get(ctx, "/sites/"+url.PathEscape(uuid), nil, &found); err != nil {
+		return 0, err
+	}
+	if found.Data.ID == 0 {
+		return 0, ErrNotFound
+	}
+	return found.Data.ID, nil
 }

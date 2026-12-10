@@ -384,6 +384,25 @@ func (c Client) ScenesOf(ctx context.Context, filter SceneFilter, page, perPage 
 	return found.Query.Scenes, err
 }
 
+// CatalogPageSize is how many scenes one page of a whole-catalog walk asks for.
+const CatalogPageSize = 100
+
+// AllScenesOf walks a performer's or studio's scenes page by page until a short page or maxPages; complete says the end
+// was reached, so a longer catalog is returned as far as it was read.
+func (c Client) AllScenesOf(ctx context.Context, filter SceneFilter, maxPages int) (scenes []Scene, complete bool, err error) {
+	for page := 1; page <= maxPages; page++ {
+		got, err := c.ScenesOf(ctx, filter, page, CatalogPageSize)
+		if err != nil {
+			return scenes, false, err
+		}
+		scenes = append(scenes, got...)
+		if len(got) < CatalogPageSize {
+			return scenes, true, nil
+		}
+	}
+	return scenes, false, nil
+}
+
 // ChartPageSize is how many scenes one chart page asks for.
 const ChartPageSize = 20
 

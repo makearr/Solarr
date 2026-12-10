@@ -72,3 +72,31 @@ func TestMovieNotFoundAndNoKey(t *testing.T) {
 		t.Errorf("no key err = %v", err)
 	}
 }
+
+func TestCatalogFiltersByNumberAndReadsTheLastPage(t *testing.T) {
+	transport := &answer{body: `{"data":[{"id":"sc-1","title":"A Scene","type":"Scene"}],"meta":{"last_page":17,"total":424}}`}
+	page, err := client(t, transport, "key").Catalog(t.Context(), theporndb.KindScenes, theporndb.CatalogFilter{PerformerID: 91006}, 3)
+	if err != nil || page.LastPage != 17 || page.Total != 424 || len(page.Items) != 1 || page.Items[0].Type != "Scene" {
+		t.Fatalf("page = %+v, %v", page, err)
+	}
+	if got, want := transport.asked[0].URL.String(), "https://api.theporndb.net/scenes?page=3&per_page=25&performer_id=91006"; got != want {
+		t.Errorf("asked %s, want %s", got, want)
+	}
+	if empty, err := client(t, transport, "key").Catalog(t.Context(), theporndb.KindJav, theporndb.CatalogFilter{}, 1); err != nil || len(empty.Items) != 0 || len(transport.asked) != 1 {
+		t.Errorf("a list without a filter asked the server: %+v, %v", empty, err)
+	}
+}
+
+func TestPerformerAndSiteNumbers(t *testing.T) {
+	performer, err := client(t, &answer{body: `{"data":{"id":"u-1","_id":91006}}`}, "key").PerformerNumber(t.Context(), "u-1")
+	if err != nil || performer != 91006 {
+		t.Errorf("performer number = %d, %v", performer, err)
+	}
+	site, err := client(t, &answer{body: `{"data":{"uuid":"u-2","id":4903}}`}, "key").SiteNumber(t.Context(), "u-2")
+	if err != nil || site != 4903 {
+		t.Errorf("site number = %d, %v", site, err)
+	}
+	if _, err := client(t, &answer{body: `{"data":{}}`}, "key").SiteNumber(t.Context(), "u-3"); !errors.Is(err, theporndb.ErrNotFound) {
+		t.Errorf("an empty site = %v, want ErrNotFound", err)
+	}
+}
