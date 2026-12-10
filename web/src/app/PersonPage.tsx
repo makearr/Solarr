@@ -310,6 +310,7 @@ export function PersonPage() {
               videos={[...(person.videos ?? []), ...further.videos].filter((credit) => credit.category_id === categoryId)}
               hasMore={further.hasMore}
               onNearEnd={further.fetchMore}
+              totals={person.libraries.filter((place) => place.category_id === categoryId)}
             />
           );
         })}
@@ -595,14 +596,17 @@ function sortWorks<T>(items: readonly T[], workOf: (item: T) => PersonWork, sort
 
 /** One library's part of the person: the lead role as that library lists it (an artist's discography by release
  *  type), every other role as a wall of the works, with the role chips when there are several. */
-function LibrarySection({ name, type, credits, videos, hasMore, onNearEnd }: { name: string; type?: MediaTypeInfo; credits: Credit[]; videos: Credit[]; hasMore: boolean; onNearEnd: () => void }) {
+function LibrarySection({ name, type, credits, videos, hasMore, onNearEnd, totals }: { name: string; type?: MediaTypeInfo; credits: Credit[]; videos: Credit[]; hasMore: boolean; onNearEnd: () => void; totals: { role: string; works: number }[] }) {
   const [role, setRole] = useState("");
   const roles = [...new Set(credits.map((credit) => credit.role))];
   const label = (key: string) => type?.roles.find((entry) => entry.key === key)?.label ?? key.replace(/_/g, " ");
   // Only a type listed by cover (albums by release type) has a discography; posters are a wall of titles.
   const lead = type?.work_image === "poster" ? undefined : type?.roles.find((entry) => entry.lead)?.key;
   const shown = role ? credits.filter((credit) => credit.role === role) : credits;
-  const workCount = new Set(shown.map((credit) => credit.work.id)).size;
+  const loaded = new Set(shown.map((credit) => credit.work.id)).size;
+  // Credits arrive a page at a time: while more are coming the heading says how many there are, not how many have come.
+  const total = role ? totals.find((place) => place.role === role)?.works : Math.max(0, ...totals.map((place) => place.works));
+  const workCount = hasMore && total ? Math.max(total, loaded) : loaded;
   const works = (workCount === 1 ? type?.work.one : type?.work.many) ?? (workCount === 1 ? "work" : "works");
   const { sort = "", dir = "" } = useSearch({ strict: false }) as { sort?: string; dir?: string };
   const navigate = useNavigate();
@@ -614,7 +618,7 @@ function LibrarySection({ name, type, credits, videos, hasMore, onNearEnd }: { n
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-2 text-sm font-semibold">
-          {name} <span className="font-normal text-ink-muted">· {workCount}{hasMore ? "+" : ""} {works.toLowerCase()}</span>
+          {name} <span className="font-normal text-ink-muted">· {workCount}{hasMore && !total ? "+" : ""} {works.toLowerCase()}</span>
         </h2>
         {roles.length > 1 &&
           ["", ...roles].map((key) => (
