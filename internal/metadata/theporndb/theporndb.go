@@ -158,11 +158,16 @@ func (c Client) SearchMovies(ctx context.Context, term string, limit int) ([]Mov
 }
 
 // Movie reads one film by id.
-func (c Client) Movie(ctx context.Context, id string) (Movie, error) {
+func (c Client) Movie(ctx context.Context, id string) (Movie, error) { return c.one(ctx, "/movies/", id) }
+
+// Jav reads one JAV title by id; the films' route does not know them.
+func (c Client) Jav(ctx context.Context, id string) (Movie, error) { return c.one(ctx, "/jav/", id) }
+
+func (c Client) one(ctx context.Context, route, id string) (Movie, error) {
 	var found struct {
 		Data Movie `json:"data"`
 	}
-	if err := c.get(ctx, "/movies/"+url.PathEscape(id), nil, &found); err != nil {
+	if err := c.get(ctx, route+url.PathEscape(id), nil, &found); err != nil {
 		return Movie{}, err
 	}
 	if found.Data.ID == "" {

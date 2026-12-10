@@ -553,6 +553,10 @@ func (f fakeMovies) Catalog(_ context.Context, kind theporndb.Kind, _ theporndb.
 	return theporndb.CatalogPage{Items: f.lists[kind], LastPage: 1, Total: len(f.lists[kind])}, nil
 }
 
+func (fakeMovies) Jav(context.Context, string) (theporndb.Movie, error) {
+	return theporndb.Movie{}, theporndb.ErrNotFound
+}
+
 func (fakeMovies) PerformerNumber(context.Context, string) (int, error) { return 7, nil }
 
 func (fakeMovies) SiteNumber(context.Context, string) (int, error) { return 8, nil }

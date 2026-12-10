@@ -100,10 +100,11 @@ func (w WhisparrImport) syncEntry(ctx context.Context, run arrmap.Run, categoryI
 	switch entry.kind {
 	case entryScene:
 		scene := entry.scene
-		if scene.Identifier() == "" {
-			return false, errors.New("no StashDB id")
+		server, id := scene.Identity()
+		if id == "" {
+			return false, errors.New("no StashDB or ThePornDB id")
 		}
-		request = media.AddRequest{CategoryID: categoryID, Kind: MediaType, Provider: ProviderStashDB, ExternalID: scene.Identifier(), Monitored: scene.Monitored}
+		request = media.AddRequest{CategoryID: categoryID, Kind: MediaType, Provider: server, ExternalID: id, Monitored: scene.Monitored}
 		if profile, mapped := run.Options.ProfileMap[scene.QualityProfileID]; mapped && profile != nil {
 			request.ProfileID = profile
 		}
@@ -114,7 +115,8 @@ func (w WhisparrImport) syncEntry(ctx context.Context, run arrmap.Run, categoryI
 		if !performer.Monitored {
 			return false, nil
 		}
-		request = media.AddRequest{CategoryID: categoryID, Kind: KindPerformer, Provider: whisparrPerformerProvider, ExternalID: performer.ForeignID, Monitored: true}
+		server, id := performer.Identity()
+		request = media.AddRequest{CategoryID: categoryID, Kind: KindPerformer, Provider: performerProvider(server), ExternalID: id, Monitored: true}
 		title, sourceID = performer.FullName, strconv.FormatInt(performer.ID, 10)
 		kind = library.ArrImportItemArtist
 	default:
@@ -122,7 +124,8 @@ func (w WhisparrImport) syncEntry(ctx context.Context, run arrmap.Run, categoryI
 		if !studio.Monitored {
 			return false, nil
 		}
-		request = media.AddRequest{CategoryID: categoryID, Kind: KindStudio, Provider: whisparrStudioProvider, ExternalID: studio.ForeignID, Monitored: true}
+		server, id := studio.Identity()
+		request = media.AddRequest{CategoryID: categoryID, Kind: KindStudio, Provider: studioProvider(server), ExternalID: id, Monitored: true}
 		title, sourceID = studio.Title, strconv.FormatInt(studio.ID, 10)
 		kind = library.ArrImportItemArtist
 	}
@@ -148,7 +151,8 @@ func (w WhisparrImport) syncEntry(ctx context.Context, run arrmap.Run, categoryI
 	case result.PersonID != 0:
 		run.Link(ctx, arrmap.LinkPerformer, entry.performer.ID, "person", result.PersonID)
 	case entry.kind == entryStudio:
-		if organisationID, held, err := w.Organisations.FindByExternalID(ctx, whisparrStudioProvider, entry.studio.ForeignID); err == nil && held {
+		server, id := entry.studio.Identity()
+		if organisationID, held, err := w.Organisations.FindByExternalID(ctx, studioProvider(server), id); err == nil && held {
 			run.Link(ctx, arrmap.LinkStudio, entry.studio.ID, "organisation", organisationID)
 		}
 	}
@@ -159,19 +163,22 @@ func (w WhisparrImport) syncEntry(ctx context.Context, run arrmap.Run, categoryI
 func (w WhisparrImport) monitorEntry(ctx context.Context, run arrmap.Run, categoryID int64, entry whisparrEntry) (library.ArrImportCounts, error) {
 	switch entry.kind {
 	case entryScene:
-		workID, held, err := w.Monitors.Work(ctx, categoryID, MediaType, ProviderStashDB, entry.scene.Identifier(), entry.scene.Monitored)
+		server, id := entry.scene.Identity()
+		workID, held, err := w.Monitors.Work(ctx, categoryID, MediaType, server, id, entry.scene.Monitored)
 		if held && err == nil {
 			run.Link(ctx, arrmap.LinkScene, entry.scene.ID, "work", workID)
 		}
 		return arrmap.Found(held, err)
 	case entryPerformer:
-		personID, held, err := w.Monitors.Person(ctx, whisparrPerformerProvider, entry.performer.ForeignID, MediaType, RolePerformer, categoryID, "", entry.performer.Monitored)
+		server, id := entry.performer.Identity()
+		personID, held, err := w.Monitors.Person(ctx, performerProvider(server), id, MediaType, RolePerformer, categoryID, "", entry.performer.Monitored)
 		if held && err == nil {
 			run.Link(ctx, arrmap.LinkPerformer, entry.performer.ID, "person", personID)
 		}
 		return arrmap.Found(held, err)
 	}
-	organisationID, held, err := w.Monitors.Organisation(ctx, whisparrStudioProvider, entry.studio.ForeignID, MediaType, categoryID, entry.studio.Monitored)
+	server, id := entry.studio.Identity()
+	organisationID, held, err := w.Monitors.Organisation(ctx, studioProvider(server), id, MediaType, categoryID, entry.studio.Monitored)
 	if held && err == nil {
 		run.Link(ctx, arrmap.LinkStudio, entry.studio.ID, "organisation", organisationID)
 	}
@@ -187,17 +194,12 @@ func (w WhisparrImport) Preview(ctx context.Context, client arrimport.LidarrClie
 		return arrmap.PreviewSource{}, err
 	}
 	for _, scene := range scenes {
+		server, id := scene.Identity()
 		source.Items = append(source.Items, arrmap.PreviewItem{RootFolder: scene.RootFolderPath, Monitored: scene.Monitored,
-			ProfileID: scene.QualityProfileID, Provider: ProviderStashDB, ExternalID: scene.Identifier()})
+			ProfileID: scene.QualityProfileID, Provider: server, ExternalID: id})
 	}
 	names := arrmap.ProfileNames(ctx, whisparr.QualityProfiles, func(profile arrimport.SonarrQualityProfile) (int64, string) {
 		return profile.ID, profile.Name
 	})
 	return arrmap.ReadPreview(ctx, source, whisparr, names)
 }
-
-// The ids Whisparr keeps for a performer and a studio are StashDB's.
-const (
-	whisparrPerformerProvider = "stashdb:performer"
-	whisparrStudioProvider    = "stashdb:studio"
-)

@@ -17,18 +17,56 @@ type WhisparrItem struct {
 	StudioForeignID  string `json:"studioForeignId"`
 	ReleaseDate      string `json:"releaseDate"`
 	Year             int    `json:"year"`
+	Code             string `json:"code"`
 	Monitored        bool   `json:"monitored"`
 	HasFile          bool   `json:"hasFile"`
 	RootFolderPath   string `json:"rootFolderPath"`
 	QualityProfileID int64  `json:"qualityProfileId"`
 }
 
-// Identifier is the id the scene is matched by: StashDB's, which Whisparr's foreign id is.
+// Identifier is the id the scene is matched by: StashDB's, which a v3 Whisparr's foreign id is, or ThePornDB's, which
+// a v5 Whisparr keys everything by.
 func (i WhisparrItem) Identifier() string {
-	if i.StashID != "" {
-		return i.StashID
+	_, id := i.Identity()
+	return id
+}
+
+// Identity is the server ("stashdb" or "theporndb") and the id the scene is matched by.
+func (i WhisparrItem) Identity() (server, id string) {
+	switch {
+	case i.StashID != "":
+		return ServerStashDB, i.StashID
+	case i.TPDBID != "" && keyedByTPDB(i.ForeignID, i.TPDBID):
+		return ServerThePornDB, i.TPDBID
 	}
-	return i.ForeignID
+	return ServerStashDB, i.ForeignID
+}
+
+// The servers a Whisparr's ids belong to.
+const (
+	ServerStashDB   = "stashdb"
+	ServerThePornDB = "theporndb"
+)
+
+// keyedByTPDB says the foreign id is ThePornDB's: v5 writes the bare uuid, or "tpdbid:" before it for a film.
+func keyedByTPDB(foreignID, tpdbID string) bool {
+	return foreignID == "" || foreignID == tpdbID || foreignID == "tpdbid:"+tpdbID
+}
+
+// Identity is the server and id the performer is matched by; a v5 Whisparr's foreign id is ThePornDB's.
+func (p WhisparrPerformer) Identity() (server, id string) {
+	if p.TPDBID != "" && keyedByTPDB(p.ForeignID, p.TPDBID) {
+		return ServerThePornDB, p.TPDBID
+	}
+	return ServerStashDB, p.ForeignID
+}
+
+// Identity is the server and id the studio is matched by.
+func (s WhisparrStudio) Identity() (server, id string) {
+	if s.TPDBID != "" && keyedByTPDB(s.ForeignID, s.TPDBID) {
+		return ServerThePornDB, s.TPDBID
+	}
+	return ServerStashDB, s.ForeignID
 }
 
 // WhisparrPerformer is GET /api/v3/performer trimmed to what an import maps.
@@ -36,10 +74,15 @@ type WhisparrPerformer struct {
 	ID               int64  `json:"id"`
 	FullName         string `json:"fullName"`
 	ForeignID        string `json:"foreignId"`
+	TPDBID           string `json:"tpdbId"`
 	Monitored        bool   `json:"monitored"`
 	RootFolderPath   string `json:"rootFolderPath"`
 	QualityProfileID int64  `json:"qualityProfileId"`
 	SceneCount       int    `json:"sceneCount"`
+	// TotalSceneCount, TotalMovieCount and TotalJavCount are what the instance's server lists for the performer (v5).
+	TotalSceneCount int `json:"totalSceneCount"`
+	TotalMovieCount int `json:"totalMovieCount"`
+	TotalJavCount   int `json:"totalJavCount"`
 }
 
 // WhisparrStudio is GET /api/v3/studio trimmed to what an import maps.

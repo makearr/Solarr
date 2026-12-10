@@ -61,3 +61,32 @@ func TestSetMonitoredChangesTheOneFieldAndWritesTheRestBack(t *testing.T) {
 		t.Errorf("written = %v, want the same resource with only monitored changed", written)
 	}
 }
+
+func TestAV5WhisparrIsKeyedByThePornDBAndAV3ByStashDB(t *testing.T) {
+	transport := &recordingTransport{responses: map[string]string{
+		"/api/v3/movie":     `[{"id":1,"title":"Film","itemType":"movie","foreignId":"tpdbid:t-1","tpdbId":"t-1"},{"id":2,"title":"Scene","itemType":"scene","foreignId":"t-2","tpdbId":"t-2"},{"id":3,"title":"Kept","stashId":"s-3","foreignId":"s-3","tpdbId":"t-3"}]`,
+		"/api/v3/performer": `[{"id":7,"fullName":"Ada Vale","foreignId":"t-p","tpdbId":"t-p","totalSceneCount":424,"totalMovieCount":673},{"id":8,"fullName":"Old","foreignId":"s-p","tpdbId":"t-other"}]`,
+		"/api/v3/studio":    `[{"id":9,"title":"Night Studio","foreignId":"t-st","tpdbId":"t-st"}]`,
+	}, puts: map[string]string{}}
+	client := arrimport.NewLidarrClient(newTestClient(t, transport), "http://whisparr.local", "key").Whisparr()
+	scenes, _ := client.Items(t.Context())
+	var got []string
+	for _, scene := range scenes {
+		server, id := scene.Identity()
+		got = append(got, server+":"+id)
+	}
+	if want := []string{"theporndb:t-1", "theporndb:t-2", "stashdb:s-3"}; strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("scene identities = %v, want %v", got, want)
+	}
+	performers, _ := client.Performers(t.Context())
+	if server, id := performers[0].Identity(); server != "theporndb" || id != "t-p" || performers[0].TotalSceneCount != 424 || performers[0].TotalMovieCount != 673 {
+		t.Errorf("v5 performer = %s %s %+v", server, id, performers[0])
+	}
+	if server, id := performers[1].Identity(); server != "stashdb" || id != "s-p" {
+		t.Errorf("v3 performer = %s %s", server, id)
+	}
+	studios, _ := client.Studios(t.Context())
+	if server, id := studios[0].Identity(); server != "theporndb" || id != "t-st" {
+		t.Errorf("v5 studio = %s %s", server, id)
+	}
+}

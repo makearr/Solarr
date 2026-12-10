@@ -56,6 +56,7 @@ type MovieSource interface {
 	Configured() bool
 	SearchMovies(ctx context.Context, term string, limit int) ([]theporndb.Movie, error)
 	Movie(ctx context.Context, id string) (theporndb.Movie, error)
+	Jav(ctx context.Context, id string) (theporndb.Movie, error)
 	Catalog(ctx context.Context, kind theporndb.Kind, filter theporndb.CatalogFilter, page int) (theporndb.CatalogPage, error)
 	PerformerNumber(ctx context.Context, uuid string) (int, error)
 	SiteNumber(ctx context.Context, uuid string) (int, error)
@@ -345,6 +346,9 @@ func (s Service) askMovie(ctx context.Context, ids IDs, hint Hint) (Scene, bool,
 	}
 	if ids.ThePornDB != "" {
 		found, err := s.Movies.Movie(ctx, ids.ThePornDB)
+		if errors.Is(err, theporndb.ErrNotFound) {
+			found, err = s.Movies.Jav(ctx, ids.ThePornDB)
+		}
 		if err != nil {
 			if !errors.Is(err, theporndb.ErrNotFound) {
 				s.warn(ProviderThePornDB, ids.ThePornDB, err)
