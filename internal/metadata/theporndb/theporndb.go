@@ -256,3 +256,22 @@ func (c Client) SiteNumber(ctx context.Context, uuid string) (int, error) {
 	}
 	return found.Data.ID, nil
 }
+
+// PerformerHit is a performer a search found: the parent entry, not a site's alias of them.
+type PerformerHit struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	IsParent bool   `json:"is_parent"`
+	Extras   struct {
+		Birthday string `json:"birthday"`
+	} `json:"extras"`
+}
+
+// SearchPerformers finds performers by name.
+func (c Client) SearchPerformers(ctx context.Context, term string, limit int) ([]PerformerHit, error) {
+	var found struct {
+		Data []PerformerHit `json:"data"`
+	}
+	err := c.get(ctx, "/performers", url.Values{"q": {strings.TrimSpace(term)}, "per_page": {fmt.Sprint(min(max(limit, 1), SearchPageSize))}}, &found)
+	return found.Data, err
+}

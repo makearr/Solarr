@@ -38,7 +38,9 @@ type CatalogEntry struct {
 // CatalogSubject is a performer or a studio by its id at each server (ProviderStashDB, ProviderThePornDB, ProviderFansDB).
 type CatalogSubject struct {
 	Performer bool
-	IDs       map[string]string
+	// Name is the performer's, which finds them at a server that has no id for them yet.
+	Name string
+	IDs  map[string]string
 }
 
 // WalkedCatalog is what one walk of a subject's catalog read; Complete is false when a source failed or the bound was hit.
@@ -110,6 +112,7 @@ func (c SubjectCatalog) walk(ctx context.Context, subject CatalogSubject) Walked
 // linked completes the subject's ids from Whisparr's server, which carries every source's id on each title: a performer
 // known at StashDB only is found at ThePornDB by the credits of their first page, and the other way round.
 func (c SubjectCatalog) linked(ctx context.Context, subject CatalogSubject) CatalogSubject {
+	subject = c.linkedByName(ctx, subject)
 	stash, tpdb := subject.IDs[ProviderStashDB], subject.IDs[ProviderThePornDB]
 	if c.Service.Whisparr == nil || (stash == "") == (tpdb == "") {
 		return subject
@@ -145,6 +148,42 @@ func (c SubjectCatalog) linked(ctx context.Context, subject CatalogSubject) Cata
 		}
 	}
 	return subject
+}
+
+// linkedByName finds a performer at ThePornDB by name when only another server knows them: the one parent entry of
+// exactly that name, with the same birthday where both servers give one.
+func (c SubjectCatalog) linkedByName(ctx context.Context, subject CatalogSubject) CatalogSubject {
+	movies := c.Service.Movies
+	if !subject.Performer || subject.Name == "" || subject.IDs[ProviderThePornDB] != "" || movies == nil || !movies.Configured() {
+		return subject
+	}
+	birthday := ""
+	if id, server := subject.IDs[ProviderStashDB], c.Service.Servers[ProviderStashDB]; id != "" && server != nil && server.Configured() {
+		if performer, err := server.FindPerformer(ctx, id); err == nil {
+			birthday = performer.BirthDate
+		}
+	}
+	hits, err := movies.SearchPerformers(ctx, subject.Name, theporndb.SearchPageSize)
+	if err != nil {
+		c.Service.warn(ProviderThePornDB, "performer link", err)
+		return subject
+	}
+	var match *theporndb.PerformerHit
+	for i, hit := range hits {
+		if !hit.IsParent || NameKey(hit.Name) != NameKey(subject.Name) || (birthday != "" && hit.Extras.Birthday != "" && hit.Extras.Birthday != birthday) {
+			continue
+		}
+		if match != nil {
+			return subject
+		}
+		match = &hits[i]
+	}
+	if match == nil {
+		return subject
+	}
+	linked := CatalogSubject{Performer: true, Name: subject.Name, IDs: maps.Clone(subject.IDs)}
+	linked.IDs[ProviderThePornDB] = match.ID
+	return linked
 }
 
 // same says an item's ids are the subject's, by whichever of the two ids the subject has.

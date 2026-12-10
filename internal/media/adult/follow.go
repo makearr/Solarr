@@ -22,6 +22,7 @@ const (
 // FollowPeople is the people store as a follow needs it.
 type FollowPeople interface {
 	ExternalIDFor(ctx context.Context, personID int64, provider string) (string, bool, error)
+	Name(ctx context.Context, personID int64) (string, error)
 }
 
 // FollowStudios is the organisation store as a follow needs it.
@@ -98,6 +99,13 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 // subjectOf is the follow's performer or studio by its id at every server that has one.
 func (f Following) subjectOf(ctx context.Context, follow media.Follow) (CatalogSubject, error) {
 	subject := CatalogSubject{Performer: follow.SubjectType == "person", IDs: map[string]string{}}
+	if subject.Performer {
+		name, err := f.People.Name(ctx, follow.SubjectID)
+		if err != nil {
+			return CatalogSubject{}, err
+		}
+		subject.Name = name
+	}
 	for _, name := range serverOrder {
 		var id string
 		var found bool

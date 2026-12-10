@@ -18,7 +18,11 @@ type PerformerScenes struct {
 // KnownFor implements media.Profiling: every title any provider lists for the performer that the library does not hold,
 // newest first, each in its lane.
 func (p PerformerScenes) KnownFor(ctx context.Context, personID, _ int64) ([]media.KnownFor, error) {
-	subject := CatalogSubject{Performer: true, IDs: map[string]string{}}
+	name, err := p.People.Name(ctx, personID)
+	if err != nil {
+		return nil, err
+	}
+	subject := CatalogSubject{Performer: true, Name: name, IDs: map[string]string{}}
 	for _, name := range serverOrder {
 		id, found, err := p.People.ExternalIDFor(ctx, personID, performerProvider(name))
 		if err != nil {

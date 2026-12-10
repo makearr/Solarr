@@ -315,6 +315,8 @@ func (f fakeIDs) ExternalIDFor(_ context.Context, _ int64, provider string) (str
 	return id, ok, nil
 }
 
+func (fakeIDs) Name(context.Context, int64) (string, error) { return "Ada Vale", nil }
+
 func (f fakeIDs) OrganisationExternalID(_ context.Context, _ int64, provider string) (string, bool, error) {
 	return f.ExternalIDFor(context.Background(), 0, provider)
 }
@@ -543,7 +545,8 @@ func TestAddingAPerformerMakesThePersonWithTheirDetailsAndFollowsThemWhenMonitor
 type fakeMovies struct {
 	films []theporndb.Movie
 	// lists are the REST lists by kind, one page each.
-	lists map[theporndb.Kind][]theporndb.Movie
+	lists      map[theporndb.Kind][]theporndb.Movie
+	performers []theporndb.PerformerHit
 }
 
 func (f fakeMovies) Catalog(_ context.Context, kind theporndb.Kind, _ theporndb.CatalogFilter, page int) (theporndb.CatalogPage, error) {
@@ -555,6 +558,10 @@ func (f fakeMovies) Catalog(_ context.Context, kind theporndb.Kind, _ theporndb.
 
 func (fakeMovies) Jav(context.Context, string) (theporndb.Movie, error) {
 	return theporndb.Movie{}, theporndb.ErrNotFound
+}
+
+func (f fakeMovies) SearchPerformers(context.Context, string, int) ([]theporndb.PerformerHit, error) {
+	return f.performers, nil
 }
 
 func (fakeMovies) PerformerNumber(context.Context, string) (int, error) { return 7, nil }
@@ -943,5 +950,22 @@ func TestWalkFindsThePornDBIdOfAPerformerKnownAtStashDBOnly(t *testing.T) {
 	walked := SubjectCatalog{Service: service}.Walk(t.Context(), CatalogSubject{Performer: true, IDs: map[string]string{ProviderStashDB: "p-1"}})
 	if counts := walked.Counts(); counts[LaneScenes] != 1 || counts[LaneMovies] != 1 {
 		t.Errorf("counts = %v, want the scene and the film ThePornDB's list adds once the performer is linked", counts)
+	}
+}
+
+func TestWalkLinksAPerformerToThePornDBByExactName(t *testing.T) {
+	films := map[theporndb.Kind][]theporndb.Movie{theporndb.KindMovies: {{ID: "m-1", Title: "A Film", Type: "Movie"}}}
+	walk := func(hits ...theporndb.PerformerHit) int {
+		service := Service{Movies: fakeMovies{lists: films, performers: hits}}
+		return SubjectCatalog{Service: service}.Walk(t.Context(), CatalogSubject{Performer: true, Name: "Ada Vale", IDs: map[string]string{ProviderStashDB: "p-1"}}).Counts()[LaneMovies]
+	}
+	if got := walk(theporndb.PerformerHit{ID: "tp-1", Name: "Ada Vale", IsParent: true}); got != 1 {
+		t.Errorf("one exact parent hit linked %d films, want 1", got)
+	}
+	if got := walk(theporndb.PerformerHit{ID: "tp-1", Name: "Ada Vale", IsParent: true}, theporndb.PerformerHit{ID: "tp-2", Name: "ada  vale", IsParent: true}); got != 0 {
+		t.Errorf("two homonyms linked %d films, want none", got)
+	}
+	if got := walk(theporndb.PerformerHit{ID: "tp-1", Name: "Ada Vales", IsParent: true}, theporndb.PerformerHit{ID: "tp-3", Name: "Ada Vale", IsParent: false}); got != 0 {
+		t.Errorf("an alias or a near name linked %d films, want none", got)
 	}
 }

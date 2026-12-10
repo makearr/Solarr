@@ -58,6 +58,7 @@ type MovieSource interface {
 	Movie(ctx context.Context, id string) (theporndb.Movie, error)
 	Jav(ctx context.Context, id string) (theporndb.Movie, error)
 	Catalog(ctx context.Context, kind theporndb.Kind, filter theporndb.CatalogFilter, page int) (theporndb.CatalogPage, error)
+	SearchPerformers(ctx context.Context, term string, limit int) ([]theporndb.PerformerHit, error)
 	PerformerNumber(ctx context.Context, uuid string) (int, error)
 	SiteNumber(ctx context.Context, uuid string) (int, error)
 }

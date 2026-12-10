@@ -516,6 +516,12 @@ func (p People) ArtistsWithFreshRelease(ctx context.Context, now time.Time) (map
 	return fresh, nil
 }
 
+// Name is the person's name.
+func (p People) Name(ctx context.Context, id int64) (string, error) {
+	person, err := p.Person(ctx, id)
+	return person.Name, err
+}
+
 // Person reads one person's own row, without Detail's discography.
 func (p People) Person(ctx context.Context, id int64) (librarydb.Person, error) {
 	person, err := librarydb.New(p.store.Read()).GetPerson(ctx, id)
