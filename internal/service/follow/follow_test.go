@@ -211,3 +211,32 @@ func TestFollow_ARunThatCannotBeQueuedIsReportedAndTheFollowStays(t *testing.T) 
 		t.Errorf("follows = %+v, %v; want the stored follow", follows, err)
 	}
 }
+
+// A sweep reads at most its budget of follows, the longest unread first, so the rest are read by the next sweeps.
+func TestFollow_SweepReadsOnlyItsBudgetOldestReadFirst(t *testing.T) {
+	f := newFixture(t)
+	f.service.SweepBudget = func() int { return 2 }
+	for _, id := range []int64{1, 2, 3} {
+		if _, err := f.service.Follow(t.Context(), library.Subject{Type: "person", ID: id}, 7, follow.Request{CategoryID: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readSubjects := func() []int64 {
+		var ids []int64
+		for _, seen := range f.seen {
+			ids = append(ids, seen.SubjectID)
+		}
+		return ids
+	}
+	f.seen = nil
+	for sweep, want := range [][]int64{{1, 2}, {3, 1}, {2, 1}} {
+		f.seen = nil
+		if err := f.service.Run(t.Context(), jobs.Job{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := readSubjects(); !slices.Equal(got, want) {
+			t.Errorf("sweep %d read %v, want %v", sweep+1, got, want)
+		}
+		f.service.Clock.(*clock.Fake).Advance(time.Minute)
+	}
+}

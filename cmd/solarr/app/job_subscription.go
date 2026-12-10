@@ -15,7 +15,7 @@ import (
 func (p *process) followService() follow.Service {
 	return follow.Service{
 		Subscriptions: library.NewSubscriptions(p.library), Exclusions: library.NewExclusions(p.library), Media: p.media,
-		Libraries: adapters.Categories{Cache: p.cache}, Queue: p.queue, Clock: clock.NewSystem(), Logger: p.logger,
+		Libraries: adapters.Categories{Cache: p.cache}, Queue: p.queue, SweepBudget: func() int { return p.cache.Snapshot().FollowSweepBudget() }, Clock: clock.NewSystem(), Logger: p.logger,
 	}
 }
 

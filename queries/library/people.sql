@@ -270,6 +270,18 @@ SELECT id, subject_type, subject_id, media_types_json, roles_json, category_id,
        profile_id, filters_json, monitor_back_catalogue, enabled, user_id, created_at
 FROM subscription WHERE enabled = 1 ORDER BY id;
 
+-- The sweep's order: never read first, then the longest unread.
+-- name: ListEnabledSubscriptionsOldestRead :many
+SELECT s.id, s.subject_type, s.subject_id, s.media_types_json, s.roles_json, s.category_id,
+       s.profile_id, s.filters_json, s.monitor_back_catalogue, s.enabled, s.user_id, s.created_at
+FROM subscription s
+LEFT JOIN subscription_read r ON r.subscription_id = s.id
+WHERE s.enabled = 1 ORDER BY COALESCE(r.read_at, 0), s.id;
+
+-- name: RecordSubscriptionRead :exec
+INSERT INTO subscription_read (subscription_id, read_at) VALUES (?, ?)
+ON CONFLICT (subscription_id) DO UPDATE SET read_at = excluded.read_at;
+
 -- One follow per subject, user and library; "IS" matches NULL as the constraint's own NULLs do not.
 -- name: GetSubscriptionForSubject :one
 SELECT id, subject_type, subject_id, media_types_json, roles_json, category_id,

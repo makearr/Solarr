@@ -822,6 +822,8 @@ type Querier interface {
 	ListEditionlessWorks(ctx context.Context, arg ListEditionlessWorksParams) ([]ListEditionlessWorksRow, error)
 	ListEditions(ctx context.Context, workID int64) ([]Edition, error)
 	ListEnabledSubscriptions(ctx context.Context) ([]Subscription, error)
+	// The sweep's order: never read first, then the longest unread.
+	ListEnabledSubscriptionsOldestRead(ctx context.Context) ([]Subscription, error)
 	ListExpiredRecycleBin(ctx context.Context, arg ListExpiredRecycleBinParams) ([]RecycleBin, error)
 	ListExternalIDsOfCollection(ctx context.Context, collectionID int64) ([]ListExternalIDsOfCollectionRow, error)
 	ListFavoriteIDs(ctx context.Context, arg ListFavoriteIDsParams) ([]int64, error)
@@ -1445,6 +1447,7 @@ type Querier interface {
 	// A release RSS showed for the item; the newest first-seen is kept.
 	RecordRSSSighting(ctx context.Context, arg RecordRSSSightingParams) error
 	RecordRecommendationAutoAdd(ctx context.Context, arg RecordRecommendationAutoAddParams) error
+	RecordSubscriptionRead(ctx context.Context, arg RecordSubscriptionReadParams) error
 	RecordTagWriteback(ctx context.Context, arg RecordTagWritebackParams) error
 	RecycleBin(ctx context.Context, arg RecycleBinParams) (RecycleBin, error)
 	// Recycled bytes count against the free-space gate, so they are summed per

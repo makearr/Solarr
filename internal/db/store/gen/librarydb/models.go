@@ -1030,6 +1030,11 @@ type Subscription struct {
 	CreatedAt            int64
 }
 
+type SubscriptionRead struct {
+	SubscriptionID int64
+	ReadAt         int64
+}
+
 type Tag struct {
 	ID          int64
 	Name        string

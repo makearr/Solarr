@@ -46,8 +46,10 @@ type Service struct {
 	Media         *media.Registry
 	Libraries     Libraries
 	// Queue runs a new follow at once; nil leaves it to the schedule.
-	Queue  *jobs.Queue
-	Clock  clock.Clock
+	Queue *jobs.Queue
+	// SweepBudget is how many follows one sweep reads, the longest unread first; nil or 0 reads them all.
+	SweepBudget func() int
+	Clock       clock.Clock
 	Logger *slog.Logger
 }
 
@@ -238,11 +240,15 @@ func (s Service) Run(ctx context.Context, job jobs.Job) error {
 			return jobs.Terminalf("follow.payload", string(JobType), err)
 		}
 	}
-	subscriptions, err := s.Subscriptions.ListEnabled(ctx)
+	subscriptions, err := s.Subscriptions.ListEnabledOldestRead(ctx)
 	if err != nil {
 		return fmt.Errorf("follow: sweep: %w", err)
 	}
-	added, failed, unplaced := 0, 0, 0
+	budget := 0
+	if s.SweepBudget != nil && payload.SubscriptionID == 0 {
+		budget = s.SweepBudget()
+	}
+	added, failed, unplaced, read := 0, 0, 0, 0
 	for _, subscription := range subscriptions {
 		if err := ctx.Err(); err != nil {
 			return jobs.Retryablef("follow.context", string(JobType), err)
@@ -255,8 +261,16 @@ func (s Service) Run(ctx context.Context, job jobs.Job) error {
 			unplaced++
 			continue
 		}
+		if budget > 0 && read == budget {
+			break
+		}
+		read++
 		count, err := s.expand(ctx, subscription, payload.Search)
 		added += count
+		// A failing follow is noted too, or it would stay first and starve the rest of the budget.
+		if recordErr := s.Subscriptions.RecordRead(ctx, subscription.ID, s.Clock.Now().Unix()); recordErr != nil {
+			s.logger().WarnContext(ctx, "follow read not recorded", slog.Int64("subscription_id", subscription.ID), slog.Any("error", recordErr))
+		}
 		if err != nil {
 			failed++
 			s.logger().WarnContext(ctx, "follow failed", slog.Int64("subscription_id", subscription.ID), slog.Any("error", err))
@@ -265,7 +279,7 @@ func (s Service) Run(ctx context.Context, job jobs.Job) error {
 	if unplaced > 0 {
 		s.logger().WarnContext(ctx, "follows without a library skipped", slog.Int("follows", unplaced))
 	}
-	s.logger().Info("follow sweep finished", slog.Int("added", added), slog.Int("failed", failed), slog.Int("without_library", unplaced))
+	s.logger().Info("follow sweep finished", slog.Int("added", added), slog.Int("failed", failed), slog.Int("without_library", unplaced), slog.Int("read", read), slog.Int("follows", len(subscriptions)))
 	return nil
 }
 

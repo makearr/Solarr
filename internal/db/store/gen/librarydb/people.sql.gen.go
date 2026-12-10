@@ -1185,6 +1185,51 @@ func (q *Queries) ListEnabledSubscriptions(ctx context.Context) ([]Subscription,
 	return items, nil
 }
 
+const listEnabledSubscriptionsOldestRead = `-- name: ListEnabledSubscriptionsOldestRead :many
+SELECT s.id, s.subject_type, s.subject_id, s.media_types_json, s.roles_json, s.category_id,
+       s.profile_id, s.filters_json, s.monitor_back_catalogue, s.enabled, s.user_id, s.created_at
+FROM subscription s
+LEFT JOIN subscription_read r ON r.subscription_id = s.id
+WHERE s.enabled = 1 ORDER BY COALESCE(r.read_at, 0), s.id
+`
+
+// The sweep's order: never read first, then the longest unread.
+func (q *Queries) ListEnabledSubscriptionsOldestRead(ctx context.Context) ([]Subscription, error) {
+	rows, err := q.db.QueryContext(ctx, listEnabledSubscriptionsOldestRead)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Subscription{}
+	for rows.Next() {
+		var i Subscription
+		if err := rows.Scan(
+			&i.ID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.MediaTypesJson,
+			&i.RolesJson,
+			&i.CategoryID,
+			&i.ProfileID,
+			&i.FiltersJson,
+			&i.MonitorBackCatalogue,
+			&i.Enabled,
+			&i.UserID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGenresForPersonDiscography = `-- name: ListGenresForPersonDiscography :many
 SELECT DISTINCT t.id AS tag_id, t.name AS tag_name
 FROM tag_assignment a
@@ -1621,6 +1666,21 @@ type RecordPersonRefreshParams struct {
 
 func (q *Queries) RecordPersonRefresh(ctx context.Context, arg RecordPersonRefreshParams) error {
 	_, err := q.db.ExecContext(ctx, recordPersonRefresh, arg.PersonID, arg.RefreshedAt)
+	return err
+}
+
+const recordSubscriptionRead = `-- name: RecordSubscriptionRead :exec
+INSERT INTO subscription_read (subscription_id, read_at) VALUES (?, ?)
+ON CONFLICT (subscription_id) DO UPDATE SET read_at = excluded.read_at
+`
+
+type RecordSubscriptionReadParams struct {
+	SubscriptionID int64
+	ReadAt         int64
+}
+
+func (q *Queries) RecordSubscriptionRead(ctx context.Context, arg RecordSubscriptionReadParams) error {
+	_, err := q.db.ExecContext(ctx, recordSubscriptionRead, arg.SubscriptionID, arg.ReadAt)
 	return err
 }
 

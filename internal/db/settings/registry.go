@@ -191,6 +191,12 @@ func NewDefaultRegistry() *Registry {
 		Default:  strconv.Itoa(DefaultVideoParallelFiles),
 	})
 	registry.MustRegister(SettingDef{
+		Key: KeyFollowSweepBudget, Kind: KindInt, Tier: TierAdvanced,
+		Name:     "Follows read per sweep",
+		HelpText: "How many followed people, labels and studios one sweep reads for new titles, the longest unread first; the rest follow in the next sweeps. 0 reads every follow each time.",
+		Default:  strconv.Itoa(DefaultFollowSweepBudget),
+	})
+	registry.MustRegister(SettingDef{
 		Key: KeyHuntGaps, Kind: KindBool, Tier: TierNormal,
 		Name:     "Search for old missing items",
 		HelpText: "The automatic search also looks for missing items released before the freshness window. Off, only new releases and upgrades are searched; a search you start yourself works either way.",

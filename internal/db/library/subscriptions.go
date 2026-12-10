@@ -49,6 +49,30 @@ func (s Subscriptions) ListEnabled(ctx context.Context) ([]Subscription, error) 
 	return out, nil
 }
 
+// ListEnabledOldestRead returns the enabled follows in the sweep's order: never read first, then the longest unread.
+func (s Subscriptions) ListEnabledOldestRead(ctx context.Context) ([]Subscription, error) {
+	rows, err := librarydb.New(s.store.Read()).ListEnabledSubscriptionsOldestRead(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: list follows oldest read: %w", err)
+	}
+	out := make([]Subscription, len(rows))
+	for index, row := range rows {
+		out[index] = subscriptionFrom(librarydb.Subscription(row))
+	}
+	return out, nil
+}
+
+// RecordRead notes that a sweep or a follow's own run just read the follow, so the next sweep reads others first.
+func (s Subscriptions) RecordRead(ctx context.Context, subscriptionID, at int64) error {
+	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).RecordSubscriptionRead(ctx, librarydb.RecordSubscriptionReadParams{SubscriptionID: subscriptionID, ReadAt: at})
+	})
+	if err != nil {
+		return fmt.Errorf("library: record read of follow %d: %w", subscriptionID, err)
+	}
+	return nil
+}
+
 // CountWithoutLibrary counts the enabled follows made with no library, which add nothing until they are given one.
 func (s Subscriptions) CountWithoutLibrary(ctx context.Context) (int64, error) {
 	count, err := librarydb.New(s.store.Read()).CountEnabledSubscriptionsWithoutLibrary(ctx)
