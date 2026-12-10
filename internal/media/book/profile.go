@@ -12,10 +12,10 @@ import (
 
 const (
 	// maxOtherWorks bounds the books an author's page lists beside the ones the library holds.
-	maxOtherWorks = 60
+	maxOtherWorks = 500
 	// authorPageSize and maxAuthorPages bound how much of a keyed author's bibliography one look reads.
 	authorPageSize = 100
-	maxAuthorPages = 5
+	maxAuthorPages = 20
 )
 
 // AuthorWorks is a book type's part of an author's page: the author's other books at Open Library.

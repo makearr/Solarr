@@ -86,7 +86,7 @@ var followOptions = []media.FollowOption{
 }
 
 // labelsPerRun bounds what a label's follow adds in one run: a label's catalogue runs into the thousands.
-const labelsPerRun = 25
+const labelsPerRun = 200
 
 // FollowLimit implements media.Following: an artist's follow brings their whole admitted discography, a label's a
 // few albums a run.

@@ -19,11 +19,9 @@ import (
 const (
 	// newSeriesWindow lets a follow also catch a show that premiered shortly before the follow was made.
 	newSeriesWindow = 30 * 24 * time.Hour
-	// maxPerFollow bounds what one run adds for one follow, so a prolific actor never floods a library; a
-	// back-catalogue follow is allowed more because it asked for it.
-	maxPerFollow        = 5
-	maxPerBackCatalogue = 25
-	regularEpisodes     = 3
+	// followBatch bounds what one run adds for one follow in one bounded write; the rest follows on the next run.
+	followBatch     = 200
+	regularEpisodes = 3
 )
 
 // ErrNoFollowSource reports TV following without a TMDB key: TMDB is the only source of a person's filmography.
@@ -69,11 +67,8 @@ var followOptions = []media.FollowOption{{
 }}
 
 // FollowLimit implements media.Following.
-func (Following) FollowLimit(follow media.Follow) int {
-	if follow.BackCatalogue {
-		return maxPerBackCatalogue
-	}
-	return maxPerFollow
+func (Following) FollowLimit(media.Follow) int {
+	return followBatch
 }
 
 // FollowCandidates implements media.Following: the subject's series at TMDB, newest first.

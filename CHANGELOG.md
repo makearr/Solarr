@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Following a TV actor, an author, a comic creator or a label adds up to 200 titles a run (it was 5, or 25 for a back-catalogue follow), and an author's page lists up to 500 other books read from up to 2,000 of their works at Open Library.
 - Whisparr v5 connections: performers, studios, scenes, films and JAV titles are read by their ThePornDB ids (v5 keys everything by them), so a migration or monitoring pull from a v5 instance lands on the right works; a v3 connection is unchanged. JAV titles can be added from ThePornDB.
 - Adult: a performer's or studio's catalog is now read to the end from every source (StashDB, FansDB, ThePornDB scenes, films and JAV, and Whisparr's metadata server) and merged into one list, instead of the newest page of one server. A follow adds the whole catalog in batches of 200 (titles from before the follow stay unmonitored unless you asked for the back catalogue), and a performer's page lists every title the library lacks, grouped as Scenes, Movies and JAV.
 

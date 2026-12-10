@@ -147,8 +147,8 @@ func TestFollowingTheBackCatalogueWantsRegularCastOnly(t *testing.T) {
 		t.Errorf("series held = %d, shows looked up = %v, want the long-running one and not the single-episode guest spot", got, fixture.asked)
 	}
 	back, forward := fixture.following.FollowLimit(media.Follow{BackCatalogue: true}), fixture.following.FollowLimit(media.Follow{})
-	if back != 25 || forward != 5 {
-		t.Errorf("limits = %d and %d, want 25 for the back catalogue and 5 otherwise", back, forward)
+	if back != 200 || forward != 200 {
+		t.Errorf("limits = %d and %d, want one bounded batch of 200 for either", back, forward)
 	}
 }
 

@@ -75,8 +75,8 @@ func TestAProlificAuthorIsReadPageByPageWithinTheBound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(others) != maxOtherWorks || others[0].Title != "Book 130" || len(source.asked) != 2 {
-		t.Errorf("others = %d from %q asking %v, want %d unheld from Book 130 over two pages", len(others), others[0].Title, source.asked, maxOtherWorks)
+	if len(others) != 120 || others[0].Title != "Book 130" || len(source.asked) != 3 {
+		t.Errorf("others = %d from %q asking %v, want the 120 unheld from Book 130 over three pages", len(others), others[0].Title, source.asked)
 	}
 
 	source.asked = nil
@@ -87,7 +87,7 @@ func TestAProlificAuthorIsReadPageByPageWithinTheBound(t *testing.T) {
 		t.Errorf("a follow from 2019 asked %v, want one page: the newest come first", source.asked)
 	}
 
-	for index := range 400 {
+	for index := range 2400 {
 		source.works = append(source.works, openlibrary.Doc{Key: fmt.Sprintf("/works/OL%dW", 4000+index), Title: fmt.Sprintf("Late %d", index)})
 	}
 	source.asked = nil
@@ -95,6 +95,6 @@ func TestAProlificAuthorIsReadPageByPageWithinTheBound(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(source.asked) != maxAuthorPages {
-		t.Errorf("650 works asked %d pages, want the bound %d", len(source.asked), maxAuthorPages)
+		t.Errorf("2650 works asked %d pages, want the bound %d", len(source.asked), maxAuthorPages)
 	}
 }

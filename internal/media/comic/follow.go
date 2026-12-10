@@ -12,9 +12,8 @@ import (
 )
 
 const (
-	// maxSeriesPerFollow bounds what one run adds for one follow; a back-catalogue follow asked for more.
-	maxSeriesPerFollow        = 5
-	maxSeriesPerBackCatalogue = 25
+	// followBatch bounds what one run adds for one follow in one bounded write; the rest follows on the next run.
+	followBatch = 200
 )
 
 // CreatorSource lists the series a creator has credits on, found by name.
@@ -34,11 +33,8 @@ type Following struct {
 var _ media.Following = Following{}
 
 // FollowLimit implements media.Following.
-func (Following) FollowLimit(follow media.Follow) int {
-	if follow.BackCatalogue {
-		return maxSeriesPerBackCatalogue
-	}
-	return maxSeriesPerFollow
+func (Following) FollowLimit(media.Follow) int {
+	return followBatch
 }
 
 // FollowCandidates implements media.Following: newest series first, with what the library holds marked.

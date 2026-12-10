@@ -275,8 +275,8 @@ func TestFollowing_ALabelBringsItsNewReleases(t *testing.T) {
 	if candidates, _ := following.FollowCandidates(t.Context(), followed); !slices.Equal(candidateIDs(candidates), []string{"rg-new", "rg-old"}) {
 		t.Errorf("back catalogue = %v; want both, newest first", candidateIDs(candidates))
 	}
-	if limit := following.FollowLimit(followed); limit != 25 {
-		t.Errorf("a label's limit = %d, want 25 a run", limit)
+	if limit := following.FollowLimit(followed); limit != 200 {
+		t.Errorf("a label's limit = %d, want 200 a run", limit)
 	}
 }
 

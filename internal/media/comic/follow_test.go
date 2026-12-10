@@ -17,13 +17,13 @@ func (creatorsOff) CreatorSeries(context.Context, string) ([]comicvine.Series, e
 	return nil, errors.New("must not be asked")
 }
 
-func TestFollowLimitIsLargerForABackCatalogue(t *testing.T) {
+func TestFollowLimitIsOneBoundedBatch(t *testing.T) {
 	following := comic.Following{}
-	if got := following.FollowLimit(media.Follow{}); got != 5 {
-		t.Errorf("limit = %d, want 5", got)
+	if got := following.FollowLimit(media.Follow{}); got != 200 {
+		t.Errorf("limit = %d, want 200", got)
 	}
-	if got := following.FollowLimit(media.Follow{BackCatalogue: true}); got != 25 {
-		t.Errorf("back-catalogue limit = %d, want 25", got)
+	if got := following.FollowLimit(media.Follow{BackCatalogue: true}); got != 200 {
+		t.Errorf("back-catalogue limit = %d, want 200", got)
 	}
 }
 

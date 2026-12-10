@@ -12,10 +12,8 @@ import (
 )
 
 const (
-	// maxBooksPerFollow bounds what one run adds for one follow, as Readarr's author refresh adds a few at a time; a
-	// back-catalogue follow is allowed more because it asked for it.
-	maxBooksPerFollow        = 5
-	maxBooksPerBackCatalogue = 25
+	// followBatch bounds what one run adds for one follow in one bounded write; the rest follows on the next run.
+	followBatch = 200
 )
 
 // Following is a book format's part of a follow, Readarr's author monitoring: the author's books at Open Library, those
@@ -26,11 +24,8 @@ type Following struct {
 }
 
 // FollowLimit implements media.Following.
-func (Following) FollowLimit(follow media.Follow) int {
-	if follow.BackCatalogue {
-		return maxBooksPerBackCatalogue
-	}
-	return maxBooksPerFollow
+func (Following) FollowLimit(media.Follow) int {
+	return followBatch
 }
 
 // FollowCandidates implements media.Following: only an author is followed, since Open Library lists books by author.
