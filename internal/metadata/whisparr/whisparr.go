@@ -20,6 +20,7 @@ var ErrNotFound = errors.New("whisparr: not found")
 
 const (
 	baseURL          = "https://api.whisparr.com/v3"
+	baseV5URL        = "https://api.whisparr.com/v5"
 	maxResponseBytes = 16 << 20
 )
 
@@ -32,10 +33,11 @@ type Doer interface {
 type Client struct {
 	http Doer
 	base string
+	v5   string
 }
 
 // New builds a client over an httpx client carrying the server's own rate bucket.
-func New(client Doer) Client { return Client{http: client, base: baseURL} }
+func New(client Doer) Client { return Client{http: client, base: baseURL, v5: baseV5URL} }
 
 // Image is one picture of a kind: Poster, Logo, Headshot.
 type Image struct {

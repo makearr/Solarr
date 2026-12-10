@@ -272,7 +272,7 @@ func (c *ShowCache) settled(e *cacheEntry, now time.Time) bool {
 
 // For answers what is known of a show, asking the directory and the feed once; nil for a cache without a source.
 // Only callers asking for the same show wait on each other; a cache hit never waits on another show's provider.
-func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge {
+func (c *ShowCache) For(ctx context.Context, title string) *showKnowledge { //nolint:revive // the knowledge is only ever read through the cache's own methods
 	if c == nil || c.Source == nil {
 		return nil
 	}
