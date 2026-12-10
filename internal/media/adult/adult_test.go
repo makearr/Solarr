@@ -934,3 +934,14 @@ func TestFollowRoutesAFilmToTheLibraryOfItsLaneAndTagsIt(t *testing.T) {
 		t.Errorf("seed = %+v, %v; want the film's routing tag", seed, ok)
 	}
 }
+
+func TestWalkFindsThePornDBIdOfAPerformerKnownAtStashDBOnly(t *testing.T) {
+	page := whisparr.ItemPage{Items: []whisparr.Item{{ItemType: "Scene", Title: "Linked Night", ReleaseDate: "2020-01-02",
+		Credits:    []whisparr.ItemCredit{{Performer: whisparr.Performer{Name: "Ada Vale", ForeignIDs: whisparr.ForeignIDs{StashID: "p-1", TpdbID: "tp-p"}}}},
+		ForeignIDs: whisparr.ForeignIDs{TpdbID: "tp-1"}}}}
+	service := Service{Whisparr: fakeWhisparr{pages: []whisparr.ItemPage{page}}, Movies: fakeMovies{lists: map[theporndb.Kind][]theporndb.Movie{theporndb.KindMovies: {{ID: "m-1", Title: "A Film", Type: "Movie"}}}}}
+	walked := SubjectCatalog{Service: service}.Walk(t.Context(), CatalogSubject{Performer: true, IDs: map[string]string{ProviderStashDB: "p-1"}})
+	if counts := walked.Counts(); counts[LaneScenes] != 1 || counts[LaneMovies] != 1 {
+		t.Errorf("counts = %v, want the scene and the film ThePornDB's list adds once the performer is linked", counts)
+	}
+}

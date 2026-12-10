@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -86,6 +87,7 @@ func (s CatalogSubject) memoKey() string {
 }
 
 func (c SubjectCatalog) walk(ctx context.Context, subject CatalogSubject) WalkedCatalog {
+	subject = c.linked(ctx, subject)
 	var found []CatalogEntry
 	complete := true
 	for _, name := range []string{ProviderStashDB, ProviderFansDB} {
@@ -103,6 +105,51 @@ func (c SubjectCatalog) walk(ctx context.Context, subject CatalogSubject) Walked
 		entries[i].Scene.Tags = withLaneTag(entries[i].Scene.Tags, entries[i].Lane)
 	}
 	return WalkedCatalog{Entries: entries, Complete: complete && restDone}
+}
+
+// linked completes the subject's ids from Whisparr's server, which carries every source's id on each title: a performer
+// known at StashDB only is found at ThePornDB by the credits of their first page, and the other way round.
+func (c SubjectCatalog) linked(ctx context.Context, subject CatalogSubject) CatalogSubject {
+	stash, tpdb := subject.IDs[ProviderStashDB], subject.IDs[ProviderThePornDB]
+	if c.Service.Whisparr == nil || (stash == "") == (tpdb == "") {
+		return subject
+	}
+	source, id := whisparr.SourceStashDB, stash
+	if stash == "" {
+		source, id = whisparr.SourceTpdb, tpdb
+	}
+	kind := whisparr.SubjectSite
+	if subject.Performer {
+		kind = whisparr.SubjectPerformer
+	}
+	page, err := c.Service.Whisparr.CatalogPage(ctx, source, kind, id, "")
+	if err != nil {
+		return subject
+	}
+	for _, item := range page.Items {
+		var ids whisparr.ForeignIDs
+		switch {
+		case subject.Performer:
+			for _, credit := range item.Credits {
+				if same(credit.Performer.ForeignIDs, stash, tpdb) {
+					ids = credit.Performer.ForeignIDs
+				}
+			}
+		case item.Studio != nil && same(item.Studio.ForeignIDs, stash, tpdb):
+			ids = item.Studio.ForeignIDs
+		}
+		if ids.StashID != "" && ids.TpdbID != "" {
+			linked := CatalogSubject{Performer: subject.Performer, IDs: maps.Clone(subject.IDs)}
+			linked.IDs[ProviderStashDB], linked.IDs[ProviderThePornDB] = ids.StashID, ids.TpdbID
+			return linked
+		}
+	}
+	return subject
+}
+
+// same says an item's ids are the subject's, by whichever of the two ids the subject has.
+func same(ids whisparr.ForeignIDs, stash, tpdb string) bool {
+	return (stash != "" && ids.StashID == stash) || (tpdb != "" && ids.TpdbID == tpdb)
 }
 
 func (c SubjectCatalog) stashBox(ctx context.Context, name string, subject CatalogSubject) ([]CatalogEntry, bool) {
