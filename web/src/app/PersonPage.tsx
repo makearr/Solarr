@@ -725,6 +725,8 @@ const KIND_LABEL: Record<string, string> = { tv: "Series", movie: "Movies", albu
 
 /** What the providers know the person for beyond the library, asked once per media type the person appears in and
  * shown once: the TV and film types both answer TMDB's whole list. */
+const LANE_LABEL: Record<string, string> = { scenes: "Scenes", movies: "Movies", jav: "JAV" };
+
 function KnownForSection({ personId, categoryIds }: { personId: number; categoryIds: number[] }) {
   const queryClient = useQueryClient();
   const answers = useQueries({
@@ -753,26 +755,20 @@ function KnownForSection({ personId, categoryIds }: { personId: number; category
   }
   const [adding, setAdding] = useState<KnownFor>();
   if (titles.length === 0) return null;
-  const kinds = [...new Set(titles.map((title) => title.kind))];
+  const groupOf = (title: KnownFor) => title.lane ?? title.kind;
+  const groups = [...new Set(titles.map(groupOf))];
   const keyOf = (title: KnownFor) => `${title.provider}-${title.kind}-${title.external_id}`;
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-sm font-semibold">{t("personPage.alsoKnownFor")}</h2>
-      {kinds.map((kind) => (
-        <div key={kind} className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium text-ink-muted">{KIND_LABEL[kind] ?? kind}</h3>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4">
-            {titles
-              .filter((title) => title.kind === kind)
-              .map((title) => (
-                <KnownForTile
-                  key={keyOf(title)}
-                  title={title}
-                  onAdd={() => setAdding(title)}
-                />
-              ))}
-          </div>
-        </div>
+      {groups.map((group) => (
+        <KnownForGroup
+          key={group}
+          label={LANE_LABEL[group] ?? KIND_LABEL[group] ?? group}
+          titles={titles.filter((title) => groupOf(title) === group)}
+          keyOf={keyOf}
+          onAdd={setAdding}
+        />
       ))}
       {adding?.add_library_id && (
         <AddToLibrary
@@ -783,6 +779,28 @@ function KnownForSection({ personId, categoryIds }: { personId: number; category
         />
       )}
     </section>
+  );
+}
+
+const LANE_PAGE = 48;
+
+/** One kind or lane of the titles; thousands are shown a page at a time, the count says how many there are. */
+function KnownForGroup({ label, titles, keyOf, onAdd }: { label: string; titles: KnownFor[]; keyOf: (title: KnownFor) => string; onAdd: (title: KnownFor) => void }) {
+  const [shown, setShown] = useState(LANE_PAGE);
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-xs font-medium text-ink-muted">{t("personPage.knownForLane", { lane: label, count: titles.length })}</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4">
+        {titles.slice(0, shown).map((title) => (
+          <KnownForTile key={keyOf(title)} title={title} onAdd={() => onAdd(title)} />
+        ))}
+      </div>
+      {titles.length > shown && (
+        <button type="button" onClick={() => setShown(shown + LANE_PAGE)} className="w-fit rounded-md border border-border-subtle px-3 py-1 text-xs text-accent hover:border-accent">
+          {t("personPage.knownForMore", { count: titles.length - shown })}
+        </button>
+      )}
+    </div>
   );
 }
 

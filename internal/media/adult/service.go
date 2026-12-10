@@ -47,6 +47,8 @@ type Server interface {
 type WhisparrSource interface {
 	SearchScenes(ctx context.Context, term string) ([]whisparr.Scene, error)
 	SearchSites(ctx context.Context, term string) ([]whisparr.Site, error)
+	CatalogPage(ctx context.Context, source whisparr.Source, subject whisparr.Subject, id, cursor string) (whisparr.ItemPage, error)
+	JavPage(ctx context.Context, subject whisparr.Subject, id, cursor string) (whisparr.ItemPage, error)
 }
 
 // MovieSource is ThePornDB's REST API as the service needs it: the films the other servers do not hold.
@@ -54,6 +56,9 @@ type MovieSource interface {
 	Configured() bool
 	SearchMovies(ctx context.Context, term string, limit int) ([]theporndb.Movie, error)
 	Movie(ctx context.Context, id string) (theporndb.Movie, error)
+	Catalog(ctx context.Context, kind theporndb.Kind, filter theporndb.CatalogFilter, page int) (theporndb.CatalogPage, error)
+	PerformerNumber(ctx context.Context, uuid string) (int, error)
+	SiteNumber(ctx context.Context, uuid string) (int, error)
 }
 
 // Service reads scenes from the providers and keeps them in the library. Any source may be nil.

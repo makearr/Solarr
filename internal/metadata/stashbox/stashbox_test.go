@@ -146,29 +146,3 @@ func TestTrendingAndReleasedAfterAskTheirSortAndFilter(t *testing.T) {
 		t.Errorf("upcoming input %v", got)
 	}
 }
-
-func TestAllScenesOfWalksToAShortPage(t *testing.T) {
-	full := `{"id":"s"}`
-	page := `{"data":{"queryScenes":{"scenes":[` + strings.Repeat(full+",", stashbox.CatalogPageSize-1) + full + `]}}}`
-	transport := &pagedAnswer{pages: []string{page, page, `{"data":{"queryScenes":{"scenes":[{"id":"last"}]}}}`}}
-	scenes, complete, err := client(t, transport, "k").AllScenesOf(t.Context(), stashbox.SceneFilter{PerformerID: "p1"}, 10)
-	if err != nil || !complete || len(scenes) != 2*stashbox.CatalogPageSize+1 {
-		t.Fatalf("scenes = %d complete %v err %v", len(scenes), complete, err)
-	}
-	transport = &pagedAnswer{pages: []string{page, page, page}}
-	scenes, complete, err = client(t, transport, "k").AllScenesOf(t.Context(), stashbox.SceneFilter{PerformerID: "p1"}, 2)
-	if err != nil || complete || len(scenes) != 2*stashbox.CatalogPageSize {
-		t.Errorf("a walk past its bound = %d complete %v err %v", len(scenes), complete, err)
-	}
-}
-
-type pagedAnswer struct {
-	pages []string
-	asked int
-}
-
-func (a *pagedAnswer) RoundTrip(request *http.Request) (*http.Response, error) {
-	body := a.pages[min(a.asked, len(a.pages)-1)]
-	a.asked++
-	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
-}

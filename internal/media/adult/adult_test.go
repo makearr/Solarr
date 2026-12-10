@@ -105,8 +105,10 @@ func (f *fakeServer) ScenesOf(_ context.Context, filter stashbox.SceneFilter, _,
 }
 
 type fakeWhisparr struct {
-	scenes []whisparr.Scene
-	sites  []whisparr.Site
+	scenes   []whisparr.Scene
+	sites    []whisparr.Site
+	pages    []whisparr.ItemPage
+	javPages []whisparr.ItemPage
 }
 
 func (f fakeWhisparr) SearchScenes(context.Context, string) ([]whisparr.Scene, error) {
@@ -115,6 +117,23 @@ func (f fakeWhisparr) SearchScenes(context.Context, string) ([]whisparr.Scene, e
 
 func (f fakeWhisparr) SearchSites(context.Context, string) ([]whisparr.Site, error) {
 	return f.sites, nil
+}
+
+func (f fakeWhisparr) CatalogPage(_ context.Context, _ whisparr.Source, _ whisparr.Subject, _, cursor string) (whisparr.ItemPage, error) {
+	return f.page(f.pages, cursor)
+}
+
+func (f fakeWhisparr) JavPage(_ context.Context, _ whisparr.Subject, _, cursor string) (whisparr.ItemPage, error) {
+	return f.page(f.javPages, cursor)
+}
+
+// page answers the page a cursor names: "" the first, "n" the nth.
+func (f fakeWhisparr) page(pages []whisparr.ItemPage, cursor string) (whisparr.ItemPage, error) {
+	at, _ := strconv.Atoi(cursor)
+	if at >= len(pages) {
+		return whisparr.ItemPage{}, nil
+	}
+	return pages[at], nil
 }
 
 func stashScene() stashbox.Scene {
@@ -300,7 +319,7 @@ func (f fakeIDs) OrganisationExternalID(_ context.Context, _ int64, provider str
 	return f.ExternalIDFor(context.Background(), 0, provider)
 }
 
-func TestFollowListsOnlyScenesOutSinceTheFollowUnlessItAsksForTheBackCatalogue(t *testing.T) {
+func TestFollowListsTheWholeCatalogAndKeepsOldScenesUnmonitoredUnlessItAsksForTheBackCatalogue(t *testing.T) {
 	old, fresh, future := stashScene(), stashScene(), stashScene()
 	old.ID, old.ReleaseDate = "old", "2015-01-01"
 	fresh.ID, fresh.ReleaseDate = "fresh", "2026-10-30"
@@ -314,19 +333,72 @@ func TestFollowListsOnlyScenesOutSinceTheFollowUnlessItAsksForTheBackCatalogue(t
 	}
 	follow := media.Follow{SubjectType: "person", SubjectID: 1, CreatedAt: time.Date(2026, 10, 25, 0, 0, 0, 0, time.UTC).Unix()}
 	got, err := following.FollowCandidates(t.Context(), follow)
-	if err != nil || len(got) != 1 || got[0].ExternalID != "fresh" || got[0].Provider != ProviderStashDB || got[0].Role != RolePerformer {
-		t.Fatalf("new scenes = %+v, %v; want only fresh", got, err)
+	if err != nil || len(got) != 2 || got[0].ExternalID != "fresh" || got[0].Unmonitored || got[1].ExternalID != "old" || !got[1].Unmonitored || got[0].Role != RolePerformer {
+		t.Fatalf("catalog = %+v, %v; want fresh monitored and old kept unmonitored, the unreleased one left out", got, err)
 	}
 	if want := []string{"of:p-1"}; !reflect.DeepEqual(server.asked, want) {
 		t.Errorf("asked %v, want %v", server.asked, want)
 	}
 	follow.BackCatalogue = true
 	got, _ = following.FollowCandidates(t.Context(), follow)
-	if len(got) != 2 {
-		t.Errorf("back catalogue = %+v, want fresh and old without the unreleased one", got)
+	if len(got) != 2 || got[0].Unmonitored || got[1].Unmonitored {
+		t.Errorf("back catalogue = %+v, want both monitored", got)
 	}
-	if limit := following.FollowLimit(follow); limit != maxPerBackCatalogue {
+	if limit := following.FollowLimit(follow); limit != followBatch {
 		t.Errorf("limit = %d", limit)
+	}
+}
+
+func TestWalkUnitesEverySourceIntoOneCatalogWithLanes(t *testing.T) {
+	both := stashScene()
+	both.ID, both.Title, both.ReleaseDate = "sb-shared", "Shared Night", "2020-05-14"
+	stashOnly := stashScene()
+	stashOnly.ID, stashOnly.Title, stashOnly.ReleaseDate = "sb-only", "Stash Only", "2021-01-01"
+	whisparrItems := whisparr.ItemPage{Total: 4, Items: []whisparr.Item{
+		{ItemType: "Scene", Title: "Shared Night", ReleaseDate: "2020-05-14", ForeignIDs: whisparr.ForeignIDs{StashID: "sb-shared", TpdbID: "tp-shared"}},
+		{ItemType: "Scene", Title: "Tpdb Only", ReleaseDate: "2019-02-02", ForeignIDs: whisparr.ForeignIDs{TpdbID: "tp-only"}},
+		{ItemType: "Scene", Title: "Undated Night", ReleaseDate: "1970-01-01", ForeignIDs: whisparr.ForeignIDs{TpdbID: "tp-undated"}},
+	}}
+	javItems := whisparr.ItemPage{Items: []whisparr.Item{{ItemType: "Jav", Title: "Code Title", Code: "ABC-123", ForeignIDs: whisparr.ForeignIDs{TpdbID: "jav-1"}}}}
+	film := theporndb.Movie{ID: "m-1", Title: "Big Film", Date: "2017-03-13", Type: "Movie"}
+	sameScene := theporndb.Movie{ID: "tp-only", Title: "Tpdb Only", Date: "2019-02-02", Type: "Scene"}
+	service := Service{
+		Servers:  map[string]Server{ProviderStashDB: &fakeServer{scenes: []stashbox.Scene{both, stashOnly}}},
+		Whisparr: fakeWhisparr{pages: []whisparr.ItemPage{whisparrItems}, javPages: []whisparr.ItemPage{javItems}},
+		Movies:   fakeMovies{lists: map[theporndb.Kind][]theporndb.Movie{theporndb.KindMovies: {film}, theporndb.KindScenes: {sameScene}}},
+	}
+	walked := SubjectCatalog{Service: service}.Walk(t.Context(), CatalogSubject{Performer: true, IDs: map[string]string{ProviderStashDB: "p-1", ProviderThePornDB: "tp-p"}})
+	if !walked.Complete {
+		t.Errorf("walk incomplete")
+	}
+	titles := map[string]Lane{}
+	for _, entry := range walked.Entries {
+		titles[entry.Scene.Title] = entry.Lane
+	}
+	want := map[string]Lane{"Shared Night": LaneScenes, "Stash Only": LaneScenes, "Tpdb Only": LaneScenes, "Undated Night": LaneScenes, "Code Title": LaneJav, "Big Film": LaneMovies}
+	if !reflect.DeepEqual(titles, want) || len(walked.Entries) != 6 {
+		t.Errorf("entries = %v (%d), want %v", titles, len(walked.Entries), want)
+	}
+	for _, entry := range walked.Entries {
+		if entry.Scene.Title == "Shared Night" && (entry.Scene.IDs.StashDB != "sb-shared" || entry.Scene.IDs.ThePornDB != "tp-shared") {
+			t.Errorf("the shared scene carries %+v, want both servers' ids", entry.Scene.IDs)
+		}
+		if entry.Scene.Title == "Undated Night" && entry.Scene.Date != "" {
+			t.Errorf("placeholder day kept: %q", entry.Scene.Date)
+		}
+	}
+	if counts := walked.Counts(); counts[LaneScenes] != 4 || counts[LaneMovies] != 1 || counts[LaneJav] != 1 {
+		t.Errorf("counts = %v", counts)
+	}
+}
+
+func TestUnionMatchesByStudioDayAndTitleWhenNoIdIsShared(t *testing.T) {
+	first := CatalogEntry{Lane: LaneScenes, Scene: Scene{IDs: IDs{StashDB: "a"}, Title: "Night Class!", Date: "2020-05-14", Studio: "Night Studio"}}
+	second := CatalogEntry{Lane: LaneScenes, Scene: Scene{IDs: IDs{ThePornDB: "b"}, Title: "night class", Date: "2020-05-14", Studio: "night studio"}}
+	other := CatalogEntry{Lane: LaneScenes, Scene: Scene{IDs: IDs{ThePornDB: "c"}, Title: "night class", Date: "2020-05-15", Studio: "night studio"}}
+	got := UnionEntries([]CatalogEntry{first, second, other})
+	if len(got) != 2 || got[0].Scene.IDs != (IDs{StashDB: "a", ThePornDB: "b"}) || got[1].Scene.IDs.ThePornDB != "c" {
+		t.Errorf("union = %+v", got)
 	}
 }
 
@@ -468,7 +540,22 @@ func TestAddingAPerformerMakesThePersonWithTheirDetailsAndFollowsThemWhenMonitor
 	}
 }
 
-type fakeMovies struct{ films []theporndb.Movie }
+type fakeMovies struct {
+	films []theporndb.Movie
+	// lists are the REST lists by kind, one page each.
+	lists map[theporndb.Kind][]theporndb.Movie
+}
+
+func (f fakeMovies) Catalog(_ context.Context, kind theporndb.Kind, _ theporndb.CatalogFilter, page int) (theporndb.CatalogPage, error) {
+	if page > 1 {
+		return theporndb.CatalogPage{LastPage: 1}, nil
+	}
+	return theporndb.CatalogPage{Items: f.lists[kind], LastPage: 1, Total: len(f.lists[kind])}, nil
+}
+
+func (fakeMovies) PerformerNumber(context.Context, string) (int, error) { return 7, nil }
+
+func (fakeMovies) SiteNumber(context.Context, string) (int, error) { return 8, nil }
 
 func (fakeMovies) Configured() bool { return true }
 
@@ -773,7 +860,7 @@ func TestPerformerScenesListsOnlyScenesTheLibraryLacks(t *testing.T) {
 		},
 	}
 	got, err := scenes.KnownFor(t.Context(), 1, 2)
-	want := []media.KnownFor{{Provider: ProviderStashDB, ExternalID: "missing", Kind: MediaType, Title: "Gone", Year: 2020, Role: RolePerformer}}
+	want := []media.KnownFor{{Provider: ProviderStashDB, ExternalID: "missing", Kind: MediaType, Title: "Gone", Year: 2020, Role: RolePerformer, Lane: "scenes"}}
 	if len(got) == 1 {
 		got[0].PosterURL = ""
 	}

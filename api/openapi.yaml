@@ -15600,6 +15600,7 @@ components:
         role: { type: string, description: The character played or the job done. }
         work_id: { type: integer, format: int64, description: The library's work, when it holds it. }
         add_library_id: { type: integer, format: int64, description: The library the work is added to from here; absent when no library holds that kind. }
+        lane: { type: string, enum: [scenes, movies, jav], description: The section of an adult library the title belongs to; absent for other media types. }
 
     OrganisationEntry:
       type: object

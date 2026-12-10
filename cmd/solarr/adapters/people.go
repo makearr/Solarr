@@ -247,6 +247,10 @@ func (a People) KnownFor(ctx context.Context, id, categoryID int64, visible []in
 		}
 		setString(&view.PosterUrl, title.PosterURL)
 		setString(&view.Role, title.Role)
+		if title.Lane != "" {
+			lane := gen.KnownForLane(title.Lane)
+			view.Lane = &lane
+		}
 		views = append(views, view)
 	}
 	return views, nil

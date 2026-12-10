@@ -755,7 +755,7 @@ func (p *process) adultModule() adult.Module {
 		Rename: &adult.RenameConfig{Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem()},
 		Follow: &adult.Following{
 			Service: service, Catalog: catalog, People: library.NewPeople(p.library), Studios: library.NewSubscriptions(p.library),
-			Now: func() time.Time { return clock.NewSystem().Now() },
+			Now: func() time.Time { return clock.NewSystem().Now() }, Seeds: adult.NewSeeds(),
 		},
 		Scenes:  &adult.PerformerScenes{Service: service, People: library.NewPeople(p.library)},
 		Service: service,

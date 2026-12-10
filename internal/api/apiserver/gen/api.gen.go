@@ -638,6 +638,13 @@ const (
 	JobStateSUCCEEDED    JobState = "SUCCEEDED"
 )
 
+// Defines values for KnownForLane.
+const (
+	KnownForLaneJav    KnownForLane = "jav"
+	KnownForLaneMovies KnownForLane = "movies"
+	KnownForLaneScenes KnownForLane = "scenes"
+)
+
 // Defines values for LibraryLevelEntity.
 const (
 	LibraryLevelEntityCollection   LibraryLevelEntity = "collection"
@@ -4991,9 +4998,12 @@ type KnownFor struct {
 	ExternalId   string `json:"external_id"`
 
 	// Kind The provider's word for the work: tv, movie, book, audiobook, or album (a MusicBrainz release group, added to a music library).
-	Kind      string  `json:"kind"`
-	PosterUrl *string `json:"poster_url,omitempty"`
-	Provider  string  `json:"provider"`
+	Kind string `json:"kind"`
+
+	// Lane The section of an adult library the title belongs to; absent for other media types.
+	Lane      *KnownForLane `json:"lane,omitempty"`
+	PosterUrl *string       `json:"poster_url,omitempty"`
+	Provider  string        `json:"provider"`
 
 	// Role The character played or the job done.
 	Role  *string `json:"role,omitempty"`
@@ -5003,6 +5013,9 @@ type KnownFor struct {
 	WorkId *int64 `json:"work_id,omitempty"`
 	Year   *int64 `json:"year,omitempty"`
 }
+
+// KnownForLane The section of an adult library the title belongs to; absent for other media types.
+type KnownForLane string
 
 // LanguageProfile Section 19.8's policy: language is its own axis, belonging to a category rather than a media type. Required lists use any_of semantics -- at least one listed language must be present, evaluated from the probe, never the release name. An empty preferred/required list is valid (some categories, e.g. music, have no language policy at all).
 type LanguageProfile struct {

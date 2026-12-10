@@ -29,7 +29,7 @@ type Catalog struct {
 var _ media.Adding = Catalog{}
 
 func (c Catalog) shared() works.Catalog {
-	return works.Catalog{Source: catalogSource{c.Service}, Categories: c.Categories, DefaultProfileID: c.DefaultProfileID, AllowAgain: c.AllowAgain, Overrides: c.Service.Desired}
+	return works.Catalog{Source: catalogSource{service: c.Service}, Categories: c.Categories, DefaultProfileID: c.DefaultProfileID, AllowAgain: c.AllowAgain, Overrides: c.Service.Desired}
 }
 
 // LookupWorks implements media.Adding.
@@ -65,7 +65,11 @@ func (c Catalog) AddWork(ctx context.Context, request media.AddRequest) (media.A
 }
 
 // catalogSource is works.Source for scenes.
-type catalogSource struct{ service Service }
+type catalogSource struct {
+	service Service
+	// seeds are the scenes a follow already read; nil for an add a person made.
+	seeds *Seeds
+}
 
 // Lookup implements works.Source: the providers' scenes for the words typed, a "[Studio] Title" or "Studio - Title"
 // narrowing it to a studio.
@@ -141,9 +145,13 @@ func (s catalogSource) Add(ctx context.Context, request works.Add) (media.AddRes
 	if request.Fallback != nil {
 		fallback = &Scene{IDs: ids, Title: request.Fallback.Title, Year: request.Fallback.Year}
 	}
+	seed, seeded := s.seeds.get(request.Provider, request.ExternalID)
+	if !seeded {
+		seed = nil
+	}
 	result, err := s.service.Add(ctx, AddRequest{
 		IDs: ids, CategoryID: request.CategoryID, ProfileID: request.ProfileID, Monitor: MonitorOption(request.Option),
-		AddedBy: request.AddedBy, Fallback: fallback,
+		AddedBy: request.AddedBy, Fallback: fallback, Quick: seeded, Seed: seed,
 	})
 	if errors.Is(err, ErrNoSource) {
 		return media.AddResult{}, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)

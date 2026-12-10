@@ -1735,6 +1735,8 @@ const catalogue = {
   "personPage.noWorkInYour": "No work in your libraries credits them yet.",
   "personPage.thatCouldNotBe3": "That could not be merged.",
   "personPage.alsoKnownFor": "Also known for",
+  "personPage.knownForLane": "{lane} not in the library ({count})",
+  "personPage.knownForMore": "Show {count} more",
   "personPage.tracksCouldNotBe": "Tracks could not be read.",
   "personPage.noTracklistYet": "No tracklist yet.",
   "scheduler.scheduleHeatmap": "Schedule heatmap",

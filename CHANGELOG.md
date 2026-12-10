@@ -4,6 +4,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Adult: a performer's or studio's catalog is now read to the end from every source (StashDB, FansDB, ThePornDB scenes, films and JAV, and Whisparr's metadata server) and merged into one list, instead of the newest page of one server. A follow adds the whole catalog in batches of 200 (titles from before the follow stay unmonitored unless you asked for the back catalogue), and a performer's page lists every title the library lacks, grouped as Scenes, Movies and JAV.
+
 ## 2026.12.1.1816 — 2026-12-06
 
 **Public beta.** The core functionality and the database schema are confirmed stable. From this release on, every

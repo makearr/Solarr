@@ -11617,6 +11617,11 @@ export interface components {
              * @description The library the work is added to from here; absent when no library holds that kind.
              */
             add_library_id?: number;
+            /**
+             * @description The section of an adult library the title belongs to; absent for other media types.
+             * @enum {string}
+             */
+            lane?: "scenes" | "movies" | "jav";
         };
         /** @description A label, network, studio or publisher with what it did in the libraries listed. */
         OrganisationEntry: {

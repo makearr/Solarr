@@ -690,6 +690,8 @@ type FollowCandidate struct {
 	Role string
 	// Held is set when the library already has the work, monitored or not.
 	Held bool
+	// Unmonitored asks for the work to be kept as catalog only: listed, not wanted.
+	Unmonitored bool
 }
 
 // Following is the capability of a media type whose works can be added by following a person or organisation.
@@ -778,6 +780,8 @@ type KnownFor struct {
 	WorkID int64
 	// AddType is the media type whose library adds it when that is not Kind: an album goes to a music library.
 	AddType Key
+	// Lane is the section of the library the work belongs to, for a type that has more than one; empty otherwise.
+	Lane string
 }
 
 // Profiling is the capability of a media type whose providers know more of a person than its libraries hold.
