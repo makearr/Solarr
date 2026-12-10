@@ -1081,9 +1081,10 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		People: adapters.People{
 			Now:    func() int64 { return p.now().Unix() },
 			People: library.NewPeople(p.library), Works: library.NewWorks(p.library), Roles: adapters.MediaTypes{Registry: p.media}.RoleKeys,
-			Categories: adapters.Categories{Cache: p.cache},
-			Profiling:  adapters.MediaTypes{Registry: p.media}.ProfilingIn(adapters.Categories{Cache: p.cache}),
-			Clock:      clock.NewSystem(), Warm: p.warmPerson,
+			Categories:            adapters.Categories{Cache: p.cache},
+			Profiling:             adapters.MediaTypes{Registry: p.media}.ProfilingIn(adapters.Categories{Cache: p.cache}),
+			OrganisationProfiling: adapters.MediaTypes{Registry: p.media}.OrganisationProfilingIn(adapters.Categories{Cache: p.cache}),
+			Clock:                 clock.NewSystem(), Warm: p.warmPerson,
 		},
 		Organisations: adapters.Organisations{Now: func() int64 { return p.now().Unix() }, Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library)},
 		ArtistActions: adapters.ArtistActions{

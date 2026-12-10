@@ -786,6 +786,12 @@ type KnownFor struct {
 	Lane string
 }
 
+// OrganisationProfiling is the capability of a media type whose providers list a studio's, label's or publisher's titles.
+type OrganisationProfiling interface {
+	// OrganisationKnownFor lists the organisation's works at the providers, newest first, held ones carrying their work.
+	OrganisationKnownFor(ctx context.Context, organisationID, categoryID int64) ([]KnownFor, error)
+}
+
 // Profiling is the capability of a media type whose providers know more of a person than its libraries hold.
 type Profiling interface {
 	// KnownFor lists the person's works at the providers, newest first, held ones marked for the library; it may keep

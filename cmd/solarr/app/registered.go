@@ -771,7 +771,7 @@ func (p *process) adultModule() adult.Module {
 				return 0, false
 			},
 		},
-		Scenes:  &adult.PerformerScenes{Service: service, People: library.NewPeople(p.library)},
+		Scenes:  &adult.PerformerScenes{Service: service, People: library.NewPeople(p.library), Studios: library.NewSubscriptions(p.library)},
 		Service: service,
 		Feeds:   p.adultFeeds(),
 		Feed: adult.Feed{

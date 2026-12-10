@@ -10338,6 +10338,11 @@ type UnfollowOrganisationParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
 }
 
+// ListOrganisationKnownForParams defines parameters for ListOrganisationKnownFor.
+type ListOrganisationKnownForParams struct {
+	Category int64 `form:"category" json:"category"`
+}
+
 // ListPacksParams defines parameters for ListPacks.
 type ListPacksParams struct {
 	AfterId *int64 `form:"after_id,omitempty" json:"after_id,omitempty"`
@@ -12476,6 +12481,9 @@ type ServerInterface interface {
 	// What following the organisation into one library would add right now, without following.
 	// (POST /organisations/{id}/follow/preview)
 	PreviewOrganisationFollow(w http.ResponseWriter, r *http.Request, id int64)
+	// What the providers list for a studio, label or publisher, newest first, each marked with the library's work when it holds it.
+	// (GET /organisations/{id}/known-for)
+	ListOrganisationKnownFor(w http.ResponseWriter, r *http.Request, id int64, params ListOrganisationKnownForParams)
 	// Every detected pack (ADR-50, todo 4.11), newest first.
 	// (GET /packs)
 	ListPacks(w http.ResponseWriter, r *http.Request, params ListPacksParams)
@@ -14771,6 +14779,12 @@ func (_ Unimplemented) FollowOrganisation(w http.ResponseWriter, r *http.Request
 // What following the organisation into one library would add right now, without following.
 // (POST /organisations/{id}/follow/preview)
 func (_ Unimplemented) PreviewOrganisationFollow(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// What the providers list for a studio, label or publisher, newest first, each marked with the library's work when it holds it.
+// (GET /organisations/{id}/known-for)
+func (_ Unimplemented) ListOrganisationKnownFor(w http.ResponseWriter, r *http.Request, id int64, params ListOrganisationKnownForParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25224,6 +25238,57 @@ func (siw *ServerInterfaceWrapper) PreviewOrganisationFollow(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// ListOrganisationKnownFor operation middleware
+func (siw *ServerInterfaceWrapper) ListOrganisationKnownFor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrganisationKnownForParams
+
+	// ------------- Required query parameter "category" -------------
+
+	if paramValue := r.URL.Query().Get("category"); paramValue != "" {
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		return
+	}
+
+	err = runtime.BindQueryParameter("form", true, true, "category", r.URL.Query(), &params.Category)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOrganisationKnownFor(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPacks operation middleware
 func (siw *ServerInterfaceWrapper) ListPacks(w http.ResponseWriter, r *http.Request) {
 
@@ -33134,6 +33199,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/organisations/{id}/follow/preview", wrapper.PreviewOrganisationFollow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organisations/{id}/known-for", wrapper.ListOrganisationKnownFor)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/packs", wrapper.ListPacks)

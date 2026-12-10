@@ -30,6 +30,8 @@ type People struct {
 	Works  library.Works
 	// Profiling answers the media type of a library as a profiling one, when it is.
 	Profiling func(categoryID int64) (media.Profiling, bool)
+	// OrganisationProfiling is Profiling for a studio's, label's or publisher's page.
+	OrganisationProfiling func(categoryID int64) (media.OrganisationProfiling, bool)
 	// Roles answers every credit role the media types declare, for a custom filter's role choices.
 	Roles         func() []string
 	Subscriptions library.Subscriptions
@@ -221,15 +223,35 @@ func (a People) KnownFor(ctx context.Context, id, categoryID int64, visible []in
 	} else if err != nil {
 		return nil, err
 	}
-	views := []gen.KnownFor{}
 	profiling, ok := a.Profiling(categoryID)
 	if !ok {
-		return views, nil
+		return []gen.KnownFor{}, nil
 	}
 	titles, err := profiling.KnownFor(ctx, id, categoryID)
 	if err != nil {
 		return nil, err
 	}
+	return a.knownForViews(titles, categoryID, visible), nil
+}
+
+// OrganisationKnownFor maps what the library's media type knows the studio, label or publisher for.
+func (a People) OrganisationKnownFor(ctx context.Context, id, categoryID int64, visible []int64) ([]gen.KnownFor, error) {
+	if a.OrganisationProfiling == nil {
+		return []gen.KnownFor{}, nil
+	}
+	profiling, ok := a.OrganisationProfiling(categoryID)
+	if !ok {
+		return []gen.KnownFor{}, nil
+	}
+	titles, err := profiling.OrganisationKnownFor(ctx, id, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	return a.knownForViews(titles, categoryID, visible), nil
+}
+
+func (a People) knownForViews(titles []media.KnownFor, categoryID int64, visible []int64) []gen.KnownFor {
+	views := []gen.KnownFor{}
 	for _, title := range titles {
 		view := gen.KnownFor{Provider: title.Provider, ExternalId: title.ExternalID, Kind: title.Kind, Title: title.Title}
 		if title.Year > 0 {
@@ -253,7 +275,7 @@ func (a People) KnownFor(ctx context.Context, id, categoryID int64, visible []in
 		}
 		views = append(views, view)
 	}
-	return views, nil
+	return views
 }
 
 // personWorkRow maps a credited work with the facts its status colour is decided from.

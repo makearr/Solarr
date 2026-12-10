@@ -9722,6 +9722,35 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
 
+  /organisations/{id}/known-for:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: listOrganisationKnownFor
+      tags: [people]
+      summary: What the providers list for a studio, label or publisher, newest first, each marked with the library's work when it holds it.
+      description: >-
+        Asked of the library's media type live; empty for a type whose providers list nothing for an organisation.
+      parameters:
+        - name: category
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The titles.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/KnownFor" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+
   /organisations:
     get:
       operationId: listOrganisations

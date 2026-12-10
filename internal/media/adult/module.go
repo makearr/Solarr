@@ -66,6 +66,14 @@ func (m Module) KnownFor(ctx context.Context, personID, categoryID int64) ([]med
 	return m.Scenes.KnownFor(ctx, personID, categoryID)
 }
 
+// OrganisationKnownFor implements media.OrganisationProfiling.
+func (m Module) OrganisationKnownFor(ctx context.Context, organisationID, categoryID int64) ([]media.KnownFor, error) {
+	if m.Scenes == nil {
+		return nil, nil
+	}
+	return m.Scenes.OrganisationKnownFor(ctx, organisationID, categoryID)
+}
+
 // NameFiles implements media.Renaming.
 func (m Module) NameFiles(ctx context.Context, category settings.Category, workID int64, files []renamejob.File) ([]renamejob.Named, error) {
 	if m.Rename == nil {

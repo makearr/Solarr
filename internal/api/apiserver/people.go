@@ -421,6 +421,53 @@ func (s *Server) ListPersonKnownFor(w http.ResponseWriter, r *http.Request, id i
 	writeJSON(w, s.logger, http.StatusOK, titles)
 }
 
+// OrganisationKnownForReader is what a studio's, label's or publisher's page lists beyond its works in the library.
+type OrganisationKnownForReader interface {
+	OrganisationKnownFor(ctx context.Context, id, categoryID int64, visible []int64) ([]gen.KnownFor, error)
+}
+
+// ListOrganisationKnownFor answers what one library's providers list for an organisation.
+func (s *Server) ListOrganisationKnownFor(w http.ResponseWriter, r *http.Request, id int64, params gen.ListOrganisationKnownForParams) {
+	reader, ok := s.people.(OrganisationKnownForReader)
+	if !ok {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "organisations are not available")
+		return
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if _, err := access.Category(params.Category, settings.PermissionRead); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	visible, ok := s.personVisibility(w, r)
+	if !ok {
+		return
+	}
+	titles, err := reader.OrganisationKnownFor(r.Context(), id, params.Category, visible)
+	if err != nil {
+		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "Provider unavailable", "the providers could not be asked")
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, titles)
+}
+
+func (s *Server) routeListOrganisationKnownFor(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "an organisation id must be a number")
+		return
+	}
+	category, err := strconv.ParseInt(r.URL.Query().Get("category"), 10, 64)
+	if err != nil {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category must be a number")
+		return
+	}
+	s.ListOrganisationKnownFor(w, r, id, gen.ListOrganisationKnownForParams{Category: category})
+}
+
 func (s *Server) routeListPersonKnownFor(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {

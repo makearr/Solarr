@@ -1066,6 +1066,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/people", server.routeListPeople)
 			server.mountFollows(secured)
 			secured.Get("/people/{id}/known-for", server.routeListPersonKnownFor)
+			secured.Get("/organisations/{id}/known-for", server.routeListOrganisationKnownFor)
 			secured.Get("/organisations", server.routeListOrganisations)
 			secured.Get("/organisations/{id}", wrapped.GetOrganisation)
 			secured.Get("/organisations/{id}/credits", wrapped.ListOrganisationCredits)

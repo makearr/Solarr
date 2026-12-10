@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Adult: a performer's page says how many titles of each lane (Scenes, Movies, JAV) the library holds out of all the providers list, and a studio's page now lists the studio's whole catalog by lane, as a performer's does.
 - Following an author now also lists the author's books at Hardcover (when a Hardcover token is set) next to Open Library's, merged by title and year, so a book only one of them knows is still brought in.
 - Following an artist now always brings in every album a connected Lidarr lists for that artist, also the singles, live and compilation releases the follow's release-type filter would leave out, and albums MusicBrainz's list lacks.
 - The follow sweep reads at most 100 follows per run (setting "Follows read per sweep", 0 reads all), the longest unread first, so a library with hundreds of followed people no longer spends hours in one sweep; the rest are read by the following sweeps. Schema: new table `subscription_read` in the library database (dev databases need the library migration edited in place).

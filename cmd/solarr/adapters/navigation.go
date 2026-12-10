@@ -43,6 +43,19 @@ func (m MediaTypes) ProfilingIn(categories interface {
 	}
 }
 
+// OrganisationProfilingIn is ProfilingIn for the page of a studio, label or publisher.
+func (m MediaTypes) OrganisationProfilingIn(categories interface {
+	Category(id int64) (settings.Category, bool)
+}) func(categoryID int64) (media.OrganisationProfiling, bool) {
+	return func(categoryID int64) (media.OrganisationProfiling, bool) {
+		category, ok := categories.Category(categoryID)
+		if !ok {
+			return nil, false
+		}
+		return media.Capability[media.OrganisationProfiling](m.Registry, media.Key(category.MediaType))
+	}
+}
+
 // Facets answers a media type's declared facets.
 func (m MediaTypes) Facets(mediaType string) []media.Facet {
 	for _, descriptor := range m.Registry.Descriptors() {

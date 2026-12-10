@@ -860,7 +860,7 @@ func TestFetchForAsksAProviderAgainOnlyWithSomethingNew(t *testing.T) {
 	}
 }
 
-func TestPerformerScenesListsOnlyScenesTheLibraryLacks(t *testing.T) {
+func TestPerformerScenesListsEverySceneAndMarksTheHeldOnesWithTheirWork(t *testing.T) {
 	held, missing := stashScene(), stashScene()
 	held.ID, missing.ID, missing.ReleaseDate, missing.Title = "held", "missing", "2020-05-06", "Gone"
 	scenes := PerformerScenes{
@@ -871,9 +871,12 @@ func TestPerformerScenesListsOnlyScenesTheLibraryLacks(t *testing.T) {
 		},
 	}
 	got, err := scenes.KnownFor(t.Context(), 1, 2)
-	want := []media.KnownFor{{Provider: ProviderStashDB, ExternalID: "missing", Kind: MediaType, Title: "Gone", Year: 2020, Role: RolePerformer, Lane: "scenes"}}
-	if len(got) == 1 {
-		got[0].PosterURL = ""
+	want := []media.KnownFor{
+		{Provider: ProviderStashDB, ExternalID: "held", Kind: MediaType, Title: held.Title, Year: 2020, Role: RolePerformer, Lane: "scenes", WorkID: 7},
+		{Provider: ProviderStashDB, ExternalID: "missing", Kind: MediaType, Title: "Gone", Year: 2020, Role: RolePerformer, Lane: "scenes"},
+	}
+	for i := range got {
+		got[i].PosterURL = ""
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("KnownFor = %+v, %v; want %+v", got, err, want)
@@ -967,5 +970,29 @@ func TestWalkLinksAPerformerToThePornDBByExactName(t *testing.T) {
 	}
 	if got := walk(theporndb.PerformerHit{ID: "tp-1", Name: "Ada Vales", IsParent: true}, theporndb.PerformerHit{ID: "tp-3", Name: "Ada Vale", IsParent: false}); got != 0 {
 		t.Errorf("an alias or a near name linked %d films, want none", got)
+	}
+}
+
+func TestPerformerScenesListsAStudiosTitlesWithTheHeldOnesMarkedAndNoPerformerRole(t *testing.T) {
+	held, missing := stashScene(), stashScene()
+	held.ID, missing.ID, missing.Title = "held", "missing", "Gone"
+	scenes := PerformerScenes{
+		Service: Service{Servers: map[string]Server{ProviderStashDB: &fakeServer{scenes: []stashbox.Scene{held, missing}}}},
+		Studios: fakeIDs{ids: map[string]string{studioProvider(ProviderStashDB): "st-1"}},
+		Held: func(_ context.Context, ids IDs) (int64, bool) {
+			return 7, ids.StashDB == "held"
+		},
+	}
+	got, err := scenes.OrganisationKnownFor(t.Context(), 1, 2)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("OrganisationKnownFor = %+v, %v; want both titles", got, err)
+	}
+	for _, title := range got {
+		if title.Role != "" || title.Lane != "scenes" || (title.ExternalID == "held") != (title.WorkID == 7) {
+			t.Errorf("title = %+v; want no role, the scenes lane, and a work only on the held one", title)
+		}
+	}
+	if none, err := (PerformerScenes{}).OrganisationKnownFor(t.Context(), 1, 2); none != nil || err != nil {
+		t.Errorf("without studios = %+v, %v; want nothing", none, err)
 	}
 }

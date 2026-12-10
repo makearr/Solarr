@@ -27,7 +27,7 @@ import {
   DEFAULT_POSTER_OPTIONS, IndexViewToggle, POSTER_GAP, POSTER_PADDING, POSTER_WIDTHS, PosterOptionsMenu, posterRowHeight, type IndexView,
   type PosterOptions,
 } from "./IndexViews";
-import { CreditTile } from "./PersonPage";
+import { CreditTile, KnownForSection } from "./PersonPage";
 import { FollowPanel } from "./FollowPanel";
 import { Poster } from "./Poster";
 import { PageHeader } from "@/ui/PageHeader";
@@ -187,6 +187,8 @@ export function OrganisationPage() {
   const organisation = detail.data;
   const sectionIds = [...new Set(organisation.libraries.map((place) => place.category_id))];
   const fromLibrary = libraries.data?.find((library) => String(library.id) === from);
+  // One library per media type is asked what the providers list for the organisation.
+  const profiled = [...new Map(sectionIds.map((categoryId) => [libraries.data?.find((entry) => entry.id === categoryId)?.media_type ?? "", categoryId])).values()];
   const fromType = types.find((type) => type.key === fromLibrary?.media_type);
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5 p-4">
@@ -241,6 +243,7 @@ export function OrganisationPage() {
           </section>
         );
       })}
+      <KnownForSection personId={organisation.id} categoryIds={profiled} organisation />
     </div>
   );
 }
