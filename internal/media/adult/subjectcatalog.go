@@ -98,7 +98,11 @@ func (c SubjectCatalog) walk(ctx context.Context, subject CatalogSubject) Walked
 	complete = complete && v5Scenes && v5Jav
 	rest, restDone := c.rest(ctx, subject, !v5Scenes, !v5Jav)
 	found = append(found, rest...)
-	return WalkedCatalog{Entries: UnionEntries(found), Complete: complete && restDone}
+	entries := UnionEntries(found)
+	for i := range entries {
+		entries[i].Scene.Tags = withLaneTag(entries[i].Scene.Tags, entries[i].Lane)
+	}
+	return WalkedCatalog{Entries: entries, Complete: complete && restDone}
 }
 
 func (c SubjectCatalog) stashBox(ctx context.Context, name string, subject CatalogSubject) ([]CatalogEntry, bool) {
@@ -228,6 +232,20 @@ func (c SubjectCatalog) rest(ctx context.Context, subject CatalogSubject, scenes
 		}
 	}
 	return entries, complete
+}
+
+// Tags that route a film or a JAV title to its own library through the library kinds' genre rules.
+const (
+	TagMovie = "Feature Film"
+	TagJav   = "JAV"
+)
+
+func withLaneTag(tags []string, lane Lane) []string {
+	tag := map[Lane]string{LaneMovies: TagMovie, LaneJav: TagJav}[lane]
+	if tag == "" || slices.Contains(tags, tag) {
+		return tags
+	}
+	return append(slices.Clone(tags), tag)
 }
 
 func laneOfKind(kind theporndb.Kind, itemType string) Lane {

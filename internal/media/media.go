@@ -692,6 +692,8 @@ type FollowCandidate struct {
 	Held bool
 	// Unmonitored asks for the work to be kept as catalog only: listed, not wanted.
 	Unmonitored bool
+	// Lane is the section of the media type the work belongs to, when it is not the follow's own library's; empty is the default section.
+	Lane string
 }
 
 // Following is the capability of a media type whose works can be added by following a person or organisation.

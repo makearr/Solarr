@@ -756,6 +756,18 @@ func (p *process) adultModule() adult.Module {
 		Follow: &adult.Following{
 			Service: service, Catalog: catalog, People: library.NewPeople(p.library), Studios: library.NewSubscriptions(p.library),
 			Now: func() time.Time { return clock.NewSystem().Now() }, Seeds: adult.NewSeeds(),
+			Sibling: func(categoryID int64, lane adult.Lane) (int64, bool) {
+				snapshot := p.cache.Snapshot()
+				if own, found := snapshot.Category(categoryID); found && own.Kind == string(lane) {
+					return categoryID, true
+				}
+				for _, category := range snapshot.Categories() {
+					if category.MediaType == adult.MediaType && category.Kind == string(lane) {
+						return category.ID, true
+					}
+				}
+				return 0, false
+			},
 		},
 		Scenes:  &adult.PerformerScenes{Service: service, People: library.NewPeople(p.library)},
 		Service: service,

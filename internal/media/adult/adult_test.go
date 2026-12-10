@@ -911,3 +911,22 @@ func TestScanningResolveSurvivesAResolverThatPanics(t *testing.T) {
 		t.Errorf("matches = %+v, want one unplaced file", matches)
 	}
 }
+
+func TestFollowRoutesAFilmToTheLibraryOfItsLaneAndTagsIt(t *testing.T) {
+	film := theporndb.Movie{ID: "m-1", Title: "Big Film", Date: "2017-03-13", Type: "Movie"}
+	following := Following{
+		Service: Service{Movies: fakeMovies{lists: map[theporndb.Kind][]theporndb.Movie{theporndb.KindMovies: {film}}}},
+		People:  fakeIDs{ids: map[string]string{"theporndb:performer": "tp-p"}},
+		Now:     func() time.Time { return time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC) },
+		Held:    func(context.Context, IDs) (int64, bool) { return 0, false },
+		Seeds:   NewSeeds(),
+	}
+	got, err := following.FollowCandidates(t.Context(), media.Follow{SubjectType: "person", SubjectID: 1, BackCatalogue: true})
+	if err != nil || len(got) != 1 || got[0].Lane != "movies" || got[0].Provider != ProviderThePornDB {
+		t.Fatalf("candidates = %+v, %v", got, err)
+	}
+	seed, ok := following.Seeds.get(ProviderThePornDB, "m-1")
+	if !ok || !slices.Contains(seed.Tags, TagMovie) {
+		t.Errorf("seed = %+v, %v; want the film's routing tag", seed, ok)
+	}
+}

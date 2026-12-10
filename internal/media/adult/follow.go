@@ -40,6 +40,9 @@ type Following struct {
 	Now     func() time.Time
 	// Held says the library holds a scene by its ids; nil asks the service.
 	Held func(ctx context.Context, ids IDs) (int64, bool)
+	// Sibling answers the library of the lane's kind beside the follow's own (a Movies library next to Scenes); nil keeps
+	// every title in the follow's library.
+	Sibling func(categoryID int64, lane Lane) (int64, bool)
 	// Seeds carries the scenes a walk read to the add that follows it, so no scene is asked for again; nil asks again.
 	Seeds *Seeds
 }
@@ -76,6 +79,9 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 		candidate := media.FollowCandidate{
 			Provider: provider, ExternalID: externalID, Title: scene.Title, Year: int64(scene.Year), Role: roleOf(follow),
 			Unmonitored: !follow.BackCatalogue && (scene.Date == "" || scene.Date < since),
+		}
+		if entry.Lane != LaneScenes {
+			candidate.Lane = string(entry.Lane)
 		}
 		if len(scene.Images) > 0 {
 			candidate.PosterURL = scene.Images[0].URL
@@ -123,8 +129,14 @@ func roleOf(follow media.Follow) string {
 // as catalog only, never past an exclusion.
 func (f Following) AddFollowed(ctx context.Context, follow media.Follow, candidate media.FollowCandidate) error {
 	catalog := works.Catalog{Source: catalogSource{service: f.Catalog.Service, seeds: f.Seeds}, Categories: f.Catalog.Categories, DefaultProfileID: f.Catalog.DefaultProfileID}
+	categoryID := follow.CategoryID
+	if f.Sibling != nil && candidate.Lane != "" {
+		if sibling, ok := f.Sibling(categoryID, Lane(candidate.Lane)); ok {
+			categoryID = sibling
+		}
+	}
 	_, err := catalog.AddWork(ctx, media.AddRequest{
-		CategoryID: follow.CategoryID, Kind: MediaType, Provider: candidate.Provider, ExternalID: candidate.ExternalID, Monitored: !candidate.Unmonitored,
+		CategoryID: categoryID, Kind: MediaType, Provider: candidate.Provider, ExternalID: candidate.ExternalID, Monitored: !candidate.Unmonitored,
 	})
 	if err != nil {
 		return fmt.Errorf("adult: add followed scene: %w", err)
