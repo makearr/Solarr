@@ -232,7 +232,17 @@ func (a LibraryMove) restoreType(ctx context.Context, moveJobID int64, change li
 	home, _ := a.Settings.Snapshot().Category(change.ToCategoryID)
 	placer, ok := media.Capability[media.PlacingFiles](a.Registry, media.Key(home.MediaType))
 	for _, item := range moved {
-		if !ok || !placeByIDs(ctx, placer, home.ID, item.MediaObjectID, original.TypeChange.ExternalIDs) {
+		workID, placed := int64(0), false
+		if ok {
+			workID, placed = placeByIDs(ctx, placer, home.ID, item.MediaObjectID, original.TypeChange.ExternalIDs)
+		}
+		if placed && a.KeepWork != nil {
+			// Taken back by hand, it is where its owner wants it: the check does not suggest the move again.
+			if err := a.KeepWork(ctx, workID, now); err != nil {
+				return err
+			}
+		}
+		if !placed {
 			a.logger().Warn("a file moved back waits in Review: it could not be filed as the work it was",
 				slog.Int64("move_job_id", moveJobID), slog.Int64("media_object_id", item.MediaObjectID))
 		}
@@ -244,13 +254,13 @@ func (a LibraryMove) restoreType(ctx context.Context, moveJobID int64, change li
 }
 
 // placeByIDs places one waiting file as the work the first of the ids that its type finds.
-func placeByIDs(ctx context.Context, placer media.PlacingFiles, categoryID, mediaObjectID int64, ids []externalID) bool {
+func placeByIDs(ctx context.Context, placer media.PlacingFiles, categoryID, mediaObjectID int64, ids []externalID) (int64, bool) {
 	for _, id := range ids {
-		if _, placed, err := placer.PlaceFile(ctx, categoryID, mediaObjectID, media.Placement{Provider: id.Provider, ExternalID: id.ExternalID}, false); err == nil && placed > 0 {
-			return true
+		if workID, placed, err := placer.PlaceFile(ctx, categoryID, mediaObjectID, media.Placement{Provider: id.Provider, ExternalID: id.ExternalID}, false); err == nil && placed > 0 {
+			return workID, true
 		}
 	}
-	return false
+	return 0, false
 }
 
 // MoveBack implements apiserver.LibraryMover: a settled type change's files go back where they were, through the one

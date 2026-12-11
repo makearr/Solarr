@@ -97,6 +97,7 @@ func (p *process) libraryMove() adapters.LibraryMove {
 		Registry: p.media, Settings: p.cache, Engine: p.renameEngine(), Works: library.NewWorks(p.library),
 		Desired: library.NewDesired(p.library), MoveJobs: moveJobs, Clock: clock.NewSystem(),
 		Selection: p.worksMonitor(), DefaultProfileID: p.defaultQualityProfileID, Affinity: p.cache,
+		KeepWork:       library.NewWorks(p.library).KeepWorkInPlace,
 		OnMoved:        func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
 		TypeChangeJobs: moveJobs, TypeChangeWorks: library.NewIdentity(p.library),
 		TypeChangeFiles: typeChangeFiles{Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library)},

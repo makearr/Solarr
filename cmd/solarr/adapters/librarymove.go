@@ -37,6 +37,8 @@ type LibraryMove struct {
 	Affinity interface {
 		PlacementAffinity(ctx context.Context, categoryID int64, affinityKey string) (int64, bool, error)
 	}
+	// KeepWork records that a work belongs where it is, so the library check stops suggesting a move; nil records nothing.
+	KeepWork func(ctx context.Context, workID, at int64) error
 	// OnMoved is told when a work changed libraries, for the libraries' counts; nil tells nobody.
 	OnMoved func(ctx context.Context)
 	// TypeChangeJobs, TypeChangeWorks, TypeChangeFiles and Rescan carry a work into a type that adopts it and back.

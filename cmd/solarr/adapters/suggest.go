@@ -30,6 +30,8 @@ type Suggester struct {
 	ScreenType string
 	ScreenPath func(ctx context.Context, relPath string) string
 	Paths      func(ctx context.Context, categoryID int64) (map[int64]string, error)
+	// Now is the clock a Keep is stamped by.
+	Now func() int64
 }
 
 // facts are what a suggestion reads of a work, from a lookup or from what the library holds.
@@ -251,6 +253,11 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 			s.countMissingKinds(snapshot, work.MediaType, known, missing)
 		}
 	}
+	kept, err := s.Works.KeptWorkIDs(ctx)
+	if err != nil {
+		return apiserver.LibraryCheck{}, err
+	}
+	result.Misplaced = slices.DeleteFunc(result.Misplaced, func(work apiserver.MisplacedWork) bool { return slices.Contains(kept, work.WorkID) })
 	for _, kind := range missing {
 		result.MissingKinds = append(result.MissingKinds, *kind)
 	}
@@ -465,4 +472,9 @@ func (s Suggester) typesOfOwnFiles(ctx context.Context, snapshot *settings.Snaps
 		after = paginate.Cursor{Sort: last.FirstSeenAt, ID: last.MediaObjectID}
 	}
 	return counts, nil
+}
+
+// Keep implements apiserver.LibrarySuggester: the work's files stay in their library, and Check says nothing more of them.
+func (s Suggester) Keep(ctx context.Context, _, workID int64) error {
+	return s.Works.KeepWorkInPlace(ctx, workID, instant(s.Now))
 }

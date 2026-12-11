@@ -654,6 +654,8 @@ type Querier interface {
 	JoinTagSubtree(ctx context.Context, arg JoinTagSubtreeParams) error
 	// A merged release's old id still names its edition, or files tagged with it open a second one.
 	KeepEditionAlias(ctx context.Context, arg KeepEditionAliasParams) error
+	// Works the library check was told to leave where they are.
+	KeepWork(ctx context.Context, arg KeepWorkParams) error
 	// The largest release of the item that failed since the cutoff; an automatic retry may not jump far above it.
 	LargestFailedBytesForItem(ctx context.Context, arg LargestFailedBytesForItemParams) (int64, error)
 	LinkCollectionExternalID(ctx context.Context, arg LinkCollectionExternalIDParams) error
@@ -921,6 +923,7 @@ type Querier interface {
 	// season owes may change, or have changed, without anything being written to it.
 	ListItemsWithPartsComingOut(ctx context.Context, arg ListItemsWithPartsComingOutParams) ([]ListItemsWithPartsComingOutRow, error)
 	ListJournalledTranscodeItems(ctx context.Context) ([]ListJournalledTranscodeItemsRow, error)
+	ListKeptWorkIDs(ctx context.Context) ([]int64, error)
 	ListLinkableCollectionIDs(ctx context.Context) ([]ListLinkableCollectionIDsRow, error)
 	// Every franchise collection of every media type with the ids it is known by, for the pass that links collections across libraries.
 	ListLinkableCollections(ctx context.Context) ([]ListLinkableCollectionsRow, error)

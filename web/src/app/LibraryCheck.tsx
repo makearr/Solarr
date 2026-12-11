@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { t } from "@/lib/i18n";
@@ -49,6 +49,11 @@ export function LibraryCheckBody({ id }: { id: number }) {
   const queryClient = useQueryClient();
   const mediaTypes = useMediaTypes();
   const check = useQuery({ queryKey: ["library-check", id], queryFn: () => ok(api.GET("/categories/{id}/check", { params: { path: { id } } })) });
+  const keep = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (workId: number) => ok(api.POST("/categories/{id}/check/keep", { params: { path: { id } }, body: { work_id: workId } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["library-check"] }),
+  });
   const [moving, setMoving] = useState<{ subject: MoveSubject; mediaType: string; from: number; to: number }>();
 
   if (check.isLoading) return <p className="p-6 text-sm text-ink-muted">Checking…</p>;
@@ -110,8 +115,18 @@ export function LibraryCheckBody({ id }: { id: number }) {
                     {administrator && (
                       <button
                         type="button"
-                        onClick={() => setMoving({ subject: { workId: work.work_id, title: work.title }, mediaType: work.media_type, from: work.from_category_id, to: work.suggestion.category_id })}
+                        disabled={keep.isPending}
+                        onClick={() => keep.mutate(work.work_id)}
                         className="ml-auto text-xs text-ink-muted hover:text-ink"
+                      >
+                        {t("libraryCheck.keepHere")}
+                      </button>
+                    )}
+                    {administrator && (
+                      <button
+                        type="button"
+                        onClick={() => setMoving({ subject: { workId: work.work_id, title: work.title }, mediaType: work.media_type, from: work.from_category_id, to: work.suggestion.category_id })}
+                        className="text-xs text-ink-muted hover:text-ink"
                       >
                         Move…
                       </button>

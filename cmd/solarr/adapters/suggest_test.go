@@ -164,6 +164,14 @@ func TestSuggester_ChecksALibrary(t *testing.T) {
 	if want := []apiserver.MissingKind{{MediaType: "tv", Kind: "documentary", Label: "Documentary", Works: 1}}; !reflect.DeepEqual(check.MissingKinds, want) {
 		t.Errorf("missing kinds = %+v, want %+v", check.MissingKinds, want)
 	}
+
+	suggester := adapters.Suggester{Registry: registry, Settings: cache, People: people, Works: works, Now: func() int64 { return 5 }}
+	if err := suggester.Keep(t.Context(), series.ID, check.Misplaced[0].WorkID); err != nil {
+		t.Fatal(err)
+	}
+	if kept, err := suggester.Check(t.Context(), series.ID); err != nil || len(kept.Misplaced) != 0 {
+		t.Errorf("after Keep here: misplaced = %+v, %v; want none", kept.Misplaced, err)
+	}
 }
 
 func mustCategory(t *testing.T, cache *settings.Cache, id int64) settings.Category {

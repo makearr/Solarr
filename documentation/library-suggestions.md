@@ -73,3 +73,9 @@ rule matching anywhere suggests nothing. The API only suggests a library the cal
   `files_duplicates` (tracks held more than once) and `files_belongs_elsewhere` (`library.CategoryCounters.Record`); `GET /library/files-counts`
   sums them. A figure not counted yet shows none. Defective is one list over every library (`GET /library/defects`, library filter).
   or all (L3), and a kind of library none exists of although works here would go there ("No Documentary library").
+
+## Keep here
+
+`POST /categories/{id}/check/keep {work_id}` records the work in `check_kept` (library database); `Suggester.Check`
+drops kept works from `misplaced`. A move back (`restoreType`) keeps the work its files are filed as again, so the
+check does not suggest the move that was just undone. A kept work is never un-kept: remove the row to see it again.

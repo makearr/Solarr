@@ -311,3 +311,9 @@ CREATE TABLE media_object_stash_phash (
   phash           INTEGER,
   attempted_at    INTEGER NOT NULL
 );
+
+-- A work the library check was told belongs where it is (Keep here, or Move back): it stops suggesting another library.
+CREATE TABLE check_kept (
+  work_id  INTEGER PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,
+  kept_at  INTEGER NOT NULL
+);

@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Belongs elsewhere has a Keep here button on each row: the work stays where it is and later checks stop suggesting a move, and a work moved back to its old library is kept the same way. Schema: new table `check_kept` in the library database (dev databases need the library migration edited in place).
 - Choose image on a performer (any media type) now lists every picture the providers stored for them, not only a music artist's, and the current tile shows the provider portrait when none was downloaded yet, so it can be cropped.
 - A library can hold sections: further kinds of a media type it already has (one Porn library with Scenes, Movies and JAV, each with its own folders, quality profiles and naming). The sidebar lists a row of works per section, then Discover, Collections, Performers and Studios once for the whole library; people and studios span every section, and a film or JAV file is suggested into Movies or JAV rather than Scenes. Add a section under Settings > Libraries > the library > Add type. Adult Movies and JAV call their works Movies. Schema: the settings migration `0079_library_sections` rebuilds `category` with uniqueness over media type, name and kind.
 - Discover is a sidebar entry of each library, above Collections, and no longer a tab of the library page.

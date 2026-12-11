@@ -7974,6 +7974,31 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /categories/{id}/check/keep:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: keepWorkInLibrary
+      tags: [library]
+      summary: Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [work_id]
+              properties:
+                work_id: { type: integer, format: int64 }
+      responses:
+        "204": { description: Recorded. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /categories/{id}/suggested-types:
     parameters:
       - name: id

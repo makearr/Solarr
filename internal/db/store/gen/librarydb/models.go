@@ -166,6 +166,11 @@ type BlocklistedRelease struct {
 	CreatedAt     int64
 }
 
+type CheckKept struct {
+	WorkID int64
+	KeptAt int64
+}
+
 type Collection struct {
 	ID             int64
 	MediaType      string

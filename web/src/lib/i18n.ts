@@ -617,6 +617,7 @@ const catalogue = {
   "libraries.readFailed": "The libraries could not be read.",
   "libraries.empty": "No libraries yet. Add one below to get started.",
   "libraryCheck.failed": "The library could not be checked.",
+  "libraryCheck.keepHere": "Keep here",
   "libraryCheck.allBelong": "Everything here belongs here.",
   "libraryFiles.noLibrary": "No library in the URL.",
   "libraryFiles.typeOptions": "Library options",

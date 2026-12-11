@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
@@ -103,4 +104,20 @@ func (w Works) TagsInCategories(ctx context.Context, categoryIDs []int64) ([]Tag
 		tags = append(tags, tag)
 	}
 	return tags, rows.Err()
+}
+
+// KeepWorkInPlace records that the work belongs where it is: the library check stops listing it.
+func (w Works) KeepWorkInPlace(ctx context.Context, workID, at int64) error {
+	return w.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).KeepWork(ctx, librarydb.KeepWorkParams{WorkID: workID, KeptAt: at})
+	})
+}
+
+// KeptWorkIDs lists the works the check was told to leave.
+func (w Works) KeptWorkIDs(ctx context.Context) ([]int64, error) {
+	ids, err := librarydb.New(w.store.Read()).ListKeptWorkIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: kept works: %w", err)
+	}
+	return ids, nil
 }

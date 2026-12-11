@@ -56,6 +56,7 @@ func (p *process) suggester() adapters.Suggester {
 		Registry: p.media, Settings: p.cache, People: library.NewPeople(p.library), Works: library.NewWorks(p.library),
 		Unidentified: library.NewUnidentified(p.library), FitFile: p.fitFile(),
 		ScreenType: p.screenType(), ScreenPath: p.screenPath, Paths: library.NewHeldNames(p.library).WorkPathsIn,
+		Now: func() int64 { return clock.NewSystem().Now().Unix() },
 	}
 }
 

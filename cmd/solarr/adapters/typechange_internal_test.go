@@ -285,12 +285,17 @@ func TestSettleTypeChange_AMoveBackFilesTheFilesAsTheWorkAgain(t *testing.T) {
 		},
 	}
 	works, files := &fakeTypeChangeWorks{}, &fakeTypeChangeFiles{}
+	var kept []int64
 	move := LibraryMove{
 		Registry: testRegistry(t, &placed), Settings: cache, Clock: clock.NewFakeAtEpoch(),
 		TypeChangeJobs: jobs, TypeChangeWorks: works, TypeChangeFiles: files,
+		KeepWork: func(_ context.Context, workID, _ int64) error { kept = append(kept, workID); return nil },
 	}
 	if err := move.SettleTypeChange(t.Context(), 2); err != nil {
 		t.Fatal(err)
+	}
+	if want := []int64{9}; !reflect.DeepEqual(kept, want) {
+		t.Errorf("kept works = %v, want the work the files were filed as (%v)", kept, want)
 	}
 	if want := []string{"let go [[11]]"}; !reflect.DeepEqual(works.calls, want) {
 		t.Errorf("works = %v, want %v", works.calls, want)

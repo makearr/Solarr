@@ -49,6 +49,8 @@ type LibrarySuggester interface {
 	// SuggestTypes names the media types a library could also hold, from the works other libraries have that match its rules.
 	SuggestTypes(ctx context.Context, libraryID int64) ([]TypeSuggestion, error)
 	KindRules(mediaType, kind string) []settings.LibraryRule
+	// Keep records that a work of the library stays where it is, so Check no longer lists it.
+	Keep(ctx context.Context, categoryID, workID int64) error
 }
 
 // GetLibraryRules answers a library's rules: its own, else its kind's.
@@ -162,6 +164,26 @@ func (s *Server) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64) 
 		view.MissingKinds = append(view.MissingKinds, gen.MissingKind{MediaType: kind.MediaType, Kind: kind.Kind, Label: kind.Label, Works: kind.Works})
 	}
 	writeJSON(w, s.logger, http.StatusOK, view)
+}
+
+// KeepWorkInLibrary records that a work belongs in the library it is in; administrator only.
+func (s *Server) KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	var body gen.KeepWorkInLibraryJSONRequestBody
+	if !s.decodeBody(w, r, maxImportBody, &body, "the request body could not be read") {
+		return
+	}
+	if s.librarySuggester == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "checking a library is not available")
+		return
+	}
+	if err := s.librarySuggester.Keep(r.Context(), id, body.WorkId); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func suggestionView(suggestion LibrarySuggestion) gen.LibrarySuggestion {
