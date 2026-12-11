@@ -146,7 +146,10 @@ When code is incorporated, record it as:
   (date)` file layout and its oshash fingerprint lookup.
 - Changed: the three stash-box servers are one client with an endpoint, and Whisparr's single metadata service is one provider
   among them in each library's order. Performers are people with facts, not a separate entity.
-- Files: `internal/media/adult/`, `internal/identify/parseadult/`, `internal/metadata/stashbox/`, `internal/metadata/theporndb/`, `internal/metadata/whisparr/` (new).
+- Stash `pkg/hash/videophash/phash.go`, `pkg/ffmpeg/transcoder/screenshot.go`, `pkg/ffmpeg/ffprobe.go` (read 2026-12-11): the
+  videophash's sampling (25 moments from 5 to 95 % of the length rounded to hundredths), its screenshot command and 5 x 5
+  sprite, rewritten in Go (`internal/platform/mediatool/stashphash.go`) so a file hashes to the PHASH the stash-box servers list.
+- Files: `internal/media/adult/`, `internal/identify/parseadult/`, `internal/metadata/stashbox/`, `internal/metadata/theporndb/`, `internal/metadata/whisparr/`, `internal/platform/mediatool/stashphash.go` (new).
 
 ```
 ### TV parser — from Sonarr (GPL-3.0)
@@ -237,6 +240,7 @@ a user offered the Corresponding Source should be able to see what the binary li
 | `github.com/nwaples/rardecode/v2` | BSD-2-Clause | Pure-Go RAR decoder (ADR-49), including multi-volume sets. `zip`/`tar`/`gzip`/`bzip2` are stdlib and need no entry here |
 | `github.com/bodgit/sevenzip` | BSD-3-Clause | Pure-Go 7z decoder (ADR-49) |
 | `github.com/ulikunitz/xz` | BSD-3-Clause | Pure-Go xz decompression (ADR-49), for `.tar.xz` |
+| `github.com/corona10/goimagehash` (with `github.com/nfnt/resize`, ISC) | BSD-2-Clause | The perceptual hash Stash takes of its video sprite; the same library, so a file's phash equals the PHASH stash-box servers list bit for bit |
 | `github.com/dlclark/regexp2` | MIT | .NET-compatible regular expressions (lookaround, backreferences, duplicate group names) so Sonarr's TV parser patterns run as written (ADR-18, stage 8). Go's `regexp` rejects all three |
 | `@noble/curves`, `@noble/hashes`, `@noble/ciphers` (npm, bundled into the web interface) | MIT | X25519, HKDF-SHA256 and AES-256-GCM in the browser, sealing passwords and API keys before they are sent (`web/src/api/seal.ts`). WebCrypto is unavailable on plain-HTTP pages, the very case this is for; audited, dependency-free |
 | `epubjs` (npm, loaded only by the reader) and its dependencies (`jszip` used under its MIT option, `@xmldom/xmldom`, `localforage`, `lodash`, `core-js` and others) | BSD-2-Clause, MIT, Apache-2.0, ISC | Opens and paginates EPUB files in the web interface's reader (`web/src/app/reader/EpubReader.tsx`) |
