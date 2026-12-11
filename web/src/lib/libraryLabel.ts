@@ -1,11 +1,22 @@
 import { useLibraries } from "./resources";
-import { useMediaTypes } from "./useMediaTypes";
+import { useMediaTypes, type MediaTypeInfo } from "./useMediaTypes";
 
 interface Named {
   id: number;
   name: string;
   media_type?: string;
+  kind?: string;
   library_id?: number | null;
+}
+
+/** What a member of a library is called: its kind where the type has several (a section), else the type's works. */
+function sectionName(info: MediaTypeInfo | undefined, mediaType: string, kind: string | undefined, sections: boolean): string {
+  const named = info?.kinds?.find((entry) => entry.key === kind && kind !== undefined);
+  return sections && named ? named.label : (info?.work.many ?? mediaType);
+}
+
+function hasSections(libraries: readonly { id: number; media_type: string; library_id?: number }[], head: number, mediaType: string): boolean {
+  return libraries.filter((library) => (library.id === head || library.library_id === head) && library.media_type === mediaType).length > 1;
 }
 
 /** A library's name as a list of every kind shows it: each type of a mixed library named ("Anime · Movies"). */
@@ -18,7 +29,7 @@ export function useLibraryLabel(): (entry: Named) => string {
     const head = entry.library_id ?? known?.library_id ?? entry.id;
     if (!mixed.has(head)) return entry.name;
     const mediaType = entry.media_type ?? known?.media_type ?? "";
-    return `${entry.name} · ${mediaTypes.find((info) => info.key === mediaType)?.work.many ?? mediaType}`;
+    return `${entry.name} · ${sectionName(mediaTypes.find((info) => info.key === mediaType), mediaType, entry.kind ?? known?.kind, hasSections(libraries, head, mediaType))}`;
   };
 }
 
@@ -32,6 +43,9 @@ export function useLibraryKinds(categoryId: string | undefined): { libraryId: st
   const head = entry.library_id ?? entry.id;
   const kinds = libraries
     .filter((library) => library.id === head || library.library_id === head)
-    .map((library) => ({ categoryId: String(library.id), label: mediaTypes.find((info) => info.key === library.media_type)?.work.many ?? library.media_type }));
+    .map((library, _index, members) => ({
+      categoryId: String(library.id),
+      label: sectionName(mediaTypes.find((info) => info.key === library.media_type), library.media_type, library.kind, members.filter((other) => other.media_type === library.media_type).length > 1),
+    }));
   return { libraryId: String(head), kinds };
 }

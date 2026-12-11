@@ -73,8 +73,8 @@ func (q *Queries) CountUsersWithCategoryAccess(ctx context.Context, categoryID i
 }
 
 const createCategory = `-- name: CreateCategory :one
-INSERT INTO category (media_type, name, priority_rank)
-VALUES (?, ?, ?)
+INSERT INTO category (media_type, name, priority_rank, kind)
+VALUES (?, ?, ?, ?)
 RETURNING id, media_type, name, priority_rank, quality_profile_id, language_profile_id,
           monitor_discovered, naming_profile_id, monitor_release_types, quality_cutoff_profile_id, quality_upgrades,
        preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share, max_age, allow_unrated, library_id, rules_json, search_split_new, search_split_gap, search_split_upgrade, search_split_default
@@ -84,10 +84,16 @@ type CreateCategoryParams struct {
 	MediaType    string
 	Name         string
 	PriorityRank int64
+	Kind         string
 }
 
 func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error) {
-	row := q.db.QueryRowContext(ctx, createCategory, arg.MediaType, arg.Name, arg.PriorityRank)
+	row := q.db.QueryRowContext(ctx, createCategory,
+		arg.MediaType,
+		arg.Name,
+		arg.PriorityRank,
+		arg.Kind,
+	)
 	var i Category
 	err := row.Scan(
 		&i.ID,

@@ -249,7 +249,7 @@ func (m MediaTypes) List() []apiserver.MediaTypeInfo {
 		info.GuessFloor = descriptor.GuessFloor
 		for _, kind := range descriptor.Kinds {
 			info.Kinds = append(info.Kinds, apiserver.LibraryKind{
-				Key: kind.Key, Label: kind.Label, Help: kind.Help, Adult: kind.Adult, Part: apiserver.MediaTerm{One: kind.Part.One, Many: kind.Part.Many}, QualityProfiles: kind.QualityProfiles, Language: kind.Language, Unsearched: kind.Unsearched,
+				Key: kind.Key, Label: kind.Label, Help: kind.Help, Adult: kind.Adult, Part: apiserver.MediaTerm{One: kind.Part.One, Many: kind.Part.Many}, Work: apiserver.MediaTerm{One: kind.Work.One, Many: kind.Work.Many}, QualityProfiles: kind.QualityProfiles, Language: kind.Language, Unsearched: kind.Unsearched,
 			})
 		}
 		for _, setting := range descriptor.FileSettings {

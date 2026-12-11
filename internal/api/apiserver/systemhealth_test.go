@@ -182,7 +182,7 @@ func TestGetSystemHealth_AMemberTypeWithoutARootIsAWarningWhileTheLibraryHasOne(
 	if err != nil {
 		t.Fatalf("CreateCategory: %v", err)
 	}
-	films, err := fixture.cache.AddLibraryType(t.Context(), series.ID, "movie")
+	films, err := fixture.cache.AddLibraryType(t.Context(), series.ID, "movie", "")
 	if err != nil {
 		t.Fatalf("AddLibraryType: %v", err)
 	}

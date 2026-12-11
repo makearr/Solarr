@@ -118,6 +118,7 @@ func (s *Server) ListOrganisations(w http.ResponseWriter, r *http.Request, param
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library")
 		return
 	}
+	query.Visible, query.Category = s.spanSections(query.Visible, query.Category)
 	if cursor.Sort == "" && cursor.ID == 0 && params.From != nil && !query.Desc && query.Sort == string(gen.ListOrganisationsParamsSortName) {
 		cursor = paginate.TextCursor{Sort: *params.From}
 	}

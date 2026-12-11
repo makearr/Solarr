@@ -55,12 +55,16 @@ func (e *InUseError) Unwrap() error { return ErrInUse }
 
 // CreateCategory adds a category and grants every administrator manage on it (ADR-27).
 func (c *Cache) CreateCategory(ctx context.Context, mediaType, name string, priorityRank int64) (Category, error) {
+	return c.createCategory(ctx, mediaType, name, "", priorityRank)
+}
+
+func (c *Cache) createCategory(ctx context.Context, mediaType, name, kind string, priorityRank int64) (Category, error) {
 	if problems := validateCategory(mediaType, name, priorityRank); len(problems) > 0 {
 		return Category{}, problems
 	}
-	// Checked here because the UNIQUE(media_type, name) constraint's raw error maps to nothing writeError can say; the setup wizard hit it re-submitting an existing category.
+	// Checked here because the UNIQUE(media_type, name, kind) constraint's raw error maps to nothing writeError can say; the setup wizard hit it re-submitting an existing category.
 	for _, existing := range c.Snapshot().Categories() {
-		if existing.MediaType == mediaType && existing.Name == name {
+		if existing.MediaType == mediaType && existing.Name == name && existing.Kind == kind {
 			return Category{}, config.Problems{{
 				Path: "name", Value: name,
 				Expectation: fmt.Sprintf("a name not already used by another %s category", mediaType),
@@ -73,7 +77,7 @@ func (c *Cache) CreateCategory(ctx context.Context, mediaType, name string, prio
 	var created settingsdb.Category
 	err := c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		row, err := queries.CreateCategory(ctx, settingsdb.CreateCategoryParams{
-			MediaType: mediaType, Name: name, PriorityRank: priorityRank,
+			MediaType: mediaType, Name: name, PriorityRank: priorityRank, Kind: kind,
 		})
 		if err != nil {
 			return err
@@ -123,7 +127,7 @@ func (c *Cache) UpdateCategory(
 		}
 	}
 	for _, other := range snapshot.Categories() {
-		if other.ID != id && other.MediaType == existing.MediaType && other.Name == name {
+		if other.ID != id && other.MediaType == existing.MediaType && other.Name == name && other.Kind == existing.Kind {
 			return Category{}, config.Problems{{
 				Path: "name", Value: name,
 				Expectation: fmt.Sprintf("a name not already used by another %s category", existing.MediaType),
@@ -241,6 +245,11 @@ func (c *Cache) SetCategoryKind(ctx context.Context, id int64, kind string) (Cat
 	if problems := validateKind(kind); len(problems) > 0 {
 		return Category{}, problems
 	}
+	for _, other := range c.Snapshot().Categories() {
+		if other.ID != id && other.MediaType == before.MediaType && other.Name == before.Name && other.Kind == kind {
+			return Category{}, config.Problems{{Path: "kind", Value: kind, Expectation: "a kind the library's name does not already have for this media type"}}
+		}
+	}
 	err := c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
 		if err := queries.SetCategoryKind(ctx, settingsdb.SetCategoryKindParams{Kind: kind, ID: id}); err != nil {
 			return err
@@ -258,20 +267,20 @@ func (c *Cache) SetCategoryKind(ctx context.Context, id int64, kind string) (Cat
 	return updated, nil
 }
 
-// AddLibraryType gives a library a further media type: a member category of that type with the library's name,
-// priority, rating limit, search share and access, its own settings otherwise (plan 10-libraries L4).
-func (c *Cache) AddLibraryType(ctx context.Context, libraryID int64, mediaType string) (Category, error) {
+// AddLibraryType gives a library a further media type, or a further kind of one it holds (a section): a member category
+// with the library's name, priority, rating limit, search share and access, its own settings otherwise (plan 10-libraries L4).
+func (c *Cache) AddLibraryType(ctx context.Context, libraryID int64, mediaType, kind string) (Category, error) {
 	snapshot := c.Snapshot()
 	head, found := snapshot.Category(libraryID)
 	if !found || head.LibraryID != 0 {
 		return Category{}, fmt.Errorf("%w: library %d", ErrNotFound, libraryID)
 	}
 	for _, existing := range snapshot.LibraryCategories(libraryID) {
-		if existing.MediaType == mediaType {
-			return Category{}, config.Problems{{Path: "media_type", Value: mediaType, Expectation: "a media type the library does not hold yet"}}
+		if existing.MediaType == mediaType && existing.Kind == kind {
+			return Category{}, config.Problems{{Path: "media_type", Value: mediaType, Expectation: "a media type, or a kind of one, the library does not hold yet"}}
 		}
 	}
-	member, err := c.CreateCategory(ctx, mediaType, head.Name, head.PriorityRank)
+	member, err := c.createCategory(ctx, mediaType, head.Name, kind, head.PriorityRank)
 	if err != nil {
 		return Category{}, err
 	}

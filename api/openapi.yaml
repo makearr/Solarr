@@ -12988,6 +12988,7 @@ components:
               help: { type: string }
               adult: { type: boolean, description: "The kind's works are adult content; the interface asks for a confirmation before adding such a library." }
               part: { $ref: "#/components/schemas/MediaTerm", description: "What a library of this kind calls a part when it differs from the type's (a manga's volumes, not issues)." }
+              work: { $ref: "#/components/schemas/MediaTerm", description: "What a library of this kind calls a work when it differs from the type's (an adult film or JAV is a Movie, not a Scene)." }
               unsearched: { type: boolean, description: "Nothing is searched for or downloaded for a library of this kind: what it holds is only read from disk, so the interface offers no monitoring, search or target." }
         commit_guess_floor:
           type: number

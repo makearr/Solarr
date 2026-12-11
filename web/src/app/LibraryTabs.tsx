@@ -2,7 +2,7 @@ import { useParams, useRouterState, useSearch } from "@tanstack/react-router";
 
 import { t } from "@/lib/i18n";
 import { useLibraryKinds } from "@/lib/libraryLabel";
-import { useDiscoverLibraries, useLibraryTree } from "@/lib/resources";
+import { useLibraryTree } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useTier } from "@/lib/useTier";
 import { TabRow, type TabRowItem } from "@/ui/TabRow";
@@ -20,7 +20,6 @@ export function LibraryTabs() {
   const libraryId = params.categoryId ?? (path === "/unidentified" ? search.category_id : undefined);
   const { libraryId: head, kinds } = useLibraryKinds(libraryId);
   const tree = useLibraryTree().data;
-  const recommended = useDiscoverLibraries().data;
 
   const viewer = { tier, administrator };
   const place = { path, categoryId: search.category_id };
@@ -32,9 +31,6 @@ export function LibraryTabs() {
   const items: TabRowItem[] = [];
   if (level) {
     items.push({ key: "browse", label: t("libraryTabs.browse"), to: `/library/${head}/${level}`, active: !inSection });
-  }
-  if (recommended?.some((entry) => entry.category_id === library.id)) {
-    items.push({ key: "recommended", label: t("discover.recommended"), to: "/discover", search: { library: library.id }, active: false });
   }
   for (const section of librarySections(head, kinds)) {
     const tab = entryTab(section, viewer);

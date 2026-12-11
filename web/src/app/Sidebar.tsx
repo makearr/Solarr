@@ -355,18 +355,13 @@ function LibraryNode({
   const categoryId = String(library.id);
   const isActive = activeId !== undefined;
   const showCollections = useShowCollections();
-  // A mixed library's levels: its own, then each further type's, the type named where a label repeats (L4).
-  const ownLabels = new Set(library.levels.map((level) => level.label));
-  const entries = [
-    ...(members.length > 0 ? [{ id: categoryId, key: "all", label: "All" }] : []),
-    ...[library, ...members].flatMap((entry, index) =>
-      entry.levels.filter((level) => showCollections || level.key !== "collections").map((level) => {
-        const typeName = mediaTypes.find((info) => info.key === entry.media_type)?.work.many ?? entry.media_type;
-        const label = index > 0 && ownLabels.has(level.label) ? `${level.label} · ${typeName}` : level.label;
-        return { id: String(entry.id), key: level.key, label };
-      }),
-    ),
-  ];
+  const discoverLibraries = useDiscoverLibraries();
+  const entries = libraryEntries(library, members, {
+    showCollections,
+    withDiscover: discoverLibraries.data?.some((entry) => entry.category_id === library.id) ?? false,
+    typeName: (entry) => mediaTypes.find((info) => info.key === entry.media_type)?.work.many ?? entry.media_type,
+    kindLabel: (entry) => mediaTypes.find((info) => info.key === entry.media_type)?.kinds?.find((kind) => kind.key === entry.kind)?.label,
+  });
 
   return (
     <li>
@@ -394,6 +389,15 @@ function LibraryNode({
       {!collapsed && isOpen && (
         <ul className="ml-5 flex flex-col gap-0.5 border-l border-border-subtle pl-2">
           {entries.map((level) => {
+            if (level.discover) {
+              return (
+                <li key="discover">
+                  <Link to="/discover" search={{ library: library.id }} className={sectionLinkClass(false, false)}>
+                    <span className="truncate">{t("discover.page")}</span>
+                  </Link>
+                </li>
+              );
+            }
             const here = activeId === level.id && activeLevel === level.key;
             return (
               <li key={`${level.id}:${level.key}`}>
@@ -421,4 +425,50 @@ function sectionLinkClass(active: boolean, collapsed: boolean) {
               ? "bg-accent text-accent-ink"
               : "text-ink-muted hover:bg-canvas hover:text-ink"
           }`;
+}
+
+type TreeRow = { id: string; key: string; label: string; discover?: undefined };
+type TreeEntry = TreeRow | { discover: true };
+
+/** A library's rows in the tree. A further kind of the library's own type (a section) is one row of its works named by
+ *  its kind; the levels people, studios and collections span the library and show once, Discover just above Collections.
+ *  A further media type shows its levels, the type named where a label repeats (L4). */
+export function libraryEntries(
+  library: LibraryEntry,
+  members: readonly LibraryEntry[],
+  options: {
+    showCollections: boolean;
+    withDiscover: boolean;
+    typeName: (entry: LibraryEntry) => string;
+    kindLabel: (entry: LibraryEntry) => string | undefined;
+  },
+): TreeEntry[] {
+  const sections = [library, ...members.filter((entry) => entry.media_type === library.media_type)];
+  const otherTypes = members.filter((entry) => entry.media_type !== library.media_type);
+  const ownLabels = new Set(library.levels.map((level) => level.label));
+  const own = library.levels.filter((level) => options.showCollections || level.key !== "collections");
+  const asEntry = (entry: LibraryEntry, level: LibraryEntry["levels"][number]): TreeRow => ({ id: String(entry.id), key: level.key, label: level.label });
+
+  const sectionRows: TreeRow[] = sections.length > 1
+    ? sections.flatMap((entry) => {
+        const level = entry.levels.find((candidate) => candidate.entity === "work");
+        return level ? [{ ...asEntry(entry, level), label: options.kindLabel(entry) ?? level.label }] : [];
+      })
+    : [];
+  const ownRows: TreeRow[] = own
+    .filter((level) => sections.length < 2 || level.entity !== "work")
+    .map((level) => asEntry(library, level));
+  const collections = ownRows.findIndex((row) => row.key === "collections");
+  const rows: TreeEntry[] = [
+    ...sectionRows,
+    ...(collections < 0 ? ownRows : ownRows.slice(0, collections)),
+    ...(options.withDiscover ? [{ discover: true } as TreeEntry] : []),
+    ...(collections < 0 ? [] : ownRows.slice(collections)),
+  ];
+  const furtherTypes = otherTypes.flatMap((entry) =>
+    entry.levels.filter((level) => options.showCollections || level.key !== "collections").map((level): TreeRow => ({
+      id: String(entry.id), key: level.key, label: ownLabels.has(level.label) ? `${level.label} \u00b7 ${options.typeName(entry)}` : level.label,
+    })),
+  );
+  return [...(otherTypes.length > 0 ? [{ id: String(library.id), key: "all", label: "All" } as TreeRow] : []), ...rows, ...furtherTypes];
 }

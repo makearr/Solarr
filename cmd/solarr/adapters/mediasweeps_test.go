@@ -142,7 +142,7 @@ func TestMediaSweeps_ARootSharedByTheTypesOfOneLibraryGivesEachFileToTheTypeThat
 	if err != nil {
 		t.Fatalf("CreateCategory: %v", err)
 	}
-	films, err := cache.AddLibraryType(t.Context(), series.ID, "movie")
+	films, err := cache.AddLibraryType(t.Context(), series.ID, "movie", "")
 	if err != nil {
 		t.Fatalf("AddLibraryType: %v", err)
 	}

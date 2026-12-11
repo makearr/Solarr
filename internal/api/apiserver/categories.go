@@ -279,18 +279,22 @@ func (s *Server) AddLibraryType(w http.ResponseWriter, r *http.Request, id int64
 			return
 		}
 	}
-	member, err := s.auth.Settings.AddLibraryType(r.Context(), id, body.MediaType)
+	// Unless one is asked for, the further type takes the library's kind when its type has one: Anime's movies are anime films.
+	wanted := ""
+	if categories := s.auth.Settings.Snapshot().LibraryCategories(id); len(categories) > 0 {
+		wanted = derefOr(body.Kind, categories[0].Kind)
+	}
+	if _, known := info.kindOf(wanted); !known {
+		wanted = ""
+	}
+	member, err := s.auth.Settings.AddLibraryType(r.Context(), id, body.MediaType, wanted)
 	if err == nil {
 		err = s.applyNewLibraryFileDefaults(r.Context(), member.ID, info.FileSettings)
 	}
 	kindApplied := false
-	if categories := s.auth.Settings.Snapshot().LibraryCategories(id); err == nil && len(categories) > 0 {
-		// Unless one is asked for, the further type takes the library's kind when its type has one: Anime's movies are anime films.
-		wanted := derefOr(body.Kind, categories[0].Kind)
-		if kind, known := info.kindOf(wanted); known && wanted != "" {
-			member, err = s.applyKind(r.Context(), member, kind)
-			kindApplied = true
-		}
+	if kind, known := info.kindOf(wanted); err == nil && known && wanted != "" {
+		member, err = s.applyKind(r.Context(), member, kind)
+		kindApplied = true
 	}
 	if err == nil && !kindApplied {
 		member, err = s.applyKindLanguage(r.Context(), member, LibraryKind{})

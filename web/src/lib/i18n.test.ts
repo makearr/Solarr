@@ -24,6 +24,13 @@ describe("t", () => {
     expect(vocabularyOf(comics).parts).toBe("issues");
   });
 
+  it("words a work by the library's kind when the kind has its own", () => {
+    const adult = { ...series, work: { one: "Scene", many: "Scenes" }, kinds: [{ key: "scenes", label: "Scenes" }, { key: "movies", label: "Movies", work: { one: "Movie", many: "Movies" } }] };
+    expect(vocabularyOf(adult, "movies").Works).toBe("Movies");
+    expect(vocabularyOf(adult, "scenes").Works).toBe("Scenes");
+    expect(vocabularyOf(adult).works).toBe("scenes");
+  });
+
   it("keeps a placeholder it has no value for, and falls back to neutral words for a type without its own", () => {
     expect(t("work.remove.title", {})).toBe("Remove {title}");
     expect(t("work.noParts", vocabularyOf(series))).toBe("No parts are known yet.");

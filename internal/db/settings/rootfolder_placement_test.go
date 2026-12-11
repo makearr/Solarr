@@ -230,7 +230,7 @@ func TestSetAcceptsNewForRootFolder_FlipsTheAttachmentAndRefusesASecondLibrary(t
 	}
 
 	// A further type of the same library may share it (2026-12-04).
-	films, err := cache.AddLibraryType(t.Context(), music.ID, "movie")
+	films, err := cache.AddLibraryType(t.Context(), music.ID, "movie", "")
 	if err != nil {
 		t.Fatalf("AddLibraryType: %v", err)
 	}

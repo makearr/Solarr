@@ -135,15 +135,20 @@ export function LibraryFolders({ category }: { category: Category }) {
 }
 
 /** Lets a library hold a further media type, with its kind and where its files live. */
-export function AddLibraryTypeForm({ libraryId, held, onDone }: { libraryId: number; held: readonly string[]; onDone: () => void }) {
+export function AddLibraryTypeForm({ libraryId, held, onDone }: { libraryId: number; held: readonly { media_type: string; kind?: string }[]; onDone: () => void }) {
   const queryClient = useQueryClient();
   const attach = useAttachFolder();
-  const missing = useMediaTypes().filter((info) => !held.includes(info.key));
+  // A type already held can be held again as a section, in a kind the library does not have yet.
+  const takenKinds = (type: string) => held.filter((entry) => entry.media_type === type).map((entry) => entry.kind ?? "");
+  const missing = useMediaTypes().filter((info) => !held.some((entry) => entry.media_type === info.key) || (info.kinds ?? []).some((kind) => !takenKinds(info.key).includes(kind.key)));
   const [picked, setPicked] = useState("");
   const [kind, setKind] = useState("");
   const [existing, setExisting] = useState(NEW_FOLDER);
   const [path, setPath] = useState("");
   const mediaType = picked || missing[0]?.key || "";
+  const taken = takenKinds(mediaType);
+  const firstFree = taken.length === 0 ? "" : (missing.find((info) => info.key === mediaType)?.kinds ?? []).find((candidate) => !taken.includes(candidate.key))?.key ?? "";
+  const chosenKind = kind || firstFree;
   const suggestions = useQuery({
     queryKey: ["suggested-types", libraryId],
     queryFn: () => ok(api.GET("/categories/{id}/suggested-types", { params: { path: { id: libraryId } } })),
@@ -154,7 +159,7 @@ export function AddLibraryTypeForm({ libraryId, held, onDone }: { libraryId: num
     mutationFn: async (chosen?: { type: string; kind: string }) => {
       const member = await ok(api.POST("/categories/{id}/types", {
         params: { path: { id: libraryId } },
-        body: { media_type: chosen?.type ?? mediaType, kind: (chosen ? chosen.kind : kind) || undefined },
+        body: { media_type: chosen?.type ?? mediaType, kind: (chosen ? chosen.kind : chosenKind) || undefined },
       }));
       if (!chosen && (existing !== NEW_FOLDER || path.trim() !== "")) await attach(member.id, existing === NEW_FOLDER ? null : Number(existing), path);
     },
@@ -219,7 +224,7 @@ export function AddLibraryTypeForm({ libraryId, held, onDone }: { libraryId: num
           ))}
         </select>
       </label>
-      <KindSelect mediaType={mediaType} value={kind} onChange={setKind} />
+      <KindSelect mediaType={mediaType} value={chosenKind} onChange={setKind} taken={taken} />
       <FolderChoice categoryId={null} existing={existing} onExisting={setExisting} path={path} onPath={setPath} />
       <Button variant="primary" type="submit" disabled={add.isPending || !mediaType}>
         <Plus aria-hidden className="size-3.5" />

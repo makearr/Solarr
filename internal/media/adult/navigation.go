@@ -70,12 +70,15 @@ var (
 	filmProfiles  = []string{"Adult: 1080p preferred", "Adult: any quality"}
 )
 
+// movieTerm is what a library of a whole-film kind calls its works.
+var movieTerm = media.Term{One: "Movie", Many: "Movies"}
+
 // kinds are what a library of the type is for: scenes (Stash's and Whisparr's unit), whole films, or one genre of either.
 func kinds() []media.LibraryKind {
 	return []media.LibraryKind{
 		{Key: "scenes", Label: "Scenes", Help: "Single scenes, filed by studio.", QualityProfiles: sceneProfiles},
-		{Key: "movies", Label: "Movies", Help: "Whole films, filed by studio.", QualityProfiles: filmProfiles, Rules: media.GenreRules(TagMovie)},
-		{Key: "jav", Label: "JAV", Help: "Japanese adult video: works from Japan, named by their studio code.", QualityProfiles: filmProfiles, Rules: append([]settings.LibraryRule{{Conditions: []settings.RuleCondition{{Field: settings.RuleCountry, Value: "JP"}}}}, media.GenreRules(TagJav)...)},
+		{Key: "movies", Label: "Movies", Help: "Whole films, filed by studio.", Work: movieTerm, QualityProfiles: filmProfiles, Rules: media.GenreRules(TagMovie)},
+		{Key: "jav", Label: "JAV", Help: "Japanese adult video: works from Japan, named by their studio code.", Work: movieTerm, QualityProfiles: filmProfiles, Rules: append([]settings.LibraryRule{{Conditions: []settings.RuleCondition{{Field: settings.RuleCountry, Value: "JP"}}}}, media.GenreRules(TagJav)...)},
 		{Key: "amateur", Label: "Amateur", Help: "Home-made and independent scenes.", QualityProfiles: sceneProfiles, Rules: media.GenreRules("Amateur")},
 		{Key: "pmv", Label: "PMV", Help: "Porn music videos: clips cut to a song.", QualityProfiles: sceneProfiles, Rules: media.GenreRules("PMV", "Music Video")},
 		{Key: "bts", Label: "BTS", Help: "Behind the scenes: making-of footage and bloopers.", QualityProfiles: sceneProfiles, Rules: media.GenreRules("Behind The Scenes", "BTS")},

@@ -186,6 +186,37 @@ func TestListPeople_MonitoredAndQueryParamsReachTheFilter(t *testing.T) {
 	}
 }
 
+// People belong to the library, not to one of its sections: a list asked for one section covers them all.
+func TestListPeople_ASectionListCoversTheLibrary(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	scenes, err := fixture.cache.CreateCategory(t.Context(), "adult", "Library", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.cache.SetCategoryKind(t.Context(), scenes.ID, "scenes"); err != nil {
+		t.Fatal(err)
+	}
+	films, err := fixture.cache.AddLibraryType(t.Context(), scenes.ID, "adult", "movies")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := fixture.cache.CreateCategory(t.Context(), "music", "Music", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/people?category=%d", scenes.ID)))
+	if query := fixture.people.lastQuery; query.Category != 0 || !slices.Equal(query.Visible, []int64{scenes.ID, films.ID}) {
+		t.Errorf("section list = %+v, want category 0 over both sections", query)
+	}
+	fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/people?category=%d", other.ID)))
+	if query := fixture.people.lastQuery; query.Category != other.ID {
+		t.Errorf("plain library list = %+v, want its own category", query)
+	}
+}
+
 func TestGetPerson_ResponseShape(t *testing.T) {
 	fixture := newWorksFixture(t)
 	fixture.createUser(t, "admin", settings.RoleAdmin)

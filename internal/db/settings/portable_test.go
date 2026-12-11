@@ -53,6 +53,27 @@ func TestDocument_RoundTrips(t *testing.T) {
 	}
 }
 
+// A section shares its library's type and name, so the document must tell them apart by kind.
+func TestDocument_RoundTrips_Sections(t *testing.T) {
+	cache, _ := newCache(t)
+	scenes := mustCategory(t, cache, "adult", "Library", 10)
+	if _, err := cache.SetCategoryKind(t.Context(), scenes.ID, "scenes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cache.AddLibraryType(t.Context(), scenes.ID, "adult", "movies"); err != nil {
+		t.Fatal(err)
+	}
+	exported := cache.Export()
+	fresh, freshClock := newCache(t)
+	if err := fresh.Import(t.Context(), freshClock, netip.Addr{}, exported); err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	got := fresh.Snapshot().Categories()
+	if len(got) != 2 || got[0].Kind != "scenes" || got[1].Kind != "movies" || got[1].LibraryID != got[0].ID {
+		t.Errorf("imported categories = %+v, want a scenes library with a movies section", got)
+	}
+}
+
 // Profiles are policy too (ADR-40, section 19.8), so they round-trip the same way
 // categories and roots do -- including a category's assignment to one of each.
 func TestDocument_RoundTrips_IncludesProfiles(t *testing.T) {

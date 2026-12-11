@@ -29,7 +29,7 @@ func TestAddLibraryType_KeepsTheMemberInStep(t *testing.T) {
 		t.Fatalf("SetCategoryAccess: %v", err)
 	}
 
-	movies, err := cache.AddLibraryType(t.Context(), anime.ID, "movie")
+	movies, err := cache.AddLibraryType(t.Context(), anime.ID, "movie", "")
 	if err != nil {
 		t.Fatalf("AddLibraryType: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestAddLibraryType_KeepsTheMemberInStep(t *testing.T) {
 		t.Errorf("member access = %s, want the library's read", got)
 	}
 	var problems config.Problems
-	if _, err := cache.AddLibraryType(t.Context(), anime.ID, "tv"); !errors.As(err, &problems) {
+	if _, err := cache.AddLibraryType(t.Context(), anime.ID, "tv", ""); !errors.As(err, &problems) {
 		t.Errorf("a second TV member: %v, want problems", err)
 	}
 
@@ -71,7 +71,7 @@ func TestOrderLibraries_RanksTheGivenOrderAndTheMembersFollow(t *testing.T) {
 	cache, _ := newCache(t)
 	music, _ := cache.CreateCategory(t.Context(), "music", "Music", 1)
 	anime, _ := cache.CreateCategory(t.Context(), "tv", "Anime", 2)
-	movies, err := cache.AddLibraryType(t.Context(), anime.ID, "movie")
+	movies, err := cache.AddLibraryType(t.Context(), anime.ID, "movie", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,5 +90,30 @@ func TestOrderLibraries_RanksTheGivenOrderAndTheMembersFollow(t *testing.T) {
 	var problems config.Problems
 	if err := cache.OrderLibraries(t.Context(), []int64{movies.ID}); !errors.As(err, &problems) {
 		t.Errorf("a member in the order: %v, want problems", err)
+	}
+}
+
+func TestAddLibraryType_AKindOfTheSameTypeIsASection(t *testing.T) {
+	cache, _ := newCache(t)
+	scenes, err := cache.CreateCategory(t.Context(), "adult", "Library", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cache.SetCategoryKind(t.Context(), scenes.ID, "scenes"); err != nil {
+		t.Fatal(err)
+	}
+	films, err := cache.AddLibraryType(t.Context(), scenes.ID, "adult", "movies")
+	if err != nil {
+		t.Fatalf("a second kind of the same type: %v", err)
+	}
+	if films.LibraryID != scenes.ID || films.MediaType != "adult" {
+		t.Errorf("section = %+v, want an adult member of library %d", films, scenes.ID)
+	}
+	var problems config.Problems
+	if _, err := cache.AddLibraryType(t.Context(), scenes.ID, "adult", "movies"); !errors.As(err, &problems) {
+		t.Errorf("the same kind twice: %v, want problems", err)
+	}
+	if _, err := cache.AddLibraryType(t.Context(), scenes.ID, "adult", "scenes"); !errors.As(err, &problems) {
+		t.Errorf("the head's own kind again: %v, want problems", err)
 	}
 }

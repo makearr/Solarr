@@ -486,7 +486,7 @@ func TestListLibraries_NestsAFurtherMediaType(t *testing.T) {
 	if err := fixture.cache.SetCategoryAccess(t.Context(), user.ID, anime.ID, settings.PermissionRead); err != nil {
 		t.Fatalf("SetCategoryAccess: %v", err)
 	}
-	movies, err := fixture.cache.AddLibraryType(t.Context(), anime.ID, "movie")
+	movies, err := fixture.cache.AddLibraryType(t.Context(), anime.ID, "movie", "")
 	if err != nil {
 		t.Fatalf("AddLibraryType: %v", err)
 	}

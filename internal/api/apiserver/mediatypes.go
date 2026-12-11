@@ -84,8 +84,8 @@ type LibraryKind struct {
 	Key, Label, Help string
 	// Adult marks a kind of adult content.
 	Adult bool
-	// Part is what the kind calls a part when it differs from the type's; empty follows the type.
-	Part MediaTerm
+	// Part and Work are what the kind calls a part and a work when they differ from the type's; empty follows the type.
+	Part, Work MediaTerm
 	// QualityProfiles name the profiles the library accepts, best first; one not found is left out.
 	QualityProfiles []string
 	// Language is the language profile it starts with, found by name or created; nil for none.
@@ -118,6 +118,7 @@ func kindViews(kinds []LibraryKind) *[]struct {
 	Label      string         `json:"label"`
 	Part       *gen.MediaTerm `json:"part,omitempty"`
 	Unsearched *bool          `json:"unsearched,omitempty"`
+	Work       *gen.MediaTerm `json:"work,omitempty"`
 } {
 	if len(kinds) == 0 {
 		return nil
@@ -129,6 +130,7 @@ func kindViews(kinds []LibraryKind) *[]struct {
 		Label      string         `json:"label"`
 		Part       *gen.MediaTerm `json:"part,omitempty"`
 		Unsearched *bool          `json:"unsearched,omitempty"`
+		Work       *gen.MediaTerm `json:"work,omitempty"`
 	}, len(kinds))
 	for i, kind := range kinds {
 		views[i].Key, views[i].Label, views[i].Help = kind.Key, kind.Label, strPtr(kind.Help)
@@ -140,6 +142,9 @@ func kindViews(kinds []LibraryKind) *[]struct {
 		}
 		if kind.Part.One != "" {
 			views[i].Part = &gen.MediaTerm{One: kind.Part.One, Many: kind.Part.Many}
+		}
+		if kind.Work.One != "" {
+			views[i].Work = &gen.MediaTerm{One: kind.Work.One, Many: kind.Work.Many}
 		}
 	}
 	return &views

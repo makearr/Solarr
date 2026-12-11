@@ -218,7 +218,7 @@ func TestSuggester_SuggestsAFurtherTypeFromWorksElsewhere(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("suggested = %+v, want %+v", got, want)
 	}
-	if _, err := cache.AddLibraryType(t.Context(), anime.ID, "movie"); err != nil {
+	if _, err := cache.AddLibraryType(t.Context(), anime.ID, "movie", ""); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := suggester.SuggestTypes(t.Context(), anime.ID); len(got) != 0 {

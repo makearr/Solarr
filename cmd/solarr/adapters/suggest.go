@@ -94,10 +94,11 @@ func (s Suggester) rank(snapshot *settings.Snapshot, categoryID int64) int64 {
 	return 1 << 31
 }
 
-// rulesOf is a library's own rules, else its kind's shipped ones; a further media type follows its library.
+// rulesOf is a library's own rules, else its kind's shipped ones; a further media type follows its library, a further
+// kind of the library's own type (a section) has its own.
 func (s Suggester) rulesOf(snapshot *settings.Snapshot, category settings.Category) []settings.LibraryRule {
 	head := category
-	if first, found := snapshot.Category(snapshot.LibraryOf(category.ID)); found {
+	if first, found := snapshot.Category(snapshot.LibraryOf(category.ID)); found && first.MediaType != category.MediaType {
 		head = first
 	}
 	if head.Rules != nil {
@@ -216,7 +217,6 @@ func reasonOf(conditions []settings.RuleCondition) string {
 // although works it holds would go there (plan 10-libraries L5).
 func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.LibraryCheck, error) {
 	snapshot := s.Settings.Snapshot()
-	head := snapshot.LibraryOf(categoryID)
 	var result apiserver.LibraryCheck
 	missing := map[string]*apiserver.MissingKind{}
 	for _, category := range snapshot.LibraryCategories(categoryID) {
@@ -243,7 +243,7 @@ func (s Suggester) Check(ctx context.Context, categoryID int64) (apiserver.Libra
 				known.countries = []string{work.Country}
 			}
 			suggestion, score := s.best(snapshot, work.MediaType, known)
-			if score > len(bestRule(own, known)) && snapshot.LibraryOf(suggestion.CategoryID) != head {
+			if score > len(bestRule(own, known)) && suggestion.CategoryID != category.ID {
 				result.Misplaced = append(result.Misplaced, apiserver.MisplacedWork{
 					WorkID: work.WorkID, Title: work.Title, MediaType: work.MediaType, FromCategoryID: category.ID, Suggestion: suggestion,
 				})

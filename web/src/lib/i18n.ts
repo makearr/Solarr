@@ -1635,7 +1635,6 @@ const catalogue = {
   "discover.noLibrariesOn": "Discover is on, but no library uses it yet: switch it on per library.",
   "discover.nothingYet": "Discover has nothing to show yet: its sources are still being read, or none is switched on or keyed.",
   "discover.openSettings": "Open Settings, Discover",
-  "discover.recommended": "Discover",
   "discover.inLibrary": "In your library",
   "discover.seeAll": "See all",
   "discover.add": "Add",
@@ -2313,7 +2312,9 @@ export type MessageKey = keyof typeof catalogue;
 export type Vocabulary = Record<string, string>;
 
 export function vocabularyOf(info: MediaTypeInfo | undefined, kind?: string): Vocabulary {
-  const part = info?.kinds?.find((entry) => entry.key === kind && kind !== undefined)?.part ?? info?.part;
+  const kindInfo = info?.kinds?.find((entry) => entry.key === kind && kind !== undefined);
+  const part = kindInfo?.part ?? info?.part;
+  const work = kindInfo?.work ?? info?.work;
   const words: Vocabulary = {};
   const add = (name: string, one: string | undefined, many: string | undefined, fallbackOne: string, fallbackMany: string) => {
     const singular = one || fallbackOne;
@@ -2323,7 +2324,7 @@ export function vocabularyOf(info: MediaTypeInfo | undefined, kind?: string): Vo
     words[`${name}s`] = plural.toLowerCase();
     words[`${name.charAt(0).toUpperCase() + name.slice(1)}s`] = plural;
   };
-  add("work", info?.work.one, info?.work.many, "Item", "Items");
+  add("work", work?.one, work?.many, "Item", "Items");
   add("part", part?.one, part?.many, "Part", "Parts");
   add("group", info?.group.one, info?.group.many, "Group", "Groups");
   return words;

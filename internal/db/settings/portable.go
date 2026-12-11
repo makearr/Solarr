@@ -623,7 +623,7 @@ func (c *Cache) Export() Document {
 		entry.Kind = category.Kind
 		entry.Rules = category.Rules
 		if head, found := snapshot.Category(category.LibraryID); found && category.LibraryID != 0 {
-			entry.LibraryOf = head.MediaType + "/" + head.Name
+			entry.LibraryOf = snapshot.portableCategoryKey(head)
 		}
 		if category.TVMonitor != TVMonitorExisting {
 			entry.TVMonitor = category.TVMonitor
@@ -700,7 +700,7 @@ func (c *Cache) Export() Document {
 
 	categoryKeyByID := make(map[int64]string, len(snapshot.Categories()))
 	for _, category := range snapshot.Categories() {
-		categoryKeyByID[category.ID] = category.MediaType + "/" + category.Name
+		categoryKeyByID[category.ID] = snapshot.portableCategoryKey(category)
 	}
 	for _, pattern := range snapshot.ExclusionPatterns() {
 		if pattern.Builtin {
@@ -965,7 +965,7 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 			problems = append(problems, problem)
 		}
 
-		key := category.MediaType + "/" + category.Name
+		key := category.key()
 		if seenCategories[key] {
 			problems = append(problems, config.Problem{
 				Path: where, Value: key, Expectation: "a category listed once",
@@ -1094,7 +1094,7 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 	categoryIDByKey := make(map[string]int64)
 	categoryKeyByID := make(map[int64]string, len(snapshot.Categories()))
 	for _, category := range snapshot.Categories() {
-		key := category.MediaType + "/" + category.Name
+		key := snapshot.portableCategoryKey(category)
 		categoryIDByKey[key] = category.ID
 		categoryKeyByID[category.ID] = key
 	}
@@ -1247,12 +1247,12 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 		}
 
 		for _, category := range document.Categories {
-			key := category.MediaType + "/" + category.Name
+			key := category.key()
 			id, exists := categoryIDByKey[key]
 			if !exists {
 				created, err := queries.CreateCategory(ctx, settingsdb.CreateCategoryParams{
 					MediaType: category.MediaType, Name: category.Name,
-					PriorityRank: category.PriorityRank,
+					PriorityRank: category.PriorityRank, Kind: category.Kind,
 				})
 				if err != nil {
 					return fmt.Errorf("category %q: %w", key, err)
@@ -1405,7 +1405,7 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 					return fmt.Errorf("category %s/%s rules: %w", category.MediaType, category.Name, err)
 				}
 				if err := queries.SetCategoryRules(ctx, settingsdb.SetCategoryRulesParams{
-					RulesJson: sql.NullString{String: string(encoded), Valid: true}, ID: categoryIDByKey[category.MediaType+"/"+category.Name],
+					RulesJson: sql.NullString{String: string(encoded), Valid: true}, ID: categoryIDByKey[category.key()],
 				}); err != nil {
 					return fmt.Errorf("category %s/%s rules: %w", category.MediaType, category.Name, err)
 				}
@@ -1415,7 +1415,7 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 				continue
 			}
 			if err := queries.SetCategoryLibrary(ctx, settingsdb.SetCategoryLibraryParams{
-				LibraryID: sql.NullInt64{Int64: head, Valid: true}, ID: categoryIDByKey[category.MediaType+"/"+category.Name],
+				LibraryID: sql.NullInt64{Int64: head, Valid: true}, ID: categoryIDByKey[category.key()],
 			}); err != nil {
 				return fmt.Errorf("category %s/%s library: %w", category.MediaType, category.Name, err)
 			}
@@ -1609,4 +1609,21 @@ type SearchSplitEntry struct {
 	New     int64 `yaml:"new"`
 	Gap     int64 `yaml:"gap"`
 	Upgrade int64 `yaml:"upgrade"`
+}
+
+// portableCategoryKey names a category in an exported document: type and name, and the kind too for a section, which
+// shares both with its library.
+func (s *Snapshot) portableCategoryKey(category Category) string {
+	if head, found := s.Category(category.LibraryID); found && category.LibraryID != 0 && head.MediaType == category.MediaType {
+		return category.MediaType + "/" + category.Name + "/" + category.Kind
+	}
+	return category.MediaType + "/" + category.Name
+}
+
+// key is the entry's name in the document; a section is the one whose library is of its own type.
+func (e CategoryEntry) key() string {
+	if e.LibraryOf == e.MediaType+"/"+e.Name {
+		return e.MediaType + "/" + e.Name + "/" + e.Kind
+	}
+	return e.MediaType + "/" + e.Name
 }

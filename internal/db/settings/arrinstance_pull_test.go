@@ -25,7 +25,7 @@ func TestArrInstancePullIn_ACompanionPullsEverythingUntilAPullIsStored(t *testin
 func TestSnapshotLabelOf_ALibraryOfSeveralTypesNamesEachRowByItsType(t *testing.T) {
 	cache, _ := newCache(t)
 	series, _ := cache.CreateCategory(t.Context(), "tv", "Mixed", 10)
-	films, err := cache.AddLibraryType(t.Context(), series.ID, "movie")
+	films, err := cache.AddLibraryType(t.Context(), series.ID, "movie", "")
 	if err != nil {
 		t.Fatal(err)
 	}

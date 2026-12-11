@@ -152,7 +152,7 @@ export function Categories() {
                           <Row
                             key={category.id}
                             category={category}
-                            heldTypes={categories.data.filter((other) => other.id === category.id || other.library_id === category.id).map((other) => other.media_type)}
+                            heldTypes={categories.data.filter((other) => other.id === category.id || other.library_id === category.id).map((other) => ({ media_type: other.media_type, kind: other.kind }))}
                             onEdit={() => setEditingId(category.id)}
                             onRemove={() => remove.mutate(category.id)}
                             mergeTargets={(categories.data ?? []).filter((other) => other.id !== category.id && other.media_type === category.media_type && other.library_id == null)}
@@ -257,7 +257,7 @@ function Row({
   searchMessage,
 }: {
   category: Category;
-  heldTypes: readonly string[];
+  heldTypes: readonly { media_type: string; kind?: string }[];
   onEdit: () => void;
   onRemove: () => void;
   mergeTargets: readonly Category[];

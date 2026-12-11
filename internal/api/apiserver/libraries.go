@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -484,6 +485,9 @@ func (s *Server) ListLibraryLevel(w http.ResponseWriter, r *http.Request, id int
 			Search: derefOr(params.Q, ""), Where: derefOr(params.Where, ""), FavoriteUserID: favoriteUser,
 		}, cursor, limit)
 	case model.LevelEntityPerson:
+		if wider, whole := s.spanSections(nil, id); whole == 0 {
+			categoryIDs, rootFolderIDs = wider, s.rootsOf(wider)
+		}
 		s.listLibraryLevelArtists(w, r, rootFolderIDs, categoryIDs, cursor, limit, direction == SortDescending, params.Monitored, derefOr(params.Where, ""), favoriteUser, enumString(params.Status))
 	default:
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
@@ -752,3 +756,27 @@ func overviewOf(description string) string {
 
 // watchedCountMetric is the counter the playback sync writes (library.WatchedCountMetric; apiserver never imports the store).
 const watchedCountMetric = "works_watched"
+
+// spanSections widens a list of people or organisations of one category to the whole library when the library holds
+// sections of that category's type: they belong to the library, not to a section. It answers the categories to list
+// and category 0 when it widened, else visible and the category as they came; a nil visible allows every section.
+func (s *Server) spanSections(visible []int64, categoryID int64) ([]int64, int64) {
+	if categoryID == 0 {
+		return visible, categoryID
+	}
+	snapshot := s.auth.Settings.Snapshot()
+	category, found := snapshot.Category(categoryID)
+	if !found {
+		return visible, categoryID
+	}
+	var sections []int64
+	for _, member := range snapshot.LibraryCategories(categoryID) {
+		if member.MediaType == category.MediaType && (visible == nil || slices.Contains(visible, member.ID)) {
+			sections = append(sections, member.ID)
+		}
+	}
+	if len(sections) < 2 {
+		return visible, categoryID
+	}
+	return sections, 0
+}
