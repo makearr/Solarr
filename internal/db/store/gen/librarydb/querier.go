@@ -945,6 +945,7 @@ type Querier interface {
 	ListMostSearchedMissing(ctx context.Context) ([]ListMostSearchedMissingRow, error)
 	ListMoveItemCompanions(ctx context.Context, arg ListMoveItemCompanionsParams) ([]MoveItemCompanion, error)
 	ListMoveItems(ctx context.Context, moveJobID int64) ([]MoveItem, error)
+	ListMoveJobLibraryChanges(ctx context.Context) ([]MoveJobLibraryChange, error)
 	ListMoveJobs(ctx context.Context, arg ListMoveJobsParams) ([]ListMoveJobsRow, error)
 	// The credited people of music works that have a picture address and none recorded yet, lowest id first.
 	ListMusicPeopleWithUnfetchedImage(ctx context.Context, arg ListMusicPeopleWithUnfetchedImageParams) ([]ListMusicPeopleWithUnfetchedImageRow, error)
@@ -1199,6 +1200,8 @@ type Querier interface {
 	// Where each named work's files live, every path of every one. The directories
 	// they sit in are what a scoped rescan reads once the work's tracklist exists.
 	ListWorkFileLocations(ctx context.Context, workIds interface{}) ([]ListWorkFileLocationsRow, error)
+	// Every work holding one of these files, as (work, file) pairs.
+	ListWorkFilePairs(ctx context.Context, mediaObjectIds interface{}) ([]ListWorkFilePairsRow, error)
 	// Every path of every file of one work, for returning the files to the identification queue.
 	ListWorkFilePaths(ctx context.Context, workID int64) ([]ListWorkFilePathsRow, error)
 	// Every file of one work, for deleting an album's files along with it.

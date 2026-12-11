@@ -5728,6 +5728,9 @@ type MediaTypeInfo struct {
 		Label string `json:"label"`
 	} `json:"add_kinds"`
 
+	// AdoptsVideoWorks A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back.
+	AdoptsVideoWorks bool `json:"adopts_video_works"`
+
 	// CommitGuessFloor The least confidence "Commit anyway" places a held unit's best guess at; below it the unit is named with Identify as. 0 takes any.
 	CommitGuessFloor *float64 `json:"commit_guess_floor,omitempty"`
 
@@ -6042,17 +6045,23 @@ type MoveCompanion struct {
 
 // MoveJob defines model for MoveJob.
 type MoveJob struct {
-	BytesDone    int64         `json:"bytes_done"`
-	BytesTotal   int64         `json:"bytes_total"`
-	CreatedAt    time.Time     `json:"created_at"`
-	Error        *string       `json:"error,omitempty"`
-	FilesDone    int64         `json:"files_done"`
-	FilesTotal   int64         `json:"files_total"`
-	FinishedAt   *time.Time    `json:"finished_at,omitempty"`
-	Id           int64         `json:"id"`
+	BytesDone  int64      `json:"bytes_done"`
+	BytesTotal int64      `json:"bytes_total"`
+	CreatedAt  time.Time  `json:"created_at"`
+	Error      *string    `json:"error,omitempty"`
+	FilesDone  int64      `json:"files_done"`
+	FilesTotal int64      `json:"files_total"`
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	Id         int64      `json:"id"`
+
+	// MoveBackOf The type-changing move job this one takes back.
+	MoveBackOf   *int64        `json:"move_back_of,omitempty"`
 	Reason       MoveJobReason `json:"reason"`
 	SourceRootId *int64        `json:"source_root_id,omitempty"`
 	State        MoveJobState  `json:"state"`
+
+	// TypeChange Set on a move that took a work into a library of another media type (a film into the adult library): the work left its own library once its files had moved, and the files are identified again where they went.
+	TypeChange *MoveJobTypeChange `json:"type_change,omitempty"`
 }
 
 // MoveJobReason defines model for MoveJob.Reason.
@@ -6060,6 +6069,23 @@ type MoveJobReason string
 
 // MoveJobState defines model for MoveJob.State.
 type MoveJobState string
+
+// MoveJobTypeChange Set on a move that took a work into a library of another media type (a film into the adult library): the work left its own library once its files had moved, and the files are identified again where they went.
+type MoveJobTypeChange struct {
+	// CanMoveBack POST /moves/{id}/back would take the files back and restore the work.
+	CanMoveBack    bool  `json:"can_move_back"`
+	FromCategoryId int64 `json:"from_category_id"`
+
+	// MovedBackBy The move job taking the files back
+	MovedBackBy *int64 `json:"moved_back_by,omitempty"`
+
+	// Settled The files have moved and the work has left its library.
+	Settled bool `json:"settled"`
+
+	// Title The work's title as it was in the library it left.
+	Title        string `json:"title"`
+	ToCategoryId int64  `json:"to_category_id"`
+}
 
 // NamingExample defines model for NamingExample.
 type NamingExample struct {
@@ -12448,6 +12474,9 @@ type ServerInterface interface {
 	// Cancel a move job that has not finished. Administrator only.
 	// (DELETE /moves/{id})
 	CancelMoveJob(w http.ResponseWriter, r *http.Request, id int64)
+	// Take a type-changing move back. Administrator only.
+	// (POST /moves/{id}/back)
+	MoveJobBack(w http.ResponseWriter, r *http.Request, id int64)
 	// Stop a move job after the file in hand. Administrator only.
 	// (POST /moves/{id}/pause)
 	PauseMoveJob(w http.ResponseWriter, r *http.Request, id int64)
@@ -14713,6 +14742,12 @@ func (_ Unimplemented) ListMoveJobs(w http.ResponseWriter, r *http.Request, para
 // Cancel a move job that has not finished. Administrator only.
 // (DELETE /moves/{id})
 func (_ Unimplemented) CancelMoveJob(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Take a type-changing move back. Administrator only.
+// (POST /moves/{id}/back)
+func (_ Unimplemented) MoveJobBack(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24778,6 +24813,39 @@ func (siw *ServerInterfaceWrapper) CancelMoveJob(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// MoveJobBack operation middleware
+func (siw *ServerInterfaceWrapper) MoveJobBack(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveJobBack(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PauseMoveJob operation middleware
 func (siw *ServerInterfaceWrapper) PauseMoveJob(w http.ResponseWriter, r *http.Request) {
 
@@ -33166,6 +33234,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/moves/{id}", wrapper.CancelMoveJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/moves/{id}/back", wrapper.MoveJobBack)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/moves/{id}/pause", wrapper.PauseMoveJob)

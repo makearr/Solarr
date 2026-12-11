@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { invalidateWorkLists, useLibraries } from "@/lib/resources";
+import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 
@@ -17,16 +18,23 @@ type BulkLibraryMove = components["schemas"]["BulkLibraryMove"];
 /** What goes: one work, or a list's selection as the bulk endpoints take it. */
 export type MoveSubject = { workId: number; title: string } | { selection: Record<string, unknown>; count: number };
 
-/** Move or copy to another library of the same media type: pick it, see what moves where, then start. A move takes the
- *  work along; a copy places the files again in the other library, unmonitored there. */
+/** Move or copy to another library of the same media type, or move into a library of a type that adopts the work (a film
+ *  into the adult library: it leaves its own library, its files are identified there, and Moves can move it back). */
 export function LibraryMoveDialog({
   subject, mediaType, fromLibraryId, initialTarget = 0, onClose, onDone,
 }: { subject: MoveSubject; mediaType: string; fromLibraryId: number; initialTarget?: number; onClose: () => void; onDone: () => void }) {
   const queryClient = useQueryClient();
-  const targets = (useLibraries().data ?? []).filter((library) => library.media_type === mediaType && library.id !== fromLibraryId);
+  const mediaTypes = useMediaTypes();
+  const video = mediaTypes.find((info) => info.key === mediaType)?.video_files ?? false;
+  const adopting = new Set<string>(mediaTypes.filter((info) => info.adopts_video_works && info.key !== mediaType).map((info) => info.key));
+  const targets = (useLibraries().data ?? []).filter(
+    (library) => library.id !== fromLibraryId && (library.media_type === mediaType || (video && adopting.has(library.media_type))),
+  );
   const [target, setTarget] = useState(initialTarget);
-  const [copy, setCopy] = useState(false);
+  const [chosenCopy, setCopy] = useState(false);
   const chosen = target || targets[0]?.id || 0;
+  const changesType = targets.find((library) => library.id === chosen)?.media_type !== mediaType && chosen !== 0;
+  const copy = chosenCopy && !changesType;
   const one = "workId" in subject;
 
   const plan = useMutation({
@@ -97,11 +105,14 @@ export function LibraryMoveDialog({
               <input type="radio" checked={!copy} onChange={() => { setCopy(false); plan.reset(); }} />
               Move
             </label>
-            <label className="flex items-center gap-1.5" title="The files are placed again in the other library (reflink or hardlink where the disk allows); it is unmonitored there.">
-              <input type="radio" checked={copy} onChange={() => { setCopy(true); plan.reset(); }} />
-              Copy
-            </label>
+            {!changesType && (
+              <label className="flex items-center gap-1.5" title="The files are placed again in the other library (reflink or hardlink where the disk allows); it is unmonitored there.">
+                <input type="radio" checked={copy} onChange={() => { setCopy(true); plan.reset(); }} />
+                Copy
+              </label>
+            )}
           </div>
+          {changesType && <p className="text-ink-muted">{t("libraryMoveDialog.changesType")}</p>}
           {plan.isError && <p className="text-danger">{t("libraryMoveDialog.thatCouldNotBe")}</p>}
           {single?.refusal && <p className="text-danger">It cannot go there: {single.refusal}.</p>}
           {single && !single.refusal && (
@@ -109,7 +120,9 @@ export function LibraryMoveDialog({
               <p className="text-ink-muted">
                 {single.plan.files_total === 0
                   ? "No files to move; the work alone changes library."
-                  : `${single.plan.files_total} ${single.plan.files_total === 1 ? "file" : "files"}, ${formatBytes(single.plan.bytes_total)}, named by the other library's naming.`}
+                  : changesType
+                    ? t("libraryMoveDialog.keptNames", { files: single.plan.files_total, size: formatBytes(single.plan.bytes_total) })
+                    : `${single.plan.files_total} ${single.plan.files_total === 1 ? "file" : "files"}, ${formatBytes(single.plan.bytes_total)}, named by the other library's naming.`}
                 {single.plan.refused[0] && <span className="text-danger"> Refused: {single.plan.refused[0].reason}</span>}
               </p>
               <ul className="max-h-80 overflow-y-auto rounded-md border border-border-subtle">

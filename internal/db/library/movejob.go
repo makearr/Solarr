@@ -63,6 +63,8 @@ type NewMoveJob struct {
 	PlanJSON     string
 	CreatedAt    int64
 	CategoryID   *int64
+	// LibraryChange is the change the job's files follow, stored with the job so it is there before any file moves.
+	LibraryChange string
 }
 
 // Item is one move_item row.
@@ -116,7 +118,10 @@ func (m MoveJobs) Create(ctx context.Context, params NewMoveJob) (int64, error) 
 			return err
 		}
 		id = row.ID
-		return nil
+		if params.LibraryChange == "" {
+			return nil
+		}
+		return librarydb.New(tx).SetMoveJobLibraryChange(ctx, librarydb.SetMoveJobLibraryChangeParams{MoveJobID: id, ChangeJson: params.LibraryChange})
 	})
 	if err != nil {
 		return 0, fmt.Errorf("library: create move job: %w", err)
@@ -297,6 +302,19 @@ func (m MoveJobs) LibraryChange(ctx context.Context, jobID int64) (string, error
 		return "", fmt.Errorf("library: library change of move job %d: %w", jobID, err)
 	}
 	return changeJSON, nil
+}
+
+// LibraryChanges is every stored library change, by job.
+func (m MoveJobs) LibraryChanges(ctx context.Context) (map[int64]string, error) {
+	rows, err := librarydb.New(m.store.Read()).ListMoveJobLibraryChanges(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: library changes of move jobs: %w", err)
+	}
+	changes := make(map[int64]string, len(rows))
+	for _, row := range rows {
+		changes[row.MoveJobID] = row.ChangeJson
+	}
+	return changes, nil
 }
 
 // ForgetLibraryChange drops the record once the change is settled.

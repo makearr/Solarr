@@ -10,6 +10,7 @@
         "label": "Artists"
       }
     ],
+    "adopts_video_works": false,
     "commit_guess_floor": 0,
     "commits_held_imports": true,
     "cover_sources": true,
@@ -361,6 +362,7 @@
         "label": "Series"
       }
     ],
+    "adopts_video_works": false,
     "commit_guess_floor": 0.75,
     "commits_held_imports": true,
     "cover_sources": false,
@@ -942,6 +944,7 @@
         "label": "Movies"
       }
     ],
+    "adopts_video_works": false,
     "commit_guess_floor": 0.75,
     "commits_held_imports": true,
     "cover_sources": false,
@@ -1231,6 +1234,7 @@
         "label": "Performers"
       }
     ],
+    "adopts_video_works": true,
     "commit_guess_floor": 0.75,
     "commits_held_imports": true,
     "cover_sources": false,
@@ -1475,6 +1479,7 @@
         "label": "Series"
       }
     ],
+    "adopts_video_works": false,
     "commit_guess_floor": 0.9,
     "commits_held_imports": true,
     "cover_sources": false,
@@ -1774,6 +1779,7 @@
         "label": "Books"
       }
     ],
+    "adopts_video_works": false,
     "commit_guess_floor": 0.75,
     "commits_held_imports": true,
     "cover_sources": false,
@@ -2008,6 +2014,7 @@
         "label": "Audiobooks"
       }
     ],
+    "adopts_video_works": false,
     "commit_guess_floor": 0.75,
     "commits_held_imports": true,
     "cover_sources": false,

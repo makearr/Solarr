@@ -244,6 +244,7 @@ func (m MediaTypes) List() []apiserver.MediaTypeInfo {
 		info.CommitsHeldImports = descriptor.CommitsHeldImports
 		info.DuplicatesByName = descriptor.DuplicatesByName
 		info.VideoFiles = descriptor.VideoFiles
+		info.AdoptsVideoWorks = descriptor.AdoptsVideoWorks
 		info.ExtraFiles = settings.ExtraFiles{Import: &descriptor.ExtraFiles.Import, Extensions: descriptor.ExtraFiles.Extensions}
 		info.GuessFloor = descriptor.GuessFloor
 		for _, kind := range descriptor.Kinds {

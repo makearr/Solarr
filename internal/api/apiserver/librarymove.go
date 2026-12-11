@@ -15,6 +15,8 @@ type LibraryMover interface {
 	MoveWorkToLibrary(ctx context.Context, request LibraryMoveRequest) (DrainPlanResult, string, error)
 	// MoveSelectionToLibrary is MoveWorkToLibrary over a selection.
 	MoveSelectionToLibrary(ctx context.Context, selection BulkSelection, request LibraryMoveRequest) (BulkLibraryMoveResult, error)
+	// MoveBack starts taking a type-changing move back: a refusal says why it cannot, settings.ErrNotFound an unknown job.
+	MoveBack(ctx context.Context, moveJobID int64) (refusal string, err error)
 }
 
 // LibraryMoveRequest is one move or copy: the work (0 in a bulk request), where it goes, and whether it is a copy.
@@ -112,6 +114,23 @@ func (s *Server) BulkMoveWorksToLibrary(w http.ResponseWriter, r *http.Request) 
 		view.Refused[i] = gen.LibraryMoveRefusal{WorkId: refusal.WorkID, Title: refusal.Title, Reason: refusal.Reason}
 	}
 	writeJSON(w, s.logger, http.StatusOK, view)
+}
+
+// MoveJobBack takes a move into a library of another media type back; it moves files, so administrator only.
+func (s *Server) MoveJobBack(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) || !s.libraryMoverAvailable(w) {
+		return
+	}
+	refusal, err := s.libraryMover.MoveBack(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if refusal != "" {
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Cannot move back", refusal)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) libraryMoverAvailable(w http.ResponseWriter) bool {

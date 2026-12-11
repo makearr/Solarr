@@ -36,6 +36,27 @@ kind's shipped ones (`media.LibraryKind.Rules`, `internal/media/screen/kinds.go`
 
 A further media type of a library uses the library's rules and kind.
 
+## Into a library of another type
+
+A type whose descriptor sets `AdoptsVideoWorks` (adult) takes a work of another video type (a film or series the adult
+screen lists under Belongs elsewhere) moved into its library: `adapters.LibraryMove.moveIntoType`.
+
+- Refused: a copy, a work in more than one library, a library whose maximum rating does not admit it.
+- The files go through the one move engine (`renamejob.StartLibraryMove`, reason CATEGORY) under the names they have; the
+  move job stores the change (`move_job_library_change`, written with the job so it is there before a file moves): the
+  work's media type, title and provider ids.
+- When the job finishes (`LibraryMove.SettleTypeChange`, the mover's Finished hook) the moved files leave the work and the
+  work is removed (`Identity.GiveUpFiles`, `RemoveWork`; kept where it was when a file did not move), and the adopting
+  library reads the folders the files went to (`scan.EnqueueDirectories`): its scan files them as scenes or queues them in
+  Review.
+- **Move back** (Storage > Folders, move jobs; `POST /moves/{id}/back`, `LibraryMove.MoveBack`) moves the files from where
+  they are now back to the paths they had, companions too when the file was not renamed since, as one job of the library
+  they came from. When it finishes they leave whatever the adopting type made of them (`Identity.LetFilesGo`: a work
+  left without a file nobody asked for is deleted), are queued in the old library and placed by its type
+  (`media.PlacingFiles`) as the work named by the first stored provider id it finds; one it cannot place waits in Review.
+- A move back that failed may be started again; a file recycled or deleted since stays out of it. The record goes with
+  the move job's retention.
+
 ## Choosing
 
 `adapters.Suggester`: among the libraries holding the work's media type, a library whose maximum rating a known

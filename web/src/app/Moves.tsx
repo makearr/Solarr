@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
-import { useRootFolders } from "@/lib/resources";
+import { invalidateWorkLists, useLibraries, useRootFolders } from "@/lib/resources";
 import type { components } from "@/api/schema";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
@@ -341,7 +341,9 @@ function MoveJobRow({ job }: { job: MoveJob }) {
           {job.files_done}/{job.files_total} files
         </span>
         <MoveJobControls job={job} />
+        <MoveBackControl job={job} />
       </div>
+      <TypeChangeLine job={job} />
       <div className="h-1.5 overflow-hidden rounded-full bg-canvas">
         <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(fraction * 100)}%` }} />
       </div>
@@ -350,6 +352,47 @@ function MoveJobRow({ job }: { job: MoveJob }) {
   );
 }
 
+
+/** What a move into a library of another type did, or which such move this one takes back. */
+function TypeChangeLine({ job }: { job: MoveJob }) {
+  const libraries = useLibraries().data ?? [];
+  const name = (id: number) => libraries.find((library) => library.id === id)?.name ?? `#${id}`;
+  const change = job.type_change;
+  if (change) {
+    const values = { title: change.title, from: name(change.from_category_id), to: name(change.to_category_id) };
+    return (
+      <span className="text-ink-muted">
+        {t(change.settled ? "moves.typeChangeSettled" : "moves.typeChangePending", values)}
+        {change.moved_back_by !== undefined && ` ${t("moves.typeChangeMovedBack", { job: change.moved_back_by })}`}
+      </span>
+    );
+  }
+  if (job.move_back_of !== undefined) return <span className="text-ink-muted">{t("moves.movesBack", { job: job.move_back_of })}</span>;
+  return null;
+}
+
+/** Move back takes a finished move into a library of another type back: the files return and are the work again. */
+function MoveBackControl({ job }: { job: MoveJob }) {
+  const queryClient = useQueryClient();
+  const administrator = useIsAdministrator();
+  const back = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: () => ok(api.POST("/moves/{id}/back", { params: { path: { id: job.id } } })),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["move-jobs"] });
+      invalidateWorkLists(queryClient);
+    },
+  });
+  if (!administrator || !job.type_change?.can_move_back) return null;
+  return (
+    <>
+      <Button variant="ghost" busy={back.isPending} title={t("moves.moveBackHint")} onClick={() => back.mutate()}>
+        {t("moves.moveBack")}
+      </Button>
+      {back.isError && <span className="text-danger">{problemDetail(back.error, t("moves.moveBackRefused"))}</span>}
+    </>
+  );
+}
 
 function MoveJobStateBadge({ state }: { state: MoveJob["state"] }) {
   const isTerminal = state === "DONE" || state === "FAILED" || state === "CANCELLED";

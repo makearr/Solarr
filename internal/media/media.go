@@ -93,6 +93,9 @@ type Descriptor struct {
 	DuplicatesByName bool
 	// VideoFiles says the type's files are video, so the perceptual-hash similarity report applies to its libraries.
 	VideoFiles bool
+	// AdoptsVideoWorks says a library of the type takes another video type's work moved into it: the work leaves its
+	// type, its files are filed again by this type's scan, and a move back restores it.
+	AdoptsVideoWorks bool
 	// CommitsHeldImports says a held import unit of the type is committed by hand, anyway or as a work named.
 	CommitsHeldImports bool
 	// ScanHonoursExclusions says the type's scan leaves an excluded work's files out, so a work removed and excluded

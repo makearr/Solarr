@@ -1217,6 +1217,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/moves/{id}/pause", func(w http.ResponseWriter, r *http.Request) { server.PauseMoveJob(w, r, 0) })
 			secured.Post("/moves/{id}/resume", func(w http.ResponseWriter, r *http.Request) { server.ResumeMoveJob(w, r, 0) })
 			secured.Delete("/moves/{id}", func(w http.ResponseWriter, r *http.Request) { server.CancelMoveJob(w, r, 0) })
+			secured.Post("/moves/{id}/back", wrapped.MoveJobBack)
 			secured.Post("/rootfolders/{id}/rename", wrapped.RenameRootFolder)
 			secured.Get("/users", server.ListUsers)
 			secured.Post("/users", server.CreateUser)

@@ -1901,6 +1901,41 @@ func (q *Queries) ListWorkFieldsOf(ctx context.Context, ids interface{}) ([]Work
 	return items, nil
 }
 
+const listWorkFilePairs = `-- name: ListWorkFilePairs :many
+SELECT wf.work_id, wf.media_object_id FROM work_file wf
+WHERE wf.media_object_id IN (SELECT value FROM json_each(?1))
+ORDER BY wf.work_id, wf.media_object_id
+`
+
+type ListWorkFilePairsRow struct {
+	WorkID        int64
+	MediaObjectID int64
+}
+
+// Every work holding one of these files, as (work, file) pairs.
+func (q *Queries) ListWorkFilePairs(ctx context.Context, mediaObjectIds interface{}) ([]ListWorkFilePairsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkFilePairs, mediaObjectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkFilePairsRow{}
+	for rows.Next() {
+		var i ListWorkFilePairsRow
+		if err := rows.Scan(&i.WorkID, &i.MediaObjectID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkFilePaths = `-- name: ListWorkFilePaths :many
 SELECT f.media_object_id, lp.root_folder_id, lp.rel_path
 FROM work_file f

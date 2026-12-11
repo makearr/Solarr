@@ -120,6 +120,18 @@ type MoveJobRow struct {
 	CreatedAt             time.Time
 	FinishedAt            *time.Time
 	Error                 string
+	// TypeChange is set on a move that took a work into a library of another media type.
+	TypeChange *MoveJobTypeChange
+	// MoveBackOf is the type-changing move this one takes back; 0 for any other.
+	MoveBackOf int64
+}
+
+// MoveJobTypeChange is a work's move into a library of another media type, as the move job list shows it.
+type MoveJobTypeChange struct {
+	Title                        string
+	FromCategoryID, ToCategoryID int64
+	Settled, CanMoveBack         bool
+	MovedBackBy                  int64
 }
 
 // DrainRootFolder computes ADR-51's plan for one root; administrator only because it can force accepts_new = 0 and move files.
@@ -325,6 +337,18 @@ func moveJobView(row MoveJobRow) gen.MoveJob {
 	}
 	if row.Error != "" {
 		view.Error = &row.Error
+	}
+	if change := row.TypeChange; change != nil {
+		view.TypeChange = &gen.MoveJobTypeChange{
+			Title: change.Title, FromCategoryId: change.FromCategoryID, ToCategoryId: change.ToCategoryID,
+			Settled: change.Settled, CanMoveBack: change.CanMoveBack,
+		}
+		if change.MovedBackBy != 0 {
+			view.TypeChange.MovedBackBy = &change.MovedBackBy
+		}
+	}
+	if row.MoveBackOf != 0 {
+		view.MoveBackOf = &row.MoveBackOf
 	}
 	return view
 }

@@ -1171,14 +1171,9 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		LibraryTracks:  adapters.Tracks{Tracks: library.NewTrackParts(p.library)},
 		LibraryArtists: adapters.Artists{People: library.NewPeople(p.library), Now: func() int64 { return p.now().Unix() }},
 		RenameStarter:  adapters.Rename{Registry: p.media, Settings: p.cache, Engine: p.renameEngine()},
-		LibraryMover: adapters.LibraryMove{
-			Registry: p.media, Settings: p.cache, Engine: p.renameEngine(), Works: library.NewWorks(p.library),
-			Desired: library.NewDesired(p.library), MoveJobs: library.NewMoveJobs(p.library), Clock: clock.NewSystem(),
-			Selection: p.worksMonitor(), DefaultProfileID: p.defaultQualityProfileID, Affinity: p.cache,
-			OnMoved: func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
-		},
-		Replanning:    library.NewDesired(p.library),
-		NamingSchemes: adapters.NamingSchemes{Registry: p.media},
+		LibraryMover:   p.libraryMove(),
+		Replanning:     library.NewDesired(p.library),
+		NamingSchemes:  adapters.NamingSchemes{Registry: p.media},
 		// time.Local.String() reports "Local"; the name the operator set is the useful one.
 		Timezone: p.timezone,
 		Egress:   adapters.Egress{Prober: prober},

@@ -617,3 +617,9 @@ LIMIT sqlc.arg(page_size);
 -- name: WorkHasLiveFile :one
 SELECT CAST(EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id
                     WHERE wf.work_id = ? AND lp.missing_since IS NULL) AS INTEGER) AS present;
+
+-- Every work holding one of these files, as (work, file) pairs.
+-- name: ListWorkFilePairs :many
+SELECT wf.work_id, wf.media_object_id FROM work_file wf
+WHERE wf.media_object_id IN (SELECT value FROM json_each(sqlc.arg(media_object_ids)))
+ORDER BY wf.work_id, wf.media_object_id;

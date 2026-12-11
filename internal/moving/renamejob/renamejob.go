@@ -111,15 +111,16 @@ func Start(
 	if categoryScope != 0 {
 		onlyCategoryID = &categoryScope
 	}
-	jobID, err := commit(ctx, cfg, plan, onlyCategoryID, false)
+	jobID, err := commit(ctx, cfg, plan, onlyCategoryID, false, "")
 	if err != nil {
 		return mover.MovePlan{}, 0, nil, fmt.Errorf("renamejob: root %d: %w", rootFolderID, err)
 	}
 	return plan, jobID, warnings, nil
 }
 
-// commit persists an accepted plan as a move job of its reason and enqueues it; keepSource copies instead of moving.
-func commit(ctx context.Context, cfg Config, plan mover.MovePlan, categoryID *int64, keepSource bool) (int64, error) {
+// commit persists an accepted plan as a move job of its reason and enqueues it; keepSource copies instead of moving, and
+// change is the library change its files follow ("" for none), stored before the job can run.
+func commit(ctx context.Context, cfg Config, plan mover.MovePlan, categoryID *int64, keepSource bool, change string) (int64, error) {
 	items := make([]library.NewMoveItem, len(plan.Moves))
 	var bytesTotal int64
 	for i, move := range plan.Moves {
@@ -139,7 +140,7 @@ func commit(ctx context.Context, cfg Config, plan mover.MovePlan, categoryID *in
 	}
 	jobID, err := cfg.MoveJobs.Create(ctx, library.NewMoveJob{
 		Reason: string(plan.Reason), FilesTotal: int64(len(items)), BytesTotal: bytesTotal,
-		CreatedAt: now.Now().Unix(), CategoryID: categoryID,
+		CreatedAt: now.Now().Unix(), CategoryID: categoryID, LibraryChange: change,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("create the move job: %w", err)
@@ -200,7 +201,7 @@ func planCopy(
 	if preview || len(plan.Moves) == 0 {
 		return plan, 0, warnings, nil
 	}
-	jobID, err := commit(ctx, cfg, plan, &categoryScope, true)
+	jobID, err := commit(ctx, cfg, plan, &categoryScope, true, "")
 	if err != nil {
 		return mover.MovePlan{}, 0, nil, fmt.Errorf("renamejob: copy root %d: %w", rootFolderID, err)
 	}

@@ -600,18 +600,29 @@ func leaveUnverified(ctx context.Context, queries *librarydb.Queries, mediaObjec
 		return nil, err
 	}
 	pairs, err := queries.ListUnverifiedWorkFilePairs(ctx, string(encodedFiles))
-	if err != nil || len(pairs) == 0 {
+	if err != nil {
 		return nil, err
 	}
-	encodedPairs := make([][2]int64, len(pairs))
-	var workIDs []int64
+	encoded := make([][2]int64, len(pairs))
 	for index, pair := range pairs {
-		encodedPairs[index] = [2]int64{pair.WorkID, pair.MediaObjectID}
-		if len(workIDs) == 0 || workIDs[len(workIDs)-1] != pair.WorkID {
-			workIDs = append(workIDs, pair.WorkID)
+		encoded[index] = [2]int64{pair.WorkID, pair.MediaObjectID}
+	}
+	return releasePairs(ctx, queries, encoded)
+}
+
+// releasePairs takes each (work, file) pair apart, coverage of the work's wanted items with it, and deletes the works
+// left without a file nobody asked for; answers those, by title. The pairs come ordered by work.
+func releasePairs(ctx context.Context, queries *librarydb.Queries, pairs [][2]int64) (deleted []string, err error) {
+	if len(pairs) == 0 {
+		return nil, nil
+	}
+	var workIDs []int64
+	for _, pair := range pairs {
+		if len(workIDs) == 0 || workIDs[len(workIDs)-1] != pair[0] {
+			workIDs = append(workIDs, pair[0])
 		}
 	}
-	pairsJSON, err := json.Marshal(encodedPairs)
+	pairsJSON, err := json.Marshal(pairs)
 	if err != nil {
 		return nil, err
 	}

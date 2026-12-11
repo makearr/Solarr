@@ -312,6 +312,33 @@ func (q *Queries) ListMoveItems(ctx context.Context, moveJobID int64) ([]MoveIte
 	return items, nil
 }
 
+const listMoveJobLibraryChanges = `-- name: ListMoveJobLibraryChanges :many
+SELECT move_job_id, change_json FROM move_job_library_change ORDER BY move_job_id
+`
+
+func (q *Queries) ListMoveJobLibraryChanges(ctx context.Context) ([]MoveJobLibraryChange, error) {
+	rows, err := q.db.QueryContext(ctx, listMoveJobLibraryChanges)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MoveJobLibraryChange{}
+	for rows.Next() {
+		var i MoveJobLibraryChange
+		if err := rows.Scan(&i.MoveJobID, &i.ChangeJson); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMoveJobs = `-- name: ListMoveJobs :many
 SELECT id, reason, source_root_id, state, files_total, files_done, bytes_total, bytes_done,
        created_at, finished_at, error, category_id

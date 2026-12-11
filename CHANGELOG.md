@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A film or series the adult screen lists under Check > Belongs elsewhere can now be moved into the adult library in one go (Move…): its files move there through the usual move engine, the film or series is removed from its library once they have, and the adult library identifies the files as scenes or holds them in Review. Storage > Folders lists the move with a Move back button that returns the files to their old paths and files them as the same film or series again.
 - Adult: a scene file whose name and oshash place it nowhere now gets Stash's video fingerprint (phash), taken once in the background, and is looked up by it at StashDB, ThePornDB, FansDB and Whisparr's metadata server. An exact match places the file; a close one is suggested in Review as "found by its video fingerprint". The phash is computed exactly as Stash computes it. Schema: new table `media_object_stash_phash` in the library database (dev databases need the library migration edited in place).
 - Adult: a performer's page says how many titles of each lane (Scenes, Movies, JAV) the library holds out of all the providers list, and a studio's page now lists the studio's whole catalog by lane, as a performer's does.
 - Following an author now also lists the author's books at Hardcover (when a Hardcover token is set) next to Open Library's, merged by title and year, so a book only one of them knows is still brought in.

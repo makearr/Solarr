@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
 // registerMoverJob wires ADR-51's move.apply into the registry and executor; DrainCompletion marks the source root DRAINED once a DRAIN job's files have all moved and it is empty.
@@ -28,16 +29,14 @@ func (p *process) registerMoverJob(registry *jobs.Registry, executor *jobs.Execu
 			Roots: adapters.DrainRoots{Cache: p.cache}, Files: library.NewPhysical(p.library),
 		},
 		Finished: func(ctx context.Context, moveJobID int64) {
+			if err := p.libraryMove().SettleTypeChange(ctx, moveJobID); err != nil {
+				p.logger.Warn("type change of a finished move not settled", slog.Int64("move_job_id", moveJobID), slog.Any("error", err))
+			}
 			_, _ = p.enqueueCategoryCounts(ctx)
 			p.recordMoveJobPush(ctx, moveJobID)
 		},
 		Failed: func(ctx context.Context, moveJobID int64) {
-			undo := adapters.LibraryMove{
-				Settings: p.cache, Desired: library.NewDesired(p.library), MoveJobs: library.NewMoveJobs(p.library),
-				DefaultProfileID: p.defaultQualityProfileID,
-				OnMoved:          func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
-			}
-			if err := undo.UndoLibraryChange(ctx, moveJobID); err != nil {
+			if err := p.libraryMove().UndoLibraryChange(ctx, moveJobID); err != nil {
 				p.logger.Warn("library change of a failed move not undone", slog.Int64("move_job_id", moveJobID), slog.Any("error", err))
 			}
 		},
@@ -91,6 +90,30 @@ func (p *process) libraryPermissions(categoryID int64) (mover.Permissions, bool,
 }
 
 // renameEngine is the one rename every library uses; its media type only names the files.
+// libraryMove moves works between libraries, into a type that adopts them and back.
+func (p *process) libraryMove() adapters.LibraryMove {
+	moveJobs := library.NewMoveJobs(p.library)
+	return adapters.LibraryMove{
+		Registry: p.media, Settings: p.cache, Engine: p.renameEngine(), Works: library.NewWorks(p.library),
+		Desired: library.NewDesired(p.library), MoveJobs: moveJobs, Clock: clock.NewSystem(),
+		Selection: p.worksMonitor(), DefaultProfileID: p.defaultQualityProfileID, Affinity: p.cache,
+		OnMoved:        func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
+		TypeChangeJobs: moveJobs, TypeChangeWorks: library.NewIdentity(p.library),
+		TypeChangeFiles: typeChangeFiles{Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library)},
+		Rescan: func(ctx context.Context, rootFolderID, categoryID int64, directories []string) error {
+			_, err := scan.EnqueueDirectories(ctx, p.queue, rootFolderID, categoryID, directories)
+			return err
+		},
+		Logger: p.logger,
+	}
+}
+
+// typeChangeFiles reads where files are and queues them for a person.
+type typeChangeFiles struct {
+	library.Physical
+	library.Unidentified
+}
+
 func (p *process) renameEngine() renamejob.Engine {
 	return renamejob.Engine{
 		Config: renamejob.Config{

@@ -243,12 +243,22 @@ func (a MoveJobs) ListMoveJobs(ctx context.Context, filterReason, filterState st
 	if err != nil {
 		return nil, err
 	}
+	changes, err := a.MoveJobs.LibraryChanges(ctx)
+	if err != nil {
+		return nil, err
+	}
+	failed := func(id int64) bool {
+		job, err := a.MoveJobs.Get(ctx, id)
+		return err == nil && job.State == library.MoveJobFailed
+	}
 	var views []apiserver.MoveJobRow
 	for _, row := range rows {
 		if filterReason != "" && row.Reason != filterReason {
 			continue
 		}
-		views = append(views, moveJobRow(row))
+		view := moveJobRow(row)
+		view.TypeChange, view.MoveBackOf = typeChangeRow(changes[row.ID], failed)
+		views = append(views, view)
 	}
 	return views, nil
 }

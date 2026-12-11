@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -17,8 +18,8 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
-// LibraryMove satisfies apiserver.LibraryMover: a work goes to another library of its media type through the one
-// rename engine, then its items follow (plan 10-libraries L3).
+// LibraryMove satisfies apiserver.LibraryMover: a work goes to another library of its media type, or of a type that
+// adopts it, through the one rename engine, then its items follow (plan 10-libraries L3).
 type LibraryMove struct {
 	Registry *media.Registry
 	Settings *settings.Cache
@@ -38,6 +39,13 @@ type LibraryMove struct {
 	}
 	// OnMoved is told when a work changed libraries, for the libraries' counts; nil tells nobody.
 	OnMoved func(ctx context.Context)
+	// TypeChangeJobs, TypeChangeWorks, TypeChangeFiles and Rescan carry a work into a type that adopts it and back.
+	TypeChangeJobs  TypeChangeJobs
+	TypeChangeWorks TypeChangeWorks
+	TypeChangeFiles TypeChangeFiles
+	// Rescan reads folders of a root again for one library.
+	Rescan func(ctx context.Context, rootFolderID, categoryID int64, directories []string) error
+	Logger *slog.Logger
 }
 
 // MoveWorkToLibrary plans, and unless preview starts, one work's move or copy.
@@ -58,6 +66,9 @@ func (a LibraryMove) moveWork(ctx context.Context, request apiserver.LibraryMove
 	}
 	if err != nil {
 		return apiserver.DrainPlanResult{}, "", err
+	}
+	if adopts(a.Registry, target, detail.Work.MediaType) {
+		return a.moveIntoType(ctx, snapshot, request, detail, target, planned)
 	}
 	source, refusal := a.sourceLibrary(snapshot, detail, target, request.FromCategoryID)
 	if refusal != "" {
@@ -128,6 +139,9 @@ type libraryChange struct {
 	WorkID         int64 `json:"work_id"`
 	FromCategoryID int64 `json:"from_category_id"`
 	ToCategoryID   int64 `json:"to_category_id"`
+	// TypeChange is set when the work leaves its media type; MoveBackOf on the move taking such a change back.
+	TypeChange *typeChange `json:"type_change,omitempty"`
+	MoveBackOf int64       `json:"move_back_of,omitempty"`
 }
 
 // UndoLibraryChange puts a work back in the library a move job was to take it from, once the job moved none of its files.
@@ -139,6 +153,10 @@ func (a LibraryMove) UndoLibraryChange(ctx context.Context, moveJobID int64) err
 	var change libraryChange
 	if err := json.Unmarshal([]byte(stored), &change); err != nil {
 		return fmt.Errorf("library change of move job %d: %w", moveJobID, err)
+	}
+	// A type change moves the work's items only once its files have moved, so a move that moved none has nothing to undo.
+	if change.TypeChange != nil || change.MoveBackOf != 0 {
+		return nil
 	}
 	profileID := a.DefaultProfileID
 	if origin, found := a.Settings.Snapshot().Category(change.FromCategoryID); found && origin.QualityProfileID != nil {

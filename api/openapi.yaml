@@ -2683,6 +2683,24 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /moves/{id}/back:
+    post:
+      operationId: moveJobBack
+      tags: [library]
+      summary: Take a type-changing move back. Administrator only.
+      description: >-
+        Moves the files of a finished move into a library of another media type back to where they were, through the
+        same move engine, and once they are there files them again as the work they were. 409 with the reason when it
+        cannot (not such a move, not finished, already moved back, a file refused).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "204": { description: The move back started. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /moves/{id}:
     delete:
       operationId: cancelMoveJob
@@ -12735,6 +12753,22 @@ components:
         created_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time }
         error: { type: string }
+        type_change: { $ref: "#/components/schemas/MoveJobTypeChange" }
+        move_back_of: { type: integer, format: int64, description: The type-changing move job this one takes back. }
+
+    MoveJobTypeChange:
+      type: object
+      description: >-
+        Set on a move that took a work into a library of another media type (a film into the adult library): the
+        work left its own library once its files had moved, and the files are identified again where they went.
+      required: [title, from_category_id, to_category_id, settled, can_move_back]
+      properties:
+        title: { type: string, description: The work's title as it was in the library it left. }
+        from_category_id: { type: integer, format: int64 }
+        to_category_id: { type: integer, format: int64 }
+        settled: { type: boolean, description: The files have moved and the work has left its library. }
+        can_move_back: { type: boolean, description: "POST /moves/{id}/back would take the files back and restore the work." }
+        moved_back_by: { type: integer, format: int64, description: The move job taking the files back, once started. }
 
     TransportKey:
       type: object
@@ -12890,7 +12924,7 @@ components:
 
     MediaTypeInfo:
       type: object
-      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, duplicates_by_name, video_files, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
+      required: [key, label, genre_tree, ratings, work, part, group, lead_people, organisation, roles, follow_options, facets, monitor_options, search_terms, work_image, wanted_grain, add_kinds, commits_held_imports, duplicates_by_name, video_files, adopts_video_works, file_settings, scan_monitor, searches_library, cover_sources, release_filters, part_coverage, previewable_settings]
       properties:
         key: { $ref: "#/components/schemas/MediaType" }
         label: { type: string, description: Also the default name of a library of this type. }
@@ -12961,6 +12995,7 @@ components:
           description: The least confidence "Commit anyway" places a held unit's best guess at; below it the unit is named with Identify as. 0 takes any.
         duplicates_by_name: { type: boolean, description: "A duplicate is one recording under any work, matched by artist, title and length (music); otherwise two files covering one part." }
         video_files: { type: boolean, description: "The type's files are video, so the similar-videos report applies to its libraries." }
+        adopts_video_works: { type: boolean, description: "A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back." }
         file_settings:
           type: array
           description: The File Management settings that mean something for the type, in its words; one left out is not offered. The rest of File Management is the same for every type.

@@ -1911,6 +1911,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/moves/{id}/back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a type-changing move back. Administrator only.
+         * @description Moves the files of a finished move into a library of another media type back to where they were, through the same move engine, and once they are there files them again as the work they were. 409 with the reason when it cannot (not such a move, not finished, already moved back, a file refused).
+         */
+        post: operations["moveJobBack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/moves/{id}": {
         parameters: {
             query?: never;
@@ -8924,6 +8944,30 @@ export interface components {
             /** Format: date-time */
             finished_at?: string;
             error?: string;
+            type_change?: components["schemas"]["MoveJobTypeChange"];
+            /**
+             * Format: int64
+             * @description The type-changing move job this one takes back.
+             */
+            move_back_of?: number;
+        };
+        /** @description Set on a move that took a work into a library of another media type (a film into the adult library): the work left its own library once its files had moved, and the files are identified again where they went. */
+        MoveJobTypeChange: {
+            /** @description The work's title as it was in the library it left. */
+            title: string;
+            /** Format: int64 */
+            from_category_id: number;
+            /** Format: int64 */
+            to_category_id: number;
+            /** @description The files have moved and the work has left its library. */
+            settled: boolean;
+            /** @description POST /moves/{id}/back would take the files back and restore the work. */
+            can_move_back: boolean;
+            /**
+             * Format: int64
+             * @description The move job taking the files back
+             */
+            moved_back_by?: number;
         };
         TransportKey: {
             /** @enum {string} */
@@ -9122,6 +9166,8 @@ export interface components {
             duplicates_by_name: boolean;
             /** @description The type's files are video, so the similar-videos report applies to its libraries. */
             video_files: boolean;
+            /** @description A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back. */
+            adopts_video_works: boolean;
             /** @description The File Management settings that mean something for the type, in its words; one left out is not offered. The rest of File Management is the same for every type. */
             file_settings: {
                 /** @enum {string} */
@@ -17790,6 +17836,30 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Resumed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    moveJobBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The move back started. */
             204: {
                 headers: {
                     [name: string]: unknown;

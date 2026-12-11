@@ -93,3 +93,6 @@ SELECT change_json FROM move_job_library_change WHERE move_job_id = ?;
 
 -- name: DeleteMoveJobLibraryChange :exec
 DELETE FROM move_job_library_change WHERE move_job_id = ?;
+
+-- name: ListMoveJobLibraryChanges :many
+SELECT move_job_id, change_json FROM move_job_library_change ORDER BY move_job_id;
