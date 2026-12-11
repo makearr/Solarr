@@ -910,3 +910,25 @@ func TestJob_RunTakesTheStashPhashOfEachWaitingVideoOnce(t *testing.T) {
 		t.Errorf("phashes = %v, %v; want the good file's", phashes, err)
 	}
 }
+
+// A video that is not on disk (its root is unmounted, or the file moved) is not recorded as unreadable: it is hashed when it is back.
+func TestJob_RunLeavesAMissingVideoUnattempted(t *testing.T) {
+	opened := newLibrary(t)
+	physical := library.NewPhysical(opened)
+	if _, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{{RelPath: "gone.mkv", SizeBytes: 100, QuickHash: "g", FirstSeenAt: time.Unix(0, 0)}}); err != nil {
+		t.Fatal(err)
+	}
+	job := probe.NewJob(probe.Config{
+		Physical: physical, Coverage: library.NewProbeCoverage(opened, clock.NewFakeAtEpoch()),
+		Roots: fakeRoots{1: settings.RootFolder{ID: 1, Path: t.TempDir(), Online: true}},
+		Tool:  &hashingTool{fakeTool: fakeTool{measured: mediatool.Measured{FormatName: "matroska", Duration: time.Second}}}, FS: fsx.NewOS(),
+		Clock: clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler),
+	})
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	files, err := physical.ListVideoWithoutHashOrPreview(t.Context(), 0, 10, false)
+	if err != nil || len(files) != 1 {
+		t.Errorf("videos still to hash = %+v, %v; want gone.mkv", files, err)
+	}
+}

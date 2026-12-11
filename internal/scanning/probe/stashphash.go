@@ -46,13 +46,17 @@ func (j *Job) stashPhashPass(ctx context.Context, started time.Time, progress *j
 }
 
 // stashPhash takes and records one file's phash; took says a hash was recorded. A failure is recorded too, so the file
-// is not read again until its size changes, unless the run was cancelled.
+// is not read again until its size changes, unless the run was cancelled; a file out of reach is neither.
 func (j *Job) stashPhash(ctx context.Context, hasher StashPhasher, file library.UnmeasuredFile) (took bool, err error) {
 	root, found := j.roots.RootFolder(file.RootFolderID)
 	if !found {
 		return false, fmt.Errorf("root folder %d is not configured", file.RootFolderID)
 	}
 	absolute := path.Join(root.Path, file.RelPath)
+	// A file out of reach (its root offline, or the file gone) is no attempt and no failure: it is hashed when it is back.
+	if _, err := j.fs.Stat(absolute); !root.Online || err != nil {
+		return false, nil //nolint:nilerr // out of reach is not an error of this file
+	}
 	var phash uint64
 	hashErr := iogate.OnDisk(ctx, "", []string{absolute}, func() error {
 		var err error

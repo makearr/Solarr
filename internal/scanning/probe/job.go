@@ -337,7 +337,8 @@ func (j *Job) backfill(
 // perceptualHash takes a video's Stash phash when it has none at its size, and makes its previews when they are wanted.
 func (j *Job) perceptualHash(ctx context.Context, hasher StashPhasher, file library.UnmeasuredFile, previews bool) error {
 	if file.NeedsPhash {
-		if _, err := j.stashPhash(ctx, hasher, file); err != nil {
+		took, err := j.stashPhash(ctx, hasher, file)
+		if err != nil || !took {
 			return err
 		}
 	}

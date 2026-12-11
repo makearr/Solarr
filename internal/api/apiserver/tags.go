@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -177,8 +178,8 @@ func (s *Server) ListLibraryTags(w http.ResponseWriter, r *http.Request, id int6
 		writeError(w, s.logger, err)
 		return
 	}
-	rows, err := s.libraryTags.rows(s.wall.Now(), categoryIDs, func() ([]TagRow, error) {
-		return s.workEditor.LibraryTags(r.Context(), categoryIDs)
+	rows, err := s.libraryTags.rows(r.Context(), s.wall.Now(), categoryIDs, func(ctx context.Context) ([]TagRow, error) {
+		return s.workEditor.LibraryTags(ctx, categoryIDs)
 	})
 	if err != nil {
 		writeError(w, s.logger, err)
@@ -191,13 +192,15 @@ func (s *Server) ListLibraryTags(w http.ResponseWriter, r *http.Request, id int6
 	writeJSON(w, s.logger, http.StatusOK, nodes)
 }
 
-// libraryTagTTL bounds how stale a tag filter's counts are: counting them takes seconds on a large library.
+// libraryTagTTL is how long a tag filter's counts are fresh: counting them takes seconds on a large library. A stale
+// answer is still served at once while a new count runs behind it.
 const libraryTagTTL = 30 * time.Second
 
-// libraryTagCache keeps the last answer per set of libraries; one lock also makes concurrent askers wait for one count.
+// libraryTagCache keeps the last answer per set of libraries.
 type libraryTagCache struct {
-	mu      sync.Mutex
-	entries map[string]libraryTagEntry
+	mu         sync.Mutex
+	entries    map[string]libraryTagEntry
+	refreshing map[string]bool
 }
 
 type libraryTagEntry struct {
@@ -205,24 +208,55 @@ type libraryTagEntry struct {
 	at   time.Time
 }
 
-func (c *libraryTagCache) rows(now time.Time, categoryIDs []int64, count func() ([]TagRow, error)) ([]TagRow, error) {
-	var key strings.Builder
+// rows answers from the cache when it holds the set: fresh, or stale with a refresh started once. The first ask of a
+// set counts in the request.
+func (c *libraryTagCache) rows(ctx context.Context, now time.Time, categoryIDs []int64, count func(context.Context) ([]TagRow, error)) ([]TagRow, error) {
+	var builder strings.Builder
 	for _, id := range categoryIDs {
-		key.WriteString(strconv.FormatInt(id, 10))
-		key.WriteByte(',')
+		builder.WriteString(strconv.FormatInt(id, 10))
+		builder.WriteByte(',')
 	}
+	key := builder.String()
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if entry, ok := c.entries[key.String()]; ok && now.Sub(entry.at) < libraryTagTTL {
+	entry, held := c.entries[key]
+	if held && now.Sub(entry.at) >= libraryTagTTL && !c.refreshing[key] {
+		if c.refreshing == nil {
+			c.refreshing = map[string]bool{}
+		}
+		c.refreshing[key] = true
+		go c.refresh(context.WithoutCancel(ctx), now, key, count)
+	}
+	c.mu.Unlock()
+	if held {
 		return entry.rows, nil
 	}
-	rows, err := count()
+	rows, err := count(ctx)
 	if err != nil {
 		return nil, err
 	}
+	c.store(key, now, rows)
+	return rows, nil
+}
+
+func (c *libraryTagCache) refresh(ctx context.Context, now time.Time, key string, count func(context.Context) ([]TagRow, error)) {
+	rows, err := count(ctx)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.refreshing, key)
+	if err == nil {
+		c.put(key, now, rows)
+	}
+}
+
+func (c *libraryTagCache) store(key string, now time.Time, rows []TagRow) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.put(key, now, rows)
+}
+
+func (c *libraryTagCache) put(key string, now time.Time, rows []TagRow) {
 	if c.entries == nil {
 		c.entries = map[string]libraryTagEntry{}
 	}
-	c.entries[key.String()] = libraryTagEntry{rows: rows, at: now}
-	return rows, nil
+	c.entries[key] = libraryTagEntry{rows: rows, at: now}
 }
