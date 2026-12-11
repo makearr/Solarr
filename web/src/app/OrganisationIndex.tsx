@@ -5,7 +5,8 @@ import { useRef } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2 } from "lucide-react";
-import { t } from "@/lib/i18n";
+import { t, vocabularyOf } from "@/lib/i18n";
+import { sectionName } from "@/lib/sectionName";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -232,9 +233,9 @@ export function OrganisationPage() {
         return (
           <section key={categoryId} className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold">
-              {library?.name ?? "Library"}{" "}
+              {sectionName(library, type)}{" "}
               <span className="font-normal text-ink-muted">
-                · {credits.length}{further.hasMore ? "+" : ""} {((credits.length === 1 ? type?.work.one : type?.work.many) ?? "works").toLowerCase()}
+                · {credits.length}{further.hasMore ? "+" : ""} {vocabularyOf(type, library?.kind)[credits.length === 1 ? "work" : "works"]}
               </span>
             </h2>
             <VirtualWall

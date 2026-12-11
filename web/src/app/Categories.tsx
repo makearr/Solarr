@@ -8,7 +8,7 @@ import type { components } from "@/api/schema";
 import { mediaTypeName } from "@/lib/mediaTypeIcon";
 import { invalidateWorkLists, useCategories, useLanguageProfiles, useQualityProfiles, useRootFolders } from "@/lib/resources";
 import { usePreference } from "@/lib/usePreference";
-import { useMediaType } from "@/lib/useMediaTypes";
+import { useMediaType, useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { RemoveButton } from "@/ui/RemoveButton";
 import { inputStyle, labelStyle } from "@/ui/form";
@@ -211,6 +211,11 @@ function libraryGroups(categories: readonly Category[]): LibraryGroup[] {
 }
 
 /** A library's one-line header: name, kinds, root folders and a health dot; the whole line opens and closes it. */
+/** A section is named by its kind (Scenes, JAV) when it has one, else by its media type. */
+function sectionLabel(info: MediaTypeInfo | undefined, category: Category): string {
+  return info?.kinds?.find((kind) => kind.key === category.kind)?.label ?? mediaTypeName(category.media_type);
+}
+
 function LibraryHeader({
   group,
   roots,
@@ -224,6 +229,7 @@ function LibraryHeader({
   open: boolean;
   onToggle: () => void;
 }) {
+  const mediaTypes = useMediaTypes();
   const dot = severity === "error" ? "bg-danger" : severity === "warning" ? "bg-warn" : "bg-ok";
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -233,7 +239,7 @@ function LibraryHeader({
       <span className="flex shrink-0 gap-1">
         {group.members.map((member) => (
           <span key={member.id} className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-            {mediaTypeName(member.media_type)}
+            {sectionLabel(mediaTypes.find((info) => info.key === member.media_type), member)}
           </span>
         ))}
       </span>
@@ -297,7 +303,7 @@ function Row({
           </>
         )}
         <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-          {mediaTypeName(category.media_type)}
+          {sectionLabel(mediaType, category)}
         </span>
       </div>
       {/* Every library gets the same slots in the same order; the grid wraps them to as many rows as the width needs. */}

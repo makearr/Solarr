@@ -18,7 +18,8 @@ import { workLink } from "@/lib/workLink";
 import { useMoreCredits } from "@/lib/useMoreCredits";
 import { VirtualWall } from "./VirtualWall";
 
-import { t } from "@/lib/i18n";
+import { t, vocabularyOf } from "@/lib/i18n";
+import { sectionName } from "@/lib/sectionName";
 import { AddToLibrary } from "./work/AddToSolarr";
 import { ChooseImage } from "./ChooseImage";
 import { externalItemLink } from "./ExternalItem";
@@ -304,8 +305,9 @@ export function PersonPage() {
           return (
             <LibrarySection
               key={categoryId}
-              name={library?.name ?? "Library"}
+              name={sectionName(library, typeOf(library))}
               type={typeOf(library)}
+              kind={library?.kind}
               credits={[...person.credits, ...further.credits].filter((credit) => credit.category_id === categoryId)}
               videos={[...(person.videos ?? []), ...further.videos].filter((credit) => credit.category_id === categoryId)}
               hasMore={further.hasMore}
@@ -596,7 +598,7 @@ function sortWorks<T>(items: readonly T[], workOf: (item: T) => PersonWork, sort
 
 /** One library's part of the person: the lead role as that library lists it (an artist's discography by release
  *  type), every other role as a wall of the works, with the role chips when there are several. */
-function LibrarySection({ name, type, credits, videos, hasMore, onNearEnd, totals }: { name: string; type?: MediaTypeInfo; credits: Credit[]; videos: Credit[]; hasMore: boolean; onNearEnd: () => void; totals: { role: string; works: number }[] }) {
+function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd, totals }: { name: string; type?: MediaTypeInfo; kind?: string; credits: Credit[]; videos: Credit[]; hasMore: boolean; onNearEnd: () => void; totals: { role: string; works: number }[] }) {
   const [role, setRole] = useState("");
   const roles = [...new Set(credits.map((credit) => credit.role))];
   const label = (key: string) => type?.roles.find((entry) => entry.key === key)?.label ?? key.replace(/_/g, " ");
@@ -607,7 +609,8 @@ function LibrarySection({ name, type, credits, videos, hasMore, onNearEnd, total
   // Credits arrive a page at a time: while more are coming the heading says how many there are, not how many have come.
   const total = role ? totals.find((place) => place.role === role)?.works : Math.max(0, ...totals.map((place) => place.works));
   const workCount = hasMore && total ? Math.max(total, loaded) : loaded;
-  const works = (workCount === 1 ? type?.work.one : type?.work.many) ?? (workCount === 1 ? "work" : "works");
+  const words = vocabularyOf(type, kind);
+  const works = (workCount === 1 ? words.work : words.works) ?? (workCount === 1 ? "work" : "works");
   const { sort = "", dir = "" } = useSearch({ strict: false }) as { sort?: string; dir?: string };
   const navigate = useNavigate();
   const order = (next: { sort?: string; dir?: string }) =>
