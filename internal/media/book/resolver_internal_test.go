@@ -67,8 +67,8 @@ func TestSameShowTitle_ASeparatorTheFolderSpellsAnotherWayIsTheSameShow(t *testi
 		"another show":         {"Daily News: Morning", "Daily News - Evening", false},
 		"same words reordered": {"News Daily", "Daily News", false},
 	} {
-		if got := sameShowTitle(tc.listed, tc.named); got != tc.want {
-			t.Errorf("%s: sameShowTitle(%q, %q) = %v, want %v", name, tc.listed, tc.named, got, tc.want)
+		if got := sameWords(tc.listed, tc.named); got != tc.want {
+			t.Errorf("%s: sameWords(%q, %q) = %v, want %v", name, tc.listed, tc.named, got, tc.want)
 		}
 	}
 }

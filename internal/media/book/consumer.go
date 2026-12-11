@@ -100,7 +100,7 @@ func (s scanning) resolveEpisodes(ctx context.Context, rootID, categoryID int64,
 	known := func(ctx context.Context, folder string) (map[string]string, error) {
 		return s.resolver.Service.Reader.FolderFileTitles(ctx, rootID, folder)
 	}
-	placed := s.resolver.PlaceEpisodes(ctx, categoryID, files, known)
+	placed := s.resolver.PlaceEpisodes(ctx, categoryID, files, 0, known)
 	matches := make([]works.ScanMatch, len(observed))
 	for i, one := range placed {
 		matches[i].WorkID = one.WorkID

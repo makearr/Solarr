@@ -15,6 +15,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
@@ -44,6 +45,8 @@ type EpisodeInfo struct {
 	Seconds float64
 	// Variant keeps two files of one key apart when their running times differ; the scan sets it.
 	Variant string
+	// Podcast says the tags mark the file as a podcast episode (a feed guid, the podcast flag or genre), which no album carries.
+	Podcast bool
 }
 
 // EpisodeOf reads an episode from its tags, falling back on <show>/<episode> in its path: the show is the album tag, else
@@ -58,6 +61,7 @@ func EpisodeOf(relPath string, tags mediatool.Tags, now time.Time) EpisodeInfo {
 	}
 	info.File = strings.TrimSuffix(path.Base(relPath), path.Ext(relPath))
 	info.GUID = strings.TrimSpace(tags.First("guid", "episodeguid", "podcastguid"))
+	info.Podcast = info.GUID != "" || tags.First("podcast") != "" || podcastGenre(tags.First("genre"))
 	if info.GUID == "" {
 		if match := idInParentheses.FindStringSubmatch(info.File); match != nil {
 			info.GUID = match[1]
@@ -82,6 +86,11 @@ func EpisodeOf(relPath string, tags mediatool.Tags, now time.Time) EpisodeInfo {
 var (
 	idInParentheses = regexp.MustCompile(`\(([0-9A-Za-z_-]*[0-9][0-9A-Za-z_-]{7,})\)`)
 )
+
+func podcastGenre(genre string) bool {
+	genre = strings.TrimSpace(genre)
+	return strings.EqualFold(genre, "podcast") || strings.EqualFold(genre, "podcasts")
+}
 
 // dateInName reads the day a file name states, by the parser every daily show goes through; empty when it has none.
 func dateInName(name string, now time.Time) string {
@@ -368,7 +377,7 @@ func (c *ShowCache) lookup(ctx context.Context, title string, now time.Time, pre
 			return known, true
 		}
 		for index, one := range shows {
-			if sameShowTitle(one.Title, title) {
+			if sameWords(one.Title, title) {
 				known.show = &shows[index]
 				break
 			}
@@ -400,9 +409,9 @@ func (c *ShowCache) lookup(ctx context.Context, title string, now time.Time, pre
 	return known, false
 }
 
-// sameShowTitle says a directory's title is the folder's show: the same words, whatever separates them ("Show: Title" and
-// "Show - Title" are one show).
-func sameShowTitle(listed, named string) bool {
+// sameWords says a directory's title (or author) is the folder's: the same words, whatever separates them ("Show: Title"
+// and "Show - Title" are one show).
+func sameWords(listed, named string) bool {
 	return PersonKey(listed) == PersonKey(named) || titlekey.Fold(listed, titlekey.Words) == titlekey.Fold(named, titlekey.Words)
 }
 
@@ -542,8 +551,9 @@ func (r Resolver) KeyOf(ctx context.Context, info EpisodeInfo) string {
 }
 
 // PlaceShow is the show work the episode files of one show belong to, stored with its episodes as parts and one group
-// per season or year, and the part ref of each file in order. 0 when it cannot be stored, Excluded when it was removed.
-func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []EpisodeInfo) (int64, []string) {
+// per season or year, and the part ref of each file in order. 0 when it cannot be stored or the files are that show less
+// surely than floor (0 takes any), Excluded when it was removed.
+func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []EpisodeInfo, floor float64) (int64, []string) {
 	refs := make([]string, len(infos))
 	if len(infos) == 0 || strings.TrimSpace(infos[0].Show) == "" {
 		return 0, refs
@@ -577,6 +587,9 @@ func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []Episo
 	if r.Service.IsExcluded(ctx, book.IDs) {
 		return Excluded, refs
 	}
+	if floor > 0 && r.showConfidence(ctx, book.IDs, known, infos) < floor {
+		return 0, refs
+	}
 	now := r.Service.Clock.Now()
 	stored, err := r.Service.Series.Upsert(ctx, now, ToWrite(r.Service.Format, book, now))
 	if err != nil {
@@ -596,6 +609,35 @@ func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []Episo
 		}
 	}
 	return stored.WorkID, refs
+}
+
+// showConfidence is how sure the files are this show: the feed holds one of them, else the library already holds the show,
+// the tags mark the files as podcast episodes or name the directory's author; the show's name alone is a loose match.
+func (r Resolver) showConfidence(ctx context.Context, ids IDs, known *showKnowledge, infos []EpisodeInfo) float64 {
+	if known != nil && known.feed != nil {
+		for _, info := range infos {
+			if _, found := known.episodeOf(info); found {
+				return model.FolderExactMatch
+			}
+		}
+	}
+	if _, held := r.Service.WorkByIDs(ctx, ids); held {
+		return model.FolderSettledMatch
+	}
+	for _, info := range infos {
+		if info.Podcast || (info.Author != "" && known.namesAuthor(info.Author)) {
+			return model.FolderSettledMatch
+		}
+	}
+	return model.FolderLooseMatch
+}
+
+// namesAuthor says the directory or the feed gives the show this author.
+func (k *showKnowledge) namesAuthor(author string) bool {
+	if k == nil {
+		return false
+	}
+	return (k.show != nil && k.show.Author != "" && sameWords(k.show.Author, author)) || (k.feed != nil && k.feed.Author != "" && sameWords(k.feed.Author, author))
 }
 
 // isEpisodeLibrary says the category holds the episodes of shows.
@@ -641,8 +683,9 @@ type EpisodePlacement struct {
 
 // PlaceEpisodes is the one way files of a library of shows become episodes, for a scan and an import alike: the folder is
 // the show, each file one episode by its key, files of one key told apart by length. knownTitles lists the episode
-// titles a folder already holds by path (nil for none), so a title shared with an earlier file is not unique.
-func (r Resolver) PlaceEpisodes(ctx context.Context, categoryID int64, observed []EpisodeFile, knownTitles func(ctx context.Context, folder string) (map[string]string, error)) []EpisodePlacement {
+// titles a folder already holds by path (nil for none), so a title shared with an earlier file is not unique. A show the
+// files are less surely than floor is not placed (0, as for a scan, places any).
+func (r Resolver) PlaceEpisodes(ctx context.Context, categoryID int64, observed []EpisodeFile, floor float64, knownTitles func(ctx context.Context, folder string) (map[string]string, error)) []EpisodePlacement {
 	now := r.Service.Clock.Now()
 	placements := make([]EpisodePlacement, len(observed))
 	albums := make(map[string]string, len(observed))
@@ -733,7 +776,7 @@ func (r Resolver) PlaceEpisodes(ctx context.Context, categoryID int64, observed 
 		for n, i := range indexes {
 			group[n] = infos[i]
 		}
-		workID, refs := r.PlaceShow(ctx, categoryID, group)
+		workID, refs := r.PlaceShow(ctx, categoryID, group, floor)
 		for n, i := range indexes {
 			placements[i] = EpisodePlacement{WorkID: workID, Ref: refs[n], Title: infos[i].Title}
 		}

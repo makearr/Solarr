@@ -406,8 +406,9 @@ func (p placing) isEpisodeLibrary(categoryID int64) bool {
 	return found && isEpisodeLibrary(category)
 }
 
-// episodesOf places the unit's files as episodes through the scan's own resolver: the same show work and part refs.
-func (p placing) episodesOf(ctx context.Context, request batch.Request, files []inspect.File) []EpisodePlacement {
+// episodesOf places the unit's files as episodes through the scan's own resolver: the same show work and part refs, none
+// for a show the files are less surely than floor (0 takes any).
+func (p placing) episodesOf(ctx context.Context, request batch.Request, files []inspect.File, floor float64) []EpisodePlacement {
 	episodeFiles := make([]EpisodeFile, len(files))
 	var tags []mediatool.Probe
 	if p.config.Tags != nil {
@@ -427,20 +428,22 @@ func (p placing) episodesOf(ctx context.Context, request batch.Request, files []
 		}
 		episodeFiles[i] = one
 	}
-	return p.config.Resolver.PlaceEpisodes(ctx, request.CategoryID, episodeFiles, nil)
+	return p.config.Resolver.PlaceEpisodes(ctx, request.CategoryID, episodeFiles, floor, nil)
 }
 
-// episodesFor is the placement Resolve already made for this unit when it names the same show, else a fresh one.
+// episodesFor is the placement Resolve already made for this unit when it names the same show, else a fresh one; the
+// show is resolved by then, so no floor applies.
 func (p placing) episodesFor(ctx context.Context, request batch.Request, files []inspect.File, workID int64) []EpisodePlacement {
 	if placements, found := p.resolved.take(unitKey(request, files)); found && len(placements) == len(files) && showOfPlacements(placements) == workID {
 		return placements
 	}
-	return p.episodesOf(ctx, request, files)
+	return p.episodesOf(ctx, request, files, 0)
 }
 
-// showOf is the show work the unit's episodes belong to, 0 when it cannot be stored; the placements wait for Place.
+// showOf is the show work the unit's episodes belong to, 0 when it cannot be stored or is less sure than the request's
+// floor (a second opinion asks more); the placements wait for Place.
 func (p placing) showOf(ctx context.Context, request batch.Request, files []inspect.File) int64 {
-	placements := p.episodesOf(ctx, request, files)
+	placements := p.episodesOf(ctx, request, files, request.Floor(p.config.Resolver.Threshold)())
 	workID := showOfPlacements(placements)
 	if workID != 0 {
 		p.resolved.keep(unitKey(request, files), placements)
