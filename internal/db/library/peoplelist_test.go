@@ -577,3 +577,30 @@ func TestListPeople_StatusPresetMatchesAnArtistWhenOneOfTheirAlbumsDoes(t *testi
 		t.Errorf("incomplete artists = %+v, want only the artist with the partial album", got)
 	}
 }
+
+func TestListPeople_SortByWorksRanksAFollowedPersonWithoutWorksLastOnce(t *testing.T) {
+	opened, _ := newLibrary(t)
+	people := library.NewPeople(opened)
+	credited := resolvePersonNamed(t, people, "a-credited", "Credited")
+	followed := resolvePersonNamed(t, people, "a-followed", "Followed")
+	work := createWork(t, opened, "music", "One")
+	createDesiredInCategory(t, opened, work.ID, 1)
+	if err := people.AddLeadCredit(t.Context(), work.ID, credited, "artist"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := people.Subscribe(t.Context(), firstSeen, followed, 1,
+		library.SubscriptionRequest{CategoryID: 1, MediaTypes: []string{"music"}, Roles: []string{"artist"}}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := people.List(t.Context(), library.PeopleFilter{Category: 1, Visible: []int64{1}, Sort: library.PeopleByWorks, Desc: true}, library.PeopleCursor{}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []int64
+	for _, entry := range page {
+		got = append(got, entry.ID)
+	}
+	if want := []int64{credited, followed}; !slices.Equal(got, want) {
+		t.Errorf("people by works = %v, want %v", got, want)
+	}
+}

@@ -259,7 +259,9 @@ func (q peopleQuery) condition(condition listfilter.Condition) sqlPart {
 func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (string, []any) {
 	query := newPeopleQuery(filter)
 	var predicates store.Predicates
-	predicates.AddIf(filter.Visible != nil || filter.Category != 0 || len(filter.Roles) > 0, query.member.sql, query.member.args...)
+	scoped := filter.Visible != nil || filter.Category != 0 || len(filter.Roles) > 0
+	aggregated := scoped && len(filter.Roles) <= 1 && (filter.Sort == PeopleByWorks || filter.Sort == PeopleByLatest)
+	predicates.AddIf(scoped && !aggregated, query.member.sql, query.member.args...)
 	if filter.Monitored != nil {
 		predicates.Add("p.monitored = ?", boolInt(*filter.Monitored))
 	}
@@ -289,6 +291,7 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 		direction, compare = " DESC", "<"
 	}
 	var key sqlPart
+	source, sourceArgs := "person p", []any(nil)
 	switch filter.Sort {
 	case PeopleByWorks:
 		key = query.works
@@ -298,6 +301,10 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 		key = sqlPart{sql: "p.added_at"}
 	default:
 		key = sqlPart{sql: "p.sort_name COLLATE NOCASE"}
+	}
+	if aggregated {
+		source, sourceArgs = query.rolledUp()
+		key = sqlPart{sql: "a." + filter.Sort}
 	}
 	order := key.sql + direction + ", p.id" + direction
 	if after.Set {
@@ -337,9 +344,29 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 	}
 	// The page is chosen first by id alone: left in one query, SQLite computes every column (coverage, downloads) for each
 	// person before sorting, which took seconds on a library of tens of thousands. CROSS JOIN keeps the page's order without a second sort.
-	sql := "SELECT " + strings.Join(selectList, ",\n       ") + "\nFROM (SELECT p.id FROM person p" + predicates.Where() +
+	sql := "SELECT " + strings.Join(selectList, ",\n       ") + "\nFROM (SELECT p.id FROM " + source + predicates.Where() +
 		" ORDER BY " + order + " LIMIT ?) page CROSS JOIN person p ON p.id = page.id"
-	return sql, append(arguments, predicates.Args(append(slices.Clone(key.args), pageSize)...)...)
+	return sql, append(append(arguments, sourceArgs...), predicates.Args(append(slices.Clone(key.args), pageSize)...)...)
+}
+
+// rolledUp is the list's members with their works and latest summed once from person_library, so a sort by either reads
+// the rollup rows of the scope instead of looking each of tens of thousands of people up; followed people without a row there rank last.
+func (q peopleQuery) rolledUp() (string, []any) {
+	roles := rollupRoles("pl", q.roles)
+	category := inScope("pl.category_id", q.scope)
+	followed := inScope("s.category_id", q.scope)
+	source := "(SELECT pl.person_id AS id, CAST(SUM(pl.works) AS INTEGER) AS works, CAST(COALESCE(MAX(pl.latest), 0) AS INTEGER) AS latest" +
+		" FROM person_library pl WHERE " + roles.sql + " AND " + category.sql + " GROUP BY pl.person_id" +
+		" UNION ALL SELECT DISTINCT s.subject_id, 0, 0 FROM subscription s WHERE s.subject_type = 'person' AND s.enabled = 1 AND " + followed.sql +
+		" AND EXISTS (SELECT 1 FROM person m WHERE m.id = s.subject_id AND m.monitored = 1)" +
+		" AND NOT EXISTS (SELECT 1 FROM person_library pl WHERE pl.person_id = s.subject_id AND " + roles.sql + " AND " + category.sql + ")" +
+		") a CROSS JOIN person p ON p.id = a.id"
+	var arguments []any
+	arguments = append(arguments, roles.args...)
+	arguments = append(arguments, category.args...)
+	arguments = append(arguments, followed.args...)
+	arguments = append(arguments, roles.args...)
+	return source, append(arguments, category.args...)
 }
 
 // List answers one page of people: of one library, or of every library the viewer may see.
