@@ -305,6 +305,8 @@ type UnmeasuredFile struct {
 	SizeBytes    int64
 	RootFolderID int64
 	RelPath      string
+	// NeedsPhash is set by the video hash list only: the file has no phash attempt at its size yet.
+	NeedsPhash bool
 }
 
 const unmeasuredChunk = 200
@@ -441,33 +443,29 @@ func (p Physical) CountVideoWithoutHashOrPreview(ctx context.Context, wantPrevie
 	if wantPreviews {
 		want = 1
 	}
-	total, err := librarydb.New(p.store.Read()).CountVideoWithoutFrameHashes(ctx, librarydb.CountVideoWithoutFrameHashesParams{Version: VideoHashVersion, WantPreviews: want})
+	total, err := librarydb.New(p.store.Read()).CountVideoWithoutHashOrPreview(ctx, librarydb.CountVideoWithoutHashOrPreviewParams{Version: PreviewVersion, WantPreviews: want})
 	if err != nil {
-		return 0, fmt.Errorf("library: count video without frame hashes: %w", err)
+		return 0, fmt.Errorf("library: count video without hash or preview: %w", err)
 	}
 	return total, nil
 }
 
-// ListVideoWithoutFrameHashes pages through the video files with no per-frame hash of the current algorithm yet, oldest id first.
-func (p Physical) ListVideoWithoutFrameHashes(ctx context.Context, afterID int64, pageSize int64) ([]UnmeasuredFile, error) {
-	return p.ListVideoWithoutHashOrPreview(ctx, afterID, pageSize, false)
-}
-
-// ListVideoWithoutHashOrPreview is the same list, and with wantPreviews the videos with no preview pictures yet too.
+// ListVideoWithoutHashOrPreview pages through the video files with no phash attempt at their size yet, oldest id first,
+// and with wantPreviews the videos with no preview pictures yet too.
 func (p Physical) ListVideoWithoutHashOrPreview(ctx context.Context, afterID int64, pageSize int64, wantPreviews bool) ([]UnmeasuredFile, error) {
 	want := int64(0)
 	if wantPreviews {
 		want = 1
 	}
-	rows, err := librarydb.New(p.store.Read()).ListVideoWithoutFrameHashes(ctx, librarydb.ListVideoWithoutFrameHashesParams{
-		AfterID: afterID, Version: VideoHashVersion, WantPreviews: want, PageSize: pageSize,
+	rows, err := librarydb.New(p.store.Read()).ListVideoWithoutHashOrPreview(ctx, librarydb.ListVideoWithoutHashOrPreviewParams{
+		AfterID: afterID, Version: PreviewVersion, WantPreviews: want, PageSize: pageSize,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("library: list video without frame hashes: %w", err)
+		return nil, fmt.Errorf("library: list video without hash or preview: %w", err)
 	}
 	files := make([]UnmeasuredFile, len(rows))
 	for index, row := range rows {
-		files[index] = UnmeasuredFile{MediaObjectID: row.ID, RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+		files[index] = UnmeasuredFile{MediaObjectID: row.ID, SizeBytes: row.SizeBytes, RootFolderID: row.RootFolderID, RelPath: row.RelPath, NeedsPhash: row.NeedsPhash == 1}
 	}
 	return files, nil
 }
@@ -482,27 +480,11 @@ func (p Physical) SetVideoPreview(ctx context.Context, mediaObjectID int64, hasF
 	}
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return librarydb.New(tx).SetVideoPreview(ctx, librarydb.SetVideoPreviewParams{
-			MediaObjectID: mediaObjectID, AlgorithmVersion: VideoHashVersion, HasFrame: flag(hasFrame), HasSheet: flag(hasSheet), MadeAt: madeAt,
+			MediaObjectID: mediaObjectID, AlgorithmVersion: PreviewVersion, HasFrame: flag(hasFrame), HasSheet: flag(hasSheet), MadeAt: madeAt,
 		})
 	})
 	if err != nil {
 		return fmt.Errorf("library: set video preview %d: %w", mediaObjectID, err)
-	}
-	return nil
-}
-
-// SetPerceptualHash records a video's mean-frame hash and its per-frame hashes; the 64 bits of the mean are stored
-// as the signed integer they reinterpret to.
-func (p Physical) SetPerceptualHash(ctx context.Context, mediaObjectID int64, mean uint64, frames []FrameHash) error {
-	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		queries := librarydb.New(tx)
-		if err := queries.SetPhash(ctx, librarydb.SetPhashParams{Phash: sql.NullInt64{Int64: int64(mean), Valid: true}, ID: mediaObjectID}); err != nil {
-			return err
-		}
-		return queries.SetVideoFrameHashes(ctx, librarydb.SetVideoFrameHashesParams{MediaObjectID: mediaObjectID, Frames: encodeFrameHashes(frames), AlgorithmVersion: VideoHashVersion})
-	})
-	if err != nil {
-		return fmt.Errorf("library: set perceptual hash %d: %w", mediaObjectID, err)
 	}
 	return nil
 }

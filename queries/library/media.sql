@@ -205,26 +205,27 @@ WHERE o.oshash IS NULL AND o.kind = 'video' AND o.size_bytes >= 65536;
 -- name: SetOshash :exec
 UPDATE media_object SET oshash = ? WHERE id = ?;
 
--- Video files with no per-frame hash yet, those hashed before it included, and (when previews are wanted) those with no
--- preview of the current algorithm: the lowest-priority pass of the probe sweep (ADR-35).
--- name: ListVideoWithoutFrameHashes :many
-SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
+-- Video files with no hash attempt at their current size (a failed attempt counts) and, when previews are wanted, those
+-- with no preview of the current algorithm: the lowest-priority pass of the probe sweep.
+-- name: ListVideoWithoutHashOrPreview :many
+SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path,
+       CAST(NOT EXISTS (SELECT 1 FROM media_object_stash_phash t WHERE t.media_object_id = o.id AND t.size_bytes = o.size_bytes) AS INTEGER) AS needs_phash
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
 WHERE o.kind = 'video' AND o.id > sqlc.arg(after_id)
-  AND (NOT EXISTS (SELECT 1 FROM video_frame_hash f WHERE f.media_object_id = o.id AND f.algorithm_version = sqlc.arg(version))
+  AND (NOT EXISTS (SELECT 1 FROM media_object_stash_phash h WHERE h.media_object_id = o.id AND h.size_bytes = o.size_bytes)
        OR (CAST(sqlc.arg(want_previews) AS INTEGER) = 1
            AND NOT EXISTS (SELECT 1 FROM video_preview v WHERE v.media_object_id = o.id AND v.algorithm_version = sqlc.arg(version))))
 ORDER BY o.id
 LIMIT sqlc.arg(page_size);
 
--- The same videos as ListVideoWithoutFrameHashes, counted, for the progress of the pass.
--- name: CountVideoWithoutFrameHashes :one
+-- The same videos as ListVideoWithoutHashOrPreview, counted, for the progress of the pass.
+-- name: CountVideoWithoutHashOrPreview :one
 SELECT CAST(count(*) AS INTEGER) AS total
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
 WHERE o.kind = 'video'
-  AND (NOT EXISTS (SELECT 1 FROM video_frame_hash f WHERE f.media_object_id = o.id AND f.algorithm_version = sqlc.arg(version))
+  AND (NOT EXISTS (SELECT 1 FROM media_object_stash_phash h WHERE h.media_object_id = o.id AND h.size_bytes = o.size_bytes)
        OR (CAST(sqlc.arg(want_previews) AS INTEGER) = 1
            AND NOT EXISTS (SELECT 1 FROM video_preview v WHERE v.media_object_id = o.id AND v.algorithm_version = sqlc.arg(version))));
 
@@ -235,10 +236,6 @@ ON CONFLICT (media_object_id) DO UPDATE SET algorithm_version = excluded.algorit
 
 -- name: SetPhash :exec
 UPDATE media_object SET phash = ? WHERE id = ?;
-
--- name: SetVideoFrameHashes :exec
-INSERT INTO video_frame_hash (media_object_id, frames, algorithm_version) VALUES (?, ?, ?)
-ON CONFLICT (media_object_id) DO UPDATE SET frames = excluded.frames, algorithm_version = excluded.algorithm_version;
 
 -- Probe coverage, the same per-root shape CountLibraryPathsByRootFolder already
 -- answers for the denominator (library.CategoryCounters' own precedent) --
@@ -472,14 +469,13 @@ SELECT CAST(COALESCE(SUM(o.size_bytes), 0) AS INTEGER) AS bytes
 FROM library_path lp JOIN media_object o ON o.id = lp.media_object_id
 WHERE lp.root_folder_id = ? AND lp.is_primary = 1 AND lp.missing_since IS NULL;
 
--- Every video with frame hashes and its primary path; the similar-video report brute-forces Hamming distance in Go (ADR-35).
+-- Every video with a Stash phash and its primary path; the similar-video report compares Hamming distance in Go.
 -- A file kept as the read-only original of a conversion is never one of them: its converted copy is the item's file.
 -- name: ListHashedVideos :many
-SELECT o.id, o.size_bytes, o.phash, o.duration_ms, o.width, o.height, lp.root_folder_id, lp.rel_path, f.frames
+SELECT o.id, o.size_bytes, o.phash, o.duration_ms, o.width, o.height, lp.root_folder_id, lp.rel_path
 FROM media_object o
-JOIN video_frame_hash f ON f.media_object_id = o.id
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
-WHERE o.phash IS NOT NULL AND o.kind = 'video' AND f.algorithm_version = sqlc.arg(version)
+WHERE o.phash IS NOT NULL AND o.kind = 'video'
   AND NOT EXISTS (SELECT 1 FROM desired_item_file kept WHERE kept.media_object_id = o.id AND kept.role = 'original')
 ORDER BY o.id;
 
@@ -513,7 +509,7 @@ JOIN media_object x ON x.quick_hash = m.quick_hash AND x.size_bytes = m.size_byt
 WHERE wf.work_id = ?
 GROUP BY m.id;
 
--- Every file that shows the same mean picture as one of a work's videos; the caller counts them per hash.
+-- Every file with the same phash as one of a work's videos; the caller counts them per hash.
 -- name: ListSamePicturePeersForWork :many
 SELECT x.id, x.phash
 FROM media_object x
@@ -522,23 +518,21 @@ WHERE x.phash IN (SELECT o.phash FROM work_file wf JOIN media_object o ON o.id =
 
 -- The hashed videos of one work: an import compares a download's pictures with what the work already holds.
 -- name: ListWorkVideoHashes :many
-SELECT o.id, o.phash, o.duration_ms, f.frames
+SELECT o.id, o.phash, o.duration_ms
 FROM work_file wf
 JOIN media_object o ON o.id = wf.media_object_id
-JOIN video_frame_hash f ON f.media_object_id = o.id
-WHERE wf.work_id = sqlc.arg(work_id) AND o.phash IS NOT NULL AND o.kind = 'video' AND f.algorithm_version = sqlc.arg(version)
+WHERE wf.work_id = ? AND o.phash IS NOT NULL AND o.kind = 'video'
   AND NOT EXISTS (SELECT 1 FROM desired_item_file kept WHERE kept.media_object_id = o.id AND kept.role = 'original')
 ORDER BY o.id;
 
 -- The hashed primary video of each episode or part: crossover candidates are tested against each other with it.
 -- name: ListPartVideoHashes :many
-SELECT wp.id AS part_id, o.id, o.phash, o.duration_ms, f.frames
+SELECT wp.id AS part_id, o.id, o.phash, o.duration_ms
 FROM work_part wp
 JOIN desired_item d ON d.work_id = wp.work_id
 JOIN desired_item_file df ON df.desired_item_id = d.id AND df.media_ref = wp.media_ref AND df.role = 'primary'
 JOIN media_object o ON o.id = df.media_object_id
-JOIN video_frame_hash f ON f.media_object_id = o.id
-WHERE wp.id IN (sqlc.slice(part_ids)) AND o.phash IS NOT NULL AND o.kind = 'video' AND f.algorithm_version = sqlc.arg(version)
+WHERE wp.id IN (sqlc.slice(part_ids)) AND o.phash IS NOT NULL AND o.kind = 'video'
 ORDER BY wp.id, o.id;
 
 -- The download a placed file came in with, nothing when a person imported it by hand.

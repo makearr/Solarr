@@ -12,7 +12,7 @@ are not, so you can plan for them.
 
 | Operation | Cost | Notes |
 |---|---|---|
-| **Video perceptual hashing** (the similar-videos report) | **High: hours on a big library.** About 1.5 s of one CPU core per 1080p video | **Off by default.** *Storage → Duplicates*. "Videos hashed at once" (up to 8) speeds up fast disks |
+| **Video phash** (the similar-videos report, scene recognition) | **High: hours on a big library.** About 7 s of one CPU core per 1080p video (25 frames) | **On by default.** Switch off under *Storage → Duplicates*. "Videos hashed at once" (up to 8) speeds up fast disks |
 | **First scan of a large library** | Hours | About 200,000 audio files on an NFS NAS: roughly 1 to 3.5 hours from an empty database. Resumable |
 | **Probe sweep** (ffprobe on every file) | Moderate, I/O-bound | Reads each file's header once, so it is limited by your storage |
 | **AcoustID fingerprints** | Moderate CPU | Only for files nothing else could identify, and optional |

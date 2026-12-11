@@ -222,8 +222,8 @@ type Querier interface {
 	CountUnplacedVideoWithoutStashPhash(ctx context.Context, rootFolderIds interface{}) (int64, error)
 	// What a full sweep would mark missing, against everything the root holds, before it marks anything.
 	CountVanishingPaths(ctx context.Context, arg CountVanishingPathsParams) (CountVanishingPathsRow, error)
-	// The same videos as ListVideoWithoutFrameHashes, counted, for the progress of the pass.
-	CountVideoWithoutFrameHashes(ctx context.Context, arg CountVideoWithoutFrameHashesParams) (int64, error)
+	// The same videos as ListVideoWithoutHashOrPreview, counted, for the progress of the pass.
+	CountVideoWithoutHashOrPreview(ctx context.Context, arg CountVideoWithoutHashOrPreviewParams) (int64, error)
 	CountVideoWithoutOshash(ctx context.Context) (int64, error)
 	// The Wanted page's total for one category: the works CountWorksVisibleToCategory counts that
 	// have a monitored item not yet complete and a tracklist, the wanted list's own condition.
@@ -860,9 +860,9 @@ type Querier interface {
 	ListGenresForPersonDiscography(ctx context.Context, personID int64) ([]ListGenresForPersonDiscographyRow, error)
 	ListGenresOfType(ctx context.Context, mediaType string) ([]ListGenresOfTypeRow, error)
 	ListGroupObservations(ctx context.Context, arg ListGroupObservationsParams) ([]GroupObservation, error)
-	// Every video with frame hashes and its primary path; the similar-video report brute-forces Hamming distance in Go (ADR-35).
+	// Every video with a Stash phash and its primary path; the similar-video report compares Hamming distance in Go.
 	// A file kept as the read-only original of a conversion is never one of them: its converted copy is the item's file.
-	ListHashedVideos(ctx context.Context, version int64) ([]ListHashedVideosRow, error)
+	ListHashedVideos(ctx context.Context) ([]ListHashedVideosRow, error)
 	// The parts of a work that a held collected edition stands for, with the edition's work and title.
 	ListHeldCoverageOfWork(ctx context.Context, workID int64) ([]ListHeldCoverageOfWorkRow, error)
 	// The artists with something held in a library, and the release groups they hold there: what a discography is
@@ -993,7 +993,7 @@ type Querier interface {
 	// The files of a work's parts with where they are and one provider's id of each part, for files written beside them.
 	ListPartPaths(ctx context.Context, arg ListPartPathsParams) ([]ListPartPathsRow, error)
 	// The hashed primary video of each episode or part: crossover candidates are tested against each other with it.
-	ListPartVideoHashes(ctx context.Context, arg ListPartVideoHashesParams) ([]ListPartVideoHashesRow, error)
+	ListPartVideoHashes(ctx context.Context, partIds []int64) ([]ListPartVideoHashesRow, error)
 	// One batch of parts whose stamped wait differs from what the settings now say for their confidence: read first, so a
 	// run with nothing to stamp scans the table on the read pool, not inside the one writer.
 	ListPartsWithStaleGrace(ctx context.Context, arg ListPartsWithStaleGraceParams) ([]int64, error)
@@ -1081,7 +1081,7 @@ type Querier interface {
 	// Episodes of different works with the same title on the same day, not linked and not ruled out: candidates for one
 	// broadcast twice, with what tells them apart (lengths, the people credited on each, how many are the same).
 	ListSameContentSuggestions(ctx context.Context, arg ListSameContentSuggestionsParams) ([]ListSameContentSuggestionsRow, error)
-	// Every file that shows the same mean picture as one of a work's videos; the caller counts them per hash.
+	// Every file with the same phash as one of a work's videos; the caller counts them per hash.
 	ListSamePicturePeersForWork(ctx context.Context, workID int64) ([]ListSamePicturePeersForWorkRow, error)
 	ListScanStates(ctx context.Context) ([]ScanState, error)
 	// Every series with the ids Wikidata is asked by.
@@ -1182,9 +1182,9 @@ type Querier interface {
 	ListVideoFacts(ctx context.Context, ids interface{}) ([]ListVideoFactsRow, error)
 	// Which of the given media object ids still have a live primary path. ids is a JSON array.
 	ListVideoIDsWithLivePath(ctx context.Context, ids interface{}) ([]int64, error)
-	// Video files with no per-frame hash yet, those hashed before it included, and (when previews are wanted) those with no
-	// preview of the current algorithm: the lowest-priority pass of the probe sweep (ADR-35).
-	ListVideoWithoutFrameHashes(ctx context.Context, arg ListVideoWithoutFrameHashesParams) ([]ListVideoWithoutFrameHashesRow, error)
+	// Video files with no hash attempt at their current size (a failed attempt counts) and, when previews are wanted, those
+	// with no preview of the current algorithm: the lowest-priority pass of the probe sweep.
+	ListVideoWithoutHashOrPreview(ctx context.Context, arg ListVideoWithoutHashOrPreviewParams) ([]ListVideoWithoutHashOrPreviewRow, error)
 	// Video files scanned before oshash was written at scan time; under 64 KiB the hash is undefined, so those never list.
 	ListVideoWithoutOshash(ctx context.Context, arg ListVideoWithoutOshashParams) ([]ListVideoWithoutOshashRow, error)
 	// RSS sync: the monitored, incomplete albums credited to an artist of this name or alias, ignoring case.
@@ -1257,7 +1257,7 @@ type Querier interface {
 	// The facts a library's rules read of each of its works (plan 10-libraries L5).
 	ListWorkTraitsInCategory(ctx context.Context, categoryID int64) ([]ListWorkTraitsInCategoryRow, error)
 	// The hashed videos of one work: an import compares a download's pictures with what the work already holds.
-	ListWorkVideoHashes(ctx context.Context, arg ListWorkVideoHashesParams) ([]ListWorkVideoHashesRow, error)
+	ListWorkVideoHashes(ctx context.Context, workID int64) ([]ListWorkVideoHashesRow, error)
 	// Cover art attaches to the work (subject_type='work'), but Cover Art Archive is
 	// queried by release (edition) MBID -- any refined (kind != 'unknown') edition
 	// with one is a usable source. is_default is never set to 1 anywhere in this
@@ -1637,6 +1637,8 @@ type Querier interface {
 	SetScanCursor(ctx context.Context, arg SetScanCursorParams) error
 	SetSeasonPartsMonitored(ctx context.Context, arg SetSeasonPartsMonitoredParams) error
 	SetStashPhash(ctx context.Context, arg SetStashPhashParams) error
+	// The phash of a file the import already hashed, taken at its size now.
+	SetStashPhashOfCurrentSize(ctx context.Context, arg SetStashPhashOfCurrentSizeParams) error
 	SetTagName(ctx context.Context, arg SetTagNameParams) error
 	SetTagParentColumn(ctx context.Context, arg SetTagParentColumnParams) error
 	SetTranscodeItemJournal(ctx context.Context, arg SetTranscodeItemJournalParams) error
@@ -1645,7 +1647,6 @@ type Querier interface {
 	SetTranscodeItemResult(ctx context.Context, arg SetTranscodeItemResultParams) error
 	// The mutable pipeline fields: everything a transition may change except the judged plan and the result.
 	SetTranscodeItemState(ctx context.Context, arg SetTranscodeItemStateParams) error
-	SetVideoFrameHashes(ctx context.Context, arg SetVideoFrameHashesParams) error
 	SetVideoPreview(ctx context.Context, arg SetVideoPreviewParams) error
 	SetWorkCertification(ctx context.Context, arg SetWorkCertificationParams) error
 	SetWorkClassification(ctx context.Context, arg SetWorkClassificationParams) error

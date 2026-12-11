@@ -54,8 +54,8 @@ func (p Physical) CountUnplacedVideoWithoutStashPhash(ctx context.Context, rootF
 	return total, nil
 }
 
-// RecordStashPhash remembers the attempt at a file's phash (hashed false: it failed) for the size it was taken at, and
-// makes the file due at its library's next identify retry, so the hash is asked about then.
+// RecordStashPhash remembers the attempt at a file's phash (hashed false: it failed) for the size it was taken at, keeps
+// it as the video's hash for the duplicate finder, and makes the file due at its library's next identify retry, so the hash is asked about then.
 func (p Physical) RecordStashPhash(ctx context.Context, file UnmeasuredFile, phash uint64, hashed bool, at time.Time) error {
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
@@ -68,10 +68,30 @@ func (p Physical) RecordStashPhash(ctx context.Context, file UnmeasuredFile, pha
 		if !hashed {
 			return nil
 		}
+		if err := queries.SetPhash(ctx, librarydb.SetPhashParams{Phash: sql.NullInt64{Int64: int64(phash), Valid: true}, ID: file.MediaObjectID}); err != nil {
+			return err
+		}
 		return queries.MarkUnidentifiedDue(ctx, file.MediaObjectID)
 	})
 	if err != nil {
 		return fmt.Errorf("library: record stash phash %d: %w", file.MediaObjectID, err)
+	}
+	return nil
+}
+
+// SetVideoPhash keeps the phash of a file the import hashed, so the probe sweep does not hash it again.
+func (p Physical) SetVideoPhash(ctx context.Context, mediaObjectID int64, phash uint64, at time.Time) error {
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		if err := queries.SetStashPhashOfCurrentSize(ctx, librarydb.SetStashPhashOfCurrentSizeParams{
+			Phash: sql.NullInt64{Int64: int64(phash), Valid: true}, AttemptedAt: at.Unix(), MediaObjectID: mediaObjectID,
+		}); err != nil {
+			return err
+		}
+		return queries.SetPhash(ctx, librarydb.SetPhashParams{Phash: sql.NullInt64{Int64: int64(phash), Valid: true}, ID: mediaObjectID})
+	})
+	if err != nil {
+		return fmt.Errorf("library: set video phash %d: %w", mediaObjectID, err)
 	}
 	return nil
 }

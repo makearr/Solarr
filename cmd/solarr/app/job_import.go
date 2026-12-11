@@ -362,44 +362,27 @@ func (p *process) probeMeasured(ctx context.Context, absolutePath string) (media
 	return probes[0].Measured, true
 }
 
-// fingerprintVideo hashes a downloaded video's pictures and reads its length, for the import's duplicate check.
-func (p *process) fingerprintVideo(ctx context.Context, absolutePath string) (mediatool.VideoHash, int64, bool) {
-	hash, err := mediatool.New(nil, 0).WithHardwareDecode(p.frameDecodeArgs).PerceptualHash(ctx, absolutePath)
+// fingerprintVideo takes a downloaded video's Stash phash and reads its length, for the import's duplicate check.
+func (p *process) fingerprintVideo(ctx context.Context, absolutePath string) (uint64, int64, bool) {
+	phash, err := mediatool.New(nil, 0).StashPhash(ctx, absolutePath)
 	if err != nil {
-		return mediatool.VideoHash{}, 0, false
+		return 0, 0, false
 	}
 	measured, _ := p.probeMeasured(ctx, absolutePath)
-	return hash, measured.Duration.Milliseconds(), true
+	return phash, measured.Duration.Milliseconds(), true
 }
 
-// similarVideos compares by the tolerance setting as it stands at each comparison.
-func (p *process) similarVideos() library.SimilarVideos {
-	return library.NewSimilarVideos(p.library).WithFrameBits(func() int { return p.cache.Snapshot().VideoPhashFrameBits() })
-}
+// similarVideos is the duplicate finder over the library.
+func (p *process) similarVideos() library.SimilarVideos { return library.NewSimilarVideos(p.library) }
 
-// sameVideos are the files of a series that show the same pictures as a hash, at the finder's default level.
-func (p *process) sameVideos(ctx context.Context, workID int64, hash mediatool.VideoHash, durationMs int64) ([]int64, error) {
-	frames := make([]library.FrameHash, len(hash.Frames))
-	for k, frame := range hash.Frames {
-		frames[k] = library.FrameHash{Slot: frame.Slot, Hash: frame.Hash}
-	}
-	return p.similarVideos().MatchInWork(ctx, workID, hash.Mean, frames, durationMs, library.SimilarityMedium)
+// sameVideos are the files of a series that show the same pictures as a phash, at the finder's default level.
+func (p *process) sameVideos(ctx context.Context, workID int64, phash uint64, durationMs int64) ([]int64, error) {
+	return p.similarVideos().MatchInWork(ctx, workID, phash, durationMs, library.SimilarityMedium)
 }
 
 // seriesVideos reads a series' hashed files once for every file of a unit, at the finder's default level.
-func (p *process) seriesVideos(ctx context.Context, workID int64) (func(mediatool.VideoHash, int64) []int64, error) {
-	match, err := p.similarVideos().WorkMatcher(ctx, workID, library.SimilarityMedium)
-	if err != nil {
-		return nil, err
-	}
-	return func(hash mediatool.VideoHash, durationMs int64) []int64 {
-		frames := make([]library.FrameHash, len(hash.Frames))
-		for k, frame := range hash.Frames {
-			frames[k] = library.FrameHash{Slot: frame.Slot, Hash: frame.Hash}
-		}
-		same, _ := match(hash.Mean, frames, durationMs)
-		return same
-	}, nil
+func (p *process) seriesVideos(ctx context.Context, workID int64) (func(uint64, int64) []int64, error) {
+	return p.similarVideos().WorkMatcher(ctx, workID, library.SimilarityMedium)
 }
 
 // adultImporter is the adult module's batch importer, placing through the same steps as a movie's.

@@ -158,3 +158,22 @@ func (q *Queries) SetStashPhash(ctx context.Context, arg SetStashPhashParams) er
 	)
 	return err
 }
+
+const setStashPhashOfCurrentSize = `-- name: SetStashPhashOfCurrentSize :exec
+INSERT INTO media_object_stash_phash (media_object_id, size_bytes, phash, attempted_at)
+SELECT o.id, o.size_bytes, ?1, ?2 FROM media_object o WHERE o.id = ?3
+ON CONFLICT (media_object_id) DO UPDATE SET
+  size_bytes = excluded.size_bytes, phash = excluded.phash, attempted_at = excluded.attempted_at
+`
+
+type SetStashPhashOfCurrentSizeParams struct {
+	Phash         sql.NullInt64
+	AttemptedAt   int64
+	MediaObjectID int64
+}
+
+// The phash of a file the import already hashed, taken at its size now.
+func (q *Queries) SetStashPhashOfCurrentSize(ctx context.Context, arg SetStashPhashOfCurrentSizeParams) error {
+	_, err := q.db.ExecContext(ctx, setStashPhashOfCurrentSize, arg.Phash, arg.AttemptedAt, arg.MediaObjectID)
+	return err
+}

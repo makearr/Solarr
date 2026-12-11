@@ -23,14 +23,13 @@ func storedReportFixture(t *testing.T, videos int) (library.SimilarVideos, []int
 	if err != nil {
 		t.Fatalf("RegisterBatch: %v", err)
 	}
-	frames := []library.FrameHash{{Slot: 0, Hash: 1}, {Slot: 1, Hash: 2}, {Slot: 2, Hash: 3}, {Slot: 3, Hash: 4}, {Slot: 4, Hash: 5}}
 	var ids []int64
 	for _, file := range registered {
 		if _, err := opened.WriteDB().ExecContext(t.Context(), `UPDATE media_object SET kind = 'video' WHERE id = ?`, file.MediaObjectID); err != nil {
 			t.Fatalf("mark video: %v", err)
 		}
-		if err := physical.SetPerceptualHash(t.Context(), file.MediaObjectID, 7, frames); err != nil {
-			t.Fatalf("SetPerceptualHash: %v", err)
+		if err := physical.SetVideoPhash(t.Context(), file.MediaObjectID, 7, time.Unix(1, 0)); err != nil {
+			t.Fatalf("SetVideoPhash: %v", err)
 		}
 		ids = append(ids, file.MediaObjectID)
 	}

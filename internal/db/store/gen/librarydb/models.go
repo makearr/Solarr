@@ -1147,12 +1147,6 @@ type TranscodeItem struct {
 	FormatOnly        int64
 }
 
-type VideoFrameHash struct {
-	MediaObjectID    int64
-	Frames           []byte
-	AlgorithmVersion int64
-}
-
 type VideoPreview struct {
 	MediaObjectID    int64
 	AlgorithmVersion int64

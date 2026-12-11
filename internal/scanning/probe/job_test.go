@@ -358,21 +358,20 @@ func TestJob_RunHashesVideoScannedBeforeTheHashExisted(t *testing.T) {
 	}
 }
 
-// hashingTool also answers the frame hash; it fails for one file name to show the pass goes on.
+// hashingTool also answers the Stash phash; it fails for one file name to show the pass goes on.
 type hashingTool struct {
 	fakeTool
 	failFor string
 }
 
-func (h *hashingTool) PerceptualHash(_ context.Context, path string) (mediatool.VideoHash, error) {
+func (h *hashingTool) StashPhash(_ context.Context, path string) (uint64, error) {
 	if filepath.Base(path) == h.failFor {
-		return mediatool.VideoHash{}, mediatool.ErrNoFrames
+		return 0, mediatool.ErrNoFrames
 	}
-	return mediatool.VideoHash{Mean: 0xF0F0F0F0F0F0F0F0, Frames: []mediatool.FrameHash{{Slot: 0, Hash: 0x0102030405060708}, {Slot: 3, Hash: 9}}}, nil
+	return 0xF0F0F0F0F0F0F0F0, nil
 }
 
-// hashVideos runs one sweep over a.mkv, broken.mkv (which cannot be hashed) and old.mkv (hashed before frames were
-// kept, so hashed once more), with hashing switched as given.
+// hashVideos runs one sweep over a.mkv, broken.mkv (which cannot be hashed) and old.mkv, with hashing switched as given.
 func hashVideos(t *testing.T, hashing func() bool) (*store.Store, []librarydb.ListHashedVideosRow, []library.RegisteredFile) {
 	t.Helper()
 	opened := newLibrary(t)
@@ -391,12 +390,6 @@ func hashVideos(t *testing.T, hashing func() bool) (*store.Store, []librarydb.Li
 	if err != nil {
 		t.Fatalf("RegisterBatch: %v", err)
 	}
-	err = opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).SetPhash(ctx, librarydb.SetPhashParams{Phash: sql.NullInt64{Int64: 1, Valid: true}, ID: ids[2].MediaObjectID})
-	})
-	if err != nil {
-		t.Fatalf("SetPhash: %v", err)
-	}
 	job := probe.NewJob(probe.Config{
 		Physical:          physical,
 		Coverage:          library.NewProbeCoverage(opened, clock.NewFakeAtEpoch()),
@@ -410,7 +403,7 @@ func hashVideos(t *testing.T, hashing func() bool) (*store.Store, []librarydb.Li
 	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context(), library.VideoHashVersion)
+	rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context())
 	if err != nil {
 		t.Fatalf("ListHashedVideos: %v", err)
 	}
@@ -419,12 +412,11 @@ func hashVideos(t *testing.T, hashing func() bool) (*store.Store, []librarydb.Li
 
 func TestJob_RunStoresPerceptualHashOfVideoAndSkipsTheOneThatFails(t *testing.T) {
 	opened, rows, ids := hashVideos(t, nil)
-	frames := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 3, 0, 0, 0, 0, 0, 0, 0, 9}
 	mean := sql.NullInt64{Int64: int64(-0x0F0F0F0F0F0F0F10), Valid: true}
 	second := sql.NullInt64{Int64: 1000, Valid: true}
 	want := []librarydb.ListHashedVideosRow{
-		{ID: ids[0].MediaObjectID, SizeBytes: 100, Phash: mean, DurationMs: second, RootFolderID: 1, RelPath: "a.mkv", Frames: frames},
-		{ID: ids[2].MediaObjectID, SizeBytes: 100, Phash: mean, DurationMs: second, RootFolderID: 1, RelPath: "old.mkv", Frames: frames},
+		{ID: ids[0].MediaObjectID, SizeBytes: 100, Phash: mean, DurationMs: second, RootFolderID: 1, RelPath: "a.mkv"},
+		{ID: ids[2].MediaObjectID, SizeBytes: 100, Phash: mean, DurationMs: second, RootFolderID: 1, RelPath: "old.mkv"},
 	}
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("hashed videos = %+v, want %+v", rows, want)
@@ -485,12 +477,14 @@ func TestJob_RunNeverAsksTheToolAboutAnEbook(t *testing.T) {
 // previewingTool also makes the pictures; it hands back a fixed one per file.
 type previewingTool struct{ hashingTool }
 
-func (p *previewingTool) HashAndPreview(ctx context.Context, path string, previews bool) (mediatool.VideoHash, mediatool.Preview, error) {
-	hash, err := p.PerceptualHash(ctx, path)
-	if err != nil || !previews {
-		return hash, mediatool.Preview{}, err
+func (p *previewingTool) HashAndPreview(_ context.Context, path string, previews bool) (mediatool.VideoHash, mediatool.Preview, error) {
+	if filepath.Base(path) == p.failFor {
+		return mediatool.VideoHash{}, mediatool.Preview{}, mediatool.ErrNoFrames
 	}
-	return hash, mediatool.Preview{Frame: []byte("frame:" + filepath.Base(path)), Sheet: []byte("sheet:" + filepath.Base(path))}, nil
+	if !previews {
+		return mediatool.VideoHash{}, mediatool.Preview{}, nil
+	}
+	return mediatool.VideoHash{}, mediatool.Preview{Frame: []byte("frame:" + filepath.Base(path)), Sheet: []byte("sheet:" + filepath.Base(path))}, nil
 }
 
 // With previews on, one read per video gives the hash and both pictures, written under the previews folder and recorded;
@@ -537,11 +531,11 @@ func TestJob_RunKeepsPreviewPicturesBesideTheHashWhenPreviewsAreOn(t *testing.T)
 	}
 	var recorded int
 	err = opened.Read().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM video_preview WHERE media_object_id = ? AND has_frame = 1 AND has_sheet = 1 AND algorithm_version = ?`,
-		ids[0].MediaObjectID, library.VideoHashVersion).Scan(&recorded)
+		ids[0].MediaObjectID, library.PreviewVersion).Scan(&recorded)
 	if err != nil || recorded != 1 {
 		t.Errorf("recorded previews of a.mkv = %d, %v; want 1", recorded, err)
 	}
-	rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context(), library.VideoHashVersion)
+	rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context())
 	if err != nil || len(rows) != 1 {
 		t.Errorf("hashed videos = %d, %v; want a.mkv hashed though hashing was off", len(rows), err)
 	}
@@ -578,7 +572,7 @@ func TestJob_ForcedPicturesAreMadeWhateverTheSettingsSay(t *testing.T) {
 			if err := job.Run(t.Context(), jobs.Job{}); err != nil {
 				t.Fatalf("Run: %v", err)
 			}
-			rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context(), library.VideoHashVersion)
+			rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context())
 			if err != nil || len(rows) != 1 {
 				t.Errorf("hashed videos = %d, %v; want 1", len(rows), err)
 			}
@@ -799,7 +793,7 @@ type concurrentHasher struct {
 	reads   map[string]int
 }
 
-func (h *concurrentHasher) PerceptualHash(_ context.Context, path string) (mediatool.VideoHash, error) {
+func (h *concurrentHasher) StashPhash(_ context.Context, path string) (uint64, error) {
 	h.mu.Lock()
 	h.running++
 	h.peak = max(h.peak, h.running)
@@ -809,7 +803,7 @@ func (h *concurrentHasher) PerceptualHash(_ context.Context, path string) (media
 	h.mu.Lock()
 	h.running--
 	h.mu.Unlock()
-	return mediatool.VideoHash{Mean: 1, Frames: []mediatool.FrameHash{{Slot: 0, Hash: 2}}}, nil
+	return 1, nil
 }
 
 func TestJob_RunHashesSeveralVideosAtOnceUpToTheSetLimitAndEachOnce(t *testing.T) {
@@ -870,7 +864,7 @@ func (s *stashPhasher) StashPhash(_ context.Context, path string) (uint64, error
 	return 0xabc, nil
 }
 
-// Each waiting video of a root that recognises by phash is read once, an unreadable one too, and its library is told.
+// Each video is read for its phash once, an unreadable one too; its library is told of the waiting ones of a root that recognises by it.
 func TestJob_RunTakesTheStashPhashOfEachWaitingVideoOnce(t *testing.T) {
 	opened := newLibrary(t)
 	physical := library.NewPhysical(opened)
@@ -908,7 +902,7 @@ func TestJob_RunTakesTheStashPhashOfEachWaitingVideoOnce(t *testing.T) {
 			t.Fatalf("Run: %v", err)
 		}
 	}
-	if want := map[string]int{"good.mp4": 1, "broken.mp4": 1}; !reflect.DeepEqual(tool.reads, want) || told != 1 {
+	if want := map[string]int{"good.mp4": 1, "broken.mp4": 1, "elsewhere.mp4": 1}; !reflect.DeepEqual(tool.reads, want) || told != 1 {
 		t.Errorf("reads = %v, told %d times; want %v and told once", tool.reads, told, want)
 	}
 	phashes, err := physical.StashPhashesAt(t.Context(), 1, []string{"good.mp4", "broken.mp4"})

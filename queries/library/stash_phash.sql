@@ -26,6 +26,13 @@ INSERT INTO media_object_stash_phash (media_object_id, size_bytes, phash, attemp
 ON CONFLICT (media_object_id) DO UPDATE SET
   size_bytes = excluded.size_bytes, phash = excluded.phash, attempted_at = excluded.attempted_at;
 
+-- The phash of a file the import already hashed, taken at its size now.
+-- name: SetStashPhashOfCurrentSize :exec
+INSERT INTO media_object_stash_phash (media_object_id, size_bytes, phash, attempted_at)
+SELECT o.id, o.size_bytes, sqlc.arg(phash), sqlc.arg(attempted_at) FROM media_object o WHERE o.id = sqlc.arg(media_object_id)
+ON CONFLICT (media_object_id) DO UPDATE SET
+  size_bytes = excluded.size_bytes, phash = excluded.phash, attempted_at = excluded.attempted_at;
+
 -- A hashed file is asked about again at the next retry of its library, not a day or a month later.
 -- name: MarkUnidentifiedDue :exec
 UPDATE identification_queue SET next_try_at = 0 WHERE media_object_id = ?;

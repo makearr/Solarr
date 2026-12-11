@@ -13,7 +13,7 @@ export function HashingSwitch() {
   const saved = useQuery({ queryKey: ["video-hashing"], queryFn: () => ok(api.GET("/settings/video-hashing")) });
   const save = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: (body: { enabled: boolean; parallel_files?: number; frame_bits?: number }) => ok(api.PUT("/settings/video-hashing", { body })),
+    mutationFn: (body: { enabled: boolean; parallel_files?: number}) => ok(api.PUT("/settings/video-hashing", { body })),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["video-hashing"] });
       void queryClient.invalidateQueries({ queryKey: ["similar-videos"] });
@@ -40,8 +40,8 @@ export function HashingSwitch() {
       <span className="flex flex-col gap-0.5">
         <span className="font-medium">{t("videoDuplicates.hashVideosInThe")}</span>
         <span className="text-ink-muted">
-          Reads nine frames of every video with ffmpeg so re-encodes can be found. Switch it off to save the load; hashes already
-          stored keep working.
+          Takes every video's Stash phash (25 frames read with ffmpeg) so re-encodes can be found. Switch it off to save the load;
+          hashes already stored keep working.
         </span>
         {save.isError && <span className="text-danger">{t("importLists.refused")}</span>}
       </span>
@@ -64,23 +64,6 @@ export function HashingSwitch() {
             }}
           />
           <span className="max-w-xs text-ink-muted">{t("videoDuplicates.parallelFilesHelp")}</span>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="font-medium">{t("videoDuplicates.frameBits")}</span>
-          <input
-            type="number"
-            min={2}
-            max={20}
-            className="w-20 rounded-md border border-border-subtle bg-surface px-2 py-1"
-            defaultValue={current.frame_bits}
-            key={`bits-${current.frame_bits}`}
-            disabled={save.isPending}
-            onBlur={(event) => {
-              const value = Number(event.target.value);
-              if (value !== current.frame_bits) save.mutate({ enabled: current.enabled, frame_bits: value });
-            }}
-          />
-          <span className="max-w-xs text-ink-muted">{t("videoDuplicates.frameBitsHelp")}</span>
         </label>
       </div>
     )}

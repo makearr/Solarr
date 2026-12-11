@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -1221,6 +1222,7 @@ func (p *process) tmdbFeeds(kind string) media.Recommending {
 		for _, company := range film.Companies {
 			detail.Networks = append(detail.Networks, company.Name)
 		}
+		detail.Credits = topBilledCast(film.Credits.Cast)
 		return detail, nil
 	}
 	return feeds
@@ -1369,4 +1371,17 @@ func (h hardcoverSeries) ListSeries(ctx context.Context, name string) ([]book.Li
 		listed[index] = book.ListedBook{ID: strconv.FormatInt(one.ID, 10), Title: one.Title, Year: one.Year, Position: one.Position, Language: one.Language}
 	}
 	return listed, err
+}
+
+// topBilledCount is how many of a film's cast Discover knows it by.
+const topBilledCount = 5
+
+// topBilledCast is the first billed actors of a film as credits keyed by TMDB's person id.
+func topBilledCast(cast []tmdb.MovieCast) []media.Credit {
+	billed := slices.SortedFunc(slices.Values(cast), func(a, b tmdb.MovieCast) int { return cmp.Compare(a.Order, b.Order) })
+	credits := make([]media.Credit, 0, topBilledCount)
+	for _, actor := range billed[:min(topBilledCount, len(billed))] {
+		credits = append(credits, media.Credit{Provider: tmdb.KeyPerson, ExternalID: strconv.FormatInt(actor.ID, 10), Name: actor.Name})
+	}
+	return credits
 }

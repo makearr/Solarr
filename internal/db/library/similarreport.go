@@ -51,7 +51,7 @@ func (s SimilarVideos) Refresh(ctx context.Context, rootFolderIDs []int64, level
 		for _, video := range group.Videos {
 			stored[index].Videos = append(stored[index].Videos, storedVideo{
 				ID: video.MediaObjectID, SizeBytes: video.SizeBytes, DurationMs: video.DurationMs, Width: video.Width, Height: video.Height,
-				RootFolderID: video.RootFolderID, RelPath: video.RelPath, PathCount: video.PathCount, Mean: video.Mean,
+				RootFolderID: video.RootFolderID, RelPath: video.RelPath, PathCount: video.PathCount, Mean: video.Phash,
 			})
 		}
 	}
@@ -100,7 +100,7 @@ func (s SimilarVideos) Stored(ctx context.Context, rootFolderIDs []int64, level 
 			}
 			shown.Videos = append(shown.Videos, SimilarVideo{
 				MediaObjectID: video.ID, SizeBytes: video.SizeBytes, DurationMs: video.DurationMs, Width: video.Width, Height: video.Height,
-				RootFolderID: video.RootFolderID, RelPath: video.RelPath, PathCount: video.PathCount, Mean: video.Mean,
+				RootFolderID: video.RootFolderID, RelPath: video.RelPath, PathCount: video.PathCount, Phash: video.Mean,
 			})
 		}
 		if len(shown.Videos) >= 2 {

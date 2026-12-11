@@ -547,13 +547,12 @@ func TestTranscodeItems_TheKeptOriginalIsNotASimilarVideoOfItsCopy(t *testing.T)
 	for _, statement := range []string{
 		`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (` + strconv.FormatInt(work.ID, 10) + `, 1, 1)`,
 		`UPDATE media_object SET phash = 77 WHERE id = 1`,
-		`INSERT INTO video_frame_hash (media_object_id, frames, algorithm_version) VALUES (1, x'00', ` + strconv.Itoa(library.VideoHashVersion) + `)`,
 	} {
 		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
-	rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context(), library.VideoHashVersion)
+	rows, err := librarydb.New(opened.Read()).ListHashedVideos(t.Context())
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("before the conversion: %d hashed videos (%v), want the one", len(rows), err)
 	}
@@ -566,7 +565,7 @@ func TestTranscodeItems_TheKeptOriginalIsNotASimilarVideoOfItsCopy(t *testing.T)
 	if _, err := items.AddConvertedCopy(t.Context(), library.ConvertedCopy{OriginalID: 1, RootFolderID: 9, RelPath: "show b/e1.mp4", SizeBytes: 120, QuickHash: "c"}); err != nil {
 		t.Fatal(err)
 	}
-	rows, err = librarydb.New(opened.Read()).ListHashedVideos(t.Context(), library.VideoHashVersion)
+	rows, err = librarydb.New(opened.Read()).ListHashedVideos(t.Context())
 	if err != nil || len(rows) != 0 {
 		t.Errorf("after the conversion: %d hashed videos (%v), want none: the original is kept out of the duplicate screens", len(rows), err)
 	}

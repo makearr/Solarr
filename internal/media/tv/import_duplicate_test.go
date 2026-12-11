@@ -16,7 +16,6 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
-	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 // A release labeled S01E02 whose picture is the S01E01 the series holds is that episode: it replaces the file only
@@ -44,7 +43,7 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 	}
 	reader := library.NewSeriesReader(opened)
 	free := int64(1 << 40)
-	importer := func(below bool, same func(context.Context, int64, mediatool.VideoHash, int64) ([]int64, error)) tv.Importer {
+	importer := func(below bool, same func(context.Context, int64, uint64, int64) ([]int64, error)) tv.Importer {
 		return tv.NewImporter(tv.ImporterConfig{
 			FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &free}},
 			Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
@@ -52,13 +51,13 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 			Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
 			Categories: categories{}, Clock: fake,
 			BelowCutoff: func(int64, library.EpisodeFile) bool { return below },
-			Fingerprint: func(context.Context, string) (mediatool.VideoHash, int64, bool) {
-				return mediatool.VideoHash{Mean: 1, Frames: []mediatool.FrameHash{{Slot: 0, Hash: 1}}}, 1_500_000, true
+			Fingerprint: func(context.Context, string) (uint64, int64, bool) {
+				return 1, 1_500_000, true
 			},
 			SameVideos: same,
 		})
 	}
-	none := func(context.Context, int64, mediatool.VideoHash, int64) ([]int64, error) { return nil, nil }
+	none := func(context.Context, int64, uint64, int64) ([]int64, error) { return nil, nil }
 	run := func(imp tv.Importer, id int64, rel string) batch.Result {
 		unit := inspect.Unit{Directory: "Example.Show.S01.GRP", Media: []inspect.File{write("Example.Show.S01.GRP/" + rel)}}
 		result, err := imp.ImportBatch(t.Context(), batch.Request{SessionID: id, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{id}})
@@ -73,7 +72,7 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 		t.Fatalf("first episode not placed: %+v", first.Decisions[0])
 	}
 	held := first.Placements[0].MediaObjectIDs[0]
-	sameAsHeld := func(context.Context, int64, mediatool.VideoHash, int64) ([]int64, error) { return []int64{held}, nil }
+	sameAsHeld := func(context.Context, int64, uint64, int64) ([]int64, error) { return []int64{held}, nil }
 
 	skipped := run(importer(false, sameAsHeld), 2, "Example.Show.S01E02.1080p.WEB-DL.H.264-GRP.mkv")
 	if d := skipped.Decisions[0]; skipped.Placements[0] != nil || d.Decision != library.UnitSkip || d.Reason != batch.ReasonDuplicate {
@@ -197,16 +196,16 @@ func TestImportOfAPackReadsTheSeriesHashesOnce(t *testing.T) {
 		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
 		Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
 		Categories: categories{}, Clock: fake,
-		Fingerprint: func(context.Context, string) (mediatool.VideoHash, int64, bool) {
+		Fingerprint: func(context.Context, string) (uint64, int64, bool) {
 			mu.Lock()
 			fingerprints++
 			mu.Unlock()
-			return mediatool.VideoHash{Mean: 1, Frames: []mediatool.FrameHash{{Slot: 0, Hash: 1}}}, 1_500_000, true
+			return 1, 1_500_000, true
 		},
-		SameVideos: func(context.Context, int64, mediatool.VideoHash, int64) ([]int64, error) { perFile++; return nil, nil },
-		SeriesVideos: func(context.Context, int64) (func(mediatool.VideoHash, int64) []int64, error) {
+		SameVideos: func(context.Context, int64, uint64, int64) ([]int64, error) { perFile++; return nil, nil },
+		SeriesVideos: func(context.Context, int64) (func(uint64, int64) []int64, error) {
 			loads++
-			return func(mediatool.VideoHash, int64) []int64 { return nil }, nil
+			return func(uint64, int64) []int64 { return nil }, nil
 		},
 		ParallelFiles: func() int { return 2 },
 	})

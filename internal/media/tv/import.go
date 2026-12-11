@@ -76,14 +76,14 @@ type ImporterConfig struct {
 	// Probe measures a downloaded video file for the sample and audio checks; ok is false when it cannot be read. nil
 	// skips those two checks.
 	Probe func(ctx context.Context, absolutePath string) (measured mediatool.Measured, ok bool)
-	// Fingerprint hashes a downloaded video's pictures and reads its length for the duplicate check; ok is false when it
+	// Fingerprint takes a downloaded video's phash and reads its length for the duplicate check; ok is false when it
 	// cannot. nil skips the check.
-	Fingerprint func(ctx context.Context, absolutePath string) (hash mediatool.VideoHash, durationMs int64, ok bool)
-	// SameVideos are the files of a series that show the same pictures as a hash.
-	SameVideos func(ctx context.Context, workID int64, hash mediatool.VideoHash, durationMs int64) ([]int64, error)
+	Fingerprint func(ctx context.Context, absolutePath string) (phash uint64, durationMs int64, ok bool)
+	// SameVideos are the files of a series that show the same pictures as a phash.
+	SameVideos func(ctx context.Context, workID int64, phash uint64, durationMs int64) ([]int64, error)
 	// SeriesVideos loads a series' hashed files once and answers which of them show the same pictures as a hash; with it
 	// a unit of many files reads the series once. nil asks SameVideos per file.
-	SeriesVideos func(ctx context.Context, workID int64) (same func(hash mediatool.VideoHash, durationMs int64) []int64, err error)
+	SeriesVideos func(ctx context.Context, workID int64) (same func(phash uint64, durationMs int64) []int64, err error)
 	// ParallelFiles is how many of a unit's files are fingerprinted at once; nil or below 2 reads one at a time.
 	ParallelFiles func() int
 	// DuplicateCheck says whether the check is on; nil leaves it on.
@@ -418,8 +418,8 @@ type fileEpisodes struct {
 	parts []library.ResolvedPart
 	// replacing says the file is for an episode that already has one.
 	replacing bool
-	// hash is the file's pictures when the duplicate check read them, kept with the placed file for the next download.
-	hash *mediatool.VideoHash
+	// hash is the file's phash when the duplicate check took it, kept with the placed file for the next download.
+	hash *uint64
 }
 
 func countVideos(unit inspect.Unit) int {
@@ -632,14 +632,10 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	return placement, nil
 }
 
-// keepHash stores a placed file's pictures so the next download is compared with it; a failure only costs that.
-func (i Importer) keepHash(ctx context.Context, mediaObjectID int64, hash mediatool.VideoHash) {
-	frames := make([]library.FrameHash, len(hash.Frames))
-	for k, frame := range hash.Frames {
-		frames[k] = library.FrameHash{Slot: frame.Slot, Hash: frame.Hash}
-	}
-	if err := i.config.Physical.SetPerceptualHash(ctx, mediaObjectID, hash.Mean, frames); err != nil {
-		i.logger.Warn("tv import: could not keep a file's pictures", slog.Int64("media_object_id", mediaObjectID), slog.Any("error", err))
+// keepHash stores a placed file's phash so the next download is compared with it; a failure only costs that.
+func (i Importer) keepHash(ctx context.Context, mediaObjectID int64, phash uint64) {
+	if err := i.config.Physical.SetVideoPhash(ctx, mediaObjectID, phash, i.config.Clock.Now()); err != nil {
+		i.logger.Warn("tv import: could not keep a file's phash", slog.Int64("media_object_id", mediaObjectID), slog.Any("error", err))
 	}
 }
 
@@ -657,7 +653,7 @@ func (i Importer) duplicateCheckOn() bool {
 
 // fingerprint is one downloaded file's pictures; ok is false when they could not be read.
 type fingerprint struct {
-	hash       mediatool.VideoHash
+	hash       uint64
 	durationMs int64
 	ok         bool
 }
@@ -666,7 +662,7 @@ type fingerprint struct {
 // series' held hashes, read once.
 type heldChecks struct {
 	fingerprints map[string]fingerprint
-	same         func(hash mediatool.VideoHash, durationMs int64) []int64
+	same         func(phash uint64, durationMs int64) []int64
 }
 
 // prepareHeldChecks fingerprints the unit's files that will be checked, up to ParallelFiles at once, and loads the
@@ -713,7 +709,7 @@ func (i Importer) prepareHeldChecks(ctx context.Context, sourcePath string, work
 
 // heldCopy reads a downloaded file's pictures and finds the file of the series that shows the same; nil when the check
 // is off, cannot read the file or finds none. hash is the file's pictures whenever they were read.
-func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, sourceAbs string, episodes []library.SeriesEpisode, checks *heldChecks) (*mediatool.VideoHash, *copyOf, error) {
+func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, sourceAbs string, episodes []library.SeriesEpisode, checks *heldChecks) (*uint64, *copyOf, error) {
 	if !i.duplicateCheckOn() {
 		return nil, nil, nil
 	}

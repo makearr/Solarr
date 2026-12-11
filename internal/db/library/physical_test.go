@@ -486,8 +486,8 @@ func TestListUnmeasured_NeverListsAnEbookAndStillFillsThePage(t *testing.T) {
 	}
 }
 
-// A hash stamped with another algorithm version is as good as none: the sweep lists the file again, and the new hash replaces it.
-func TestListVideoWithoutFrameHashes_ListsAnOldVersionAgain(t *testing.T) {
+// A hash attempt at another size is as good as none: the sweep lists the file again, and the new hash replaces it.
+func TestListVideoWithoutHashOrPreview_ListsAFileAgainWhenItsBytesChange(t *testing.T) {
 	opened, _ := newLibrary(t)
 	physical := library.NewPhysical(opened)
 	registered, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{
@@ -497,9 +497,9 @@ func TestListVideoWithoutFrameHashes_ListsAnOldVersionAgain(t *testing.T) {
 		t.Fatalf("RegisterBatch: %v", err)
 	}
 	id := registered[0].MediaObjectID
-	want := fmt.Sprint([]library.UnmeasuredFile{{MediaObjectID: id, RootFolderID: 1, RelPath: "Show/S01E01.mkv"}})
+	want := fmt.Sprint([]library.UnmeasuredFile{{MediaObjectID: id, SizeBytes: 10, RootFolderID: 1, RelPath: "Show/S01E01.mkv", NeedsPhash: true}})
 	listed := func() string {
-		files, err := physical.ListVideoWithoutFrameHashes(t.Context(), 0, 10)
+		files, err := physical.ListVideoWithoutHashOrPreview(t.Context(), 0, 10, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -508,20 +508,17 @@ func TestListVideoWithoutFrameHashes_ListsAnOldVersionAgain(t *testing.T) {
 	if got := listed(); got != want {
 		t.Fatalf("unhashed: listed %s, want %s", got, want)
 	}
-	err = opened.Write(t.Context(), store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).SetVideoFrameHashes(ctx, librarydb.SetVideoFrameHashesParams{MediaObjectID: id, Frames: []byte{}, AlgorithmVersion: library.VideoHashVersion - 1})
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := listed(); got != want {
-		t.Errorf("old version: listed %s, want %s", got, want)
-	}
-	if err := physical.SetPerceptualHash(t.Context(), id, 5, []library.FrameHash{{Slot: 0, Hash: 1}}); err != nil {
+	if err := physical.SetVideoPhash(t.Context(), id, 5, time.Unix(2, 0)); err != nil {
 		t.Fatal(err)
 	}
 	if got := listed(); got != "[]" {
-		t.Errorf("current version: listed %s, want none", got)
+		t.Errorf("hashed: listed %s, want none", got)
+	}
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `UPDATE media_object SET size_bytes = 11 WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if got, again := listed(), fmt.Sprint([]library.UnmeasuredFile{{MediaObjectID: id, SizeBytes: 11, RootFolderID: 1, RelPath: "Show/S01E01.mkv", NeedsPhash: true}}); got != again {
+		t.Errorf("changed bytes: listed %s, want %s", got, again)
 	}
 }
 

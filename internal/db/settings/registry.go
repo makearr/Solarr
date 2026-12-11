@@ -169,25 +169,19 @@ func NewDefaultRegistry() *Registry {
 	registry.MustRegister(SettingDef{
 		Key: KeyVideoPerceptualHash, Kind: KindBool, Tier: TierNormal,
 		Name:     "Find duplicate videos",
-		HelpText: "Hashes what each video looks like in the background so the duplicate finder can match re-encodes. It reads a short run of frames at nine moments per file with ffmpeg; off, nothing new is hashed and hashes already stored keep working.",
-		Default:  "false",
+		HelpText: "Takes each video's Stash phash in the background (25 frames per file, read with ffmpeg) so the duplicate finder can match re-encodes and scenes can be recognised by it; off, nothing new is hashed and hashes already stored keep working.",
+		Default:  "true",
 	})
 	registry.MustRegister(SettingDef{
 		Key: KeyVideoPreviews, Kind: KindBool, Tier: TierNormal,
 		Name:     "Video previews",
-		HelpText: "Makes a single frame (up to 720p) and a 3x3 thumbnail sheet of each video from the same frames the hashing reads, and keeps them in the previews folder under the config directory. Turning it on turns the hashing on.",
+		HelpText: "Makes a single frame (up to 720p) and a 3x3 thumbnail sheet of each video, and keeps them in the previews folder under the config directory.",
 		Default:  "false",
-	})
-	registry.MustRegister(SettingDef{
-		Key: KeyVideoPhashFrameBits, Kind: KindInt, Tier: TierNormal,
-		Name:     "Duplicate video tolerance",
-		HelpText: "How many of 64 bits may differ between two frames of the same moment before they count as different pictures (2 to 20). Higher finds more re-encodes and more false matches.",
-		Default:  strconv.Itoa(DefaultVideoPhashFrameBits),
 	})
 	registry.MustRegister(SettingDef{
 		Key: KeyVideoParallelFiles, Kind: KindInt, Tier: TierAdvanced,
 		Name:     "Videos hashed at once",
-		HelpText: "How many video files the background hashing reads at the same time (1 to 8). One is gentle on a network share; a local disk hashes about twice as fast with three. Each file already reads three moments at once.",
+		HelpText: "How many video files the background hashing reads at the same time (1 to 8). One is gentle on a network share; a local disk hashes faster with more.",
 		Default:  strconv.Itoa(DefaultVideoParallelFiles),
 	})
 	registry.MustRegister(SettingDef{

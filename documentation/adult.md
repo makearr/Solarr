@@ -43,7 +43,7 @@ A scan registers each video file with its oshash (and the quick hash), then reso
    Only an exact pick stops the search at a provider; a looser one lets the next provider answer.
 4. Anything less clear waits in **Review** with the candidates, as for every type.
 
-**Stash phash.** A file left waiting in Review gets Stash's perceptual hash (`videophash`) from the probe sweep, once per
+**Stash phash.** Every video gets Stash's perceptual hash (`videophash`) from the probe sweep (a file left waiting in Review first), once per
 size (a failure is remembered too, so an unreadable file is not read again until its bytes change), one file at a time:
 25 frames from 5 to 95 % of the container's length (ffprobe's `format.duration` rounded to hundredths), each taken with
 Stash's own command (`-ss t -i file -frames:v 1 -vf scale=160:-2 -c:v bmp -f rawvideo`, `t` printed as Go's `%v`, an

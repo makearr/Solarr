@@ -9,32 +9,17 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
-// KeyVideoPerceptualHash switches the background perceptual hashing of video files (ADR-35) on or off.
+// KeyVideoPerceptualHash switches the background Stash phash of video files on or off; on by default.
 const KeyVideoPerceptualHash = "scan.video_phash"
 
-// VideoPerceptualHash is whether the probe sweep hashes videos: on when an administrator turned it on or previews are on (same frames).
+// VideoPerceptualHash is whether the probe sweep takes each video's Stash phash: on unless an administrator turned it off, and while previews are on.
 func (s *Snapshot) VideoPerceptualHash() bool {
-	return s.policyBool(KeyVideoPerceptualHash, false) || s.VideoPreviews()
+	return s.policyBool(KeyVideoPerceptualHash, true) || s.VideoPreviews()
 }
 
 // SetVideoPerceptualHash turns the hashing on or off; hashes already stored stay and still serve the duplicate finder.
 func (c *Cache) SetVideoPerceptualHash(ctx context.Context, cl clock.Clock, enabled bool) error {
 	return c.setPolicies(ctx, cl, map[string]string{KeyVideoPerceptualHash: boolPolicy(enabled)})
-}
-
-// KeyVideoPhashFrameBits is how many of a frame hash's 64 bits may differ for two frames to count as the same picture.
-const KeyVideoPhashFrameBits = "scan.video_phash_frame_bits"
-
-// Bounds of the frame distance: wider than the upper one calls different pictures alike.
-const (
-	DefaultVideoPhashFrameBits = 10
-	MinVideoPhashFrameBits     = 2
-	MaxVideoPhashFrameBits     = 20
-)
-
-// VideoPhashFrameBits is the frame distance at the medium similarity level, kept within its bounds.
-func (s *Snapshot) VideoPhashFrameBits() int {
-	return int(min(MaxVideoPhashFrameBits, max(MinVideoPhashFrameBits, s.policyInt(KeyVideoPhashFrameBits, DefaultVideoPhashFrameBits))))
 }
 
 // KeyVideoParallelFiles is how many video files the hash backfill reads at once.
@@ -51,9 +36,8 @@ func (s *Snapshot) VideoParallelFiles() int {
 	return int(min(MaxVideoParallelFiles, max(1, s.policyInt(KeyVideoParallelFiles, DefaultVideoParallelFiles))))
 }
 
-// SetVideoHashingTuning stores the parallel reads and the frame tolerance a person chose; nil keeps one. Both are checked
-// before either is written.
-func (c *Cache) SetVideoHashingTuning(ctx context.Context, cl clock.Clock, parallelFiles, frameBits *int) error {
+// SetVideoHashingTuning stores the parallel reads a person chose; nil keeps them.
+func (c *Cache) SetVideoHashingTuning(ctx context.Context, cl clock.Clock, parallelFiles *int) error {
 	var problems config.Problems
 	changes := map[string]string{}
 	if parallelFiles != nil {
@@ -61,12 +45,6 @@ func (c *Cache) SetVideoHashingTuning(ctx context.Context, cl clock.Clock, paral
 			problems = append(problems, config.Problem{Path: KeyVideoParallelFiles, Value: strconv.Itoa(*parallelFiles), Expectation: "1 to 8"})
 		}
 		changes[KeyVideoParallelFiles] = strconv.Itoa(*parallelFiles)
-	}
-	if frameBits != nil {
-		if *frameBits < MinVideoPhashFrameBits || *frameBits > MaxVideoPhashFrameBits {
-			problems = append(problems, config.Problem{Path: KeyVideoPhashFrameBits, Value: strconv.Itoa(*frameBits), Expectation: "2 to 20"})
-		}
-		changes[KeyVideoPhashFrameBits] = strconv.Itoa(*frameBits)
 	}
 	if len(problems) > 0 {
 		return problems

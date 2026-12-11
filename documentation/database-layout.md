@@ -93,11 +93,8 @@ once more by the background probe.
 `media_probe_failure` remembers a file ffprobe could not read, with the size it failed at: the probe sweep leaves it alone for a day,
 two, four... up to thirty, or until the file's size changes.
 
-`video_frame_hash` keeps a video's perceptual hash per sampled frame (ADR-35): `frames` is 9 bytes per frame, its
-sample slot (0 to 6) then the 64-bit hash big-endian, in slot order, up to five frames per slot, with flat frames left out;
-`algorithm_version` says which hashing made it (`duplicate-videos.md`), and other versions count as unhashed. `media_object.phash`
-is the hash of the averaged frames and only finds candidates for `library.SimilarVideos`; the frames decide, since the
-average of one show's episodes is near-identical. A video with no row is hashed by the probe sweep's last pass.
+`media_object.phash` of a video is its Stash phash, the one hash `library.SimilarVideos` compares by Hamming distance (`duplicate-videos.md`); the
+probe sweep takes it for every video without an attempt at its size. `video_frame_hash` no longer exists.
 
 `media_object.kind` is what the file is by its extension -- `audio`, `video`, `subtitle`, `image` or `other` -- set
 when the file is registered, from the one table in `internal/platform/filekind` that the scan, the import classifier
@@ -129,10 +126,8 @@ library of 330,000 files keeps `media_object` at about 40 MB, and a full pass ov
 under 30 ms. No row means not fingerprinted yet; an empty value means fpcalc could not read the file. New bytes drop it
 (`resetObjectContent`). `audio_fp_prefix`, the lookup key, stays on `media_object`.
 
-`media_object_stash_phash` holds Stash's phash of a video that waited unplaced in a library whose type recognises by it
-(adult), one row per attempt with the size it was taken at: a NULL phash is a failed attempt, and a file whose size
-changed is hashed again. It is apart from `media_object.phash`, which is Solarr's own duplicate-finding hash
-(`duplicate-videos.md`), not Stash's.
+`media_object_stash_phash` holds each video's Stash phash attempt, one row per file with the size it was taken at: a NULL phash is a failed
+attempt, and a file whose size changed is hashed again. A successful hash is also kept in `media_object.phash`.
 
 ## Crossing the boundary
 

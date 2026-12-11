@@ -29,6 +29,8 @@ type Detail struct {
 	Certification string
 	// TVDBID is the show's TheTVDB id, 0 when TMDB knows none.
 	TVDBID int64
+	// Credits are the people the entry bills first, for Discover's favourites.
+	Credits []media.Credit
 }
 
 // The filters that make a TV chart an anime one: animation first made in Japan.
@@ -103,6 +105,7 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 				return nil                          //nolint:nilerr // one row's failed detail must not fail the page
 			}
 			items[index].Networks, items[index].Traits.Rating = detail.Networks, detail.Certification
+			items[index].Credits = detail.Credits
 			if f.TVDBProvider != "" && detail.TVDBID > 0 {
 				items[index].Provider, items[index].ExternalID = f.TVDBProvider, strconv.FormatInt(detail.TVDBID, 10)
 			}

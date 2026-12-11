@@ -182,3 +182,14 @@ func TestAPageOfDetailsIsReadWithBoundedConcurrencyAndInOrder(t *testing.T) {
 		t.Errorf("%d details were read at once, want at most 4", peak.Load())
 	}
 }
+
+func TestAFilmCarriesTheCreditsItsDetailNamed(t *testing.T) {
+	source := &charts{answer: tmdb.ListPage{Items: []tmdb.ListItem{{ID: 7, Title: "Example Film", ReleaseDate: "1999-10-15"}}}}
+	f := feeds(source, tmdb.MediaMovie)
+	billed := []media.Credit{{Provider: "tmdb", ExternalID: "501", Name: "Example Actor"}}
+	f.Detail = func(context.Context, int64) (tmdbfeeds.Detail, error) { return tmdbfeeds.Detail{Credits: billed}, nil }
+	items, _, err := f.Recommend(t.Context(), media.RecommendQuery{Feed: media.RecommendationFeed{Type: media.RecommendTrending}, Page: 1})
+	if err != nil || !reflect.DeepEqual(items[0].Credits, billed) {
+		t.Errorf("credits = %+v, %v; want %+v", items[0].Credits, err, billed)
+	}
+}

@@ -548,23 +548,18 @@ func (c Crossovers) markFilesMatching(ctx context.Context, suggestions []SameCon
 			}
 		}
 	}
-	rows, err := librarydb.New(c.store.Read()).ListPartVideoHashes(ctx, librarydb.ListPartVideoHashesParams{PartIds: partIDs, Version: VideoHashVersion})
+	rows, err := librarydb.New(c.store.Read()).ListPartVideoHashes(ctx, partIDs)
 	if err != nil {
 		return fmt.Errorf("library: crossover video hashes: %w", err)
 	}
 	byPart := map[int64][]hashedVideo{}
 	for _, row := range rows {
-		frames, err := decodeFrameHashes(row.Frames)
-		if err != nil {
-			return fmt.Errorf("library: video %d: %w", row.ID, err)
-		}
-		byPart[row.PartID] = append(byPart[row.PartID], hashedVideo{video: SimilarVideo{MediaObjectID: row.ID, DurationMs: row.DurationMs.Int64}, mean: uint64(row.Phash.Int64), frames: frames})
+		byPart[row.PartID] = append(byPart[row.PartID], hashedVideo{video: SimilarVideo{MediaObjectID: row.ID, DurationMs: row.DurationMs.Int64}, phash: uint64(row.Phash.Int64)})
 	}
-	frameBits := SimilarityHigh.FrameBits(DefaultFrameBits)
 	for i := range suggestions {
 		for _, held := range byPart[suggestions[i].PartID] {
 			for _, other := range byPart[suggestions[i].OtherPartID] {
-				if matchesHash(held.mean, held.frames, held.video.DurationMs, other.mean, other.frames, other.video.DurationMs, SimilarityHigh.MaxBits(), frameBits) {
+				if matchesHash(held.phash, held.video.DurationMs, other.phash, other.video.DurationMs, SimilarityHigh.MaxBits()) {
 					suggestions[i].FilesMatch = true
 				}
 			}

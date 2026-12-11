@@ -154,7 +154,7 @@ func NewJob(config Config) *Job {
 }
 
 // Run implements jobs.Handler. Its passes are the priorities: probing and the end-of-file decode that finds broken files
-// first, then oshash, then the frame hash and previews (one read of the frames makes both), then audio fingerprints.
+// first, then oshash, then the Stash phash and previews, then audio fingerprints.
 // It has no cursor across runs, only within one, so a file failing its probe cannot spin the batch; the next scheduled run asks the same question again.
 func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 	started := j.clock.Now()
@@ -162,7 +162,7 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 	forced, _ := j.forced.Load().(PicturesMode)
 	previews := (j.previews != nil && j.previews() && j.previewsDir != "") || (forced == PicturesWithPreviews && j.previewsDir != "")
 	hashing := j.hashing == nil || j.hashing() || previews || forced != ""
-	hasher, canHash := j.tool.(PerceptualHasher)
+	hasher, canHash := j.tool.(StashPhasher)
 	hashPictures := canHash && hashing
 	if remaining, err := j.physical.CountProbeWork(ctx, hashPictures, previews, started.Unix()); err == nil {
 		request.Progress.Set(0, remaining)
@@ -271,12 +271,7 @@ type TailDecoder interface {
 	DecodeTail(ctx context.Context, path string, duration time.Duration) error
 }
 
-// PerceptualHasher is the tool's frame hash (ADR-35); a Tool without it leaves video unhashed.
-type PerceptualHasher interface {
-	PerceptualHash(ctx context.Context, path string) (mediatool.VideoHash, error)
-}
-
-// PreviewMaker is a hasher that can also make the preview pictures from the frames it reads.
+// PreviewMaker is the tool's preview pictures of a video.
 type PreviewMaker interface {
 	HashAndPreview(ctx context.Context, path string, previews bool) (mediatool.VideoHash, mediatool.Preview, error)
 }
@@ -339,34 +334,29 @@ func (j *Job) backfill(
 	}
 }
 
-func (j *Job) perceptualHash(ctx context.Context, hasher PerceptualHasher, file library.UnmeasuredFile, previews bool) error {
+// perceptualHash takes a video's Stash phash when it has none at its size, and makes its previews when they are wanted.
+func (j *Job) perceptualHash(ctx context.Context, hasher StashPhasher, file library.UnmeasuredFile, previews bool) error {
+	if file.NeedsPhash {
+		if _, err := j.stashPhash(ctx, hasher, file); err != nil {
+			return err
+		}
+	}
+	maker, canPreview := j.tool.(PreviewMaker)
+	if !previews || !canPreview {
+		return nil
+	}
 	root, found := j.roots.RootFolder(file.RootFolderID)
 	if !found {
 		return fmt.Errorf("root folder %d is not configured", file.RootFolderID)
 	}
 	absolute := path.Join(root.Path, file.RelPath)
-	var hash mediatool.VideoHash
 	var preview mediatool.Preview
 	err := iogate.OnDisk(ctx, "", []string{absolute}, func() (readErr error) {
-		if maker, ok := hasher.(PreviewMaker); ok && previews {
-			hash, preview, readErr = maker.HashAndPreview(ctx, absolute, true)
-		} else {
-			hash, readErr = hasher.PerceptualHash(ctx, absolute)
-		}
+		_, preview, readErr = maker.HashAndPreview(ctx, absolute, true)
 		return readErr
 	})
 	if err != nil {
 		return err
-	}
-	frames := make([]library.FrameHash, len(hash.Frames))
-	for index, frame := range hash.Frames {
-		frames[index] = library.FrameHash{Slot: frame.Slot, Hash: frame.Hash}
-	}
-	if err := j.physical.SetPerceptualHash(ctx, file.MediaObjectID, hash.Mean, frames); err != nil {
-		return err
-	}
-	if !previews {
-		return nil
 	}
 	return j.keepPreview(ctx, file.MediaObjectID, preview)
 }

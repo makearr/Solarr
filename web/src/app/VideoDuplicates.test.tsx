@@ -13,7 +13,7 @@ vi.mock("@/api/client", () => ({
 
 test("hashing stays switchable and shows checked while previews are on", async () => {
   get.mockImplementation(async (path: string) => ({
-    data: path === "/settings/general" ? { video_previews: true } : { enabled: false, parallel_files: 1, frame_bits: 8 },
+    data: path === "/settings/general" ? { video_previews: true } : { enabled: false, parallel_files: 1 },
   }));
   render(
     <QueryClientProvider client={new QueryClient()}>

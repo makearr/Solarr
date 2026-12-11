@@ -268,24 +268,24 @@ func (q *Queries) CountVanishingPaths(ctx context.Context, arg CountVanishingPat
 	return i, err
 }
 
-const countVideoWithoutFrameHashes = `-- name: CountVideoWithoutFrameHashes :one
+const countVideoWithoutHashOrPreview = `-- name: CountVideoWithoutHashOrPreview :one
 SELECT CAST(count(*) AS INTEGER) AS total
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
 WHERE o.kind = 'video'
-  AND (NOT EXISTS (SELECT 1 FROM video_frame_hash f WHERE f.media_object_id = o.id AND f.algorithm_version = ?1)
-       OR (CAST(?2 AS INTEGER) = 1
-           AND NOT EXISTS (SELECT 1 FROM video_preview v WHERE v.media_object_id = o.id AND v.algorithm_version = ?1)))
+  AND (NOT EXISTS (SELECT 1 FROM media_object_stash_phash h WHERE h.media_object_id = o.id AND h.size_bytes = o.size_bytes)
+       OR (CAST(?1 AS INTEGER) = 1
+           AND NOT EXISTS (SELECT 1 FROM video_preview v WHERE v.media_object_id = o.id AND v.algorithm_version = ?2)))
 `
 
-type CountVideoWithoutFrameHashesParams struct {
-	Version      int64
+type CountVideoWithoutHashOrPreviewParams struct {
 	WantPreviews int64
+	Version      int64
 }
 
-// The same videos as ListVideoWithoutFrameHashes, counted, for the progress of the pass.
-func (q *Queries) CountVideoWithoutFrameHashes(ctx context.Context, arg CountVideoWithoutFrameHashesParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countVideoWithoutFrameHashes, arg.Version, arg.WantPreviews)
+// The same videos as ListVideoWithoutHashOrPreview, counted, for the progress of the pass.
+func (q *Queries) CountVideoWithoutHashOrPreview(ctx context.Context, arg CountVideoWithoutHashOrPreviewParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countVideoWithoutHashOrPreview, arg.WantPreviews, arg.Version)
 	var total int64
 	err := row.Scan(&total)
 	return total, err
@@ -873,11 +873,10 @@ func (q *Queries) ListAudioWithoutFingerprint(ctx context.Context, arg ListAudio
 }
 
 const listHashedVideos = `-- name: ListHashedVideos :many
-SELECT o.id, o.size_bytes, o.phash, o.duration_ms, o.width, o.height, lp.root_folder_id, lp.rel_path, f.frames
+SELECT o.id, o.size_bytes, o.phash, o.duration_ms, o.width, o.height, lp.root_folder_id, lp.rel_path
 FROM media_object o
-JOIN video_frame_hash f ON f.media_object_id = o.id
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
-WHERE o.phash IS NOT NULL AND o.kind = 'video' AND f.algorithm_version = ?1
+WHERE o.phash IS NOT NULL AND o.kind = 'video'
   AND NOT EXISTS (SELECT 1 FROM desired_item_file kept WHERE kept.media_object_id = o.id AND kept.role = 'original')
 ORDER BY o.id
 `
@@ -891,13 +890,12 @@ type ListHashedVideosRow struct {
 	Height       sql.NullInt64
 	RootFolderID int64
 	RelPath      string
-	Frames       []byte
 }
 
-// Every video with frame hashes and its primary path; the similar-video report brute-forces Hamming distance in Go (ADR-35).
+// Every video with a Stash phash and its primary path; the similar-video report compares Hamming distance in Go.
 // A file kept as the read-only original of a conversion is never one of them: its converted copy is the item's file.
-func (q *Queries) ListHashedVideos(ctx context.Context, version int64) ([]ListHashedVideosRow, error) {
-	rows, err := q.db.QueryContext(ctx, listHashedVideos, version)
+func (q *Queries) ListHashedVideos(ctx context.Context) ([]ListHashedVideosRow, error) {
+	rows, err := q.db.QueryContext(ctx, listHashedVideos)
 	if err != nil {
 		return nil, err
 	}
@@ -914,7 +912,6 @@ func (q *Queries) ListHashedVideos(ctx context.Context, version int64) ([]ListHa
 			&i.Height,
 			&i.RootFolderID,
 			&i.RelPath,
-			&i.Frames,
 		); err != nil {
 			return nil, err
 		}
@@ -1003,42 +1000,34 @@ func (q *Queries) ListMissingRecounts(ctx context.Context) ([]MissingRecount, er
 }
 
 const listPartVideoHashes = `-- name: ListPartVideoHashes :many
-SELECT wp.id AS part_id, o.id, o.phash, o.duration_ms, f.frames
+SELECT wp.id AS part_id, o.id, o.phash, o.duration_ms
 FROM work_part wp
 JOIN desired_item d ON d.work_id = wp.work_id
 JOIN desired_item_file df ON df.desired_item_id = d.id AND df.media_ref = wp.media_ref AND df.role = 'primary'
 JOIN media_object o ON o.id = df.media_object_id
-JOIN video_frame_hash f ON f.media_object_id = o.id
-WHERE wp.id IN (/*SLICE:part_ids*/?) AND o.phash IS NOT NULL AND o.kind = 'video' AND f.algorithm_version = ?2
+WHERE wp.id IN (/*SLICE:part_ids*/?) AND o.phash IS NOT NULL AND o.kind = 'video'
 ORDER BY wp.id, o.id
 `
-
-type ListPartVideoHashesParams struct {
-	PartIds []int64
-	Version int64
-}
 
 type ListPartVideoHashesRow struct {
 	PartID     int64
 	ID         int64
 	Phash      sql.NullInt64
 	DurationMs sql.NullInt64
-	Frames     []byte
 }
 
 // The hashed primary video of each episode or part: crossover candidates are tested against each other with it.
-func (q *Queries) ListPartVideoHashes(ctx context.Context, arg ListPartVideoHashesParams) ([]ListPartVideoHashesRow, error) {
+func (q *Queries) ListPartVideoHashes(ctx context.Context, partIds []int64) ([]ListPartVideoHashesRow, error) {
 	query := listPartVideoHashes
 	var queryParams []interface{}
-	if len(arg.PartIds) > 0 {
-		for _, v := range arg.PartIds {
+	if len(partIds) > 0 {
+		for _, v := range partIds {
 			queryParams = append(queryParams, v)
 		}
-		query = strings.Replace(query, "/*SLICE:part_ids*/?", strings.Repeat(",?", len(arg.PartIds))[1:], 1)
+		query = strings.Replace(query, "/*SLICE:part_ids*/?", strings.Repeat(",?", len(partIds))[1:], 1)
 	} else {
 		query = strings.Replace(query, "/*SLICE:part_ids*/?", "NULL", 1)
 	}
-	queryParams = append(queryParams, arg.Version)
 	rows, err := q.db.QueryContext(ctx, query, queryParams...)
 	if err != nil {
 		return nil, err
@@ -1052,7 +1041,6 @@ func (q *Queries) ListPartVideoHashes(ctx context.Context, arg ListPartVideoHash
 			&i.ID,
 			&i.Phash,
 			&i.DurationMs,
-			&i.Frames,
 		); err != nil {
 			return nil, err
 		}
@@ -1383,7 +1371,7 @@ type ListSamePicturePeersForWorkRow struct {
 	Phash sql.NullInt64
 }
 
-// Every file that shows the same mean picture as one of a work's videos; the caller counts them per hash.
+// Every file with the same phash as one of a work's videos; the caller counts them per hash.
 func (q *Queries) ListSamePicturePeersForWork(ctx context.Context, workID int64) ([]ListSamePicturePeersForWorkRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSamePicturePeersForWork, workID)
 	if err != nil {
@@ -1768,53 +1756,56 @@ func (q *Queries) ListVideoFacts(ctx context.Context, ids interface{}) ([]ListVi
 	return items, nil
 }
 
-const listVideoWithoutFrameHashes = `-- name: ListVideoWithoutFrameHashes :many
-SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
+const listVideoWithoutHashOrPreview = `-- name: ListVideoWithoutHashOrPreview :many
+SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path,
+       CAST(NOT EXISTS (SELECT 1 FROM media_object_stash_phash t WHERE t.media_object_id = o.id AND t.size_bytes = o.size_bytes) AS INTEGER) AS needs_phash
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
 WHERE o.kind = 'video' AND o.id > ?1
-  AND (NOT EXISTS (SELECT 1 FROM video_frame_hash f WHERE f.media_object_id = o.id AND f.algorithm_version = ?2)
-       OR (CAST(?3 AS INTEGER) = 1
-           AND NOT EXISTS (SELECT 1 FROM video_preview v WHERE v.media_object_id = o.id AND v.algorithm_version = ?2)))
+  AND (NOT EXISTS (SELECT 1 FROM media_object_stash_phash h WHERE h.media_object_id = o.id AND h.size_bytes = o.size_bytes)
+       OR (CAST(?2 AS INTEGER) = 1
+           AND NOT EXISTS (SELECT 1 FROM video_preview v WHERE v.media_object_id = o.id AND v.algorithm_version = ?3)))
 ORDER BY o.id
 LIMIT ?4
 `
 
-type ListVideoWithoutFrameHashesParams struct {
+type ListVideoWithoutHashOrPreviewParams struct {
 	AfterID      int64
-	Version      int64
 	WantPreviews int64
+	Version      int64
 	PageSize     int64
 }
 
-type ListVideoWithoutFrameHashesRow struct {
+type ListVideoWithoutHashOrPreviewRow struct {
 	ID           int64
 	SizeBytes    int64
 	RootFolderID int64
 	RelPath      string
+	NeedsPhash   int64
 }
 
-// Video files with no per-frame hash yet, those hashed before it included, and (when previews are wanted) those with no
-// preview of the current algorithm: the lowest-priority pass of the probe sweep (ADR-35).
-func (q *Queries) ListVideoWithoutFrameHashes(ctx context.Context, arg ListVideoWithoutFrameHashesParams) ([]ListVideoWithoutFrameHashesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listVideoWithoutFrameHashes,
+// Video files with no hash attempt at their current size (a failed attempt counts) and, when previews are wanted, those
+// with no preview of the current algorithm: the lowest-priority pass of the probe sweep.
+func (q *Queries) ListVideoWithoutHashOrPreview(ctx context.Context, arg ListVideoWithoutHashOrPreviewParams) ([]ListVideoWithoutHashOrPreviewRow, error) {
+	rows, err := q.db.QueryContext(ctx, listVideoWithoutHashOrPreview,
 		arg.AfterID,
-		arg.Version,
 		arg.WantPreviews,
+		arg.Version,
 		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListVideoWithoutFrameHashesRow{}
+	items := []ListVideoWithoutHashOrPreviewRow{}
 	for rows.Next() {
-		var i ListVideoWithoutFrameHashesRow
+		var i ListVideoWithoutHashOrPreviewRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.SizeBytes,
 			&i.RootFolderID,
 			&i.RelPath,
+			&i.NeedsPhash,
 		); err != nil {
 			return nil, err
 		}
@@ -1953,30 +1944,23 @@ func (q *Queries) ListWorkPathsOnRoot(ctx context.Context, arg ListWorkPathsOnRo
 }
 
 const listWorkVideoHashes = `-- name: ListWorkVideoHashes :many
-SELECT o.id, o.phash, o.duration_ms, f.frames
+SELECT o.id, o.phash, o.duration_ms
 FROM work_file wf
 JOIN media_object o ON o.id = wf.media_object_id
-JOIN video_frame_hash f ON f.media_object_id = o.id
-WHERE wf.work_id = ?1 AND o.phash IS NOT NULL AND o.kind = 'video' AND f.algorithm_version = ?2
+WHERE wf.work_id = ? AND o.phash IS NOT NULL AND o.kind = 'video'
   AND NOT EXISTS (SELECT 1 FROM desired_item_file kept WHERE kept.media_object_id = o.id AND kept.role = 'original')
 ORDER BY o.id
 `
-
-type ListWorkVideoHashesParams struct {
-	WorkID  int64
-	Version int64
-}
 
 type ListWorkVideoHashesRow struct {
 	ID         int64
 	Phash      sql.NullInt64
 	DurationMs sql.NullInt64
-	Frames     []byte
 }
 
 // The hashed videos of one work: an import compares a download's pictures with what the work already holds.
-func (q *Queries) ListWorkVideoHashes(ctx context.Context, arg ListWorkVideoHashesParams) ([]ListWorkVideoHashesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listWorkVideoHashes, arg.WorkID, arg.Version)
+func (q *Queries) ListWorkVideoHashes(ctx context.Context, workID int64) ([]ListWorkVideoHashesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkVideoHashes, workID)
 	if err != nil {
 		return nil, err
 	}
@@ -1984,12 +1968,7 @@ func (q *Queries) ListWorkVideoHashes(ctx context.Context, arg ListWorkVideoHash
 	items := []ListWorkVideoHashesRow{}
 	for rows.Next() {
 		var i ListWorkVideoHashesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Phash,
-			&i.DurationMs,
-			&i.Frames,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Phash, &i.DurationMs); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2453,22 +2432,6 @@ type SetPhashParams struct {
 
 func (q *Queries) SetPhash(ctx context.Context, arg SetPhashParams) error {
 	_, err := q.db.ExecContext(ctx, setPhash, arg.Phash, arg.ID)
-	return err
-}
-
-const setVideoFrameHashes = `-- name: SetVideoFrameHashes :exec
-INSERT INTO video_frame_hash (media_object_id, frames, algorithm_version) VALUES (?, ?, ?)
-ON CONFLICT (media_object_id) DO UPDATE SET frames = excluded.frames, algorithm_version = excluded.algorithm_version
-`
-
-type SetVideoFrameHashesParams struct {
-	MediaObjectID    int64
-	Frames           []byte
-	AlgorithmVersion int64
-}
-
-func (q *Queries) SetVideoFrameHashes(ctx context.Context, arg SetVideoFrameHashesParams) error {
-	_, err := q.db.ExecContext(ctx, setVideoFrameHashes, arg.MediaObjectID, arg.Frames, arg.AlgorithmVersion)
 	return err
 }
 

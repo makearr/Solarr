@@ -303,8 +303,8 @@ CREATE TABLE subscription_read (
   read_at         INTEGER NOT NULL
 );
 
--- A video's Stash phash (the PHASH stash-box servers list), taken once while its file waits unplaced in a library whose
--- type matches by it. size_bytes is the size it was taken at, so changed bytes are hashed again; phash NULL: it failed.
+-- A video's Stash phash (the PHASH stash-box servers list): the one video hash, for the duplicate finder and for
+-- recognising a scene. size_bytes is the size it was taken at, so changed bytes are hashed again; phash NULL: it failed.
 CREATE TABLE media_object_stash_phash (
   media_object_id INTEGER PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
   size_bytes      INTEGER NOT NULL,
@@ -328,3 +328,10 @@ CREATE TABLE recommendation_credit (
   name              TEXT    NOT NULL,
   PRIMARY KEY (recommendation_id, subject_type, provider, external_id, name)
 ) WITHOUT ROWID;
+
+-- Solarr's own multi-frame video hash is replaced by the Stash phash: its frames go, and media_object.phash of a video
+-- becomes the Stash phash (empty until the probe sweep has taken it, or copied from a phash already taken).
+DROP TABLE video_frame_hash;
+UPDATE media_object SET phash = (SELECT h.phash FROM media_object_stash_phash h
+                                 WHERE h.media_object_id = media_object.id AND h.size_bytes = media_object.size_bytes)
+WHERE kind = 'video';
