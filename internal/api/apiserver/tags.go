@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -175,7 +177,9 @@ func (s *Server) ListLibraryTags(w http.ResponseWriter, r *http.Request, id int6
 		writeError(w, s.logger, err)
 		return
 	}
-	rows, err := s.workEditor.LibraryTags(r.Context(), categoryIDs)
+	rows, err := s.libraryTags.rows(s.wall.Now(), categoryIDs, func() ([]TagRow, error) {
+		return s.workEditor.LibraryTags(r.Context(), categoryIDs)
+	})
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -185,4 +189,40 @@ func (s *Server) ListLibraryTags(w http.ResponseWriter, r *http.Request, id int6
 		nodes[i] = tagNode(row)
 	}
 	writeJSON(w, s.logger, http.StatusOK, nodes)
+}
+
+// libraryTagTTL bounds how stale a tag filter's counts are: counting them takes seconds on a large library.
+const libraryTagTTL = 30 * time.Second
+
+// libraryTagCache keeps the last answer per set of libraries; one lock also makes concurrent askers wait for one count.
+type libraryTagCache struct {
+	mu      sync.Mutex
+	entries map[string]libraryTagEntry
+}
+
+type libraryTagEntry struct {
+	rows []TagRow
+	at   time.Time
+}
+
+func (c *libraryTagCache) rows(now time.Time, categoryIDs []int64, count func() ([]TagRow, error)) ([]TagRow, error) {
+	var key strings.Builder
+	for _, id := range categoryIDs {
+		key.WriteString(strconv.FormatInt(id, 10))
+		key.WriteByte(',')
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if entry, ok := c.entries[key.String()]; ok && now.Sub(entry.at) < libraryTagTTL {
+		return entry.rows, nil
+	}
+	rows, err := count()
+	if err != nil {
+		return nil, err
+	}
+	if c.entries == nil {
+		c.entries = map[string]libraryTagEntry{}
+	}
+	c.entries[key.String()] = libraryTagEntry{rows: rows, at: now}
+	return rows, nil
 }

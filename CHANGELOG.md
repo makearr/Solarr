@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The dashboard no longer shows "Loading" for seconds on a large library: the recently imported list reads the newest arrivals directly instead of sorting every work, and a library's tag filter counts are kept for 30 seconds instead of being recounted by every page that asks.
 - Discover ranks an item that credits a performer, studio or TV network you favourited three times higher, for you only. Adult recommendations carry their performers and studio and every item its networks. Schema: new table `recommendation_credit` in the library database (dev databases need the library migration edited in place); the pool fills the credits at its next refresh.
 - Belongs elsewhere has a Keep here button on each row: the work stays where it is and later checks stop suggesting a move, and a work moved back to its old library is kept the same way. Schema: new table `check_kept` in the library database (dev databases need the library migration edited in place).
 - Choose image on a performer (any media type) now lists every picture the providers stored for them, not only a music artist's, and the current tile shows the provider portrait when none was downloaded yet, so it can be cropped.

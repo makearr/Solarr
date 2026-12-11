@@ -289,12 +289,12 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 
 	// The id tie-break follows the sort direction: a row-value cursor compares the tuple one way, so a mismatched tie-break silently drops rows inside a tie group. Row values also let SQLite seek an index (notes.md 8.17), which the old OR form could not.
 	var orderBy string
-	join := workArtistJoin
+	from, join := "work", workArtistJoin
 	numberColumn, textColumn := "0", "''"
 	switch filter.Sort {
 	case WorkSortImported:
-		// Joined, not a subquery, so the order walks work_arrival_at instead of sorting every work.
-		join += "\nJOIN work_arrival arrival ON arrival.work_id = work.id"
+		// CROSS JOIN pins arrival as the outer table: without a cursor the planner otherwise scans and sorts every work.
+		from = "work_arrival arrival CROSS JOIN work ON work.id = arrival.work_id"
 		predicates.AddIf(after.ID != 0,
 			"(arrival.arrived_at, arrival.work_id) "+operator+" (?, ?)", after.SortImported, after.ID)
 		orderBy = "arrival.arrived_at" + orderDirection + ", arrival.work_id" + orderDirection
@@ -341,7 +341,7 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 		" WHERE wf.work_id = work.id), 0) AS INTEGER) AS size_bytes" +
 		",\n       " + setTotalsColumns + ", work.lead_person_id" +
 		",\n       " + narratorsColumn +
-		"\nFROM work" + join +
+		"\nFROM " + from + join +
 		predicates.Where() + "\nORDER BY " + orderBy + "\nLIMIT ?"
 	return query, predicates.Args(pageSize)
 }
