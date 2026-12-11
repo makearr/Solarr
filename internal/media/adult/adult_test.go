@@ -109,6 +109,12 @@ type fakeWhisparr struct {
 	sites    []whisparr.Site
 	pages    []whisparr.ItemPage
 	javPages []whisparr.ItemPage
+	// prints answers a fingerprint lookup by source.
+	prints map[string][]whisparr.FingerprintResult
+}
+
+func (f fakeWhisparr) LookupFingerprints(_ context.Context, source string, _ []whisparr.FileFingerprint) ([]whisparr.FingerprintResult, error) {
+	return f.prints[source], nil
 }
 
 func (f fakeWhisparr) SearchScenes(context.Context, string) ([]whisparr.Scene, error) {

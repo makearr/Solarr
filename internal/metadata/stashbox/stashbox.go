@@ -34,6 +34,8 @@ const (
 // Fingerprint algorithms a server matches files by.
 const (
 	AlgorithmOSHash = "OSHASH"
+	// AlgorithmPHash is Stash's perceptual hash of a video, written as lowercase hex.
+	AlgorithmPHash = "PHASH"
 )
 
 // Doer is the one method of httpx.Client this package needs.

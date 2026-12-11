@@ -854,3 +854,65 @@ func TestJob_RunHashesSeveralVideosAtOnceUpToTheSetLimitAndEachOnce(t *testing.T
 		}
 	}
 }
+
+// stashPhasher answers Stash's phash of every video but one, and counts the reads of each.
+type stashPhasher struct {
+	fakeTool
+	failFor string
+	reads   map[string]int
+}
+
+func (s *stashPhasher) StashPhash(_ context.Context, path string) (uint64, error) {
+	s.reads[filepath.Base(path)]++
+	if filepath.Base(path) == s.failFor {
+		return 0, mediatool.ErrNoDuration
+	}
+	return 0xabc, nil
+}
+
+// Each waiting video of a root that recognises by phash is read once, an unreadable one too, and its library is told.
+func TestJob_RunTakesTheStashPhashOfEachWaitingVideoOnce(t *testing.T) {
+	opened := newLibrary(t)
+	physical := library.NewPhysical(opened)
+	directory := t.TempDir()
+	for root, names := range map[int64][]string{1: {"good.mp4", "broken.mp4"}, 2: {"elsewhere.mp4"}} {
+		var files []library.PhysicalFile
+		for _, name := range names {
+			if err := os.WriteFile(filepath.Join(directory, name), make([]byte, 100), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			files = append(files, library.PhysicalFile{RelPath: name, SizeBytes: 100, QuickHash: name, FirstSeenAt: time.Unix(0, 0)})
+		}
+		registered, err := physical.RegisterBatch(t.Context(), root, files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for index, file := range registered {
+			entry := library.QueueEntry{MediaObjectID: file.MediaObjectID, RootFolderID: root, RelPath: names[index], At: 1}
+			if err := library.NewUnidentified(opened).Record(t.Context(), []library.QueueEntry{entry}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	tool := &stashPhasher{fakeTool: fakeTool{measured: mediatool.Measured{FormatName: "mov,mp4", Duration: time.Second}}, failFor: "broken.mp4", reads: map[string]int{}}
+	told := 0
+	job := probe.NewJob(probe.Config{
+		Physical: physical, Coverage: library.NewProbeCoverage(opened, clock.NewFakeAtEpoch()),
+		Roots: fakeRoots{1: {ID: 1, Path: directory, Online: true}, 2: {ID: 2, Path: directory, Online: true}}, Tool: tool, FS: fsx.NewOS(),
+		Clock: clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler),
+		StashPhashRoots: func() []int64 { return []int64{1} },
+		StashPhashed:    func(context.Context) { told++ },
+	})
+	for range 2 {
+		if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	}
+	if want := map[string]int{"good.mp4": 1, "broken.mp4": 1}; !reflect.DeepEqual(tool.reads, want) || told != 1 {
+		t.Errorf("reads = %v, told %d times; want %v and told once", tool.reads, told, want)
+	}
+	phashes, err := physical.StashPhashesAt(t.Context(), 1, []string{"good.mp4", "broken.mp4"})
+	if err != nil || !reflect.DeepEqual(phashes, map[string]uint64{"good.mp4": 0xabc}) {
+		t.Errorf("phashes = %v, %v; want the good file's", phashes, err)
+	}
+}

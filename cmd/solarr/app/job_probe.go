@@ -4,10 +4,13 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
+	"slices"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/measure"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -37,6 +40,12 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 			waiting, err := p.queue.ClaimableIn(ctx, jobs.PoolFiles)
 			return err != nil || waiting > 0
 		},
+		StashPhashRoots: p.stashPhashRoots,
+		StashPhashed: func(ctx context.Context) {
+			if _, err := p.identifyWaiting(ctx, p.stashPhashLibrary, false); err != nil {
+				p.logger.Warn("enqueue identify after stash phash", slog.Any("error", err))
+			}
+		},
 	})
 	p.probeJob = job
 	executor.Handle(probe.JobType, job)
@@ -45,6 +54,28 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 	}
 	executor.Handle(probe.PicturesJobType, probe.NewPicturesJob(job, p.queue))
 	return nil
+}
+
+// stashPhashLibrary says the library's type knows files by Stash's phash.
+func (p *process) stashPhashLibrary(category settings.Category) bool {
+	module, found := p.media.Module(media.Key(category.MediaType))
+	return found && module.Descriptor().StashPhash
+}
+
+// stashPhashRoots are the root folders of the libraries whose files the probe sweep takes Stash's phash of.
+func (p *process) stashPhashRoots() []int64 {
+	snapshot := p.cache.Snapshot()
+	var roots []int64
+	for _, category := range snapshot.Categories() {
+		if !p.stashPhashLibrary(category) {
+			continue
+		}
+		for _, root := range snapshot.RootFoldersForCategory(category.ID) {
+			roots = append(roots, root.ID)
+		}
+	}
+	slices.Sort(roots)
+	return slices.Compact(roots)
 }
 
 // enqueueProbe submits one probe sweep. Registered as a task with

@@ -129,6 +129,11 @@ library of 330,000 files keeps `media_object` at about 40 MB, and a full pass ov
 under 30 ms. No row means not fingerprinted yet; an empty value means fpcalc could not read the file. New bytes drop it
 (`resetObjectContent`). `audio_fp_prefix`, the lookup key, stays on `media_object`.
 
+`media_object_stash_phash` holds Stash's phash of a video that waited unplaced in a library whose type recognises by it
+(adult), one row per attempt with the size it was taken at: a NULL phash is a failed attempt, and a file whose size
+changed is hashed again. It is apart from `media_object.phash`, which is Solarr's own duplicate-finding hash
+(`duplicate-videos.md`), not Stash's.
+
 ## Crossing the boundary
 
 `library.db` references `settings.db` rows by integer id and **carries no foreign key** — a

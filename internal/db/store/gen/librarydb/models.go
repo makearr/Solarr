@@ -661,6 +661,13 @@ type MediaObjectRelease struct {
 	GrabbedAt     int64
 }
 
+type MediaObjectStashPhash struct {
+	MediaObjectID int64
+	SizeBytes     int64
+	Phash         sql.NullInt64
+	AttemptedAt   int64
+}
+
 type MediaProbe struct {
 	MediaObjectID int64
 	ProbeVersion  int64

@@ -102,6 +102,8 @@ type Job struct {
 	clock       clock.Clock
 	logger      *slog.Logger
 	waiting     func(ctx context.Context) bool
+	stashRoots  func() []int64
+	stashDone   func(ctx context.Context)
 	// forced is the pictures a person asked for from Settings (a PicturesMode), made whatever the settings say.
 	forced atomic.Value
 	// resumeAt is each list's place when a run yielded, so the continuation does not re-read the files that failed first.
@@ -132,6 +134,10 @@ type Config struct {
 	RootPressure func(rootPath string) float64
 	// OthersWaiting says whether other jobs of the pool are queued behind this one; nil means always, so the sweep yields as it always did.
 	OthersWaiting func(ctx context.Context) bool
+	// StashPhashRoots are the roots of the libraries whose type recognises a file by its Stash phash; nil means none.
+	StashPhashRoots func() []int64
+	// StashPhashed is told after a run hashed files, so their libraries ask about them again; nil tells no one.
+	StashPhashed func(ctx context.Context)
 }
 
 // NewJob builds the handler.
@@ -143,6 +149,7 @@ func NewJob(config Config) *Job {
 	return &Job{
 		physical: config.Physical, coverage: config.Coverage, roots: config.Roots,
 		tool: config.Tool, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting,
+		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed,
 	}
 }
 
@@ -205,6 +212,9 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 	if err := j.backfill(ctx, started, oshashPass, "oshash", j.parallelFiles(), j.physical.ListVideoWithoutOshash, j.hashFile, request.Progress); err != nil {
 		return err
 	}
+	if err := j.stashPhashPass(ctx, started, request.Progress); err != nil {
+		return err
+	}
 	if hashPictures {
 		list := func(ctx context.Context, afterID, pageSize int64) ([]library.UnmeasuredFile, error) {
 			return j.physical.ListVideoWithoutHashOrPreview(ctx, afterID, pageSize, previews)
@@ -247,6 +257,8 @@ const (
 	phashPass  = 4
 	// audioFingerprintPass is the music duplicates' raw fingerprint, one file at a time: fpcalc reads two minutes of each.
 	audioFingerprintPass = 5
+	// stashPhashPass is the Stash phash of unplaced files, one at a time: each is 25 seeks into the file.
+	stashPhashPass = 6
 )
 
 // AudioFingerprinter is the tool's raw Chromaprint; a Tool without it leaves audio unfingerprinted.

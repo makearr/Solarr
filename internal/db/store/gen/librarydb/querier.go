@@ -218,6 +218,7 @@ type Querier interface {
 	// The files the probe sweep still has to read, counted for its progress: ListUnmeasured, ListStaleProbes,
 	// ListStaleVideoProbes and ListVideoWithoutOshash without their page.
 	CountUnmeasured(ctx context.Context, now int64) (int64, error)
+	CountUnplacedVideoWithoutStashPhash(ctx context.Context, rootFolderIds interface{}) (int64, error)
 	// What a full sweep would mark missing, against everything the root holds, before it marks anything.
 	CountVanishingPaths(ctx context.Context, arg CountVanishingPathsParams) (CountVanishingPathsRow, error)
 	// The same videos as ListVideoWithoutFrameHashes, counted, for the progress of the pass.
@@ -1088,6 +1089,8 @@ type Querier interface {
 	// Video files whose probe predates what the probe now reads of a video (below_version): the picture, the subtitle
 	// tracks and the encoder's CRF.
 	ListStaleVideoProbes(ctx context.Context, arg ListStaleVideoProbesParams) ([]ListStaleVideoProbesRow, error)
+	// The phashes of a root's files at these paths, taken of the bytes they hold now.
+	ListStashPhashesAt(ctx context.Context, arg ListStashPhashesAtParams) ([]ListStashPhashesAtRow, error)
 	// "This tag or any descendant" is one join because the closure is materialised.
 	ListSubjectsForTagTree(ctx context.Context, arg ListSubjectsForTagTreeParams) ([]ListSubjectsForTagTreeRow, error)
 	ListSubscriptionsForSubject(ctx context.Context, arg ListSubscriptionsForSubjectParams) ([]Subscription, error)
@@ -1157,6 +1160,9 @@ type Querier interface {
 	// what distinguishes the two, since nothing sets it before the IMPORTING
 	// phase runs.
 	ListUnplacedCommitUnits(ctx context.Context, sessionID int64) ([]ImportUnit, error)
+	// Stash phashes of unplaced videos (migration 0147): the third recognition step after the name and the oshash.
+	// Unplaced videos of the given roots with no phash attempt at their current size, oldest id first.
+	ListUnplacedVideoWithoutStashPhash(ctx context.Context, arg ListUnplacedVideoWithoutStashPhashParams) ([]ListUnplacedVideoWithoutStashPhashRow, error)
 	// Pairs of works a person said do not belong together.
 	ListUnrelatedWorkPairs(ctx context.Context, mediaType string) ([]ListUnrelatedWorkPairsRow, error)
 	// The same for a batch of files: (work, file) pairs, so one statement replaces a handful per file.
@@ -1303,6 +1309,8 @@ type Querier interface {
 	// so tightening it here does not touch a working caller.
 	MarkRecycleBinRestored(ctx context.Context, arg MarkRecycleBinRestoredParams) (int64, error)
 	MarkRequestFulfilled(ctx context.Context, id int64) (int64, error)
+	// A hashed file is asked about again at the next retry of its library, not a day or a month later.
+	MarkUnidentifiedDue(ctx context.Context, mediaObjectID int64) error
 	MarkWorkCollectionChecked(ctx context.Context, arg MarkWorkCollectionCheckedParams) error
 	MarkWorkItemsDirty(ctx context.Context, workID int64) error
 	MaxDesiredItemID(ctx context.Context) (int64, error)
@@ -1617,6 +1625,7 @@ type Querier interface {
 	// Progress mid-sweep: the cursor advances, the watermark does not.
 	SetScanCursor(ctx context.Context, arg SetScanCursorParams) error
 	SetSeasonPartsMonitored(ctx context.Context, arg SetSeasonPartsMonitoredParams) error
+	SetStashPhash(ctx context.Context, arg SetStashPhashParams) error
 	SetTagName(ctx context.Context, arg SetTagNameParams) error
 	SetTagParentColumn(ctx context.Context, arg SetTagParentColumnParams) error
 	SetTranscodeItemJournal(ctx context.Context, arg SetTranscodeItemJournalParams) error

@@ -137,6 +137,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
 		VideoFiles: true,
+		StashPhash: true,
 		Key:        MediaType,
 		Label:      "Adult",
 		GenreTree:  GenreTree,

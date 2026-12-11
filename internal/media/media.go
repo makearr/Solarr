@@ -112,6 +112,8 @@ type Descriptor struct {
 	ScanMonitor ScanMonitor
 	// UnidentifiedRetry is the schedule that tries a library's unidentified files again, when the type has one.
 	UnidentifiedRetry string
+	// StashPhash says the type's servers know files by Stash's phash: the probe sweep takes it of each file left waiting.
+	StashPhash bool
 	// SearchesLibrary says every wanted work of a library can be searched at once (Lidarr's "Search all").
 	SearchesLibrary bool
 	// CoverSources says the type's covers follow the cover source order of the metadata settings.

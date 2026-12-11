@@ -43,8 +43,25 @@ A scan registers each video file with its oshash (and the quick hash), then reso
    Only an exact pick stops the search at a provider; a looser one lets the next provider answer.
 4. Anything less clear waits in **Review** with the candidates, as for every type.
 
+**Stash phash.** A file left waiting in Review gets Stash's perceptual hash (`videophash`) from the probe sweep, once per
+size (a failure is remembered too, so an unreadable file is not read again until its bytes change), one file at a time:
+25 frames from 5 to 95 % of the container's length (ffprobe's `format.duration` rounded to hundredths), each taken with
+Stash's own command (`-ss t -i file -frames:v 1 -vf scale=160:-2 -c:v bmp -f rawvideo`, `t` printed as Go's `%v`, an
+accurate seek for the rest after a fast one fails), laid out 5 by 5 and hashed with goimagehash's `PerceptionHash`, the
+library Stash uses. The hash is stored in `media_object_stash_phash` and the file made due, so the library's identify retry
+asks the servers about it by `PHASH` (the stash-box servers in the library's order, then Whisparr's server, which measures the
+distance itself). A scene listed under **exactly** that phash places the file as an oshash does, unless it names another
+scene than the file's oshash, which leaves both to a person; scenes within 8 bits are offered in Review as "found by its video
+fingerprint". Measured against Stash's own hashes of the same files (December 2026): most were identical, the rest two
+bits apart; in the one examined, Stash's older ffmpeg build had picked the neighbouring frame at one of the 25 moments
+(shifting that one frame reproduces Stash's value); ffmpeg 8.0 and 9.1 gave identical hashes. StashDB found nearly all of them by `PHASH`, almost
+all exactly and each the scene Stash had linked the file to, where it knew only a few by oshash. About 10 s per file on a NAS.
+
+A renamed or moved file is already the same media object (its quick hash, size plus head and tail, finds the bytes it had),
+so it stays its scene's file and only the old path turns missing.
+
 Names read: `[Studio] Title (2020-05-14).mp4` below a studio folder, `Title (2018).mp4`, a trailing `- Performer`, and a scene
-group's `Studio.20.05.14.Performer.Title.1080p`. Its phash is computed like any video's (`duplicate-videos.md`).
+group's `Studio.20.05.14.Performer.Title.1080p`. Its duplicate-finding phash is computed like any video's (`duplicate-videos.md`).
 
 **What a scan costs the providers.** A library of one file per folder is gathered into batches of 40 (`scan.Sweep.GatherFiles`),
 whose oshashes go to each server in one query, and eight files of a batch are placed side by side (a file waits on the providers
@@ -104,5 +121,5 @@ release group, original filename, StashDB id, part number.
 
 ## Not built yet
 
-phash, fingerprint submission, picture galleries as a library kind, ThePornDB's import lists. An import from a Whisparr
+fingerprint submission, picture galleries as a library kind, ThePornDB's import lists. An import from a Whisparr
 instance is [arr-import.md](arr-import.md).

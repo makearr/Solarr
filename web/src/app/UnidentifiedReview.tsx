@@ -150,6 +150,7 @@ export function UnidentifiedReview() {
                   {(candidate.date || candidate.studio) && (
                     <span className="block text-xs text-ink-muted">{[candidate.date && t("identify.dated", { date: candidate.date }), candidate.studio].filter(Boolean).join(", ")}</span>
                   )}
+                  {candidate.strategy === "phash" && <span className="block text-xs text-ink-muted">{t("unidentifiedReview.byPhash")}</span>}
                 </span>
                 <button
                   type="button"

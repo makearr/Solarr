@@ -49,21 +49,32 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parseadult
 	if oshash != "" {
 		known = r.Service.ByFingerprints(ctx, categoryID, []string{oshash})
 	}
-	return r.ResolveKnown(ctx, categoryID, info, oshash, known)
+	return r.ResolveKnown(ctx, categoryID, info, oshash, known, nil)
 }
 
-// ResolveKnown is Resolve with the fingerprints already asked: known holds what the servers said of a batch's hashes.
-func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parseadult.Info, oshash string, known map[string][]Scene) (int64, []model.Identification) {
+// ResolveKnown is Resolve with the fingerprints already asked: known holds what the servers said of a batch's oshashes,
+// phash the scenes listed near the file's phash. An exact phash places the file as an oshash does, unless it names
+// another scene than the oshash; nearer ones are offered for review.
+func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parseadult.Info, oshash string, known map[string][]Scene, phash []PhashHit) (int64, []model.Identification) {
 	if r.Locks != nil {
 		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|" + NameKey(info.Studio) + "|" + NameKey(info.Title) + "|" + info.Date + "|" + oshash)()
 	}
+	exact := exactPhash(phash)
 	if scene, found := sceneOfHash(known[oshash], info, r.Threshold); found {
+		if phashContradicts(scene, exact) {
+			return 0, append(r.identifications([]Candidate{candidateOf(scene)}), phashIdentifications(phash)...)
+		}
+		if id := r.ByIDs(ctx, categoryID, scene.IDs, Hint{Title: scene.Title, Studio: scene.Studio, Date: scene.Date}); id != 0 {
+			return id, nil
+		}
+	} else if scene, found := sceneOfHash(exact, info, r.Threshold); found {
 		if id := r.ByIDs(ctx, categoryID, scene.IDs, Hint{Title: scene.Title, Studio: scene.Studio, Date: scene.Date}); id != 0 {
 			return id, nil
 		}
 	}
+	byPhash := phashIdentifications(phash)
 	if strings.TrimSpace(info.Title) == "" {
-		return 0, nil
+		return 0, byPhash
 	}
 	if id, found := r.inLibrary(ctx, categoryID, info); found {
 		return id, nil
@@ -88,7 +99,7 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 	}
 	if err != nil {
 		r.warn("scene lookup failed", info.Title, err)
-		return 0, nil
+		return 0, byPhash
 	}
 	// A whole film beside its numbered scenes is a person's call, however well one scene's title fits.
 	film, isFilm := filmOf(candidates, info)
@@ -99,10 +110,10 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 	}
 	if isFilm {
 		r.logPick(info, candidates, "film_offer")
-		return 0, append([]model.Identification{film.identification()}, r.identifications(candidates)...)
+		return 0, slices.Concat(byPhash, []model.Identification{film.identification()}, r.identifications(candidates))
 	}
 	r.logPick(info, candidates, "")
-	return 0, r.identifications(candidates)
+	return 0, append(byPhash, r.identifications(candidates)...)
 }
 
 // sceneOfHash is the scene a hash stands for: the only one a server holds under it, else the one the file's name agrees with.
@@ -115,10 +126,15 @@ func sceneOfHash(hits []Scene, info parseadult.Info, threshold func() float64) (
 	}
 	candidates := make([]Candidate, len(hits))
 	for i, hit := range hits {
-		candidates[i] = Candidate{IDs: hit.IDs, Title: hit.Title, Studio: hit.Studio, Date: hit.Date, Year: hit.Year, DurationSec: hit.DurationSec, Listed: hit}
+		candidates[i] = candidateOf(hit)
 	}
 	pick, confidence, ok := pickCandidate(candidates, info)
 	return pick.Listed, ok && model.AcceptsFolderMatch(confidence, threshold)
+}
+
+// candidateOf is a listed scene as a search candidate.
+func candidateOf(scene Scene) Candidate {
+	return Candidate{IDs: scene.IDs, Title: scene.Title, Studio: scene.Studio, Date: scene.Date, Year: scene.Year, DurationSec: scene.DurationSec, Listed: scene}
 }
 
 // settledByDay answers from the day listings a batch fetched ahead when they alone settle the file: no provider, however

@@ -302,3 +302,12 @@ CREATE TABLE subscription_read (
   subscription_id INTEGER PRIMARY KEY REFERENCES subscription(id) ON DELETE CASCADE,
   read_at         INTEGER NOT NULL
 );
+
+-- A video's Stash phash (the PHASH stash-box servers list), taken once while its file waits unplaced in a library whose
+-- type matches by it. size_bytes is the size it was taken at, so changed bytes are hashed again; phash NULL: it failed.
+CREATE TABLE media_object_stash_phash (
+  media_object_id INTEGER PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
+  size_bytes      INTEGER NOT NULL,
+  phash           INTEGER,
+  attempted_at    INTEGER NOT NULL
+);

@@ -49,6 +49,7 @@ type WhisparrSource interface {
 	SearchSites(ctx context.Context, term string) ([]whisparr.Site, error)
 	CatalogPage(ctx context.Context, source whisparr.Source, subject whisparr.Subject, id, cursor string) (whisparr.ItemPage, error)
 	JavPage(ctx context.Context, subject whisparr.Subject, id, cursor string) (whisparr.ItemPage, error)
+	LookupFingerprints(ctx context.Context, source string, files []whisparr.FileFingerprint) ([]whisparr.FingerprintResult, error)
 }
 
 // MovieSource is ThePornDB's REST API as the service needs it: the films the other servers do not hold.

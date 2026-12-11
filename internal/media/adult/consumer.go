@@ -37,6 +37,13 @@ type Consumer struct {
 // scanning is the scene's part of works.Consumer.
 type scanning struct {
 	resolver Resolver
+	// phashes reads the phashes the probe sweep took; nil reads none.
+	phashes StashPhashes
+}
+
+// StashPhashes are the phashes of a root's files at some paths, by path.
+type StashPhashes interface {
+	StashPhashesAt(ctx context.Context, rootFolderID int64, relPaths []string) (map[string]uint64, error)
 }
 
 // NewConsumer builds the consumer.
@@ -46,7 +53,7 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		logger = slog.Default()
 	}
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
-		MediaType: MediaType, Plural: "scenes", OSHash: true, Resolver: scanning{resolver: config.Resolver},
+		MediaType: MediaType, Plural: "scenes", OSHash: true, Resolver: scanning{resolver: config.Resolver, phashes: config.Physical},
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
 		Clock: config.Clock, Logger: logger,
 	})}
@@ -61,12 +68,13 @@ const ScanGather = fingerprintsPerQuery
 func (scanning) Readable(observed scan.Observed) bool { return observed.Probe.Err == nil }
 
 // Resolve implements works.ScanResolver: by the batch's fingerprints first, then the file's studio, title and day.
-func (s scanning) Resolve(ctx context.Context, _ settings.RootFolder, categoryID int64, observed []scan.Observed, files []library.PhysicalFile) []works.ScanMatch {
+func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categoryID int64, observed []scan.Observed, files []library.PhysicalFile) []works.ScanMatch {
 	hashes := make([]string, len(files))
 	for i, file := range files {
 		hashes[i] = file.OSHash
 	}
 	known := s.resolver.Service.ByFingerprints(ctx, categoryID, hashes)
+	phashes, nearPhash := s.phashesOf(ctx, root, categoryID, files)
 	var days []Hint
 	for _, file := range observed {
 		if info, ok := parseadult.ParsePath(file.File.RelPath); ok && info.Date != "" {
@@ -80,7 +88,8 @@ func (s scanning) Resolve(ctx context.Context, _ settings.RootFolder, categoryID
 	slots := make(chan struct{}, resolveTogether)
 	for i, file := range observed {
 		info, ok := parseadult.ParsePath(file.File.RelPath)
-		if !ok && files[i].OSHash == "" {
+		_, hashed := phashes[files[i].RelPath]
+		if !ok && files[i].OSHash == "" && !hashed {
 			continue
 		}
 		info.DurationSec = int(file.Probe.Measured.Duration.Seconds())
@@ -90,13 +99,38 @@ func (s scanning) Resolve(ctx context.Context, _ settings.RootFolder, categoryID
 			defer func() { <-slots; placing.Done() }()
 			// A resolver that panics leaves its file unplaced; the batch goes on.
 			_ = parallel.Protect(func() error {
-				matches[i].WorkID, matches[i].Candidates = s.resolver.ResolveKnown(ctx, categoryID, info, files[i].OSHash, known)
+				var near []PhashHit
+				if phash, hashed := phashes[files[i].RelPath]; hashed {
+					near = nearPhash[phash]
+				}
+				matches[i].WorkID, matches[i].Candidates = s.resolver.ResolveKnown(ctx, categoryID, info, files[i].OSHash, known, near)
 				return nil
 			})
 		}()
 	}
 	placing.Wait()
 	return matches
+}
+
+// phashesOf reads the phashes the probe sweep took of the batch's files (only files that waited unplaced have one) and
+// asks the servers about them; the answers are keyed by phash, the phashes by path.
+func (s scanning) phashesOf(ctx context.Context, root settings.RootFolder, categoryID int64, files []library.PhysicalFile) (map[string]uint64, map[uint64][]PhashHit) {
+	if s.phashes == nil {
+		return nil, nil
+	}
+	relPaths := make([]string, len(files))
+	for i, file := range files {
+		relPaths[i] = file.RelPath
+	}
+	phashes, err := s.phashes.StashPhashesAt(ctx, root.ID, relPaths)
+	if err != nil || len(phashes) == 0 {
+		return nil, nil
+	}
+	asked := make([]uint64, 0, len(phashes))
+	for _, phash := range phashes {
+		asked = append(asked, phash)
+	}
+	return phashes, s.resolver.Service.ByPhashes(ctx, categoryID, asked)
 }
 
 // resolveTogether is how many files of a batch are placed at once.
