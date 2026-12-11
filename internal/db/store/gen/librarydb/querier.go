@@ -572,6 +572,8 @@ type Querier interface {
 	GetPerson(ctx context.Context, id int64) (Person, error)
 	GetPersonArtistMBID(ctx context.Context, personID int64) (string, error)
 	GetPersonByExternalID(ctx context.Context, arg GetPersonByExternalIDParams) (Person, error)
+	// The pictures providers listed for a person (a JSON array of addresses; empty when none).
+	GetPersonImageList(ctx context.Context, id int64) (string, error)
 	// A person's picture address as a provider named it, kept in fields_json.
 	GetPersonImageURL(ctx context.Context, id int64) (string, error)
 	GetPlaybackSince(ctx context.Context, arg GetPlaybackSinceParams) (int64, error)

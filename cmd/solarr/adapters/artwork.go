@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
@@ -73,9 +74,23 @@ func (a ArtworkChoices) WorkOptions(ctx context.Context, workID int64) ([]apiser
 	return imageOptionRows(options), notOffered(err)
 }
 
+// PersonOptions is the type's own source (a music artist's images) and every picture the person's providers listed, any of which can be chosen.
 func (a ArtworkChoices) PersonOptions(ctx context.Context, personID int64) ([]apiserver.ImageOptionRow, error) {
-	options, err := a.People.PersonOptions(ctx, personID)
-	return imageOptionRows(options), err
+	rows, err := a.People.PersonOptions(ctx, personID)
+	options := imageOptionRows(rows)
+	stored, storedErr := a.Artworks.PersonImages(ctx, personID)
+	if storedErr != nil {
+		return options, errors.Join(err, storedErr)
+	}
+	for _, address := range stored {
+		if !slices.ContainsFunc(options, func(option apiserver.ImageOptionRow) bool { return option.URL == address }) {
+			options = append(options, apiserver.ImageOptionRow{URL: address, ThumbURL: address, Source: "Providers", Label: "Portrait"})
+		}
+	}
+	if len(options) > 0 {
+		err = nil
+	}
+	return options, err
 }
 
 // CurrentWork is the address the work's recorded picture was downloaded from.
@@ -99,6 +114,10 @@ func (a ArtworkChoices) PickWork(ctx context.Context, workID int64, imageURL str
 }
 
 func (a ArtworkChoices) PickPerson(ctx context.Context, personID int64, imageURL string) error {
+	stored, err := a.Artworks.PersonImages(ctx, personID)
+	if err == nil && slices.Contains(stored, imageURL) {
+		return a.People.StorePersonPicture(ctx, personID, imageURL)
+	}
 	return notOffered(a.People.PickPerson(ctx, personID, imageURL))
 }
 

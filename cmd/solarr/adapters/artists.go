@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -22,13 +23,14 @@ type Artists struct {
 func (a Artists) ListLibraryArtists(
 	ctx context.Context, filter apiserver.ArtistsFilter, cursor apiserver.ArtistsCursor, pageSize int,
 ) ([]apiserver.ArtistRow, error) {
-	where, err := listfilter.Parse(filter.Where, library.PersonFields([]string{artistCreditRole}))
+	role := cmp.Or(filter.Role, artistCreditRole)
+	where, err := listfilter.Parse(filter.Where, library.PersonFields([]string{role}))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	}
 	rows, err := a.People.List(ctx,
 		library.PeopleFilter{
-			Visible: filter.CategoryIDs, Roles: []string{artistCreditRole}, Monitored: filter.Monitored, Where: where,
+			Visible: filter.CategoryIDs, Roles: []string{role}, NameContains: filter.NameContains, Monitored: filter.Monitored, Where: where,
 			Desc: filter.Descending, FavoriteUserID: filter.FavoriteUserID, Status: filter.Status, Now: instant(a.Now),
 		},
 		library.PeopleCursor{Name: cursor.SortName, ID: cursor.ID, Set: cursor.SortName != "" || cursor.ID != 0}, pageSize)

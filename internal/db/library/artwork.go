@@ -374,6 +374,31 @@ func (a Artworks) CurrentSource(ctx context.Context, subjectType string, subject
 	return "", nil
 }
 
+// PersonImages lists every picture address stored for a person: the one a provider named, then the ones providers listed.
+func (a Artworks) PersonImages(ctx context.Context, personID int64) ([]string, error) {
+	queries := librarydb.New(a.store.Read())
+	var addresses []string
+	if head, err := queries.GetPersonImageURL(ctx, personID); err == nil && head != "" {
+		addresses = append(addresses, head)
+	}
+	encoded, err := queries.GetPersonImageList(ctx, personID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return addresses, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("library: person pictures: %w", err)
+	}
+	var listed []string
+	// A malformed list is a person without one: the portrait still stands.
+	_ = json.Unmarshal([]byte(encoded), &listed)
+	for _, address := range listed {
+		if address != "" && !slices.Contains(addresses, address) {
+			addresses = append(addresses, address)
+		}
+	}
+	return addresses, nil
+}
+
 // PersonWithUnfetchedImage is a credited person of music who has a picture address and no picture yet.
 type PersonWithUnfetchedImage struct {
 	PersonID int64

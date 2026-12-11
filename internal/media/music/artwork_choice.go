@@ -139,6 +139,15 @@ func (c *ArtworkChoice) PickPerson(ctx context.Context, personID int64, imageURL
 	return c.store.storeImage(ctx, personID, imageURL, source)
 }
 
+// StorePersonPicture downloads imageURL, an address stored for the person by any provider, and makes it their picture.
+func (c *ArtworkChoice) StorePersonPicture(ctx context.Context, personID int64, imageURL string) error {
+	source, err := c.store.download(ctx, imageURL)
+	if err != nil {
+		return err
+	}
+	return c.store.storeImage(ctx, personID, imageURL, source)
+}
+
 // Recrop makes again the pictures of the works and people that were downloaded from the address, with the crop now chosen.
 func (c *ArtworkChoice) Recrop(ctx context.Context, address string) error {
 	subjects, err := c.config.Artworks.SubjectsBySource(ctx, address)

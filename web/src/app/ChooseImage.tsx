@@ -111,6 +111,7 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                   workId={id}
                   title={title}
                   size="small"
+                  fallbackUrl={options.data?.current_url || undefined}
                   className={`w-full rounded object-cover ${shape === "poster" ? "aspect-[2/3]" : "aspect-square"}`}
                 />
                 <span className="text-xs">{t("chooseImage.current")}</span>

@@ -401,6 +401,24 @@ func TestListLibraryLevel_PersonEntityDelegatesToLibraryArtistsReader(t *testing
 	}
 }
 
+// A person level lists the credit role it declares and honours the search box.
+func TestListLibraryLevel_PersonLevelAsksForItsRoleAndName(t *testing.T) {
+	navigation := fakeNavigation{"adult": {{Key: "performers", Label: "Performers", Entity: model.LevelEntityPerson, Role: "performer"}}}
+	artists := &fakeLibraryArtistsReader{}
+	fixture := newWorksFixtureWithLibrarySizeNavigationAndArtists(t, nil, navigation, artists, nil)
+	category, err := fixture.cache.CreateCategory(t.Context(), "adult", "Porn", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+
+	fixture.do(authedGet(t, cookies, fmt.Sprintf("/api/v1/libraries/%d/performers?q=Rad", category.ID)))
+	if artists.lastFilter.Role != "performer" || artists.lastFilter.NameContains != "Rad" {
+		t.Errorf("filter = %+v, want role performer and name Rad", artists.lastFilter)
+	}
+}
+
 // An unknown level key for this library's media type answers 404.
 func TestListLibraryLevel_UnknownLevelAnswers404(t *testing.T) {
 	navigation := fakeNavigation{"music": {{Key: "albums", Label: "Albums", Entity: model.LevelEntityWork}}}

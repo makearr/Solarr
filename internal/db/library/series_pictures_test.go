@@ -297,3 +297,20 @@ func TestArtworks_CurrentSourceFindsEveryKindOfPictureAndMusicPeopleWithoutOneAr
 		t.Errorf("after keeping addresses: %+v; want C's added and B's kept", people)
 	}
 }
+
+// A person's pictures to choose from are the provider's portrait and every listed one, each once.
+func TestArtworks_PersonImagesListsThePortraitThenTheListedPicturesOnce(t *testing.T) {
+	opened, _ := newLibrary(t)
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `INSERT INTO person (id, name, sort_name, fields_json, added_at) VALUES
+	  (1, 'Performer', 'performer', '{"image_url":"https://img.example/a.jpg","images":["https://img.example/a.jpg","https://img.example/b.jpg",""]}', 0),
+	  (2, 'Nobody', 'nobody', NULL, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	artworks := library.NewArtworks(opened)
+	if got, err := artworks.PersonImages(t.Context(), 1); err != nil || !reflect.DeepEqual(got, []string{"https://img.example/a.jpg", "https://img.example/b.jpg"}) {
+		t.Errorf("images = %v, %v", got, err)
+	}
+	if got, err := artworks.PersonImages(t.Context(), 2); err != nil || len(got) != 0 {
+		t.Errorf("no pictures: %v, %v", got, err)
+	}
+}

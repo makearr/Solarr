@@ -51,6 +51,9 @@ var shippedBaselines = map[string]string{
 	"statistics": "7ff5346b3bdc01d91af2e0fafc0c59de54da8944066854ada2c487b8a1fbc469",
 }
 
+// The change files after the baseline that the last release (2026.12.1.1816) already shipped; one more may follow, edited in place.
+var shippedChangeFiles = map[string]int{"settings": 1}
+
 // Upgrades are owed from the last release only: its baseline unchanged, then at most one file of changes per database.
 func TestEveryDatabase_KeepsTheShippedBaselineAndOneChangeFile(t *testing.T) {
 	for name, load := range map[string]func() (store.Owner, error){
@@ -65,8 +68,8 @@ func TestEveryDatabase_KeepsTheShippedBaselineAndOneChangeFile(t *testing.T) {
 		if got := hex.EncodeToString(sum[:]); got != shippedBaselines[name] {
 			t.Errorf("%s: baseline %d is %s, but the release shipped %s", name, owner.Migrations[0].Version, got[:12], shippedBaselines[name][:12])
 		}
-		if len(owner.Migrations) > 2 {
-			t.Errorf("%s: %d migrations after the baseline, want at most one edited in place", name, len(owner.Migrations)-1)
+		if allowed := shippedChangeFiles[name] + 1; len(owner.Migrations)-1 > allowed {
+			t.Errorf("%s: %d migrations after the baseline, want at most %d (the shipped ones and one edited in place)", name, len(owner.Migrations)-1, allowed)
 		}
 	}
 }

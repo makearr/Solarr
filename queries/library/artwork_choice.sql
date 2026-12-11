@@ -25,6 +25,10 @@ SELECT subject_type, subject_id FROM artwork WHERE source_url = ? AND cache_key 
 -- name: GetPersonImageURL :one
 SELECT CAST(COALESCE(json_extract(fields_json, '$.image_url'), '') AS TEXT) AS image_url FROM person WHERE id = ?;
 
+-- The pictures providers listed for a person (a JSON array of addresses; empty when none).
+-- name: GetPersonImageList :one
+SELECT CAST(COALESCE(json_extract(fields_json, '$.images'), '[]') AS TEXT) AS images FROM person WHERE id = ?;
+
 -- A work's provider pictures, a person's own choice first.
 -- name: ListWorkImageFields :many
 SELECT value FROM work_field WHERE work_id = ? AND field = 'images'

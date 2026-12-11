@@ -1364,12 +1364,20 @@
       {
         "help": "Whole films, filed by studio.",
         "key": "movies",
-        "label": "Movies"
+        "label": "Movies",
+        "work": {
+          "many": "Movies",
+          "one": "Movie"
+        }
       },
       {
         "help": "Japanese adult video: works from Japan, named by their studio code.",
         "key": "jav",
-        "label": "JAV"
+        "label": "JAV",
+        "work": {
+          "many": "Movies",
+          "one": "Movie"
+        }
       },
       {
         "help": "Home-made and independent scenes.",

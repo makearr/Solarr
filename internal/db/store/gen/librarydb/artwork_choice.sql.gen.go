@@ -22,6 +22,18 @@ func (q *Queries) GetPersonArtistMBID(ctx context.Context, personID int64) (stri
 	return artist_mbid, err
 }
 
+const getPersonImageList = `-- name: GetPersonImageList :one
+SELECT CAST(COALESCE(json_extract(fields_json, '$.images'), '[]') AS TEXT) AS images FROM person WHERE id = ?
+`
+
+// The pictures providers listed for a person (a JSON array of addresses; empty when none).
+func (q *Queries) GetPersonImageList(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, getPersonImageList, id)
+	var images string
+	err := row.Scan(&images)
+	return images, err
+}
+
 const getPersonImageURL = `-- name: GetPersonImageURL :one
 SELECT CAST(COALESCE(json_extract(fields_json, '$.image_url'), '') AS TEXT) AS image_url FROM person WHERE id = ?
 `

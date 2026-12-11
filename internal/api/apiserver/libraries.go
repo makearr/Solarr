@@ -307,6 +307,10 @@ type ArtistsFilter struct {
 	FavoriteUserID int64
 	// Status keeps the artists with an album showing this status or preset.
 	Status string
+	// Role is the credit role the level lists (its declared Role); empty is the artist role.
+	Role string
+	// NameContains narrows to names containing it, any case.
+	NameContains string
 }
 
 // ArtistsCursor is a position in the Artists level, ordered by sort name.
@@ -488,7 +492,7 @@ func (s *Server) ListLibraryLevel(w http.ResponseWriter, r *http.Request, id int
 		if wider, whole := s.spanSections(nil, id); whole == 0 {
 			categoryIDs, rootFolderIDs = wider, s.rootsOf(wider)
 		}
-		s.listLibraryLevelArtists(w, r, rootFolderIDs, categoryIDs, cursor, limit, direction == SortDescending, params.Monitored, derefOr(params.Where, ""), favoriteUser, enumString(params.Status))
+		s.listLibraryLevelArtists(w, r, found.Role, derefOr(params.Q, ""), rootFolderIDs, categoryIDs, cursor, limit, direction == SortDescending, params.Monitored, derefOr(params.Where, ""), favoriteUser, enumString(params.Status))
 	default:
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
 			"Unavailable", "this level has no reader wired up yet")
@@ -609,7 +613,7 @@ func (s *Server) listLibraryLevelTracks(w http.ResponseWriter, r *http.Request, 
 // listLibraryLevelArtists serves a person-entity level (Artists) over
 // LibraryArtistsReader.
 func (s *Server) listLibraryLevelArtists(
-	w http.ResponseWriter, r *http.Request, rootFolderIDs, categoryIDs []int64, cursor levelCursor, limit int,
+	w http.ResponseWriter, r *http.Request, role, nameContains string, rootFolderIDs, categoryIDs []int64, cursor levelCursor, limit int,
 	descending bool, monitored *bool, where string, favoriteUser int64, status string,
 ) {
 	if s.libraryArtists == nil {
@@ -618,7 +622,7 @@ func (s *Server) listLibraryLevelArtists(
 		return
 	}
 	rows, err := s.libraryArtists.ListLibraryArtists(r.Context(),
-		ArtistsFilter{RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, Descending: descending, Monitored: monitored, Where: where, FavoriteUserID: favoriteUser, Status: status},
+		ArtistsFilter{RootFolderIDs: rootFolderIDs, CategoryIDs: categoryIDs, Descending: descending, Monitored: monitored, Where: where, FavoriteUserID: favoriteUser, Status: status, Role: role, NameContains: nameContains},
 		ArtistsCursor{SortName: cursor.field(0), ID: cursor.id}, limit+1)
 	if err != nil {
 		writeError(w, s.logger, err)
