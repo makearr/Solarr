@@ -11,7 +11,11 @@ import (
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
+	"github.com/makearr/Solarr/internal/metadata/tvdb"
 )
+
+// tvdbProvider mirrors tv.ProviderTVDB, which this package cannot import.
+const tvdbProvider = "tvdb"
 
 func parseID(externalID string) (int64, bool) {
 	id, err := strconv.ParseInt(externalID, 10, 64)
@@ -25,6 +29,11 @@ const maxKnownFor = 60
 type PersonSource interface {
 	Configured() bool
 	Person(ctx context.Context, id int64) (tmdb.Person, error)
+}
+
+// CreditSource is TheTVDB as a second source of a person's series, beside TMDB.
+type CreditSource interface {
+	PersonCredits(ctx context.Context, ref tvdb.PersonRef) ([]tvdb.PersonCredit, error)
 }
 
 // AlbumSource is MusicBrainz as a person's page asks it: an actor who also records is known for albums too.
@@ -42,6 +51,8 @@ type Profiling struct {
 	Source PersonSource
 	// Albums is optional: nil lists no albums.
 	Albums AlbumSource
+	// TVDB is optional: nil lists TMDB's titles alone.
+	TVDB CreditSource
 }
 
 // KnownFor implements media.Profiling: TMDB's titles for the person, each marked with the library's series it holds.
@@ -167,6 +178,7 @@ func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, rem
 		}
 	}
 	seen := map[string]bool{}
+	tvYears := map[string][]int64{}
 	var titles []media.KnownFor
 	add := func(credit tmdb.Credit, role string) {
 		kind := credit.MediaType
@@ -176,6 +188,10 @@ func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, rem
 		}
 		seen[key] = true
 		title, date := credit.Name, credit.FirstAirDate
+		if kind == "tv" {
+			year, _ := strconv.ParseInt(date[:min(4, len(date))], 10, 64)
+			tvYears[titleKey(title)] = append(tvYears[titleKey(title)], year)
+		}
 		if kind == "movie" {
 			title, date = credit.Title, credit.ReleaseDate
 		}
@@ -218,6 +234,7 @@ func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, rem
 	for _, credit := range remote.CombinedCredits.Crew {
 		add(credit, credit.Job)
 	}
+	titles = append(titles, p.tvdbTitles(ctx, remote, tvYears, byTitle)...)
 	slices.SortStableFunc(titles, func(a, b media.KnownFor) int { return int(b.Year - a.Year) })
 	if len(titles) > maxKnownFor {
 		titles = titles[:maxKnownFor]
@@ -227,3 +244,42 @@ func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, rem
 
 // titleKey folds a title to its letters and digits, so "JEHES" and "Fubar!" are one.
 func titleKey(title string) string { return titlekey.Fold(title, titlekey.Compact) }
+
+// tvdbTitles are the series TheTVDB lists for the person that TMDB's list lacks and the library does not hold; a
+// failure only leaves them out.
+func (p Profiling) tvdbTitles(ctx context.Context, remote tmdb.Person, tvYears map[string][]int64, byTitle map[string][]library.SeriesTitle) []media.KnownFor {
+	if p.TVDB == nil {
+		return nil
+	}
+	credits, err := p.TVDB.PersonCredits(ctx, tvdb.PersonRef{IMDb: remote.ExternalIDs.IMDb, TMDB: remote.ID, Name: remote.Name})
+	if err != nil || len(credits) == 0 {
+		return nil
+	}
+	held, err := p.Reader.HeldIDsOf(ctx, "tv", tvdbProvider)
+	if err != nil {
+		held = map[int64]int64{}
+	}
+	near := func(year int64, others []int64) bool {
+		return slices.ContainsFunc(others, func(other int64) bool { return other == 0 || year == 0 || max(other-year, year-other) <= 1 })
+	}
+	seen := map[int64]bool{}
+	var titles []media.KnownFor
+	for _, credit := range credits {
+		year := int64(credit.Year)
+		key := titleKey(credit.Title)
+		if credit.Title == "" || seen[credit.SeriesID] || near(year, tvYears[key]) {
+			continue
+		}
+		if _, ok := held[credit.SeriesID]; ok {
+			continue
+		}
+		if slices.ContainsFunc(byTitle[key], func(one library.SeriesTitle) bool { return near(year, []int64{one.Year}) }) {
+			continue
+		}
+		seen[credit.SeriesID] = true
+		titles = append(titles, media.KnownFor{
+			Provider: tvdbProvider, ExternalID: strconv.FormatInt(credit.SeriesID, 10), Kind: "tv", Title: credit.Title, Year: year, Role: credit.Role,
+		})
+	}
+	return titles
+}

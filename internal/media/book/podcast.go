@@ -681,10 +681,8 @@ type EpisodePlacement struct {
 	Title  string
 }
 
-// PlaceEpisodes is the one way files of a library of shows become episodes, for a scan and an import alike: the folder is
-// the show, each file one episode by its key, files of one key told apart by length. knownTitles lists the episode
-// titles a folder already holds by path (nil for none), so a title shared with an earlier file is not unique. A show the
-// files are less surely than floor is not placed (0, as for a scan, places any).
+// PlaceEpisodes turns files of a library of shows into episodes, for a scan and an import alike; a show below floor is
+// not placed (0 places any), and knownTitles (nil for none) keeps a title shared with an earlier file from being unique.
 func (r Resolver) PlaceEpisodes(ctx context.Context, categoryID int64, observed []EpisodeFile, floor float64, knownTitles func(ctx context.Context, folder string) (map[string]string, error)) []EpisodePlacement {
 	now := r.Service.Clock.Now()
 	placements := make([]EpisodePlacement, len(observed))

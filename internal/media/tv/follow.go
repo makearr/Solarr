@@ -12,7 +12,9 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
+	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -34,6 +36,11 @@ type FollowSource interface {
 	NewOnNetwork(ctx context.Context, networkID int64, since string) ([]tmdb.Hit, error)
 }
 
+// PersonCreditSource is TheTVDB as a second source of a person's series, beside TMDB.
+type PersonCreditSource interface {
+	PersonCredits(ctx context.Context, ref tvdb.PersonRef) ([]tvdb.PersonCredit, error)
+}
+
 // FollowFilters is what a TV follow's filters hold.
 type FollowFilters struct {
 	// Monitor is the add dialog's monitor option for each series the follow adds; "future" when absent.
@@ -45,7 +52,9 @@ type Following struct {
 	People        library.People
 	Subscriptions library.Subscriptions
 	Source        FollowSource
-	Service       Service
+	// TVDB is optional: nil lists a person's series from TMDB alone.
+	TVDB    PersonCreditSource
+	Service Service
 	// DefaultProfileID is used when the library names no profile.
 	DefaultProfileID int64
 	Categories       interface {
@@ -92,7 +101,7 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 		return nil, err
 	}
 	for i := range candidates {
-		_, held, err := f.Service.Series.WorkByProviderID(ctx, MediaType, ProviderTMDB, candidates[i].ExternalID)
+		held, err := f.held(ctx, candidates[i])
 		if err != nil {
 			return nil, err
 		}
@@ -105,7 +114,11 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 func (f Following) AddFollowed(ctx context.Context, follow media.Follow, candidate media.FollowCandidate) error {
 	id, ok := ParseID(candidate.ExternalID)
 	if !ok {
-		return fmt.Errorf("tv: follow candidate %q is not a TMDB id", candidate.ExternalID)
+		return fmt.Errorf("tv: follow candidate %q is not a numeric id", candidate.ExternalID)
+	}
+	ids := IDs{TMDB: id}
+	if candidate.Provider == ProviderTVDB {
+		ids = IDs{TVDB: id}
 	}
 	monitor := MonitorFuture
 	var filters FollowFilters
@@ -116,8 +129,25 @@ func (f Following) AddFollowed(ctx context.Context, follow media.Follow, candida
 	if category, found := f.Categories.Category(follow.CategoryID); found {
 		profile = f.Categories.ProfileFor(category, profile)
 	}
-	_, err := f.Service.Add(ctx, AddRequest{IDs: IDs{TMDB: id}, CategoryID: follow.CategoryID, ProfileID: profile, Monitor: monitor})
+	_, err := f.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: follow.CategoryID, ProfileID: profile, Monitor: monitor})
 	return err
+}
+
+// held reports whether the library holds the series under any id a source gave it.
+func (f Following) held(ctx context.Context, candidate media.FollowCandidate) (bool, error) {
+	ids := map[string]string{candidate.Provider: candidate.ExternalID}
+	for provider, id := range candidate.Also {
+		ids[provider] = id
+	}
+	for provider, id := range ids {
+		if provider != ProviderTMDB && provider != ProviderTVDB {
+			continue
+		}
+		if _, held, err := f.Service.Series.WorkByProviderID(ctx, MediaType, provider, id); err != nil || held {
+			return held, err
+		}
+	}
+	return false, nil
 }
 
 func (f Following) personCandidates(ctx context.Context, follow media.Follow, since string) ([]media.FollowCandidate, error) {
@@ -170,7 +200,68 @@ func (f Following) personCandidates(ctx context.Context, follow media.Follow, si
 			unique = append(unique, entry)
 		}
 	}
-	return unique, nil
+	more := f.tvdbCandidates(ctx, follow, person, since)
+	if len(more) == 0 {
+		return unique, nil
+	}
+	merged := works.UnionFollowCandidates(unique, more)
+	slices.SortStableFunc(merged, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
+	return merged, nil
+}
+
+// tvdbCandidates are the series TheTVDB lists for the person that TMDB may lack; a failure only leaves them out.
+func (f Following) tvdbCandidates(ctx context.Context, follow media.Follow, person tmdb.Person, since string) []media.FollowCandidate {
+	if f.TVDB == nil {
+		return nil
+	}
+	credits, err := f.TVDB.PersonCredits(ctx, tvdb.PersonRef{IMDb: person.ExternalIDs.IMDb, TMDB: person.ID, Name: person.Name})
+	if err != nil {
+		return nil
+	}
+	sinceYear := 0
+	if since != "" {
+		sinceYear = yearOf(since)
+	}
+	var listed []media.FollowCandidate
+	for _, credit := range credits {
+		role := tvdbRole(credit.Role)
+		if role == "" || (len(follow.Roles) > 0 && !slices.Contains(follow.Roles, role)) || credit.Title == "" {
+			continue
+		}
+		if sinceYear > 0 && credit.Year < sinceYear {
+			continue
+		}
+		if sinceYear == 0 && credit.Role == "Guest Star" && credit.Entries < regularEpisodes {
+			continue
+		}
+		listed = append(listed, media.FollowCandidate{
+			Provider: ProviderTVDB, ExternalID: strconv.FormatInt(credit.SeriesID, 10), Title: credit.Title, Year: int64(credit.Year), Role: role,
+		})
+	}
+	return listed
+}
+
+// tvdbRole maps TheTVDB's credit type to the credit vocabulary; types outside it are not followed.
+func tvdbRole(role string) string {
+	switch strings.ToLower(role) {
+	case "actor", "guest star", "host":
+		return RoleActor
+	case "director":
+		return RoleDirector
+	case "writer":
+		return RoleWriter
+	case "executive producer":
+		return RoleExecutiveProducer
+	case "producer":
+		return RoleProducer
+	case "creator":
+		return RoleCreator
+	case "showrunner":
+		return RoleShowrunner
+	case "composer", "music":
+		return RoleComposer
+	}
+	return ""
 }
 
 func (f Following) networkCandidates(ctx context.Context, follow media.Follow, since string) ([]media.FollowCandidate, error) {

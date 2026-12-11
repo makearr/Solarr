@@ -238,11 +238,11 @@ func (p *process) tvModule() tv.Module {
 			},
 		},
 		Following: tv.Following{
-			People: library.NewPeople(p.library), Subscriptions: library.NewSubscriptions(p.library), Source: p.tmdbShared,
+			People: library.NewPeople(p.library), Subscriptions: library.NewSubscriptions(p.library), Source: p.tmdbShared, TVDB: p.tvdbClient(),
 			Service: p.tvService(), DefaultProfileID: p.defaultQualityProfileID, Categories: adapters.Categories{Cache: p.cache},
 			Clock: clock.NewSystem(),
 		},
-		Profiling: tv.Profiling{People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: p.tmdbShared, Albums: p.knownAlbums()},
+		Profiling: tv.Profiling{People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: p.tmdbShared, Albums: p.knownAlbums(), TVDB: p.tvdbClient()},
 		Lists:     tv.Lists{Service: p.tvService()},
 		Wiring: media.Wiring{Hunt: p.tvHunt, Adder: p.seriesCatalog(), Pictures: p.seriesCatalog(), // A series is read again at once, as Sonarr's Refresh: it is one work and a handful of requests.
 			Refresh: func(ctx context.Context, workID int64) (bool, error) {

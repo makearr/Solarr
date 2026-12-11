@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -12,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
+	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -149,6 +151,55 @@ func TestFollowingTheBackCatalogueWantsRegularCastOnly(t *testing.T) {
 	back, forward := fixture.following.FollowLimit(media.Follow{BackCatalogue: true}), fixture.following.FollowLimit(media.Follow{})
 	if back != 200 || forward != 200 {
 		t.Errorf("limits = %d and %d, want one bounded batch of 200 for either", back, forward)
+	}
+}
+
+type fakeTVDBCredits struct {
+	credits []tvdb.PersonCredit
+	asked   *tvdb.PersonRef
+}
+
+func (f fakeTVDBCredits) PersonCredits(_ context.Context, ref tvdb.PersonRef) ([]tvdb.PersonCredit, error) {
+	*f.asked = ref
+	return f.credits, nil
+}
+
+func TestFollowingAPersonUnionsTheSeriesTheTVDBListsBesideTMDBs(t *testing.T) {
+	var person tmdb.Person
+	person.ID = 11
+	person.Name = "A Person"
+	person.ExternalIDs.IMDb = "nm0000011"
+	person.CombinedCredits.Cast = []tmdb.Credit{recentCredit(70, "2019-03-01", 40)}
+	fixture := newFollowFixture(t, fakeFollowSource{person: person})
+	var asked tvdb.PersonRef
+	fixture.following.TVDB = fakeTVDBCredits{asked: &asked, credits: []tvdb.PersonCredit{
+		{SeriesID: 900, Title: "Example Show", Year: 2019, Role: "Actor", Entries: 1},
+		{SeriesID: 1234, Title: "Second Show", Year: 2015, Role: "Actor", Entries: 1},
+		{SeriesID: 902, Title: "One Guest Spot", Year: 2010, Role: "Guest Star", Entries: 1},
+		{SeriesID: 903, Title: "Many Guest Spots", Year: 2011, Role: "Guest Star", Entries: 5},
+		{SeriesID: 904, Title: "Directed Show", Year: 2012, Role: "Director", Entries: 2},
+	}}
+	followed := media.Follow{SubjectType: "person", SubjectID: fixture.person, CategoryID: 3, Roles: []string{tv.RoleActor}, BackCatalogue: true, CreatedAt: addNow.Unix()}
+	candidates, err := fixture.following.FollowCandidates(t.Context(), followed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got [][3]string
+	for _, candidate := range candidates {
+		got = append(got, [3]string{candidate.Provider, candidate.ExternalID, candidate.Also["tvdb"]})
+	}
+	want := [][3]string{{"tmdb", "70", "900"}, {"tvdb", "1234", ""}, {"tvdb", "903", ""}}
+	if !reflect.DeepEqual(got, want) || asked != (tvdb.PersonRef{IMDb: "nm0000011", TMDB: 11, Name: "A Person"}) {
+		t.Errorf("candidates = %v, asked = %+v; want %v: the same show once, TheTVDB-only series added, a single guest spot and other roles left out", got, asked, want)
+	}
+	if err := fixture.following.AddFollowed(t.Context(), followed, candidates[1]); err != nil {
+		t.Fatal(err)
+	}
+	if got := fixture.held(t); got != 1 {
+		t.Errorf("series held = %d, want the TheTVDB-only series added", got)
+	}
+	if again, _ := fixture.following.FollowCandidates(t.Context(), followed); !again[1].Held || again[0].Held {
+		t.Errorf("after adding, held = %v %v, want the TheTVDB series held by its TheTVDB id", again[0].Held, again[1].Held)
 	}
 }
 
