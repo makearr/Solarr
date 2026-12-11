@@ -1,5 +1,6 @@
 import { useDensityScale } from "@/lib/density";
 import { LetterRail } from "@/ui/LetterRail";
+import { NarrowedViewChip } from "@/ui/NarrowedViewChip";
 import { useRef } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -131,6 +132,7 @@ export function OrganisationIndex() {
         {mode === "poster" && <PosterOptionsMenu options={options} onChange={setOptions} />}
         <IndexViewToggle view={mode} onChange={setMode} offered={["poster", "list"]} />
       </Toolbar>
+      <NarrowedViewChip filters={view.query.filters} onClear={() => view.setQuery({ ...view.query, filters: { ...view.query.filters, from: "", status: "" } })} />
       <div className="relative min-h-0 flex-1 pr-6">
         {sort === "name" && !descending && <LetterRail value={view.query.filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
         {list.isLoading && <p className="p-4 text-sm text-ink-muted">Loading…</p>}

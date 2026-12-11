@@ -14,6 +14,7 @@ import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { usePreference } from "@/lib/usePreference";
 import { LetterRail } from "@/ui/LetterRail";
+import { NarrowedViewChip } from "@/ui/NarrowedViewChip";
 import { whereWithTitle, type FilterField } from "@/list/customFilter";
 import { ListTable, type Column } from "@/list/ListTable";
 import { PosterGrid } from "@/list/PosterGrid";
@@ -336,6 +337,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
         />
       )}
       <Exclusions mediaType={library?.media_type} words={words} />
+      <NarrowedViewChip filters={routeView.query.filters} onClear={() => routeView.setQuery({ ...routeView.query, filters: { ...routeView.query.filters, from: "", status: "" } })} />
       <div className="relative min-h-0 flex-1 pr-6">
         {jumpable && <LetterRail value={routeView.query.filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
         {list.isLoading && <p className="p-6 text-sm text-ink-muted">{t("work.loading")}</p>}

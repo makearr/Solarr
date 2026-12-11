@@ -1,5 +1,6 @@
 import { useDensityScale } from "@/lib/density";
 import { LetterRail } from "@/ui/LetterRail";
+import { NarrowedViewChip } from "@/ui/NarrowedViewChip";
 import { useMemo, useRef } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { User, Users } from "lucide-react";
@@ -222,6 +223,7 @@ export function PeopleIndex() {
         <IndexViewToggle view={mode} onChange={setMode} />
         {canAdd && <ToolbarAdd categoryId={categoryId} />}
       </Toolbar>
+      <NarrowedViewChip filters={view.query.filters} onClear={() => view.setQuery({ ...view.query, filters: { ...view.query.filters, from: "", status: "" } })} />
       <div className="relative min-h-0 flex-1 pr-6">
         {sort === "name" && direction !== "desc" && <LetterRail value={view.query.filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
         {list.isLoading && <p className="p-4 text-sm text-ink-muted">Loading…</p>}

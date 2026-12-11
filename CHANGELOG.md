@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A list that reopens on a remembered letter or status (people, organisations, works) now says so in a chip above the grid, with one button that shows everything again.
 - Library tag filter counts answer at once from the last count while a fresh one runs behind it, and a video that is not on disk (root unmounted) is no longer recorded as unreadable by the phash pass.
 - Stash phash is now the one video hash, taken for every video by default (Storage, Duplicates switches it off): the duplicate finder, the import's duplicate check, crossover episodes and scene recognition all use it, and the own multi-frame hash and its tolerance setting are gone. It reads 25 frames per file, about five times the old cost, so a large library takes hours the first time. Files that are truncated and cannot be decoded stay unhashed. Schema: the library migration drops `video_frame_hash` and copies phashes already taken into `media_object.phash` (dev databases need the library migration edited in place).
 - Discover ranks a film crediting a favourite actor three times higher too: each film's five top-billed cast are stored with the recommendation at refresh.
