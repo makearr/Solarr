@@ -83,25 +83,36 @@ func (a PerformerAdds) Add(ctx context.Context, service Service, categoryID int6
 	if !known || service.Servers[server] == nil {
 		return media.AddResult{}, fmt.Errorf("%w: %s is not a performer provider", media.ErrInvalidAdd, request.Provider)
 	}
-	// Read again rather than trusted from the request: an id names the performer, the server says the rest.
-	performer, err := service.Servers[server].FindPerformer(ctx, request.ExternalID)
-	if errors.Is(err, stashbox.ErrNotFound) {
-		return media.AddResult{}, fmt.Errorf("%w: performer %s", media.ErrInvalidAdd, request.ExternalID)
-	}
-	if err != nil {
-		return media.AddResult{}, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
-	}
-	identity, extras := PerformerDetails(performer)
 	now := a.Now()
-	personID, err := a.People.ResolvePerson(ctx, now, library.PersonLink{Provider: request.Provider, ExternalID: request.ExternalID, Person: identity})
+	link := library.PersonLink{Provider: request.Provider, ExternalID: request.ExternalID}
+	var extras library.PersonExtras
+	named := request.Fallback != nil && strings.TrimSpace(request.Fallback.Title) != ""
+	if named {
+		// An *Arr import already names the performer: the servers are not asked per performer (thousands of reads); the
+		// performers sweep and the opened page fill the details later.
+		link.Person = library.PersonIdentity{Name: strings.TrimSpace(request.Fallback.Title), Kind: "Performer"}
+	} else {
+		// Read again rather than trusted from the request: an id names the performer, the server says the rest.
+		performer, err := service.Servers[server].FindPerformer(ctx, request.ExternalID)
+		if errors.Is(err, stashbox.ErrNotFound) {
+			return media.AddResult{}, fmt.Errorf("%w: performer %s", media.ErrInvalidAdd, request.ExternalID)
+		}
+		if err != nil {
+			return media.AddResult{}, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
+		}
+		link.Person, extras = PerformerDetails(performer)
+	}
+	personID, err := a.People.ResolvePerson(ctx, now, link)
 	if err != nil {
 		return media.AddResult{}, fmt.Errorf("adult: resolve performer: %w", err)
 	}
-	if err := a.People.BackfillDetails(ctx, personID, identity); err != nil {
-		return media.AddResult{}, err
-	}
-	if err := a.People.SetExtras(ctx, personID, extras); err != nil {
-		return media.AddResult{}, err
+	if !named {
+		if err := a.People.BackfillDetails(ctx, personID, link.Person); err != nil {
+			return media.AddResult{}, err
+		}
+		if err := a.People.SetExtras(ctx, personID, extras); err != nil {
+			return media.AddResult{}, err
+		}
 	}
 	if request.Monitored {
 		// Back to the first scene: a performer added on purpose is wanted whole.

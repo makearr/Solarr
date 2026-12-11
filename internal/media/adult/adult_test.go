@@ -548,6 +548,48 @@ func TestAddingAPerformerMakesThePersonWithTheirDetailsAndFollowsThemWhenMonitor
 	}
 }
 
+// A pull from an *Arr names each performer and studio itself: the server is not asked (here it knows none of them), the
+// follow is made, and the details are left for the performers sweep.
+func TestAnArrPullLinksAPerformerAndAStudioWithoutAskingTheServer(t *testing.T) {
+	people := &fakePeopleStore{}
+	service := Service{Servers: map[string]Server{ProviderStashDB: &fakeServer{}}, Sources: []string{ProviderStashDB}}
+	adds := PerformerAdds{People: people, Now: func() time.Time { return time.Unix(100, 0) }}
+	request := media.AddRequest{Kind: KindPerformer, Provider: "stashdb:performer", ExternalID: "p-9", Monitored: true, Fallback: &media.Fallback{Title: " Ada Vale "}}
+	if result, err := adds.Add(t.Context(), service, 1, request); err != nil || result.PersonID != 42 {
+		t.Fatalf("result = %+v, %v; want the performer linked although the server knows nobody", result, err)
+	}
+	wantLink := library.PersonLink{Provider: "stashdb:performer", ExternalID: "p-9", Person: library.PersonIdentity{Name: "Ada Vale", Kind: "Performer"}}
+	if !reflect.DeepEqual(people.resolved, []library.PersonLink{wantLink}) || len(people.backfilled) != 0 || len(people.extrasKept) != 0 || len(people.subscribed) != 1 {
+		t.Errorf("resolved = %+v, backfilled = %+v, extras = %+v, subscribed = %+v", people.resolved, people.backfilled, people.extrasKept, people.subscribed)
+	}
+	request.Fallback = nil
+	if _, err := adds.Add(t.Context(), service, 1, request); !errors.Is(err, media.ErrInvalidAdd) {
+		t.Errorf("without a name the server is asked: err = %v", err)
+	}
+
+	organisations := &fakeOrganisations{}
+	studios := StudioAdds{Organisations: organisations, Follows: organisations, Now: func() time.Time { return time.Unix(100, 0) }}
+	studio := media.AddRequest{Kind: KindStudio, Provider: "stashdb:studio", ExternalID: "s-9", Monitored: true, Fallback: &media.Fallback{Title: "Example Studio"}}
+	if _, err := studios.Add(t.Context(), service, 1, studio); err != nil || len(organisations.links) != 1 || organisations.links[0].Name != "Example Studio" || organisations.follows != 1 {
+		t.Errorf("links = %+v, follows = %d, err = %v", organisations.links, organisations.follows, err)
+	}
+}
+
+type fakeOrganisations struct {
+	links   []library.OrganisationLink
+	follows int
+}
+
+func (f *fakeOrganisations) Resolve(_ context.Context, link library.OrganisationLink) (int64, bool, error) {
+	f.links = append(f.links, link)
+	return 5, true, nil
+}
+
+func (f *fakeOrganisations) Follow(context.Context, time.Time, library.Subject, int64, library.FollowRequest) (library.Subscription, error) {
+	f.follows++
+	return library.Subscription{}, nil
+}
+
 type fakeMovies struct {
 	films []theporndb.Movie
 	// lists are the REST lists by kind, one page each.

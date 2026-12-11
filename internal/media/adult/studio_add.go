@@ -33,14 +33,21 @@ func (a StudioAdds) Add(ctx context.Context, service Service, categoryID int64, 
 	if !known || service.Servers[server] == nil {
 		return media.AddResult{}, fmt.Errorf("%w: %s is not a studio provider", media.ErrInvalidAdd, request.Provider)
 	}
-	studio, err := service.Servers[server].FindStudio(ctx, request.ExternalID)
-	if errors.Is(err, stashbox.ErrNotFound) {
-		return media.AddResult{}, fmt.Errorf("%w: studio %s", media.ErrInvalidAdd, request.ExternalID)
+	name := ""
+	if request.Fallback != nil {
+		name = strings.TrimSpace(request.Fallback.Title)
 	}
-	if err != nil {
-		return media.AddResult{}, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
+	if name == "" {
+		studio, err := service.Servers[server].FindStudio(ctx, request.ExternalID)
+		if errors.Is(err, stashbox.ErrNotFound) {
+			return media.AddResult{}, fmt.Errorf("%w: studio %s", media.ErrInvalidAdd, request.ExternalID)
+		}
+		if err != nil {
+			return media.AddResult{}, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
+		}
+		name = studio.Name
 	}
-	organisationID, created, err := a.Organisations.Resolve(ctx, library.OrganisationLink{Kind: "studio", Name: studio.Name, Provider: request.Provider, ExternalID: request.ExternalID})
+	organisationID, created, err := a.Organisations.Resolve(ctx, library.OrganisationLink{Kind: "studio", Name: name, Provider: request.Provider, ExternalID: request.ExternalID})
 	if err != nil {
 		return media.AddResult{}, err
 	}

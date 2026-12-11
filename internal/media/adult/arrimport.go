@@ -116,7 +116,8 @@ func (w WhisparrImport) syncEntry(ctx context.Context, run arrmap.Run, categoryI
 			return false, nil
 		}
 		server, id := performer.Identity()
-		request = media.AddRequest{CategoryID: categoryID, Kind: KindPerformer, Provider: performerProvider(server), ExternalID: id, Monitored: true}
+		request = media.AddRequest{CategoryID: categoryID, Kind: KindPerformer, Provider: performerProvider(server), ExternalID: id, Monitored: true,
+			Fallback: &media.Fallback{Title: performer.FullName}}
 		title, sourceID = performer.FullName, strconv.FormatInt(performer.ID, 10)
 		kind = library.ArrImportItemArtist
 	default:
@@ -125,7 +126,8 @@ func (w WhisparrImport) syncEntry(ctx context.Context, run arrmap.Run, categoryI
 			return false, nil
 		}
 		server, id := studio.Identity()
-		request = media.AddRequest{CategoryID: categoryID, Kind: KindStudio, Provider: studioProvider(server), ExternalID: id, Monitored: true}
+		request = media.AddRequest{CategoryID: categoryID, Kind: KindStudio, Provider: studioProvider(server), ExternalID: id, Monitored: true,
+			Fallback: &media.Fallback{Title: studio.Title}}
 		title, sourceID = studio.Title, strconv.FormatInt(studio.ID, 10)
 		kind = library.ArrImportItemArtist
 	}
