@@ -12,8 +12,11 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/whisparr"
 )
 
-// PhashNear is the farthest a listed phash may be from a file's, in bits, and still be offered for review; only 0 links.
+// PhashNear is the farthest a listed phash may be from a file's, in bits, and still be offered for review.
 const PhashNear = 8
+
+// PhashLinks is the farthest a phash hit may be and still place the file by itself: Stash's ffmpeg seek can land on a neighbouring frame, about 2 bits.
+const PhashLinks = 2
 
 // whisparrPhashBatch are the most files one lookup at Whisparr's server names, per source (its own limits).
 var whisparrPhashBatch = map[string]int{whisparr.FingerprintSourceStashDB: 100, whisparr.FingerprintSourceTpdb: 20}
@@ -140,11 +143,11 @@ func (s Service) whisparrPhashHits(ctx context.Context, categoryID int64, source
 	return hits
 }
 
-// exactPhash are the scenes a file's phash is listed under exactly.
+// exactPhash are the scenes a file's phash is listed under within PhashLinks bits.
 func exactPhash(hits []PhashHit) []Scene {
 	var exact []Scene
 	for _, hit := range hits {
-		if hit.Distance == 0 {
+		if hit.Distance <= PhashLinks {
 			exact = append(exact, hit.Scene)
 		}
 	}

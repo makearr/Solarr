@@ -50,8 +50,8 @@ Stash's own command (`-ss t -i file -frames:v 1 -vf scale=160:-2 -c:v bmp -f raw
 accurate seek for the rest after a fast one fails), laid out 5 by 5 and hashed with goimagehash's `PerceptionHash`, the
 library Stash uses. The hash is stored in `media_object_stash_phash` and the file made due, so the library's identify retry
 asks the servers about it by `PHASH` (the stash-box servers in the library's order, then Whisparr's server, which measures the
-distance itself). A scene listed under **exactly** that phash places the file as an oshash does, unless it names another
-scene than the file's oshash, which leaves both to a person; scenes within 8 bits are offered in Review as "found by its video
+distance itself). A scene listed within 2 bits of that phash (Stash's seek can pick a neighbouring frame) places the file as an oshash does, unless it names another
+scene than the file's oshash, which leaves both to a person; scenes 3 to 8 bits off are offered in Review as "found by its video
 fingerprint". Measured against Stash's own hashes of the same files (December 2026): most were identical, the rest two
 bits apart; in the one examined, Stash's older ffmpeg build had picked the neighbouring frame at one of the 25 moments
 (shifting that one frame reproduces Stash's value); ffmpeg 8.0 and 9.1 gave identical hashes. StashDB found nearly all of them by `PHASH`, almost

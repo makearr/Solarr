@@ -91,19 +91,24 @@ func TestAnExactPhashPlacesTheFile(t *testing.T) {
 	if id, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near); id != added.WorkID || candidates != nil {
 		t.Errorf("placed on %d with %+v, want the held scene %d", id, candidates, added.WorkID)
 	}
-	near[0].Distance = 1
+	near[0].Distance = PhashLinks
+	if id, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near); id != added.WorkID || candidates != nil {
+		t.Errorf("at %d bits placed %d with %+v, want the held scene %d", PhashLinks, id, candidates, added.WorkID)
+	}
+	near[0].Distance = PhashLinks + 1
 	id, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near)
+	confidence := 0.8 - 0.05*float64(PhashLinks+1)
 	want := []model.Identification{{
-		Strategy: EvidencePhash, ExternalID: &model.ExternalID{Provider: ProviderStashDB, ExternalID: "sb-1", Confidence: 0.75},
-		Precedence: model.PrecedenceMatched, Confidence: 0.75,
-		Evidence: []model.MatchEvidence{{Kind: EvidencePhash, Detail: "1"}, {Kind: "parse", Detail: "Class Two"}},
+		Strategy: EvidencePhash, ExternalID: &model.ExternalID{Provider: ProviderStashDB, ExternalID: "sb-1", Confidence: confidence},
+		Precedence: model.PrecedenceMatched, Confidence: confidence,
+		Evidence: []model.MatchEvidence{{Kind: EvidencePhash, Detail: "3"}, {Kind: "parse", Detail: "Class Two"}},
 	}}
 	if id != 0 || !reflect.DeepEqual(candidates, want) {
-		t.Errorf("a near phash placed %d with %+v, want review with %+v", id, candidates, want)
+		t.Errorf("a phash %d bits off placed %d with %+v, want review with %+v", PhashLinks+1, id, candidates, want)
 	}
 }
 
-// An exact phash that names another scene than the oshash does leaves the file to a person, with both offered.
+// A linking phash that names another scene than the oshash does leaves the file to a person, with both offered.
 func TestAPhashContradictingTheOshashGoesToReview(t *testing.T) {
 	byOSHash := Scene{IDs: IDs{StashDB: "sb-os"}, Title: "Class Two"}
 	other := Scene{IDs: IDs{StashDB: "sb-ph"}, Title: "Class Three"}
