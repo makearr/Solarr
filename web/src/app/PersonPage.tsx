@@ -760,7 +760,7 @@ export function KnownForSection({ personId, categoryIds, organisation }: { perso
     }
   }
   const [adding, setAdding] = useState<KnownFor>();
-  if (titles.length === 0 || titles.every((title) => title.work_id)) return null;
+  if (titles.length === 0) return null;
   const groupOf = (title: KnownFor) => title.lane ?? title.kind;
   const groups = [...new Set(titles.map(groupOf))];
   const keyOf = (title: KnownFor) => `${title.provider}-${title.kind}-${title.external_id}`;
@@ -803,11 +803,13 @@ function KnownForGroup({ label, titles: all, keyOf, onAdd }: { label: string; ti
           ? t("personPage.knownForLaneHeld", { lane: label, held, total: all.length, count: titles.length })
           : t("personPage.knownForLane", { lane: label, count: titles.length })}
       </h3>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4">
-        {titles.slice(0, shown).map((title) => (
-          <KnownForTile key={keyOf(title)} title={title} onAdd={() => onAdd(title)} />
-        ))}
-      </div>
+      {titles.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-4">
+          {titles.slice(0, shown).map((title) => (
+            <KnownForTile key={keyOf(title)} title={title} onAdd={() => onAdd(title)} />
+          ))}
+        </div>
+      )}
       {titles.length > shown && (
         <button type="button" onClick={() => setShown(shown + LANE_PAGE)} className="w-fit rounded-md border border-border-subtle px-3 py-1 text-xs text-accent hover:border-accent">
           {t("personPage.knownForMore", { count: titles.length - shown })}
