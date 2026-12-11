@@ -3,7 +3,7 @@ import { LetterRail } from "@/ui/LetterRail";
 import { NarrowedViewChip } from "@/ui/NarrowedViewChip";
 import { useRef } from "react";
 import { Link, useParams } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2 } from "lucide-react";
 import { t } from "@/lib/i18n";
 
@@ -11,6 +11,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { remoteImage } from "@/lib/remoteImage";
 import { useLibraries } from "@/lib/resources";
+import { ChooseImage } from "./ChooseImage";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { usePreference } from "@/lib/usePreference";
@@ -181,6 +182,7 @@ export function OrganisationPage() {
     enabled: Number.isFinite(id),
     queryFn: () => ok(api.GET("/organisations/{id}", { params: { path: { id } } })),
   });
+  const queryClient = useQueryClient();
   const libraries = useLibraries();
   const further = useMoreCredits("organisations", id, detail.data?.credits_next_cursor);
   if (detail.isLoading) return <p className="p-4 text-sm text-ink-muted">Loading…</p>;
@@ -216,6 +218,7 @@ export function OrganisationPage() {
           <span className="flex items-center gap-2">
             {organisation.name}
             <HeartButton subject="organisation" id={organisation.id} name={organisation.name} />
+            <ChooseImage subject="organisations" id={organisation.id} title={organisation.name} onChosen={() => void queryClient.invalidateQueries({ queryKey: ["organisation", organisation.id] })} />
           </span>
         }
         subtitle={[organisation.country?.toUpperCase(), organisation.kind].filter(Boolean).join(" · ")}

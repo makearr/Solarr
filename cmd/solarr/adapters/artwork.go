@@ -2,10 +2,12 @@ package adapters
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
+	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -51,6 +53,9 @@ type ArtworkChoices struct {
 	Works     library.Works
 	Picturing func(mediaType string) (media.Picturing, bool)
 	People    *music.ArtworkChoice
+	// Organisations keeps the logos providers named; Fallback lists and keeps the pictures providers stored for a work of a type with no picture choice of its own.
+	Organisations library.Organisations
+	Fallback      media.Picturing
 }
 
 func (a ArtworkChoices) picturing(ctx context.Context, workID int64) (media.Picturing, error) {
@@ -59,6 +64,9 @@ func (a ArtworkChoices) picturing(ctx context.Context, workID int64) (media.Pict
 		return nil, err
 	}
 	picturing, ok := a.Picturing(mediaType)
+	if !ok && a.Fallback != nil {
+		return a.Fallback, nil
+	}
 	if !ok {
 		return nil, apiserver.ErrNotBuiltForMediaType
 	}
@@ -71,7 +79,35 @@ func (a ArtworkChoices) WorkOptions(ctx context.Context, workID int64) ([]apiser
 		return nil, err
 	}
 	options, err := picturing.WorkPictures(ctx, workID)
+	if errors.Is(err, media.ErrNotWired) && a.Fallback != nil {
+		options, err = a.Fallback.WorkPictures(ctx, workID)
+	}
 	return imageOptionRows(options), notOffered(err)
+}
+
+// OrganisationOptions lists the logos providers named for the organisation, the one in use first.
+func (a ArtworkChoices) OrganisationOptions(ctx context.Context, organisationID int64) ([]apiserver.ImageOptionRow, string, error) {
+	current, all, err := a.Organisations.Logos(ctx, organisationID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, "", authz.ErrNotVisible
+	}
+	rows := make([]apiserver.ImageOptionRow, len(all))
+	for index, address := range all {
+		rows[index] = apiserver.ImageOptionRow{URL: address, ThumbURL: address, Source: "Providers", Label: "Logo"}
+	}
+	return rows, current, err
+}
+
+// PickOrganisation makes one of the named logos the organisation's own.
+func (a ArtworkChoices) PickOrganisation(ctx context.Context, organisationID int64, imageURL string) error {
+	err := a.Organisations.ChooseLogo(ctx, organisationID, imageURL)
+	switch {
+	case errors.Is(err, library.ErrLogoNotNamed):
+		return apiserver.ErrImageNotOffered
+	case errors.Is(err, sql.ErrNoRows):
+		return authz.ErrNotVisible
+	}
+	return err
 }
 
 // PersonOptions is the type's own source (a music artist's images) and every picture the person's providers listed, any of which can be chosen.
@@ -110,7 +146,11 @@ func (a ArtworkChoices) PickWork(ctx context.Context, workID int64, imageURL str
 	if err != nil {
 		return err
 	}
-	return notOffered(picturing.PickWorkPicture(ctx, workID, imageURL))
+	err = picturing.PickWorkPicture(ctx, workID, imageURL)
+	if errors.Is(err, media.ErrNotWired) && a.Fallback != nil {
+		err = a.Fallback.PickWorkPicture(ctx, workID, imageURL)
+	}
+	return notOffered(err)
 }
 
 func (a ArtworkChoices) PickPerson(ctx context.Context, personID int64, imageURL string) error {

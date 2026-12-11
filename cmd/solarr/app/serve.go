@@ -1046,6 +1046,8 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		ArtworkChoices: adapters.ArtworkChoices{
 			Artworks: library.NewArtworks(p.library),
 			Works:    library.NewWorks(p.library), Picturing: adapters.MediaTypes{Registry: p.media}.PicturingOf, People: p.musicPictures(),
+			Organisations: library.NewOrganisations(p.library),
+			Fallback:      adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()},
 		},
 		HuntBudget:       p.huntBudget,
 		DownloaderSpeeds: p.downloaderSpeeds,

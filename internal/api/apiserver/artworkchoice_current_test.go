@@ -27,6 +27,10 @@ func (fakeArtworkChoices) PersonOptions(context.Context, int64) ([]apiserver.Ima
 		{URL: "https://img.example/d.jpg", Source: "S", Label: "Background"},
 	}, nil
 }
+func (fakeArtworkChoices) OrganisationOptions(context.Context, int64) ([]apiserver.ImageOptionRow, string, error) {
+	return []apiserver.ImageOptionRow{{URL: "https://img.example/logo.png", Source: "S", Label: "Logo"}}, "https://img.example/logo.png", nil
+}
+func (fakeArtworkChoices) PickOrganisation(context.Context, int64, string) error { return nil }
 func (fakeArtworkChoices) PickWork(context.Context, int64, string) error   { return nil }
 func (fakeArtworkChoices) PickPerson(context.Context, int64, string) error { return nil }
 func (fakeArtworkChoices) CurrentWork(context.Context, int64) string       { return "" }
@@ -65,5 +69,19 @@ func TestArtworkOptions_NameTheAddressOfThePictureInUseWhenItIsKnown(t *testing.
 		if !reflect.DeepEqual(kinds, []string{"", "logo", "portrait", "backdrop"}) {
 			t.Errorf("person %s: kinds = %q, want none for a front cover, then logo, portrait, backdrop", id, kinds)
 		}
+	}
+}
+
+func TestOrganisationArtworkOptions_AreForAdministratorsAndNameTheLogoInUse(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	fixture.createUser(t, "listener", settings.RoleReadonly)
+	if recorder := fixture.do(authedGet(t, fixture.signIn(t, "listener"), "/api/v1/organisations/3/artwork/options")); recorder.Code != http.StatusForbidden {
+		t.Errorf("listener: status %d, want 403", recorder.Code)
+	}
+	recorder := fixture.do(authedGet(t, fixture.signIn(t, "admin"), "/api/v1/organisations/3/artwork/options"))
+	var options gen.ImageOptions
+	if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &options) != nil || options.CurrentUrl == nil || *options.CurrentUrl != "https://img.example/logo.png" || len(options.Options) != 1 {
+		t.Errorf("admin: %d %s, want the one logo named as in use", recorder.Code, recorder.Body)
 	}
 }

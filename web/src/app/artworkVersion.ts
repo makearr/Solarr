@@ -4,13 +4,13 @@ import { useSyncExternalStore } from "react";
 const versions = new Map<string, number>();
 const listeners = new Set<() => void>();
 
-export function bumpArtwork(subject: "works" | "people", id: number) {
+export function bumpArtwork(subject: "works" | "people" | "organisations", id: number) {
   const key = `${subject}-${id}`;
   versions.set(key, (versions.get(key) ?? 0) + 1);
   listeners.forEach((listener) => listener());
 }
 
-export function useArtworkVersion(subject: "works" | "people", id: number): number {
+export function useArtworkVersion(subject: "works" | "people" | "organisations", id: number): number {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);

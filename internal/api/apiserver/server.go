@@ -1079,6 +1079,8 @@ func New(config Config) (*Server, error) {
 			secured.Get("/people/{id}/artwork", server.routeGetPersonArtwork)
 			secured.Put("/people/{id}/artwork", wrapped.ChoosePersonArtwork)
 			secured.Get("/people/{id}/artwork/options", wrapped.GetPersonArtworkOptions)
+			secured.Put("/organisations/{id}/artwork", wrapped.ChooseOrganisationArtwork)
+			secured.Get("/organisations/{id}/artwork/options", wrapped.GetOrganisationArtworkOptions)
 			secured.Post("/people/{id}/remove", wrapped.RemovePerson)
 			secured.Post("/people/{id}/search", wrapped.SearchPersonMissing)
 			secured.Post("/people/{id}/monitor-all", wrapped.MonitorPersonAll)

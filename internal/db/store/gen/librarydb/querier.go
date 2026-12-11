@@ -93,6 +93,7 @@ type Querier interface {
 	BlocklistRelease(ctx context.Context, arg BlocklistReleaseParams) (BlocklistedRelease, error)
 	BumpMediaServerPending(ctx context.Context, ids interface{}) error
 	CancelMoveJob(ctx context.Context, arg CancelMoveJobParams) (int64, error)
+	ChooseOrganisationLogo(ctx context.Context, arg ChooseOrganisationLogoParams) error
 	ClearClassificationGenres(ctx context.Context, workID int64) error
 	ClearCrossoverMemberGuesses(ctx context.Context, collectionID int64) error
 	ClearDesiredProfileOverride(ctx context.Context, desiredItemID int64) error
@@ -569,6 +570,8 @@ type Querier interface {
 	GetMoveJobPlan(ctx context.Context, id int64) (string, error)
 	GetOrganisation(ctx context.Context, id int64) (Organisation, error)
 	GetOrganisationByExternalID(ctx context.Context, arg GetOrganisationByExternalIDParams) (Organisation, error)
+	// The logo in use and every logo a provider named, as JSON.
+	GetOrganisationLogos(ctx context.Context, id int64) (GetOrganisationLogosRow, error)
 	GetPack(ctx context.Context, id int64) (Pack, error)
 	GetPathByLocation(ctx context.Context, arg GetPathByLocationParams) (LibraryPath, error)
 	GetPerson(ctx context.Context, id int64) (Person, error)
@@ -1617,6 +1620,7 @@ type Querier interface {
 	SetMoveItemState(ctx context.Context, arg SetMoveItemStateParams) error
 	SetMoveJobLibraryChange(ctx context.Context, arg SetMoveJobLibraryChangeParams) error
 	SetMoveJobRunning(ctx context.Context, id int64) error
+	// A provider's logo: remembered among the ones named, and the logo in use unless a person chose one.
 	SetOrganisationLogo(ctx context.Context, arg SetOrganisationLogoParams) error
 	SetOrganisationLogoAsked(ctx context.Context, arg SetOrganisationLogoAskedParams) error
 	SetOrganisationMonitored(ctx context.Context, arg SetOrganisationMonitoredParams) error

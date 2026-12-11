@@ -11446,6 +11446,9 @@ type SetTVDBAPIKeyJSONRequestBody SetTVDBAPIKeyJSONBody
 // UpdateNetworkSettingsJSONRequestBody defines body for UpdateNetworkSettings for application/json ContentType.
 type UpdateNetworkSettingsJSONRequestBody = NetworkSettingsUpdate
 
+// ChooseOrganisationArtworkJSONRequestBody defines body for ChooseOrganisationArtwork for application/json ContentType.
+type ChooseOrganisationArtworkJSONRequestBody = ImagePick
+
 // FollowOrganisationJSONRequestBody defines body for FollowOrganisation for application/json ContentType.
 type FollowOrganisationJSONRequestBody = FollowRequest
 
@@ -12504,6 +12507,12 @@ type ServerInterface interface {
 	// One organisation, with its works in each library the caller may read.
 	// (GET /organisations/{id})
 	GetOrganisation(w http.ResponseWriter, r *http.Request, id int64)
+	// Make one of the offered logos this studio's or network's logo; later provider refreshes keep it.
+	// (PUT /organisations/{id}/artwork)
+	ChooseOrganisationArtwork(w http.ResponseWriter, r *http.Request, id int64)
+	// The logos providers have named for this studio or network, to pick one from.
+	// (GET /organisations/{id}/artwork/options)
+	GetOrganisationArtworkOptions(w http.ResponseWriter, r *http.Request, id int64)
 	// The next page of an organisation's works, in the order of its detail.
 	// (GET /organisations/{id}/credits)
 	ListOrganisationCredits(w http.ResponseWriter, r *http.Request, id int64, params ListOrganisationCreditsParams)
@@ -14799,6 +14808,18 @@ func (_ Unimplemented) ListOrganisations(w http.ResponseWriter, r *http.Request,
 // One organisation, with its works in each library the caller may read.
 // (GET /organisations/{id})
 func (_ Unimplemented) GetOrganisation(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Make one of the offered logos this studio's or network's logo; later provider refreshes keep it.
+// (PUT /organisations/{id}/artwork)
+func (_ Unimplemented) ChooseOrganisationArtwork(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// The logos providers have named for this studio or network, to pick one from.
+// (GET /organisations/{id}/artwork/options)
+func (_ Unimplemented) GetOrganisationArtworkOptions(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25152,6 +25173,72 @@ func (siw *ServerInterfaceWrapper) GetOrganisation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ChooseOrganisationArtwork operation middleware
+func (siw *ServerInterfaceWrapper) ChooseOrganisationArtwork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChooseOrganisationArtwork(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOrganisationArtworkOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganisationArtworkOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganisationArtworkOptions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListOrganisationCredits operation middleware
 func (siw *ServerInterfaceWrapper) ListOrganisationCredits(w http.ResponseWriter, r *http.Request) {
 
@@ -33306,6 +33393,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/organisations/{id}", wrapper.GetOrganisation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/organisations/{id}/artwork", wrapper.ChooseOrganisationArtwork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organisations/{id}/artwork/options", wrapper.GetOrganisationArtworkOptions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/organisations/{id}/credits", wrapper.ListOrganisationCredits)

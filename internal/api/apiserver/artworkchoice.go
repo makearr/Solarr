@@ -26,6 +26,10 @@ type ArtworkChoices interface {
 	// CurrentWork and CurrentPerson answer the address the picture in use came from, empty when unknown.
 	CurrentWork(ctx context.Context, workID int64) string
 	CurrentPerson(ctx context.Context, personID int64) string
+	// OrganisationOptions lists the logos providers named for a studio or network and the one in use; PickOrganisation
+	// answers ErrImageNotOffered for an address that was not named.
+	OrganisationOptions(ctx context.Context, organisationID int64) (options []ImageOptionRow, current string, err error)
+	PickOrganisation(ctx context.Context, organisationID int64, imageURL string) error
 }
 
 // GetWorkArtworkOptions lists the covers providers hold for a work the caller can see.
@@ -71,6 +75,27 @@ func (s *Server) ChoosePersonArtwork(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	s.writeImagePicked(w, s.artworkChoices.PickPerson(r.Context(), id, url))
+}
+
+// GetOrganisationArtworkOptions lists the logos providers named for a studio or network. Administrator only.
+func (s *Server) GetOrganisationArtworkOptions(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) || !s.artworkChoicesAvailable(w) {
+		return
+	}
+	options, current, err := s.artworkChoices.OrganisationOptions(r.Context(), id)
+	s.writeImageOptions(w, options, current, err)
+}
+
+// ChooseOrganisationArtwork makes one of the named logos the organisation's own. Administrator only.
+func (s *Server) ChooseOrganisationArtwork(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) || !s.artworkChoicesAvailable(w) {
+		return
+	}
+	url, ok := s.decodeImagePick(w, r)
+	if !ok {
+		return
+	}
+	s.writeImagePicked(w, s.artworkChoices.PickOrganisation(r.Context(), id, url))
 }
 
 func (s *Server) artworkChoicesAvailable(w http.ResponseWriter) bool {

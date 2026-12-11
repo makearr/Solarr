@@ -26,6 +26,21 @@ func (q *Queries) AddWorkOrganisation(ctx context.Context, arg AddWorkOrganisati
 	return err
 }
 
+const chooseOrganisationLogo = `-- name: ChooseOrganisationLogo :exec
+UPDATE organisation SET fields_json = json_set(COALESCE(fields_json, '{}'), '$.logo', ?1, '$.logo_chosen', 1)
+WHERE id = ?2
+`
+
+type ChooseOrganisationLogoParams struct {
+	Logo interface{}
+	ID   int64
+}
+
+func (q *Queries) ChooseOrganisationLogo(ctx context.Context, arg ChooseOrganisationLogoParams) error {
+	_, err := q.db.ExecContext(ctx, chooseOrganisationLogo, arg.Logo, arg.ID)
+	return err
+}
+
 const clearWorkOrganisationRole = `-- name: ClearWorkOrganisationRole :exec
 DELETE FROM work_organisation WHERE work_id = ? AND role = ?
 `
@@ -202,6 +217,25 @@ func (q *Queries) GetOrganisationByExternalID(ctx context.Context, arg GetOrgani
 		&i.FieldsJson,
 		&i.Monitored,
 	)
+	return i, err
+}
+
+const getOrganisationLogos = `-- name: GetOrganisationLogos :one
+SELECT CAST(COALESCE(json_extract(fields_json, '$.logo'), '') AS TEXT) AS logo,
+       CAST(COALESCE(json_extract(fields_json, '$.logos'), '[]') AS TEXT) AS logos
+FROM organisation WHERE id = ?
+`
+
+type GetOrganisationLogosRow struct {
+	Logo  string
+	Logos string
+}
+
+// The logo in use and every logo a provider named, as JSON.
+func (q *Queries) GetOrganisationLogos(ctx context.Context, id int64) (GetOrganisationLogosRow, error) {
+	row := q.db.QueryRowContext(ctx, getOrganisationLogos, id)
+	var i GetOrganisationLogosRow
+	err := row.Scan(&i.Logo, &i.Logos)
 	return i, err
 }
 
@@ -978,7 +1012,13 @@ func (q *Queries) SetItemFileRefs(ctx context.Context, arg SetItemFileRefsParams
 }
 
 const setOrganisationLogo = `-- name: SetOrganisationLogo :exec
-UPDATE organisation SET fields_json = json_set(COALESCE(fields_json, '{}'), '$.logo', ?1)
+UPDATE organisation SET fields_json = json_set(COALESCE(fields_json, '{}'),
+  '$.logo', CASE WHEN json_extract(COALESCE(fields_json, '{}'), '$.logo_chosen') = 1
+                 THEN json_extract(fields_json, '$.logo') ELSE ?1 END,
+  '$.logos', json(CASE
+    WHEN EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(COALESCE(fields_json, '{}'), '$.logos'), '[]')) WHERE value = ?1)
+      THEN COALESCE(json_extract(COALESCE(fields_json, '{}'), '$.logos'), '[]')
+    ELSE json_insert(COALESCE(json_extract(COALESCE(fields_json, '{}'), '$.logos'), '[]'), '$[#]', ?1) END))
 WHERE id = ?2
 `
 
@@ -987,6 +1027,7 @@ type SetOrganisationLogoParams struct {
 	ID   int64
 }
 
+// A provider's logo: remembered among the ones named, and the logo in use unless a person chose one.
 func (q *Queries) SetOrganisationLogo(ctx context.Context, arg SetOrganisationLogoParams) error {
 	_, err := q.db.ExecContext(ctx, setOrganisationLogo, arg.Logo, arg.ID)
 	return err

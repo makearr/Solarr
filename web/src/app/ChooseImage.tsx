@@ -14,7 +14,7 @@ import { CoverArt } from "./CoverArt";
 import { CropImage } from "./CropImage";
 import { cropAspect, tileShape, type ImageKind } from "./imageKinds";
 
-type Subject = "works" | "people";
+type Subject = "works" | "people" | "organisations";
 
 interface ChooseImageProps {
   subject: Subject;
@@ -49,7 +49,11 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
     queryFn: async () => {
       const path = { params: { path: { id } } };
       const { data, error } =
-        subject === "works" ? await api.GET("/works/{id}/artwork/options", path) : await api.GET("/people/{id}/artwork/options", path);
+        subject === "works"
+          ? await api.GET("/works/{id}/artwork/options", path)
+          : subject === "people"
+            ? await api.GET("/people/{id}/artwork/options", path)
+            : await api.GET("/organisations/{id}/artwork/options", path);
       if (error) throw error;
       return data;
     },
@@ -60,7 +64,12 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
     meta: { handlesErrors: true },
     mutationFn: async (url: string) => {
       const request = { params: { path: { id } }, body: { url } };
-      const { error } = subject === "works" ? await api.PUT("/works/{id}/artwork", request) : await api.PUT("/people/{id}/artwork", request);
+      const { error } =
+        subject === "works"
+          ? await api.PUT("/works/{id}/artwork", request)
+          : subject === "people"
+            ? await api.PUT("/people/{id}/artwork", request)
+            : await api.PUT("/organisations/{id}/artwork", request);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -106,16 +115,22 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
             <li>
               {/* The picture in use is always listed, so a picture that no provider offers (embedded, uploaded) is still visible here. */}
               <div className="flex w-full flex-col gap-1 rounded-md border border-accent p-1.5 text-left">
-                <CoverArt
-                  subject={subject}
-                  workId={id}
-                  title={title}
-                  size="small"
-                  fallbackUrl={options.data?.current_url || undefined}
-                  className={`w-full rounded object-cover ${shape === "poster" ? "aspect-[2/3]" : "aspect-square"}`}
-                />
+                {subject === "organisations" ? (
+                  options.data?.current_url ? (
+                    <img src={remoteImage(options.data.current_url, "small")} alt="" className="aspect-[3/2] w-full rounded bg-white/90 object-contain p-2" />
+                  ) : null
+                ) : (
+                  <CoverArt
+                    subject={subject}
+                    workId={id}
+                    title={title}
+                    size="small"
+                    fallbackUrl={options.data?.current_url || undefined}
+                    className={`w-full rounded object-cover ${shape === "poster" ? "aspect-[2/3]" : "aspect-square"}`}
+                  />
+                )}
                 <span className="text-xs">{t("chooseImage.current")}</span>
-                {options.data?.current_url && (
+                {subject !== "organisations" && options.data?.current_url && (
                   <button
                     type="button"
                     onClick={() => setCropping({ url: options.data?.current_url ?? "", label: t("chooseImage.current"), aspect, current: true })}
@@ -136,11 +151,11 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                              hover:border-accent disabled:opacity-50"
                 >
                   <img
-                    src={shape === "poster" ? remoteImage(option.thumb_url, "small") : option.thumb_url}
+                    src={shape === "poster" || subject === "organisations" ? remoteImage(option.thumb_url, "small") : option.thumb_url}
                     alt={option.label}
                     loading="lazy"
                     referrerPolicy="no-referrer"
-                    className={`w-full rounded ${tileShape(option.kind as ImageKind | undefined, aspect)}`}
+                    className={`w-full rounded ${subject === "organisations" ? "aspect-[3/2] bg-white/90 object-contain p-2" : tileShape(option.kind as ImageKind | undefined, aspect)}`}
                   />
                   <span className="text-xs">{option.label}</span>
                   <span className="text-xs text-ink-muted">{option.source}</span>

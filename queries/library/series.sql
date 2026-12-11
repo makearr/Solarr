@@ -138,9 +138,26 @@ FROM organisation o
 JOIN organisation_external_id e ON e.organisation_id = o.id
 WHERE e.provider = ? AND e.external_id = ?;
 
+-- A provider's logo: remembered among the ones named, and the logo in use unless a person chose one.
 -- name: SetOrganisationLogo :exec
-UPDATE organisation SET fields_json = json_set(COALESCE(fields_json, '{}'), '$.logo', sqlc.arg(logo))
+UPDATE organisation SET fields_json = json_set(COALESCE(fields_json, '{}'),
+  '$.logo', CASE WHEN json_extract(COALESCE(fields_json, '{}'), '$.logo_chosen') = 1
+                 THEN json_extract(fields_json, '$.logo') ELSE sqlc.arg(logo) END,
+  '$.logos', json(CASE
+    WHEN EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(COALESCE(fields_json, '{}'), '$.logos'), '[]')) WHERE value = sqlc.arg(logo))
+      THEN COALESCE(json_extract(COALESCE(fields_json, '{}'), '$.logos'), '[]')
+    ELSE json_insert(COALESCE(json_extract(COALESCE(fields_json, '{}'), '$.logos'), '[]'), '$[#]', sqlc.arg(logo)) END))
 WHERE id = sqlc.arg(id);
+
+-- name: ChooseOrganisationLogo :exec
+UPDATE organisation SET fields_json = json_set(COALESCE(fields_json, '{}'), '$.logo', sqlc.arg(logo), '$.logo_chosen', 1)
+WHERE id = sqlc.arg(id);
+
+-- The logo in use and every logo a provider named, as JSON.
+-- name: GetOrganisationLogos :one
+SELECT CAST(COALESCE(json_extract(fields_json, '$.logo'), '') AS TEXT) AS logo,
+       CAST(COALESCE(json_extract(fields_json, '$.logos'), '[]') AS TEXT) AS logos
+FROM organisation WHERE id = ?;
 
 -- name: AddWorkOrganisation :exec
 INSERT OR IGNORE INTO work_organisation (work_id, organisation_id, role) VALUES (?, ?, ?);

@@ -10218,6 +10218,49 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
 
+  /organisations/{id}/artwork/options:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getOrganisationArtworkOptions
+      tags: [library]
+      summary: The logos providers have named for this studio or network, to pick one from.
+      description: Administrators only. The addresses are the ones kept as providers named them, the logo in use first.
+      responses:
+        "200":
+          description: The options, possibly none.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImageOptions" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /organisations/{id}/artwork:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: chooseOrganisationArtwork
+      tags: [library]
+      summary: Make one of the offered logos this studio's or network's logo; later provider refreshes keep it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImagePick" }
+      responses:
+        "204": { description: The logo was replaced. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /blocklist:
     get:
       operationId: listBlocklist
