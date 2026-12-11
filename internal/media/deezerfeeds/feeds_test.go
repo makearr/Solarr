@@ -43,7 +43,7 @@ func TestTrendingAlbumsResolveByNameAndRankByPosition(t *testing.T) {
 	items, more, err := f.Recommend(t.Context(), query)
 	want := []media.Recommendation{{
 		Kind: "album", Provider: "musicbrainz:release-group", ExternalID: "rg-1", Title: "Known Album", Subtitle: "Example Artist", Year: 2020,
-		PosterURL: "https://e-cdns-images.dzcdn.net/a.jpg", Popularity: 999,
+		PosterURL: "https://e-cdns-images.dzcdn.net/a.jpg", Popularity: 999, Credits: media.NamedPeople("Example Artist"),
 	}}
 	if err != nil || !more || !reflect.DeepEqual(items, want) {
 		t.Errorf("items %+v more %v err %v", items, more, err)

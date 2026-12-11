@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // RecommendationType names one kind of recommendation list.
@@ -106,4 +107,15 @@ func (j JoinedFeeds) Recommend(ctx context.Context, query RecommendQuery) ([]Rec
 type Credit struct {
 	Organisation               bool
 	Provider, ExternalID, Name string
+}
+
+// NamedPeople credits each name (an album's artist, a book's authors) as a person known by name only.
+func NamedPeople(names ...string) []Credit {
+	var credits []Credit
+	for _, name := range names {
+		if name = strings.TrimSpace(name); name != "" {
+			credits = append(credits, Credit{Name: name})
+		}
+	}
+	return credits
 }

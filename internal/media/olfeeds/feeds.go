@@ -80,7 +80,7 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 			continue
 		}
 		item := media.Recommendation{
-			Kind: f.Kind, Provider: f.Provider, ExternalID: doc.WorkID(), Title: doc.Title, Subtitle: strings.Join(doc.AuthorNames, ", "),
+			Kind: f.Kind, Provider: f.Provider, ExternalID: doc.WorkID(), Title: doc.Title, Subtitle: strings.Join(doc.AuthorNames, ", "), Credits: media.NamedPeople(doc.AuthorNames...),
 			PosterURL: openlibrary.CoverURL(doc.CoverID), Year: int64(doc.FirstPublishYear), Rating: doc.RatingsAverage * 2, Votes: doc.RatingsCount,
 			Popularity: float64(chartDepth - (query.Page-1)*openlibrary.ChartPageSize - index), Traits: media.Traits{Genres: doc.Subjects[:min(len(doc.Subjects), maxSubjects)]},
 		}

@@ -64,7 +64,7 @@ func TestAProductBecomesARecommendationRatedOutOfTenInChartOrder(t *testing.T) {
 	}
 	want := media.Recommendation{
 		Kind: "audiobook", Provider: "audible", ExternalID: "B000000001", Title: "First", Subtitle: "Ada Quill, Bo Rend", Year: 2020, ReleasedOn: "2020-03-02",
-		Popularity: 100000 - audible.SearchPageSize, Rating: 9, Votes: 300, Traits: media.Traits{OriginalLanguage: "de"},
+		Popularity: 100000 - audible.SearchPageSize, Rating: 9, Votes: 300, Credits: media.NamedPeople("Ada Quill", "Bo Rend"), Traits: media.Traits{OriginalLanguage: "de"},
 	}
 	if !reflect.DeepEqual(got[0], want) {
 		t.Errorf("first = %+v, want %+v", got[0], want)

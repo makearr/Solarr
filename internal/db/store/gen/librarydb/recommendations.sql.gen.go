@@ -819,15 +819,25 @@ func (q *Queries) ListRecommendationPosters(ctx context.Context, arg ListRecomme
 
 const listRecommendations = `-- name: ListRecommendations :many
 WITH favoured(recommendation_id) AS (
-  SELECT c.recommendation_id FROM recommendation_credit c
-  JOIN favorite f ON f.user_id = CAST(?12 AS INTEGER) AND f.subject_type = c.subject_type
-  WHERE f.subject_id IN (
-    SELECT pe.person_id FROM person_external_id pe WHERE c.subject_type = 'person' AND pe.provider = c.provider AND pe.external_id = c.external_id
-    UNION ALL
-    SELECT oe.organisation_id FROM organisation_external_id oe WHERE c.subject_type = 'organisation' AND oe.provider = c.provider AND oe.external_id = c.external_id
-    UNION ALL
-    SELECT o.id FROM organisation o WHERE c.subject_type = 'organisation' AND c.external_id = '' AND lower(o.name) = lower(c.name)
-  )
+  SELECT c.recommendation_id FROM favorite f
+  JOIN person_external_id pe ON f.subject_type = 'person' AND pe.person_id = f.subject_id
+  JOIN recommendation_credit c ON c.subject_type = 'person' AND c.provider = pe.provider AND c.external_id = pe.external_id
+  WHERE f.user_id = CAST(?12 AS INTEGER)
+  UNION
+  SELECT c.recommendation_id FROM favorite f
+  JOIN person p ON f.subject_type = 'person' AND p.id = f.subject_id
+  JOIN recommendation_credit c ON c.subject_type = 'person' AND c.external_id = '' AND c.name = p.name COLLATE NOCASE
+  WHERE f.user_id = CAST(?12 AS INTEGER)
+  UNION
+  SELECT c.recommendation_id FROM favorite f
+  JOIN organisation_external_id oe ON f.subject_type = 'organisation' AND oe.organisation_id = f.subject_id
+  JOIN recommendation_credit c ON c.subject_type = 'organisation' AND c.provider = oe.provider AND c.external_id = oe.external_id
+  WHERE f.user_id = CAST(?12 AS INTEGER)
+  UNION
+  SELECT c.recommendation_id FROM favorite f
+  JOIN organisation o ON f.subject_type = 'organisation' AND o.id = f.subject_id
+  JOIN recommendation_credit c ON c.subject_type = 'organisation' AND c.external_id = '' AND c.name = o.name COLLATE NOCASE
+  WHERE f.user_id = CAST(?12 AS INTEGER)
 )
 SELECT r.id, r.category_id, r.kind, r.provider, r.external_id, r.title, r.subtitle, r.overview, r.poster_url, r.year, r.released_on, r.popularity,
        r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at,

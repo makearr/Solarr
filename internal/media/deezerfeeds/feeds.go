@@ -87,8 +87,8 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 func (f Feeds) resolve(ctx context.Context, kind string, entry deezer.ChartEntry) (media.Recommendation, bool, error) {
 	if kind == KindArtist {
 		id, found, err := f.Names.Artist(ctx, entry.Title)
-		return media.Recommendation{Kind: KindArtist, Provider: f.ArtistProvider, ExternalID: id, Title: entry.Title}, found, err
+		return media.Recommendation{Kind: KindArtist, Provider: f.ArtistProvider, ExternalID: id, Title: entry.Title, Credits: []media.Credit{{Provider: f.ArtistProvider, ExternalID: id, Name: entry.Title}}}, found, err
 	}
 	id, year, found, err := f.Names.Album(ctx, entry.Artist, entry.Title)
-	return media.Recommendation{Kind: KindAlbum, Provider: f.AlbumProvider, ExternalID: id, Title: entry.Title, Subtitle: entry.Artist, Year: int64(year)}, found, err
+	return media.Recommendation{Kind: KindAlbum, Provider: f.AlbumProvider, ExternalID: id, Title: entry.Title, Subtitle: entry.Artist, Credits: media.NamedPeople(entry.Artist), Year: int64(year)}, found, err
 }

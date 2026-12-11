@@ -328,10 +328,13 @@ CREATE TABLE recommendation_credit (
   name              TEXT    NOT NULL,
   PRIMARY KEY (recommendation_id, subject_type, provider, external_id, name)
 ) WITHOUT ROWID;
+CREATE INDEX recommendation_credit_by_id ON recommendation_credit(subject_type, provider, external_id);
+CREATE INDEX recommendation_credit_by_name ON recommendation_credit(subject_type, name COLLATE NOCASE) WHERE external_id = '';
 
 -- Solarr's own multi-frame video hash is replaced by the Stash phash: its frames go, and media_object.phash of a video
 -- becomes the Stash phash (empty until the probe sweep has taken it, or copied from a phash already taken).
 DROP TABLE video_frame_hash;
+CREATE INDEX media_object_phash ON media_object(phash) WHERE phash IS NOT NULL;
 UPDATE media_object SET phash = (SELECT h.phash FROM media_object_stash_phash h
                                  WHERE h.media_object_id = media_object.id AND h.size_bytes = media_object.size_bytes)
 WHERE kind = 'video';

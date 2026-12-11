@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Discover favourites now boost music artists, albums and book or audiobook authors too, not only films, series and adult feeds. People sorted by number of works and the work file-details panel load faster (new phash and credit indexes in the library migration).
 - Choose image now also works for studios and networks (the logos providers named, kept over refreshes), and for works of every type that has stored provider pictures.
 - A list that reopens on a remembered letter or status (people, organisations, works) now says so in a chip above the grid, with one button that shows everything again.
 - Library tag filter counts answer at once from the last count while a fresh one runs behind it, and a video that is not on disk (root unmounted) is no longer recorded as unreadable by the phash pass.

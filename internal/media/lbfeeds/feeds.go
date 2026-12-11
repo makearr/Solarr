@@ -73,7 +73,7 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		for _, row := range rows {
 			if row.MBID != "" {
 				items = append(items, media.Recommendation{
-					Kind: KindArtist, Provider: f.ArtistProvider, ExternalID: row.MBID, Title: row.Name, Popularity: float64(row.Listens),
+					Kind: KindArtist, Provider: f.ArtistProvider, ExternalID: row.MBID, Title: row.Name, Credits: []media.Credit{{Provider: f.ArtistProvider, ExternalID: row.MBID, Name: row.Name}}, Popularity: float64(row.Listens),
 				})
 			}
 		}
@@ -100,7 +100,7 @@ func (f Feeds) albums(rows []listenbrainz.ChartReleaseGroup) []media.Recommendat
 		}
 		seen[row.MBID] = true
 		items = append(items, media.Recommendation{
-			Kind: KindAlbum, Provider: f.AlbumProvider, ExternalID: row.MBID, Title: row.Title, Subtitle: row.Artist, PosterURL: coverOf(row.CoverRelease),
+			Kind: KindAlbum, Provider: f.AlbumProvider, ExternalID: row.MBID, Title: row.Title, Subtitle: row.Artist, Credits: media.NamedPeople(row.Artist), PosterURL: coverOf(row.CoverRelease),
 			Popularity: float64(row.Listens),
 		})
 	}
@@ -126,7 +126,7 @@ func (f Feeds) upcoming(ctx context.Context, page int) ([]media.Recommendation, 
 	items := make([]media.Recommendation, 0, end-start)
 	for index, row := range albums[start:end] {
 		items = append(items, media.Recommendation{
-			Kind: KindAlbum, Provider: f.AlbumProvider, ExternalID: row.ReleaseGroupMBID, Title: row.Title, Subtitle: row.Artist,
+			Kind: KindAlbum, Provider: f.AlbumProvider, ExternalID: row.ReleaseGroupMBID, Title: row.Title, Subtitle: row.Artist, Credits: media.NamedPeople(row.Artist),
 			PosterURL: coverOf(row.CoverRelease), ReleasedOn: row.ReleasedOn, Year: yearOf(row.ReleasedOn), Popularity: float64(calendarDepth - start - index),
 		})
 	}

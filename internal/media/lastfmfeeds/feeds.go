@@ -144,7 +144,7 @@ func (f Feeds) trendingArtists(ctx context.Context, query media.RecommendQuery) 
 		}
 		if found {
 			items = append(items, media.Recommendation{
-				Kind: KindArtist, Provider: f.ArtistProvider, ExternalID: id, Title: entry.Name, Popularity: float64(entry.Listeners), Votes: entry.Listeners,
+				Kind: KindArtist, Provider: f.ArtistProvider, ExternalID: id, Title: entry.Name, Credits: []media.Credit{{Provider: f.ArtistProvider, ExternalID: id, Name: entry.Name}}, Popularity: float64(entry.Listeners), Votes: entry.Listeners,
 			})
 		}
 	}
@@ -180,7 +180,7 @@ func (f Feeds) similarArtists(ctx context.Context, query media.RecommendQuery) (
 		}
 		if found {
 			items = append(items, media.Recommendation{
-				Kind: KindArtist, Provider: f.ArtistProvider, ExternalID: id, Title: entry.Name, Subtitle: "Similar to " + seed, Popularity: entry.Match * 1000,
+				Kind: KindArtist, Provider: f.ArtistProvider, ExternalID: id, Title: entry.Name, Credits: []media.Credit{{Provider: f.ArtistProvider, ExternalID: id, Name: entry.Name}}, Subtitle: "Similar to " + seed, Popularity: entry.Match * 1000,
 			})
 		}
 	}
@@ -192,7 +192,7 @@ func (f Feeds) album(ctx context.Context, artist, title string) (media.Recommend
 	if err != nil || !ok {
 		return media.Recommendation{}, false, err
 	}
-	return media.Recommendation{Kind: KindAlbum, Provider: f.AlbumProvider, ExternalID: id, Title: title, Subtitle: artist, Year: int64(year)}, true, nil
+	return media.Recommendation{Kind: KindAlbum, Provider: f.AlbumProvider, ExternalID: id, Title: title, Subtitle: artist, Credits: media.NamedPeople(artist), Year: int64(year)}, true, nil
 }
 
 func (f Feeds) similarAlbums(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {

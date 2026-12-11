@@ -97,8 +97,8 @@ func TestTrendingArtistsResolveByNameAndDropWhatNothingResolves(t *testing.T) {
 	got, more, err := feeds(c, names{artists: map[string]string{"Bo Rend": "m-2"}}, taste{}, true).Recommend(t.Context(),
 		media.RecommendQuery{Feed: feedOf("artist", media.RecommendTrending), Page: 1})
 	want := []media.Recommendation{
-		{Kind: "artist", Provider: "artist-id", ExternalID: "m-1", Title: "Ada Quill", Popularity: 900, Votes: 900},
-		{Kind: "artist", Provider: "artist-id", ExternalID: "m-2", Title: "Bo Rend", Popularity: 500, Votes: 500},
+		{Kind: "artist", Provider: "artist-id", ExternalID: "m-1", Title: "Ada Quill", Popularity: 900, Votes: 900, Credits: []media.Credit{{Provider: "artist-id", ExternalID: "m-1", Name: "Ada Quill"}}},
+		{Kind: "artist", Provider: "artist-id", ExternalID: "m-2", Title: "Bo Rend", Popularity: 500, Votes: 500, Credits: []media.Credit{{Provider: "artist-id", ExternalID: "m-2", Name: "Bo Rend"}}},
 	}
 	if err != nil || !more || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v more=%v err=%v", got, more, err)
@@ -109,7 +109,7 @@ func TestSimilarArtistsFollowOneHeldArtistPerPage(t *testing.T) {
 	c := &charts{similar: map[string][]lastfm.SimilarArtist{"Ada Quill": {{Name: "Bo Rend", MBID: "m-2", Match: 0.9}}}}
 	f := feeds(c, names{}, taste{artists: []string{"Ada Quill", "Dee Lorn"}}, true)
 	got, more, err := f.Recommend(t.Context(), media.RecommendQuery{Feed: feedOf("artist", media.RecommendHighestRated), Page: 1})
-	want := []media.Recommendation{{Kind: "artist", Provider: "artist-id", ExternalID: "m-2", Title: "Bo Rend", Subtitle: "Similar to Ada Quill", Popularity: 900}}
+	want := []media.Recommendation{{Kind: "artist", Provider: "artist-id", ExternalID: "m-2", Title: "Bo Rend", Subtitle: "Similar to Ada Quill", Popularity: 900, Credits: []media.Credit{{Provider: "artist-id", ExternalID: "m-2", Name: "Bo Rend"}}}}
 	if err != nil || !more || !reflect.DeepEqual(got, want) {
 		t.Errorf("page 1: got %+v more=%v err=%v", got, more, err)
 	}
@@ -151,7 +151,7 @@ func TestSimilarAlbumsTakeTheTopAlbumOfEachAlikeArtist(t *testing.T) {
 	}
 	n := names{albums: map[string]album{"Bo Rend/New Maps": {id: "g-2", year: 2024}}}
 	got, _, err := feeds(c, n, taste{artists: []string{"Ada Quill"}}, true).Recommend(t.Context(), media.RecommendQuery{Feed: feedOf("album", media.RecommendHighestRated), Page: 1})
-	want := []media.Recommendation{{Kind: "album", Provider: "group-id", ExternalID: "g-2", Title: "New Maps", Subtitle: "Bo Rend", Year: 2024, Popularity: 800}}
+	want := []media.Recommendation{{Kind: "album", Provider: "group-id", ExternalID: "g-2", Title: "New Maps", Subtitle: "Bo Rend", Year: 2024, Popularity: 800, Credits: media.NamedPeople("Bo Rend")}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v err=%v", got, err)
 	}

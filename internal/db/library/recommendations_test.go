@@ -406,6 +406,7 @@ func TestRecommendations_AFavouriteCreditTriplesTheRankForItsViewer(t *testing.T
 		named("person", 40, library.PoolCredit{Provider: "stashdb", ExternalID: "p1", Name: "Invented Performer"}),
 		named("studio", 20, library.PoolCredit{Organisation: true, Name: "Invented Studio"}),
 		named("plain", 50),
+		named("author", 35, library.PoolCredit{Name: "invented AUTHOR"}),
 	}
 	if err := pool.ReplaceFeed(t.Context(), ref, items, library.FeedState{FeedRef: ref}, 100); err != nil {
 		t.Fatal(err)
@@ -419,7 +420,8 @@ func TestRecommendations_AFavouriteCreditTriplesTheRankForItsViewer(t *testing.T
 	exec(`INSERT INTO person (id, name, sort_name, added_at) VALUES (1, 'Invented Performer', 'invented performer', 0)`)
 	exec(`INSERT INTO person_external_id (provider, external_id, person_id) VALUES ('stashdb', 'p1', 1)`)
 	exec(`INSERT INTO organisation (id, name, sort_name, kind) VALUES (1, 'Invented Studio', 'invented studio', 'studio')`)
-	exec(`INSERT INTO favorite (user_id, subject_type, subject_id, created_at) VALUES (7, 'person', 1, 0), (7, 'organisation', 1, 0)`)
+	exec(`INSERT INTO person (id, name, sort_name, added_at) VALUES (2, 'Invented Author', 'invented author', 0)`)
+	exec(`INSERT INTO favorite (user_id, subject_type, subject_id, created_at) VALUES (7, 'person', 1, 0), (7, 'person', 2, 0), (7, 'organisation', 1, 0)`)
 
 	paged := func(user int64) []string {
 		query := library.RecommendationQuery{CategoryIDs: []int64{1}, UserID: user, Limit: 1}
@@ -434,10 +436,10 @@ func TestRecommendations_AFavouriteCreditTriplesTheRankForItsViewer(t *testing.T
 		}
 		return seen
 	}
-	if got, want := paged(7), []string{"person", "top", "studio", "plain"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("a favouriting viewer sees %v, want %v (person 120, top 90, studio 60, plain 50)", got, want)
+	if got, want := paged(7), []string{"person", "author", "top", "studio", "plain"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a favouriting viewer sees %v, want %v (person 120, author 105, top 90, studio 60, plain 50)", got, want)
 	}
-	if got, want := paged(8), []string{"top", "plain", "person", "studio"}; !reflect.DeepEqual(got, want) {
+	if got, want := paged(8), []string{"top", "plain", "person", "author", "studio"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("another viewer sees %v, want %v", got, want)
 	}
 }

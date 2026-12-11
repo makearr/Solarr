@@ -49,8 +49,8 @@ func TestTrendingAlbumsKeepEachReleaseGroupOnceAndPageByOffset(t *testing.T) {
 	}
 	want := []media.Recommendation{
 		{Kind: "album", Provider: "musicbrainz:release-group", ExternalID: "rg-1", Title: "First Album", Subtitle: "Example Artist",
-			PosterURL: "https://coverartarchive.org/release/rel-1/front-500", Popularity: 90},
-		{Kind: "album", Provider: "musicbrainz:release-group", ExternalID: "rg-2", Title: "Second Album", Subtitle: "Other Artist", Popularity: 40},
+			PosterURL: "https://coverartarchive.org/release/rel-1/front-500", Popularity: 90, Credits: media.NamedPeople("Example Artist")},
+		{Kind: "album", Provider: "musicbrainz:release-group", ExternalID: "rg-2", Title: "Second Album", Subtitle: "Other Artist", Popularity: 40, Credits: media.NamedPeople("Other Artist")},
 	}
 	if !reflect.DeepEqual(items, want) || !more || !reflect.DeepEqual(c.asked, []int{20}) {
 		t.Errorf("items %+v more %v asked %v", items, more, c.asked)
@@ -65,7 +65,7 @@ func TestUpcomingTakesAlbumsOnlySoonestFirst(t *testing.T) {
 	items, more, err := feeds(c).Recommend(t.Context(), query(lbfeeds.KindAlbum, media.RecommendUpcoming, 1))
 	want := []media.Recommendation{{
 		Kind: "album", Provider: "musicbrainz:release-group", ExternalID: "rg-4", Title: "Next Album", Subtitle: "Example Artist",
-		ReleasedOn: "2030-01-02", Year: 2030, Popularity: 100000,
+		ReleasedOn: "2030-01-02", Year: 2030, Popularity: 100000, Credits: media.NamedPeople("Example Artist"),
 	}}
 	if err != nil || more || !reflect.DeepEqual(items, want) {
 		t.Errorf("items %+v more %v err %v", items, more, err)

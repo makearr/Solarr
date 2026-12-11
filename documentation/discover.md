@@ -64,7 +64,7 @@ The pool is ordered by popularity. An item that credits a person or organisation
 popularity times three, for that viewer only: each recommendation stores the credits its feed named
 (`recommendation_credit`: adult performers and studio by stash-box id, every network by name; an organisation without an
 id matches by name), and the list query joins them to the viewer's favourites. The keyset cursor is the effective rank.
-Credits from the other feeds (a film's top-billed cast, a music artist, a book author) are not stored yet.
+A film's five top-billed cast, a music artist (by provider id when the feed has one, else by name) and a book or audiobook author (by name) are stored the same way; indexes on the credit table keep the favourites join cheap.
 
 ## Refresh
 

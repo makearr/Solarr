@@ -83,7 +83,7 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 			authors = append(authors, author.Name)
 		}
 		item := media.Recommendation{
-			Kind: f.Kind, Provider: "audible", ExternalID: strings.ToUpper(product.ASIN), Title: product.Title, Subtitle: strings.Join(authors, ", "),
+			Kind: f.Kind, Provider: "audible", ExternalID: strings.ToUpper(product.ASIN), Title: product.Title, Subtitle: strings.Join(authors, ", "), Credits: media.NamedPeople(authors...),
 			Overview: product.Summary, PosterURL: product.Cover(), Year: int64(product.Year()), ReleasedOn: product.ReleaseDate,
 			Popularity: float64(chartDepth - (query.Page-1)*audible.SearchPageSize - index),
 			Rating:     product.Rating.Distribution.Average * 2, Votes: product.Rating.Distribution.Count,

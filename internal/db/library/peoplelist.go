@@ -335,8 +335,10 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 		selectList = append(selectList, column.sql)
 		arguments = append(arguments, column.args...)
 	}
-	sql := "SELECT " + strings.Join(selectList, ",\n       ") + "\nFROM person p" + predicates.Where() +
-		"\nORDER BY " + order + "\nLIMIT ?"
+	// The page is chosen first by id alone: left in one query, SQLite computes every column (coverage, downloads) for each
+	// person before sorting, which took seconds on a library of tens of thousands. CROSS JOIN keeps the page's order without a second sort.
+	sql := "SELECT " + strings.Join(selectList, ",\n       ") + "\nFROM (SELECT p.id FROM person p" + predicates.Where() +
+		" ORDER BY " + order + " LIMIT ?) page CROSS JOIN person p ON p.id = page.id"
 	return sql, append(arguments, predicates.Args(append(slices.Clone(key.args), pageSize)...)...)
 }
 

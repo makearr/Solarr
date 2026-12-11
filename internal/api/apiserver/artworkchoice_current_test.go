@@ -31,9 +31,9 @@ func (fakeArtworkChoices) OrganisationOptions(context.Context, int64) ([]apiserv
 	return []apiserver.ImageOptionRow{{URL: "https://img.example/logo.png", Source: "S", Label: "Logo"}}, "https://img.example/logo.png", nil
 }
 func (fakeArtworkChoices) PickOrganisation(context.Context, int64, string) error { return nil }
-func (fakeArtworkChoices) PickWork(context.Context, int64, string) error   { return nil }
-func (fakeArtworkChoices) PickPerson(context.Context, int64, string) error { return nil }
-func (fakeArtworkChoices) CurrentWork(context.Context, int64) string       { return "" }
+func (fakeArtworkChoices) PickWork(context.Context, int64, string) error         { return nil }
+func (fakeArtworkChoices) PickPerson(context.Context, int64, string) error       { return nil }
+func (fakeArtworkChoices) CurrentWork(context.Context, int64) string             { return "" }
 func (fakeArtworkChoices) CurrentPerson(_ context.Context, id int64) string {
 	if id == 7 {
 		return "https://img.example/performer.jpg"

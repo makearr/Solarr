@@ -55,7 +55,7 @@ func TestTrendingKeysABookByItsOpenLibraryWorkWhereAnISBNNamesOne(t *testing.T) 
 	}
 	items, more, err := f.Recommend(t.Context(), media.RecommendQuery{Feed: media.RecommendationFeed{Type: media.RecommendTrending, Kind: "book"}, Page: 1})
 	want := []media.Recommendation{
-		{Kind: "book", Provider: "openlibrary", ExternalID: "OL1W", Title: "Known Book", Subtitle: "Example Author", Year: 2020, Rating: 9, Votes: 700, Popularity: 100000},
+		{Kind: "book", Provider: "openlibrary", ExternalID: "OL1W", Title: "Known Book", Subtitle: "Example Author", Year: 2020, Rating: 9, Votes: 700, Popularity: 100000, Credits: media.NamedPeople("Example Author")},
 		{Kind: "book", Provider: "hardcover", ExternalID: "12", Title: "Other Book", Rating: 6, Votes: 10, Popularity: 99999},
 	}
 	if err != nil || more || !reflect.DeepEqual(items, want) {

@@ -107,7 +107,7 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 
 func (f Feeds) recommendation(ctx context.Context, book hardcover.ChartBook) media.Recommendation {
 	item := media.Recommendation{
-		Kind: f.Kind, Provider: f.HardcoverProvider, ExternalID: strconv.FormatInt(book.ID, 10), Title: book.Title, Subtitle: strings.Join(book.Authors(), ", "),
+		Kind: f.Kind, Provider: f.HardcoverProvider, ExternalID: strconv.FormatInt(book.ID, 10), Title: book.Title, Subtitle: strings.Join(book.Authors(), ", "), Credits: media.NamedPeople(book.Authors()...),
 		PosterURL: book.Image.URL, Year: int64(book.ReleaseYear), ReleasedOn: book.ReleaseDate, Rating: book.Rating * 2, Votes: book.RatingsCount,
 		Popularity: float64(book.UsersCount),
 	}
