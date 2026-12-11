@@ -24,8 +24,16 @@ type PoolItem struct {
 	Votes                             int64
 	OriginalLanguage, Certification   string
 	Networks, Genres                  []string
+	// Credits are the people and organisations it names; a network is an organisation credit by name.
+	Credits []PoolCredit
 	// WorkID is the work already held for it (unmonitored), 0 when it is new.
 	WorkID int64
+}
+
+// PoolCredit is one credited person or organisation of a recommendation.
+type PoolCredit struct {
+	Organisation               bool
+	Provider, ExternalID, Name string
 }
 
 // PoolRecommendation is a stored recommendation with the lists that name it.
@@ -35,6 +43,8 @@ type PoolRecommendation struct {
 	FetchedAt int64
 	// Types are the recommendation lists that name it.
 	Types []string
+	// Rank is what the list is ordered by for the viewer: its popularity, three times over for an item crediting a favourite.
+	Rank float64
 }
 
 // FeedRef names one source's read of one list of one library: a recommendation type for one add kind.
@@ -58,8 +68,8 @@ type FeedState struct {
 
 // RecommendationCursor is the keyset position after the last row of a page.
 type RecommendationCursor struct {
-	Popularity float64
-	ID         int64
+	Rank float64
+	ID   int64
 }
 
 // RecommendationQuery asks one page of the pool for one person; empty Kind, Type, Genre or Title do not narrow.
@@ -155,6 +165,20 @@ func (r Recommendations) upsert(ctx context.Context, ref FeedRef, items []PoolIt
 				}
 				for _, genre := range item.Genres {
 					if err := queries.AddRecommendationGenre(ctx, librarydb.AddRecommendationGenreParams{RecommendationID: id, Genre: genre}); err != nil {
+						return err
+					}
+				}
+				if err := queries.DeleteRecommendationCredits(ctx, id); err != nil {
+					return err
+				}
+				for _, credit := range item.Credits {
+					subject := "person"
+					if credit.Organisation {
+						subject = "organisation"
+					}
+					if err := queries.AddRecommendationCredit(ctx, librarydb.AddRecommendationCreditParams{
+						RecommendationID: id, SubjectType: subject, Provider: credit.Provider, ExternalID: credit.ExternalID, Name: credit.Name,
+					}); err != nil {
 						return err
 					}
 				}
@@ -265,10 +289,10 @@ func (r Recommendations) List(ctx context.Context, query RecommendationQuery) ([
 	params := librarydb.ListRecommendationsParams{
 		MediaTypes:  string(types),
 		CategoryIds: string(ids), Kind: query.Kind, Type: query.Type, Genre: query.Genre, Title: query.Title, HasCursor: int64(0),
-		UserID: query.UserID, PageSize: query.Limit,
+		UserID: query.UserID, ViewerID: query.UserID, PageSize: query.Limit,
 	}
 	if query.After != nil {
-		params.HasCursor, params.AfterPopularity, params.AfterID = int64(1), query.After.Popularity, query.After.ID
+		params.HasCursor, params.AfterRank, params.AfterID = int64(1), query.After.Rank, query.After.ID
 	}
 	queries := librarydb.New(r.store.Read())
 	rows, err := queries.ListRecommendations(ctx, params)
@@ -301,7 +325,7 @@ func (r Recommendations) List(ctx context.Context, query RecommendationQuery) ([
 	out := make([]PoolRecommendation, len(rows))
 	for index, row := range rows {
 		out[index] = PoolRecommendation{
-			ID: row.ID, CategoryID: row.CategoryID, FetchedAt: row.FetchedAt, Types: typesOf[row.ID],
+			ID: row.ID, CategoryID: row.CategoryID, FetchedAt: row.FetchedAt, Types: typesOf[row.ID], Rank: row.Ranking,
 			PoolItem: PoolItem{
 				Kind: row.Kind, Provider: row.Provider, ExternalID: row.ExternalID, Title: row.Title, Subtitle: row.Subtitle, Overview: row.Overview,
 				PosterURL: row.PosterUrl, Year: row.Year, ReleasedOn: row.ReleasedOn, Popularity: row.Popularity, Rating: row.Rating, Votes: row.Votes,

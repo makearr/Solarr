@@ -24,7 +24,7 @@ func (a Recommendations) discoverItem(row library.PoolRecommendation) apiserver.
 	}
 	return apiserver.DiscoverItem{Age: age,
 		ID: row.ID, CategoryID: row.CategoryID, Kind: row.Kind, Provider: row.Provider, ExternalID: row.ExternalID, Title: row.Title, Subtitle: row.Subtitle,
-		Overview: row.Overview, PosterURL: row.PosterURL, Year: row.Year, Votes: row.Votes, WorkID: row.WorkID, Popularity: row.Popularity, Rating: row.Rating,
+		Overview: row.Overview, PosterURL: row.PosterURL, Year: row.Year, Votes: row.Votes, WorkID: row.WorkID, Popularity: row.Popularity, Rank: row.Rank, Rating: row.Rating,
 		Genres: row.Genres, Types: row.Types,
 	}
 }
@@ -43,7 +43,7 @@ func (a Recommendations) List(ctx context.Context, query apiserver.DiscoverQuery
 		}
 	}
 	if query.HasCursor {
-		request.After = &library.RecommendationCursor{Popularity: query.AfterPopularity, ID: query.AfterID}
+		request.After = &library.RecommendationCursor{Rank: query.AfterRank, ID: query.AfterID}
 	}
 	rows, err := a.Pool.List(ctx, request)
 	if err != nil {

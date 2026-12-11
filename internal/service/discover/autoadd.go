@@ -178,7 +178,7 @@ func (s Service) autoAddVerdicts(ctx context.Context, global settings.DiscoverGl
 				break
 			}
 			last := items[len(items)-1]
-			query.After = &library.RecommendationCursor{Popularity: last.Popularity, ID: last.ID}
+			query.After = &library.RecommendationCursor{Rank: last.Rank, ID: last.ID}
 		}
 	}
 	slices.SortStableFunc(pool, func(a, b candidate) int {

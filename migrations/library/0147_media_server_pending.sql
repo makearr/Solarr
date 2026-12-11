@@ -317,3 +317,14 @@ CREATE TABLE check_kept (
   work_id  INTEGER PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,
   kept_at  INTEGER NOT NULL
 );
+
+-- Whom a recommendation credits (performers and studio, a network, an artist, an author), as the feed named them: by a
+-- provider id when it gave one, else by name. A favourite person or organisation among them ranks the item higher.
+CREATE TABLE recommendation_credit (
+  recommendation_id INTEGER NOT NULL REFERENCES recommendation(id) ON DELETE CASCADE,
+  subject_type      TEXT    NOT NULL CHECK (subject_type IN ('person', 'organisation')),
+  provider          TEXT    NOT NULL,
+  external_id       TEXT    NOT NULL,
+  name              TEXT    NOT NULL,
+  PRIMARY KEY (recommendation_id, subject_type, provider, external_id, name)
+) WITHOUT ROWID;

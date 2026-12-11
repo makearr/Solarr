@@ -295,6 +295,18 @@ func poolItemOf(item media.Recommendation, workID int64) library.PoolItem {
 	return library.PoolItem{
 		Kind: item.Kind, Provider: item.Provider, ExternalID: item.ExternalID, Title: item.Title, Subtitle: item.Subtitle, Overview: item.Overview,
 		PosterURL: item.PosterURL, Year: item.Year, ReleasedOn: item.ReleasedOn, Popularity: item.Popularity, Rating: item.Rating, Votes: item.Votes,
-		OriginalLanguage: item.Traits.OriginalLanguage, Certification: item.Traits.Rating, Networks: item.Networks, Genres: item.Traits.Genres, WorkID: workID,
+		OriginalLanguage: item.Traits.OriginalLanguage, Certification: item.Traits.Rating, Networks: item.Networks, Genres: item.Traits.Genres, WorkID: workID, Credits: creditsOf(item),
 	}
+}
+
+// creditsOf is what the item names: the credits its feed gave, and each network as an organisation known by name.
+func creditsOf(item media.Recommendation) []library.PoolCredit {
+	credits := make([]library.PoolCredit, 0, len(item.Credits)+len(item.Networks))
+	for _, credit := range item.Credits {
+		credits = append(credits, library.PoolCredit{Organisation: credit.Organisation, Provider: credit.Provider, ExternalID: credit.ExternalID, Name: credit.Name})
+	}
+	for _, network := range item.Networks {
+		credits = append(credits, library.PoolCredit{Organisation: true, Name: network})
+	}
+	return credits
 }

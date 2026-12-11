@@ -83,6 +83,10 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		}
 		if scene.Studio != nil {
 			item.Subtitle, item.Networks = scene.Studio.Name, []string{scene.Studio.Name}
+			item.Credits = append(item.Credits, media.Credit{Organisation: true, Provider: f.Provider, ExternalID: scene.Studio.ID, Name: scene.Studio.Name})
+		}
+		for _, appearance := range scene.Performers {
+			item.Credits = append(item.Credits, media.Credit{Provider: f.Provider, ExternalID: appearance.Performer.ID, Name: appearance.Performer.Name})
 		}
 		names := make([]string, 0, len(scene.Performers))
 		for _, appearance := range scene.Performers {

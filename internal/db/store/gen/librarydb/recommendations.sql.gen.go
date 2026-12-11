@@ -9,6 +9,29 @@ import (
 	"context"
 )
 
+const addRecommendationCredit = `-- name: AddRecommendationCredit :exec
+INSERT OR IGNORE INTO recommendation_credit (recommendation_id, subject_type, provider, external_id, name) VALUES (?, ?, ?, ?, ?)
+`
+
+type AddRecommendationCreditParams struct {
+	RecommendationID int64
+	SubjectType      string
+	Provider         string
+	ExternalID       string
+	Name             string
+}
+
+func (q *Queries) AddRecommendationCredit(ctx context.Context, arg AddRecommendationCreditParams) error {
+	_, err := q.db.ExecContext(ctx, addRecommendationCredit,
+		arg.RecommendationID,
+		arg.SubjectType,
+		arg.Provider,
+		arg.ExternalID,
+		arg.Name,
+	)
+	return err
+}
+
 const addRecommendationGenre = `-- name: AddRecommendationGenre :exec
 INSERT OR IGNORE INTO recommendation_genre (recommendation_id, genre) VALUES (?, ?)
 `
@@ -61,6 +84,15 @@ DELETE FROM recommendation_auto_add WHERE category_id = ?
 
 func (q *Queries) DeleteRecommendationAutoAddsOfCategory(ctx context.Context, categoryID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteRecommendationAutoAddsOfCategory, categoryID)
+	return err
+}
+
+const deleteRecommendationCredits = `-- name: DeleteRecommendationCredits :exec
+DELETE FROM recommendation_credit WHERE recommendation_id = ?
+`
+
+func (q *Queries) DeleteRecommendationCredits(ctx context.Context, recommendationID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteRecommendationCredits, recommendationID)
 	return err
 }
 
@@ -786,40 +818,77 @@ func (q *Queries) ListRecommendationPosters(ctx context.Context, arg ListRecomme
 }
 
 const listRecommendations = `-- name: ListRecommendations :many
+WITH favoured(recommendation_id) AS (
+  SELECT c.recommendation_id FROM recommendation_credit c
+  JOIN favorite f ON f.user_id = CAST(?12 AS INTEGER) AND f.subject_type = c.subject_type
+  WHERE f.subject_id IN (
+    SELECT pe.person_id FROM person_external_id pe WHERE c.subject_type = 'person' AND pe.provider = c.provider AND pe.external_id = c.external_id
+    UNION ALL
+    SELECT oe.organisation_id FROM organisation_external_id oe WHERE c.subject_type = 'organisation' AND oe.provider = c.provider AND oe.external_id = c.external_id
+    UNION ALL
+    SELECT o.id FROM organisation o WHERE c.subject_type = 'organisation' AND c.external_id = '' AND lower(o.name) = lower(c.name)
+  )
+)
 SELECT r.id, r.category_id, r.kind, r.provider, r.external_id, r.title, r.subtitle, r.overview, r.poster_url, r.year, r.released_on, r.popularity,
-       r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at
+       r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at,
+       CAST(r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END AS REAL) AS ranking
 FROM recommendation r
 WHERE r.category_id IN (SELECT value FROM json_each(?1))
   AND (?2 = '' OR r.kind = ?2)
   AND (?3 = '' OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = ?3))
   AND (?4 = '' OR EXISTS (SELECT 1 FROM recommendation_genre g WHERE g.recommendation_id = r.id AND g.genre = ?4))
   AND (?5 = '' OR instr(lower(r.title), lower(?5)) > 0)
-  AND (?6 = 0 OR r.popularity < ?7 OR (r.popularity = ?7 AND r.id < ?8))
+  AND (?6 = 0 OR r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END < ?7 OR (r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END = ?7 AND r.id < ?8))
   AND NOT EXISTS (SELECT 1 FROM recommendation_dismissal d
                   WHERE d.user_id IN (?9, 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any')
                     AND d.media_type = COALESCE(json_extract(?10, '$."' || r.category_id || '"'), d.media_type))
   AND NOT EXISTS (SELECT 1 FROM work_external_id e JOIN desired_item di ON di.work_id = e.work_id
                   WHERE e.provider = r.provider AND e.external_id = r.external_id AND di.monitored = 1)
-ORDER BY r.popularity DESC, r.id DESC
+ORDER BY r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END DESC, r.id DESC
 LIMIT ?11
 `
 
 type ListRecommendationsParams struct {
-	CategoryIds     interface{}
-	Kind            interface{}
-	Type            interface{}
-	Genre           interface{}
-	Title           interface{}
-	HasCursor       interface{}
-	AfterPopularity float64
-	AfterID         int64
-	UserID          int64
-	MediaTypes      interface{}
-	PageSize        int64
+	CategoryIds interface{}
+	Kind        interface{}
+	Type        interface{}
+	Genre       interface{}
+	Title       interface{}
+	HasCursor   interface{}
+	AfterRank   float64
+	AfterID     int64
+	UserID      int64
+	MediaTypes  interface{}
+	PageSize    int64
+	ViewerID    int64
 }
 
-// What the person has not dismissed and is not already monitored; keyset on (popularity, id), no OFFSET.
-func (q *Queries) ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]Recommendation, error) {
+type ListRecommendationsRow struct {
+	ID               int64
+	CategoryID       int64
+	Kind             string
+	Provider         string
+	ExternalID       string
+	Title            string
+	Subtitle         string
+	Overview         string
+	PosterUrl        string
+	Year             int64
+	ReleasedOn       string
+	Popularity       float64
+	Rating           float64
+	Votes            int64
+	OriginalLanguage string
+	Certification    string
+	NetworksJson     string
+	WorkID           int64
+	FetchedAt        int64
+	Ranking          float64
+}
+
+// What the person has not dismissed and is not already monitored, ranked by popularity, three times over for an item
+// crediting someone the person favoured; keyset on (rank, id), no OFFSET.
+func (q *Queries) ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]ListRecommendationsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listRecommendations,
 		arg.CategoryIds,
 		arg.Kind,
@@ -827,19 +896,20 @@ func (q *Queries) ListRecommendations(ctx context.Context, arg ListRecommendatio
 		arg.Genre,
 		arg.Title,
 		arg.HasCursor,
-		arg.AfterPopularity,
+		arg.AfterRank,
 		arg.AfterID,
 		arg.UserID,
 		arg.MediaTypes,
 		arg.PageSize,
+		arg.ViewerID,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Recommendation{}
+	items := []ListRecommendationsRow{}
 	for rows.Next() {
-		var i Recommendation
+		var i ListRecommendationsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.CategoryID,
@@ -860,6 +930,7 @@ func (q *Queries) ListRecommendations(ctx context.Context, arg ListRecommendatio
 			&i.NetworksJson,
 			&i.WorkID,
 			&i.FetchedAt,
+			&i.Ranking,
 		); err != nil {
 			return nil, err
 		}

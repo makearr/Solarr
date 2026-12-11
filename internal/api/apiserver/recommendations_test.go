@@ -23,7 +23,8 @@ func (f *fakeDiscoverPool) List(_ context.Context, query apiserver.DiscoverQuery
 	f.queries = append(f.queries, query)
 	var out []apiserver.DiscoverItem
 	for _, item := range f.items {
-		if slices.Contains(query.CategoryIDs, item.CategoryID) && int64(len(out)) < query.Limit && (!query.HasCursor || item.Popularity < query.AfterPopularity) {
+		item.Rank = item.Popularity
+		if slices.Contains(query.CategoryIDs, item.CategoryID) && int64(len(out)) < query.Limit && (!query.HasCursor || item.Rank < query.AfterRank) {
 			out = append(out, item)
 		}
 	}

@@ -927,6 +927,14 @@ type RecommendationAutoAdd struct {
 	AddedAt    int64
 }
 
+type RecommendationCredit struct {
+	RecommendationID int64
+	SubjectType      string
+	Provider         string
+	ExternalID       string
+	Name             string
+}
+
 type RecommendationDismissal struct {
 	UserID          int64
 	MediaType       string

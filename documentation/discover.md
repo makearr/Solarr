@@ -58,6 +58,14 @@ Added works are monitored; *Search for what auto-add adds* also starts a search,
 *Arr companion) stops searches. Switching Add automatically on first shows what it would add now and why it holds the rest back
 (`POST /settings/discover/libraries/{id}/preview`); nothing is added by looking.
 
+## Order
+
+The pool is ordered by popularity. An item that credits a person or organisation the viewer has favourited ranks as
+popularity times three, for that viewer only: each recommendation stores the credits its feed named
+(`recommendation_credit`: adult performers and studio by stash-box id, every network by name; an organisation without an
+id matches by name), and the list query joins them to the viewer's favourites. The keyset cursor is the effective rank.
+Credits from the other feeds (a film's top-billed cast, a music artist, a book author) are not stored yet.
+
 ## Refresh
 
 A daily task refreshes every enabled library; saving a library's settings refreshes it at once. A refresh replaces a list's items,

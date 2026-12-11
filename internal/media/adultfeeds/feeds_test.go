@@ -62,9 +62,9 @@ func TestWithoutTheKeyEveryFeedSaysWhyAndWithItOnlyRatingsDo(t *testing.T) {
 func TestASceneBecomesARecommendationWithStudioPerformersAndTags(t *testing.T) {
 	c := &charts{configured: true, scenes: []stashbox.Scene{
 		{
-			ID: "s1", Title: "Night Class", Details: "A story.", ReleaseDate: "2026-05-30", Studio: &stashbox.Studio{Name: "Studio One"},
+			ID: "s1", Title: "Night Class", Details: "A story.", ReleaseDate: "2026-05-30", Studio: &stashbox.Studio{ID: "st1", Name: "Studio One"},
 			Images:     []stashbox.Image{{URL: "small", Width: 10, Height: 10}, {URL: "large", Width: 100, Height: 50}},
-			Performers: []stashbox.Appearance{{Performer: stashbox.Performer{Name: "Ada Vale"}}, {Performer: stashbox.Performer{Name: "Bo Rend"}}},
+			Performers: []stashbox.Appearance{{Performer: stashbox.Performer{ID: "p1", Name: "Ada Vale"}}, {Performer: stashbox.Performer{ID: "p2", Name: "Bo Rend"}}},
 			Tags:       []stashbox.Tag{{Name: "Classroom"}},
 		},
 		{ID: "", Title: "No id"},
@@ -76,6 +76,11 @@ func TestASceneBecomesARecommendationWithStudioPerformersAndTags(t *testing.T) {
 	want := media.Recommendation{
 		Kind: "adult", Provider: "stashdb", ExternalID: "s1", Title: "Night Class", Overview: "A story.", PosterURL: "large", Year: 2026, ReleasedOn: "2026-05-30",
 		Subtitle: "Studio One - Ada Vale, Bo Rend", Networks: []string{"Studio One"}, Popularity: 100000 - stashbox.ChartPageSize, Traits: media.Traits{Genres: []string{"Classroom"}},
+		Credits: []media.Credit{
+			{Organisation: true, Provider: "stashdb", ExternalID: "st1", Name: "Studio One"},
+			{Provider: "stashdb", ExternalID: "p1", Name: "Ada Vale"},
+			{Provider: "stashdb", ExternalID: "p2", Name: "Bo Rend"},
+		},
 	}
 	if !reflect.DeepEqual(got[0], want) {
 		t.Errorf("got %+v, want %+v", got[0], want)

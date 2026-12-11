@@ -37,6 +37,7 @@ type Querier interface {
 	AddPersonAlias(ctx context.Context, arg AddPersonAliasParams) error
 	// A further id of a person: the first person to claim it keeps it, so a key never moves between same-named people.
 	AddPersonExternalID(ctx context.Context, arg AddPersonExternalIDParams) error
+	AddRecommendationCredit(ctx context.Context, arg AddRecommendationCreditParams) error
 	AddRecommendationGenre(ctx context.Context, arg AddRecommendationGenreParams) error
 	AddRelationship(ctx context.Context, arg AddRelationshipParams) error
 	AddTagAlias(ctx context.Context, arg AddTagAliasParams) error
@@ -369,6 +370,7 @@ type Querier interface {
 	DeletePlaybackSyncOf(ctx context.Context, serverID int64) error
 	DeleteProbeFailure(ctx context.Context, mediaObjectID int64) error
 	DeleteRecommendationAutoAddsOfCategory(ctx context.Context, categoryID int64) error
+	DeleteRecommendationCredits(ctx context.Context, recommendationID int64) error
 	DeleteRecommendationFeedsOfCategory(ctx context.Context, categoryID int64) error
 	DeleteRecommendationGenres(ctx context.Context, recommendationID int64) error
 	// A work added by any path leaves the pool at once.
@@ -1054,8 +1056,9 @@ type Querier interface {
 	// Discover's pool, feed state, dismissals and auto-add record. Column lists follow table order.
 	// The pictures of the suggestions the given libraries' Discover shows, the most popular first.
 	ListRecommendationPosters(ctx context.Context, arg ListRecommendationPostersParams) ([]string, error)
-	// What the person has not dismissed and is not already monitored; keyset on (popularity, id), no OFFSET.
-	ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]Recommendation, error)
+	// What the person has not dismissed and is not already monitored, ranked by popularity, three times over for an item
+	// crediting someone the person favoured; keyset on (rank, id), no OFFSET.
+	ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]ListRecommendationsRow, error)
 	// What an upgrade displaced in favour of this file and the bin still holds.
 	ListRecycledInFavourOf(ctx context.Context, replacedByMediaObjectID sql.NullInt64) ([]RecycleBin, error)
 	// Pairs of works a provider says are related (an anime's sequel, its spin-off).

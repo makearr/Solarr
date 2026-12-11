@@ -58,6 +58,8 @@ type Recommendation struct {
 	Rating   float64
 	Votes    int64
 	Networks []string
+	// Credits are the people and organisations the source names with it (performers, studio, author), for ranking by favourites.
+	Credits []Credit
 	// NetworksUnknown says the networks could not be read, so an exclusion by network cannot be checked.
 	NetworksUnknown bool
 	Traits          Traits
@@ -98,4 +100,10 @@ func (j JoinedFeeds) Recommend(ctx context.Context, query RecommendQuery) ([]Rec
 		}
 	}
 	return nil, false, fmt.Errorf("no source offers %s of %s from %s: %w", query.Feed.Type, query.Feed.Kind, query.Feed.SourceKey, ErrNotWired)
+}
+
+// Credit is a person or organisation a recommendation names; ExternalID is empty when the source gave only a name.
+type Credit struct {
+	Organisation               bool
+	Provider, ExternalID, Name string
 }

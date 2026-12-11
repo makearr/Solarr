@@ -19,7 +19,9 @@ type DiscoverItem struct {
 	Overview, PosterURL                         string
 	Year, Votes, WorkID                         int64
 	Popularity, Rating                          float64
-	Genres, Types                               []string
+	// Rank is what the page is ordered by for the viewer: popularity, tripled for an item crediting a favourite.
+	Rank          float64
+	Genres, Types []string
 	// Age is the age the item is rated for, -1 when it is unrated.
 	Age int64
 }
@@ -30,7 +32,7 @@ type DiscoverQuery struct {
 	Kind, Type, Genre, Title string
 	UserID, Limit            int64
 	HasCursor                bool
-	AfterPopularity          float64
+	AfterRank                float64
 	AfterID                  int64
 }
 
@@ -67,12 +69,12 @@ type DiscoverPool interface {
 }
 
 type discoverCursor struct {
-	Popularity float64 `json:"p"`
-	ID         int64   `json:"i"`
+	Rank float64 `json:"p"`
+	ID   int64   `json:"i"`
 }
 
 func encodeDiscoverCursor(item DiscoverItem) string {
-	raw, _ := json.Marshal(discoverCursor{Popularity: item.Popularity, ID: item.ID})
+	raw, _ := json.Marshal(discoverCursor{Rank: item.Rank, ID: item.ID})
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
 
@@ -186,7 +188,7 @@ func (s *Server) ListRecommendations(w http.ResponseWriter, r *http.Request, par
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "cursor is not one this server gave")
 			return
 		}
-		query.HasCursor, query.AfterPopularity, query.AfterID = true, cursor.Popularity, cursor.ID
+		query.HasCursor, query.AfterRank, query.AfterID = true, cursor.Rank, cursor.ID
 	}
 	items, resume, err := s.visibleRecommendations(r.Context(), viewerAgeOf(access), query, limit)
 	if err != nil {
@@ -228,7 +230,7 @@ func (s *Server) visibleRecommendations(ctx context.Context, age *ViewerAge, que
 			return items, nil, nil
 		}
 		last := raw[len(raw)-1]
-		query.HasCursor, query.AfterPopularity, query.AfterID = true, last.Popularity, last.ID
+		query.HasCursor, query.AfterRank, query.AfterID = true, last.Rank, last.ID
 		resume = &last
 	}
 	return items, resume, nil

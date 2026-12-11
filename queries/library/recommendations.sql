@@ -55,24 +55,43 @@ ON CONFLICT (category_id, kind, type, source) DO UPDATE SET
   pages_read = excluded.pages_read, exhausted = excluded.exhausted, refreshed_at = excluded.refreshed_at, popularity_max = excluded.popularity_max,
   last_error = excluded.last_error;
 
--- What the person has not dismissed and is not already monitored; keyset on (popularity, id), no OFFSET.
+-- What the person has not dismissed and is not already monitored, ranked by popularity, three times over for an item
+-- crediting someone the person favoured; keyset on (rank, id), no OFFSET.
 -- name: ListRecommendations :many
+WITH favoured(recommendation_id) AS (
+  SELECT c.recommendation_id FROM recommendation_credit c
+  JOIN favorite f ON f.user_id = CAST(sqlc.arg(viewer_id) AS INTEGER) AND f.subject_type = c.subject_type
+  WHERE f.subject_id IN (
+    SELECT pe.person_id FROM person_external_id pe WHERE c.subject_type = 'person' AND pe.provider = c.provider AND pe.external_id = c.external_id
+    UNION ALL
+    SELECT oe.organisation_id FROM organisation_external_id oe WHERE c.subject_type = 'organisation' AND oe.provider = c.provider AND oe.external_id = c.external_id
+    UNION ALL
+    SELECT o.id FROM organisation o WHERE c.subject_type = 'organisation' AND c.external_id = '' AND lower(o.name) = lower(c.name)
+  )
+)
 SELECT r.id, r.category_id, r.kind, r.provider, r.external_id, r.title, r.subtitle, r.overview, r.poster_url, r.year, r.released_on, r.popularity,
-       r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at
+       r.rating, r.votes, r.original_language, r.certification, r.networks_json, r.work_id, r.fetched_at,
+       CAST(r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END AS REAL) AS ranking
 FROM recommendation r
 WHERE r.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))
   AND (sqlc.arg(kind) = '' OR r.kind = sqlc.arg(kind))
   AND (sqlc.arg(type) = '' OR EXISTS (SELECT 1 FROM recommendation_feed_item f WHERE f.recommendation_id = r.id AND f.type = sqlc.arg(type)))
   AND (sqlc.arg(genre) = '' OR EXISTS (SELECT 1 FROM recommendation_genre g WHERE g.recommendation_id = r.id AND g.genre = sqlc.arg(genre)))
   AND (sqlc.arg(title) = '' OR instr(lower(r.title), lower(sqlc.arg(title))) > 0)
-  AND (sqlc.arg(has_cursor) = 0 OR r.popularity < sqlc.arg(after_popularity) OR (r.popularity = sqlc.arg(after_popularity) AND r.id < sqlc.arg(after_id)))
+  AND (sqlc.arg(has_cursor) = 0 OR r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END < sqlc.arg(after_rank) OR (r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END = sqlc.arg(after_rank) AND r.id < sqlc.arg(after_id)))
   AND NOT EXISTS (SELECT 1 FROM recommendation_dismissal d
                   WHERE d.user_id IN (sqlc.arg(user_id), 0) AND d.provider = r.provider AND d.external_id = r.external_id AND d.kind IN (r.kind, 'any')
                     AND d.media_type = COALESCE(json_extract(sqlc.arg(media_types), '$."' || r.category_id || '"'), d.media_type))
   AND NOT EXISTS (SELECT 1 FROM work_external_id e JOIN desired_item di ON di.work_id = e.work_id
                   WHERE e.provider = r.provider AND e.external_id = r.external_id AND di.monitored = 1)
-ORDER BY r.popularity DESC, r.id DESC
+ORDER BY r.popularity * CASE WHEN r.id IN (SELECT recommendation_id FROM favoured) THEN 3.0 ELSE 1.0 END DESC, r.id DESC
 LIMIT sqlc.arg(page_size);
+
+-- name: DeleteRecommendationCredits :exec
+DELETE FROM recommendation_credit WHERE recommendation_id = ?;
+
+-- name: AddRecommendationCredit :exec
+INSERT OR IGNORE INTO recommendation_credit (recommendation_id, subject_type, provider, external_id, name) VALUES (?, ?, ?, ?, ?);
 
 -- name: ListRecommendationGenresOf :many
 SELECT recommendation_id, genre FROM recommendation_genre WHERE recommendation_id IN (SELECT value FROM json_each(sqlc.arg(ids))) ORDER BY recommendation_id, genre;

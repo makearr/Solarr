@@ -44,7 +44,7 @@ func TestRecommendations_PagingByPopularityHasNoGapsOrRepeatsOnTies(t *testing.T
 		}
 		seen = append(seen, ids(page)...)
 		last := page[len(page)-1]
-		query.After = &library.RecommendationCursor{Popularity: last.Popularity, ID: last.ID}
+		query.After = &library.RecommendationCursor{Rank: last.Rank, ID: last.ID}
 	}
 	if want := []string{"d", "c", "b", "a", "e"}; !reflect.DeepEqual(seen, want) {
 		t.Errorf("order = %v, want %v", seen, want)
@@ -387,5 +387,57 @@ func TestExclusions_ExcludedAmongMatchesProviderAndID(t *testing.T) {
 	}
 	if want := map[library.ExternalIDWrite]bool{{Provider: "tmdb", ExternalID: "10"}: true}; !reflect.DeepEqual(got, want) {
 		t.Errorf("excluded = %v, want %v", got, want)
+	}
+}
+
+// An item crediting a person or organisation the viewer favoured ranks as popularity times three, for that viewer only,
+// and paging by the effective rank neither skips nor repeats.
+func TestRecommendations_AFavouriteCreditTriplesTheRankForItsViewer(t *testing.T) {
+	opened, _ := newLibrary(t)
+	pool := library.NewRecommendations(opened)
+	ref := library.FeedRef{CategoryID: 1, Kind: "adult", Type: "trending"}
+	named := func(id string, popularity float64, credits ...library.PoolCredit) library.PoolItem {
+		item := poolItem(id, popularity)
+		item.Credits = credits
+		return item
+	}
+	items := []library.PoolItem{
+		named("top", 90),
+		named("person", 40, library.PoolCredit{Provider: "stashdb", ExternalID: "p1", Name: "Invented Performer"}),
+		named("studio", 20, library.PoolCredit{Organisation: true, Name: "Invented Studio"}),
+		named("plain", 50),
+	}
+	if err := pool.ReplaceFeed(t.Context(), ref, items, library.FeedState{FeedRef: ref}, 100); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(statement string, args ...any) {
+		t.Helper()
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement, args...); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	exec(`INSERT INTO person (id, name, sort_name, added_at) VALUES (1, 'Invented Performer', 'invented performer', 0)`)
+	exec(`INSERT INTO person_external_id (provider, external_id, person_id) VALUES ('stashdb', 'p1', 1)`)
+	exec(`INSERT INTO organisation (id, name, sort_name, kind) VALUES (1, 'Invented Studio', 'invented studio', 'studio')`)
+	exec(`INSERT INTO favorite (user_id, subject_type, subject_id, created_at) VALUES (7, 'person', 1, 0), (7, 'organisation', 1, 0)`)
+
+	paged := func(user int64) []string {
+		query := library.RecommendationQuery{CategoryIDs: []int64{1}, UserID: user, Limit: 1}
+		var seen []string
+		for range 10 {
+			page, err := pool.List(t.Context(), query)
+			if err != nil || len(page) == 0 {
+				break
+			}
+			seen = append(seen, ids(page)...)
+			query.After = &library.RecommendationCursor{Rank: page[0].Rank, ID: page[0].ID}
+		}
+		return seen
+	}
+	if got, want := paged(7), []string{"person", "top", "studio", "plain"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a favouriting viewer sees %v, want %v (person 120, top 90, studio 60, plain 50)", got, want)
+	}
+	if got, want := paged(8), []string{"top", "plain", "person", "studio"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("another viewer sees %v, want %v", got, want)
 	}
 }
