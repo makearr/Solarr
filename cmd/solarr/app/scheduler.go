@@ -37,6 +37,7 @@ const (
 	statisticsScheduleCron         = "15 6 * * *"    // daily, after the counters; the statistics page reads what it wrote
 	categoryCountsScheduleCron     = "30 5 * * *"    // daily, after database maintenance; only corrects drift
 	freshCountsScheduleCron        = "40 * * * *"    // every hour
+	tagCountsScheduleCron          = "45 5 * * *"    // daily; only corrects drift the triggers missed
 	similarVideosScheduleCron      = "20 4 * * *"    // every night
 	comingOutScheduleCron          = "*/15 * * * *"  // every 15 minutes
 	serverFilesScheduleCron        = "30 4 * * *"    // daily at 04:30
@@ -212,6 +213,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Key: "fresh_counts", Name: "Fresh works counter", DefaultCadence: freshCountsScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryStatistics, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueFreshCounts,
+	})
+	registry.MustRegister(jobs.Task{
+		Key: "tag_counts", Name: "Tag counts", DefaultCadence: tagCountsScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryStatistics, Startup: jobs.StartupOff,
+		Enqueue: p.enqueueTagCounts,
 	})
 	registry.MustRegister(jobs.Task{
 		Key: "similar_videos", Name: "Compare videos that look alike", DefaultCadence: similarVideosScheduleCron,

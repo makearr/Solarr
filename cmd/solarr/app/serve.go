@@ -681,6 +681,9 @@ func (p *process) startJobs(ctx context.Context) error {
 	if err := p.registerFreshCountsJob(registry, executor); err != nil {
 		return err
 	}
+	if err := p.registerTagCountsJob(registry, executor); err != nil {
+		return err
+	}
 	if err := p.registerWebhookJob(registry, executor); err != nil {
 		return err
 	}

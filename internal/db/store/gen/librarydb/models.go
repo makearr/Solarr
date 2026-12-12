@@ -166,6 +166,12 @@ type BlocklistedRelease struct {
 	CreatedAt     int64
 }
 
+type CategoryTagCount struct {
+	CategoryID int64
+	TagID      int64
+	Works      int64
+}
+
 type CheckKept struct {
 	WorkID int64
 	KeptAt int64

@@ -55,3 +55,14 @@ matches genre-tree tags by name, `tag` the free labels.
 The list's Tags dropdown offers only what the library holds: `GET /categories/{id}/tags` (`whole_library` for a mixed
 library's members) counts the works carrying each tag or one below it, so Rock counts the Metal albums. A work's page
 shows its tags as links to its library's list filtered to that tag.
+
+Those counts are kept, not counted on request (a live count took seconds on a large library): `category_tag_count`
+holds, per library and tag, how many of the library's works carry the tag or one below it. Triggers on
+`tag_assignment`, `tag_closure` and `desired_item` keep it, so every writer is covered: assigning or clearing genres,
+renaming, moving, merging and deleting tags, merging works and libraries, adding, moving and removing wanted items.
+Each trigger counts a work only when it starts or stops carrying an ancestor (no other assignment or path still gives
+it), and a work joins or leaves a library only with its first or last wanted item there. Several libraries at once sum
+their counts and take off each work counted in more than one of them. The daily **Tag counts** task (Scheduler)
+recounts each library in one read snapshot, adds the difference to any count that drifted, logs each one and drops the
+counts that reached zero. A tag merge or subtree move of a tag on tens of thousands of works now takes a few hundred
+milliseconds instead of tens.

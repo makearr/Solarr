@@ -125,3 +125,59 @@ DELETE FROM blocked_tag WHERE name = ? AND genre_tree = ?;
 
 -- name: ListAliasesOfTag :many
 SELECT alias FROM tag_alias WHERE tag_id = ? ORDER BY alias;
+
+-- A library's tag filter: the kept counts, never a live count (migration 0147's category_tag_count).
+-- name: ListTagCountsInCategory :many
+SELECT t.id, t.name, CAST(COALESCE(t.parent_id, 0) AS INTEGER) AS parent_id, t.genre_tree, n.works
+FROM category_tag_count n JOIN tag t ON t.id = n.tag_id
+WHERE n.category_id = sqlc.arg(category_id) AND n.works > 0
+ORDER BY t.name COLLATE NOCASE, t.id;
+
+-- Several libraries: their kept counts summed, less a work counted again for each further library of the set it is in.
+-- name: ListTagCountsInCategories :many
+WITH overlap AS (
+  SELECT d.work_id, COUNT(DISTINCT d.category_id) - 1 AS extra
+  FROM desired_item d WHERE d.category_id IN (sqlc.slice(category_ids))
+  GROUP BY d.work_id HAVING COUNT(DISTINCT d.category_id) > 1
+), carried AS (
+  SELECT DISTINCT a.subject_id AS work_id, k.ancestor_id
+  FROM overlap o JOIN tag_assignment a ON a.subject_type = 'work' AND a.subject_id = o.work_id
+  JOIN tag_closure k ON k.descendant_id = a.tag_id
+), doubled AS (
+  SELECT c.ancestor_id AS tag_id, SUM(o.extra) AS works FROM carried c JOIN overlap o ON o.work_id = c.work_id GROUP BY c.ancestor_id
+), summed AS (
+  SELECT n.tag_id, SUM(n.works) AS works FROM category_tag_count n
+  WHERE n.category_id IN (sqlc.slice(category_ids_again)) GROUP BY n.tag_id
+)
+SELECT t.id, t.name, CAST(COALESCE(t.parent_id, 0) AS INTEGER) AS parent_id, t.genre_tree,
+       CAST(s.works - COALESCE(x.works, 0) AS INTEGER) AS works
+FROM summed s JOIN tag t ON t.id = s.tag_id LEFT JOIN doubled x ON x.tag_id = s.tag_id
+WHERE s.works - COALESCE(x.works, 0) > 0
+ORDER BY t.name COLLATE NOCASE, t.id;
+
+-- The libraries the reconcile sweep visits: every one holding works, and every one still holding kept counts.
+-- name: ListTagCountCategories :many
+SELECT DISTINCT d.category_id FROM desired_item d
+UNION
+SELECT DISTINCT n.category_id FROM category_tag_count n
+ORDER BY 1;
+
+-- The truth the kept counts of one library are reconciled against.
+-- name: CountTagWorksInCategory :many
+SELECT k.ancestor_id AS tag_id, CAST(COUNT(DISTINCT a.subject_id) AS INTEGER) AS works
+FROM tag_assignment a JOIN tag_closure k ON k.descendant_id = a.tag_id
+WHERE a.subject_type = 'work' AND a.subject_id IN (SELECT d.work_id FROM desired_item d WHERE d.category_id = sqlc.arg(category_id))
+GROUP BY k.ancestor_id
+ORDER BY k.ancestor_id;
+
+-- name: ListKeptTagCountsOfCategory :many
+SELECT tag_id, works FROM category_tag_count WHERE category_id = sqlc.arg(category_id) ORDER BY tag_id;
+
+-- A correction is a difference, so writes the triggers made since the counts were read stay counted.
+-- name: AdjustCategoryTagCount :exec
+INSERT INTO category_tag_count (category_id, tag_id, works) VALUES (sqlc.arg(category_id), sqlc.arg(tag_id), sqlc.arg(difference))
+ON CONFLICT (category_id, tag_id) DO UPDATE SET works = category_tag_count.works + excluded.works;
+
+-- name: DeleteEmptyCategoryTagCounts :execrows
+DELETE FROM category_tag_count
+WHERE (category_id, tag_id) IN (SELECT e.category_id, e.tag_id FROM category_tag_count e WHERE e.works = 0 LIMIT sqlc.arg(limit_rows));

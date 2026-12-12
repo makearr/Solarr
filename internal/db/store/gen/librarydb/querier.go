@@ -51,6 +51,8 @@ type Querier interface {
 	AddWorkOrganisation(ctx context.Context, arg AddWorkOrganisationParams) error
 	AddWorkPartTitle(ctx context.Context, arg AddWorkPartTitleParams) (WorkPartTitle, error)
 	AddWorkTitle(ctx context.Context, arg AddWorkTitleParams) (WorkTitle, error)
+	// A correction is a difference, so writes the triggers made since the counts were read stay counted.
+	AdjustCategoryTagCount(ctx context.Context, arg AdjustCategoryTagCountParams) error
 	// excluded.value is the delta: sqlc cannot substitute a named argument inside DO UPDATE.
 	AdjustCounter(ctx context.Context, arg AdjustCounterParams) error
 	// Downloads since a time, per library and outcome.
@@ -211,6 +213,8 @@ type Querier interface {
 	CountRunningArrImports(ctx context.Context, instanceID int64) (int64, error)
 	CountStaleProbes(ctx context.Context, arg CountStaleProbesParams) (int64, error)
 	CountStaleVideoProbes(ctx context.Context, arg CountStaleVideoProbesParams) (int64, error)
+	// The truth the kept counts of one library are reconciled against.
+	CountTagWorksInCategory(ctx context.Context, categoryID int64) ([]CountTagWorksInCategoryRow, error)
 	// The truth a counter is corrected against.
 	CountTranscodeItemsByState(ctx context.Context, categoryID int64) ([]CountTranscodeItemsByStateRow, error)
 	CountTranscodeOriginals(ctx context.Context) (CountTranscodeOriginalsRow, error)
@@ -336,6 +340,7 @@ type Querier interface {
 	// edition_external_id cascades; import_unit.edition_id does not.
 	DeleteEdition(ctx context.Context, id int64) error
 	DeleteEditionCredits(ctx context.Context, editionID int64) error
+	DeleteEmptyCategoryTagCounts(ctx context.Context, limitRows int64) (int64, error)
 	DeleteFileDefect(ctx context.Context, mediaObjectID int64) error
 	DeleteFileRoles(ctx context.Context, mediaObjectID int64) error
 	DeleteImageCrop(ctx context.Context, address string) error
@@ -928,6 +933,7 @@ type Querier interface {
 	// season owes may change, or have changed, without anything being written to it.
 	ListItemsWithPartsComingOut(ctx context.Context, arg ListItemsWithPartsComingOutParams) ([]ListItemsWithPartsComingOutRow, error)
 	ListJournalledTranscodeItems(ctx context.Context) ([]ListJournalledTranscodeItemsRow, error)
+	ListKeptTagCountsOfCategory(ctx context.Context, categoryID int64) ([]ListKeptTagCountsOfCategoryRow, error)
 	ListKeptWorkIDs(ctx context.Context) ([]int64, error)
 	ListLinkableCollectionIDs(ctx context.Context) ([]ListLinkableCollectionIDsRow, error)
 	// Every franchise collection of every media type with the ids it is known by, for the pass that links collections across libraries.
@@ -1109,6 +1115,12 @@ type Querier interface {
 	ListTagAliases(ctx context.Context) ([]TagAlias, error)
 	ListTagAncestorNames(ctx context.Context, descendantID int64) ([]string, error)
 	ListTagChildren(ctx context.Context, parentID sql.NullInt64) ([]int64, error)
+	// The libraries the reconcile sweep visits: every one holding works, and every one still holding kept counts.
+	ListTagCountCategories(ctx context.Context) ([]int64, error)
+	// Several libraries: their kept counts summed, less a work counted again for each further library of the set it is in.
+	ListTagCountsInCategories(ctx context.Context, arg ListTagCountsInCategoriesParams) ([]ListTagCountsInCategoriesRow, error)
+	// A library's tag filter: the kept counts, never a live count (migration 0147's category_tag_count).
+	ListTagCountsInCategory(ctx context.Context, categoryID int64) ([]ListTagCountsInCategoryRow, error)
 	ListTagNamesForSubjectBySource(ctx context.Context, arg ListTagNamesForSubjectBySourceParams) ([]ListTagNamesForSubjectBySourceRow, error)
 	ListTagTree(ctx context.Context, genreTree interface{}) ([]ListTagTreeRow, error)
 	// Identified files under the given roots with everything their tags could take and the digest

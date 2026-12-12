@@ -8,6 +8,7 @@ package librarydb
 import (
 	"context"
 	"database/sql"
+	"strings"
 )
 
 const addTagAlias = `-- name: AddTagAlias :exec
@@ -21,6 +22,23 @@ type AddTagAliasParams struct {
 
 func (q *Queries) AddTagAlias(ctx context.Context, arg AddTagAliasParams) error {
 	_, err := q.db.ExecContext(ctx, addTagAlias, arg.TagID, arg.Alias)
+	return err
+}
+
+const adjustCategoryTagCount = `-- name: AdjustCategoryTagCount :exec
+INSERT INTO category_tag_count (category_id, tag_id, works) VALUES (?1, ?2, ?3)
+ON CONFLICT (category_id, tag_id) DO UPDATE SET works = category_tag_count.works + excluded.works
+`
+
+type AdjustCategoryTagCountParams struct {
+	CategoryID int64
+	TagID      int64
+	Difference int64
+}
+
+// A correction is a difference, so writes the triggers made since the counts were read stay counted.
+func (q *Queries) AdjustCategoryTagCount(ctx context.Context, arg AdjustCategoryTagCountParams) error {
+	_, err := q.db.ExecContext(ctx, adjustCategoryTagCount, arg.CategoryID, arg.TagID, arg.Difference)
 	return err
 }
 
@@ -54,6 +72,43 @@ func (q *Queries) ClearClassificationGenres(ctx context.Context, workID int64) e
 	return err
 }
 
+const countTagWorksInCategory = `-- name: CountTagWorksInCategory :many
+SELECT k.ancestor_id AS tag_id, CAST(COUNT(DISTINCT a.subject_id) AS INTEGER) AS works
+FROM tag_assignment a JOIN tag_closure k ON k.descendant_id = a.tag_id
+WHERE a.subject_type = 'work' AND a.subject_id IN (SELECT d.work_id FROM desired_item d WHERE d.category_id = ?1)
+GROUP BY k.ancestor_id
+ORDER BY k.ancestor_id
+`
+
+type CountTagWorksInCategoryRow struct {
+	TagID int64
+	Works int64
+}
+
+// The truth the kept counts of one library are reconciled against.
+func (q *Queries) CountTagWorksInCategory(ctx context.Context, categoryID int64) ([]CountTagWorksInCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, countTagWorksInCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountTagWorksInCategoryRow{}
+	for rows.Next() {
+		var i CountTagWorksInCategoryRow
+		if err := rows.Scan(&i.TagID, &i.Works); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cutTagSubtree = `-- name: CutTagSubtree :exec
 DELETE FROM tag_closure
 WHERE descendant_id IN (SELECT d.descendant_id FROM tag_closure d WHERE d.ancestor_id = ?1)
@@ -64,6 +119,19 @@ WHERE descendant_id IN (SELECT d.descendant_id FROM tag_closure d WHERE d.ancest
 func (q *Queries) CutTagSubtree(ctx context.Context, tagID int64) error {
 	_, err := q.db.ExecContext(ctx, cutTagSubtree, tagID)
 	return err
+}
+
+const deleteEmptyCategoryTagCounts = `-- name: DeleteEmptyCategoryTagCounts :execrows
+DELETE FROM category_tag_count
+WHERE (category_id, tag_id) IN (SELECT e.category_id, e.tag_id FROM category_tag_count e WHERE e.works = 0 LIMIT ?1)
+`
+
+func (q *Queries) DeleteEmptyCategoryTagCounts(ctx context.Context, limitRows int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteEmptyCategoryTagCounts, limitRows)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteTag = `-- name: DeleteTag :execrows
@@ -286,6 +354,38 @@ func (q *Queries) ListGenreTagsOfWork(ctx context.Context, subjectID int64) ([]s
 	return items, nil
 }
 
+const listKeptTagCountsOfCategory = `-- name: ListKeptTagCountsOfCategory :many
+SELECT tag_id, works FROM category_tag_count WHERE category_id = ?1 ORDER BY tag_id
+`
+
+type ListKeptTagCountsOfCategoryRow struct {
+	TagID int64
+	Works int64
+}
+
+func (q *Queries) ListKeptTagCountsOfCategory(ctx context.Context, categoryID int64) ([]ListKeptTagCountsOfCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listKeptTagCountsOfCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListKeptTagCountsOfCategoryRow{}
+	for rows.Next() {
+		var i ListKeptTagCountsOfCategoryRow
+		if err := rows.Scan(&i.TagID, &i.Works); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTagAliases = `-- name: ListTagAliases :many
 SELECT tag_id, alias FROM tag_alias ORDER BY tag_id, alias
 `
@@ -357,6 +457,165 @@ func (q *Queries) ListTagChildren(ctx context.Context, parentID sql.NullInt64) (
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTagCountCategories = `-- name: ListTagCountCategories :many
+SELECT DISTINCT d.category_id FROM desired_item d
+UNION
+SELECT DISTINCT n.category_id FROM category_tag_count n
+ORDER BY 1
+`
+
+// The libraries the reconcile sweep visits: every one holding works, and every one still holding kept counts.
+func (q *Queries) ListTagCountCategories(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listTagCountCategories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var category_id int64
+		if err := rows.Scan(&category_id); err != nil {
+			return nil, err
+		}
+		items = append(items, category_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTagCountsInCategories = `-- name: ListTagCountsInCategories :many
+WITH overlap AS (
+  SELECT d.work_id, COUNT(DISTINCT d.category_id) - 1 AS extra
+  FROM desired_item d WHERE d.category_id IN (/*SLICE:category_ids*/?)
+  GROUP BY d.work_id HAVING COUNT(DISTINCT d.category_id) > 1
+), carried AS (
+  SELECT DISTINCT a.subject_id AS work_id, k.ancestor_id
+  FROM overlap o JOIN tag_assignment a ON a.subject_type = 'work' AND a.subject_id = o.work_id
+  JOIN tag_closure k ON k.descendant_id = a.tag_id
+), doubled AS (
+  SELECT c.ancestor_id AS tag_id, SUM(o.extra) AS works FROM carried c JOIN overlap o ON o.work_id = c.work_id GROUP BY c.ancestor_id
+), summed AS (
+  SELECT n.tag_id, SUM(n.works) AS works FROM category_tag_count n
+  WHERE n.category_id IN (/*SLICE:category_ids_again*/?) GROUP BY n.tag_id
+)
+SELECT t.id, t.name, CAST(COALESCE(t.parent_id, 0) AS INTEGER) AS parent_id, t.genre_tree,
+       CAST(s.works - COALESCE(x.works, 0) AS INTEGER) AS works
+FROM summed s JOIN tag t ON t.id = s.tag_id LEFT JOIN doubled x ON x.tag_id = s.tag_id
+WHERE s.works - COALESCE(x.works, 0) > 0
+ORDER BY t.name COLLATE NOCASE, t.id
+`
+
+type ListTagCountsInCategoriesParams struct {
+	CategoryIds      []int64
+	CategoryIdsAgain []int64
+}
+
+type ListTagCountsInCategoriesRow struct {
+	ID        int64
+	Name      string
+	ParentID  int64
+	GenreTree string
+	Works     int64
+}
+
+// Several libraries: their kept counts summed, less a work counted again for each further library of the set it is in.
+func (q *Queries) ListTagCountsInCategories(ctx context.Context, arg ListTagCountsInCategoriesParams) ([]ListTagCountsInCategoriesRow, error) {
+	query := listTagCountsInCategories
+	var queryParams []interface{}
+	if len(arg.CategoryIds) > 0 {
+		for _, v := range arg.CategoryIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:category_ids*/?", strings.Repeat(",?", len(arg.CategoryIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:category_ids*/?", "NULL", 1)
+	}
+	if len(arg.CategoryIdsAgain) > 0 {
+		for _, v := range arg.CategoryIdsAgain {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:category_ids_again*/?", strings.Repeat(",?", len(arg.CategoryIdsAgain))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:category_ids_again*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTagCountsInCategoriesRow{}
+	for rows.Next() {
+		var i ListTagCountsInCategoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ParentID,
+			&i.GenreTree,
+			&i.Works,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTagCountsInCategory = `-- name: ListTagCountsInCategory :many
+SELECT t.id, t.name, CAST(COALESCE(t.parent_id, 0) AS INTEGER) AS parent_id, t.genre_tree, n.works
+FROM category_tag_count n JOIN tag t ON t.id = n.tag_id
+WHERE n.category_id = ?1 AND n.works > 0
+ORDER BY t.name COLLATE NOCASE, t.id
+`
+
+type ListTagCountsInCategoryRow struct {
+	ID        int64
+	Name      string
+	ParentID  int64
+	GenreTree string
+	Works     int64
+}
+
+// A library's tag filter: the kept counts, never a live count (migration 0147's category_tag_count).
+func (q *Queries) ListTagCountsInCategory(ctx context.Context, categoryID int64) ([]ListTagCountsInCategoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTagCountsInCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTagCountsInCategoryRow{}
+	for rows.Next() {
+		var i ListTagCountsInCategoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ParentID,
+			&i.GenreTree,
+			&i.Works,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

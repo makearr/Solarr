@@ -80,30 +80,33 @@ func (w Works) TraitsInCategory(ctx context.Context, categoryID int64) ([]WorkTr
 }
 
 // TagsInCategories answers every tag the libraries' works carry, and every tag above one, with how many of those works
-// carry it or a tag below it: what a library's tag filter offers.
+// carry it or a tag below it: what a library's tag filter offers, read from the kept counts.
 func (w Works) TagsInCategories(ctx context.Context, categoryIDs []int64) ([]TagNode, error) {
-	if len(categoryIDs) == 0 {
-		return nil, nil
-	}
-	marks, arguments := idList(categoryIDs)
-	rows, err := w.store.Read().QueryContext(ctx,
-		"SELECT t.id, t.name, COALESCE(t.parent_id, 0), t.genre_tree, COUNT(DISTINCT a.subject_id)"+
-			" FROM tag_assignment a JOIN tag_closure c ON c.descendant_id = a.tag_id JOIN tag t ON t.id = c.ancestor_id"+
-			" WHERE a.subject_type = 'work' AND a.subject_id IN (SELECT d.work_id FROM desired_item d WHERE d.category_id IN ("+marks+"))"+
-			" GROUP BY t.id ORDER BY t.name COLLATE NOCASE, t.id", arguments...)
-	if err != nil {
-		return nil, fmt.Errorf("library: tags of libraries %v: %w", categoryIDs, err)
-	}
-	defer func() { _ = rows.Close() }()
+	reader := librarydb.New(w.store.Read())
 	var tags []TagNode
-	for rows.Next() {
-		var tag TagNode
-		if err := rows.Scan(&tag.ID, &tag.Name, &tag.ParentID, &tag.GenreTree, &tag.Works); err != nil {
-			return nil, fmt.Errorf("library: tags of libraries: %w", err)
+	switch len(categoryIDs) {
+	case 0:
+		return nil, nil
+	case 1:
+		rows, err := reader.ListTagCountsInCategory(ctx, categoryIDs[0])
+		if err != nil {
+			return nil, fmt.Errorf("library: tags of library %d: %w", categoryIDs[0], err)
 		}
-		tags = append(tags, tag)
+		for _, row := range rows {
+			tags = append(tags, TagNode{ID: row.ID, Name: row.Name, ParentID: row.ParentID, GenreTree: row.GenreTree, Works: row.Works})
+		}
+	default:
+		rows, err := reader.ListTagCountsInCategories(ctx, librarydb.ListTagCountsInCategoriesParams{
+			CategoryIds: categoryIDs, CategoryIdsAgain: categoryIDs,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("library: tags of libraries %v: %w", categoryIDs, err)
+		}
+		for _, row := range rows {
+			tags = append(tags, TagNode{ID: row.ID, Name: row.Name, ParentID: row.ParentID, GenreTree: row.GenreTree, Works: row.Works})
+		}
 	}
-	return tags, rows.Err()
+	return tags, nil
 }
 
 // KeepWorkInPlace records that the work belongs where it is: the library check stops listing it.
