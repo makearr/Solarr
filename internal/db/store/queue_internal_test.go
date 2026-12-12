@@ -1,10 +1,13 @@
 package store
 
 import (
+	"context"
 	"math/rand/v2"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 var testEpoch = time.Date(2026, time.March, 1, 12, 0, 0, 0, time.UTC)
@@ -131,5 +134,21 @@ func TestWriteQueue_PushAfterCloseIsRefused(t *testing.T) {
 
 	if err := queue.push(newWriteOp(t.Context(), PrioNormal, testEpoch, nil)); err == nil {
 		t.Error("push after close succeeded; the write would never be executed")
+	}
+}
+
+func TestNewWriteOp_APersonsRequestLiftsABulkWriteToInteractive(t *testing.T) {
+	request := httpx.WithPriority(t.Context(), httpx.PriorityUser)
+	for name, c := range map[string]struct {
+		ctx  context.Context
+		want Priority
+	}{
+		"a page view":        {request, PrioInteractive},
+		"background work":    {t.Context(), PrioBulk},
+		"fresh content only": {httpx.WithPriority(t.Context(), httpx.PriorityFresh), PrioBulk},
+	} {
+		if got := newWriteOp(c.ctx, PrioBulk, testEpoch, nil).priority; got != c.want {
+			t.Errorf("%s: priority = %v, want %v", name, got, c.want)
+		}
 	}
 }

@@ -24,7 +24,7 @@ func TestTheTVDBsSeriesJoinTMDBsOnlyWhereTMDBLacksThemAndTheLibraryDoesNotHoldTh
 		{SeriesID: 2, Title: "Only At TheTVDB", Year: 2012, Role: "Director"},
 	}}
 	tvYears := map[string][]int64{titleKey("Listed At Both"): {2011}}
-	got := profiling.tvdbTitles(t.Context(), tmdb.Person{}, tvYears, nil)
+	got := profiling.tvdbTitles(t.Context(), 1, tmdb.Person{}, tvYears)
 	want := []media.KnownFor{{Provider: "tvdb", ExternalID: "2", Kind: "tv", Title: "Only At TheTVDB", Year: 2012, Role: "Guest Star"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("titles = %+v, want %+v", got, want)

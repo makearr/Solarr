@@ -4,8 +4,10 @@ package knownfor
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
@@ -125,33 +127,59 @@ func (p Profiling) albums(ctx context.Context, personID int64, qid string) []med
 	return albums[:min(len(albums), maxKnownFor)]
 }
 
-// keep stores what TMDB adds to the person, filling only what is empty; a Wikidata id may merge them with an artist.
+// keep stores what TMDB adds to the person, filling only what is empty and writing nothing when there is nothing to
+// fill: a page view must not queue three writes behind the library's own work. A Wikidata id may merge them with an artist.
 func (p Profiling) keep(ctx context.Context, personID int64, remote tmdb.Person) {
-	if remote.ExternalIDs.Wikidata != "" {
-		if survivor, err := p.People.LinkWikidata(ctx, personID, remote.ExternalIDs.Wikidata); err != nil || survivor != personID {
-			return
+	if qid := strings.ToUpper(strings.TrimSpace(remote.ExternalIDs.Wikidata)); qid != "" {
+		if linked, found, err := p.People.ExternalIDFor(ctx, personID, library.ProviderWikidata); err != nil || !found || linked != qid {
+			if survivor, err := p.People.LinkWikidata(ctx, personID, qid); err != nil || survivor != personID {
+				return
+			}
 		}
 	}
 	person, err := p.People.Person(ctx, personID)
 	if err != nil {
 		return
 	}
-	if err := p.People.BackfillDetails(ctx, personID, library.PersonIdentity{Name: person.Name, Born: remote.Birthday, Died: remote.Deathday}); err != nil {
-		return
+	if (person.Born.String == "" && remote.Birthday != "") || (person.Died.String == "" && remote.Deathday != "") {
+		if err := p.People.BackfillDetails(ctx, personID, library.PersonIdentity{Name: person.Name, Born: remote.Birthday, Died: remote.Deathday}); err != nil {
+			return
+		}
 	}
-	if remote.Biography != "" {
+	if remote.Biography != "" && !hasBiography(person.FieldsJson.String) {
 		_ = p.People.SetBiography(ctx, personID, remote.Biography)
 	}
+}
+
+// hasBiography reports whether a person's fields already hold a biography, the one SetBiography would not replace.
+func hasBiography(fieldsJSON string) bool {
+	var fields struct {
+		Biography string `json:"biography"`
+	}
+	return json.Unmarshal([]byte(fieldsJSON), &fields) == nil && fields.Biography != ""
 }
 
 // knownFor lists TMDB's titles, marking the library's series by TMDB id, else by title and first-aired year: a person
 // is known for series the library has even where their credit in it is missing.
 func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, remote tmdb.Person) []media.KnownFor {
-	heldTV, err := p.Reader.HeldIDsOf(ctx, "tv", tmdb.KeySeries)
+	var tvIDs, movieIDs []int64
+	var wantedKeys []string
+	for _, list := range [][]tmdb.Credit{remote.CombinedCredits.Cast, remote.CombinedCredits.Crew} {
+		for _, credit := range list {
+			switch credit.MediaType {
+			case "tv":
+				tvIDs = append(tvIDs, credit.ID)
+				wantedKeys = append(wantedKeys, titleKey(credit.Name))
+			case "movie":
+				movieIDs = append(movieIDs, credit.ID)
+			}
+		}
+	}
+	heldTV, err := p.Reader.HeldAmong(ctx, "tv", tmdb.KeySeries, tvIDs)
 	if err != nil {
 		heldTV = map[int64]int64{}
 	}
-	heldMovies, err := p.Reader.HeldIDsOf(ctx, "movie", tmdb.KeyMovie)
+	heldMovies, err := p.Reader.HeldAmong(ctx, "movie", tmdb.KeyMovie, movieIDs)
 	if err != nil {
 		heldMovies = map[int64]int64{}
 	}
@@ -176,12 +204,7 @@ func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, rem
 			}
 		}
 	}
-	byTitle := map[string][]library.SeriesTitle{}
-	if titles, err := p.Reader.Titles(ctx, categoryID); err == nil {
-		for _, one := range titles {
-			byTitle[titleKey(one.Title)] = append(byTitle[titleKey(one.Title)], one)
-		}
-	}
+	byTitle := p.byTitle(ctx, categoryID, wantedKeys)
 	seen := map[string]bool{}
 	tvYears := map[string][]int64{}
 	var titles []media.KnownFor
@@ -239,7 +262,7 @@ func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, rem
 	for _, credit := range remote.CombinedCredits.Crew {
 		add(credit, credit.Job)
 	}
-	titles = append(titles, p.tvdbTitles(ctx, remote, tvYears, byTitle)...)
+	titles = append(titles, p.tvdbTitles(ctx, categoryID, remote, tvYears)...)
 	slices.SortStableFunc(titles, func(a, b media.KnownFor) int { return int(b.Year - a.Year) })
 	if len(titles) > maxKnownFor {
 		titles = titles[:maxKnownFor]
@@ -247,12 +270,26 @@ func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, rem
 	return titles
 }
 
+// byTitle groups the library's series titles that fold to one of the wanted keys, from the category's titles read once
+// per few seconds instead of folded afresh for every page.
+func (p Profiling) byTitle(ctx context.Context, categoryID int64, wanted []string) map[string][]library.SeriesTitle {
+	byTitle := map[string][]library.SeriesTitle{}
+	titles, err := p.Reader.TitlesMatching(ctx, "tv", categoryID, titleKey, wanted)
+	if err != nil {
+		return byTitle
+	}
+	for _, one := range titles {
+		byTitle[titleKey(one.Title)] = append(byTitle[titleKey(one.Title)], one)
+	}
+	return byTitle
+}
+
 // titleKey folds a title to its letters and digits, so "JEHES" and "Fubar!" are one.
 func titleKey(title string) string { return titlekey.Fold(title, titlekey.Compact) }
 
 // tvdbTitles are the series TheTVDB lists for the person that TMDB's list lacks and the library does not hold; a
 // failure only leaves them out.
-func (p Profiling) tvdbTitles(ctx context.Context, remote tmdb.Person, tvYears map[string][]int64, byTitle map[string][]library.SeriesTitle) []media.KnownFor {
+func (p Profiling) tvdbTitles(ctx context.Context, categoryID int64, remote tmdb.Person, tvYears map[string][]int64) []media.KnownFor {
 	if p.TVDB == nil {
 		return nil
 	}
@@ -260,10 +297,16 @@ func (p Profiling) tvdbTitles(ctx context.Context, remote tmdb.Person, tvYears m
 	if err != nil || len(credits) == 0 {
 		return nil
 	}
-	held, err := p.Reader.HeldIDsOf(ctx, "tv", tvdbProvider)
+	seriesIDs := make([]int64, len(credits))
+	wanted := make([]string, len(credits))
+	for index, credit := range credits {
+		seriesIDs[index], wanted[index] = credit.SeriesID, titleKey(credit.Title)
+	}
+	held, err := p.Reader.HeldAmong(ctx, "tv", tvdbProvider, seriesIDs)
 	if err != nil {
 		held = map[int64]int64{}
 	}
+	byTitle := p.byTitle(ctx, categoryID, wanted)
 	near := func(year int64, others []int64) bool {
 		return slices.ContainsFunc(others, func(other int64) bool { return other == 0 || year == 0 || max(other-year, year-other) <= 1 })
 	}

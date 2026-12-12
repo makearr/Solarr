@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // Priority orders work in the write queue. An API-driven user action must not
@@ -74,6 +76,10 @@ func (o *writeOp) begin() bool { return o.phase.CompareAndSwap(phaseQueued, phas
 func (o *writeOp) abandon() bool { return o.phase.CompareAndSwap(phaseQueued, phaseAbandoned) }
 
 func newWriteOp(ctx context.Context, priority Priority, now time.Time, execute func(context.Context, *sql.DB) error) *writeOp {
+	// A write a page view causes (a collection's total, a person's details) is something a user waits on, whoever wrote the caller.
+	if httpx.PriorityFrom(ctx) <= httpx.PriorityUser {
+		priority = max(priority, PrioInteractive)
+	}
 	return &writeOp{
 		priority:     priority,
 		enqueued:     now,

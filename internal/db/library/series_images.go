@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 )
 
 // SeriesImage is one picture of a series that a provider (or the user) holds.
@@ -73,26 +75,43 @@ WHERE e.provider = 'tmdb' AND w.media_type = 'tv'
 	return held, rows.Err()
 }
 
-// HeldIDsOf maps the numeric provider id of every work of the media type, in any library, to its work.
-func (r SeriesReader) HeldIDsOf(ctx context.Context, mediaType, provider string) (map[int64]int64, error) {
+// heldLookupChunk bounds the ids one HeldAmong statement binds.
+const heldLookupChunk = 200
+
+// HeldAmong maps those of the provider ids the library holds as a work of the media type, in any library, to the work;
+// a person's page asks for its few dozen credits, not for every series held.
+func (r SeriesReader) HeldAmong(ctx context.Context, mediaType, provider string, ids []int64) (map[int64]int64, error) {
+	held := map[int64]int64{}
+	for start := 0; start < len(ids); start += heldLookupChunk {
+		if err := r.heldChunk(ctx, mediaType, provider, ids[start:min(start+heldLookupChunk, len(ids))], held); err != nil {
+			return nil, err
+		}
+	}
+	return held, nil
+}
+
+func (r SeriesReader) heldChunk(ctx context.Context, mediaType, provider string, chunk []int64, held map[int64]int64) error {
+	args := make([]any, 0, len(chunk)+2)
+	args = append(args, provider, mediaType)
+	for _, id := range chunk {
+		args = append(args, strconv.FormatInt(id, 10))
+	}
 	rows, err := r.store.Read().QueryContext(ctx,
 		`SELECT e.external_id, e.work_id FROM work_external_id e JOIN work w ON w.id = e.work_id
-WHERE e.provider = ? AND w.media_type = ?`, provider, mediaType)
+WHERE e.provider = ? AND w.media_type = ? AND e.external_id IN (?`+strings.Repeat(",?", len(chunk)-1)+`)`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("library: held %s ids of %s: %w", provider, mediaType, err)
+		return fmt.Errorf("library: held %s ids of %s: %w", provider, mediaType, err)
 	}
 	defer func() { _ = rows.Close() }()
-	held := map[int64]int64{}
 	for rows.Next() {
 		var external string
 		var workID int64
 		if err := rows.Scan(&external, &workID); err != nil {
-			return nil, fmt.Errorf("library: scan held id: %w", err)
+			return fmt.Errorf("library: scan held id: %w", err)
 		}
-		var id int64
-		if _, err := fmt.Sscan(external, &id); err == nil {
+		if id, err := strconv.ParseInt(external, 10, 64); err == nil {
 			held[id] = workID
 		}
 	}
-	return held, rows.Err()
+	return rows.Err()
 }
