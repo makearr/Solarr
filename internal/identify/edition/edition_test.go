@@ -89,7 +89,7 @@ func TestForeignIsAKnownLanguageNeitherTheFilesNorThePreferred(t *testing.T) {
 func TestBeyondClaim(t *testing.T) {
 	type one struct{ id, language string }
 	language := func(o one) string { return o.language }
-	title := func(o one) string { return "Etoile Nord" }
+	title := func(_ one) string { return "Etoile Nord" }
 	french, english, german := one{"fr", "fr"}, one{"en", "en"}, one{"de", "de"}
 	for name, tc := range map[string]struct {
 		claimed, all []one
