@@ -476,7 +476,7 @@ func (j *Job) notifyCommitted(ctx context.Context, sessionID int64) {
 		j.logger.Debug("could not read session after import", slog.Any("error", err))
 		return
 	}
-	if session.UnitsCommitted > 0 {
+	if session.UnitsCommitted+session.UnitsWaiting > 0 {
 		j.onCommitted(ctx)
 	}
 }
@@ -943,6 +943,7 @@ type ImportProgress struct {
 	CurrentUnit    string `json:"current_unit,omitempty"`
 	UnitsTotal     int64  `json:"units_total"`
 	UnitsCommitted int64  `json:"units_committed"`
+	UnitsWaiting   int64  `json:"units_waiting"`
 	UnitsQueued    int64  `json:"units_queued"`
 	UnitsSkipped   int64  `json:"units_skipped"`
 	UnitsFailed    int64  `json:"units_failed"`
@@ -976,7 +977,7 @@ func publishSessionProgress(
 		Kind: "progress",
 		Data: ImportProgress{
 			SessionID: sessionID, Phase: phase, CurrentUnit: currentUnit,
-			UnitsTotal: session.UnitsTotal, UnitsCommitted: session.UnitsCommitted,
+			UnitsTotal: session.UnitsTotal, UnitsCommitted: session.UnitsCommitted, UnitsWaiting: session.UnitsWaiting,
 			UnitsQueued: session.UnitsQueued, UnitsSkipped: session.UnitsSkipped,
 			UnitsFailed: session.UnitsFailed, BytesImported: session.BytesImported,
 		},
@@ -989,7 +990,7 @@ func (j *Job) reportProgress(ctx context.Context, sessionID int64, progress *job
 	if err != nil {
 		return
 	}
-	handled := session.UnitsCommitted + session.UnitsQueued + session.UnitsSkipped + session.UnitsFailed
+	handled := session.UnitsCommitted + session.UnitsWaiting + session.UnitsQueued + session.UnitsSkipped + session.UnitsFailed
 	progress.Set(handled, session.UnitsTotal)
 }
 

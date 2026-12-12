@@ -12979,6 +12979,11 @@ export interface components {
             units_estimated?: number;
             /** Format: int64 */
             units_committed: number;
+            /**
+             * Format: int64
+             * @description Units decided to import that no library could take yet (no root folder, an episode still unaired); they stay until one can.
+             */
+            units_waiting: number;
             /** Format: int64 */
             units_queued: number;
             /** Format: int64 */

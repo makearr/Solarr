@@ -72,14 +72,16 @@ type Session struct {
 	Threshold      float64
 	UnitsTotal     int64
 	UnitsCommitted int64
-	UnitsQueued    int64
-	UnitsSkipped   int64
-	UnitsFailed    int64
-	BytesImported  int64
-	ExtractDir     string
-	StartedAt      int64
-	FinishedAt     *int64
-	Error          string
+	// UnitsWaiting are units decided COMMIT that no library could take yet (no root, an episode still TBA).
+	UnitsWaiting  int64
+	UnitsQueued   int64
+	UnitsSkipped  int64
+	UnitsFailed   int64
+	BytesImported int64
+	ExtractDir    string
+	StartedAt     int64
+	FinishedAt    *int64
+	Error         string
 	// UnitsEstimated is nil until inspect.EstimateUnits has run once for this
 	// session (todo 4.21's ETA) -- distinct from UnitsTotal, which is "found
 	// so far", not a real total.
@@ -842,7 +844,7 @@ func sessionFromRow(row librarydb.ImportSession) Session {
 		ID: row.ID, SourcePath: row.SourcePath, Origin: row.Origin,
 		AcquisitionID: int64Ptr(row.AcquisitionID), CategoryID: int64Ptr(row.CategoryID),
 		State: row.State, Threshold: row.Threshold, UnitsTotal: row.UnitsTotal,
-		UnitsCommitted: row.UnitsCommitted, UnitsQueued: row.UnitsQueued,
+		UnitsCommitted: row.UnitsCommitted, UnitsWaiting: row.UnitsWaiting, UnitsQueued: row.UnitsQueued,
 		UnitsSkipped: row.UnitsSkipped, UnitsFailed: row.UnitsFailed,
 		BytesImported: row.BytesImported, ExtractDir: row.ExtractDir.String,
 		StartedAt: row.StartedAt, FinishedAt: int64Ptr(row.FinishedAt), Error: row.Error.String,

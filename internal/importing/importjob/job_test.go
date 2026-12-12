@@ -254,8 +254,9 @@ func TestJob_IdentifiesAndCommitsAConfidentUnit(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatalf("got %d done sessions, want 1", len(list))
 	}
-	if list[0].UnitsCommitted != 1 || list[0].UnitsTotal != 1 {
-		t.Errorf("counts = total=%d committed=%d, want 1/1", list[0].UnitsTotal, list[0].UnitsCommitted)
+	// The session has no library, so the committed unit waits for one rather than counting as placed.
+	if list[0].UnitsWaiting != 1 || list[0].UnitsCommitted != 0 || list[0].UnitsTotal != 1 {
+		t.Errorf("counts = total=%d waiting=%d committed=%d, want 1/1/0", list[0].UnitsTotal, list[0].UnitsWaiting, list[0].UnitsCommitted)
 	}
 
 	units, err := sessions.ListUnits(t.Context(), list[0].ID)
@@ -930,8 +931,8 @@ func TestJob_MapsEachUnitInAClusterToItsOwnDecision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(done) != 1 || done[0].UnitsTotal != 2 || done[0].UnitsCommitted != 2 {
-		t.Fatalf("sessions = %+v, want one session with 2 units, both committed", done)
+	if len(done) != 1 || done[0].UnitsTotal != 2 || done[0].UnitsWaiting != 2 {
+		t.Fatalf("sessions = %+v, want one session with 2 units, both decided to import and waiting for a library", done)
 	}
 	units, err := fx.sessions().ListUnits(t.Context(), done[0].ID)
 	if err != nil {

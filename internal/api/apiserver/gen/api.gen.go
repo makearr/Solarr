@@ -4681,6 +4681,9 @@ type ImportSession struct {
 	UnitsQueued    int64  `json:"units_queued"`
 	UnitsSkipped   int64  `json:"units_skipped"`
 	UnitsTotal     int64  `json:"units_total"`
+
+	// UnitsWaiting Units decided to import that no library could take yet (no root folder, an episode still unaired); they stay until one can.
+	UnitsWaiting int64 `json:"units_waiting"`
 }
 
 // ImportSessionOrigin defines model for ImportSession.Origin.

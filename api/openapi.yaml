@@ -17270,6 +17270,7 @@ components:
         - threshold
         - units_total
         - units_committed
+        - units_waiting
         - units_queued
         - units_skipped
         - units_failed
@@ -17296,6 +17297,10 @@ components:
             ETA), absent until the estimate pass finishes. May undercount a
             directory tag evidence alone would have split further.
         units_committed: { type: integer, format: int64 }
+        units_waiting:
+          type: integer
+          format: int64
+          description: Units decided to import that no library could take yet (no root folder, an episode still unaired); they stay until one can.
         units_queued: { type: integer, format: int64 }
         units_skipped: { type: integer, format: int64 }
         units_failed: { type: integer, format: int64 }

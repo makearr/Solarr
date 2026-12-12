@@ -89,7 +89,7 @@ VALUES (?1, ?2, ?3,
         ?4, 'INSPECTING', ?5, ?6, ?7)
 RETURNING id, source_path, origin, acquisition_id, category_id, state, threshold,
           units_total, units_committed, units_queued, bytes_imported, extract_dir,
-          started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+          started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 `
 
 type CreateImportSessionParams struct {
@@ -136,6 +136,7 @@ func (q *Queries) CreateImportSession(ctx context.Context, arg CreateImportSessi
 		&i.UnitsEstimated,
 		&i.DismissedAt,
 		&i.Preview,
+		&i.UnitsWaiting,
 	)
 	return i, err
 }
@@ -322,7 +323,7 @@ func (q *Queries) FinishImportSession(ctx context.Context, arg FinishImportSessi
 const getImportSession = `-- name: GetImportSession :one
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session WHERE id = ?
 `
 
@@ -350,6 +351,7 @@ func (q *Queries) GetImportSession(ctx context.Context, id int64) (ImportSession
 		&i.UnitsEstimated,
 		&i.DismissedAt,
 		&i.Preview,
+		&i.UnitsWaiting,
 	)
 	return i, err
 }
@@ -389,7 +391,7 @@ func (q *Queries) GetImportUnit(ctx context.Context, id int64) (ImportUnit, erro
 const getLatestImportSessionForAcquisition = `-- name: GetLatestImportSessionForAcquisition :one
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session WHERE acquisition_id = ? ORDER BY id DESC LIMIT 1
 `
 
@@ -418,6 +420,7 @@ func (q *Queries) GetLatestImportSessionForAcquisition(ctx context.Context, acqu
 		&i.UnitsEstimated,
 		&i.DismissedAt,
 		&i.Preview,
+		&i.UnitsWaiting,
 	)
 	return i, err
 }
@@ -547,7 +550,7 @@ func (q *Queries) InsertImportUnitMedia(ctx context.Context, arg InsertImportUni
 const listImportSessions = `-- name: ListImportSessions :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session
 WHERE (?1 = 0 OR state = ?2)
   AND (?3 = 1 OR dismissed_at IS NULL)
@@ -596,6 +599,7 @@ func (q *Queries) ListImportSessions(ctx context.Context, arg ListImportSessions
 			&i.UnitsEstimated,
 			&i.DismissedAt,
 			&i.Preview,
+			&i.UnitsWaiting,
 		); err != nil {
 			return nil, err
 		}
@@ -613,7 +617,7 @@ func (q *Queries) ListImportSessions(ctx context.Context, arg ListImportSessions
 const listImportSessionsBySourcePath = `-- name: ListImportSessionsBySourcePath :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session WHERE source_path = ? AND state = ? ORDER BY started_at DESC, id DESC
 `
 
@@ -653,6 +657,7 @@ func (q *Queries) ListImportSessionsBySourcePath(ctx context.Context, arg ListIm
 			&i.UnitsEstimated,
 			&i.DismissedAt,
 			&i.Preview,
+			&i.UnitsWaiting,
 		); err != nil {
 			return nil, err
 		}
@@ -670,7 +675,7 @@ func (q *Queries) ListImportSessionsBySourcePath(ctx context.Context, arg ListIm
 const listImportSessionsForAcquisition = `-- name: ListImportSessionsForAcquisition :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session WHERE acquisition_id = ? ORDER BY id
 `
 
@@ -705,6 +710,7 @@ func (q *Queries) ListImportSessionsForAcquisition(ctx context.Context, acquisit
 			&i.UnitsEstimated,
 			&i.DismissedAt,
 			&i.Preview,
+			&i.UnitsWaiting,
 		); err != nil {
 			return nil, err
 		}
@@ -722,7 +728,7 @@ func (q *Queries) ListImportSessionsForAcquisition(ctx context.Context, acquisit
 const listImportSessionsPage = `-- name: ListImportSessionsPage :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session
 WHERE (?1 = 0 OR state = ?2)
   AND (?3 = 1 OR dismissed_at IS NULL)
@@ -789,6 +795,7 @@ func (q *Queries) ListImportSessionsPage(ctx context.Context, arg ListImportSess
 			&i.UnitsEstimated,
 			&i.DismissedAt,
 			&i.Preview,
+			&i.UnitsWaiting,
 		); err != nil {
 			return nil, err
 		}
@@ -1160,7 +1167,9 @@ const recomputeImportSessionCounts = `-- name: RecomputeImportSessionCounts :exe
 UPDATE import_session SET
   units_total = (SELECT COUNT(*) FROM import_unit iu WHERE iu.session_id = ?1),
   units_committed = (SELECT COUNT(*) FROM import_unit iu
-                      WHERE iu.session_id = ?1 AND iu.decision = 'COMMIT'),
+                      WHERE iu.session_id = ?1 AND iu.decision = 'COMMIT' AND iu.work_id IS NOT NULL),
+  units_waiting = (SELECT COUNT(*) FROM import_unit iu
+                    WHERE iu.session_id = ?1 AND iu.decision = 'COMMIT' AND iu.work_id IS NULL),
   units_queued = (SELECT COUNT(*) FROM import_unit iu
                    WHERE iu.session_id = ?1 AND iu.decision = 'QUEUE'),
   units_skipped = (SELECT COUNT(*) FROM import_unit iu
@@ -1168,7 +1177,7 @@ UPDATE import_session SET
   units_failed = (SELECT COUNT(*) FROM import_unit iu
                     WHERE iu.session_id = ?1 AND iu.decision = 'FAILED'),
   bytes_imported = (SELECT COALESCE(SUM(iu.bytes), 0) FROM import_unit iu
-                      WHERE iu.session_id = ?1 AND iu.decision = 'COMMIT')
+                      WHERE iu.session_id = ?1 AND iu.decision = 'COMMIT' AND iu.work_id IS NOT NULL)
 WHERE id = ?1
 `
 

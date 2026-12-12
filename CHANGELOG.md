@@ -9,6 +9,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - "Also known for" on a person page now retries when a provider hiccups, shows that it is looking, and offers "Try again" instead of silently showing nothing.
 - Two collections with the same name that hold a work in common (a series listed by both MusicBrainz and Wikidata) are now folded into one by the periodic franchise link pass.
 - Pausing "Attribute probe" in the scheduler now also holds the probe jobs a library scan queued, not only the ones the schedule started.
+- Import sessions no longer count a unit as committed when no library could take it yet (no root folder, an episode not yet aired): such units show as "waiting" with their reason and add no imported bytes. Schema: `import_session.units_waiting`.
 - A folder with nothing to import in a book library now says it found no ebook, audio or video (it used to say only audio or video).
 - A person's "Also known for" and a movie collection page open faster: the library side is read in one query instead of one per credit or film.
 - Metadata answers from TMDB, TheTVDB, Wikidata and Hardcover's series lists are kept for a week: collection, series and person pages open from the cache, a stale answer is shown at once while it refreshes, and the last good answer is kept when a provider is down. "Refresh" on a work still asks the providers again.

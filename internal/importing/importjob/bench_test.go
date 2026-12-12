@@ -112,8 +112,8 @@ func TestADR28_ImportJobProcessesUnitsUnderItsTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(done) != 1 || done[0].UnitsCommitted != benchUnits {
-		t.Fatalf("session = %+v, want %d units committed", done, benchUnits)
+	if len(done) != 1 || done[0].UnitsWaiting != benchUnits {
+		t.Fatalf("session = %+v, want %d units waiting", done, benchUnits)
 	}
 
 	perUnit := elapsed / benchUnits

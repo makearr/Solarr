@@ -21,6 +21,9 @@ test("an import reads as its progress, then its outcome", () => {
   expect(
     describeEvent({ ...importing, data: { phase: "done", units_total: 3, units_committed: 1, units_queued: 1, units_failed: 1 } }),
   ).toBe("Import finished: 1 of 3 added, 1 waiting for review, 1 failed");
+  expect(
+    describeEvent({ ...importing, data: { phase: "done", units_total: 3, units_committed: 1, units_waiting: 2 } }),
+  ).toBe("Import finished: 1 of 3 added, 2 waiting for a place");
   expect(describeEvent({ ...importing, data: { phase: "walking", units_total: 0 } })).toBe("Importing…");
   expect(describeEvent({ ...importing, data: { phase: "cancelled" } })).toBe("Import cancelled");
 });

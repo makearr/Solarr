@@ -341,9 +341,11 @@ func TestImportSessions_RecomputeCountsIncludesSkippedAndFailed(t *testing.T) {
 		t.Fatalf("AddUnits: %v", err)
 	}
 	decisions := make([]library.UnitDecision, 3)
+	work := createWork(t, opened, "music", "Committed").ID
 	for i, decision := range []string{library.UnitCommit, library.UnitSkip, library.UnitFailed} {
 		decisions[i] = library.UnitDecision{UnitID: ids[i], Decision: decision, Confidence: 0.5}
 	}
+	decisions[0].WorkID = &work
 	if err := sessions.SetUnitDecisions(ctx, id, decisions); err != nil {
 		t.Fatalf("SetUnitDecisions: %v", err)
 	}
@@ -719,5 +721,42 @@ func TestImportSessions_DeleteOldSessionsKeepsASessionWhoseFileIsStillInTheLibra
 		if _, err := sessions.Get(ctx, id); (err != nil) != wantGone {
 			t.Errorf("session %d gone = %v, want %v", id, err != nil, wantGone)
 		}
+	}
+}
+
+func TestImportSessions_UnplacedCommitCountsAsWaiting(t *testing.T) {
+	opened, _ := newLibrary(t)
+	sessions := library.NewImportSessions(opened)
+	ctx := t.Context()
+
+	id, err := sessions.Create(ctx, library.NewSession{
+		SourcePath: "/downloads/waits", Origin: library.ImportOriginManual, Threshold: 0.9, StartedAt: 100,
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := sessions.AddUnits(ctx, id, []library.NewUnit{
+		{RelPath: "Placed", Shape: library.UnitSet, FileCount: 1, Bytes: 1000, EvidenceJSON: "{}"},
+		{RelPath: "Waits", Shape: library.UnitSet, FileCount: 1, Bytes: 800, EvidenceJSON: "{}"},
+	}); err != nil {
+		t.Fatalf("AddUnits: %v", err)
+	}
+	units, err := sessions.ListUnits(ctx, id)
+	if err != nil {
+		t.Fatalf("ListUnits: %v", err)
+	}
+	work := createWork(t, opened, "music", "Placed").ID
+	if err := sessions.SetUnitDecisions(ctx, id, []library.UnitDecision{
+		{UnitID: units[0].ID, Decision: library.UnitCommit, Confidence: 1, WorkID: &work},
+		{UnitID: units[1].ID, Decision: library.UnitCommit, Confidence: 1},
+	}); err != nil {
+		t.Fatalf("SetUnitDecisions: %v", err)
+	}
+	got, err := sessions.Get(ctx, id)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.UnitsCommitted != 1 || got.UnitsWaiting != 1 || got.BytesImported != 1000 {
+		t.Errorf("committed/waiting/bytes = %d/%d/%d, want 1/1/1000", got.UnitsCommitted, got.UnitsWaiting, got.BytesImported)
 	}
 }

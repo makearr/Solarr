@@ -43,7 +43,7 @@ const FINISHED_STATES = new Set<ImportSession["state"]>(["DONE", "FAILED", "CANC
  *  started_at rather than trusting any single "N of M" framing. */
 function describeProgress(session: ImportSession): string | null {
   const processed =
-    session.units_committed + session.units_queued + session.units_skipped + session.units_failed;
+    session.units_committed + session.units_waiting + session.units_queued + session.units_skipped + session.units_failed;
   const minSampleUnits = 5;
   const minSampleMs = 10_000;
   const elapsedMs = Date.now() - new Date(session.started_at).getTime();
@@ -278,8 +278,13 @@ function SessionRow({
             <span className="text-ink-muted">{session.origin}</span>
           </span>
           <span className="text-ink-muted">
-            {session.units_committed} committed / {session.units_queued} queued /{" "}
-            {session.units_skipped} skipped / {session.units_failed} failed /{" "}
+            {session.units_committed} committed /{" "}
+            {session.units_waiting > 0 && (
+              <>
+                <span title={t("import.unitsWaitingTitle")}>{t("import.unitsWaiting", { count: session.units_waiting })}</span> /{" "}
+              </>
+            )}
+            {session.units_queued} queued / {session.units_skipped} skipped / {session.units_failed} failed /{" "}
             {session.units_total} total
           </span>
           {RUNNING_STATES.has(session.state) && progress?.current_unit && (
@@ -571,7 +576,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
           <span className="font-mono text-sm text-ink">{unit.rel_path || "(this folder)"}</span>
           {matchedAlbum(unit) && <span className="text-ink">→ {matchedAlbum(unit)}</span>}
           <ShapeBadge shape={unit.shape} />
-          <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} />
+          <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} waiting={unit.decision === "COMMIT" && unit.work_id == null} />
           {unit.category_id != null && library && <span className="text-ink-muted">in {library.name}</span>}
           <span className="text-ink-muted">
             {unit.file_count} files, {Math.round(unit.confidence * 100)}% confidence
@@ -674,7 +679,7 @@ function ShapeBadge({ shape }: { shape: ImportUnit["shape"] }) {
   );
 }
 
-function DecisionBadge({ decision, identifying }: { decision: ImportUnit["decision"]; identifying: boolean }) {
+function DecisionBadge({ decision, identifying, waiting }: { decision: ImportUnit["decision"]; identifying: boolean; waiting: boolean }) {
   return (
     <span
       className={`rounded-full border px-1.5 py-px text-[0.6875rem] ${
@@ -685,7 +690,7 @@ function DecisionBadge({ decision, identifying }: { decision: ImportUnit["decisi
             : "border-border-subtle text-ink-muted"
       }`}
     >
-      {identifying ? t("import.identifying") : decision}
+      {identifying ? t("import.identifying") : waiting ? t("import.waitingBadge") : decision}
     </span>
   );
 }

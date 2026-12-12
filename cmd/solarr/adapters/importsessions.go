@@ -351,7 +351,7 @@ func importSessionRow(s library.Session) apiserver.ImportSessionRow {
 	row := apiserver.ImportSessionRow{
 		ID: s.ID, SourcePath: s.SourcePath, Origin: s.Origin, CategoryID: s.CategoryID,
 		State: s.State, Threshold: s.Threshold, UnitsTotal: s.UnitsTotal,
-		UnitsCommitted: s.UnitsCommitted, UnitsQueued: s.UnitsQueued,
+		UnitsCommitted: s.UnitsCommitted, UnitsWaiting: s.UnitsWaiting, UnitsQueued: s.UnitsQueued,
 		UnitsSkipped: s.UnitsSkipped, UnitsFailed: s.UnitsFailed, BytesImported: s.BytesImported,
 		UnitsEstimated: s.UnitsEstimated,
 		StartedAt:      time.Unix(s.StartedAt, 0), Error: s.Error,

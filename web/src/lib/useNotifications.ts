@@ -22,6 +22,7 @@ export interface Notification {
     readonly current_unit?: string;
     readonly units_total?: number;
     readonly units_committed?: number;
+    readonly units_waiting?: number;
     readonly units_queued?: number;
     readonly units_failed?: number;
   };
@@ -141,6 +142,7 @@ function describeImport(data: NonNullable<Notification["data"]>): string {
   if (data.phase === "cancelled") return "Import cancelled";
   if (data.phase === "done") {
     const parts = [`${committed} of ${total} added`];
+    if (data.units_waiting) parts.push(`${data.units_waiting} waiting for a place`);
     if (data.units_queued) parts.push(`${data.units_queued} waiting for review`);
     if (data.units_failed) parts.push(`${data.units_failed} failed`);
     return `Import finished: ${parts.join(", ")}`;

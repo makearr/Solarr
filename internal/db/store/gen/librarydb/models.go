@@ -526,6 +526,7 @@ type ImportSession struct {
 	UnitsEstimated sql.NullInt64
 	DismissedAt    sql.NullInt64
 	Preview        int64
+	UnitsWaiting   int64
 }
 
 type ImportUnit struct {

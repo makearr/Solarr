@@ -8,12 +8,12 @@ VALUES (sqlc.arg(source_path), sqlc.arg(origin), sqlc.arg(acquisition_id),
         sqlc.arg(category_id), 'INSPECTING', sqlc.arg(threshold), sqlc.arg(started_at), sqlc.arg(preview))
 RETURNING id, source_path, origin, acquisition_id, category_id, state, threshold,
           units_total, units_committed, units_queued, bytes_imported, extract_dir,
-          started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview;
+          started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting;
 
 -- name: GetImportSession :one
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session WHERE id = ?;
 
 -- Small, operator-facing list -- session counts never approach library scale
@@ -25,7 +25,7 @@ FROM import_session WHERE id = ?;
 -- name: ListImportSessions :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session
 WHERE (sqlc.arg(filter_by_state) = 0 OR state = sqlc.arg(state))
   AND (sqlc.arg(include_dismissed) = 1 OR dismissed_at IS NULL)
@@ -85,7 +85,9 @@ WHERE id = sqlc.arg(id) AND state = 'INSPECTING';
 UPDATE import_session SET
   units_total = (SELECT COUNT(*) FROM import_unit iu WHERE iu.session_id = sqlc.arg(session_id)),
   units_committed = (SELECT COUNT(*) FROM import_unit iu
-                      WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'COMMIT'),
+                      WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'COMMIT' AND iu.work_id IS NOT NULL),
+  units_waiting = (SELECT COUNT(*) FROM import_unit iu
+                    WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'COMMIT' AND iu.work_id IS NULL),
   units_queued = (SELECT COUNT(*) FROM import_unit iu
                    WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'QUEUE'),
   units_skipped = (SELECT COUNT(*) FROM import_unit iu
@@ -93,7 +95,7 @@ UPDATE import_session SET
   units_failed = (SELECT COUNT(*) FROM import_unit iu
                     WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'FAILED'),
   bytes_imported = (SELECT COALESCE(SUM(iu.bytes), 0) FROM import_unit iu
-                      WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'COMMIT')
+                      WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'COMMIT' AND iu.work_id IS NOT NULL)
 WHERE id = sqlc.arg(session_id);
 
 -- Units a pass recorded but could not finish, so a resumed walk inspects them again.
@@ -254,21 +256,21 @@ DELETE FROM import_unit_extra WHERE unit_id = ?;
 -- name: GetLatestImportSessionForAcquisition :one
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session WHERE acquisition_id = ? ORDER BY id DESC LIMIT 1;
 
 -- Every import a download's poll started (an archive and its loose files are two), oldest first.
 -- name: ListImportSessionsForAcquisition :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session WHERE acquisition_id = ? ORDER BY id;
 
 -- The imports of one source folder in one state, newest first; dismissed ones included.
 -- name: ListImportSessionsBySourcePath :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session WHERE source_path = ? AND state = ? ORDER BY started_at DESC, id DESC;
 
 -- name: InsertImportUnitMedia :exec
@@ -281,7 +283,7 @@ SELECT unit_id, rel_path, size_bytes FROM import_unit_media WHERE unit_id = ? OR
 -- name: ListImportSessionsPage :many
 SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
        units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview
+       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
 FROM import_session
 WHERE (sqlc.arg(filter_by_state) = 0 OR state = sqlc.arg(state))
   AND (sqlc.arg(include_dismissed) = 1 OR dismissed_at IS NULL)

@@ -494,3 +494,6 @@ CREATE TRIGGER tag_closure_update_new_counts AFTER UPDATE OF ancestor_id, descen
   GROUP BY d.category_id
   ON CONFLICT (category_id, tag_id) DO UPDATE SET works = works + excluded.works;
 END;
+
+-- A unit decided COMMIT whose library could not take it yet (no root, an episode still TBA) is waiting, not committed.
+ALTER TABLE import_session ADD COLUMN units_waiting INTEGER NOT NULL DEFAULT 0;
