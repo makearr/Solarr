@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"path"
+	"slices"
+	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -72,8 +74,47 @@ type FingerprintProgress interface {
 // duplicateGroupLimit bounds one report.
 const duplicateGroupLimit = 300
 
-// GetCategoryDuplicates answers one library's duplicate tracks; a library the caller cannot read is 404.
-func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, id int64) {
+// duplicateReport is what one library's duplicate scan found, kept so a read never waits for the scan.
+type duplicateReport struct {
+	Groups         []DuplicateGroupRow
+	Total, Pending int64
+	Limited        bool
+}
+
+// readDuplicates is the scan of one library: its duplicate groups and how far the fingerprint sweep has come.
+func (s *Server) readDuplicates(ctx context.Context, id int64) (duplicateReport, error) {
+	folders := s.auth.Settings.Snapshot().RootFoldersForCategory(id)
+	roots := make([]int64, len(folders))
+	for i, folder := range folders {
+		roots[i] = folder.ID
+	}
+	groups, err := s.duplicates.Duplicates(ctx, id, roots, duplicateGroupLimit)
+	if err != nil {
+		return duplicateReport{}, err
+	}
+	report := duplicateReport{Groups: groups, Limited: len(groups) >= duplicateGroupLimit}
+	if progress, ok := s.duplicates.(FingerprintProgress); ok {
+		if total, pending, err := progress.FingerprintProgress(ctx, roots); err == nil {
+			report.Total, report.Pending = total, pending
+		}
+	}
+	return report, nil
+}
+
+// withoutResolved drops the groups holding a copy a resolution acted on, so they leave the cached report at once.
+func withoutResolved(report *duplicateReport, keepID int64, drops []DuplicateDrop) {
+	touched := map[int64]bool{keepID: true}
+	for _, drop := range drops {
+		touched[drop.MediaObjectID] = true
+	}
+	report.Groups = slices.DeleteFunc(slices.Clone(report.Groups), func(group DuplicateGroupRow) bool {
+		return slices.ContainsFunc(group.Copies, func(copy DuplicateCopyRow) bool { return touched[copy.MediaObjectID] })
+	})
+}
+
+// GetCategoryDuplicates answers one library's duplicate tracks from the last scan, which runs in the background when
+// missing, old or asked for; a library the caller cannot read is 404.
+func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, id int64, params gen.GetCategoryDuplicatesParams) {
 	access, err := authz.FromContext(r.Context())
 	if err != nil {
 		writeError(w, s.logger, err)
@@ -87,18 +128,13 @@ func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, i
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "duplicates are not available")
 		return
 	}
-	snapshot := s.auth.Settings.Snapshot()
-	folders := snapshot.RootFoldersForCategory(id)
-	roots := make([]int64, len(folders))
+	folders := s.auth.Settings.Snapshot().RootFoldersForCategory(id)
 	rootPath := make(map[int64]string, len(folders))
-	for i, folder := range folders {
-		roots[i], rootPath[folder.ID] = folder.ID, folder.Path
+	for _, folder := range folders {
+		rootPath[folder.ID] = folder.Path
 	}
-	groups, err := s.duplicates.Duplicates(r.Context(), id, roots, duplicateGroupLimit)
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
+	answer := s.duplicateScans.Get(id, derefOr(params.Refresh, false))
+	groups := answer.Value.Groups
 	type copyView struct {
 		MediaObjectID int64    `json:"media_object_id"`
 		WorkID        int64    `json:"work_id"`
@@ -123,12 +159,15 @@ func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, i
 		Limited          bool        `json:"limited"`
 		FilesTotal       int64       `json:"files_total"`
 		FilesPending     int64       `json:"files_pending"`
+		Checking         bool        `json:"checking"`
+		CheckedAt        *time.Time  `json:"checked_at,omitempty"`
 		Groups           []groupView `json:"groups"`
-	}{Groups: make([]groupView, 0, len(groups)), Limited: len(groups) >= duplicateGroupLimit}
-	if progress, ok := s.duplicates.(FingerprintProgress); ok {
-		if total, pending, err := progress.FingerprintProgress(r.Context(), roots); err == nil {
-			report.FilesTotal, report.FilesPending = total, pending
-		}
+	}{
+		Groups: make([]groupView, 0, len(groups)), Limited: answer.Value.Limited, Checking: answer.Checking,
+		FilesTotal: answer.Value.Total, FilesPending: answer.Value.Pending,
+	}
+	if answer.Has {
+		report.CheckedAt = &answer.At
 	}
 	for _, group := range groups {
 		view := groupView{Artist: group.Artist, Title: group.Title, KeepReason: group.KeepReason}
@@ -196,6 +235,7 @@ func (s *Server) ResolveCategoryDuplicates(w http.ResponseWriter, r *http.Reques
 		writeError(w, s.logger, err)
 		return
 	}
+	s.duplicateScans.Edit(func(report *duplicateReport) { withoutResolved(report, keepID, drops) })
 	problems := outcome.Problems
 	if problems == nil {
 		problems = []string{}

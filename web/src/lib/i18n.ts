@@ -623,6 +623,8 @@ const catalogue = {
   "libraryCheck.keepHere": "Keep here",
   "libraryCheck.allBelong": "Everything here belongs here.",
   "libraryCheck.checking": "Checking…",
+  "duplicates.firstScan": "Looking for duplicates in this library for the first time; the report appears when it is done.",
+  "duplicates.scanningAgain": "Looking again in the background.",
   "libraryCheck.firstCheck": "Checking this library for the first time; the list appears when it is done.",
   "libraryCheck.checkedAt": "Checked {time}.",
   "libraryCheck.recomputing": "Checking again in the background.",

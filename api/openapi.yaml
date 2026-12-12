@@ -8605,6 +8605,11 @@ paths:
     get:
       operationId: getCategoryDuplicates
       tags: [library]
+      parameters:
+        - name: refresh
+          in: query
+          description: Recompute even when the last report is recent.
+          schema: { type: boolean, default: false }
       summary: Tracks one library holds more than once, found by audio fingerprint, else by artist, title and length (read only).
       description: >-
         Files that are one recording (matching audio fingerprints, or for a file not yet fingerprinted the same artist and
@@ -18098,8 +18103,10 @@ components:
 
     DuplicateReport:
       type: object
-      required: [groups, reclaimable_bytes, limited, files_total, files_pending]
+      required: [groups, reclaimable_bytes, limited, files_total, files_pending, checking]
       properties:
+        checking: { type: boolean, description: "A newer report is being computed in the background; the groups are the last one's, empty when there is none yet." }
+        checked_at: { type: string, format: date-time, description: When the groups were computed; absent while the first report runs. }
         files_total: { type: integer, format: int64, description: "Audio files of the library the report can compare (those with an audio fingerprint); zero for a type that does not match by fingerprint." }
         files_pending: { type: integer, format: int64, description: "Audio files still waiting for the background fingerprint sweep; a duplicate among them appears once it reaches them." }
         limited: { type: boolean, description: "True when the library holds more groups than one report shows; the ones with the most to free come first." }

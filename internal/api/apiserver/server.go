@@ -455,6 +455,7 @@ type Server struct {
 	libraryMover            LibraryMover
 	librarySuggester        LibrarySuggester
 	libraryChecks           *slowChecks[LibraryCheck]
+	duplicateScans          *slowChecks[duplicateReport]
 	vanishedFiles           VanishedFiles
 	workMerger              WorkMerger
 	workNumbering           WorkNumbering
@@ -1259,6 +1260,7 @@ func New(config Config) (*Server, error) {
 		ErrorLog:          slog.NewLogLogger(config.Logger.Handler(), slog.LevelWarn),
 	}
 	server.streams, server.closeStreams = context.WithCancel(context.Background())
+	server.duplicateScans = newSlowChecks(server.streams, "duplicates", server.logger, server.wall.Now, server.readDuplicates)
 	server.libraryChecks = newSlowChecks(server.streams, "belongs elsewhere", server.logger, server.wall.Now, func(ctx context.Context, id int64) (LibraryCheck, error) {
 		return server.librarySuggester.Check(ctx, id)
 	})

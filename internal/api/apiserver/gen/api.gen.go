@@ -3568,6 +3568,12 @@ type DrainRefusal struct {
 
 // DuplicateReport defines model for DuplicateReport.
 type DuplicateReport struct {
+	// CheckedAt When the groups were computed; absent while the first report runs.
+	CheckedAt *time.Time `json:"checked_at,omitempty"`
+
+	// Checking A newer report is being computed in the background; the groups are the last one's, empty when there is none yet.
+	Checking bool `json:"checking"`
+
 	// FilesPending Audio files still waiting for the background fingerprint sweep; a duplicate among them appears once it reaches them.
 	FilesPending int64 `json:"files_pending"`
 
@@ -9748,6 +9754,12 @@ type ListCategoryDefectsParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetCategoryDuplicatesParams defines parameters for GetCategoryDuplicates.
+type GetCategoryDuplicatesParams struct {
+	// Refresh Recompute even when the last report is recent.
+	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
+}
+
 // PreviewLibraryFileSettingParams defines parameters for PreviewLibraryFileSetting.
 type PreviewLibraryFileSettingParams struct {
 	Option string `form:"option" json:"option"`
@@ -11872,7 +11884,7 @@ type ServerInterface interface {
 	ResolveCategoryDefects(w http.ResponseWriter, r *http.Request, id int64)
 	// Tracks one library holds more than once, found by audio fingerprint, else by artist, title and length (read only).
 	// (GET /categories/{id}/duplicates)
-	GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, id int64)
+	GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, id int64, params GetCategoryDuplicatesParams)
 	// Keep one copy of a duplicated track and link or recycle the others (manage access).
 	// (POST /categories/{id}/duplicates/resolve)
 	ResolveCategoryDuplicates(w http.ResponseWriter, r *http.Request, id int64)
@@ -13510,7 +13522,7 @@ func (_ Unimplemented) ResolveCategoryDefects(w http.ResponseWriter, r *http.Req
 
 // Tracks one library holds more than once, found by audio fingerprint, else by artist, title and length (read only).
 // (GET /categories/{id}/duplicates)
-func (_ Unimplemented) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, id int64) {
+func (_ Unimplemented) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, id int64, params GetCategoryDuplicatesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -17790,8 +17802,19 @@ func (siw *ServerInterfaceWrapper) GetCategoryDuplicates(w http.ResponseWriter, 
 
 	r = r.WithContext(ctx)
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCategoryDuplicatesParams
+
+	// ------------- Optional query parameter "refresh" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "refresh", r.URL.Query(), &params.Refresh)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "refresh", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCategoryDuplicates(w, r, id)
+		siw.Handler.GetCategoryDuplicates(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

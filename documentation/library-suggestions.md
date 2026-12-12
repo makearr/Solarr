@@ -71,7 +71,8 @@ rule matching anywhere suggests nothing. The API only suggests a library the cal
   The check reads the whole library (minutes on a large one), so `GET /categories/{id}/check` answers from the last result
   (`checked_at`, `checking`) and the server recomputes it in the background, one library at a time (`slowChecks` in
   `internal/api/apiserver/slowcheck.go`, reusable for any check of that kind): when missing, older than 15 minutes, or asked
-  for with `refresh`. Keep here edits the cached result at once.
+  for with `refresh`. Keep here edits the cached result at once. The duplicate report (`GET /categories/{id}/duplicates`) is kept the same way
+  (`duplicateScans`); a resolution removes its groups from the cached report.
 - The Manage > Files tabs show how many files wait (Unidentified, Duplicates, Defective, Belongs elsewhere) from counters, never a live count:
   the category-counter sweep (`library.reconcile_category_counts`) keeps `files_unidentified` and `files_defective` per library and records
   `files_duplicates` (tracks held more than once) and `files_belongs_elsewhere` (`library.CategoryCounters.Record`); `GET /library/files-counts`

@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Duplicates opens at once from its last scan ("Checked <time>") and scans again in the background instead of waiting minutes on a large library.
 - Films, series and books whose description comes from Wikipedia now show the Wikipedia link (the Wikidata item was dropped when sources were merged); it appears at the next refresh.
 - Settings > General has the "Follows read per sweep" field (how many followed people, labels and studios one sweep reads; 0 reads all).
 - Belongs elsewhere answers at once from the last check ("Checked <time>", Check again) and recomputes in the background, one library at a time, so a large library no longer waits a minute or more; Keep here shows at once, and long lists scroll without drawing every row.

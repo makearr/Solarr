@@ -5,7 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -37,7 +40,15 @@ func TestCategoryDuplicates_RecommendsOneCopyAndCountsWhatTheOthersFree(t *testi
 	}
 	cookies := fixture.signIn(t, "listener")
 
-	recorder := fixture.do(authedGet(t, cookies, "/api/v1/categories/1/duplicates"))
+	// The first read answers at once from nothing and starts the scan; the report is there when the scan is done.
+	var recorder *httptest.ResponseRecorder
+	for range 2000 {
+		recorder = fixture.do(authedGet(t, cookies, "/api/v1/categories/1/duplicates"))
+		if !strings.Contains(recorder.Body.String(), `"checking":true`) {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
 	var body struct {
 		Reclaimable int64 `json:"reclaimable_bytes"`
 		Limited     bool  `json:"limited"`

@@ -13648,6 +13648,13 @@ export interface components {
             monitored: boolean;
         };
         DuplicateReport: {
+            /** @description A newer report is being computed in the background; the groups are the last one's, empty when there is none yet. */
+            checking: boolean;
+            /**
+             * Format: date-time
+             * @description When the groups were computed; absent while the first report runs.
+             */
+            checked_at?: string;
             /**
              * Format: int64
              * @description Audio files of the library the report can compare (those with an audio fingerprint); zero for a type that does not match by fingerprint.
@@ -24623,7 +24630,10 @@ export interface operations {
     };
     getCategoryDuplicates: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Recompute even when the last report is recent. */
+                refresh?: boolean;
+            };
             header?: never;
             path: {
                 id: number;

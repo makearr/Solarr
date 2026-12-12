@@ -289,6 +289,8 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
     // Read afresh on every visit: a resolved group stays on screen as "Done", so the cached report still offers it.
     refetchOnMount: "always",
     queryFn: () => ok(api.GET("/categories/{id}/duplicates", { params: { path: { id: Number(categoryId) } } })),
+    // The server answers from its last scan and runs a new one in the background: ask again until it is done.
+    refetchInterval: (query) => (query.state.data?.checking ? 4000 : false),
   });
   const data = report.data;
   return (
@@ -307,11 +309,18 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
       {categoryId !== undefined && <IdenticalCopies categoryId={Number(categoryId)} />}
       {categoryId !== undefined && info?.video_files === true && <SimilarVideos scope={{ categoryId: Number(categoryId) }} />}
       {report.isLoading && <p className="text-sm text-ink-muted">Looking…</p>}
+      {data && data.checking && data.checked_at === undefined && <p className="text-sm text-ink-muted">{t("duplicates.firstScan")}</p>}
+      {data && data.checked_at !== undefined && (
+        <p className="text-xs text-ink-muted">
+          {t("libraryCheck.checkedAt", { time: new Date(data.checked_at).toLocaleString() })}
+          {data.checking && ` ${t("duplicates.scanningAgain")}`}
+        </p>
+      )}
       {report.error !== null && !report.isLoading && <p className="text-sm text-danger">{t("duplicates.theReportCouldNot")}</p>}
       {data && data.files_pending > 0 && (
         <p className="text-xs text-ink-muted">{t("duplicates.fingerprintPending", { pending: data.files_pending, total: data.files_total })}</p>
       )}
-      {data && data.groups.length === 0 && <EmptyState icon={<Copy aria-hidden className="size-6" />} title={`No duplicate ${words.parts} found.`} />}
+      {data && !(data.checking && data.checked_at === undefined) && data.groups.length === 0 && <EmptyState icon={<Copy aria-hidden className="size-6" />} title={`No duplicate ${words.parts} found.`} />}
       {data && data.groups.length > 0 && (
         <>
           <p className="text-sm">
