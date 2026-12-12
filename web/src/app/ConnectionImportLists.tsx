@@ -1,5 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
+import { t } from "@/lib/i18n";
 import { useLibraries } from "@/lib/resources";
 import { useLibraryLabel } from "@/lib/libraryLabel";
 
@@ -15,7 +16,7 @@ export function ConnectionImportLists() {
   return (
     <div className="flex h-full flex-col">
       <label className="flex items-center gap-2 px-6 pt-4 text-sm">
-        <span className="text-ink-muted">Library</span>
+        <span className="text-ink-muted">{t("import.library")}</span>
         <select
           value={chosen ?? ""}
           onChange={(event) => void navigate({ to: "/connections/import-lists", search: { library: event.target.value } })}

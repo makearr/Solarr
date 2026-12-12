@@ -36,7 +36,7 @@ export function ChooseImage(props: ChooseImageProps) {
         onClick={() => setOpen(true)}
         className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink"
       >
-        Choose image
+        {t("chooseImage.open")}
       </button>
       {open && <ImagePicker {...props} onClose={() => setOpen(false)} />}
     </>

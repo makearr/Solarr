@@ -104,7 +104,7 @@ export function InspectForm() {
           className={labelStyle}
           title={t("import.onlyFilesThatFit")}
         >
-          Library
+          {t("import.library")}
           <select
             className={inputStyle}
             value={decideLater ? "later" : categoryId}
@@ -114,8 +114,8 @@ export function InspectForm() {
               setCategoryId(value === "" || value === "later" ? "" : Number(value));
             }}
           >
-            <option value="">Best match</option>
-            <option value="later">Decide later</option>
+            <option value="">{t("import.bestMatch")}</option>
+            <option value="later">{t("import.decideLater")}</option>
             {categories.data?.map((category) => (
               <option key={category.id} value={category.id}>
                 {libraryLabel(category)}
