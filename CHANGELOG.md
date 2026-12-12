@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A new episode of a show whose library folder carries an id (for example "Show {tvdb-123}") is placed in that folder instead of a second one.
 - A download holding a byte-identical copy of an episode the series already has is skipped as a duplicate, even when the held file is below the quality cutoff.
 - A comic series found past a folder year weighs the files' language, issue numbers and publisher as well as their count before it is committed.
 - A comic folder whose year names only an other-language edition now finds the same series in your language at another year, instead of stopping in Review.

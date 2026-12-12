@@ -571,12 +571,14 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	undo := func(cause error) (*library.Placement, error) {
 		return nil, errors.Join(cause, i.placer.Undo(placedFiles(placed)), i.config.Physical.Unregister(context.WithoutCancel(ctx), registered))
 	}
+	home := i.seriesHomeOn(ctx, workID, destRoot.ID)
 	for index, file := range files {
 		naming := episodeNaming(detail, file)
 		destRel, _, err := names.RenderEpisode(naming, file.media.RelPath)
 		if err != nil {
 			return undo(fmt.Errorf("name %q: %w", file.media.RelPath, err))
 		}
+		destRel = inSeriesHome(destRel, home)
 		sourceAbs := path.Join(request.SourcePath, file.media.RelPath)
 		if file.replacing {
 			destRel = i.placer.FreeName(destRoot.Path, destRel)
@@ -758,6 +760,33 @@ func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, source
 		return &hash, &copyOf{refs: refs, parts: parts, replaceable: below}, nil
 	}
 	return &hash, nil, nil
+}
+
+// seriesHomeOn is the folder the series' held episodes already sit in on one root, "" when there is none.
+func (i Importer) seriesHomeOn(ctx context.Context, workID, rootID int64) string {
+	paths, err := i.config.Reader.PartPaths(ctx, workID, ProviderTVDB+":episode")
+	if err != nil {
+		return ""
+	}
+	for _, file := range paths {
+		if home := seriesFolderOf(file.RelPath); file.RootFolderID == rootID && home != "." {
+			return home
+		}
+	}
+	return ""
+}
+
+// inSeriesHome moves a rendered episode path into the series' existing folder, so a series whose folder carries an id
+// keeps one folder.
+func inSeriesHome(rendered, home string) string {
+	if home == "" {
+		return rendered
+	}
+	folder := seriesFolderOf(rendered)
+	if folder == "." || folder == home {
+		return rendered
+	}
+	return path.Join(home, strings.TrimPrefix(rendered, folder+"/"))
 }
 
 // placeExtras brings along the unit's other files that are named after a placed episode file (package placer).
