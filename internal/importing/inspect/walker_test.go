@@ -539,6 +539,20 @@ func TestLeftoverReasonOfABookLibraryNamesEbooks(t *testing.T) {
 	}
 }
 
+func TestLeftoverReasonOfTextAndWordFiles(t *testing.T) {
+	documents := []inspect.File{{Class: inspect.ClassDocument}, {Class: inspect.ClassDocument}, {Class: inspect.ClassSidecar}}
+	if reason, _ := inspect.LeftoverReason(documents, true); reason != inspect.LeftoverDocumentsBooks {
+		t.Errorf("book library = %q", reason)
+	}
+	if reason, _ := inspect.LeftoverReason(documents, false); reason != inspect.LeftoverDocuments {
+		t.Errorf("other library = %q", reason)
+	}
+	mostlyJunk := []inspect.File{{Class: inspect.ClassDocument}, {Class: inspect.ClassUnknown}, {Class: inspect.ClassUnknown}, {Class: inspect.ClassUnknown}}
+	if reason, _ := inspect.LeftoverReason(mostlyJunk, true); reason != inspect.LeftoverIncompleteBooks {
+		t.Errorf("one document among repair files = %q", reason)
+	}
+}
+
 func TestWalker_AnInspectedFolderWithoutMediaIsReportedItself(t *testing.T) {
 	cases := map[string]struct {
 		files  []string

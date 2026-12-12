@@ -7,6 +7,8 @@ const (
 	// The book library's twins name the ebook too, since a book library imports those.
 	LeftoverPicturesBooks   = "pictures only (an image set): no ebook, audio or video to import"
 	LeftoverIncompleteBooks = "no ebook, audio or video in it: only repair, index, release-info or other files (an unfinished download)"
+	LeftoverDocuments       = "only text or Word documents (.txt, .html, .rtf, .docx): no audio or video to import"
+	LeftoverDocumentsBooks  = "only plain-text or Word files (.txt, .html, .rtf, .docx): these are not taken as books"
 	LeftoverTooSmall        = "only samples or stubs: every media file is below the size floor or in a sample folder"
 	LeftoverIncomplete      = "no audio or video in it: only repair, index, release-info or other files (an unfinished download)"
 )
@@ -17,7 +19,7 @@ func LeftoverReason(files []File, books bool) (reason string, ok bool) {
 	if len(files) == 0 {
 		return LeftoverEmpty, true
 	}
-	pictures, junk := 0, 0
+	pictures, documents, junk := 0, 0, 0
 	for _, file := range files {
 		switch file.Class {
 		case ClassArchive:
@@ -26,6 +28,8 @@ func LeftoverReason(files []File, books bool) (reason string, ok bool) {
 			pictures++
 		case ClassJunk:
 			junk++
+		case ClassDocument:
+			documents++
 		}
 	}
 	switch {
@@ -36,6 +40,11 @@ func LeftoverReason(files []File, books bool) (reason string, ok bool) {
 			return LeftoverPicturesBooks, true
 		}
 		return LeftoverPictures, true
+	case documents > 0 && documents >= len(files)/2:
+		if books {
+			return LeftoverDocumentsBooks, true
+		}
+		return LeftoverDocuments, true
 	}
 	if books {
 		return LeftoverIncompleteBooks, true

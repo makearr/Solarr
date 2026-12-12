@@ -277,6 +277,8 @@ func TestClassify_EveryClass(t *testing.T) {
 		{"movie.srt", 1024, 64 * 1024, inspect.ClassSubtitle},
 		{"Thumbs.db", 1024, 64 * 1024, inspect.ClassJunk},
 		{"readme", 1024, 64 * 1024, inspect.ClassUnknown},
+		{"Book/notes.txt", 1024, 64 * 1024, inspect.ClassDocument},
+		{"Book/story.DOCX", 1024, 64 * 1024, inspect.ClassDocument},
 		{"Album/._01-track.flac", 4 * 1024 * 1024, 64 * 1024, inspect.ClassJunk},
 		{"Movie/install.exe", 4 * 1024 * 1024, 64 * 1024, inspect.ClassJunk},
 		{"Movie/payload.ps1", 1024, 64 * 1024, inspect.ClassJunk},

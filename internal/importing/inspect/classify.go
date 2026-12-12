@@ -22,6 +22,8 @@ const (
 	ClassSidecar  Class = "sidecar"
 	ClassSubtitle Class = "subtitle"
 	ClassJunk     Class = "junk"
+	// ClassDocument is a plain-text, web or Word file: never media, and a book library does not take it as a book.
+	ClassDocument Class = "document"
 	ClassUnknown  Class = "unknown"
 )
 
@@ -31,6 +33,10 @@ const DefaultMediaSizeFloorBytes = 64 * 1024
 var archiveExtensions = map[string]bool{
 	".zip": true, ".rar": true, ".7z": true, ".tar": true, ".gz": true, ".bz2": true,
 	".xz": true, ".cbz": true, ".cbr": true,
+}
+
+var documentExtensions = map[string]bool{
+	".txt": true, ".html": true, ".htm": true, ".rtf": true, ".doc": true, ".docx": true, ".odt": true,
 }
 
 var sidecarExtensions = map[string]bool{
@@ -91,6 +97,8 @@ func classify(relPath string, sizeBytes, floor int64, books bool) Class {
 		return ClassSidecar
 	case kind == filekind.Subtitle:
 		return ClassSubtitle
+	case documentExtensions[ext]:
+		return ClassDocument
 	case ext == "":
 		return ClassUnknown
 	default:
