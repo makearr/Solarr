@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A comic folder whose year names only an other-language edition now finds the same series in your language at another year, instead of stopping in Review.
 - A followed comic creator's series are also read from Metron (with an account) and joined with ComicVine's.
 - A podcast or news folder held for review carries its show as a candidate and Commit anyway adds it; ThePornDB's Discover feeds say they cannot be read instead of failing.
 - The status bar no longer shows a failed download older than a day as the latest one, and FansDB scene searches that the server fails with its own index error are retried as text queries.

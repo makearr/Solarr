@@ -3,6 +3,8 @@ package comic
 import (
 	"reflect"
 	"testing"
+
+	"github.com/makearr/Solarr/internal/identify/model"
 )
 
 func TestSameTitleIgnoresAccentsAndCase(t *testing.T) {
@@ -87,5 +89,25 @@ func TestIdentifications_ASeriesThatBeganYearsAwayNeverOutranksTheOneOfTheFilesY
 	got := identifications(found, Evidence{Series: "Etoile Nord", Year: 1961, Files: 40}, []string{"en"})
 	if len(got) != 2 || got[0].ExternalID.ExternalID != "first" {
 		t.Errorf("ranked %+v, want the series of the files' year first", got)
+	}
+}
+
+// A folder year that came from another edition's series is a hint: when it yields only an other-language edition, the one
+// series in the wanted language at another year is picked, and committed once the files' count fits it.
+func TestPick_AYearThatYieldsOnlyAnotherEditionWidensToTheWantedLanguage(t *testing.T) {
+	found := []Candidate{
+		{ID: "fr", Title: "Etoile Nord", Year: 1961, Language: "fr", Count: 50},
+		{ID: "en", Title: "Etoile Nord", Year: 1968, Language: "en", Count: 50},
+	}
+	got, confidence, ok := pick(found, Evidence{Series: "Etoile Nord", Year: 1961, Files: 40}, []string{"en"})
+	if !ok || got.ID != "en" || !model.AcceptsFolderMatch(confidence, nil) {
+		t.Errorf("picked %+v at %.2f (ok %v), want the English series committed", got, confidence, ok)
+	}
+	if _, confidence, _ := pick(found, Evidence{Series: "Etoile Nord", Year: 1961, Files: 2}, []string{"en"}); model.AcceptsFolderMatch(confidence, nil) {
+		t.Errorf("files that do not fit the series' count committed at %.2f", confidence)
+	}
+	alone := found[:1]
+	if _, confidence, _ := pick(alone, Evidence{Series: "Etoile Nord", Year: 1961, Files: 40}, []string{"en"}); model.AcceptsFolderMatch(confidence, nil) {
+		t.Errorf("the other edition alone committed at %.2f", confidence)
 	}
 }

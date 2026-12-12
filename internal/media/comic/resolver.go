@@ -181,6 +181,9 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 	if len(same) == 0 {
 		return Candidate{}, 0, false
 	}
+	if widened, found := pickBeyondForeignYear(found, same, ev, preferred); found {
+		return widened, widenedConfidence(widened, ev), true
+	}
 	same = edition.Narrow(same, func(c Candidate) string { return c.Language }, ev.Language, preferred)
 	same = edition.ExactSpelling(same, func(c Candidate) string { return c.Title }, ev.Series)
 	best := same[0]
@@ -198,6 +201,42 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 		confidence -= foreignPenalty
 	}
 	return best, confidence, true
+}
+
+// widenedBase is the confidence of the one series of the wanted edition at another year, below the threshold until the
+// files' own evidence (their count against the series' issues) corroborates it.
+const widenedBase = 0.85
+
+// pickBeyondForeignYear widens past a claimed year that yields only other-language editions: the year is a hint, so the
+// one same-title series in a wanted language at any year is the candidate.
+func pickBeyondForeignYear(found, atYear []Candidate, ev Evidence, preferred []string) (Candidate, bool) {
+	for _, candidate := range atYear {
+		if !edition.Foreign(candidate.Language, ev.Language, preferred) {
+			return Candidate{}, false
+		}
+	}
+	var wanted []Candidate
+	for _, candidate := range found {
+		if sameSeriesTitle(candidate.Title, ev.Series) && edition.Code(candidate.Language) != "" && !edition.Foreign(candidate.Language, ev.Language, preferred) {
+			wanted = append(wanted, candidate)
+		}
+	}
+	wanted = edition.ExactSpelling(wanted, func(c Candidate) string { return c.Title }, ev.Series)
+	if len(wanted) != 1 {
+		return Candidate{}, false
+	}
+	return wanted[0], true
+}
+
+func widenedConfidence(c Candidate, ev Evidence) float64 {
+	confidence := widenedBase
+	if ev.Files > 0 && c.Count >= ev.Files && c.Count <= ev.Files*3/2+2 {
+		confidence += yearAgreesBonus
+	}
+	if ev.Publisher != "" && sameTitle(c.Publisher, ev.Publisher) {
+		confidence += publisherBonus
+	}
+	return confidence
 }
 
 // yearSuffix is the "(1966)" providers append to tell series of one title apart.
