@@ -106,7 +106,7 @@ background). `GET /works/{id}/artwork/options` and `PUT /works/{id}/artwork` cho
 field) is detected on every add and refresh (anime: Japanese and listed by AniList, AniDB or MyAnimeList; daily: a talk, news, soap
 or game show) and the user's own choice (`__manual__`, set as the editable `series_type` facet through `PUT /works/{id}/edit`'s `fields`) wins; naming reads it, and an anime season is also searched by absolute
 number ("Title 062", up to five missing episodes) with absolute-only releases matched to their episode. Provider pictures are
-served by `GET /images/remote` from `internal/platform/remoteimage`: fetched once from an allow-listed https image host, resized
+served by `GET /images/remote` from `internal/platform/remoteimage`: fetched once from an allow-listed https image host or any public https address the library itself holds as a picture (`library.HeldPictures`: artwork sources, work and person picture lists, collection and recommendation posters; the SSRF guard still applies), resized
 to the three cover sizes and stored in the flat `cache/images` directory (so the budget evicts them), and the browser never
 contacts a provider's CDN.
 

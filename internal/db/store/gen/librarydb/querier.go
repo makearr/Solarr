@@ -1429,6 +1429,9 @@ type Querier interface {
 	PickNeededNewest(ctx context.Context, arg PickNeededNewestParams) ([]PickNeededNewestRow, error)
 	PickNeededOldest(ctx context.Context, arg PickNeededOldestParams) ([]PickNeededOldestRow, error)
 	PickNeededSmallest(ctx context.Context, arg PickNeededSmallestParams) ([]PickNeededSmallestRow, error)
+	// Whether the library keeps this picture address anywhere: an artwork source, a collection or recommendation poster, or inside
+	// the JSON a work or person carries its pictures in. The needles are the address as JSON quotes it, with and without &.
+	PictureAddressHeld(ctx context.Context, arg PictureAddressHeldParams) (int64, error)
 	PinOffDefaultProfiles(ctx context.Context, arg PinOffDefaultProfilesParams) (int64, error)
 	PresentPathsAtRootLevel(ctx context.Context, rootFolderID int64) ([]PresentPathsAtRootLevelRow, error)
 	// Direct and deeper children of a directory, by the (root_folder_id, rel_path) index range: prefix is "dir/" and

@@ -24,7 +24,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
-// ErrNotAllowed means the address is not one of the providers' image hosts.
+// ErrNotAllowed means the address is neither on a provider's image host nor one the library holds.
 var ErrNotAllowed = errors.New("remoteimage: not an allowed image address")
 
 // ErrUnavailable means the provider did not hand over a usable picture.
@@ -51,6 +51,11 @@ type Local interface {
 	Fetch(ctx context.Context, address string, limit int64) ([]byte, error)
 }
 
+// Held says whether the library itself names an address as a picture of a work or person, whatever host it is on.
+type Held interface {
+	Holds(ctx context.Context, address string) (bool, error)
+}
+
 // Cache fetches and stores pictures under Dir, which the cache budget evicts by age and size; a library item's
 // picture is promoted to CoverDir, which the budget never touches.
 type Cache struct {
@@ -61,6 +66,8 @@ type Cache struct {
 	CoverDir string
 	// Hosts are the image hosts that may be fetched, each matching itself and its subdomains.
 	Hosts []string
+	// Held lets through any public https address the library holds as a picture, so a studio's CDN is not refused; optional.
+	Held Held
 	// Local serves the pictures of the person's media servers; optional.
 	Local Local
 	// Lookups counts the pictures found already cached; optional.
@@ -95,7 +102,14 @@ func (c *Cache) allowed(ctx context.Context, address string) bool {
 	if c.Local != nil && c.Local.Owns(ctx, address) {
 		return true
 	}
-	return c.allowedHost(address)
+	if c.allowedHost(address) {
+		return true
+	}
+	if c.Held == nil || !publicAddress(address) {
+		return false
+	}
+	held, err := c.Held.Holds(ctx, address)
+	return err == nil && held
 }
 
 // publicAddress says the address is an https one without a login in it.
@@ -135,7 +149,7 @@ func (c *Cache) ensure(ctx context.Context, address string, trusted bool) (strin
 	switch {
 	case trusted && !publicAddress(address):
 		return "", ErrNotAllowed
-	case !trusted && !c.allowed(ctx, address) && !c.cached(key) && !c.stored(key):
+	case !trusted && !c.cached(key) && !c.stored(key) && !c.allowed(ctx, address):
 		return "", ErrNotAllowed
 	}
 	if c.cached(key) || c.stored(key) {

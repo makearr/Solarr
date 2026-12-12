@@ -236,3 +236,27 @@ func TestAChosenCropIsAppliedWhenTheSizesAreMadeAndRecropMakesThemAgain(t *testi
 		t.Error("removing the crop must bring the whole picture back")
 	}
 }
+
+type heldSet map[string]bool
+
+func (h heldSet) Holds(_ context.Context, address string) (bool, error) { return h[address], nil }
+
+func TestAnAddressTheLibraryHoldsIsFetchedWhateverItsHostButOnlyOverHTTPS(t *testing.T) {
+	fake := &fakeHTTP{body: picture(t)}
+	cache, _ := newCache(t, fake)
+	cache.Held = heldSet{"https://cdn.studio.example/a.jpg": true, "http://cdn.studio.example/b.jpg": true, "https://user@cdn.studio.example/c.jpg": true}
+	if _, err := cache.Ensure(t.Context(), "https://cdn.studio.example/a.jpg"); err != nil {
+		t.Fatalf("a held address: %v", err)
+	}
+	for _, address := range []string{"https://cdn.studio.example/other.jpg", "http://cdn.studio.example/b.jpg", "https://user@cdn.studio.example/c.jpg"} {
+		if _, err := cache.Ensure(t.Context(), address); !errors.Is(err, remoteimage.ErrNotAllowed) {
+			t.Errorf("%s: err = %v, want ErrNotAllowed", address, err)
+		}
+	}
+	if len(fake.asked) != 1 {
+		t.Errorf("fetched %v, want only the held address", fake.asked)
+	}
+	if _, err := cache.Original(t.Context(), "https://cdn.studio.example/a.jpg"); err != nil {
+		t.Errorf("Original of a held address: %v", err)
+	}
+}
