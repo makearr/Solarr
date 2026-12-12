@@ -142,7 +142,7 @@ func FromTVDB(in tvdb.Movie) Movie {
 // lead), original title, year, runtime and language. Its title stays the identifying provider's, which names folders
 // and matches releases; its genres are too fine ("time-travel film") to lead, so they only fill where no one else has any.
 func FromWikidata(in wikidata.WorkFacts) Movie {
-	movie := Movie{Overview: in.Summary, OriginalTitle: in.OriginalTitle, RuntimeMin: in.RuntimeMin, spareGenres: in.Genres, Sources: []string{sourceWikidata}}
+	movie := Movie{IDs: IDs{Wikidata: in.QID}, Overview: in.Summary, OriginalTitle: in.OriginalTitle, RuntimeMin: in.RuntimeMin, spareGenres: in.Genres, Sources: []string{sourceWikidata}}
 	if len(in.Date) >= 4 {
 		movie.spareYear, _ = strconv.Atoi(in.Date[:4])
 	}

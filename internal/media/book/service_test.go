@@ -118,7 +118,7 @@ func TestFetchFor_WikidataLeadsWhatItHoldsAndNeverTheTitle(t *testing.T) {
 	if book.Title != "The Lantern Keeper" || book.Overview != "Wikipedia's lead." || book.Year != 1986 || book.Pages != 312 {
 		t.Errorf("book = %+v", book)
 	}
-	if !reflect.DeepEqual(book.IDs, IDs{OpenLibrary: "OL1001W", GoogleBooks: "abcDEF123", ISBN: "9780000000002", Goodreads: "77"}) {
+	if !reflect.DeepEqual(book.IDs, IDs{OpenLibrary: "OL1001W", GoogleBooks: "abcDEF123", ISBN: "9780000000002", Goodreads: "77", Wikidata: "Q500"}) {
 		t.Errorf("ids = %+v", book.IDs)
 	}
 	if book.Series == nil || *book.Series != (Series{Key: "Q600", Name: "The Lantern Cycle", Position: "1"}) {

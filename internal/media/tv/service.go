@@ -286,7 +286,7 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 	}
 	facts, haveFacts := s.wikidataFacts(ctx, ids, order)
 	if haveFacts && facts.Summary != "" {
-		sources = append(sources, Series{Overview: facts.Summary, Sources: []string{settings.SourceWikidata}})
+		sources = append(sources, Series{IDs: IDs{Wikidata: facts.QID}, Overview: facts.Summary, Sources: []string{settings.SourceWikidata}})
 		bySource[settings.SourceWikidata] = sources[len(sources)-1]
 	}
 	if len(sources) == 0 {
@@ -297,7 +297,7 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 		merged.IDs.TVmaze = 0
 	}
 	// Ids the series was asked by (a folder name, a file) are kept even when no source of the order repeats them.
-	mergeIDs(&merged.IDs, IDs{TVDB: ids.TVDB, TMDB: ids.TMDB, IMDb: ids.IMDb, AniDB: ids.AniDB, MAL: ids.MAL, AniList: ids.AniList})
+	mergeIDs(&merged.IDs, IDs{TVDB: ids.TVDB, TMDB: ids.TMDB, IMDb: ids.IMDb, Wikidata: ids.Wikidata, AniDB: ids.AniDB, MAL: ids.MAL, AniList: ids.AniList})
 	merged.Failed = failed
 	if len(merged.NumberingDisagrees) > 0 && s.Logger != nil {
 		s.Logger.Info("sources number seasons differently; air times are matched by date", slog.Any("seasons", merged.NumberingDisagrees))

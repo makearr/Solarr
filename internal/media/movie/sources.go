@@ -229,7 +229,7 @@ func headshot(images []radarrmeta.Image) string {
 // is never replaced; lists the first has stay its own, except ratings and images, which are the union.
 func Merge(first, second Movie) Movie {
 	merged := first
-	merged.IDs = IDs{TMDB: cmp.Or(first.IDs.TMDB, second.IDs.TMDB), IMDb: cmp.Or(first.IDs.IMDb, second.IDs.IMDb)}
+	merged.IDs = IDs{TMDB: cmp.Or(first.IDs.TMDB, second.IDs.TMDB), IMDb: cmp.Or(first.IDs.IMDb, second.IDs.IMDb), Wikidata: cmp.Or(first.IDs.Wikidata, second.IDs.Wikidata)}
 	merged.Title = cmp.Or(first.Title, second.Title)
 	merged.OriginalTitle = cmp.Or(first.OriginalTitle, second.OriginalTitle)
 	merged.Tagline = cmp.Or(first.Tagline, second.Tagline)

@@ -519,6 +519,7 @@ func mergeIDs(into *IDs, other IDs) {
 		into.TMDB = other.TMDB
 	}
 	fillString(&into.IMDb, other.IMDb)
+	fillString(&into.Wikidata, other.Wikidata)
 	if len(into.AniDB) == 0 {
 		into.AniDB = other.AniDB
 	}

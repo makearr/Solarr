@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Films, series and books whose description comes from Wikipedia now show the Wikipedia link (the Wikidata item was dropped when sources were merged); it appears at the next refresh.
 - Settings > General has the "Follows read per sweep" field (how many followed people, labels and studios one sweep reads; 0 reads all).
 - Belongs elsewhere answers at once from the last check ("Checked <time>", Check again) and recomputes in the background, one library at a time, so a large library no longer waits a minute or more; Keep here shows at once, and long lists scroll without drawing every row.
 - A mixed library's All list has a chip per section (Scenes, Movies, JAV) instead of repeating the type's name, a section's level is named in its kind's own word, and parts are counted in the kind's own word (no more "1 of 1 tracks" on adult works).

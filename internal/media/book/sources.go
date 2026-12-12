@@ -256,7 +256,7 @@ func FromHardcover(in hardcover.Book) Book {
 // and its writers, never a title.
 func FromWikidata(in wikidata.WorkFacts) Book {
 	book := Book{
-		IDs:      IDs{OpenLibrary: in.IDs.OpenLibrary, GoogleBooks: in.IDs.GoogleBooks, ISBN: in.IDs.ISBN, Goodreads: in.IDs.Goodreads},
+		IDs:      IDs{OpenLibrary: in.IDs.OpenLibrary, GoogleBooks: in.IDs.GoogleBooks, ISBN: in.IDs.ISBN, Goodreads: in.IDs.Goodreads, Wikidata: in.QID},
 		Overview: in.Summary, Year: yearOf(in.Date), spareGenres: in.Genres, Sources: []string{sourceWikidata},
 	}
 	if in.OriginalTitle != "" {
@@ -283,7 +283,7 @@ func Merge(first, second Book) Book {
 	merged.IDs = IDs{
 		OpenLibrary: cmp.Or(first.IDs.OpenLibrary, second.IDs.OpenLibrary), GoogleBooks: cmp.Or(first.IDs.GoogleBooks, second.IDs.GoogleBooks),
 		ASIN: cmp.Or(first.IDs.ASIN, second.IDs.ASIN), ISBN: cmp.Or(first.IDs.ISBN, second.IDs.ISBN), Goodreads: cmp.Or(first.IDs.Goodreads, second.IDs.Goodreads),
-		Hardcover: cmp.Or(first.IDs.Hardcover, second.IDs.Hardcover), ITunes: cmp.Or(first.IDs.ITunes, second.IDs.ITunes), FantLab: cmp.Or(first.IDs.FantLab, second.IDs.FantLab), MusicBrainz: cmp.Or(first.IDs.MusicBrainz, second.IDs.MusicBrainz), BookBrainz: cmp.Or(first.IDs.BookBrainz, second.IDs.BookBrainz), Archive: cmp.Or(first.IDs.Archive, second.IDs.Archive),
+		Wikidata: cmp.Or(first.IDs.Wikidata, second.IDs.Wikidata), Hardcover: cmp.Or(first.IDs.Hardcover, second.IDs.Hardcover), ITunes: cmp.Or(first.IDs.ITunes, second.IDs.ITunes), FantLab: cmp.Or(first.IDs.FantLab, second.IDs.FantLab), MusicBrainz: cmp.Or(first.IDs.MusicBrainz, second.IDs.MusicBrainz), BookBrainz: cmp.Or(first.IDs.BookBrainz, second.IDs.BookBrainz), Archive: cmp.Or(first.IDs.Archive, second.IDs.Archive),
 	}
 	merged.Title = cmp.Or(first.Title, second.Title)
 	merged.Subtitle = cmp.Or(first.Subtitle, second.Subtitle)
