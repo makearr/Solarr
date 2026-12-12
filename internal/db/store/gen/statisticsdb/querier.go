@@ -31,7 +31,7 @@ type Querier interface {
 	DeleteDecisionsByID(ctx context.Context, ids interface{}) (int64, error)
 	// The oldest page of rows before a time, removed.
 	DeleteDownloadSpeedBefore(ctx context.Context, arg DeleteDownloadSpeedBeforeParams) (int64, error)
-	DeleteMetricPointsBefore(ctx context.Context, arg DeleteMetricPointsBeforeParams) (int64, error)
+	DeleteMetricPointsBetween(ctx context.Context, arg DeleteMetricPointsBetweenParams) (int64, error)
 	// The oldest page of searches before a time, removed.
 	DeleteSearchLogBefore(ctx context.Context, arg DeleteSearchLogBeforeParams) (int64, error)
 	DeleteStatRollupMetric(ctx context.Context, metric string) error
@@ -59,6 +59,8 @@ type Querier interface {
 	ListTaskHoursSince(ctx context.Context, since int64) ([]TaskHour, error)
 	ListTranscodeStatTotals(ctx context.Context) ([]ListTranscodeStatTotalsRow, error)
 	MoveHistoryToWork(ctx context.Context, arg MoveHistoryToWorkParams) error
+	NewestMetricPointAt(ctx context.Context, resolution int64) (int64, error)
+	OldestMetricPointAt(ctx context.Context, resolution int64) (int64, error)
 	RecordDecision(ctx context.Context, arg RecordDecisionParams) (CandidateDecision, error)
 	RollUpDecisions(ctx context.Context, arg RollUpDecisionsParams) error
 	// Averages the minutes of finished hours into hour rows.

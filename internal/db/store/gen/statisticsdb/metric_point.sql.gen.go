@@ -9,17 +9,18 @@ import (
 	"context"
 )
 
-const deleteMetricPointsBefore = `-- name: DeleteMetricPointsBefore :execrows
-DELETE FROM metric_point WHERE resolution = ?1 AND at < ?2
+const deleteMetricPointsBetween = `-- name: DeleteMetricPointsBetween :execrows
+DELETE FROM metric_point WHERE resolution = ?1 AND at >= ?2 AND at < ?3
 `
 
-type DeleteMetricPointsBeforeParams struct {
+type DeleteMetricPointsBetweenParams struct {
 	Resolution int64
+	Since      int64
 	Before     int64
 }
 
-func (q *Queries) DeleteMetricPointsBefore(ctx context.Context, arg DeleteMetricPointsBeforeParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteMetricPointsBefore, arg.Resolution, arg.Before)
+func (q *Queries) DeleteMetricPointsBetween(ctx context.Context, arg DeleteMetricPointsBetweenParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteMetricPointsBetween, arg.Resolution, arg.Since, arg.Before)
 	if err != nil {
 		return 0, err
 	}
@@ -103,6 +104,28 @@ func (q *Queries) ListMetricScopes(ctx context.Context) ([]ListMetricScopesRow, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const newestMetricPointAt = `-- name: NewestMetricPointAt :one
+SELECT CAST(COALESCE(MAX(at), 0) AS INTEGER) FROM metric_point WHERE resolution = ?
+`
+
+func (q *Queries) NewestMetricPointAt(ctx context.Context, resolution int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, newestMetricPointAt, resolution)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const oldestMetricPointAt = `-- name: OldestMetricPointAt :one
+SELECT CAST(COALESCE(MIN(at), 0) AS INTEGER) FROM metric_point WHERE resolution = ?
+`
+
+func (q *Queries) OldestMetricPointAt(ctx context.Context, resolution int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, oldestMetricPointAt, resolution)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const rollUpMetricMinutes = `-- name: RollUpMetricMinutes :exec
