@@ -522,9 +522,20 @@ func TestLeftoverReason(t *testing.T) {
 		{"an archive may unpack", []inspect.File{{Class: inspect.ClassArchive}, {Class: inspect.ClassArtwork}}, "", false},
 	}
 	for _, c := range cases {
-		if reason, ok := inspect.LeftoverReason(c.files); reason != c.reason || ok != c.ok {
+		if reason, ok := inspect.LeftoverReason(c.files, false); reason != c.reason || ok != c.ok {
 			t.Errorf("%s: got %q %v, want %q %v", c.name, reason, ok, c.reason, c.ok)
 		}
+	}
+}
+
+func TestLeftoverReasonOfABookLibraryNamesEbooks(t *testing.T) {
+	notes := []inspect.File{{Class: inspect.ClassUnknown}}
+	pictures := []inspect.File{{Class: inspect.ClassArtwork}}
+	if reason, _ := inspect.LeftoverReason(notes, true); reason != inspect.LeftoverIncompleteBooks {
+		t.Errorf("incomplete = %q", reason)
+	}
+	if reason, _ := inspect.LeftoverReason(pictures, true); reason != inspect.LeftoverPicturesBooks {
+		t.Errorf("pictures = %q", reason)
 	}
 }
 

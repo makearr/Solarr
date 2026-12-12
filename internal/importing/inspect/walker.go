@@ -254,7 +254,7 @@ func (w *walkerRun) leftoverUnit(ctx context.Context, relative string) (Unit, bo
 	if err != nil {
 		return Unit{}, false, err
 	}
-	reason, found := LeftoverReason(other)
+	reason, found := LeftoverReason(other, w.opts.Books)
 	if !found {
 		return Unit{}, false, nil
 	}
