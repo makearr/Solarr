@@ -5170,7 +5170,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The library's works whose rules point to another library, and the kinds of library that do not exist yet although some of its works would go there. */
+        /** The library's works whose rules point to another library, and the kinds of library that do not exist yet although some of its works would go there: the last check at once, recomputed in the background when it is old, missing or asked for (refresh), one library at a time. */
         get: operations["checkLibrary"];
         put?: never;
         post?: never;
@@ -11374,6 +11374,15 @@ export interface components {
             kind_rules: components["schemas"]["LibraryRule"][];
         };
         LibraryCheck: {
+            /** @description A newer check is being computed in the background; the lists are the last one's, empty when there is none yet. */
+            checking: boolean;
+            /**
+             * Format: date-time
+             * @description When the lists were computed; absent while the first check runs.
+             */
+            checked_at?: string;
+            /** @description The last check could not be computed. */
+            failed?: boolean;
             misplaced: components["schemas"]["MisplacedWork"][];
             missing_kinds: components["schemas"]["MissingKind"][];
         };
@@ -13699,6 +13708,8 @@ export interface components {
             allow_unsafe_passwords?: boolean;
             /** @description The interface lists collections in the navigation and on item pages (ui.show_collections). Off hides them only; collections are still collected. Default off. */
             show_collections?: boolean;
+            /** @description How many followed people, labels and studios one sweep reads, the longest unread first; 0 reads every follow (follow.sweep_budget). Default 100. */
+            follow_sweep_budget?: number;
             /**
              * @description How much of the outside world Solarr touches (general.solarr_mode): read_only writes nothing into a library, pause_downloads sends nothing to a download client, observe is read_only without indexer searches or downloads, arr_companion is observe plus sending monitoring back to the *Arrs. SOLARR_MODE sets it at every start.
              * @enum {string}
@@ -17770,6 +17781,11 @@ export interface operations {
                     watched?: "yes" | "no" | "in_progress";
                     /** @default false */
                     whole_library?: boolean;
+                    /**
+                     * Format: int64
+                     * @description The All list's section chip.
+                     */
+                    section_id?: number;
                     media_type?: string;
                     /** @default false */
                     wanted?: boolean;
@@ -18270,6 +18286,8 @@ export interface operations {
                 own_profile?: boolean;
                 /** @description With category_id, every media type of that library (its All list), not that one category. */
                 whole_library?: boolean;
+                /** @description With whole_library, only the works of this member category of the library (a section of its own kind); one the library does not hold lists nothing. */
+                section_id?: number;
                 /** @description Only works the person is credited on. */
                 person_id?: number;
                 /** @description With category_id, only the works that library's level of this key lists (music's Albums leaves videos out, Videos keeps only them). */
@@ -21594,6 +21612,11 @@ export interface operations {
                      * @default false
                      */
                     whole_library?: boolean;
+                    /**
+                     * Format: int64
+                     * @description The All list's section chip
+                     */
+                    section_id?: number;
                     /** @description The All list's type chip. */
                     media_type?: string;
                     /**
@@ -21669,6 +21692,11 @@ export interface operations {
                     watched?: "yes" | "no" | "in_progress";
                     /** @default false */
                     whole_library?: boolean;
+                    /**
+                     * Format: int64
+                     * @description The All list's section chip.
+                     */
+                    section_id?: number;
                     media_type?: string;
                     /** @default false */
                     wanted?: boolean;
@@ -23835,7 +23863,10 @@ export interface operations {
     };
     checkLibrary: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Recompute even when the last check is recent (after a move). */
+                refresh?: boolean;
+            };
             header?: never;
             path: {
                 id: number;

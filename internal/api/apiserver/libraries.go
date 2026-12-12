@@ -169,7 +169,7 @@ func (s *Server) libraryLevels(category settings.Category, values map[string]int
 	views := make([]gen.LibraryLevel, len(levels))
 	for index, level := range levels {
 		views[index] = gen.LibraryLevel{
-			Key: level.Key, Label: level.Label, DefaultSort: level.DefaultSort,
+			Key: level.Key, Label: s.levelLabelOfKind(category, level), DefaultSort: level.DefaultSort,
 			Entity: gen.LibraryLevelEntity(level.Entity),
 			Count:  countFor(values, level.Entity),
 		}
@@ -182,6 +182,18 @@ func (s *Server) libraryLevels(category settings.Category, values map[string]int
 		}
 	}
 	return views
+}
+
+// levelLabelOfKind is the level's label, a type's own work noun swapped for the one the category's kind uses (movies, not scenes).
+func (s *Server) levelLabelOfKind(category settings.Category, level model.Level) string {
+	info, found := s.mediaTypeInfo(category.MediaType)
+	if !found || level.Entity != model.LevelEntityWork || level.Label != info.Work.Many {
+		return level.Label
+	}
+	if kind, known := info.kindOf(category.Kind); known && kind.Work.Many != "" {
+		return kind.Work.Many
+	}
+	return level.Label
 }
 
 // subtypeCounterPrefix starts the per-subtype work counters CategoryCounters writes (library.SubtypeMetric).

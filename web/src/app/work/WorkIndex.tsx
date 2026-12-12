@@ -127,8 +127,18 @@ function selectionBody(request: SelectionRequest) {
     above_rating: String(request.filters.above_rating) === "1" ? true : undefined,
     own_profile: String(request.filters.own_profile) === "1" ? true : undefined,
     whole_library: request.filters.whole_library === "1" ? true : undefined,
-    media_type: request.filters.type || undefined,
+    media_type: request.filters.type?.startsWith(SECTION_PREFIX) ? undefined : request.filters.type || undefined,
+    section_id: request.filters.type?.startsWith(SECTION_PREFIX) ? Number(request.filters.type.slice(SECTION_PREFIX.length)) : undefined,
   };
+}
+
+const SECTION_PREFIX = "section:";
+
+/** A type chip's key and name: the type's, or the section's kind where the library holds several sections of the type. */
+function typeChoice(entry: { id: number; media_type: string; kind?: string }, types: readonly { media_type: string }[], info: MediaTypeInfo | undefined): { key: string; label: string } {
+  if (types.filter((other) => other.media_type === entry.media_type).length < 2) return { key: entry.media_type, label: info?.work.many ?? entry.media_type };
+  const kind = info?.kinds?.find((candidate) => candidate.key === entry.kind);
+  return { key: `${SECTION_PREFIX}${entry.id}`, label: kind?.label ?? info?.work.many ?? entry.media_type };
 }
 
 /** One library's works, as Radarr's three views: posters, overview, table (R1.6). Columns, sorts and filters come from
@@ -142,9 +152,14 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const types = wholeLibrary && library ? [library, ...(library.members ?? [])] : [];
   const baseView = useRouteView(FILTER_KEYS);
   const baseFilters = baseView.query.filters;
-  const chosenType = wholeLibrary ? (baseFilters.type ?? "") : "";
-  const info = mediaTypes.find((entry) => entry.key === (wholeLibrary ? chosenType : library?.media_type));
+  const chosen = wholeLibrary ? (baseFilters.type ?? "") : "";
+  // A chip is a media type, or one section when the library holds several of a type (Scenes, Movies, JAV).
+  const chosenSection = chosen.startsWith(SECTION_PREFIX) ? Number(chosen.slice(SECTION_PREFIX.length)) : undefined;
+  const chosenType = chosenSection === undefined ? chosen : "";
+  const chosenMediaType = chosenSection === undefined ? chosenType : types.find((entry) => entry.id === chosenSection)?.media_type;
+  const info = mediaTypes.find((entry) => entry.key === (wholeLibrary ? chosenMediaType : library?.media_type));
   const infoOf = (mediaType: string) => mediaTypes.find((entry) => entry.key === mediaType);
+  const kindOfType = (mediaType: string) => (chosenSection === undefined ? types.find((entry) => entry.media_type === mediaType) : types.find((entry) => entry.id === chosenSection))?.kind;
   const memberOf = (mediaType: string) => String(types.find((entry) => entry.media_type === mediaType)?.id ?? categoryId);
   const words = vocabularyOf(info, library?.kind);
   const levelLabel = wholeLibrary ? "All" : (library?.levels.find((entry) => entry.key === level)?.label ?? words.Works);
@@ -182,7 +197,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
       : { ...routeView, query: { ...routeView.query, sort: routeView.query.sort ?? defaultSort } }),
     [grouped, routeView, defaultSort],
   );
-  const entryOf = (work: Work) => (wholeLibrary ? workEntry(work, memberOf(work.media_type), infoOf(work.media_type)) : workEntry(work, categoryId, info));
+  const entryOf = (work: Work) => (wholeLibrary ? workEntry(work, memberOf(work.media_type), infoOf(work.media_type), kindOfType(work.media_type)) : workEntry(work, categoryId, info, library?.kind));
 
   const list = useLibraryList<Work>(
     {
@@ -213,6 +228,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
             own_profile: String(query.filters.own_profile) === "1" ? true : undefined,
             whole_library: wholeLibrary || undefined,
             media_type: chosenType || undefined,
+            section_id: chosenSection,
             level: query.filters.level || undefined,
           },
         },
@@ -222,8 +238,8 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
     listView,
   );
 
-  const columns = useMemo(() => buildColumns(info, categoryId, new Set(hidden)), [info, categoryId, hidden]);
-  const choosable = useMemo(() => buildColumns(info, categoryId, new Set()).filter((column) => column.header !== ""), [info, categoryId]);
+  const columns = useMemo(() => buildColumns(info, categoryId, new Set(hidden), library?.kind), [info, categoryId, hidden, library?.kind]);
+  const choosable = useMemo(() => buildColumns(info, categoryId, new Set(), library?.kind).filter((column) => column.header !== ""), [info, categoryId, library?.kind]);
   // The A-Z jump is for the orderings by name, ascending: it starts the list at the letter.
   const jumpable = (sort === "title" || sort === "artist") && routeView.query.direction !== "desc";
   const setQuery = (next: Partial<ViewState["query"]>) => routeView.setQuery({ ...routeView.query, ...next });
@@ -275,11 +291,11 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
         </Button>
         {types.length > 1 && (
           <span className="flex items-center gap-1" role="group" aria-label="Type">
-            {[{ key: "", label: "All" }, ...types.map((entry) => ({ key: entry.media_type, label: infoOf(entry.media_type)?.work.many ?? entry.media_type }))].map((choice) => (
+            {[{ key: "", label: "All" }, ...types.map((entry) => typeChoice(entry, types, infoOf(entry.media_type)))].map((choice) => (
               <Button
                 key={choice.key || "all"}
-                variant={chosenType === choice.key ? "primary" : "secondary"}
-                aria-pressed={chosenType === choice.key}
+                variant={chosen === choice.key ? "primary" : "secondary"}
+                aria-pressed={chosen === choice.key}
                 onClick={() => setFilter("type", choice.key)}
               >
                 {choice.label}
@@ -364,7 +380,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
 }
 
 /** The table's columns: picture and title always, then the base fields and the type's column facets, less the hidden. */
-function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidden: ReadonlySet<string>): Column<Work>[] {
+function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidden: ReadonlySet<string>, kind?: string): Column<Work>[] {
   const lead = info?.roles.find((role) => role.lead);
   const columns: Column<Work>[] = [
     {
@@ -377,7 +393,7 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
           <Image
             shape={info?.work_image === "poster" ? "poster" : "cover"}
             title={work.title}
-            src={workEntry(work, categoryId, info).imageSrc}
+            src={workEntry(work, categoryId, info, kind).imageSrc}
             artwork={work.poster_url || work.no_artwork ? undefined : { subject: "works", id: work.id, size: "thumb" }}
           />
         </div>
@@ -413,14 +429,14 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
     });
   }
   optional.push(
-    { key: "parts", header: info?.part.many || "Parts", width: "6rem", render: (work) => (work.totals ? `${work.totals.present}/${work.totals.required}` : "") },
+    { key: "parts", header: (info ? vocabularyOf(info, kind).Parts : undefined) ?? "Parts", width: "6rem", render: (work) => (work.totals ? `${work.totals.present}/${work.totals.required}` : "") },
     { key: "added", header: "Added", width: "8rem", sortable: true, render: (work) => new Date(work.added_at).toLocaleDateString() },
     { key: "size", header: "Size", width: "6rem", sortable: true, render: (work) => (work.size_bytes ? formatBytes(work.size_bytes) : "") },
     { key: "status", header: "Availability", width: "8rem", sortable: true, render: (work) => (work.status ? albumStatusLabel(work.status) : "") },
     { key: "watch", header: t("watch.column"), width: "5rem", render: (work) => <WatchBadge watch={work.watch} /> },
-    { key: "monitored", header: "Monitored", width: "6rem", render: (work) => <RowActions column="monitored" entry={workEntry(work, categoryId, info)} /> },
-    { key: "favorite", header: "Favorite", width: "5rem", render: (work) => <RowActions column="favorite" entry={workEntry(work, categoryId, info)} /> },
-    { key: "actions", header: "Actions", width: "7rem", render: (work) => <RowActions column="actions" entry={workEntry(work, categoryId, info)} /> },
+    { key: "monitored", header: "Monitored", width: "6rem", render: (work) => <RowActions column="monitored" entry={workEntry(work, categoryId, info, kind)} /> },
+    { key: "favorite", header: "Favorite", width: "5rem", render: (work) => <RowActions column="favorite" entry={workEntry(work, categoryId, info, kind)} /> },
+    { key: "actions", header: "Actions", width: "7rem", render: (work) => <RowActions column="actions" entry={workEntry(work, categoryId, info, kind)} /> },
   );
   return [...columns, ...optional.filter((column) => !hidden.has(column.key))];
 }

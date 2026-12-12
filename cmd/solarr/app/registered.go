@@ -1265,18 +1265,18 @@ func (p *process) spokenFeeds(format book.Format) media.Recommending {
 			return 0
 		},
 		Offered: func(categoryID int64) bool {
-			return spokenWordLibrary(p.cache.Snapshot().Categories(), format.MediaType, categoryID)
+			return spokenWordLibrary(p.cache.Snapshot().Categories(), format.MediaType, categoryID, p.unsearchedKind)
 		},
 	}
 }
 
 // spokenWordLibrary says the audiobook library is where spoken-word albums go: one of the kinds made for them, or the
 // first audiobook library when there is none.
-func spokenWordLibrary(categories []settings.Category, mediaType string, categoryID int64) bool {
+func spokenWordLibrary(categories []settings.Category, mediaType string, categoryID int64, unsearched func(settings.Category) bool) bool {
 	var first int64
 	madeForIt, isOne := false, false
 	for _, category := range categories {
-		if category.MediaType != mediaType || category.LibraryID != 0 {
+		if category.MediaType != mediaType || category.LibraryID != 0 || unsearched(category) {
 			continue
 		}
 		if category.Kind == "audio_drama" || category.Kind == "kids" {

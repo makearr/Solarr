@@ -202,6 +202,26 @@ export function GeneralSettings() {
         </label>
         <GenerateButton label="Generate missing previews" busy={generate.isPending} onClick={() => generate.mutate("/settings/general/video-previews/generate")} />
         </div>
+        <label className="flex items-start justify-between gap-3 text-sm">
+          <span>
+            {t("settings.followBudget")}
+            <span className="block text-xs text-ink-muted">{t("settings.followBudgetHelp")}</span>
+          </span>
+          <input
+            type="number"
+            min={0}
+            max={10000}
+            aria-label={t("settings.followBudget")}
+            className="w-24 rounded-md border border-border-subtle bg-surface px-2 py-1"
+            disabled={!general.data || change.isPending}
+            key={`budget-${general.data?.follow_sweep_budget ?? ""}`}
+            defaultValue={general.data?.follow_sweep_budget}
+            onBlur={(event) => {
+              const value = Number(event.target.value);
+              if (event.target.value !== "" && Number.isInteger(value) && value !== general.data?.follow_sweep_budget) change.mutate({ follow_sweep_budget: value });
+            }}
+          />
+        </label>
         <div className="flex items-start justify-between gap-3">
           <span className="text-sm">
             {t("settings.unreadable.title")}

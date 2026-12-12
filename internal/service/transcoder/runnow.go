@@ -14,7 +14,7 @@ import (
 
 // The refusals of RunNow.
 var (
-	ErrRunNoTarget       = errors.New("transcoder: the file's library has no audio or video target")
+	ErrRunNoTarget       = errors.New("transcoder: the file's library has no conversion target")
 	ErrRunAlreadyRunning = errors.New("transcoder: the file is being converted")
 	ErrRunSafeMode       = errors.New("transcoder: safe mode is on")
 	ErrRunHeld           = errors.New("transcoder: conversions are held")
@@ -110,7 +110,7 @@ func (s *Service) libraryOfRoot(ctx context.Context, rootID, preferCategoryID in
 	var first settings.TranscodeLibrary
 	found := false
 	for _, one := range libraries {
-		if kind := one.Kind(); (kind != KindVideo && kind != KindAudio) || !one.Supported() {
+		if !one.Supported() {
 			continue
 		}
 		roots := s.Settings.RootFolders(one.CategoryID)

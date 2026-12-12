@@ -454,6 +454,7 @@ type Server struct {
 	workMover               WorkMover
 	libraryMover            LibraryMover
 	librarySuggester        LibrarySuggester
+	libraryChecks           *slowChecks[LibraryCheck]
 	vanishedFiles           VanishedFiles
 	workMerger              WorkMerger
 	workNumbering           WorkNumbering
@@ -1258,6 +1259,9 @@ func New(config Config) (*Server, error) {
 		ErrorLog:          slog.NewLogLogger(config.Logger.Handler(), slog.LevelWarn),
 	}
 	server.streams, server.closeStreams = context.WithCancel(context.Background())
+	server.libraryChecks = newSlowChecks(server.streams, "belongs elsewhere", server.logger, server.wall.Now, func(ctx context.Context, id int64) (LibraryCheck, error) {
+		return server.librarySuggester.Check(ctx, id)
+	})
 	server.http.RegisterOnShutdown(server.closeStreams)
 	return server, nil
 }
@@ -1554,6 +1558,14 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		params.PersonId = &person
+	}
+	if raw := query.Get("section_id"); raw != "" {
+		section, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "section_id must be a number")
+			return
+		}
+		params.SectionId = &section
 	}
 	if raw := query.Get("own_profile"); raw != "" {
 		own := raw == "true"

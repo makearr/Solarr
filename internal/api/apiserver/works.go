@@ -205,7 +205,7 @@ func (s *Server) ListWorks(w http.ResponseWriter, r *http.Request, params gen.Li
 		return
 	}
 
-	rootFolderIDs, categoryIDs, err := s.libraryVisibility(access, params.CategoryId, derefOr(params.WholeLibrary, false), settings.PermissionRead)
+	rootFolderIDs, categoryIDs, err := s.sectionVisibility(access, params.CategoryId, derefOr(params.WholeLibrary, false), params.SectionId, settings.PermissionRead)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -422,6 +422,27 @@ func (s *Server) libraryVisibility(
 		return s.visibilityAt(access, categoryID, required)
 	}
 	return s.rootsOf(categoryIDs), categoryIDs, nil
+}
+
+// sectionVisibility is libraryVisibility narrowed to one section of the library's All list when the list carries one.
+func (s *Server) sectionVisibility(
+	access authz.Access, categoryID *int64, whole bool, section *int64, required settings.Permission,
+) (rootFolderIDs, categoryIDs []int64, err error) {
+	rootFolderIDs, categoryIDs, err = s.libraryVisibility(access, categoryID, whole, required)
+	if err != nil || section == nil || !whole {
+		return rootFolderIDs, categoryIDs, err
+	}
+	rootFolderIDs, categoryIDs = s.narrowedToSection(*section, categoryIDs)
+	return rootFolderIDs, categoryIDs, nil
+}
+
+// narrowedToSection keeps one of the visible categories and its root folders; none left when it is not among them.
+func (s *Server) narrowedToSection(section int64, categoryIDs []int64) (rootFolderIDs, kept []int64) {
+	kept = []int64{}
+	if slices.Contains(categoryIDs, section) {
+		kept = []int64{section}
+	}
+	return s.rootsOf(kept), kept
 }
 
 // visibleAt is every library the caller holds required in, and those libraries' root folders.

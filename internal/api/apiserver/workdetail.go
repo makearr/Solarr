@@ -606,7 +606,7 @@ func (s *Server) BulkSetWorkMonitored(w http.ResponseWriter, r *http.Request) {
 	if derefOr(body.Preview, false) {
 		permission = settings.PermissionRead
 	}
-	rootFolderIDs, categoryIDs, err := s.libraryVisibility(access, body.CategoryId, derefOr(body.WholeLibrary, false), permission)
+	rootFolderIDs, categoryIDs, err := s.sectionVisibility(access, body.CategoryId, derefOr(body.WholeLibrary, false), body.SectionId, permission)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -649,7 +649,7 @@ func bulkSelectionNamed(body gen.BulkSetWorkMonitoredJSONRequestBody) bool {
 	return len(derefOr(body.Ids, nil)) > 0 || body.CategoryId != nil || derefOr(body.WholeLibrary, false) ||
 		derefOr(body.Fresh, false) || derefOr(body.Wanted, false) || derefOr(body.CutoffUnmet, false) ||
 		derefOr(body.AboveRating, false) || derefOr(body.OwnProfile, false) || derefOr(body.Favorite, false) || body.Watched != nil || derefOr(body.Where, "") != "" ||
-		derefOr(body.Tags, "") != "" || derefOr(body.MediaType, "") != "" || derefOr(body.PersonId, 0) != 0
+		derefOr(body.Tags, "") != "" || derefOr(body.MediaType, "") != "" || body.SectionId != nil || derefOr(body.PersonId, 0) != 0
 }
 
 // workVisible runs GetWork's ADR-27 check and writes 404 (Invariant 37) so no mutation reaches a work the caller cannot read.

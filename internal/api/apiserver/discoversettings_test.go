@@ -115,3 +115,26 @@ func TestDiscoverSettings_ARefreshThatCannotBeQueuedIsNotASuccess(t *testing.T) 
 		t.Error("the settings were not kept although only the refresh failed")
 	}
 }
+
+func TestGeneralSettings_FollowSweepBudgetIsSavedAndBounded(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	budget := func() int {
+		recorder := fixture.do(authedGet(t, cookies, "/api/v1/settings/general"))
+		var body gen.GeneralSettings
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || body.FollowSweepBudget == nil {
+			t.Fatalf("general = %d, %s (%v)", recorder.Code, recorder.Body, err)
+		}
+		return *body.FollowSweepBudget
+	}
+	if got := budget(); got != settings.DefaultFollowSweepBudget {
+		t.Fatalf("default budget = %d", got)
+	}
+	if recorder := fixture.do(authedPatch(t, cookies, "/api/v1/settings/general", `{"follow_sweep_budget":0}`)); recorder.Code != http.StatusOK || budget() != 0 {
+		t.Fatalf("patch 0 = %d, %s, budget %d", recorder.Code, recorder.Body, budget())
+	}
+	if recorder := fixture.do(authedPatch(t, cookies, "/api/v1/settings/general", `{"follow_sweep_budget":20000}`)); recorder.Code != http.StatusBadRequest || budget() != 0 {
+		t.Fatalf("patch 20000 = %d, %s, budget %d, want 400 and unchanged", recorder.Code, recorder.Body, budget())
+	}
+}

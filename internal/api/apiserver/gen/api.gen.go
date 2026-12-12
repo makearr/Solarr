@@ -4073,6 +4073,9 @@ type GeneralSettings struct {
 	// AllowUnsafePasswords New and changed passwords may be any non-empty text instead of at least 8 characters (auth.allow_unsafe_passwords). Default off.
 	AllowUnsafePasswords *bool `json:"allow_unsafe_passwords,omitempty"`
 
+	// FollowSweepBudget How many followed people, labels and studios one sweep reads, the longest unread first; 0 reads every follow (follow.sweep_budget). Default 100.
+	FollowSweepBudget *int `json:"follow_sweep_budget,omitempty"`
+
 	// HuntOldMissing The automatic search also looks for missing items released before the freshness window (search.hunt_gaps). Default off.
 	HuntOldMissing *bool `json:"hunt_old_missing,omitempty"`
 
@@ -5094,6 +5097,14 @@ type LibraryCategory struct {
 
 // LibraryCheck defines model for LibraryCheck.
 type LibraryCheck struct {
+	// CheckedAt When the lists were computed; absent while the first check runs.
+	CheckedAt *time.Time `json:"checked_at,omitempty"`
+
+	// Checking A newer check is being computed in the background; the lists are the last one's, empty when there is none yet.
+	Checking bool `json:"checking"`
+
+	// Failed The last check could not be computed.
+	Failed       *bool           `json:"failed,omitempty"`
 	Misplaced    []MisplacedWork `json:"misplaced"`
 	MissingKinds []MissingKind   `json:"missing_kinds"`
 }
@@ -9720,6 +9731,12 @@ type OrderCategoriesJSONBody struct {
 	Ids []int64 `json:"ids"`
 }
 
+// CheckLibraryParams defines parameters for CheckLibrary.
+type CheckLibraryParams struct {
+	// Refresh Recompute even when the last check is recent (after a move).
+	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
+}
+
 // KeepWorkInLibraryJSONBody defines parameters for KeepWorkInLibrary.
 type KeepWorkInLibraryJSONBody struct {
 	WorkId int64 `json:"work_id"`
@@ -10806,6 +10823,9 @@ type ListWorksParams struct {
 	// WholeLibrary With category_id, every media type of that library (its All list), not that one category.
 	WholeLibrary *bool `form:"whole_library,omitempty" json:"whole_library,omitempty"`
 
+	// SectionId With whole_library, only the works of this member category of the library (a section of its own kind); one the library does not hold lists nothing.
+	SectionId *int64 `form:"section_id,omitempty" json:"section_id,omitempty"`
+
 	// PersonId Only works the person is credited on.
 	PersonId *int64 `form:"person_id,omitempty" json:"person_id,omitempty"`
 
@@ -10872,6 +10892,9 @@ type BulkEditWorksJSONBody struct {
 	} `json:"profile,omitempty"`
 	RemoveTags *[]string `json:"remove_tags,omitempty"`
 
+	// SectionId The All list's section chip.
+	SectionId *int64 `json:"section_id,omitempty"`
+
 	// Specials With monitor_option
 	Specials *bool   `json:"specials,omitempty"`
 	Tags     *string `json:"tags,omitempty"`
@@ -10909,10 +10932,13 @@ type BulkMoveWorksToLibraryJSONBody struct {
 	OwnProfile *bool `json:"own_profile,omitempty"`
 
 	// PersonId The list's person filter.
-	PersonId *int64  `json:"person_id,omitempty"`
-	Preview  *bool   `json:"preview,omitempty"`
-	Tags     *string `json:"tags,omitempty"`
-	Wanted   *bool   `json:"wanted,omitempty"`
+	PersonId *int64 `json:"person_id,omitempty"`
+	Preview  *bool  `json:"preview,omitempty"`
+
+	// SectionId The All list's section chip.
+	SectionId *int64  `json:"section_id,omitempty"`
+	Tags      *string `json:"tags,omitempty"`
+	Wanted    *bool   `json:"wanted,omitempty"`
 
 	// Watched The list's watch-status filter as the caller sees it.
 	Watched      *BulkMoveWorksToLibraryJSONBodyWatched `json:"watched,omitempty"`
@@ -10952,6 +10978,9 @@ type BulkSetWorkMonitoredJSONBody struct {
 	// PersonId The list's person filter.
 	PersonId *int64 `json:"person_id,omitempty"`
 	Preview  *bool  `json:"preview,omitempty"`
+
+	// SectionId The All list's section chip
+	SectionId *int64 `json:"section_id,omitempty"`
 
 	// Tags The list's tag chips
 	Tags *string `json:"tags,omitempty"`
@@ -11829,9 +11858,9 @@ type ServerInterface interface {
 	// Rename a category, reprioritise it, or change its default quality/ language profile or monitor-discovered policy. Administrator only. `media_type` never changes -- it is identity, not policy.
 	// (PATCH /categories/{id})
 	UpdateCategory(w http.ResponseWriter, r *http.Request, id int64)
-	// The library's works whose rules point to another library, and the kinds of library that do not exist yet although some of its works would go there.
+	// The library's works whose rules point to another library, and the kinds of library that do not exist yet although some of its works would go there: the last check at once, recomputed in the background when it is old, missing or asked for (refresh), one library at a time.
 	// (GET /categories/{id}/check)
-	CheckLibrary(w http.ResponseWriter, r *http.Request, id int64)
+	CheckLibrary(w http.ResponseWriter, r *http.Request, id int64, params CheckLibraryParams)
 	// Tell the check a work belongs where it is; its files are not suggested for another library again. Administrator only.
 	// (POST /categories/{id}/check/keep)
 	KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id int64)
@@ -13455,9 +13484,9 @@ func (_ Unimplemented) UpdateCategory(w http.ResponseWriter, r *http.Request, id
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// The library's works whose rules point to another library, and the kinds of library that do not exist yet although some of its works would go there.
+// The library's works whose rules point to another library, and the kinds of library that do not exist yet although some of its works would go there: the last check at once, recomputed in the background when it is old, missing or asked for (refresh), one library at a time.
 // (GET /categories/{id}/check)
-func (_ Unimplemented) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64) {
+func (_ Unimplemented) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64, params CheckLibraryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -17599,8 +17628,19 @@ func (siw *ServerInterfaceWrapper) CheckLibrary(w http.ResponseWriter, r *http.R
 
 	r = r.WithContext(ctx)
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckLibraryParams
+
+	// ------------- Optional query parameter "refresh" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "refresh", r.URL.Query(), &params.Refresh)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "refresh", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CheckLibrary(w, r, id)
+		siw.Handler.CheckLibrary(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -30744,6 +30784,14 @@ func (siw *ServerInterfaceWrapper) ListWorks(w http.ResponseWriter, r *http.Requ
 	err = runtime.BindQueryParameter("form", true, false, "whole_library", r.URL.Query(), &params.WholeLibrary)
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whole_library", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "section_id" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "section_id", r.URL.Query(), &params.SectionId)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "section_id", Err: err})
 		return
 	}
 

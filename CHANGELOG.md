@@ -4,6 +4,13 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Settings > General has the "Follows read per sweep" field (how many followed people, labels and studios one sweep reads; 0 reads all).
+- Belongs elsewhere answers at once from the last check ("Checked <time>", Check again) and recomputes in the background, one library at a time, so a large library no longer waits a minute or more; Keep here shows at once, and long lists scroll without drawing every row.
+- A mixed library's All list has a chip per section (Scenes, Movies, JAV) instead of repeating the type's name, a section's level is named in its kind's own word, and parts are counted in the kind's own word (no more "1 of 1 tracks" on adult works).
+- Page titles no longer hide under the toolbar's controls on a narrow window.
+- Transcode now also converts a comic or an ebook in a library whose target converts them (it answered "no audio or video target").
+- A collection two providers name (a soundtrack series and a franchise) is merged into one when either one's id is among the other's, not only when their members overlap.
+- Discover offers nothing to a library that only reads what is on disk (Podcasts, News), and spoken-word albums go to the first audiobook library that is searched, never to a podcast one.
 - A library with sections says which is which: the Libraries settings name each section by its kind (Scenes, Movies, JAV), and person and studio pages head each section with its kind and count it in that kind's own word (a Movies section says movies, not scenes).
 - Discover favourites now boost music artists, albums and book or audiobook authors too, not only films, series and adult feeds. People sorted by number of works or latest (about four times faster on a large library) and the work file-details panel load faster (new phash and credit indexes in the library migration).
 - Choose image now also works for studios and networks (the logos providers named, kept over refreshes), and for works of every type that has stored provider pictures.

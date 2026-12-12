@@ -44,6 +44,18 @@ func TestPlanCollectionMerges(t *testing.T) {
 				cand(6, "Other", []int64{50}),
 			},
 			[]library.CollectionMerge{{Keep: 5, Drop: []int64{3, 4}}}},
+		{"a collection whose own id another declares is the same one named twice, whatever its members",
+			[]library.MergeCandidate{
+				{ID: 1, Name: "Series", Works: []int64{1, 2}, Own: []string{"musicbrainz_series:s1"}, Declared: []string{"wikidata:Q9"}},
+				{ID: 2, Name: "Franchise", Works: []int64{1, 2, 3, 4, 5}, Own: []string{"wikidata:Q9"}},
+			},
+			[]library.CollectionMerge{{Keep: 2, Drop: []int64{1}}}},
+		{"two collections that only declare the same parent stay apart",
+			[]library.MergeCandidate{
+				{ID: 1, Name: "A", Works: []int64{1, 2}, Own: []string{"musicbrainz_series:a"}, Declared: []string{"wikidata:Q9"}},
+				{ID: 2, Name: "B", Works: []int64{3, 4, 5}, Own: []string{"musicbrainz_series:b"}, Declared: []string{"wikidata:Q9"}},
+			},
+			nil},
 		{"empty collections are left alone",
 			[]library.MergeCandidate{cand(1, "A", nil), cand(2, "A", nil)},
 			nil},

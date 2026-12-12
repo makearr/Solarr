@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -131,7 +132,7 @@ func rulesView(rules []settings.LibraryRule) []gen.LibraryRule {
 }
 
 // CheckLibrary answers which of a library's works belong elsewhere, to the libraries the caller may add to.
-func (s *Server) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64) {
+func (s *Server) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64, params gen.CheckLibraryParams) {
 	access, err := authz.FromContext(r.Context())
 	if err != nil {
 		writeError(w, s.logger, err)
@@ -145,12 +146,15 @@ func (s *Server) CheckLibrary(w http.ResponseWriter, r *http.Request, id int64) 
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "checking a library is not available")
 		return
 	}
-	check, err := s.librarySuggester.Check(r.Context(), id)
-	if err != nil {
-		writeError(w, s.logger, err)
-		return
+	answer := s.libraryChecks.Get(id, derefOr(params.Refresh, false))
+	check := answer.Value
+	view := gen.LibraryCheck{Misplaced: []gen.MisplacedWork{}, MissingKinds: []gen.MissingKind{}, Checking: answer.Checking}
+	if answer.Has {
+		view.CheckedAt = &answer.At
 	}
-	view := gen.LibraryCheck{Misplaced: []gen.MisplacedWork{}, MissingKinds: []gen.MissingKind{}}
+	if answer.Failed {
+		view.Failed = &answer.Failed
+	}
 	for _, work := range check.Misplaced {
 		if _, err := access.Category(work.Suggestion.CategoryID, settings.PermissionRequest); err != nil {
 			continue
@@ -183,6 +187,9 @@ func (s *Server) KeepWorkInLibrary(w http.ResponseWriter, r *http.Request, id in
 		writeError(w, s.logger, err)
 		return
 	}
+	s.libraryChecks.Edit(func(check *LibraryCheck) {
+		check.Misplaced = slices.DeleteFunc(slices.Clone(check.Misplaced), func(work MisplacedWork) bool { return work.WorkID == body.WorkId })
+	})
 	w.WriteHeader(http.StatusNoContent)
 }
 

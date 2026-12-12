@@ -52,7 +52,8 @@ const GRID = "grid grid-cols-[1fr_1.4fr_6rem_10rem_6rem_14rem] items-center gap-
  *  whole library at a time. Search sends the best release; the list icon lets a person choose it. */
 export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
   const { categoryId } = useParams({ strict: false }) as { categoryId?: string };
-  const words = vocabularyOf(info, useLibrary(categoryId)?.kind);
+  const kind = useLibrary(categoryId)?.kind;
+  const words = vocabularyOf(info, kind);
   const COLUMNS = columnsOf(info);
   const search = useSearch({ strict: false }) as {
     sort?: Sort;
@@ -206,9 +207,9 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
             <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("workWanted.nothingWanted", { work: words.work ?? "" })} />
           )}
           {layout === "poster" ? (
-            <PosterWall entries={items.map((work) => workEntry(work, categoryId, info))} options={posterOptions} />
+            <PosterWall entries={items.map((work) => workEntry(work, categoryId, info, kind))} options={posterOptions} />
           ) : (
-            <OverviewRows entries={items.map((work) => workEntry(work, categoryId, info))} />
+            <OverviewRows entries={items.map((work) => workEntry(work, categoryId, info, kind))} />
           )}
         </div>
       )}
@@ -240,7 +241,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
         {items.map((work) => (
           <div key={work.id} role="row" className={`${GRID} border-b border-border-subtle py-1.5 text-sm`}>
             <span className="truncate">{work.artist ?? ""}</span>
-            <Link {...workEntry(work, categoryId, info).link} className="truncate hover:underline">
+            <Link {...workEntry(work, categoryId, info, kind).link} className="truncate hover:underline">
               {work.title}
             </Link>
             <span className="text-ink-muted">{work.year ?? ""}</span>

@@ -7,9 +7,10 @@ import { LayoutGrid, Rows3, Settings2, StretchHorizontal } from "lucide-react";
 import { albumStatusFill, albumStatusLabel, type AlbumStatus } from "@/lib/albumStatus";
 import type { components } from "@/api/schema";
 import type { useLibraryList } from "@/list/useLibraryList";
-import { t } from "@/lib/i18n";
+import { t, vocabularyOf } from "@/lib/i18n";
 import { remoteImage } from "@/lib/remoteImage";
-import type { MediaTypeInfo } from "@/lib/useMediaTypes";
+import { useLibrary } from "@/lib/useLibrary";
+import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { HeartButton } from "@/ui/HeartButton";
 import { MenuCheck } from "@/ui/MenuCheck";
 
@@ -53,7 +54,7 @@ export type IndexView = "poster" | "overview" | "list";
 type Work = components["schemas"]["Work"];
 
 /** A work from the works list as the index views show it: inside its library when there is one, in its type's shape. */
-export function workEntry(work: Work, categoryId?: string, info?: MediaTypeInfo): IndexEntry {
+export function workEntry(work: Work, categoryId?: string, info?: MediaTypeInfo, kind?: string): IndexEntry {
   return {
     id: work.id, kind: "works", title: work.title,
     subtitle: [work.artist, work.narrators && t("work.readBy", { narrators: work.narrators }), work.year, work.age === undefined ? null : ageLabel(shownAge(work.age, false) ?? 0), work.unverified ? "unverified" : null].filter(Boolean).join(" · "),
@@ -66,7 +67,7 @@ export function workEntry(work: Work, categoryId?: string, info?: MediaTypeInfo)
     badgeTitle: work.badge_name,
     watch: work.watch,
     portrait: info?.work_image === "poster",
-    partsLabel: info?.part.many.toLowerCase() || undefined,
+    partsLabel: info ? vocabularyOf(info, kind).parts : undefined,
     link: categoryId
       ? { to: "/library/$categoryId/works/$workId", params: { categoryId, workId: String(work.id) } }
       : { to: "/works/$id", params: { id: String(work.id) } },
@@ -275,10 +276,14 @@ export function OverviewList<T>({
 
 function OverviewRow({ entry }: { entry: IndexEntry }) {
   const actions = useItemActions(entry.kind, entry.id, entry.monitored);
+  const libraryId = (entry.link as { params?: { categoryId?: string } } | null | undefined)?.params?.categoryId;
+  const library = useLibrary(libraryId);
+  const own = useMediaTypes().find((info) => info.key === library?.media_type);
+  const parts = entry.partsLabel ?? (own ? vocabularyOf(own, library?.kind).parts : undefined) ?? t("indexViews.parts");
   const details = [
     entry.year != null ? String(entry.year) : null,
     entry.requiredCount != null
-      ? `${entry.presentCount ?? 0} of ${entry.requiredCount} ${entry.kind === "artists" ? "albums" : (entry.partsLabel ?? "tracks")}`
+      ? `${entry.presentCount ?? 0} of ${entry.requiredCount} ${entry.kind === "artists" ? "albums" : parts}`
       : null,
     entry.status ? albumStatusLabel(entry.status) : null,
     entry.sizeBytes ? formatBytes(entry.sizeBytes) : null,

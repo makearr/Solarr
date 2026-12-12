@@ -594,3 +594,65 @@ func TestListWorks_LinkedReachesTheWorksReader(t *testing.T) {
 		t.Errorf("linked = %+v, want %+v", got, want)
 	}
 }
+
+// A section of its own kind names its works level with the kind's noun; a level the kind has no noun for keeps the type's.
+func TestListLibraries_WorkLevelTakesTheKindsNoun(t *testing.T) {
+	navigation := fakeNavigation{"tv": {
+		{Key: "series", Label: "Series", Entity: model.LevelEntityWork},
+		{Key: "networks", Label: "Networks", Entity: model.LevelEntityOrganisation},
+	}}
+	fixture := newWorksFixtureWithLibrarySizeAndNavigation(t, nil, navigation)
+	for _, kind := range []string{"series", "anime"} {
+		created, err := fixture.cache.CreateCategory(t.Context(), "tv", "Shows "+kind, 100)
+		if err != nil {
+			t.Fatalf("CreateCategory: %v", err)
+		}
+		if _, err := fixture.cache.SetCategoryKind(t.Context(), created.ID, kind); err != nil {
+			t.Fatalf("SetCategoryKind: %v", err)
+		}
+	}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	recorder := fixture.do(authedGet(t, fixture.signIn(t, "admin"), "/api/v1/libraries"))
+	var body []libraryBody
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("unmarshal %s: %v", recorder.Body, err)
+	}
+	got := map[string][]string{}
+	for _, library := range body {
+		for _, level := range library.Levels {
+			got[library.Name] = append(got[library.Name], level.Label)
+		}
+	}
+	want := map[string][]string{"Shows series": {"Series", "Networks"}, "Shows anime": {"Shows", "Networks"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("level labels = %v, want %v", got, want)
+	}
+}
+
+// The All list's section chip narrows the list to that member category, and one the library does not hold lists nothing.
+func TestListWorks_SectionNarrowsTheAllListToOneMember(t *testing.T) {
+	navigation := fakeNavigation{
+		"tv":    {{Key: "series", Label: "Series", Entity: model.LevelEntityWork}},
+		"movie": {{Key: "movies", Label: "Movies", Entity: model.LevelEntityWork}},
+	}
+	fixture := newWorksFixtureWithLibrarySizeAndNavigation(t, nil, navigation)
+	anime, err := fixture.cache.CreateCategory(t.Context(), "tv", "Anime", 100)
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	movies, err := fixture.cache.AddLibraryType(t.Context(), anime.ID, "movie", "")
+	if err != nil {
+		t.Fatalf("AddLibraryType: %v", err)
+	}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	for section, want := range map[int64][]int64{movies.ID: {movies.ID}, anime.ID + 999: {}} {
+		path := fmt.Sprintf("/api/v1/works?category_id=%d&whole_library=true&section_id=%d", anime.ID, section)
+		if recorder := fixture.do(authedGet(t, cookies, path)); recorder.Code != http.StatusOK {
+			t.Fatalf("section %d: status %d, %s", section, recorder.Code, recorder.Body)
+		}
+		if got := fixture.works.lastFilter.CategoryIDs; !reflect.DeepEqual(got, want) {
+			t.Errorf("section %d listed categories %v, want %v", section, got, want)
+		}
+	}
+}

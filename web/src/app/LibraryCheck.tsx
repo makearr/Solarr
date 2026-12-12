@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
@@ -44,99 +45,154 @@ export function LibraryCheckAll() {
   );
 }
 
+/** One row of the check, flattened so the list can be virtualised: a missing kind, a group's heading or one work. */
+type CheckRow =
+  | { key: string; kind: "missing"; missing: components["schemas"]["MissingKind"] }
+  | { key: string; kind: "group"; works: Misplaced[] }
+  | { key: string; kind: "work"; work: Misplaced };
+
+const CHECK_ROW_ESTIMATE = 40;
+
+function checkRows(check: components["schemas"]["LibraryCheck"]): CheckRow[] {
+  const groups = new Map<string, Misplaced[]>();
+  for (const work of check.misplaced) {
+    const key = `${work.from_category_id}:${work.suggestion.category_id}`;
+    groups.set(key, [...(groups.get(key) ?? []), work]);
+  }
+  const rows: CheckRow[] = check.missing_kinds.map((missing) => ({ key: `missing:${missing.media_type}:${missing.kind}`, kind: "missing", missing }));
+  for (const [key, works] of groups) {
+    rows.push({ key: `group:${key}`, kind: "group", works });
+    for (const work of works) rows.push({ key: `work:${work.work_id}`, kind: "work", work });
+  }
+  return rows;
+}
+
 export function LibraryCheckBody({ id }: { id: number }) {
   const administrator = useIsAdministrator();
   const queryClient = useQueryClient();
   const mediaTypes = useMediaTypes();
-  const check = useQuery({ queryKey: ["library-check", id], queryFn: () => ok(api.GET("/categories/{id}/check", { params: { path: { id } } })) });
+  const check = useQuery({
+    queryKey: ["library-check", id],
+    queryFn: () => ok(api.GET("/categories/{id}/check", { params: { path: { id } } })),
+    // The server answers from its last check and computes a new one in the background: ask again until it has.
+    refetchInterval: (query) => (query.state.data?.checking ? 4000 : false),
+  });
   const keep = useMutation({
     meta: { handlesErrors: true },
     mutationFn: (workId: number) => ok(api.POST("/categories/{id}/check/keep", { params: { path: { id } }, body: { work_id: workId } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["library-check"] }),
   });
+  // Asks the server to compute a new check, and shows its answer (the old lists, "checking") at once.
+  const recheck = () => ok(api.GET("/categories/{id}/check", { params: { path: { id }, query: { refresh: true } } })).then((fresh) => queryClient.setQueryData(["library-check", id], fresh));
   const [moving, setMoving] = useState<{ subject: MoveSubject; mediaType: string; from: number; to: number }>();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const rows = useMemo(() => (check.data ? checkRows(check.data) : []), [check.data]);
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => CHECK_ROW_ESTIMATE,
+    getItemKey: (index) => rows[index]?.key ?? index,
+    overscan: 8,
+  });
 
-  if (check.isLoading) return <p className="p-6 text-sm text-ink-muted">Checking…</p>;
-  if (check.error !== null || !check.data) return <p className="p-6 text-sm text-danger">{t("libraryCheck.failed")}</p>;
-  const groups = new Map<string, Misplaced[]>();
-  for (const work of check.data.misplaced) {
-    const key = `${work.from_category_id}:${work.suggestion.category_id}`;
-    groups.set(key, [...(groups.get(key) ?? []), work]);
-  }
+  if (check.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("libraryCheck.checking")}</p>;
+  if (check.error !== null || !check.data || check.data.failed === true) return <p className="p-6 text-sm text-danger">{t("libraryCheck.failed")}</p>;
   const typeName = (mediaType: string) => mediaTypes.find((info) => info.key === mediaType)?.work.many.toLowerCase() ?? mediaType;
+  const waiting = check.data.checked_at === undefined;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      {check.data.missing_kinds.map((kind) => (
-        <div key={`${kind.media_type}:${kind.kind}`} className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-surface p-3 text-sm">
-          <span>
-            No {kind.label} library for {typeName(kind.media_type)} yet: {kind.works} here would go there.
-          </span>
-          {administrator && (
-            <Link to="/settings/libraries" className="ml-auto text-accent hover:underline">
-              Add a {kind.label} library
-            </Link>
-          )}
-        </div>
-      ))}
-      {check.data.misplaced.length === 0 ? (
+    <div className="mx-auto flex max-w-3xl flex-col gap-2 p-4">
+      <p className="text-xs text-ink-muted">
+        {waiting
+          ? t("libraryCheck.firstCheck")
+          : t("libraryCheck.checkedAt", { time: new Date(check.data.checked_at ?? 0).toLocaleString() })}
+        {check.data.checking && !waiting && ` ${t("libraryCheck.recomputing")}`}
+        {administrator && !check.data.checking && (
+          <button
+            type="button"
+            className="ml-2 text-accent hover:underline"
+            onClick={() => void recheck()}
+          >
+            {t("libraryCheck.checkAgain")}
+          </button>
+        )}
+      </p>
+      {!waiting && rows.length === 0 && (
         <EmptyState title={t("libraryCheck.allBelong")} hint="Each library's rules (its settings, Suggested for) say what belongs in it." />
-      ) : (
-        [...groups.values()].map((works) => {
-          const first = works[0]!;
-          return (
-            <section key={`${first.from_category_id}:${first.suggestion.category_id}`} className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold">
-                  {works.length} {works.length === 1 ? "belongs" : "belong"} in {first.suggestion.name}
-                </h2>
-                {administrator && (
-                  <Button
-                    onClick={() => setMoving({
-                      subject: { selection: { ids: works.map((work) => work.work_id) }, count: works.length },
-                      mediaType: first.media_type, from: first.from_category_id, to: first.suggestion.category_id,
-                    })}
-                  >
-                    Move or copy all…
-                  </Button>
-                )}
-              </div>
-              <ul className="flex flex-col rounded-md border border-border-subtle">
-                {works.map((work) => (
-                  <li key={work.work_id} className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-3 py-1.5 text-sm last:border-0">
-                    <Link
-                      to="/library/$categoryId/works/$workId"
-                      params={{ categoryId: String(work.from_category_id), workId: String(work.work_id) }}
-                      className="font-medium hover:underline"
-                    >
-                      {work.title}
-                    </Link>
-                    <span className="text-xs text-ink-muted">{work.suggestion.reason}</span>
-                    {administrator && (
-                      <button
-                        type="button"
-                        disabled={keep.isPending}
-                        onClick={() => keep.mutate(work.work_id)}
-                        className="ml-auto text-xs text-ink-muted hover:text-ink"
+      )}
+      {rows.length > 0 && (
+        <div ref={scrollRef} className="max-h-[70vh] overflow-y-auto">
+          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map((item) => {
+              const row = rows[item.index];
+              if (!row) return null;
+              return (
+                <div key={row.key} ref={virtualizer.measureElement} data-index={item.index} className="absolute left-0 top-0 w-full" style={{ transform: `translateY(${item.start}px)` }}>
+                  {row.kind === "missing" && (
+                    <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-surface p-3 text-sm">
+                      <span>
+                        No {row.missing.label} library for {typeName(row.missing.media_type)} yet: {row.missing.works} here would go there.
+                      </span>
+                      {administrator && (
+                        <Link to="/settings/libraries" className="ml-auto text-accent hover:underline">
+                          Add a {row.missing.label} library
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                  {row.kind === "group" && (
+                    <div className="flex flex-wrap items-center gap-2 pb-1 pt-3">
+                      <h2 className="text-sm font-semibold">
+                        {row.works.length} {row.works.length === 1 ? "belongs" : "belong"} in {row.works[0]?.suggestion.name}
+                      </h2>
+                      {administrator && (
+                        <Button
+                          onClick={() => setMoving({
+                            subject: { selection: { ids: row.works.map((work) => work.work_id) }, count: row.works.length },
+                            mediaType: row.works[0]?.media_type ?? "", from: row.works[0]?.from_category_id ?? id, to: row.works[0]?.suggestion.category_id ?? id,
+                          })}
+                        >
+                          Move or copy all…
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  {row.kind === "work" && (
+                    <div className="flex flex-wrap items-center gap-2 border-x border-b border-border-subtle px-3 py-1.5 text-sm">
+                      <Link
+                        to="/library/$categoryId/works/$workId"
+                        params={{ categoryId: String(row.work.from_category_id), workId: String(row.work.work_id) }}
+                        className="font-medium hover:underline"
                       >
-                        {t("libraryCheck.keepHere")}
-                      </button>
-                    )}
-                    {administrator && (
-                      <button
-                        type="button"
-                        onClick={() => setMoving({ subject: { workId: work.work_id, title: work.title }, mediaType: work.media_type, from: work.from_category_id, to: work.suggestion.category_id })}
-                        className="text-xs text-ink-muted hover:text-ink"
-                      >
-                        Move…
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })
+                        {row.work.title}
+                      </Link>
+                      <span className="text-xs text-ink-muted">{row.work.suggestion.reason}</span>
+                      {administrator && (
+                        <button
+                          type="button"
+                          disabled={keep.isPending}
+                          onClick={() => keep.mutate(row.work.work_id)}
+                          className="ml-auto text-xs text-ink-muted hover:text-ink"
+                        >
+                          {t("libraryCheck.keepHere")}
+                        </button>
+                      )}
+                      {administrator && (
+                        <button
+                          type="button"
+                          onClick={() => setMoving({ subject: { workId: row.work.work_id, title: row.work.title }, mediaType: row.work.media_type, from: row.work.from_category_id, to: row.work.suggestion.category_id })}
+                          className="text-xs text-ink-muted hover:text-ink"
+                        >
+                          Move…
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
       {moving && (
         <LibraryMoveDialog
@@ -147,7 +203,7 @@ export function LibraryCheckBody({ id }: { id: number }) {
           onClose={() => setMoving(undefined)}
           onDone={() => {
             setMoving(undefined);
-            void queryClient.invalidateQueries({ queryKey: ["library-check", id] });
+            void recheck();
           }}
         />
       )}

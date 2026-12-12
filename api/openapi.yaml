@@ -2567,6 +2567,7 @@ paths:
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
                 whole_library: { type: boolean, default: false }
+                section_id: { type: integer, format: int64, description: The All list's section chip. }
                 media_type: { type: string }
                 wanted: { type: boolean, default: false }
                 cutoff_unmet: { type: boolean, default: false }
@@ -3063,6 +3064,10 @@ paths:
           in: query
           description: With category_id, every media type of that library (its All list), not that one category.
           schema: { type: boolean, default: false }
+        - name: section_id
+          in: query
+          description: With whole_library, only the works of this member category of the library (a section of its own kind); one the library does not hold lists nothing.
+          schema: { type: integer, format: int64 }
         - name: person_id
           in: query
           description: Only works the person is credited on.
@@ -5847,6 +5852,7 @@ paths:
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
                 whole_library: { type: boolean, default: false, description: The selection is of the library's All list. }
+                section_id: { type: integer, format: int64, description: The All list's section chip, as listWorks takes it. }
                 media_type: { type: string, description: The All list's type chip. }
                 wanted: { type: boolean, default: false, description: The list's Wanted filter. }
                 cutoff_unmet: { type: boolean, default: false, description: The list's Cutoff Unmet filter. }
@@ -5897,6 +5903,7 @@ paths:
                 favorite: { type: boolean, default: false, description: The list's favorites-only filter. }
                 watched: { type: string, enum: [yes, no, in_progress], description: The list's watch-status filter as the caller sees it. }
                 whole_library: { type: boolean, default: false }
+                section_id: { type: integer, format: int64, description: The All list's section chip. }
                 media_type: { type: string }
                 wanted: { type: boolean, default: false }
                 cutoff_unmet: { type: boolean, default: false }
@@ -7964,7 +7971,13 @@ paths:
       tags: [library]
       summary: >-
         The library's works whose rules point to another library, and the kinds of library that do not exist yet
-        although some of its works would go there.
+        although some of its works would go there: the last check at once, recomputed in the background when it is old,
+        missing or asked for (refresh), one library at a time.
+      parameters:
+        - name: refresh
+          in: query
+          description: Recompute even when the last check is recent (after a move).
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: The check.
@@ -15368,8 +15381,11 @@ components:
 
     LibraryCheck:
       type: object
-      required: [misplaced, missing_kinds]
+      required: [misplaced, missing_kinds, checking]
       properties:
+        checking: { type: boolean, description: "A newer check is being computed in the background; the lists are the last one's, empty when there is none yet." }
+        checked_at: { type: string, format: date-time, description: When the lists were computed; absent while the first check runs. }
+        failed: { type: boolean, description: The last check could not be computed. }
         misplaced:
           type: array
           items: { $ref: "#/components/schemas/MisplacedWork" }
@@ -18126,6 +18142,7 @@ components:
         verify_files: { type: boolean, description: "The probe decodes the end of each video and audio file and marks one that stops short as defective (scan.verify_files). Default off." }
         allow_unsafe_passwords: { type: boolean, description: "New and changed passwords may be any non-empty text instead of at least 8 characters (auth.allow_unsafe_passwords). Default off." }
         show_collections: { type: boolean, description: "The interface lists collections in the navigation and on item pages (ui.show_collections). Off hides them only; collections are still collected. Default off." }
+        follow_sweep_budget: { type: integer, minimum: 0, maximum: 10000, description: "How many followed people, labels and studios one sweep reads, the longest unread first; 0 reads every follow (follow.sweep_budget). Default 100." }
         solarr_mode:
           type: string
           enum: [normal, read_only, pause_downloads, observe, arr_companion]

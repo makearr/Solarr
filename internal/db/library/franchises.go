@@ -1057,7 +1057,51 @@ ORDER BY c.media_type, c.category_id, c.id`, FranchiseKind)
 		}
 		candidate.Works = append(candidate.Works, work)
 	}
-	return byPlace, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return byPlace, f.addProviderIDs(ctx, byPlace)
+}
+
+// addProviderIDs gives each candidate the ids its provider names it by and the ones it declares.
+func (f Franchises) addProviderIDs(ctx context.Context, byPlace map[collectionPlace]map[int64]*MergeCandidate) error {
+	byID := map[int64]*MergeCandidate{}
+	for _, candidates := range byPlace {
+		for id, candidate := range candidates {
+			byID[id] = candidate
+		}
+	}
+	for _, source := range []struct {
+		query string
+		add   func(*MergeCandidate, string)
+	}{
+		{"SELECT collection_id, provider, external_id FROM collection_external_id", func(c *MergeCandidate, key string) { c.Own = append(c.Own, key) }},
+		{"SELECT collection_id, provider, external_id FROM collection_declared_key", func(c *MergeCandidate, key string) { c.Declared = append(c.Declared, key) }},
+	} {
+		rows, err := f.store.Read().QueryContext(ctx, source.query)
+		if err != nil {
+			return fmt.Errorf("library: list collection ids: %w", err)
+		}
+		for rows.Next() {
+			var id int64
+			var provider, externalID string
+			if err := rows.Scan(&id, &provider, &externalID); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			if candidate := byID[id]; candidate != nil {
+				source.add(candidate, provider+":"+externalID)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // LinkWorkProviderID gives a work a provider id it lacks; one another work already holds stays with that work.

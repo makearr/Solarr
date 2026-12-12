@@ -21,7 +21,7 @@ var (
 	ErrTranscodePlaceTaken    = errors.New("apiserver: something else sits where the original was")
 	ErrTranscodeFolder        = errors.New("apiserver: the library's folder is not reachable")
 	ErrTranscodeBadRetry      = errors.New("apiserver: the retry settings are not valid")
-	ErrTranscodeNoTarget      = errors.New("apiserver: the file's library has no audio or video target")
+	ErrTranscodeNoTarget      = errors.New("apiserver: the file's library has no conversion target")
 	ErrTranscodeRunning       = errors.New("apiserver: the file is being converted")
 	ErrTranscodeHeld          = errors.New("apiserver: conversions are held")
 	ErrTranscodeSafeMode      = errors.New("apiserver: safe mode is on")
@@ -496,7 +496,7 @@ func (s *Server) RunTranscodeItem(w http.ResponseWriter, r *http.Request, mediaO
 	err := pipeline.Run(r.Context(), mediaObjectID)
 	switch {
 	case errors.Is(err, ErrTranscodeNoTarget):
-		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "No target", "the file's library has no audio or video target to convert to")
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "No target", "the file's library has no conversion target (a video or audio target, a comic or an ebook container) to convert to")
 		return
 	case errors.Is(err, ErrTranscodeRunning):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already converting", "the file is being converted")

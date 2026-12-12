@@ -17,7 +17,8 @@ func (s *Server) generalSettings() gen.GeneralSettings {
 	recommendations, collections, verify := snapshot.DiscoverGlobal().Enabled, snapshot.ShowCollections(), snapshot.VerifyFiles()
 	safe := s.auth.SafeMode
 	unsafe := snapshot.AllowUnsafePasswords()
-	return gen.GeneralSettings{AllowUnsafePasswords: &unsafe, VideoHashing: &hashing, VideoPreviews: &previews, HuntOldMissing: &gaps, Recommendations: &recommendations, ShowCollections: &collections, VerifyFiles: &verify, SolarrMode: &mode, SafeMode: &safe}
+	budget := snapshot.FollowSweepBudget()
+	return gen.GeneralSettings{AllowUnsafePasswords: &unsafe, VideoHashing: &hashing, VideoPreviews: &previews, HuntOldMissing: &gaps, Recommendations: &recommendations, ShowCollections: &collections, VerifyFiles: &verify, SolarrMode: &mode, SafeMode: &safe, FollowSweepBudget: &budget}
 }
 
 // GetGeneralSettings answers the instance-wide switches of Settings -> General.
@@ -61,6 +62,17 @@ func (s *Server) PatchGeneralSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.AllowUnsafePasswords != nil {
 		if err := s.auth.Settings.SetAllowUnsafePasswords(r.Context(), s.auth.Clock, *body.AllowUnsafePasswords); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+	}
+	if body.FollowSweepBudget != nil {
+		if err := s.auth.Settings.SetFollowSweepBudget(r.Context(), s.auth.Clock, int64(*body.FollowSweepBudget)); err != nil {
+			var problems config.Problems
+			if errors.As(err, &problems) {
+				writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the follow sweep budget", "Nothing was changed."))
+				return
+			}
 			writeError(w, s.logger, err)
 			return
 		}

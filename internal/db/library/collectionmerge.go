@@ -14,6 +14,18 @@ type MergeCandidate struct {
 	// Weight is how many ids the provider names the collection by; of equal size the more general one (the franchise that
 	// declares more keys) keeps its name.
 	Weight int
+	// Own are the ids ("provider:id") a provider names the collection by; Declared are the ids it says the collection also
+	// stands for (the franchises a series is part of). One's own id among the other's is the same collection named twice.
+	Own, Declared []string
+}
+
+// sameByIDs says a collection's own id is an id the other names too, whichever provider named each.
+func sameByIDs(a, b MergeCandidate) bool {
+	named := func(from MergeCandidate, key string) bool {
+		return slices.Contains(from.Own, key) || slices.Contains(from.Declared, key)
+	}
+	return slices.ContainsFunc(a.Own, func(key string) bool { return named(b, key) }) ||
+		slices.ContainsFunc(b.Own, func(key string) bool { return named(a, key) })
 }
 
 // CollectionMerge says the Drop collections are the Keep collection said twice.
@@ -170,7 +182,7 @@ func PlanOverlapMerges(collections []MergeCandidate) []CollectionMerge {
 					shared++
 				}
 			}
-			if float64(shared)/float64(len(held[keep])+len(held[other])-shared) >= overlapShare {
+			if float64(shared)/float64(len(held[keep])+len(held[other])-shared) >= overlapShare || sameByIDs(ordered[keep], ordered[other]) {
 				dropped[other] = true
 				merge.Drop = append(merge.Drop, ordered[other].ID)
 			}

@@ -200,7 +200,7 @@ func (s *Server) BulkEditWorks(w http.ResponseWriter, r *http.Request) {
 	if !s.decodeBody(w, r, maxImportBody, &body, "the request body could not be read") {
 		return
 	}
-	rootFolderIDs, categoryIDs, err := s.libraryVisibility(access, body.CategoryId, derefOr(body.WholeLibrary, false), actionLevels[actionEditWork])
+	rootFolderIDs, categoryIDs, err := s.sectionVisibility(access, body.CategoryId, derefOr(body.WholeLibrary, false), body.SectionId, actionLevels[actionEditWork])
 	if err != nil {
 		writeError(w, s.logger, err)
 		return

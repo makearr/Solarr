@@ -39,7 +39,7 @@ export function PageHeader({
         {image && <div className="w-40 shrink-0">{image}</div>}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[12rem] flex-1">
               <h1 className="text-xl font-semibold">{title}</h1>
               {subtitle && <div className="text-sm text-ink-muted">{subtitle}</div>}
             </div>

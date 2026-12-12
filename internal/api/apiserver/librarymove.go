@@ -84,7 +84,7 @@ func (s *Server) BulkMoveWorksToLibrary(w http.ResponseWriter, r *http.Request) 
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "name the library they go to")
 		return
 	}
-	rootFolderIDs, categoryIDs, err := s.libraryVisibility(access, body.LibraryId, derefOr(body.WholeLibrary, false), settings.PermissionRead)
+	rootFolderIDs, categoryIDs, err := s.sectionVisibility(access, body.LibraryId, derefOr(body.WholeLibrary, false), body.SectionId, settings.PermissionRead)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return

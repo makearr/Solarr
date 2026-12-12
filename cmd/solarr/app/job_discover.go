@@ -26,7 +26,7 @@ func (p *process) discoverService() discover.Service {
 			},
 			AfterAdd: func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
 		},
-		Config: discoverConfiguration{cache: p.cache}, Pool: library.NewRecommendations(p.library), Sources: discoverSources{registry: p.media},
+		Config: discoverConfiguration{cache: p.cache}, Pool: library.NewRecommendations(p.library), Sources: discoverSources{registry: p.media, category: p.cache.Snapshot().Category, unsearched: p.unsearchedKind},
 		Judge:       discoverJudge{process: p, pool: library.NewRecommendations(p.library), exclusions: library.NewExclusions(p.library)},
 		Collections: discoverCollections{pool: pool, franchises: library.NewFranchises(p.library), registry: p.media, logger: p.logger},
 		Clock:       clock.NewSystem(), Logger: p.logger,
@@ -48,10 +48,46 @@ func (c discoverConfiguration) ProviderEnabled(key string) bool {
 	return c.cache.Snapshot().ProviderEnabled(key)
 }
 
-type discoverSources struct{ registry *media.Registry }
+type discoverSources struct {
+	registry   *media.Registry
+	category   func(id int64) (settings.Category, bool)
+	unsearched func(settings.Category) bool
+}
 
 func (s discoverSources) Feeds(mediaType string) (media.Recommending, bool) {
-	return media.Capability[media.Recommending](s.registry, media.Key(mediaType))
+	feeds, ok := media.Capability[media.Recommending](s.registry, media.Key(mediaType))
+	if !ok {
+		return nil, false
+	}
+	return searchedLibrariesOnly{inner: feeds, category: s.category, unsearched: s.unsearched}, true
+}
+
+// searchedLibrariesOnly offers no feed to a library of a kind that only reads what is on disk (podcasts, news): nothing
+// is added to it from a chart, whichever source the type's feeds come from.
+type searchedLibrariesOnly struct {
+	inner      media.Recommending
+	category   func(id int64) (settings.Category, bool)
+	unsearched func(settings.Category) bool
+}
+
+func (g searchedLibrariesOnly) RecommendationFeeds(ctx context.Context, categoryID int64) ([]media.RecommendationFeed, map[media.RecommendationFeed]string) {
+	if category, found := g.category(categoryID); found && g.unsearched(category) {
+		return nil, nil
+	}
+	return g.inner.RecommendationFeeds(ctx, categoryID)
+}
+
+func (g searchedLibrariesOnly) Recommend(ctx context.Context, query media.RecommendQuery) ([]media.Recommendation, bool, error) {
+	return g.inner.Recommend(ctx, query)
+}
+
+// unsearchedKind says the library's kind is one nothing is searched for or downloaded into.
+func (p *process) unsearchedKind(category settings.Category) bool {
+	module, found := p.media.Module(media.Key(category.MediaType))
+	if !found {
+		return false
+	}
+	return slices.ContainsFunc(module.Descriptor().Kinds, func(kind media.LibraryKind) bool { return kind.Key == category.Kind && kind.Unsearched })
 }
 
 type discoverJudge struct {
