@@ -84,6 +84,11 @@ ON CONFLICT (provider, external_id) DO NOTHING;
 SELECT provider, external_id, work_id, confidence, first_seen_at
 FROM work_external_id WHERE work_id = ? ORDER BY provider, external_id;
 
+-- Every external id of several works at once, work ids given as a JSON array.
+-- name: ListWorkExternalIDsOfWorks :many
+SELECT provider, external_id, work_id, confidence, first_seen_at
+FROM work_external_id WHERE work_id IN (SELECT value FROM json_each(sqlc.arg(work_ids))) ORDER BY work_id, provider, external_id;
+
 -- name: GetWorkExternalIDByProvider :one
 SELECT provider, external_id, work_id, confidence, first_seen_at
 FROM work_external_id WHERE work_id = ? AND provider = ?;

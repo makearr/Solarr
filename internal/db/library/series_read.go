@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -349,6 +350,33 @@ func (r SeriesReader) ProviderIDs(ctx context.Context, workID int64) (map[string
 		}
 	}
 	return ids, nil
+}
+
+// ProviderIDsOf is ProviderIDs for several works in one read, so a page over many credits asks the database once.
+func (r SeriesReader) ProviderIDsOf(ctx context.Context, workIDs []int64) (map[int64]map[string]string, error) {
+	out := make(map[int64]map[string]string, len(workIDs))
+	if len(workIDs) == 0 {
+		return out, nil
+	}
+	raw, err := json.Marshal(workIDs)
+	if err != nil {
+		return nil, fmt.Errorf("library: series ids of works: %w", err)
+	}
+	rows, err := librarydb.New(r.store.Read()).ListWorkExternalIDsOfWorks(ctx, string(raw))
+	if err != nil {
+		return nil, fmt.Errorf("library: series ids of works: %w", err)
+	}
+	for _, row := range rows {
+		ids := out[row.WorkID]
+		if ids == nil {
+			ids = map[string]string{}
+			out[row.WorkID] = ids
+		}
+		if _, have := ids[row.Provider]; !have {
+			ids[row.Provider] = row.ExternalID
+		}
+	}
+	return out, nil
 }
 
 // SeriesTitle is one name a series answers to.

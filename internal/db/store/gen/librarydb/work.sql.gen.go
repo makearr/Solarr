@@ -1832,6 +1832,41 @@ func (q *Queries) ListWorkExternalIDs(ctx context.Context, workID int64) ([]Work
 	return items, nil
 }
 
+const listWorkExternalIDsOfWorks = `-- name: ListWorkExternalIDsOfWorks :many
+SELECT provider, external_id, work_id, confidence, first_seen_at
+FROM work_external_id WHERE work_id IN (SELECT value FROM json_each(?1)) ORDER BY work_id, provider, external_id
+`
+
+// Every external id of several works at once, work ids given as a JSON array.
+func (q *Queries) ListWorkExternalIDsOfWorks(ctx context.Context, workIds interface{}) ([]WorkExternalID, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkExternalIDsOfWorks, workIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkExternalID{}
+	for rows.Next() {
+		var i WorkExternalID
+		if err := rows.Scan(
+			&i.Provider,
+			&i.ExternalID,
+			&i.WorkID,
+			&i.Confidence,
+			&i.FirstSeenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkFields = `-- name: ListWorkFields :many
 SELECT work_id, field, provider, value, fetched_at
 FROM work_field WHERE work_id = ? ORDER BY field, provider

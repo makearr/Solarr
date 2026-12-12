@@ -157,11 +157,16 @@ func (p Profiling) knownFor(ctx context.Context, personID, categoryID int64, rem
 	}
 	held := heldTV
 	if credits, err := p.People.Credits(ctx, personID, []int64{categoryID}); err == nil {
+		workIDs := make([]int64, len(credits))
+		for index, credit := range credits {
+			workIDs[index] = credit.ID
+		}
+		idsOf, err := p.Reader.ProviderIDsOf(ctx, workIDs)
+		if err != nil {
+			idsOf = nil
+		}
 		for _, credit := range credits {
-			ids, err := p.Reader.ProviderIDs(ctx, credit.ID)
-			if err != nil {
-				continue
-			}
+			ids := idsOf[credit.ID]
 			if credit.MediaType == "movie" {
 				if id, ok := parseID(ids[tmdb.KeyMovie]); ok {
 					heldMovies[id] = credit.ID

@@ -176,19 +176,9 @@ func (c Catalog) addMissing(ctx context.Context, category settings.Category, cat
 	if err != nil {
 		return 0, 0, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
 	}
-	rows, err := c.FranchiseStore.InCategory(ctx, MediaType, categoryID)
+	held, err := c.heldTMDBIDs(ctx, categoryID, row.ID)
 	if err != nil {
 		return 0, 0, err
-	}
-	held := map[int64]bool{}
-	for _, member := range franchiseMembers(rows, row.ID) {
-		ids, err := c.Service.Reader.ProviderIDs(ctx, member.WorkID)
-		if err != nil {
-			return 0, 0, err
-		}
-		if tmdbID, err := strconv.ParseInt(ids[ProviderTMDB], 10, 64); err == nil {
-			held[tmdbID] = true
-		}
 	}
 	profile := c.Categories.ProfileFor(category, c.DefaultProfileID)
 	for _, part := range detail.Parts {
@@ -207,13 +197,27 @@ func (c Catalog) addMissing(ctx context.Context, category settings.Category, cat
 	return added, int64(len(detail.Parts)), nil
 }
 
-func franchiseMembers(rows []library.FranchiseRow, id int64) []library.FranchiseMember {
-	for _, row := range rows {
-		if row.ID == id {
-			return row.Members
+// heldTMDBIDs are the TMDB ids of the films the library holds in the one franchise, read for that franchise alone.
+func (c Catalog) heldTMDBIDs(ctx context.Context, categoryID, franchiseID int64) (map[int64]bool, error) {
+	row, found, err := c.FranchiseStore.One(ctx, MediaType, categoryID, franchiseID)
+	if err != nil || !found {
+		return map[int64]bool{}, err
+	}
+	workIDs := make([]int64, len(row.Members))
+	for index, member := range row.Members {
+		workIDs[index] = member.WorkID
+	}
+	idsOf, err := c.Service.Reader.ProviderIDsOf(ctx, workIDs)
+	if err != nil {
+		return nil, err
+	}
+	held := map[int64]bool{}
+	for _, ids := range idsOf {
+		if tmdbID, err := strconv.ParseInt(ids[ProviderTMDB], 10, 64); err == nil {
+			held[tmdbID] = true
 		}
 	}
-	return nil
+	return held, nil
 }
 
 // FranchiseFacts implements media.Franchising: TMDB's picture and film count of each franchise it names.
@@ -255,17 +259,9 @@ func (c Catalog) MissingFranchiseMembers(ctx context.Context, categoryID, franch
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", media.ErrSourceUnavailable, err)
 	}
-	rows, err := c.FranchiseStore.InCategory(ctx, MediaType, categoryID)
+	held, err := c.heldTMDBIDs(ctx, categoryID, franchiseID)
 	if err != nil {
 		return nil, err
-	}
-	held := map[int64]bool{}
-	for _, member := range franchiseMembers(rows, franchiseID) {
-		if ids, err := c.Service.Reader.ProviderIDs(ctx, member.WorkID); err == nil {
-			if tmdbID, err := strconv.ParseInt(ids[ProviderTMDB], 10, 64); err == nil {
-				held[tmdbID] = true
-			}
-		}
 	}
 	var missing []media.FranchiseMember
 	for _, part := range detail.Parts {

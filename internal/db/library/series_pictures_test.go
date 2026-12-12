@@ -314,3 +314,27 @@ func TestArtworks_PersonImagesListsThePortraitThenTheListedPicturesOnce(t *testi
 		t.Errorf("no pictures: %v, %v", got, err)
 	}
 }
+
+func TestProviderIDsOfAnswersEveryWorkInOneRead(t *testing.T) {
+	opened, _ := newLibrary(t)
+	series := library.NewSeries(opened)
+	var works []int64
+	for index := 0; index < 2; index++ {
+		result, err := series.Upsert(t.Context(), clock.NewFakeAtEpoch().Now(), library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: "tv", CanonicalTitle: fmt.Sprint("W", index), SortTitle: fmt.Sprint("w", index)},
+			IDs:  []library.ExternalIDWrite{{Provider: "tmdb", ExternalID: fmt.Sprint(20 + index)}, {Provider: "tvdb", ExternalID: fmt.Sprint(30 + index)}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		works = append(works, result.WorkID)
+	}
+	got, err := library.NewSeriesReader(opened).ProviderIDsOf(t.Context(), append(works, 9999))
+	want := map[int64]map[string]string{
+		works[0]: {"tmdb": "20", "tvdb": "30"},
+		works[1]: {"tmdb": "21", "tvdb": "31"},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("ids = %v, %v; want %v", got, err, want)
+	}
+}
