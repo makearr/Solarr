@@ -18,4 +18,14 @@ describe("lastDownloadOf", () => {
     expect(lastDownloadOf(entries)).toEqual({ kind: "imported", id: 2 });
     expect(lastDownloadOf([{ kind: "transcoded", id: 3 }])).toBeNull();
   });
+
+  it("passes over a failure older than a day, to the last download that worked", () => {
+    const now = Date.parse("2026-12-12T12:00:00Z");
+    const old = { kind: "failed", id: 4, at: "2026-12-10T12:00:00Z" };
+    const fresh = { kind: "failed", id: 5, at: "2026-12-12T08:00:00Z" };
+    const done = { kind: "imported", id: 2, at: "2026-12-09T12:00:00Z" };
+    expect(lastDownloadOf([old, done], now)).toEqual(done);
+    expect(lastDownloadOf([fresh, done], now)).toEqual(fresh);
+    expect(lastDownloadOf([old], now)).toBeNull();
+  });
 });

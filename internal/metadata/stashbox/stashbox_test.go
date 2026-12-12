@@ -146,3 +146,35 @@ func TestTrendingAndReleasedAfterAskTheirSortAndFilter(t *testing.T) {
 		t.Errorf("upcoming input %v", got)
 	}
 }
+
+type sequence struct {
+	bodies []string
+	sent   []map[string]any
+}
+
+func (q *sequence) RoundTrip(request *http.Request) (*http.Response, error) {
+	raw, _ := io.ReadAll(request.Body)
+	var sent map[string]any
+	_ = json.Unmarshal(raw, &sent)
+	body := q.bodies[len(q.sent)]
+	q.sent = append(q.sent, sent)
+	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+}
+
+func TestSearchScenesReadsPastABrokenCountAggregate(t *testing.T) {
+	transport := &sequence{bodies: []string{
+		`{"errors":[{"message":"ERROR: window_agg placeholder should not be executed"}],"data":null}`,
+		`{"data":{"queryScenes":{"scenes":[{"id":"s1","title":"Night Class"}]}}}`,
+	}}
+	scenes, err := client(t, transport, "k").SearchScenes(t.Context(), " night class ", 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(scenes, []stashbox.Scene{{ID: "s1", Title: "Night Class"}}) {
+		t.Errorf("scenes = %+v", scenes)
+	}
+	input := transport.sent[1]["variables"].(map[string]any)["i"].(map[string]any)
+	if input["text"] != "night class" || input["per_page"] != float64(3) {
+		t.Errorf("fallback input = %v", input)
+	}
+}

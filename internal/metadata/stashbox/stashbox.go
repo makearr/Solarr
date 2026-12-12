@@ -234,7 +234,24 @@ func (c Client) SearchScenes(ctx context.Context, term string, limit int) ([]Sce
 	}
 	err := c.query(ctx, `query ($t: String!, $n: Int!) { searchScene(term: $t, limit: $n) {`+sceneFields+`} }`,
 		map[string]any{"t": strings.TrimSpace(term), "n": limit}, &found)
+	if err != nil && strings.Contains(err.Error(), brokenCountAggregate) {
+		return c.searchSceneText(ctx, term, limit)
+	}
 	return found.Scenes, err
+}
+
+// brokenCountAggregate is what FansDB's search index answers for some terms of searchScene (2026-12); queryScenes reads past it.
+const brokenCountAggregate = "window_agg placeholder"
+
+func (c Client) searchSceneText(ctx context.Context, term string, limit int) ([]Scene, error) {
+	var found struct {
+		Query struct {
+			Scenes []Scene `json:"scenes"`
+		} `json:"queryScenes"`
+	}
+	err := c.query(ctx, `query ($i: SceneQueryInput!) { queryScenes(input: $i) { scenes {`+sceneFields+`} } }`,
+		map[string]any{"i": map[string]any{"text": strings.TrimSpace(term), "per_page": limit}}, &found)
+	return found.Query.Scenes, err
 }
 
 // ScenesOnDate finds the scenes of a day that the words match as text, which a plain search buries when a studio numbers

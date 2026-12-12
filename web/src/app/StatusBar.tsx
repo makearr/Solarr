@@ -263,9 +263,13 @@ function timeLeft(seconds: number): string {
   return rest === 0 ? `about ${hours} h left` : `about ${hours} h ${rest} min left`;
 }
 
-/** The newest history entry that is a download: a finished conversion is not what "just happened" on a fresh page. */
-export function lastDownloadOf<Entry extends { kind: string }>(entries: Entry[]): Entry | null {
-  return entries.find((entry) => entry.kind !== "transcoded") ?? null;
+/** A failed download stops being what "just happened" after a day; the bar goes back to the last one that worked. */
+const STALE_FAILURE_MS = 24 * 60 * 60 * 1000;
+
+/** The newest history entry that is a download: a finished conversion is not what "just happened" on a fresh page, nor is an old failure. */
+export function lastDownloadOf<Entry extends { kind: string; at?: string }>(entries: Entry[], now: number = Date.now()): Entry | null {
+  const staleFailure = (entry: Entry) => entry.kind === "failed" && entry.at !== undefined && now - new Date(entry.at).getTime() > STALE_FAILURE_MS;
+  return entries.find((entry) => entry.kind !== "transcoded" && !staleFailure(entry)) ?? null;
 }
 
 /** "Converting 2 · 41% · Food Boy…" with the waiting count when there is one: the first file's own share and name. */

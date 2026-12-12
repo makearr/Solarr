@@ -108,7 +108,7 @@ func withoutResolved(report *duplicateReport, keepID int64, drops []DuplicateDro
 		touched[drop.MediaObjectID] = true
 	}
 	report.Groups = slices.DeleteFunc(slices.Clone(report.Groups), func(group DuplicateGroupRow) bool {
-		return slices.ContainsFunc(group.Copies, func(copy DuplicateCopyRow) bool { return touched[copy.MediaObjectID] })
+		return slices.ContainsFunc(group.Copies, func(row DuplicateCopyRow) bool { return touched[row.MediaObjectID] })
 	})
 }
 

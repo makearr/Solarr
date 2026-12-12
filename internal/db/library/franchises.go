@@ -1078,30 +1078,32 @@ func (f Franchises) addProviderIDs(ctx context.Context, byPlace map[collectionPl
 		{"SELECT collection_id, provider, external_id FROM collection_external_id", func(c *MergeCandidate, key string) { c.Own = append(c.Own, key) }},
 		{"SELECT collection_id, provider, external_id FROM collection_declared_key", func(c *MergeCandidate, key string) { c.Declared = append(c.Declared, key) }},
 	} {
-		rows, err := f.store.Read().QueryContext(ctx, source.query)
-		if err != nil {
-			return fmt.Errorf("library: list collection ids: %w", err)
-		}
-		for rows.Next() {
-			var id int64
-			var provider, externalID string
-			if err := rows.Scan(&id, &provider, &externalID); err != nil {
-				_ = rows.Close()
-				return err
-			}
+		if err := f.readCollectionKeys(ctx, source.query, func(id int64, key string) {
 			if candidate := byID[id]; candidate != nil {
-				source.add(candidate, provider+":"+externalID)
+				source.add(candidate, key)
 			}
-		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		if err := rows.Close(); err != nil {
+		}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (f Franchises) readCollectionKeys(ctx context.Context, query string, each func(id int64, key string)) error {
+	rows, err := f.store.Read().QueryContext(ctx, query)
+	if err != nil {
+		return fmt.Errorf("library: list collection ids: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id int64
+		var provider, externalID string
+		if err := rows.Scan(&id, &provider, &externalID); err != nil {
+			return err
+		}
+		each(id, provider+":"+externalID)
+	}
+	return rows.Err()
 }
 
 // LinkWorkProviderID gives a work a provider id it lacks; one another work already holds stays with that work.
