@@ -3,6 +3,7 @@ package adultfeeds
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -65,6 +66,9 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 		scenes, err = f.Charts.ReleasedAfter(ctx, f.Clock.Now().Format("2006-01-02"), query.Page)
 	default:
 		return nil, false, fmt.Errorf("%s: no feed %q: %w", f.Source, query.Feed.Type, media.ErrNotWired)
+	}
+	if errors.Is(err, stashbox.ErrUnsupported) {
+		return nil, false, fmt.Errorf("%s %s: %w", f.Source, query.Feed.Type, media.ErrNotWired)
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("%s %s: %w", f.Source, query.Feed.Type, err)

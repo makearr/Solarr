@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A podcast or news folder held for review carries its show as a candidate and Commit anyway adds it; ThePornDB's Discover feeds say they cannot be read instead of failing.
 - The status bar no longer shows a failed download older than a day as the latest one, and FansDB scene searches that the server fails with its own index error are retried as text queries.
 - Comic identification review lists the series of the files' year before a series of the same title that began years away.
 - Duplicates opens at once from its last scan ("Checked <time>") and scans again in the background instead of waiting minutes on a large library.

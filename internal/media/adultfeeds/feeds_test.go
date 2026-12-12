@@ -104,3 +104,10 @@ func TestARatingFeedAndAFailureAreErrors(t *testing.T) {
 		t.Errorf("error %v", err)
 	}
 }
+
+func TestAServerWithoutTheChartIsNotSupportedNotFailed(t *testing.T) {
+	_, _, err := feeds(&charts{configured: true, err: stashbox.ErrUnsupported}).Recommend(t.Context(), ask(media.RecommendTrending, 1))
+	if !errors.Is(err, media.ErrNotWired) {
+		t.Errorf("error %v, want ErrNotWired", err)
+	}
+}

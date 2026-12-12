@@ -127,7 +127,7 @@ func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspec
 		return 0, nil
 	}
 	if p.isEpisodeLibrary(request.CategoryID) {
-		return p.showOf(ctx, request, files), nil
+		return p.showOf(ctx, request, files)
 	}
 	var candidates []model.Identification
 	if info, ok := p.format().Parse(files[0].RelPath); ok {
@@ -159,7 +159,7 @@ func (p placing) ResolveByName(ctx context.Context, request batch.Request, unit 
 		return 0, nil
 	}
 	if p.isEpisodeLibrary(request.CategoryID) {
-		return p.showOf(ctx, request, files), nil
+		return p.showOf(ctx, request, files)
 	}
 	if info, ok := p.format().Parse(files[0].RelPath); ok {
 		if workID, _ := p.config.Resolver.Resolve(ctx, request.CategoryID, info); workID != 0 {
@@ -441,14 +441,42 @@ func (p placing) episodesFor(ctx context.Context, request batch.Request, files [
 }
 
 // showOf is the show work the unit's episodes belong to, 0 when it cannot be stored or is less sure than the request's
-// floor (a second opinion asks more); the placements wait for Place.
-func (p placing) showOf(ctx context.Context, request batch.Request, files []inspect.File) int64 {
+// floor (a second opinion asks more), then with the show as the one candidate; the placements wait for Place.
+func (p placing) showOf(ctx context.Context, request batch.Request, files []inspect.File) (int64, []model.Identification) {
 	placements := p.episodesOf(ctx, request, files, request.Floor(p.config.Resolver.Threshold)())
-	workID := showOfPlacements(placements)
-	if workID != 0 {
+	if workID := showOfPlacements(placements); workID != 0 {
 		p.resolved.keep(unitKey(request, files), placements)
+		return workID, nil
 	}
-	return workID
+	for _, one := range placements {
+		if one.Held != nil {
+			return 0, []model.Identification{{
+				Strategy: "parse", Precedence: model.PrecedenceSearched, Confidence: one.Held.Confidence,
+				ExternalID: &model.ExternalID{Provider: p.format().Provider(ProviderPodcast), ExternalID: PersonKey(one.Held.Name), Confidence: one.Held.Confidence},
+			}}
+		}
+	}
+	return 0, nil
+}
+
+// ResolveNamedHeld implements works.HeldNamer: a held show a person committed is added from the unit's own files, which
+// carry the show's name; its id alone does not.
+func (p placing) ResolveNamedHeld(ctx context.Context, request batch.HeldRequest, named batch.Named) (int64, bool, error) {
+	if strings.TrimSuffix(named.Provider, ":"+p.format().MediaType) != ProviderPodcast || !p.isEpisodeLibrary(request.CategoryID) {
+		return 0, false, nil
+	}
+	files := p.bookFiles(request.Unit)
+	if len(files) == 0 {
+		return 0, true, batch.ErrNothingToPlace
+	}
+	asked := batch.Request{SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath}
+	placements := p.episodesOf(ctx, asked, files, 0)
+	workID := showOfPlacements(placements)
+	if workID <= 0 {
+		return 0, true, batch.ErrUnresolved
+	}
+	p.resolved.keep(unitKey(asked, files), placements)
+	return workID, true, nil
 }
 
 func showOfPlacements(placements []EpisodePlacement) int64 {

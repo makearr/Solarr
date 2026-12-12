@@ -50,13 +50,35 @@ func TestResolve_ASecondOpinionAddsAShowOnlyWithEvidenceBeyondItsName(t *testing
 			}
 			request := batch.Request{SessionID: 2, CategoryID: 3, SourcePath: "/downloads", Threshold: tc.threshold}
 			workID, candidates := setup.importing.Resolve(t.Context(), request, setup.unit(tc.files...))
-			if candidates != nil {
-				t.Errorf("candidates %v, want none", candidates)
+			if placed := workID > 0; placed != (candidates == nil) {
+				t.Errorf("placed %v with candidates %v: a held show is the one candidate", placed, candidates)
+			}
+			if !tc.want.placed && (len(candidates) != 1 || candidates[0].ExternalID == nil || candidates[0].ExternalID.ExternalID != PersonKey("Daily Lantern")) {
+				t.Errorf("candidates %+v, want the show", candidates)
 			}
 			if got := (showOutcome{placed: workID > 0, shows: setup.shows(t)}); got != tc.want {
 				t.Errorf("got %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// Commit anyway on a held show adds it from the unit's own files, which carry its name.
+func TestCommitHeld_ACommittedHeldShowIsAddedFromItsFiles(t *testing.T) {
+	setup := newShowImport(t, nil)
+	unit := setup.unit("Special 2024-03-01.mp3")
+	request := batch.Request{SessionID: 2, CategoryID: 3, SourcePath: "/downloads", Threshold: 0.95}
+	_, candidates := setup.importing.Resolve(t.Context(), request, unit)
+	if len(candidates) != 1 || setup.shows(t) != 0 {
+		t.Fatalf("candidates %v, shows %d: want the show held", candidates, setup.shows(t))
+	}
+	named := batch.Named{Provider: candidates[0].ExternalID.Provider, ExternalID: candidates[0].ExternalID.ExternalID}
+	workID, handled, err := setup.importing.ResolveNamedHeld(t.Context(), batch.HeldRequest{SessionID: 2, CategoryID: 3, SourcePath: "/downloads", Unit: unit}, named)
+	if err != nil || !handled || workID <= 0 || setup.shows(t) != 1 {
+		t.Errorf("work %d handled %v err %v shows %d, want the show added", workID, handled, err, setup.shows(t))
+	}
+	if _, handled, _ := setup.importing.ResolveNamedHeld(t.Context(), batch.HeldRequest{CategoryID: 3, Unit: unit}, batch.Named{Provider: "isbn", ExternalID: "9780306406157"}); handled {
+		t.Error("an isbn is left to ResolveNamed")
 	}
 }
 

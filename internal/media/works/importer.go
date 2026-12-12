@@ -30,6 +30,12 @@ type UnitPlacer interface {
 	Place(ctx context.Context, request batch.Request, unit inspect.Unit, workID int64, upgrade bool) (*library.Placement, error)
 }
 
+// HeldNamer is a UnitPlacer that can resolve a name a person gave a held unit from the unit's own files, for a work (a
+// podcast show) that its id alone cannot create; handled is false for a name it leaves to ResolveNamed.
+type HeldNamer interface {
+	ResolveNamedHeld(ctx context.Context, request batch.HeldRequest, named batch.Named) (workID int64, handled bool, err error)
+}
+
 // ImporterConfig is what an Importer needs; Logger and AfterPlacing are optional.
 type ImporterConfig struct {
 	// MediaType prefixes what is logged.
@@ -206,7 +212,13 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 		return library.Placement{}, batch.ErrGuessTooWeak
 	}
 	if request.As != nil {
-		named, err := i.config.Units.ResolveNamed(ctx, request.CategoryID, *request.As)
+		named, handled, err := int64(0), false, error(nil)
+		if held, ok := i.config.Units.(HeldNamer); ok {
+			named, handled, err = held.ResolveNamedHeld(ctx, request, *request.As)
+		}
+		if !handled && err == nil {
+			named, err = i.config.Units.ResolveNamed(ctx, request.CategoryID, *request.As)
+		}
 		if err != nil {
 			return library.Placement{}, err
 		}

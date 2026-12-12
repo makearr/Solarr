@@ -554,9 +554,14 @@ func (r Resolver) KeyOf(ctx context.Context, info EpisodeInfo) string {
 // per season or year, and the part ref of each file in order. 0 when it cannot be stored or the files are that show less
 // surely than floor (0 takes any), Excluded when it was removed.
 func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []EpisodeInfo, floor float64) (int64, []string) {
+	workID, refs, _ := r.placeShow(ctx, categoryID, infos, floor)
+	return workID, refs
+}
+
+func (r Resolver) placeShow(ctx context.Context, categoryID int64, infos []EpisodeInfo, floor float64) (int64, []string, *HeldShow) {
 	refs := make([]string, len(infos))
 	if len(infos) == 0 || strings.TrimSpace(infos[0].Show) == "" {
-		return 0, refs
+		return 0, refs, nil
 	}
 	show := infos[0].Show
 	if r.Locks != nil {
@@ -585,16 +590,18 @@ func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []Episo
 	}
 	book := ShowBook(show, author, known, episodes)
 	if r.Service.IsExcluded(ctx, book.IDs) {
-		return Excluded, refs
+		return Excluded, refs, nil
 	}
-	if floor > 0 && r.showConfidence(ctx, book.IDs, known, infos) < floor {
-		return 0, refs
+	if floor > 0 {
+		if confidence := r.showConfidence(ctx, book.IDs, known, infos); confidence < floor {
+			return 0, refs, &HeldShow{Name: show, Confidence: confidence}
+		}
 	}
 	now := r.Service.Clock.Now()
 	stored, err := r.Service.Series.Upsert(ctx, now, ToWrite(r.Service.Format, book, now))
 	if err != nil {
 		r.warn("show could not be added", show, err)
-		return 0, refs
+		return 0, refs, nil
 	}
 	profile := r.DefaultProfileID
 	if category, ok := r.Categories.Category(categoryID); ok {
@@ -605,10 +612,10 @@ func (r Resolver) PlaceShow(ctx context.Context, categoryID int64, infos []Episo
 		request := library.SeasonRequest{WorkID: stored.WorkID, MediaRef: group, SortKey: group, CategoryID: categoryID, ProfileID: profile}
 		if _, err := r.Service.Desired.EnsureSeasonItem(ctx, request); err != nil {
 			r.warn("show group could not be added", show, err)
-			return 0, refs
+			return 0, refs, nil
 		}
 	}
-	return stored.WorkID, refs
+	return stored.WorkID, refs, nil
 }
 
 // showConfidence is how sure the files are this show: the feed holds one of them, else the library already holds the show,
@@ -679,6 +686,14 @@ type EpisodePlacement struct {
 	WorkID int64
 	Ref    string
 	Title  string
+	// Held is the show the file belongs to when the files are less surely it than the floor asked.
+	Held *HeldShow
+}
+
+// HeldShow is a show a unit's files name but are too loosely it to add.
+type HeldShow struct {
+	Name       string
+	Confidence float64
 }
 
 // PlaceEpisodes turns files of a library of shows into episodes, for a scan and an import alike; a show below floor is
@@ -774,9 +789,9 @@ func (r Resolver) PlaceEpisodes(ctx context.Context, categoryID int64, observed 
 		for n, i := range indexes {
 			group[n] = infos[i]
 		}
-		workID, refs := r.PlaceShow(ctx, categoryID, group, floor)
+		workID, refs, held := r.placeShow(ctx, categoryID, group, floor)
 		for n, i := range indexes {
-			placements[i] = EpisodePlacement{WorkID: workID, Ref: refs[n], Title: infos[i].Title}
+			placements[i] = EpisodePlacement{WorkID: workID, Ref: refs[n], Title: infos[i].Title, Held: held}
 		}
 	}
 	return placements
