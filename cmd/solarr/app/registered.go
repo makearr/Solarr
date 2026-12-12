@@ -48,6 +48,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/listenbrainz"
 	"github.com/makearr/Solarr/internal/metadata/mangadex"
 	"github.com/makearr/Solarr/internal/metadata/mangaupdates"
+	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/metadata/metron"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
@@ -654,7 +655,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 		Follow:  &book.Following{Authors: authors, Catalog: catalog, Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover))},
 		Series: &book.SeriesBooks{
 			Franchises: library.NewFranchises(p.library), Reader: library.NewSeriesReader(p.library), Source: p.wikidataFetcher(), Catalog: catalog,
-			Lister: hardcoverSeries{client: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover))},
+			Lister: hardcoverSeries{client: hardcover.New(p.readThrough(providerHardcover, p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), metacache.ReadThroughConfig{CachePosts: true}), p.providerKey(settings.BookSourceHardcover))},
 			Titles: library.NewWorks(p.library), Languages: p.bookLanguages,
 		},
 		Feed: book.Feed{

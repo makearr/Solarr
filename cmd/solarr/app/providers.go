@@ -89,8 +89,8 @@ func (p *process) metadataLanguage() string { return p.cache.Snapshot().Metadata
 func (p *process) wikidataFetcher() wikidata.Fetcher {
 	return wikidata.New(wikidata.Config{
 		// The query service answers a batch of a library's series in seconds, but takes a minute when busy.
-		WikidataClient:  p.providerClient(providerWikidata, nil, httpx.ClientConfig{Timeout: 90 * time.Second}),
-		WikipediaClient: p.providerClient(providerWikipedia, nil, httpx.ClientConfig{}),
+		WikidataClient:  p.readThrough(providerWikidata, p.providerClient(providerWikidata, nil, httpx.ClientConfig{Timeout: 90 * time.Second}), metacache.ReadThroughConfig{}),
+		WikipediaClient: p.readThrough(providerWikipedia, p.providerClient(providerWikipedia, nil, httpx.ClientConfig{}), metacache.ReadThroughConfig{}),
 		Language:        p.metadataLanguage,
 	})
 }
@@ -369,8 +369,10 @@ func (p *process) tvService() tv.Service {
 	p.tvOnce.Do(func() {
 		wall := clock.NewSystem()
 		client := func(name string) *httpx.Client { return p.providerClient(name, nil, httpx.ClientConfig{}) }
-		p.tmdbShared = tmdb.New(client(providerTMDB), p.tmdbCredential, "").WithLanguage(p.metadataLanguage)
-		p.tvdbShared = tvdb.New(client(providerTVDB), p.tvdbKey, nil, wall.Now)
+		p.tmdbShared = tmdb.New(p.readThrough(providerTMDB, client(providerTMDB), metacache.ReadThroughConfig{
+			IgnoredParams: []string{"api_key"}, Bypass: tmdb.IsConnectionTest,
+		}), p.tmdbCredential, "").WithLanguage(p.metadataLanguage)
+		p.tvdbShared = tvdb.New(p.readThrough(providerTVDB, client(providerTVDB), metacache.ReadThroughConfig{}), p.tvdbKey, nil, wall.Now)
 		p.anilistShared = anilist.New(client(providerAniList))
 		p.skyhookShared, p.tvmazeShared = skyhook.New(client(providerSkyhook), "en").WithLanguage(p.metadataLanguage), tvmaze.New(client(providerTVmaze))
 		p.xemShared = thexem.New(client(providerTheXEM), metacache.New(p.metadata).Counting(&p.metadataLookups), wall)

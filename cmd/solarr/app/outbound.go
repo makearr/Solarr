@@ -7,6 +7,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/providerdef"
@@ -203,6 +204,13 @@ func (p *process) providerClient(provider string, guard *httpx.Guard, config htt
 		config.Proxy = p.liveProxyPolicy()
 	}
 	return httpx.NewClient(clock.NewSystem(), guard, shared.limiter, shared.breaker, config)
+}
+
+// readThrough puts the shared metadata cache in front of client: answers stay fresh for a week, a stale one is served while it refreshes, and the last good one outlives a provider's outage.
+func (p *process) readThrough(provider string, client *httpx.Client, config metacache.ReadThroughConfig) *metacache.ReadThrough {
+	config.Next, config.Provider, config.Clock = client, provider, clock.NewSystem()
+	config.Cache = metacache.New(p.metadata).Counting(&p.metadataLookups)
+	return metacache.NewReadThrough(config)
 }
 
 // tvSourcesPaused names the TV providers whose circuit is not closed, in the order lookups try them.

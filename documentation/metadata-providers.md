@@ -289,6 +289,15 @@ Undo is **Unlink**, remembered as for every provider link.
 A film the library holds that TMDB lists in a collection, but whose own record does not name it, joins the collection the next
 time the collection is opened (it was listed as missing before).
 
+## The shared answer cache
+
+TMDB, TheTVDB, Wikidata, Wikipedia and Hardcover's series lookups go through one read-through cache in `cache/metadata.db`
+(`metacache.ReadThrough`, in front of the provider's HTTP client; the key is provider, host, path and the query without the key).
+An answer is served as it is for 7 days; after that the stale answer is served at once and refreshed in the background (at most four
+at a time, a failing provider is retried after five minutes), and a failed fetch keeps serving the last good answer. Only 200
+answers are kept, the connection test is never answered from it, and what is held or missing is always computed live from the
+library. Entries count toward the Settings cache budget and age out with it.
+
 ## When a provider fails
 
 A provider's status is on Settings -> Metadata: **Failing** (five failures in a row, its circuit open), **Key rejected** (401 or

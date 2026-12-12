@@ -7,11 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/platform/clock"
-	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
@@ -89,20 +89,25 @@ type summaryResponse struct {
 // sitelinkTitle is a Wikipedia article: the language edition it is in and its title there.
 type sitelinkTitle struct{ language, title string }
 
+// Getter is the one method of httpx.Client this package reads through, so a read-through cache can stand in front of it.
+type Getter interface {
+	Get(ctx context.Context, url string) (*http.Response, error)
+}
+
 // Fetcher is what Biography needs from the two APIs it composes -- named so a
 // caller can see the two-hop shape without reading the implementation, and so
 // a test can fake either hop independently.
 type Fetcher struct {
-	wikidataClient  *httpx.Client
-	wikipediaClient *httpx.Client
+	wikidataClient  Getter
+	wikipediaClient Getter
 	clock           clock.Clock
 	language        func() string
 }
 
 // Config is what a Fetcher needs: two clients, one per host (and ADR-13 bucket) as musicbrainz does, since www.wikidata.org and en.wikipedia.org are separate services with no shared budget.
 type Config struct {
-	WikidataClient  *httpx.Client
-	WikipediaClient *httpx.Client
+	WikidataClient  Getter
+	WikipediaClient Getter
 	// Clock paces the retries of an overloaded query service; nil is the system clock.
 	Clock clock.Clock
 	// Language names the metadata language on each call, a two-letter code; nil or empty is English.
@@ -232,7 +237,7 @@ func pathEscape(title string) string {
 // ErrResponseTooLarge reports a response past maxResponseBytes, refused honestly (read one byte over the limit) instead of truncated into a confusing decode error, as arrimport does.
 var ErrResponseTooLarge = errors.New("wikidata: response exceeded the size limit")
 
-func getJSON(ctx context.Context, client *httpx.Client, url string, into any) error {
+func getJSON(ctx context.Context, client Getter, url string, into any) error {
 	response, err := client.Get(ctx, url)
 	if err != nil {
 		return err

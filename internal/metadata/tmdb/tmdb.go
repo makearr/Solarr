@@ -517,6 +517,11 @@ func (c Client) Person(ctx context.Context, id int64) (Person, error) {
 	return person, nil
 }
 
+// IsConnectionTest is true for the request Ping makes, which a cache in front of the client must never answer.
+func IsConnectionTest(request *http.Request) bool {
+	return strings.HasSuffix(request.URL.Path, "/configuration")
+}
+
 // Ping asks the cheapest authenticated question, for the connection test.
 func (c Client) Ping(ctx context.Context) error {
 	return c.get(ctx, "/configuration", nil, &struct{}{})

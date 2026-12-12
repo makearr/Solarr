@@ -39,7 +39,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/platform/privilege", "internal/platform/previewstore", "internal/platform/ramcopy", "internal/platform/artwork", "internal/platform/disktopo", "internal/platform/disklatency", "internal/platform/iogate",
 		"internal/platform/secrets", "internal/scanning/probe", "internal/scanning/scan", "migrations",
 	},
-	"cmd/solarr/adapters": {"internal/api/authz", "internal/platform/measure", "internal/service/transcoder", "internal/media/lastfmfeeds", "internal/identify/readinglist", "internal/moving/placement", "internal/scanning/watch", "internal/platform/disklatency", "internal/platform/disktopo", "internal/acquiring/indexer/spec", "internal/acquiring/cutoff", "internal/importing/arrmap", "internal/db/store", "internal/platform/secrets", "internal/media/works",
+	"cmd/solarr/adapters": {"internal/metadata/metacache", "internal/api/authz", "internal/platform/measure", "internal/service/transcoder", "internal/media/lastfmfeeds", "internal/identify/readinglist", "internal/moving/placement", "internal/scanning/watch", "internal/platform/disklatency", "internal/platform/disktopo", "internal/acquiring/indexer/spec", "internal/acquiring/cutoff", "internal/importing/arrmap", "internal/db/store", "internal/platform/secrets", "internal/media/works",
 		"internal/importing/batch", "internal/moving/renamejob", "internal/db/recovery",
 		"internal/db/statistics", "internal/platform/parallel", "internal/service/follow", "internal/service/importlist", "internal/acquiring/download", "internal/acquiring/indexer", "internal/acquiring/poll", "internal/acquiring/qbittorrent",
 		"internal/acquiring/sabnzbd", "internal/acquiring/nzbget", "internal/acquiring/deluge", "internal/acquiring/aria2",
@@ -390,7 +390,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/db/store/gen/metadatadb":      {},
 	// cache/metadata.db (ADR-2, ADR-29): deliberately generic, so every metadata
 	// provider shares one cache rather than each owning its own database.
-	"internal/metadata/metacache": {"internal/db/store", "internal/db/store/gen/metadatadb", "internal/platform/hitcount"},
+	"internal/metadata/metacache": {"internal/db/store", "internal/db/store/gen/metadatadb", "internal/platform/hitcount", "internal/platform/clock", "internal/platform/httpx"},
 	// ADR-29's provider: two Source implementations over httpx, permanent cache
 	// in front. No store/gen import of its own -- caching goes through metacache.
 	"internal/metadata/musicbrainz": {"internal/platform/clock", "internal/platform/httpx", "internal/metadata/metacache", "internal/metadata/metaresolve", "internal/platform/parallel"},

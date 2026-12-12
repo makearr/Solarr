@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
+	"github.com/makearr/Solarr/internal/metadata/metacache"
 )
 
 // ArtistActions implements the artist page's bulk verbs over the people store, the works monitor
@@ -84,7 +85,8 @@ func (a WorkRefresher) RefreshWork(ctx context.Context, workID int64) (bool, err
 	if !ok {
 		return false, apiserver.ErrNotRefreshable
 	}
-	duplicate, err := refreshing.RefreshWork(ctx, workID)
+	// A person's own refresh asks the providers again instead of the week-old answers.
+	duplicate, err := refreshing.RefreshWork(metacache.Live(ctx), workID)
 	if errors.Is(err, media.ErrNotWired) {
 		return false, apiserver.ErrNotRefreshable
 	}
