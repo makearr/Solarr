@@ -497,7 +497,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		// The picture says which episode a file is, whatever its release named it.
 		sourceAbs := path.Join(request.SourcePath, media.RelPath)
 		replaceableHere := replaceable
-		hash, copied, err := i.heldCopy(ctx, request.CategoryID, workID, sourceAbs, detail.Episodes, checks)
+		hash, copied, err := i.heldCopy(ctx, request.CategoryID, workID, sourceAbs, media.SizeBytes, detail.Episodes, checks)
 		if err != nil {
 			return nil, err
 		}
@@ -709,7 +709,7 @@ func (i Importer) prepareHeldChecks(ctx context.Context, sourcePath string, work
 
 // heldCopy reads a downloaded file's pictures and finds the file of the series that shows the same; nil when the check
 // is off, cannot read the file or finds none. hash is the file's pictures whenever they were read.
-func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, sourceAbs string, episodes []library.SeriesEpisode, checks *heldChecks) (*uint64, *copyOf, error) {
+func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, sourceAbs string, sourceBytes int64, episodes []library.SeriesEpisode, checks *heldChecks) (*uint64, *copyOf, error) {
 	if !i.duplicateCheckOn() {
 		return nil, nil, nil
 	}
@@ -753,7 +753,8 @@ func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, source
 		if err != nil {
 			return nil, nil, err
 		}
-		below := i.config.BelowCutoff == nil || i.config.BelowCutoff(categoryID, *file)
+		// The same pictures at the same size are the same file: nothing to upgrade to.
+		below := (i.config.BelowCutoff == nil || i.config.BelowCutoff(categoryID, *file)) && sourceBytes != file.SizeBytes
 		return &hash, &copyOf{refs: refs, parts: parts, replaceable: below}, nil
 	}
 	return &hash, nil, nil

@@ -79,7 +79,12 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 		t.Fatalf("a copy of a file at its cutoff is skipped as a duplicate: %+v", d)
 	}
 
-	replacing := run(importer(true, sameAsHeld), 3, "Example.Show.S01E02.1080p.WEB-DL.H.264-GRP.mkv")
+	identical := run(importer(true, sameAsHeld), 4, "Example.Show.S01E02.1080p.WEB-DL.H.264-GRP.mkv")
+	if d := identical.Decisions[0]; identical.Placements[0] != nil || d.Decision != library.UnitSkip || d.Reason != batch.ReasonDuplicate {
+		t.Fatalf("a copy of the same size as the held file is skipped even below the cutoff: %+v", d)
+	}
+
+	replacing := run(importer(true, sameAsHeld), 3, "Example.Show.S01E02.1080p.WEB-DL.H.264.PROPER-GRP.mkv")
 	if replacing.Placements[0] == nil {
 		t.Fatalf("a copy of a file below its cutoff is placed beside it: %+v", replacing.Decisions[0])
 	}
