@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- "Also known for" on a person page now retries when a provider hiccups, shows that it is looking, and offers "Try again" instead of silently showing nothing.
 - Metadata answers from TMDB, TheTVDB, Wikidata and Hardcover's series lists are kept for a week: collection, series and person pages open from the cache, a stale answer is shown at once while it refreshes, and the last good answer is kept when a provider is down. "Refresh" on a work still asks the providers again.
 - Settings > Libraries counts a section in its own words (a Movies section says "0 movies", not "0 scenes").
 - A new episode of a show whose library folder carries an id (for example "Show {tvdb-123}") is placed in that folder instead of a second one.

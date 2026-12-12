@@ -739,7 +739,7 @@ export function KnownForSection({ personId, categoryIds, organisation }: { perso
   const answers = useQueries({
     queries: categoryIds.map((categoryId) => ({
       queryKey: [organisation ? "organisation-known-for" : "known-for", personId, categoryId],
-      retry: false,
+      retry: 3,
       queryFn: async () => {
         const { data, error } = organisation
           ? await api.GET("/organisations/{id}/known-for", { params: { path: { id: personId }, query: { category: categoryId } } })
@@ -763,6 +763,25 @@ export function KnownForSection({ personId, categoryIds, organisation }: { perso
     }
   }
   const [adding, setAdding] = useState<KnownFor>();
+  const looking = answers.some((answer) => answer.isPending);
+  const failed = answers.some((answer) => answer.isError);
+  if (titles.length === 0 && (looking || failed)) {
+    return (
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold">{t("personPage.alsoKnownFor")}</h2>
+        {looking ? (
+          <p className="text-xs text-ink-muted">{t("personPage.knownForLoading")}</p>
+        ) : (
+          <div className="flex items-center gap-2 text-xs text-ink-muted">
+            <span>{t("personPage.knownForFailed")}</span>
+            <Button onClick={() => answers.forEach((answer) => answer.isError && void answer.refetch())}>
+              {t("personPage.knownForRetry")}
+            </Button>
+          </div>
+        )}
+      </section>
+    );
+  }
   if (titles.length === 0) return null;
   const groupOf = (title: KnownFor) => title.lane ?? title.kind;
   const groups = [...new Set(titles.map(groupOf))];
