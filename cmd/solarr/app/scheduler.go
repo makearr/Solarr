@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/scanning/probe"
 )
 
 // Default cadences for every registered task (ADR-59), gentler since 2026-09-24 and offset so
@@ -250,7 +251,7 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Enqueue: p.enqueueServerFiles,
 	})
 	registry.MustRegister(jobs.Task{
-		Key: "probe", Name: "Attribute probe", DefaultCadence: probeScheduleCron,
+		Key: "probe", Name: "Attribute probe", DefaultCadence: probeScheduleCron, JobType: probe.JobType,
 		Tier: string(settings.TierNormal), Category: jobs.CategoryLibrary, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueProbe,
 	})
@@ -351,6 +352,9 @@ func (p *process) startSchedulers(ctx context.Context) {
 	for _, task := range p.taskRegistry.InRegistrationOrder() {
 		runner := jobs.NewTaskRunner(task, source, p.scheduleStates, wall, p.logger)
 		runner.UsePauses(p.pauses)
+		if task.JobType != "" {
+			p.queue.OwnType(task.JobType, task.Key)
+		}
 		p.taskRunners[task.Key] = runner
 		if task.StartupDelay > 0 {
 			go runner.Startup(ctx)

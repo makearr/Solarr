@@ -1,12 +1,14 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -41,6 +43,25 @@ type Queue struct {
 	jitter func(time.Duration) time.Duration
 	// wake tells the dispatcher that work may be claimable now, so it need not poll for it with writes (SCHED-1).
 	wake chan struct{}
+	// owners names the task each job type belongs to, for jobs no task started (a scan queueing a probe).
+	ownersMu sync.Mutex
+	owners   map[Type]string
+}
+
+// OwnType makes taskKey the owner of every job of jobType that no task enqueued, so pausing the task holds them too.
+func (q *Queue) OwnType(jobType Type, taskKey string) {
+	q.ownersMu.Lock()
+	defer q.ownersMu.Unlock()
+	if q.owners == nil {
+		q.owners = map[Type]string{}
+	}
+	q.owners[jobType] = taskKey
+}
+
+func (q *Queue) ownerOf(jobType Type) string {
+	q.ownersMu.Lock()
+	defer q.ownersMu.Unlock()
+	return q.owners[jobType]
 }
 
 // NewQueue builds a queue. A nil jitter takes full jitter.
@@ -98,6 +119,7 @@ func (q *Queue) enqueueIn(ctx context.Context, queries *jobsdb.Queries, request 
 	if !known {
 		return EnqueueResult{}, fmt.Errorf("%w: %s", ErrUnknownType, request.Type)
 	}
+	taskKey = cmp.Or(taskKey, q.ownerOf(request.Type))
 
 	now := q.clock.Now()
 	runAfter := request.RunAfter

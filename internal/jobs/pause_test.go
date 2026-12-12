@@ -177,3 +177,20 @@ func TestPause_SurvivesARestart(t *testing.T) {
 		t.Errorf("PausedAt = %v, %v, want the time it was paused", at, found)
 	}
 }
+
+func TestPause_AJobOfATasksTypeThatSomethingElseQueuedStaysWithTheTask(t *testing.T) {
+	queue, pauses, _ := newPausedExecutor(t)
+	queue.OwnType(typeBackup, "backup")
+	mustEnqueue(t, queue, jobs.Request{Type: typeBackup, ActionKey: "from-a-scan"})
+
+	if err := pauses.Pause(t.Context(), "backup"); err != nil {
+		t.Fatalf("Pause: %v", err)
+	}
+	claimed, err := queue.Claim(t.Context(), jobs.PoolMaintenance, "worker-1", 10, time.Minute)
+	if err != nil || len(claimed) != 0 {
+		t.Fatalf("claimed %+v, %v while the owning task is paused, want nothing", claimed, err)
+	}
+	if counts, _ := pauses.Held(t.Context()); counts["backup"] != 1 {
+		t.Errorf("Held = %v, want the scan's job waiting for backup", counts)
+	}
+}

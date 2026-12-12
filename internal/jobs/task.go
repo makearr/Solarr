@@ -33,6 +33,8 @@ type Task struct {
 	// EnqueueManual, when set, is what "Run now" fires instead of Enqueue, for a task that
 	// behaves differently when a person asks (a library's "Only After Manual Refresh").
 	EnqueueManual func(context.Context) (EnqueueResult, error)
+	// JobType, when set, is the job type this task owns: one queued by something else (a scan) is paused with the task.
+	JobType Type
 	// Category groups the task on the scheduler screen.
 	Category TaskCategory
 	// Startup is whether the task fires once when the process starts, unless the user says otherwise.
