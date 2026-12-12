@@ -232,7 +232,8 @@ func scoreOf(c Candidate, ev Evidence, preferred []string) float64 {
 		if yearsAgree(ev.Year, c.Year) {
 			score += 0.05
 		} else {
-			score -= 0.1
+			// A series of the same title that began years away is another run, which the edition language alone must not outrank.
+			score -= 0.4
 		}
 	}
 	if ev.Files > 0 && c.Count > 0 {

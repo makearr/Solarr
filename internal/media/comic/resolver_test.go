@@ -78,3 +78,14 @@ func TestIdentifications_RankByFitNotByResultOrder(t *testing.T) {
 		t.Errorf("confidences %.2f %.2f %.2f, want falling and below the commit threshold", got[0].Confidence, got[1].Confidence, got[2].Confidence)
 	}
 }
+
+func TestIdentifications_ASeriesThatBeganYearsAwayNeverOutranksTheOneOfTheFilesYear(t *testing.T) {
+	found := []Candidate{
+		{ID: "later", Title: "Etoile Nord (1968)", Year: 1968, Language: "en", Count: 50},
+		{ID: "first", Title: "Étoile Nord (1961)", Year: 1961, Language: "fr", Count: 50},
+	}
+	got := identifications(found, Evidence{Series: "Etoile Nord", Year: 1961, Files: 40}, []string{"en"})
+	if len(got) != 2 || got[0].ExternalID.ExternalID != "first" {
+		t.Errorf("ranked %+v, want the series of the files' year first", got)
+	}
+}

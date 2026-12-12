@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Comic identification review lists the series of the files' year before a series of the same title that began years away.
 - Duplicates opens at once from its last scan ("Checked <time>") and scans again in the background instead of waiting minutes on a large library.
 - Films, series and books whose description comes from Wikipedia now show the Wikipedia link (the Wikidata item was dropped when sources were merged); it appears at the next refresh.
 - Settings > General has the "Follows read per sweep" field (how many followed people, labels and studios one sweep reads; 0 reads all).
