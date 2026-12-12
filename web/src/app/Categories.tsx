@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { t, vocabularyOf } from "@/lib/i18n";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -315,7 +315,7 @@ function Row({
           <LibraryLanguageSelect categoryId={category.id} name={category.name} />
         </div>
         <span className="text-xs text-ink-muted">
-          {category.works != null ? `${category.works} ${mediaType?.work.many.toLowerCase() ?? "works"}` : ""}
+          {category.works != null ? `${category.works} ${vocabularyOf(mediaType, category.kind).works}` : ""}
         </span>
         <div className={slot}>
           <button
