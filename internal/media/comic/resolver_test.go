@@ -111,3 +111,28 @@ func TestPick_AYearThatYieldsOnlyAnotherEditionWidensToTheWantedLanguage(t *test
 		t.Errorf("the other edition alone committed at %.2f", confidence)
 	}
 }
+
+// Without a count that fits, two of the lesser signals (the files' language, issue numbers inside the run, the publisher) commit the widened pick; one does not.
+func TestPick_AWidenedPickNeedsTheFilesOwnEvidence(t *testing.T) {
+	found := []Candidate{
+		{ID: "fr", Title: "Etoile Nord", Year: 1961, Language: "fr", Count: 30, Publisher: "Maison"},
+		{ID: "en", Title: "Etoile Nord", Year: 1968, Language: "en", Count: 30, Publisher: "House"},
+	}
+	for name, tc := range map[string]struct {
+		ev     Evidence
+		commit bool
+	}{
+		"language and numbers":   {Evidence{Series: "Etoile Nord", Year: 1961, Files: 2, Language: "en", Numbers: []int{1, 2}}, true},
+		"numbers and publisher":  {Evidence{Series: "Etoile Nord", Year: 1961, Files: 2, Publisher: "House", Numbers: []int{1, 2}}, true},
+		"language alone":         {Evidence{Series: "Etoile Nord", Year: 1961, Files: 2, Language: "en"}, false},
+		"numbers past the run":   {Evidence{Series: "Etoile Nord", Year: 1961, Files: 2, Language: "en", Numbers: []int{1, 99}}, false},
+		"a publisher that clash": {Evidence{Series: "Etoile Nord", Year: 1961, Files: 2, Publisher: "Other", Numbers: []int{1}}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, confidence, ok := pick(found, tc.ev, []string{"en"})
+			if !ok || got.ID != "en" || model.AcceptsFolderMatch(confidence, nil) != tc.commit {
+				t.Errorf("picked %s at %.2f (ok %v), commit want %v", got.ID, confidence, ok, tc.commit)
+			}
+		})
+	}
+}

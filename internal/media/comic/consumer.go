@@ -111,7 +111,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	attached := 0
 	for _, group := range byGroup {
 		first := group[0]
-		series, candidates := c.config.Resolver.Resolve(ctx, categoryID, withFiles(evidenceOf(first), len(group)))
+		series, candidates := c.config.Resolver.Resolve(ctx, categoryID, withFiles(evidenceOf(first), group, manga))
 		if series == works.Excluded {
 			continue
 		}
@@ -298,7 +298,16 @@ func numbersBetween(from, to string) []string {
 	return numbers
 }
 
-func withFiles(ev Evidence, files int) Evidence {
-	ev.Files = files
+func withFiles(ev Evidence, group []observedFile, manga bool) Evidence {
+	ev.Files = len(group)
+	for _, file := range group {
+		for _, key := range PartKeys(claimsOf(file), manga) {
+			if _, number, found := strings.Cut(key.MediaRef, ":"); found {
+				if whole, err := strconv.Atoi(number); err == nil && whole >= 0 {
+					ev.Numbers = append(ev.Numbers, whole)
+				}
+			}
+		}
+	}
 	return ev
 }

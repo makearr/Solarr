@@ -27,6 +27,8 @@ type Evidence struct {
 	Year              int
 	// Language is the edition the file says it is in (ISO 639-1), from its ComicInfo or its names.
 	Language string
+	// Numbers are the whole issue numbers the batch's files carry.
+	Numbers []int
 	// Files is how many files of the batch share this evidence, to weigh against a series' issue count.
 	Files int
 }
@@ -204,28 +206,21 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 }
 
 // widenedBase is the confidence of the one series of the wanted edition at another year, below the threshold until the
-// files' own evidence (their count against the series' issues) corroborates it.
+// files' own evidence corroborates it: the count of files against the series' issues, or two of the lesser signals.
 const widenedBase = 0.85
 
-// pickBeyondForeignYear widens past a claimed year that yields only other-language editions: the year is a hint, so the
-// one same-title series in a wanted language at any year is the candidate.
+// lesserSignal is what the language the files say, the issue numbers they carry or the publisher each add.
+const lesserSignal = 0.03
+
+// pickBeyondForeignYear widens past a claimed year that yields only other-language editions: the year is a hint.
 func pickBeyondForeignYear(found, atYear []Candidate, ev Evidence, preferred []string) (Candidate, bool) {
-	for _, candidate := range atYear {
-		if !edition.Foreign(candidate.Language, ev.Language, preferred) {
-			return Candidate{}, false
-		}
-	}
-	var wanted []Candidate
+	var sameTitled []Candidate
 	for _, candidate := range found {
-		if sameSeriesTitle(candidate.Title, ev.Series) && edition.Code(candidate.Language) != "" && !edition.Foreign(candidate.Language, ev.Language, preferred) {
-			wanted = append(wanted, candidate)
+		if sameSeriesTitle(candidate.Title, ev.Series) {
+			sameTitled = append(sameTitled, candidate)
 		}
 	}
-	wanted = edition.ExactSpelling(wanted, func(c Candidate) string { return c.Title }, ev.Series)
-	if len(wanted) != 1 {
-		return Candidate{}, false
-	}
-	return wanted[0], true
+	return edition.BeyondClaim(atYear, sameTitled, func(c Candidate) string { return c.Language }, func(c Candidate) string { return c.Title }, ev.Series, ev.Language, preferred)
 }
 
 func widenedConfidence(c Candidate, ev Evidence) float64 {
@@ -233,10 +228,22 @@ func widenedConfidence(c Candidate, ev Evidence) float64 {
 	if ev.Files > 0 && c.Count >= ev.Files && c.Count <= ev.Files*3/2+2 {
 		confidence += yearAgreesBonus
 	}
+	if ev.Language != "" && edition.Code(c.Language) == edition.Code(ev.Language) {
+		confidence += lesserSignal
+	}
+	if numbersFit(ev.Numbers, c.Count) {
+		confidence += lesserSignal
+	}
 	if ev.Publisher != "" && sameTitle(c.Publisher, ev.Publisher) {
-		confidence += publisherBonus
+		confidence += lesserSignal
 	}
 	return confidence
+}
+
+// numbersFit says the files carry issue numbers and none lies past the series' last issue (one more for a series that
+// counts from zero); a series of unknown length fits nothing.
+func numbersFit(numbers []int, count int) bool {
+	return len(numbers) > 0 && count > 0 && slices.Max(numbers) <= count+1
 }
 
 // yearSuffix is the "(1966)" providers append to tell series of one title apart.

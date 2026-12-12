@@ -85,3 +85,30 @@ func TestForeignIsAKnownLanguageNeitherTheFilesNorThePreferred(t *testing.T) {
 		}
 	}
 }
+
+func TestBeyondClaim(t *testing.T) {
+	type one struct{ id, language string }
+	language := func(o one) string { return o.language }
+	title := func(o one) string { return "Etoile Nord" }
+	french, english, german := one{"fr", "fr"}, one{"en", "en"}, one{"de", "de"}
+	for name, tc := range map[string]struct {
+		claimed, all []one
+		file         string
+		want         string
+	}{
+		"only an unwanted edition fits the claim":    {[]one{french}, []one{french, english}, "", "en"},
+		"a wanted edition fits the claim already":    {[]one{english}, []one{french, english}, "", ""},
+		"nothing fits the claim":                     {nil, []one{french, english}, "", ""},
+		"two wanted editions leave the choice open":  {[]one{french}, []one{french, english, {"en2", "en"}}, "", ""},
+		"an edition of unknown language is no match": {[]one{french}, []one{french, {"x", ""}}, "", ""},
+		"no wanted edition exists":                   {[]one{french}, []one{french, german}, "", ""},
+		"the file's own language decides":            {[]one{english}, []one{english, german}, "de", "de"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, ok := edition.BeyondClaim(tc.claimed, tc.all, language, title, "Etoile Nord", tc.file, []string{"en"})
+			if (got.id) != tc.want || ok != (tc.want != "") {
+				t.Errorf("got %+v %v, want %q", got, ok, tc.want)
+			}
+		})
+	}
+}

@@ -72,6 +72,32 @@ func Narrow[T any](editions []T, languageOf func(T) string, file string, preferr
 	return editions
 }
 
+// BeyondClaim widens past a claim that fits only unwanted editions: when every edition that fits it (a folder's year, a
+// series' start) is in a language neither the file nor the library wants, the one edition of the title in a wanted
+// language at any claim is the answer. false when some claimed edition is wanted, or none or several wanted ones exist.
+func BeyondClaim[T any](claimed, all []T, languageOf func(T) string, titleOf func(T) string, written, file string, preferred []string) (T, bool) {
+	var none T
+	if len(claimed) == 0 {
+		return none, false
+	}
+	for _, one := range claimed {
+		if !Foreign(languageOf(one), file, preferred) {
+			return none, false
+		}
+	}
+	var wanted []T
+	for _, one := range all {
+		if Code(languageOf(one)) != "" && !Foreign(languageOf(one), file, preferred) {
+			wanted = append(wanted, one)
+		}
+	}
+	wanted = ExactSpelling(wanted, titleOf, written)
+	if len(wanted) != 1 {
+		return none, false
+	}
+	return wanted[0], true
+}
+
 // ExactSpelling keeps the editions titled as written, case aside but accents kept, when some but not all are: the
 // folded match that joins an accented title to its plain spelling must not decide between them.
 func ExactSpelling[T any](editions []T, titleOf func(T) string, written string) []T {
