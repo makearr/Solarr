@@ -135,7 +135,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/metadata/acoustid": {"internal/platform/httpx"},
 	// The only unprompted outbound call, so it needs the one way out (Invariant 28).
 	"internal/platform/egress": {"internal/platform/clock", "internal/platform/httpx"},
-	"internal/db/store":        {"internal/platform/clock", "internal/platform/fsx", "internal/platform/logthrottle"},
+	"internal/db/store":        {"internal/platform/clock", "internal/platform/fsx", "internal/platform/httpx", "internal/platform/logthrottle"},
 	// ADR-30's external tools. It runs subprocesses and parses their output; it
 	// touches no database and no filesystem of ours.
 	"internal/platform/mediatool": {"internal/platform/artwork"},
@@ -454,7 +454,7 @@ var allowedInternalImports = map[string][]string{
 	// One lock per key, for work on the same series folder or movie.
 	"internal/platform/keyedlock": {},
 	// The movie module (stage 10), built beside music and TV on the same seams.
-	"internal/media/movie": {"internal/metadata/specprovider", "internal/metadata/imdbdata", "internal/mediaserver", "internal/identify/titlekey", "internal/metadata/metaresolve", "internal/importing/arrmap", "internal/importing/arrimport", "internal/media/works",
+	"internal/media/movie": {"internal/platform/logthrottle", "internal/metadata/specprovider", "internal/metadata/imdbdata", "internal/mediaserver", "internal/identify/titlekey", "internal/metadata/metaresolve", "internal/importing/arrmap", "internal/importing/arrimport", "internal/media/works",
 		"internal/media/knownfor", "internal/media/picturesweep", "internal/media/screen",
 		"internal/db/library", "internal/db/settings", "internal/db/store/gen/librarydb", "internal/identify/model",
 		"internal/identify/parsemovie", "internal/identify/parsetv", "internal/identify/quality", "internal/identify/score", "internal/importing/batch",

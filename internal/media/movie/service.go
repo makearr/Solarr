@@ -24,6 +24,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/logthrottle"
 )
 
 // ErrNoSource means no provider could be asked or none knew the movie.
@@ -87,7 +88,9 @@ func (s Service) country() string {
 
 func (s Service) warn(source string, id int64, err error) {
 	if s.Logger != nil {
-		s.Logger.Warn("movie metadata source failed", slog.String("source", source), slog.Int64("id", id), slog.Any("error", err))
+		s.Logger.Warn("movie metadata source failed", slog.String("source", source), slog.Int64("id", id), slog.Any("error", err),
+			// One line per source per window: a source that is down fails for every film in a sweep.
+			slog.Any("throttle", logthrottle.Key("movie-source:"+source)))
 	}
 }
 
