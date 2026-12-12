@@ -1044,8 +1044,16 @@ func (p *process) comicModule() comic.Module {
 		},
 	}
 	var follow *comic.Following
-	if creators, ok := service.ComicVine.(comic.CreatorSource); ok {
-		follow = &comic.Following{Source: creators, People: library.NewPeople(p.library), Catalog: catalog}
+	creators, vineOK := service.ComicVine.(comic.CreatorSource)
+	metronCreators, metronOK := service.Metron.(comic.MetronCreators)
+	if vineOK || metronOK {
+		follow = &comic.Following{People: library.NewPeople(p.library), Catalog: catalog}
+		if vineOK {
+			follow.Source = creators
+		}
+		if metronOK {
+			follow.Metron = metronCreators
+		}
 	}
 	comicCovers := comic.NewCoverJob(comic.CoverJobConfig{
 		Artworks: library.NewArtworks(p.library), Pictures: library.NewWorks(p.library), Roots: adapters.Roots{Cache: p.cache},

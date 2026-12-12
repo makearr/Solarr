@@ -26,9 +26,15 @@ func (answer) RoundTrip(request *http.Request) (*http.Response, error) {
 		case "/api/series/":
 			body = `{"count":1,"next":null,"results":[{"id":55,"name":"Night Harbor","volume":1,"year_began":2019,"year_end":2021,"series_type":{"id":3,"name":"Limited Series"},
 			 "publisher":{"id":2,"name":"Acme Press"},"imprint":null,"issue_count":6,"status":"Completed","cv_id":1001,"gcd_id":500}]}`
+		case "/api/creator/":
+			body = `{"count":2,"next":null,"results":[{"id":7,"name":"Ann Quill Jr"},{"id":8,"name":"Ann  Quill"}]}`
 		case "/api/series/55/":
 			body = `{"id":55,"name":"Night Harbor","year_began":2019,"issue_count":6,"cv_id":1001}`
 		case "/api/issue/":
+			if request.URL.Query().Get("creator_id") != "" {
+				body = `{"count":3,"next":null,"results":[{"id":900,"series":{"id":55,"name":"Night Harbor"}},{"id":901,"series":{"id":55,"name":"Night Harbor"}},{"id":950,"series":{"id":56,"name":"Gone"}}]}`
+				break
+			}
 			body = `{"count":2,"next":"https://metron.cloud/api/issue/?page=2","results":[{"id":900,"series":{"id":55,"name":"Night Harbor"},"number":"1","name":["Dawn"],"cover_date":"2019-06-01","store_date":"2019-04-10","page":32}]}`
 		case "/api/issue/900/":
 			body = `{"id":900,"series":{"id":55,"name":"Night Harbor"},"number":"1","name":["Dawn"],"cover_date":"2019-06-01","store_date":"2019-04-10","page":32,"price":"3.99",
@@ -77,5 +83,15 @@ func TestNoAccountNotFoundAndRejectedAccount(t *testing.T) {
 	}
 	if _, err := newClient("owner", "wrong").Series(t.Context(), 55); err == nil || errors.Is(err, metron.ErrNotFound) {
 		t.Errorf("err = %v; want a rejected-account error", err)
+	}
+}
+
+func TestCreatorSeriesReadsEachSeriesOnceByTheExactName(t *testing.T) {
+	series, err := newClient("owner", "secret").CreatorSeries(t.Context(), "ann quill")
+	if err != nil || len(series) != 1 || series[0].ID != 55 || series[0].ComicVineID != 1001 {
+		t.Fatalf("series = %+v, %v (series 56 is unknown and skipped)", series, err)
+	}
+	if none, err := newClient("owner", "secret").CreatorSeries(t.Context(), "nobody"); err != nil || none != nil {
+		t.Errorf("no creator = %+v, %v", none, err)
 	}
 }

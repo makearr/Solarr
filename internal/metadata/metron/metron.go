@@ -263,3 +263,58 @@ func (c Client) Issue(ctx context.Context, id int) (Issue, error) {
 	}
 	return found.issue(), nil
 }
+
+const (
+	// maxCreatorPages and maxCreatorSeries bound what one creator's series cost: pages of their issues, then one read per series.
+	maxCreatorPages  = 10
+	maxCreatorSeries = 100
+)
+
+// CreatorSeries lists the series a creator has credits on, found by the exact name (a lookalike name is not guessed):
+// the creator is searched, the issues crediting them are paged, and each series they belong to is read once.
+func (c Client) CreatorSeries(ctx context.Context, name string) ([]Series, error) {
+	var creators pageJSON[namedJSON]
+	if err := c.get(ctx, "creator/", url.Values{"name": {name}}, &creators); err != nil {
+		return nil, err
+	}
+	wanted := strings.ToLower(strings.Join(strings.Fields(name), " "))
+	creatorID := 0
+	for _, creator := range creators.Results {
+		if strings.ToLower(strings.Join(strings.Fields(creator.Name), " ")) == wanted {
+			creatorID = creator.ID
+			break
+		}
+	}
+	if creatorID == 0 {
+		return nil, nil
+	}
+	var ids []int
+	seen := map[int]bool{}
+	for page := 1; page <= maxCreatorPages && len(ids) < maxCreatorSeries; page++ {
+		var issues pageJSON[issueJSON]
+		if err := c.get(ctx, "issue/", url.Values{"creator_id": {strconv.Itoa(creatorID)}, "page": {strconv.Itoa(page)}}, &issues); err != nil {
+			return nil, err
+		}
+		for _, issue := range issues.Results {
+			if issue.Series != nil && !seen[issue.Series.ID] && len(ids) < maxCreatorSeries {
+				seen[issue.Series.ID] = true
+				ids = append(ids, issue.Series.ID)
+			}
+		}
+		if issues.Next == "" {
+			break
+		}
+	}
+	series := make([]Series, 0, len(ids))
+	for _, id := range ids {
+		one, err := c.Series(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		series = append(series, one)
+	}
+	return series, nil
+}
