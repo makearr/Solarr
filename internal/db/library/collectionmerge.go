@@ -144,7 +144,13 @@ func similarNames(a, b string) bool {
 // overlapShare is the Jaccard share of members (shared over either's) at which two collections are one said twice.
 const overlapShare = 0.8
 
-// PlanOverlapMerges folds collections whose members are nearly the same: the share of works they hold in common over
+// sameName holds when two names are one by their words alone ("Foo Saga" and "Foo"), which the same work in both then confirms.
+func sameName(a, b string) bool {
+	left, right := nameWords(a), nameWords(b)
+	return len(left) > 0 && slices.Equal(left, right)
+}
+
+// PlanOverlapMerges folds collections whose members are nearly the same, or that share a work and one name: the share of works they hold in common over
 // the works either holds is at least overlapShare. Stricter than PlanCollectionMerges, which a person confirms; this
 // one runs on its own, so a small collection inside a large one is never folded into it.
 func PlanOverlapMerges(collections []MergeCandidate) []CollectionMerge {
@@ -182,7 +188,7 @@ func PlanOverlapMerges(collections []MergeCandidate) []CollectionMerge {
 					shared++
 				}
 			}
-			if float64(shared)/float64(len(held[keep])+len(held[other])-shared) >= overlapShare || sameByIDs(ordered[keep], ordered[other]) {
+			if float64(shared)/float64(len(held[keep])+len(held[other])-shared) >= overlapShare || sameByIDs(ordered[keep], ordered[other]) || shared > 0 && sameName(ordered[keep].Name, ordered[other].Name) {
 				dropped[other] = true
 				merge.Drop = append(merge.Drop, ordered[other].ID)
 			}
