@@ -6601,7 +6601,7 @@ export interface paths {
         };
         /**
          * A provider's picture (poster, photo, logo) from Solarr's own cache, fetched once on first use.
-         * @description Only the metadata providers' image hosts are served (TMDB, TheTVDB, TVmaze, AniList, Fanart.tv), over https; anything else is refused. The picture is resized and stored like cover art and evicted by the cache budget.
+         * @description Only the metadata providers' image hosts and the addresses the library itself holds as pictures are served, over https; anything else is refused. The picture is resized and stored like cover art and evicted by the cache budget; size original streams the provider's picture as it is served, unresized and not stored.
          */
         get: operations["getRemoteImage"];
         put?: never;
@@ -21750,7 +21750,7 @@ export interface operations {
     getWorkArtwork: {
         parameters: {
             query?: {
-                size?: "thumb" | "small" | "full";
+                size?: "thumb" | "small" | "full" | "original";
             };
             header?: never;
             path: {
@@ -26464,7 +26464,7 @@ export interface operations {
         parameters: {
             query: {
                 url: string;
-                size?: "thumb" | "small" | "full";
+                size?: "thumb" | "small" | "full" | "original";
             };
             header?: never;
             path?: never;
@@ -26612,7 +26612,7 @@ export interface operations {
     getPersonArtwork: {
         parameters: {
             query?: {
-                size?: "thumb" | "small" | "full";
+                size?: "thumb" | "small" | "full" | "original";
             };
             header?: never;
             path: {

@@ -14,6 +14,7 @@ import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
 import { AvailabilityBar } from "@/lib/albumStatus";
 import { EmptyState } from "@/ui/EmptyState";
+import { Zoomable } from "@/ui/Lightbox";
 import { PageHeader } from "@/ui/PageHeader";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { Dialog } from "@/ui/Dialog";
@@ -352,6 +353,11 @@ function CollectionDetail({
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-3">
       <div className="flex flex-wrap items-center gap-3">
+        {franchise.poster_url && (
+          <Zoomable original={remoteImage(franchise.poster_url, "original")} title={franchise.name} className="shrink-0 rounded">
+            <RemoteImg address={franchise.poster_url} size="small" className="size-16 rounded object-cover" />
+          </Zoomable>
+        )}
         <h2 className="font-medium">{franchise.name}</h2>
         <HeartButton subject="collection" id={franchise.id} name={franchise.name} />
         <span className="text-xs text-ink-muted">{heldLabel(franchise)}</span>
@@ -370,7 +376,6 @@ function CollectionDetail({
       </div>
       {(franchise.description || franchise.author) && (
         <div className="flex gap-3 text-xs text-ink-muted">
-          {franchise.poster_url && <RemoteImg address={franchise.poster_url} size="small" className="size-16 shrink-0 rounded object-cover" />}
           <div className="flex min-w-0 flex-col gap-1">
             {franchise.author && <span className="font-medium text-ink">{franchise.author}</span>}
             {franchise.description && <p className="line-clamp-4">{franchise.description}</p>}

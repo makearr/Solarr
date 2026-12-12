@@ -26,7 +26,7 @@ func (a Artwork) GetWorkArtwork(ctx context.Context, workID int64) (apiserver.Wo
 	}
 	row := apiserver.WorkArtworkRow{
 		CacheKey: found.CacheKey, Found: found.Found, RootFolderIDs: found.RootFolderIDs,
-		CategoryIDs: found.CategoryIDs, LeadPersonID: found.LeadPersonID,
+		CategoryIDs: found.CategoryIDs, LeadPersonID: found.LeadPersonID, SourceURL: found.SourceURL,
 	}
 	if !found.Found {
 		pictures, err := a.Works.Pictures(ctx, workID)
@@ -43,7 +43,7 @@ func (a Artwork) GetPersonArtwork(ctx context.Context, personID int64) (apiserve
 	if err != nil {
 		return apiserver.PersonArtworkRow{}, err
 	}
-	return apiserver.PersonArtworkRow{CacheKey: found.CacheKey, Found: found.Found}, nil
+	return apiserver.PersonArtworkRow{CacheKey: found.CacheKey, Found: found.Found, SourceURL: found.SourceURL}, nil
 }
 
 // ArtworkChoices satisfies apiserver.ArtworkChoices: a work's pictures through its media type's Picturing, a person's

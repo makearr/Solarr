@@ -116,7 +116,7 @@ func TestGetForWork_AnswersTheRecordedCacheKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetForWork: %v", err)
 	}
-	if !got.Found || got.CacheKey != "work-artwork-5-cover" {
+	if !got.Found || got.CacheKey != "work-artwork-5-cover" || got.SourceURL != "https://example.test/cover.jpg" {
 		t.Errorf("GetForWork = %+v, want the recorded cache key", got)
 	}
 }
@@ -237,7 +237,7 @@ func TestGetForPerson_AnswersTheRecordedCacheKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetForPerson: %v", err)
 	}
-	if got != (library.PersonArtwork{CacheKey: "person-9-cover", Found: true}) {
+	if got != (library.PersonArtwork{CacheKey: "person-9-cover", Found: true, SourceURL: "https://example.invalid/heka.jpg"}) {
 		t.Fatalf("GetForPerson = %+v, want the recorded key", got)
 	}
 }

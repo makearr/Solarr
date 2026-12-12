@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/remoteimage"
 )
 
 // fakeArtworkReader mirrors fakeWorkDetailReader: records the id it was called
@@ -40,7 +41,10 @@ func (f *fakeArtworkReader) GetPersonArtwork(_ context.Context, id int64) (apise
 }
 
 // fakeRemoteImages answers the cache key of each provider picture it holds; any other address fails to fetch.
-type fakeRemoteImages struct{ keys map[string]string }
+type fakeRemoteImages struct {
+	keys      map[string]string
+	originals map[string][]byte
+}
 
 func (f *fakeRemoteImages) Ensure(_ context.Context, address string) (string, error) {
 	if key, ok := f.keys[address]; ok {
@@ -51,6 +55,14 @@ func (f *fakeRemoteImages) Ensure(_ context.Context, address string) (string, er
 
 func (f *fakeRemoteImages) Promote(ctx context.Context, address string) (string, error) {
 	return f.Ensure(ctx, address)
+}
+
+// Original answers the bytes held for an address; any other address is not served.
+func (f *fakeRemoteImages) Original(_ context.Context, address string) ([]byte, error) {
+	if original, ok := f.originals[address]; ok {
+		return original, nil
+	}
+	return nil, remoteimage.ErrNotAllowed
 }
 
 // writeFixtureImage puts bytes at <testImagesDir>/<cacheKey>-<size>.webp in the
@@ -329,5 +341,48 @@ func TestGetWorkArtwork_ServesTheProviderPosterBeforeTheLeadsImage(t *testing.T)
 	recorder = fixture.do(authedGet(t, cookies, "/api/v1/works/1/artwork"))
 	if recorder.Code != http.StatusOK || recorder.Body.String() != "the lead's photo" {
 		t.Errorf("unreachable poster: status %d, body %q; want 200 and the lead's photo", recorder.Code, recorder.Body)
+	}
+}
+
+func TestGetWorkArtwork_SizeOriginalStreamsTheProvidersPictureAndFallsBackToTheStoredFullSize(t *testing.T) {
+	fixture := newWorksFixture(t)
+	_, root := fixture.createCategoryWithRoot(t, "Films", "/media/films")
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+
+	fixture.artwork.row = apiserver.WorkArtworkRow{
+		RootFolderIDs: []int64{root.ID}, CacheKey: "work-1", Found: true, SourceURL: "https://cdn.studio.example/cover.png",
+	}
+	fixture.remoteImages.originals = map[string][]byte{"https://cdn.studio.example/cover.png": []byte("\x89PNG\r\n\x1a\nthe unresized cover")}
+	fixture.writeFixtureImage(t, "work-1", "full", []byte("the stored full size"))
+
+	recorder := fixture.do(authedGet(t, cookies, "/api/v1/works/1/artwork?size=original"))
+	if recorder.Code != http.StatusOK || recorder.Body.String() != "\x89PNG\r\n\x1a\nthe unresized cover" || recorder.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("status %d, type %q, body %q; want 200, image/png and the provider's bytes", recorder.Code, recorder.Header().Get("Content-Type"), recorder.Body)
+	}
+
+	fixture.remoteImages.originals = nil
+	recorder = fixture.do(authedGet(t, cookies, "/api/v1/works/1/artwork?size=original"))
+	if recorder.Code != http.StatusOK || recorder.Body.String() != "the stored full size" {
+		t.Errorf("provider gone: status %d, body %q; want 200 and the stored full size", recorder.Code, recorder.Body)
+	}
+}
+
+func TestGetRemoteImage_SizeOriginalIsRefusedOffTheAllowedHostsAndNeverStored(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	fixture.remoteImages.originals = map[string][]byte{"https://image.tmdb.org/t/p/original/a.jpg": []byte("\xff\xd8\xffjpeg")}
+
+	recorder := fixture.do(authedGet(t, cookies, "/api/v1/images/remote?size=original&url=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Foriginal%2Fa.jpg"))
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Content-Type") != "image/jpeg" {
+		t.Errorf("status %d, type %q; want 200 image/jpeg", recorder.Code, recorder.Header().Get("Content-Type"))
+	}
+	recorder = fixture.do(authedGet(t, cookies, "/api/v1/images/remote?size=original&url=https%3A%2F%2Fevil.example%2Fa.jpg"))
+	if recorder.Code != http.StatusBadRequest {
+		t.Errorf("status %d, want 400 for an address Solarr does not serve", recorder.Code)
+	}
+	if len(fixture.remoteImages.keys) != 0 {
+		t.Errorf("original ensured a stored copy: %v", fixture.remoteImages.keys)
 	}
 }

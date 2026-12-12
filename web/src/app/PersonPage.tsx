@@ -9,7 +9,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { albumStatusLabel, albumStatusText } from "@/lib/albumStatus";
 import { mediaTypeIcon, mediaTypeName } from "@/lib/mediaTypeIcon";
-import { remoteImage } from "@/lib/remoteImage";
+import { originalArtwork, remoteImage } from "@/lib/remoteImage";
 import { invalidatePeopleLists, invalidateWorkLists, useLibraries } from "@/lib/resources";
 import { discCountOf, formatTrackNumber } from "@/lib/trackNumber";
 import { useIsAdministrator } from "@/lib/useAdministrator";
@@ -30,6 +30,7 @@ import { FollowPanel } from "./FollowPanel";
 import { PersonPicker } from "./PersonPicker";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
+import { Zoomable } from "@/ui/Lightbox";
 import { IgnoreHeldButton } from "@/ui/IgnoreButton";
 import { HeartButton } from "@/ui/HeartButton";
 import { inputStyle, labelStyle } from "@/ui/form";
@@ -175,11 +176,13 @@ export function PersonPage() {
           ].filter((crumb) => crumb !== undefined)}
           image={
             <div className="flex shrink-0 flex-col items-center gap-2">
-              {person.image_url ? (
-                <img src={remoteImage(person.image_url, "small")} alt="" className="size-40 rounded-full border border-border-subtle object-cover" />
-              ) : (
-                <CoverArt subject="people" workId={person.id} title={person.name} size="full" className="size-40 shrink-0 rounded-full object-cover" />
-              )}
+              <Zoomable original={person.image_url ? remoteImage(person.image_url, "original") : originalArtwork("people", person.id)} title={person.name} className="rounded-full">
+                {person.image_url ? (
+                  <img src={remoteImage(person.image_url, "small")} alt="" className="size-40 rounded-full border border-border-subtle object-cover" />
+                ) : (
+                  <CoverArt subject="people" workId={person.id} title={person.name} size="full" className="size-40 shrink-0 rounded-full object-cover" />
+                )}
+              </Zoomable>
               {leads && <ChooseImage subject="people" id={person.id} title={person.name} />}
             </div>
           }

@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"strconv"
@@ -29,12 +30,16 @@ type WorkArtworkRow struct {
 	// PosterURL is the provider's poster for a work with no cover of its own, as a TV series has.
 	PosterURL    string
 	LeadPersonID *int64
+	// SourceURL is the provider address the stored cover was made from, empty for one read from a file.
+	SourceURL string
 }
 
 // PersonArtworkRow is the cache key of a person's Wikidata image; people have no root or category scoping.
 type PersonArtworkRow struct {
 	CacheKey string
 	Found    bool
+	// SourceURL is the provider address the stored image was made from, empty when it has none.
+	SourceURL string
 }
 
 // artworkSizeSuffix duplicates the job's on-disk size naming because core must not import internal/media/music (ADR-23).
@@ -48,7 +53,7 @@ func artworkSizeSuffix(size *string) string {
 // validArtworkSizes is the OpenAPI enum, checked by hand since routeGetWorkArtwork
 // parses the query itself (routeListWorks' own pattern) rather than going through
 // generated parameter binding.
-var validArtworkSizes = map[string]bool{"thumb": true, "small": true, "full": true}
+var validArtworkSizes = map[string]bool{"thumb": true, "small": true, "full": true, "original": true}
 
 func (s *Server) routeGetWorkArtwork(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
@@ -62,7 +67,7 @@ func (s *Server) routeGetWorkArtwork(w http.ResponseWriter, r *http.Request) {
 	if raw := r.URL.Query().Get("size"); raw != "" {
 		if !validArtworkSizes[raw] {
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "size must be one of thumb, small, full")
+				"Bad request", "size must be one of thumb, small, full, original")
 			return
 		}
 		size := gen.GetWorkArtworkParamsSize(raw)
@@ -128,10 +133,9 @@ func (s *Server) GetWorkArtwork(w http.ResponseWriter, r *http.Request, id int64
 		cacheKey = person.CacheKey
 	}
 
-	var size *string
-	if params.Size != nil {
-		raw := string(*params.Size)
-		size = &raw
+	size := s.artworkSize(w, r, sizeParam(params.Size), firstOf(row.SourceURL, row.PosterURL))
+	if size == nil {
+		return
 	}
 	file, contentType, err := s.openLibraryImage(cacheKey, artworkSizeSuffix(size))
 	if err != nil {
@@ -160,7 +164,7 @@ func (s *Server) routeGetPersonArtwork(w http.ResponseWriter, r *http.Request) {
 	if raw := r.URL.Query().Get("size"); raw != "" {
 		if !validArtworkSizes[raw] {
 			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
-				"Bad request", "size must be one of thumb, small, full")
+				"Bad request", "size must be one of thumb, small, full, original")
 			return
 		}
 		size := gen.GetPersonArtworkParamsSize(raw)
@@ -192,10 +196,9 @@ func (s *Server) GetPersonArtwork(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 
-	var size *string
-	if params.Size != nil {
-		raw := string(*params.Size)
-		size = &raw
+	size := s.artworkSize(w, r, sizeParam(params.Size), row.SourceURL)
+	if size == nil {
+		return
 	}
 	file, contentType, err := s.openLibraryImage(row.CacheKey, artworkSizeSuffix(size))
 	if err != nil {
@@ -215,4 +218,30 @@ func imageCacheControl(r *http.Request, unversioned string) string {
 		return "private, max-age=31536000, immutable"
 	}
 	return unversioned
+}
+
+func sizeParam[T ~string](asked *T) string {
+	if asked == nil {
+		return ""
+	}
+	return string(*asked)
+}
+
+func firstOf(first, second string) string {
+	if first != "" {
+		return first
+	}
+	return second
+}
+
+// artworkSize is the stored size to serve; at size original the provider's own picture is streamed when there is one and the stored full size answers otherwise, nil once the original was served.
+func (s *Server) artworkSize(w http.ResponseWriter, r *http.Request, asked, address string) *string {
+	raw := cmp.Or(asked, "small")
+	if raw == "original" {
+		if s.serveOriginal(w, r, address) == nil {
+			return nil
+		}
+		raw = "full"
+	}
+	return &raw
 }

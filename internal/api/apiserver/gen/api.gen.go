@@ -1554,9 +1554,10 @@ const (
 
 // Defines values for GetRemoteImageParamsSize.
 const (
-	GetRemoteImageParamsSizeFull  GetRemoteImageParamsSize = "full"
-	GetRemoteImageParamsSizeSmall GetRemoteImageParamsSize = "small"
-	GetRemoteImageParamsSizeThumb GetRemoteImageParamsSize = "thumb"
+	GetRemoteImageParamsSizeFull     GetRemoteImageParamsSize = "full"
+	GetRemoteImageParamsSizeOriginal GetRemoteImageParamsSize = "original"
+	GetRemoteImageParamsSizeSmall    GetRemoteImageParamsSize = "small"
+	GetRemoteImageParamsSizeThumb    GetRemoteImageParamsSize = "thumb"
 )
 
 // Defines values for ListImportSessionsParamsState.
@@ -1682,9 +1683,10 @@ const (
 
 // Defines values for GetPersonArtworkParamsSize.
 const (
-	GetPersonArtworkParamsSizeFull  GetPersonArtworkParamsSize = "full"
-	GetPersonArtworkParamsSizeSmall GetPersonArtworkParamsSize = "small"
-	GetPersonArtworkParamsSizeThumb GetPersonArtworkParamsSize = "thumb"
+	GetPersonArtworkParamsSizeFull     GetPersonArtworkParamsSize = "full"
+	GetPersonArtworkParamsSizeOriginal GetPersonArtworkParamsSize = "original"
+	GetPersonArtworkParamsSizeSmall    GetPersonArtworkParamsSize = "small"
+	GetPersonArtworkParamsSizeThumb    GetPersonArtworkParamsSize = "thumb"
 )
 
 // Defines values for SetQueueClientPausedParamsAction.
@@ -1808,9 +1810,10 @@ const (
 
 // Defines values for GetWorkArtworkParamsSize.
 const (
-	GetWorkArtworkParamsSizeFull  GetWorkArtworkParamsSize = "full"
-	GetWorkArtworkParamsSizeSmall GetWorkArtworkParamsSize = "small"
-	GetWorkArtworkParamsSizeThumb GetWorkArtworkParamsSize = "thumb"
+	GetWorkArtworkParamsSizeFull     GetWorkArtworkParamsSize = "full"
+	GetWorkArtworkParamsSizeOriginal GetWorkArtworkParamsSize = "original"
+	GetWorkArtworkParamsSizeSmall    GetWorkArtworkParamsSize = "small"
+	GetWorkArtworkParamsSizeThumb    GetWorkArtworkParamsSize = "thumb"
 )
 
 // APIKey A non-interactive credential (X-Api-Key or Bearer), never the key itself or its hash -- GET /me/apikeys/{id}/key shows it again.

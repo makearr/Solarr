@@ -157,6 +157,8 @@ type WorkArtwork struct {
 	// ADR-27 visibility: a wanted album with no files has no root folder.
 	CategoryIDs  []int64
 	LeadPersonID *int64
+	// SourceURL is the provider address the cover was made from, empty when it came from a file.
+	SourceURL string
 }
 
 // GetForWork answers a work's recorded cover art, if any. Found is false (not
@@ -196,7 +198,17 @@ func (a Artworks) GetForWork(ctx context.Context, workID int64) (WorkArtwork, er
 		return WorkArtwork{}, fmt.Errorf("library: artwork for work %d: %w", workID, err)
 	}
 	found.CacheKey, found.Found = cacheKey, true
+	found.SourceURL = a.sourceOf(ctx, queries, "work", workID)
 	return found, nil
+}
+
+// sourceOf is where the stored cover came from; empty when the row has no address or it cannot be read, which only costs the full-size view.
+func (a Artworks) sourceOf(ctx context.Context, queries *librarydb.Queries, subject string, id int64) string {
+	source, err := queries.GetArtworkSource(ctx, librarydb.GetArtworkSourceParams{SubjectType: subject, SubjectID: id, Kind: artworkKindCover})
+	if err != nil {
+		return ""
+	}
+	return source
 }
 
 // Record upserts the cover art row for a work (ADR-2: the row is persistent, the
@@ -222,6 +234,8 @@ func (a Artworks) Record(
 type PersonArtwork struct {
 	CacheKey string
 	Found    bool
+	// SourceURL is the provider address the image was made from, empty when it has none.
+	SourceURL string
 }
 
 // GetForPerson answers a person's image; Found is false both when nobody looked and when the look found nothing (empty cache_key marker).
@@ -238,7 +252,7 @@ func (a Artworks) GetForPerson(ctx context.Context, personID int64) (PersonArtwo
 	if cacheKey == "" {
 		return PersonArtwork{}, nil
 	}
-	return PersonArtwork{CacheKey: cacheKey, Found: true}, nil
+	return PersonArtwork{CacheKey: cacheKey, Found: true, SourceURL: a.sourceOf(ctx, librarydb.New(a.store.Read()), "person", personID)}, nil
 }
 
 // RecordPersonArtworkAbsent stores an empty cache_key row so the backfill stops re-asking about the same people, each retry costing a rate-limited MusicBrainz lookup.

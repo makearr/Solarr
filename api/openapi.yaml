@@ -5959,7 +5959,7 @@ paths:
       parameters:
         - name: size
           in: query
-          schema: { type: string, enum: [thumb, small, full], default: small }
+          schema: { type: string, enum: [thumb, small, full, original], default: small }
       responses:
         "200":
           description: The image.
@@ -10070,8 +10070,9 @@ paths:
       tags: [people]
       summary: A provider's picture (poster, photo, logo) from Solarr's own cache, fetched once on first use.
       description: >-
-        Only the metadata providers' image hosts are served (TMDB, TheTVDB, TVmaze, AniList, Fanart.tv), over https;
-        anything else is refused. The picture is resized and stored like cover art and evicted by the cache budget.
+        Only the metadata providers' image hosts and the addresses the library itself holds as pictures are served, over https;
+        anything else is refused. The picture is resized and stored like cover art and evicted by the cache budget; size
+        original streams the provider's picture as it is served, unresized and not stored.
       parameters:
         - name: url
           in: query
@@ -10079,7 +10080,7 @@ paths:
           schema: { type: string }
         - name: size
           in: query
-          schema: { type: string, enum: [thumb, small, full], default: small }
+          schema: { type: string, enum: [thumb, small, full, original], default: small }
       responses:
         "200":
           description: The picture as WebP.
@@ -10185,7 +10186,7 @@ paths:
       parameters:
         - name: size
           in: query
-          schema: { type: string, enum: [thumb, small, full], default: small }
+          schema: { type: string, enum: [thumb, small, full, original], default: small }
       responses:
         "200":
           description: The image.

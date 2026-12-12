@@ -19,6 +19,23 @@ type RemoteImages interface {
 	Ensure(ctx context.Context, address string) (string, error)
 	// Promote is Ensure for a library item's picture: it ends up in the library's own directory.
 	Promote(ctx context.Context, address string) (string, error)
+	// Original answers the picture as its provider serves it, unresized and not kept.
+	Original(ctx context.Context, address string) ([]byte, error)
+}
+
+// serveOriginal streams the provider's own picture of an address, for a viewer at full size; the error says why there is none.
+func (s *Server) serveOriginal(w http.ResponseWriter, r *http.Request, address string) error {
+	if address == "" || s.remoteImages == nil {
+		return remoteimage.ErrNotAllowed
+	}
+	source, err := s.remoteImages.Original(r.Context(), address)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", http.DetectContentType(source))
+	w.Header().Set("Cache-Control", imageCacheControl(r, "private, max-age=86400"))
+	_, _ = w.Write(source)
+	return nil
 }
 
 // openImage opens a picture of a key, from the library's directory first and the cache second, in whatever format it
@@ -53,7 +70,7 @@ func (s *Server) routeGetRemoteImage(w http.ResponseWriter, r *http.Request) {
 	params := gen.GetRemoteImageParams{Url: query.Get("url")}
 	if raw := query.Get("size"); raw != "" {
 		if !validArtworkSizes[raw] {
-			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "size must be one of thumb, small, full")
+			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "size must be one of thumb, small, full, original")
 			return
 		}
 		size := gen.GetRemoteImageParamsSize(raw)
@@ -71,6 +88,15 @@ func (s *Server) GetRemoteImage(w http.ResponseWriter, r *http.Request, params g
 	}
 	if s.remoteImages == nil {
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "images are not available")
+		return
+	}
+	if params.Size != nil && *params.Size == gen.GetRemoteImageParamsSizeOriginal {
+		switch err := s.serveOriginal(w, r, params.Url); {
+		case errors.Is(err, remoteimage.ErrNotAllowed):
+			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "that is not an image address Solarr serves")
+		case err != nil:
+			writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "the picture is not available")
+		}
 		return
 	}
 	key, err := s.remoteImages.Ensure(r.Context(), params.Url)

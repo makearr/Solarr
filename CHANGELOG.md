@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Clicking a cover, a person's photo or a collection cover opens it at full size (the provider's original, not the 1000 px copy) in an overlay; Esc or a click closes it, and a link opens the original in a new tab.
 - Covers and photos from any site your library already lists for a title or person (a studio's own CDN, for example) now load in every media type instead of staying blank.
 - "Also known for" on a person page now retries when a provider hiccups, shows that it is looking, and offers "Try again" instead of silently showing nothing.
 - Metadata answers from TMDB, TheTVDB, Wikidata and Hardcover's series lists are kept for a week: collection, series and person pages open from the cache, a stale answer is shown at once while it refreshes, and the last good answer is kept when a provider is down. "Refresh" on a work still asks the providers again.

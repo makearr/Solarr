@@ -153,6 +153,10 @@ escape and dismissal — not the styling. shadcn/ui was considered and declined:
 a styling layer, copied in as owned source, and that is a second set of conventions to reconcile
 and keep in step for a benefit this interface does not need.
 
+`Zoomable` (`ui/Lightbox.tsx`) makes a hero cover, a person's photo or a collection cover open at full size in an overlay. It asks
+`size=original` of `/images/remote`, `/works/{id}/artwork` or `/people/{id}/artwork`: the server streams the provider's picture
+unresized and stores nothing, and a work or person with no provider address answers its largest stored size instead.
+
 ## Sealed secrets
 
 Every request the API client sends with a `password`, `api_key`, `credentials` or `*_api_key` field has those values

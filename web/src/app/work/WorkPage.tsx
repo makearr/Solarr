@@ -7,7 +7,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { HistoryKind, historySource, historyWhen } from "@/lib/downloadHistory";
 import { t, vocabularyOf, type Vocabulary } from "@/lib/i18n";
-import { remoteImage } from "@/lib/remoteImage";
+import { originalArtwork, remoteImage } from "@/lib/remoteImage";
 import { invalidateWorkLists } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
@@ -20,6 +20,7 @@ import { Dialog } from "@/ui/Dialog";
 import { EmptyState } from "@/ui/EmptyState";
 import { IgnoreHeldButton } from "@/ui/IgnoreButton";
 import { HeartButton } from "@/ui/HeartButton";
+import { Zoomable } from "@/ui/Lightbox";
 import { Image } from "@/ui/Image";
 import { PageHeader } from "@/ui/PageHeader";
 import { Tabs, type Tab } from "@/ui/Tabs";
@@ -282,7 +283,9 @@ function WorkHeader({
         breadcrumbs={breadcrumbs}
         image={
           <div className="flex flex-col items-center gap-2">
-            <Image shape={shape} title={work.title} src={poster ? remoteImage(poster, "small") : undefined} artwork={poster ? undefined : { subject: "works", id: work.id, size: "full" }} />
+            <Zoomable original={poster ? remoteImage(poster, "original") : originalArtwork("works", work.id)} title={work.title} className="w-full">
+              <Image shape={shape} title={work.title} src={poster ? remoteImage(poster, "small") : undefined} artwork={poster ? undefined : { subject: "works", id: work.id, size: "full" }} />
+            </Zoomable>
             <ChooseImage subject="works" id={work.id} title={work.title} shape={shape} onChosen={changed} />
           </div>
         }
