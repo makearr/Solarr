@@ -133,6 +133,66 @@ func (q *Queries) GetWorkMergeSuggestion(ctx context.Context, workID int64) (Get
 	return i, err
 }
 
+const listLeadWorks = `-- name: ListLeadWorks :many
+SELECT w.id, w.lead_person_id, w.canonical_title, p.name AS lead_name,
+       CAST(COALESCE((SELECT MIN(e.external_id) FROM work_external_id e WHERE e.work_id = w.id AND e.provider = ?1), '') AS TEXT) AS external_id
+FROM work w JOIN person p ON p.id = w.lead_person_id
+WHERE w.media_type = ?2 AND w.id > ?3
+ORDER BY w.id
+LIMIT ?4
+`
+
+type ListLeadWorksParams struct {
+	Provider  string
+	MediaType string
+	AfterID   int64
+	PageSize  int64
+}
+
+type ListLeadWorksRow struct {
+	ID             int64
+	LeadPersonID   sql.NullInt64
+	CanonicalTitle string
+	LeadName       string
+	ExternalID     string
+}
+
+// Works of a media type with a lead person, in id order, with the lead's name and one id of a provider (an ISBN) when held,
+// for a pass that matches their titles against what other providers list.
+func (q *Queries) ListLeadWorks(ctx context.Context, arg ListLeadWorksParams) ([]ListLeadWorksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLeadWorks,
+		arg.Provider,
+		arg.MediaType,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLeadWorksRow{}
+	for rows.Next() {
+		var i ListLeadWorksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LeadPersonID,
+			&i.CanonicalTitle,
+			&i.LeadName,
+			&i.ExternalID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSameTitleWorkPairs = `-- name: ListSameTitleWorkPairs :many
 SELECT b.id AS drop_id, a.id AS keep_id
 FROM work a

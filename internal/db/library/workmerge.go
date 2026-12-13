@@ -344,3 +344,25 @@ func (i Identity) WorkAtSameSeriesPosition(ctx context.Context, mediaType string
 	}
 	return ids[0], true, nil
 }
+
+// LeadWork is a work with its lead person's name and one id of a provider, empty when it has none.
+type LeadWork struct {
+	WorkID       int64
+	LeadPersonID int64
+	Title        string
+	LeadName     string
+	ExternalID   string
+}
+
+// LeadWorks pages the works of a media type that have a lead person, in id order.
+func (i Identity) LeadWorks(ctx context.Context, mediaType, provider string, afterID int64, limit int64) ([]LeadWork, error) {
+	rows, err := librarydb.New(i.store.Read()).ListLeadWorks(ctx, librarydb.ListLeadWorksParams{Provider: provider, MediaType: mediaType, AfterID: afterID, PageSize: limit})
+	if err != nil {
+		return nil, fmt.Errorf("library: lead works: %w", err)
+	}
+	works := make([]LeadWork, len(rows))
+	for at, row := range rows {
+		works[at] = LeadWork{WorkID: row.ID, LeadPersonID: row.LeadPersonID.Int64, Title: row.CanonicalTitle, LeadName: row.LeadName, ExternalID: row.ExternalID}
+	}
+	return works, nil
+}

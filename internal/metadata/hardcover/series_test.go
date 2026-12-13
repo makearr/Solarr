@@ -79,3 +79,19 @@ func (s *scripted) Do(_ context.Context, _ *http.Request) (*http.Response, error
 	s.next++
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 }
+
+func TestAuthorEditions_GivesEachEditionItsLanguage(t *testing.T) {
+	client := New(&scripted{answers: []string{
+		`{"data":{"authors":[{"id":7}]}}`,
+		`{"data":{"contributions":[{"book":{"title":"The Lantern Keeper","editions":[{"title":"The Lantern Keeper","language":{"code2":"EN"}},{"title":"A Lampas Orzo","language":{"code2":"hu"}},{"title":"Untitled","language":null}]}},{"book":null}]}}`,
+	}}, func() string { return "token" })
+	got, err := client.AuthorEditions(t.Context(), "A Writer")
+	want := []AuthorEdition{
+		{BookTitle: "The Lantern Keeper", Title: "The Lantern Keeper", Language: "en"},
+		{BookTitle: "The Lantern Keeper", Title: "A Lampas Orzo", Language: "hu"},
+		{BookTitle: "The Lantern Keeper", Title: "Untitled"},
+	}
+	if err != nil || len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		t.Errorf("editions = %+v, %v; want %+v", got, err, want)
+	}
+}

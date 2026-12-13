@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/metadata/hardcover"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/migrations"
@@ -95,5 +96,98 @@ func foldsATranslation(t *testing.T, edition openlibrary.Edition, position strin
 	}
 	if kept, _ := library.NewIdentity(opened).WorkMediaType(t.Context(), original); kept != "book" {
 		t.Errorf("the original (work %d) is gone", original)
+	}
+}
+
+type fakeAuthorEditions []hardcover.AuthorEdition
+
+func (f fakeAuthorEditions) AuthorEditions(context.Context, string) ([]hardcover.AuthorEdition, error) {
+	return f, nil
+}
+
+func TestAWorkNoRecordExplainsIsFoldedByTheEditionsAnotherProviderLists(t *testing.T) {
+	for _, one := range []struct {
+		name, isbn  string
+		language    string
+		wantFolded  bool
+		listedTitle string
+	}{
+		{"foreign edition title, foreign registration group", "9786150000007", "hu", true, "A Lampas Orzo"},
+		{"foreign edition title, no isbn", "", "hu", true, "A Lampas Orzo"},
+		{"registration group in a language the library reads", "9780000000019", "hu", false, "A Lampas Orzo"},
+		{"the listed edition is in a language the library reads", "", "en", false, "A Lampas Orzo"},
+		{"no edition has that title", "", "hu", false, "Something Else"},
+	} {
+		opened := openFollowLibrary(t)
+		fake := clock.NewFakeAtEpoch()
+		jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = jobStore.Close() })
+		jobsOwner, err := migrations.Jobs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Migrate(t.Context(), jobStore, t.TempDir(), jobsOwner); err != nil {
+			t.Fatal(err)
+		}
+		author, err := library.NewPeople(opened).ResolvePerson(t.Context(), fake.Now(), library.PersonLink{
+			Provider: ProviderOpenLibraryAuthor, ExternalID: "OL2001A", Person: library.PersonIdentity{Name: "Mara Quell"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		series := library.NewSeries(opened)
+		add := func(title, isbn string) int64 {
+			var ids []library.ExternalIDWrite
+			if isbn != "" {
+				ids = []library.ExternalIDWrite{{Provider: Ebook.Provider(ProviderISBN), ExternalID: isbn}}
+			}
+			result, err := series.Upsert(t.Context(), fake.Now(), library.SeriesWrite{
+				Work:    library.WorkIdentity{MediaType: "book", CanonicalTitle: title, SortTitle: title},
+				IDs:     ids,
+				Credits: []library.SeriesCreditWrite{{Provider: ProviderPerson, ExternalID: PersonKey("Mara Quell"), Name: "Mara Quell", Role: RoleAuthor}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+				return librarydb.New(tx).SetWorkLeadPerson(ctx, librarydb.SetWorkLeadPersonParams{
+					LeadPersonID: sql.NullInt64{Int64: author, Valid: true}, LeadPersonSortName: sql.NullString{String: "Quell, Mara", Valid: true}, ID: result.WorkID,
+				})
+			}); err != nil {
+				t.Fatal(err)
+			}
+			return result.WorkID
+		}
+		original, translation := add("The Lantern Keeper", "9780000000002"), add("A Lampas Orzo", one.isbn)
+		folds := TranslationFolds{
+			Format: Ebook, Identity: library.NewIdentity(opened), Patience: jobs.NewPatience(jobs.NewItemRetries(jobStore), fake), Logger: slog.New(slog.DiscardHandler),
+			Languages: func() []string { return []string{"en"} },
+			Editions: fakeAuthorEditions{
+				{BookTitle: "The Lantern Keeper", Title: "The Lantern Keeper", Language: "en"},
+				{BookTitle: "The Lantern Keeper", Title: one.listedTitle, Language: one.language},
+			},
+		}
+		folded, err := folds.Run(t.Context())
+		if err != nil {
+			t.Fatalf("%s: %v", one.name, err)
+		}
+		held, _ := library.NewIdentity(opened).WorkMediaType(t.Context(), translation)
+		if (folded == 1) != one.wantFolded || (held == "") != one.wantFolded {
+			t.Errorf("%s: folded %d, translation still held %q; want folded %v", one.name, folded, held, one.wantFolded)
+		}
+		if kept, _ := library.NewIdentity(opened).WorkMediaType(t.Context(), original); kept != "book" {
+			t.Errorf("%s: the original is gone", one.name)
+		}
+	}
+}
+
+func TestAnISBNRegistrationGroupHintsTheLanguageOfItsArea(t *testing.T) {
+	for isbn, want := range map[string]string{"9786150000007": "hu", "978-0-00-000001-9": "en", "9780000000019": "en", "9783000000000": "de", "9788000000000": "cs", "123": ""} {
+		if got := isbnLanguage(isbn); got != want {
+			t.Errorf("isbnLanguage(%q) = %q, want %q", isbn, got, want)
+		}
 	}
 }

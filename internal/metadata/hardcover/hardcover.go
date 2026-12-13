@@ -431,3 +431,62 @@ func (c Client) AuthorBooks(ctx context.Context, name string, limit int) ([]Auth
 	}
 	return books, nil
 }
+
+// AuthorEdition is one edition of a book an author wrote: its own title and the language it is in.
+type AuthorEdition struct {
+	BookTitle string
+	Title     string
+	// Language is the ISO 639-1 code, empty when Hardcover states none.
+	Language string
+}
+
+// AuthorEditions lists the editions, with their languages, of the most-read books of the author of exactly that name,
+// so a translated title can be told from a book of its own; without a key nothing is asked.
+func (c Client) AuthorEditions(ctx context.Context, name string) ([]AuthorEdition, error) {
+	if !c.Configured() || strings.TrimSpace(name) == "" {
+		return nil, nil
+	}
+	var authors struct {
+		Authors []struct {
+			ID int64 `json:"id"`
+		} `json:"authors"`
+	}
+	const findAuthor = `query ($name: String!) { authors(where: {name: {_eq: $name}}, order_by: {books_count: desc}, limit: 1) { id } }`
+	if err := c.query(ctx, findAuthor, map[string]any{"name": strings.TrimSpace(name)}, &authors); err != nil {
+		return nil, err
+	}
+	if len(authors.Authors) == 0 {
+		return nil, nil
+	}
+	const listEditions = `query ($author: Int!, $n: Int!) { contributions(where: {author_id: {_eq: $author}, book: {canonical_id: {_is_null: true}}}, order_by: {book: {users_count: desc}}, limit: $n) { book { title editions(limit: 40) { title language { code2 } } } } }`
+	var page struct {
+		Contributions []struct {
+			Book *struct {
+				Title    string `json:"title"`
+				Editions []struct {
+					Title    string `json:"title"`
+					Language *struct {
+						Code string `json:"code2"`
+					} `json:"language"`
+				} `json:"editions"`
+			} `json:"book"`
+		} `json:"contributions"`
+	}
+	if err := c.query(ctx, listEditions, map[string]any{"author": authors.Authors[0].ID, "n": authorBooksPage}, &page); err != nil {
+		return nil, err
+	}
+	var editions []AuthorEdition
+	for _, contribution := range page.Contributions {
+		if contribution.Book == nil {
+			continue
+		}
+		for _, edition := range contribution.Book.Editions {
+			one := AuthorEdition{BookTitle: contribution.Book.Title, Title: edition.Title}
+			if edition.Language != nil {
+				one.Language = strings.ToLower(strings.TrimSpace(edition.Language.Code))
+			}
+			editions = append(editions, one)
+		}
+	}
+	return editions, nil
+}

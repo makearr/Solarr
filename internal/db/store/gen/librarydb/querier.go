@@ -938,6 +938,9 @@ type Querier interface {
 	ListJournalledTranscodeItems(ctx context.Context) ([]ListJournalledTranscodeItemsRow, error)
 	ListKeptTagCountsOfCategory(ctx context.Context, categoryID int64) ([]ListKeptTagCountsOfCategoryRow, error)
 	ListKeptWorkIDs(ctx context.Context) ([]int64, error)
+	// Works of a media type with a lead person, in id order, with the lead's name and one id of a provider (an ISBN) when held,
+	// for a pass that matches their titles against what other providers list.
+	ListLeadWorks(ctx context.Context, arg ListLeadWorksParams) ([]ListLeadWorksRow, error)
 	ListLinkableCollectionIDs(ctx context.Context) ([]ListLinkableCollectionIDsRow, error)
 	// Every franchise collection of every media type with the ids it is known by, for the pass that links collections across libraries.
 	ListLinkableCollections(ctx context.Context) ([]ListLinkableCollectionsRow, error)

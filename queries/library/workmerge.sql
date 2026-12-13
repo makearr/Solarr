@@ -149,3 +149,13 @@ WHERE w.media_type = sqlc.arg(media_type) AND w.lead_person_id = sqlc.arg(lead_p
 GROUP BY w.id
 ORDER BY w.id
 LIMIT 2;
+
+-- Works of a media type with a lead person, in id order, with the lead's name and one id of a provider (an ISBN) when held,
+-- for a pass that matches their titles against what other providers list.
+-- name: ListLeadWorks :many
+SELECT w.id, w.lead_person_id, w.canonical_title, p.name AS lead_name,
+       CAST(COALESCE((SELECT MIN(e.external_id) FROM work_external_id e WHERE e.work_id = w.id AND e.provider = sqlc.arg(provider)), '') AS TEXT) AS external_id
+FROM work w JOIN person p ON p.id = w.lead_person_id
+WHERE w.media_type = sqlc.arg(media_type) AND w.id > sqlc.arg(after_id)
+ORDER BY w.id
+LIMIT sqlc.arg(page_size);

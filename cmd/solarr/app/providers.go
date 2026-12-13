@@ -488,7 +488,7 @@ func (p *process) bookService(format book.Format) book.Service {
 					return snapshot.MetadataSourcesFor(category)
 				},
 				Series: library.NewSeries(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
-				Franchises: library.NewFranchises(p.library), Identity: library.NewIdentity(p.library), Translations: &book.TranslationFolds{Format: each, Identity: library.NewIdentity(p.library), Source: openLibrary, Patience: jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()), Logger: p.logger}, Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
+				Franchises: library.NewFranchises(p.library), Identity: library.NewIdentity(p.library), Translations: &book.TranslationFolds{Format: each, Identity: library.NewIdentity(p.library), Source: openLibrary, Editions: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Languages: func() []string { return p.bookLanguages(0) }, Patience: jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()), Logger: p.logger}, Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			}
 		}
 	})
