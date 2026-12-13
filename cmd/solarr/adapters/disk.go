@@ -33,6 +33,8 @@ type DiskManager struct {
 	Timings func() []measure.Stat
 	// Seed makes a root folder's timings comparable after a deliberate measurement; nil seeds nothing.
 	Seed func(path string)
+	// Sample records a deliberate read's own speed for a root folder; nil records none.
+	Sample func(path string, bytes int64, d time.Duration)
 	// StartTimings queues the measurement as a background job; nil measures inline.
 	StartTimings func(ctx context.Context) error
 	measuring    atomic.Bool

@@ -648,6 +648,7 @@ func (p *process) startJobs(ctx context.Context) error {
 	}
 	p.disks.ScanRoots = p.diskScanRoots
 	p.disks.Timings = p.timings.rec.Snapshot
+	p.disks.Sample = func(path string, bytes int64, d time.Duration) { p.timings.rec.Sample(measure.Disk, path, bytes, d) }
 	p.disks.Seed = func(path string) { p.timings.rec.SeedBaseline(measure.Disk, path) }
 	p.diskTurns = newDiskTurns(p.disks, p.disks.Monitor, wall)
 	p.disks.Turns = p.diskTurns.PlaybackTurns()

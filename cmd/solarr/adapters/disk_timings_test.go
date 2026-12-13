@@ -92,3 +92,50 @@ func TestMeasureRoot_AReadThatCrossesAMinuteStillGivesThroughput(t *testing.T) {
 		t.Errorf("stats = %+v, want bytes_per_sec above zero after a measurement", stats)
 	}
 }
+
+// slowRead moves the fake clock by a second on the first chunk read, so the read has a duration of its own.
+type slowRead struct {
+	clock *clock.Fake
+	moved bool
+}
+
+func (m *slowRead) Latency(string, time.Duration) {}
+func (m *slowRead) Transfer(string, int64, time.Duration) {
+	if !m.moved {
+		m.moved = true
+		m.clock.Advance(4 * time.Second)
+	}
+}
+
+func TestMeasureRoot_ALargeFileFourLevelsDeepGivesTheReadsOwnSpeed(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	memory := fsx.NewMem(fake)
+	for index := range 25 {
+		if err := memory.MkdirAll(fmt.Sprintf("/media/root/d%02d", index), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := memory.MkdirAll("/media/root/z/album/disc", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	big, err := memory.Create("/media/root/z/album/disc/big.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := big.Write(make([]byte, 70<<20)); err != nil {
+		t.Fatal(err)
+	}
+	_ = big.Close()
+	recorder := measure.New(fake)
+	manager := &DiskManager{
+		FS: fsx.NewMetered(memory, fake, &slowRead{clock: fake}), Clock: fake,
+		Sample: func(path string, bytes int64, d time.Duration) { recorder.Sample(measure.Disk, path, bytes, d) },
+	}
+	if err := manager.measureRoot(t.Context(), "/media/root"); err != nil {
+		t.Fatal(err)
+	}
+	stats := recorder.Snapshot()
+	if want := float64(64<<20) / 4; len(stats) != 1 || stats[0].BytesPerSec != want {
+		t.Errorf("stats = %+v, want %v bytes per second: the read's bytes over its own duration", stats, want)
+	}
+}

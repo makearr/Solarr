@@ -43,6 +43,9 @@ type bucket struct {
 type series struct {
 	buckets  [Window]bucket
 	baseline time.Duration
+	// sampleRate is the speed of the last deliberate read in bytes per second, taken in sampleMinute.
+	sampleRate   float64
+	sampleMinute int64
 }
 
 type seriesKey struct {
@@ -120,6 +123,19 @@ func (r *Recorder) Transfer(kind Kind, key string, bytes int64, d time.Duration)
 	r.mu.Unlock()
 }
 
+// Sample records the speed of one deliberate read (bytes over its own duration); it stands for the series' throughput
+// for an hour, since a read of a few seconds averaged over the minute says nothing of the disk's speed.
+func (r *Recorder) Sample(kind Kind, key string, bytes int64, d time.Duration) {
+	if key == "" || bytes <= 0 || d <= 0 {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s, _ := r.current(kind, key)
+	s.sampleRate = float64(bytes) / d.Seconds()
+	s.sampleMinute = r.clock.Now().Unix() / 60
+}
+
 // Point is one minute of a series.
 type Point struct {
 	Minute  int64 // Unix minute
@@ -163,6 +179,9 @@ func (r *Recorder) stats(history bool) []Stat {
 			if stat.BytesPerSec == 0 {
 				stat.BytesPerSec = float64(current.bytes) / seconds
 			}
+		}
+		if s.sampleRate > 0 && now-s.sampleMinute < Window {
+			stat.BytesPerSec = s.sampleRate
 		}
 		stats = append(stats, stat)
 	}

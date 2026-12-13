@@ -3,9 +3,9 @@ package adapters
 import (
 	"context"
 	"errors"
-	"io"
 	"path"
 	"sync"
+	"time"
 
 	"github.com/makearr/Solarr/internal/platform/iogate"
 )
@@ -68,28 +68,28 @@ func (a *DiskManager) RunTimings(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// measureRoot walks the root breadth first for its directory reads, keeping the largest file it met, and reads that.
+// timingDescent bounds the untimed listings that go on looking for a large file once the timed reads are done.
+const timingDescent = 200
+
+// measureRoot walks the root breadth first for its directory reads, then depth first for a file worth reading (a deep
+// tree never shows one in the first listings), and reads the largest it met.
 func (a *DiskManager) measureRoot(ctx context.Context, root string) error {
 	queue := []string{root}
 	var largest string
 	var largestSize int64
-	for read := 0; read < timingDirectories && len(queue) > 0; read++ {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		directory := queue[0]
-		queue = queue[1:]
+	look := func(directory string) ([]string, error) {
 		entries, err := a.FS.ReadDir(directory)
 		if err != nil {
-			continue
+			return nil, nil //nolint:nilerr // an unreadable directory is skipped
 		}
 		if _, err := a.FS.Stat(directory); err != nil {
-			continue
+			return nil, nil //nolint:nilerr // an unreadable directory is skipped
 		}
+		var subdirectories []string
 		for index, entry := range entries {
 			child := path.Join(directory, entry.Name)
 			if entry.IsDir {
-				queue = append(queue, child)
+				subdirectories = append(subdirectories, child)
 				continue
 			}
 			// A few files a directory are enough to find a big one without a stat of every file.
@@ -100,29 +100,58 @@ func (a *DiskManager) measureRoot(ctx context.Context, root string) error {
 				largest, largestSize = child, info.Size
 			}
 		}
+		return subdirectories, ctx.Err()
+	}
+	for read := 0; read < timingDirectories && len(queue) > 0; read++ {
+		subdirectories, err := look(queue[0])
+		if err != nil {
+			return err
+		}
+		queue = append(queue[1:], subdirectories...)
+	}
+	for listed := 0; listed < timingDescent && len(queue) > 0 && largestSize < timingReadBytes; listed++ {
+		directory := queue[len(queue)-1]
+		queue = queue[:len(queue)-1]
+		subdirectories, err := look(directory)
+		if err != nil {
+			return err
+		}
+		queue = append(queue, subdirectories...)
 	}
 	if largest == "" || largestSize < timingMinFile {
 		return nil
 	}
-	return a.readSequentially(ctx, largest)
+	return a.readSequentially(ctx, root, largest)
 }
 
-func (a *DiskManager) readSequentially(ctx context.Context, file string) error {
+func (a *DiskManager) readSequentially(ctx context.Context, root, file string) error {
 	opened, err := a.FS.Open(file)
 	if err != nil {
 		return nil
 	}
 	defer func() { _ = opened.Close() }()
 	buffer := make([]byte, timingChunk)
-	for read := int64(0); read < timingReadBytes; {
+	var total int64
+	started := a.now()
+	for total < timingReadBytes {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		n, err := opened.Read(buffer)
-		read += int64(n)
-		if errors.Is(err, io.EOF) || err != nil {
-			return nil
+		total += int64(n)
+		if err != nil {
+			break
 		}
 	}
+	if a.Sample != nil && a.Clock != nil {
+		a.Sample(root, total, a.Clock.Now().Sub(started))
+	}
 	return nil
+}
+
+func (a *DiskManager) now() time.Time {
+	if a.Clock == nil {
+		return time.Time{}
+	}
+	return a.Clock.Now()
 }
