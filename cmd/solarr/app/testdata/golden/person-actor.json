@@ -46,6 +46,12 @@
       "works": 1
     }
   ],
+  "links": [
+    {
+      "label": "TMDB",
+      "url": "https://www.themoviedb.org/person/301"
+    }
+  ],
   "monitored": false,
   "name": "Iris Calder",
   "sort_name": "Iris Calder"

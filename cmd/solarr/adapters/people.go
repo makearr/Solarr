@@ -156,15 +156,21 @@ func (a People) GetPersonDetail(ctx context.Context, id int64, visible []int64) 
 		for i, fact := range extras.Facts {
 			facts[i] = gen.PersonFact{Label: fact.Label, Value: fact.Value}
 		}
-		links := make([]gen.PersonWebLink, 0, len(extras.Links))
+		links := idLinks(profile.IDs)
+		seen := map[string]bool{}
+		for _, link := range links {
+			seen[link.Url] = true
+		}
 		for _, link := range extras.Links {
 			// The addresses come from community-edited databases and become a link in the page: only a web address
 			// may, never a javascript: or data: one.
-			if webAddress(link.URL) {
+			if webAddress(link.URL) && !seen[link.URL] {
 				links = append(links, gen.PersonWebLink{Label: link.Label, Url: link.URL})
 			}
 		}
 		view.Facts, view.Links, view.Images = &facts, &links, &extras.Images
+	} else if links := idLinks(profile.IDs); len(links) > 0 {
+		view.Links = &links
 	}
 	return view, nil
 }

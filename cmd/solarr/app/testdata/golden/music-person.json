@@ -34,6 +34,12 @@
       "works": 1
     }
   ],
+  "links": [
+    {
+      "label": "MusicBrainz",
+      "url": "https://musicbrainz.org/artist/33333333-3333-4333-8333-333333333333"
+    }
+  ],
   "monitored": false,
   "name": "Amber Lanterns",
   "sort_name": "Amber Lanterns"

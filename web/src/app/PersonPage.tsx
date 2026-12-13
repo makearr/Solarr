@@ -86,15 +86,6 @@ function groupDiscography(discography: readonly PersonWork[]): DiscographyGroup[
   return groups;
 }
 
-/** A provider id as a link to that provider's page of the person. */
-const PROFILE_LINKS: Record<string, (id: string) => string> = {
-  tmdb: (id) => `https://www.themoviedb.org/person/${id}`,
-  imdb: (id) => `https://www.imdb.com/name/${id}/`,
-  "musicbrainz:artist": (id) => `https://musicbrainz.org/artist/${id}`,
-  wikidata: (id) => `https://www.wikidata.org/wiki/${id}`,
-};
-const PROFILE_LABELS: Record<string, string> = { tmdb: "TMDB", imdb: "IMDb", "musicbrainz:artist": "MusicBrainz", wikidata: "Wikidata" };
-
 /** One page per person (ADR-32): who they are, then what they did in each library the viewer may read, each library's
  *  works shown the way that library shows them, and what the providers also know them for. */
 export function PersonPage() {
@@ -156,7 +147,6 @@ export function PersonPage() {
     person.country,
     [person.born && `Born ${person.born}`, person.died && `Died ${person.died}`].filter(Boolean).join(" · "),
   ].filter((fact): fact is string => Boolean(fact));
-  const links = Object.entries(person.ids).filter(([provider]) => PROFILE_LINKS[provider]);
   const details = detailRows(person);
   const tagLibrary = from ?? sectionIds[0];
   const tagLevel = tagLibrary === undefined ? undefined : libraryOf(tagLibrary)?.levels.find((level) => level.entity === "work")?.key;
@@ -243,15 +233,6 @@ export function PersonPage() {
                 {person.links.map((link) => (
                   <a key={link.url} href={link.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
                     {link.label}
-                  </a>
-                ))}
-              </div>
-            )}
-            {links.length > 0 && (
-              <div className="flex gap-3 pt-1 text-xs">
-                {links.map(([provider, external]) => (
-                  <a key={provider} href={PROFILE_LINKS[provider]!(external)} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                    {PROFILE_LABELS[provider]}
                   </a>
                 ))}
               </div>
