@@ -1257,6 +1257,17 @@ type WorkFile struct {
 	FirstSeenAt   int64
 }
 
+type WorkMergeLog struct {
+	ID         int64
+	DropID     int64
+	KeepID     int64
+	DropTitle  string
+	Reason     string
+	MergedAt   int64
+	RevertedAt sql.NullInt64
+	Snapshot   string
+}
+
 type WorkMergeSuggestion struct {
 	WorkID     int64
 	IntoWorkID int64

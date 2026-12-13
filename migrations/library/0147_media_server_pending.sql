@@ -497,3 +497,16 @@ END;
 
 -- A unit decided COMMIT whose library could not take it yet (no root, an episode still TBA) is waiting, not committed.
 ALTER TABLE import_session ADD COLUMN units_waiting INTEGER NOT NULL DEFAULT 0;
+
+-- What a work merge took from the dropped work, so an unmerge can put it back; no foreign keys, the work is gone.
+CREATE TABLE work_merge_log (
+  id           INTEGER PRIMARY KEY,
+  drop_id      INTEGER NOT NULL,
+  keep_id      INTEGER NOT NULL,
+  drop_title   TEXT    NOT NULL,
+  reason       TEXT    NOT NULL,
+  merged_at    INTEGER NOT NULL,
+  reverted_at  INTEGER,
+  snapshot     TEXT    NOT NULL
+);
+CREATE INDEX work_merge_log_by_keep ON work_merge_log(keep_id);

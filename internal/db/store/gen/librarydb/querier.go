@@ -1094,7 +1094,8 @@ type Querier interface {
 	ListSameContentSuggestions(ctx context.Context, arg ListSameContentSuggestionsParams) ([]ListSameContentSuggestionsRow, error)
 	// Every file with the same phash as one of a work's videos; the caller counts them per hash.
 	ListSamePicturePeersForWork(ctx context.Context, workID int64) ([]ListSamePicturePeersForWorkRow, error)
-	// The same book held twice under another id (a second ASIN or ISBN): same title, same lead person, no suggestion yet.
+	// The same book held twice under another id (a second ASIN or ISBN): same title, lead person and series position,
+	// unless a person undid that very merge.
 	ListSameTitleWorkPairs(ctx context.Context, arg ListSameTitleWorkPairsParams) ([]ListSameTitleWorkPairsRow, error)
 	ListScanStates(ctx context.Context) ([]ScanState, error)
 	// Every series with the ids Wikidata is asked by.

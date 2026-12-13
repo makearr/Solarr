@@ -113,13 +113,16 @@ JOIN work w ON w.id = s.into_work_id
 LEFT JOIN person p ON p.id = w.lead_person_id
 WHERE s.work_id = ?;
 
--- The same book held twice under another id (a second ASIN or ISBN): same title, same lead person, no suggestion yet.
+-- The same book held twice under another id (a second ASIN or ISBN): same title, lead person and series position,
+-- unless a person undid that very merge.
 -- name: ListSameTitleWorkPairs :many
 SELECT b.id AS drop_id, a.id AS keep_id
 FROM work a
 JOIN work b ON b.media_type = a.media_type AND b.id > a.id AND b.lead_person_id = a.lead_person_id
            AND LOWER(TRIM(b.canonical_title)) = LOWER(TRIM(a.canonical_title))
 WHERE a.media_type = ? AND a.lead_person_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM work_merge_suggestion s WHERE s.work_id = b.id)
+  AND COALESCE((SELECT MAX(f.value) FROM work_field f WHERE f.work_id = a.id AND f.field = 'series_position'), '')
+    = COALESCE((SELECT MAX(f.value) FROM work_field f WHERE f.work_id = b.id AND f.field = 'series_position'), '')
+  AND NOT EXISTS (SELECT 1 FROM work_merge_log l WHERE l.drop_id = b.id AND l.keep_id = a.id AND l.reverted_at IS NOT NULL)
 ORDER BY b.id, a.id
 LIMIT ?;

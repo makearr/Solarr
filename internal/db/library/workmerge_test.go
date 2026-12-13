@@ -209,33 +209,87 @@ func TestMergeWork_KeepsWhatTheUserDidToTheDroppedAlbum(t *testing.T) {
 	}
 }
 
-func TestSuggestSameTitleMerges_FlagsTheLaterCopyOfABookHeldUnderAnotherID(t *testing.T) {
-	opened, _ := newLibrary(t)
+func TestMergeSameTitleWorks_FoldsTheLaterCopyAndLeavesAnUndoneMergeAlone(t *testing.T) {
+	opened, queries := newLibrary(t)
 	identity := library.NewIdentity(opened)
 	author := createPerson(t, opened, "Invented Author")
 	other := createPerson(t, opened, "Another Author")
 	first := createWork(t, opened, "audiobook", "Invented Book")
 	copyOfFirst := createWork(t, opened, "audiobook", " invented book ")
-	sameTitleOtherAuthor := createWork(t, opened, "audiobook", "Invented Book")
-	for work, lead := range map[int64]int64{first.ID: author.ID, copyOfFirst.ID: author.ID, sameTitleOtherAuthor.ID: other.ID} {
+	otherAuthor := createWork(t, opened, "audiobook", "Invented Book")
+	otherPlace := createWork(t, opened, "audiobook", "Invented Book")
+	lead := map[int64]int64{first.ID: author.ID, copyOfFirst.ID: author.ID, otherAuthor.ID: other.ID, otherPlace.ID: author.ID}
+	for work, person := range lead {
 		write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
 			return q.SetWorkLeadPerson(ctx, librarydb.SetWorkLeadPersonParams{
-				LeadPersonID: sql.NullInt64{Int64: lead, Valid: true}, LeadPersonSortName: sql.NullString{String: "x", Valid: true}, ID: work,
+				LeadPersonID: sql.NullInt64{Int64: person, Valid: true}, LeadPersonSortName: sql.NullString{String: "x", Valid: true}, ID: work,
 			})
 		})
 	}
-	got, err := identity.SuggestSameTitleMerges(t.Context(), "audiobook")
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		return q.SetWorkField(ctx, librarydb.SetWorkFieldParams{WorkID: otherPlace.ID, Field: "series_position", Provider: "audible", Value: sql.NullString{String: "3", Valid: true}, FetchedAt: 1})
+	})
+	got, err := identity.MergeSameTitleWorks(t.Context(), "audiobook")
 	if err != nil || got != 1 {
-		t.Fatalf("SuggestSameTitleMerges = %d, %v, want one", got, err)
+		t.Fatalf("MergeSameTitleWorks = %d, %v, want one", got, err)
 	}
-	suggestion, found, err := identity.MergeSuggestionFor(t.Context(), copyOfFirst.ID)
-	if err != nil || !found || suggestion.IntoWorkID != first.ID {
-		t.Errorf("suggestion = %+v, %v, %v, want the later copy to be the first", suggestion, found, err)
+	if found, _ := queries.GetWork(t.Context(), copyOfFirst.ID); found.ID != 0 {
+		t.Error("the later copy was not folded away")
 	}
-	if _, found, _ := identity.MergeSuggestionFor(t.Context(), sameTitleOtherAuthor.ID); found {
-		t.Error("a book of another author was suggested")
+	for _, kept := range []int64{first.ID, otherAuthor.ID, otherPlace.ID} {
+		if found, _ := queries.GetWork(t.Context(), kept); found.ID == 0 {
+			t.Errorf("work %d was merged though its author or series position differs", kept)
+		}
 	}
-	if again, _ := identity.SuggestSameTitleMerges(t.Context(), "audiobook"); again != 0 {
-		t.Errorf("a second pass recorded %d, want none", again)
+	var logID int64
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT id FROM work_merge_log WHERE drop_id = ?`, copyOfFirst.ID).Scan(&logID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := identity.UnmergeWork(t.Context(), logID); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := identity.MergeSameTitleWorks(t.Context(), "audiobook"); again != 0 {
+		t.Errorf("a merge a person undid was done again (%d)", again)
+	}
+}
+
+func TestUnmergeWork_PutsBackWhatTheRevertibleMergeTook(t *testing.T) {
+	opened, queries := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	keep := createWork(t, opened, "audiobook", "Invented Book")
+	drop := createWork(t, opened, "audiobook", "Invented Book (Unabridged)")
+	object := createObject(t, opened, "placed", 1)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		if err := q.LinkWorkFile(ctx, librarydb.LinkWorkFileParams{WorkID: drop.ID, MediaObjectID: object.ID, FirstSeenAt: 1}); err != nil {
+			return err
+		}
+		return q.LinkWorkExternalID(ctx, librarydb.LinkWorkExternalIDParams{Provider: "audible", ExternalID: "B000SECOND", WorkID: drop.ID, Confidence: 1, FirstSeenAt: 1})
+	})
+	_, logID, err := identity.MergeWorkRevertibly(t.Context(), drop.ID, keep.ID, "same title and author")
+	if err != nil {
+		t.Fatalf("MergeWorkRevertibly: %v", err)
+	}
+	if found, _ := queries.GetWork(t.Context(), drop.ID); found.ID != 0 {
+		t.Fatal("the dropped work survived the merge")
+	}
+	if _, err := identity.UnmergeWork(t.Context(), logID); err != nil {
+		t.Fatalf("UnmergeWork: %v", err)
+	}
+	back, err := queries.GetWork(t.Context(), drop.ID)
+	if err != nil || back.CanonicalTitle != drop.CanonicalTitle {
+		t.Fatalf("restored work = %+v, %v", back, err)
+	}
+	if files, _ := identity.WorkFiles(t.Context(), drop.ID); len(files) != 1 {
+		t.Errorf("restored work holds %v files, want its one", files)
+	}
+	if files, _ := identity.WorkFiles(t.Context(), keep.ID); len(files) != 0 {
+		t.Errorf("kept work still holds %v after the unmerge", files)
+	}
+	owner, err := queries.GetWorkByExternalID(t.Context(), librarydb.GetWorkByExternalIDParams{Provider: "audible", ExternalID: "B000SECOND"})
+	if err != nil || owner.ID != drop.ID {
+		t.Errorf("the second ASIN belongs to %+v, %v, want the restored work", owner, err)
+	}
+	if _, err := identity.UnmergeWork(t.Context(), logID); !errors.Is(err, library.ErrUnmergeRefused) {
+		t.Errorf("a second unmerge = %v, want it refused", err)
 	}
 }

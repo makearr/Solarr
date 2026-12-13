@@ -67,6 +67,20 @@ func previewWorkMerge(ctx context.Context, queries *librarydb.Queries, dropID, k
 func (i Identity) MergeWork(ctx context.Context, dropID, keepID int64) (WorkMerge, error) {
 	var merged WorkMerge
 	err := i.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		var err error
+		merged, err = i.mergeWorkIn(ctx, tx, dropID, keepID)
+		return err
+	})
+	if err != nil {
+		return WorkMerge{}, fmt.Errorf("library: merge work %d into %d: %w", dropID, keepID, err)
+	}
+	return merged, nil
+}
+
+// mergeWorkIn is MergeWork inside the caller's transaction.
+func (i Identity) mergeWorkIn(ctx context.Context, tx *sql.Tx, dropID, keepID int64) (WorkMerge, error) {
+	var merged WorkMerge
+	err := func() error {
 		queries := librarydb.New(tx)
 		var err error
 		if merged, err = previewWorkMerge(ctx, queries, dropID, keepID); err != nil {
@@ -146,11 +160,8 @@ func (i Identity) MergeWork(ctx context.Context, dropID, keepID int64) (WorkMerg
 			return err
 		}
 		return refreshWorkMembers(ctx, queries, keepID)
-	})
-	if err != nil {
-		return WorkMerge{}, fmt.Errorf("library: merge work %d into %d: %w", dropID, keepID, err)
-	}
-	return merged, nil
+	}()
+	return merged, err
 }
 
 // mergeWantedItems moves each of the dropped work's items onto the kept work's item for the same group and kind, or
@@ -260,28 +271,26 @@ func (i Identity) WorkMediaType(ctx context.Context, workID int64) (string, erro
 	return work.MediaType, nil
 }
 
-const sameTitleSuggestionsPerPass = 200
+const sameTitleMergesPerPass = 50
 
-// SuggestSameTitleMerges records, for every work of the media type held twice under another id (same title, same lead
-// person), that the later one is the earlier; it answers how many it recorded and merges nothing.
-func (i Identity) SuggestSameTitleMerges(ctx context.Context, mediaType string) (int, error) {
-	var recorded int
-	err := i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		queries := librarydb.New(tx)
-		pairs, err := queries.ListSameTitleWorkPairs(ctx, librarydb.ListSameTitleWorkPairsParams{MediaType: mediaType, Limit: sameTitleSuggestionsPerPass})
-		if err != nil {
-			return err
-		}
-		for _, pair := range pairs {
-			if err := queries.SuggestWorkMerge(ctx, librarydb.SuggestWorkMergeParams{WorkID: pair.DropID, IntoWorkID: pair.KeepID, FoundAt: i.store.Now().Unix()}); err != nil {
-				return err
-			}
-		}
-		recorded = len(pairs)
-		return nil
-	})
+// MergeSameTitleWorks folds each work of the media type held twice under another id (same title, same lead person, same
+// series position) into the earlier one, through the revertible merge; it answers how many it merged.
+func (i Identity) MergeSameTitleWorks(ctx context.Context, mediaType string) (int, error) {
+	pairs, err := librarydb.New(i.store.Read()).ListSameTitleWorkPairs(ctx, librarydb.ListSameTitleWorkPairsParams{MediaType: mediaType, Limit: sameTitleMergesPerPass})
 	if err != nil {
-		return 0, fmt.Errorf("library: suggest same-title merges of %s: %w", mediaType, err)
+		return 0, fmt.Errorf("library: list same-title works of %s: %w", mediaType, err)
 	}
-	return recorded, nil
+	merged := 0
+	gone := map[int64]bool{}
+	for _, pair := range pairs {
+		if gone[pair.DropID] || gone[pair.KeepID] {
+			continue
+		}
+		if _, _, err := i.MergeWorkRevertibly(ctx, pair.DropID, pair.KeepID, "same title, author and series position"); err != nil {
+			return merged, err
+		}
+		gone[pair.DropID] = true
+		merged++
+	}
+	return merged, nil
 }
