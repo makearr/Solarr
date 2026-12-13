@@ -1,0 +1,109 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/internal/api/apiserver"
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/platform/clock"
+)
+
+// ruleFiguresJobType is the registered type of the sweep that counts what only settings.db's rules can find.
+const ruleFiguresJobType = jobs.Type("library.rule_figures")
+
+const ruleFiguresActionKey = "library.rule_figures"
+
+var ruleFiguresDefinition = jobs.Definition{
+	Name: "Checking libraries", Type: ruleFiguresJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 2,
+}
+
+// duplicateCountLimit bounds the groups one library's duplicate figure reads.
+const duplicateCountLimit = 500
+
+// ruleFiguresJob counts each library's duplicate tracks and the works that belong in another library, for the Manage >
+// Files tabs. It reads every library's files, so it runs on its own schedule and never from an event; a library one fails
+// on keeps its last figure.
+type ruleFiguresJob struct {
+	counters   library.CategoryCounters
+	cache      *settings.Cache
+	logger     *slog.Logger
+	clock      clock.Clock
+	duplicates adapters.Duplicates
+	suggester  adapters.Suggester
+}
+
+func (j ruleFiguresJob) Run(ctx context.Context, _ jobs.Job) error {
+	snapshot := j.cache.Snapshot()
+	roots := make(map[int64][]int64)
+	for _, categoryRoot := range snapshot.CategoryRoots() {
+		roots[categoryRoot.CategoryID] = append(roots[categoryRoot.CategoryID], categoryRoot.RootFolderID)
+	}
+	// A check reads the whole library its category belongs to, so categories of one library share it.
+	checked := map[int64]apiserver.LibraryCheck{}
+	for _, category := range snapshot.Categories() {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		started := j.clock.Now()
+		figures := map[string]int64{}
+		if groups, err := j.duplicates.Duplicates(ctx, category.ID, roots[category.ID], duplicateCountLimit); err != nil {
+			j.logger.Warn("count duplicate tracks", slog.Int64("category", category.ID), slog.Any("error", err))
+		} else {
+			figures[library.MetricFilesDuplicates] = int64(len(groups))
+		}
+		duplicatesTook := j.clock.Now().Sub(started)
+
+		firstOfLibrary := snapshot.LibraryOf(category.ID)
+		check, done := checked[firstOfLibrary]
+		if !done {
+			var err error
+			if check, err = j.suggester.Check(ctx, category.ID); err != nil {
+				j.logger.Warn("count works that belong elsewhere", slog.Int64("category", category.ID), slog.Any("error", err))
+			} else {
+				checked[firstOfLibrary] = check
+				done = true
+			}
+		}
+		if done {
+			figures[library.MetricFilesBelongsElsewhere] = int64(len(check.Misplaced))
+		}
+		if _, err := j.counters.Record(ctx, category.ID, figures); err != nil {
+			j.logger.Warn("record check figures", slog.Int64("category", category.ID), slog.Any("error", err))
+		}
+		j.logger.Info("library check figures counted", slog.Int64("category", category.ID),
+			slog.Duration("duplicates", duplicatesTook.Round(time.Millisecond)),
+			slog.Duration("total", j.clock.Now().Sub(started).Round(time.Millisecond)))
+	}
+	return nil
+}
+
+func (p *process) registerRuleFiguresJob(registry *jobs.Registry, executor *jobs.Executor) error {
+	if err := registry.Register(ruleFiguresDefinition); err != nil {
+		return err
+	}
+	executor.Handle(ruleFiguresJobType, ruleFiguresJob{
+		counters: library.NewCategoryCounters(p.library, clock.NewSystem()), cache: p.cache, logger: p.logger, clock: clock.NewSystem(),
+		duplicates: adapters.Duplicates{
+			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName,
+		},
+		suggester: p.suggester(),
+	})
+	return nil
+}
+
+// enqueueRuleFigures submits one check, from the schedule or "Run now".
+func (p *process) enqueueRuleFigures(ctx context.Context) (jobs.EnqueueResult, error) {
+	result, err := p.queue.Enqueue(ctx, jobs.Request{
+		Type: ruleFiguresJobType, ActionKey: ruleFiguresActionKey, Priority: jobs.PriorityLow, Payload: []byte("{}"),
+	})
+	if err != nil {
+		return result, fmt.Errorf("enqueue library check figures: %w", err)
+	}
+	return result, nil
+}

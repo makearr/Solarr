@@ -63,7 +63,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 		// A new edition's tracklist is what lets the placed files count towards the album.
 		OnCommitted: func(ctx context.Context) {
 			_, _ = p.enrichmentPass(ctx, false)
-			_, _ = p.enqueueCategoryCounts(ctx)
+			p.requestCategoryCounts(ctx)
 			p.enqueueAnalyze(ctx)
 		},
 		Clock:  clock.NewSystem(),

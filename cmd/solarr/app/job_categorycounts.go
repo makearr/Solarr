@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -30,13 +30,7 @@ type categoryCountsJob struct {
 	counters library.CategoryCounters
 	cache    *settings.Cache
 	logger   *slog.Logger
-	// duplicates and suggester count what only the rules of settings.db can find; a library one fails on keeps its last figure.
-	duplicates adapters.Duplicates
-	suggester  adapters.Suggester
 }
-
-// duplicateCountLimit bounds the groups one library's duplicate figure reads.
-const duplicateCountLimit = 500
 
 func (j categoryCountsJob) Run(ctx context.Context, _ jobs.Job) error {
 	snapshot := j.cache.Snapshot()
@@ -68,30 +62,9 @@ func (j categoryCountsJob) Run(ctx context.Context, _ jobs.Job) error {
 	if err != nil {
 		return fmt.Errorf("reconcile category counters: %w", err)
 	}
-	for _, scope := range scopes {
-		j.recordRuleFigures(ctx, scope)
-	}
 	j.logger.Info("category counters reconciled",
 		slog.Int("categories", len(scopes)), slog.Int("corrections", len(corrections)))
 	return nil
-}
-
-// recordRuleFigures counts a library's duplicate tracks and the works that belong in another library for the Manage > Files tabs.
-func (j categoryCountsJob) recordRuleFigures(ctx context.Context, scope library.CategoryScope) {
-	figures := map[string]int64{}
-	if groups, err := j.duplicates.Duplicates(ctx, scope.CategoryID, scope.RootFolderIDs, duplicateCountLimit); err != nil {
-		j.logger.Warn("count duplicate tracks", slog.Int64("category", scope.CategoryID), slog.Any("error", err))
-	} else {
-		figures[library.MetricFilesDuplicates] = int64(len(groups))
-	}
-	if check, err := j.suggester.Check(ctx, scope.CategoryID); err != nil {
-		j.logger.Warn("count works that belong elsewhere", slog.Int64("category", scope.CategoryID), slog.Any("error", err))
-	} else {
-		figures[library.MetricFilesBelongsElsewhere] = int64(len(check.Misplaced))
-	}
-	if _, err := j.counters.Record(ctx, scope.CategoryID, figures); err != nil {
-		j.logger.Warn("record check figures", slog.Int64("category", scope.CategoryID), slog.Any("error", err))
-	}
 }
 
 // registerCategoryCountsJob wires the sweep into the registry and the executor.
@@ -103,20 +76,28 @@ func (p *process) registerCategoryCountsJob(registry *jobs.Registry, executor *j
 		counters: library.NewCategoryCounters(p.library, clock.NewSystem()),
 		cache:    p.cache,
 		logger:   p.logger,
-		duplicates: adapters.Duplicates{
-			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName,
-		},
-		suggester: p.suggester(),
 	}
 	executor.Handle(categoryCountsJobType, job)
 	return nil
 }
 
+// categoryCountsEventGap keeps a burst of moves, imports and additions to one recount.
+const categoryCountsEventGap = 5 * time.Minute
+
+// requestCategoryCounts is what an event (a move, an import, a library addition) asks for; the schedule and "Run now" use enqueueCategoryCounts, which has no gap.
+func (p *process) requestCategoryCounts(ctx context.Context) {
+	_, _ = p.submitCategoryCounts(ctx, categoryCountsEventGap)
+}
+
 // enqueueCategoryCounts submits one sweep, also scheduled via jobs.TaskRunner (todo 4.19); normal priority because every count on screen waits for it and low queued behind rescans.
 func (p *process) enqueueCategoryCounts(ctx context.Context) (jobs.EnqueueResult, error) {
+	return p.submitCategoryCounts(ctx, 0)
+}
+
+func (p *process) submitCategoryCounts(ctx context.Context, gap time.Duration) (jobs.EnqueueResult, error) {
 	result, err := p.queue.Enqueue(ctx, jobs.Request{
 		Type: categoryCountsJobType, ActionKey: categoryCountsActionKey, Priority: jobs.PriorityNormal,
-		Payload: []byte("{}"),
+		Payload: []byte("{}"), MinGap: gap,
 	})
 	if err != nil {
 		p.logger.Warn("enqueue category counters", slog.Any("error", err))

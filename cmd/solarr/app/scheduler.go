@@ -37,6 +37,7 @@ const (
 	lyricsScheduleCron             = "35 4 * * *"    // daily; 500 tracks a run, only libraries with lyrics on
 	statisticsScheduleCron         = "15 6 * * *"    // daily, after the counters; the statistics page reads what it wrote
 	categoryCountsScheduleCron     = "30 5 * * *"    // daily, after database maintenance; only corrects drift
+	libraryChecksScheduleCron      = "50 5 * * *"    // daily, after the counters; reads every library's files for duplicates and misplaced works
 	freshCountsScheduleCron        = "40 * * * *"    // every hour
 	tagCountsScheduleCron          = "45 5 * * *"    // daily; only corrects drift the triggers missed
 	similarVideosScheduleCron      = "20 4 * * *"    // every night
@@ -189,6 +190,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Key: "category_counts", Name: "Category counters", DefaultCadence: categoryCountsScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryStatistics, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueCategoryCounts,
+	})
+	registry.MustRegister(jobs.Task{
+		Key: "library_checks", Name: "Library check figures", DefaultCadence: libraryChecksScheduleCron, JobType: ruleFiguresJobType,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryStatistics, Startup: jobs.StartupOff,
+		Enqueue: p.enqueueRuleFigures,
 	})
 	registry.MustRegister(jobs.Task{
 		Key: "discography_coverage", Name: "Compare discographies", DefaultCadence: discographyScheduleCron,

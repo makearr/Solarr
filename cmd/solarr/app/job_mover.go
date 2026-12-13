@@ -32,7 +32,7 @@ func (p *process) registerMoverJob(registry *jobs.Registry, executor *jobs.Execu
 			if err := p.libraryMove().SettleTypeChange(ctx, moveJobID); err != nil {
 				p.logger.Warn("type change of a finished move not settled", slog.Int64("move_job_id", moveJobID), slog.Any("error", err))
 			}
-			_, _ = p.enqueueCategoryCounts(ctx)
+			p.requestCategoryCounts(ctx)
 			p.recordMoveJobPush(ctx, moveJobID)
 		},
 		Failed: func(ctx context.Context, moveJobID int64) {
@@ -98,7 +98,7 @@ func (p *process) libraryMove() adapters.LibraryMove {
 		Desired: library.NewDesired(p.library), MoveJobs: moveJobs, Clock: clock.NewSystem(),
 		Selection: p.worksMonitor(), DefaultProfileID: p.defaultQualityProfileID, Affinity: p.cache,
 		KeepWork:       library.NewWorks(p.library).KeepWorkInPlace,
-		OnMoved:        func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
+		OnMoved:        func(ctx context.Context) { p.requestCategoryCounts(ctx) },
 		TypeChangeJobs: moveJobs, TypeChangeWorks: library.NewIdentity(p.library),
 		TypeChangeFiles: typeChangeFiles{Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library)},
 		Rescan: func(ctx context.Context, rootFolderID, categoryID int64, directories []string) error {

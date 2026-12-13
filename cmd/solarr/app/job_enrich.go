@@ -52,7 +52,7 @@ func (p *process) enrichJobs() []media.JobRegistration {
 		Desired: &desired,
 		// Covers follow at once rather than at the six-hourly sweep (found 2026-09-28).
 		OnRefined: func(ctx context.Context) {
-			_, _ = p.enqueueCategoryCounts(ctx)
+			p.requestCategoryCounts(ctx)
 			_, _ = p.artworkPass(ctx, false)
 			_, _ = p.enqueueTagWriteback(ctx)
 		},

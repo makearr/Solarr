@@ -663,6 +663,9 @@ func (p *process) startJobs(ctx context.Context) error {
 	if err := p.registerScanJob(ctx, registry, executor); err != nil {
 		return err
 	}
+	if err := p.registerRuleFiguresJob(registry, executor); err != nil {
+		return err
+	}
 	if err := p.registerCategoryCountsJob(registry, executor); err != nil {
 		return err
 	}
@@ -994,7 +997,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		WorkAdder: webhookWorkAdder{p: p, WorkAdder: adapters.WorkAdding{
 			Categories: adapters.Categories{Cache: p.cache},
 			Adding:     adapters.MediaTypes{Registry: p.media}.AddingOf, AddKinds: adapters.MediaTypes{Registry: p.media}.AddKinds,
-			AfterAdd:  func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
+			AfterAdd:  func(ctx context.Context) { p.requestCategoryCounts(ctx) },
 			Suggest:   p.suggester().ForCandidate,
 			Placement: p.addPlacement(),
 			Forget:    library.NewRecommendations(p.library).ForgetExternalID,

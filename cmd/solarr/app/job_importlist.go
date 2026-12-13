@@ -31,7 +31,7 @@ func (p *process) importListService() importlist.Service {
 			WithListenBrainz(listenbrainz.New(p.providerClient(providerListenBrainz, nil, httpx.ClientConfig{}))).
 			WithOpenLibrary(openlibrary.New(p.providerClient(providerOpenLibrary, nil, httpx.ClientConfig{}))),
 		Clock: wall, Logger: p.logger,
-		AfterAdd: func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
+		AfterAdd: func(ctx context.Context) { p.requestCategoryCounts(ctx) },
 	}
 }
 

@@ -24,7 +24,7 @@ func (p *process) discoverService() discover.Service {
 			Adders: func(mediaType string) (media.Adding, bool) {
 				return media.Capability[media.Adding](p.media, media.Key(mediaType))
 			},
-			AfterAdd: func(ctx context.Context) { _, _ = p.enqueueCategoryCounts(ctx) },
+			AfterAdd: func(ctx context.Context) { p.requestCategoryCounts(ctx) },
 		},
 		Config: discoverConfiguration{cache: p.cache}, Pool: library.NewRecommendations(p.library), Sources: discoverSources{registry: p.media, category: p.cache.Snapshot().Category, unsearched: p.unsearchedKind},
 		Judge:       discoverJudge{process: p, pool: library.NewRecommendations(p.library), exclusions: library.NewExclusions(p.library)},
