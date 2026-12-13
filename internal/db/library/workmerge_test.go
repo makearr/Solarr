@@ -208,3 +208,34 @@ func TestMergeWork_KeepsWhatTheUserDidToTheDroppedAlbum(t *testing.T) {
 		}
 	}
 }
+
+func TestSuggestSameTitleMerges_FlagsTheLaterCopyOfABookHeldUnderAnotherID(t *testing.T) {
+	opened, _ := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	author := createPerson(t, opened, "Invented Author")
+	other := createPerson(t, opened, "Another Author")
+	first := createWork(t, opened, "audiobook", "Invented Book")
+	copyOfFirst := createWork(t, opened, "audiobook", " invented book ")
+	sameTitleOtherAuthor := createWork(t, opened, "audiobook", "Invented Book")
+	for work, lead := range map[int64]int64{first.ID: author.ID, copyOfFirst.ID: author.ID, sameTitleOtherAuthor.ID: other.ID} {
+		write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+			return q.SetWorkLeadPerson(ctx, librarydb.SetWorkLeadPersonParams{
+				LeadPersonID: sql.NullInt64{Int64: lead, Valid: true}, LeadPersonSortName: sql.NullString{String: "x", Valid: true}, ID: work,
+			})
+		})
+	}
+	got, err := identity.SuggestSameTitleMerges(t.Context(), "audiobook")
+	if err != nil || got != 1 {
+		t.Fatalf("SuggestSameTitleMerges = %d, %v, want one", got, err)
+	}
+	suggestion, found, err := identity.MergeSuggestionFor(t.Context(), copyOfFirst.ID)
+	if err != nil || !found || suggestion.IntoWorkID != first.ID {
+		t.Errorf("suggestion = %+v, %v, %v, want the later copy to be the first", suggestion, found, err)
+	}
+	if _, found, _ := identity.MergeSuggestionFor(t.Context(), sameTitleOtherAuthor.ID); found {
+		t.Error("a book of another author was suggested")
+	}
+	if again, _ := identity.SuggestSameTitleMerges(t.Context(), "audiobook"); again != 0 {
+		t.Errorf("a second pass recorded %d, want none", again)
+	}
+}

@@ -486,7 +486,7 @@ func (p *process) bookService(format book.Format) book.Service {
 					return snapshot.MetadataSourcesFor(category)
 				},
 				Series: library.NewSeries(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
-				Franchises: library.NewFranchises(p.library), Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
+				Franchises: library.NewFranchises(p.library), Identity: library.NewIdentity(p.library), Exclusions: library.NewExclusions(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			}
 		}
 	})

@@ -112,3 +112,14 @@ FROM work_merge_suggestion s
 JOIN work w ON w.id = s.into_work_id
 LEFT JOIN person p ON p.id = w.lead_person_id
 WHERE s.work_id = ?;
+
+-- The same book held twice under another id (a second ASIN or ISBN): same title, same lead person, no suggestion yet.
+-- name: ListSameTitleWorkPairs :many
+SELECT b.id AS drop_id, a.id AS keep_id
+FROM work a
+JOIN work b ON b.media_type = a.media_type AND b.id > a.id AND b.lead_person_id = a.lead_person_id
+           AND LOWER(TRIM(b.canonical_title)) = LOWER(TRIM(a.canonical_title))
+WHERE a.media_type = ? AND a.lead_person_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM work_merge_suggestion s WHERE s.work_id = b.id)
+ORDER BY b.id, a.id
+LIMIT ?;

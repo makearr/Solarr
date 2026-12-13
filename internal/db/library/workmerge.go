@@ -259,3 +259,29 @@ func (i Identity) WorkMediaType(ctx context.Context, workID int64) (string, erro
 	}
 	return work.MediaType, nil
 }
+
+const sameTitleSuggestionsPerPass = 200
+
+// SuggestSameTitleMerges records, for every work of the media type held twice under another id (same title, same lead
+// person), that the later one is the earlier; it answers how many it recorded and merges nothing.
+func (i Identity) SuggestSameTitleMerges(ctx context.Context, mediaType string) (int, error) {
+	var recorded int
+	err := i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		pairs, err := queries.ListSameTitleWorkPairs(ctx, librarydb.ListSameTitleWorkPairsParams{MediaType: mediaType, Limit: sameTitleSuggestionsPerPass})
+		if err != nil {
+			return err
+		}
+		for _, pair := range pairs {
+			if err := queries.SuggestWorkMerge(ctx, librarydb.SuggestWorkMergeParams{WorkID: pair.DropID, IntoWorkID: pair.KeepID, FoundAt: i.store.Now().Unix()}); err != nil {
+				return err
+			}
+		}
+		recorded = len(pairs)
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("library: suggest same-title merges of %s: %w", mediaType, err)
+	}
+	return recorded, nil
+}

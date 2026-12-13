@@ -41,3 +41,18 @@ func TestBookSeriesListsEachBookOfTheSeriesAHeldBookIsPartOfOnce(t *testing.T) {
 		t.Errorf("queries = %q, want one naming only the valid id", transport.queries)
 	}
 }
+
+func TestBookSeriesNamedAsksByTheSeriesLabelAndRefusesAnythingThatIsNotAPlainName(t *testing.T) {
+	transport := &seriesTransport{}
+	fetcher := wikidata.New(wikidata.Config{WikidataClient: newTestClient(t, transport, "wikidata"), WikipediaClient: newTestClient(t, transport, "wikipedia")})
+	books, err := fetcher.BookSeriesNamed(t.Context(), "Lantern Cycle")
+	if err != nil || len(books) != 2 {
+		t.Fatalf("books = %+v, %v, want the two listed books", books, err)
+	}
+	if len(transport.queries) != 1 || !strings.Contains(transport.queries[0], `"Lantern Cycle"@en`) {
+		t.Errorf("queries = %q, want one naming the series label", transport.queries)
+	}
+	if none, err := fetcher.BookSeriesNamed(t.Context(), `x"@en } DROP`); err != nil || none != nil || len(transport.queries) != 1 {
+		t.Errorf("a name with a quote asked Wikidata: %+v, %v, %d queries", none, err, len(transport.queries))
+	}
+}

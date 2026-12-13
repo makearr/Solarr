@@ -157,3 +157,55 @@ func TestASeriesLeavesOutBooksInLanguagesTheLibraryDoesNotPrefer(t *testing.T) {
 		t.Errorf("listed books = %v, want %v: the German one is another language", got, want)
 	}
 }
+
+func (f *fakeSeries) BookSeriesNamed(context.Context, string) ([]wikidata.SeriesBook, error) {
+	return nil, nil
+}
+
+// namedSeries answers only by name, as Wikidata does for books that carry no Open Library id.
+type namedSeries struct{ fakeSeries }
+
+func (n *namedSeries) BookSeries(context.Context, []string) ([]wikidata.SeriesBook, error) {
+	return nil, nil
+}
+
+func (n *namedSeries) BookSeriesNamed(ctx context.Context, name string) ([]wikidata.SeriesBook, error) {
+	if name != "Lantern Cycle" {
+		return nil, nil
+	}
+	return n.fakeSeries.BookSeries(ctx, nil)
+}
+
+func TestASeriesOfBooksWithoutOpenLibraryIDsIsListedByItsName(t *testing.T) {
+	opened := openFollowLibrary(t)
+	now := clock.NewFakeAtEpoch().Now()
+	series := library.NewSeries(opened)
+	if _, err := series.Upsert(t.Context(), now, library.SeriesWrite{
+		Work:      library.WorkIdentity{MediaType: "book", CanonicalTitle: "The Lantern Keeper", SortTitle: "The Lantern Keeper"},
+		IDs:       []library.ExternalIDWrite{{Provider: "audible", ExternalID: "B000000001"}},
+		Franchise: &library.SeriesFranchiseWrite{Provider: ProviderSeries, ExternalID: PersonKey("Lantern Cycle"), Name: "Lantern Cycle"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	summaries, err := library.NewFranchises(opened).Summaries(t.Context(), "book")
+	if err != nil || len(summaries) != 1 {
+		t.Fatalf("collections = %+v, %v; want the series", summaries, err)
+	}
+	books := SeriesBooks{
+		Franchises: library.NewFranchises(opened), Reader: library.NewSeriesReader(opened), Source: &namedSeries{},
+		Titles:  library.NewWorks(opened),
+		Catalog: Catalog{Service: Service{Format: Ebook, Series: series, Exclusions: library.NewExclusions(opened)}},
+	}
+	missing, err := books.MissingFranchiseMembers(t.Context(), 5, summaries[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var titles []string
+	for _, member := range missing {
+		titles = append(titles, member.Title)
+	}
+	want := []string{"The Ember Gate", "The Cinder Road", "The Last Lantern"}
+	if !reflect.DeepEqual(titles, want) {
+		t.Errorf("missing = %v, want %v: the held first book is told from the listed one by its title", titles, want)
+	}
+}

@@ -117,6 +117,7 @@ type Service struct {
 	Reader     library.SeriesReader
 	Desired    library.Desired
 	Franchises library.Franchises
+	Identity   library.Identity
 	Exclusions library.Exclusions
 	Clock      clock.Clock
 	Logger     *slog.Logger

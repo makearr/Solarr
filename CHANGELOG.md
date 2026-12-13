@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A book or audiobook held twice under another id (a second ASIN or ISBN: same title, same author) is flagged as a merge suggestion on the later copy; a series collection also lists a series Wikidata knows by name when none of its books carries an Open Library id.
 - Settings > Discover shows one card per library: language and exclusions are set once for the library, and each of its media types has its own "Recommendations" and "Add automatically" checkboxes.
 - A person page links every id it knows at the provider (Open Library, Hardcover, Goodreads, Audible, ISFDB, VIAF, Wikidata and the others), not only four.
 - A book series no longer lists its audiobooks under the book collection: works filed under another format's collection move to the collection of their own format on the next refresh.

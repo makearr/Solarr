@@ -41,6 +41,28 @@ func (f Fetcher) BookSeries(ctx context.Context, openLibraryIDs []string) ([]Ser
 	if err != nil {
 		return nil, err
 	}
+	return seriesBooks(rows), nil
+}
+
+// BookSeriesNamed answers every book of the book series Wikidata labels exactly name, for a library whose books carry
+// no Open Library id to ask by; nothing when the name is not a plain label.
+func (f Fetcher) BookSeriesNamed(ctx context.Context, name string) ([]SeriesBook, error) {
+	if name == "" || strings.ContainsAny(name, "\"\\\n\r{}<>") {
+		return nil, nil
+	}
+	rows, err := f.sparql(ctx, `SELECT DISTINCT ?series ?seriesLabel ?member ?memberLabel ?ol ?ordinal ?date ?lang WHERE { ?series rdfs:label "`+name+`"@en; wdt:P31/wdt:P279* wd:Q277759.`+
+		" ?member p:P179 ?statement. ?statement ps:P179 ?series."+
+		" OPTIONAL { ?statement pq:P1545 ?ordinal. } OPTIONAL { ?member wdt:P648 ?ol. } OPTIONAL { ?member wdt:P577 ?date. } OPTIONAL { ?member wdt:P407 ?language. ?language wdt:P218 ?lang. }"+
+		` SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }`)
+	if err != nil {
+		return nil, err
+	}
+	return seriesBooks(rows), nil
+}
+
+func seriesBooks(rows []map[string]struct {
+	Value string `json:"value"`
+}) []SeriesBook {
 	at := map[string]int{}
 	var books []SeriesBook
 	for _, row := range rows {
@@ -68,5 +90,5 @@ func (f Fetcher) BookSeries(ctx context.Context, openLibraryIDs []string) ([]Ser
 			}
 		}
 	}
-	return books, nil
+	return books
 }

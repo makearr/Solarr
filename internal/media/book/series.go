@@ -17,6 +17,8 @@ import (
 // SeriesSource answers every book of each series one of the Open Library works is part of.
 type SeriesSource interface {
 	BookSeries(ctx context.Context, openLibraryIDs []string) ([]wikidata.SeriesBook, error)
+	// BookSeriesNamed lists a series by its name, for books that carry no Open Library id.
+	BookSeriesNamed(ctx context.Context, name string) ([]wikidata.SeriesBook, error)
 }
 
 // ListedBook is a book of a series a book provider lists, with its place in the series.
@@ -209,6 +211,9 @@ func (s SeriesBooks) seriesOf(ctx context.Context, row library.FranchiseRow) ([]
 		}
 	}
 	books, err := s.Source.BookSeries(ctx, held)
+	if err == nil && len(books) == 0 {
+		books, err = s.Source.BookSeriesNamed(ctx, row.Name)
+	}
 	if err != nil || len(books) == 0 {
 		return nil, err
 	}

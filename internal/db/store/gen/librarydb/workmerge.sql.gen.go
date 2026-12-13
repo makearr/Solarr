@@ -133,6 +133,51 @@ func (q *Queries) GetWorkMergeSuggestion(ctx context.Context, workID int64) (Get
 	return i, err
 }
 
+const listSameTitleWorkPairs = `-- name: ListSameTitleWorkPairs :many
+SELECT b.id AS drop_id, a.id AS keep_id
+FROM work a
+JOIN work b ON b.media_type = a.media_type AND b.id > a.id AND b.lead_person_id = a.lead_person_id
+           AND LOWER(TRIM(b.canonical_title)) = LOWER(TRIM(a.canonical_title))
+WHERE a.media_type = ? AND a.lead_person_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM work_merge_suggestion s WHERE s.work_id = b.id)
+ORDER BY b.id, a.id
+LIMIT ?
+`
+
+type ListSameTitleWorkPairsParams struct {
+	MediaType string
+	Limit     int64
+}
+
+type ListSameTitleWorkPairsRow struct {
+	DropID int64
+	KeepID int64
+}
+
+// The same book held twice under another id (a second ASIN or ISBN): same title, same lead person, no suggestion yet.
+func (q *Queries) ListSameTitleWorkPairs(ctx context.Context, arg ListSameTitleWorkPairsParams) ([]ListSameTitleWorkPairsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSameTitleWorkPairs, arg.MediaType, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSameTitleWorkPairsRow{}
+	for rows.Next() {
+		var i ListSameTitleWorkPairsRow
+		if err := rows.Scan(&i.DropID, &i.KeepID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mergeDesiredItemFiles = `-- name: MergeDesiredItemFiles :exec
 INSERT OR IGNORE INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at)
 SELECT ?1, f.media_object_id, f.role, f.media_ref, f.added_at

@@ -102,3 +102,7 @@ func wikidataKeys(keys []string) []string {
 	slices.Sort(items)
 	return items
 }
+
+func (f fakeSeriesKeys) BookSeriesNamed(context.Context, string) ([]wikidata.SeriesBook, error) {
+	return nil, nil
+}
