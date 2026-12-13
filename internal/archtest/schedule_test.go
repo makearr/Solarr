@@ -175,7 +175,7 @@ func forEachGoFile(t *testing.T, dir string, fn func(*ast.File)) {
 
 // TestJobDefinitions_ContinuingJobsSitUnderAScheduleEntry is ADR-59 for the jobs that queue their own remainder: a job
 // declared Continues (it yields and requeues itself) is periodic work and must name the schedule entry its run time is
-// shown under, and every Task a definition names is a registered task key.
+// shown under, every Task a definition names is a registered task key, and every definition is named by one of the two.
 func TestJobDefinitions_ContinuingJobsSitUnderAScheduleEntry(t *testing.T) {
 	root := repoRoot(t)
 	taskKeys := map[string]bool{}
@@ -218,6 +218,8 @@ func TestJobDefinitions_ContinuingJobsSitUnderAScheduleEntry(t *testing.T) {
 					t.Errorf("%s: a job definition that Continues has no Task: a self-continuing job needs a schedule entry (ADR-59)", relative)
 				case task != "" && !taskKeys[task]:
 					t.Errorf("%s: job definition names Task %q, which is not a registered task key", relative, task)
+				case task == "" && !hasField(composite, "Name"):
+					t.Errorf("%s: a job definition has neither Task nor Name: the scheduler would show its raw type", relative)
 				}
 				return true
 			})
@@ -230,6 +232,18 @@ func TestJobDefinitions_ContinuingJobsSitUnderAScheduleEntry(t *testing.T) {
 	if checked == 0 {
 		t.Fatal("found no jobs.Definition literals -- the AST walk itself is broken")
 	}
+}
+
+// hasField reports whether the literal sets the field at all, to a constant or not.
+func hasField(composite *ast.CompositeLit, name string) bool {
+	for _, element := range composite.Elts {
+		if kv, ok := element.(*ast.KeyValueExpr); ok {
+			if key, ok := kv.Key.(*ast.Ident); ok && key.Name == name {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func stringField(composite *ast.CompositeLit, name string) string {

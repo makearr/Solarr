@@ -26,7 +26,7 @@ const restoreRetryAttempts = 6
 const restoreRetryWait = 2 * time.Minute
 
 var restoreRetryDefinition = jobs.Definition{
-	Type: restoreRetryJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 1,
+	Name: "Asking download clients again after a restore", Type: restoreRetryJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 1,
 }
 
 type restoreRetryPayload struct {

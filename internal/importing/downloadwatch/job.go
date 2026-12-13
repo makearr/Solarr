@@ -25,7 +25,7 @@ const JobType = jobs.Type("import.download_watch")
 const ActionKey = "import.download_watch"
 
 // Definition runs a pass in the background; it only lists and enqueues. Acquire pool, as the poll.
-var Definition = jobs.Definition{Type: JobType, Pool: jobs.PoolAcquire, Mutating: false, MaxAttempts: 3}
+var Definition = jobs.Definition{Type: JobType, Pool: jobs.PoolAcquire, Mutating: false, MaxAttempts: 3, Task: "download_watch"}
 
 // DefaultSettle is how long nothing in an entry may change before it is imported, so a
 // download still being written is never taken half-finished.

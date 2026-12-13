@@ -26,7 +26,7 @@ const ActionKey = "settings.capacity"
 // Definition declares how the sweep behaves: background, low priority,
 // retried on transient failure.
 var Definition = jobs.Definition{
-	Type: JobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 3,
+	Type: JobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 3, Task: "capacity",
 }
 
 // probeFileName duplicates apiserver's write-probe convention (FilesystemRoots.probeWritable) because this job must not depend on apiserver, and the two must agree on writability.

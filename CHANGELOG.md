@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The scheduler's longest runs and history name every background job by its schedule entry instead of an internal type.
 - Cropping a person's picture opens in their round shape even when a crop was saved earlier in another shape.
 - A book author found by name now remembers their Open Library key (so their books are paged completely and their other ids can be read), and the author's list adds the works Wikidata credits to them.
 - A work page lists the merges made into it with an "Undo merge" button; the merged work returns with the files, ids and credits it held (not its play history, and not wanted items folded onto the kept work's own).

@@ -29,7 +29,7 @@ const JobType = jobs.Type("downloads.poll")
 
 // Definition runs one poll at a time; the next scheduled poll is its retry. The acquire pool, so a
 // long scan or probe in maintenance never stops downloads moving (found 2026-09-28).
-var Definition = jobs.Definition{Type: JobType, Pool: jobs.PoolAcquire, Mutating: true, MaxAttempts: 1}
+var Definition = jobs.Definition{Type: JobType, Pool: jobs.PoolAcquire, Mutating: true, MaxAttempts: 1, Task: "download_poll"}
 
 // Acquisition states this package moves between (section 10.3).
 const (

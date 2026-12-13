@@ -15,7 +15,7 @@ const similarVideosJobType = jobs.Type("library.similar_videos")
 const similarVideosActionKey = "library.similar_videos"
 
 var similarVideosDefinition = jobs.Definition{
-	Type: similarVideosJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 2,
+	Type: similarVideosJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 2, Task: "similar_videos",
 }
 
 // similarVideosJob compares every hashed video at each level the screen offers and stores the groups with the time.

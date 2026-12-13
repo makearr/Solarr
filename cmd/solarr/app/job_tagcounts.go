@@ -15,7 +15,7 @@ const tagCountsJobType = jobs.Type("library.reconcile_tag_counts")
 const tagCountsActionKey = "library.reconcile_tag_counts"
 
 var tagCountsDefinition = jobs.Definition{
-	Type: tagCountsJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 3,
+	Type: tagCountsJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 3, Task: "tag_counts",
 }
 
 // tagCountsJob repairs the per-library tag counts the triggers keep; a drift found means a writer they missed, so it is logged.

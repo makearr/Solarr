@@ -17,7 +17,7 @@ const ReachActionKey = "settings.reach"
 
 // ReachDefinition declares the check: housekeeping, cheap, never retried (the next run is minutes away).
 var ReachDefinition = jobs.Definition{
-	Type: ReachJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 1,
+	Type: ReachJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 1, Task: "reach",
 }
 
 // ReachJob takes a root it cannot reach offline and brings back one it took offline once it is reachable again
