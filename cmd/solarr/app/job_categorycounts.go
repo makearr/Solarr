@@ -22,7 +22,7 @@ const categoryCountsJobType = jobs.Type("library.reconcile_category_counts")
 const categoryCountsActionKey = "library.reconcile_category_counts"
 
 var categoryCountsDefinition = jobs.Definition{
-	Type: categoryCountsJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 3,
+	Type: categoryCountsJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 3, Task: "category_counts",
 }
 
 // categoryCountsJob recomputes each category's works/files counters from settings.db's categories and roots; wiring only, since internal/db/library does not know settings.db (ADR-25).

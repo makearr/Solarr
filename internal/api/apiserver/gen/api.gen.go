@@ -1156,6 +1156,13 @@ const (
 	TargetSizeBinKeyUnder50   TargetSizeBinKey = "under_50"
 )
 
+// Defines values for TaskRunOutcome.
+const (
+	TaskRunOutcomeFailed   TaskRunOutcome = "failed"
+	TaskRunOutcomeFinished TaskRunOutcome = "finished"
+	TaskRunOutcomeYielded  TaskRunOutcome = "yielded"
+)
+
 // Defines values for Tier.
 const (
 	TierAdvanced Tier = "advanced"
@@ -8201,6 +8208,9 @@ type TargetSizeFile struct {
 // TaskHistory defines model for TaskHistory.
 type TaskHistory struct {
 	Hours []TaskHour `json:"hours"`
+
+	// LongestRuns The five longest single runs that began in the last seven days
+	LongestRuns []TaskRun `json:"longest_runs"`
 }
 
 // TaskHour defines model for TaskHour.
@@ -8218,6 +8228,24 @@ type TaskHour struct {
 	// Runs Runs that began in this hour.
 	Runs int64 `json:"runs"`
 }
+
+// TaskRun defines model for TaskRun.
+type TaskRun struct {
+	DurationSeconds int64  `json:"duration_seconds"`
+	JobType         string `json:"job_type"`
+
+	// Name The schedule entry the job runs under
+	Name string `json:"name"`
+
+	// Outcome yielded: it stopped with work left and queued the rest; failed: it ended in an error, was retried or was interrupted.
+	Outcome TaskRunOutcome `json:"outcome"`
+
+	// StartedAt Unix seconds.
+	StartedAt int64 `json:"started_at"`
+}
+
+// TaskRunOutcome yielded: it stopped with work left and queued the rest; failed: it ended in an error, was retried or was interrupted.
+type TaskRunOutcome string
 
 // TestDownloaderRequest defines model for TestDownloaderRequest.
 type TestDownloaderRequest struct {
@@ -12839,6 +12867,9 @@ type ServerInterface interface {
 	// Set the hours between library scans; 0 lets Solarr decide. Administrator only.
 	// (PUT /settings/disk/scan)
 	SetDiskScan(w http.ResponseWriter, r *http.Request)
+	// Measure every root folder once, one folder at a time. Administrator only.
+	// (POST /settings/disk/timings/measure)
+	MeasureDiskTimings(w http.ResponseWriter, r *http.Request)
 	// Configuration as round-tripping YAML (F9).
 	// (GET /settings/export)
 	ExportSettings(w http.ResponseWriter, r *http.Request)
@@ -15425,6 +15456,12 @@ func (_ Unimplemented) MeasureDisks(w http.ResponseWriter, r *http.Request) {
 // Set the hours between library scans; 0 lets Solarr decide. Administrator only.
 // (PUT /settings/disk/scan)
 func (_ Unimplemented) SetDiskScan(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Measure every root folder once, one folder at a time. Administrator only.
+// (POST /settings/disk/timings/measure)
+func (_ Unimplemented) MeasureDiskTimings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28438,6 +28475,28 @@ func (siw *ServerInterfaceWrapper) SetDiskScan(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// MeasureDiskTimings operation middleware
+func (siw *ServerInterfaceWrapper) MeasureDiskTimings(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MeasureDiskTimings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportSettings operation middleware
 func (siw *ServerInterfaceWrapper) ExportSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -33755,6 +33814,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/settings/disk/scan", wrapper.SetDiskScan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/settings/disk/timings/measure", wrapper.MeasureDiskTimings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/settings/export", wrapper.ExportSettings)

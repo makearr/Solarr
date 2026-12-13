@@ -251,3 +251,11 @@ WHERE pool = sqlc.arg(target_pool) AND state IN ('PENDING', 'PENDING_RETRY') AND
   AND NOT EXISTS (SELECT 1 FROM job_task AS origin
                   JOIN task_pause ON task_pause.scope IN (origin.task_key, '*')
                   WHERE origin.job_id = job.id);
+
+-- The longest single runs that began since a time, for the scheduler's overview; an unfinished run has no length yet.
+-- name: ListLongestAttempts :many
+SELECT j.type AS job_type, a.started_at AS started_at, CAST(a.finished_at - a.started_at AS INTEGER) AS seconds, COALESCE(a.outcome, '') AS outcome
+FROM job_attempt a JOIN job j ON j.id = a.job_id
+WHERE a.finished_at IS NOT NULL AND a.started_at >= ?
+ORDER BY seconds DESC, a.id DESC
+LIMIT ?;

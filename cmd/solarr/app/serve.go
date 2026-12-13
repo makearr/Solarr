@@ -648,7 +648,9 @@ func (p *process) startJobs(ctx context.Context) error {
 	}
 	p.disks.ScanRoots = p.diskScanRoots
 	p.disks.Timings = p.timings.rec.Snapshot
+	p.disks.Seed = func(path string) { p.timings.rec.SeedBaseline(measure.Disk, path) }
 	p.diskTurns = newDiskTurns(p.disks, p.disks.Monitor, wall)
+	p.disks.Turns = p.diskTurns.PlaybackTurns()
 	p.taskHours = statistics.NewTaskHours(p.statistics)
 	p.metrics = statistics.NewMetrics(p.statistics)
 	executor := jobs.NewExecutor(queue, wall, jobs.ExecutorConfig{
@@ -946,7 +948,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Images: &p.imageLookups, Metadata: &p.metadataLookups,
 		},
 		DiskManager:    p.disks,
-		TaskHistory:    adapters.TaskHistory{Log: p.taskHours},
+		TaskHistory:    adapters.TaskHistory{Log: p.taskHours, Runs: jobs.NewHistory(p.jobs, clock.NewSystem())},
 		SystemMetrics:  adapters.SystemMetrics{Metrics: p.metrics, Clock: clock.NewSystem()},
 		PlaybackTurns:  p.diskTurns.PlaybackTurns(),
 		DatabaseMemory: adapters.DatabaseMemory{Stores: []*store.Store{p.library, p.settings, p.jobs, p.statistics, p.metadata}},

@@ -4,6 +4,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Settings > Scheduler overview now lists the five longest single runs of the last seven days (task, start, length, finished or yielded or failed), and the heat map names the schedule entry a job runs under; the same overview is a new "Scheduler" tab in Statistics.
+- Settings > Disk > Measured timings has a "Measure now" button: one root folder at a time it reads 20 directories with stats and up to 64 MiB of one large file, so Recent, Throughput and Baseline have figures without waiting for work.
 - The category counters no longer take two hours per run: the duplicate and "belongs in another library" figures for Manage > Files moved to their own daily task ("Library check figures" in Settings > Scheduler, off at startup), a library's check is read once for all its categories, and moves, imports and additions queue at most one recount per five minutes.
 - Background sweeps no longer hammer what keeps failing: a picture that could not be fetched is tried again after a day, then a week, then a month (it was retried every pass, over a hundred thousand failures a day); a long job that yields without getting anywhere waits longer each time; a burst of finished scans queues one picture sweep per half hour. jobs.db gains an `item_retry` table.
 - A library scan that is cut off by its time slice now keeps its place after the folders it had passed, so the next slice carries on instead of walking them again (a scan that never finished kept the server busy all day).

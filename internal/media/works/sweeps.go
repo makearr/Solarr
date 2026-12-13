@@ -8,12 +8,12 @@ import (
 
 // RefreshDefinition declares a type's refresh sweep: background metadata work, retried on transient failure.
 func RefreshDefinition(name string, jobType jobs.Type) jobs.Definition {
-	return jobs.Definition{Name: name, Type: jobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 3}
+	return jobs.Definition{Name: name, Type: jobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 3, Task: "refresh_works"}
 }
 
 // ArtworkDefinition declares a type's picture sweep: background metadata work, resumed by the next run.
 func ArtworkDefinition(name string, jobType jobs.Type) jobs.Definition {
-	return jobs.Definition{Name: name, Type: jobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 1}
+	return jobs.Definition{Name: name, Type: jobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 1, Task: "pictures"}
 }
 
 // EnqueueRefresh submits one refresh sweep, one at a time (Invariant 16).

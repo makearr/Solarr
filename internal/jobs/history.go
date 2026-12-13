@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/jobsdb"
@@ -145,4 +146,29 @@ func nullableText(value string) sql.NullString {
 
 func nullableID(value int64) sql.NullInt64 {
 	return sql.NullInt64{Int64: value, Valid: value != 0}
+}
+
+// LongRun is one finished run of a job, for the scheduler's list of the longest.
+type LongRun struct {
+	JobType   Type
+	StartedAt time.Time
+	Duration  time.Duration
+	// Outcome is the attempt's recorded outcome (OutcomeSucceeded, OutcomeYielded, OutcomeFailed, ...).
+	Outcome Outcome
+}
+
+// LongestRuns answers the longest single runs that began at or after since, longest first.
+func (h History) LongestRuns(ctx context.Context, since time.Time, limit int) ([]LongRun, error) {
+	rows, err := jobsdb.New(h.store.Read()).ListLongestAttempts(ctx, jobsdb.ListLongestAttemptsParams{StartedAt: since.Unix(), Limit: int64(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("jobs: longest runs: %w", err)
+	}
+	runs := make([]LongRun, len(rows))
+	for index, row := range rows {
+		runs[index] = LongRun{
+			JobType: Type(row.JobType), StartedAt: time.Unix(row.StartedAt, 0).UTC(),
+			Duration: time.Duration(row.Seconds) * time.Second, Outcome: Outcome(row.Outcome),
+		}
+	}
+	return runs, nil
 }

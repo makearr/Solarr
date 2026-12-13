@@ -8,12 +8,13 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { DataTable, type DataColumn } from "@/ui/DataTable";
 import { PageHeader } from "@/ui/PageHeader";
 
+import { SchedulerOverview } from "./Scheduler";
 import { SystemLibraryFigures } from "./SystemLibraryFigures";
 import { ConvertingNow, clock } from "./ConvertingNow";
 import { formatBytes } from "./Queue";
 import { Gauge, MetricChart, RANGES, SPAN_SECONDS, formatValue, useLatest, type Format, type Line, type RangeKey } from "./SystemChart";
 
-const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache", "transcodes"] as const;
+const TABS = ["overview", "libraries", "activity", "process", "disks", "network", "cache", "transcodes", "scheduler"] as const;
 type TabKey = (typeof TABS)[number];
 /** Manage > Statistics: what Solarr itself measured, minute by minute. */
 export function SystemStatistics() {
@@ -165,6 +166,8 @@ export function SystemStatistics() {
         ))}
 
       {tab === "transcodes" && <TranscodesTab range={range} />}
+
+      {tab === "scheduler" && <SchedulerOverview />}
 
       {tab === "cache" && (
         <Charts

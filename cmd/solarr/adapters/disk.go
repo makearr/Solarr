@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/disklatency"
 	"github.com/makearr/Solarr/internal/platform/disktopo"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/iogate"
 	"github.com/makearr/Solarr/internal/platform/measure"
 	"github.com/makearr/Solarr/internal/scanning/watch"
 )
@@ -29,6 +30,10 @@ type DiskManager struct {
 	Monitor *disklatency.Monitor
 	// Timings lists what Solarr's own disk calls have measured.
 	Timings func() []measure.Stat
+	// Seed makes a root folder's timings comparable after a deliberate measurement; nil seeds nothing.
+	Seed func(path string)
+	// Turns is the disks' gate: a measurement waits its turn like any other disk work; nil reads at once.
+	Turns iogate.Turns
 	// ExtraPaths are folders that are not root folders but still use a disk (the config folder).
 	ExtraPaths []string
 	// ScanRoots says how each root stands with the scan schedule; nil means none.

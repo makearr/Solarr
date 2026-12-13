@@ -14,7 +14,9 @@ import (
 type fakeDiskManager struct {
 	overrides map[string]string
 	measured  int
-	scanHours int64
+	// timingsMeasured counts the timing measurements asked for.
+	timingsMeasured int
+	scanHours       int64
 }
 
 func (f *fakeDiskManager) Report(context.Context) (apiserver.DiskReport, error) {
@@ -35,6 +37,8 @@ func (f *fakeDiskManager) SetScanInterval(_ context.Context, hours int64) error 
 }
 
 func (f *fakeDiskManager) Measure(context.Context) error { f.measured++; return nil }
+
+func (f *fakeDiskManager) MeasureTimings(context.Context) error { f.timingsMeasured++; return nil }
 
 func TestDiskSettings_ReadAndWrittenOnlyByAnAdministrator(t *testing.T) {
 	fixture := newWorksFixture(t)
@@ -67,6 +71,12 @@ func TestDiskSettings_ReadAndWrittenOnlyByAnAdministrator(t *testing.T) {
 	}
 	if recorder := fixture.do(authedPost(t, listener, "/api/v1/settings/disk/measure", "")); recorder.Code != http.StatusForbidden || fixture.diskManager.measured != 0 {
 		t.Fatalf("a listener must not probe disks: status %d measured %d", recorder.Code, fixture.diskManager.measured)
+	}
+	if recorder := fixture.do(authedPost(t, listener, "/api/v1/settings/disk/timings/measure", "")); recorder.Code != http.StatusForbidden || fixture.diskManager.timingsMeasured != 0 {
+		t.Fatalf("listener measuring timings: status %d, measured %d; want 403 and none", recorder.Code, fixture.diskManager.timingsMeasured)
+	}
+	if recorder := fixture.do(authedPost(t, admin, "/api/v1/settings/disk/timings/measure", "")); recorder.Code != http.StatusOK || fixture.diskManager.timingsMeasured != 1 {
+		t.Fatalf("admin measuring timings: status %d, measured %d; want 200 and one", recorder.Code, fixture.diskManager.timingsMeasured)
 	}
 	if recorder := fixture.do(authedPost(t, admin, "/api/v1/settings/disk/measure", "")); recorder.Code != http.StatusOK || fixture.diskManager.measured != 1 {
 		t.Fatalf("measure: status %d measured %d, want 200 and 1", recorder.Code, fixture.diskManager.measured)

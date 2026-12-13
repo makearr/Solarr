@@ -172,3 +172,91 @@ func forEachGoFile(t *testing.T, dir string, fn func(*ast.File)) {
 		fn(parsed)
 	}
 }
+
+// TestJobDefinitions_ContinuingJobsSitUnderAScheduleEntry is ADR-59 for the jobs that queue their own remainder: a job
+// declared Continues (it yields and requeues itself) is periodic work and must name the schedule entry its run time is
+// shown under, and every Task a definition names is a registered task key.
+func TestJobDefinitions_ContinuingJobsSitUnderAScheduleEntry(t *testing.T) {
+	root := repoRoot(t)
+	taskKeys := map[string]bool{}
+	forEachGoFile(t, filepath.Join(root, schedulerDir), func(file *ast.File) {
+		ast.Inspect(file, func(n ast.Node) bool {
+			composite, ok := n.(*ast.CompositeLit)
+			if !ok || !isJobsTaskType(composite.Type) {
+				return true
+			}
+			if key := stringField(composite, "Key"); key != "" {
+				taskKeys[key] = true
+			}
+			return true
+		})
+	})
+	if len(taskKeys) == 0 {
+		t.Fatal("found no registered task keys -- the AST walk itself is broken")
+	}
+
+	checked := 0
+	for _, top := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, top), func(path string, entry os.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			parsed, parseErr := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+			if parseErr != nil {
+				return parseErr
+			}
+			ast.Inspect(parsed, func(n ast.Node) bool {
+				composite, ok := n.(*ast.CompositeLit)
+				if !ok || !isSelector(composite.Type, "jobs", "Definition") {
+					return true
+				}
+				checked++
+				task, continues := stringField(composite, "Task"), boolField(composite, "Continues")
+				relative, _ := filepath.Rel(root, path)
+				switch {
+				case continues && task == "":
+					t.Errorf("%s: a job definition that Continues has no Task: a self-continuing job needs a schedule entry (ADR-59)", relative)
+				case task != "" && !taskKeys[task]:
+					t.Errorf("%s: job definition names Task %q, which is not a registered task key", relative, task)
+				}
+				return true
+			})
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("found no jobs.Definition literals -- the AST walk itself is broken")
+	}
+}
+
+func stringField(composite *ast.CompositeLit, name string) string {
+	for _, element := range composite.Elts {
+		kv, ok := element.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		if key, ok := kv.Key.(*ast.Ident); ok && key.Name == name {
+			if literal, ok := kv.Value.(*ast.BasicLit); ok && literal.Kind == token.STRING {
+				return strings.Trim(literal.Value, `"`)
+			}
+		}
+	}
+	return ""
+}
+
+func boolField(composite *ast.CompositeLit, name string) bool {
+	for _, element := range composite.Elts {
+		kv, ok := element.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		if key, ok := kv.Key.(*ast.Ident); ok && key.Name == name {
+			value, ok := kv.Value.(*ast.Ident)
+			return ok && value.Name == "true"
+		}
+	}
+	return false
+}

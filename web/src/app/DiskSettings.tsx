@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import { isTierVisible, useTier } from "@/lib/useTier";
+import { problemText } from "@/lib/useNotifications";
 import type { components } from "@/api/schema";
 
 import { DataTable } from "@/ui/DataTable";
@@ -80,6 +81,7 @@ function DiskSettings() {
     onSuccess: store,
   });
   const measure = useMutation({ mutationFn: () => ok(api.POST("/settings/disk/measure")), onSuccess: store });
+  const measureTimings = useMutation({ mutationFn: () => ok(api.POST("/settings/disk/timings/measure")), onSuccess: store });
 
   if (report.error !== null || !report.data) return null;
   const data = report.data;
@@ -198,6 +200,15 @@ function DiskSettings() {
             ]}
           />
         )}
+        <div className="flex flex-col gap-1">
+          <div>
+            <Button disabled={measureTimings.isPending} onClick={() => measureTimings.mutate()}>
+              {measureTimings.isPending ? t("diskSettings.timingsMeasuring") : t("diskSettings.timingsMeasureNow")}
+            </Button>
+          </div>
+          <p className="text-xs text-ink-muted">{t("diskSettings.timingsMeasureHelp")}</p>
+          {measureTimings.isError && <p className="text-xs text-danger">{problemText(measureTimings.error)}</p>}
+        </div>
       </Card>
 
       <Card

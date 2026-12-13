@@ -5687,6 +5687,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/disk/timings/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Measure every root folder once, one folder at a time. Administrator only.
+         * @description For each root folder, 20 directory reads with stats and one sequential read of at most 64 MiB from a large file, so Recent, Throughput and Baseline have figures without waiting for work.
+         */
+        post: operations["measureDiskTimings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/general": {
         parameters: {
             query?: never;
@@ -8051,8 +8071,27 @@ export interface components {
              */
             runs: number;
         };
+        TaskRun: {
+            job_type: string;
+            /** @description The schedule entry the job runs under */
+            name: string;
+            /**
+             * Format: int64
+             * @description Unix seconds.
+             */
+            started_at: number;
+            /** Format: int64 */
+            duration_seconds: number;
+            /**
+             * @description yielded: it stopped with work left and queued the rest; failed: it ended in an error, was retried or was interrupted.
+             * @enum {string}
+             */
+            outcome: "finished" | "yielded" | "failed";
+        };
         TaskHistory: {
             hours: components["schemas"]["TaskHour"][];
+            /** @description The five longest single runs that began in the last seven days */
+            longest_runs: components["schemas"]["TaskRun"][];
         };
         DiskScanRoot: {
             /** Format: int64 */
@@ -24849,6 +24888,29 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The layout with the fresh readings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskReport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    measureDiskTimings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout with the fresh timings. */
             200: {
                 headers: {
                     [name: string]: unknown;

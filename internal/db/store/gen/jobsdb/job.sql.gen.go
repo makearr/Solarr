@@ -850,6 +850,55 @@ func (q *Queries) ListJobsPageInState(ctx context.Context, arg ListJobsPageInSta
 	return items, nil
 }
 
+const listLongestAttempts = `-- name: ListLongestAttempts :many
+SELECT j.type AS job_type, a.started_at AS started_at, CAST(a.finished_at - a.started_at AS INTEGER) AS seconds, COALESCE(a.outcome, '') AS outcome
+FROM job_attempt a JOIN job j ON j.id = a.job_id
+WHERE a.finished_at IS NOT NULL AND a.started_at >= ?
+ORDER BY seconds DESC, a.id DESC
+LIMIT ?
+`
+
+type ListLongestAttemptsParams struct {
+	StartedAt int64
+	Limit     int64
+}
+
+type ListLongestAttemptsRow struct {
+	JobType   string
+	StartedAt int64
+	Seconds   int64
+	Outcome   string
+}
+
+// The longest single runs that began since a time, for the scheduler's overview; an unfinished run has no length yet.
+func (q *Queries) ListLongestAttempts(ctx context.Context, arg ListLongestAttemptsParams) ([]ListLongestAttemptsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLongestAttempts, arg.StartedAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLongestAttemptsRow{}
+	for rows.Next() {
+		var i ListLongestAttemptsRow
+		if err := rows.Scan(
+			&i.JobType,
+			&i.StartedAt,
+			&i.Seconds,
+			&i.Outcome,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pruneEventsBefore = `-- name: PruneEventsBefore :execrows
 DELETE FROM event_log
 WHERE id IN (

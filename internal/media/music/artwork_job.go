@@ -33,7 +33,7 @@ const ArtworkActionKey = "music.artwork"
 // import or acquisition for the write queue or the network.
 var ArtworkDefinition = jobs.Definition{
 	Name: "Fetching cover art",
-	Type: ArtworkJobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 3,
+	Type: ArtworkJobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 3, Task: "pictures",
 }
 
 // artworkBatchSize mirrors enrichBatchSize's reasoning: small enough that a

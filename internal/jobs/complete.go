@@ -20,6 +20,8 @@ type Outcome string
 // Attempt outcomes.
 const (
 	OutcomeSucceeded Outcome = "succeeded"
+	// OutcomeYielded is a run that stopped with work left and queued its remainder.
+	OutcomeYielded   Outcome = "yielded"
 	OutcomeFailed    Outcome = "failed"
 	OutcomeRetrying  Outcome = "retrying"
 	OutcomeReclaimed Outcome = "reclaimed"
@@ -114,7 +116,7 @@ func (q *Queue) CompleteAndContinue(ctx context.Context, job Job, owner string, 
 		}
 		if err := queries.RecordAttemptFinish(ctx, jobsdb.RecordAttemptFinishParams{
 			FinishedAt: sql.NullInt64{Int64: now.Unix(), Valid: true},
-			Outcome:    nullString(string(OutcomeSucceeded)),
+			Outcome:    nullString(string(OutcomeYielded)),
 			ID:         attempt.ID,
 		}); err != nil {
 			return err

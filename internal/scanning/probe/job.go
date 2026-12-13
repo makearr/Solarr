@@ -35,7 +35,7 @@ const ActionKey = "library.probe"
 // retried on transient failure, never blocking anything a user is waiting on.
 var Definition = jobs.Definition{
 	Name: "Reading file details and making video pictures",
-	Type: JobType, Pool: jobs.PoolFiles, Mutating: true, MaxAttempts: 3,
+	Type: JobType, Pool: jobs.PoolFiles, Mutating: true, MaxAttempts: 3, Task: "probe", Continues: true,
 }
 
 // batchSize bounds how many unmeasured files one pass asks the store for, as EnrichJob does: each file's writes are their own transaction, so a shutdown loses at most one batch of progress.
@@ -561,7 +561,7 @@ const PicturesJobType = jobs.Type("library.video_pictures")
 
 // PicturesDefinition declares the old sweep: the same pool as the probe.
 var PicturesDefinition = jobs.Definition{
-	Type: PicturesJobType, Pool: jobs.PoolFiles, Mutating: true, MaxAttempts: 3,
+	Type: PicturesJobType, Pool: jobs.PoolFiles, Mutating: true, MaxAttempts: 3, Task: "probe",
 }
 
 // PicturesMode is what an on-demand request makes; both hash, whatever the settings say.

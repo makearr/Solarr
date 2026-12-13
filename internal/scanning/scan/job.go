@@ -31,7 +31,7 @@ const JobType = jobs.Type("library.scan")
 // must never sit in front of anything a user is waiting on.
 var Definition = jobs.Definition{
 	Name: "Scanning the library",
-	Type: JobType, Pool: jobs.PoolScan, Mutating: true, MaxAttempts: 3,
+	Type: JobType, Pool: jobs.PoolScan, Mutating: true, MaxAttempts: 3, Task: "scan", Continues: true,
 }
 
 // RescanJobType is the registered type of a rescan of named directories, run by the scan's own handler.
@@ -40,7 +40,7 @@ const RescanJobType = jobs.Type("library.rescan")
 // RescanDefinition declares the folder rescan: the work of a few folders, in a pool of its own.
 var RescanDefinition = jobs.Definition{
 	Name: "Reading folders again",
-	Type: RescanJobType, Pool: jobs.PoolRescan, Mutating: true, MaxAttempts: 3,
+	Type: RescanJobType, Pool: jobs.PoolRescan, Mutating: true, MaxAttempts: 3, Task: "scan",
 }
 
 // Payload is what a scan job carries.

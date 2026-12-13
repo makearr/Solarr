@@ -8788,6 +8788,22 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
+  /settings/disk/timings/measure:
+    post:
+      operationId: measureDiskTimings
+      tags: [settings]
+      summary: Measure every root folder once, one folder at a time. Administrator only.
+      description: For each root folder, 20 directory reads with stats and one sequential read of at most 64 MiB from a large file, so Recent, Throughput and Baseline have figures without waiting for work.
+      responses:
+        "200":
+          description: The layout with the fresh timings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiskReport" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /settings/general:
     get:
       operationId: getGeneralSettings
@@ -12039,11 +12055,21 @@ components:
         name: { type: string, description: What the job is called to a person. }
         run_ms: { type: integer, format: int64, description: Milliseconds the job ran in this hour. }
         runs: { type: integer, format: int64, description: Runs that began in this hour. }
+    TaskRun:
+      type: object
+      required: [job_type, name, started_at, duration_seconds, outcome]
+      properties:
+        job_type: { type: string }
+        name: { type: string, description: The schedule entry the job runs under, else what the job is called to a person. }
+        started_at: { type: integer, format: int64, description: Unix seconds. }
+        duration_seconds: { type: integer, format: int64 }
+        outcome: { type: string, enum: [finished, yielded, failed], description: "yielded: it stopped with work left and queued the rest; failed: it ended in an error, was retried or was interrupted." }
     TaskHistory:
       type: object
-      required: [hours]
+      required: [hours, longest_runs]
       properties:
         hours: { type: array, items: { $ref: "#/components/schemas/TaskHour" } }
+        longest_runs: { type: array, items: { $ref: "#/components/schemas/TaskRun" }, description: The five longest single runs that began in the last seven days, longest first. }
     DiskScanRoot:
       type: object
       required: [root_folder_id, path, watching, live, covered_depth, due, why]

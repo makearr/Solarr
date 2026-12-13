@@ -20,7 +20,7 @@ const ruleFiguresJobType = jobs.Type("library.rule_figures")
 const ruleFiguresActionKey = "library.rule_figures"
 
 var ruleFiguresDefinition = jobs.Definition{
-	Name: "Checking libraries", Type: ruleFiguresJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 2,
+	Name: "Checking libraries", Type: ruleFiguresJobType, Pool: jobs.PoolHousekeeping, Mutating: true, MaxAttempts: 2, Task: "library_checks",
 }
 
 // duplicateCountLimit bounds the groups one library's duplicate figure reads.

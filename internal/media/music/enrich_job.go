@@ -58,7 +58,7 @@ const CreditRoleArtist = "artist"
 // retried on transient failure, never blocking anything a user is waiting on.
 var EnrichDefinition = jobs.Definition{
 	Name: "Enriching metadata",
-	Type: EnrichJobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 3,
+	Type: EnrichJobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 3, Task: "refresh_works",
 }
 
 // enrichBatchSize bounds editions per pass so a shutdown loses at most one batch; each batch is already its own transaction.

@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
 import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -131,14 +131,54 @@ export function SchedulerPage() {
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 /** What ran when: the last seven days hour by hour, white when idle, green to red by the run time of the hour's jobs. */
-function Heatmap() {
-  const [active, setActive] = useState<number | null>(null);
-  const history = useQuery({
+function useTaskHistory() {
+  return useQuery({
     queryKey: ["task-history"],
     queryFn: () => ok(api.GET("/schedules/history")),
     refetchInterval: 60_000,
     retry: false,
   });
+}
+
+/** The five longest single runs of the last seven days: which task, when it began, how long, and how it ended. */
+function LongestRuns() {
+  const history = useTaskHistory();
+  const runs = history.data?.longest_runs ?? [];
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("scheduler.longestRuns")}>
+      <h2 className="text-sm font-medium">{t("scheduler.longestRuns")}</h2>
+      {runs.length === 0 ? (
+        <p className="text-xs text-ink-muted">{t("scheduler.noRuns")}</p>
+      ) : (
+        <ol className="flex flex-col gap-1 text-xs">
+          {runs.map((run) => (
+            <li key={`${run.job_type}:${run.started_at}`} className="flex flex-wrap items-baseline gap-x-3 rounded-md border border-border-subtle px-2 py-1">
+              <span className="font-medium text-ink">{run.name}</span>
+              <span className="text-ink-muted">{new Date(run.started_at * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+              <span className="tabular-nums text-ink">{formatRuntime(run.duration_seconds * 1000)}</span>
+              <span className="text-ink-muted">{t(`scheduler.run.${run.outcome}` as MessageKey)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** What the scheduler is doing: the week's heat map, the longest runs and what runs now; shown under Settings > Scheduler and Statistics. */
+export function SchedulerOverview() {
+  return (
+    <div className="flex flex-col gap-6">
+      <Heatmap />
+      <LongestRuns />
+      <RunningJobs />
+    </div>
+  );
+}
+
+function Heatmap() {
+  const [active, setActive] = useState<number | null>(null);
+  const history = useTaskHistory();
   const slots = heatSlots(history.data?.hours ?? []);
   const runtimes = slots.map((slot) => slot?.runtimeMs ?? 0);
   const busiest = Math.max(0, ...runtimes);
@@ -433,8 +473,7 @@ export function Scheduler() {
         { key: "overview", label: "Overview", content: (
             <div className="flex flex-col gap-6">
               {pauseBar}
-              <Heatmap />
-              <RunningJobs />
+              <SchedulerOverview />
             </div>
           ),
         },

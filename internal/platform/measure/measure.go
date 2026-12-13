@@ -149,10 +149,17 @@ func (r *Recorder) Snapshot() []Stat {
 }
 
 func (r *Recorder) stats(history bool) []Stat {
-	now := r.clock.Now().Unix() / 60
+	at := r.clock.Now()
+	now := at.Unix() / 60
 	stats := make([]Stat, 0, len(r.series))
 	for k, s := range r.series {
-		stats = append(stats, s.stat(k, now, history))
+		stat := s.stat(k, now, history)
+		// A measurement taken this minute has no full minute behind it yet; its rate over the seconds so far stands in.
+		if current := s.buckets[now%Window]; stat.OpsPerMin == 0 && stat.BytesPerSec == 0 && current.minute == now {
+			seconds := float64(max(1, at.Unix()%60))
+			stat.OpsPerMin, stat.BytesPerSec = float64(current.ops)*60/seconds, float64(current.bytes)/seconds
+		}
+		stats = append(stats, stat)
 	}
 	sort.Slice(stats, func(i, j int) bool {
 		if stats[i].Kind != stats[j].Kind {
@@ -198,6 +205,17 @@ func (s *series) stat(k seriesKey, now int64, history bool) Stat {
 		stat.Degradation = float64(stat.Recent) / float64(s.baseline)
 	}
 	return stat
+}
+
+// SeedBaseline sets a series' baseline from the minute under way when it has none, so a deliberate measurement makes the
+// series comparable at once instead of after the next full minute of work.
+func (r *Recorder) SeedBaseline(kind Kind, key string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s, b := r.current(kind, key)
+	if s.baseline == 0 && b.ops >= minOps {
+		s.baseline = (b.latencyTotal - b.worst) / time.Duration(b.ops-1)
+	}
 }
 
 // Load is the worst degradation among the series of a kind: 1 while everything runs as it normally does.

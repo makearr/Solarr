@@ -114,6 +114,10 @@ type Definition struct {
 	Mutating bool
 	// MaxAttempts caps retries. Zero takes the default.
 	MaxAttempts int
+	// Task is the schedule entry (Task.Key) this job's run time is shown under in Settings > Scheduler; empty shows the job under its own name.
+	Task string
+	// Continues says the job yields and queues its own remainder, which makes it periodic work that must sit under a schedule entry (Task).
+	Continues bool
 }
 
 // Request is what a caller submits.

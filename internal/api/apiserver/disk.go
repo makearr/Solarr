@@ -79,6 +79,8 @@ type DiskManager interface {
 	SetOverrides(ctx context.Context, overrides map[string]string) error
 	// Measure probes every disk group once, now, whatever the minimum interval.
 	Measure(ctx context.Context) error
+	// MeasureTimings reads each root folder once, a folder at a time, so its timings have figures.
+	MeasureTimings(ctx context.Context) error
 	// SetScanInterval stores the hours between scans; 0 is automatic.
 	SetScanInterval(ctx context.Context, hours int64) error
 }
@@ -147,6 +149,22 @@ func (s *Server) MeasureDisks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := manager.Measure(r.Context()); err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	s.writeDiskReport(w, r, manager)
+}
+
+// MeasureDiskTimings reads every root folder once, one at a time. Administrator only.
+func (s *Server) MeasureDiskTimings(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	manager, ok := s.diskManagerOrProblem(w)
+	if !ok {
+		return
+	}
+	if err := manager.MeasureTimings(r.Context()); err != nil {
 		writeError(w, s.logger, err)
 		return
 	}

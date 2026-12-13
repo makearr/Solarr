@@ -71,3 +71,39 @@ func TestItemRetries_BackOffADayThenAWeekThenAMonthAndForgetOnSuccess(t *testing
 		t.Errorf("after success: waiting = %v, want none", got)
 	}
 }
+
+func TestHistory_LongestRunsListsTheLongestFinishedAttemptsSince(t *testing.T) {
+	queue, opened, fake := newQueueWithStore(t)
+	history := jobs.NewHistory(opened, fake)
+	run := func(length time.Duration, yielded bool) {
+		mustEnqueue(t, queue, jobs.Request{Type: typeBackup})
+		job := claimOne(t, queue, jobs.PoolMaintenance, "worker-1")
+		attempt := startJob(t, queue, job, "worker-1")
+		fake.Advance(length)
+		var err error
+		if yielded {
+			err = queue.CompleteAndContinue(t.Context(), job, "worker-1", attempt)
+		} else {
+			err = queue.Complete(t.Context(), job, "worker-1", attempt)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := fake.Now()
+	run(90*time.Second, false)
+	run(600*time.Second, true)
+	run(30*time.Second, false)
+
+	runs, err := history.LongestRuns(t.Context(), start, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 2 || runs[0].Duration != 600*time.Second || runs[0].Outcome != jobs.OutcomeYielded ||
+		runs[1].Duration != 90*time.Second || runs[1].Outcome != jobs.OutcomeSucceeded {
+		t.Fatalf("runs = %+v, want the 600 s yield then the 90 s finish", runs)
+	}
+	if later, err := history.LongestRuns(t.Context(), fake.Now(), 5); err != nil || len(later) != 0 {
+		t.Errorf("runs after everything = %v, %v; want none", later, err)
+	}
+}

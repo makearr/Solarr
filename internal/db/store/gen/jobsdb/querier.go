@@ -54,6 +54,8 @@ type Querier interface {
 	ListJobsPage(ctx context.Context, arg ListJobsPageParams) ([]Job, error)
 	// In the query, not afterwards: filtering results returns short pages and
 	ListJobsPageInState(ctx context.Context, arg ListJobsPageInStateParams) ([]Job, error)
+	// The longest single runs that began since a time, for the scheduler's overview; an unfinished run has no length yet.
+	ListLongestAttempts(ctx context.Context, arg ListLongestAttemptsParams) ([]ListLongestAttemptsRow, error)
 	ListScheduleStates(ctx context.Context) ([]ScheduleState, error)
 	ListTaskPauses(ctx context.Context) ([]TaskPause, error)
 	// Per-item retry times of the sweeps (migration 0012): one day after the first failure, a week after the second, a month after the rest.

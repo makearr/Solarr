@@ -86,3 +86,32 @@ func TestLoadOf_OneSeriesOnlyAndOneForAnUnknownKey(t *testing.T) {
 		t.Errorf("LoadOf(/none) = %v, want 1", got)
 	}
 }
+
+func TestSeedBaseline_AMeasurementThisMinuteHasFiguresAndABaselineAtOnce(t *testing.T) {
+	fake := clock.NewFake(time.Unix(1_800_000_000, 0))
+	r := New(fake)
+	for range 20 {
+		r.Latency(Disk, "/lib", 2*time.Millisecond)
+	}
+	r.Transfer(Disk, "/lib", 6_000_000, time.Second)
+	fake.Advance(10 * time.Second)
+	r.SeedBaseline(Disk, "/lib")
+
+	stats := r.Snapshot()
+	if len(stats) != 1 {
+		t.Fatalf("stats = %+v, want one series", stats)
+	}
+	if stats[0].Baseline != 2*time.Millisecond || stats[0].Recent != 2*time.Millisecond {
+		t.Errorf("baseline %v, recent %v; want 2ms both", stats[0].Baseline, stats[0].Recent)
+	}
+	if stats[0].BytesPerSec <= 0 || stats[0].OpsPerMin <= 0 {
+		t.Errorf("throughput %v, ops %v; want the rates over the seconds so far", stats[0].BytesPerSec, stats[0].OpsPerMin)
+	}
+
+	fewer := New(fake)
+	fewer.Latency(Disk, "/few", time.Millisecond)
+	fewer.SeedBaseline(Disk, "/few")
+	if got := fewer.Snapshot()[0].Baseline; got != 0 {
+		t.Errorf("baseline from one reading = %v, want none", got)
+	}
+}
