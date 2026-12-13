@@ -38,6 +38,8 @@ type People struct {
 	Provider      musicbrainz.Provider
 	Categories    Categories
 	Clock         clock.Clock
+	// Picture answers the address of the picture in use for a person (the chosen one, else the provider's); nil keeps the provider photo.
+	Picture func(ctx context.Context, personID int64) string
 	// Warm asks for a person's details to be read ahead of the background work; optional.
 	Warm func(ctx context.Context, personID int64)
 }
@@ -136,6 +138,10 @@ func (a People) GetPersonDetail(ctx context.Context, id int64, visible []int64) 
 	setString(&view.Born, profile.Born)
 	setString(&view.Died, profile.Died)
 	setString(&view.ImageUrl, profile.ImageURL)
+	// One source of truth: the picture a person chose is the one the page and every card show.
+	if a.Picture != nil {
+		setString(&view.ImageUrl, a.Picture(ctx, profile.ID))
+	}
 	setString(&view.Biography, profile.Biography)
 	if len(profile.GenreTags) > 0 {
 		tags := make([]gen.PersonGenreTag, len(profile.GenreTags))

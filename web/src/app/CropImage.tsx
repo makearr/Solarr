@@ -47,7 +47,7 @@ export function resizedCrop(anchorX: number, anchorY: number, pointerX: number, 
 type Drag = { kind: "move"; startX: number; startY: number; box: Crop } | { kind: "resize"; anchorX: number; anchorY: number };
 
 /** Choose the part of a picture to keep, in a box locked to the target aspect; saved per picture and applied where its sizes are made. */
-export function CropImage({ url, aspect, subject, title, onClose, onSaved }: { url: string; aspect: number; subject?: { type: "work" | "person"; id: number }; title: string; onClose: () => void; onSaved?: () => void }) {
+export function CropImage({ url, aspect, round = false, subject, title, onClose, onSaved }: { url: string; aspect: number; round?: boolean; subject?: { type: "work" | "person"; id: number }; title: string; onClose: () => void; onSaved?: () => void }) {
   const queryClient = useQueryClient();
   const saved = useQuery({
     queryKey: ["image-crop", url],
@@ -140,7 +140,7 @@ export function CropImage({ url, aspect, subject, title, onClose, onSaved }: { u
                     const at = point(event);
                     setDrag({ kind: "move", startX: at.x, startY: at.y, box });
                   }}
-                  className="absolute cursor-move border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.55)]"
+                  className={`absolute cursor-move border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] ${round ? "rounded-full" : ""}`}
                   style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%`, touchAction: "none" }}
                 >
                   {(["nw", "ne", "sw", "se"] as const).map(corner)}

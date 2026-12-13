@@ -263,7 +263,9 @@ export function PersonPage() {
         {person.images && person.images.length > 1 && (
           <section aria-label="Pictures" className="flex gap-2 overflow-x-auto pb-1">
             {person.images.map((url) => (
-              <img key={url} src={remoteImage(url, "small")} alt="" loading="lazy" className="h-48 w-32 shrink-0 rounded-md border border-border-subtle object-cover" />
+              <Zoomable key={url} original={remoteImage(url, "original")} title={person.name} className="shrink-0">
+                <img src={remoteImage(url, "small")} alt="" loading="lazy" className="h-48 w-32 rounded-md border border-border-subtle object-cover" />
+              </Zoomable>
             ))}
           </section>
         )}

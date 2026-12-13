@@ -30,8 +30,11 @@ test("Esc and a click on the picture put it away", () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("a picture that cannot load says so instead of showing a broken image", () => {
+test("a picture that cannot load is asked for once more, then says so instead of showing a broken image", () => {
   open();
+  fireEvent.error(screen.getByRole("img", { name: "Example cover" }));
+  expect(screen.getByRole("img", { name: "Example cover" }).getAttribute("src")).toBe("/api/v1/images/remote?url=x&size=original&retry=1");
+  expect(screen.queryByText("The full-size picture could not be loaded.")).toBeNull();
   fireEvent.error(screen.getByRole("img", { name: "Example cover" }));
   expect(screen.getByText("The full-size picture could not be loaded.")).toBeTruthy();
 });

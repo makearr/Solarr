@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A person page now shows the picture you chose; the crop for a person is square with a round overlay, the additional images open full size, and the image viewer retries once when a picture fails to load.
 - Settings > Scheduler overview now lists the five longest single runs of the last seven days (task, start, length, finished or yielded or failed), and the heat map names the schedule entry a job runs under; the same overview is a new "Scheduler" tab in Statistics.
 - Settings > Disk > Measured timings has a "Measure now" button: one root folder at a time it reads 20 directories with stats and up to 64 MiB of one large file, so Recent, Throughput and Baseline have figures without waiting for work.
 - The category counters no longer take two hours per run: the duplicate and "belongs in another library" figures for Manage > Files moved to their own daily task ("Library check figures" in Settings > Scheduler, off at startup), a library's check is read once for all its categories, and moves, imports and additions queue at most one recount per five minutes.

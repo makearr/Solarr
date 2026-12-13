@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/lib/i18n";
@@ -25,6 +25,12 @@ interface ChooseImageProps {
   onChosen?: () => void;
 }
 
+/** The shape a subject's picture is shown in, width over height: decided by the subject, never by the caller. */
+export function subjectAspect(subject: Subject, shape: "cover" | "poster"): number {
+  if (subject === "people") return 1;
+  return shape === "poster" ? 2 / 3 : 1;
+}
+
 /** Browse the pictures the providers hold for a work or an artist and keep one (M1g 1.3). */
 export function ChooseImage(props: ChooseImageProps) {
   const [open, setOpen] = useState(false);
@@ -44,6 +50,7 @@ export function ChooseImage(props: ChooseImageProps) {
 }
 
 function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }: ChooseImageProps & { onClose: () => void }) {
+  const queryClient = useQueryClient();
   const options = useQuery({
     queryKey: [subject, id, "artwork-options"],
     queryFn: async () => {
@@ -74,15 +81,19 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
     },
     onSuccess: () => {
       bumpArtwork(subject, id);
+      // Whatever page shows this subject's picture asks again, whichever caller opened the picker.
+      void queryClient.invalidateQueries();
       onChosen?.();
       onClose();
     },
   });
 
   const [cropping, setCropping] = useState<{ url: string; label: string; aspect: number; current: boolean } | null>(null);
-  // A portrait for a person and a poster for a poster type; a cover is square.
-  const aspect = subject === "people" || shape === "poster" ? 2 / 3 : 1;
+  // A person is shown in a circle, so square; a poster type's cover is a poster; any other cover is square.
+  const aspect = subjectAspect(subject, shape);
   const list = options.data?.options ?? [];
+  // A person is always the same square circle whatever a provider calls the picture.
+  const kindOf = (kind: string | undefined) => (subject === "people" ? undefined : (kind as ImageKind | undefined));
   return (
     <Dialog.Root open onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
@@ -126,7 +137,7 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                     title={title}
                     size="small"
                     fallbackUrl={options.data?.current_url || undefined}
-                    className={`w-full rounded object-cover ${shape === "poster" ? "aspect-[2/3]" : "aspect-square"}`}
+                    className={`w-full object-cover ${subject === "people" ? "aspect-square rounded-full" : shape === "poster" ? "aspect-[2/3] rounded" : "aspect-square rounded"}`}
                   />
                 )}
                 <span className="text-xs">{t("chooseImage.current")}</span>
@@ -155,15 +166,15 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                     alt={option.label}
                     loading="lazy"
                     referrerPolicy="no-referrer"
-                    className={`w-full rounded ${subject === "organisations" ? "aspect-[3/2] bg-white/90 object-contain p-2" : tileShape(option.kind as ImageKind | undefined, aspect)}`}
+                    className={`w-full rounded ${subject === "organisations" ? "aspect-[3/2] bg-white/90 object-contain p-2" : tileShape(kindOf(option.kind), aspect)}`}
                   />
                   <span className="text-xs">{option.label}</span>
                   <span className="text-xs text-ink-muted">{option.source}</span>
                 </button>
-                {cropAspect(option.kind as ImageKind | undefined, aspect) !== null && (
+                {cropAspect(kindOf(option.kind), aspect) !== null && (
                   <button
                     type="button"
-                    onClick={() => setCropping({ url: option.url, label: option.label, aspect: cropAspect(option.kind as ImageKind | undefined, aspect) ?? aspect, current: false })}
+                    onClick={() => setCropping({ url: option.url, label: option.label, aspect: cropAspect(kindOf(option.kind), aspect) ?? aspect, current: false })}
                     className="mt-1 w-full rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
                   >
                     {t("crop.button")}
@@ -178,6 +189,7 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
         <CropImage
           url={cropping.url}
           aspect={cropping.aspect}
+          round={subject === "people" && cropping.aspect === 1}
           subject={cropping.current ? { type: subject === "works" ? "work" : "person", id } : undefined}
           title={cropping.label || title}
           onClose={() => setCropping(null)}

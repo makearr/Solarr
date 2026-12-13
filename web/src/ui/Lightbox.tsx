@@ -6,7 +6,10 @@ import { t } from "@/lib/i18n";
 
 /** The picture at the size its provider serves it, over the page; a click, Esc or the close button puts it away. */
 function Lightbox({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
+  // The first failure is often a provider that was busy; one more try, at a changed address so the browser asks again.
+  const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const shown = attempt === 0 ? src : `${src}${src.includes("?") ? "&" : "?"}retry=${attempt}`;
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
@@ -20,7 +23,7 @@ function Lightbox({ src, title, onClose }: { src: string; title: string; onClose
           {failed ? (
             <p className="rounded-md bg-canvas px-4 py-3 text-sm text-ink-muted">{t("lightbox.failed")}</p>
           ) : (
-            <img src={src} alt={title} onError={() => setFailed(true)} className="max-h-[92vh] max-w-[96vw] object-contain" />
+            <img src={shown} alt={title} onError={() => (attempt === 0 ? setAttempt(1) : setFailed(true))} className="max-h-[92vh] max-w-[96vw] object-contain" />
           )}
           <a
             href={src}
