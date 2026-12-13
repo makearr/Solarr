@@ -80,18 +80,18 @@ func (s *scripted) Do(_ context.Context, _ *http.Request) (*http.Response, error
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 }
 
-func TestAuthorEditions_GivesEachEditionItsLanguage(t *testing.T) {
+func TestFindEditions_GivesEachEditionItsBookAndLanguage(t *testing.T) {
 	client := New(&scripted{answers: []string{
-		`{"data":{"authors":[{"id":7}]}}`,
-		`{"data":{"contributions":[{"book":{"title":"The Lantern Keeper","editions":[{"title":"The Lantern Keeper","language":{"code2":"EN"}},{"title":"A Lampas Orzo","language":{"code2":"hu"}},{"title":"Untitled","language":null}]}},{"book":null}]}}`,
+		`{"data":{"editions":[{"title":"A Lampas Orzo","language":{"code2":"HU"},"book":{"title":"The Lantern Keeper"}},{"title":"Untitled","language":null,"book":{"title":"The Lantern Keeper"}},{"title":"Orphan","book":null}]}}`,
 	}}, func() string { return "token" })
-	got, err := client.AuthorEditions(t.Context(), "A Writer")
-	want := []AuthorEdition{
-		{BookTitle: "The Lantern Keeper", Title: "The Lantern Keeper", Language: "en"},
-		{BookTitle: "The Lantern Keeper", Title: "A Lampas Orzo", Language: "hu"},
-		{BookTitle: "The Lantern Keeper", Title: "Untitled"},
+	for _, isbn := range []string{"", "9786150000007"} {
+		got, err := client.FindEditions(t.Context(), isbn, "A Lampas Orzo")
+		want := []AuthorEdition{{BookTitle: "The Lantern Keeper", Title: "A Lampas Orzo", Language: "hu"}, {BookTitle: "The Lantern Keeper", Title: "Untitled"}}
+		if err != nil || len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+			t.Errorf("isbn %q: editions = %+v, %v; want %+v", isbn, got, err, want)
+		}
 	}
-	if err != nil || len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
-		t.Errorf("editions = %+v, %v; want %+v", got, err, want)
+	if got, err := New(&scripted{answers: []string{`{}`}}, func() string { return "" }).FindEditions(t.Context(), "", "x"); got != nil || err != nil {
+		t.Errorf("without a key = %v, %v; want nothing", got, err)
 	}
 }

@@ -99,10 +99,14 @@ func foldsATranslation(t *testing.T, edition openlibrary.Edition, position strin
 	}
 }
 
-type fakeAuthorEditions []hardcover.AuthorEdition
+// fakeAuthorEditions answers a lookup by title or ISBN with the editions listed for that title.
+type fakeAuthorEditions map[string][]hardcover.AuthorEdition
 
-func (f fakeAuthorEditions) AuthorEditions(context.Context, string) ([]hardcover.AuthorEdition, error) {
-	return f, nil
+func (f fakeAuthorEditions) FindEditions(_ context.Context, isbn, title string) ([]hardcover.AuthorEdition, error) {
+	if isbn != "" {
+		return f["isbn:"+isbn], nil
+	}
+	return f[title], nil
 }
 
 func TestAWorkNoRecordExplainsIsFoldedByTheEditionsAnotherProviderLists(t *testing.T) {
@@ -116,7 +120,9 @@ func TestAWorkNoRecordExplainsIsFoldedByTheEditionsAnotherProviderLists(t *testi
 		{"foreign edition title, no isbn", "", "hu", true, "A Lampas Orzo"},
 		{"registration group in a language the library reads", "9780000000019", "hu", false, "A Lampas Orzo"},
 		{"the listed edition is in a language the library reads", "", "en", false, "A Lampas Orzo"},
-		{"no edition has that title", "", "hu", false, "Something Else"},
+		{"no language listed, a title of its own", "", "", true, "A Lampas Orzo"},
+		{"no language listed, the book's own title", "", "", false, "The Lantern Keeper"},
+		{"the edition is of a book with the candidate's own title", "", "hu", false, "The Lantern Keeper"},
 	} {
 		opened := openFollowLibrary(t)
 		fake := clock.NewFakeAtEpoch()
@@ -166,8 +172,8 @@ func TestAWorkNoRecordExplainsIsFoldedByTheEditionsAnotherProviderLists(t *testi
 			Format: Ebook, Identity: library.NewIdentity(opened), Patience: jobs.NewPatience(jobs.NewItemRetries(jobStore), fake), Logger: slog.New(slog.DiscardHandler),
 			Languages: func() []string { return []string{"en"} },
 			Editions: fakeAuthorEditions{
-				{BookTitle: "The Lantern Keeper", Title: "The Lantern Keeper", Language: "en"},
-				{BookTitle: "The Lantern Keeper", Title: one.listedTitle, Language: one.language},
+				"A Lampas Orzo":      {{BookTitle: "The Lantern Keeper", Title: one.listedTitle, Language: one.language}},
+				"isbn:9786150000007": {{BookTitle: "The Lantern Keeper", Title: one.listedTitle, Language: one.language}},
 			},
 		}
 		folded, err := folds.Run(t.Context())

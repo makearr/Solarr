@@ -432,7 +432,7 @@ func (c Client) AuthorBooks(ctx context.Context, name string, limit int) ([]Auth
 	return books, nil
 }
 
-// AuthorEdition is one edition of a book an author wrote: its own title and the language it is in.
+// AuthorEdition is one edition of a book: its own title, the language it is in and the title of the book it belongs to.
 type AuthorEdition struct {
 	BookTitle string
 	Title     string
@@ -440,53 +440,41 @@ type AuthorEdition struct {
 	Language string
 }
 
-// AuthorEditions lists the editions, with their languages, of the most-read books of the author of exactly that name,
-// so a translated title can be told from a book of its own; without a key nothing is asked.
-func (c Client) AuthorEditions(ctx context.Context, name string) ([]AuthorEdition, error) {
-	if !c.Configured() || strings.TrimSpace(name) == "" {
+// FindEditions looks an edition up by its ISBN-13 when given one, else by its exact title (the server refuses a
+// case-insensitive match), and answers the editions with the book each belongs to. Without a key nothing is asked.
+func (c Client) FindEditions(ctx context.Context, isbn, title string) ([]AuthorEdition, error) {
+	isbn, title = strings.TrimSpace(isbn), strings.TrimSpace(title)
+	if !c.Configured() || (isbn == "" && title == "") {
 		return nil, nil
 	}
-	var authors struct {
-		Authors []struct {
-			ID int64 `json:"id"`
-		} `json:"authors"`
+	query, variables := `query ($t: String!) { editions(where: {title: {_eq: $t}}, limit: 20) { title language { code2 } book { title } } }`, map[string]any{"t": title}
+	if isbn != "" {
+		query, variables = `query ($i: String!) { editions(where: {isbn_13: {_eq: $i}}, limit: 20) { title language { code2 } book { title } } }`, map[string]any{"i": isbn}
 	}
-	const findAuthor = `query ($name: String!) { authors(where: {name: {_eq: $name}}, order_by: {books_count: desc}, limit: 1) { id } }`
-	if err := c.query(ctx, findAuthor, map[string]any{"name": strings.TrimSpace(name)}, &authors); err != nil {
-		return nil, err
-	}
-	if len(authors.Authors) == 0 {
-		return nil, nil
-	}
-	const listEditions = `query ($author: Int!, $n: Int!) { contributions(where: {author_id: {_eq: $author}, book: {canonical_id: {_is_null: true}}}, order_by: {book: {users_count: desc}}, limit: $n) { book { title editions(limit: 40) { title language { code2 } } } } }`
-	var page struct {
-		Contributions []struct {
+	var answer struct {
+		Editions []struct {
+			Title    string `json:"title"`
+			Language *struct {
+				Code string `json:"code2"`
+			} `json:"language"`
 			Book *struct {
-				Title    string `json:"title"`
-				Editions []struct {
-					Title    string `json:"title"`
-					Language *struct {
-						Code string `json:"code2"`
-					} `json:"language"`
-				} `json:"editions"`
+				Title string `json:"title"`
 			} `json:"book"`
-		} `json:"contributions"`
+		} `json:"editions"`
 	}
-	if err := c.query(ctx, listEditions, map[string]any{"author": authors.Authors[0].ID, "n": authorBooksPage}, &page); err != nil {
+	if err := c.query(ctx, query, variables, &answer); err != nil {
 		return nil, err
 	}
 	var editions []AuthorEdition
-	for _, contribution := range page.Contributions {
-		if contribution.Book == nil {
+	for _, edition := range answer.Editions {
+		if edition.Book == nil {
 			continue
 		}
-		for _, edition := range contribution.Book.Editions {
-			one := AuthorEdition{BookTitle: contribution.Book.Title, Title: edition.Title}
-			if edition.Language != nil {
-				one.Language = strings.ToLower(strings.TrimSpace(edition.Language.Code))
-			}
-			editions = append(editions, one)
+		one := AuthorEdition{BookTitle: edition.Book.Title, Title: edition.Title}
+		if edition.Language != nil {
+			one.Language = strings.ToLower(strings.TrimSpace(edition.Language.Code))
 		}
+		editions = append(editions, one)
 	}
 	return editions, nil
 }

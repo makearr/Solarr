@@ -27,9 +27,9 @@ type TranslationFolds struct {
 	Source   interface {
 		ByISBN(ctx context.Context, isbn string) (openlibrary.Edition, error)
 	}
-	// Editions lists an author's books with each edition's title and language; nil leaves such translations unfolded.
+	// Editions looks an edition up by ISBN or exact title; nil leaves such translations unfolded.
 	Editions interface {
-		AuthorEditions(ctx context.Context, name string) ([]hardcover.AuthorEdition, error)
+		FindEditions(ctx context.Context, isbn, title string) ([]hardcover.AuthorEdition, error)
 	}
 	// Languages are the languages the libraries read (ISO 639-1); empty means English.
 	Languages func() []string
@@ -118,8 +118,8 @@ func (t TranslationFolds) original(ctx context.Context, candidate library.WorkWi
 }
 
 // runByProviderEditions folds a work whose own record says nothing of being a translation (no language, no original, no
-// series) by what other providers list for the author: its title is that of an edition, in a language the libraries do
-// not read, of another book of the author's the library holds.
+// series): another provider lists its ISBN or title as an edition of a different book of the same author that the
+// library holds, in a language the libraries do not read.
 func (t TranslationFolds) runByProviderEditions(ctx context.Context) (int, error) {
 	if t.Editions == nil {
 		return 0, nil
@@ -129,7 +129,6 @@ func (t TranslationFolds) runByProviderEditions(ctx context.Context) (int, error
 	if err != nil {
 		return 0, err
 	}
-	editions := map[string][]hardcover.AuthorEdition{}
 	var after int64
 	asked, folded := 0, 0
 	for asked < translationChecksPerRun {
@@ -143,15 +142,7 @@ func (t TranslationFolds) runByProviderEditions(ctx context.Context) (int, error
 				continue
 			}
 			asked++
-			listed, known := editions[candidate.LeadName]
-			if !known {
-				if listed, err = t.Editions.AuthorEditions(ctx, candidate.LeadName); err != nil {
-					t.Logger.Warn("author editions not read", slog.Int64("work_id", candidate.WorkID), slog.Any("error", err))
-					continue
-				}
-				editions[candidate.LeadName] = listed
-			}
-			done, err := t.foldByEditions(ctx, candidate, listed)
+			done, err := t.foldByEditions(ctx, candidate)
 			if err != nil {
 				t.Logger.Warn("translation check failed", slog.Int64("work_id", candidate.WorkID), slog.Any("error", err))
 			}
@@ -169,7 +160,7 @@ func (t TranslationFolds) runByProviderEditions(ctx context.Context) (int, error
 	return folded, nil
 }
 
-func (t TranslationFolds) foldByEditions(ctx context.Context, candidate library.LeadWork, listed []hardcover.AuthorEdition) (bool, error) {
+func (t TranslationFolds) foldByEditions(ctx context.Context, candidate library.LeadWork) (bool, error) {
 	read := []string{"en"}
 	if t.Languages != nil {
 		if languages := t.Languages(); len(languages) > 0 {
@@ -180,9 +171,20 @@ func (t TranslationFolds) foldByEditions(ctx context.Context, candidate library.
 	if hint := isbnLanguage(candidate.ExternalID); hint != "" && slices.Contains(read, hint) {
 		return false, nil
 	}
+	listed, err := t.Editions.FindEditions(ctx, candidate.ExternalID, candidate.Title)
+	if err != nil {
+		return false, err
+	}
+	if len(listed) == 0 && candidate.ExternalID != "" {
+		if listed, err = t.Editions.FindEditions(ctx, "", candidate.Title); err != nil {
+			return false, err
+		}
+	}
 	title := foldTitle(candidate.Title)
 	for _, edition := range listed {
-		if edition.Language == "" || slices.Contains(read, edition.Language) || foldTitle(edition.Title) != title || foldTitle(edition.BookTitle) == title {
+		book := foldTitle(edition.BookTitle)
+		// An edition that carries its book's own title is no translation; a language the libraries read is none either.
+		if book == title || foldTitle(edition.Title) == book || (edition.Language != "" && slices.Contains(read, edition.Language)) {
 			continue
 		}
 		original, found, err := t.Identity.WorkByTitleAndLead(ctx, t.Format.MediaType, candidate.LeadPersonID, edition.BookTitle)
