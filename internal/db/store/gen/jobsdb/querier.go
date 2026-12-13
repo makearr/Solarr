@@ -18,6 +18,7 @@ type Querier interface {
 	// One conditional UPDATE ... RETURNING, so two dispatchers cannot hand the same
 	// job to two workers.
 	ClaimJobs(ctx context.Context, arg ClaimJobsParams) ([]Job, error)
+	ClearItemFailures(ctx context.Context, arg ClearItemFailuresParams) error
 	CloseReclaimedAttempts(ctx context.Context, arg CloseReclaimedAttemptsParams) error
 	CompleteJob(ctx context.Context, arg CompleteJobParams) (int64, error)
 	// Jobs of a pool that could be started now, for a long job deciding whether to give up its slot.
@@ -55,6 +56,8 @@ type Querier interface {
 	ListJobsPageInState(ctx context.Context, arg ListJobsPageInStateParams) ([]Job, error)
 	ListScheduleStates(ctx context.Context) ([]ScheduleState, error)
 	ListTaskPauses(ctx context.Context) ([]TaskPause, error)
+	// Per-item retry times of the sweeps (migration 0012): one day after the first failure, a week after the second, a month after the rest.
+	ListWaitingItems(ctx context.Context, arg ListWaitingItemsParams) ([]string, error)
 	PauseTask(ctx context.Context, arg PauseTaskParams) error
 	// Pruning is bounded per pass and resumable, so retention never becomes one enormous
 	// transaction (Invariant 2).
@@ -67,6 +70,8 @@ type Querier interface {
 	ReclaimExpiredLeases(ctx context.Context, arg ReclaimExpiredLeasesParams) ([]ReclaimExpiredLeasesRow, error)
 	RecordAttemptFinish(ctx context.Context, arg RecordAttemptFinishParams) error
 	RecordAttemptStart(ctx context.Context, arg RecordAttemptStartParams) (JobAttempt, error)
+	// The seconds are ItemRetryDelays (1, 7 and 30 days); the conflict branch reads "now" back from the row it would have inserted.
+	RecordItemFailure(ctx context.Context, arg RecordItemFailureParams) error
 	RecordJobTask(ctx context.Context, arg RecordJobTaskParams) error
 	// A run cut short by shutdown or a pause goes back to the queue without losing the attempt it never got to finish.
 	ReleaseInterruptedJob(ctx context.Context, arg ReleaseInterruptedJobParams) (int64, error)

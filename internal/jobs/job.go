@@ -123,7 +123,10 @@ type Request struct {
 	Priority  Priority
 	Payload   []byte
 	// RunAfter delays the first attempt. Zero means immediately.
-	RunAfter      time.Time
+	RunAfter time.Time
+	// MinGap, set by an event-driven caller, keeps the job from starting earlier than this after the last job of its
+	// type finished in this process, so a burst of events costs one heavy sweep, not one per event.
+	MinGap        time.Duration
 	CorrelationID string
 	UserID        int64
 	CategoryID    int64

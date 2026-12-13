@@ -35,6 +35,8 @@ type Progress struct {
 	// lastBeat is the last sign of life, and waiting is how many callers wait for a disk turn (not hanging).
 	lastBeat time.Time
 	waiting  int
+	// moved says the job advanced without counting units (a scan passing unchanged folders).
+	moved bool
 	// subject names the one thing the job works on now (a file name); empty when the job has no single subject.
 	subject string
 }
@@ -47,6 +49,27 @@ func (p *Progress) SetSubject(subject string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.subject = subject
+}
+
+// MarkAdvance says the job moved forward in a way its count does not show.
+func (p *Progress) MarkAdvance() {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.moved = true
+	p.lastBeat = p.clock.Now()
+}
+
+// advanced says the run did something: counted work or a marked advance. A job without progress tracking is assumed to have.
+func (p *Progress) advanced() bool {
+	if p == nil {
+		return true
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.done > 0 || p.moved
 }
 
 // Beat records a sign of life without counting any work.

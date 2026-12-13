@@ -46,6 +46,34 @@ type Queue struct {
 	// owners names the task each job type belongs to, for jobs no task started (a scan queueing a probe).
 	ownersMu sync.Mutex
 	owners   map[Type]string
+	// idleYields counts, per job key, the yields in a row that made no progress.
+	idleMu     sync.Mutex
+	idleYields map[string]int
+	// finishedAt is when a job of each type last ended in this process, for Request.MinGap.
+	finishedMu sync.Mutex
+	finishedAt map[Type]time.Time
+}
+
+func (q *Queue) noteFinished(jobType Type) {
+	q.finishedMu.Lock()
+	defer q.finishedMu.Unlock()
+	if q.finishedAt == nil {
+		q.finishedAt = map[Type]time.Time{}
+	}
+	q.finishedAt[jobType] = q.clock.Now()
+}
+
+// afterGap moves runAfter out to the end of the gap an event-driven request asked for.
+func (q *Queue) afterGap(request Request, runAfter time.Time) time.Time {
+	if request.MinGap <= 0 {
+		return runAfter
+	}
+	q.finishedMu.Lock()
+	defer q.finishedMu.Unlock()
+	if last, ended := q.finishedAt[request.Type]; ended && last.Add(request.MinGap).After(runAfter) {
+		return last.Add(request.MinGap)
+	}
+	return runAfter
 }
 
 // OwnType makes taskKey the owner of every job of jobType that no task enqueued, so pausing the task holds them too.
@@ -126,6 +154,7 @@ func (q *Queue) enqueueIn(ctx context.Context, queries *jobsdb.Queries, request 
 	if runAfter.IsZero() {
 		runAfter = now
 	}
+	runAfter = q.afterGap(request, runAfter)
 	priority := request.Priority
 	if priority == 0 {
 		priority = PriorityNormal

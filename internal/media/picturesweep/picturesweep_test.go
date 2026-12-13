@@ -100,3 +100,49 @@ func sorted(values []string) []string {
 	}
 	return out
 }
+
+// patientCache is a cache whose adoption of "broken" fails and which keeps the failures the sweep reports.
+type patientCache struct {
+	fakeCache
+	waiting map[string]bool
+	failed  []string
+	fetched []string
+}
+
+func (p *patientCache) Adopt(ctx context.Context, address string) (string, error) {
+	if address == "broken" {
+		return "", fmt.Errorf("provider answered 404")
+	}
+	return p.fakeCache.Adopt(ctx, address)
+}
+
+func (p *patientCache) Waiting(context.Context, string) (func(string) bool, error) {
+	return func(address string) bool { return p.waiting[address] }, nil
+}
+
+func (p *patientCache) Failed(_ context.Context, scope string, addresses []string) error {
+	p.failed = append(p.failed, scope+":"+fmt.Sprint(addresses))
+	return nil
+}
+
+func (p *patientCache) Fetched(_ context.Context, _ string, addresses []string) error {
+	p.fetched = append(p.fetched, addresses...)
+	return nil
+}
+
+func TestJob_ReportsWhatFailedAndSkipsWhatWaitsToBeTriedAgain(t *testing.T) {
+	cache := &patientCache{
+		fakeCache: fakeCache{stored: map[string]bool{}, cached: map[string]bool{}},
+		waiting:   map[string]bool{"poster-waiting": true},
+	}
+	reader := fakeReader{set: library.PictureSet{Posters: []string{"poster-waiting", "broken", "poster-ok"}}}
+	if err := picturesweep.New(picturesweep.Config{MediaType: "movie", Reader: reader, Cache: cache}).Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := sorted(cache.adopted); !reflect.DeepEqual(got, []string{"poster-ok"}) {
+		t.Errorf("adopted = %v, want only the picture that is neither waiting nor broken", got)
+	}
+	if !reflect.DeepEqual(cache.failed, []string{"movie.artwork:[broken]"}) || !reflect.DeepEqual(cache.fetched, []string{"poster-ok"}) {
+		t.Errorf("failed = %v, fetched = %v, want the broken one reported failed and the good one fetched", cache.failed, cache.fetched)
+	}
+}

@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Background sweeps no longer hammer what keeps failing: a picture that could not be fetched is tried again after a day, then a week, then a month (it was retried every pass, over a hundred thousand failures a day); a long job that yields without getting anywhere waits longer each time; a burst of finished scans queues one picture sweep per half hour. jobs.db gains an `item_retry` table.
 - A library scan that is cut off by its time slice now keeps its place after the folders it had passed, so the next slice carries on instead of walking them again (a scan that never finished kept the server busy all day).
 - Clicking a cover, a person's photo or a collection cover opens it at full size (the provider's original, not the 1000 px copy) in an overlay; Esc or a click closes it, and a link opens the original in a new tab.
 - Covers and photos from any site your library already lists for a title or person (a studio's own CDN, for example) now load in every media type instead of staying blank.

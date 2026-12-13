@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -56,13 +57,50 @@ func (q *Queue) Complete(ctx context.Context, job Job, owner string, attempt Att
 	if affected == 0 {
 		return fmt.Errorf("%w: job %d", ErrLeaseLost, job.ID)
 	}
+	q.clearIdleYields(job)
+	q.noteFinished(job.Type)
 	return nil
+}
+
+// A job that yields without having advanced waits before its remainder runs, and longer each time it repeats, so a
+// slice that makes no headway cannot occupy its pool all day.
+const (
+	idleYieldDelay    = time.Minute
+	idleYieldMaxDelay = time.Hour
+)
+
+// idleYieldBackoff counts consecutive yields without progress per job key and answers the delay for this one; progress resets it.
+func (q *Queue) idleYieldBackoff(job Job, advanced bool) time.Duration {
+	key := cmp.Or(job.ActionKey, string(job.Type))
+	q.idleMu.Lock()
+	defer q.idleMu.Unlock()
+	if advanced {
+		delete(q.idleYields, key)
+		return 0
+	}
+	if q.idleYields == nil {
+		q.idleYields = map[string]int{}
+	}
+	repeats := q.idleYields[key]
+	q.idleYields[key] = repeats + 1
+	return min(idleYieldDelay<<min(repeats, 6), idleYieldMaxDelay)
+}
+
+// clearIdleYields forgets a job key's run of idle yields once it finishes for good.
+func (q *Queue) clearIdleYields(job Job) {
+	q.idleMu.Lock()
+	defer q.idleMu.Unlock()
+	delete(q.idleYields, cmp.Or(job.ActionKey, string(job.Type)))
 }
 
 // CompleteAndContinue marks a yielded job succeeded and queues its remainder in the same transaction, so a crash cannot drop the rest.
 func (q *Queue) CompleteAndContinue(ctx context.Context, job Job, owner string, attempt Attempt) error {
 	now := q.clock.Now()
 	taskKey := TaskKeyFrom(ctx)
+	var runAfter time.Time
+	if delay := q.idleYieldBackoff(job, job.Progress.advanced()); delay > 0 {
+		runAfter = now.Add(delay)
+	}
 	var affected int64
 	err := q.store.Write(ctx, store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
 		queries := q.queries.WithTx(tx)
@@ -83,7 +121,7 @@ func (q *Queue) CompleteAndContinue(ctx context.Context, job Job, owner string, 
 		}
 		_, err = q.enqueueIn(ctx, queries, Request{
 			Type: job.Type, ActionKey: job.ActionKey, Priority: job.Priority, Payload: job.Payload,
-			CorrelationID: job.CorrelationID, UserID: job.UserID, CategoryID: job.CategoryID,
+			CorrelationID: job.CorrelationID, UserID: job.UserID, CategoryID: job.CategoryID, RunAfter: runAfter,
 		}, taskKey)
 		return err
 	})
@@ -180,6 +218,7 @@ func (q *Queue) Fail(ctx context.Context, job Job, owner string, attempt Attempt
 	if resolution.Retrying {
 		q.Nudge()
 	}
+	q.noteFinished(job.Type)
 	return resolution, nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -596,4 +597,65 @@ func TestExecute_AnAbandonedHandlerStillOwnsItsJobUntilItReturns(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("the failure was never recorded after the old attempt returned")
+}
+
+// A sweep that yields without advancing waits longer each time; one that advanced starts over at no wait.
+func TestExecute_AYieldWithoutProgressWaitsLongerEachTime(t *testing.T) {
+	queue, fake := newQueue(t)
+	executor := jobs.NewExecutor(queue, fake, jobs.ExecutorConfig{
+		Owner: "worker-1", LeaseTTL: time.Minute, Logger: quietLogger(), Running: jobs.NewRunning(fake),
+	})
+	advance := false
+	executor.Handle(typeBackup, jobs.HandlerFunc(func(_ context.Context, job jobs.Job) error {
+		if advance {
+			job.Progress.Add(1)
+		}
+		return fmt.Errorf("sweep: %w", jobs.ErrYield)
+	}))
+	mustEnqueue(t, queue, jobs.Request{Type: typeBackup, ActionKey: "sweep"})
+
+	// Runs the waiting job, then answers how many minutes pass before its continuation can be claimed.
+	minutesUntilContinuation := func() int {
+		executor.Execute(t.Context(), claimOne(t, queue, jobs.PoolMaintenance, "worker-1"))
+		for minutes := 0; minutes < 200; minutes++ {
+			claimable, err := queue.ClaimableIn(t.Context(), jobs.PoolMaintenance)
+			if err != nil {
+				t.Fatalf("ClaimableIn: %v", err)
+			}
+			if claimable == 1 {
+				return minutes
+			}
+			fake.Advance(time.Minute)
+		}
+		return -1
+	}
+	var got []int
+	for range 3 {
+		got = append(got, minutesUntilContinuation())
+	}
+	advance = true
+	got = append(got, minutesUntilContinuation())
+	advance = false
+	got = append(got, minutesUntilContinuation())
+	if want := []int{1, 2, 4, 0, 1}; !slices.Equal(got, want) {
+		t.Errorf("waits before the continuation = %v minutes, want %v", got, want)
+	}
+}
+
+// An event-driven request with a gap does not start before the gap has passed since the type last finished.
+func TestEnqueue_AMinGapKeepsAnEventDrivenJobAwayFromTheLastFinish(t *testing.T) {
+	queue, fake := newQueue(t)
+	executor := newExecutor(t, queue, fake, jobs.ModeNormal)
+	executor.Handle(typeBackup, jobs.HandlerFunc(func(context.Context, jobs.Job) error { return nil }))
+	mustEnqueue(t, queue, jobs.Request{Type: typeBackup})
+	executor.Execute(t.Context(), claimOne(t, queue, jobs.PoolMaintenance, "worker-1"))
+
+	eventDriven := mustEnqueue(t, queue, jobs.Request{Type: typeBackup, ActionKey: "event", MinGap: 30 * time.Minute})
+	if want := fake.Now().Add(30 * time.Minute); !eventDriven.RunAfter.Equal(want) {
+		t.Errorf("RunAfter = %s, want %s", eventDriven.RunAfter, want)
+	}
+	asked := mustEnqueue(t, queue, jobs.Request{Type: typeBackup, ActionKey: "asked"})
+	if !asked.RunAfter.Equal(fake.Now()) {
+		t.Errorf("a request without a gap waits until %s, want now", asked.RunAfter)
+	}
 }

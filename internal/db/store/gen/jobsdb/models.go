@@ -19,6 +19,13 @@ type EventLog struct {
 	DataJson      string
 }
 
+type ItemRetry struct {
+	Scope     string
+	Item      string
+	Failures  int64
+	NextTryAt int64
+}
+
 type Job struct {
 	ID             int64
 	Type           string

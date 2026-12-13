@@ -14,6 +14,9 @@ import (
 // finishes within it share one fetch (the queue keeps one per type).
 const pictureDelay = 30 * time.Second
 
+// pictureSweepGap keeps a burst of finished scans and refreshes to one picture sweep per half hour; the scheduled sweep is the catch-up.
+const pictureSweepGap = 30 * time.Minute
+
 // artworkJobsAfter are the picture sweeps a finished job asks for: a scan, rescan or metadata job may have identified
 // works, so each held type's sweep is queued once. Music runs its own cover job after each enrichment batch.
 func artworkJobsAfter(pool jobs.Pool, jobType jobs.Type, held []string) []jobs.Type {
@@ -56,7 +59,7 @@ func (p *process) fetchPicturesAfter(jobType string) {
 		if _, registered := p.jobRegistry.Lookup(sweep); !registered {
 			continue
 		}
-		if _, err := p.queue.Enqueue(context.Background(), jobs.Request{Type: sweep, ActionKey: string(sweep), Priority: jobs.PriorityLow, RunAfter: runAfter}); err != nil {
+		if _, err := p.queue.Enqueue(context.Background(), jobs.Request{Type: sweep, ActionKey: string(sweep), Priority: jobs.PriorityLow, RunAfter: runAfter, MinGap: pictureSweepGap}); err != nil {
 			p.logger.Warn("enqueue the pictures of identified works", slog.String("sweep", string(sweep)), slog.Any("error", err))
 		}
 	}

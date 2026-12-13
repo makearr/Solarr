@@ -549,7 +549,7 @@ func (p *process) movieJobs() []media.JobRegistration {
 		{Definition: movie.UniversePassDefinition, Handler: &movie.UniversePass{
 			Source: p.wikidataFetcher(), Franchises: library.NewFranchises(p.library), Logger: p.logger,
 		}},
-		{Definition: movie.ArtworkDefinition, Handler: movie.NewArtworkJob(p.pictureReader(movie.MediaType), p.backfillImages(), p.logger)},
+		{Definition: movie.ArtworkDefinition, Handler: movie.NewArtworkJob(p.pictureReader(movie.MediaType), p.patientImages(), p.logger)},
 	}
 }
 
@@ -635,7 +635,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 		Format: format, Feeds: p.bookFeeds(format),
 		Registrations: append([]media.JobRegistration{
 			{Definition: format.RefreshDefinition(), Handler: format.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
-			{Definition: format.ArtworkDefinition(), Handler: format.NewArtworkJob(p.pictureReader(format.MediaType), p.backfillImages(), p.logger)},
+			{Definition: format.ArtworkDefinition(), Handler: format.NewArtworkJob(p.pictureReader(format.MediaType), p.patientImages(), p.logger)},
 		}, p.bookSeriesKeysJob(format)...),
 		Sweep: scan.Sweep{
 			Consumer: book.NewConsumer(book.ConsumerConfig{
@@ -739,7 +739,7 @@ func (p *process) adultModule() adult.Module {
 	return adult.Module{
 		Registrations: []media.JobRegistration{
 			{Definition: adult.RefreshDefinition(), Handler: adult.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
-			{Definition: adult.ArtworkDefinition(), Handler: adult.NewArtworkJob(p.pictureReader(adult.MediaType), p.backfillImages(), p.logger)},
+			{Definition: adult.ArtworkDefinition(), Handler: adult.NewArtworkJob(p.pictureReader(adult.MediaType), p.patientImages(), p.logger)},
 			{Definition: adult.PerformersDefinition(), Handler: adult.Performers{Service: service, People: library.NewPeople(p.library), Wikidata: p.wikidataFetcher(), Clock: clock.NewSystem(), Logger: p.logger}},
 		},
 		Sweep: scan.Sweep{
@@ -1094,7 +1094,7 @@ func (p *process) comicModule() comic.Module {
 		},
 		Registrations: []media.JobRegistration{
 			{Definition: comic.RefreshDefinition(), Handler: comic.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
-			{Definition: comic.ArtworkDefinition(), Handler: comic.NewArtworkJob(p.pictureReader(comic.MediaType), p.backfillImages(), p.logger)},
+			{Definition: comic.ArtworkDefinition(), Handler: comic.NewArtworkJob(p.pictureReader(comic.MediaType), p.patientImages(), p.logger)},
 			{Definition: comic.CoverDefinition, Handler: comicCovers},
 			{Definition: comic.ReaderFilesDefinition, Handler: comic.ReaderFilesJob{
 				Writer:    *readerFiles,

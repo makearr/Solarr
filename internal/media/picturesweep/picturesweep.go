@@ -41,6 +41,15 @@ type Cache interface {
 	Ensure(ctx context.Context, address string) (string, error)
 }
 
+// Patience remembers the pictures that could not be fetched, so a sweep tries each again only after a day, a week, a month.
+// A Cache that also implements it is asked; one that does not is tried for every missing picture on every pass.
+type Patience interface {
+	// Waiting answers whether an address is not to be tried yet.
+	Waiting(ctx context.Context, scope string) (func(address string) bool, error)
+	Failed(ctx context.Context, scope string, addresses []string) error
+	Fetched(ctx context.Context, scope string, addresses []string) error
+}
+
 // Config is what a Job needs; OrganisationKind is the organisations whose logos are shown (networks, studios).
 type Config struct {
 	MediaType        string
@@ -83,22 +92,39 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 			return err
 		}
 	}
+	patience, patient := j.config.Cache.(Patience)
+	scope := j.config.MediaType + ".artwork"
+	waiting := func(string) bool { return false }
+	if patient {
+		if waiting, err = patience.Waiting(ctx, scope); err != nil {
+			return err
+		}
+	}
+	backedOff := 0
+	// A picture that failed lately is left alone until its time comes (see Patience).
+	due := func(address string) bool {
+		if waiting(address) {
+			backedOff++
+			return false
+		}
+		return true
+	}
 	// Posters, backdrops and logos first, then what Discover shows now, then the photos of everyone credited.
 	var missing []fetch
 	for _, group := range [][]string{set.Posters, set.Backdrops, set.Logos} {
 		for _, address := range group {
-			if !j.config.Cache.Stored(address) {
+			if !j.config.Cache.Stored(address) && due(address) {
 				missing = append(missing, fetch{address: address, keep: true})
 			}
 		}
 	}
 	for _, address := range suggestions {
-		if !j.config.Cache.Stored(address) && !j.config.Cache.Cached(address) {
+		if !j.config.Cache.Stored(address) && !j.config.Cache.Cached(address) && due(address) {
 			missing = append(missing, fetch{address: address})
 		}
 	}
 	for _, address := range set.Photos {
-		if !j.config.Cache.Stored(address) {
+		if !j.config.Cache.Stored(address) && due(address) {
 			missing = append(missing, fetch{address: address, keep: true})
 		}
 	}
@@ -119,15 +145,28 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 		}
 		return err
 	})
-	for _, err := range outcomes {
+	var worked, broken []string
+	for index, err := range outcomes {
 		switch {
 		case err == nil:
 			fetched++
+			worked = append(worked, missing[index].address)
 		case ctx.Err() == nil:
 			bad++
+			broken = append(broken, missing[index].address)
+		}
+	}
+	if patient {
+		// What the shutdown cut short is not a failure; the next pass fetches it.
+		if err := patience.Fetched(ctx, scope, worked); err != nil {
+			j.logger.Warn("pictures fetched not remembered", slog.Any("error", err))
+		}
+		if err := patience.Failed(ctx, scope, broken); err != nil {
+			j.logger.Warn("pictures failed not remembered", slog.Any("error", err))
 		}
 	}
 	j.logger.Info("pictures fetched", slog.String("media_type", j.config.MediaType),
-		slog.Int("fetched", fetched), slog.Int("failed", bad), slog.Int("still_missing", total-fetched-bad))
+		slog.Int("fetched", fetched), slog.Int("failed", bad), slog.Int("waiting_to_retry", backedOff),
+		slog.Int("still_missing", total-fetched-bad))
 	return ctx.Err()
 }

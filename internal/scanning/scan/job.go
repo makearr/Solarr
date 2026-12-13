@@ -260,6 +260,7 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 			Full: payload.Full, Include: sweep.Include, GatherFiles: sweep.GatherFiles,
 			OnDirectoryRead: departed.read, OnPassed: func(_ context.Context, directory string) error {
 				flow.pass(directory)
+				job.Progress.MarkAdvance()
 				return nil
 			},
 			RemoveStaleInFlight: root.Writable && !root.ReadOnly,

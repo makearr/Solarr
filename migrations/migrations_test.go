@@ -52,7 +52,7 @@ var shippedBaselines = map[string]string{
 }
 
 // The change files after the baseline that the last release (2026.12.1.1816) already shipped; one more may follow, edited in place.
-var shippedChangeFiles = map[string]int{"settings": 1}
+var shippedChangeFiles = map[string]int{"settings": 1, "jobs": 1}
 
 // Upgrades are owed from the last release only: its baseline unchanged, then at most one file of changes per database.
 func TestEveryDatabase_KeepsTheShippedBaselineAndOneChangeFile(t *testing.T) {
