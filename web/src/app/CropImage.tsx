@@ -25,6 +25,14 @@ export function centredCrop(aspect: number, pictureAspect: number): Crop {
   return { x: (1 - width) / 2, y: (1 - height) / 2, width, height };
 }
 
+/** A saved box refitted to the aspect: the largest box of it inside the saved one, same centre (a crop saved under another shape). */
+export function fittedCrop(saved: Crop, aspect: number, pictureAspect: number): Crop {
+  const heightPerWidth = pictureAspect / aspect;
+  const width = Math.min(saved.width, saved.height / heightPerWidth);
+  const height = width * heightPerWidth;
+  return { x: saved.x + (saved.width - width) / 2, y: saved.y + (saved.height - height) / 2, width, height };
+}
+
 /** The box moved by a drag, kept inside the picture. */
 export function movedCrop(start: Crop, dx: number, dy: number): Crop {
   return { ...start, x: Math.min(1 - start.width, Math.max(0, start.x + dx)), y: Math.min(1 - start.height, Math.max(0, start.y + dy)) };
@@ -59,7 +67,7 @@ export function CropImage({ url, aspect, round = false, subject, title, onClose,
   const [drag, setDrag] = useState<Drag | null>(null);
   const frame = useRef<HTMLDivElement>(null);
 
-  const box: Crop | null = chosen ?? (pictureAspect > 0 ? (saved.data?.crop ?? centredCrop(aspect, pictureAspect)) : null);
+  const box: Crop | null = chosen ?? (pictureAspect > 0 ? (saved.data?.crop ? fittedCrop(saved.data.crop, aspect, pictureAspect) : centredCrop(aspect, pictureAspect)) : null);
   const finish = async () => {
     // The new versions first, then every query that holds a picture's address renders it again.
     await refreshImageVersions(queryClient);
