@@ -134,3 +134,7 @@ FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = ?
 WHERE w.media_type = ? AND w.id > ? AND w.lead_person_id IS NOT NULL
 ORDER BY w.id
 LIMIT ?;
+
+-- Merges into a work that were not undone, newest first.
+-- name: ListWorkMergesInto :many
+SELECT id, drop_id, drop_title, reason, merged_at FROM work_merge_log WHERE keep_id = ? AND reverted_at IS NULL ORDER BY id DESC;
