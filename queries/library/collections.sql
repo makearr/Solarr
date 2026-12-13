@@ -726,3 +726,16 @@ ON CONFLICT (collection_id) DO UPDATE SET description = excluded.description, au
 
 -- name: GetCollectionDetail :one
 SELECT collection_id, description, author FROM collection_detail WHERE collection_id = ?;
+
+-- A franchise member whose media type differs from its franchise: it joined before siblings per media type existed.
+-- name: ListMisfiledFranchiseMembers :many
+SELECT m.collection_id, m.work_id, w.media_type AS work_media_type, c.name AS collection_name,
+       e.provider AS external_provider, e.external_id AS external_id
+FROM collection_member m
+JOIN collection c ON c.id = m.collection_id
+JOIN work w ON w.id = m.work_id
+JOIN collection_external_id e ON e.collection_id = c.id
+WHERE c.kind = 'franchise' AND m.by_hand = 0 AND m.part_id = 0 AND w.media_type <> c.media_type
+  AND e.provider = (SELECT MIN(x.provider) FROM collection_external_id x WHERE x.collection_id = c.id)
+ORDER BY m.collection_id, m.work_id
+LIMIT ?;

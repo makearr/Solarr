@@ -48,6 +48,11 @@ func (f Format) NewRefreshJob(reader library.SeriesReader, service Service, cloc
 			} else if merged > 0 {
 				logger.Info("book series merged", slog.String("media_type", f.MediaType), slog.Int("merged", merged))
 			}
+			if moved, err := service.Franchises.AlignMembersToFormat(ctx); err != nil {
+				logger.Warn("book series members not aligned", slog.String("media_type", f.MediaType), slog.Any("error", err))
+			} else if moved > 0 {
+				logger.Info("book series members moved to their format", slog.String("media_type", f.MediaType), slog.Int("moved", moved))
+			}
 			return reader.DueForRefreshOf(ctx, f.MediaType, string(StatusPublished), clock.Now(), activeRefresh, settledRefresh, refreshPerRun)
 		},
 		Warm: service.WarmWikidata,

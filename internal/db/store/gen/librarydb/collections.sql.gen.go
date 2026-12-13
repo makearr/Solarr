@@ -1988,6 +1988,59 @@ func (q *Queries) ListLinkedCollectionCounts(ctx context.Context) ([]ListLinkedC
 	return items, nil
 }
 
+const listMisfiledFranchiseMembers = `-- name: ListMisfiledFranchiseMembers :many
+SELECT m.collection_id, m.work_id, w.media_type AS work_media_type, c.name AS collection_name,
+       e.provider AS external_provider, e.external_id AS external_id
+FROM collection_member m
+JOIN collection c ON c.id = m.collection_id
+JOIN work w ON w.id = m.work_id
+JOIN collection_external_id e ON e.collection_id = c.id
+WHERE c.kind = 'franchise' AND m.by_hand = 0 AND m.part_id = 0 AND w.media_type <> c.media_type
+  AND e.provider = (SELECT MIN(x.provider) FROM collection_external_id x WHERE x.collection_id = c.id)
+ORDER BY m.collection_id, m.work_id
+LIMIT ?
+`
+
+type ListMisfiledFranchiseMembersRow struct {
+	CollectionID     int64
+	WorkID           int64
+	WorkMediaType    string
+	CollectionName   string
+	ExternalProvider string
+	ExternalID       string
+}
+
+// A franchise member whose media type differs from its franchise: it joined before siblings per media type existed.
+func (q *Queries) ListMisfiledFranchiseMembers(ctx context.Context, limit int64) ([]ListMisfiledFranchiseMembersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMisfiledFranchiseMembers, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMisfiledFranchiseMembersRow{}
+	for rows.Next() {
+		var i ListMisfiledFranchiseMembersRow
+		if err := rows.Scan(
+			&i.CollectionID,
+			&i.WorkID,
+			&i.WorkMediaType,
+			&i.CollectionName,
+			&i.ExternalProvider,
+			&i.ExternalID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrganisationLinksOfType = `-- name: ListOrganisationLinksOfType :many
 SELECT wo.work_id, wo.organisation_id FROM work_organisation wo JOIN work w ON w.id = wo.work_id WHERE w.media_type = ?
 `

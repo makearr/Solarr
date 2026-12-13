@@ -1119,3 +1119,41 @@ func (f Franchises) LinkWorkProviderID(ctx context.Context, workID int64, provid
 	}
 	return nil
 }
+
+const misfiledMembersPerPass = 200
+
+// AlignMembersToFormat moves works that joined a franchise of another media type into the sibling franchise of
+// their own type, so an audiobook is never listed under the book franchise; it answers how many it moved.
+func (f Franchises) AlignMembersToFormat(ctx context.Context) (int, error) {
+	moved := 0
+	for {
+		var batch int
+		err := f.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+			queries := librarydb.New(tx)
+			rows, err := queries.ListMisfiledFranchiseMembers(ctx, misfiledMembersPerPass)
+			if err != nil {
+				return err
+			}
+			batch = len(rows)
+			for _, row := range rows {
+				var id int64
+				err := joinFranchiseTx(ctx, queries, &id, f.store.Now().Unix(), row.WorkMediaType,
+					baseProvider(row.ExternalProvider), row.ExternalID, row.CollectionName, row.WorkID)
+				if err != nil {
+					return err
+				}
+				if err := queries.RemoveCollectionMember(ctx, librarydb.RemoveCollectionMemberParams{CollectionID: row.CollectionID, WorkID: row.WorkID}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return moved, fmt.Errorf("library: align franchise members: %w", err)
+		}
+		moved += batch
+		if batch < misfiledMembersPerPass {
+			return moved, nil
+		}
+	}
+}

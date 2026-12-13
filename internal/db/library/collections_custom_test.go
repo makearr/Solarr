@@ -303,3 +303,31 @@ func TestMergeOverlappingFoldsTwoCollectionsOfOneFranchiseKeepingBothProviderIDs
 		t.Errorf("the collection with no members was touched: %v", err)
 	}
 }
+
+func TestAWorkFiledUnderAnotherMediaTypesFranchiseMovesToItsOwnSibling(t *testing.T) {
+	opened, _ := newLibrary(t)
+	series := library.NewSeries(opened)
+	franchises := library.NewFranchises(opened)
+	work, err := series.Upsert(t.Context(), seriesAt, sampleSeries())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong, err := franchises.Join(t.Context(), "movie", "book:series", "B01", "Example Saga", work.WorkID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, err := franchises.AlignMembersToFormat(t.Context())
+	if err != nil || moved != 1 {
+		t.Fatalf("AlignMembersToFormat = %d, %v, want one moved", moved, err)
+	}
+	if members, _ := franchises.MembersOf(t.Context(), wrong); len(members) != 0 {
+		t.Errorf("the wrong franchise still holds %v", members)
+	}
+	right, err := franchises.FranchiseMemberships(t.Context(), "tv")
+	if err != nil || len(right) != 1 || right[0].WorkID != work.WorkID || right[0].CollectionID == wrong {
+		t.Errorf("the work's own franchises = %+v, %v, want one sibling holding it", right, err)
+	}
+	if again, _ := franchises.AlignMembersToFormat(t.Context()); again != 0 {
+		t.Errorf("a second pass moved %d, want none", again)
+	}
+}

@@ -951,6 +951,8 @@ type Querier interface {
 	// when the person also has work in another library, which a merge in this one must leave alone.
 	ListMergeCandidatesForCategory(ctx context.Context, categoryID int64) ([]ListMergeCandidatesForCategoryRow, error)
 	ListMergeDuplicates(ctx context.Context, arg ListMergeDuplicatesParams) ([]ListMergeDuplicatesRow, error)
+	// A franchise member whose media type differs from its franchise: it joined before siblings per media type existed.
+	ListMisfiledFranchiseMembers(ctx context.Context, limit int64) ([]ListMisfiledFranchiseMembersRow, error)
 	ListMissingRecounts(ctx context.Context) ([]MissingRecount, error)
 	// The monitored whole-work items (a movie's) covered only by files a full scan just found gone.
 	ListMonitoredItemsLosingFiles(ctx context.Context, arg ListMonitoredItemsLosingFilesParams) ([]int64, error)
