@@ -5697,8 +5697,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Measure every root folder once, one folder at a time. Administrator only.
-         * @description For each root folder, 20 directory reads with stats and one sequential read of at most 64 MiB from a large file, so Recent, Throughput and Baseline have figures without waiting for work.
+         * Start measuring every root folder, one folder at a time, in the background. Administrator only.
+         * @description For each root folder, 20 directory reads with stats and one sequential read of at most 64 MiB from a large file, so Recent, Throughput and Baseline have figures without waiting for work. The answer comes at once; the report's timings_measuring says while it runs.
          */
         post: operations["measureDiskTimings"];
         delete?: never;
@@ -7354,7 +7354,7 @@ export interface paths {
         put?: never;
         /**
          * Undo one merge into this work; the merged work comes back with what it held. Administrator only.
-         * @description What the merge moved or folded is restored from the log. Not restored: its play history, and wanted items it folded onto this work's own item for the same part.
+         * @description What the merge moved or folded is restored from the log, including the wanted items and the files attached to them. Not restored: its play history, and the copies of those attachments the merge made on this work's own items.
          */
         post: operations["undoWorkMerge"];
         delete?: never;
@@ -8162,6 +8162,8 @@ export interface components {
             interval_hours: number;
         };
         DiskReport: {
+            /** @description A measurement of the root folders' timings is running in the background; fetch the report again until it is false. */
+            timings_measuring?: boolean;
             scan: components["schemas"]["DiskScan"];
             timings: components["schemas"]["DiskTiming"][];
             paths: components["schemas"]["DiskPath"][];
@@ -14391,6 +14393,8 @@ export interface components {
             name?: string;
             /** @description The library's media type; ignored on a save. */
             media_type?: string;
+            /** @description The category's kind within its media type (adult: movies, jav); empty when it has none. Ignored on a save. */
+            kind?: string;
             /**
              * Format: int64
              * @description The library the category belongs to (its first category); categories of one library share their exclusions and languages. Ignored on a save.
@@ -24972,8 +24976,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The layout with the fresh timings. */
-            200: {
+            /** @description The layout; the measurement is under way (or was already). */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -70,6 +70,8 @@ type seriesMember struct {
 	provider   string
 	externalID string
 	held       bool
+	// language is the book's ISO 639-1 code, empty when the provider states none.
+	language string
 }
 
 // MissingFranchiseMembers implements media.Franchising: the books of the collection's series, in series order, that the
@@ -116,6 +118,9 @@ func (s SeriesBooks) members(ctx context.Context, franchiseID int64) ([]seriesMe
 			continue
 		}
 		member := seriesMember{title: book.Title, year: book.Year, ordinal: ordinal(book.Ordinal)}
+		if len(book.Languages) > 0 {
+			member.language = book.Languages[0]
+		}
 		if len(book.OpenLibrary) > 0 {
 			member.provider, member.externalID = service.Format.Provider(ProviderOpenLibrary), book.OpenLibrary[0]
 		}
@@ -151,11 +156,12 @@ func (s SeriesBooks) members(ctx context.Context, franchiseID int64) ([]seriesMe
 			}
 			members = append(members, seriesMember{
 				title: book.Title, year: book.Year, ordinal: ordinalOf(book.Position),
-				provider: service.Format.Provider(provider), externalID: book.ID, held: held,
+				provider: service.Format.Provider(provider), externalID: book.ID, held: held, language: book.Language,
 			})
 		}
 	}
 	s.joinHeld(ctx, row, members)
+	members = foldTranslations(members, s.preferredLanguages(ctx, row.ID))
 	slices.SortStableFunc(members, func(a, b seriesMember) int {
 		return cmp.Or(cmp.Compare(a.ordinal, b.ordinal), cmp.Compare(a.year, b.year))
 	})
@@ -388,3 +394,48 @@ func (a AudibleSeries) ListSeries(ctx context.Context, name string) ([]ListedBoo
 
 // seriesSearchLimit bounds how many catalog products one series lookup reads.
 const seriesSearchLimit = 50
+
+// preferredLanguages are the ISO 639-1 codes the collection's library prefers; none when it states no preference.
+func (s SeriesBooks) preferredLanguages(ctx context.Context, franchiseID int64) []string {
+	if s.Languages == nil {
+		return nil
+	}
+	place, err := s.Franchises.PlaceOf(ctx, franchiseID)
+	if err != nil {
+		return nil
+	}
+	return s.Languages(place.CategoryID)
+}
+
+// foldTranslations keeps one member for each place in the series: a book held, else one in a preferred language, else
+// the first listed; a translation of a part already listed is never a member of its own.
+func foldTranslations(members []seriesMember, preferred []string) []seriesMember {
+	rank := func(member seriesMember) int {
+		switch {
+		case member.held:
+			return 0
+		case slices.Contains(preferred, member.language):
+			return 1
+		case member.language == "" || member.language == "en":
+			return 2
+		}
+		return 3
+	}
+	best := map[float64]int{}
+	for at, member := range members {
+		if member.ordinal <= 0 || member.ordinal >= 1e9 {
+			continue
+		}
+		if current, seen := best[member.ordinal]; !seen || rank(member) < rank(members[current]) {
+			best[member.ordinal] = at
+		}
+	}
+	kept := members[:0:0]
+	for at, member := range members {
+		if member.ordinal > 0 && member.ordinal < 1e9 && best[member.ordinal] != at {
+			continue
+		}
+		kept = append(kept, member)
+	}
+	return kept
+}

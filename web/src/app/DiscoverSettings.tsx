@@ -107,6 +107,14 @@ export function DiscoverSettings() {
   );
 }
 
+/** One section's title: its media type, and its kind where several categories of the library share the type. */
+export function sectionTitle(category: Library, all: Library[], mediaTypes: readonly { key: string; label: string }[]): string {
+  const typeLabel = mediaTypes.find((type) => type.key === category.media_type)?.label ?? category.media_type ?? category.name ?? "";
+  const shared = all.filter((other) => other.media_type === category.media_type).length > 1;
+  if (!shared || !category.kind) return typeLabel;
+  return tOr(`discover.kind.${category.kind}`, category.kind.charAt(0).toUpperCase() + category.kind.slice(1));
+}
+
 /** The categories of one library together, in the order the server lists them. */
 export function groupByLibrary(libraries: Library[]): Library[][] {
   const groups = new Map<number, Library[]>();
@@ -174,7 +182,7 @@ function LibraryCard({ members, globalOn }: { members: Library[]; globalOn: bool
       )}
       {drafts.map((draft) => (
         <div key={draft.category_id} className="flex flex-col gap-2 border-t border-border-subtle pt-2">
-          {many && <span className="text-sm font-medium">{mediaTypes.find((type) => type.key === draft.media_type)?.label ?? draft.name}</span>}
+          {many && <span className="text-sm font-medium">{sectionTitle(draft, drafts, mediaTypes)}</span>}
           <FeedProblems category={draft.category_id} />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={draft.enabled} onChange={(event) => change(draft.category_id, { enabled: event.target.checked })} />

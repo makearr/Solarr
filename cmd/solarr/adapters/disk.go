@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -32,6 +33,9 @@ type DiskManager struct {
 	Timings func() []measure.Stat
 	// Seed makes a root folder's timings comparable after a deliberate measurement; nil seeds nothing.
 	Seed func(path string)
+	// StartTimings queues the measurement as a background job; nil measures inline.
+	StartTimings func(ctx context.Context) error
+	measuring    atomic.Bool
 	// Turns is the disks' gate: a measurement waits its turn like any other disk work; nil reads at once.
 	Turns iogate.Turns
 	// ExtraPaths are folders that are not root folders but still use a disk (the config folder).
@@ -190,7 +194,7 @@ func (a *DiskManager) layouts() []apiserver.DiskPath {
 // Report answers the page.
 func (a *DiskManager) Report(ctx context.Context) (apiserver.DiskReport, error) {
 	rows := a.layouts()
-	report := apiserver.DiskReport{Paths: rows, Latencies: []apiserver.DiskLatency{}}
+	report := apiserver.DiskReport{Paths: rows, Latencies: []apiserver.DiskLatency{}, MeasuringTimings: a.measuring.Load()}
 	seen := map[string]bool{}
 	for _, row := range rows {
 		seen[row.Group] = true

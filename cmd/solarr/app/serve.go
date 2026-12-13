@@ -651,6 +651,7 @@ func (p *process) startJobs(ctx context.Context) error {
 	p.disks.Seed = func(path string) { p.timings.rec.SeedBaseline(measure.Disk, path) }
 	p.diskTurns = newDiskTurns(p.disks, p.disks.Monitor, wall)
 	p.disks.Turns = p.diskTurns.PlaybackTurns()
+	p.disks.StartTimings = p.startDiskTimings
 	p.taskHours = statistics.NewTaskHours(p.statistics)
 	p.metrics = statistics.NewMetrics(p.statistics)
 	executor := jobs.NewExecutor(queue, wall, jobs.ExecutorConfig{
@@ -666,6 +667,9 @@ func (p *process) startJobs(ctx context.Context) error {
 		return err
 	}
 	if err := p.registerRuleFiguresJob(registry, executor); err != nil {
+		return err
+	}
+	if err := p.registerDiskTimingsJob(registry, executor); err != nil {
 		return err
 	}
 	if err := p.registerCategoryCountsJob(registry, executor); err != nil {

@@ -293,3 +293,60 @@ func TestUnmergeWork_PutsBackWhatTheRevertibleMergeTook(t *testing.T) {
 		t.Errorf("a second unmerge = %v, want it refused", err)
 	}
 }
+
+func TestUnmergeWork_GivesBackAFileBothWorksHeld(t *testing.T) {
+	opened, _ := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	keep := createWork(t, opened, "audiobook", "Invented Book")
+	drop := createWork(t, opened, "audiobook", "Invented Book (Unabridged)")
+	shared := createObject(t, opened, "shared", 1)
+	own := createObject(t, opened, "own", 1)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		for _, link := range []struct{ work, object int64 }{{keep.ID, shared.ID}, {drop.ID, shared.ID}, {keep.ID, own.ID}} {
+			if err := q.LinkWorkFile(ctx, librarydb.LinkWorkFileParams{WorkID: link.work, MediaObjectID: link.object, FirstSeenAt: 1}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	_, logID, err := identity.MergeWorkRevertibly(t.Context(), drop.ID, keep.ID, "same title")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := identity.UnmergeWork(t.Context(), logID); err != nil {
+		t.Fatal(err)
+	}
+	if files, _ := identity.WorkFiles(t.Context(), drop.ID); len(files) != 1 || files[0] != shared.ID {
+		t.Errorf("restored work holds %v, want the shared file", files)
+	}
+	if files, _ := identity.WorkFiles(t.Context(), keep.ID); len(files) != 2 {
+		t.Errorf("kept work holds %v, want both its files", files)
+	}
+}
+
+func TestUnmergeWork_GivesBackTheWantedItemAndTheFilesAttachedToIt(t *testing.T) {
+	opened, _ := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	keep := createWork(t, opened, "music", "Invented Album")
+	drop := createWork(t, opened, "music", "Invented Album (Deluxe)")
+	createPart(t, opened, keep.ID, "1:1", "1:001", "One")
+	keepItem := createDesired(t, opened, keep.ID, "SET", 1)
+	dropItem := createDesired(t, opened, drop.ID, "SET", 1)
+	placed := createObject(t, opened, "placed", 1)
+	attach(t, opened, dropItem.ID, placed.ID, "primary", "1:1")
+	_, logID, err := identity.MergeWorkRevertibly(t.Context(), drop.ID, keep.ID, "same album")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := identity.UnmergeWork(t.Context(), logID); err != nil {
+		t.Fatal(err)
+	}
+	var items, attached int
+	read := opened.Read()
+	_ = read.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM desired_item WHERE work_id = ?`, drop.ID).Scan(&items)
+	_ = read.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM desired_item_file WHERE desired_item_id = ?`, dropItem.ID).Scan(&attached)
+	_ = keepItem.ID
+	if items != 1 || attached != 1 {
+		t.Errorf("restored work has %d wanted items with %d attached files, want 1 and 1 (the kept item keeps the copy the merge made)", items, attached)
+	}
+}

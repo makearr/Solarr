@@ -75,8 +75,8 @@ func TestDiskSettings_ReadAndWrittenOnlyByAnAdministrator(t *testing.T) {
 	if recorder := fixture.do(authedPost(t, listener, "/api/v1/settings/disk/timings/measure", "")); recorder.Code != http.StatusForbidden || fixture.diskManager.timingsMeasured != 0 {
 		t.Fatalf("listener measuring timings: status %d, measured %d; want 403 and none", recorder.Code, fixture.diskManager.timingsMeasured)
 	}
-	if recorder := fixture.do(authedPost(t, admin, "/api/v1/settings/disk/timings/measure", "")); recorder.Code != http.StatusOK || fixture.diskManager.timingsMeasured != 1 {
-		t.Fatalf("admin measuring timings: status %d, measured %d; want 200 and one", recorder.Code, fixture.diskManager.timingsMeasured)
+	if recorder := fixture.do(authedPost(t, admin, "/api/v1/settings/disk/timings/measure", "")); recorder.Code != http.StatusAccepted || fixture.diskManager.timingsMeasured != 1 {
+		t.Fatalf("admin measuring timings: status %d, measured %d; want 202 and one", recorder.Code, fixture.diskManager.timingsMeasured)
 	}
 	if recorder := fixture.do(authedPost(t, admin, "/api/v1/settings/disk/measure", "")); recorder.Code != http.StatusOK || fixture.diskManager.measured != 1 {
 		t.Fatalf("measure: status %d measured %d, want 200 and 1", recorder.Code, fixture.diskManager.measured)

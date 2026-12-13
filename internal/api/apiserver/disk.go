@@ -70,6 +70,8 @@ type DiskReport struct {
 	Timings   []DiskTiming
 	Inotify   DiskInotify
 	Scan      DiskScan
+	// MeasuringTimings is true while the background timings measurement runs.
+	MeasuringTimings bool
 }
 
 // DiskManager serves the expert Disk page.
@@ -79,7 +81,7 @@ type DiskManager interface {
 	SetOverrides(ctx context.Context, overrides map[string]string) error
 	// Measure probes every disk group once, now, whatever the minimum interval.
 	Measure(ctx context.Context) error
-	// MeasureTimings reads each root folder once, a folder at a time, so its timings have figures.
+	// MeasureTimings starts reading each root folder once, a folder at a time, in the background, so its timings have figures.
 	MeasureTimings(ctx context.Context) error
 	// SetScanInterval stores the hours between scans; 0 is automatic.
 	SetScanInterval(ctx context.Context, hours int64) error
@@ -155,7 +157,7 @@ func (s *Server) MeasureDisks(w http.ResponseWriter, r *http.Request) {
 	s.writeDiskReport(w, r, manager)
 }
 
-// MeasureDiskTimings reads every root folder once, one at a time. Administrator only.
+// MeasureDiskTimings starts reading every root folder once, one at a time, as a background job. Administrator only.
 func (s *Server) MeasureDiskTimings(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdministrator(w, r) {
 		return
@@ -168,7 +170,12 @@ func (s *Server) MeasureDiskTimings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, s.logger, err)
 		return
 	}
-	s.writeDiskReport(w, r, manager)
+	report, err := manager.Report(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusAccepted, diskReportView(report))
 }
 
 // SetDiskScan changes the hours between library scans. Administrator only.
@@ -232,7 +239,7 @@ func diskReportView(report DiskReport) gen.DiskReport {
 		roots = append(roots, root)
 	}
 	return gen.DiskReport{
-		Paths: paths, Latencies: latencies, Timings: timings,
+		Paths: paths, Latencies: latencies, Timings: timings, TimingsMeasuring: &report.MeasuringTimings,
 		Inotify: gen.DiskInotify{
 			MaxUserWatches: report.Inotify.MaxUserWatches, BudgetWatches: report.Inotify.BudgetWatches, UsedByUs: report.Inotify.UsedByUs,
 			Directories: report.Inotify.Directories, RecommendedWatches: report.Inotify.RecommendedWatches,

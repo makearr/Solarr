@@ -3319,6 +3319,9 @@ type DiskReport struct {
 	Paths     []DiskPath    `json:"paths"`
 	Scan      DiskScan      `json:"scan"`
 	Timings   []DiskTiming  `json:"timings"`
+
+	// TimingsMeasuring A measurement of the root folders' timings is running in the background; fetch the report again until it is false.
+	TimingsMeasuring *bool `json:"timings_measuring,omitempty"`
 }
 
 // DiskScan defines model for DiskScan.
@@ -5156,6 +5159,9 @@ type LibraryDiscoverSettings struct {
 	Enabled         bool     `json:"enabled"`
 	ExcludeGenres   []string `json:"exclude_genres"`
 	ExcludeNetworks []string `json:"exclude_networks"`
+
+	// Kind The category's kind within its media type (adult: movies, jav); empty when it has none. Ignored on a save.
+	Kind *string `json:"kind,omitempty"`
 
 	// LanguagesSet False takes the library's language profile (plus Japanese for an anime library) as the list.
 	LanguagesSet bool `json:"languages_set"`
@@ -12886,7 +12892,7 @@ type ServerInterface interface {
 	// Set the hours between library scans; 0 lets Solarr decide. Administrator only.
 	// (PUT /settings/disk/scan)
 	SetDiskScan(w http.ResponseWriter, r *http.Request)
-	// Measure every root folder once, one folder at a time. Administrator only.
+	// Start measuring every root folder, one folder at a time, in the background. Administrator only.
 	// (POST /settings/disk/timings/measure)
 	MeasureDiskTimings(w http.ResponseWriter, r *http.Request)
 	// Configuration as round-tripping YAML (F9).
@@ -15484,7 +15490,7 @@ func (_ Unimplemented) SetDiskScan(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// Measure every root folder once, one folder at a time. Administrator only.
+// Start measuring every root folder, one folder at a time, in the background. Administrator only.
 // (POST /settings/disk/timings/measure)
 func (_ Unimplemented) MeasureDiskTimings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)

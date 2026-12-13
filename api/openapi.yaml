@@ -8792,11 +8792,11 @@ paths:
     post:
       operationId: measureDiskTimings
       tags: [settings]
-      summary: Measure every root folder once, one folder at a time. Administrator only.
-      description: For each root folder, 20 directory reads with stats and one sequential read of at most 64 MiB from a large file, so Recent, Throughput and Baseline have figures without waiting for work.
+      summary: Start measuring every root folder, one folder at a time, in the background. Administrator only.
+      description: For each root folder, 20 directory reads with stats and one sequential read of at most 64 MiB from a large file, so Recent, Throughput and Baseline have figures without waiting for work. The answer comes at once; the report's timings_measuring says while it runs.
       responses:
-        "200":
-          description: The layout with the fresh timings.
+        "202":
+          description: The layout; the measurement is under way (or was already).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DiskReport" }
@@ -11153,8 +11153,8 @@ paths:
       tags: [library]
       summary: Undo one merge into this work; the merged work comes back with what it held. Administrator only.
       description: >-
-        What the merge moved or folded is restored from the log. Not restored: its play history, and wanted items it
-        folded onto this work's own item for the same part.
+        What the merge moved or folded is restored from the log, including the wanted items and the files attached to them.
+        Not restored: its play history, and the copies of those attachments the merge made on this work's own items.
       parameters:
         - name: id
           in: path
@@ -12141,6 +12141,7 @@ components:
       type: object
       required: [paths, latencies, timings, inotify, scan]
       properties:
+        timings_measuring: { type: boolean, description: A measurement of the root folders' timings is running in the background; fetch the report again until it is false. }
         scan: { $ref: "#/components/schemas/DiskScan" }
         timings: { type: array, items: { $ref: "#/components/schemas/DiskTiming" } }
         paths: { type: array, items: { $ref: "#/components/schemas/DiskPath" } }
@@ -18735,6 +18736,7 @@ components:
         category_id: { type: integer, format: int64 }
         name: { type: string, description: The library's name; ignored on a save. }
         media_type: { type: string, description: The library's media type; ignored on a save. }
+        kind: { type: string, description: "The category's kind within its media type (adult: movies, jav); empty when it has none. Ignored on a save." }
         library_id: { type: integer, format: int64, description: "The library the category belongs to (its first category); categories of one library share their exclusions and languages. Ignored on a save." }
         enabled: { type: boolean }
         auto_add: { type: boolean, description: "Add recommendations by itself: the best rated of every enabled list, up to the daily ceiling, once they pass the gates." }

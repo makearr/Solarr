@@ -115,3 +115,16 @@ func TestSeedBaseline_AMeasurementThisMinuteHasFiguresAndABaselineAtOnce(t *test
 		t.Errorf("baseline from one reading = %v, want none", got)
 	}
 }
+
+func TestSnapshot_ThroughputOfTheMinuteUnderWayStandsInWhenOnlyTheMinuteBeforeHadOperations(t *testing.T) {
+	fake := clock.NewFake(time.Unix(1_800_000_000, 0))
+	r := New(fake)
+	r.Latency(Disk, "/lib", time.Millisecond)
+	fake.Advance(70 * time.Second)
+	r.Transfer(Disk, "/lib", 64<<20, time.Second)
+	fake.Advance(5 * time.Second)
+	stats := r.Snapshot()
+	if len(stats) != 1 || stats[0].BytesPerSec <= 0 {
+		t.Errorf("stats = %+v, want throughput from the minute under way", stats)
+	}
+}

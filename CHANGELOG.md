@@ -4,6 +4,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Settings > Discover titles each category of a library by its kind (Movies, JAV, Scenes) when several share a media type, so every category has its own labelled Recommendations and Add automatically switches.
+- Undoing a merge restores a file both works held, and the wanted items and files attached to the merged work (its numbers were decoded as floats, so shared files were taken for moved ones).
+- Settings > Disk > Measure now for timings runs in the background (a share with many root folders takes minutes): the button answers at once and the card refreshes while it runs; Throughput now shows for a measurement that crossed a minute boundary.
 - The scheduler's longest runs and history name every background job by its schedule entry instead of an internal type.
 - Cropping a person's picture opens in their round shape even when a crop was saved earlier in another shape.
 - A book author found by name now remembers their Open Library key (so their books are paged completely and their other ids can be read), and the author's list adds the works Wikidata credits to them.

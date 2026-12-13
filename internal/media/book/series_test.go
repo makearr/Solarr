@@ -292,3 +292,23 @@ func TestAudibleSeriesListsOnlyProductsOfTheNamedSeriesWithTheirPlace(t *testing
 		t.Errorf("listed = %+v, %v, want %+v", got, err, want)
 	}
 }
+
+func TestASeriesListsOneMemberPerPlaceWhateverLanguageAnEditionIsIn(t *testing.T) {
+	members := []seriesMember{
+		{title: "The Lantern Keeper", ordinal: 1, language: "en"},
+		{title: "Der Laternenhueter Zwei", ordinal: 2, language: "de"},
+		{title: "The Ember Gate", ordinal: 2, language: "en"},
+		{title: "The Cinder Road", ordinal: 3, language: "en"},
+	}
+	got := foldTranslations(members, nil)
+	var titles []string
+	for _, member := range got {
+		titles = append(titles, member.title)
+	}
+	if want := []string{"The Lantern Keeper", "The Ember Gate", "The Cinder Road"}; !slices.Equal(titles, want) {
+		t.Errorf("members = %v, want %v: the German edition of part 2 is not a part of its own", titles, want)
+	}
+	if held := foldTranslations([]seriesMember{{title: "Zwei", ordinal: 2, language: "de", held: true}, {title: "Two", ordinal: 2, language: "en"}}, nil); len(held) != 1 || held[0].title != "Zwei" {
+		t.Errorf("members = %+v, want the held edition to stand for its place", held)
+	}
+}

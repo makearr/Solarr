@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { DiscoverSettings, groupByLibrary, withShared } from "./DiscoverSettings";
+import { DiscoverSettings, groupByLibrary, sectionTitle, withShared } from "./DiscoverSettings";
 
 const client = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
 
@@ -72,4 +72,13 @@ test("categories of one library form one group and share the exclusions", () => 
   expect(groups.map((group) => group.map((one) => one.category_id))).toEqual([[1, 2], [3]]);
   const shared = { ...category(1, 1), exclude_genres: ["Horror"], languages_set: true, original_languages: ["en"] };
   expect(withShared(category(2, 1), shared)).toMatchObject({ category_id: 2, exclude_genres: ["Horror"], languages_set: true, original_languages: ["en"] });
+});
+
+test("each category of a library that shares one media type gets its own titled section", () => {
+  const types = [{ key: "adult", label: "Adult" }];
+  const adult = (category_id: number, kind?: string) => ({ ...category(category_id, 8), media_type: "adult", kind });
+  const all = [adult(8), adult(15, "movies"), adult(16, "jav")];
+  expect(all.map((one) => sectionTitle(one, all, types))).toEqual(["Adult", "Movies", "JAV"]);
+  const mixed = [{ ...category(1, 1), media_type: "tv" }, { ...category(2, 1), media_type: "movie" }];
+  expect(mixed.map((one) => sectionTitle(one, mixed, [{ key: "tv", label: "TV" }, { key: "movie", label: "Movies" }]))).toEqual(["TV", "Movies"]);
 });

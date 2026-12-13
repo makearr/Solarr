@@ -23,12 +23,26 @@ const (
 // measuringTimings keeps two measurements from running side by side: the disks are measured one at a time.
 var measuringTimings sync.Mutex
 
-// MeasureTimings reads each root folder once, one root after another: 20 directory reads with stats, then one
+// MeasureTimings starts the measurement as a background job (a NAS with many roots takes minutes); one already
+// running is the same measurement.
+func (a *DiskManager) MeasureTimings(ctx context.Context) error {
+	if a.StartTimings == nil {
+		return a.RunTimings(ctx)
+	}
+	return a.StartTimings(ctx)
+}
+
+// TimingsMeasuring says whether a measurement is running.
+func (a *DiskManager) TimingsMeasuring() bool { return a.measuring.Load() }
+
+// RunTimings reads each root folder once, one root after another: 20 directory reads with stats, then one
 // sequential read of at most 64 MiB from a large file. The filesystem it reads through is the metered one, so the
 // calls land in the same timings the work itself fills, and each root's baseline is seeded from them.
-func (a *DiskManager) MeasureTimings(ctx context.Context) error {
+func (a *DiskManager) RunTimings(ctx context.Context) error {
 	measuringTimings.Lock()
 	defer measuringTimings.Unlock()
+	a.measuring.Store(true)
+	defer a.measuring.Store(false)
 	var errs []error
 	for _, root := range a.Cache.Snapshot().RootFolders() {
 		if !root.Online {

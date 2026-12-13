@@ -155,9 +155,14 @@ func (r *Recorder) stats(history bool) []Stat {
 	for k, s := range r.series {
 		stat := s.stat(k, now, history)
 		// A measurement taken this minute has no full minute behind it yet; its rate over the seconds so far stands in.
-		if current := s.buckets[now%Window]; stat.OpsPerMin == 0 && stat.BytesPerSec == 0 && current.minute == now {
+		if current := s.buckets[now%Window]; current.minute == now {
 			seconds := float64(max(1, at.Unix()%60))
-			stat.OpsPerMin, stat.BytesPerSec = float64(current.ops)*60/seconds, float64(current.bytes)/seconds
+			if stat.OpsPerMin == 0 {
+				stat.OpsPerMin = float64(current.ops) * 60 / seconds
+			}
+			if stat.BytesPerSec == 0 {
+				stat.BytesPerSec = float64(current.bytes) / seconds
+			}
 		}
 		stats = append(stats, stat)
 	}

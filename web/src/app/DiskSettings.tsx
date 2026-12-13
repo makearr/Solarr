@@ -62,7 +62,12 @@ export function DiskSettingsPage() {
 
 function DiskSettings() {
   const queryClient = useQueryClient();
-  const report = useQuery({ queryKey: ["disk"], queryFn: () => ok(api.GET("/settings/disk")) });
+  const report = useQuery({
+    queryKey: ["disk"],
+    queryFn: () => ok(api.GET("/settings/disk")),
+    // The timings measurement runs in the background: look again while it does.
+    refetchInterval: (query) => (query.state.data?.timings_measuring ? 3000 : false),
+  });
   const [groups, setGroups] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -202,8 +207,8 @@ function DiskSettings() {
         )}
         <div className="flex flex-col gap-1">
           <div>
-            <Button disabled={measureTimings.isPending} onClick={() => measureTimings.mutate()}>
-              {measureTimings.isPending ? t("diskSettings.timingsMeasuring") : t("diskSettings.timingsMeasureNow")}
+            <Button disabled={measureTimings.isPending || data.timings_measuring} onClick={() => measureTimings.mutate()}>
+              {measureTimings.isPending || data.timings_measuring ? t("diskSettings.timingsMeasuring") : t("diskSettings.timingsMeasureNow")}
             </Button>
           </div>
           <p className="text-xs text-ink-muted">{t("diskSettings.timingsMeasureHelp")}</p>

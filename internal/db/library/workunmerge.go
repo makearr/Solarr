@@ -90,9 +90,9 @@ func (i Identity) UnmergeWork(ctx context.Context, logID int64) (int64, error) {
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM work WHERE id = ?`, dropID).Scan(&taken); err != nil || taken > 0 {
 			return errors.Join(ErrUnmergeRefused, err)
 		}
-		var snapshot workSnapshot
-		if err := json.Unmarshal([]byte(encoded), &snapshot); err != nil {
-			return fmt.Errorf("decode snapshot: %w", err)
+		snapshot, err := decodeSnapshot(encoded)
+		if err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `PRAGMA defer_foreign_keys = ON`); err != nil {
 			return err
@@ -207,7 +207,90 @@ func snapshotWork(ctx context.Context, tx *sql.Tx, workID, keepID int64) (workSn
 			}
 		}
 	}
+	if err := addChildRows(ctx, tx, &snapshot); err != nil {
+		return snapshot, "", err
+	}
 	return snapshot, title, nil
+}
+
+// addChildRows follows foreign keys from the snapshotted tables to the tables that hang off their rows (the files a
+// wanted item holds, the parts an edition has), so what a merge folded away or repointed can be restored too.
+func addChildRows(ctx context.Context, tx *sql.Tx, snapshot *workSnapshot) error {
+	have := map[string]bool{}
+	for _, table := range snapshot.Tables {
+		have[table.Table] = true
+	}
+	for at := 0; at < len(snapshot.Tables); at++ {
+		parent := snapshot.Tables[at]
+		if len(parent.Key) != 1 {
+			continue
+		}
+		var ids []int64
+		for _, row := range parent.Rows {
+			if id, ok := row[parent.Key[0]].(int64); ok {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		children, err := childTables(ctx, tx, parent.Table, parent.Key[0])
+		if err != nil {
+			return err
+		}
+		for _, child := range children {
+			if have[child.Table] {
+				continue
+			}
+			var rows []map[string]any
+			for _, id := range ids {
+				found, err := readRows(ctx, tx, child.Table, child.column, id)
+				if err != nil {
+					return fmt.Errorf("%s: %w", child.Table, err)
+				}
+				rows = append(rows, found...)
+			}
+			if len(rows) == 0 {
+				continue
+			}
+			have[child.Table] = true
+			child.Rows = rows
+			snapshot.Tables = append(snapshot.Tables, child.snapshotTable)
+		}
+	}
+	return nil
+}
+
+type childTable struct {
+	snapshotTable
+	column string
+}
+
+// childTables are the tables with a foreign key to parent(key), with their columns and primary key.
+func childTables(ctx context.Context, tx *sql.Tx, parent, key string) ([]childTable, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT m.name, f."from" FROM sqlite_master m, pragma_foreign_key_list(m.name) f
+		WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND m.name <> 'work_merge_log' AND f."table" = ? AND f."to" = ? ORDER BY m.name`, parent, key)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var found []childTable
+	for rows.Next() {
+		var child childTable
+		if err := rows.Scan(&child.Table, &child.column); err != nil {
+			return nil, err
+		}
+		found = append(found, child)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for at := range found {
+		if err := readColumns(ctx, tx, &found[at].snapshotTable); err != nil {
+			return nil, err
+		}
+	}
+	return found, nil
 }
 
 // readRows reads the table's rows whose column equals value as column maps.
@@ -277,12 +360,14 @@ func restoreRow(ctx context.Context, tx *sql.Tx, table snapshotTable, row map[st
 			}
 			owner = keepID
 		}
+		if !slices.Contains(table.Key, "work_id") {
+			if err := putBack(ctx, tx, table, row); err != nil {
+				return err
+			}
+			return insertRow(ctx, tx, table.Table, row)
+		}
 		conditions := []string{"work_id = ?"}
 		values := []any{dropID, owner}
-		if !slices.Contains(table.Key, "work_id") {
-			conditions = nil
-			values = []any{dropID}
-		}
 		for _, key := range table.Key {
 			if key == "work_id" {
 				continue
@@ -314,4 +399,55 @@ func (i Identity) MergesInto(ctx context.Context, keepID int64) ([]AbsorbedMerge
 		out[at] = AbsorbedMerge{ID: row.ID, DroppedWorkID: row.DropID, Title: row.DropTitle, Reason: row.Reason, MergedAt: row.MergedAt}
 	}
 	return out, nil
+}
+
+// decodeSnapshot reads a logged snapshot with whole numbers kept whole: decoded as floats, an id of a million or more
+// would print as 1e+06 and no longer match the key it was logged under.
+func decodeSnapshot(encoded string) (workSnapshot, error) {
+	var snapshot workSnapshot
+	decoder := json.NewDecoder(strings.NewReader(encoded))
+	decoder.UseNumber()
+	if err := decoder.Decode(&snapshot); err != nil {
+		return snapshot, fmt.Errorf("decode snapshot: %w", err)
+	}
+	whole := func(row map[string]any) {
+		for column, value := range row {
+			number, isNumber := value.(json.Number)
+			if !isNumber {
+				continue
+			}
+			if integer, err := number.Int64(); err == nil {
+				row[column] = integer
+			} else if fraction, err := number.Float64(); err == nil {
+				row[column] = fraction
+			}
+		}
+	}
+	whole(snapshot.Work)
+	for _, table := range snapshot.Tables {
+		for _, row := range table.Rows {
+			whole(row)
+		}
+	}
+	return snapshot, nil
+}
+
+// putBack sets every column outside the primary key of a row the merge may have repointed back to what it was.
+func putBack(ctx context.Context, tx *sql.Tx, table snapshotTable, row map[string]any) error {
+	var sets, conditions []string
+	var setValues, keyValues []any
+	for _, column := range table.Columns {
+		if slices.Contains(table.Key, column) {
+			conditions = append(conditions, column+" = ?")
+			keyValues = append(keyValues, row[column])
+			continue
+		}
+		sets = append(sets, column+" = ?")
+		setValues = append(setValues, row[column])
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE `+table.Table+` SET `+strings.Join(sets, ", ")+` WHERE `+strings.Join(conditions, " AND "), append(setValues, keyValues...)...)
+	return err
 }

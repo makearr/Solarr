@@ -60,9 +60,11 @@ type DiscoverTypeSetting struct {
 
 // LibraryDiscover is one library's Discover settings, defaults resolved.
 type LibraryDiscover struct {
-	CategoryID      int64
-	Name            string
-	MediaType       string
+	CategoryID int64
+	Name       string
+	MediaType  string
+	// Kind is the category's kind within its media type, "" for none.
+	Kind            string
 	Enabled         bool
 	TotalAmount     int64
 	ClassicAgeYears int64
@@ -252,7 +254,7 @@ func (c *Cache) LibraryDiscover(ctx context.Context, categoryID int64) (LibraryD
 
 func resolveLibraryDiscover(category Category, saved map[int64]settingsdb.CategoryDiscover, typeRows map[string]settingsdb.CategoryDiscoverType) LibraryDiscover {
 	out := LibraryDiscover{
-		CategoryID: category.ID, Name: category.Name, MediaType: category.MediaType, TotalAmount: DefaultDiscoverTotal, ClassicAgeYears: DefaultDiscoverClassicYears,
+		CategoryID: category.ID, Name: category.Name, MediaType: category.MediaType, Kind: category.Kind, TotalAmount: DefaultDiscoverTotal, ClassicAgeYears: DefaultDiscoverClassicYears,
 		MinRating: DefaultDiscoverMinRating, MinVotes: DefaultDiscoverMinVotes, AutoAddPerDay: DefaultDiscoverAutoAddPerDay,
 	}
 	if row, found := saved[category.ID]; found {
