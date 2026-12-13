@@ -2,8 +2,10 @@ package book
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
@@ -241,5 +243,18 @@ func (a AuthorWorks) otherBooks(ctx context.Context, name, key string, held map[
 	return others, learned, nil
 }
 
-// foldTitle is a title's letters and digits, so "Dune!" and "dune" are one.
-func foldTitle(title string) string { return titlekey.Fold(title, titlekey.Compact) }
+// trailingParenthetical is a subtitle or note in brackets at the end of a title.
+var trailingParenthetical = regexp.MustCompile(`\s*\([^)]*\)\s*$`)
+
+// typographicQuotes are the curly quotes and apostrophes, spelled the plain way.
+var typographicQuotes = strings.NewReplacer("\u2019", "'", "\u2018", "'", "\u201c", `"`, "\u201d", `"`)
+
+// foldTitle is a title's letters and digits without a trailing bracketed note, so "Dune!" and "dune", "X (Y)" and "X",
+// and a curly and a plain apostrophe are one.
+func foldTitle(title string) string {
+	title = typographicQuotes.Replace(title)
+	if bare := trailingParenthetical.ReplaceAllString(title, ""); bare != "" {
+		title = bare
+	}
+	return titlekey.Fold(title, titlekey.Compact)
+}

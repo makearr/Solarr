@@ -197,3 +197,73 @@ func TestAnISBNRegistrationGroupHintsTheLanguageOfItsArea(t *testing.T) {
 		}
 	}
 }
+
+func TestATranslationIsMatchedToItsOriginalByTheProvidersBookIDOrAFoldedTitle(t *testing.T) {
+	for _, one := range []struct {
+		name, heldTitle, hitTitle string
+		heldHardcoverID           string
+	}{
+		{"by the provider's book id", "The Lantern Keeper", "The Lantern Keeper (Ember Gate, Book 1)", "4242"},
+		{"by the title with a curly apostrophe", "The Keeper's Lantern", "The Keeper\u2019s Lantern", ""},
+		{"by the title without its bracketed note", "The Lantern Keeper", "The Lantern Keeper (Ember Gate, Book 1)", ""},
+	} {
+		opened := openFollowLibrary(t)
+		fake := clock.NewFakeAtEpoch()
+		jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = jobStore.Close() })
+		jobsOwner, err := migrations.Jobs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Migrate(t.Context(), jobStore, t.TempDir(), jobsOwner); err != nil {
+			t.Fatal(err)
+		}
+		author, err := library.NewPeople(opened).ResolvePerson(t.Context(), fake.Now(), library.PersonLink{
+			Provider: ProviderOpenLibraryAuthor, ExternalID: "OL2001A", Person: library.PersonIdentity{Name: "Mara Quell"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		series := library.NewSeries(opened)
+		add := func(title string, ids ...library.ExternalIDWrite) int64 {
+			result, err := series.Upsert(t.Context(), fake.Now(), library.SeriesWrite{
+				Work: library.WorkIdentity{MediaType: "book", CanonicalTitle: title, SortTitle: title}, IDs: ids,
+				Credits: []library.SeriesCreditWrite{{Provider: ProviderPerson, ExternalID: PersonKey("Mara Quell"), Name: "Mara Quell", Role: RoleAuthor}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+				return librarydb.New(tx).SetWorkLeadPerson(ctx, librarydb.SetWorkLeadPersonParams{
+					LeadPersonID: sql.NullInt64{Int64: author, Valid: true}, LeadPersonSortName: sql.NullString{String: "Quell, Mara", Valid: true}, ID: result.WorkID,
+				})
+			}); err != nil {
+				t.Fatal(err)
+			}
+			return result.WorkID
+		}
+		var heldIDs []library.ExternalIDWrite
+		if one.heldHardcoverID != "" {
+			heldIDs = []library.ExternalIDWrite{{Provider: Ebook.Provider(ProviderHardcover), ExternalID: one.heldHardcoverID}}
+		}
+		original, translation := add(one.heldTitle, heldIDs...), add("A Lampas Orzo")
+		folds := TranslationFolds{
+			Format: Ebook, Identity: library.NewIdentity(opened), Patience: jobs.NewPatience(jobs.NewItemRetries(jobStore), fake), Logger: slog.New(slog.DiscardHandler),
+			Languages: func() []string { return []string{"en"} },
+			Editions:  fakeAuthorEditions{"A Lampas Orzo": {{BookID: 4242, BookTitle: one.hitTitle, Title: "A Lampas Orzo", Language: "hu"}}},
+		}
+		folded, err := folds.Run(t.Context())
+		if err != nil || folded != 1 {
+			t.Fatalf("%s: Run = %d, %v; want one fold", one.name, folded, err)
+		}
+		if held, _ := library.NewIdentity(opened).WorkMediaType(t.Context(), translation); held != "" {
+			t.Errorf("%s: the translation (work %d) is still its own work", one.name, translation)
+		}
+		if kept, _ := library.NewIdentity(opened).WorkMediaType(t.Context(), original); kept != "book" {
+			t.Errorf("%s: the original is gone", one.name)
+		}
+	}
+}

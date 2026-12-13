@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -187,14 +188,35 @@ func (t TranslationFolds) foldByEditions(ctx context.Context, candidate library.
 		if book == title || foldTitle(edition.Title) == book || (edition.Language != "" && slices.Contains(read, edition.Language)) {
 			continue
 		}
-		original, found, err := t.Identity.WorkByTitleAndLead(ctx, t.Format.MediaType, candidate.LeadPersonID, edition.BookTitle)
-		if err != nil || !found || original == candidate.WorkID {
+		original, found, err := t.originalOf(ctx, candidate, edition)
+		if err != nil {
+			return false, err
+		}
+		if !found || original == candidate.WorkID {
+			t.Logger.Debug("translation found but no held book matches", slog.Int64("work_id", candidate.WorkID))
 			continue
 		}
 		if _, _, err := t.Identity.MergeWorkRevertibly(ctx, candidate.WorkID, original, "translation of the original, by the editions another provider lists"); err != nil {
 			return false, err
 		}
+		t.Logger.Info("translation folded into its original", slog.Int64("work_id", candidate.WorkID), slog.Int64("into_work_id", original))
 		return true, nil
 	}
 	return false, nil
+}
+
+// originalOf finds the held book an edition belongs to: by the provider's own book id, else by the book's title.
+func (t TranslationFolds) originalOf(ctx context.Context, candidate library.LeadWork, edition hardcover.AuthorEdition) (int64, bool, error) {
+	if edition.BookID > 0 {
+		if id, found, err := t.Identity.WorkByExternalID(ctx, t.Format.Provider(ProviderHardcover), strconv.FormatInt(edition.BookID, 10)); err != nil || found {
+			return id, found, err
+		}
+	}
+	plain := strings.TrimSpace(trailingParenthetical.ReplaceAllString(typographicQuotes.Replace(edition.BookTitle), ""))
+	for _, title := range []string{edition.BookTitle, plain} {
+		if id, found, err := t.Identity.WorkByTitleAndLead(ctx, t.Format.MediaType, candidate.LeadPersonID, title); err != nil || found {
+			return id, found, err
+		}
+	}
+	return 0, false, nil
 }

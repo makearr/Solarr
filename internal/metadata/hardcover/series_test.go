@@ -82,11 +82,11 @@ func (s *scripted) Do(_ context.Context, _ *http.Request) (*http.Response, error
 
 func TestFindEditions_GivesEachEditionItsBookAndLanguage(t *testing.T) {
 	client := New(&scripted{answers: []string{
-		`{"data":{"editions":[{"title":"A Lampas Orzo","language":{"code2":"HU"},"book":{"title":"The Lantern Keeper"}},{"title":"Untitled","language":null,"book":{"title":"The Lantern Keeper"}},{"title":"Orphan","book":null}]}}`,
+		`{"data":{"editions":[{"title":"A Lampas Orzo","language":{"code2":"HU"},"book":{"id":42,"title":"The Lantern Keeper"}},{"title":"Untitled","language":null,"book":{"id":42,"title":"The Lantern Keeper"}},{"title":"Orphan","book":null}]}}`,
 	}}, func() string { return "token" })
 	for _, isbn := range []string{"", "9786150000007"} {
 		got, err := client.FindEditions(t.Context(), isbn, "A Lampas Orzo")
-		want := []AuthorEdition{{BookTitle: "The Lantern Keeper", Title: "A Lampas Orzo", Language: "hu"}, {BookTitle: "The Lantern Keeper", Title: "Untitled"}}
+		want := []AuthorEdition{{BookID: 42, BookTitle: "The Lantern Keeper", Title: "A Lampas Orzo", Language: "hu"}, {BookID: 42, BookTitle: "The Lantern Keeper", Title: "Untitled"}}
 		if err != nil || len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
 			t.Errorf("isbn %q: editions = %+v, %v; want %+v", isbn, got, err, want)
 		}

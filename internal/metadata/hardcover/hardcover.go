@@ -434,6 +434,7 @@ func (c Client) AuthorBooks(ctx context.Context, name string, limit int) ([]Auth
 
 // AuthorEdition is one edition of a book: its own title, the language it is in and the title of the book it belongs to.
 type AuthorEdition struct {
+	BookID    int64
 	BookTitle string
 	Title     string
 	// Language is the ISO 639-1 code, empty when Hardcover states none.
@@ -447,9 +448,9 @@ func (c Client) FindEditions(ctx context.Context, isbn, title string) ([]AuthorE
 	if !c.Configured() || (isbn == "" && title == "") {
 		return nil, nil
 	}
-	query, variables := `query ($t: String!) { editions(where: {title: {_eq: $t}}, limit: 20) { title language { code2 } book { title } } }`, map[string]any{"t": title}
+	query, variables := `query ($t: String!) { editions(where: {title: {_eq: $t}}, limit: 20) { title language { code2 } book { id title } } }`, map[string]any{"t": title}
 	if isbn != "" {
-		query, variables = `query ($i: String!) { editions(where: {isbn_13: {_eq: $i}}, limit: 20) { title language { code2 } book { title } } }`, map[string]any{"i": isbn}
+		query, variables = `query ($i: String!) { editions(where: {isbn_13: {_eq: $i}}, limit: 20) { title language { code2 } book { id title } } }`, map[string]any{"i": isbn}
 	}
 	var answer struct {
 		Editions []struct {
@@ -458,6 +459,7 @@ func (c Client) FindEditions(ctx context.Context, isbn, title string) ([]AuthorE
 				Code string `json:"code2"`
 			} `json:"language"`
 			Book *struct {
+				ID    int64  `json:"id"`
 				Title string `json:"title"`
 			} `json:"book"`
 		} `json:"editions"`
@@ -470,7 +472,7 @@ func (c Client) FindEditions(ctx context.Context, isbn, title string) ([]AuthorE
 		if edition.Book == nil {
 			continue
 		}
-		one := AuthorEdition{BookTitle: edition.Book.Title, Title: edition.Title}
+		one := AuthorEdition{BookID: edition.Book.ID, BookTitle: edition.Book.Title, Title: edition.Title}
 		if edition.Language != nil {
 			one.Language = strings.ToLower(strings.TrimSpace(edition.Language.Code))
 		}
