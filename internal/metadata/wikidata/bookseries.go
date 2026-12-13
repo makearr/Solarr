@@ -92,3 +92,50 @@ func seriesBooks(rows []map[string]struct {
 	}
 	return books
 }
+
+// AuthorBook is one written work Wikidata credits to an author (P50).
+type AuthorBook struct {
+	QID, Title string
+	Year       int
+	// OpenLibrary is its work id (P648), empty when Wikidata has none.
+	OpenLibrary string
+}
+
+var itemPattern = regexp.MustCompile(`^Q[0-9]{1,12}$`)
+
+// AuthorBooks lists the works Wikidata credits to the author item, at most limit; an unlabelled item is left out.
+func (f Fetcher) AuthorBooks(ctx context.Context, authorQID string, limit int) ([]AuthorBook, error) {
+	if !itemPattern.MatchString(authorQID) || limit <= 0 {
+		return nil, nil
+	}
+	rows, err := f.sparql(ctx, "SELECT DISTINCT ?book ?bookLabel ?ol ?date WHERE { ?book wdt:P50 wd:"+authorQID+"; wdt:P31/wdt:P279* wd:Q47461344."+
+		" OPTIONAL { ?book wdt:P648 ?ol. } OPTIONAL { ?book wdt:P577 ?date. }"+
+		` SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT `+strconv.Itoa(limit))
+	if err != nil {
+		return nil, err
+	}
+	at := map[string]int{}
+	var books []AuthorBook
+	for _, row := range rows {
+		qid, title := qidOf(row["book"].Value), row["bookLabel"].Value
+		if title == "" || title == qid {
+			continue
+		}
+		index, seen := at[qid]
+		if !seen {
+			index = len(books)
+			at[qid] = index
+			books = append(books, AuthorBook{QID: qid, Title: title})
+		}
+		book := &books[index]
+		if id := row["ol"].Value; book.OpenLibrary == "" && openLibraryWorkPattern.MatchString(id) {
+			book.OpenLibrary = id
+		}
+		if date := row["date"].Value; len(date) >= 4 {
+			if year, err := strconv.Atoi(date[:4]); err == nil && (book.Year == 0 || year < book.Year) {
+				book.Year = year
+			}
+		}
+	}
+	return books, nil
+}

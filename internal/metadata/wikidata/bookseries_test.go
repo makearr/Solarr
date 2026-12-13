@@ -56,3 +56,26 @@ func TestBookSeriesNamedAsksByTheSeriesLabelAndRefusesAnythingThatIsNotAPlainNam
 		t.Errorf("a name with a quote asked Wikidata: %+v, %v, %d queries", none, err, len(transport.queries))
 	}
 }
+
+type authorTransport struct{ queries []string }
+
+func (a *authorTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	a.queries = append(a.queries, request.URL.Query().Get("query"))
+	body := `{"results":{"bindings":[
+	  {"book":{"value":"http://www.wikidata.org/entity/Q11"},"bookLabel":{"value":"The Lantern Keeper"},"ol":{"value":"OL1001W"},"date":{"value":"1987-03-01T00:00:00Z"}},
+	  {"book":{"value":"http://www.wikidata.org/entity/Q12"},"bookLabel":{"value":"Q12"}}]}}`
+	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+}
+
+func TestAuthorBooksListsTheLabelledWorksOfAnAuthorItemAndRefusesAnythingElse(t *testing.T) {
+	transport := &authorTransport{}
+	fetcher := wikidata.New(wikidata.Config{WikidataClient: newTestClient(t, transport, "wikidata"), WikipediaClient: newTestClient(t, transport, "wikipedia")})
+	books, err := fetcher.AuthorBooks(t.Context(), "Q4242", 100)
+	want := []wikidata.AuthorBook{{QID: "Q11", Title: "The Lantern Keeper", Year: 1987, OpenLibrary: "OL1001W"}}
+	if err != nil || !reflect.DeepEqual(books, want) {
+		t.Fatalf("books = %+v, %v, want %+v", books, err, want)
+	}
+	if none, _ := fetcher.AuthorBooks(t.Context(), `Q1 } DROP`, 100); none != nil || len(transport.queries) != 1 {
+		t.Errorf("a malformed item asked Wikidata: %+v, %d queries", none, len(transport.queries))
+	}
+}

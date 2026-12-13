@@ -12,7 +12,7 @@ import (
 
 func TestAnAuthorsOtherBooksAreTheirsAndNotHeld(t *testing.T) {
 	works := AuthorWorks{Format: Ebook, Source: &fakeOpenLibrary{}}
-	got, err := works.otherBooks(t.Context(), "Mara Quell", "", map[string]bool{foldTitle("The Lantern Keeper"): true}, nil)
+	got, _, err := works.otherBooks(t.Context(), "Mara Quell", "", map[string]bool{foldTitle("The Lantern Keeper"): true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,5 +70,25 @@ func TestAnAuthorsBooksLeaveOutTranslationsAndGainTheSecondProvidersBooks(t *tes
 	}
 	if want := []string{"A Lone Lantern", "The Glass Orchard"}; !slices.Equal(titles, want) {
 		t.Errorf("with Hardcover = %v, want %v: the listed title is not added twice", titles, want)
+	}
+}
+
+type namedSearch struct{ fakeOpenLibrary }
+
+func (namedSearch) ByAuthor(context.Context, string, int) ([]openlibrary.Doc, error) {
+	return []openlibrary.Doc{
+		{Key: "/works/OL1W", Title: "The Glass Orchard", AuthorNames: []string{"Other Writer", "Mara Quell"}, AuthorKeys: []string{"OL9A", "OL2001A"}},
+		{Key: "/works/OL2W", Title: "The Ember Gate", AuthorNames: []string{"Mara Quell"}, AuthorKeys: []string{"OL2001A"}},
+	}, nil
+}
+
+func TestAnAuthorFoundByNameLearnsTheirOpenLibraryKey(t *testing.T) {
+	works := AuthorWorks{Format: Ebook, Source: &namedSearch{}}
+	var learned string
+	if _, err := works.writtenBy(t.Context(), "Mara Quell", "", authorQuery{learned: &learned}); err != nil {
+		t.Fatal(err)
+	}
+	if learned != "OL2001A" {
+		t.Errorf("learned key = %q, want OL2001A", learned)
 	}
 }

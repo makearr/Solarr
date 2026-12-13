@@ -628,7 +628,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 	catalog := p.bookCatalog(format)
 	authors := book.AuthorWorks{
 		Format: format, People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: service.OpenLibrary,
-		Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Languages: p.bookLanguages,
+		Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Languages: p.bookLanguages, Wikidata: p.wikidataFetcher(),
 	}
 	resolver := p.bookResolver(format)
 	grab := p.bookGrab(format)

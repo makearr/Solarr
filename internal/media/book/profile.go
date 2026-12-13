@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/hardcover"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
+	"github.com/makearr/Solarr/internal/metadata/wikidata"
 )
 
 const (
@@ -33,6 +34,10 @@ type AuthorWorks struct {
 	Hardcover interface {
 		AuthorBooks(ctx context.Context, name string, limit int) ([]hardcover.AuthorBook, error)
 	}
+	// Wikidata lists the works credited to an author item (P50) as a third source; nil lists none.
+	Wikidata interface {
+		AuthorBooks(ctx context.Context, authorQID string, limit int) ([]wikidata.AuthorBook, error)
+	}
 	// Languages are the languages a library prefers (ISO 639-1); a translation into another is not one of the author's books there.
 	Languages func(categoryID int64) []string
 }
@@ -43,6 +48,8 @@ type authorQuery struct {
 	keep  func(openlibrary.Doc) bool
 	limit int
 	since int
+	// learned, when set, receives the author's Open Library key read from the books found by name.
+	learned *string
 	// languages are the preferred ISO 639-1 codes; a book Open Library gives only other languages is a translation.
 	languages []string
 }
@@ -78,11 +85,47 @@ func (a AuthorWorks) KnownFor(ctx context.Context, personID, categoryID int64) (
 	if a.Languages != nil {
 		preferred = a.Languages(categoryID)
 	}
-	others, err := a.otherBooks(ctx, person.Name, key, held, preferred)
+	others, learned, err := a.otherBooks(ctx, person.Name, key, held, preferred)
 	if err != nil {
 		return nil, err
 	}
-	return a.withHardcover(ctx, person.Name, held, others), nil
+	if key == "" && learned != "" {
+		// Paging by key finds more than a name search, and the key tells the author's ids elsewhere.
+		_ = a.People.AddExternalID(ctx, personID, ProviderOpenLibraryAuthor, learned)
+	}
+	others = a.withHardcover(ctx, person.Name, held, others)
+	return a.withWikidata(ctx, personID, held, others), nil
+}
+
+// withWikidata adds the books Wikidata credits to the author's item that the library does not hold and the list lacks.
+func (a AuthorWorks) withWikidata(ctx context.Context, personID int64, held map[string]bool, others []media.KnownFor) []media.KnownFor {
+	if a.Wikidata == nil {
+		return others
+	}
+	qid, found, err := a.People.ExternalIDFor(ctx, personID, library.ProviderWikidata)
+	if err != nil || !found {
+		return others
+	}
+	listed, err := a.Wikidata.AuthorBooks(ctx, qid, maxOtherWorks)
+	if err != nil {
+		return others
+	}
+	known := map[string]bool{}
+	for _, one := range others {
+		known[foldTitle(one.Title)] = true
+	}
+	for _, one := range listed {
+		title := foldTitle(one.Title)
+		if title == "" || held[title] || known[title] || one.OpenLibrary == "" {
+			continue
+		}
+		known[title] = true
+		others = append(others, media.KnownFor{
+			Provider: a.Format.Provider(ProviderOpenLibrary), ExternalID: one.OpenLibrary, Kind: a.Format.MediaType, Title: one.Title, Year: int64(one.Year), Role: RoleAuthor,
+		})
+	}
+	slices.SortStableFunc(others, func(x, y media.KnownFor) int { return int(y.Year - x.Year) })
+	return others
 }
 
 // withHardcover adds the books Hardcover lists for the author that the library does not hold and the list lacks; a
@@ -139,9 +182,20 @@ func (a AuthorWorks) writtenBy(ctx context.Context, name, key string, query auth
 			return nil, err
 		}
 		writer := PersonKey(name)
+		keys := map[string]int{}
 		for _, doc := range docs {
-			if slices.ContainsFunc(doc.AuthorNames, func(name string) bool { return PersonKey(name) == writer }) {
-				add(doc)
+			at := slices.IndexFunc(doc.AuthorNames, func(name string) bool { return PersonKey(name) == writer })
+			if at < 0 {
+				continue
+			}
+			if at < len(doc.AuthorKeys) {
+				keys[doc.AuthorKeys[at]]++
+			}
+			add(doc)
+		}
+		if query.learned != nil && len(keys) == 1 {
+			for key := range keys {
+				*query.learned = key
 			}
 		}
 		return written, nil
@@ -167,10 +221,11 @@ func (a AuthorWorks) writtenBy(ctx context.Context, name, key string, query auth
 }
 
 // otherBooks are the author's books Open Library lists that held does not hold, newest first.
-func (a AuthorWorks) otherBooks(ctx context.Context, name, key string, held map[string]bool, languages []string) ([]media.KnownFor, error) {
-	docs, err := a.writtenBy(ctx, name, key, authorQuery{keep: func(doc openlibrary.Doc) bool { return !held[foldTitle(doc.Title)] }, limit: maxOtherWorks, languages: languages})
+func (a AuthorWorks) otherBooks(ctx context.Context, name, key string, held map[string]bool, languages []string) ([]media.KnownFor, string, error) {
+	var learned string
+	docs, err := a.writtenBy(ctx, name, key, authorQuery{keep: func(doc openlibrary.Doc) bool { return !held[foldTitle(doc.Title)] }, limit: maxOtherWorks, languages: languages, learned: &learned})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var others []media.KnownFor
 	for _, doc := range docs {
@@ -183,7 +238,7 @@ func (a AuthorWorks) otherBooks(ctx context.Context, name, key string, held map[
 	if len(others) > maxOtherWorks {
 		others = others[:maxOtherWorks]
 	}
-	return others, nil
+	return others, learned, nil
 }
 
 // foldTitle is a title's letters and digits, so "Dune!" and "dune" are one.
