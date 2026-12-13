@@ -54,7 +54,11 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 	if !follow.BackCatalogue {
 		since = time.Unix(follow.CreatedAt, 0).UTC().Year()
 	}
-	docs, err := f.Authors.writtenBy(ctx, person.Name, key, authorQuery{since: since})
+	var preferred []string
+	if f.Authors.Languages != nil {
+		preferred = f.Authors.Languages(follow.CategoryID)
+	}
+	docs, err := f.Authors.writtenBy(ctx, person.Name, key, authorQuery{since: since, languages: preferred})
 	if err != nil {
 		return nil, fmt.Errorf("book: follow %s: %w", person.Name, err)
 	}

@@ -626,7 +626,10 @@ func (p *process) enqueueBookSeriesKeys(ctx context.Context) (jobs.EnqueueResult
 func (p *process) bookModule(format book.Format) book.Module {
 	service := p.bookService(format)
 	catalog := p.bookCatalog(format)
-	authors := book.AuthorWorks{Format: format, People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: service.OpenLibrary}
+	authors := book.AuthorWorks{
+		Format: format, People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: service.OpenLibrary,
+		Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Languages: p.bookLanguages,
+	}
 	resolver := p.bookResolver(format)
 	grab := p.bookGrab(format)
 	conns := p.bookIndexerConns(format)
@@ -863,6 +866,15 @@ func (p *process) personReaders(people library.People) []namedPersonReader {
 			return nil
 		}},
 		{name: "tmdb", read: tmdbPeople.Details},
+		{name: "book authors", read: func(ctx context.Context, personID int64) error {
+			source, ok := p.bookService(book.Ebook).OpenLibrary.(interface {
+				Author(ctx context.Context, authorID string) (openlibrary.Author, error)
+			})
+			if !ok {
+				return nil
+			}
+			return book.AuthorProfiles{People: people, Source: source}.Read(ctx, personID)
+		}},
 	}
 }
 

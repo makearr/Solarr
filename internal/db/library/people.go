@@ -613,3 +613,14 @@ func personFieldsJSON(identity PersonIdentity) string {
 	}
 	return string(encoded)
 }
+
+// AddExternalID gives a person a further provider id; one another person already holds stays with them.
+func (p People) AddExternalID(ctx context.Context, personID int64, provider, externalID string) error {
+	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).AddPersonExternalID(ctx, librarydb.AddPersonExternalIDParams{Provider: provider, ExternalID: externalID, PersonID: personID})
+	})
+	if err != nil {
+		return fmt.Errorf("library: add %s id to person %d: %w", provider, personID, err)
+	}
+	return nil
+}

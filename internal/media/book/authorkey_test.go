@@ -39,7 +39,7 @@ func TestAKeyedAuthorsBooksAreTheirsAloneAndRead(t *testing.T) {
 		{Key: "/works/OL1101W", Title: "Tidewater", AuthorNames: []string{"M. Quell"}, AuthorKeys: []string{"OL2001A"}, FirstPublishYear: 2003},
 	}}
 	works := AuthorWorks{Format: Ebook, Source: source}
-	got, err := works.otherBooks(t.Context(), "Mara Quell", "OL2001A", map[string]bool{})
+	got, err := works.otherBooks(t.Context(), "Mara Quell", "OL2001A", map[string]bool{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestAProlificAuthorIsReadPageByPageWithinTheBound(t *testing.T) {
 	for index := range 130 {
 		held[foldTitle(fmt.Sprintf("Book %d", index))] = true
 	}
-	others, err := works.otherBooks(t.Context(), "Mara Quell", "OL2001A", held)
+	others, err := works.otherBooks(t.Context(), "Mara Quell", "OL2001A", held, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

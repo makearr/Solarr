@@ -3,10 +3,12 @@ package book
 import (
 	"context"
 	"slices"
+	"strconv"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/metadata/hardcover"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
 )
 
@@ -27,6 +29,12 @@ type AuthorWorks struct {
 		ByAuthor(ctx context.Context, author string, limit int) ([]openlibrary.Doc, error)
 		ByAuthorKey(ctx context.Context, authorID string, limit, offset int) ([]openlibrary.Doc, int, error)
 	}
+	// Hardcover lists the author's books as a second source beside Open Library; nil lists none.
+	Hardcover interface {
+		AuthorBooks(ctx context.Context, name string, limit int) ([]hardcover.AuthorBook, error)
+	}
+	// Languages are the languages a library prefers (ISO 639-1); a translation into another is not one of the author's books there.
+	Languages func(categoryID int64) []string
 }
 
 // authorQuery picks of an author's books those keep accepts (all when nil), at most limit (0: no bound); since stops
@@ -35,6 +43,16 @@ type authorQuery struct {
 	keep  func(openlibrary.Doc) bool
 	limit int
 	since int
+	// languages are the preferred ISO 639-1 codes; a book Open Library gives only other languages is a translation.
+	languages []string
+}
+
+// isTranslation tells a book Open Library lists only in languages the library does not prefer.
+func (q authorQuery) isTranslation(doc openlibrary.Doc) bool {
+	if len(q.languages) == 0 || len(doc.Languages) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(doc.Languages, func(name string) bool { return slices.Contains(q.languages, language(name)) })
 }
 
 // KnownFor implements media.Profiling: the author's books the library does not hold, newest first.
@@ -56,7 +74,44 @@ func (a AuthorWorks) KnownFor(ctx context.Context, personID, categoryID int64) (
 			held[foldTitle(one.Title)] = true
 		}
 	}
-	return a.otherBooks(ctx, person.Name, key, held)
+	var preferred []string
+	if a.Languages != nil {
+		preferred = a.Languages(categoryID)
+	}
+	others, err := a.otherBooks(ctx, person.Name, key, held, preferred)
+	if err != nil {
+		return nil, err
+	}
+	return a.withHardcover(ctx, person.Name, held, others), nil
+}
+
+// withHardcover adds the books Hardcover lists for the author that the library does not hold and the list lacks; a
+// provider that cannot answer leaves the list as it was.
+func (a AuthorWorks) withHardcover(ctx context.Context, name string, held map[string]bool, others []media.KnownFor) []media.KnownFor {
+	if a.Hardcover == nil {
+		return others
+	}
+	listed, err := a.Hardcover.AuthorBooks(ctx, name, hardcoverBooksPerFollow)
+	if err != nil {
+		return others
+	}
+	known := map[string]bool{}
+	for _, one := range others {
+		known[foldTitle(one.Title)] = true
+	}
+	for _, one := range listed {
+		title := foldTitle(one.Title)
+		if title == "" || held[title] || known[title] {
+			continue
+		}
+		known[title] = true
+		others = append(others, media.KnownFor{
+			Provider: a.Format.Provider(ProviderHardcover), ExternalID: strconv.FormatInt(one.ID, 10), Kind: a.Format.MediaType,
+			Title: one.Title, Year: int64(one.Year), Role: RoleAuthor,
+		})
+	}
+	slices.SortStableFunc(others, func(x, y media.KnownFor) int { return int(y.Year - x.Year) })
+	return others
 }
 
 // authorKey is the person's Open Library author id, stored from a book's credits; empty for someone never credited so.
@@ -72,7 +127,7 @@ func (a AuthorWorks) writtenBy(ctx context.Context, name, key string, query auth
 	var written []openlibrary.Doc
 	add := func(doc openlibrary.Doc) {
 		title := foldTitle(doc.Title)
-		if title == "" || seen[title] || (query.keep != nil && !query.keep(doc)) {
+		if title == "" || seen[title] || query.isTranslation(doc) || (query.keep != nil && !query.keep(doc)) {
 			return
 		}
 		seen[title] = true
@@ -112,8 +167,8 @@ func (a AuthorWorks) writtenBy(ctx context.Context, name, key string, query auth
 }
 
 // otherBooks are the author's books Open Library lists that held does not hold, newest first.
-func (a AuthorWorks) otherBooks(ctx context.Context, name, key string, held map[string]bool) ([]media.KnownFor, error) {
-	docs, err := a.writtenBy(ctx, name, key, authorQuery{keep: func(doc openlibrary.Doc) bool { return !held[foldTitle(doc.Title)] }, limit: maxOtherWorks})
+func (a AuthorWorks) otherBooks(ctx context.Context, name, key string, held map[string]bool, languages []string) ([]media.KnownFor, error) {
+	docs, err := a.writtenBy(ctx, name, key, authorQuery{keep: func(doc openlibrary.Doc) bool { return !held[foldTitle(doc.Title)] }, limit: maxOtherWorks, languages: languages})
 	if err != nil {
 		return nil, err
 	}
