@@ -30,13 +30,18 @@ type pipeline struct {
 	failed   error
 	// unadvanced counts the settled files of a directory the cursor may not pass yet.
 	unadvanced int64
+	// settled is the last directory the cursor may pass; persisted is the last one written, so a directory merely
+	// passed is written once, at the end of the slice, instead of once each.
+	settled, persisted string
 }
 
 type pending struct {
 	directory string
 	partial   bool
-	files     int64
-	done      chan error
+	// passed marks a directory nothing was read from: it settles in walk order but needs no write of its own.
+	passed bool
+	files  int64
+	done   chan error
 }
 
 // submit starts one batch once a slot and window room are free, advancing past every finished
@@ -73,6 +78,27 @@ func (p *pipeline) submit(ctx context.Context, batch Batch) error {
 	return nil
 }
 
+// pass queues a directory nothing was read from behind the batches before it, so the cursor never overtakes them.
+func (p *pipeline) pass(directory string) {
+	done := make(chan error, 1)
+	done <- nil
+	p.window = append(p.window, pending{directory: directory, passed: true, done: done})
+	// A failure is kept in p.failed and returned by the next submit.
+	_ = p.advanceFinished(p.work)
+}
+
+// persistSettled writes the cursor over directories merely passed since the last write; a slice that ends resumes there.
+func (p *pipeline) persistSettled(ctx context.Context) error {
+	if p.settled == "" || p.settled == p.persisted {
+		return nil
+	}
+	if err := p.advance(ctx, p.settled, 0); err != nil {
+		return err
+	}
+	p.persisted = p.settled
+	return nil
+}
+
 // advanceFinished advances past the head of the window for as long as its batches are done.
 func (p *pipeline) advanceFinished(ctx context.Context) error {
 	if p.failed != nil {
@@ -104,6 +130,10 @@ func (p *pipeline) settleOldest(ctx context.Context, observed error) error {
 		p.failed = observed
 		return observed
 	}
+	if oldest.passed {
+		p.settled = oldest.directory
+		return nil
+	}
 	p.unadvanced += oldest.files
 	if oldest.partial {
 		return nil
@@ -114,6 +144,7 @@ func (p *pipeline) settleOldest(ctx context.Context, observed error) error {
 		p.failed = err
 		return err
 	}
+	p.settled, p.persisted = oldest.directory, oldest.directory
 	return nil
 }
 

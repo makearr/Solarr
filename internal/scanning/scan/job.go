@@ -258,7 +258,11 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	result, err := j.sweeper.Sweep(sliceCtx, root.Path, state,
 		Options{
 			Full: payload.Full, Include: sweep.Include, GatherFiles: sweep.GatherFiles,
-			OnDirectoryRead: departed.read, RemoveStaleInFlight: root.Writable && !root.ReadOnly,
+			OnDirectoryRead: departed.read, OnPassed: func(_ context.Context, directory string) error {
+				flow.pass(directory)
+				return nil
+			},
+			RemoveStaleInFlight: root.Writable && !root.ReadOnly,
 		}, func(ctx context.Context, batch Batch) error {
 			offered := j.clock.Now()
 			defer func() { spent.handOn.Add(int64(j.clock.Now().Sub(offered))) }()
@@ -268,6 +272,12 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	defer departed.finish(ctx, sweep, payload.CategoryID)
 	if waited := flow.wait(ctx); err == nil || (sliceCtx.Err() != nil && waited != nil) {
 		err = waited
+	}
+	if err != nil {
+		// Directories passed without a read are not written one by one; a slice that ends keeps its place all the same.
+		if persistErr := flow.persistSettled(ctx); persistErr != nil {
+			j.logger.Warn("scan place not saved", slog.Int64("root_folder_id", root.ID), slog.Any("error", persistErr))
+		}
 	}
 	if err != nil && ctx.Err() == nil && sliceCtx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
 		j.logger.Info("library scan yielding", slog.Int64("root_folder_id", root.ID), slog.Duration("after", j.sliceBudget))

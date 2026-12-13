@@ -899,3 +899,49 @@ func TestJob_ListingEachDirectoryTakesATurnOnItsDisk(t *testing.T) {
 		}
 	}
 }
+
+// slowListing delays the listing of one directory, which is how a slow share looks to the walk.
+type slowListing struct {
+	fsx.FS
+	directory string
+	delay     time.Duration
+}
+
+func (s slowListing) ReadDir(name string) ([]fsx.DirEntry, error) {
+	if strings.HasSuffix(name, "/"+s.directory) {
+		time.Sleep(s.delay)
+	}
+	return s.FS.ReadDir(name)
+}
+
+// A slice that ends inside a run of unchanged directories keeps its place, or every later slice walks them again and
+// the sweep never finishes.
+func TestJob_ASliceEndedAfterUnchangedDirectoriesResumesPastThem(t *testing.T) {
+	fixture := newJobFixture(t, "a/01.flac", "b/01.flac", "c/01.flac", "e/01.flac")
+	handler := fixture.job(t, scan.IsAudio)
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Full: true}); err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	fixture.write(t, "e/02.flac")
+
+	slow := scan.NewJob(scan.Config{
+		FS: slowListing{FS: fixture.fsys, directory: "e", delay: 300 * time.Millisecond}, Scans: library.NewScans(fixture.store),
+		Roots: fixture.roots, Tool: fixture.tool, Sweeps: scan.Always{Consumer: fixture.recorder, Include: scan.IsAudio},
+		Physical: library.NewPhysical(fixture.store), Clock: fixture.clock, Logger: slog.New(slog.DiscardHandler),
+		SliceBudget: 100 * time.Millisecond,
+	})
+	if err := fixture.run(t, slow, scan.Payload{RootFolderID: 1}); !errors.Is(err, jobs.ErrYield) {
+		t.Fatalf("Run = %v, want a yield", err)
+	}
+	if got := fixture.progress(t).Cursor; got != "c" {
+		t.Fatalf("Cursor = %q after the slice, want the last unchanged directory passed", got)
+	}
+
+	fixture.recorder.seen = nil
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1}); err != nil {
+		t.Fatalf("resumed Run: %v", err)
+	}
+	if fixture.progress(t).FinishedAt.IsZero() || fixture.progress(t).Cursor != "" {
+		t.Errorf("the resumed run did not finish: %+v", fixture.progress(t))
+	}
+}

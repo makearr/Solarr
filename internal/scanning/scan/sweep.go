@@ -93,6 +93,9 @@ type Options struct {
 	// OnDirectoryRead, when set, is told every directory the walk read in full with the relative paths of all its
 	// files; an incremental sweep uses it to notice files that left a directory whose mtime moved.
 	OnDirectoryRead func(ctx context.Context, directory string, listed []string) error
+	// OnPassed, when set, is told every directory the walk moved past without reading a file from it, in walk order, so a
+	// caller can persist the place of a slice that ends inside a long run of unchanged directories.
+	OnPassed func(ctx context.Context, directory string) error
 	// RemoveStaleInFlight deletes Solarr's own work-in-progress files that a kill left behind; only for a root that is writable.
 	RemoveStaleInFlight bool
 }
@@ -265,8 +268,7 @@ func (w *sweep) reads(relative string, info fsx.FileInfo) bool {
 func (w *sweep) filesIn(ctx context.Context, relative, absolute string, listed *listing) error {
 	if !w.reads(relative, listed.info) {
 		// Passing an unread directory is progress too, or a long walk over unchanged directories never resumes past them.
-		w.passed(relative)
-		return nil
+		return w.passed(ctx, relative)
 	}
 	w.read++
 	if w.options.OnDirectoryRead != nil && !w.options.Full {
@@ -306,8 +308,7 @@ func (w *sweep) filesIn(ctx context.Context, relative, absolute string, listed *
 			w.gathered.Directory = relative
 			return nil
 		}
-		w.cursor = relative
-		return nil
+		return w.passed(ctx, relative)
 	}
 	if w.options.GatherFiles <= 0 {
 		return w.commit(ctx, batch)
@@ -332,14 +333,18 @@ func listedNames(relative string, listed *listing) []string {
 }
 
 // passed moves the cursor over a directory nothing was read from; files still gathered keep it behind them until flushed.
-func (w *sweep) passed(relative string) {
+func (w *sweep) passed(ctx context.Context, relative string) error {
 	if len(w.gathered.Files) > 0 {
 		w.gathered.Directory = relative
-		return
+		return nil
 	}
 	if comparePaths(relative, w.cursor) > 0 {
 		w.cursor = relative
+		if w.options.OnPassed != nil {
+			return w.options.OnPassed(ctx, relative)
+		}
 	}
+	return nil
 }
 
 // flushGathered emits the directories held back; the cursor passes them only once they are committed.
