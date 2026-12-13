@@ -11126,6 +11126,50 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /works/{id}/merges:
+    get:
+      operationId: listWorkMerges
+      tags: [library]
+      summary: The merges into this work that can still be undone. Administrator only.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The merges, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WorkMergeEntry" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/merges/{merge_id}/undo:
+    post:
+      operationId: undoWorkMerge
+      tags: [library]
+      summary: Undo one merge into this work; the merged work comes back with what it held. Administrator only.
+      description: >-
+        What the merge moved or folded is restored from the log. Not restored: its play history, and wanted items it
+        folded onto this work's own item for the same part.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: merge_id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204": { description: Undone. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /works/{id}/merge:
     post:
       operationId: mergeWork
@@ -13553,6 +13597,16 @@ components:
         set_aside: { type: array, items: { $ref: "#/components/schemas/NumberingMove" } }
         unchanged: { type: integer }
         new: { type: integer }
+
+    WorkMergeEntry:
+      type: object
+      required: [id, work_id, title, reason, merged_at]
+      properties:
+        id: { type: integer, format: int64, description: The merge's id, for undoing it. }
+        work_id: { type: integer, format: int64, description: The work that was merged away; it returns under this id. }
+        title: { type: string }
+        reason: { type: string, description: Why it was merged, in words. }
+        merged_at: { type: integer, format: int64, description: Unix seconds. }
 
     WorkMergeSuggestion:
       type: object

@@ -1252,6 +1252,8 @@ type Querier interface {
 	ListWorkIDsOfTypeByExternalIDs(ctx context.Context, arg ListWorkIDsOfTypeByExternalIDsParams) ([]ListWorkIDsOfTypeByExternalIDsRow, error)
 	// A work's provider pictures, a person's own choice first.
 	ListWorkImageFields(ctx context.Context, workID int64) ([]sql.NullString, error)
+	// Merges into a work that were not undone, newest first.
+	ListWorkMergesInto(ctx context.Context, keepID int64) ([]ListWorkMergesIntoRow, error)
 	// Every work of a media type with its name, for finding which belong together.
 	ListWorkNamesOfType(ctx context.Context, mediaType string) ([]ListWorkNamesOfTypeRow, error)
 	ListWorkOrganisationIDsInRole(ctx context.Context, arg ListWorkOrganisationIDsInRoleParams) ([]int64, error)

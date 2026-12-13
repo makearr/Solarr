@@ -7326,6 +7326,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The merges into this work that can still be undone. Administrator only. */
+        get: operations["listWorkMerges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/works/{id}/merges/{merge_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo one merge into this work; the merged work comes back with what it held. Administrator only.
+         * @description What the merge moved or folded is restored from the log. Not restored: its play history, and wanted items it folded onto this work's own item for the same part.
+         */
+        post: operations["undoWorkMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/merge": {
         parameters: {
             query?: never;
@@ -9650,6 +9687,26 @@ export interface components {
             set_aside: components["schemas"]["NumberingMove"][];
             unchanged: number;
             new: number;
+        };
+        WorkMergeEntry: {
+            /**
+             * Format: int64
+             * @description The merge's id
+             */
+            id: number;
+            /**
+             * Format: int64
+             * @description The work that was merged away; it returns under this id.
+             */
+            work_id: number;
+            title: string;
+            /** @description Why it was merged */
+            reason: string;
+            /**
+             * Format: int64
+             * @description Unix seconds.
+             */
+            merged_at: number;
         };
         WorkMergeSuggestion: {
             /** Format: int64 */
@@ -27946,6 +28003,54 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    listWorkMerges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The merges, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMergeEntry"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    undoWorkMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                merge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     mergeWork: {

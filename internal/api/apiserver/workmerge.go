@@ -19,6 +19,10 @@ type WorkMerger interface {
 	// Merge folds dropID into keepID, or with preview only says what would move. ErrMergeRefused for a work into itself
 	// or into another type; sql.ErrNoRows for a missing work.
 	Merge(ctx context.Context, dropID, keepID int64, preview bool) (gen.WorkMerge, error)
+	// Absorbed lists the merges into the work that can still be undone, newest first.
+	Absorbed(ctx context.Context, keepID int64) ([]gen.WorkMergeEntry, error)
+	// Undo restores one logged merge into the work; ErrMergeRefused when it is not (or no longer) undoable.
+	Undo(ctx context.Context, keepID, mergeID int64) error
 }
 
 // ErrMergeRefused is a merge the two works cannot take.
@@ -82,4 +86,51 @@ func (s *Server) MergeWork(w http.ResponseWriter, r *http.Request, id int64) {
 		}
 		writeJSON(w, s.logger, http.StatusOK, merged)
 	}
+}
+
+// ListWorkMerges lists the merges into a work that can be undone. Administrator only.
+func (s *Server) ListWorkMerges(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.workMerger == nil {
+		writeJSON(w, s.logger, http.StatusOK, []gen.WorkMergeEntry{})
+		return
+	}
+	merges, err := s.workMerger.Absorbed(r.Context(), id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, merges)
+}
+
+// UndoWorkMerge puts a merged-away work back. Administrator only.
+func (s *Server) UndoWorkMerge(w http.ResponseWriter, r *http.Request, id, mergeID int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.workMerger == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "merging is not available")
+		return
+	}
+	err := s.workMerger.Undo(r.Context(), id, mergeID)
+	switch {
+	case errors.Is(err, ErrMergeRefused):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Cannot undo", err.Error())
+	case err != nil:
+		writeError(w, s.logger, err)
+	default:
+		s.logger.InfoContext(r.Context(), "work merge undone", "work_id", id, "merge_id", mergeID)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Server) routeUndoWorkMerge(w http.ResponseWriter, r *http.Request) {
+	mergeID, err := strconv.ParseInt(chi.URLParam(r, "merge_id"), 10, 64)
+	if err != nil {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a merge id must be a number")
+		return
+	}
+	s.routeWorkID(w, r, func(w http.ResponseWriter, r *http.Request, id int64) { s.UndoWorkMerge(w, r, id, mergeID) })
 }

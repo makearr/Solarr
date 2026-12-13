@@ -97,12 +97,44 @@ function WorkView({ work, info, categoryId, tab }: { work: Work; info: MediaType
       <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4">
         <WorkHeader work={work} info={info} words={words} categoryId={categoryId} lead={lead} interactive={tabLink("search")} />
         <MergeSuggestion work={work} words={words} categoryId={categoryId} />
+        <AbsorbedMerges workId={work.id} />
         <Tabs label={work.title} tabs={tabs} active={tab} />
         {tab === "overview" && <OverviewTab work={work} info={info} words={words} categoryId={categoryId} />}
         {tab === "files" && <FilesTab work={work} words={words} info={info} categoryId={categoryId} />}
         {tab === "history" && <HistoryTab workId={work.id} />}
         {tab === "search" && <WorkSearchTab work={work} info={info} words={words} lead={lead?.person_name ?? ""} />}
       </div>
+    </div>
+  );
+}
+
+/** The works merged into this one, each with an Undo: the merged work comes back with what it held. */
+function AbsorbedMerges({ workId }: { workId: number }) {
+  const administrator = useIsAdministrator();
+  const queryClient = useQueryClient();
+  const merges = useQuery({
+    queryKey: ["work-merges", workId],
+    enabled: administrator,
+    queryFn: () => ok(api.GET("/works/{id}/merges", { params: { path: { id: workId } } })),
+  });
+  const undo = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (mergeId: number) => ok(api.POST("/works/{id}/merges/{merge_id}/undo", { params: { path: { id: workId, merge_id: mergeId } } })),
+    onSuccess: () => {
+      invalidateWorkLists(queryClient, workId);
+      void queryClient.invalidateQueries({ queryKey: ["work-merges", workId] });
+    },
+  });
+  if (!merges.data || merges.data.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border-subtle p-3 text-sm">
+      {merges.data.map((merge) => (
+        <div key={merge.id} className="flex flex-wrap items-center gap-2">
+          <span>{t("work.merge.absorbed", { title: merge.title, reason: merge.reason })}</span>
+          <Button busy={undo.isPending} onClick={() => undo.mutate(merge.id)}>{t("work.merge.undo")}</Button>
+        </div>
+      ))}
+      {undo.isError && <span className="text-xs text-danger">{t("work.merge.undoFailed")}</span>}
     </div>
   );
 }

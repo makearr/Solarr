@@ -9468,6 +9468,22 @@ type WorkMerge struct {
 	WantedItems  int64  `json:"wanted_items"`
 }
 
+// WorkMergeEntry defines model for WorkMergeEntry.
+type WorkMergeEntry struct {
+	// Id The merge's id
+	Id int64 `json:"id"`
+
+	// MergedAt Unix seconds.
+	MergedAt int64 `json:"merged_at"`
+
+	// Reason Why it was merged
+	Reason string `json:"reason"`
+	Title  string `json:"title"`
+
+	// WorkId The work that was merged away; it returns under this id.
+	WorkId int64 `json:"work_id"`
+}
+
 // WorkMergeSuggestion defines model for WorkMergeSuggestion.
 type WorkMergeSuggestion struct {
 	IntoWorkId int64   `json:"into_work_id"`
@@ -13188,6 +13204,12 @@ type ServerInterface interface {
 	// The work this one was found to be (an album held twice), if any. Administrator only.
 	// (GET /works/{id}/merge-suggestion)
 	GetWorkMergeSuggestion(w http.ResponseWriter, r *http.Request, id int64)
+	// The merges into this work that can still be undone. Administrator only.
+	// (GET /works/{id}/merges)
+	ListWorkMerges(w http.ResponseWriter, r *http.Request, id int64)
+	// Undo one merge into this work; the merged work comes back with what it held. Administrator only.
+	// (POST /works/{id}/merges/{merge_id}/undo)
+	UndoWorkMerge(w http.ResponseWriter, r *http.Request, id int64, mergeId int64)
 	// Monitor or unmonitor a work, one of its groups, some of its parts, or apply one of its type's monitor options.
 	// (POST /works/{id}/monitor)
 	SetWorkMonitored(w http.ResponseWriter, r *http.Request, id int64)
@@ -16095,6 +16117,18 @@ func (_ Unimplemented) MergeWork(w http.ResponseWriter, r *http.Request, id int6
 // The work this one was found to be (an album held twice), if any. Administrator only.
 // (GET /works/{id}/merge-suggestion)
 func (_ Unimplemented) GetWorkMergeSuggestion(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// The merges into this work that can still be undone. Administrator only.
+// (GET /works/{id}/merges)
+func (_ Unimplemented) ListWorkMerges(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Undo one merge into this work; the merged work comes back with what it held. Administrator only.
+// (POST /works/{id}/merges/{merge_id}/undo)
+func (_ Unimplemented) UndoWorkMerge(w http.ResponseWriter, r *http.Request, id int64, mergeId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32066,6 +32100,81 @@ func (siw *ServerInterfaceWrapper) GetWorkMergeSuggestion(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ListWorkMerges operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkMerges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkMerges(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoWorkMerge operation middleware
+func (siw *ServerInterfaceWrapper) UndoWorkMerge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "merge_id" -------------
+	var mergeId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "merge_id", chi.URLParam(r, "merge_id"), &mergeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "merge_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	ctx = context.WithValue(ctx, ApiKeyScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoWorkMerge(w, r, id, mergeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetWorkMonitored operation middleware
 func (siw *ServerInterfaceWrapper) SetWorkMonitored(w http.ResponseWriter, r *http.Request) {
 
@@ -34135,6 +34244,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/merge-suggestion", wrapper.GetWorkMergeSuggestion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/merges", wrapper.ListWorkMerges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/merges/{merge_id}/undo", wrapper.UndoWorkMerge)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/works/{id}/monitor", wrapper.SetWorkMonitored)

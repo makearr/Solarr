@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -77,4 +78,35 @@ func (m WorkMerger) Realign(ctx context.Context, keepID int64) {
 	if err := module.AfterMerge(ctx, keepID); err != nil {
 		m.Logger.Warn("merged work's files not placed", slog.Int64("work_id", keepID), slog.Any("error", err))
 	}
+}
+
+// Absorbed implements apiserver.WorkMerger.
+func (m WorkMerger) Absorbed(ctx context.Context, keepID int64) ([]gen.WorkMergeEntry, error) {
+	merges, err := m.Identity.MergesInto(ctx, keepID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]gen.WorkMergeEntry, len(merges))
+	for at, merge := range merges {
+		out[at] = gen.WorkMergeEntry{Id: merge.ID, WorkId: merge.DroppedWorkID, Title: merge.Title, Reason: merge.Reason, MergedAt: merge.MergedAt}
+	}
+	return out, nil
+}
+
+// Undo implements apiserver.WorkMerger: only a merge into this work, so one work's page cannot undo another's.
+func (m WorkMerger) Undo(ctx context.Context, keepID, mergeID int64) error {
+	merges, err := m.Identity.MergesInto(ctx, keepID)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(merges, func(merge library.AbsorbedMerge) bool { return merge.ID == mergeID }) {
+		return fmt.Errorf("%w: no such merge into this work", apiserver.ErrMergeRefused)
+	}
+	if _, err := m.Identity.UnmergeWork(ctx, mergeID); err != nil {
+		if errors.Is(err, library.ErrUnmergeRefused) {
+			return fmt.Errorf("%w: %w", apiserver.ErrMergeRefused, err)
+		}
+		return err
+	}
+	return nil
 }

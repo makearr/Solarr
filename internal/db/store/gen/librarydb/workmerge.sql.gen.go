@@ -181,6 +181,48 @@ func (q *Queries) ListSameTitleWorkPairs(ctx context.Context, arg ListSameTitleW
 	return items, nil
 }
 
+const listWorkMergesInto = `-- name: ListWorkMergesInto :many
+SELECT id, drop_id, drop_title, reason, merged_at FROM work_merge_log WHERE keep_id = ? AND reverted_at IS NULL ORDER BY id DESC
+`
+
+type ListWorkMergesIntoRow struct {
+	ID        int64
+	DropID    int64
+	DropTitle string
+	Reason    string
+	MergedAt  int64
+}
+
+// Merges into a work that were not undone, newest first.
+func (q *Queries) ListWorkMergesInto(ctx context.Context, keepID int64) ([]ListWorkMergesIntoRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkMergesInto, keepID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkMergesIntoRow{}
+	for rows.Next() {
+		var i ListWorkMergesIntoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DropID,
+			&i.DropTitle,
+			&i.Reason,
+			&i.MergedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorksWithProviderID = `-- name: ListWorksWithProviderID :many
 SELECT w.id, e.external_id, w.lead_person_id, w.canonical_title
 FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = ?

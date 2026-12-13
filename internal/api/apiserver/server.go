@@ -803,6 +803,8 @@ func New(config Config) (*Server, error) {
 				server.routeWorkID(w, r, server.GetWorkMergeSuggestion)
 			})
 			secured.Post("/works/{id}/merge", func(w http.ResponseWriter, r *http.Request) { server.routeWorkID(w, r, server.MergeWork) })
+			secured.Get("/works/{id}/merges", func(w http.ResponseWriter, r *http.Request) { server.routeWorkID(w, r, server.ListWorkMerges) })
+			secured.Post("/works/{id}/merges/{merge_id}/undo", server.routeUndoWorkMerge)
 			secured.Get("/franchises", server.routeListFranchises)
 			secured.Post("/franchises", server.CreateFranchise)
 			secured.Post("/franchises/duplicates", server.MergeDuplicateFranchises)

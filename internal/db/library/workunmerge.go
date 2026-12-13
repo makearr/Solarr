@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
 // ErrUnmergeRefused is an unmerge of a merge that is not in the log, was already undone, or whose kept work is gone.
@@ -294,4 +295,23 @@ func restoreRow(ctx context.Context, tx *sql.Tx, table snapshotTable, row map[st
 		}
 	}
 	return insertRow(ctx, tx, table.Table, row)
+}
+
+// AbsorbedMerge is one merge into a work that can still be undone.
+type AbsorbedMerge struct {
+	ID, DroppedWorkID, MergedAt int64
+	Title, Reason               string
+}
+
+// MergesInto lists the merges into the work that were not undone, newest first.
+func (i Identity) MergesInto(ctx context.Context, keepID int64) ([]AbsorbedMerge, error) {
+	rows, err := librarydb.New(i.store.Read()).ListWorkMergesInto(ctx, keepID)
+	if err != nil {
+		return nil, fmt.Errorf("library: merges into work %d: %w", keepID, err)
+	}
+	out := make([]AbsorbedMerge, len(rows))
+	for at, row := range rows {
+		out[at] = AbsorbedMerge{ID: row.ID, DroppedWorkID: row.DropID, Title: row.DropTitle, Reason: row.Reason, MergedAt: row.MergedAt}
+	}
+	return out, nil
 }
