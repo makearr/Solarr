@@ -126,3 +126,11 @@ WHERE a.media_type = ? AND a.lead_person_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM work_merge_log l WHERE l.drop_id = b.id AND l.keep_id = a.id AND l.reverted_at IS NOT NULL)
 ORDER BY b.id, a.id
 LIMIT ?;
+
+-- Works of a media type that carry an id of one provider (an ISBN), in id order, for a pass that asks that provider about each.
+-- name: ListWorksWithProviderID :many
+SELECT w.id, e.external_id, w.lead_person_id, w.canonical_title
+FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = ?
+WHERE w.media_type = ? AND w.id > ? AND w.lead_person_id IS NOT NULL
+ORDER BY w.id
+LIMIT ?;

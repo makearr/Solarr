@@ -498,6 +498,7 @@ type Querier interface {
 	FindPartsByExternalID(ctx context.Context, arg FindPartsByExternalIDParams) ([]WorkPart, error)
 	// A stage name is often the only way to connect a release to a person (ADR-32).
 	FindPeopleByAlias(ctx context.Context, normalized string) ([]FindPeopleByAliasRow, error)
+	FindWorkByTitleAndLead(ctx context.Context, arg FindWorkByTitleAndLeadParams) (int64, error)
 	FindWorkPart(ctx context.Context, arg FindWorkPartParams) (WorkPart, error)
 	// Monitoring on an album type is the point: "studio albums, not live".
 	FindWorksByClassification(ctx context.Context, arg FindWorksByClassificationParams) ([]Work, error)
@@ -768,6 +769,8 @@ type Querier interface {
 	ListClassificationsOfType(ctx context.Context, arg ListClassificationsOfTypeParams) ([]ListClassificationsOfTypeRow, error)
 	// The collections a work belongs to, any library.
 	ListCollectionIDsOfWork(ctx context.Context, workID int64) ([]int64, error)
+	// The lead people of the works a collection holds, for finding the books of the same writers it does not hold yet.
+	ListCollectionLeadPeople(ctx context.Context, collectionID int64) ([]sql.NullInt64, error)
 	ListCollectionLinkOrigins(ctx context.Context, id int64) ([]CollectionLinkOrigin, error)
 	ListCollectionLinkRefusals(ctx context.Context) ([]CollectionLinkRefusal, error)
 	// Collections of different libraries a person said are one (Babylon 5: its films and its series), both ways round.
@@ -1317,6 +1320,8 @@ type Querier interface {
 	ListWorksToCheckForCollections(ctx context.Context, arg ListWorksToCheckForCollectionsParams) ([]ListWorksToCheckForCollectionsRow, error)
 	// The works holding a file one sweep found gone, so their counts can follow.
 	ListWorksWithPathsMissingSince(ctx context.Context, arg ListWorksWithPathsMissingSinceParams) ([]int64, error)
+	// Works of a media type that carry an id of one provider (an ISBN), in id order, for a pass that asks that provider about each.
+	ListWorksWithProviderID(ctx context.Context, arg ListWorksWithProviderIDParams) ([]ListWorksWithProviderIDRow, error)
 	// A work still wanted, filed on a root folder or holding a file stays; the others are the library's own and go.
 	ListWorksWithoutPresence(ctx context.Context, workIds interface{}) ([]int64, error)
 	MarkAcquisitionMissing(ctx context.Context, arg MarkAcquisitionMissingParams) error

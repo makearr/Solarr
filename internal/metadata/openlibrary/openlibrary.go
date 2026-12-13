@@ -150,6 +150,8 @@ type Edition struct {
 	Languages []struct {
 		Key string `json:"key"`
 	} `json:"languages"`
+	// TranslationOf is the title of the book this edition translates, empty for an original.
+	TranslationOf string `json:"translation_of"`
 }
 
 // WorkID is the edition's work id, empty when it names none.

@@ -294,3 +294,38 @@ func (i Identity) MergeSameTitleWorks(ctx context.Context, mediaType string) (in
 	}
 	return merged, nil
 }
+
+// WorkWithProviderID is a work and the id one provider gave it.
+type WorkWithProviderID struct {
+	WorkID, LeadPersonID int64
+	ExternalID, Title    string
+}
+
+// WorksWithProviderID lists the media type's works that carry an id of the provider, after the given work id.
+func (i Identity) WorksWithProviderID(ctx context.Context, mediaType, provider string, afterWorkID int64, limit int) ([]WorkWithProviderID, error) {
+	rows, err := librarydb.New(i.store.Read()).ListWorksWithProviderID(ctx, librarydb.ListWorksWithProviderIDParams{
+		Provider: provider, MediaType: mediaType, ID: afterWorkID, Limit: int64(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: works with a %s id: %w", provider, err)
+	}
+	out := make([]WorkWithProviderID, len(rows))
+	for at, row := range rows {
+		out[at] = WorkWithProviderID{WorkID: row.ID, LeadPersonID: row.LeadPersonID.Int64, ExternalID: row.ExternalID, Title: row.CanonicalTitle}
+	}
+	return out, nil
+}
+
+// WorkByTitleAndLead finds the media type's work with that title (case and spacing aside) led by that person.
+func (i Identity) WorkByTitleAndLead(ctx context.Context, mediaType string, leadPersonID int64, title string) (int64, bool, error) {
+	id, err := librarydb.New(i.store.Read()).FindWorkByTitleAndLead(ctx, librarydb.FindWorkByTitleAndLeadParams{
+		MediaType: mediaType, LeadPersonID: sql.NullInt64{Int64: leadPersonID, Valid: true}, CanonicalTitle: strings.ToLower(strings.TrimSpace(title)),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("library: find work %q: %w", title, err)
+	}
+	return id, true, nil
+}

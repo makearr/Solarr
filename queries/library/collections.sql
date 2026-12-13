@@ -739,3 +739,12 @@ WHERE c.kind = 'franchise' AND m.by_hand = 0 AND m.part_id = 0 AND w.media_type 
   AND e.provider = (SELECT MIN(x.provider) FROM collection_external_id x WHERE x.collection_id = c.id)
 ORDER BY m.collection_id, m.work_id
 LIMIT ?;
+
+-- The lead people of the works a collection holds, for finding the books of the same writers it does not hold yet.
+-- name: ListCollectionLeadPeople :many
+SELECT DISTINCT w.lead_person_id FROM collection_member m JOIN work w ON w.id = m.work_id
+WHERE m.collection_id = ? AND m.part_id = 0 AND w.lead_person_id IS NOT NULL
+ORDER BY w.lead_person_id;
+
+-- name: FindWorkByTitleAndLead :one
+SELECT id FROM work WHERE media_type = ? AND lead_person_id = ? AND LOWER(TRIM(canonical_title)) = ? ORDER BY id LIMIT 1;

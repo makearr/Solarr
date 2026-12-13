@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Book series now also list Audible's books of the series (audiobooks) and join the works you hold to their series by provider id, else by title and author; a translation Open Library names as one is folded into the original work you hold, through the logged merge that can be undone.
 - Background work no longer retries what keeps failing: cover lookups that failed and TMDB season titles that do not exist are left alone for a day, then a week, then a month.
 - A book author's page now carries the ids Open Library knows them by (Wikidata, Goodreads, VIAF, ISFDB), and the author's "also wrote" list adds Hardcover's books and leaves out translations into languages the library does not prefer.
 - A book or audiobook held twice under another id (a second ASIN or ISBN: same title, same author, same series position) is merged into the earlier copy, and the merge is logged so it can be undone; a series collection also lists a series Wikidata knows by name when none of its books carries an Open Library id.

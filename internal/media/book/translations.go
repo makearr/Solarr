@@ -1,0 +1,90 @@
+package book
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strconv"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/metadata/openlibrary"
+)
+
+const (
+	// translationChecksPerRun bounds the editions one refresh asks Open Library about.
+	translationChecksPerRun = 20
+	translationPageSize     = 200
+)
+
+// TranslationFolds folds a book that is a translation into the original the library already holds, so the translation
+// is never a second wanted work: Open Library's edition record names the original title, and the merge is logged to be undone.
+type TranslationFolds struct {
+	Format   Format
+	Identity library.Identity
+	Source   interface {
+		ByISBN(ctx context.Context, isbn string) (openlibrary.Edition, error)
+	}
+	// Patience remembers the books already looked at, so each is asked about once a day at most, then a week, then a month.
+	Patience *jobs.Patience
+	Logger   *slog.Logger
+}
+
+// Run asks about a bounded number of books and answers how many it folded.
+func (t TranslationFolds) Run(ctx context.Context) (int, error) {
+	if t.Source == nil {
+		return 0, nil
+	}
+	scope := "book.translations:" + t.Format.MediaType
+	waiting, err := t.Patience.Waiting(ctx, scope)
+	if err != nil {
+		return 0, err
+	}
+	var after int64
+	asked, folded := 0, 0
+	for asked < translationChecksPerRun {
+		page, err := t.Identity.WorksWithProviderID(ctx, t.Format.MediaType, t.Format.Provider(ProviderISBN), after, translationPageSize)
+		if err != nil {
+			return folded, err
+		}
+		for _, candidate := range page {
+			after = candidate.WorkID
+			if _, wait := waiting[strconv.FormatInt(candidate.WorkID, 10)]; wait || asked >= translationChecksPerRun {
+				continue
+			}
+			asked++
+			done, err := t.fold(ctx, candidate)
+			if err != nil {
+				t.Logger.Warn("translation check failed", slog.Int64("work_id", candidate.WorkID), slog.Any("error", err))
+			}
+			if done {
+				folded++
+			}
+			if err := t.Patience.Failed(ctx, scope, []string{strconv.FormatInt(candidate.WorkID, 10)}); err != nil {
+				return folded, err
+			}
+		}
+		if len(page) < translationPageSize {
+			break
+		}
+	}
+	return folded, nil
+}
+
+func (t TranslationFolds) fold(ctx context.Context, candidate library.WorkWithProviderID) (bool, error) {
+	edition, err := t.Source.ByISBN(ctx, candidate.ExternalID)
+	if errors.Is(err, openlibrary.ErrNotFound) || (err == nil && edition.TranslationOf == "") {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	original, found, err := t.Identity.WorkByTitleAndLead(ctx, t.Format.MediaType, candidate.LeadPersonID, edition.TranslationOf)
+	if err != nil || !found || original == candidate.WorkID {
+		return false, err
+	}
+	if _, _, err := t.Identity.MergeWorkRevertibly(ctx, candidate.WorkID, original, "translation of the original"); err != nil {
+		return false, err
+	}
+	return true, nil
+}

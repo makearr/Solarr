@@ -29,6 +29,8 @@ type ListedBook struct {
 	Position float64
 	// Language is its ISO 639-1 code, empty when the provider states none.
 	Language string
+	// Provider names the lister's own id kind (ProviderAudible, ...); empty is Hardcover.
+	Provider string
 }
 
 // SeriesLister is a provider that lists the books of a series by its name (Hardcover, once a key is configured).
@@ -48,9 +50,11 @@ type SeriesBooks struct {
 	Reader     library.SeriesReader
 	Source     SeriesSource
 	// Lister and Titles are optional: without a Lister only Wikidata's list is used, without Titles a held book is told from a listed one by its ids alone.
-	Lister  SeriesLister
-	Titles  TitleReader
-	Catalog Catalog
+	Lister SeriesLister
+	// MoreListers are further providers' lists of the same series (Audible), read like Lister.
+	MoreListers []SeriesLister
+	Titles      TitleReader
+	Catalog     Catalog
 	// Languages are the languages the collection's library prefers (ISO 639-1); a book in another is not part of the
 	// series there. nil keeps every language, as does a book that states none.
 	Languages func(categoryID int64) []string
@@ -118,36 +122,88 @@ func (s SeriesBooks) members(ctx context.Context, franchiseID int64) ([]seriesMe
 		member.held = heldTitles[foldTitle(book.Title)] || slices.ContainsFunc(book.OpenLibrary, func(id string) bool { return isHeld(book.Title, IDs{OpenLibrary: id}) })
 		members = append(members, member)
 	}
-	if s.Lister != nil {
-		listed, err := s.Lister.ListSeries(ctx, row.Name)
+	listers := slices.DeleteFunc(append([]SeriesLister{s.Lister}, s.MoreListers...), func(lister SeriesLister) bool { return lister == nil })
+	for _, lister := range listers {
+		listed, err := lister.ListSeries(ctx, row.Name)
 		if err != nil {
-			// A provider that cannot answer leaves the list as Wikidata gave it; the next look asks again.
+			// A provider that cannot answer leaves the list as it was; the next look asks again.
 			listed = nil
 		}
 		for _, book := range listed {
 			if !wanted(book.Language) {
 				continue
 			}
+			provider := cmp.Or(book.Provider, ProviderHardcover)
+			ids := IDs{Hardcover: book.ID}
+			if provider == ProviderAudible {
+				ids = IDs{ASIN: book.ID}
+			}
 			at := slices.IndexFunc(members, func(member seriesMember) bool { return foldTitle(member.title) == foldTitle(book.Title) })
 			if at >= 0 && members[at].externalID != "" {
+				members[at].held = members[at].held || isHeld(book.Title, ids)
 				continue
 			}
-			held := isHeld(book.Title, IDs{Hardcover: book.ID})
+			held := isHeld(book.Title, ids)
 			if at >= 0 {
-				members[at].provider, members[at].externalID = service.Format.Provider(ProviderHardcover), book.ID
+				members[at].provider, members[at].externalID = service.Format.Provider(provider), book.ID
 				members[at].held = members[at].held || held
 				continue
 			}
 			members = append(members, seriesMember{
 				title: book.Title, year: book.Year, ordinal: ordinalOf(book.Position),
-				provider: service.Format.Provider(ProviderHardcover), externalID: book.ID, held: held,
+				provider: service.Format.Provider(provider), externalID: book.ID, held: held,
 			})
 		}
 	}
+	s.joinHeld(ctx, row, members)
 	slices.SortStableFunc(members, func(a, b seriesMember) int {
 		return cmp.Or(cmp.Compare(a.ordinal, b.ordinal), cmp.Compare(a.year, b.year))
 	})
 	return members, nil
+}
+
+// joinHeld finds, for each book of the series, the work the library holds for it: by the provider's id, else by title and
+// a lead person the collection already has. A held work outside the collection joins it, so a series is whole however
+// each of its books was first identified.
+func (s SeriesBooks) joinHeld(ctx context.Context, row library.FranchiseRow, members []seriesMember) {
+	service := s.Catalog.Service
+	if row.Kind != library.FranchiseKind {
+		return
+	}
+	inside := map[int64]bool{}
+	if held, err := s.Franchises.MembersOf(ctx, row.ID); err == nil {
+		for _, workID := range held {
+			inside[workID] = true
+		}
+	}
+	for at := range members {
+		member := &members[at]
+		var workID int64
+		var found bool
+		switch member.provider {
+		case service.Format.Provider(ProviderOpenLibrary):
+			workID, found = service.WorkByIDs(ctx, IDs{OpenLibrary: member.externalID})
+		case service.Format.Provider(ProviderHardcover):
+			workID, found = service.WorkByIDs(ctx, IDs{Hardcover: member.externalID})
+		case service.Format.Provider(ProviderAudible):
+			workID, found = service.WorkByIDs(ctx, IDs{ASIN: member.externalID})
+		}
+		if !found {
+			var err error
+			if workID, found, err = s.Franchises.HeldByTitleAndLead(ctx, row.ID, service.Format.MediaType, member.title); err != nil {
+				continue
+			}
+		}
+		if !found {
+			continue
+		}
+		member.held = true
+		if !inside[workID] {
+			if _, err := s.Franchises.Join(ctx, service.Format.MediaType, ProviderSeries, PersonKey(row.Name), row.Name, workID); err == nil {
+				inside[workID] = true
+			}
+		}
+	}
 }
 
 // wantedLanguage tells whether a book of the given languages belongs in the series of the collection's library: one that
@@ -297,3 +353,38 @@ func (s SeriesBooks) MonitorFranchise(ctx context.Context, categoryID, franchise
 	}
 	return added, s.Franchises.SetMonitored(ctx, franchiseID, monitored, 0)
 }
+
+// AudibleSeries lists a series' books from Audible's catalog: the products whose series is named like the collection.
+type AudibleSeries struct{ Source AudibleSource }
+
+// ListSeries implements SeriesLister.
+func (a AudibleSeries) ListSeries(ctx context.Context, name string) ([]ListedBook, error) {
+	if a.Source == nil {
+		return nil, nil
+	}
+	products, err := a.Source.Search(ctx, name, "", seriesSearchLimit)
+	if err != nil {
+		return nil, err
+	}
+	var listed []ListedBook
+	for _, product := range products {
+		for _, series := range product.Series {
+			if foldTitle(series.Title) != foldTitle(name) {
+				continue
+			}
+			position, _ := strconv.ParseFloat(series.Sequence, 64)
+			year := 0
+			if len(product.ReleaseDate) >= 4 {
+				year, _ = strconv.Atoi(product.ReleaseDate[:4])
+			}
+			listed = append(listed, ListedBook{
+				ID: product.ASIN, Title: product.Title, Year: year, Position: position, Language: language(product.Language), Provider: ProviderAudible,
+			})
+			break
+		}
+	}
+	return listed, nil
+}
+
+// seriesSearchLimit bounds how many catalog products one series lookup reads.
+const seriesSearchLimit = 50

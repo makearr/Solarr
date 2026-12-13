@@ -658,8 +658,9 @@ func (p *process) bookModule(format book.Format) book.Module {
 		Follow:  &book.Following{Authors: authors, Catalog: catalog, Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover))},
 		Series: &book.SeriesBooks{
 			Franchises: library.NewFranchises(p.library), Reader: library.NewSeriesReader(p.library), Source: p.wikidataFetcher(), Catalog: catalog,
-			Lister: hardcoverSeries{client: hardcover.New(p.readThrough(providerHardcover, p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), metacache.ReadThroughConfig{CachePosts: true}), p.providerKey(settings.BookSourceHardcover))},
-			Titles: library.NewWorks(p.library), Languages: p.bookLanguages,
+			Lister:      hardcoverSeries{client: hardcover.New(p.readThrough(providerHardcover, p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), metacache.ReadThroughConfig{CachePosts: true}), p.providerKey(settings.BookSourceHardcover))},
+			MoreListers: p.moreSeriesListers(format, service),
+			Titles:      library.NewWorks(p.library), Languages: p.bookLanguages,
 		},
 		Feed: book.Feed{
 			Format: format, Grab: grab, Reader: library.NewSeriesReader(p.library), Indexers: conns, Logger: p.logger, Libraries: p.libraryIDsOf(format.MediaType),
@@ -1405,4 +1406,12 @@ func topBilledCast(cast []tmdb.MovieCast) []media.Credit {
 		credits = append(credits, media.Credit{Provider: tmdb.KeyPerson, ExternalID: strconv.FormatInt(actor.ID, 10), Name: actor.Name})
 	}
 	return credits
+}
+
+// moreSeriesListers are the catalogs besides Hardcover that list a series by name: Audible, for audiobooks only.
+func (p *process) moreSeriesListers(format book.Format, service book.Service) []book.SeriesLister {
+	if format.MediaType != book.Audiobook.MediaType || service.Audible == nil {
+		return nil
+	}
+	return []book.SeriesLister{book.AudibleSeries{Source: service.Audible}}
 }

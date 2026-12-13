@@ -3,10 +3,12 @@ package book
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/metadata/audible"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -207,5 +209,86 @@ func TestASeriesOfBooksWithoutOpenLibraryIDsIsListedByItsName(t *testing.T) {
 	want := []string{"The Ember Gate", "The Cinder Road", "The Last Lantern"}
 	if !reflect.DeepEqual(titles, want) {
 		t.Errorf("missing = %v, want %v: the held first book is told from the listed one by its title", titles, want)
+	}
+}
+
+type audibleSeries []ListedBook
+
+func (a audibleSeries) ListSeries(context.Context, string) ([]ListedBook, error) { return a, nil }
+
+func TestASeriesIsWholeFromAudiblesListAndHeldWorksJoinByTheirAudibleID(t *testing.T) {
+	opened := openFollowLibrary(t)
+	now := clock.NewFakeAtEpoch().Now()
+	series := library.NewSeries(opened)
+	franchises := library.NewFranchises(opened)
+	held := func(title, asin string) int64 {
+		t.Helper()
+		result, err := series.Upsert(t.Context(), now, library.SeriesWrite{
+			Work: library.WorkIdentity{MediaType: "audiobook", CanonicalTitle: title, SortTitle: title},
+			IDs:  []library.ExternalIDWrite{{Provider: Audiobook.Provider(ProviderAudible), ExternalID: asin}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.WorkID
+	}
+	first, third := held("The Lantern Keeper", "B000000001"), held("The Cinder Road", "B000000003")
+	if _, err := franchises.Join(t.Context(), "audiobook", ProviderSeries, PersonKey("Lantern Cycle"), "Lantern Cycle", first); err != nil {
+		t.Fatal(err)
+	}
+	var listed audibleSeries
+	for index, title := range []string{"The Lantern Keeper", "The Ember Gate", "The Cinder Road", "The Last Lantern", "The Quiet Lantern", "The Lantern Court"} {
+		listed = append(listed, ListedBook{ID: "B00000000" + string(rune('1'+index)), Title: title, Position: float64(index + 1), Provider: ProviderAudible})
+	}
+	summaries, err := franchises.Summaries(t.Context(), "audiobook")
+	if err != nil || len(summaries) != 1 {
+		t.Fatalf("collections = %+v, %v", summaries, err)
+	}
+	books := SeriesBooks{
+		Franchises: franchises, Reader: library.NewSeriesReader(opened), MoreListers: []SeriesLister{listed}, Titles: library.NewWorks(opened),
+		Catalog: Catalog{Service: Service{Format: Audiobook, Series: series, Exclusions: library.NewExclusions(opened)}},
+	}
+	members, err := books.members(t.Context(), summaries[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	heldCount := 0
+	for _, member := range members {
+		if member.held {
+			heldCount++
+		}
+	}
+	if len(members) != 6 || heldCount != 2 {
+		t.Fatalf("members = %d, held = %d, want 6 and 2", len(members), heldCount)
+	}
+	inside, err := franchises.MembersOf(t.Context(), summaries[0].ID)
+	if err != nil || len(inside) != 2 || !slices.Contains(inside, third) {
+		t.Errorf("collection holds %v, %v, want both held works joined", inside, err)
+	}
+}
+
+type fakeAudibleCatalog []audible.Product
+
+func (f fakeAudibleCatalog) Search(context.Context, string, string, int) ([]audible.Product, error) {
+	return f, nil
+}
+
+func (f fakeAudibleCatalog) Book(context.Context, string) (audible.Book, error) {
+	return audible.Book{}, nil
+}
+
+func TestAudibleSeriesListsOnlyProductsOfTheNamedSeriesWithTheirPlace(t *testing.T) {
+	var inSeries, other audible.Product
+	inSeries.ASIN, inSeries.Title, inSeries.ReleaseDate, inSeries.Language = "B000000002", "The Ember Gate", "1989-01-01", "english"
+	inSeries.Series = []struct {
+		ASIN     string `json:"asin"`
+		Title    string `json:"title"`
+		Sequence string `json:"sequence"`
+	}{{Title: "Lantern Cycle", Sequence: "2"}}
+	other.ASIN, other.Title = "B000000099", "Unrelated"
+	got, err := AudibleSeries{Source: fakeAudibleCatalog{inSeries, other}}.ListSeries(t.Context(), "lantern cycle")
+	want := []ListedBook{{ID: "B000000002", Title: "The Ember Gate", Year: 1989, Position: 2, Language: "en", Provider: ProviderAudible}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("listed = %+v, %v, want %+v", got, err, want)
 	}
 }

@@ -612,6 +612,23 @@ func (q *Queries) EnqueueReady(ctx context.Context, arg EnqueueReadyParams) erro
 	return err
 }
 
+const findWorkByTitleAndLead = `-- name: FindWorkByTitleAndLead :one
+SELECT id FROM work WHERE media_type = ? AND lead_person_id = ? AND LOWER(TRIM(canonical_title)) = ? ORDER BY id LIMIT 1
+`
+
+type FindWorkByTitleAndLeadParams struct {
+	MediaType      string
+	LeadPersonID   sql.NullInt64
+	CanonicalTitle string
+}
+
+func (q *Queries) FindWorkByTitleAndLead(ctx context.Context, arg FindWorkByTitleAndLeadParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, findWorkByTitleAndLead, arg.MediaType, arg.LeadPersonID, arg.CanonicalTitle)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getArtwork = `-- name: GetArtwork :one
 SELECT cache_key FROM artwork WHERE subject_type = ? AND subject_id = ? AND kind = ?
 `
@@ -1010,6 +1027,36 @@ func (q *Queries) ListCollectionIDsOfWork(ctx context.Context, workID int64) ([]
 			return nil, err
 		}
 		items = append(items, collection_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCollectionLeadPeople = `-- name: ListCollectionLeadPeople :many
+SELECT DISTINCT w.lead_person_id FROM collection_member m JOIN work w ON w.id = m.work_id
+WHERE m.collection_id = ? AND m.part_id = 0 AND w.lead_person_id IS NOT NULL
+ORDER BY w.lead_person_id
+`
+
+// The lead people of the works a collection holds, for finding the books of the same writers it does not hold yet.
+func (q *Queries) ListCollectionLeadPeople(ctx context.Context, collectionID int64) ([]sql.NullInt64, error) {
+	rows, err := q.db.QueryContext(ctx, listCollectionLeadPeople, collectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []sql.NullInt64{}
+	for rows.Next() {
+		var lead_person_id sql.NullInt64
+		if err := rows.Scan(&lead_person_id); err != nil {
+			return nil, err
+		}
+		items = append(items, lead_person_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

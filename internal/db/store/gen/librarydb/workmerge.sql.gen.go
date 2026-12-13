@@ -181,6 +181,62 @@ func (q *Queries) ListSameTitleWorkPairs(ctx context.Context, arg ListSameTitleW
 	return items, nil
 }
 
+const listWorksWithProviderID = `-- name: ListWorksWithProviderID :many
+SELECT w.id, e.external_id, w.lead_person_id, w.canonical_title
+FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = ?
+WHERE w.media_type = ? AND w.id > ? AND w.lead_person_id IS NOT NULL
+ORDER BY w.id
+LIMIT ?
+`
+
+type ListWorksWithProviderIDParams struct {
+	Provider  string
+	MediaType string
+	ID        int64
+	Limit     int64
+}
+
+type ListWorksWithProviderIDRow struct {
+	ID             int64
+	ExternalID     string
+	LeadPersonID   sql.NullInt64
+	CanonicalTitle string
+}
+
+// Works of a media type that carry an id of one provider (an ISBN), in id order, for a pass that asks that provider about each.
+func (q *Queries) ListWorksWithProviderID(ctx context.Context, arg ListWorksWithProviderIDParams) ([]ListWorksWithProviderIDRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorksWithProviderID,
+		arg.Provider,
+		arg.MediaType,
+		arg.ID,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorksWithProviderIDRow{}
+	for rows.Next() {
+		var i ListWorksWithProviderIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ExternalID,
+			&i.LeadPersonID,
+			&i.CanonicalTitle,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mergeDesiredItemFiles = `-- name: MergeDesiredItemFiles :exec
 INSERT OR IGNORE INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at)
 SELECT ?1, f.media_object_id, f.role, f.media_ref, f.added_at

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -1156,4 +1157,26 @@ func (f Franchises) AlignMembersToFormat(ctx context.Context) (int, error) {
 			return moved, nil
 		}
 	}
+}
+
+// HeldByTitleAndLead finds, among the works of the media type, the one titled title (case and spacing aside) whose lead
+// person also leads a work the collection holds; false when there is none.
+func (f Franchises) HeldByTitleAndLead(ctx context.Context, franchiseID int64, mediaType, title string) (int64, bool, error) {
+	queries := librarydb.New(f.store.Read())
+	leads, err := queries.ListCollectionLeadPeople(ctx, franchiseID)
+	if err != nil {
+		return 0, false, fmt.Errorf("library: lead people of collection %d: %w", franchiseID, err)
+	}
+	folded := strings.ToLower(strings.TrimSpace(title))
+	for _, lead := range leads {
+		id, err := queries.FindWorkByTitleAndLead(ctx, librarydb.FindWorkByTitleAndLeadParams{MediaType: mediaType, LeadPersonID: lead, CanonicalTitle: folded})
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return 0, false, fmt.Errorf("library: find work %q: %w", title, err)
+		}
+		return id, true, nil
+	}
+	return 0, false, nil
 }

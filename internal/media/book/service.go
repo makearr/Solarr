@@ -118,9 +118,11 @@ type Service struct {
 	Desired    library.Desired
 	Franchises library.Franchises
 	Identity   library.Identity
-	Exclusions library.Exclusions
-	Clock      clock.Clock
-	Logger     *slog.Logger
+	// Translations is optional: folds a translation into the original the library holds.
+	Translations *TranslationFolds
+	Exclusions   library.Exclusions
+	Clock        clock.Clock
+	Logger       *slog.Logger
 }
 
 func (s Service) warn(source, id string, err error) {

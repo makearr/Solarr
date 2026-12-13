@@ -48,6 +48,13 @@ func (f Format) NewRefreshJob(reader library.SeriesReader, service Service, cloc
 			} else if merged > 0 {
 				logger.Info("book series merged", slog.String("media_type", f.MediaType), slog.Int("merged", merged))
 			}
+			if service.Translations != nil {
+				if folded, err := service.Translations.Run(ctx); err != nil {
+					logger.Warn("translations not folded", slog.String("media_type", f.MediaType), slog.Any("error", err))
+				} else if folded > 0 {
+					logger.Info("translations folded into their originals", slog.String("media_type", f.MediaType), slog.Int("folded", folded))
+				}
+			}
 			if found, err := service.Identity.MergeSameTitleWorks(ctx, f.MediaType); err != nil {
 				logger.Warn("duplicate books not merged", slog.String("media_type", f.MediaType), slog.Any("error", err))
 			} else if found > 0 {
