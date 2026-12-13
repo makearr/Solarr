@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/jobsdb"
+	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // itemRetryChunk bounds the rows one write touches (Invariant 2).
@@ -71,4 +72,40 @@ func (r *ItemRetries) Succeeded(ctx context.Context, scope string, items []strin
 		}
 	}
 	return nil
+}
+
+// Patience is the ledger bound to a clock and the item names a sweep uses, for a sweep that only needs "skip what failed
+// lately"; a nil Patience skips nothing.
+type Patience struct {
+	retries *ItemRetries
+	clock   clock.Clock
+}
+
+// NewPatience binds the ledger to a clock.
+func NewPatience(retries *ItemRetries, clock clock.Clock) *Patience {
+	return &Patience{retries: retries, clock: clock}
+}
+
+// Waiting answers the items of the scope that may not be tried yet.
+func (p *Patience) Waiting(ctx context.Context, scope string) (map[string]struct{}, error) {
+	if p == nil {
+		return nil, nil
+	}
+	return p.retries.Waiting(ctx, scope, p.clock.Now())
+}
+
+// Failed records one more failure for each item.
+func (p *Patience) Failed(ctx context.Context, scope string, items []string) error {
+	if p == nil || len(items) == 0 {
+		return nil
+	}
+	return p.retries.Failed(ctx, scope, items, p.clock.Now())
+}
+
+// Succeeded forgets the items' failures.
+func (p *Patience) Succeeded(ctx context.Context, scope string, items []string) error {
+	if p == nil || len(items) == 0 {
+		return nil
+	}
+	return p.retries.Succeeded(ctx, scope, items)
 }

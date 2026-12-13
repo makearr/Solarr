@@ -16,6 +16,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/mediaserver"
 	"github.com/makearr/Solarr/internal/metadata/anidb"
@@ -130,6 +131,8 @@ type Service struct {
 	// AltTitleLanguages are the languages a library's language profile asks for, whose episode titles are stored beside the
 	// primary ones; nil stores none.
 	AltTitleLanguages func(categoryID int64) []string
+	// Patience is optional: a season title TMDB did not answer is left alone for a day, then a week, then a month.
+	Patience *jobs.Patience
 	// KindOf answers a library's kind; nil takes none.
 	KindOf func(categoryID int64) string
 	// Orderings lists a series in TheTVDB's other orderings (DVD, absolute, ...); nil offers the aired one only.
@@ -702,8 +705,22 @@ func (s Service) addAltTitles(ctx context.Context, series *Series, categoryID in
 			asks = append(asks, ask{season, language})
 		}
 	}
+	const scope = "tv.season_titles"
+	itemOf := func(a ask) string { return fmt.Sprintf("%d:%d:%s", series.IDs.TMDB, a.season, a.language) }
+	waiting, err := s.Patience.Waiting(ctx, scope)
+	if err != nil {
+		s.warn("tmdb season titles", series.IDs.TMDB, err)
+	}
+	var due []ask
+	for _, one := range asks {
+		if _, wait := waiting[itemOf(one)]; !wait {
+			due = append(due, one)
+		}
+	}
+	asks = due
 	answers := make([]*tmdb.Season, len(asks))
-	for _, err := range parallel.Do(ctx, len(asks), seasonWorkers, func(ctx context.Context, i int) error {
+	var failedNow, answered []string
+	for at, err := range parallel.Do(ctx, len(asks), seasonWorkers, func(ctx context.Context, i int) error {
 		answer, err := s.TMDB.SeasonIn(ctx, series.IDs.TMDB, asks[i].season, asks[i].language)
 		if err == nil {
 			answers[i] = &answer
@@ -712,7 +729,13 @@ func (s Service) addAltTitles(ctx context.Context, series *Series, categoryID in
 	}) {
 		if err != nil {
 			s.warn("tmdb season titles", series.IDs.TMDB, err)
+			failedNow = append(failedNow, itemOf(asks[at]))
+		} else {
+			answered = append(answered, itemOf(asks[at]))
 		}
+	}
+	if err := errors.Join(s.Patience.Failed(ctx, scope, failedNow), s.Patience.Succeeded(ctx, scope, answered)); err != nil {
+		s.warn("tmdb season titles", series.IDs.TMDB, err)
 	}
 	for i, answer := range answers {
 		if answer == nil {

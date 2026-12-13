@@ -24,6 +24,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/arrimport"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/book"
 	"github.com/makearr/Solarr/internal/media/movie"
@@ -397,6 +398,7 @@ func (p *process) tvService() tv.Service {
 				}
 				return snapshot.MetadataSourcesFor(category)
 			},
+			Patience: jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()),
 			AltTitleLanguages: func(categoryID int64) []string {
 				snapshot := p.cache.Snapshot()
 				category, found := snapshot.Category(categoryID)

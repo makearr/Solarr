@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"strconv"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -78,6 +79,7 @@ type ArtworkJob struct {
 	onDone          func(context.Context)
 	crops           func(ctx context.Context, address string) (artwork.Crop, bool)
 	pace            func(ctx context.Context, address string) error
+	patience        *jobs.Patience
 }
 
 // EmbeddedPictureReader copies a file's own cover art out, or answers
@@ -117,6 +119,8 @@ type ArtworkJobConfig struct {
 	Crops func(ctx context.Context, address string) (artwork.Crop, bool)
 	// Pace is optional: holds a background download until its host's turn, so fills take half a host's rate.
 	Pace func(ctx context.Context, address string) error
+	// Patience is optional: an album whose lookup failed is left alone for a day, then a week, then a month.
+	Patience *jobs.Patience
 }
 
 // NewArtworkJob builds the handler.
@@ -128,7 +132,7 @@ func NewArtworkJob(config ArtworkJobConfig) *ArtworkJob {
 	return &ArtworkJob{
 		artworks: config.Artworks, coverArt: config.CoverArt, pictures: config.Pictures, roots: config.Roots,
 		http: config.HTTP, coverSources: config.CoverSources, theAudioDBCover: config.TheAudioDBCover,
-		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger, onDone: config.OnDone, crops: config.Crops, pace: config.Pace,
+		fs: config.FS, imagesDir: config.ImagesDir, clock: config.Clock, logger: logger, onDone: config.OnDone, crops: config.Crops, pace: config.Pace, patience: config.Patience,
 	}
 }
 
@@ -304,16 +308,39 @@ func (j *ArtworkJob) sweep(
 			break
 		}
 
-		outcomes := parallel.Do(ctx, len(batch), artworkWorkers, func(ctx context.Context, index int) error {
-			return j.processOne(ctx, batch[index], lookup)
+		scope := "music.artwork:" + kind
+		waiting, err := j.patience.Waiting(ctx, scope)
+		if err != nil {
+			return fmt.Errorf("music: artwork: %w", err)
+		}
+		var due []int
+		for index, candidate := range batch {
+			if _, wait := waiting[strconv.FormatInt(candidate.WorkID, 10)]; !wait {
+				due = append(due, index)
+			}
+		}
+		asked := parallel.Do(ctx, len(due), artworkWorkers, func(ctx context.Context, index int) error {
+			return j.processOne(ctx, batch[due[index]], lookup)
 		})
+		outcomes := make([]error, len(batch))
+		isDue := make([]bool, len(batch))
+		for at, index := range due {
+			outcomes[index], isDue[index] = asked[at], true
+		}
 		progress.Add(int64(len(batch)))
 		paused := false
 		var missed []int64
+		var failedNow, fetched []string
 		for index, candidate := range batch {
 			total++
 			afterWorkID = candidate.WorkID
+			if !isDue[index] {
+				skipped++
+				continue
+			}
 			switch err := outcomes[index]; {
+			case err == nil:
+				fetched = append(fetched, strconv.FormatInt(candidate.WorkID, 10))
 			case errors.Is(err, httpx.ErrCircuitOpen):
 				paused = true
 			case artworkMiss(err):
@@ -322,9 +349,13 @@ func (j *ArtworkJob) sweep(
 				missed = append(missed, candidate.WorkID)
 			case err != nil:
 				failed++
+				failedNow = append(failedNow, strconv.FormatInt(candidate.WorkID, 10))
 				j.logger.WarnContext(ctx, "cover art fetch failed", slog.String("kind", kind),
 					slog.Int64("work_id", candidate.WorkID), slog.Any("error", err))
 			}
+		}
+		if err := errors.Join(j.patience.Failed(ctx, scope, failedNow), j.patience.Succeeded(ctx, scope, fetched)); err != nil {
+			return fmt.Errorf("music: artwork: %w", err)
 		}
 		if err := j.artworks.RecordMisses(ctx, kind, missed, j.clock.Now().Unix()); err != nil {
 			return fmt.Errorf("music: artwork: %w", err)

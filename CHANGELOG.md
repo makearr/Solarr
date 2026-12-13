@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Background work no longer retries what keeps failing: cover lookups that failed and TMDB season titles that do not exist are left alone for a day, then a week, then a month.
 - A book author's page now carries the ids Open Library knows them by (Wikidata, Goodreads, VIAF, ISFDB), and the author's "also wrote" list adds Hardcover's books and leaves out translations into languages the library does not prefer.
 - A book or audiobook held twice under another id (a second ASIN or ISBN: same title, same author) is flagged as a merge suggestion on the later copy; a series collection also lists a series Wikidata knows by name when none of its books carries an Open Library id.
 - Settings > Discover shows one card per library: language and exclusions are set once for the library, and each of its media types has its own "Recommendations" and "Add automatically" checkboxes.

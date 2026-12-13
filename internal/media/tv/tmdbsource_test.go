@@ -2,16 +2,23 @@ package tv_test
 
 import (
 	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
+	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/migrations"
 )
 
 func sampleTMDB() tmdb.Series {
@@ -362,5 +369,52 @@ func TestAltTitlesAreAddedInTheProfilesLanguagesWhenTheAirDatesAgree(t *testing.
 	}
 	if got := series.Episodes[1].AltTitles; len(got) != 0 {
 		t.Errorf("episode 2 alt titles = %v, want none: its air date disagrees", got)
+	}
+}
+
+type countingSeasons struct {
+	fakeTMDB
+	asked *int
+}
+
+func (c countingSeasons) SeasonIn(ctx context.Context, id int64, number int, language string) (tmdb.Season, error) {
+	*c.asked++
+	return c.fakeTMDB.SeasonIn(ctx, id, number, language)
+}
+
+func TestASeasonTitleTMDBDoesNotHaveIsNotAskedAgainForADay(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	directory := t.TempDir()
+	jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = jobStore.Close() })
+	owner, err := migrations.Jobs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(directory, "backups"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(t.Context(), jobStore, filepath.Join(directory, "backups"), owner); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	service := tv.Service{
+		TMDB:              countingSeasons{fakeTMDB{}, &asked},
+		AltTitleLanguages: func(int64) []string { return []string{"de"} },
+		Patience:          jobs.NewPatience(jobs.NewItemRetries(jobStore), fake),
+	}
+	series := tv.Series{IDs: tv.IDs{TMDB: 7}, Episodes: []tv.Episode{{Season: 1, Number: 1, Title: "Pilot", AirDate: "2020-01-05"}}}
+	service.AddAltTitles(t.Context(), &series, 1, false)
+	service.AddAltTitles(t.Context(), &series, 1, false)
+	if asked != 1 {
+		t.Fatalf("TMDB was asked %d times for a title it lacks, want once", asked)
+	}
+	fake.Advance(25 * time.Hour)
+	service.AddAltTitles(t.Context(), &series, 1, false)
+	if asked != 2 {
+		t.Errorf("TMDB was asked %d times a day later, want twice in all", asked)
 	}
 }

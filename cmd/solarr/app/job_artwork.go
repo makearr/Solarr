@@ -6,6 +6,7 @@ import (
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -38,6 +39,7 @@ func (p *process) artworkJob() media.JobRegistration {
 		OnDone:          func(ctx context.Context) { _, _ = p.enqueueTagWriteback(ctx) },
 		Crops:           p.imageCrops().CropOf,
 		Pace:            p.backfillImages().Wait,
+		Patience:        jobs.NewPatience(jobs.NewItemRetries(p.jobs), clock.NewSystem()),
 	})
 	return media.JobRegistration{Definition: music.ArtworkDefinition, Handler: job}
 }

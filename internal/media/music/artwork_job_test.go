@@ -3,6 +3,7 @@ package music_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -36,6 +37,7 @@ import (
 type fakeCoverArt struct {
 	urlByMBID         map[string]string
 	urlByReleaseGroup map[string]string
+	failing           error
 	calls             int
 	releaseGroupCalls int
 	lock              sync.Mutex
@@ -77,6 +79,9 @@ func (f *fakeCoverArt) Fetch(_ context.Context, releaseMBID string) (string, err
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	f.calls++
+	if f.failing != nil {
+		return "", f.failing
+	}
 	url, ok := f.urlByMBID[releaseMBID]
 	if !ok {
 		return "", musicbrainz.ErrNoCoverArt
@@ -198,8 +203,21 @@ func newArtworkJobAt(
 		Provider: "test-image-server", UserAgent: "test",
 	})
 
+	jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(directory, "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatalf("Open jobs: %v", err)
+	}
+	t.Cleanup(func() { _ = jobStore.Close() })
+	jobsOwner, err := migrations.Jobs()
+	if err != nil {
+		t.Fatalf("migrations.Jobs: %v", err)
+	}
+	if err := store.Migrate(t.Context(), jobStore, backups, jobsOwner); err != nil {
+		t.Fatalf("Migrate jobs: %v", err)
+	}
 	memFS := fsx.NewMem(fake)
 	config := music.ArtworkJobConfig{
+		Patience:  jobs.NewPatience(jobs.NewItemRetries(jobStore), fake),
 		Artworks:  library.NewArtworks(libraryStore),
 		CoverArt:  coverArt,
 		HTTP:      client,
@@ -576,5 +594,29 @@ func TestArtworkJob_SweepFetchesTheKnownPortraitsOfArtistsWithoutOneAndMarksADea
 	}
 	if left, err := artworks.MusicPeopleWithUnfetchedImage(t.Context(), 0, 10); err != nil || len(left) != 0 {
 		t.Errorf("still to fetch = %+v, %v; want none, the dead one marked", left, err)
+	}
+}
+
+func TestArtworkJob_AnAlbumWhoseLookupFailedWaitsADayBeforeItIsAskedAgain(t *testing.T) {
+	server := testImageServer(t)
+	coverArt := &fakeCoverArt{urlByMBID: map[string]string{}, failing: errors.New("archive is down")}
+	fake := clock.NewFakeAtEpoch()
+	job, opened, _ := newArtworkJobAt(t, fake, coverArt, server.URL, nil)
+	refineWithReleaseMBIDForArtworkJob(t, library.NewIdentity(opened), "rg-3", "release-3")
+	run := func() {
+		t.Helper()
+		if err := job.Run(t.Context(), jobs.Job{Type: music.ArtworkJobType}); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	}
+	run()
+	run()
+	if coverArt.calls != 1 {
+		t.Fatalf("the failing album was asked %d times in a row, want once", coverArt.calls)
+	}
+	fake.Advance(25 * time.Hour)
+	run()
+	if coverArt.calls != 2 {
+		t.Errorf("the failing album was asked %d times a day later, want twice in all", coverArt.calls)
 	}
 }
