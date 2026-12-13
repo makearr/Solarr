@@ -6,6 +6,7 @@ import type { components } from "@/api/schema";
 import { t, tOr, type MessageKey } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
+import { useMediaTypes } from "@/lib/useMediaTypes";
 import { useDiscoverLibraries } from "@/lib/resources";
 import { inputStyle, labelStyle } from "@/ui/form";
 
@@ -101,60 +102,61 @@ export function DiscoverSettings() {
           {saveGlobal.isError && <span role="alert" className="text-xs text-danger">{(saveGlobal.error as { detail?: string }).detail ?? t("discover.refused")}</span>}
         </div>
       </Card>
-      {settings.data?.libraries.map((library) => <LibraryCard key={library.category_id} library={library} globalOn={global?.enabled ?? false} />)}
+      {groupByLibrary(settings.data?.libraries ?? []).map((members) => <LibraryCard key={members[0]!.library_id ?? members[0]!.category_id} members={members} globalOn={global?.enabled ?? false} />)}
     </div>
   );
 }
 
-function LibraryCard({ library, globalOn }: { library: Library; globalOn: boolean }) {
+/** The categories of one library together, in the order the server lists them. */
+export function groupByLibrary(libraries: Library[]): Library[][] {
+  const groups = new Map<number, Library[]>();
+  for (const library of libraries) {
+    const key = library.library_id ?? library.category_id;
+    groups.set(key, [...(groups.get(key) ?? []), library]);
+  }
+  return [...groups.values()];
+}
+
+/** What a library's categories share: language and exclusions are one choice for the library, not one per category. */
+export function withShared(member: Library, shared: Library): Library {
+  return { ...member, original_languages: shared.original_languages, languages_set: shared.languages_set, exclude_genres: shared.exclude_genres, exclude_networks: shared.exclude_networks };
+}
+
+function LibraryCard({ members, globalOn }: { members: Library[]; globalOn: boolean }) {
   const queryClient = useQueryClient();
-  const [draftOrNull, setDraft] = useDraft<Library>(library);
-  const draft = draftOrNull ?? library;
+  const [draftOrNull, setDrafts] = useDraft<Library[]>(members);
+  const drafts = draftOrNull ?? members;
+  const lead = drafts[0]!;
+  const many = drafts.length > 1;
+  const mediaTypes = useMediaTypes();
   const poolGenres = useQuery({
-    queryKey: ["discover-genres", library.category_id],
-    queryFn: () => ok(api.GET("/discover/genres", { params: { query: { category_id: library.category_id } } })),
-    enabled: library.enabled,
+    queryKey: ["discover-genres", lead.category_id],
+    queryFn: () => ok(api.GET("/discover/genres", { params: { query: { category_id: lead.category_id } } })),
+    enabled: drafts.some((one) => one.enabled),
   });
-  const save = useMutation({
-    meta: { handlesErrors: true },
-    mutationFn: () => ok(api.PUT("/settings/discover/libraries/{category_id}", {
-      params: { path: { category_id: library.category_id } },
-      body: draft,
-    })),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["discover-settings"] });
-      void queryClient.invalidateQueries({ queryKey: ["discover-libraries"] });
-    },
-  });
-  const refreshNow = useMutation({
-    meta: { handlesErrors: true },
-    mutationFn: () => ok(api.PUT("/settings/discover/libraries/{category_id}", { params: { path: { category_id: library.category_id } }, body: library })),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["discover-libraries"] });
-    },
-  });
-  const feedKinds = useDiscoverLibraries().data?.find((one) => one.category_id === library.category_id)?.feeds.map((feed) => feed.kind) ?? [];
-  const kinds = [...new Set([...feedKinds, ...draft.disabled_kinds].filter((kind) => kind !== ""))].sort();
+  const refreshed = () => {
+    void queryClient.invalidateQueries({ queryKey: ["discover-settings"] });
+    void queryClient.invalidateQueries({ queryKey: ["discover-libraries"] });
+  };
+  const put = (body: Library) => ok(api.PUT("/settings/discover/libraries/{category_id}", { params: { path: { category_id: body.category_id } }, body }));
+  const save = useMutation({ meta: { handlesErrors: true }, mutationFn: () => Promise.all(drafts.map((one) => put(withShared(one, lead)))), onSuccess: refreshed });
+  const refreshNow = useMutation({ meta: { handlesErrors: true }, mutationFn: () => Promise.all(members.map(put)), onSuccess: refreshed });
+  const feedKinds = useDiscoverLibraries().data?.filter((one) => drafts.some((member) => member.category_id === one.category_id)).flatMap((one) => one.feeds.map((feed) => feed.kind)) ?? [];
+  const kinds = [...new Set([...feedKinds, ...drafts.flatMap((one) => one.disabled_kinds)].filter((kind) => kind !== ""))].sort();
   const [previewing, setPreviewing] = useState<number | null>(null);
+  const change = (categoryId: number, patch: Partial<Library>) => setDrafts(drafts.map((one) => (one.category_id === categoryId ? { ...one, ...patch } : one)));
+  const shared = (patch: Partial<Library>) => setDrafts(drafts.map((one) => ({ ...one, ...patch })));
+  const previewed = drafts.find((one) => one.category_id === previewing);
   return (
-    <Card
-      title={library.name ?? String(library.category_id)}
-      help={globalOn ? t("discover.libraryHelp") : t("discover.libraryOff")}
-      toggle={
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />
-          {t("discover.enabled")}
-        </label>
-      }
-    >
+    <Card title={lead.name ?? String(lead.category_id)} help={globalOn ? t("discover.libraryHelp") : t("discover.libraryOff")}>
       <LanguagePicker
         label={t("discover.languages")}
-        help={draft.languages_set ? undefined : t("discover.languagesFromProfile")}
-        value={draft.original_languages}
-        onChange={(next) => setDraft({ ...draft, original_languages: next, languages_set: true })}
+        help={lead.languages_set ? undefined : t("discover.languagesFromProfile")}
+        value={lead.original_languages}
+        onChange={(next) => shared({ original_languages: next, languages_set: true })}
       />
-      <TermChips label={t("discover.libraryGenres")} value={draft.exclude_genres} onChange={(next) => setDraft({ ...draft, exclude_genres: next })} suggestions={[...(poolGenres.data ?? []).map((one) => one.genre), ...COMMON_GENRES]} />
-      <TermChips label={t("discover.libraryNetworks")} value={draft.exclude_networks} onChange={(next) => setDraft({ ...draft, exclude_networks: next })} />
+      <TermChips label={t("discover.libraryGenres")} value={lead.exclude_genres} onChange={(next) => shared({ exclude_genres: next })} suggestions={[...(poolGenres.data ?? []).map((one) => one.genre), ...COMMON_GENRES]} />
+      <TermChips label={t("discover.libraryNetworks")} value={lead.exclude_networks} onChange={(next) => shared({ exclude_networks: next })} />
       {kinds.length > 1 && (
         <fieldset className="flex flex-wrap items-center gap-3 text-sm">
           <legend className="text-xs text-ink-muted">{t("discover.kinds")}</legend>
@@ -162,65 +164,72 @@ function LibraryCard({ library, globalOn }: { library: Library; globalOn: boolea
             <label key={kind} className="flex items-center gap-1">
               <input
                 type="checkbox"
-                checked={!draft.disabled_kinds.includes(kind)}
-                onChange={(event) =>
-                  setDraft({ ...draft, disabled_kinds: event.target.checked ? draft.disabled_kinds.filter((one) => one !== kind) : [...draft.disabled_kinds, kind] })
-                }
+                checked={!lead.disabled_kinds.includes(kind)}
+                onChange={(event) => shared({ disabled_kinds: event.target.checked ? lead.disabled_kinds.filter((one) => one !== kind) : [...lead.disabled_kinds, kind] })}
               />
               {kind}
             </label>
           ))}
         </fieldset>
       )}
-      <FeedProblems category={library.category_id} />
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="mt-1"
-          checked={draft.auto_add}
-          onChange={(event) => {
-            setDraft({ ...draft, auto_add: event.target.checked });
-            if (event.target.checked) setPreviewing(0);
-          }}
-        />
-        <span>
-          {t("discover.addAutomatically")}
-          <span className="block text-xs text-ink-muted">{t("discover.addAutomaticallyHelp")}</span>
-        </span>
-      </label>
-      <table className="text-sm">
-        <thead>
-          <tr className="text-left text-xs text-ink-muted">
-            <th>{t("discover.listName")}</th>
-            <th>{t("discover.enabled")}</th>
-            <th>{t("discover.amount")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {draft.types.map((row, index) => {
-            const change = (patch: Partial<typeof row>) => setDraft({ ...draft, types: draft.types.map((other, at) => (at === index ? { ...other, ...patch } : other)) });
-            return (
-              <tr key={row.type}>
-                <td>{t(LIST_LABELS[row.type] ?? "discover.list.highest_rated")}</td>
-                <td><input type="checkbox" aria-label={t(LIST_LABELS[row.type] ?? "discover.list.highest_rated")} checked={row.enabled} onChange={(event) => change({ enabled: event.target.checked })} /></td>
-                <td><input type="number" className={inputStyle} value={row.amount} onChange={(event) => change({ amount: Number(event.target.value) })} /></td>
+      {drafts.map((draft) => (
+        <div key={draft.category_id} className="flex flex-col gap-2 border-t border-border-subtle pt-2">
+          {many && <span className="text-sm font-medium">{mediaTypes.find((type) => type.key === draft.media_type)?.label ?? draft.name}</span>}
+          <FeedProblems category={draft.category_id} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={draft.enabled} onChange={(event) => change(draft.category_id, { enabled: event.target.checked })} />
+            {t("discover.recommendations")}
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={draft.auto_add}
+              onChange={(event) => {
+                change(draft.category_id, { auto_add: event.target.checked });
+                if (event.target.checked) setPreviewing(draft.category_id);
+              }}
+            />
+            <span>
+              {t("discover.addAutomatically")}
+              <span className="block text-xs text-ink-muted">{t("discover.addAutomaticallyHelp")}</span>
+            </span>
+          </label>
+          <table className="text-sm">
+            <thead>
+              <tr className="text-left text-xs text-ink-muted">
+                <th>{t("discover.listName")}</th>
+                <th>{t("discover.enabled")}</th>
+                <th>{t("discover.amount")}</th>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            </thead>
+            <tbody>
+              {draft.types.map((row, index) => {
+                const edit = (patch: Partial<typeof row>) => change(draft.category_id, { types: draft.types.map((other, at) => (at === index ? { ...other, ...patch } : other)) });
+                return (
+                  <tr key={row.type}>
+                    <td>{t(LIST_LABELS[row.type] ?? "discover.list.highest_rated")}</td>
+                    <td><input type="checkbox" aria-label={t(LIST_LABELS[row.type] ?? "discover.list.highest_rated")} checked={row.enabled} onChange={(event) => edit({ enabled: event.target.checked })} /></td>
+                    <td><input type="number" className={inputStyle} value={row.amount} onChange={(event) => edit({ amount: Number(event.target.value) })} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
       <div className="flex items-center gap-2">
         <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>{t("discover.saveRefresh")}</Button>
-        {library.enabled && <Button busy={refreshNow.isPending} onClick={() => refreshNow.mutate()}>{t("discover.refreshNow")}</Button>}
+        {members.some((one) => one.enabled) && <Button busy={refreshNow.isPending} onClick={() => refreshNow.mutate()}>{t("discover.refreshNow")}</Button>}
         {refreshNow.isError && <span className="text-xs text-danger">{(refreshNow.error as { detail?: string }).detail ?? t("discover.refused")}</span>}
         {save.isError && <span className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? t("discover.refused")}</span>}
       </div>
-      {previewing !== null && (
+      {previewed && (
         <AutoAddPreview
-          library={draft}
+          library={withShared(previewed, lead)}
           onConfirm={() => setPreviewing(null)}
           onCancel={() => {
-            setDraft({ ...draft, auto_add: false });
+            change(previewed.category_id, { auto_add: false });
             setPreviewing(null);
           }}
         />

@@ -18681,6 +18681,7 @@ components:
         category_id: { type: integer, format: int64 }
         name: { type: string, description: The library's name; ignored on a save. }
         media_type: { type: string, description: The library's media type; ignored on a save. }
+        library_id: { type: integer, format: int64, description: "The library the category belongs to (its first category); categories of one library share their exclusions and languages. Ignored on a save." }
         enabled: { type: boolean }
         auto_add: { type: boolean, description: "Add recommendations by itself: the best rated of every enabled list, up to the daily ceiling, once they pass the gates." }
         total_amount: { type: integer, minimum: 1, maximum: 500, description: The most the page shows before Load more. }

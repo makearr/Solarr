@@ -1590,6 +1590,7 @@ const catalogue = {
   "discover.libraryHelp": "Applies on top of the global lists above.",
   "discover.libraryOff": "Recommendations are switched off for the whole instance; this library's settings are kept.",
   "discover.enabled": "Enabled",
+  "discover.recommendations": "Recommendations",
   "discover.classicYearsHelp": "How old a film, series or album must be to count as a classic in the Classics list.",
   "discover.autoAddGroup": "Automatic adding",
   "discover.minRatingHelp": "Auto-add only takes what its source rates at least this, from 0 to 10.",

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { DiscoverSettings } from "./DiscoverSettings";
+import { DiscoverSettings, groupByLibrary, withShared } from "./DiscoverSettings";
 
 const client = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
 
@@ -16,6 +16,7 @@ vi.mock("@/api/client", () => ({
   },
 }));
 vi.mock("@/lib/resources", () => ({ useDiscoverLibraries: () => ({ data: [] }) }));
+vi.mock("@/lib/useMediaTypes", () => ({ useMediaTypes: () => [] }));
 vi.mock("./LanguagePicker", () => ({ LanguagePicker: () => null }));
 
 const global = { enabled: false, exclude_genres: [], exclude_networks: [], classic_age_years: 25, min_rating: 7, min_votes: 1000, auto_add_per_day: 5, auto_add_search: false };
@@ -62,4 +63,13 @@ test("the enable switch saves the pending edits with it", async () => {
   fireEvent.click(screen.getByRole("checkbox", { name: /Recommend what is not/i }));
   await waitFor(() => expect(client.put).toHaveBeenCalled());
   expect(client.put.mock.calls.at(-1)?.[1].body).toMatchObject({ enabled: true, min_votes: 4000 });
+});
+
+const category = (category_id: number, library_id: number) => ({ category_id, library_id, enabled: true, auto_add: false, total_amount: 50, original_languages: [], languages_set: false, exclude_genres: [], exclude_networks: [], disabled_kinds: [], types: [] });
+
+test("categories of one library form one group and share the exclusions", () => {
+  const groups = groupByLibrary([category(1, 1), category(2, 1), category(3, 3)]);
+  expect(groups.map((group) => group.map((one) => one.category_id))).toEqual([[1, 2], [3]]);
+  const shared = { ...category(1, 1), exclude_genres: ["Horror"], languages_set: true, original_languages: ["en"] };
+  expect(withShared(category(2, 1), shared)).toMatchObject({ category_id: 2, exclude_genres: ["Horror"], languages_set: true, original_languages: ["en"] });
 });

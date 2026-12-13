@@ -52,6 +52,8 @@ func (s *Server) discoverLibrary(one settings.LibraryDiscover) gen.LibraryDiscov
 	}
 	name, mediaType := one.Name, one.MediaType
 	out.Name, out.MediaType = &name, &mediaType
+	libraryID := s.auth.Settings.Snapshot().LibraryOf(one.CategoryID)
+	out.LibraryId = &libraryID
 	for _, setting := range one.Types {
 		out.Types = append(out.Types, gen.DiscoverTypeSettings{Type: gen.DiscoverTypeSettingsType(setting.Type), Enabled: setting.Enabled, Amount: int(setting.Amount)})
 	}

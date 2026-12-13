@@ -5160,6 +5160,9 @@ type LibraryDiscoverSettings struct {
 	// LanguagesSet False takes the library's language profile (plus Japanese for an anime library) as the list.
 	LanguagesSet bool `json:"languages_set"`
 
+	// LibraryId The library the category belongs to (its first category); categories of one library share their exclusions and languages. Ignored on a save.
+	LibraryId *int64 `json:"library_id,omitempty"`
+
 	// MediaType The library's media type; ignored on a save.
 	MediaType *string `json:"media_type,omitempty"`
 

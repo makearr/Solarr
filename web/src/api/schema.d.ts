@@ -14334,6 +14334,11 @@ export interface components {
             name?: string;
             /** @description The library's media type; ignored on a save. */
             media_type?: string;
+            /**
+             * Format: int64
+             * @description The library the category belongs to (its first category); categories of one library share their exclusions and languages. Ignored on a save.
+             */
+            library_id?: number;
             enabled: boolean;
             /** @description Add recommendations by itself: the best rated of every enabled list, up to the daily ceiling, once they pass the gates. */
             auto_add: boolean;
