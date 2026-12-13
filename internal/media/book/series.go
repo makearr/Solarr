@@ -407,7 +407,7 @@ func (s SeriesBooks) preferredLanguages(ctx context.Context, franchiseID int64) 
 	return s.Languages(place.CategoryID)
 }
 
-// foldTranslations keeps one member for each place in the series: a book held, else one in a preferred language, else
+// foldTranslations drops a book in a language the library does not read, then keeps one member for each place in the series: a book held, else one in a preferred language, else
 // the first listed; a translation of a part already listed is never a member of its own.
 func foldTranslations(members []seriesMember, preferred []string) []seriesMember {
 	rank := func(member seriesMember) int {
@@ -420,6 +420,11 @@ func foldTranslations(members []seriesMember, preferred []string) []seriesMember
 			return 2
 		}
 		return 3
+	}
+	if len(preferred) > 0 {
+		members = slices.DeleteFunc(slices.Clone(members), func(member seriesMember) bool {
+			return !member.held && member.language != "" && !slices.Contains(preferred, member.language)
+		})
 	}
 	best := map[float64]int{}
 	for at, member := range members {

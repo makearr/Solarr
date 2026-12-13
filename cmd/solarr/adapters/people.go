@@ -42,6 +42,8 @@ type People struct {
 	Picture func(ctx context.Context, personID int64) string
 	// Warm asks for a person's details to be read ahead of the background work; optional.
 	Warm func(ctx context.Context, personID int64)
+	// Gaps are the ids a reader can add to a person who already has the first; such a person is read although they have details.
+	Gaps []library.IdentityGap
 }
 
 // Remove stops following an artist then deletes them (revision 7.3); the subscription goes first so a half-finished removal never leaves a subscription to a missing person, and files are never touched.
@@ -424,13 +426,26 @@ func webAddress(raw string) bool {
 // detailsRetry is how long a person whose page is open stays unasked after their details were tried.
 const detailsRetry = 24 * time.Hour
 
-// warm asks for the details of a person who has none, once a day at most: an opened page should not wait for the sweeps.
+// warm asks for the details of a person who has none, or lacks an id a reader can add, once a day at most: an opened page should not wait for the sweeps.
 func (a People) warm(ctx context.Context, profile library.PersonProfile) {
-	if a.Warm == nil || a.Clock == nil || profile.Biography != "" || profile.Born != "" || profile.ImageURL != "" {
+	bare := profile.Biography == "" && profile.Born == "" && profile.ImageURL == ""
+	if a.Warm == nil || a.Clock == nil || !bare && !a.lacksReadableID(profile) {
 		return
 	}
 	if asked, err := a.People.DetailsAsked(ctx, profile.ID, a.Clock.Now().Add(-detailsRetry)); err != nil || asked {
 		return
 	}
 	a.Warm(ctx, profile.ID)
+}
+
+// lacksReadableID says whether the person has an id at a source whose reader can give them one they do not have.
+func (a People) lacksReadableID(profile library.PersonProfile) bool {
+	for _, gap := range a.Gaps {
+		if _, has := profile.IDs[gap.Has]; has {
+			if _, lacks := profile.IDs[gap.Lacks]; !lacks {
+				return true
+			}
+		}
+	}
+	return false
 }

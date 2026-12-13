@@ -1026,6 +1026,9 @@ type Querier interface {
 	// Oldest first: an approval queue works through its backlog in order. Cursor on id,
 	// never OFFSET (Invariant 32); created_at is not unique, so id is the tie-break.
 	ListPendingRequests(ctx context.Context, arg ListPendingRequestsParams) ([]Request, error)
+	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
+	// give them the missing id. Never asked first, then the stalest.
+	ListPeopleLackingProviderID(ctx context.Context, arg ListPeopleLackingProviderIDParams) ([]int64, error)
 	// Every person credited on something, carrying a MusicBrainz artist id and
 	// still missing their own image (subject_type='person'). Works have had
 	// ListWorksNeedingArtwork driving a dedicated sweep since section 21.6;
@@ -1285,6 +1288,9 @@ type Querier interface {
 	ListWorkTraitsInCategory(ctx context.Context, categoryID int64) ([]ListWorkTraitsInCategoryRow, error)
 	// The hashed videos of one work: an import compares a download's pictures with what the work already holds.
 	ListWorkVideoHashes(ctx context.Context, workID int64) ([]ListWorkVideoHashesRow, error)
+	// Other works of the same lead person at the same position of a series as the given work, for a translation that
+	// names no original title; two rows are enough to tell the answer is not unique.
+	ListWorksAtSeriesPositionOf(ctx context.Context, arg ListWorksAtSeriesPositionOfParams) ([]int64, error)
 	// Cover art attaches to the work (subject_type='work'), but Cover Art Archive is
 	// queried by release (edition) MBID -- any refined (kind != 'unknown') edition
 	// with one is a usable source. is_default is never set to 1 anywhere in this

@@ -23,6 +23,17 @@ func (f fakeEditions) ByISBN(_ context.Context, isbn string) (openlibrary.Editio
 }
 
 func TestATranslationIsFoldedIntoTheOriginalTheLibraryHolds(t *testing.T) {
+	foldsATranslation(t, openlibrary.Edition{TranslationOf: "The Lantern Keeper"}, "")
+}
+
+func TestATranslationNamingNoTitleIsFoldedByItsPlaceInTheSeries(t *testing.T) {
+	foldsATranslation(t, openlibrary.Edition{TranslatedFrom: []struct {
+		Key string `json:"key"`
+	}{{Key: "/languages/eng"}}}, "2")
+}
+
+func foldsATranslation(t *testing.T, edition openlibrary.Edition, position string) {
+	t.Helper()
 	opened := openFollowLibrary(t)
 	fake := clock.NewFakeAtEpoch()
 	jobStore, err := store.Open(t.Context(), fake, store.Config{Name: "jobs", Path: filepath.Join(t.TempDir(), "jobs.db"), Logger: slog.New(slog.DiscardHandler)})
@@ -45,10 +56,15 @@ func TestATranslationIsFoldedIntoTheOriginalTheLibraryHolds(t *testing.T) {
 	}
 	series := library.NewSeries(opened)
 	add := func(title, isbn string) int64 {
+		var fields []library.SeriesFieldWrite
+		if position != "" {
+			fields = []library.SeriesFieldWrite{{Field: FieldSeriesPosition, Provider: "test", Value: position}}
+		}
 		t.Helper()
 		result, err := series.Upsert(t.Context(), fake.Now(), library.SeriesWrite{
 			Work:    library.WorkIdentity{MediaType: "book", CanonicalTitle: title, SortTitle: title},
 			IDs:     []library.ExternalIDWrite{{Provider: Ebook.Provider(ProviderISBN), ExternalID: isbn}},
+			Fields:  fields,
 			Credits: []library.SeriesCreditWrite{{Provider: ProviderPerson, ExternalID: PersonKey("Mara Quell"), Name: "Mara Quell", Role: RoleAuthor}},
 		})
 		if err != nil {
@@ -68,7 +84,7 @@ func TestATranslationIsFoldedIntoTheOriginalTheLibraryHolds(t *testing.T) {
 	}
 	folds := TranslationFolds{
 		Format: Ebook, Identity: library.NewIdentity(opened), Patience: jobs.NewPatience(jobs.NewItemRetries(jobStore), fake), Logger: slog.New(slog.DiscardHandler),
-		Source: fakeEditions{"9780000000019": {TranslationOf: "The Lantern Keeper"}},
+		Source: fakeEditions{"9780000000019": edition},
 	}
 	folded, err := folds.Run(t.Context())
 	if err != nil || folded != 1 {

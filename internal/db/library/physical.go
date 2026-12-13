@@ -307,6 +307,8 @@ type UnmeasuredFile struct {
 	RelPath      string
 	// NeedsPhash is set by the video hash list only: the file has no phash attempt at its size yet.
 	NeedsPhash bool
+	// FirstSeenAt is set by the video hash list only: when the file was first found, so a new import is told from the backlog.
+	FirstSeenAt int64
 }
 
 const unmeasuredChunk = 200
@@ -465,7 +467,7 @@ func (p Physical) ListVideoWithoutHashOrPreview(ctx context.Context, afterID int
 	}
 	files := make([]UnmeasuredFile, len(rows))
 	for index, row := range rows {
-		files[index] = UnmeasuredFile{MediaObjectID: row.ID, SizeBytes: row.SizeBytes, RootFolderID: row.RootFolderID, RelPath: row.RelPath, NeedsPhash: row.NeedsPhash == 1}
+		files[index] = UnmeasuredFile{MediaObjectID: row.ID, SizeBytes: row.SizeBytes, RootFolderID: row.RootFolderID, RelPath: row.RelPath, NeedsPhash: row.NeedsPhash == 1, FirstSeenAt: row.FirstSeenAt}
 	}
 	return files, nil
 }

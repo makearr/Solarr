@@ -73,13 +73,13 @@ func (t TranslationFolds) Run(ctx context.Context) (int, error) {
 
 func (t TranslationFolds) fold(ctx context.Context, candidate library.WorkWithProviderID) (bool, error) {
 	edition, err := t.Source.ByISBN(ctx, candidate.ExternalID)
-	if errors.Is(err, openlibrary.ErrNotFound) || (err == nil && edition.TranslationOf == "") {
+	if errors.Is(err, openlibrary.ErrNotFound) || (err == nil && !edition.IsTranslation()) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	original, found, err := t.Identity.WorkByTitleAndLead(ctx, t.Format.MediaType, candidate.LeadPersonID, edition.TranslationOf)
+	original, found, err := t.original(ctx, candidate, edition)
 	if err != nil || !found || original == candidate.WorkID {
 		return false, err
 	}
@@ -87,4 +87,15 @@ func (t TranslationFolds) fold(ctx context.Context, candidate library.WorkWithPr
 		return false, err
 	}
 	return true, nil
+}
+
+// original finds the book a translation translates: by the title the edition names, else the one other book of the same
+// author at the same place of a series (a translated edition often names no title, and its own series title differs).
+func (t TranslationFolds) original(ctx context.Context, candidate library.WorkWithProviderID, edition openlibrary.Edition) (int64, bool, error) {
+	if edition.TranslationOf != "" {
+		if id, found, err := t.Identity.WorkByTitleAndLead(ctx, t.Format.MediaType, candidate.LeadPersonID, edition.TranslationOf); err != nil || found {
+			return id, found, err
+		}
+	}
+	return t.Identity.WorkAtSameSeriesPosition(ctx, t.Format.MediaType, candidate.LeadPersonID, candidate.WorkID)
 }

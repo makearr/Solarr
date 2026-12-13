@@ -312,3 +312,15 @@ func TestASeriesListsOneMemberPerPlaceWhateverLanguageAnEditionIsIn(t *testing.T
 		t.Errorf("members = %+v, want the held edition to stand for its place", held)
 	}
 }
+
+func TestASeriesDropsABookInALanguageTheLibraryDoesNotRead(t *testing.T) {
+	members := []seriesMember{
+		{title: "The Lantern Keeper", ordinal: 1, language: "en"},
+		{title: "Der Laternenhueter Zwei", ordinal: 2, language: "de"},
+		{title: "Held German", ordinal: 3, language: "de", held: true},
+	}
+	got := foldTranslations(members, []string{"en"})
+	if len(got) != 2 || got[0].title != "The Lantern Keeper" || got[1].title != "Held German" {
+		t.Errorf("members = %+v, want the English part 1 and the held part 3", got)
+	}
+}

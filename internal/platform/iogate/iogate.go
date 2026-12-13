@@ -142,6 +142,26 @@ func (g *Gate) Idle(group string, window time.Duration) bool {
 	return len(state.running) == 0 && len(state.waiting) == 0 && g.clock.Now().Sub(state.lastTouch) >= window
 }
 
+// QuietFor reports whether nothing waits for the group and nothing but work of the given class holds it: the caller's
+// cue that a backlog of its own may use the disk without taking it from anyone else.
+func (g *Gate) QuietFor(group string, own Class) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	state, known := g.groups[group]
+	if !known {
+		return true
+	}
+	if len(state.waiting) > 0 {
+		return false
+	}
+	for held := range state.running {
+		if held.class != own {
+			return false
+		}
+	}
+	return true
+}
+
 // Waiting is how many tasks wait on the group.
 func (g *Gate) Waiting(group string) int {
 	g.mu.Lock()

@@ -497,7 +497,7 @@ func TestListVideoWithoutHashOrPreview_ListsAFileAgainWhenItsBytesChange(t *test
 		t.Fatalf("RegisterBatch: %v", err)
 	}
 	id := registered[0].MediaObjectID
-	want := fmt.Sprint([]library.UnmeasuredFile{{MediaObjectID: id, SizeBytes: 10, RootFolderID: 1, RelPath: "Show/S01E01.mkv", NeedsPhash: true}})
+	want := fmt.Sprint([]library.UnmeasuredFile{{MediaObjectID: id, SizeBytes: 10, RootFolderID: 1, RelPath: "Show/S01E01.mkv", NeedsPhash: true, FirstSeenAt: 1}})
 	listed := func() string {
 		files, err := physical.ListVideoWithoutHashOrPreview(t.Context(), 0, 10, false)
 		if err != nil {
@@ -517,7 +517,7 @@ func TestListVideoWithoutHashOrPreview_ListsAFileAgainWhenItsBytesChange(t *test
 	if _, err := opened.WriteDB().ExecContext(t.Context(), `UPDATE media_object SET size_bytes = 11 WHERE id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
-	if got, again := listed(), fmt.Sprint([]library.UnmeasuredFile{{MediaObjectID: id, SizeBytes: 11, RootFolderID: 1, RelPath: "Show/S01E01.mkv", NeedsPhash: true}}); got != again {
+	if got, again := listed(), fmt.Sprint([]library.UnmeasuredFile{{MediaObjectID: id, SizeBytes: 11, RootFolderID: 1, RelPath: "Show/S01E01.mkv", NeedsPhash: true, FirstSeenAt: 1}}); got != again {
 		t.Errorf("changed bytes: listed %s, want %s", got, again)
 	}
 }

@@ -1757,7 +1757,7 @@ func (q *Queries) ListVideoFacts(ctx context.Context, ids interface{}) ([]ListVi
 }
 
 const listVideoWithoutHashOrPreview = `-- name: ListVideoWithoutHashOrPreview :many
-SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path,
+SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path, o.first_seen_at,
        CAST(NOT EXISTS (SELECT 1 FROM media_object_stash_phash t WHERE t.media_object_id = o.id AND t.size_bytes = o.size_bytes) AS INTEGER) AS needs_phash
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
@@ -1781,6 +1781,7 @@ type ListVideoWithoutHashOrPreviewRow struct {
 	SizeBytes    int64
 	RootFolderID int64
 	RelPath      string
+	FirstSeenAt  int64
 	NeedsPhash   int64
 }
 
@@ -1805,6 +1806,7 @@ func (q *Queries) ListVideoWithoutHashOrPreview(ctx context.Context, arg ListVid
 			&i.SizeBytes,
 			&i.RootFolderID,
 			&i.RelPath,
+			&i.FirstSeenAt,
 			&i.NeedsPhash,
 		); err != nil {
 			return nil, err

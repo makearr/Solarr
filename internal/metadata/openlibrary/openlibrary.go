@@ -152,7 +152,14 @@ type Edition struct {
 	} `json:"languages"`
 	// TranslationOf is the title of the book this edition translates, empty for an original.
 	TranslationOf string `json:"translation_of"`
+	// TranslatedFrom are the languages the edition is translated from; present on a translation that names no original title.
+	TranslatedFrom []struct {
+		Key string `json:"key"`
+	} `json:"translated_from"`
 }
+
+// IsTranslation says whether the edition states it is a translation.
+func (e Edition) IsTranslation() bool { return e.TranslationOf != "" || len(e.TranslatedFrom) > 0 }
 
 // WorkID is the edition's work id, empty when it names none.
 func (e Edition) WorkID() string {

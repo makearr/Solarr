@@ -623,6 +623,9 @@ func (p *process) enqueueBookSeriesKeys(ctx context.Context) (jobs.EnqueueResult
 
 // bookModule wires one of the two book types: the sweep that finds its files, the add and refresh over Open Library,
 // Google Books and Audible, the search and the jobs that keep its metadata and covers current.
+// peopleGaps are the ids a person's details readers add: a book author with an Open Library key learns their Wikidata item.
+var peopleGaps = []library.IdentityGap{{Has: book.ProviderOpenLibraryAuthor, Lacks: library.ProviderWikidata}}
+
 func (p *process) bookModule(format book.Format) book.Module {
 	service := p.bookService(format)
 	catalog := p.bookCatalog(format)
@@ -676,6 +679,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 				result, err := format.EnqueueRefresh(ctx, p.queue)
 				return result.Duplicate, err
 			},
+			PeoplePass: p.enqueuePeopleGaps,
 			PicturesPass: func(ctx context.Context, _ bool) (bool, error) {
 				result, err := format.EnqueueArtwork(ctx, p.queue)
 				return result.Duplicate, err

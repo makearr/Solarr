@@ -223,6 +223,47 @@ func (q *Queries) ListWorkMergesInto(ctx context.Context, keepID int64) ([]ListW
 	return items, nil
 }
 
+const listWorksAtSeriesPositionOf = `-- name: ListWorksAtSeriesPositionOf :many
+SELECT w.id FROM work w
+JOIN work_field f ON f.work_id = w.id AND f.field = 'series_position' AND f.value <> ''
+WHERE w.media_type = ?1 AND w.lead_person_id = ?2 AND w.id <> ?3
+  AND f.value = (SELECT MAX(g.value) FROM work_field g WHERE g.work_id = ?3 AND g.field = 'series_position')
+GROUP BY w.id
+ORDER BY w.id
+LIMIT 2
+`
+
+type ListWorksAtSeriesPositionOfParams struct {
+	MediaType    string
+	LeadPersonID sql.NullInt64
+	WorkID       int64
+}
+
+// Other works of the same lead person at the same position of a series as the given work, for a translation that
+// names no original title; two rows are enough to tell the answer is not unique.
+func (q *Queries) ListWorksAtSeriesPositionOf(ctx context.Context, arg ListWorksAtSeriesPositionOfParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listWorksAtSeriesPositionOf, arg.MediaType, arg.LeadPersonID, arg.WorkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorksWithProviderID = `-- name: ListWorksWithProviderID :many
 SELECT w.id, e.external_id, w.lead_person_id, w.canonical_title
 FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = ?

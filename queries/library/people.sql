@@ -323,6 +323,18 @@ WHERE p.monitored = 1 AND (r.refreshed_at IS NULL OR r.refreshed_at < sqlc.arg(b
 ORDER BY COALESCE(r.refreshed_at, 0), p.id
 LIMIT sqlc.arg(page_size);
 
+-- The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
+-- give them the missing id. Never asked first, then the stalest.
+-- name: ListPeopleLackingProviderID :many
+SELECT p.id FROM person p
+JOIN person_external_id known ON known.person_id = p.id AND known.provider = sqlc.arg(has_provider)
+LEFT JOIN person_refresh r ON r.person_id = p.id
+WHERE (r.refreshed_at IS NULL OR r.refreshed_at < sqlc.arg(before))
+  AND NOT EXISTS (SELECT 1 FROM person_external_id missing WHERE missing.person_id = p.id AND missing.provider = sqlc.arg(lacks_provider))
+GROUP BY p.id
+ORDER BY COALESCE(r.refreshed_at, 0), p.id
+LIMIT sqlc.arg(page_size);
+
 -- The monitored artists credited on a wanted album released within the window.
 -- name: ListArtistsWithFreshRelease :many
 SELECT DISTINCT c.person_id FROM credit c

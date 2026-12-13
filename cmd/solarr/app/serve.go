@@ -1098,7 +1098,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Categories:            adapters.Categories{Cache: p.cache},
 			Profiling:             adapters.MediaTypes{Registry: p.media}.ProfilingIn(adapters.Categories{Cache: p.cache}),
 			OrganisationProfiling: adapters.MediaTypes{Registry: p.media}.OrganisationProfilingIn(adapters.Categories{Cache: p.cache}),
-			Clock:                 clock.NewSystem(), Warm: p.warmPerson,
+			Clock:                 clock.NewSystem(), Warm: p.warmPerson, Gaps: peopleGaps,
 			Picture: func(ctx context.Context, personID int64) string {
 				source, _ := library.NewArtworks(p.library).CurrentSource(ctx, "person", personID)
 				return source

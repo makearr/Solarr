@@ -501,6 +501,20 @@ func (p People) ArtistsDueRefresh(ctx context.Context, before, limit int64) ([]i
 	return ids, nil
 }
 
+// IdentityGap is an id a person lacks that a source they already have an id at can give them.
+type IdentityGap struct{ Has, Lacks string }
+
+// PeopleWithGap answers up to limit people with the gap not asked since before, never asked first.
+func (p People) PeopleWithGap(ctx context.Context, gap IdentityGap, before, limit int64) ([]int64, error) {
+	ids, err := librarydb.New(p.store.Read()).ListPeopleLackingProviderID(ctx, librarydb.ListPeopleLackingProviderIDParams{
+		HasProvider: gap.Has, LacksProvider: gap.Lacks, Before: before, PageSize: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: people lacking %s: %w", gap.Lacks, err)
+	}
+	return ids, nil
+}
+
 // ArtistsWithFreshRelease answers the monitored artists with a wanted album released within the fresh window of now.
 func (p People) ArtistsWithFreshRelease(ctx context.Context, now time.Time) (map[int64]bool, error) {
 	ids, err := librarydb.New(p.store.Read()).ListArtistsWithFreshRelease(ctx, librarydb.ListArtistsWithFreshReleaseParams{

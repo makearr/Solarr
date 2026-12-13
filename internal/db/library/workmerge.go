@@ -329,3 +329,18 @@ func (i Identity) WorkByTitleAndLead(ctx context.Context, mediaType string, lead
 	}
 	return id, true, nil
 }
+
+// WorkAtSameSeriesPosition answers the one other work of the same lead person at the same position of a series as
+// the work; none when there are none or several.
+func (i Identity) WorkAtSameSeriesPosition(ctx context.Context, mediaType string, leadPersonID, workID int64) (int64, bool, error) {
+	ids, err := librarydb.New(i.store.Read()).ListWorksAtSeriesPositionOf(ctx, librarydb.ListWorksAtSeriesPositionOfParams{
+		MediaType: mediaType, LeadPersonID: sql.NullInt64{Int64: leadPersonID, Valid: true}, WorkID: workID,
+	})
+	if err != nil {
+		return 0, false, fmt.Errorf("library: works at the series position of work %d: %w", workID, err)
+	}
+	if len(ids) != 1 {
+		return 0, false, nil
+	}
+	return ids[0], true, nil
+}

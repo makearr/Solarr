@@ -1411,6 +1411,54 @@ func (q *Queries) ListOrganisationsForWork(ctx context.Context, workID int64) ([
 	return items, nil
 }
 
+const listPeopleLackingProviderID = `-- name: ListPeopleLackingProviderID :many
+SELECT p.id FROM person p
+JOIN person_external_id known ON known.person_id = p.id AND known.provider = ?1
+LEFT JOIN person_refresh r ON r.person_id = p.id
+WHERE (r.refreshed_at IS NULL OR r.refreshed_at < ?2)
+  AND NOT EXISTS (SELECT 1 FROM person_external_id missing WHERE missing.person_id = p.id AND missing.provider = ?3)
+GROUP BY p.id
+ORDER BY COALESCE(r.refreshed_at, 0), p.id
+LIMIT ?4
+`
+
+type ListPeopleLackingProviderIDParams struct {
+	HasProvider   string
+	Before        int64
+	LacksProvider string
+	PageSize      int64
+}
+
+// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
+// give them the missing id. Never asked first, then the stalest.
+func (q *Queries) ListPeopleLackingProviderID(ctx context.Context, arg ListPeopleLackingProviderIDParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listPeopleLackingProviderID,
+		arg.HasProvider,
+		arg.Before,
+		arg.LacksProvider,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPersonExternalIDs = `-- name: ListPersonExternalIDs :many
 SELECT provider, external_id, person_id
 FROM person_external_id WHERE person_id = ? ORDER BY provider

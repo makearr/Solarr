@@ -342,3 +342,29 @@ func TestAcquireShared_UrgentWorkStopsBatchesJoiningAtOnce(t *testing.T) {
 	first()
 	second()
 }
+
+func TestQuietFor_OnlyOwnClassHoldingAndNobodyWaiting(t *testing.T) {
+	g := New(clock.NewFakeAtEpoch(), Options{Capacity: func(string) int { return 3 }})
+	if !g.QuietFor("d", ClassProbe) {
+		t.Fatal("a group nobody used is quiet")
+	}
+	own, err := g.Acquire(t.Context(), "d", ClassProbe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !g.QuietFor("d", ClassProbe) {
+		t.Error("a group held only by the asker's own class is quiet")
+	}
+	stream, err := g.Acquire(t.Context(), "d", ClassPlayback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.QuietFor("d", ClassProbe) {
+		t.Error("a group a stream reads is not quiet")
+	}
+	stream()
+	own()
+	if !g.QuietFor("d", ClassProbe) {
+		t.Error("a group everything released is quiet again")
+	}
+}

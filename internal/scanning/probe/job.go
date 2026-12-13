@@ -54,6 +54,35 @@ func (j *Job) shouldYield(ctx context.Context, started time.Time) bool {
 	return j.waiting == nil || j.waiting(ctx)
 }
 
+// freshFile is how long a video counts as a new import, hashed at once whatever else uses its disk.
+const freshFile = time.Hour
+
+// whileDiskQuiet fills a batch with the videos to hash now: a new import always, an existing video only while nothing
+// else uses its disk. The others stay unrecorded and are listed again by the next sweep.
+func (j *Job) whileDiskQuiet(pageSize, afterID int64, list func(after, size int64) ([]library.UnmeasuredFile, error)) ([]library.UnmeasuredFile, error) {
+	if j.diskQuiet == nil {
+		return list(afterID, pageSize)
+	}
+	fresh := j.clock.Now().Add(-freshFile).Unix()
+	var batch []library.UnmeasuredFile
+	for int64(len(batch)) < pageSize {
+		page, err := list(afterID, pageSize)
+		if err != nil || len(page) == 0 {
+			return batch, err
+		}
+		for _, file := range page {
+			if int64(len(batch)) < pageSize && (file.FirstSeenAt >= fresh || j.diskQuiet(file.RootFolderID)) {
+				batch = append(batch, file)
+			}
+		}
+		afterID = page[len(page)-1].MediaObjectID
+		if int64(len(page)) < pageSize {
+			break
+		}
+	}
+	return batch, nil
+}
+
 // parallelFiles is how many video files the hash backfills read at once.
 func (j *Job) parallelFiles() int {
 	if j.parallel == nil {
@@ -102,6 +131,7 @@ type Job struct {
 	clock       clock.Clock
 	logger      *slog.Logger
 	waiting     func(ctx context.Context) bool
+	diskQuiet   func(rootFolderID int64) bool
 	stashRoots  func() []int64
 	stashDone   func(ctx context.Context)
 	// forced is the pictures a person asked for from Settings (a PicturesMode), made whatever the settings say.
@@ -134,6 +164,8 @@ type Config struct {
 	RootPressure func(rootPath string) float64
 	// OthersWaiting says whether other jobs of the pool are queued behind this one; nil means always, so the sweep yields as it always did.
 	OthersWaiting func(ctx context.Context) bool
+	// DiskQuiet says whether nothing but this sweep uses the disk of a root folder; the backlog of existing videos waits for it, a new import does not. Nil means always quiet.
+	DiskQuiet func(rootFolderID int64) bool
 	// StashPhashRoots are the roots of the libraries whose type recognises a file by its Stash phash; nil means none.
 	StashPhashRoots func() []int64
 	// StashPhashed is told after a run hashed files, so their libraries ask about them again; nil tells no one.
@@ -148,7 +180,7 @@ func NewJob(config Config) *Job {
 	}
 	return &Job{
 		physical: config.Physical, coverage: config.Coverage, roots: config.Roots,
-		tool: config.Tool, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting,
+		tool: config.Tool, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting, diskQuiet: config.DiskQuiet,
 		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed,
 	}
 }
@@ -217,7 +249,9 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 	}
 	if hashPictures {
 		list := func(ctx context.Context, afterID, pageSize int64) ([]library.UnmeasuredFile, error) {
-			return j.physical.ListVideoWithoutHashOrPreview(ctx, afterID, pageSize, previews)
+			return j.whileDiskQuiet(pageSize, afterID, func(after, size int64) ([]library.UnmeasuredFile, error) {
+				return j.physical.ListVideoWithoutHashOrPreview(ctx, after, size, previews)
+			})
 		}
 		err := j.backfill(ctx, started, phashPass, "phash", j.parallelFiles(), list,
 			func(ctx context.Context, file library.UnmeasuredFile) error {

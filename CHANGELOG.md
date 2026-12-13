@@ -4,6 +4,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The picture hash and preview backfill of videos already in the library now runs only while nothing else uses their disk (no import, stream, or other job on it); a newly imported video is still hashed at once.
+- A series lists one book per place whatever language an edition is in, and only books in the library's languages (a German edition of part 2 is no sixth member); a translation that names no original title still folds into the original by its place in the series.
+- A book author who has an Open Library key but no Wikidata item is read for their ids when their page opens and by the weekly people refresh, even though they already have a biography.
 - Settings > Discover titles each category of a library by its kind (Movies, JAV, Scenes) when several share a media type, so every category has its own labelled Recommendations and Add automatically switches.
 - Undoing a merge restores a file both works held, and the wanted items and files attached to the merged work (its numbers were decoded as floats, so shared files were taken for moved ones).
 - Settings > Disk > Measure now for timings runs in the background (a share with many root folders takes minutes): the button answers at once and the card refreshes while it runs; Throughput now shows for a measurement that crossed a minute boundary.

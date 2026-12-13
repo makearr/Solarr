@@ -209,6 +209,13 @@ func (d *diskTurns) rootIdle(root settings.RootFolder) bool {
 	return found && d.gate.Idle(group, rootIdleWindow)
 }
 
+// rootQuietForProbe is true when no other kind of work holds or waits for the disk of the root: the probe's own
+// backlog of existing videos may use it then, and not while an import, a stream or another job needs it.
+func (d *diskTurns) rootQuietForProbe(rootFolderID int64) bool {
+	group, _, found := d.disks.GroupOfRoot(rootFolderID)
+	return !found || d.gate.QuietFor(group, iogate.ClassProbe)
+}
+
 // measure times the group's disk now that a job waits for it; the monitor rate limits repeated asks.
 func (d *diskTurns) measure(group string) {
 	if path, found := d.disks.PathOfGroup(group); found {

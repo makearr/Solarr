@@ -40,6 +40,7 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 			waiting, err := p.queue.ClaimableIn(ctx, jobs.PoolFiles)
 			return err != nil || waiting > 0
 		},
+		DiskQuiet:       p.diskTurns.rootQuietForProbe,
 		StashPhashRoots: p.stashPhashRoots,
 		StashPhashed: func(ctx context.Context) {
 			if _, err := p.identifyWaiting(ctx, p.stashPhashLibrary, false); err != nil {

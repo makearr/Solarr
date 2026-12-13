@@ -932,3 +932,46 @@ func TestJob_RunLeavesAMissingVideoUnattempted(t *testing.T) {
 		t.Errorf("videos still to hash = %+v, %v; want gone.mkv", files, err)
 	}
 }
+
+// The backlog of existing videos is hashed only while nothing else uses their disk; a video imported within the hour is
+// hashed at once.
+func TestJob_RunHashesTheBacklogOnlyWhileTheDiskIsQuietAndANewImportAtOnce(t *testing.T) {
+	opened := newLibrary(t)
+	physical := library.NewPhysical(opened)
+	directory := t.TempDir()
+	fake := clock.NewFakeAtEpoch()
+	fake.Advance(10 * time.Hour)
+	var files []library.PhysicalFile
+	for name, seen := range map[string]time.Time{"old.mp4": time.Unix(0, 0), "new.mp4": fake.Now().Add(-time.Minute)} {
+		if err := os.WriteFile(filepath.Join(directory, name), make([]byte, 100), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, library.PhysicalFile{RelPath: name, SizeBytes: 100, QuickHash: name, FirstSeenAt: seen})
+	}
+	if _, err := physical.RegisterBatch(t.Context(), 1, files); err != nil {
+		t.Fatal(err)
+	}
+	tool := &stashPhasher{fakeTool: fakeTool{measured: mediatool.Measured{FormatName: "mov,mp4", Duration: time.Second}}, reads: map[string]int{}}
+	quiet := false
+	job := probe.NewJob(probe.Config{
+		Physical: physical, Coverage: library.NewProbeCoverage(opened, fake),
+		Roots: fakeRoots{1: {ID: 1, Path: directory, Online: true}}, Tool: tool, FS: fsx.NewOS(),
+		Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		DiskQuiet: func(int64) bool { return quiet },
+	})
+	run := func() {
+		t.Helper()
+		if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+	}
+	run()
+	if want := map[string]int{"new.mp4": 1}; !reflect.DeepEqual(tool.reads, want) {
+		t.Errorf("reads on a busy disk = %v, want only the new import %v", tool.reads, want)
+	}
+	quiet = true
+	run()
+	if want := map[string]int{"new.mp4": 1, "old.mp4": 1}; !reflect.DeepEqual(tool.reads, want) {
+		t.Errorf("reads on a quiet disk = %v, want the backlog hashed too %v", tool.reads, want)
+	}
+}

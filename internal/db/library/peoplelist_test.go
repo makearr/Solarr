@@ -604,3 +604,33 @@ func TestListPeople_SortByWorksRanksAFollowedPersonWithoutWorksLastOnce(t *testi
 		t.Errorf("people by works = %v, want %v", got, want)
 	}
 }
+
+func TestPeopleWithGap_ThoseWithTheKnownIDAndNotTheMissingOneNotAskedSince(t *testing.T) {
+	opened, _ := newLibrary(t)
+	people := library.NewPeople(opened)
+	link := func(provider, externalID, name string) int64 {
+		id, err := people.ResolvePerson(t.Context(), firstSeen, library.PersonLink{Provider: provider, ExternalID: externalID, Person: library.PersonIdentity{Name: name}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	never := link("openlibrary:author", "OL1A", "Never Read")
+	stale := link("openlibrary:author", "OL2A", "Stale Read")
+	recent := link("openlibrary:author", "OL3A", "Recent Read")
+	complete := link("openlibrary:author", "OL4A", "Complete")
+	if err := people.AddExternalID(t.Context(), complete, library.ProviderWikidata, "Q4"); err != nil {
+		t.Fatal(err)
+	}
+	link("tmdb", "9", "Other Source")
+	for id, at := range map[int64]int64{stale: 100, recent: 900} {
+		if err := people.RecordRefresh(t.Context(), id, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := people.PeopleWithGap(t.Context(), library.IdentityGap{Has: "openlibrary:author", Lacks: library.ProviderWikidata}, 500, 10)
+	if want := []int64{never, stale}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("people = %v, %v; want %v", got, err, want)
+	}
+}

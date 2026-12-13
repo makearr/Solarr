@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -32,19 +33,48 @@ type personDetailsPayload struct {
 
 // warmPerson reads a person's details ahead of the background sweeps: the page is open, so someone is waiting for it.
 func (p *process) warmPerson(ctx context.Context, personID int64) {
-	payload, err := json.Marshal(personDetailsPayload{PersonID: personID})
-	if err == nil {
-		_, err = p.queue.Enqueue(ctx, jobs.Request{
-			Type: personDetailsJobType, ActionKey: fmt.Sprintf("%s:%d", personDetailsJobType, personID),
-			Priority: jobs.PriorityInteractive, Payload: payload,
-		})
-	}
+	err := p.enqueuePersonDetails(ctx, personID, jobs.PriorityInteractive)
 	if err == nil {
 		err = p.refreshArtistNow(ctx, personID)
 	}
 	if err != nil {
 		p.logger.Warn("enqueue person details", slog.Int64("person_id", personID), slog.Any("error", err))
 	}
+}
+
+func (p *process) enqueuePersonDetails(ctx context.Context, personID int64, priority jobs.Priority) error {
+	payload, err := json.Marshal(personDetailsPayload{PersonID: personID})
+	if err != nil {
+		return err
+	}
+	_, err = p.queue.Enqueue(ctx, jobs.Request{
+		Type: personDetailsJobType, ActionKey: fmt.Sprintf("%s:%d", personDetailsJobType, personID), Priority: priority, Payload: payload,
+	})
+	return err
+}
+
+// peopleGapRetry is how long a person with a gap stays unasked, so the weekly pass reads each author once a week.
+const peopleGapRetry = 7 * 24 * time.Hour
+
+// peopleGapBatch bounds one pass.
+const peopleGapBatch = 200
+
+// enqueuePeopleGaps queues the details read of people lacking an id a reader can add; the weekly refresh runs it.
+func (p *process) enqueuePeopleGaps(ctx context.Context, _ bool) (bool, error) {
+	people := library.NewPeople(p.library)
+	before := clock.NewSystem().Now().Add(-peopleGapRetry).Unix()
+	for _, gap := range peopleGaps {
+		ids, err := people.PeopleWithGap(ctx, gap, before, peopleGapBatch)
+		if err != nil {
+			return false, err
+		}
+		for _, id := range ids {
+			if err := p.enqueuePersonDetails(ctx, id, jobs.PriorityLow); err != nil {
+				return false, err
+			}
+		}
+	}
+	return false, nil
 }
 
 // personDetailsJob reads one person from every source that holds an id for them (a music artist is read by its own

@@ -138,3 +138,14 @@ LIMIT ?;
 -- Merges into a work that were not undone, newest first.
 -- name: ListWorkMergesInto :many
 SELECT id, drop_id, drop_title, reason, merged_at FROM work_merge_log WHERE keep_id = ? AND reverted_at IS NULL ORDER BY id DESC;
+
+-- Other works of the same lead person at the same position of a series as the given work, for a translation that
+-- names no original title; two rows are enough to tell the answer is not unique.
+-- name: ListWorksAtSeriesPositionOf :many
+SELECT w.id FROM work w
+JOIN work_field f ON f.work_id = w.id AND f.field = 'series_position' AND f.value <> ''
+WHERE w.media_type = sqlc.arg(media_type) AND w.lead_person_id = sqlc.arg(lead_person_id) AND w.id <> sqlc.arg(work_id)
+  AND f.value = (SELECT MAX(g.value) FROM work_field g WHERE g.work_id = sqlc.arg(work_id) AND g.field = 'series_position')
+GROUP BY w.id
+ORDER BY w.id
+LIMIT 2;

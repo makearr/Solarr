@@ -208,7 +208,7 @@ UPDATE media_object SET oshash = ? WHERE id = ?;
 -- Video files with no hash attempt at their current size (a failed attempt counts) and, when previews are wanted, those
 -- with no preview of the current algorithm: the lowest-priority pass of the probe sweep.
 -- name: ListVideoWithoutHashOrPreview :many
-SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path,
+SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path, o.first_seen_at,
        CAST(NOT EXISTS (SELECT 1 FROM media_object_stash_phash t WHERE t.media_object_id = o.id AND t.size_bytes = o.size_bytes) AS INTEGER) AS needs_phash
 FROM media_object o
 JOIN library_path lp ON lp.media_object_id = o.id AND lp.is_primary = 1 AND lp.missing_since IS NULL
