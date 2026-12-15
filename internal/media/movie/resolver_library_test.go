@@ -85,7 +85,7 @@ func TestTheFilesLengthSettlesFilmsOfOneTitle(t *testing.T) {
 		{"a feature's length", 83 * 60, "2"},
 		{"a short's length", 12 * 60, "1"},
 		{"neither's length", 200 * 60, ""},
-		{"not probed", 0, "1"},
+		{"not probed: the near hit ranks first, so a person chooses", 0, ""},
 	} {
 		service, opened := newService(t, twins{fakeTMDB{configured: true, movie: theExample()}}, nil)
 		resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}

@@ -456,8 +456,65 @@ func parseMatches(matches []*regexp2.Match, releaseTitle string, now time.Time) 
 		info.ReleaseTokens = releaseTitle
 	}
 	info.SeriesTitle = seriesName
+	info.EpisodeNumbers = capByTitles(info.EpisodeNumbers, info.ReleaseTokens)
 	fillTitleInfo(&info, first)
 	return info, true, nil
+}
+
+var (
+	// titleSeparatorRe splits the episode titles a multi-episode name lists after its numbers.
+	titleSeparatorRe = regexp2.MustCompile(`\s+[-+&;/]\s+|\s*;\s*`, regexp2.None)
+	// qualityStartRe is where the titles end and the release's own tokens begin.
+	qualityStartRe = regexp2.MustCompile(`(?i)(?:^|[\s.\[(])(?:\d{3,4}[pi]|hdtv|web[-. ]?(?:dl|rip)?|blu-?ray|bdrip|dvdrip|x26[45]|h\.?26[45]|aac|ac3|dts|proper|repack)(?:[\s.\])]|$)`, regexp2.None)
+)
+
+// numberingStartRe is what the rest of a numbering ("Ep10722", "S01E03", "03") looks like, which is no title.
+var numberingStartRe = regexp2.MustCompile(`(?i)^\[?(?:s\d+|e(?:p|pisode)?\s?\d+|\d)`, regexp2.None)
+
+func isEpisodeTitle(part string) bool {
+	part = strings.TrimSpace(part)
+	if part == "" || !unicode.IsLetter([]rune(part)[0]) {
+		return false
+	}
+	numbering, err := numberingStartRe.MatchString(part)
+	return err == nil && !numbering
+}
+
+// capByTitles keeps a wide range to as many episodes as titles are listed after it (S01E15-E30 and three titles are
+// episodes 15 to 17), as Sonarr maps them; fewer than two titles say nothing, one title often names a whole double episode.
+func capByTitles(episodes []int, tokens string) []int {
+	if len(episodes) < 3 {
+		return episodes
+	}
+	rest := strings.TrimSpace(strings.Trim(tokens, " .-_"))
+	if match, err := qualityStartRe.FindStringMatch(rest); err == nil && match != nil {
+		rest = string([]rune(rest)[:match.Index])
+	}
+	rest = strings.TrimSpace(strings.Trim(strings.ReplaceAll(rest, "_", " "), " .-"))
+	if rest == "" {
+		return episodes
+	}
+	parts := 0
+	last := 0
+	runes := []rune(rest)
+	if match, err := titleSeparatorRe.FindStringMatch(rest); err == nil {
+		for ; match != nil; match, err = titleSeparatorRe.FindNextMatch(match) {
+			if isEpisodeTitle(string(runes[last:match.Index])) {
+				parts++
+			}
+			last = match.Index + match.Length
+			if err != nil {
+				break
+			}
+		}
+	}
+	if last < len(runes) && isEpisodeTitle(string(runes[last:])) {
+		parts++
+	}
+	if parts >= 2 && parts < len(episodes) {
+		return episodes[:parts]
+	}
+	return episodes
 }
 
 func applyNumbering(info *Info, m, first *regexp2.Match, lastIndex *int) bool {

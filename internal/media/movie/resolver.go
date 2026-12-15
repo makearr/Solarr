@@ -102,6 +102,9 @@ const maxLengthChecks = 3
 // of one name are told apart by nothing else. With none of them near the file's length a person decides.
 func (r Resolver) pickByLength(ctx context.Context, categoryID int64, candidates []Candidate, info parsemovie.Info) (Candidate, float64, bool) {
 	pick, confidence, ok := pickCandidate(candidates, info)
+	if ok && info.DurationSec < 60 && namesakeOfTheExactYearBelowTheNearHit(candidates, info) {
+		return Candidate{}, 0, false
+	}
 	if !ok || info.DurationSec < 60 {
 		return pick, confidence, ok
 	}
@@ -126,6 +129,22 @@ func (r Resolver) pickByLength(ctx context.Context, categoryID int64, candidates
 		}
 	}
 	return Candidate{}, 0, false
+}
+
+// namesakeOfTheExactYearBelowTheNearHit is true when the provider's best hit has the name and a year off by one while a
+// lesser one of the name is dated exactly the folder's year: with no file length to tell them apart either may be the film, so a person looks (Review lists both).
+func namesakeOfTheExactYearBelowTheNearHit(candidates []Candidate, info parsemovie.Info) bool {
+	wanted := map[string]bool{}
+	for _, title := range append([]string{info.Title}, info.AllTitles...) {
+		wanted[parsetv.CleanTitle(title)], wanted[titleKey(title)] = true, true
+	}
+	named := func(candidate Candidate) bool {
+		return wanted[parsetv.CleanTitle(candidate.Title)] || wanted[titleKey(candidate.Title)]
+	}
+	if info.Year == 0 || len(candidates) < 2 || !named(candidates[0]) || candidates[0].Year == info.Year || !yearsAgree(candidates[0].Year, info.Year) {
+		return false
+	}
+	return slices.ContainsFunc(candidates[1:], func(lesser Candidate) bool { return named(lesser) && lesser.Year == info.Year })
 }
 
 // runtimeFits says a film's listed runtime is near a file's length, wide enough for a long cut; unknown answers when

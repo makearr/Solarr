@@ -67,3 +67,6 @@
 {"f": "MultiEpisodeParserFixture", "a": ["Босх: Спадок / Series: Legacy / S2E1-4 of 10 (2023) WEB-DL 1080p Ukr/Eng | sub Eng", "Series: Legacy", 2, [1, 2, 3, 4]]}
 {"f": "MultiEpisodeParserFixture", "a": ["Series Title - S26E96-97-98-99-100 - Episode 5931 + Episode 5932 + Episode 5933 + Episode 5934 + Episode 5935", "Series Title", 26, [96, 97, 98, 99, 100]]}
 {"f": "MultiEpisodeParserFixture", "a": ["Series falls - Temporada 1 [HDTV][Cap.111_120]", "Series falls", 1, [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]]}
+{"f": "MultiEpisodeParserFixture", "a": ["Example Show - S01E15-E30 - First Words - Second Words - Third Words HDTV-720p", "Example Show", 1, [15, 16, 17]]}
+{"f": "MultiEpisodeParserFixture", "a": ["Example Show - S01E15-E18 - One Title For The Whole Block HDTV-720p", "Example Show", 1, [15, 16, 17, 18]]}
+{"f": "MultiEpisodeParserFixture", "a": ["Example Show - S01E01-E02 - First Words - Second Words WEBDL-1080p", "Example Show", 1, [1, 2]]}

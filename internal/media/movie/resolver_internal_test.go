@@ -85,6 +85,21 @@ func TestPickCandidateTakesTheExactTitleAndYearWhereverItRanksButAYearOffByOneOn
 	}
 }
 
+func TestPickCandidateLeavesALesserNamesakeOfTheExactYearAndTheProvidersBestAYearOffToAPerson(t *testing.T) {
+	hits := []Candidate{
+		{TMDBID: 1, Title: "Harbour Lights", Year: 2012},
+		{TMDBID: 2, Title: "Unrelated", Year: 2011},
+		{TMDBID: 3, Title: "Harbour Lights", Year: 2011},
+	}
+	if pick, _, ok := (Resolver{}).pickByLength(t.Context(), 1, hits, parsemovie.Info{Title: "Harbour Lights", Year: 2011}); ok {
+		t.Errorf("took %+v, want neither: the best hit is a year off and a lesser namesake has the exact year", pick)
+	}
+	alone := []Candidate{hits[0], hits[1]}
+	if pick, _, ok := (Resolver{}).pickByLength(t.Context(), 1, alone, parsemovie.Info{Title: "Harbour Lights", Year: 2011}); !ok || pick.TMDBID != 1 {
+		t.Errorf("without a namesake in the exact year the near hit is still taken, got %+v, %v", pick, ok)
+	}
+}
+
 func TestPickCandidateReportsALooseConfidenceForAYearOffByOne(t *testing.T) {
 	hits := []Candidate{{TMDBID: 1, Title: "Hell", Year: 2012}}
 	if _, confidence, ok := pickCandidate(hits, parsemovie.Info{Title: "Hell", Year: 2011}); !ok || confidence != model.FolderLooseMatch {

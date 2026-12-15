@@ -5,6 +5,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- TV: a multi-episode file whose name lists fewer titles than its range is wide (S01E15-E30 and three titles) now holds as many episodes as titles, as Sonarr maps them, instead of sixteen.
+- Movies: when the provider's best hit of a name is a year off the folder and a lesser namesake has the folder's exact year, and the file's length cannot tell them apart, the file waits for a person (both are listed) instead of taking the lesser film.
+
 - Take back a wrong match: the work page has a "Take back this match" action that detaches the folder's files from the work and lists them under Unidentified, held there so no scan matches them again until you place them (new endpoint POST /library/unmatch).
 
 - A full rescan no longer reads again a file that is measured, placed and untouched since (same path, size and modification time): on a share it costs a fraction of the first scan. Library database: one new migration (0149) adds the modification time to paths, a hold table for taken-back matches and a mark for parts made from a file's own claim; it upgrades in place, and the first full rescan after the upgrade records the times.
