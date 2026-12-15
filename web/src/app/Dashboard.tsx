@@ -143,7 +143,7 @@ export function Dashboard() {
     ),
     scanning: (
         scans.data && scans.data.scans.length > 0 && (
-          <Section title="Scanning">
+          <Section title={t("dashboard.section.scanning")}>
             <ul className="flex flex-col gap-2">
               {scans.data.scans.map((scan) => (
                 <ScanLine key={scan.root_folder_id} scan={scan} />
@@ -153,14 +153,14 @@ export function Dashboard() {
         )
     ),
     downloads: (
-        <Section title="Downloads">
+        <Section title={t("dashboard.section.downloads")}>
           <DashboardDownloads />
         </Section>
     ),
     discover: <DiscoverRow />,
     recent: (
         <Section title={t("dashboard.recentlyAdded")}>
-          {recent.isLoading && <Note>Loading…</Note>}
+          {recent.isLoading && <Note>{t("dashboard.loading")}</Note>}
           {recent.error != null && <Note>{t("dashboard.recentlyAddedCouldNot")}</Note>}
           {recent.data && recent.data.items.length === 0 && (
             <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("dashboard.nothingYetImportedReleases")} action={<Link to="/add" className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink">{t("addAnywhere.addToLibrary")}</Link>} />
@@ -189,7 +189,7 @@ export function Dashboard() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-8 p-6">
-        <h1 className="sr-only">Dashboard</h1>
+        <h1 className="sr-only">{t("dashboard.title")}</h1>
         <section className="flex flex-col gap-3">
           <SearchBox variant="hero" />
           <div className="flex flex-wrap gap-2">
@@ -226,7 +226,7 @@ export function Dashboard() {
           <Fragment key={entry.widget}>{nodes[entry.widget]}</Fragment>
         ))}
 
-        {summary.isLoading && <Note>Loading…</Note>}
+        {summary.isLoading && <Note>{t("dashboard.loading")}</Note>}
         {(summary.error !== null || !summary.data) && !summary.isLoading && (
           <Note>{t("dashboard.theStatusPanelsCould")}</Note>
         )}
@@ -240,13 +240,13 @@ function StatusPanels({ summary }: { summary: components["schemas"]["DashboardSu
   const { jobs } = summary;
 
   return (
-    <Section title="Activity">
+    <Section title={t("dashboard.section.activity")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Tile label="Queued" value={jobs.pending} to="/activity/jobs" />
-        <Tile label="Running" value={jobs.running} to="/activity/jobs" tone="accent" />
-        <Tile label="Failed" value={jobs.failed} to="/activity/jobs" tone="danger" />
-        <Tile label="Done" value={jobs.succeeded} to="/activity/jobs" />
-        <Tile label="Cancelled" value={jobs.cancelled} to="/activity/jobs" />
+        <Tile label={t("dashboard.tile.queued")} value={jobs.pending} to="/activity/jobs" />
+        <Tile label={t("dashboard.tile.running")} value={jobs.running} to="/activity/jobs" tone="accent" />
+        <Tile label={t("dashboard.tile.failed")} value={jobs.failed} to="/activity/jobs" tone="danger" />
+        <Tile label={t("dashboard.tile.done")} value={jobs.succeeded} to="/activity/jobs" />
+        <Tile label={t("dashboard.tile.cancelled")} value={jobs.cancelled} to="/activity/jobs" />
       </div>
     </Section>
   );

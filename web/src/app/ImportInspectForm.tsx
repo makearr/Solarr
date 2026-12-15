@@ -13,9 +13,9 @@ import { SettingRow, Switch } from "./SettingsCard";
 type ImportSession = components["schemas"]["ImportSession"];
 type ImportOrigin = ImportSession["origin"];
 const ORIGINS: readonly { id: ImportOrigin; label: string }[] = [
-  { id: "manual", label: "Manual" },
-  { id: "watched", label: "Watched folder" },
-  { id: "adoption", label: "Adopt existing library" },
+  { id: "manual", label: t("importInspect.mode.manual") },
+  { id: "watched", label: t("importInspect.mode.watched") },
+  { id: "adoption", label: t("importInspect.mode.adoption") },
 ];
 
 
@@ -129,7 +129,7 @@ export function InspectForm() {
           className="rounded-md bg-accent px-4 py-1.5 text-sm text-accent-ink disabled:opacity-50
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          {inspect.isPending || addRoot.isPending ? "Working…" : asRoot && categoryId !== "" ? "Add root" : "Import"}
+          {inspect.isPending || addRoot.isPending ? t("importInspect.working") : asRoot && categoryId !== "" ? t("importInspect.addRoot") : t("importInspect.import")}
         </button>
       </div>
       <details className="flex flex-col gap-3">
@@ -148,18 +148,18 @@ export function InspectForm() {
             </select>
           </label>
           <SettingRow
-            label="Preview first"
-            help="Nothing is placed until you say so: every folder waits below with its candidates."
+            label={t("importInspect.preview")}
+            help={t("importInspect.previewHelp")}
           >
-            <Switch label="Preview first" checked={preview} onChange={setPreview} />
+            <Switch label={t("importInspect.preview")} checked={preview} onChange={setPreview} />
           </SettingRow>
           <SettingRow
-            label="Add as a root instead of moving"
-            help="Nothing is moved or copied: the folder becomes a root folder of the chosen library and is scanned where it is. Needs a library."
+            label={t("importInspect.asRoot")}
+            help={t("importInspect.asRootHelp")}
             disabled={categoryId === ""}
           >
             <Switch
-              label="Add as a root instead of moving"
+              label={t("importInspect.asRoot")}
               checked={asRoot && categoryId !== ""}
               disabled={categoryId === ""}
               onChange={setAsRoot}
@@ -174,7 +174,7 @@ export function InspectForm() {
       )}
       {addRoot.isError && (
         <p className="w-full text-xs text-danger">
-          {(addRoot.error as { detail?: string }).detail ?? "That folder could not be added as a root."}
+          {(addRoot.error as { detail?: string }).detail ?? t("importInspect.addRootFailed")}
         </p>
       )}
       {inspect.isSuccess && inspect.data?.already_queued && (
@@ -189,7 +189,7 @@ export function InspectForm() {
       )}
       {inspect.isError && (
         <p className="w-full text-xs text-danger">
-          {(inspect.error as { detail?: string }).detail ?? "That could not be queued. Check the path and that you are an administrator."}
+          {(inspect.error as { detail?: string }).detail ?? t("importInspect.queueFailed")}
         </p>
       )}
     </form>
