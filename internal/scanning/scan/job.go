@@ -137,6 +137,8 @@ type Job struct {
 	// sliceBudget bounds one run of a root walk; the walk resumes from its cursor in the job that follows.
 	measurements Measurements
 	sliceBudget  time.Duration
+	fsys         fsx.FS
+	waiting      Waiting
 }
 
 // Config is what a Job needs. Every field is required except Logger.
@@ -153,6 +155,8 @@ type Config struct {
 	SliceBudget time.Duration
 	// Measurements keeps what the scan's probe measured; nil leaves every file to the probe sweep.
 	Measurements Measurements
+	// Waiting lists the files ffprobe cannot read and asks again later; nil leaves them unrecorded.
+	Waiting Waiting
 }
 
 // DefaultSliceBudget keeps a 200,000-file music walk from holding a scan slot for hours while small libraries wait.
@@ -170,6 +174,8 @@ func NewJob(config Config) *Job {
 	}
 	return &Job{
 		measurements: config.Measurements,
+		waiting:      config.Waiting,
+		fsys:         config.FS,
 		sliceBudget:  budget,
 		sweeper:      NewSweeper(config.FS, config.Clock),
 		scans:        config.Scans,
@@ -481,6 +487,9 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 	err = sweep.Consumer.Observe(ctx, root, categoryID, observed)
 	if err == nil && j.measurements != nil {
 		j.keepProbes(ctx, root.ID, observed)
+	}
+	if err == nil && unreadable > 0 {
+		j.recordUnreadable(ctx, root, observed)
 	}
 	took := j.clock.Now().Sub(started)
 	spent.identifying.Add(int64(took))

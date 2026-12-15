@@ -481,6 +481,40 @@ func TestJob_CarriesAnUnreadableFileThroughRatherThanStopping(t *testing.T) {
 	}
 }
 
+// No consumer takes a file it cannot read and an incremental scan never revisits its folder, so the scan itself lists it.
+func TestJob_ListsAFileFfprobeCannotReadAsWaitingToBeIdentified(t *testing.T) {
+	fixture := newJobFixture(t, "a/01.flac", "a/broken.m4a")
+	fixture.tool.failPath = path.Join(fixture.root, "a/broken.m4a")
+	handler := scan.NewJob(scan.Config{
+		FS: fixture.fsys, Scans: library.NewScans(fixture.store), Roots: fixture.roots,
+		Tool: fixture.tool, Sweeps: scan.Always{Consumer: fixture.recorder, Include: scan.IsAudio}, Physical: library.NewPhysical(fixture.store),
+		Waiting: library.NewUnidentified(fixture.store),
+		Clock:   fixture.clock, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Full: true}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	rows, err := fixture.store.Read().QueryContext(t.Context(), "SELECT rel_path FROM identification_queue")
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var waiting []string
+	for rows.Next() {
+		var relPath string
+		if err := rows.Scan(&relPath); err != nil {
+			t.Fatalf("scan: %v", err)
+		}
+		waiting = append(waiting, relPath)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows: %v", err)
+	}
+	if !slices.Equal(waiting, []string{"a/broken.m4a"}) {
+		t.Fatalf("waiting = %v, want only the unreadable file", waiting)
+	}
+}
+
 // A media type decides what its own files look like (ADR-23); the sweep has no view.
 func TestJob_ProbesOnlyWhatIncludeAccepts(t *testing.T) {
 	fixture := newJobFixture(t, "a/01.flac", "a/cover.jpg", "a/notes.txt")
