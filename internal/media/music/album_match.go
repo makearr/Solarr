@@ -478,6 +478,9 @@ func addAlbumDimensions(d *distance, facts folderFacts, candidate AlbumCandidate
 			penalty = min(penalty, artistPenalty(artist.Value, candidate.ArtistNames))
 		}
 		artistOK = penalty <= maxArtistPenalty
+		if creditsFeature(artist.Value) != creditsFeature(candidate.ArtistCredit) {
+			penalty = min(1, penalty+featuringMismatchPenalty)
+		}
 		d.add(dimensionArtist, dampened(penalty, artist.Provenance))
 	}
 	if album := facts.album; album.present() {
@@ -525,6 +528,19 @@ func artistPenalty(local, credit string) float64 {
 		best = min(best, match.EditPenalty(name, credit))
 	}
 	return best
+}
+
+// featuringMismatchPenalty ranks the single credited as the file is above its "feat." twin without gating either.
+const featuringMismatchPenalty = 0.2
+
+func creditsFeature(credit string) bool {
+	padded := " " + strings.ToLower(credit) + " "
+	for _, marker := range []string{" feat. ", " feat ", " ft. ", " ft ", " featuring "} {
+		if strings.Contains(padded, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 var artistSeparators = []string{" feat. ", " feat ", " ft. ", " featuring ", " with ", " vs. ", " & ", ", ", " / ", "; ", " x ", " + "}

@@ -287,6 +287,25 @@ func TestDecideAlbum_TheOriginalSingleBeatsARemixReleaseOfTheSameTitle(t *testin
 	}
 }
 
+// One recording released as a plain single and as a "feat." single: the credit in the file's tags picks the group.
+func TestDecideAlbum_TheFileCreditPicksBetweenAPlainAndAFeaturingSingle(t *testing.T) {
+	track := []trackSpec{{"Kamo Rigevo", 194}}
+	plain := candidateOf("rg-plain", "Single", nil, releaseOf("rel-plain", "Kamo Rigevo", "official", "2024", track))
+	plain.ArtistCredit, plain.ArtistNames = "P!po", "P!po"
+	featuring := candidateOf("rg-feat", "Single", nil, releaseOf("rel-feat", "Kamo Rigevo", "official", "2024", track))
+	featuring.ArtistCredit, featuring.ArtistNames = "P!po feat. Zeku", "P!po"
+
+	for want, credit := range map[string]string{"rg-plain": "P!po", "rg-feat": "P!po feat. Zeku"} {
+		locals := []music.LocalTrack{{Title: tagged("Kamo Rigevo"), Artist: tagged(credit), Album: tagged("Kamo Rigevo"), Track: 1, Duration: 194 * time.Second}}
+		for _, order := range [][]music.AlbumCandidate{{plain, featuring}, {featuring, plain}} {
+			decision := music.DecideAlbum(locals, order)
+			if decision.Outcome != music.AlbumIdentified || bestReleaseGroup(decision) != want {
+				t.Errorf("file credit %q: decision = %s %q, want identified %s", credit, decision.Outcome, bestReleaseGroup(decision), want)
+			}
+		}
+	}
+}
+
 // Two release groups fitting equally, one known only from a promotional release: the official one wins.
 func TestDecideAlbum_AnOfficialReleaseBeatsAnEquallyFittingPromo(t *testing.T) {
 	official := candidateOf("rg-official", "Album", nil, releaseOf("rel-official", "Kebilegev Bibihi", "official", "2017-10-13", traumaTracks))
