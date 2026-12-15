@@ -10,7 +10,9 @@ import { api, ok } from "@/api/client";
 import { healthMessage } from "@/lib/healthMessage";
 import { mediaTypeIcon, mediaTypeName } from "@/lib/mediaTypeIcon";
 import { ADMINISTRATOR_WIDGETS, useAttentionDismissed, useDashboardWidgets, type DashboardWidget } from "@/lib/interfacePreferences";
+import { levelNoun } from "@/lib/libraryLabel";
 import { useLibraryTree } from "@/lib/resources";
+import { useMediaTypes } from "@/lib/useMediaTypes";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import type { components } from "@/api/schema";
@@ -252,6 +254,7 @@ function StatusPanels({ summary }: { summary: components["schemas"]["DashboardSu
 
 /** One slim row per library: what it holds and what it still wants; a click opens it. */
 function LibraryStrip({ libraries }: { libraries: readonly LibraryEntry[] }) {
+  const mediaTypes = useMediaTypes();
   if (libraries.length === 0) {
     return (
       <Section title={t("dashboard.widget.libraries")}>
@@ -276,7 +279,7 @@ function LibraryStrip({ libraries }: { libraries: readonly LibraryEntry[] }) {
               <span className="min-w-0 flex-1 truncate font-medium">{library.name}</span>
               {primary?.count != null && (
                 <span className="shrink-0 tabular-nums text-ink-muted">
-                  {t("dashboard.libraryItems", { count: primary.count.toLocaleString(), label: primary.label.toLowerCase() })}
+                  {t("dashboard.libraryItems", { count: primary.count.toLocaleString(), label: levelNoun(primary.count, primary, mediaTypes.find((info) => info.key === library.media_type)) })}
                 </span>
               )}
               {(library.wanted ?? 0) > 0 && (

@@ -69,7 +69,7 @@ const catalogue = {
   "settings.unreadable.title": "Files that could not be read",
   "settings.unreadable.help": "The attribute probe leaves a damaged or unusual file alone and tries it again after growing waits. This tries every one of them now.",
   "settings.unreadable.button": "Read unreadable files again",
-  "settings.unreadable.started": "{count} files will be read again in the background.",
+  "settings.unreadable.started": "{count} {count?file|files} will be read again in the background.",
   "settings.unreadable.refused": "That could not be started: it needs administrator access.",
   "import.dismissFinished": "Dismiss all finished",
   "import.archivesLegend": "Archives",
@@ -174,7 +174,7 @@ const catalogue = {
   "work.merge.heldTwice": "This {work} is held twice:",
   "work.merge.sameRelease": "is the same release.",
   "work.merge.review": "Merge into it…",
-  "work.merge.preview": "Its {files} files, what is wanted of it and its {downloads} downloads move onto {other}; this {work} is removed and its name kept as the other's alias.",
+  "work.merge.preview": "Its {files} {files?file|files}, what is wanted of it and its {downloads} {downloads?download|downloads} move onto {other}; this {work} is removed and its name kept as the other's alias.",
   "work.merge.confirm": "Merge",
   "work.merge.failed": "The merge was refused.",
   "work.merge.absorbed": "Merged into this one: {title} ({reason}).",
@@ -182,7 +182,7 @@ const catalogue = {
   "work.merge.undoFailed": "The merge could not be undone.",
   "libraryFiles.preview": "Preview",
   "libraryFiles.previewing": "Counting the files...",
-  "libraryFiles.previewCount": "{files} files would be written.",
+  "libraryFiles.previewCount": "{files} {files?file|files} would be written.",
   "libraryFiles.previewFailed": "The files could not be counted.",
   "coverage.action": "Covers",
   "coverage.save": "Save",
@@ -251,7 +251,7 @@ const catalogue = {
   "player.play": "Play",
   "player.resume": "Resume",
   "player.resumeAt": "Resume at {time}",
-  "player.queueOf": "{count} files queue up behind it",
+  "player.queueOf": "{count} {count?file queues|files queue} up behind it",
   "player.pause": "Pause",
   "player.next": "Next",
   "player.previous": "Previous",
@@ -388,8 +388,8 @@ const catalogue = {
   "readingList.help": "A ComicRack .cbl file. Each book is matched to a series and issue you hold; the matched ones are kept in order as a list.",
   "readingList.failed": "That file could not be read as a reading list.",
   "readingList.name": "Name of the list",
-  "readingList.counts": "{matched} of {total} books are in the library.",
-  "readingList.create": "Create list ({count} issues)",
+  "readingList.counts": "{matched} of {total} {total?book is|books are} in the library.",
+  "readingList.create": "Create list ({count} {count?issue|issues})",
   "readingList.import": "Import reading list",
   "readingList.status.matched": "In the library",
   "readingList.status.ambiguous": "Several series",
@@ -687,7 +687,7 @@ const catalogue = {
   "searching.everyHelp": "How often a run starts.",
   "searching.customCadence": "Custom (Scheduler)",
   "searching.hour": "hour",
-  "searching.minutes": "{count} minutes",
+  "searching.minutes": "{count} {count?minute|minutes}",
   "searching.perHour": "Searches per hour",
   "searching.perHourHelp": "0 turns automatic searching off.",
   "searching.order": "Order",
@@ -780,7 +780,7 @@ const catalogue = {
   "databaseSettings.checksThatTheNewest": "Checks that the newest backup is valid, then removes all older ones.",
   "databaseSettings.theNewestBackupDid": "The newest backup did not pass its check, so nothing was removed.",
   "databaseSettings.thatTaskCouldNot": "That task could not be started.",
-  "duplicates.fingerprintPending": "{pending} of {total} audio files still wait for their fingerprint; duplicates among them appear as the background sweep reaches them.",
+  "duplicates.fingerprintPending": "{pending} of {total} audio {total?file|files} still {pending?waits|wait} for their fingerprint; duplicates among them appear as the background sweep reaches them.",
   "duplicates.nothingLeftToLink": "Nothing left to link.",
   "duplicates.moveToTheRecycle": "Move to the recycle bin",
   "duplicates.theReportCouldNot": "The report could not be made.",
@@ -876,9 +876,9 @@ const catalogue = {
   "libraryMoveDialog.thereIsNoOther": "There is no other library of this kind to go to.",
   "libraryMoveDialog.thatCouldNotBe": "That could not be planned.",
   "libraryMoveDialog.changesType": "It leaves this library: once its files have moved it is removed here, and the other library identifies them as its own. Storage > Folders lists the move and can move it back.",
-  "libraryMoveDialog.keptNames": "{files} file(s), {size}, keeping their names until the other library has identified them.",
+  "libraryMoveDialog.keptNames": "{files} {files?file|files}, {size}, keeping their names until the other library has identified them.",
   "workIndex.monitoredCount": "Now monitoring {count} selected",
-  "workIndex.noUndo": "This changes {count} works at once and cannot be undone from here.",
+  "workIndex.noUndo": "This changes {count} {count?work|works} at once and cannot be undone from here.",
   "workIndex.unmonitoredCount": "No longer monitoring {count} selected",
   "workIndex.outWithinTheLast": "Out within the last week",
   "workIndex.theLibraryCouldNot": "The library could not be read.",
@@ -1197,8 +1197,8 @@ const catalogue = {
   "defects.selectNone": "Select none",
   "defects.rerequest": "Re-request {count}",
   "defects.delete": "Delete {count}",
-  "defects.confirmRerequest": "Re-request {count} files?",
-  "defects.confirmDelete": "Delete {count} files?",
+  "defects.confirmRerequest": "Re-request {count} {count?file|files}?",
+  "defects.confirmDelete": "Delete {count} {count?file|files}?",
   "defects.rerequestConsequence": "The files go to the recycle bin and what they held is wanted again; the works are searched for where searching is allowed.",
   "defects.deleteConsequence": "The files go to the recycle bin, where they can be restored; what they held is wanted again if it is monitored.",
   "defects.none": "No defective files.",
@@ -1485,7 +1485,7 @@ const catalogue = {
   "transcode.retryWith.bitrate": "Video bitrate (kbit/s)",
   "transcode.retryWith.preset": "Preset",
   "transcode.retryWith.engine": "Engine",
-  "transcode.retryWith.count": "{count} files will be retried.",
+  "transcode.retryWith.count": "{count} {count?file will|files will} be retried.",
   "transcode.retryWith.go": "Retry them",
   "transcode.retryWith.close": "Close",
   "transcode.plan": "Plan",
@@ -1500,7 +1500,7 @@ const catalogue = {
   "transcode.libraryOn": "Convert this library",
   "transcode.help": "Converts files that do not match their library's quality target. The original goes to the recycle bin first and can be restored.",
   "transcode.switch": "Convert files in the background",
-  "transcode.paused": "{kind} conversions paused until {time}: {count} files in a row failed. Last error: {error}",
+  "transcode.paused": "{kind} conversions paused until {time}: {count} {count?file|files} in a row failed. Last error: {error}",
   "transcode.tryNow": "Try now",
   "transcode.pipeline": "Pipeline",
   "transcode.pipelineHelp": "Where each library's files stand.",
@@ -1511,7 +1511,7 @@ const catalogue = {
   "transcode.failed": "Failed",
   "transcode.blocked": "Blocked",
   "transcode.retryFailed": "Retry failed",
-  "transcode.retryConfirm": "Retry {count} failed or blocked files?",
+  "transcode.retryConfirm": "Retry {count} failed or blocked {count?file|files}?",
   "transcode.retryNone": "Nothing failed or blocked to retry.",
   "transcode.statistics": "Space saved",
   "transcode.statisticsHelp": "What finished conversions saved, restored ones taken out.",
@@ -1535,7 +1535,7 @@ const catalogue = {
   "transcode.order.least_under_target": "Minimum under the target first",
   "transcode.auto": "Auto ({count})",
   "transcode.followHardware": "Follow the hardware",
-  "transcode.cores": "{count} CPU cores available to Solarr in this container.",
+  "transcode.cores": "{count} CPU {count?core|cores} available to Solarr in this container.",
   "transcode.parallel": "Parallel conversions",
   "transcode.parallelHelp": "Conversions that run at once. Each limit counts its own lane and the ones before it: with Video 1, Video HW 2 and Audio 4, one video and one hardware video job can run beside two audio ones. While someone watches in the player the second row applies; the extra ones are paused, not stopped.",
   "transcode.lane.cpu": "Video",
@@ -1553,12 +1553,12 @@ const catalogue = {
   "transcode.setup.streams.copyMaxPct": "Copy up to % of the target's bitrate",
   "safeMode.banner": "This instance runs in safe mode: transcoding, the automatic search, the RSS sync, the cutoff check and sending monitoring to an *Arr are off, whatever is set here. Turn off safe_mode in config.yml (SOLARR_SAFE_MODE) to use them.",
   "transcode.heldReadOnly": "Solarr is in a read-only mode, so no conversion runs; they resume when the mode changes.",
-  "transcode.diskFull": "{count} library folders are short of free space or not writable, so conversion waits there.",
+  "transcode.diskFull": "{count} library {count?folder is|folders are} short of free space or not writable, so conversion waits there.",
   "transcode.originalsNext": "{count} kept, the first expires {date}.",
   "transcode.targets": "Target qualities",
   "transcode.targetsHelp": "How each target's conversion setup stands; open one to change it.",
   "transcode.targetDefault": "no warnings",
-  "transcode.targetWarnings": "{count} warnings",
+  "transcode.targetWarnings": "{count} {count?warning|warnings}",
   "transcode.originals": "Replaced originals",
   "transcode.originalsHelp": "How long and how much of the recycle bin conversions may keep. Held now: {size}.",
   "transcode.retainDays": "Keep for days (0 follows the recycle bin)",
@@ -1847,7 +1847,7 @@ const catalogue = {
   "categories.removeRefused": "That library could not be removed -- a placement rule, download folder, linked *Arr instance, import list or further media type still names it.",
   "categories.removeLabel": "Remove {name}",
   "categories.removeTitle": "Remove this library?",
-  "categories.removeBody": "Removes {name}: its {works} works and {files} file records leave Solarr, its folders detach and every user's access to it is revoked. The files on disk are not touched; adding a folder again and scanning brings them back.",
+  "categories.removeBody": "Removes {name}: its {works} {works?work|works} and {files} file {files?record|records} leave Solarr, its folders detach and every user's access to it is revoked. The files on disk are not touched; adding a folder again and scanning brings them back.",
   "categories.aboveRating": "Anything rated higher{unrated} stays where it is but is never searched in this library; a notice says how many, and Above rating in the library lists them.",
   "downloadFolders.customMethod": "Custom import method",
   "downloaders.holdAtMost": "Hold at most",
@@ -1880,9 +1880,9 @@ const catalogue = {
   "customFilterMenu.alsoKeeps": "Also keeps the list's {kept}.",
   "followPanel.alsoAddOlder": "Also add older {works}, not only new ones",
   "personPage.alsoKnownAs": "Also known as {names}",
-  "recycleBin.inBinCounted": "In the bin: {count} files, {size}",
+  "recycleBin.inBinCounted": "In the bin: {count} {count?file|files}, {size}",
   "recycleBin.showingNewest": "Showing the newest {count}.",
-  "similarVideos.linkedAt": "The same file is linked at {count} paths; dropping it affects all of them.",
+  "similarVideos.linkedAt": "The same file is linked at {count} {count?path|paths}; dropping it affects all of them.",
   "similarVideos.intro": "Files that look like the same video in another encode, size or container{scope}. Only files the hash pass has reached are compared, so more can appear over time.",
   "similarVideos.hashingOff": "Video hashing is switched off, so files added since are not compared.",
   "statistics.filesIntro": "Files in the library, how many are identified, and the monitored {items} still missing.",
@@ -1931,11 +1931,11 @@ const catalogue = {
   "watched.selectAll": "Select all listed",
   "watched.recycle": "Recycle files",
   "watched.recycleUnmonitor": "Recycle and unmonitor",
-  "watched.consequence": "{works} works, {files} files, {size} go to the recycle bin and can be restored there.",
+  "watched.consequence": "{works} {works?work|works}, {files} {files?file|files}, {size} go to the recycle bin and can be restored there.",
   "watched.consequenceMonitored": "The works stay monitored, so Solarr may look for them again.",
   "watched.consequenceUnmonitored": "The works are unmonitored, so Solarr does not look for them again.",
   "watched.confirmTitle": "Move watched files to the recycle bin",
-  "watched.done": "{files} files moved to the recycle bin.",
+  "watched.done": "{files} {files?file|files} moved to the recycle bin.",
   "watched.columnTitle": "Title",
   "watched.columnLast": "Last played",
   "watched.columnSize": "Size",
@@ -2308,9 +2308,9 @@ const catalogue = {
   "setup.review.prowlarrKeyTitle": "Add Prowlarr's key for these indexers",
   "setup.review.prowlarrKeyHelp": "{count} of the indexers this import brings are served through Prowlarr and need its address and key to work. Optional: you can continue without it and add Prowlarr later under Connections.",
   "setup.review.prowlarrKeySkip": "Continue without it by pressing Finish; those indexers then wait for a key.",
-  "setup.review.indexers": "{count} indexers ({keyless} will need their key entered)",
-  "setup.review.clients": "{count} download clients (switched off until tested)",
-  "setup.review.lists": "{count} import lists (switched off)",
+  "setup.review.indexers": "{count} {count?indexer|indexers} ({keyless} will need their key entered)",
+  "setup.review.clients": "{count} download {count?client|clients} (switched off until tested)",
+  "setup.review.lists": "{count} import {count?list|lists} (switched off)",
   "setup.review.push": "Monitoring is sent back to {app}",
   "setup.task.languages": "Save your languages",
   "setup.task.library": "Set up the library {name}",
@@ -2334,12 +2334,12 @@ const catalogue = {
   "setup.finish.go": "Go to the library",
   "setup.left.title": "What is left",
   "setup.left.description": "A few things only you can do. None of them is urgent; everything is also under Settings.",
-  "setup.left.keys": "{count} indexers need their key",
+  "setup.left.keys": "{count} {count?indexer needs|indexers need} their key",
   "setup.left.keysHelp": "Their app hides the key, so it could not be copied. Paste it here to switch the indexer on.",
   "setup.left.keyFor": "API key for {name}",
   "setup.left.saveKey": "Save and switch on",
   "setup.left.keysDone": "No indexer is waiting for a key.",
-  "setup.left.clients": "{count} download clients are switched off",
+  "setup.left.clients": "{count} download {count?client is|clients are} switched off",
   "setup.left.clientsHelp": "Enter the password, check the category, then test and switch on.",
   "setup.left.clientsDone": "No download client is waiting.",
   "setup.left.health": "Solarr reports",
@@ -2380,6 +2380,27 @@ export function tOr(key: string, fallback: string): string {
   return key in catalogue ? t(key as MessageKey) : fallback;
 }
 
+const pluralRules = new Intl.PluralRules("en");
+
+/** A count as a number, whether it arrives as one or as a formatted string ("1,204"). */
+function countOf(value: string | number | undefined): number {
+  return typeof value === "number" ? value : Number(String(value ?? "").replace(/,/g, ""));
+}
+
+/** A noun in the form its count asks for: one for 1, many for every other count. */
+export function plural(count: number, one: string, many: string): string {
+  return pluralRules.select(count) === "one" ? one : many;
+}
+
+/**
+ * The catalogue's text for key, its {placeholders} filled from values; an unknown placeholder stays as written.
+ * {count?file|files} picks by the number in `count`, and "{count} {works}" reads "1 {work}" when the count is one.
+ */
 export function t(key: MessageKey, values: Record<string, string | number> = {}): string {
-  return catalogue[key].replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
+  return catalogue[key]
+    .replace(/\{(\w+)\?([^|{}]*)\|([^{}]*)\}/g, (_whole, name: string, one: string, many: string) => plural(countOf(values[name]), one, many))
+    .replace(/\{(\w+)\} \{(\w*)(s)\}/g, (whole, name: string, word: string) =>
+      countOf(values[name]) === 1 && word in values ? `{${name}} {${word}}` : whole,
+    )
+    .replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
 }

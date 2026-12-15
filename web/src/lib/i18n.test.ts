@@ -31,6 +31,18 @@ describe("t", () => {
     expect(vocabularyOf(adult).works).toBe("scenes");
   });
 
+  it("words a count by its number", () => {
+    expect(t("watched.done", { files: 1 })).toBe("1 file moved to the recycle bin.");
+    expect(t("watched.done", { files: "1,204" })).toBe("1,204 files moved to the recycle bin.");
+    expect(t("defects.confirmDelete", { count: 1 })).toBe("Delete 1 file?");
+    expect(t("defects.confirmDelete", { count: 0 })).toBe("Delete 0 files?");
+    expect(t("setup.left.keys", { count: 1 })).toBe("1 indexer needs their key");
+  });
+
+  it("reads a count of one with the type's singular word", () => {
+    expect(t("workIndex.noUndo", { count: 1 })).toBe("This changes 1 work at once and cannot be undone from here.");
+  });
+
   it("keeps a placeholder it has no value for, and falls back to neutral words for a type without its own", () => {
     expect(t("work.remove.title", {})).toBe("Remove {title}");
     expect(t("work.noParts", vocabularyOf(series))).toBe("No parts are known yet.");

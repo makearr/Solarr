@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Counts read correctly in the singular: "1 file", "1 show" on the dashboard, in dialogs and messages (the text system now picks the noun by the number).
+
 - Movies: a film a media server matched to a namesake of another year than the folder names is no longer taken on the server's word; the name decides.
 
 - A file the media probe cannot read is now listed under Unidentified and asked about again on the queue's back-off, instead of being ignored for good until its folder changed.

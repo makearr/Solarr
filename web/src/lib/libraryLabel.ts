@@ -49,3 +49,16 @@ export function useLibraryKinds(categoryId: string | undefined): { libraryId: st
     }));
   return { libraryId: String(head), kinds };
 }
+
+/** A level's name in English singular, for a count of one where the type gives no word of its own: "Seasons" is one "season". */
+function singularOf(label: string): string {
+  const lower = label.toLowerCase();
+  if (lower === "series" || lower === "cast" || !lower.endsWith("s")) return lower;
+  return lower.endsWith("ies") ? `${lower.slice(0, -3)}y` : lower.slice(0, -1);
+}
+
+/** What a level's count is a count of: the media type's own word for its works at the works level, else the level's name, in the form the count asks for. */
+export function levelNoun(count: number, level: { label: string; entity: string }, info: MediaTypeInfo | undefined): string {
+  if (count !== 1) return level.label.toLowerCase();
+  return level.entity === "work" && info?.work.one ? info.work.one.toLowerCase() : singularOf(level.label);
+}
