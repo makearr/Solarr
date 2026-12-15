@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"testing"
 	"time"
 
@@ -287,7 +288,7 @@ func TestASeriesNoProviderListsPartsOfIsMonitoredUnlessTheChoiceWasNone(t *testi
 	}
 }
 
-func TestEnsurePartsMakesTheIssueAFileNamesOnlyForASeriesWithNoListedIssues(t *testing.T) {
+func TestEnsurePartsMakesTheIssueAFileNamesAsALocalPartEvenPastAListedSeriesAndARefreshAdoptsIt(t *testing.T) {
 	refs := func(service Service, workID int64) []string {
 		parts, err := service.Desired.AllParts(t.Context(), workID)
 		if err != nil {
@@ -311,14 +312,29 @@ func TestEnsurePartsMakesTheIssueAFileNamesOnlyForASeriesWithNoListedIssues(t *t
 		t.Errorf("bare series parts = %v, want issue:1 made from the file", got)
 	}
 
-	listed := comicService(t, Sources{ComicVine: fakeComicVine{issues: lanternIssues}, Metron: fakeMetron{}})
+	opened := comicStore(t)
+	listed := serviceOn(opened, Sources{ComicVine: fakeComicVine{issues: lanternIssues}, Metron: fakeMetron{}})
 	held, err := listed.Add(t.Context(), AddRequest{IDs: map[string]string{ProviderComicVine: "4050"}, CategoryID: 1, ProfileID: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := refs(listed, held.WorkID)
 	listed.EnsureParts(t.Context(), 1, held.WorkID, []library.PartKey{{MediaRef: "issue:9999"}})
-	if after := refs(listed, held.WorkID); !reflect.DeepEqual(before, after) {
-		t.Errorf("parts of a listed series changed: %v to %v", before, after)
+	after := refs(listed, held.WorkID)
+	want := append(append([]string(nil), before...), "issue:9999")
+	sort.Strings(want)
+	sort.Strings(after)
+	if !reflect.DeepEqual(after, want) {
+		t.Fatalf("parts of a listed series = %v, want %v: the issue the file names is made", after, want)
+	}
+	local := func() int {
+		var count int
+		if err := opened.Read().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM work_part_local").Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	if got := local(); got != 1 {
+		t.Errorf("%d local parts, want the one made from the file", got)
 	}
 }

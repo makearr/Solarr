@@ -270,3 +270,10 @@ ON CONFLICT (work_id) DO UPDATE SET digest = excluded.digest, written_at = exclu
 UPDATE work_part SET rating = sqlc.arg(rating), votes = sqlc.arg(votes)
 WHERE work_id = sqlc.arg(work_id) AND media_ref = sqlc.arg(media_ref)
   AND (rating IS NOT sqlc.arg(rating) OR votes IS NOT sqlc.arg(votes));
+
+-- A part made from a file's own claim because the provider does not list it; a provider write adopts it by media_ref and clears the mark.
+-- name: MarkWorkPartLocal :exec
+INSERT OR IGNORE INTO work_part_local (part_id) VALUES (?);
+
+-- name: ClearWorkPartLocal :exec
+DELETE FROM work_part_local WHERE part_id = ?;

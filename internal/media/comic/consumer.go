@@ -123,9 +123,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 				leftover = append(leftover, file)
 				continue
 			}
-			if manga {
-				c.config.Service.EnsureParts(ctx, categoryID, series, keys)
-			}
+			c.config.Service.EnsureParts(ctx, categoryID, series, keys)
 			links = append(links, library.SeriesFileLink{MediaObjectID: file.registered.MediaObjectID, Parts: keys})
 		}
 		if len(links) > 0 {

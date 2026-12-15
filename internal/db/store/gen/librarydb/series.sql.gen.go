@@ -55,6 +55,15 @@ func (q *Queries) ClearWorkOrganisationRole(ctx context.Context, arg ClearWorkOr
 	return err
 }
 
+const clearWorkPartLocal = `-- name: ClearWorkPartLocal :exec
+DELETE FROM work_part_local WHERE part_id = ?
+`
+
+func (q *Queries) ClearWorkPartLocal(ctx context.Context, partID int64) error {
+	_, err := q.db.ExecContext(ctx, clearWorkPartLocal, partID)
+	return err
+}
+
 const countWorkFieldManual = `-- name: CountWorkFieldManual :one
 SELECT CAST(COUNT(*) AS INTEGER) AS manual FROM work_field
 WHERE work_id = ? AND field = ? AND provider = '__manual__'
@@ -846,6 +855,16 @@ func (q *Queries) ListWorksOnRoot(ctx context.Context, arg ListWorksOnRootParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const markWorkPartLocal = `-- name: MarkWorkPartLocal :exec
+INSERT OR IGNORE INTO work_part_local (part_id) VALUES (?)
+`
+
+// A part made from a file's own claim because the provider does not list it; a provider write adopts it by media_ref and clears the mark.
+func (q *Queries) MarkWorkPartLocal(ctx context.Context, partID int64) error {
+	_, err := q.db.ExecContext(ctx, markWorkPartLocal, partID)
+	return err
 }
 
 const seasonItemsForWorks = `-- name: SeasonItemsForWorks :many

@@ -116,6 +116,7 @@ type Querier interface {
 	ClearProviderTagAssignments(ctx context.Context, arg ClearProviderTagAssignmentsParams) error
 	ClearVanished(ctx context.Context, rootFolderID int64) error
 	ClearWorkOrganisationRole(ctx context.Context, arg ClearWorkOrganisationRoleParams) error
+	ClearWorkPartLocal(ctx context.Context, partID int64) error
 	// "You have 4 of 6 Ihaol films" is the first thing library-derived discovery
 	// looks for, so held and stated counts come back together (ADR-38).
 	CollectionCoverage(ctx context.Context, id int64) (CollectionCoverageRow, error)
@@ -1370,6 +1371,8 @@ type Querier interface {
 	MarkUnidentifiedDue(ctx context.Context, mediaObjectID int64) error
 	MarkWorkCollectionChecked(ctx context.Context, arg MarkWorkCollectionCheckedParams) error
 	MarkWorkItemsDirty(ctx context.Context, workID int64) error
+	// A part made from a file's own claim because the provider does not list it; a provider write adopts it by media_ref and clears the mark.
+	MarkWorkPartLocal(ctx context.Context, partID int64) error
 	MaxDesiredItemID(ctx context.Context) (int64, error)
 	MergeAliasesInto(ctx context.Context, arg MergeAliasesIntoParams) error
 	MergeArtworkInto(ctx context.Context, arg MergeArtworkIntoParams) error

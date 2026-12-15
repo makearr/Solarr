@@ -485,17 +485,10 @@ func (s Service) IsExcluded(ctx context.Context, ids map[string]string) bool {
 // chapter no volume holds, an issue of a series no provider listed issues of. Parts appear as files or providers reveal them.
 func (s Service) EnsureParts(ctx context.Context, categoryID, workID int64, keys []library.PartKey) {
 	var missing []Part
-	listed := map[string]bool{}
-	if parts, err := s.Desired.AllParts(ctx, workID); err == nil {
-		for _, part := range parts {
-			kind, _, _ := strings.Cut(part.MediaRef, ":")
-			listed[kind] = true
-		}
-	}
 	for _, key := range keys {
 		kind, number, _ := strings.Cut(key.MediaRef, ":")
-		// An issue is made from a file only for a series no provider listed issues of; a listed series has the issues it has.
-		if kind != PartChapter && kind != PartVolume && (kind != PartIssue || listed[PartIssue]) {
+		// An issue past a provider's list is made from the file's own claim, marked local; a refresh that lists it adopts it.
+		if kind != PartChapter && kind != PartVolume && kind != PartIssue {
 			continue
 		}
 		if _, absent, _ := s.Series.ResolveParts(ctx, workID, []library.PartKey{key}); absent > 0 {
@@ -515,7 +508,9 @@ func (s Service) EnsureParts(ctx context.Context, categoryID, workID int64, keys
 	}
 	write := library.SeriesWrite{Work: library.WorkIdentity{MediaType: MediaType, CanonicalTitle: basics.Title, SortTitle: library.SortTitle(basics.Title)}, IDs: idWrites(ids), CertificationAge: -1}
 	for _, part := range missing {
-		write.Parts = append(write.Parts, partWrite(part, false, s.coverDates(categoryID)))
+		made := partWrite(part, false, s.coverDates(categoryID))
+		made.Local = true
+		write.Parts = append(write.Parts, made)
 	}
 	if _, err := s.Series.Upsert(ctx, s.Clock.Now(), write); err != nil {
 		s.warn("parts", strconv.FormatInt(workID, 10), err)

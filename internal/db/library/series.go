@@ -36,7 +36,9 @@ const (
 
 // SeriesPartWrite is one episode as the module sees it; MonitoredIfNew applies only to a part this call creates.
 type SeriesPartWrite struct {
-	MediaRef, SortKey, Title            string
+	MediaRef, SortKey, Title string
+	// Local marks a part made from a file's own claim, not listed by a provider; a provider's write clears the mark.
+	Local                               bool
 	RuntimeMs                           *int64
 	Date                                string
 	AvailableAt                         *int64
@@ -612,6 +614,13 @@ func upsertSeriesPart(ctx context.Context, queries *librarydb.Queries, workID in
 	})
 	if err != nil {
 		return 0, fmt.Errorf("library: upsert part %s: %w", part.MediaRef, err)
+	}
+	markLocal := queries.ClearWorkPartLocal
+	if part.Local {
+		markLocal = queries.MarkWorkPartLocal
+	}
+	if err := markLocal(ctx, row.ID); err != nil {
+		return 0, fmt.Errorf("library: local mark %s: %w", part.MediaRef, err)
 	}
 	if part.Rating > 0 {
 		if err := queries.SetWorkPartRating(ctx, librarydb.SetWorkPartRatingParams{
