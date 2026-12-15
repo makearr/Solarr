@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -22,7 +22,9 @@ export function FinishStep({ state, update, onDone }: { state: WizardState; upda
   const [running, setRunning] = useState(false);
   const started = useRef(false);
   const latest = useRef(state);
-  latest.current = state;
+  useLayoutEffect(() => {
+    latest.current = state;
+  });
   const tasks = buildTasks(state);
 
   const run = async () => {

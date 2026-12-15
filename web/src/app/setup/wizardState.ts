@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 
 import type { components } from "@/api/schema";
@@ -90,18 +90,25 @@ export const EMPTY_WIZARD: WizardState = { v: 1, step: "start", connections: [],
 
 export const WIZARD_KEY = "setup.wizard";
 
-/** The wizard's state: held locally for speed, written to the server on each change. `ready` is false until the stored one is read. */
-export function useWizardState(): { state: WizardState; ready: boolean; update: (next: WizardState) => void; reset: () => void } {
+/** The wizard's state: held locally for speed, written to the server on each change. `ready` is false until the stored one is read.
+ *  `fresh` starts from nothing and clears what is stored, for the assistant opened again from Settings. */
+export function useWizardState(fresh = false): { state: WizardState; ready: boolean; update: (next: WizardState) => void } {
   const [stored, setStored, loaded] = usePreference<WizardState | null>(WIZARD_KEY, null);
   const [local, setLocal] = useState<WizardState | null>(null);
   useWhenChanged([loaded, stored, local], () => {
-    if (loaded && local === null) setLocal(stored?.v === 1 ? stored : EMPTY_WIZARD);
+    if (loaded && local === null) setLocal(fresh || stored?.v !== 1 ? EMPTY_WIZARD : stored);
   });
+  const cleared = useRef(false);
+  useEffect(() => {
+    if (!fresh || !loaded || cleared.current) return;
+    cleared.current = true;
+    setStored(EMPTY_WIZARD);
+  }, [fresh, loaded, setStored]);
   const update = (next: WizardState) => {
     setLocal(next);
     setStored(next);
   };
-  return { state: local ?? EMPTY_WIZARD, ready: local !== null, update, reset: () => update(EMPTY_WIZARD) };
+  return { state: local ?? EMPTY_WIZARD, ready: local !== null, update };
 }
 
 /** The steps shown in the stepper: the path's own once chosen, before that the two every path starts with. */

@@ -856,6 +856,24 @@ type PlacementSubject struct {
 	Lead string
 }
 
+// KeeperFile is one stored copy of a recording, as far as its quality goes.
+type KeeperFile struct {
+	AudioCodec  string
+	Container   string
+	Lossless    bool
+	BitrateKbps int64
+	BitDepth    int64
+	SampleRate  int64
+	// Path names the file; its ending is the extension a profile may rank.
+	Path string
+}
+
+// DuplicateKeeping is the capability of a media type that says which of several copies of one thing to keep.
+type DuplicateKeeping interface {
+	// ChooseKeeper answers the index of the copy to keep and why, in words a person can check; -1 when there is none.
+	ChooseKeeper(snapshot *settings.Snapshot, categoryID int64, files []KeeperFile) (keeper int, reason string)
+}
+
 // AffinityKeyer is the capability of a media type that keeps the works of one group on one root folder.
 type AffinityKeyer interface {
 	// PlacementKey is the key the subject places under, empty when it has none and so no affinity applies.

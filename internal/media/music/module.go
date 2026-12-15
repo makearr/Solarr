@@ -224,3 +224,8 @@ func (m Module) Recommend(ctx context.Context, query media.RecommendQuery) ([]me
 	}
 	return m.Feeds.Recommend(ctx, query)
 }
+
+// ChooseKeeper implements media.DuplicateKeeping.
+func (Module) ChooseKeeper(snapshot *settings.Snapshot, categoryID int64, files []media.KeeperFile) (int, string) {
+	return ChooseKeeper(snapshot, categoryID, files)
+}

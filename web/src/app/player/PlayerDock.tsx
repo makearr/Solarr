@@ -121,7 +121,10 @@ function Dock({ item }: { item: PlayerItem }) {
         : (chosenRoute ?? (facts ? firstRoute(facts) : null));
   const produced = isProduced(route);
   const position = produced ? offset + clock : clock;
-  const length = lengthOf(facts, item, media.current);
+  const elementKey = `${route}-${offset}-${quality}-${audioTrack}`;
+  // The element's own duration, kept from its events with the element it came from: a re-keyed element starts unknown.
+  const [elementLength, setElementLength] = useState({ elementKey: "", seconds: 0 });
+  const length = lengthOf(facts, item, elementLength.elementKey === elementKey ? elementLength.seconds : 0);
   // The place is kept every ten seconds and when playback pauses or ends, so the work page can offer to resume.
   const keepPlace = (second: number, finished: boolean) => {
     if (length > 0) place.save(finished ? "0" : String(Math.floor(second)), finished ? 1 : second / length);
@@ -199,7 +202,7 @@ function Dock({ item }: { item: PlayerItem }) {
     <section aria-label={t("player.label")} data-region="player" style={floatingStyle(mode, content)} className={`${mode === "bar" || mode === "inline" ? "relative" : ""} ${FRAME[mode]}`}>
       <video
         ref={media}
-        key={`${route}-${offset}-${quality}-${audioTrack}`}
+        key={elementKey}
         src={src}
         autoPlay
         muted={muted}
@@ -216,6 +219,10 @@ function Dock({ item }: { item: PlayerItem }) {
         onPause={(event) => {
           setPlaying(false);
           keepPlace(produced ? offset + event.currentTarget.currentTime : event.currentTarget.currentTime, false);
+        }}
+        onDurationChange={(event) => {
+          const seconds = event.currentTarget.duration;
+          setElementLength({ elementKey, seconds: Number.isFinite(seconds) ? seconds : 0 });
         }}
         onLoadedMetadata={(event) => {
           if (route === "direct" && resumeAt.current > 0) event.currentTarget.currentTime = resumeAt.current;
@@ -403,10 +410,10 @@ function sourceUrl(route: PlaybackRoute | null, mediaObjectId: number, offset: n
   }
 }
 
-function lengthOf(facts: FilePlayback | undefined, item: PlayerItem, element: HTMLVideoElement | null): number {
+function lengthOf(facts: FilePlayback | undefined, item: PlayerItem, elementSeconds: number): number {
   if (facts?.duration_ms) return facts.duration_ms / 1000;
   if (item.durationMs) return item.durationMs / 1000;
-  return element && Number.isFinite(element.duration) ? element.duration : 0;
+  return elementSeconds;
 }
 
 function togglePlay(element: HTMLVideoElement | null) {

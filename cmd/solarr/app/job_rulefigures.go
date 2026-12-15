@@ -90,7 +90,7 @@ func (p *process) registerRuleFiguresJob(registry *jobs.Registry, executor *jobs
 	executor.Handle(ruleFiguresJobType, ruleFiguresJob{
 		counters: library.NewCategoryCounters(p.library, clock.NewSystem()), cache: p.cache, logger: p.logger, clock: clock.NewSystem(),
 		duplicates: adapters.Duplicates{
-			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName,
+			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName, Registry: p.media,
 		},
 		suggester: p.suggester(),
 	})

@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -34,19 +33,12 @@ const STEP_NAMES: Record<StepId, MessageKey> = {
  *  `rerun` is the same assistant opened later from Settings: no account step, and it only adds, never overwrites. */
 export function Setup({ onDone, rerun = false }: { onDone: () => void; rerun?: boolean }) {
   const status = useQuery({ queryKey: ["setup"], queryFn: () => ok(api.GET("/setup")) });
-  const wizard = useWizardState();
-  const reset = useRef(false);
-  useEffect(() => {
-    if (rerun && wizard.ready && !reset.current) {
-      reset.current = true;
-      wizard.reset();
-    }
-  }, [rerun, wizard]);
+  const wizard = useWizardState(rerun);
 
   if (status.isPending) return <Centered>{t("setup.checking")}</Centered>;
   if (status.isError) return <Centered>{t("about.unreachable")}</Centered>;
   const needsAccount = status.data.needs_administrator;
-  if (!needsAccount && (!wizard.ready || (rerun && !reset.current))) return <Centered>{t("setup.checking")}</Centered>;
+  if (!needsAccount && !wizard.ready) return <Centered>{t("setup.checking")}</Centered>;
 
   const { state, update } = wizard;
   const steps = stepsOf(state.path);

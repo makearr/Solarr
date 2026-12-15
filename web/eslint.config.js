@@ -12,11 +12,9 @@ export default tseslint.config(
   {
     files: ["src/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
-    // The React Compiler rules of v7 are warnings until their ~90 sites are reworked; rules-of-hooks stays an error.
+    // Every rule an error, the React Compiler ones of v7 included: a warning does not fail the build, so it would only pile up.
     rules: {
-      ...Object.fromEntries(Object.entries(reactHooks.configs.flat.recommended.rules).map(([name, level]) => [name, level === "error" ? "warn" : level])),
-      "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
+      ...Object.fromEntries(Object.keys(reactHooks.configs.flat.recommended.rules).map((name) => [name, "error"])),
       // TanStack Virtual's functions cannot be memoised by the compiler; the rule only restates that.
       "react-hooks/incompatible-library": "off",
     },

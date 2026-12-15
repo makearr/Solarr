@@ -150,7 +150,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const libraryKind = library?.kind;
   const mediaTypes = useMediaTypes();
   // A mixed library's All list (L4): every type's works, its type chip narrowing to one, each work in its own type.
-  const types = wholeLibrary && library ? [library, ...(library.members ?? [])] : [];
+  const types = useMemo(() => (wholeLibrary && library ? [library, ...(library.members ?? [])] : []), [wholeLibrary, library]);
   const baseView = useRouteView(FILTER_KEYS);
   const baseFilters = baseView.query.filters;
   const chosen = wholeLibrary ? (baseFilters.type ?? "") : "";
@@ -158,7 +158,9 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const chosenSection = chosen.startsWith(SECTION_PREFIX) ? Number(chosen.slice(SECTION_PREFIX.length)) : undefined;
   const chosenType = chosenSection === undefined ? chosen : "";
   const chosenMediaType = chosenSection === undefined ? chosenType : types.find((entry) => entry.id === chosenSection)?.media_type;
-  const info = mediaTypes.find((entry) => entry.key === (wholeLibrary ? chosenMediaType : library?.media_type));
+  const infoKey = wholeLibrary ? chosenMediaType : library?.media_type;
+  // Memoised, as types is: the compiler takes a plain find result for something a later call may mutate, and drops the column memos.
+  const info = useMemo(() => mediaTypes.find((entry) => entry.key === infoKey), [mediaTypes, infoKey]);
   const infoOf = (mediaType: string) => mediaTypes.find((entry) => entry.key === mediaType);
   const kindOfType = (mediaType: string) => (chosenSection === undefined ? types.find((entry) => entry.media_type === mediaType) : types.find((entry) => entry.id === chosenSection))?.kind;
   const memberOf = (mediaType: string) => String(types.find((entry) => entry.media_type === mediaType)?.id ?? categoryId);
@@ -175,7 +177,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
         ...next, filters: Object.fromEntries(Object.entries(next.filters).filter(([key]) => key !== "category_id" && key !== "whole_library" && key !== "level")),
       }),
     }),
-    [baseView, categoryId, wholeLibrary],
+    [baseView, categoryId, wholeLibrary, level],
   );
   const [storedView, setView] = usePreference<IndexView>(`works.view.${categoryId}`, "poster");
   const view: IndexView = storedView === "list" || storedView === "overview" ? storedView : "poster";

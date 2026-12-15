@@ -1,5 +1,5 @@
 import { useDensityScale } from "@/lib/density";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -9,6 +9,7 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import { albumStatusFill, albumStatusLabel } from "@/lib/albumStatus";
 import { usePreference } from "@/lib/usePreference";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useLibraryList } from "@/list/useLibraryList";
 import { useGridMetrics } from "@/list/useGridMetrics";
 import { PosterGrid } from "@/list/PosterGrid";
@@ -79,15 +80,15 @@ const VIEW_STORAGE_KEY = "solarr.level.view";
 function useViewMode(level: string | undefined): [ViewMode, (mode: ViewMode) => void] {
   const fallback: ViewMode = level && POSTER_LEVELS.has(level) ? "poster" : "list";
   const [mode, setMode] = useState<ViewMode>(fallback);
-
-  useEffect(() => {
+  // Read while rendering, not in an effect: the first frame already shows the remembered view.
+  useWhenChanged([level, fallback], () => {
     try {
       const raw = localStorage.getItem(`${VIEW_STORAGE_KEY}.${level ?? ""}`);
       setMode(raw === "poster" || raw === "overview" || raw === "list" ? raw : fallback);
     } catch {
       setMode(fallback);
     }
-  }, [level, fallback]);
+  });
 
   const choose = (next: ViewMode) => {
     setMode(next);

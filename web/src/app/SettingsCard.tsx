@@ -1,7 +1,7 @@
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { t } from "@/lib/i18n";
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { HelpTip } from "@/ui/HelpTip";
 
@@ -100,8 +100,6 @@ export function SaveBar({
   sticky?: boolean;
 }) {
   const bar = useRef<HTMLDivElement>(null);
-  const latest = useRef({ dirty: dirty && canSave, busy, onSave });
-  latest.current = { dirty: dirty && canSave, busy, onSave };
   const [saved, setSaved] = useState(false);
   const [wasBusy, setWasBusy] = useState(false);
 
@@ -111,15 +109,20 @@ export function SaveBar({
     setWasBusy(busy);
   });
 
+  // Reads the bar's props as they are when the timer fires, not as they were when the listeners went on.
+  const autosave = useEffectEvent((scope: Element, retry: () => void) => {
+    if (busy) retry();
+    else if (dirty && canSave) (onSave ?? (() => (scope instanceof HTMLFormElement ? scope.requestSubmit() : undefined)))();
+  });
+
   useEffect(() => {
     const scope = bar.current?.closest("form") ?? bar.current?.closest("main") ?? bar.current?.parentElement;
     if (!scope) return;
     let timer: number | undefined;
-    const attempt = () => {
-      const now = latest.current;
-      if (now.busy) timer = window.setTimeout(attempt, 500);
-      else if (now.dirty) (now.onSave ?? (() => (scope instanceof HTMLFormElement ? scope.requestSubmit() : undefined)))();
-    };
+    const attempt = () =>
+      autosave(scope, () => {
+        timer = window.setTimeout(attempt, 500);
+      });
     const edited = (event: Event) => {
       if (bar.current?.contains(event.target as Node)) return;
       window.clearTimeout(timer);

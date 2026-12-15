@@ -1069,7 +1069,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		FileRates:        adapters.FileRates{Works: library.NewWorks(p.library)}.ForCategory,
 		QualityPreview:   adapters.QualityPreview{Cache: p.cache, Registry: p.media}.Preview,
 		Duplicates: adapters.Duplicates{
-			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName,
+			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName, Registry: p.media,
 		},
 		SimilarVideos:      adapters.SimilarVideos{Store: p.similarVideos(), Queue: p.queueSimilarVideos},
 		RecycleBinContents: adapters.RecycleBinContents{Bin: library.NewRecycleBin(p.library, p.fsys, clock.NewSystem()).WithOnline(p.rootOnline)},

@@ -66,8 +66,10 @@ export function PeopleIndex() {
   const library = useLibrary(categoryId);
   const levelRole = library?.levels.find((entry) => entry.key === level)?.role;
   const types = useMediaTypes();
-  const type = types.find((entry) => entry.key === library?.media_type);
-  const roles = rolesOf(types, categoryId ? library?.media_type : undefined);
+  const mediaType = library?.media_type;
+  // Memoised: the compiler takes a plain find result for something a later call may mutate, and drops the filter memo.
+  const type = useMemo(() => types.find((entry) => entry.key === mediaType), [types, mediaType]);
+  const roles = rolesOf(types, categoryId ? mediaType : undefined);
   // A library opens on its lead role (Artists, Cast); the list of every library on everyone.
   // A poster library (movies, series) opens on its cast; an album one on its artists.
   const castFirst = type?.work_image === "poster" ? roles.find((role) => role.character) : undefined;

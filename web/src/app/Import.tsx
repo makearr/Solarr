@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { PageHeader } from "@/ui/PageHeader";
 import { useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -72,8 +72,7 @@ export function Import() {
 function useImportProgressStream(
   onSessionUpdated: (sessionId: number, progress: ImportProgress) => void,
 ) {
-  const callback = useRef(onSessionUpdated);
-  callback.current = onSessionUpdated;
+  const sessionUpdated = useEffectEvent(onSessionUpdated);
 
   useEffect(() => {
     return subscribe<{ topic: string; entity: string; data?: ImportProgress }>({
@@ -81,12 +80,12 @@ function useImportProgressStream(
       onEvents: (events) => {
         for (const event of events) {
           if (!event.entity.startsWith("import_session:") || !event.data) continue;
-          callback.current(event.data.session_id, event.data);
+          sessionUpdated(event.data.session_id, event.data);
         }
       },
     });
     // Re-subscribing for every selection change would thrash the connection;
-    // the latest callback is read through callback instead.
+    // the effect event always calls the latest callback instead.
   }, []);
 }
 

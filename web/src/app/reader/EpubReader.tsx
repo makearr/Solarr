@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
@@ -17,10 +17,8 @@ export function EpubReader({ mediaObjectId }: { mediaObjectId: number }) {
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   // The effect below starts the book once per file, when the saved place has loaded; later saves must not restart it.
-  const savedRef = useRef(saved);
-  savedRef.current = saved;
-  const saveRef = useRef(save);
-  saveRef.current = save;
+  const savedPosition = useEffectEvent(() => saved?.position);
+  const relocated = useEffectEvent((cfi: string, progress: number) => save(cfi, progress));
   const loaded = saved !== undefined;
 
   useEffect(() => {
@@ -38,9 +36,9 @@ export function EpubReader({ mediaObjectId }: { mediaObjectId: number }) {
         destroy = () => book.destroy();
         shown.on("relocated", (location: { start: { cfi: string } }) => {
           const progress = book.locations.length() > 0 ? book.locations.percentageFromCfi(location.start.cfi) : 0;
-          saveRef.current(location.start.cfi, progress);
+          relocated(location.start.cfi, progress);
         });
-        await shown.display(savedRef.current?.position || undefined);
+        await shown.display(savedPosition() || undefined);
         if (cancelled) return;
         setReady(true);
         // Locations give the progress; they take a moment to compute and the reader works without them.

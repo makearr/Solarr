@@ -9,21 +9,13 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/quality"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/media"
 )
 
 // KeeperFile is one stored copy of a track, as far as its quality goes.
-type KeeperFile struct {
-	AudioCodec  string
-	Container   string
-	Lossless    bool
-	BitrateKbps int64
-	BitDepth    int64
-	SampleRate  int64
-	// Path names the file; its ending is the extension a profile may rank.
-	Path string
-}
+type KeeperFile = media.KeeperFile
 
-func (f KeeperFile) facts() score.Facts {
+func keeperFacts(f KeeperFile) score.Facts {
 	return score.Facts{File: score.FileFacts{
 		AudioCodec: f.AudioCodec, Extension: strings.TrimPrefix(strings.ToLower(path.Ext(f.Path)), "."), Container: f.Container,
 		Lossless: f.Lossless, AudioBitrate: f.BitrateKbps * 1000, OverallBitrate: f.BitrateKbps * 1000,
@@ -43,7 +35,7 @@ func ChooseKeeper(snapshot *settings.Snapshot, categoryID int64, files []KeeperF
 	judged := false
 	if found {
 		for i, file := range files {
-			if judgement, ok := quality.Judge(snapshot, category, file.facts()); ok {
+			if judgement, ok := quality.Judge(snapshot, category, keeperFacts(file)); ok {
 				judged = true
 				meets[i] = judgement.MeetsTarget
 			}
@@ -71,7 +63,7 @@ func ChooseKeeper(snapshot *settings.Snapshot, categoryID int64, files []KeeperF
 	best := candidates[0]
 	if len(profiles) > 0 {
 		for _, i := range candidates[1:] {
-			if judge.StrictlyBetter(judge.EvaluateInOrder(profiles, files[i].facts(), nil), judge.EvaluateInOrder(profiles, files[best].facts(), nil)) {
+			if judge.StrictlyBetter(judge.EvaluateInOrder(profiles, keeperFacts(files[i]), nil), judge.EvaluateInOrder(profiles, keeperFacts(files[best]), nil)) {
 				best = i
 			}
 		}
