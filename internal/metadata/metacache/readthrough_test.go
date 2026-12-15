@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/metadata/metacache"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 type fakeProvider struct {
@@ -61,7 +62,7 @@ func read(t *testing.T, through *metacache.ReadThrough, method, address string) 
 	if err != nil {
 		t.Fatalf("request: %v", err)
 	}
-	response, err := through.Do(t.Context(), request)
+	response, err := through.Do(httpx.WithPriority(t.Context(), httpx.PriorityBackground), request)
 	if err != nil {
 		t.Fatalf("Do %s: %v", address, err)
 	}
@@ -230,5 +231,22 @@ func TestReadThrough_PostsAreKeptByBodyWhenAskedAndNeverWhenTheAnswerCarriesErro
 	post(`{"query":"c"}`)
 	if provider.called() != 4 {
 		t.Fatalf("%d calls, want 4: an answer with errors is not kept", provider.called())
+	}
+}
+
+func TestReadThrough_AnAnswerForAPersonIsKeptBehindTheResponseAndServedNext(t *testing.T) {
+	through, provider, _ := newThrough(t)
+	request, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://api.example/3/collection/5", nil)
+	user := httpx.WithPriority(t.Context(), httpx.PriorityUser)
+	for range 2 {
+		response, err := through.Do(user, request)
+		if err != nil {
+			t.Fatalf("Do: %v", err)
+		}
+		_ = response.Body.Close()
+		through.Idle()
+	}
+	if provider.called() != 1 {
+		t.Fatalf("%d calls, want 1: the interactive answer is kept once the write has run", provider.called())
 	}
 }

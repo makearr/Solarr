@@ -143,13 +143,27 @@ func (r *ReadThrough) fetch(ctx context.Context, request *http.Request, kind, id
 		return nil, fmt.Errorf("metacache: read %s: %w", request.URL.Path, err)
 	}
 	if response.StatusCode == http.StatusOK && len(body) <= maxCachedBytes && !r.refusedInBody(request, body) {
-		_ = r.cache.Set(ctx, kind, id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
+		r.keep(ctx, kind, id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
 	}
 	if response.StatusCode == http.StatusNotFound && len(body) <= maxCachedBytes {
-		_ = r.cache.Set(ctx, notFoundKind(kind), id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
+		r.keep(ctx, notFoundKind(kind), id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
 	}
 	response.Body = io.NopCloser(bytes.NewReader(body))
 	return response, nil
+}
+
+// keep stores an answer; for a person waiting at a screen the write runs behind the answer, so a scan's queue of bulk writes never holds the page.
+func (r *ReadThrough) keep(ctx context.Context, kind, id string, entry Entry) {
+	if httpx.PriorityFrom(ctx) > httpx.PriorityFresh {
+		_ = r.cache.Set(ctx, kind, id, entry)
+		return
+	}
+	detached := context.WithoutCancel(ctx)
+	r.pending.Add(1)
+	go func() {
+		defer r.pending.Done()
+		_ = r.cache.Set(detached, kind, id, entry)
+	}()
 }
 
 // notFoundKind keeps a provider's 404s apart from its answers so a later 200 never has to overwrite or outrank one.

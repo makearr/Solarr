@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/metadatadb"
 	"github.com/makearr/Solarr/internal/platform/hitcount"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // ErrNotFound reports a cache miss.
@@ -60,12 +61,23 @@ func (c Cache) Get(ctx context.Context, kind, externalID string) (Entry, error) 
 
 // Set stores (or replaces) the entry for (kind, externalID).
 func (c Cache) Set(ctx context.Context, kind, externalID string, entry Entry) error {
-	return c.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+	return c.store.Write(ctx, writePriority(httpx.PriorityFrom(ctx)), func(ctx context.Context, tx *sql.Tx) error {
 		return metadatadb.New(tx).SetCachedMetadata(ctx, metadatadb.SetCachedMetadataParams{
 			Kind: kind, ExternalID: externalID, Source: entry.Source,
 			Body: entry.Body, FetchedAt: entry.FetchedAt.Unix(),
 		})
 	})
+}
+
+// writePriority lets a write made for a person's request or a fresh title overtake scan and backfill writes in the queue.
+func writePriority(request httpx.Priority) store.Priority {
+	switch {
+	case request <= httpx.PriorityUser:
+		return store.PrioInteractive
+	case request <= httpx.PriorityFresh:
+		return store.PrioNormal
+	}
+	return store.PrioBulk
 }
 
 // SizeBytes answers the logical bytes stored (ADR-60), not the physical file size, which SQLite does not shrink on DELETE without a VACUUM this codebase does not run.
