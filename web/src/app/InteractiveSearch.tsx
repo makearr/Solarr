@@ -75,7 +75,7 @@ export function InteractiveSearch({
     <Dialog
       width="wide"
       title={`${t("action.interactive")}: ${title}`}
-      description="Best first. A release that covers more of what is missing leads at equal quality. Send puts it in the download client's queue."
+      description={t("interactiveSearch.bestFirstAReleaseThat")}
       onClose={onClose}
     >
       <InteractiveSearchResults workId={workId} scope={scope} />

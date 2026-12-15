@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 
 import { api, ok } from "@/api/client";
@@ -34,7 +35,7 @@ export function PersonPicker({ categoryId, exclude, autoFocus = false, label = "
               </button>
             </li>
           ))}
-          {people.length === 0 && <li className="px-2 py-1 text-ink-muted">{found.isLoading ? "Searching…" : "Nobody by that name."}</li>}
+          {people.length === 0 && <li className="px-2 py-1 text-ink-muted">{found.isLoading ? t("identifyAs.searching") : t("personPicker.nobodyByThatName")}</li>}
         </ul>
       )}
     </div>

@@ -34,7 +34,7 @@ export function IdentificationCandidates({
   const columns: DataColumn<IdentificationCandidateView>[] = [
     {
       key: "album",
-      header: "Album",
+      header: t("identificationCandidates.album"),
       width: 260,
       sortValue: (candidate) => factsOf(candidate.evidence).title,
       render: (candidate) => {
@@ -58,11 +58,11 @@ export function IdentificationCandidates({
         );
       },
     },
-    { key: "artist", header: "Artist", sortValue: (candidate) => factsOf(candidate.evidence).artist, render: (candidate) => factsOf(candidate.evidence).artist },
-    { key: "edition", header: "Edition", render: (candidate) => <span className="text-ink-muted">{editionSummary(factsOf(candidate.evidence))}</span> },
+    { key: "artist", header: t("identificationCandidates.artist"), sortValue: (candidate) => factsOf(candidate.evidence).artist, render: (candidate) => factsOf(candidate.evidence).artist },
+    { key: "edition", header: t("identificationCandidates.edition"), render: (candidate) => <span className="text-ink-muted">{editionSummary(factsOf(candidate.evidence))}</span> },
     {
       key: "files",
-      header: "Files matched",
+      header: t("identificationCandidates.filesMatched"),
       sortValue: (candidate) => candidate.confidence,
       render: (candidate) => {
         const facts = factsOf(candidate.evidence);
@@ -76,7 +76,7 @@ export function IdentificationCandidates({
     },
     {
       key: "verdict",
-      header: "Verdict",
+      header: t("identificationCandidates.verdict"),
       render: (candidate) => {
         const facts = factsOf(candidate.evidence);
         return (
@@ -87,7 +87,7 @@ export function IdentificationCandidates({
         );
       },
     },
-    { key: "found", header: "Found by", render: (candidate) => <span className="text-ink-muted">{recallLabel(factsOf(candidate.evidence).recall)}</span> },
+    { key: "found", header: t("identificationCandidates.foundBy"), render: (candidate) => <span className="text-ink-muted">{recallLabel(factsOf(candidate.evidence).recall)}</span> },
     ...(onChoose
       ? [
           {

@@ -10,15 +10,15 @@ import { HistoryKind, historySource, historyWhen, type HistoryEntry } from "@/li
 import { t } from "@/lib/i18n";
 
 const COLUMNS: readonly Column<HistoryEntry>[] = [
-  { key: "at", header: "When", width: "11rem", render: historyWhen },
-  { key: "kind", header: "Event", width: "6rem", render: (entry) => <HistoryKind kind={entry.kind} /> },
+  { key: "at", header: t("history.when"), width: "11rem", render: historyWhen },
+  { key: "kind", header: t("history.event"), width: "6rem", render: (entry) => <HistoryKind kind={entry.kind} /> },
   {
     key: "album",
-    header: "Title",
+    header: t("watched.columnTitle"),
     render: (entry) =>
       entry.work_id != null ? (
         <Link to="/works/$id" params={{ id: String(entry.work_id) }} className="hover:underline">
-          {[entry.artist, entry.album].filter(Boolean).join(" — ") || "Untitled"}
+          {[entry.artist, entry.album].filter(Boolean).join(" — ") || t("history.untitled")}
         </Link>
       ) : (
         (entry.album ?? "")
@@ -26,7 +26,7 @@ const COLUMNS: readonly Column<HistoryEntry>[] = [
   },
   {
     key: "release",
-    header: "Release",
+    header: t("history.release"),
     render: (entry) => (
       <span className="block truncate" title={[entry.release_title, entry.detail].filter(Boolean).join("\n")}>
         {entry.release_title}
@@ -64,9 +64,9 @@ export function History() {
   return (
     <div className="flex h-full flex-col">
       {/* The section tab already names the page on screen. */}
-      <h1 className="sr-only">History</h1>
+      <h1 className="sr-only">{t("import.historyLegend")}</h1>
       <div className="min-h-0 flex-1">
-        {list.isLoading && <Message>Loading history…</Message>}
+        {list.isLoading && <Message>{t("history.loadingHistory")}</Message>}
         {list.error !== null && <Message>{t("history.readFailed")}</Message>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <EmptyState icon={<HistoryIcon aria-hidden className="size-6" />} title={t("history.empty")} />

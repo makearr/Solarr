@@ -27,10 +27,10 @@ type Work = components["schemas"]["Work"];
 type Sort = "title" | "artist" | "year" | "searched";
 
 const STATE_LABEL: Record<string, string> = {
-  MISSING: "Missing",
-  PARTIAL: "Partial",
-  UPGRADABLE: "Upgradable",
-  COMPLETE: "Complete",
+  MISSING: t("workIndex.status.missing"),
+  PARTIAL: t("workWanted.partial"),
+  UPGRADABLE: t("workWanted.upgradable"),
+  COMPLETE: t("peopleIndex.complete"),
 };
 
 const PAGE_SIZES = [25, 50, 100] as const;
@@ -40,9 +40,9 @@ function columnsOf(info: MediaTypeInfo | undefined): { sort: Sort; label: string
   const lead = info?.roles.find((role) => role.lead);
   return [
     { sort: "artist", label: lead?.label ?? "" },
-    { sort: "title", label: info?.work.one || "Title" },
-    { sort: "year", label: "Released" },
-    { sort: "searched", label: "Last searched" },
+    { sort: "title", label: info?.work.one || t("watched.columnTitle") },
+    { sort: "year", label: t("external.fact.released") },
+    { sort: "searched", label: t("workWanted.lastSearched") },
   ];
 }
 
@@ -112,14 +112,14 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
   const [rowResult, setRowResult] = useState<Record<number, string>>({});
   const grab = useMutation({
     mutationFn: (workId: number) => ok(api.POST("/works/{id}/grab", { params: { path: { id: workId } } })),
-    onMutate: (workId) => setRowResult((held) => ({ ...held, [workId]: "Searching…" })),
+    onMutate: (workId) => setRowResult((held) => ({ ...held, [workId]: t("identifyAs.searching") })),
     onSuccess: (data, workId) => {
       const message = grabNote(data);
       setRowResult((held) => ({ ...held, [workId]: message }));
       void queryClient.invalidateQueries({ queryKey: ["wanted"] });
     },
     onError: (_, workId) =>
-      setRowResult((held) => ({ ...held, [workId]: "Search failed -- is an indexer connected?" })),
+      setRowResult((held) => ({ ...held, [workId]: t("workWanted.searchFailedIsAnIndexer") })),
   });
 
   const searchLibrary = useMutation({
@@ -141,9 +141,9 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
     <div className="flex h-full flex-col">
       <div className="shrink-0 border-b border-border-subtle px-4 py-2">
       <PageHeader
-        title="Wanted"
+        title={t("workIndex.status.wanted")}
         subtitle={view === "missing"
-            ? "Monitored and not yet complete."
+            ? t("workWanted.monitoredAndNotYetComplete")
             : "Complete, but a file is below the library's cutoff. Search all looks for a strictly better release of each; the hunt also does it on its own, a few a day."}
         facts={
         <div className="flex gap-1" role="group" aria-label={`Which wanted ${words.works}`}>
@@ -159,7 +159,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
                   : "border-border-subtle text-ink-muted hover:text-ink"
               }`}
             >
-              {option === "missing" ? "Missing" : "Cutoff Unmet"}
+              {option === "missing" ? t("workIndex.status.missing") : t("workWanted.cutoffUnmet")}
             </button>
           ))}
         </div>
@@ -170,7 +170,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
           {layout === "poster" && <PosterOptionsMenu options={posterOptions} onChange={setOptions} />}
           <IndexViewToggle view={layout} onChange={(next) => setView({ layout: next })} />
           {searchLibrary.isSuccess &&
-            (searchLibrary.data?.duplicate ? "That search is already running." : "Searching in the background.")}
+            (searchLibrary.data?.duplicate ? t("workWanted.thatSearchIsAlreadyRunning") : t("personPage.searchingInTheBackground"))}
           {searchLibrary.isError && <span className="text-danger">{t("workWanted.theSearchCouldNot")}</span>}
           {!canAdd && <span>{t("workSearchTab.searchingNeedsAddAccess")}</span>}
           {searchable && (
@@ -191,7 +191,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
             className={toolbarButton}
           >
             <Search aria-hidden className="size-3.5" />
-            Search all
+            {t("workWanted.searchAll")}
           </button>
           </>
           )}
@@ -202,7 +202,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
 
       {layout !== "list" && (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {works.isLoading && <Message>Loading…</Message>}
+          {works.isLoading && <Message>{t("mediaServers.loading")}</Message>}
           {works.isSuccess && items.length === 0 && page === 0 && (
             <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("workWanted.nothingWanted", { work: words.work ?? "" })} />
           )}
@@ -233,7 +233,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
           <span />
         </div>
 
-        {works.isLoading && <Message>Loading…</Message>}
+        {works.isLoading && <Message>{t("mediaServers.loading")}</Message>}
         {works.isError && <Message>{t("workWanted.wantedItemsCouldNot")}</Message>}
         {works.isSuccess && items.length === 0 && page === 0 && (
           <EmptyState icon={<Search aria-hidden className="size-6" />} title={t("workWanted.nothingWanted", { work: words.work ?? "" })} />
@@ -246,7 +246,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
             </Link>
             <span className="text-ink-muted">{work.year ?? ""}</span>
             <span className="text-xs text-ink-muted">
-              {work.last_searched_at ? new Date(work.last_searched_at).toLocaleString(undefined, { hour12: false }) : "Never"}
+              {work.last_searched_at ? new Date(work.last_searched_at).toLocaleString(undefined, { hour12: false }) : t("transcode.setup.vf.deinterlaceOff")}
             </span>
             <StateBadge state={work.wanted_state} />
             <span className="flex items-center justify-end gap-2 text-xs text-ink-muted">
@@ -267,7 +267,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
               )}
               <button
                 type="button"
-                title="Interactive search: choose the release"
+                title={t("workWanted.interactiveSearchChooseTheRelease")}
                 aria-label={`Interactive search for ${work.title}`}
                 onClick={() => setInteractive(work)}
                 className="rounded-md border border-border-subtle p-1 hover:text-ink"
@@ -289,7 +289,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
           onClick={() => setCursors((held) => held.slice(0, -1))}
           className={toolbarButton}
         >
-          Previous
+          {t("player.previous")}
         </button>
         <span>
           Page {page + 1}
@@ -302,10 +302,10 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
           onClick={() => setCursors((held) => [...held, nextCursor])}
           className={toolbarButton}
         >
-          Next
+          {t("player.next")}
         </button>
         <label className="ml-auto flex items-center gap-1.5">
-          Per page
+          {t("workWanted.perPage")}
           <select
             value={size}
             onChange={(event) => setView({ size: Number(event.target.value) })}

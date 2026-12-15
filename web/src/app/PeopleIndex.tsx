@@ -38,7 +38,7 @@ type Role = MediaTypeInfo["roles"][number];
 type SortKey = "name" | "works" | "latest" | "added";
 
 const FILTER_KEYS: readonly string[] = ["role", "monitored", "favorite", "q", "where", "from", "status"];
-const SORT_LABEL: Record<SortKey, string> = { name: "Name", works: "Works", latest: "Newest work", added: "Added" };
+const SORT_LABEL: Record<SortKey, string> = { name: t("mediaServers.name"), works: t("organisationIndex.works"), latest: t("franchise.sort.newest"), added: t("peopleIndex.added") };
 /** "everyone" in the address: no role chosen, which for a library with a lead role is not its default. */
 const EVERYONE = "all";
 
@@ -90,24 +90,24 @@ export function PeopleIndex() {
 
   const filterFields = useMemo<readonly FilterField[]>(
     () => [
-      { key: "name", label: "Name", kind: "text" },
-      { key: "role", label: "Role", kind: "enum", choices: roles.map((entry) => [entry.key, entry.label] as [string, string]) },
-      { key: "works", label: `${type?.work.many ?? "Works"} here`, kind: "number" },
-      { key: "wanted", label: "Wanted", kind: "number" },
-      { key: "complete", label: "Complete", kind: "number" },
-      { key: "monitored", label: "Followed", kind: "bool" },
-      { key: "photo", label: "Has a photo", kind: "bool" },
-      { key: "country", label: "Country", kind: "text" },
-      { key: "gender", label: "Gender", kind: "text" },
-      { key: "nationality", label: "Nationality", kind: "text" },
-      { key: "height", label: "Height (cm)", kind: "number" },
-      { key: "weight", label: "Weight (kg)", kind: "number" },
-      { key: "measurements", label: "Measurements", kind: "text" },
-      { key: "hair_colour", label: "Hair colour", kind: "text" },
-      { key: "ethnicity", label: "Ethnicity", kind: "text" },
-      { key: "status", label: "Status", kind: "enum", choices: [["active", "Active"], ["inactive", "Inactive"], ["deceased", "Deceased"]] },
-      { key: "tattoos", label: "Tattoos", kind: "text" },
-      { key: "piercings", label: "Piercings", kind: "text" },
+      { key: "name", label: t("mediaServers.name"), kind: "text" },
+      { key: "role", label: t("users.role"), kind: "enum", choices: roles.map((entry) => [entry.key, entry.label] as [string, string]) },
+      { key: "works", label: `${type?.work.many ?? t("organisationIndex.works")} here`, kind: "number" },
+      { key: "wanted", label: t("workIndex.status.wanted"), kind: "number" },
+      { key: "complete", label: t("peopleIndex.complete"), kind: "number" },
+      { key: "monitored", label: t("organisationIndex.followed"), kind: "bool" },
+      { key: "photo", label: t("peopleIndex.hasAPhoto"), kind: "bool" },
+      { key: "country", label: t("organisationIndex.country"), kind: "text" },
+      { key: "gender", label: t("peopleIndex.gender"), kind: "text" },
+      { key: "nationality", label: t("peopleIndex.nationality"), kind: "text" },
+      { key: "height", label: t("peopleIndex.heightCm"), kind: "number" },
+      { key: "weight", label: t("peopleIndex.weightKg"), kind: "number" },
+      { key: "measurements", label: t("peopleIndex.measurements"), kind: "text" },
+      { key: "hair_colour", label: t("peopleIndex.hairColour"), kind: "text" },
+      { key: "ethnicity", label: t("peopleIndex.ethnicity"), kind: "text" },
+      { key: "status", label: t("libraryLevelList.status"), kind: "enum", choices: [["active", "Active"], ["inactive", "Inactive"], ["deceased", "Deceased"]] },
+      { key: "tattoos", label: t("peopleIndex.tattoos"), kind: "text" },
+      { key: "piercings", label: t("peopleIndex.piercings"), kind: "text" },
     ],
     [roles, type],
   );
@@ -159,12 +159,12 @@ export function PeopleIndex() {
   const count = (person: Person) => `${person.works} ${person.works === 1 ? workOne : works}`;
   const setFilter = (key: string, value: string) => view.setQuery({ ...view.query, filters: { ...view.query.filters, [key]: value } });
   const monitored = view.query.filters.monitored ?? "";
-  const title = categoryId ? (type?.lead_people.many || "People") : "People";
+  const title = categoryId ? (type?.lead_people.many || t("external.cast")) : t("external.cast");
   const canAdd = categoryId && library && (library.permission === "request" || library.permission === "manage") && lead?.lead;
 
   const columns: readonly Column<Person>[] = [
     {
-      key: "name", header: "Name", sortable: true, width: "minmax(12rem,2fr)",
+      key: "name", header: t("mediaServers.name"), sortable: true, width: "minmax(12rem,2fr)",
       render: (person) => (
         <Link {...linkOf(person)} className="flex items-center gap-2 hover:underline" onClick={(event) => event.stopPropagation()}>
           <span className="block size-7 shrink-0 overflow-hidden rounded-full border border-border-subtle bg-surface">
@@ -174,12 +174,12 @@ export function PeopleIndex() {
         </Link>
       ),
     },
-    { key: "roles", header: "Roles", width: "minmax(8rem,1.5fr)", render: (person) => person.roles.map(label).join(", ") },
+    { key: "roles", header: t("peopleIndex.roles"), width: "minmax(8rem,1.5fr)", render: (person) => person.roles.map(label).join(", ") },
     { key: "character", header: "As", width: "minmax(8rem,1.5fr)", render: (person) => person.character ?? "" },
-    { key: "works", header: type?.work.many ?? "Works", sortable: true, width: "6rem", render: (person) => person.works },
-    { key: "latest", header: "Newest", sortable: true, width: "6rem", render: (person) => person.latest ?? "" },
-    { key: "followed", header: "Followed", width: "6rem", render: (person) => (person.monitored ? "Yes" : "") },
-    { key: "favorite", header: "Favorite", width: "5rem", render: (person) => <HeartButton subject="person" id={person.id} name={person.name} /> },
+    { key: "works", header: type?.work.many ?? t("organisationIndex.works"), sortable: true, width: "6rem", render: (person) => person.works },
+    { key: "latest", header: t("organisationIndex.newest"), sortable: true, width: "6rem", render: (person) => person.latest ?? "" },
+    { key: "followed", header: t("organisationIndex.followed"), width: "6rem", render: (person) => (person.monitored ? t("searching.yes") : "") },
+    { key: "favorite", header: t("libraryLevelList.favorite"), width: "5rem", render: (person) => <HeartButton subject="person" id={person.id} name={person.name} /> },
   ];
 
   return (
@@ -188,7 +188,7 @@ export function PeopleIndex() {
         title={title}
         chips={
           roles.length > 1 &&
-          [...roles.map((entry) => ({ key: entry.key, label: entry.label })), { key: EVERYONE, label: "Everyone" }].map((entry) => (
+          [...roles.map((entry) => ({ key: entry.key, label: entry.label })), { key: EVERYONE, label: t("peopleIndex.everyone") }].map((entry) => (
             <button
               key={entry.key}
               type="button"
@@ -203,14 +203,14 @@ export function PeopleIndex() {
           ))
         }
       >
-        <ToolbarSelect label="Show" value={monitored} onChange={(value) => setFilter("monitored", value)}>
-          <option value="">Everyone</option>
-          <option value="true">Followed</option>
-          <option value="false">Not followed</option>
+        <ToolbarSelect label={t("discover.kind")} value={monitored} onChange={(value) => setFilter("monitored", value)}>
+          <option value="">{t("peopleIndex.everyone")}</option>
+          <option value="true">{t("organisationIndex.followed")}</option>
+          <option value="false">{t("organisationIndex.notFollowed")}</option>
         </ToolbarSelect>
         <StatusPresetSelect value={view.query.filters.status ?? ""} onChange={(value) => setFilter("status", value)} />
         <ToolbarFavorites active={view.query.filters.favorite === "only"} onChange={(active) => setFilter("favorite", active ? "only" : "")} />
-        <ToolbarSearch value={view.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder="Name contains…" label="Filter people by name" />
+        <ToolbarSearch value={view.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("organisationIndex.nameContains")} label={t("peopleIndex.filterPeopleByName")} />
         <CustomFilterMenu fields={filterFields} storageKey={`people.${scope}`} where={view.query.filters.where ?? ""} quick={{ q: view.query.filters.q ?? "" }} onChange={(where, quick) => view.setQuery({ ...view.query, filters: { ...view.query.filters, where, q: quick?.q ?? "" } })} />
         <ToolbarSort
           sort={sort}
@@ -226,17 +226,17 @@ export function PeopleIndex() {
       <NarrowedViewChip filters={view.query.filters} onClear={() => view.setQuery({ ...view.query, filters: { ...view.query.filters, from: "", status: "" } })} />
       <div className="relative min-h-0 flex-1 pr-6">
         {sort === "name" && direction !== "desc" && <LetterRail value={view.query.filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
-        {list.isLoading && <p className="p-4 text-sm text-ink-muted">Loading…</p>}
+        {list.isLoading && <p className="p-4 text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
         {list.error !== null && <p className="p-4 text-sm text-danger">{t("people.loadFailed")}</p>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <div className="max-w-xl p-4">
             <EmptyState icon={<Users aria-hidden className="size-6" />} title={view.query.filters.favorite === "only"
-              ? "No favorites here yet. Press the heart on a person to find them again here."
+              ? t("peopleIndex.noFavoritesHereYetPress")
               : monitored === "true"
-              ? "Nobody is followed yet. Open a person and choose Follow to have their new works added for you."
+              ? t("peopleIndex.nobodyIsFollowedYetOpen")
               : monitored === "false"
-                ? "Everyone listed here is followed."
-                : "Nobody here yet. People arrive with the works that credit them: as a library is scanned and its metadata fetched."} />
+                ? t("peopleIndex.everyoneListedHereIsFollowed")
+                : t("peopleIndex.nobodyHereYetPeopleArrive")} />
           </div>
         )}
         {list.items.length > 0 && mode === "list" && <ListTable list={list} columns={columns} idOf={(person) => person.id} />}

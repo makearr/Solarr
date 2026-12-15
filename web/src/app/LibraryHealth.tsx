@@ -25,7 +25,7 @@ export function LibraryHealth() {
     queryFn: () => ok(api.GET("/library/health")),
   });
 
-  if (health.isLoading) return <Placeholder>Loading…</Placeholder>;
+  if (health.isLoading) return <Placeholder>{t("mediaServers.loading")}</Placeholder>;
   if (health.error !== null || !health.data) {
     return <Placeholder>{t("libraryHealth.libraryHealthCouldNot")}</Placeholder>;
   }

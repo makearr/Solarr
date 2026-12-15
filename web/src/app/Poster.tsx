@@ -126,7 +126,7 @@ export function Poster({
 export function ArtistCoverMark() {
   return (
     <span
-      title="No album cover yet: this is the artist's image"
+      title={t("poster.noAlbumCoverYetThis")}
       aria-label={t("poster.artistNoCover")}
       className="flex size-6 items-center justify-center rounded-full border border-border-subtle bg-canvas/85 text-ink-muted shadow-sm"
     >

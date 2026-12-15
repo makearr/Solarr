@@ -58,10 +58,10 @@ interface SortEntry {
 }
 
 const SORTS: Record<SortKey, SortEntry> = {
-  title: { label: "Name" },
-  artist: { label: "Artist", levels: WORK_LEVELS },
-  year: { label: "Year", dir: "desc", levels: WORK_LEVELS },
-  added: { label: "Recently added", dir: "desc", levels: WORK_LEVELS },
+  title: { label: t("mediaServers.name") },
+  artist: { label: t("identificationCandidates.artist"), levels: WORK_LEVELS },
+  year: { label: t("libraryLevelList.year"), dir: "desc", levels: WORK_LEVELS },
+  added: { label: t("dashboard.recentlyAdded"), dir: "desc", levels: WORK_LEVELS },
 };
 
 /** The orders one level offers, as the toolbar's choices. */
@@ -188,15 +188,15 @@ export function LibraryLevelList() {
 
   return (
     <div ref={frameRef} className="flex h-full flex-col">
-      <Toolbar title={<span className="capitalize">{level ?? "Library"}</span>}>
+      <Toolbar title={<span className="capitalize">{level ?? t("addDialog.library")}</span>}>
         {(level === "artists" || level === "tracks" || (level != null && WORK_LEVELS.includes(level))) && (
           <ToolbarFavorites active={list.query.filters.favorite === "only"} onChange={(active) => list.filterBy("favorite", active ? "only" : "")} />
         )}
         {level === "artists" && (
-          <ToolbarSelect label="Show" value={list.query.filters.monitored ?? ""} onChange={(value) => list.filterBy("monitored", value)}>
-            <option value="">All artists</option>
-            <option value="true">Monitored</option>
-            <option value="false">Unmonitored</option>
+          <ToolbarSelect label={t("discover.kind")} value={list.query.filters.monitored ?? ""} onChange={(value) => list.filterBy("monitored", value)}>
+            <option value="">{t("libraryLevelList.allArtists")}</option>
+            <option value="true">{t("franchise.monitored")}</option>
+            <option value="false">{t("workIndex.status.unmonitored")}</option>
           </ToolbarSelect>
         )}
         {level === "tracks" && (
@@ -204,7 +204,7 @@ export function LibraryLevelList() {
             value={list.query.filters.q ?? ""}
             onChange={(value) => list.filterBy("q", value)}
             placeholder="Track, album or artist…"
-            label="Search tracks"
+            label={t("libraryLevelList.searchTracks")}
           />
         )}
         {level && LEVEL_FILTER_FIELDS[level] && (
@@ -228,9 +228,9 @@ export function LibraryLevelList() {
         {categoryId && <ToolbarAdd categoryId={categoryId} />}
       </Toolbar>
 
-      {list.isLoading && <Message>Loading…</Message>}
+      {list.isLoading && <Message>{t("mediaServers.loading")}</Message>}
       {list.error !== null && (
-        <Message>{(list.error as { detail?: string }).detail ?? "This view could not be read."}</Message>
+        <Message>{(list.error as { detail?: string }).detail ?? t("libraryLevelList.thisViewCouldNotBe")}</Message>
       )}
       {!list.isLoading && list.error === null && list.items.length === 0 && <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("levelList.empty")} />}
 
@@ -263,42 +263,42 @@ interface LevelColumns {
 // What each level's table shows, and which headers sort (the orders the API has for that level).
 const LEVEL_COLUMNS: Record<string, LevelColumns> = {
   artists: {
-    title: { header: "Artist", sort: "title" },
+    title: { header: t("identificationCandidates.artist"), sort: "title" },
     optional: [
-      { key: "progress", header: "Albums", width: "7rem" },
-      { key: "status", header: "Status", width: "6rem" },
-      { key: "favorite", header: "Favorite", width: "5rem" },
-      { key: "actions", header: "Actions", width: "5rem" },
+      { key: "progress", header: t("releaseTypes.Album"), width: "7rem" },
+      { key: "status", header: t("libraryLevelList.status"), width: "6rem" },
+      { key: "favorite", header: t("libraryLevelList.favorite"), width: "5rem" },
+      { key: "actions", header: t("palette.actions"), width: "5rem" },
     ],
   },
   albums: {
-    title: { header: "Album", sort: "title" },
+    title: { header: t("identificationCandidates.album"), sort: "title" },
     optional: [
-      { key: "subtitle", header: "Artist", sort: "artist", width: "1fr" },
-      { key: "year", header: "Released", sort: "year", width: "6rem" },
-      { key: "progress", header: "Tracks", width: "6rem" },
-      { key: "status", header: "Status", width: "6rem" },
-      { key: "size", header: "Size", width: "6rem" },
-      { key: "monitored", header: "Monitored", width: "6rem" },
-      { key: "favorite", header: "Favorite", width: "5rem" },
-      { key: "actions", header: "Actions", width: "5rem" },
+      { key: "subtitle", header: t("identificationCandidates.artist"), sort: "artist", width: "1fr" },
+      { key: "year", header: t("external.fact.released"), sort: "year", width: "6rem" },
+      { key: "progress", header: t("libraryLevelList.tracks"), width: "6rem" },
+      { key: "status", header: t("libraryLevelList.status"), width: "6rem" },
+      { key: "size", header: t("transcode.files.size"), width: "6rem" },
+      { key: "monitored", header: t("franchise.monitored"), width: "6rem" },
+      { key: "favorite", header: t("libraryLevelList.favorite"), width: "5rem" },
+      { key: "actions", header: t("palette.actions"), width: "5rem" },
     ],
   },
   tracks: {
-    title: { header: "Track" },
+    title: { header: t("libraryLevelList.track") },
     optional: [
-      { key: "subtitle", header: "Artist -- Album", sort: "artist", width: "1.5fr" },
-      { key: "year", header: "Released", width: "6rem" },
-      { key: "favorite", header: "Favorite", width: "5rem" },
+      { key: "subtitle", header: t("libraryLevelList.artistAlbum"), sort: "artist", width: "1.5fr" },
+      { key: "year", header: t("external.fact.released"), width: "6rem" },
+      { key: "favorite", header: t("libraryLevelList.favorite"), width: "5rem" },
     ],
   },
 };
 
 const FALLBACK_COLUMNS: LevelColumns = {
-  title: { header: "Title", sort: "title" },
+  title: { header: t("watched.columnTitle"), sort: "title" },
   optional: [
     { key: "subtitle", header: "", width: "1fr" },
-    { key: "year", header: "Year", width: "6rem" },
+    { key: "year", header: t("libraryLevelList.year"), width: "6rem" },
   ],
 };
 
@@ -343,7 +343,7 @@ function ColumnChooser({
               className="flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
             >
               <MenuCheck />
-              {column.header || "Details"}
+              {column.header || t("transcode.filter.details")}
             </DropdownMenu.CheckboxItem>
           ))}
         </DropdownMenu.Content>

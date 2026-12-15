@@ -30,9 +30,9 @@ export function IncompleteDiscographies({ categoryId }: { categoryId: number }) 
     <section className="flex min-h-0 flex-col gap-2 overflow-y-auto">
       <h3 className="text-sm font-medium">{t("incompleteDiscographies.artistsYouHaveAlbums")}</h3>
       <p className="text-xs text-ink-muted">
-        From your library, compared with each artist's discography (no live albums or compilations). Updated weekly.
+        {t("incompleteDiscographies.fromYourLibraryComparedWith")}
       </p>
-      {artists.isLoading && <p className="text-sm text-ink-muted">Reading…</p>}
+      {artists.isLoading && <p className="text-sm text-ink-muted">{t("downloadFolders.reading")}</p>}
       {artists.data && artists.data.length === 0 && (
         <p className="text-sm text-ink-muted">Nothing yet. This fills in after the weekly comparison has run (Settings → Scheduler → Compare discographies).</p>
       )}
@@ -53,7 +53,7 @@ export function IncompleteDiscographies({ categoryId }: { categoryId: number }) 
               {artist.held} of {artist.total} albums · {artist.total - artist.held} missing
             </span>
             {artist.monitored ? (
-              <span className="shrink-0 text-xs text-ink-muted">Followed</span>
+              <span className="shrink-0 text-xs text-ink-muted">{t("organisationIndex.followed")}</span>
             ) : (
               <button
                 type="button"

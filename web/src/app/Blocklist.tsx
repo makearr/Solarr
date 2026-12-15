@@ -9,13 +9,13 @@ import { EmptyState } from "@/ui/EmptyState";
 
 /** The engine's reason codes in words; a code this build does not know is shown as it is. */
 const REASON_LABELS: Record<string, string> = {
-  DOWNLOAD_FAILED: "Download failed",
-  STALLED: "Stalled",
-  CORRUPT: "Corrupt",
-  IMPORT_FAILED: "Import failed",
-  REJECTED_WORSE: "Rejected as worse",
-  MANUAL: "Blocked by a person",
-  GONE_AT_INDEXER: "No longer at the indexer",
+  DOWNLOAD_FAILED: t("blocklist.downloadFailed"),
+  STALLED: t("blocklist.stalled"),
+  CORRUPT: t("blocklist.corrupt"),
+  IMPORT_FAILED: t("blocklist.importFailed"),
+  REJECTED_WORSE: t("blocklist.rejectedAsWorse"),
+  MANUAL: t("blocklist.blockedByAPerson"),
+  GONE_AT_INDEXER: t("blocklist.noLongerAtTheIndexer"),
 };
 
 /** Section 10.11's failure memory, read and reversible. A release lands here
@@ -43,7 +43,7 @@ export function Blocklist() {
       title={t("blocklist.failedReleases")}
       help="Releases that failed and will not be grabbed again. Removing an entry lets the next search choose it; it downloads nothing now."
     >
-      {entries.isLoading && <Message>Loading…</Message>}
+      {entries.isLoading && <Message>{t("mediaServers.loading")}</Message>}
       {entries.error !== null && <Message>{t("blocklist.theBlocklistCouldNot")}</Message>}
       {entries.data && entries.data.items.length === 0 && (
         <EmptyState icon={<Ban aria-hidden className="size-6" />} title={t("blocklist.nothingIsBlockedFailed")} />
@@ -72,7 +72,7 @@ export function Blocklist() {
                 className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted
                            enabled:hover:text-ink disabled:opacity-50"
               >
-                Allow again
+                {t("blocklist.allowAgain")}
               </button>
             </li>
           ))}

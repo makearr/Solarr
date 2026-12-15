@@ -61,11 +61,11 @@ export function ExpertFileInfo({ mediaObjectId, expert, categoryId }: { mediaObj
       {expert?.renames !== undefined &&
         (move ? (
           <span className="flex flex-col gap-0.5">
-            <span className="text-warn">A rename would name it differently:</span>
+            <span className="text-warn">{t("fileExpert.aRenameWouldNameIt")}</span>
             <span className="break-all font-mono text-ink-muted">{move.dest_rel_path}</span>
           </span>
         ) : (
-          <span className="text-ink-muted">A rename would leave its name as it is.</span>
+          <span className="text-ink-muted">{t("fileExpert.aRenameWouldLeaveIts")}</span>
         ))}
       <span className="flex flex-wrap items-center gap-1.5">
         {detail.same_bytes > 0 && <Chip tone="warn">{detail.same_bytes} other {detail.same_bytes === 1 ? "file" : "files"} with the same bytes</Chip>}

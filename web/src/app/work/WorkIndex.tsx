@@ -56,14 +56,14 @@ const GROUP_HEADER_HEIGHT = 44;
 
 // The base fields every work has; a type's facet of the same key replaces one.
 const BASE_FIELDS: readonly FilterField[] = [
-  { key: "title", label: "Title", kind: "text" },
-  { key: "year", label: "Year", kind: "number" },
-  { key: "tag", label: "Tag", kind: "text" },
-  { key: "status", label: "Status", kind: "enum", choices: STATUS_CHOICES },
-  { key: "monitored", label: "Monitored", kind: "bool" },
-  { key: "on_disk", label: "Has files", kind: "bool" },
-  { key: "verified", label: "Identified", kind: "bool" },
-  { key: "size_mb", label: "Size on disk (MB)", kind: "number" },
+  { key: "title", label: t("watched.columnTitle"), kind: "text" },
+  { key: "year", label: t("libraryLevelList.year"), kind: "number" },
+  { key: "tag", label: t("workIndex.tag"), kind: "text" },
+  { key: "status", label: t("libraryLevelList.status"), kind: "enum", choices: STATUS_CHOICES },
+  { key: "monitored", label: t("franchise.monitored"), kind: "bool" },
+  { key: "on_disk", label: t("workIndex.hasFiles"), kind: "bool" },
+  { key: "verified", label: t("workIndex.identified"), kind: "bool" },
+  { key: "size_mb", label: t("workIndex.sizeOnDiskMb"), kind: "number" },
 ];
 
 /** What a custom filter may name for a type: the base fields, the lead where there is one, and its own facets. */
@@ -163,7 +163,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const kindOfType = (mediaType: string) => (chosenSection === undefined ? types.find((entry) => entry.media_type === mediaType) : types.find((entry) => entry.id === chosenSection))?.kind;
   const memberOf = (mediaType: string) => String(types.find((entry) => entry.media_type === mediaType)?.id ?? categoryId);
   const words = vocabularyOf(info, library?.kind);
-  const levelLabel = wholeLibrary ? "All" : (library?.levels.find((entry) => entry.key === level)?.label ?? words.Works);
+  const levelLabel = wholeLibrary ? t("providerDefs.filter.all") : (library?.levels.find((entry) => entry.key === level)?.label ?? words.Works);
   const lead = info?.roles.find((role) => role.lead);
   const portrait = info?.work_image === "poster";
 
@@ -204,7 +204,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
     {
       // The library rides in the filters, so the cache key is per library while every page invalidates "works".
       name: "works",
-      groupOf: grouped ? (work) => work.artist ?? "Unknown artist" : undefined,
+      groupOf: grouped ? (work) => work.artist ?? t("workIndex.unknownArtist") : undefined,
       groupHeaderHeight: GROUP_HEADER_HEIGHT,
       rowHeight: isPoster
         ? posterRowHeight(options, metrics.cellWidth, portrait ? 1.5 : 1)
@@ -271,15 +271,15 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
             </option>
           ))}
         </select>
-        <ToolbarSearch value={routeView.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder="Title contains…" label={`Filter ${words.works} by title`} />
+        <ToolbarSearch value={routeView.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("workIndex.titleContains")} label={`Filter ${words.works} by title`} />
         {library?.rating_limit?.max_age != null && (
           <Button
             variant={String(routeView.query.filters.above_rating) === "1" ? "primary" : "secondary"}
             aria-pressed={String(routeView.query.filters.above_rating) === "1"}
-            title="Above this library's maximum rating: kept, never searched here"
+            title={t("workIndex.aboveThisLibrarySMaximum")}
             onClick={() => setFilter("above_rating", String(routeView.query.filters.above_rating) === "1" ? "" : "1")}
           >
-            Above rating
+            {t("workIndex.aboveRating")}
           </Button>
         )}
         <Button
@@ -291,8 +291,8 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
           {t("work.filter.ownProfile")}
         </Button>
         {types.length > 1 && (
-          <span className="flex items-center gap-1" role="group" aria-label="Type">
-            {[{ key: "", label: "All" }, ...types.map((entry) => typeChoice(entry, types, infoOf(entry.media_type)))].map((choice) => (
+          <span className="flex items-center gap-1" role="group" aria-label={t("importLists.form.type")}>
+            {[{ key: "", label: t("providerDefs.filter.all") }, ...types.map((entry) => typeChoice(entry, types, infoOf(entry.media_type)))].map((choice) => (
               <Button
                 key={choice.key || "all"}
                 variant={chosen === choice.key ? "primary" : "secondary"}
@@ -324,7 +324,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
         <Button onClick={list.selectAllMatching}>{t("activity.selectAll")}</Button>
         {view === "list" && (
           <details className="relative">
-            <summary className="cursor-pointer list-none rounded-md border border-border-subtle px-3 py-1.5 text-sm">Columns</summary>
+            <summary className="cursor-pointer list-none rounded-md border border-border-subtle px-3 py-1.5 text-sm">{t("workIndex.columns")}</summary>
             <div className="absolute right-0 top-full z-10 mt-1 flex flex-col gap-1 rounded-md border border-border-subtle bg-surface p-2 shadow-lg">
               {choosable.map((column) => (
                 <label key={column.key} className="flex items-center gap-1.5 whitespace-nowrap px-1 py-0.5">
@@ -402,7 +402,7 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
     },
     {
       key: "title",
-      header: "Title",
+      header: t("watched.columnTitle"),
       sortable: true,
       width: "minmax(14rem,3fr)",
       render: (work) => (
@@ -415,7 +415,7 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
   ];
   const optional: Column<Work>[] = [];
   if (lead) optional.push({ key: "artist", header: lead.label, sortable: true, render: (work) => work.artist ?? "" });
-  optional.push({ key: "year", header: "Year", width: "5rem", sortable: true, render: (work) => work.year ?? "" });
+  optional.push({ key: "year", header: t("libraryLevelList.year"), width: "5rem", sortable: true, render: (work) => work.year ?? "" });
   for (const facet of info?.facets ?? []) {
     if (!facet.column || facet.entity !== "work" || facet.key === "year") continue;
     optional.push({
@@ -430,14 +430,14 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
     });
   }
   optional.push(
-    { key: "parts", header: (info ? vocabularyOf(info, kind).Parts : undefined) ?? "Parts", width: "6rem", render: (work) => (work.totals ? `${work.totals.present}/${work.totals.required}` : "") },
-    { key: "added", header: "Added", width: "8rem", sortable: true, render: (work) => new Date(work.added_at).toLocaleDateString() },
-    { key: "size", header: "Size", width: "6rem", sortable: true, render: (work) => (work.size_bytes ? formatBytes(work.size_bytes) : "") },
-    { key: "status", header: "Availability", width: "8rem", sortable: true, render: (work) => (work.status ? albumStatusLabel(work.status) : "") },
+    { key: "parts", header: (info ? vocabularyOf(info, kind).Parts : undefined) ?? t("workIndex.parts"), width: "6rem", render: (work) => (work.totals ? `${work.totals.present}/${work.totals.required}` : "") },
+    { key: "added", header: t("peopleIndex.added"), width: "8rem", sortable: true, render: (work) => new Date(work.added_at).toLocaleDateString() },
+    { key: "size", header: t("transcode.files.size"), width: "6rem", sortable: true, render: (work) => (work.size_bytes ? formatBytes(work.size_bytes) : "") },
+    { key: "status", header: t("workIndex.availability"), width: "8rem", sortable: true, render: (work) => (work.status ? albumStatusLabel(work.status) : "") },
     { key: "watch", header: t("watch.column"), width: "5rem", render: (work) => <WatchBadge watch={work.watch} /> },
-    { key: "monitored", header: "Monitored", width: "6rem", render: (work) => <RowActions column="monitored" entry={workEntry(work, categoryId, info, kind)} /> },
-    { key: "favorite", header: "Favorite", width: "5rem", render: (work) => <RowActions column="favorite" entry={workEntry(work, categoryId, info, kind)} /> },
-    { key: "actions", header: "Actions", width: "7rem", render: (work) => <RowActions column="actions" entry={workEntry(work, categoryId, info, kind)} /> },
+    { key: "monitored", header: t("franchise.monitored"), width: "6rem", render: (work) => <RowActions column="monitored" entry={workEntry(work, categoryId, info, kind)} /> },
+    { key: "favorite", header: t("libraryLevelList.favorite"), width: "5rem", render: (work) => <RowActions column="favorite" entry={workEntry(work, categoryId, info, kind)} /> },
+    { key: "actions", header: t("palette.actions"), width: "7rem", render: (work) => <RowActions column="actions" entry={workEntry(work, categoryId, info, kind)} /> },
   );
   return [...columns, ...optional.filter((column) => !hidden.has(column.key))];
 }
@@ -538,7 +538,7 @@ function BulkBar({
     },
     onSuccess: changed,
   });
-  const selected = count === null ? "All matching" : `${count} selected`;
+  const selected = count === null ? t("transcode.files.allMatching") : `${count} selected`;
   const optionLabel = info?.monitor_options.find((entry) => entry.key === option)?.label ?? option;
   const words = vocabularyOf(info);
   return (
@@ -561,7 +561,7 @@ function BulkBar({
             ))}
           </select>
           <Button busy={optionPreview.isPending} onClick={() => optionPreview.mutate()}>
-            Apply
+            {t("numbering.apply")}
           </Button>
         </span>
       )}
@@ -574,7 +574,7 @@ function BulkBar({
         </Button>
       )}
       <Button variant="ghost" onClick={onDone}>
-        Clear
+        {t("transcode.files.clear")}
       </Button>
       {progress && <span className="text-ink-muted">{progress}</span>}
       {movingLibrary && info && (
@@ -606,13 +606,13 @@ function BulkBar({
       {askDialog}
       {confirm && (
         <ConfirmDialog
-          title={confirm.kind === "remove" ? `${t("action.remove")} ${explicitIds.length} ${words.works}` : "Change the selection"}
+          title={confirm.kind === "remove" ? `${t("action.remove")} ${explicitIds.length} ${words.works}` : t("workIndex.changeTheSelection")}
           consequence={
             confirm.kind === "option"
               ? `Monitor ${optionLabel.toLowerCase()} of ${confirm.count} ${confirm.count === 1 ? words.work : words.works}. ${words.Parts} already chosen by hand are decided again.`
               : t("work.remove.consequence", words)
           }
-          confirmLabel={confirm.kind === "remove" ? t("action.remove") : "Apply"}
+          confirmLabel={confirm.kind === "remove" ? t("action.remove") : t("numbering.apply")}
           danger={confirm.kind === "remove"}
           busy={apply.isPending}
           onCancel={() => setConfirm(undefined)}
@@ -663,7 +663,7 @@ function Exclusions({ mediaType, words }: { mediaType: string | undefined; words
           <li key={`${entry.provider}:${entry.external_id}`} className="flex items-center gap-2">
             <span className="text-ink">{entry.title}</span>
             <Button variant="ghost" busy={allow.isPending} onClick={() => allow.mutate(entry)}>
-              Allow again
+              {t("blocklist.allowAgain")}
             </Button>
           </li>
         ))}

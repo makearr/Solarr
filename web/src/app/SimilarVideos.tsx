@@ -27,11 +27,11 @@ type Action = "link" | "recycle";
 export type SimilarScope = { categoryId: number } | "everywhere";
 
 const LEVELS: readonly { id: Level; label: string; help: string }[] = [
-  { id: "exact", label: "Exact", help: "identical picture hashes" },
-  { id: "high", label: "High", help: "up to 4 of 64 bits apart" },
-  { id: "medium", label: "Medium", help: "up to 8 bits apart" },
-  { id: "low", label: "Low", help: "up to 10 bits apart; finds more, and wrong ones too" },
-  { id: "lowest", label: "Lowest", help: "up to 14 bits apart; finds the most, check the groups" },
+  { id: "exact", label: t("similarVideos.exact"), help: "identical picture hashes" },
+  { id: "high", label: t("transcode.setup.strength.strong"), help: "up to 4 of 64 bits apart" },
+  { id: "medium", label: t("transcode.setup.strength.medium"), help: "up to 8 bits apart" },
+  { id: "low", label: t("transcode.setup.strength.low"), help: "up to 10 bits apart; finds more, and wrong ones too" },
+  { id: "lowest", label: t("qualityProfileEditor.lowest"), help: "up to 14 bits apart; finds the most, check the groups" },
 ];
 
 const extensionOf = (path: string) => (path.match(/\.[^./\\]+$/)?.[0] ?? "").toLowerCase();
@@ -126,7 +126,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={isKept} onChange={() => toggle(video)} aria-label={`Keep ${video.work_title || nameOf(video.path)}`} />
-                <span className="font-medium">{isKept ? "Keep" : "Not kept"}</span>
+                <span className="font-medium">{isKept ? t("duplicates.keep") : t("similarVideos.notKept")}</span>
               </label>
               {video.work_id > 0 ? (
                 <Link
@@ -158,13 +158,13 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
                 {!isKept && (
                   <Button
                     disabled={!canMerge}
-                    title={canMerge ? undefined : primary ? "Only a file in the same library and of the same kind can be merged; delete it instead." : "Keep at least one file first."}
+                    title={canMerge ? undefined : primary ? "Only a file in the same library and of the same kind can be merged; delete it instead." : t("similarVideos.keepAtLeastOneFile")}
                     onClick={() => setPending({ drops: [video], action: "link" })}
                   >
                     {t("similarVideos.mergeIntoTheKept")}
                   </Button>
                 )}
-                <Button onClick={() => setPending({ drops: [video], action: "recycle" })}>Delete</Button>
+                <Button onClick={() => setPending({ drops: [video], action: "recycle" })}>{t("tags.delete")}</Button>
               </div>
             )}
             </div>
@@ -184,7 +184,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
         <div className="flex flex-col gap-2 rounded-md border border-warn p-2">
           {linking.length > 0 && (
             <p>
-              <span className="font-medium">Merge:</span> {nameOf((primary as Video).path)} is kept. {linking.length === 1 ? "This file's" : "These files'"} location{linking.length === 1 ? "" : "s"} become a hardlink
+              <span className="font-medium">Merge:</span> {nameOf((primary as Video).path)} is kept. {linking.length === 1 ? t("similarVideos.thisFileS") : t("similarVideos.theseFiles")} location{linking.length === 1 ? "" : "s"} become a hardlink
               (a reflink where the filesystem offers it) to the kept file, so every path keeps working and the bytes are stored once. The old copy waits in the
               recycle bin for 7 days.
               {linking.map((video) => (
@@ -202,16 +202,16 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
             </p>
           )}
           <div className="flex gap-2">
-            <Button onClick={() => apply.mutate(pending)} disabled={apply.isPending}>{apply.isPending ? "Working…" : "Confirm"}</Button>
-            <Button onClick={() => setPending(null)}>Cancel</Button>
+            <Button onClick={() => apply.mutate(pending)} disabled={apply.isPending}>{apply.isPending ? t("importInspect.working") : t("similarVideos.confirm")}</Button>
+            <Button onClick={() => setPending(null)}>{t("mediaServers.cancel")}</Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
           {primary && unkept.length > 1 && (
             <>
-              <Button onClick={() => setPending({ drops: unkept, action: "link" })}>Merge all the others into the kept file…</Button>
-              <Button onClick={() => setPending({ drops: unkept, action: "recycle" })}>Delete all the others…</Button>
+              <Button onClick={() => setPending({ drops: unkept, action: "link" })}>{t("similarVideos.mergeAllTheOthersInto")}</Button>
+              <Button onClick={() => setPending({ drops: unkept, action: "recycle" })}>{t("similarVideos.deleteAllTheOthers")}</Button>
             </>
           )}
           <Button onClick={() => setPending({ drops: group.videos, action: "recycle" })}>Delete all {group.videos.length} files…</Button>
@@ -260,9 +260,9 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
         <h2 className="text-sm font-medium">{t("similarVideos.title")}</h2>
         {scope === "everywhere" && (
           <label className="ml-auto flex items-center gap-1.5 text-xs text-ink-muted">
-            Library
+            {t("addDialog.library")}
             <select
-              aria-label="Library"
+              aria-label={t("addDialog.library")}
               className={inputStyle}
               value={chosenLibrary ?? ""}
               onChange={(event) => void navigate({ to: ".", search: (previous: object) => ({ ...previous, library: event.target.value || undefined }), replace: true })}
@@ -275,9 +275,9 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
           </label>
         )}
         <label className={`${scope === "everywhere" ? "" : "ml-auto "}flex items-center gap-1.5 text-xs text-ink-muted`}>
-          Similarity
+          {t("similarVideos.similarity")}
           <select
-            aria-label="Similarity"
+            aria-label={t("similarVideos.similarity")}
             className={inputStyle}
             value={level}
             onChange={(event) => {
@@ -296,10 +296,10 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
       </p>
       {data && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-          {data.computed_at === 0 ? "Comparing the videos for the first time, this can take a few minutes." : `Compared ${relativeTime(data.computed_at)}; the comparison runs every night.`}
+          {data.computed_at === 0 ? t("similarVideos.comparingTheVideosForThe") : `Compared ${relativeTime(data.computed_at)}; the comparison runs every night.`}
           {scope === "everywhere" && (
             <Button busy={refresh.isPending} disabled={refresh.isSuccess} onClick={() => refresh.mutate()}>
-              {refresh.isSuccess ? "Queued, reload in a minute" : "Compare again now"}
+              {refresh.isSuccess ? "Queued, reload in a minute" : t("similarVideos.compareAgainNow")}
             </Button>
           )}
         </p>
@@ -309,7 +309,7 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
           {t("similarVideos.hashingOff")}{scope === "everywhere" ? "" : ` ${t("similarVideos.hashingOffAdmin")}`}
         </p>
       )}
-      {report.isLoading && <p className="text-xs text-ink-muted">Looking…</p>}
+      {report.isLoading && <p className="text-xs text-ink-muted">{t("duplicates.looking")}</p>}
       {report.isError && <p className="text-xs text-danger">{t("duplicates.theReportCouldNot")}</p>}
       {data && shown.length === 0 && <p className="text-xs text-ink-muted">{t("similarVideos.noSimilarVideosFound")}</p>}
       {data && shown.length > 0 && (

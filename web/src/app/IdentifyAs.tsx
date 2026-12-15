@@ -101,7 +101,7 @@ export function IdentifyAs({
           className={`${input} w-full pl-7`}
         />
       </label>
-      {results.isFetching && <p className="text-xs text-ink-muted">Searching…</p>}
+      {results.isFetching && <p className="text-xs text-ink-muted">{t("identifyAs.searching")}</p>}
       {results.isError && <p className="text-xs text-danger">{t("identifyAs.searchFailed")}</p>}
       {results.data?.length === 0 && <p className="text-xs text-ink-muted">Nothing found for “{query}”.</p>}
       <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto">
@@ -156,7 +156,7 @@ export function IdentifyAs({
           }
           className="rounded-md bg-accent px-3 py-1.5 text-accent-ink disabled:opacity-50"
         >
-          {busy ? "Placing…" : chosen ? `Place it as ${chosen.title}` : `Choose a ${words.work}`}
+          {busy ? t("identifyAs.placing") : chosen ? `Place it as ${chosen.title}` : `Choose a ${words.work}`}
         </button>
         {failed && <span className="text-xs text-danger">{failed}</span>}
       </div>

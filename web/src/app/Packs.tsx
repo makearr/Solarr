@@ -27,9 +27,9 @@ export function Packs() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
-      <PageHeader title="Packs" subtitle={t("packs.oneSourceManyWorks")} />
+      <PageHeader title={t("packs.packs")} subtitle={t("packs.oneSourceManyWorks")} />
 
-      {packs.isLoading && <Message>Loading packs…</Message>}
+      {packs.isLoading && <Message>{t("packs.loadingPacks")}</Message>}
       {packs.error !== null && <Message>{t("packs.packsCouldNotBe")}</Message>}
       {packs.data && packs.data.length === 0 && (
         <EmptyState icon={<PackageOpen aria-hidden className="size-6" />} title={t("packs.none")} />
@@ -82,7 +82,7 @@ function PackItems({ packId }: { packId: number }) {
 
   return (
     <div className="border-t border-border-subtle">
-      {detail.isLoading && <Message>Loading members…</Message>}
+      {detail.isLoading && <Message>{t("packs.loadingMembers")}</Message>}
       {detail.error !== null && <Message>{t("packs.membersCouldNotBe")}</Message>}
       {detail.data && (
         <ul className="divide-y divide-border-subtle">

@@ -47,7 +47,7 @@ type Library = components["schemas"]["Library"];
 // to TYPE_LABELS' own default below rather than being silently dropped.
 const TYPE_ORDER = ["Album", "EP", "Single", "Broadcast", "Other"];
 const TYPE_LABELS: Record<string, string> = {
-  Album: "Albums", EP: "EPs", Single: "Singles", Broadcast: "Broadcasts", Other: "Other",
+  Album: t("releaseTypes.Album"), EP: t("releaseTypes.EP"), Single: t("releaseTypes.Single"), Broadcast: t("releaseTypes.Broadcast"), Other: t("releaseTypes.Other"),
 };
 const UNCLASSIFIED_LABEL = "Not yet classified";
 
@@ -128,7 +128,7 @@ export function PersonPage() {
   });
 
   if (!Number.isFinite(id)) return <Message>{t("personPage.noPersonIdIn")}</Message>;
-  if (detail.isLoading) return <Message>Loading…</Message>;
+  if (detail.isLoading) return <Message>{t("mediaServers.loading")}</Message>;
   if (detail.error !== null || !detail.data) return <Message>{t("personPage.thisPersonCouldNot")}</Message>;
 
   const person = detail.data;
@@ -160,7 +160,7 @@ export function PersonPage() {
           breadcrumbs={[
             from !== undefined ? (
               <Link key="library" to="/library/$categoryId/$level" params={{ categoryId: String(from), level: libraryOf(from)?.levels.find((level) => level.entity === "person")?.key ?? "people" }} className="hover:text-ink hover:underline">
-                {libraryOf(from)?.name ?? typeOf(libraryOf(from))?.lead_people.many ?? "People"}
+                {libraryOf(from)?.name ?? typeOf(libraryOf(from))?.lead_people.many ?? t("external.cast")}
               </Link>
             ) : undefined,
             <span key="person" aria-current="page">{person.name}</span>,
@@ -188,8 +188,8 @@ export function PersonPage() {
             <>
               {administrator && (
                 <>
-                  <Button onClick={() => setEditing(true)}>Edit</Button>
-                  <Button onClick={() => setMerging(true)}>Merge into…</Button>
+                  <Button onClick={() => setEditing(true)}>{t("mediaServers.edit")}</Button>
+                  <Button onClick={() => setMerging(true)}>{t("categories.mergeInto")}</Button>
                 </>
               )}
               {administrator && leads && (
@@ -200,13 +200,13 @@ export function PersonPage() {
                     ask({
                       title: `Remove ${person.name}?`,
                       consequence: "Stops following them and removes them from the library. Their works and any files stay exactly where they are; only the person goes.",
-                      confirmLabel: "Remove",
+                      confirmLabel: t("mediaServers.removePair"),
                       run: () => remove.mutate(),
                     })
                   }
                   className="shrink-0 rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted enabled:hover:text-danger"
                 >
-                  Remove
+                  {t("mediaServers.removePair")}
                 </button>
               )}
             </>
@@ -219,7 +219,7 @@ export function PersonPage() {
               <GenreChips genres={person.genres} tags={person.genre_tags ?? []} categoryId={tagLibrary === undefined ? undefined : String(tagLibrary)} level={tagLevel} />
             )}
             {details.length > 0 && (
-              <dl className="grid max-w-xl grid-cols-[max-content_1fr] gap-x-5 gap-y-1 pt-2 text-sm" aria-label="Details">
+              <dl className="grid max-w-xl grid-cols-[max-content_1fr] gap-x-5 gap-y-1 pt-2 text-sm" aria-label={t("transcode.filter.details")}>
                 {details.map((fact) => (
                   <Fragment key={fact.label}>
                     <dt className="text-ink-muted">{fact.label}</dt>
@@ -243,7 +243,7 @@ export function PersonPage() {
         />
 
         {person.images && person.images.length > 1 && (
-          <section aria-label="Pictures" className="flex gap-2 overflow-x-auto pb-1">
+          <section aria-label={t("systemStatistics.cacheImages")} className="flex gap-2 overflow-x-auto pb-1">
             {person.images.map((url) => (
               <Zoomable key={url} original={remoteImage(url, "original")} title={person.name} className="shrink-0">
                 <img src={remoteImage(url, "small")} alt="" loading="lazy" className="h-48 w-32 rounded-md border border-border-subtle object-cover" />
@@ -266,7 +266,7 @@ export function PersonPage() {
               title={t("personPage.fetchThisArtistS")}
               className="rounded-md border border-border-subtle px-2 py-1 hover:text-ink disabled:opacity-50"
             >
-              Refresh
+              {t("action.refresh")}
             </button>
             {administrator && (
               <button
@@ -275,7 +275,7 @@ export function PersonPage() {
                 onClick={() => monitorAll.mutate()}
                 className="rounded-md border border-border-subtle px-2 py-1 hover:text-ink disabled:opacity-50"
               >
-                Monitor all
+                {t("personPage.monitorAll")}
               </button>
             )}
             {searchMissing.isSuccess && <span>{t("personPage.searchingInTheBackground")}</span>}
@@ -344,7 +344,7 @@ function GenreChips({ genres, tags, categoryId, level }: { genres: readonly stri
       })}
       {genres.length > VISIBLE_GENRES && (
         <button type="button" onClick={() => setAll(!all)} className="text-xs text-accent hover:underline">
-          {all ? "Show fewer" : `Show all ${genres.length}`}
+          {all ? t("backups.showFewer") : `Show all ${genres.length}`}
         </button>
       )}
     </div>
@@ -357,16 +357,16 @@ type PersonDetail = components["schemas"]["PersonDetail"];
 function detailRows(person: PersonDetail): { label: string; value: string }[] {
   const attributes = person.attributes ?? {};
   const mine: { label: string; value: string | undefined }[] = [
-    { label: "Gender", value: person.gender },
-    { label: "Nationality", value: attributes.nationality },
-    { label: "Status", value: attributes.status && attributes.status[0]!.toUpperCase() + attributes.status.slice(1) },
-    { label: "Height", value: attributes.height_cm ? `${attributes.height_cm} cm` : undefined },
-    { label: "Weight", value: attributes.weight_kg ? `${attributes.weight_kg} kg` : undefined },
-    { label: "Measurements", value: attributes.measurements },
-    { label: "Hair colour", value: attributes.hair_color },
-    { label: "Ethnicity", value: attributes.ethnicity },
-    { label: "Tattoos", value: attributes.tattoos },
-    { label: "Piercings", value: attributes.piercings },
+    { label: t("peopleIndex.gender"), value: person.gender },
+    { label: t("peopleIndex.nationality"), value: attributes.nationality },
+    { label: t("libraryLevelList.status"), value: attributes.status && attributes.status[0]!.toUpperCase() + attributes.status.slice(1) },
+    { label: t("personPage.height"), value: attributes.height_cm ? `${attributes.height_cm} cm` : undefined },
+    { label: t("personPage.weight"), value: attributes.weight_kg ? `${attributes.weight_kg} kg` : undefined },
+    { label: t("peopleIndex.measurements"), value: attributes.measurements },
+    { label: t("peopleIndex.hairColour"), value: attributes.hair_color },
+    { label: t("peopleIndex.ethnicity"), value: attributes.ethnicity },
+    { label: t("peopleIndex.tattoos"), value: attributes.tattoos },
+    { label: t("peopleIndex.piercings"), value: attributes.piercings },
   ];
   const rows = mine.filter((row): row is { label: string; value: string } => Boolean(row.value));
   const taken = new Set(rows.map((row) => row.label.toLowerCase()));
@@ -432,24 +432,24 @@ function EditPerson({ person, onClose }: { person: PersonDetail; onClose: () => 
   return (
     <Dialog
       title={`Edit ${person.name}`}
-      description="What you set here stays when a provider refreshes the person."
+      description={t("personPage.whatYouSetHereStays")}
       onClose={onClose}
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("mediaServers.cancel")}</Button>
           <Button variant="primary" busy={save.isPending} disabled={!name.trim()} onClick={() => save.mutate()}>
-            Save
+            {t("mediaServers.save")}
           </Button>
         </>
       }
     >
       <div className="grid grid-cols-2 gap-3">
         <label className={`${labelStyle} col-span-2`}>
-          Name
+          {t("mediaServers.name")}
           <input className={inputStyle} value={name} onChange={(event) => setName(event.target.value)} />
         </label>
         <label className={labelStyle}>
-          Gender
+          {t("peopleIndex.gender")}
           <input className={inputStyle} list="person-genders" value={gender} onChange={(event) => setGender(event.target.value)} />
           <datalist id="person-genders">
             {GENDERS.map((entry) => (
@@ -458,12 +458,12 @@ function EditPerson({ person, onClose }: { person: PersonDetail; onClose: () => 
           </datalist>
         </label>
         <label className={labelStyle}>
-          Status
+          {t("libraryLevelList.status")}
           <select className={inputStyle} value={text.status} onChange={set("status")}>
-            <option value="">Unknown</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="deceased">Deceased</option>
+            <option value="">{t("personPage.unknown")}</option>
+            <option value="active">{t("personPage.active")}</option>
+            <option value="inactive">{t("personPage.inactive")}</option>
+            <option value="deceased">{t("personPage.deceased")}</option>
           </select>
         </label>
         {field("Nationality", "nationality")}
@@ -499,13 +499,13 @@ function MergePerson({ person, onClose }: { person: PersonDetail; onClose: () =>
   return (
     <Dialog
       title={`Merge ${person.name} into another person`}
-      description="Their works, ids, tags and follows move to the person you pick, and this name becomes an alias of theirs. Files stay where they are."
+      description={t("personPage.theirWorksIdsTagsAnd")}
       onClose={onClose}
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t("mediaServers.cancel")}</Button>
           <Button variant="primary" busy={merge.isPending} disabled={!target} onClick={() => merge.mutate()}>
-            {target ? `Merge into ${target.name}` : "Merge"}
+            {target ? `Merge into ${target.name}` : t("work.merge.confirm")}
           </Button>
         </>
       }
@@ -513,10 +513,10 @@ function MergePerson({ person, onClose }: { person: PersonDetail; onClose: () =>
       <div className="flex flex-col gap-2">
         {target && (
           <p className="text-sm">
-            Merge into <strong>{target.name}</strong>
+            {t("personPage.mergeInto")} <strong>{target.name}</strong>
           </p>
         )}
-        <PersonPicker autoFocus exclude={person.id} label="Find the person to merge into" onPick={setTarget} />
+        <PersonPicker autoFocus exclude={person.id} label={t("personPage.findThePersonToMerge")} onPick={setTarget} />
         {merge.isError && <p className="text-xs text-danger">{t("personPage.thatCouldNotBe3")}</p>}
       </div>
     </Dialog>
@@ -619,12 +619,12 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
               onClick={() => setRole(key)}
               className={`rounded-full border px-3 py-1 text-xs ${key === role ? "border-accent bg-accent/10 text-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
             >
-              {key ? label(key) : "All"}
+              {key ? label(key) : t("providerDefs.filter.all")}
             </button>
           ))}
         {workCount > 1 && (
           <span className="ml-auto flex items-center gap-1 text-xs">
-            <select aria-label="Order" value={sort} onChange={(event) => order({ sort: event.target.value || undefined })} className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs text-ink">
+            <select aria-label={t("searching.order")} value={sort} onChange={(event) => order({ sort: event.target.value || undefined })} className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs text-ink">
               {WORK_ORDERS.map(([key, text]) => (
                 <option key={key} value={key}>
                   {key === "" ? "Order: default" : text}
@@ -632,7 +632,7 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
               ))}
             </select>
             {sort !== "" && (
-              <button type="button" aria-label={dir === "desc" ? "Descending" : "Ascending"} onClick={() => order({ dir: dir === "desc" ? undefined : "desc" })} className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink">
+              <button type="button" aria-label={dir === "desc" ? t("personPage.descending") : t("personPage.ascending")} onClick={() => order({ dir: dir === "desc" ? undefined : "desc" })} className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink">
                 {dir === "desc" ? "↓" : "↑"}
               </button>
             )}
@@ -714,11 +714,11 @@ export function CreditTile({ credit, label }: { credit: Credit; label: string })
   );
 }
 
-const KIND_LABEL: Record<string, string> = { tv: "Series", movie: "Movies", album: "Albums", book: "Books", audiobook: "Audiobooks", adult: "Scenes" };
+const KIND_LABEL: Record<string, string> = { tv: t("coverage.series"), movie: t("discover.kind.movies"), album: t("releaseTypes.Album"), book: t("transcode.lane.books"), audiobook: t("metadataSettings.audiobooks"), adult: t("discover.kind.scenes") };
 
 /** What the providers know the person for beyond the library, asked once per media type the person appears in and
  * shown once: the TV and film types both answer TMDB's whole list. */
-const LANE_LABEL: Record<string, string> = { scenes: "Scenes", movies: "Movies", jav: "JAV" };
+const LANE_LABEL: Record<string, string> = { scenes: t("discover.kind.scenes"), movies: t("discover.kind.movies"), jav: t("discover.kind.jav") };
 
 export function KnownForSection({ personId, categoryIds, organisation }: { personId: number; categoryIds: number[]; organisation?: boolean }) {
   const queryClient = useQueryClient();
@@ -887,7 +887,7 @@ function AlbumRow({ work }: { work: PersonWork }) {
         <button
           type="button"
           aria-expanded={expanded}
-          aria-label={expanded ? "Collapse tracklist" : "Expand tracklist"}
+          aria-label={expanded ? t("personPage.collapseTracklist") : t("personPage.expandTracklist")}
           onClick={() => setExpanded((current) => !current)}
           className="shrink-0 text-ink-muted hover:text-ink"
         >
@@ -908,7 +908,7 @@ function AlbumRow({ work }: { work: PersonWork }) {
 
       {expanded && (
         <div className="border-t border-border-subtle bg-canvas px-3 py-2 pl-11">
-          {tracks.loading && <p className="text-xs text-ink-muted">Loading tracks…</p>}
+          {tracks.loading && <p className="text-xs text-ink-muted">{t("personPage.loadingTracks")}</p>}
           {tracks.error && <p className="text-xs text-ink-muted">{t("personPage.tracksCouldNotBe")}</p>}
           {!tracks.loading && !tracks.error && tracks.parts.length === 0 && (
             <p className="text-xs text-ink-muted">{t("personPage.noTracklistYet")}</p>

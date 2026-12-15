@@ -23,9 +23,9 @@ export function Libraries() {
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto p-6">
-      <PageHeader title="Libraries" subtitle={t("libraries.subtitle")} />
+      <PageHeader title={t("mediaServers.librariesTitle")} subtitle={t("libraries.subtitle")} />
 
-      {libraries.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {libraries.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {libraries.error != null && <p className="text-sm text-danger">{t("libraries.readFailed")}</p>}
 
       {libraries.data && libraries.data.length === 0 && (

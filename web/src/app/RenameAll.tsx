@@ -19,7 +19,7 @@ export function RenameAll() {
         <div className="flex flex-wrap items-center gap-3">
           <PageHeader title={t("pageTitle.renameFiles")} />
           <Button className="ml-auto" disabled={previewing} onClick={() => setPreviewing(true)}>
-            {previewing ? "Previewing every library" : "Preview every library"}
+            {previewing ? t("renameAll.previewingEveryLibrary") : t("renameAll.previewEveryLibrary")}
           </Button>
         </div>
         <p className="max-w-2xl text-xs text-ink-muted">

@@ -358,8 +358,8 @@ function WorkHeader({
             <WorkPlayer work={work} categoryId={categoryId} />
             <div className="flex flex-wrap items-center gap-2">
               {isUnverified(work.external_ids) && (
-                <Chip tone="warn" title="Named from its own tags or folder: no metadata source knew it, so it is not searched for.">
-                  Unverified
+                <Chip tone="warn" title={t("workPage.namedFromItsOwnTags")}>
+                  {t("workPage.unverified")}
                 </Chip>
               )}
               {work.provisional && (
@@ -381,7 +381,7 @@ function WorkHeader({
                 </Chip>
               )}
               {work.rating && (
-                <Chip tone={work.rating.above_limit ? "warn" : "neutral"} title={work.rating.age < 0 ? "A rating Solarr cannot read counts as unrated." : `Admits ${work.rating.age} and older.`}>
+                <Chip tone={work.rating.above_limit ? "warn" : "neutral"} title={work.rating.age < 0 ? t("workPage.aRatingSolarrCannotRead") : `Admits ${work.rating.age} and older.`}>
                   Rated {work.rating.text || "unrated"}
                 </Chip>
               )}
@@ -391,7 +391,7 @@ function WorkHeader({
                 </Chip>
               ))}
               {work.rating?.above_limit && (
-                <Chip tone="warn" title="Its library's maximum rating does not admit it: it stays, but is never searched there. Move it to another library or raise the limit.">
+                <Chip tone="warn" title={t("workPage.itsLibrarySMaximumRating")}>
                   {t("workPage.aboveThisLibraryS")}
                 </Chip>
               )}
@@ -445,11 +445,11 @@ function WorkHeader({
             <Button
               disabled={!work.can_request}
               busy={monitor.isPending}
-              title={work.can_request ? undefined : "Monitoring needs add access to this library"}
+              title={work.can_request ? undefined : t("workPage.monitoringNeedsAddAccessTo")}
               icon={<MonitorIcon monitored={monitored} />}
               onClick={() => monitor.mutate(!monitored)}
             >
-              {monitored ? "Monitored" : t("action.monitor")}
+              {monitored ? t("franchise.monitored") : t("action.monitor")}
             </Button>
             )}
             {categoryId !== undefined && <IgnoreHeldButton item={{ categoryId: Number(categoryId), subject: "work", id: work.id }} />}
@@ -521,7 +521,7 @@ function WorkHeader({
         }
       />
       {(note || refresh.isError || monitor.isError) && (
-        <p className="text-xs text-ink-muted">{refresh.isError ? "Refresh failed." : monitor.isError ? "That could not be changed." : note}</p>
+        <p className="text-xs text-ink-muted">{refresh.isError ? t("workPage.refreshFailed") : monitor.isError ? t("downloadFolders.thatCouldNotBe") : note}</p>
       )}
       {editing && <EditWork work={work} info={info} onClose={() => setEditing(false)} />}
       {covering && <CoverageDialog workId={work.id} title={work.title} onClose={() => setCovering(false)} />}
@@ -559,7 +559,7 @@ function WorkHeader({
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={removal.exclude} onChange={(event) => setRemoval({ ...removal, exclude: event.target.checked })} />
-              Do not add it back: follows and import lists leave it out
+              {t("workPage.doNotAddItBack")}
             </label>
             {remove.isError && <p className="text-xs text-danger">{t("blocklist.thatCouldNotBe")}</p>}
           </div>
@@ -695,7 +695,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
             onGroupMonitor={work.can_request && !unsearched ? (monitored) => monitor.mutate({ monitored, group: group.ref }) : undefined}
             onGroupGrab={work.can_request && !unsearched ? () => grab.mutate({ group }) : undefined}
             onGroupInteractive={work.can_request && !unsearched ? () => setInteractive({ scope: { group: group.ref }, title: `${work.title}, ${group.label}` }) : undefined}
-            note={grab.isPending && grab.variables.group.ref === group.ref && !grab.variables.part ? "Searching…" : notes[group.ref]}
+            note={grab.isPending && grab.variables.group.ref === group.ref && !grab.variables.part ? t("identifyAs.searching") : notes[group.ref]}
           />
         ))
       ) : info?.part.one ? (

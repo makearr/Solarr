@@ -16,8 +16,8 @@ type ExclusionAction = ExclusionPattern["action"];
 type BlockedContentEntry = components["schemas"]["BlockedContentEntry"];
 
 const ACTIONS: readonly { id: ExclusionAction; label: string }[] = [
-  { id: "ignore", label: "Ignore -- skip silently" },
-  { id: "refuse", label: "Refuse -- poisons the whole unit" },
+  { id: "ignore", label: t("unwantedFiles.ignoreSkipSilently") },
+  { id: "refuse", label: t("unwantedFiles.refusePoisonsTheWholeUnit") },
 ];
 
 /** ADR-53: patterns exclude by shape, hashes block by bytes -- two mechanisms,
@@ -72,7 +72,7 @@ function ExclusionPatterns() {
   return (
     <Card
       title={t("unwantedFiles.unwantedFiles")}
-      help="A file shaped like this is not media: by name or extension, never by content. Shipped defaults stay editable and removable, the same as anything added here."
+      help={t("unwantedFiles.aFileShapedLikeThis")}
     >
       {patterns.data && patterns.data.length > 0 ? (
         <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
@@ -150,7 +150,7 @@ function PatternRow({
       </label>
       <RemoveButton
         aria-label={`Remove pattern ${pattern.pattern}`}
-        confirm={{ title: "Remove this pattern?", body: `Files matching ${pattern.pattern} are no longer flagged as unwanted.` }}
+        confirm={{ title: t("unwantedFiles.removeThisPattern"), body: `Files matching ${pattern.pattern} are no longer flagged as unwanted.` }}
         onClick={onRemove}
         disabled={busy}
       />
@@ -184,7 +184,7 @@ function AddPattern({ onAdded }: { onAdded: () => void }) {
       }}
     >
       <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-ink-muted">
-        Pattern
+        {t("releaseFilters.pattern")}
         <input
           className={inputStyle}
           value={pattern}
@@ -194,7 +194,7 @@ function AddPattern({ onAdded }: { onAdded: () => void }) {
         />
       </label>
       <label className={labelStyle}>
-        Action
+        {t("unwantedFiles.action")}
         <select
           className={inputStyle}
           value={action}
@@ -208,7 +208,7 @@ function AddPattern({ onAdded }: { onAdded: () => void }) {
         </select>
       </label>
       <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-ink-muted">
-        Note
+        {t("unwantedFiles.note")}
         <input
           className={inputStyle}
           value={note}
@@ -222,7 +222,7 @@ function AddPattern({ onAdded }: { onAdded: () => void }) {
         type="submit"
         disabled={!pattern.trim() || create.isPending}
       >
-        {create.isPending ? "Adding…" : "Add pattern"}
+        {create.isPending ? t("addDialog.adding") : t("unwantedFiles.addPattern")}
       </Button>
       {create.isError && (
         <p className="w-full text-xs text-danger">
@@ -304,7 +304,7 @@ function BlockedRow({
       )}
       <RemoveButton
         aria-label={`Remove block ${entry.title ?? entry.id}`}
-        confirm={{ title: "Remove this block?", body: `${entry.title ?? entry.id} can be grabbed again.` }}
+        confirm={{ title: t("unwantedFiles.removeThisBlock"), body: `${entry.title ?? entry.id} can be grabbed again.` }}
         onClick={onRemove}
         disabled={busy}
         className="ml-auto shrink-0"

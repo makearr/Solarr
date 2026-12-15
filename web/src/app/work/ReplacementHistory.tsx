@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -10,9 +11,9 @@ type Side = components["schemas"]["ReplacementSide"];
 type SideRow = { dimension: string; arrived: string; incumbent: string };
 
 const SIDES: readonly DataColumn<SideRow>[] = [
-  { key: "dimension", header: "Quality", render: (row) => <span className="text-ink-muted">{row.dimension}</span> },
-  { key: "arrived", header: "Arrived", render: (row) => row.arrived },
-  { key: "incumbent", header: "Owned", render: (row) => row.incumbent },
+  { key: "dimension", header: t("player.quality"), render: (row) => <span className="text-ink-muted">{row.dimension}</span> },
+  { key: "arrived", header: t("replacementHistory.arrived"), render: (row) => row.arrived },
+  { key: "incumbent", header: t("replacementHistory.owned"), render: (row) => row.incumbent },
 ];
 
 /** Pain point 18: each time a download and an owned file contested a part, the two side by side and the tier that decided. */

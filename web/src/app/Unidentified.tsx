@@ -77,7 +77,7 @@ export function Unidentified() {
   const columns: readonly Column<UnidentifiedFile>[] = [
     {
       key: "rel_path",
-      header: "Path",
+      header: t("diskSettings.path"),
       render: (file) => (
         <Link
           to="/unidentified/$mediaObjectId"
@@ -90,15 +90,15 @@ export function Unidentified() {
     },
     {
       key: "candidates",
-      header: "Best guess",
-      render: (file) => (file.candidates.length > 0 ? describeBest(file) : "No match found"),
+      header: t("unidentified.bestGuess"),
+      render: (file) => (file.candidates.length > 0 ? describeBest(file) : t("unidentified.noMatchFound")),
     },
-    { key: "first_seen_at", header: "First seen", width: "12rem", render: (file) => file.first_seen_at },
+    { key: "first_seen_at", header: t("unidentified.firstSeen"), width: "12rem", render: (file) => file.first_seen_at },
     {
       key: "next_try_at",
-      header: "Next automatic try",
+      header: t("unidentified.nextAutomaticTry"),
       width: "12rem",
-      render: (file) => file.next_try_at ?? "Next daily run",
+      render: (file) => file.next_try_at ?? t("unidentified.nextDailyRun"),
     },
     {
       key: "actions",
@@ -112,7 +112,7 @@ export function Unidentified() {
             className="rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            Review
+            {t("setup.step.review")}
           </Link>
           <ResolveAction file={file} onConfirm={() => resolve.mutate(file)} />
         </span>
@@ -124,7 +124,7 @@ export function Unidentified() {
     <div className="flex h-full flex-col">
       <div className="shrink-0 border-b border-border-subtle px-4 py-2">
         <PageHeader
-          title="Unidentified"
+          title={t("files.tab.unidentified")}
           subtitle={t("unidentified.filesAScanCould")}
           actions={
         canRetry && categoryId ? (
@@ -135,7 +135,7 @@ export function Unidentified() {
           title={t("unidentified.askTheProvidersAbout")}
           className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50"
         >
-          {retry.isSuccess ? `${retry.data.folders} folders queued: it runs in the background` : "Identify again"}
+          {retry.isSuccess ? `${retry.data.folders} folders queued: it runs in the background` : t("unidentified.identifyAgain")}
         </button>
         ) : undefined
           }
@@ -145,7 +145,7 @@ export function Unidentified() {
       <HeldImports categoryId={categoryId === undefined ? undefined : Number(categoryId)} />
 
       <div className="min-h-0 flex-1">
-        {list.isLoading && <Message>Loading the queue…</Message>}
+        {list.isLoading && <Message>{t("unidentified.loadingTheQueue")}</Message>}
         {list.error !== null && <Message>{t("unidentified.theQueueCouldNot")}</Message>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <EmptyState icon={<CheckCircle2 aria-hidden className="size-6" />} title={t("unidentified.nothingHereEveryScanned")} />
@@ -185,7 +185,7 @@ function HeldImports({ categoryId }: { categoryId?: number }) {
               search={{ page: "import", session: session.id }}
               className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
             >
-              Review
+              {t("setup.step.review")}
             </Link>
           </li>
         ))}
@@ -212,7 +212,7 @@ function ResolveAction({ file, onConfirm }: { file: UnidentifiedFile; onConfirm:
                    hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2
                    focus-visible:outline-accent"
       >
-        Confirm
+        {t("similarVideos.confirm")}
       </button>
     );
   }
@@ -234,7 +234,7 @@ function ResolveAction({ file, onConfirm }: { file: UnidentifiedFile; onConfirm:
         onClick={() => setConfirming(false)}
         className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
       >
-        Cancel
+        {t("mediaServers.cancel")}
       </button>
     </span>
   );

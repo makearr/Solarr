@@ -69,7 +69,7 @@ export function AddWork() {
         facts={
       <div className="flex flex-wrap items-center gap-3">
         {siblings.length > 1 && (
-          <div className="flex gap-1" role="group" aria-label="Type">
+          <div className="flex gap-1" role="group" aria-label={t("importLists.form.type")}>
             {siblings.map((entry) => (
               <Link
                 key={entry.id}
@@ -113,10 +113,10 @@ export function AddWork() {
       </label>
       {/* Discographies compare albums with an artist's: only music has them. */}
       {query.trim().length === 0 && info.key === "music" && <IncompleteDiscographies categoryId={Number(categoryId)} />}
-      {query.trim().length > 0 && debounced.length < MINIMUM_QUERY_LENGTH && <p className="text-sm text-ink-muted">Keep typing: at least two characters.</p>}
-      {searchable && results.isFetching && !results.data && <p className="text-sm text-ink-muted">Searching…</p>}
+      {query.trim().length > 0 && debounced.length < MINIMUM_QUERY_LENGTH && <p className="text-sm text-ink-muted">{t("addAnywhere.keepTypingAtLeastTwo")}</p>}
+      {searchable && results.isFetching && !results.data && <p className="text-sm text-ink-muted">{t("identifyAs.searching")}</p>}
       {searchable && results.isError && (
-        <p className="text-sm text-danger">{(results.error as { detail?: string }).detail ?? "The metadata sources could not be reached. Try again in a moment."}</p>
+        <p className="text-sm text-danger">{(results.error as { detail?: string }).detail ?? t("addAnywhere.theMetadataSourcesCouldNot")}</p>
       )}
       {searchable && results.data?.length === 0 && !results.isFetching && <EmptyState title={`Nothing found for “${debounced}”.`} />}
       <ul className="flex flex-col gap-3">
@@ -137,7 +137,7 @@ export function AddWork() {
       {searchable && limit < MAXIMUM_LOOKUP && (results.data?.length ?? 0) >= limit && (
         <div className="flex justify-center">
           <Button busy={results.isFetching} busyLabel="Searching…" onClick={() => setLimit(limit + LOOKUP_PAGE)}>
-            More
+            {t("addAnywhere.more")}
           </Button>
         </div>
       )}
@@ -186,7 +186,7 @@ export function CandidateCard({
               {held === undefined ? <ExternalTitle categoryId={categoryId} provider={candidate.provider} externalId={candidate.external_id} title={candidate.title} kind={candidate.kind} /> : candidate.title}
             </span>
             <span className="text-xs text-ink-muted">{[candidate.subtitle, candidate.year, candidate.status].filter(Boolean).join(" · ")}</span>
-            {candidate.provider === "tmdb" && <Chip title="TheTVDB does not list it; its episodes come from TMDB">TMDB only</Chip>}
+            {candidate.provider === "tmdb" && <Chip title="TheTVDB does not list it; its episodes come from TMDB">{t("addWork.tmdbOnly")}</Chip>}
           </div>
           {candidate.overview && <p className="line-clamp-3 text-xs text-ink-muted">{candidate.overview}</p>}
           {!libraries && held === undefined && candidate.suggestion && String(candidate.suggestion.category_id) !== categoryId && (
@@ -201,7 +201,7 @@ export function CandidateCard({
           <div className="mt-auto">
             {held !== undefined ? (
               <Link {...heldLink} className="inline-flex items-center gap-1 text-xs text-ok">
-                <Check aria-hidden className="size-3.5" /> {added ? "Added: open it" : "Already in your library"}
+                <Check aria-hidden className="size-3.5" /> {added ? "Added: open it" : t("addWork.alreadyInYourLibrary")}
               </Link>
             ) : candidate.refusal ? (
               <span className="inline-flex flex-wrap items-center gap-2 text-xs text-warn">
@@ -223,7 +223,7 @@ export function CandidateCard({
             ) : (
               <span className="inline-flex flex-wrap items-center gap-2">
                 <Button icon={open ? undefined : <Plus aria-hidden className="size-3.5" />} onClick={onToggle}>
-                  {open ? t("action.cancel") : "Add…"}
+                  {open ? t("action.cancel") : t("languagePicker.add")}
                 </Button>
                 {candidate.ignored ? (
                   <Chip>{t("ignore.ignored")}</Chip>

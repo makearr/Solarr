@@ -53,16 +53,16 @@ export function RenamePlanner({
         <button
           type="button"
           disabled={unsaved || run.isPending}
-          title={unsaved ? "Save the naming first" : "Show every file whose name would change"}
+          title={unsaved ? t("renamePlanner.saveTheNamingFirst") : t("renamePlanner.showEveryFileWhoseName")}
           onClick={() => run.mutate(true)}
           className="ml-auto rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted
                      hover:text-ink disabled:opacity-50"
         >
-          {run.isPending && run.variables ? "Checking…" : "Preview renames"}
+          {run.isPending && run.variables ? t("libraryCheck.checking") : t("renamePlanner.previewRenames")}
         </button>
       </div>
       {unsaved && <p className="text-xs text-ink-muted">Save the naming first; the library is renamed with what is saved.</p>}
-      {run.isError && <p className="text-xs text-danger">{(run.error as { detail?: string }).detail ?? "The rename could not be planned."}</p>}
+      {run.isError && <p className="text-xs text-danger">{(run.error as { detail?: string }).detail ?? t("renamePlanner.theRenameCouldNotBe")}</p>}
 
       {plan && started && (
         <p className="text-sm">
@@ -97,7 +97,7 @@ export function RenamePlanner({
               disabled={run.isPending || runnable.length === 0}
               onClick={() => run.mutate(false)}
             >
-              {run.isPending && !run.variables ? "Starting…" : `Rename ${runnable.length} ${runnable.length === 1 ? "file" : "files"}`}
+              {run.isPending && !run.variables ? t("renamePlanner.starting") : `Rename ${runnable.length} ${runnable.length === 1 ? "file" : "files"}`}
             </Button>
           </div>
         </>

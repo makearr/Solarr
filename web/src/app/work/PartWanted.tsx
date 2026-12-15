@@ -54,7 +54,7 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
       setNotes((current) => ({ ...current, [keyOf(part)]: grabNote(data) }));
       void queryClient.invalidateQueries({ queryKey: ["wanted", "parts", categoryId] });
     },
-    onError: (_error, part) => setNotes((current) => ({ ...current, [keyOf(part)]: "Search failed: is an indexer connected?" })),
+    onError: (_error, part) => setNotes((current) => ({ ...current, [keyOf(part)]: t("partWanted.searchFailedIsAnIndexer") })),
   });
 
   const [sweep, setSweep] = useState<{ done: number; total: number } | null>(null);
@@ -89,7 +89,7 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-3 p-4">
       <PageHeader
-        title="Wanted"
+        title={t("workIndex.status.wanted")}
         facts={
       <div className="flex flex-wrap items-center gap-2">
         {(["missing", "cutoff"] as const).map((key) => (
@@ -100,7 +100,7 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
             onClick={() => setView(key)}
             className={`rounded-full border px-3 py-1 text-xs ${view === key ? "border-accent bg-accent/10 text-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
           >
-            {key === "missing" ? "Missing" : "Cutoff unmet"}
+            {key === "missing" ? t("workIndex.status.missing") : t("partWanted.cutoffUnmet")}
           </button>
         ))}
       </div>
@@ -130,14 +130,14 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
       {view === "cutoff" && !judged && (
         <p className="text-sm text-ink-muted">
           {tr("partWanted.noTarget", { link: <Link to="/library/$categoryId/config/quality" params={{ categoryId }} className="text-accent underline">
-            Quality page
+            {t("partWanted.qualityPage")}
           </Link> })}
         </p>
       )}
-      {pages.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {pages.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {pages.error !== null && !pages.isLoading && <p className="text-sm text-danger">{t("importLists.preview.failed")}</p>}
       {!pages.isLoading && rows.length === 0 && pages.error === null && (view === "missing" || judged) && (
-        <p className="text-sm text-ink-muted">{view === "missing" ? "Nothing is missing." : "Every measured file meets the cutoff."}</p>
+        <p className="text-sm text-ink-muted">{view === "missing" ? t("partWanted.nothingIsMissing") : t("partWanted.everyMeasuredFileMeetsThe")}</p>
       )}
       <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
         {rows.map((part) => {
@@ -150,7 +150,7 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
               <span className="w-28 truncate text-ink-muted">
                 {part.group_label} · {part.number}
               </span>
-              <span className="min-w-0 flex-1 truncate">{part.title ?? "TBA"}</span>
+              <span className="min-w-0 flex-1 truncate">{part.title ?? t("partWanted.tba")}</span>
               <span className="w-24 text-xs text-ink-muted">{part.date ?? ""}</span>
               {part.file && (
                 <span className="flex flex-wrap gap-1">
@@ -174,7 +174,7 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
                 onClick={() => setDialog(part)}
                 className="rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
               >
-                Interactive
+                {t("partWanted.interactive")}
               </button>
             </li>
           );
@@ -182,7 +182,7 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
       </ul>
       {pages.hasNextPage && (
         <div ref={sentinel} className="py-2 text-center text-xs text-ink-muted">
-          {pages.isFetchingNextPage ? "Loading…" : ""}
+          {pages.isFetchingNextPage ? t("mediaServers.loading") : ""}
         </div>
       )}
       {dialog && (

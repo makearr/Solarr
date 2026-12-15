@@ -60,7 +60,7 @@ export function OrganisationIndex() {
   const descending = view.query.sort === null || view.query.direction === "desc";
   const setFilter = (key: string, value: string) => view.setQuery({ ...view.query, filters: { ...view.query.filters, [key]: value } });
   const works = (type?.work.many ?? "works").toLowerCase();
-  const many = type?.organisation.many || "Organisations";
+  const many = type?.organisation.many || t("organisationIndex.organisations");
   const list = useLibraryList<Organisation>(
     {
       name: `organisations-${categoryId}`,
@@ -92,7 +92,7 @@ export function OrganisationIndex() {
     ({ to: "/library/$categoryId/organisations/$organisationId", params: { categoryId, organisationId: String(organisation.id) } }) as const;
   const columns: readonly Column<Organisation>[] = [
     {
-      key: "name", header: type?.organisation.one || "Name", sortable: true, width: "minmax(12rem,2fr)",
+      key: "name", header: type?.organisation.one || t("mediaServers.name"), sortable: true, width: "minmax(12rem,2fr)",
       render: (organisation) => (
         <Link {...link(organisation)} className="flex items-center gap-2 hover:underline" onClick={(event) => event.stopPropagation()}>
           <span className={`flex h-7 w-12 shrink-0 items-center justify-center rounded ${organisation.logo_url ? "bg-white/90 px-1" : ""}`}>
@@ -106,28 +106,28 @@ export function OrganisationIndex() {
         </Link>
       ),
     },
-    { key: "country", header: "Country", width: "6rem", render: (organisation) => organisation.country?.toUpperCase() ?? "" },
-    { key: "works", header: type?.work.many ?? "Works", sortable: true, width: "6rem", render: (organisation) => organisation.works },
-    { key: "latest", header: "Newest", sortable: true, width: "6rem", render: (organisation) => organisation.latest ?? "" },
-    { key: "followed", header: "Followed", width: "6rem", render: (organisation) => (organisation.monitored ? "Yes" : "") },
-    { key: "favorite", header: "Favorite", width: "5rem", render: (organisation) => <HeartButton subject="organisation" id={organisation.id} name={organisation.name} /> },
+    { key: "country", header: t("organisationIndex.country"), width: "6rem", render: (organisation) => organisation.country?.toUpperCase() ?? "" },
+    { key: "works", header: type?.work.many ?? t("organisationIndex.works"), sortable: true, width: "6rem", render: (organisation) => organisation.works },
+    { key: "latest", header: t("organisationIndex.newest"), sortable: true, width: "6rem", render: (organisation) => organisation.latest ?? "" },
+    { key: "followed", header: t("organisationIndex.followed"), width: "6rem", render: (organisation) => (organisation.monitored ? t("searching.yes") : "") },
+    { key: "favorite", header: t("libraryLevelList.favorite"), width: "5rem", render: (organisation) => <HeartButton subject="organisation" id={organisation.id} name={organisation.name} /> },
   ];
 
   return (
     <div ref={frameRef} className="flex h-full flex-col">
       <Toolbar title={many}>
         <StatusPresetSelect value={view.query.filters.status ?? ""} onChange={(value) => setFilter("status", value)} />
-        <ToolbarSelect label="Show" value={view.query.filters.monitored ?? ""} onChange={(value) => setFilter("monitored", value)}>
+        <ToolbarSelect label={t("discover.kind")} value={view.query.filters.monitored ?? ""} onChange={(value) => setFilter("monitored", value)}>
           <option value="">All</option>
-          <option value="true">Followed</option>
-          <option value="false">Not followed</option>
+          <option value="true">{t("organisationIndex.followed")}</option>
+          <option value="false">{t("organisationIndex.notFollowed")}</option>
         </ToolbarSelect>
         <ToolbarFavorites active={view.query.filters.favorite === "only"} onChange={(active) => setFilter("favorite", active ? "only" : "")} />
-        <ToolbarSearch value={view.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder="Name contains…" label={`Filter ${many.toLowerCase()} by name`} />
+        <ToolbarSearch value={view.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("organisationIndex.nameContains")} label={`Filter ${many.toLowerCase()} by name`} />
         <ToolbarSort
           sort={sort}
           descending={descending}
-          choices={[["works", type?.work.many ?? "Works"], ["name", "Name"], ["latest", "Newest"]]}
+          choices={[["works", type?.work.many ?? t("organisationIndex.works")], ["name", "Name"], ["latest", "Newest"]]}
           onSort={(next) => view.setQuery({ ...view.query, sort: next, direction: next === "name" ? "asc" : "desc" })}
           onTurn={() => view.setQuery({ ...view.query, sort, direction: descending ? "asc" : "desc" })}
         />
@@ -137,13 +137,13 @@ export function OrganisationIndex() {
       <NarrowedViewChip filters={view.query.filters} onClear={() => view.setQuery({ ...view.query, filters: { ...view.query.filters, from: "", status: "" } })} />
       <div className="relative min-h-0 flex-1 pr-6">
         {sort === "name" && !descending && <LetterRail value={view.query.filters.from ?? ""} onChange={(letter) => setFilter("from", letter)} />}
-        {list.isLoading && <p className="p-4 text-sm text-ink-muted">Loading…</p>}
+        {list.isLoading && <p className="p-4 text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
         {list.error !== null && <p className="p-4 text-sm text-danger">{t("organisations.loadFailed")}</p>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <div className="p-4">
             <EmptyState
               icon={<Building2 aria-hidden className="size-6" />}
-              title={view.query.filters.favorite === "only" ? "No favorites here yet. Press the heart to find one again here." : view.query.filters.q || view.query.filters.monitored ? "None match." : `None known yet: they arrive with the ${works}' metadata.`}
+              title={view.query.filters.favorite === "only" ? t("organisationIndex.noFavoritesHereYetPress") : view.query.filters.q || view.query.filters.monitored ? t("organisationIndex.noneMatch") : `None known yet: they arrive with the ${works}' metadata.`}
             />
           </div>
         )}
@@ -186,7 +186,7 @@ export function OrganisationPage() {
   const queryClient = useQueryClient();
   const libraries = useLibraries();
   const further = useMoreCredits("organisations", id, detail.data?.credits_next_cursor);
-  if (detail.isLoading) return <p className="p-4 text-sm text-ink-muted">Loading…</p>;
+  if (detail.isLoading) return <p className="p-4 text-sm text-ink-muted">{t("mediaServers.loading")}</p>;
   if (detail.isError || !detail.data) return <p className="p-4 text-sm text-danger">{t("organisations.notFound")}</p>;
 
   const organisation = detail.data;
@@ -201,7 +201,7 @@ export function OrganisationPage() {
         breadcrumbs={[
           from ? (
             <Link key="library" to="/library/$categoryId/$level" params={{ categoryId: from, level: fromLibrary?.levels.find((level) => level.entity === "organisation")?.key ?? "networks" }} className="hover:text-ink hover:underline">
-              {fromLibrary?.name ?? fromType?.organisation.many ?? "Back"}
+              {fromLibrary?.name ?? fromType?.organisation.many ?? t("setup.back")}
             </Link>
           ) : undefined,
           <span key="organisation" aria-current="page">{organisation.name}</span>,

@@ -34,7 +34,7 @@ export function FileThumb({ mediaObjectId, kind, wide = false, placeholder = fal
         <img src={src} alt="" loading="lazy" onError={() => setMissing(true)} className={`absolute inset-0 size-full rounded bg-surface object-contain object-center`} />
       </button>
       {enlarged && (
-        <Dialog title="Preview" width="wide" onClose={() => setEnlarged(false)}>
+        <Dialog title={t("libraryFiles.preview")} width="wide" onClose={() => setEnlarged(false)}>
           <img src={src} alt="" className="mx-auto max-h-[70vh] max-w-full rounded object-contain" />
         </Dialog>
       )}
@@ -77,7 +77,7 @@ function PreviewPlaceholder({ wide = false, className = "" }: { wide?: boolean; 
         }}
         className="text-[10px] text-accent hover:underline"
       >
-        Settings
+        {t("transcode.tab.settings")}
       </button>
     </div>
   );

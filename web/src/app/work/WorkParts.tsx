@@ -53,10 +53,10 @@ function outNote(part: Part): string | undefined {
 }
 
 const STATE: Record<PartState, { label: string; tone: string }> = {
-  present: { label: "On disk", tone: "text-ok" },
-  missing: { label: "Missing", tone: "text-danger" },
-  upcoming: { label: "Not out yet", tone: "text-ink-muted" },
-  unmonitored: { label: "Unmonitored", tone: "text-ink-muted" },
+  present: { label: t("workParts.onDisk"), tone: "text-ok" },
+  missing: { label: t("workIndex.status.missing"), tone: "text-danger" },
+  upcoming: { label: t("workParts.notOutYet"), tone: "text-ink-muted" },
+  unmonitored: { label: t("workIndex.status.unmonitored"), tone: "text-ink-muted" },
 };
 
 /** What a part row may do; an absent action is one the viewer may not take. */

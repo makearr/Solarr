@@ -216,7 +216,7 @@ export function AddToSolarr({
             </select>
             {suggested && (
               <span className="text-xs text-ink-muted">
-                {String(suggested.category_id) === categoryId ? "Suggested" : `${suggested.name} suggested`}: {suggested.reason}
+                {String(suggested.category_id) === categoryId ? t("unidentifiedReview.suggested") : `${suggested.name} suggested`}: {suggested.reason}
               </span>
             )}
           </label>
@@ -291,7 +291,7 @@ export function AddToSolarr({
                 <label key={facet.key} className="flex flex-wrap items-center gap-2">
                   <span className={LABEL}>{facet.label}</span>
                   <select value={fields[facet.key] ?? ""} onChange={(event) => setFields({ ...fields, [facet.key]: event.target.value })} className={FIELD}>
-                    <option value="">Automatic</option>
+                    <option value="">{t("diskSettings.automatic")}</option>
                     {(facet.choices ?? []).map((choice) => (
                       <option key={choice.key} value={choice.key}>
                         {choice.label}
@@ -300,12 +300,12 @@ export function AddToSolarr({
                   </select>
                 </label>
               ))}
-              <TagPicker label="Tags" genreTree={info.genre_tree.key} names={tags} onChange={setTags} />
+              <TagPicker label={t("settings.tags")} genreTree={info.genre_tree.key} names={tags} onChange={setTags} />
               <AddPriority categoryId={Number(categoryId)} />
             </div>
           </details>
         )}
-        {add.isError && <span className="text-xs text-danger">{(add.error as { detail?: string }).detail ?? "It could not be added. Try again."}</span>}
+        {add.isError && <span className="text-xs text-danger">{(add.error as { detail?: string }).detail ?? t("addToSolarr.itCouldNotBeAdded")}</span>}
         {add.data?.data.work_id && add.data.data.request_id === undefined && (
           <Link to="/library/$categoryId/works/$workId" params={{ categoryId, workId: String(add.data.data.work_id) }} className="text-xs text-ok">
             Added: open it

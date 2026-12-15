@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -45,7 +46,7 @@ export function LibraryTargetSelect({ categoryId, name }: { categoryId: number; 
   const value = quality.target_inherited ? "" : quality.target_auto ? "auto" : (quality.target?.id ?? "");
   return (
     <label className="flex items-center gap-1 text-xs text-ink-muted">
-      Target
+      {t("transcode.target")}
       <select
         aria-label={`Target quality of ${name}`}
         value={String(value)}
@@ -60,7 +61,7 @@ export function LibraryTargetSelect({ categoryId, name }: { categoryId: number; 
           {quality.target_inherited && quality.target ? `Type default: ${targetTitle(quality.target)}` : "None, or the type's default"}
         </option>
         <option value="auto" disabled={quality.profiles.length === 0}>
-          Automatic (from the first profile)
+          {t("addDialog.autoTarget")}
         </option>
         {targets.map((target) => (
           <option key={target.id} value={target.id}>
@@ -80,7 +81,7 @@ export function LibraryLanguageSelect({ categoryId, name }: { categoryId: number
   if (languages.length === 0 && quality.language_profile_id == null) return null;
   return (
     <label className="flex items-center gap-1 text-xs text-ink-muted">
-      Language
+      {t("metadataSettings.language")}
       <select
         aria-label={`Language of ${name}`}
         value={quality.language_inherited ? "" : String(quality.language_profile_id ?? "")}
@@ -89,7 +90,7 @@ export function LibraryLanguageSelect({ categoryId, name }: { categoryId: number
         className={`${selectStyle} min-w-0 flex-1`}
       >
         <option value="">
-          {quality.language_inherited ? `Type default: ${languages.find((language) => language.id === quality.language_profile_id)?.name ?? "set"}` : "No preference, or the type's default"}
+          {quality.language_inherited ? `Type default: ${languages.find((language) => language.id === quality.language_profile_id)?.name ?? "set"}` : t("libraryTargetSelect.noPreferenceOrTheType")}
         </option>
         {languages.map((language) => (
           <option key={language.id} value={language.id}>

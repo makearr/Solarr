@@ -28,7 +28,7 @@ export function PersonFilter({ categoryId, value, onChange }: { categoryId: numb
         }}
       >
         <button type="button" aria-expanded={open} aria-label={t("personFilter.label")} onClick={() => setOpen(!open)} className="rounded-md border border-border-subtle px-3 py-1.5 text-sm">
-          Person
+          {t("personFilter.person")}
           <ChevronDown aria-hidden className="ml-1 inline size-3.5" />
         </button>
         {open && (

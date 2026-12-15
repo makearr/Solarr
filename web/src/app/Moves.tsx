@@ -47,15 +47,15 @@ export function RootMoveControls({ root, children }: { root: RootFolder; childre
       <div className="-my-1 flex flex-wrap items-center justify-end gap-1">
         {isDraining ? (
           <Button variant="ghost" busy={stop.isPending} busyLabel="Stopping…" onClick={() => stop.mutate()}>
-            Stop draining
+            {t("moves.stopDraining")}
           </Button>
         ) : (
           <>
             <Button variant="ghost" busy={previewRename.isPending} busyLabel="Computing…" disabled={!root.online} onClick={() => previewRename.mutate()}>
-              Preview rename
+              {t("moves.previewRename")}
             </Button>
             <Button variant="ghost" disabled={!root.online} title={t("moves.moveEveryFileTo")} onClick={() => setDraining(true)}>
-              Drain…
+              {t("moves.drain")}
             </Button>
           </>
         )}
@@ -106,7 +106,7 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
     <ConfirmDialog
       title={`Drain ${root.label || root.path}?`}
       consequence="Every file on it moves to the library's other root folders, copied and verified first; nothing new is placed here while it drains. Stop draining halts it."
-      confirmLabel={ready ? `Drain ${plan.files_total.toLocaleString()} ${plan.files_total === 1 ? "file" : "files"}` : "Drain"}
+      confirmLabel={ready ? `Drain ${plan.files_total.toLocaleString()} ${plan.files_total === 1 ? "file" : "files"}` : t("moves.drain2")}
       danger
       busy={drain.isPending}
       disabled={!ready}
@@ -114,7 +114,7 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
       onCancel={onClose}
     >
       <div className="flex flex-col gap-1 text-xs">
-        {preview.isLoading && <p className="text-ink-muted">Working out what would move…</p>}
+        {preview.isLoading && <p className="text-ink-muted">{t("moves.workingOutWhatWouldMove")}</p>}
         {preview.isError && <p className="text-danger">{problemDetail(preview.error, "The drain could not be planned.")}</p>}
         {plan && refusal && <p className="text-danger">It cannot drain: {refusal}</p>}
         {plan && !refusal && plan.moves.length === 0 && <p className="text-ink-muted">{t("moves.nothingOnItTo")}</p>}
@@ -181,7 +181,7 @@ function PlanPreview({
           "Every file already has its name."
         )}
         <Button variant="ghost" className="ml-auto" onClick={onClose}>
-          Close
+          {t("action.close")}
         </Button>
       </div>
     );
@@ -240,7 +240,7 @@ function PlanPreview({
         </span>
         <span className="flex-1" />
         <Button variant="ghost" onClick={onClose}>
-          Close
+          {t("action.close")}
         </Button>
         {runnable.length > 0 && (
           <Button variant="primary" busy={committing} busyLabel="Starting…" onClick={onCommit}>
@@ -275,8 +275,8 @@ export function MoveJobList() {
 
   return (
     <div className="rounded-lg border border-border-subtle bg-surface">
-      <h3 className="border-b border-border-subtle px-3 py-2 text-xs font-medium text-ink-muted">Move jobs</h3>
-      {jobs.isLoading && <Message>Loading move jobs…</Message>}
+      <h3 className="border-b border-border-subtle px-3 py-2 text-xs font-medium text-ink-muted">{t("moves.moveJobs")}</h3>
+      {jobs.isLoading && <Message>{t("moves.loadingMoveJobs")}</Message>}
       {jobs.error !== null && <Message>{t("moves.moveJobsCouldNot")}</Message>}
       {jobs.data && jobs.data.length === 0 && <Message>{t("moves.noMoveHasRun")}</Message>}
       {jobs.data && jobs.data.length > 0 && (
@@ -309,15 +309,15 @@ function MoveJobControls({ job }: { job: MoveJob }) {
     <>
       {job.state === "PAUSED" ? (
         <Button variant="ghost" busy={control.isPending} onClick={() => control.mutate("resume")}>
-          Resume
+          {t("player.resume")}
         </Button>
       ) : (
         <Button variant="ghost" busy={control.isPending} title={t("moves.stopsAfterTheFile")} onClick={() => control.mutate("pause")}>
-          Pause
+          {t("player.pause")}
         </Button>
       )}
       <Button variant="ghost" busy={control.isPending} title={t("moves.filesAlreadyMovedStay")} onClick={() => control.mutate("cancel")}>
-        Cancel
+        {t("mediaServers.cancel")}
       </Button>
       {control.isError && <span className="text-danger">{problemDetail(control.error, "That was refused.")}</span>}
     </>

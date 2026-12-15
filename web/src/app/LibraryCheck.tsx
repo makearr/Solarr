@@ -118,7 +118,7 @@ export function LibraryCheckBody({ id }: { id: number }) {
         )}
       </p>
       {!waiting && rows.length === 0 && (
-        <EmptyState title={t("libraryCheck.allBelong")} hint="Each library's rules (its settings, Suggested for) say what belongs in it." />
+        <EmptyState title={t("libraryCheck.allBelong")} hint={t("libraryCheck.eachLibrarySRulesIts")} />
       )}
       {rows.length > 0 && (
         <div ref={scrollRef} className="max-h-[70vh] overflow-y-auto">
@@ -152,7 +152,7 @@ export function LibraryCheckBody({ id }: { id: number }) {
                             mediaType: row.works[0]?.media_type ?? "", from: row.works[0]?.from_category_id ?? id, to: row.works[0]?.suggestion.category_id ?? id,
                           })}
                         >
-                          Move or copy all…
+                          {t("libraryCheck.moveOrCopyAll")}
                         </Button>
                       )}
                     </div>
@@ -183,7 +183,7 @@ export function LibraryCheckBody({ id }: { id: number }) {
                           onClick={() => setMoving({ subject: { workId: row.work.work_id, title: row.work.title }, mediaType: row.work.media_type, from: row.work.from_category_id, to: row.work.suggestion.category_id })}
                           className="text-xs text-ink-muted hover:text-ink"
                         >
-                          Move…
+                          {t("libraryCheck.move")}
                         </button>
                       )}
                     </div>

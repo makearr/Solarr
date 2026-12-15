@@ -105,14 +105,14 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
         >
           <div className="flex items-center gap-2">
             <Dialog.Title className="text-sm font-medium">Choose an image: {title}</Dialog.Title>
-            <Dialog.Close aria-label="Close" className="ml-auto rounded-md p-1 text-ink-muted hover:text-ink">
+            <Dialog.Close aria-label={t("action.close")} className="ml-auto rounded-md p-1 text-ink-muted hover:text-ink">
               <X aria-hidden className="size-4" />
             </Dialog.Close>
           </div>
           <Dialog.Description className="text-xs text-ink-muted">
             {t("chooseImage.whatTheMetadataProviders")}
           </Dialog.Description>
-          {options.isLoading && <p className="text-sm text-ink-muted">Asking the providers…</p>}
+          {options.isLoading && <p className="text-sm text-ink-muted">{t("chooseImage.askingTheProviders")}</p>}
           {options.error !== null && !options.isLoading && (
             <p className="text-sm text-danger">{t("chooseImage.theProvidersCouldNot")}</p>
           )}

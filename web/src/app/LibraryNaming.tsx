@@ -21,31 +21,31 @@ type ColonReplacement = NamingSettings["colon_replacement"];
 
 // Lidarr's own labels for its colon replacement formats.
 const COLON_REPLACEMENTS: readonly { value: ColonReplacement; label: string }[] = [
-  { value: "delete", label: "Delete" },
-  { value: "dash", label: "Replace with Dash" },
-  { value: "space_dash", label: "Replace with Space Dash" },
-  { value: "space_dash_space", label: "Replace with Space Dash Space" },
-  { value: "smart", label: "Smart Replace" },
+  { value: "delete", label: t("tags.delete") },
+  { value: "dash", label: t("libraryNaming.replaceWithDash") },
+  { value: "space_dash", label: t("libraryNaming.replaceWithSpaceDash") },
+  { value: "space_dash_space", label: t("libraryNaming.replaceWithSpaceDashSpace") },
+  { value: "smart", label: t("libraryNaming.smartReplace") },
 ];
 
 type RenameExisting = NonNullable<NamingSettings["rename_existing"]>;
 
 const RENAME_EXISTING: readonly { value: RenameExisting; label: string; help: string }[] = [
-  { value: "never", label: "Never", help: "Files already in the library keep their names, and the rename is not offered." },
-  { value: "on_request", label: "On request", help: "You preview the renames and accept them, here or on a work's page." },
-  { value: "automatic", label: "Automatically", help: "Every night the files whose name differs are renamed; Storage → Folders shows each run." },
+  { value: "never", label: t("transcode.setup.vf.deinterlaceOff"), help: t("libraryNaming.filesAlreadyInTheLibrary") },
+  { value: "on_request", label: t("libraryNaming.onRequest"), help: t("libraryNaming.youPreviewTheRenamesAnd") },
+  { value: "automatic", label: t("libraryNaming.automatically"), help: "Every night the files whose name differs are renamed; Storage → Folders shows each run." },
 ];
 
 const MULTI_EPISODE_STYLE = "multi_episode_style";
 
 // Sonarr's six multi-episode styles, with its own example for each.
 const MULTI_EPISODE_STYLES = [
-  { value: "extend", label: "Extend (S01E01-02-03)" },
-  { value: "duplicate", label: "Duplicate (S01E01 - S01E02 - S01E03)" },
-  { value: "repeat", label: "Repeat (S01E01E02E03)" },
-  { value: "scene", label: "Scene (S01E01-E02-E03)" },
-  { value: "range", label: "Range (S01E01-03)" },
-  { value: "prefixed_range", label: "Prefixed Range (S01E01-E03)" },
+  { value: "extend", label: t("libraryNaming.extendS01e010203") },
+  { value: "duplicate", label: t("libraryNaming.duplicateS01e01S01e02S01e03") },
+  { value: "repeat", label: t("libraryNaming.repeatS01e01e02e03") },
+  { value: "scene", label: t("libraryNaming.sceneS01e01E02E03") },
+  { value: "range", label: t("libraryNaming.rangeS01e0103") },
+  { value: "prefixed_range", label: t("libraryNaming.prefixedRangeS01e01E03") },
 ] as const;
 
 /** A library's naming, Lidarr's Track Naming section: the toggles, the three formats with a
@@ -112,7 +112,7 @@ export function LibraryNaming() {
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   if (id === undefined) return <Message>{t("libraryFiles.noLibrary")}</Message>;
-  if (naming.isLoading || !draft) return <Message>Loading…</Message>;
+  if (naming.isLoading || !draft) return <Message>{t("mediaServers.loading")}</Message>;
   if (naming.error !== null || !naming.data) return <Message>{t("libraryNaming.thisLibrarySNaming")}</Message>;
 
   const scheme = naming.data.scheme;
@@ -142,7 +142,7 @@ export function LibraryNaming() {
   return (
     <div className="mx-auto flex h-full max-w-3xl flex-col gap-5 overflow-y-auto p-6">
       <header className="flex flex-col gap-1">
-        <PageHeader title="Naming" />
+        <PageHeader title={t("libraryNaming.naming")} />
         <p className="text-sm leading-relaxed text-ink-muted">
           {t("libraryNaming.intro")}
           {naming.data.is_default && " This library uses the default until you save."}
@@ -151,7 +151,7 @@ export function LibraryNaming() {
 
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
         <Toggle
-          label={isTV ? "Rename Episodes" : "Rename Tracks"}
+          label={isTV ? t("libraryNaming.renameEpisodes") : t("libraryNaming.renameTracks")}
           help={
             isTV
               ? "Off, a file keeps the name it arrived with; it still goes into the series and season folders."
@@ -161,7 +161,7 @@ export function LibraryNaming() {
           onChange={(checked) => setDraft({ ...draft, rename_files: checked })}
         />
         <Toggle
-          label="Replace Illegal Characters"
+          label={t("libraryNaming.replaceIllegalCharacters")}
           help='Replace characters some filesystems refuse ( / becomes +, ? becomes ! ). Off, they are removed.'
           checked={draft.replace_illegal_characters}
           onChange={(checked) => setDraft({ ...draft, replace_illegal_characters: checked })}
@@ -185,7 +185,7 @@ export function LibraryNaming() {
         </label>
         {draft.replace_illegal_characters && (
           <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="w-48 shrink-0">Colon Replacement</span>
+            <span className="w-48 shrink-0">{t("libraryNaming.colonReplacement")}</span>
             <select
               value={draft.colon_replacement}
               onChange={(event) =>
@@ -208,7 +208,7 @@ export function LibraryNaming() {
 
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="w-48 shrink-0">Preset</span>
+          <span className="w-48 shrink-0">{t("transcode.setup.preset")}</span>
           <select
             value={preset?.name ?? ""}
             onChange={(event) => {
@@ -220,7 +220,7 @@ export function LibraryNaming() {
             }}
             className={inputStyle}
           >
-            {!preset && <option value="">Custom</option>}
+            {!preset && <option value="">{t("providerDefs.origin.custom")}</option>}
             {scheme.presets.map((candidate) => (
               <option key={candidate.name} value={candidate.name}>
                 {candidate.name}
@@ -286,45 +286,45 @@ export function LibraryNaming() {
 
       {taggingDraft && !isTV && (
         <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-          <h2 className="text-sm font-medium">Tags</h2>
+          <h2 className="text-sm font-medium">{t("settings.tags")}</h2>
           <p className="text-xs text-ink-muted">
             {t("libraryNaming.tagsHelp")}
           </p>
           <Toggle
-            label="Write MusicBrainz IDs"
-            help="Adds the release group, release, recording and album artist IDs a file lacks, so other tools recognise it."
+            label={t("libraryNaming.writeMusicbrainzIds")}
+            help={t("libraryNaming.addsTheReleaseGroupRelease")}
             checked={taggingDraft.write_ids}
             onChange={(checked) =>
               setTaggingDraft({ ...taggingDraft, write_ids: checked, replace_ids: checked && taggingDraft.replace_ids })
             }
           />
           <Toggle
-            label="Replace existing MusicBrainz IDs"
-            help="Also overwrites IDs a file already carries when they differ from the current ones."
+            label={t("libraryNaming.replaceExistingMusicbrainzIds")}
+            help={t("libraryNaming.alsoOverwritesIdsAFile")}
             checked={taggingDraft.replace_ids}
             disabled={!taggingDraft.write_ids}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, replace_ids: checked })}
           />
           <Toggle
-            label="Write other tags"
+            label={t("libraryNaming.writeOtherTags")}
             help="Album, album artist, track title, track and disc number, date and genre from the metadata providers, overwriting what the file says."
             checked={taggingDraft.write_metadata}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, write_metadata: checked })}
           />
           <Toggle
-            label="Embed cover art"
-            help="Embeds the fetched album cover into files that carry no picture of their own."
+            label={t("libraryNaming.embedCoverArt")}
+            help={t("libraryNaming.embedsTheFetchedAlbumCover")}
             checked={taggingDraft.embed_cover}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, embed_cover: checked })}
           />
           <Toggle
-            label="Navidrome profile"
-            help="Also fills the track artist's tags and MusicBrainz id, and puts a cover.jpg in each album folder that has no cover file. Nothing already there is replaced."
+            label={t("libraryNaming.navidromeProfile")}
+            help={t("libraryNaming.alsoFillsTheTrackArtist")}
             checked={taggingDraft.navidrome}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, navidrome: checked })}
           />
           <Toggle
-            label="Tag files a download still links to, on a separate copy"
+            label={t("libraryNaming.tagFilesADownloadStill")}
             help="A file hardlinked to a download (a torrent being seeded) is never changed in place. Off, it waits until the download is removed; on, a tagged copy replaces it in the library and the file costs its size twice while the download exists. Permission and date changes on import still reach the download's copy."
             checked={taggingDraft.copy_linked_files}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, copy_linked_files: checked })}
@@ -354,12 +354,12 @@ export function LibraryNaming() {
             }}
             className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink"
           >
-            Discard changes
+            {t("qualityProfiles.discardChanges")}
           </button>
         )}
         {save.isError && (
           <p className="text-xs text-danger">
-            {(save.error as { detail?: string }).detail ?? "The naming could not be saved."}
+            {(save.error as { detail?: string }).detail ?? t("libraryNaming.theNamingCouldNotBe")}
           </p>
         )}
       </div>
@@ -429,15 +429,15 @@ function Examples({
 // Lidarr's token builder options: a separator for words and a letter case, applied to the
 // token as it is inserted -- {Artist.Name}, {ARTIST NAME}.
 const SEPARATORS = [
-  { value: " ", label: "Space" },
-  { value: ".", label: "Period" },
-  { value: "_", label: "Underscore" },
-  { value: "-", label: "Dash" },
+  { value: " ", label: t("diskSettings.space") },
+  { value: ".", label: t("libraryNaming.period") },
+  { value: "_", label: t("libraryNaming.underscore") },
+  { value: "-", label: t("libraryNaming.dash") },
 ] as const;
 const CASES = [
-  { value: "default", label: "Default case" },
-  { value: "upper", label: "Upper case" },
-  { value: "lower", label: "Lower case" },
+  { value: "default", label: t("libraryNaming.defaultCase") },
+  { value: "upper", label: t("libraryNaming.upperCase") },
+  { value: "lower", label: t("libraryNaming.lowerCase") },
 ] as const;
 
 function spell(token: string, separator: string, letterCase: string): string {
@@ -490,7 +490,7 @@ function TokenBuilder({
           <h2 className="text-sm font-semibold">{slotLabel}</h2>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t("action.close")}
             onClick={onClose}
             className="ml-auto rounded p-1 text-ink-muted hover:text-ink"
           >

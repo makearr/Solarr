@@ -60,7 +60,7 @@ export function LibraryFileManagement() {
   });
 
   if (id === undefined) return <Message>{t("libraryFiles.noLibrary")}</Message>;
-  if (saved.isLoading || !draft) return <Message>Loading…</Message>;
+  if (saved.isLoading || !draft) return <Message>{t("mediaServers.loading")}</Message>;
   if (saved.error !== null || !saved.data) return <Message>This library&apos;s file management could not be read.</Message>;
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.data);
@@ -76,20 +76,20 @@ export function LibraryFileManagement() {
       </header>
 
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">Folders</h2>
+        <h2 className="text-sm font-medium">{t("libraryFolders.folders")}</h2>
         <DeclaredToggle entry={setting("create_empty_artist_folders")} checked={draft.create_empty_artist_folders} onChange={(checked) => set({ create_empty_artist_folders: checked })} />
         <DeclaredToggle entry={setting("delete_empty_folders")} checked={draft.delete_empty_folders} onChange={(checked) => set({ delete_empty_folders: checked })} />
       </section>
 
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">File Management</h2>
+        <h2 className="text-sm font-medium">{t("libraryFileManagement.fileManagement")}</h2>
         <DeclaredToggle entry={setting("unmonitor_deleted")} checked={draft.unmonitor_deleted} onChange={(checked) => set({ unmonitor_deleted: checked })} />
         <DeclaredToggle entry={setting("merge_artist_aliases")} checked={draft.merge_artist_aliases} onChange={(checked) => set({ merge_artist_aliases: checked })} />
         {advanced && (
         <>
         <Choice
-          label="Propers and Repacks"
-          help="Whether to automatically upgrade to a proper or repack of the same quality."
+          label={t("libraryFileManagement.propersAndRepacks")}
+          help={t("libraryFileManagement.whetherToAutomaticallyUpgradeTo")}
           value={draft.propers_repacks}
           options={[
             ["prefer_and_upgrade", "Prefer and Upgrade"],
@@ -126,7 +126,7 @@ export function LibraryFileManagement() {
 
       {(setting("import_extra_files") || setting("episode_title_required")) && (
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">Importing</h2>
+        <h2 className="text-sm font-medium">{t("libraryFileManagement.importing")}</h2>
         {setting("episode_title_required") && (
           <Choice
             label={setting("episode_title_required")!.label}
@@ -151,7 +151,7 @@ export function LibraryFileManagement() {
 
       {(setting("media_server_files") || setting("monitor_new_seasons") || setting("shared_file_fallback")) && (
         <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-          <h2 className="text-sm font-medium">Media servers</h2>
+          <h2 className="text-sm font-medium">{t("mediaServers.title")}</h2>
           <DeclaredToggle entry={setting("media_server_files")} checked={draft.media_server_files ?? false} onChange={(checked) => set({ media_server_files: checked })} />
           <DeclaredToggle entry={setting("monitor_new_seasons")} checked={draft.monitor_new_seasons ?? true} onChange={(checked) => set({ monitor_new_seasons: checked })} />
           {setting("shared_file_fallback") && (
@@ -189,10 +189,10 @@ export function LibraryFileManagement() {
 
       {advanced && (
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">Permissions</h2>
+        <h2 className="text-sm font-medium">{t("libraryFileManagement.permissions")}</h2>
         <Toggle
-          label="Set Permissions"
-          help="Set permissions on files and folders when they are imported or renamed."
+          label={t("libraryFileManagement.setPermissions")}
+          help={t("libraryFileManagement.setPermissionsOnFilesAnd")}
           checked={draft.set_permissions}
           onChange={(checked) => set({ set_permissions: checked })}
         />
@@ -205,7 +205,7 @@ export function LibraryFileManagement() {
                 className={`${inputStyle} w-20 font-mono`}
               />
             </SettingRow>
-            <SettingRow label="chown Group" help="Group name or gid. Use the gid for network filesystems.">
+            <SettingRow label="chown Group" help={t("libraryFileManagement.groupNameOrGidUse")}>
               <input
                 value={draft.chown_group}
                 placeholder="unchanged"

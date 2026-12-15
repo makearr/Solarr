@@ -75,7 +75,7 @@ export function NewLibraryFields({ library }: { library: NewLibrary }) {
   return (
     <>
       <label className={`${labelStyle} min-w-32 flex-1`}>
-        Library name
+        {t("setup.library.name")}
         <input
           className={inputStyle}
           value={library.name}
@@ -85,7 +85,7 @@ export function NewLibraryFields({ library }: { library: NewLibrary }) {
         />
       </label>
       <label className={labelStyle}>
-        Media type
+        {t("libraryFolders.type")}
         <select
           className={inputStyle}
           value={library.mediaType ?? ""}
@@ -108,8 +108,8 @@ export function NewLibraryFields({ library }: { library: NewLibrary }) {
       <TargetChoiceField choice={library.target} />
       {library.offeredTypes.length > 0 && (
         <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <legend className="sr-only">Also holds</legend>
-          <span className="text-ink-muted">Also holds</span>
+          <legend className="sr-only">{t("categories.alsoHolds")}</legend>
+          <span className="text-ink-muted">{t("categories.alsoHolds")}</span>
           {library.offeredTypes.map((type) => (
             <label key={type.key} className="flex items-center gap-1">
               <input
@@ -151,7 +151,7 @@ export function AddLibraryForm() {
       <NewLibraryFields library={library} />
       <Button variant="primary" type="submit" disabled={create.isPending || !library.mediaType || (library.adultKind && !library.adultConfirmed)}>
         <Plus aria-hidden className="size-4" />
-        {create.isPending ? "Adding…" : "Add library"}
+        {create.isPending ? t("addDialog.adding") : t("nav.addLibrary")}
       </Button>
       {create.isError && (
         <p className="w-full text-xs text-danger">{t("newLibrary.failed")}</p>

@@ -161,7 +161,7 @@ function FollowRow({
           </span>
         )}
         <button type="button" onClick={() => setOpen(!open)} className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink">
-          {follow ? "Change" : "Follow"}
+          {follow ? t("followPanel.change") : t("followPanel.follow")}
         </button>
         {follow && (
           <button
@@ -170,7 +170,7 @@ function FollowRow({
             onClick={() => stop.mutate()}
             className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-50"
           >
-            Unfollow
+            {t("followPanel.unfollow")}
           </button>
         )}
       </div>
@@ -233,8 +233,8 @@ function FollowRow({
           </label>
           <div className="flex flex-col gap-1.5" aria-live="polite">
             <span className="text-ink-muted">{t("followPanel.whatThisWouldAdd")}</span>
-            {preview.isLoading && <span className="text-ink-muted">Looking…</span>}
-            {preview.isError && <span className="text-ink-muted">{problemOf(preview.error) ?? "The preview is not available."}</span>}
+            {preview.isLoading && <span className="text-ink-muted">{t("duplicates.looking")}</span>}
+            {preview.isError && <span className="text-ink-muted">{problemOf(preview.error) ?? t("followPanel.thePreviewIsNotAvailable")}</span>}
             {preview.data && preview.data.would_add.length === 0 && (
               <span className="text-ink-muted">Nothing new at the moment; {works} that appear later are added as they do.</span>
             )}
@@ -274,7 +274,7 @@ function FollowRow({
               onClick={() => save.mutate(false)}
               className="rounded-md bg-accent px-3 py-1 text-accent-ink disabled:opacity-50"
             >
-              {follow ? "Save" : "Follow"}
+              {follow ? t("mediaServers.save") : t("followPanel.follow")}
             </button>
             {!follow && (
               <button
@@ -286,7 +286,7 @@ function FollowRow({
                 {t("followPanel.followAndSearch")}
               </button>
             )}
-            {save.isError && <span className="text-danger">{problemOf(save.error) ?? "That could not be saved."}</span>}
+            {save.isError && <span className="text-danger">{problemOf(save.error) ?? t("common.saveFailed")}</span>}
           </div>
         </div>
       )}

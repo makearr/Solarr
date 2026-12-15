@@ -34,7 +34,7 @@ export function CandidateList({
   sendErrorDetail?: string;
   onBlocklist?: (decisionId: number) => void;
 }) {
-  if (loading) return <p className="text-xs text-ink-muted">Loading…</p>;
+  if (loading) return <p className="text-xs text-ink-muted">{t("mediaServers.loading")}</p>;
   if (decisions.length === 0) {
     return <p className="text-xs text-ink-muted">{t("candidates.empty")}</p>;
   }
@@ -66,7 +66,7 @@ export function CandidateList({
                 className="shrink-0 rounded-md border border-border-subtle px-2 py-0.5 text-xs
                            text-ink-muted hover:text-danger"
               >
-                Blocklist
+                {t("candidateList.blocklist")}
               </button>
             )}
             {decision.no_client && (
@@ -85,13 +85,13 @@ export function CandidateList({
                 className="shrink-0 rounded-md border border-border-subtle px-2 py-0.5 text-xs
                            text-ink-muted hover:text-ink disabled:opacity-50"
               >
-                {sendPendingId === decision.id ? "Sending…" : "Send"}
+                {sendPendingId === decision.id ? t("webhooks.testing") : t("candidateList.send")}
               </button>
             )}
           </div>
           {sendError === decision.id && (
             <p className="text-xs text-danger">
-              {sendErrorDetail ?? "That could not be sent -- check that a matching download client is connected."}
+              {sendErrorDetail ?? t("candidateList.thatCouldNotBeSent")}
             </p>
           )}
           {(decision.recognised ?? []).length > 0 && (

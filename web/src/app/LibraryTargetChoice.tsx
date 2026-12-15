@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -38,9 +39,9 @@ export function TargetChoiceField({ choice }: { choice: TargetChoice }) {
   if (choice.choices.length === 0) return null;
   return (
     <label className={labelStyle}>
-      Target quality
+      {t("addDialog.target")}
       <select className={inputStyle} value={choice.value} onChange={(event) => choice.setPicked(Number(event.target.value))}>
-        <option value={0}>None</option>
+        <option value={0}>{t("indexers.none")}</option>
         {choice.choices.map((target) => (
           <option key={target.id} value={target.id}>
             {targetTitle(target)}

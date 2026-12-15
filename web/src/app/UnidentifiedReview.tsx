@@ -79,7 +79,7 @@ export function UnidentifiedReview() {
     },
   });
 
-  if (review.isLoading) return <Message>Loading…</Message>;
+  if (review.isLoading) return <Message>{t("mediaServers.loading")}</Message>;
   if (review.error !== null || !review.data) {
     return <Message>{t("unidentifiedReview.thisFileIsNot")}</Message>;
   }
@@ -92,7 +92,7 @@ export function UnidentifiedReview() {
       <div className="mx-auto flex max-w-6xl flex-col gap-5 p-6">
         <PageHeader
           breadcrumbs={[
-            <Link key="unidentified" to="/unidentified" className="hover:text-ink hover:underline">Unidentified</Link>,
+            <Link key="unidentified" to="/unidentified" className="hover:text-ink hover:underline">{t("files.tab.unidentified")}</Link>,
             <span key="file" aria-current="page" className="break-all font-mono">{review.data.file.rel_path}</span>,
           ]}
           title={<span className="break-all font-mono text-sm">{review.data.file.rel_path}</span>}
@@ -107,28 +107,28 @@ export function UnidentifiedReview() {
           <span className="ml-auto flex items-center gap-1.5">
             {confirmingNotMedia ? (
               <>
-                <span className="text-ink-muted">Never ask about this file again?</span>
+                <span className="text-ink-muted">{t("unidentifiedReview.neverAskAboutThisFile")}</span>
                 <button
                   type="button"
                   disabled={notMedia.isPending}
                   onClick={() => notMedia.mutate()}
                   className="rounded-md bg-accent px-2 py-0.5 text-accent-ink disabled:opacity-50"
                 >
-                  Not media
+                  {t("unidentifiedReview.notMedia")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmingNotMedia(false)}
                   className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
                 >
-                  Cancel
+                  {t("mediaServers.cancel")}
                 </button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={() => setConfirmingNotMedia(true)}
-                title="A cover scan, a booklet, a sample: nothing to identify. The file stays where it is."
+                title={t("unidentifiedReview.aCoverScanABooklet")}
                 className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
               >
                 {t("unidentifiedReview.thisIsNotMedia")}
@@ -141,8 +141,8 @@ export function UnidentifiedReview() {
         {notMedia.isError && <p className="text-xs text-danger">{t("unidentifiedReview.theFileCouldNot")}</p>}
 
         {suggestions.length > 0 && (
-          <section aria-label="Suggested" className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface p-3 text-xs">
-            <h2 className="font-medium text-ink">Suggested</h2>
+          <section aria-label={t("unidentifiedReview.suggested")} className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface p-3 text-xs">
+            <h2 className="font-medium text-ink">{t("unidentifiedReview.suggested")}</h2>
             {suggestions.map((candidate) => (
               <div key={`${candidate.provider}:${candidate.external_id}`} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 text-ink">
@@ -158,7 +158,7 @@ export function UnidentifiedReview() {
                   onClick={() => choose.mutate({ provider: candidate.provider, external_id: candidate.external_id })}
                   className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-50"
                 >
-                  Use this
+                  {t("unidentifiedReview.useThis")}
                 </button>
               </div>
             ))}
@@ -171,7 +171,7 @@ export function UnidentifiedReview() {
               categoryId={library.id}
               guess={queryFromPath(review.data.file.rel_path)}
               busy={choose.isPending}
-              failed={choose.isError ? ((choose.error as { detail?: string }).detail ?? "That could not be placed.") : null}
+              failed={choose.isError ? ((choose.error as { detail?: string }).detail ?? t("unidentifiedReview.thatCouldNotBePlaced")) : null}
               onPlace={(choice) => choose.mutate(choice)}
             />
           </div>

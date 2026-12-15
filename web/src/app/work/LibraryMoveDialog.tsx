@@ -60,7 +60,7 @@ export function LibraryMoveDialog({
   const single = shown && "plan" in shown ? shown : undefined;
   const bulk = shown && "works" in shown ? shown : undefined;
   const canStart = single ? !single.refusal && single.plan.refused.length === 0 : bulk ? bulk.works > 0 : false;
-  const verb = copy ? "Copy" : "Move";
+  const verb = copy ? t("webhooks.copy") : t("libraryMoveDialog.move");
 
   return (
     <Dialog
@@ -71,10 +71,10 @@ export function LibraryMoveDialog({
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("mediaServers.cancel")}
           </Button>
           <Button disabled={!chosen} busy={plan.isPending && plan.variables} onClick={() => plan.mutate(true)}>
-            Preview
+            {t("libraryFiles.preview")}
           </Button>
           <Button variant="primary" disabled={!canStart} busy={plan.isPending && !plan.variables} onClick={() => plan.mutate(false)}>
             {verb}
@@ -103,12 +103,12 @@ export function LibraryMoveDialog({
             </label>
             <label className="flex items-center gap-1.5">
               <input type="radio" checked={!copy} onChange={() => { setCopy(false); plan.reset(); }} />
-              Move
+              {t("libraryMoveDialog.move")}
             </label>
             {!changesType && (
               <label className="flex items-center gap-1.5" title="The files are placed again in the other library (reflink or hardlink where the disk allows); it is unmonitored there.">
                 <input type="radio" checked={copy} onChange={() => { setCopy(true); plan.reset(); }} />
-                Copy
+                {t("webhooks.copy")}
               </label>
             )}
           </div>

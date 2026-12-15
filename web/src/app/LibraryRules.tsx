@@ -41,7 +41,7 @@ export function LibraryRules() {
       setDraft(data.rules);
     },
   });
-  if (!rules.data || !draft) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
+  if (!rules.data || !draft) return <p className="p-6 text-sm text-ink-muted">{t("mediaServers.loading")}</p>;
   const setRule = (index: number, rule: LibraryRule) => setDraft(draft.map((entry, at) => (at === index ? rule : entry)));
 
   return (
@@ -51,7 +51,7 @@ export function LibraryRules() {
         help="When you add something from anywhere, this library is suggested for it when every condition of one of these rules holds; the library whose rule matches the most wins. A genre matches the genres below it too."
       >
         <p className="text-xs text-ink-muted">
-          {rules.data.own ? "This library's own rules." : rules.data.rules.length > 0 ? "Its kind's rules; change them to make them this library's own." : "No rules: nothing is suggested here."}
+          {rules.data.own ? t("libraryRules.thisLibrarySOwnRules") : rules.data.rules.length > 0 ? "Its kind's rules; change them to make them this library's own." : t("libraryRules.noRulesNothingIsSuggested")}
         </p>
         <ul className="flex flex-col gap-2">
           {draft.map((rule, index) => (
@@ -60,7 +60,7 @@ export function LibraryRules() {
                 <div key={at} className="flex flex-wrap items-center gap-2">
                   <span className="w-8 text-xs text-ink-muted">{at === 0 ? "If" : "and"}</span>
                   <select
-                    aria-label="Fact"
+                    aria-label={t("libraryRules.fact")}
                     value={condition.field}
                     onChange={(event) =>
                       setRule(index, { conditions: rule.conditions.map((entry, i) => (i === at ? { field: event.target.value as Field, value: entry.value } : entry)) })
@@ -75,7 +75,7 @@ export function LibraryRules() {
                   </select>
                   {condition.field !== "anilist" && (
                     <input
-                      aria-label="Value"
+                      aria-label={t("libraryRules.value")}
                       value={condition.value ?? ""}
                       placeholder={FIELDS.find(([key]) => key === condition.field)?.[2]}
                       onChange={(event) =>
@@ -110,7 +110,7 @@ export function LibraryRules() {
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setDraft([...draft, { conditions: [{ field: "genre", value: "" }] }])}>{t("libraryRules.addARule")}</Button>
           <Button variant="primary" busy={save.isPending} onClick={() => save.mutate(draft)}>
-            Save
+            {t("mediaServers.save")}
           </Button>
           {rules.data.own && rules.data.kind_rules.length > 0 && (
             <Button variant="ghost" onClick={() => save.mutate(null)}>
@@ -118,7 +118,7 @@ export function LibraryRules() {
             </Button>
           )}
         </div>
-        {save.isError && <p className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? "The rules could not be saved."}</p>}
+        {save.isError && <p className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? t("releaseFilters.failed")}</p>}
       </Card>
     </div>
   );

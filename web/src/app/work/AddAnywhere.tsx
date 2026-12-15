@@ -71,7 +71,7 @@ export function AddAnywhere() {
               setLimit(first);
               remember({ q: event.target.value.trim(), library: opened.library });
             }}
-            placeholder="Search for something to add…"
+            placeholder={t("addAnywhere.searchForSomethingToAdd")}
             aria-label={t("addAnywhere.searchForSomethingTo")}
             className="w-full rounded-md border border-border-subtle bg-surface py-2 pl-9 pr-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           />
@@ -85,7 +85,7 @@ export function AddAnywhere() {
           }}
           className={inputStyle}
         >
-          <option value="">All libraries</option>
+          <option value="">{t("systemStatistics.allLibraries")}</option>
           {libraries.map((library) => (
             <option key={library.id} value={String(library.id)}>
               {libraryLabel(library)}
@@ -93,7 +93,7 @@ export function AddAnywhere() {
           ))}
         </select>
       </div>
-      {query.trim().length > 0 && debounced.length < MINIMUM_QUERY_LENGTH && <p className="text-sm text-ink-muted">Keep typing: at least two characters.</p>}
+      {query.trim().length > 0 && debounced.length < MINIMUM_QUERY_LENGTH && <p className="text-sm text-ink-muted">{t("addAnywhere.keepTypingAtLeastTwo")}</p>}
       {searchable && targets.length === 0 && <EmptyState title={t("addAnywhere.noLibraryToAdd")} />}
       {searchable && (
         <TargetResults key={`${opened.library ?? ""}:${debounced}`} targets={targets} query={debounced} limit={limit} onMore={() => setLimit(Math.min(limit + step, MAXIMUM_LOOKUP))} />
@@ -124,7 +124,7 @@ function TargetResults({ targets, query, limit, onMore }: { targets: Target[]; q
       {more && (
         <div className="flex justify-center">
           <Button busy={results.some((result) => result.isFetching)} busyLabel="Searching…" onClick={onMore}>
-            More
+            {t("addAnywhere.more")}
           </Button>
         </div>
       )}
@@ -147,11 +147,11 @@ function TargetBlock({
   return (
     <section className="flex flex-col gap-2">
       {showHeading && <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{heading}</h2>}
-      {result.isFetching && !result.data && <p className="text-sm text-ink-muted">Searching…</p>}
+      {result.isFetching && !result.data && <p className="text-sm text-ink-muted">{t("identifyAs.searching")}</p>}
       {result.isError && (
-        <p className="text-sm text-danger">{(result.error as { detail?: string }).detail ?? "The metadata sources could not be reached. Try again in a moment."}</p>
+        <p className="text-sm text-danger">{(result.error as { detail?: string }).detail ?? t("addAnywhere.theMetadataSourcesCouldNot")}</p>
       )}
-      {result.data?.length === 0 && !result.isFetching && <p className="text-sm text-ink-muted">Nothing found.</p>}
+      {result.data?.length === 0 && !result.isFetching && <p className="text-sm text-ink-muted">{t("addAnywhere.nothingFound")}</p>}
       <ul className="flex flex-col gap-3">
         {(result.data ?? []).map((candidate) => {
           const key = `${candidate.provider}:${candidate.external_id}`;

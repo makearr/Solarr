@@ -1,4 +1,5 @@
 import { useMediaTypes } from "@/lib/useMediaTypes";
+import { t } from "@/lib/i18n";
 import { inputStyle, labelStyle } from "@/ui/form";
 
 /** A library's kind within its media type (TV: Series, Anime, ...); nothing for a type of one kind. "" is the first not already taken (a library's section of the type). */
@@ -8,7 +9,7 @@ export function KindSelect({ mediaType, value, onChange, taken = [] }: { mediaTy
   const chosen = kinds.find((kind) => kind.key === value) ?? kinds[0]!;
   return (
     <label className={labelStyle} title={chosen.help}>
-      Kind
+      {t("mediaServers.kind")}
       <select className={inputStyle} value={chosen.key} onChange={(event) => onChange(event.target.value)}>
         {kinds.map((kind) => (
           <option key={kind.key} value={kind.key}>

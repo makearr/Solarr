@@ -49,7 +49,7 @@ function IdenticalCopies({ categoryId }: { categoryId: number }) {
   if (data.total === 0 && data.skipped.length === 0) return null;
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
-      <h2 className="text-sm font-medium">Identical files</h2>
+      <h2 className="text-sm font-medium">{t("duplicates.identicalFiles")}</h2>
       <p className="max-w-xl text-xs text-ink-muted">
         The same bytes stored at two paths of this library can be stored once: the second path becomes a reflink of the first
         where the filesystem offers it, otherwise a hardlink. Both paths keep working and stay in every folder they are in.
@@ -91,9 +91,9 @@ function IdenticalCopies({ categoryId }: { categoryId: number }) {
             disabled={start.isPending || queued}
             onClick={() => start.mutate()}
           >
-            {queued ? "Queued" : "Link identical files"}
+            {queued ? t("importLists.queued") : t("duplicates.linkIdenticalFiles")}
           </Button>
-          {start.isError && <span className="text-xs text-danger">Not queued: this needs manage access to the library.</span>}
+          {start.isError && <span className="text-xs text-danger">{t("duplicates.notQueuedThisNeedsManage")}</span>}
           {queued && <span className="text-xs text-ink-muted">Running in the background; see Activity.</span>}
         </div>
       )}
@@ -153,7 +153,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
               <label className="flex items-center gap-1.5">
                 <input type="radio" name={`keep-${group.copies[0]?.media_object_id}`} checked={index === keepIndex} onChange={() => setKeepIndex(index)} />
-                <span className="font-medium">{index === keepIndex ? "Keep this one" : "Keep"}</span>
+                <span className="font-medium">{index === keepIndex ? t("duplicates.keepThisOne") : t("duplicates.keep")}</span>
               </label>
               <span className="rounded-full border border-border-subtle px-1.5 uppercase">{copy.audio_codec || "?"}</span>
               <span>{copy.lossless ? "lossless" : copy.bitrate_kbps > 0 ? `${copy.bitrate_kbps} kbit` : "bitrate unknown"}</span>
@@ -162,14 +162,14 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
               <span className="text-ink-muted">on {copy.album}</span>
               {index !== keepIndex && (
                 <label className="ml-auto flex items-center gap-1.5 text-ink-muted">
-                  Instead
+                  {t("duplicates.instead")}
                   <select
                     value={actionFor(copy)}
                     onChange={(event) => setActions({ ...actions, [copy.media_object_id]: event.target.value as Action })}
                     className="rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 text-ink"
                   >
                     <option value="link" disabled={!linkable(copy, keep)}>
-                      Link to the kept file (hardlink or reflink)
+                      {t("duplicates.linkToTheKeptFile")}
                     </option>
                     <option value="recycle">{t("duplicates.moveToTheRecycle")}</option>
                   </select>
@@ -193,9 +193,9 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
       ) : (
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => setConfirming(true)} className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink">
-            Keep this copy, deal with the others…
+            {t("duplicates.keepThisCopyDealWith")}
           </button>
-          {apply.isError && <span className="text-xs text-danger">That could not be done: it needs manage access to the library.</span>}
+          {apply.isError && <span className="text-xs text-danger">{t("duplicates.thatCouldNotBeDone")}</span>}
         </div>
       )}
       <Dialog.Root open={confirming} onOpenChange={setConfirming}>
@@ -221,7 +221,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
               ))}
             </ul>
             <div className="flex justify-end gap-2">
-              <Dialog.Close className="rounded-md border border-border-subtle px-3 py-1 text-xs text-ink-muted hover:text-ink">Cancel</Dialog.Close>
+              <Dialog.Close className="rounded-md border border-border-subtle px-3 py-1 text-xs text-ink-muted hover:text-ink">{t("mediaServers.cancel")}</Dialog.Close>
               <button
                 type="button"
                 disabled={apply.isPending}
@@ -235,7 +235,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
                 }
                 className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
               >
-                {apply.isPending ? "Working…" : "Yes, do it"}
+                {apply.isPending ? t("importInspect.working") : "Yes, do it"}
               </button>
             </div>
           </Dialog.Content>
@@ -296,7 +296,7 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
   return (
     <div className={embedded ? "flex flex-col gap-4 p-3" : "mx-auto flex max-w-4xl flex-col gap-4 p-6"}>
       <header className="flex flex-col gap-1">
-        {!embedded && <PageHeader title="Duplicates" />}
+        {!embedded && <PageHeader title={t("files.tab.duplicates")} />}
         <p className="text-sm text-ink-muted">
           {info?.duplicates_by_name
             ? `The same recording stored more than once: the same audio by its fingerprint (the same artist and title until a file is fingerprinted), lengths within a few seconds, in any format and on any ${words.work}.`
@@ -308,7 +308,7 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
       </header>
       {categoryId !== undefined && <IdenticalCopies categoryId={Number(categoryId)} />}
       {categoryId !== undefined && info?.video_files === true && <SimilarVideos scope={{ categoryId: Number(categoryId) }} />}
-      {report.isLoading && <p className="text-sm text-ink-muted">Looking…</p>}
+      {report.isLoading && <p className="text-sm text-ink-muted">{t("duplicates.looking")}</p>}
       {data && data.checking && data.checked_at === undefined && <p className="text-sm text-ink-muted">{t("duplicates.firstScan")}</p>}
       {data && data.checked_at !== undefined && (
         <p className="text-xs text-ink-muted">

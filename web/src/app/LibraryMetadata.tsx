@@ -36,7 +36,7 @@ export function LibraryMetadata() {
       ok(api.PUT("/categories/{id}/metadata-sources", { params: { path: { id } }, body })),
     onSuccess: (data: Sources) => queryClient.setQueryData(key, data),
   });
-  if (saved.isLoading) return <p className="p-6 text-sm text-ink-muted">Loading…</p>;
+  if (saved.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("mediaServers.loading")}</p>;
   if (!saved.data) return <p className="p-6 text-sm text-danger">{t("libraryMetadata.readFailed")}</p>;
   const { sources, available, custom } = saved.data;
   if (available.length === 0) return <EmptyState title={t("libraryMetadata.noProviders")} />;
@@ -60,7 +60,7 @@ export function LibraryMetadata() {
         />
         <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold">Order</h2>
+            <h2 className="text-sm font-semibold">{t("searching.order")}</h2>
             <Chip>{custom ? "this library's own" : "following the default of its type"}</Chip>
             {custom && (
               <Button className="ml-auto" busy={save.isPending} onClick={() => save.mutate({ sources: [] })}>
@@ -87,7 +87,7 @@ export function LibraryMetadata() {
                     <ArrowDown aria-hidden className="size-4" />
                   </Button>
                   <Button disabled={sources.length === 1 || save.isPending} onClick={() => save.mutate({ sources: sources.filter((entry) => entry !== provider) })}>
-                    Stop using
+                    {t("libraryMetadata.stopUsing")}
                   </Button>
                 </li>
               );
@@ -106,7 +106,7 @@ export function LibraryMetadata() {
                   <span className="min-w-0 flex-1 text-xs text-ink-muted">{provider.carries.join(", ")}</span>
                   {provider.enabled ? (
                     <Button busy={save.isPending} onClick={() => save.mutate({ sources: [...sources, provider.key] })}>
-                      Use last
+                      {t("libraryMetadata.useLast")}
                     </Button>
                   ) : (
                     <ProviderOffChip />
@@ -154,9 +154,9 @@ export function LibraryMetadata() {
 }
 
 const COVER_SOURCES = [
-  { id: "coverartarchive", label: "Cover Art Archive", note: "MusicBrainz's cover archive, fetched by release and then by release group." },
-  { id: "embedded", label: "Embedded art", note: "The picture already inside your files, used where nothing earlier found a cover." },
-  { id: "theaudiodb", label: "TheAudioDB", note: "Album covers from theaudiodb.com, by release group, where nothing earlier found one." },
+  { id: "coverartarchive", label: t("libraryMetadata.coverArtArchive"), note: "MusicBrainz's cover archive, fetched by release and then by release group." },
+  { id: "embedded", label: t("libraryMetadata.embeddedArt"), note: t("libraryMetadata.thePictureAlreadyInsideYour") },
+  { id: "theaudiodb", label: t("libraryMetadata.theaudiodb"), note: t("libraryMetadata.albumCoversFromTheaudiodbCom") },
 ] as const;
 
 /** Where album covers come from, in order; one for every music library. */
@@ -166,7 +166,7 @@ function CoverOrder() {
   if (!metadata.data) return null;
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
-      <h2 className="text-sm font-semibold">Covers</h2>
+      <h2 className="text-sm font-semibold">{t("coverage.action")}</h2>
       <OrderedSources
         title="Each source in turn; a later one only fills what the earlier ones left missing. One order for every music library."
         sources={COVER_SOURCES}

@@ -124,7 +124,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
                 Move {moving.files} {moving.files === 1 ? "file" : "files"} to {moving.rootPath}?
               </span>
               <Button variant="ghost" onClick={() => setMoving(null)}>
-                Back
+                {t("setup.back")}
               </Button>
               <Button variant="primary" busy={save.isPending} busyLabel="Moving…" onClick={() => save.mutate(true)}>
                 {t("editWork.moveAndSave")}
@@ -132,7 +132,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
             </>
           ) : (
             <Button variant="primary" busy={save.isPending} disabled={!form} onClick={() => save.mutate(false)}>
-              Save
+              {t("mediaServers.save")}
             </Button>
           )}
         </>
@@ -167,7 +167,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
             </label>
           )}
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-ink-muted">Quality profile</span>
+            <span className="text-xs text-ink-muted">{t("addDialog.profile")}</span>
             <select
               value={form.profileId ?? 0}
               onChange={(event) => change({ profileId: Number(event.target.value) || null })}
@@ -185,7 +185,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
           </label>
           {(quality?.available_targets ?? []).length > 0 && (
             <label className="flex flex-col gap-1">
-              <span className="text-xs text-ink-muted">Target quality</span>
+              <span className="text-xs text-ink-muted">{t("addDialog.target")}</span>
               <select value={form.targetId ?? 0} onChange={(event) => change({ targetId: Number(event.target.value) || null })} className={field}>
                 <option value={0}>The library&apos;s{quality?.target ? `: ${targetTitle(quality.target)}` : ""}</option>
                 {(quality?.available_targets ?? []).map((entry) => (
@@ -211,7 +211,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
           ))}
           {currentRoot !== 0 && libraryRoots.length > 1 && (
             <label className="flex flex-col gap-1">
-              <span className="text-xs text-ink-muted">Root folder</span>
+              <span className="text-xs text-ink-muted">{t("addDialog.rootFolder")}</span>
               <select
                 value={form.rootFolderId}
                 onChange={(event) => {
@@ -229,8 +229,8 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
               {rootChanged && <span className="text-xs text-ink-muted">{t("editWork.itsFilesMoveThere")}</span>}
             </label>
           )}
-          <TagPicker label="Tags" genreTree={info?.genre_tree.key ?? ""} names={form.tags} onChange={(tags) => change({ tags })} />
-          {save.isError && <p className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? "That could not be saved."}</p>}
+          <TagPicker label={t("settings.tags")} genreTree={info?.genre_tree.key ?? ""} names={form.tags} onChange={(tags) => change({ tags })} />
+          {save.isError && <p className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? t("common.saveFailed")}</p>}
         </div>
       )}
     </Dialog>
@@ -348,11 +348,11 @@ export function BulkEditWork({
           </Button>
           {count === null ? (
             <Button variant="primary" disabled={nothing} busy={send.isPending} onClick={() => send.mutate(true)}>
-              Review
+              {t("setup.step.review")}
             </Button>
           ) : (
             <Button variant="primary" busy={send.isPending} busyLabel="Applying…" onClick={() => send.mutate(false)}>
-              Apply
+              {t("numbering.apply")}
             </Button>
           )}
         </>
@@ -360,9 +360,9 @@ export function BulkEditWork({
     >
       <div className="flex flex-col gap-3 text-sm">
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-ink-muted">Monitored</span>
+          <span className="text-xs text-ink-muted">{t("franchise.monitored")}</span>
           <select value={monitored} onChange={(event) => { setMonitored(event.target.value as "keep" | "yes" | "no"); changed(); }} className={field}>
-            <option value="keep">No change</option>
+            <option value="keep">{t("editWork.noChange")}</option>
             <option value="yes">{t("action.monitor")}</option>
             <option value="no">{t("action.unmonitor")}</option>
           </select>
@@ -372,7 +372,7 @@ export function BulkEditWork({
             <span className="text-xs text-ink-muted">Monitor which {words.parts}</span>
             <span className="flex flex-wrap items-center gap-2">
               <select value={option} onChange={(event) => { setOption(event.target.value); changed(); }} className={field}>
-                <option value="">No change</option>
+                <option value="">{t("editWork.noChange")}</option>
                 {info?.monitor_options.map((entry) => (
                   <option key={entry.key} value={entry.key}>
                     {entry.label}
@@ -388,7 +388,7 @@ export function BulkEditWork({
           </label>
         )}
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-ink-muted">Quality profile</span>
+          <span className="text-xs text-ink-muted">{t("addDialog.profile")}</span>
           <select
             value={String(profile)}
             onChange={(event) => {
@@ -398,7 +398,7 @@ export function BulkEditWork({
             }}
             className={field}
           >
-            <option value="keep">No change</option>
+            <option value="keep">{t("editWork.noChange")}</option>
             <option value="default">The library&apos;s default</option>
             {(profiles.data ?? [])
               .filter((one) => one.media_type === info?.key)
@@ -421,8 +421,8 @@ export function BulkEditWork({
               }}
               className={field}
             >
-              <option value="keep">No change</option>
-              <option value="">Automatic</option>
+              <option value="keep">{t("editWork.noChange")}</option>
+              <option value="">{t("diskSettings.automatic")}</option>
               {(facet.choices ?? []).map((choice) => (
                 <option key={choice.key} value={choice.key}>
                   {choice.label}
@@ -431,8 +431,8 @@ export function BulkEditWork({
             </select>
           </label>
         ))}
-        <TagPicker label="Add tags" genreTree={info?.genre_tree.key ?? ""} names={addTags} onChange={(tags) => { setAddTags(tags); changed(); }} />
-        <TagPicker label="Remove tags" genreTree={info?.genre_tree.key ?? ""} names={removeTags} onChange={(tags) => { setRemoveTags(tags); changed(); }} />
+        <TagPicker label={t("editWork.addTags")} genreTree={info?.genre_tree.key ?? ""} names={addTags} onChange={(tags) => { setAddTags(tags); changed(); }} />
+        <TagPicker label={t("editWork.removeTags")} genreTree={info?.genre_tree.key ?? ""} names={removeTags} onChange={(tags) => { setRemoveTags(tags); changed(); }} />
         {send.isError && <p className="text-sm text-danger">{t("editWork.thatCouldNotBe")}</p>}
       </div>
     </Dialog>

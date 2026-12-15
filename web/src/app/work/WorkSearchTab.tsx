@@ -161,7 +161,7 @@ function DifferentTerms({
           />
         ))}
         <Button type="submit" disabled={busy || !ready}>
-          Search these
+          {t("workSearchTab.searchThese")}
         </Button>
       </form>
     </details>
@@ -176,14 +176,14 @@ function AutomaticSearchLine({ wanted }: { wanted: Wanted }) {
   const why: Record<string, string> = {
     not_wanted: "",
     downloading: "A download for it is on its way; it is not searched meanwhile.",
-    held: "A release was found and waits for room in the download client.",
-    no_indexer: "Nothing is searched automatically: no indexer is enabled.",
+    held: t("workSearchTab.aReleaseWasFoundAnd"),
+    no_indexer: t("workSearchTab.nothingIsSearchedAutomaticallyNo"),
     off: "Automatic searching is off (Settings → Priority, searches per hour).",
-    no_room: "Automatic downloads for this library are paused: no free space above the reserve.",
-    not_planned: "It will be scheduled for an automatic search within 5 minutes.",
+    no_room: t("workSearchTab.automaticDownloadsForThisLibrary"),
+    not_planned: t("workSearchTab.itWillBeScheduledFor"),
     waiting_for_release: next != null ? `Searched automatically from ${new Date(next * 1000).toLocaleString()}, after its release.` : "",
     scheduled:
-      next != null && next * 1000 > now ? `Next automatic search ${relativeTime(next)}.` : "Next automatic search within 15 minutes, as the hourly budget allows.",
+      next != null && next * 1000 > now ? `Next automatic search ${relativeTime(next)}.` : t("workSearchTab.nextAutomaticSearchWithin15"),
   };
   const reason = why[wanted.automatic_search ?? "not_wanted"];
   if (!reason && wanted.automatic_search === "not_wanted") return null;
