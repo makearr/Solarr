@@ -194,16 +194,16 @@ four-way split, WAL mode, the priority writer queue), the quality model, the saf
 - **A heavy human validation loop.** Every feature was reviewed, argued with, sent back and re-checked. "Did you actually
   look at it, or did the tests just pass?" is a sentence that gets said a lot in this project.
 - **Automated checks at every step**: strict Go static analysis and linting, the race detector, generated-code checks,
-  and latency budgets that fail the build when missed.
+  latency budgets that fail the build when missed, and a known-vulnerability scan of every Go module and web package.
 - **Tested on a real library** of about 250,000 files, **without a backup**. If that does not show the author trusts it,
   nothing will. (You should still make one. Do as I say, not as I do.)
 
 | | |
 |---|---|
 | Development started | 31 August 2026 (over three months ago, as of December 2026) |
-| Go | about 500,000 lines, of which about 165,000 are tests |
-| TypeScript (web interface) | about 86,000 lines |
-| Commits | over 3,500 |
+| Go | about 510,000 lines, of which about 170,000 are tests |
+| TypeScript (web interface) | about 88,000 lines |
+| Commits | over 3,700 |
 | Docker image | about 196 MB to download, 514 MB on disk (December 2026) |
 
 **Want to support Solarr?** Gift a Claude subscription: the compute goes straight into the project, and it is the only
