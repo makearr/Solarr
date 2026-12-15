@@ -84,7 +84,7 @@ export function Downloaders() {
         <PageHeader title={t("pageTitle.downloadClients")} />
       </header>
 
-      {downloaders.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {downloaders.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {downloaders.error !== null && <p className="text-sm text-danger">{t("downloaders.downloadClientsCouldNot")}</p>}
 
       {downloaders.data && downloaders.data.length > 0 ? (
@@ -128,11 +128,11 @@ export function Downloaders() {
                     disabled={test.isPending}
                     className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-50"
                   >
-                    {test.isPending && test.variables === downloader.id ? "Testing…" : "Test"}
+                    {test.isPending && test.variables === downloader.id ? t("mediaServers.testing") : t("mediaServers.test")}
                   </button>
                   <RemoveButton
                     aria-label={`Remove ${downloader.name}`}
-                    confirm={{ title: "Remove this download client?", body: `Removes ${downloader.name} and its stored credentials, which cannot be shown again. Downloads already in the client are left alone.` }}
+                    confirm={{ title: t("downloaders.removeThisDownloadClient"), body: `Removes ${downloader.name} and its stored credentials, which cannot be shown again. Downloads already in the client are left alone.` }}
                     onClick={() => remove.mutate(downloader.id)}
                     disabled={remove.isPending}
                   />
@@ -149,9 +149,7 @@ export function Downloaders() {
                   type="button"
                   onClick={() => setEditing(editing === downloader.id ? null : downloader.id)}
                   className="rounded-md border border-border-subtle px-2 py-0.5 hover:text-ink"
-                >
-                  Options
-                </button>
+                >{t("import.options")}</button>
               </span>
               {editing === downloader.id && (
                 <ClientOptionsForm
@@ -177,9 +175,7 @@ export function Downloaders() {
                     >
                       Add the {companion.name} indexer
                     </button>
-                    <button type="button" onClick={() => setDismissed([...dismissed, key])} className="hover:text-ink">
-                      Not now
-                    </button>
+                    <button type="button" onClick={() => setDismissed([...dismissed, key])} className="hover:text-ink">{t("downloaders.notNow")}</button>
                     {addCompanion.isError && <span className="text-danger">{t("indexers.itCouldNotBe")}</span>}
                   </span>
                 );
@@ -206,7 +202,7 @@ export function Downloaders() {
 
       {(setEnabled.isError || remove.isError) && (
         <p className="text-xs text-danger">
-          {((remove.error ?? setEnabled.error) as { detail?: string } | null)?.detail ?? "That change was refused."}
+          {((remove.error ?? setEnabled.error) as { detail?: string } | null)?.detail ?? t("mediaServers.refused")}
         </p>
       )}
 
@@ -226,7 +222,7 @@ function AddReportedFolder({ path, label }: { path: string; label: string }) {
     meta: { handlesErrors: true },
     mutationFn: async () => {
       const { error } = await api.POST("/downloadfolders", { body: { path, label, watch: false } });
-      if (error) throw new Error((error as { detail?: string }).detail ?? "It could not be added.");
+      if (error) throw new Error((error as { detail?: string }).detail ?? t("indexers.itCouldNotBe"));
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["downloadfolders"] }),
   });
@@ -239,7 +235,7 @@ function AddReportedFolder({ path, label }: { path: string; label: string }) {
       title={t("downloaders.withoutItFinishedDownloads")}
       className="ml-2 rounded border border-border-subtle px-1.5 py-0.5 text-ink hover:bg-canvas"
     >
-      {add.isError ? "Could not add; set it under Download folders" : "Add as download folder"}
+      {add.isError ? "Could not add; set it under Download folders" : t("downloaders.addAsDownloadFolder")}
     </button>
   );
 }
@@ -274,9 +270,7 @@ function ReadyQueueLimitEditor() {
         releases while the clients are full
       </label>
       {dirty && (
-        <Button type="button" disabled={save.isPending} onClick={() => save.mutate(current)}>
-          Save
-        </Button>
+        <Button type="button" disabled={save.isPending} onClick={() => save.mutate(current)}>{t("mediaServers.save")}</Button>
       )}
       {save.isError && <span className="text-danger">{t("importLists.refused")}</span>}
     </div>
@@ -417,12 +411,12 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
-          Name
+          {t("mediaServers.name")}
           <input className={inputStyle} value={shownName} autoComplete="off" onChange={(event) => setName(event.target.value)} />
         </label>
         {kind?.has_address && (
           <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-ink-muted">
-            Address
+            {t("mediaServers.address")}
             <input
               className={inputStyle}
               value={baseUrl}
@@ -434,7 +428,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
         )}
         {kind?.user_name && (
           <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
-            User name
+            {t("mediaServers.username")}
             <input className={inputStyle} value={username} autoComplete="off" placeholder="empty if it lets this host in" onChange={(event) => setUsername(event.target.value)} />
           </label>
         )}
@@ -494,24 +488,24 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
           onClick={() => test.mutate()}
           className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink disabled:opacity-50"
         >
-          {test.isPending ? "Testing…" : "Test"}
+          {test.isPending ? t("mediaServers.testing") : t("mediaServers.test")}
         </button>
         <Button
           variant="primary"
           type="submit"
           disabled={!shownName.trim() || !reachable || create.isPending || seedMissing(kind, removeCompleted, seedRatio, seedMinutes)}
         >
-          {create.isPending ? "Adding…" : "Add"}
+          {create.isPending ? t("addDialog.adding") : t("coverage.addRange")}
         </Button>
       </div>
       {create.isError && (
-        <p className="text-xs text-danger">{(create.error as Error).message || "The client could not be added."}</p>
+        <p className="text-xs text-danger">{(create.error as Error).message || t("downloaders.theClientCouldNotBe")}</p>
       )}
     </form>
   );
 }
 
-const PROTOCOL_LABELS = { usenet: "Usenet", torrent: "Torrent", ddl: "Direct download" } as const;
+const PROTOCOL_LABELS = { usenet: t("downloaders.usenet"), torrent: t("downloaders.torrent"), ddl: t("downloaders.directDownload") } as const;
 
 /** Seed limits need a client that reports how much a torrent has shared and for how long. */
 function seedMissing(kind: DownloaderKind | undefined, removeCompleted: boolean, ratio: string, minutes: string): boolean {
@@ -598,9 +592,9 @@ function OptionFields({
       {categories && (
         <label
           className="flex min-w-32 flex-col gap-1 text-ink-muted"
-          title="Empty sends each library's downloads under solarr-music, solarr-tv and so on. Never use a category Lidarr, Sonarr or Radarr download into: they would import Solarr's downloads."
+          title={t("downloaders.emptySendsEachLibraryS")}
         >
-          Category
+          {t("setup.clients.category")}
           <input className={inputStyle} value={category} placeholder="solarr-music" onChange={(event) => onCategory(event.target.value)} />
         </label>
       )}
@@ -626,7 +620,7 @@ function OptionFields({
         className="flex w-28 flex-col gap-1 text-ink-muted"
         title="1 to 50. Of the clients that take a release, the lowest number is sent to first; an indexer can be bound to one client instead"
       >
-        Priority
+        {t("transcode.priority")}
         <input
           className={inputStyle}
           type="number"
@@ -638,26 +632,26 @@ function OptionFields({
       </label>
       <label
         className="flex items-center gap-2 pb-2 text-ink-muted"
-        title="A Search you start, a release you pick, or a request goes to the client even when it is full"
+        title={t("downloaders.aSearchYouStartA")}
       >
         <input type="checkbox" checked={sendUser} onChange={(event) => onSendUser(event.target.checked)} />
         {t("downloaders.alwaysSendMyGrabs")}
       </label>
       <label
         className="flex items-center gap-2 pb-2 text-ink-muted"
-        title="A release RSS finds for something wanted goes to the client even when it is full"
+        title={t("downloaders.aReleaseRssFindsFor")}
       >
         <input type="checkbox" checked={sendRSS} onChange={(event) => onSendRSS(event.target.checked)} />
         {t("downloaders.alwaysSendRssGrabs")}
       </label>
       {seed && removeCompleted && (
         <>
-          <label className="flex w-32 flex-col gap-1 text-ink-muted" title="Set a ratio, a time or both: the torrent keeps seeding until a limit is reached">
+          <label className="flex w-32 flex-col gap-1 text-ink-muted" title={t("downloaders.setARatioATime")}>
             {t("downloaders.seedToRatio")}
             <input className={inputStyle} type="number" min={0} step={0.1} value={seed.ratio} placeholder="e.g. 1.0" onChange={(event) => seed.onRatio(event.target.value)} />
           </label>
           <label className="flex w-36 flex-col gap-1 text-ink-muted" title={t("downloaders.whicheverLimitIsReached")}>
-            Seed for (minutes)
+            {t("downloaders.seedForMinutes")}
             <input className={inputStyle} type="number" min={0} step={10} value={seed.minutes} placeholder="e.g. 4320" onChange={(event) => seed.onMinutes(event.target.value)} />
           </label>
           <label className="flex items-center gap-2 text-ink-muted" title="Off removes the torrent at the first limit reached; on waits for both">
@@ -665,7 +659,7 @@ function OptionFields({
             {t("downloaders.waitForBothLimits")}
           </label>
           {!(Number(seed.ratio) > 0 || Number(seed.minutes) > 0) && (
-            <p className="basis-full text-warn">Set a seed ratio or a seed time: a torrent with neither is removed as soon as it is imported.</p>
+            <p className="basis-full text-warn">{t("downloaders.setASeedRatioOr")}</p>
           )}
         </>
       )}
@@ -704,7 +698,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
     meta: { handlesErrors: true },
     mutationFn: async () => {
       const { error } = await api.POST("/downloadfolders", { body: { path: folderPath, label: downloader.name, watch: false } });
-      if (error) throw new Error((error as { detail?: string }).detail ?? "It could not be added.");
+      if (error) throw new Error((error as { detail?: string }).detail ?? t("indexers.itCouldNotBe"));
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["downloadfolders"] }),
   });
@@ -793,9 +787,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
         disabled={save.isPending || seedMissing(kind, removeCompleted, seedRatio, seedMinutes)}
         onClick={() => save.mutate()}
         className="w-fit rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
-      >
-        Save
-      </button>
+      >{t("mediaServers.save")}</button>
       {folderPath !== "" && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           {hasFolder ? (

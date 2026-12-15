@@ -33,9 +33,7 @@ export function About() {
     <div className="flex h-full flex-col">
       <header className="flex shrink-0 items-center justify-between border-b border-border-subtle
                          bg-surface px-4 py-3">
-        <a href="/" className="text-sm font-semibold tracking-tight hover:underline">
-          Solarr
-        </a>
+        <a href="/" className="text-sm font-semibold tracking-tight hover:underline">{t("about.solarr")}</a>
         <ThemeToggle />
       </header>
 
@@ -44,14 +42,14 @@ export function About() {
           <section className="rounded-lg border border-border-subtle bg-surface p-5">
             <PageHeader title={t("about.title")} />
 
-            {about.isLoading && <p className="mt-2 text-xs text-ink-muted">Loading…</p>}
+            {about.isLoading && <p className="mt-2 text-xs text-ink-muted">{t("mediaServers.loading")}</p>}
             {about.error !== null && (
               <p className="mt-2 text-xs text-danger">{t("about.unreachable")}</p>
             )}
 
             {about.data && (
               <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs">
-                <dt className="text-ink-muted">Version</dt>
+                <dt className="text-ink-muted">{t("about.version")}</dt>
                 <dd className="font-mono break-all">
                   {about.data.version}
                   {about.data.milestone && (
@@ -59,16 +57,16 @@ export function About() {
                   )}
                 </dd>
 
-                <dt className="text-ink-muted">Commit</dt>
+                <dt className="text-ink-muted">{t("about.commit")}</dt>
                 <dd className="font-mono break-all">{about.data.commit}</dd>
 
-                <dt className="text-ink-muted">Built</dt>
+                <dt className="text-ink-muted">{t("about.built")}</dt>
                 <dd className="font-mono break-all">{about.data.build_date}</dd>
 
-                <dt className="text-ink-muted">SQLite driver</dt>
+                <dt className="text-ink-muted">{t("about.sqliteDriver")}</dt>
                 <dd className="font-mono break-all">{about.data.sqlite_driver}</dd>
 
-                <dt className="text-ink-muted">Server time</dt>
+                <dt className="text-ink-muted">{t("about.serverTime")}</dt>
                 <dd className="font-mono break-all">
                   {about.data.server_time}
                   {about.data.timezone && (
@@ -76,10 +74,10 @@ export function About() {
                   )}
                 </dd>
 
-                <dt className="text-ink-muted">Licence</dt>
+                <dt className="text-ink-muted">{t("about.licence")}</dt>
                 <dd className="font-mono break-all">{about.data.license}</dd>
 
-                <dt className="text-ink-muted">Corresponding source</dt>
+                <dt className="text-ink-muted">{t("about.correspondingSource")}</dt>
                 <dd>
                   <a
                     href={about.data.source_url}
@@ -101,7 +99,7 @@ export function About() {
           </section>
 
           <LegalSection
-            title="Licence — GNU Affero General Public License v3"
+            title={t("about.licenceGnuAfferoGeneralPublic")}
             text={license.data?.text}
             loading={license.isLoading}
             error={license.error !== null}
@@ -133,7 +131,7 @@ function LegalSection({
   return (
     <details className="rounded-lg border border-border-subtle bg-surface p-5">
       <summary className="cursor-pointer text-sm font-medium">{title}</summary>
-      {loading && <p className="mt-2 text-xs text-ink-muted">Loading…</p>}
+      {loading && <p className="mt-2 text-xs text-ink-muted">{t("mediaServers.loading")}</p>}
       {error && <p className="mt-2 text-xs text-danger">{t("about.textFailed")}</p>}
       {text && (
         <pre className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap break-words

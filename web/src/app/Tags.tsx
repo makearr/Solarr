@@ -162,17 +162,15 @@ export function Tags() {
           </select>
         </label>
         <button type="submit" disabled={save.isPending || editing.name.trim() === ""} className={button}>
-          {editing.mergeInto ? "Merge" : "Save"}
+          {editing.mergeInto ? t("work.merge.confirm") : t("mediaServers.save")}
         </button>
-        <button type="button" onClick={() => setEditing(null)} className={button}>
-          Cancel
-        </button>
+        <button type="button" onClick={() => setEditing(null)} className={button}>{t("mediaServers.cancel")}</button>
       </form>
     );
 
   return (
     <Card
-      title="Tags"
+      title={t("settings.tags")}
       help="Genres are tags in a tree per kind of media: choosing Rock in a library's Tags filter finds Metal too. Providers' genres land in it by name or alias; yours are never removed by a refresh. Your tags are labels of your own outside any tree. A refresh adds tags to an item but never removes one; delete a tag here to remove it. Press a tag to see its items, the heart to make it a favorite."
     >
       <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("tags.genreTree")}>
@@ -189,13 +187,9 @@ export function Tags() {
           </button>
         ))}
         <label className="ml-auto flex items-center gap-1 text-xs text-ink-muted">
-          <input type="checkbox" checked={favoritesOnly} onChange={(event) => setFavoritesOnly(event.target.checked)} />
-          Favorites only
-        </label>
+          <input type="checkbox" checked={favoritesOnly} onChange={(event) => setFavoritesOnly(event.target.checked)} />{t("tags.favoritesOnly")}</label>
         {administrator && (
-          <button type="button" className={button} onClick={() => { create.reset(); setAdding({ name: "", parentId: 0 }); }}>
-            Add tag
-          </button>
+          <button type="button" className={button} onClick={() => { create.reset(); setAdding({ name: "", parentId: 0 }); }}>{t("tags.addTag")}</button>
         )}
       </div>
       {adding && (
@@ -206,9 +200,9 @@ export function Tags() {
             create.mutate(adding);
           }}
         >
-          <input autoFocus value={adding.name} onChange={(event) => setAdding({ ...adding, name: event.target.value })} aria-label={t("tags.newTagName")} placeholder="Name" className={`min-w-0 flex-1 ${field}`} />
+          <input autoFocus value={adding.name} onChange={(event) => setAdding({ ...adding, name: event.target.value })} aria-label={t("tags.newTagName")} placeholder={t("mediaServers.name")} className={`min-w-0 flex-1 ${field}`} />
           {genreTree !== "" && (
-            <select value={adding.parentId} onChange={(event) => setAdding({ ...adding, parentId: Number(event.target.value) })} aria-label="Under" className={field}>
+            <select value={adding.parentId} onChange={(event) => setAdding({ ...adding, parentId: Number(event.target.value) })} aria-label={t("tags.under")} className={field}>
               <option value={0}>(top)</option>
               {parentChoices(new Set())}
             </select>
@@ -216,15 +210,13 @@ export function Tags() {
           <button type="submit" disabled={create.isPending || adding.name.trim() === ""} className={button}>
             Add
           </button>
-          <button type="button" onClick={() => setAdding(null)} className={button}>
-            Cancel
-          </button>
+          <button type="button" onClick={() => setAdding(null)} className={button}>{t("mediaServers.cancel")}</button>
         </form>
       )}
-      {tree.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {tree.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {tree.error !== null && !tree.isLoading && <p className="text-sm text-danger">{t("tags.theTagsCouldNot")}</p>}
       {tree.data && rows.length === 0 && (
-        <EmptyState icon={<TagIcon aria-hidden className="size-6" />} title={genreTree === "" ? favoritesOnly ? "No favorite tags here." : "No tags of your own yet." : "No genres yet."} hint={genreTree === "" ? favoritesOnly ? undefined : "Add one here or from an Edit dialog." : "A refresh brings the providers'."} />
+        <EmptyState icon={<TagIcon aria-hidden className="size-6" />} title={genreTree === "" ? favoritesOnly ? t("tags.noFavoriteTagsHere") : t("tags.noTagsOfYourOwn") : t("tags.noGenresYet")} hint={genreTree === "" ? favoritesOnly ? undefined : t("tags.addOneHereOrFrom") : t("tags.aRefreshBringsTheProviders")} />
       )}
       <ul className="flex max-w-3xl flex-col rounded-md border border-border-subtle">
         {rows.map(({ tag, depth }) => (
@@ -239,7 +231,7 @@ export function Tags() {
                   onClick={() => open(openTag?.id === tag.id ? undefined : tag.id)}
                   aria-pressed={openTag?.id === tag.id}
                   className={`min-w-0 flex-1 truncate text-left hover:underline ${depth === 0 ? "font-medium" : ""} ${openTag?.id === tag.id ? "text-accent" : ""}`}
-                  title={tag.aliases.length > 0 ? `Also known as: ${tag.aliases.join(", ")}` : "Show the items with this tag"}
+                  title={tag.aliases.length > 0 ? `Also known as: ${tag.aliases.join(", ")}` : t("tags.showTheItemsWithThis")}
                 >
                   {tag.name}
                 </button>
@@ -247,9 +239,7 @@ export function Tags() {
                 <span className="w-16 shrink-0 text-right text-xs tabular-nums text-ink-muted">{tag.works} {tag.works === 1 ? "item" : "items"}</span>
                 {administrator && (
                   <>
-                    <button type="button" onClick={() => { save.reset(); setEditing({ id: tag.id, name: tag.name, parentId: tag.parent_id ?? 0, mergeInto: 0 }); }} className={button}>
-                      Edit
-                    </button>
+                    <button type="button" onClick={() => { save.reset(); setEditing({ id: tag.id, name: tag.name, parentId: tag.parent_id ?? 0, mergeInto: 0 }); }} className={button}>{t("mediaServers.edit")}</button>
                     <button
                       type="button"
                       disabled={remove.isPending}
@@ -258,14 +248,12 @@ export function Tags() {
                         ask({
                           title: `Delete the tag "${tag.name}"?`,
                           consequence: `It comes off ${tag.works} ${tag.works === 1 ? "item" : "items"}; tags below it move up.${back}`,
-                          confirmLabel: "Delete",
+                          confirmLabel: t("tags.delete"),
                           run: () => remove.mutate(tag.id),
                         });
                       }}
                       className={button}
-                    >
-                      Delete
-                    </button>
+                    >{t("tags.delete")}</button>
                     <button
                       type="button"
                       disabled={block.isPending}
@@ -274,14 +262,12 @@ export function Tags() {
                         ask({
                           title: `Block the tag "${tag.name}"?`,
                           consequence: `It comes off ${tag.works} ${tag.works === 1 ? "item" : "items"} and is not created again until you unblock it below.`,
-                          confirmLabel: "Block",
+                          confirmLabel: t("tags.block"),
                           run: () => block.mutate(tag.id),
                         })
                       }
                       className={button}
-                    >
-                      Block
-                    </button>
+                    >{t("tags.block")}</button>
                   </>
                 )}
               </>
@@ -291,7 +277,7 @@ export function Tags() {
       </ul>
       {(save.isError || create.isError) && (
         <p className="text-xs text-danger">
-          {(save.error ?? create.error)?.message === "conflict" ? "Another tag already has that name, or it cannot go there." : "That could not be saved."}
+          {(save.error ?? create.error)?.message === "conflict" ? t("tags.anotherTagAlreadyHasThat") : t("common.saveFailed")}
         </p>
       )}
       {remove.isError && <p className="text-xs text-danger">{t("tags.thatCouldNotBe")}</p>}
@@ -315,7 +301,7 @@ function TagItems({ tag }: { tag: TagNode }) {
   return (
     <section className="flex max-w-3xl flex-col gap-1" aria-label={`Items tagged ${tag.name}`}>
       <h3 className="text-sm font-medium">Items tagged {tag.name}</h3>
-      {items.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {items.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {items.isError && <p className="text-sm text-danger">{t("tags.theItemsCouldNot")}</p>}
       {items.isSuccess && rows.length === 0 && <p className="text-sm text-ink-muted">{t("tags.nothingCarriesThisTag")}</p>}
       <ul className="flex flex-col rounded-md border border-border-subtle">
@@ -329,9 +315,7 @@ function TagItems({ tag }: { tag: TagNode }) {
         ))}
       </ul>
       {items.hasNextPage && (
-        <button type="button" className={`self-start ${button}`} disabled={items.isFetchingNextPage} onClick={() => void items.fetchNextPage()}>
-          Show more
-        </button>
+        <button type="button" className={`self-start ${button}`} disabled={items.isFetchingNextPage} onClick={() => void items.fetchNextPage()}>{t("tags.showMore")}</button>
       )}
     </section>
   );
@@ -359,9 +343,7 @@ function BlockedTags() {
           <li key={`${tag.genre_tree}/${tag.name}`} className="flex items-center gap-3 border-b border-border-subtle px-2 py-0.5 text-sm last:border-0">
             <span className="min-w-0 flex-1 truncate">{tag.name}</span>
             <span className="shrink-0 text-xs text-ink-muted">{tag.genre_tree === "" ? "your tags" : tag.genre_tree}</span>
-            <button type="button" disabled={unblock.isPending} onClick={() => unblock.mutate(tag)} className={button}>
-              Unblock
-            </button>
+            <button type="button" disabled={unblock.isPending} onClick={() => unblock.mutate(tag)} className={button}>{t("tags.unblock")}</button>
           </li>
         ))}
       </ul>

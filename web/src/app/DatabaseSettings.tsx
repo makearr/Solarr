@@ -19,7 +19,7 @@ export function DatabaseSettingsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
         <header className="flex flex-col gap-1">
-          <PageHeader title="Database" />
+          <PageHeader title={t("databaseSettings.database")} />
         </header>
         {isTierVisible(tier, "expert") ? (
           <DatabaseSettings />
@@ -52,7 +52,7 @@ function UsageCard() {
     ["Backups", usage.data.backups_bytes],
   ] as const;
   return (
-    <Card title={t("databaseSettings.diskUse")} help="What Solarr's own folders hold, apart from the databases themselves (see Cache for those).">
+    <Card title={t("databaseSettings.diskUse")} help={t("databaseSettings.whatSolarrSOwnFolders")}>
       <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
         {rows.map(([label, bytes]) => (
           <div key={label} className="contents">
@@ -103,11 +103,11 @@ function PicturesCard() {
   );
   return (
     <Card
-      title="Pictures"
+      title={t("systemStatistics.cacheImages")}
       help="The format, the longest edge and the compression of the stored pictures of library items and of video previews. New pictures use the figures at once; changing the format converts the stored ones in the background, and Recompress makes them again at the figures (a picture that would not come out smaller is left alone)."
     >
       <div className="flex flex-wrap items-start gap-4">
-        <Field label="Format" help="Item pictures and video previews, WebP by default." className="w-40">
+        <Field label={t("release.claim.format")} help={t("databaseSettings.itemPicturesAndVideoPreviews")} className="w-40">
           <select
             value={current.format}
             disabled={save.isPending}
@@ -116,26 +116,26 @@ function PicturesCard() {
           >
             <option value="webp">WebP</option>
             <option value="jpg">JPEG</option>
-            <option value="png">PNG (lossless)</option>
+            <option value="png">{t("databaseSettings.pngLossless")}</option>
           </select>
         </Field>
-        <Field label="Cover size (px)" help="Largest side, 400 to 4000." className="w-40">
+        <Field label={t("databaseSettings.coverSizePx")} help={t("databaseSettings.largestSide400To4000")} className="w-40">
           {number(current.cover_max_edge, (cover_max_edge) => change({ cover_max_edge }), 400, 4000)}
         </Field>
-        <Field label="Cover quality" help="30 to 95." className="w-32">
+        <Field label={t("databaseSettings.coverQuality")} help="30 to 95." className="w-32">
           {number(current.cover_quality, (cover_quality) => change({ cover_quality }), 30, 95)}
         </Field>
-        <Field label="Preview size (px)" help="Frames are read 1280 wide, so more changes nothing." className="w-40">
+        <Field label={t("databaseSettings.previewSizePx")} help={t("databaseSettings.framesAreRead1280Wide")} className="w-40">
           {number(current.preview_max_edge, (preview_max_edge) => change({ preview_max_edge }), 320, 4000)}
         </Field>
-        <Field label="Preview quality" help="30 to 95." className="w-32">
+        <Field label={t("databaseSettings.previewQuality")} help="30 to 95." className="w-32">
           {number(current.preview_quality, (preview_quality) => change({ preview_quality }), 30, 95)}
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <SaveBar dirty={dirty} busy={save.isPending} onSave={() => save.mutate(current)} sticky={false} />
         <Button variant="secondary" onClick={() => recompress.mutate()} disabled={recompress.isPending || run?.running === true || dirty}>
-          {run?.running ? "Recompressing…" : "Recompress stored pictures"}
+          {run?.running ? t("databaseSettings.recompressing") : t("databaseSettings.recompressStoredPictures")}
         </Button>
         {dirty && <span className="text-xs text-ink-muted">Recompress uses the saved figures; it waits for the save.</span>}
       </div>
@@ -145,7 +145,7 @@ function PicturesCard() {
           {run.failed > 0 ? `, ${run.failed} could not be read` : ""}.
         </p>
       )}
-      {(save.isError || recompress.isError) && <p className="text-xs text-danger">That was refused: check the figures, or a recompress is already running.</p>}
+      {(save.isError || recompress.isError) && <p className="text-xs text-danger">{t("databaseSettings.thatWasRefusedCheckThe")}</p>}
     </Card>
   );
 }
@@ -165,7 +165,7 @@ function BackupsCard() {
   const latest = usage.data?.latest_backup_at;
   return (
     <Card
-      title="Backups"
+      title={t("backups.backups")}
       help="Each backup is one compressed bundle of the databases and config.yml, checked before it is kept. The Backup task makes them; this decides how many stay."
     >
       <BackupRetentionEditor />
@@ -181,11 +181,9 @@ function BackupsCard() {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-ink-muted">{t("databaseSettings.checksThatTheNewest")}</span>
           <Button variant="danger" onClick={() => clear.mutate()} disabled={clear.isPending}>
-            {clear.isPending ? "Checking…" : "Check and clear"}
+            {clear.isPending ? t("libraryCheck.checking") : t("databaseSettings.checkAndClear")}
           </Button>
-          <Button variant="secondary" onClick={() => setConfirming(false)}>
-            Cancel
-          </Button>
+          <Button variant="secondary" onClick={() => setConfirming(false)}>{t("mediaServers.cancel")}</Button>
         </div>
       )}
       {clear.isError && <p className="text-xs text-danger">{t("databaseSettings.theNewestBackupDid")}</p>}
@@ -195,9 +193,9 @@ function BackupsCard() {
 }
 
 const TASKS = [
-  { key: "database_maintenance", label: "Maintain the databases now", help: "Integrity check, then vacuum and truncate the log. Writes to a database wait while it runs." },
-  { key: "backup", label: "Back up now", help: "Takes a new verified bundle." },
-  { key: "backup_cleanup", label: "Apply the keep rule now", help: "Removes the backups beyond the rule above." },
+  { key: "database_maintenance", label: t("databaseSettings.maintainTheDatabasesNow"), help: t("databaseSettings.integrityCheckThenVacuumAnd") },
+  { key: "backup", label: t("databaseSettings.backUpNow"), help: t("databaseSettings.takesANewVerifiedBundle") },
+  { key: "backup_cleanup", label: t("databaseSettings.applyTheKeepRuleNow"), help: t("databaseSettings.removesTheBackupsBeyondThe") },
 ] as const;
 
 function MaintenanceCard() {
@@ -208,7 +206,7 @@ function MaintenanceCard() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["database"] }),
   });
   return (
-    <Card title="Maintenance" help="The scheduled tasks, started by hand. Each also appears under Scheduler.">
+    <Card title={t("databaseSettings.maintenance")} help={t("databaseSettings.theScheduledTasksStartedBy")}>
       <ul className="flex flex-col gap-2">
         {TASKS.map((task) => (
           <li key={task.key} className="flex flex-wrap items-center gap-3">

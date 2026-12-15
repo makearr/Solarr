@@ -45,7 +45,7 @@ export const ENCODER_TUNES = ["animation", "grain", "film", "stillimage", "fastd
 const AUDIO_CHANNEL_LAYOUTS = ["1.0", "2.0"] as const;
 const SAMPLE_RATES: [number, string][] = [[44100, "44.1 kHz"], [48000, "48 kHz"], [88200, "88.2 kHz"], [96000, "96 kHz"], [192000, "192 kHz"]];
 
-const CODEC_LABEL: Record<string, string> = { aac: "AAC", ac3: "AC3", eac3: "E-AC3", mp3: "MP3", flac: "FLAC", vorbis: "Vorbis", opus: "Opus", alac: "ALAC", dts: "DTS", truehd: "TrueHD" };
+const CODEC_LABEL: Record<string, string> = { aac: t("qualityProfileEditor.aac"), ac3: "AC3", eac3: "E-AC3", mp3: "MP3", flac: t("qualityProfileEditor.flac"), vorbis: t("qualityProfileEditor.vorbis"), opus: t("qualityProfileEditor.opus"), alac: t("qualityProfileEditor.alac"), dts: t("qualityProfileEditor.dts"), truehd: t("qualityProfileEditor.truehd") };
 const CHANNEL_WORD: Record<string, string> = { "1.0": "mono", "2.0": "stereo" };
 const VIDEO_CODEC_LABEL: Record<string, string> = { h265: "H.265", h264: "H.264", av1: "AV1", vp9: "VP9", mpeg2: "MPEG-2" };
 
@@ -185,9 +185,9 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
   const documentOnly = DOCUMENT_MEDIA.has(target.media_type ?? "");
   return (
     <div className="flex flex-col gap-3">
-      <Group title="Container">
+      <Group title={t("qualityTargets.container")}>
         <Pick
-          label="File type"
+          label={t("qualityTargets.fileType")}
           value={target.container}
           options={documentOnly ? DOCUMENT_FILE_TYPES : audioOnly ? AUDIO_FILE_TYPES : VIDEO_FILE_TYPES}
           onChange={(container) => set({ container })}
@@ -199,40 +199,38 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
         <label className="flex items-start gap-2 text-sm" title={t("qualityTargets.whenUpgradingAFile")}>
           <input type="checkbox" className="mt-1" checked={target.prefer_over ?? false} onChange={(event) => set({ prefer_over: event.target.checked })} />
           <span>
-            Prefer over
-            <span className="block text-xs text-ink-muted">A new item always prefers a download a little above the target to one below it (transcoding can bring quality down, never up), while a number just under the target still counts as on it. Tick this to apply the same preference when upgrading a file you already have.</span>
+            {t("qualityTargets.preferOver")}
+            <span className="block text-xs text-ink-muted">{t("qualityTargets.aNewItemAlwaysPrefers")}</span>
           </span>
         </label>
         <label className="flex items-start gap-2 text-sm" title={t("qualityTargets.everythingBelowTheTarget")}>
           <input type="checkbox" className="mt-1" checked={target.ignore_below ?? false} onChange={(event) => set({ ignore_below: event.target.checked })} />
           <span>
             {t("qualityTargets.ignoreBelow")}
-            <span className="block text-xs text-ink-muted">A 720p release is chosen only when no 1080p or better one is found.</span>
+            <span className="block text-xs text-ink-muted">{t("qualityTargets.a720pReleaseIsChosen")}</span>
           </span>
         </label>
       </Group>
       {!audioOnly && !documentOnly && (
-        <Group title="Video">
-          <Pick label="Resolution" value={target.resolution} options={RESOLUTIONS} onChange={(resolution) => set({ resolution })} />
-          <Pick label="Video codec" value={target.video_codec} options={VIDEO_CODECS} onChange={(video_codec) => set({ video_codec })} />
-          <Pick label="HDR" value={target.hdr} options={HDR_FORMATS} onChange={(hdr) => set({ hdr })} />
+        <Group title={t("transcode.lane.cpu")}>
+          <Pick label={t("release.claim.resolution")} value={target.resolution} options={RESOLUTIONS} onChange={(resolution) => set({ resolution })} />
+          <Pick label={t("release.claim.video_codec")} value={target.video_codec} options={VIDEO_CODECS} onChange={(video_codec) => set({ video_codec })} />
+          <Pick label={t("release.claim.hdr")} value={target.hdr} options={HDR_FORMATS} onChange={(hdr) => set({ hdr })} />
           <Pick
-            label="Frame rate"
+            label={t("qualityTargets.frameRate")}
             value={target.frame_rate === undefined ? "" : String(target.frame_rate)}
             options={FRAME_RATES.map(([rate, text]): [string, string] => [String(rate), text])}
             onChange={(rate) => set({ frame_rate: rate === "" ? undefined : Number(rate) })}
           />
-          <Num label="Frame rate cap" value={target.max_frame_rate || undefined} width="w-24" onChange={(max_frame_rate) => set({ max_frame_rate })} hint="When the frame rate follows the source, never above this" />
-          <Pick label="Colour depth" value={target.bit_depth ? String(target.bit_depth) : ""} options={["8", "10"]} onChange={(depth) => set({ bit_depth: depth === "" ? undefined : Number(depth) })} />
-          <Pick label="Encoder preset" value={target.encoder_preset} options={ENCODER_PRESETS} onChange={(encoder_preset) => set({ encoder_preset })} />
-          <Pick label="Encoder tune" value={target.encoder_tune} options={ENCODER_TUNES} onChange={(encoder_tune) => set({ encoder_tune })} />
+          <Num label={t("qualityTargets.frameRateCap")} value={target.max_frame_rate || undefined} width="w-24" onChange={(max_frame_rate) => set({ max_frame_rate })} hint={t("qualityTargets.whenTheFrameRateFollows")} />
+          <Pick label={t("qualityTargets.colourDepth")} value={target.bit_depth ? String(target.bit_depth) : ""} options={["8", "10"]} onChange={(depth) => set({ bit_depth: depth === "" ? undefined : Number(depth) })} />
+          <Pick label={t("qualityTargets.encoderPreset")} value={target.encoder_preset} options={ENCODER_PRESETS} onChange={(encoder_preset) => set({ encoder_preset })} />
+          <Pick label={t("qualityTargets.encoderTune")} value={target.encoder_tune} options={ENCODER_TUNES} onChange={(encoder_tune) => set({ encoder_tune })} />
           <label className="flex items-center gap-2 text-sm" title="An encode of this quality deinterlaces; an interlaced file counts as short of it">
-            <input type="checkbox" checked={target.deinterlace ?? false} onChange={(event) => set({ deinterlace: event.target.checked })} />
-            Deinterlace
-          </label>
-          <Num label="Video bitrate (kbit/s)" value={target.video_bitrate_kbps} onChange={(video_bitrate_kbps) => set({ video_bitrate_kbps })} hint="A release's size over its length stands in before download" />
+            <input type="checkbox" checked={target.deinterlace ?? false} onChange={(event) => set({ deinterlace: event.target.checked })} />{t("transcode.setup.vf.deinterlace")}</label>
+          <Num label={t("transcode.retryWith.bitrate")} value={target.video_bitrate_kbps} onChange={(video_bitrate_kbps) => set({ video_bitrate_kbps })} hint={t("qualityTargets.aReleaseSSizeOver")} />
           <Num
-            label="CRF"
+            label={t("qualityTargets.crf")}
             value={target.crf || undefined}
             step={0.5}
             width="w-20"
@@ -242,10 +240,10 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
         </Group>
       )}
       {!documentOnly && (
-      <Group title="Audio">
+      <Group title={t("transcode.lane.audio")}>
         {audioOnly ? (
           <Pick
-            label="Codec"
+            label={t("qualityTargets.codec")}
             value={target.audio_codec}
             options={AUDIO_CODECS}
             onChange={(codec) => set({ audio_codec: codec, bitrate_kbps: LOSSLESS.has(codec) ? undefined : (target.bitrate_kbps ?? 256) })}
@@ -253,31 +251,29 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
           />
         ) : (
           <>
-            <Pick label="Codec" value={target.audio_codec} options={VIDEO_AUDIO} onChange={(audio_codec) => set({ audio_codec })} />
-            <Pick label="Channels" value={target.audio_channels} options={CHANNEL_LAYOUTS} onChange={(audio_channels) => set({ audio_channels })} />
-            <Num label="Audio bitrate (kbit/s)" value={target.audio_bitrate_kbps} onChange={(audio_bitrate_kbps) => set({ audio_bitrate_kbps })} hint="Within the tolerance of this" />
+            <Pick label={t("qualityTargets.codec")} value={target.audio_codec} options={VIDEO_AUDIO} onChange={(audio_codec) => set({ audio_codec })} />
+            <Pick label={t("release.claim.channels")} value={target.audio_channels} options={CHANNEL_LAYOUTS} onChange={(audio_channels) => set({ audio_channels })} />
+            <Num label={t("qualityProfileEditor.audioBitrateKbitS")} value={target.audio_bitrate_kbps} onChange={(audio_bitrate_kbps) => set({ audio_bitrate_kbps })} hint={t("qualityTargets.withinTheToleranceOfThis")} />
           </>
         )}
-        {audioOnly && <Pick label="Channels" value={target.audio_channels} options={AUDIO_CHANNEL_LAYOUTS.map((layout): [string, string] => [layout, CHANNEL_WORD[layout] ?? layout])} onChange={(audio_channels) => set({ audio_channels })} />}
+        {audioOnly && <Pick label={t("release.claim.channels")} value={target.audio_channels} options={AUDIO_CHANNEL_LAYOUTS.map((layout): [string, string] => [layout, CHANNEL_WORD[layout] ?? layout])} onChange={(audio_channels) => set({ audio_channels })} />}
         {audioOnly && target.media_type === "music" && (
           <>
             <Pick
-              label="Sample rate"
+              label={t("release.claim.sample_rate")}
               value={target.sample_rate_hz ? String(target.sample_rate_hz) : ""}
               options={SAMPLE_RATES.map(([rate, text]): [string, string] => [String(rate), text])}
               onChange={(rate) => set({ sample_rate_hz: rate === "" ? undefined : Number(rate) })}
             />
-            <Pick label="Bit depth" value={target.bit_depth ? String(target.bit_depth) : ""} options={["16", "24", "32"]} onChange={(depth) => set({ bit_depth: depth === "" ? undefined : Number(depth) })} />
+            <Pick label={t("release.claim.bit_depth")} value={target.bit_depth ? String(target.bit_depth) : ""} options={["16", "24", "32"]} onChange={(depth) => set({ bit_depth: depth === "" ? undefined : Number(depth) })} />
           </>
         )}
         {target.media_type === "spoken" && (
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={target.chapters ?? false} onChange={(event) => set({ chapters: event.target.checked })} />
-            Chapter marks
-          </label>
+            <input type="checkbox" checked={target.chapters ?? false} onChange={(event) => set({ chapters: event.target.checked })} />{t("qualityTargets.chapterMarks")}</label>
         )}
         {audioOnly && !LOSSLESS.has(target.audio_codec) && (
-          <Num label="Bitrate (kbit/s)" value={target.bitrate_kbps} onChange={(bitrate_kbps) => set({ bitrate_kbps })} />
+          <Num label={t("qualityTargets.bitrateKbitS")} value={target.bitrate_kbps} onChange={(bitrate_kbps) => set({ bitrate_kbps })} />
         )}
         <Num
           label="Tolerance (±%)"
@@ -288,7 +284,7 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
         />
         {!audioOnly && (
           <LanguagePicker
-            label="Audio language (any of)"
+            label={t("qualityTargets.audioLanguageAnyOf")}
             help="Read from the file's tags; a file that states none is not held against it."
             value={target.audio_languages ?? []}
             onChange={(audio_languages) => set({ audio_languages })}
@@ -297,10 +293,10 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
       </Group>
       )}
       {!audioOnly && !documentOnly && (
-        <Group title="Subtitles">
+        <Group title={t("player.subtitles")}>
           <LanguagePicker
-            label="Subtitle language (any of)"
-            help="Embedded tracks and sidecar files count."
+            label={t("qualityTargets.subtitleLanguageAnyOf")}
+            help={t("qualityTargets.embeddedTracksAndSidecarFiles")}
             value={target.subtitle_languages ?? []}
             onChange={(subtitle_languages) => set({ subtitle_languages })}
           />
@@ -338,11 +334,11 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: QualityTarget; on
       {initial?.id === undefined && <p className="text-xs text-ink-muted">{t("qualityTargets.saveFirstToConvert")}</p>}
       <div className="flex flex-wrap items-end gap-3 text-xs">
         <label className="flex flex-col gap-1 text-ink-muted">
-          Specification name
+          {t("qualityTargets.specificationName")}
           <input value={target.name ?? ""} onChange={(event) => setTarget({ ...target, name: event.target.value })} className={`${inputStyle} w-56`} />
         </label>
         <label className="flex flex-col gap-1 text-ink-muted">
-          Short name (the title in lists)
+          {t("qualityTargets.shortNameTheTitleIn")}
           <input value={target.label ?? ""} placeholder="e.g. Space conscious" onChange={(event) => setTarget({ ...target, label: event.target.value })} className={`${inputStyle} w-44`} />
         </label>
         <button type="button" onClick={() => setTarget({ ...target, name: nameFromSpecs(target) })} className={smallButton} title={t("qualityTargets.nameItAfterWhat")}>
@@ -351,7 +347,7 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: QualityTarget; on
         {fitting.length > 0 && (
           <>
             <Pick
-              label="Content profile"
+              label={t("qualityTargets.contentProfile")}
               value={target.profile_id === undefined ? "" : String(target.profile_id)}
               options={fitting.map((profile): [string, string] => [String(profile.id), profile.name])}
               onChange={(id) => setTarget({ ...target, profile_id: id === "" ? undefined : Number(id) })}
@@ -373,7 +369,7 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: QualityTarget; on
         )}
         {!initial && (
           <Pick
-            label="For"
+            label={t("qualityTargets.for")}
             value={target.media_type}
             options={TARGET_FAMILIES.map((family): [string, string] => [family.key, family.label])}
             onChange={(type) => setTarget({ ...blankTarget(type), name: target.name, label: target.label })}
@@ -382,18 +378,16 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: QualityTarget; on
         )}
       </div>
       <label className="flex flex-col gap-1 text-xs text-ink-muted">
-        Description
+        {t("qualityTargets.description")}
         <input value={target.description ?? ""} onChange={(event) => setTarget({ ...target, description: event.target.value })} className={inputStyle} />
       </label>
       <TargetFields target={target} onChange={setTarget} />
       <div className="flex items-center gap-2">
         <Button variant="primary" type="button" disabled={save.isPending} onClick={() => save.mutate()}>
-          {save.isPending ? "Saving…" : "Save"}
+          {save.isPending ? t("categories.saving") : t("mediaServers.save")}
         </Button>
-        <button type="button" onClick={onCancel} className={smallButton}>
-          Cancel
-        </button>
-        {save.isError && <span className="whitespace-pre-wrap text-xs text-danger">{(save.error as { detail?: string }).detail ?? "That target could not be saved."}</span>}
+        <button type="button" onClick={onCancel} className={smallButton}>{t("mediaServers.cancel")}</button>
+        {save.isError && <span className="whitespace-pre-wrap text-xs text-danger">{(save.error as { detail?: string }).detail ?? t("qualityTargets.thatTargetCouldNotBe")}</span>}
       </div>
     </div>
   );
@@ -412,7 +406,7 @@ export function summariseTarget(target: QualityTarget): string {
     target.audio_channels,
     target.audio_languages?.length ? `audio ${target.audio_languages.join("/")}` : "",
   ];
-  return parts.filter(Boolean).join(" · ") || "Anything";
+  return parts.filter(Boolean).join(" · ") || t("qualityTargets.anything");
 }
 
 /** The shared target qualities: made here, picked by a library under its own Quality page. */
@@ -432,7 +426,7 @@ export function QualityTargetsSection() {
     },
     onError: (error, { id }) => {
       const problem = error as { status?: number; detail?: string };
-      if (problem.status === 409) setRefused({ id, reason: problem.detail ?? "Something still uses that target." });
+      if (problem.status === 409) setRefused({ id, reason: problem.detail ?? t("qualityTargets.somethingStillUsesThatTarget") });
     },
     onSuccess: () => {
       setRefused(null);
@@ -453,12 +447,10 @@ export function QualityTargetsSection() {
       help="The goal of a library, and the one setting it needs: the quality you would pick if you could choose freely, and what a later transcode aims for. Pick one per library under Settings > Libraries or its own Quality page. Shipped presets are here to use or change; a file or release is judged by how near it is."
       toggle={
         <button type="button" onClick={() => setEditing("new")} className="flex shrink-0 items-center gap-1 rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink">
-          <Plus aria-hidden className="size-4" />
-          New target
-        </button>
+          <Plus aria-hidden className="size-4" />{t("qualityTargets.newTarget")}</button>
       }
     >
-      {remove.isError && !refused && <p className="text-xs text-danger">{(remove.error as { detail?: string }).detail ?? "That target could not be removed."}</p>}
+      {remove.isError && !refused && <p className="text-xs text-danger">{(remove.error as { detail?: string }).detail ?? t("qualityTargets.thatTargetCouldNotBe2")}</p>}
       {editing === "new" && <TargetForm onDone={done} onCancel={() => setEditing(null)} />}
       {targets.data && groups.length === 0 && editing !== "new" && <p className="text-xs text-ink-muted">{t("qualityTargets.noTargetsYet")}</p>}
       {groups.map((group) => (
@@ -492,12 +484,10 @@ export function QualityTargetsSection() {
                     <span className="mt-1 block text-[0.6875rem] leading-snug text-ink-muted">{targetSpecs(target, summariseTarget(target))}</span>
                     {target.description && <span className="mt-1 block text-[0.6875rem] leading-snug text-ink-muted">{target.description}</span>}
                   </span>
-                  <button type="button" onClick={() => setEditing(target.id ?? null)} className={smallButton}>
-                    Edit
-                  </button>
+                  <button type="button" onClick={() => setEditing(target.id ?? null)} className={smallButton}>{t("mediaServers.edit")}</button>
                   <RemoveButton
                     aria-label={`Remove target ${targetTitle(target)}`}
-                    confirm={{ title: "Remove this quality target?", body: `Removes ${targetTitle(target)}. Libraries that use it fall back to their quality profile.` }}
+                    confirm={{ title: t("qualityTargets.removeThisQualityTarget"), body: `Removes ${targetTitle(target)}. Libraries that use it fall back to their quality profile.` }}
                     disabled={remove.isPending}
                     onClick={() => target.id && remove.mutate({ id: target.id })}
                   />

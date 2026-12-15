@@ -281,10 +281,10 @@ function OutgoingForm({ vocabulary, hook, onDone, onCancel }: {
 
 const SAMPLE_PAYLOAD = `{
   "schema": 1, "event": "imported", "at": 1767225600, "delivery": 12,
-  "instance": {"name": "Solarr", "version": "..."},
-  "library": {"id": 2, "name": "Comics", "media_type": "comic", "kind": "comic"},
-  "work": {"id": 41, "title": "Example Series", "year": 2024},
-  "files": [{"name": "Example Series 001.cbz", "size": 52428800}]
+  "instance": {"name": t("about.solarr"), "version": "..."},
+  "library": {"id": 2, "name": t("webhooks.comics"), "media_type": "comic", "kind": "comic"},
+  "work": {"id": 41, "title": t("webhooks.exampleSeries"), "year": 2024},
+  "files": [{"name": t("webhooks.exampleSeries001Cbz"), "size": 52428800}]
 }`;
 
 function Incoming() {

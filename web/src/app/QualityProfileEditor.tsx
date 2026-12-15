@@ -36,25 +36,25 @@ const RESOLUTIONS: Record<string, string> = {
   "2160p": "2160p (4K)", "1080p": "1080p", "1080i": "1080i", "720p": "720p", "576p": "576p", "480p": "480p", "360p": "360p",
 };
 const SOURCES: Record<string, string> = {
-  remux: "Remux", bluray: "Blu-ray", webdl: "WEB-DL", webrip: "WEBRip", hdtv: "HDTV", dvd: "DVD", sdtv: "SDTV",
+  remux: t("release.claim.remux"), bluray: "Blu-ray", webdl: "WEB-DL", webrip: t("qualityProfileEditor.webrip"), hdtv: t("qualityProfileEditor.hdtv"), dvd: t("qualityProfileEditor.dvd"), sdtv: t("qualityProfileEditor.sdtv"),
 };
-const VIDEO_CODECS: Record<string, string> = { h265: "H.265 (HEVC)", av1: "AV1", h264: "H.264 (AVC)", vp9: "VP9", mpeg2: "MPEG-2", xvid: "Xvid", divx: "DivX" };
+const VIDEO_CODECS: Record<string, string> = { h265: "H.265 (HEVC)", av1: "AV1", h264: "H.264 (AVC)", vp9: "VP9", mpeg2: "MPEG-2", xvid: t("qualityProfileEditor.xvid"), divx: t("qualityProfileEditor.divx") };
 const HDR_KINDS: Record<string, string> = {
-  "dolby-vision": "Dolby Vision", hdr10plus: "HDR10+", hdr10: "HDR10", hdr: "HDR", hlg: "HLG",
+  "dolby-vision": t("qualityProfileEditor.dolbyVision"), hdr10plus: "HDR10+", hdr10: "HDR10", hdr: t("release.claim.hdr"), hlg: t("qualityProfileEditor.hlg"),
 };
 const VIDEO_AUDIO_CODECS: Record<string, string> = {
-  truehd: "TrueHD", dts: "DTS", eac3: "E-AC-3 (Dolby Digital Plus)", ac3: "AC-3 (Dolby Digital)", aac: "AAC", opus: "Opus", mp3: "MP3",
+  truehd: t("qualityProfileEditor.truehd"), dts: t("qualityProfileEditor.dts"), eac3: "E-AC-3 (Dolby Digital Plus)", ac3: "AC-3 (Dolby Digital)", aac: t("qualityProfileEditor.aac"), opus: t("qualityProfileEditor.opus"), mp3: "MP3",
 };
-const VIDEO_CHANNELS: Record<string, string> = { "7.1": "7.1", "5.1": "Surround (5.1)", "2.0": "Stereo (2.0)", "1.0": "Mono (1.0)" };
+const VIDEO_CHANNELS: Record<string, string> = { "7.1": "7.1", "5.1": t("qualityProfileEditor.surround51"), "2.0": t("qualityProfileEditor.stereo20"), "1.0": t("qualityProfileEditor.mono10") };
 // File types by the container format they stand for (an .m4v is MP4, a .wmv is ASF).
 const VIDEO_CONTAINERS: Record<string, string> = {
-  matroska: "Matroska (.mkv, .webm)", mp4: "MP4 (.mp4, .m4v, .mov)", avi: "AVI (.avi)", asf: "Windows Media (.wmv)", mpeg: "MPEG (.mpg, .mpeg, .vob)",
-  mpegts: "Transport stream (.ts, .m2ts)", flv: "Flash video (.flv)", ogg: "Ogg (.ogm)",
+  matroska: t("qualityProfileEditor.matroskaMkvWebm"), mp4: "MP4 (.mp4, .m4v, .mov)", avi: t("qualityProfileEditor.aviAvi"), asf: t("qualityProfileEditor.windowsMediaWmv"), mpeg: t("qualityProfileEditor.mpegMpgMpegVob"),
+  mpegts: t("qualityProfileEditor.transportStreamTsM2ts"), flv: t("qualityProfileEditor.flashVideoFlv"), ogg: t("qualityProfileEditor.oggOgm"),
 };
 
 const CODECS: Record<string, string> = {
-  flac: "FLAC", alac: "ALAC", wav: "WAV", ape: "APE", opus: "Opus", vorbis: "Vorbis", ogg: "Ogg",
-  aac: "AAC", mp3: "MP3",
+  flac: t("qualityProfileEditor.flac"), alac: t("qualityProfileEditor.alac"), wav: t("qualityProfileEditor.wav"), ape: t("qualityProfileEditor.ape"), opus: t("qualityProfileEditor.opus"), vorbis: t("qualityProfileEditor.vorbis"), ogg: t("qualityProfileEditor.ogg"),
+  aac: t("qualityProfileEditor.aac"), mp3: "MP3",
 };
 const LOSSLESS = new Set(["flac", "alac", "wav", "ape"]);
 const EXTENSIONS: Record<string, string> = {
@@ -62,9 +62,9 @@ const EXTENSIONS: Record<string, string> = {
 };
 // What the file holds, whatever it is called: an .m4a and an .mp4 are both MP4.
 const CONTAINERS: Record<string, string> = {
-  flac: "FLAC", mp4: "MP4 (.m4a, .m4b)", mp3: "MPEG audio (.mp3)", ogg: "Ogg (.ogg, .opus)", wav: "WAV", asf: "ASF (.wma)", aac: "AAC stream",
+  flac: t("qualityProfileEditor.flac"), mp4: "MP4 (.m4a, .m4b)", mp3: t("qualityProfileEditor.mpegAudioMp3"), ogg: t("qualityProfileEditor.oggOggOpus"), wav: t("qualityProfileEditor.wav"), asf: t("qualityProfileEditor.asfWma"), aac: t("qualityProfileEditor.aacStream"),
 };
-const CHANNELS: Record<string, string> = { "2.0": "Stereo (2.0)", "5.1": "Surround (5.1)", "1.0": "Mono (1.0)" };
+const CHANNELS: Record<string, string> = { "2.0": t("qualityProfileEditor.stereo20"), "5.1": t("qualityProfileEditor.surround51"), "1.0": t("qualityProfileEditor.mono10") };
 
 // What migration 0012 ships every profile with.
 const DEFAULT_UPGRADE = '{"min_delta":15,"min_file_age":"24h","max_per_window":3,"window":"168h"}';
@@ -85,7 +85,7 @@ export function QualityProfilesPage() {
     },
     onError: (error, { id }) => {
       const problem = error as { status?: number; detail?: string };
-      if (problem.status === 409) setRefused({ id, reason: problem.detail ?? "Something still uses that profile." });
+      if (problem.status === 409) setRefused({ id, reason: problem.detail ?? t("qualityProfileEditor.somethingStillUsesThatProfile") });
     },
     onSuccess: () => {
       setRefused(null);
@@ -115,18 +115,16 @@ export function QualityProfilesPage() {
             onClick={() => setEditing("new")}
             className="flex shrink-0 items-center gap-1 rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink"
           >
-            <Plus aria-hidden className="size-4" />
-            New profile
-          </button>
+            <Plus aria-hidden className="size-4" />{t("qualityProfileEditor.newProfile")}</button>
         }
       >
       {remove.isError && !refused && (
         <p className="text-xs text-danger">
-          {(remove.error as { detail?: string }).detail ?? "That profile could not be removed."}
+          {(remove.error as { detail?: string }).detail ?? t("languageProfiles.thatProfileCouldNotBe")}
         </p>
       )}
       {editing === "new" && <ProfileForm onDone={done} onCancel={() => setEditing(null)} />}
-      {profiles.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {profiles.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
 
       {groups.map((group) => (
         <section key={group.mediaType} className="flex flex-col gap-2">
@@ -153,12 +151,10 @@ export function QualityProfilesPage() {
                     <span className="block truncate text-sm font-medium">{profile.name}</span>
                     <span className="block truncate text-xs text-ink-muted">{summarise(profile.rules)}</span>
                   </span>
-                  <button type="button" onClick={() => setEditing(profile.id)} className={smallButton}>
-                    Edit
-                  </button>
+                  <button type="button" onClick={() => setEditing(profile.id)} className={smallButton}>{t("mediaServers.edit")}</button>
                   <RemoveButton
                     aria-label={`Remove quality profile ${profile.name}`}
-                    confirm={{ title: "Remove this quality profile?", body: `Removes ${profile.name}. Libraries and items that use it must be moved to another profile first.` }}
+                    confirm={{ title: t("qualityProfileEditor.removeThisQualityProfile"), body: `Removes ${profile.name}. Libraries and items that use it must be moved to another profile first.` }}
                     disabled={remove.isPending}
                     onClick={() => remove.mutate({ id: profile.id })}
                   />
@@ -173,18 +169,19 @@ export function QualityProfilesPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
-      <PageHeader title="Quality" />
+      <PageHeader title={t("player.quality")} />
       <p className="text-sm text-ink-muted">
-        A library's goal is a <strong className="font-medium text-ink">target quality</strong>: pick one per library and that is all it needs.
+        {t("qualityProfileEditor.aLibrarySGoalIs")}
+        <strong className="font-medium text-ink">target quality</strong>: pick one per library and that is all it needs.
         Quality profiles, further down, are an expert tool for fine rules and for people coming from the *Arrs.
       </p>
       <SubTabs
         tabs={[
-          { key: "targets", label: "Target qualities", content: <QualityTargetsSection /> },
-          { key: "content", label: "Content profiles", hidden: !isTierVisible(tier, "advanced"), content: <TargetProfilesSection /> },
-          { key: "languages", label: "Languages", content: <LanguageProfiles /> },
-          { key: "profiles", label: "Quality profiles", hidden: !isTierVisible(tier, "expert"), content: profileCard },
-          { key: "defaults", label: "Defaults by library type", content: <QualityTypeDefaults /> },
+          { key: "targets", label: t("qualityTargets.targetQualities"), content: <QualityTargetsSection /> },
+          { key: "content", label: t("targetProfiles.title"), hidden: !isTierVisible(tier, "advanced"), content: <TargetProfilesSection /> },
+          { key: "languages", label: t("release.claim.languages"), content: <LanguageProfiles /> },
+          { key: "profiles", label: t("qualityProfileEditor.qualityProfiles"), hidden: !isTierVisible(tier, "expert"), content: profileCard },
+          { key: "defaults", label: t("qualityProfileEditor.defaultsByLibraryType"), content: <QualityTypeDefaults /> },
         ]}
       />
     </div>
@@ -258,11 +255,11 @@ export function ProfileForm({
     >
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-ink-muted">
-          Name
+          {t("mediaServers.name")}
           <input required value={name} onChange={(event) => setName(event.target.value)} className={input} />
         </label>
         <label className={labelStyle}>
-          Media type
+          {t("libraryFolders.type")}
           <select
             value={mediaType}
             disabled={initial !== undefined}
@@ -282,14 +279,14 @@ export function ProfileForm({
       {hasForm && !asJSON && isVideo && <VideoRulesForm rules={video} onChange={setVideo} />}
       {(!hasForm || asJSON) && (
         <label className={labelStyle}>
-          {hasForm ? "Rules (JSON)" : `${mediaTypeName(mediaType)} is not built yet, so its rules are written as JSON.`}
+          {hasForm ? t("qualityProfileEditor.rulesJson") : `${mediaTypeName(mediaType)} is not built yet, so its rules are written as JSON.`}
           <textarea value={json} onChange={(event) => { setJson(event.target.value); setJsonError(undefined); }} className={`${input} h-40 font-mono`} />
           {jsonError && <span role="alert" className="text-xs text-danger">{jsonError}</span>}
         </label>
       )}
       {isTierVisible(tier, "expert") && (
         <details className="text-xs text-ink-muted">
-          <summary className="cursor-pointer">Expert</summary>
+          <summary className="cursor-pointer">{t("qualityProfileEditor.expert")}</summary>
           <div className="mt-2 flex flex-col gap-2">
             {hasForm && (
               <label className="flex items-center gap-2">
@@ -318,7 +315,7 @@ export function ProfileForm({
               </label>
             )}
             <label className="flex flex-col gap-1">
-              Upgrades (JSON)
+              {t("qualityProfileEditor.upgradesJson")}
               <textarea value={upgrade} onChange={(event) => setUpgrade(event.target.value)} className={`${input} h-16 font-mono`} />
             </label>
           </div>
@@ -326,7 +323,7 @@ export function ProfileForm({
       )}
 
       {save.isError && (
-        <p className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? "The profile could not be saved."}</p>
+        <p className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? t("qualityProfileEditor.theProfileCouldNotBe")}</p>
       )}
       {check.isSuccess && (
         <div role="status" className="text-xs">
@@ -346,15 +343,11 @@ export function ProfileForm({
       )}
       {check.isError && <p className="text-xs text-danger">{(check.error as { detail?: string }).detail ?? t("profile.checkFailed")}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={save.isPending} className="rounded-md bg-accent px-3 py-1.5 text-accent-ink disabled:opacity-50">
-          Save
-        </button>
+        <button type="submit" disabled={save.isPending} className="rounded-md bg-accent px-3 py-1.5 text-accent-ink disabled:opacity-50">{t("mediaServers.save")}</button>
         <button type="button" onClick={() => check.mutate()} disabled={check.isPending} className={smallButton}>
           {t("profile.check")}
         </button>
-        <button type="button" onClick={onCancel} className={smallButton}>
-          Cancel
-        </button>
+        <button type="button" onClick={onCancel} className={smallButton}>{t("mediaServers.cancel")}</button>
       </div>
     </form>
   );
@@ -368,7 +361,7 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
     <div className="flex flex-col gap-4">
       <RankedList
         label="Resolution, best first"
-        help="Equal tiers rank together. A resolution not listed is accepted but ranks last."
+        help={t("qualityProfileEditor.equalTiersRankTogetherA")}
         options={RESOLUTIONS}
         value={rules.resolutions}
         onChange={(resolutions) => set({ resolutions })}
@@ -376,13 +369,13 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
       <fieldset className="flex flex-wrap items-end gap-3 text-xs">
         <legend className="mb-1 font-medium">{t("qualityProfileEditor.acceptOnlyResolutionsBetween")}</legend>
         <label className="flex flex-col gap-1 text-ink-muted">
-          Lowest
+          {t("qualityProfileEditor.lowest")}
           <select
             value={rules.minResolution}
             className={input}
             onChange={(event) => set({ minResolution: event.target.value, maxResolution: event.target.value && !rules.maxResolution ? order[0]! : rules.maxResolution })}
           >
-            <option value="">No limit</option>
+            <option value="">{t("users.maxAgeNone")}</option>
             {[...order].reverse().map((name) => (
               <option key={name} value={name}>
                 {RESOLUTIONS[name]}
@@ -391,13 +384,13 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
           </select>
         </label>
         <label className="flex flex-col gap-1 text-ink-muted">
-          Highest
+          {t("qualityProfileEditor.highest")}
           <select
             value={rules.maxResolution}
             className={input}
             onChange={(event) => set({ maxResolution: event.target.value, minResolution: event.target.value && !rules.minResolution ? order[order.length - 1]! : rules.minResolution })}
           >
-            <option value="">No limit</option>
+            <option value="">{t("users.maxAgeNone")}</option>
             {order.map((name) => (
               <option key={name} value={name}>
                 {RESOLUTIONS[name]}
@@ -406,48 +399,46 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
           </select>
         </label>
         {(rules.minResolution || rules.maxResolution) && (
-          <button type="button" className={smallButton} onClick={() => set({ minResolution: "", maxResolution: "" })}>
-            No limit
-          </button>
+          <button type="button" className={smallButton} onClick={() => set({ minResolution: "", maxResolution: "" })}>{t("users.maxAgeNone")}</button>
         )}
       </fieldset>
       <RankedList label="Source, best first" options={SOURCES} value={rules.sources} onChange={(sources) => set({ sources })} />
-      <RankedList label="Video codec, best first" options={VIDEO_CODECS} value={rules.videoCodecs} onChange={(videoCodecs) => set({ videoCodecs })} />
-      <Chips label="Never accept these video codecs" options={VIDEO_CODECS} value={rules.rejectCodecs} onChange={(rejectCodecs) => set({ rejectCodecs })} />
+      <RankedList label={t("qualityProfileEditor.videoCodecBestFirst")} options={VIDEO_CODECS} value={rules.videoCodecs} onChange={(videoCodecs) => set({ videoCodecs })} />
+      <Chips label={t("qualityProfileEditor.neverAcceptTheseVideoCodecs")} options={VIDEO_CODECS} value={rules.rejectCodecs} onChange={(rejectCodecs) => set({ rejectCodecs })} />
       <RankedList label="HDR, best first" options={HDR_KINDS} value={rules.hdr} onChange={(hdr) => set({ hdr })} />
-      <RankedList label="Audio codec, best first" options={VIDEO_AUDIO_CODECS} value={rules.audioCodecs} onChange={(audioCodecs) => set({ audioCodecs })} />
-      <RankedList label="Audio channels, best first" options={VIDEO_CHANNELS} value={rules.audioChannels} onChange={(audioChannels) => set({ audioChannels })} />
+      <RankedList label={t("qualityProfileEditor.audioCodecBestFirst")} options={VIDEO_AUDIO_CODECS} value={rules.audioCodecs} onChange={(audioCodecs) => set({ audioCodecs })} />
+      <RankedList label={t("qualityProfileEditor.audioChannelsBestFirst")} options={VIDEO_CHANNELS} value={rules.audioChannels} onChange={(audioChannels) => set({ audioChannels })} />
       <RankedList
-        label="File type, best first"
-        help="What the file holds, whatever it is called. A type not listed is accepted but ranks last."
+        label={t("qualityProfileEditor.fileTypeBestFirst")}
+        help={t("qualityProfileEditor.whatTheFileHoldsWhatever")}
         options={VIDEO_CONTAINERS}
         value={rules.containers}
         onChange={(containers) => set({ containers })}
       />
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-xs font-medium">Aim for (the nearest ranks first, above or below)</legend>
-        <OptionalRange label="Video bitrate (kbit/s)" value={rules.videoBitrate} fallback={{ min: "2000", ideal: "4000", max: "8000" }} onChange={(videoBitrate) => set({ videoBitrate })} />
-        <OptionalRange label="Audio bitrate (kbit/s)" value={rules.audioBitrate} fallback={{ min: "128", ideal: "384", max: "640" }} onChange={(audioBitrate) => set({ audioBitrate })} />
-        <OptionalRange label="Frame rate (frames a second)" value={rules.frameRate} fallback={{ min: "", ideal: "24", max: "" }} onChange={(frameRate) => set({ frameRate })} />
+        <legend className="mb-1 text-xs font-medium">{t("qualityProfileEditor.aimForTheNearestRanks")}</legend>
+        <OptionalRange label={t("transcode.retryWith.bitrate")} value={rules.videoBitrate} fallback={{ min: "2000", ideal: "4000", max: "8000" }} onChange={(videoBitrate) => set({ videoBitrate })} />
+        <OptionalRange label={t("qualityProfileEditor.audioBitrateKbitS")} value={rules.audioBitrate} fallback={{ min: "128", ideal: "384", max: "640" }} onChange={(audioBitrate) => set({ audioBitrate })} />
+        <OptionalRange label={t("qualityProfileEditor.frameRateFramesASecond")} value={rules.frameRate} fallback={{ min: "", ideal: "24", max: "" }} onChange={(frameRate) => set({ frameRate })} />
         <p className="text-xs text-ink-muted">
           A release shows no bitrate before download, so its size over the episode's length stands in for it; the probe measures the real one afterwards.
         </p>
       </fieldset>
       <SizeRanges rules={rules} onChange={(patch) => set(patch)} />
       <LanguagePicker
-        label="Prefer files with these audio languages"
-        help="A tie-breaker between equal releases, never a gate."
+        label={t("qualityProfileEditor.preferFilesWithTheseAudio")}
+        help={t("qualityProfileEditor.aTieBreakerBetweenEqual")}
         value={rules.languages.audio}
         onChange={(audio) => set({ languages: { ...rules.languages, audio } })}
       />
       <LanguagePicker
-        label="Prefer files with these subtitle languages"
-        help="Embedded tracks and sidecar files count once the file is probed."
+        label={t("qualityProfileEditor.preferFilesWithTheseSubtitle")}
+        help={t("qualityProfileEditor.embeddedTracksAndSidecarFiles")}
         value={rules.languages.subtitle}
         onChange={(subtitle) => set({ languages: { ...rules.languages, subtitle } })}
       />
       <LanguagePicker
-        label="Accept only files with one of these audio languages"
+        label={t("qualityProfileEditor.acceptOnlyFilesWithOne")}
         help="Read from the file once it is probed; a release's name alone never decides. Empty accepts any."
         value={rules.audioLanguages}
         onChange={(audioLanguages) => set({ audioLanguages })}
@@ -466,19 +457,19 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
     <div className="flex flex-col gap-4">
       <RankedList
         label="Codecs, best first"
-        help="Codecs on one line are equally good. A codec not listed is accepted but ranks last."
+        help={t("qualityProfileEditor.codecsOnOneLineAre")}
         options={CODECS}
         value={rules.codecs}
         onChange={(codecs) => set({ codecs })}
       />
       <Chips
-        label="Never accept"
+        label={t("qualityProfileEditor.neverAccept")}
         options={CODECS}
         value={rules.rejectCodecs}
         onChange={(rejectCodecs) => set({ rejectCodecs })}
       />
       <RankedList
-        label="File extensions, best first"
+        label={t("qualityProfileEditor.fileExtensionsBestFirst")}
         help="Optional: rank by the ending of the file name. Adding one also adds the container it holds below."
         options={EXTENSIONS}
         value={rules.extensions}
@@ -500,7 +491,7 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
       <RankedList label="Channels, best first" options={CHANNELS} value={rules.channels} onChange={(channels) => set({ channels })} />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-xs font-medium">Bitrate targets (kbps)</legend>
+        <legend className="text-xs font-medium">{t("qualityProfileEditor.bitrateTargetsKbps")}</legend>
         <p className="text-xs text-ink-muted">
           {t("qualityProfileEditor.nearestToTheIdeal")}
         </p>
@@ -513,7 +504,7 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
               }
               className={input}
             >
-              <option value="">Any codec</option>
+              <option value="">{t("qualityProfileEditor.anyCodec")}</option>
               {lossyCodecs.map((codec) => (
                 <option key={codec} value={codec}>
                   {CODECS[codec]}
@@ -544,20 +535,20 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
       </fieldset>
 
       <OptionalRange
-        label="Sample rate target (Hz)"
+        label={t("qualityProfileEditor.sampleRateTargetHz")}
         value={rules.sampleRate}
         fallback={SAMPLE_RATE_FALLBACK}
         onChange={(sampleRate) => set({ sampleRate })}
       />
       <OptionalRange
-        label="Bit depth target"
+        label={t("qualityProfileEditor.bitDepthTarget")}
         value={rules.bitDepth}
         fallback={{ min: "16", ideal: "16", max: "24" }}
         onChange={(bitDepth) => set({ bitDepth })}
       />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-xs font-medium">Preferred languages</legend>
+        <legend className="text-xs font-medium">{t("qualityProfileEditor.preferredLanguages")}</legend>
         <p className="text-xs text-ink-muted">
           A preference only breaks a tie between files of equal quality; a file that
           states no language is never refused. The language is read from the file's tags when it is probed.
@@ -591,15 +582,15 @@ function SizeRanges({ rules, onChange }: { rules: VideoRules; onChange: (patch: 
   const cell = `${input} w-20`;
   return (
     <fieldset className="flex flex-col gap-2 text-xs">
-      <legend className="mb-1 font-medium">Size limits per quality (MB a minute)</legend>
+      <legend className="mb-1 font-medium">{t("qualityProfileEditor.sizeLimitsPerQualityMb")}</legend>
       {rules.sizes.length > 0 && (
         <table className="w-full max-w-md text-left">
           <thead className="text-ink-muted">
             <tr>
-              <th className="pb-1 font-normal">Quality</th>
-              <th className="pb-1 font-normal">Minimum</th>
-              <th className="pb-1 font-normal">Preferred</th>
-              <th className="pb-1 font-normal">Maximum</th>
+              <th className="pb-1 font-normal">{t("player.quality")}</th>
+              <th className="pb-1 font-normal">{t("qualityProfileEditor.minimum")}</th>
+              <th className="pb-1 font-normal">{t("qualityProfileEditor.preferred")}</th>
+              <th className="pb-1 font-normal">{t("qualityProfileEditor.maximum")}</th>
               <th />
             </tr>
           </thead>
@@ -622,7 +613,7 @@ function SizeRanges({ rules, onChange }: { rules: VideoRules; onChange: (patch: 
       )}
       <div className="flex flex-wrap items-center gap-2">
         <select value="" aria-label={t("qualityProfileEditor.addAQuality")} onChange={(event) => event.target.value && onChange({ sizes: [...rules.sizes, { resolution: event.target.value, min: "", preferred: "", max: "" }] })} className={input}>
-          <option value="">Add a quality…</option>
+          <option value="">{t("qualityProfileEditor.addAQuality2")}</option>
           {Object.keys(RESOLUTIONS).filter((name) => !used.has(name) && name !== "1080i" && name !== "360p").map((name) => (
             <option key={name} value={name}>
               {RESOLUTIONS[name]}
@@ -639,9 +630,7 @@ function SizeRanges({ rules, onChange }: { rules: VideoRules; onChange: (patch: 
           </label>
         )}
       </div>
-      <p className="text-ink-muted">
-        A release shows its size over the episode's or film's length, so a release smaller than the minimum (starved) or larger than the maximum (bloated) is refused. One whose length is not known is not refused.
-      </p>
+      <p className="text-ink-muted">{t("qualityProfileEditor.aReleaseShowsItsSize")}</p>
     </fieldset>
   );
 }
@@ -666,7 +655,7 @@ function PreferredGroups({ value, onChange }: { value: string[]; onChange: (grou
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className="text-xs font-medium">{t("qualityProfileEditor.preferredReleaseGroups")}</legend>
-      <p className="text-xs text-ink-muted">A release from one of these ranks above an otherwise equal one.</p>
+      <p className="text-xs text-ink-muted">{t("qualityProfileEditor.aReleaseFromOneOf")}</p>
       <div className="flex flex-wrap items-center gap-1 text-xs">
         {value.map((group) => (
           <span key={group} className="flex items-center gap-1 rounded-full border border-border-subtle px-2 py-0.5 text-ink">
@@ -752,9 +741,9 @@ function RankedList({
               </label>
             )}
             <span className="ml-auto flex gap-1">
-              <IconButton label="Move up" disabled={index === 0} onClick={() => move(index, -1)} icon={ArrowUp} />
-              <IconButton label="Move down" disabled={index === flat.length - 1} onClick={() => move(index, 1)} icon={ArrowDown} />
-              <IconButton label="Remove" onClick={() => rebuild(flat.filter((_, i) => i !== index))} icon={X} />
+              <IconButton label={t("qualityProfileEditor.moveUp")} disabled={index === 0} onClick={() => move(index, -1)} icon={ArrowUp} />
+              <IconButton label={t("qualityProfileEditor.moveDown")} disabled={index === flat.length - 1} onClick={() => move(index, 1)} icon={ArrowDown} />
+              <IconButton label={t("mediaServers.removePair")} onClick={() => rebuild(flat.filter((_, i) => i !== index))} icon={X} />
             </span>
           </li>
         ))}
@@ -766,7 +755,7 @@ function RankedList({
           className={`${input} w-fit text-xs`}
           aria-label={`Add to ${label}`}
         >
-          <option value="">Add…</option>
+          <option value="">{t("languagePicker.add")}</option>
           {unused.map((option) => (
             <option key={option} value={option}>
               {options[option]}
@@ -813,7 +802,7 @@ function RangeInputs({ value, onChange }: { value: Range; onChange: (range: Rang
     <>
       {(["min", "ideal", "max"] as const).map((key) => (
         <label key={key} className={labelStyle}>
-          {key === "min" ? "Lowest" : key === "ideal" ? "Ideal" : "Highest"}
+          {key === "min" ? t("qualityProfileEditor.lowest") : key === "ideal" ? t("qualityProfileEditor.ideal") : t("qualityProfileEditor.highest")}
           <input
             inputMode="numeric"
             required={key === "ideal"}

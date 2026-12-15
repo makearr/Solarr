@@ -47,7 +47,7 @@ function SettingsPage({
         <PageHeader title={title} />
         {hidden ? (
           <p className="text-sm text-ink-muted">
-            {t("settings.tierGate", { tier: requiredTier === "expert" ? "Expert" : "Advanced" })}
+            {t("settings.tierGate", { tier: requiredTier === "expert" ? t("qualityProfileEditor.expert") : t("priority.advanced") })}
           </p>
         ) : (
           children
@@ -60,10 +60,10 @@ function SettingsPage({
 type SolarrMode = NonNullable<components["schemas"]["GeneralSettings"]["solarr_mode"]>;
 
 const SOLARR_MODES: readonly { value: SolarrMode; label: string; help: string }[] = [
-  { value: "normal", label: "Normal", help: "Everything Solarr is set up to do." },
-  { value: "read_only", label: "Read-only libraries", help: "Nothing is written into a library folder: no imports, renames, moves or deletes. Searching and downloading go on." },
-  { value: "pause_downloads", label: "Pause downloads", help: "Nothing is sent to a download client. Libraries can still be managed." },
-  { value: "observe", label: "Observe only", help: "Libraries are read-only, no indexer is searched and nothing is downloaded." },
+  { value: "normal", label: t("settings.normal"), help: t("settings.everythingSolarrIsSetUp") },
+  { value: "read_only", label: "Read-only libraries", help: t("settings.nothingIsWrittenIntoA") },
+  { value: "pause_downloads", label: t("settings.pauseDownloads"), help: t("settings.nothingIsSentToA") },
+  { value: "observe", label: t("settings.observeOnly"), help: t("settings.librariesAreReadOnlyNo") },
   { value: "arr_companion", label: "*Arr companion", help: "Observe only, and the monitoring of what an *Arr import matched is sent back to its *Arr." },
 ];
 
@@ -90,10 +90,10 @@ export function GeneralSettings() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["system-health"] }),
   });
   return (
-    <SettingsPage title="General">
-      <Card title="Mode" help="How much of the outside world Solarr touches. SOLARR_MODE in the environment sets this at every start.">
+    <SettingsPage title={t("settings.general")}>
+      <Card title={t("settings.mode")} help="How much of the outside world Solarr touches. SOLARR_MODE in the environment sets this at every start.">
         <fieldset className="flex flex-col gap-2" disabled={!general.data || change.isPending}>
-          <legend className="sr-only">Solarr mode</legend>
+          <legend className="sr-only">{t("settings.solarrMode")}</legend>
           {SOLARR_MODES.map((choice) => (
             <label key={choice.value} className="flex items-start gap-2 text-sm">
               <input
@@ -166,7 +166,7 @@ export function GeneralSettings() {
         <RunNowButton keys={["probe"]} />
         </div>
       </Card>
-      <Card title={t("settings.backgroundWork")} help="Switches for work Solarr does by itself. A search you start yourself works whatever these say.">
+      <Card title={t("settings.backgroundWork")} help={t("settings.switchesForWorkSolarrDoes")}>
         <p className="text-sm text-ink-muted">
           {t("searching.movedHere")} <Link to="/settings/searching" className="text-accent hover:underline">{t("searching.link")}</Link>
         </p>
@@ -184,7 +184,7 @@ export function GeneralSettings() {
             <span className="block text-xs text-ink-muted">{t("settings.hashVideosHelp")} {general.data?.video_previews === true ? t("settings.hashStaysOn") : ""}</span>
           </span>
         </label>
-        <GenerateButton label="Generate missing hashes" busy={generate.isPending} onClick={() => generate.mutate("/settings/general/video-hashes/generate")} />
+        <GenerateButton label={t("settings.generateMissingHashes")} busy={generate.isPending} onClick={() => generate.mutate("/settings/general/video-hashes/generate")} />
         </div>
         <div className="flex items-start justify-between gap-3">
         <label className="flex items-start gap-2 text-sm">
@@ -197,10 +197,10 @@ export function GeneralSettings() {
           />
           <span>
             {t("settings.videoPreviews")}
-            <span className="block text-xs text-ink-muted">Keeps a single frame (up to 720p) and a 3x3 thumbnail sheet of each video, made from the same frames the hashing reads, in the previews folder of the config directory. Turns hashing on.</span>
+            <span className="block text-xs text-ink-muted">{t("settings.keepsASingleFrameUp")}</span>
           </span>
         </label>
-        <GenerateButton label="Generate missing previews" busy={generate.isPending} onClick={() => generate.mutate("/settings/general/video-previews/generate")} />
+        <GenerateButton label={t("settings.generateMissingPreviews")} busy={generate.isPending} onClick={() => generate.mutate("/settings/general/video-previews/generate")} />
         </div>
         <label className="flex items-start justify-between gap-3 text-sm">
           <span>
@@ -232,7 +232,7 @@ export function GeneralSettings() {
         {retryUnreadable.isSuccess && <p className="text-sm text-ok">{t("settings.unreadable.started", { count: retryUnreadable.data.count })}</p>}
         {retryUnreadable.isError && <p className="text-sm text-danger">{t("settings.unreadable.refused")}</p>}
         {change.isError && <p className="text-sm text-danger">{t("importLists.refused")}</p>}
-        {generate.isError && <p className="text-sm text-danger">That could not be started: it needs administrator access.</p>}
+        {generate.isError && <p className="text-sm text-danger">{t("settings.unreadable.refused")}</p>}
         {generate.isSuccess && <p className="text-sm text-ok">{t("settings.startedInTheBackground")}</p>}
       </Card>
     </SettingsPage>
@@ -242,11 +242,11 @@ export function GeneralSettings() {
 /** Every library, and how new content is prioritised across them. */
 export function LibrariesSettings() {
   return (
-    <SettingsPage title="Libraries">
+    <SettingsPage title={t("mediaServers.librariesTitle")}>
       <SubTabs
         tabs={[
-          { key: "libraries", label: "Libraries", content: <Categories /> },
-          { key: "priority", label: "Priority", content: <Priority /> },
+          { key: "libraries", label: t("mediaServers.librariesTitle"), content: <Categories /> },
+          { key: "priority", label: t("transcode.priority"), content: <Priority /> },
         ]}
       />
     </SettingsPage>
@@ -257,7 +257,7 @@ export function LibrariesSettings() {
 export function BlocklistsSettings() {
   const tier = useTier();
   return (
-    <SettingsPage title="Blocklists">
+    <SettingsPage title={t("settings.blocklists")}>
       <UnwantedFiles />
       {/* Failed releases stay advanced (answered 2026-09-24): empty until acquisition runs. */}
       {isTierVisible(tier, "advanced") && <Blocklist />}
@@ -267,7 +267,7 @@ export function BlocklistsSettings() {
 
 export function TagsSettings() {
   return (
-    <SettingsPage title="Tags">
+    <SettingsPage title={t("settings.tags")}>
       <Tags />
     </SettingsPage>
   );
@@ -275,7 +275,7 @@ export function TagsSettings() {
 
 export function NetworkSettings() {
   return (
-    <SettingsPage title="Network" requiredTier="advanced">
+    <SettingsPage title={t("systemStatistics.tab.network")} requiredTier="advanced">
       <Network />
     </SettingsPage>
   );
@@ -283,7 +283,7 @@ export function NetworkSettings() {
 
 export function PlayerSettings() {
   return (
-    <SettingsPage title="Player" requiredTier="normal">
+    <SettingsPage title={t("player.label")} requiredTier="normal">
       <Streaming />
     </SettingsPage>
   );
@@ -291,7 +291,7 @@ export function PlayerSettings() {
 
 export function DiscoverSettingsPage() {
   return (
-    <SettingsPage title="Discover" requiredTier="normal">
+    <SettingsPage title={t("discover.page")} requiredTier="normal">
       <DiscoverSettings />
     </SettingsPage>
   );
@@ -299,7 +299,7 @@ export function DiscoverSettingsPage() {
 
 export function SearchingSettingsPage() {
   return (
-    <SettingsPage title="Searching" requiredTier="normal">
+    <SettingsPage title={t("palette.searching")} requiredTier="normal">
       <Searching />
     </SettingsPage>
   );
@@ -307,7 +307,7 @@ export function SearchingSettingsPage() {
 
 export function MetadataSettingsPage() {
   return (
-    <SettingsPage title="Metadata" requiredTier="normal">
+    <SettingsPage title={t("mediaServers.useMetadata")} requiredTier="normal">
       <MetadataSettings />
     </SettingsPage>
   );
@@ -321,7 +321,7 @@ export function WebUISettings() {
   const [density, setDensity] = useDensity();
   return (
     <SettingsPage title={t("settings.webUi")}>
-      <Card title="Layout" help="Your own view only; every other account keeps its own.">
+      <Card title={t("settings.layout")} help="Your own view only; every other account keeps its own.">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={showCalendar} onChange={(event) => setShowCalendar(event.target.checked)} />
           {t("settings.showCalendarInThe")}
@@ -391,13 +391,13 @@ function DashboardWidgets() {
 }
 
 const FOOTER_LABELS: Record<FooterItem, string> = {
-  transcode: "Conversions",
-  events: "What just happened (notifications)",
-  work: "Work running now",
-  queue: "Download queue",
-  ip: "Public IP address",
-  time: "Server time",
-  version: "Version",
+  transcode: t("settings.conversions"),
+  events: t("settings.whatJustHappenedNotifications"),
+  work: t("statusBar.workRunningNow"),
+  queue: t("statusBar.downloadQueue"),
+  ip: t("settings.publicIpAddress"),
+  time: t("about.serverTime"),
+  version: t("about.version"),
 };
 
 /** The status bar's items: each on or off, in the order they run left to right. */
@@ -409,7 +409,7 @@ function FooterItems() {
     setItems(next);
   };
   return (
-    <Card title={t("settings.statusBar")} help="Which items the bar along the bottom shows, left to right. IP address and time start off, so screenshots give neither away. Showing the IP address asks an outside service which address this host connects from.">
+    <Card title={t("settings.statusBar")} help={t("settings.whichItemsTheBarAlong")}>
       <ul className="flex max-w-md flex-col">
         {items.map((entry, at) => (
           <li key={entry.item} className="flex items-center gap-2 border-b border-border-subtle py-1 text-sm last:border-0">

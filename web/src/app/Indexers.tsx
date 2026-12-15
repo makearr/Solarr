@@ -88,7 +88,7 @@ export function Indexers() {
   return (
     <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto p-6">
       <header className="flex flex-col gap-1">
-        <PageHeader title="Indexers" />
+        <PageHeader title={t("providerDefs.tab.indexer")} />
         <p className="text-sm leading-relaxed text-ink-muted">
           Where releases are searched for. Choose them from the list of every indexer Solarr can search, or keep them in step
           with a Prowlarr under Connections → Arr.
@@ -96,9 +96,7 @@ export function Indexers() {
         <Link
           to="/connections/indexers/add"
           className="mt-1 w-fit rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink"
-        >
-          Add indexers…
-        </Link>
+        >{t("indexers.addIndexers")}</Link>
       </header>
 
       <Proxies />
@@ -121,7 +119,7 @@ export function Indexers() {
         </p>
       )}
 
-      {indexers.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {indexers.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {indexers.error !== null && <p className="text-sm text-danger">{t("indexers.indexersCouldNotBe")}</p>}
 
       {indexers.data && indexers.data.length > 0 ? (
@@ -160,11 +158,11 @@ export function Indexers() {
                     disabled={test.isPending}
                     className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-50"
                   >
-                    {test.isPending && test.variables === indexer.id ? "Testing…" : "Test"}
+                    {test.isPending && test.variables === indexer.id ? t("mediaServers.testing") : t("mediaServers.test")}
                   </button>
                   <RemoveButton
                     aria-label={`Remove ${indexer.name}`}
-                    confirm={{ title: "Remove this indexer?", body: `Removes ${indexer.name} and its stored API key, which cannot be shown again. Releases already found keep their name.` }}
+                    confirm={{ title: t("indexers.removeThisIndexer"), body: `Removes ${indexer.name} and its stored API key, which cannot be shown again. Releases already found keep their name.` }}
                     onClick={() => remove.mutate(indexer.id)}
                     disabled={remove.isPending}
                   />
@@ -199,9 +197,7 @@ export function Indexers() {
                     >
                       Add {companion.label} as a download client
                     </button>
-                    <button type="button" onClick={() => setDismissed([...dismissed, key])} className="hover:text-ink">
-                      Not now
-                    </button>
+                    <button type="button" onClick={() => setDismissed([...dismissed, key])} className="hover:text-ink">{t("downloaders.notNow")}</button>
                     {addCompanion.isError && <span className="text-danger">{t("indexers.itCouldNotBe")}</span>}
                   </span>
                 );
@@ -225,7 +221,7 @@ export function Indexers() {
 
       {(update.isError || remove.isError) && (
         <p className="text-xs text-danger">
-          {((remove.error ?? update.error) as { detail?: string } | null)?.detail ?? "That change was refused."}
+          {((remove.error ?? update.error) as { detail?: string } | null)?.detail ?? t("mediaServers.refused")}
         </p>
       )}
 
@@ -278,24 +274,24 @@ function AddIndexer({ onAdded, expert }: { onAdded: () => void; expert: boolean 
       }}
     >
       <label className={labelStyle}>
-        Type
+        {t("importLists.form.type")}
         <select className={inputStyle} value={impl} onChange={(event) => setImpl(event.target.value)}>
           <option value="newznab">newznab</option>
           <option value="torznab">torznab</option>
         </select>
       </label>
       <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
-        Name
+        {t("mediaServers.name")}
         <input
           className={inputStyle}
           value={name}
-          placeholder="NZBgeek"
+          placeholder={t("indexers.nzbgeek")}
           autoComplete="off"
           onChange={(event) => setName(event.target.value)}
         />
       </label>
       <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-ink-muted">
-        Base URL
+        {t("indexers.baseUrl")}
         <input
           className={inputStyle}
           value={baseUrl}
@@ -305,7 +301,7 @@ function AddIndexer({ onAdded, expert }: { onAdded: () => void; expert: boolean 
         />
       </label>
       <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
-        API key (optional)
+        {t("indexers.apiKeyOptional")}
         <input
           className={inputStyle}
           type="password"
@@ -315,16 +311,16 @@ function AddIndexer({ onAdded, expert }: { onAdded: () => void; expert: boolean 
         />
       </label>
       <label className={labelStyle}>
-        Music categories
+        {t("indexers.musicCategories")}
         <input
           className={`${inputStyle} w-28`}
           value={categories}
-          title="Newznab category numbers, comma separated: 3000 is Audio, 3040 Audio/Lossless"
+          title={t("indexers.newznabCategoryNumbersCommaSeparated")}
           onChange={(event) => setCategories(event.target.value)}
         />
       </label>
       <label className={labelStyle}>
-        Priority
+        {t("transcode.priority")}
         <input
           className={`${inputStyle} w-20`}
           type="number"
@@ -336,7 +332,7 @@ function AddIndexer({ onAdded, expert }: { onAdded: () => void; expert: boolean 
       </label>
       {expert && (
         <label className="flex min-w-48 flex-col gap-1 text-xs text-ink-muted">
-          FlareSolverr proxy (optional)
+          {t("indexers.flaresolverrProxyOptional")}
           <input
             className={inputStyle}
             value={egressProxyUrl}
@@ -351,9 +347,9 @@ function AddIndexer({ onAdded, expert }: { onAdded: () => void; expert: boolean 
         type="submit"
         disabled={!name.trim() || !baseUrl.trim() || create.isPending}
       >
-        {create.isPending ? "Connecting…" : "Connect"}
+        {create.isPending ? t("indexers.connecting") : t("indexers.connect")}
       </Button>
-      {create.isError && <p className="w-full text-xs text-danger">{(create.error as { detail?: string } | null)?.detail ?? "That connection could not be created."}</p>}
+      {create.isError && <p className="w-full text-xs text-danger">{(create.error as { detail?: string } | null)?.detail ?? t("arrImport.thatConnectionCouldNot2")}</p>}
     </form>
   );
 }
@@ -405,12 +401,12 @@ function MusicCategories({ indexer, onSaved }: { indexer: Indexer; onSaved: () =
       }}
     >
       <label className="flex items-center gap-1.5">
-        Music categories
+        {t("indexers.musicCategories")}
         <input
           className={`${inputStyle} w-28`}
           value={text}
           placeholder="from the indexer"
-          title="Newznab category numbers, comma separated: 3000 is Audio, 3040 Audio/Lossless"
+          title={t("indexers.newznabCategoryNumbersCommaSeparated")}
           onChange={(event) => setText(event.target.value)}
         />
       </label>
@@ -504,13 +500,13 @@ function Proxies() {
             <span className="truncate font-mono text-ink-muted">{proxy.url}</span>
             {proxy.source_arr_id && <span className="text-ink-muted">· from Prowlarr</span>}
             <span className="ml-auto">
-              <RemoveButton aria-label={`Remove ${proxy.name}`} confirm={{ title: "Remove this proxy?", body: `Removes ${proxy.name}. Indexers that use it connect directly.` }} onClick={() => remove.mutate(proxy.id)} disabled={remove.isPending} />
+              <RemoveButton aria-label={`Remove ${proxy.name}`} confirm={{ title: t("indexers.removeThisProxy"), body: `Removes ${proxy.name}. Indexers that use it connect directly.` }} onClick={() => remove.mutate(proxy.id)} disabled={remove.isPending} />
             </span>
           </li>
         ))}
         {proxies.data?.length === 0 && <li className="text-ink-muted">{t("indexers.noneYetProwlarrS")}</li>}
       </ul>
-      {remove.isError && <p className="mt-1 text-xs text-danger">{(remove.error as { detail?: string }).detail ?? "It could not be removed."}</p>}
+      {remove.isError && <p className="mt-1 text-xs text-danger">{(remove.error as { detail?: string }).detail ?? t("queue.itCouldNotBe")}</p>}
       <form
         className="mt-2 flex flex-wrap items-center gap-2 text-xs"
         onSubmit={(event) => {
@@ -518,7 +514,7 @@ function Proxies() {
           add.mutate();
         }}
       >
-        <input className={`${inputStyle} w-36`} placeholder="Name" value={name} onChange={(event) => setName(event.target.value)} />
+        <input className={`${inputStyle} w-36`} placeholder={t("mediaServers.name")} value={name} onChange={(event) => setName(event.target.value)} />
         <select className={inputStyle} value={kind} onChange={(event) => setKind(event.target.value as ProxyEntry["kind"])}>
           <option value="flaresolverr">FlareSolverr</option>
           <option value="http">HTTP</option>
@@ -530,10 +526,8 @@ function Proxies() {
           value={address}
           onChange={(event) => setAddress(event.target.value)}
         />
-        <button type="submit" disabled={!name || !address || add.isPending} className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-50">
-          Add proxy
-        </button>
-        {add.isError && <span className="text-danger">{(add.error as { detail?: string }).detail ?? "It could not be added."}</span>}
+        <button type="submit" disabled={!name || !address || add.isPending} className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-50">{t("indexers.addProxy")}</button>
+        {add.isError && <span className="text-danger">{(add.error as { detail?: string }).detail ?? t("indexers.itCouldNotBe")}</span>}
       </form>
     </details>
   );
@@ -571,7 +565,7 @@ function UpstreamKey({ indexer, onSaved }: { indexer: Indexer; onSaved: () => vo
       >
         {t("indexers.useItDirectly")}
       </button>
-      {use.isError && <span className="text-danger">{(use.error as { detail?: string }).detail ?? "It could not be changed."}</span>}
+      {use.isError && <span className="text-danger">{(use.error as { detail?: string }).detail ?? t("indexers.itCouldNotBeChanged")}</span>}
     </span>
   );
 }
@@ -593,14 +587,14 @@ function ProxyPicker({ indexer, onSaved }: { indexer: Indexer; onSaved: () => vo
   if (!proxies.data || proxies.data.length === 0) return null;
   return (
     <label className="flex items-center gap-1.5 text-xs text-ink-muted">
-      Proxy
+      {t("indexers.proxy")}
       <select
         className={inputStyle}
         value={indexer.proxy_id ?? 0}
         disabled={save.isPending}
         onChange={(event) => save.mutate(Number(event.target.value))}
       >
-        <option value={0}>None</option>
+        <option value={0}>{t("indexers.none")}</option>
         {proxies.data.map((proxy) => (
           <option key={proxy.id} value={proxy.id}>{proxy.name} ({proxy.kind})</option>
         ))}
@@ -629,7 +623,7 @@ function ClientPicker({ indexer, onSaved }: { indexer: Indexer; onSaved: () => v
   if (fitting.length < 2 && !indexer.download_client_id) return null;
   return (
     <label className="flex items-center gap-1.5 text-xs text-ink-muted">
-      Download client
+      {t("downloaders.downloadClient")}
       <select
         className={inputStyle}
         value={indexer.download_client_id ?? 0}
@@ -676,7 +670,7 @@ function QueryLimit({ indexer, onSaved }: { indexer: Indexer; onSaved: () => voi
         save.mutate(Math.max(0, Math.round(Number(text) || 0)));
       }}
     >
-      <label className="flex items-center gap-1.5" title="Requests an hour the indexer allows. Empty: none stated, so Solarr asks gently and slows down when the indexer says it is overloaded.">
+      <label className="flex items-center gap-1.5" title={t("indexers.requestsAnHourTheIndexer")}>
         {t("indexers.requestsPerHour")}
         <input className={`${inputStyle} w-20`} inputMode="numeric" value={text} placeholder="no limit" onChange={(event) => setText(event.target.value)} />
       </label>

@@ -74,9 +74,7 @@ export function MetadataTypeTab({ entry }: { entry: TypeDefaults }) {
               <Button variant="icon" aria-label={`Move ${info(key)?.label ?? key} down`} disabled={index === sources.length - 1 || save.isPending} onClick={() => set(moveItem(sources, index, 1))}>
                 <ArrowDown aria-hidden className="size-4" />
               </Button>
-              <Button disabled={sources.length === 1 || save.isPending} onClick={() => set(sources.filter((one) => one !== key))}>
-                Turn off
-              </Button>
+              <Button disabled={sources.length === 1 || save.isPending} onClick={() => set(sources.filter((one) => one !== key))}>{t("typeDefaults.turnOff")}</Button>
             </li>
           ))}
         </ol>
@@ -134,7 +132,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
       <div className="grid gap-3 sm:grid-cols-2">
         {entry.available_targets.length > 0 && (
           <label className={labelStyle}>
-            Target quality
+            {t("addDialog.target")}
             <select
               className={inputStyle}
               value={targetValue}
@@ -146,9 +144,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
               }}
             >
               <option value="">None: libraries choose</option>
-              <option value="auto" disabled={ids.length === 0}>
-                Automatic (from the first profile)
-              </option>
+              <option value="auto" disabled={ids.length === 0}>{t("addDialog.autoTarget")}</option>
               {entry.available_targets.map((target) => (
                 <option key={target.id} value={target.id}>
                   {target.name}
@@ -159,7 +155,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
         )}
         {entry.available_languages.length > 0 && (
           <label className={labelStyle}>
-            Language
+            {t("metadataSettings.language")}
             <select
               className={inputStyle}
               value={entry.language_profile_id ?? ""}
@@ -190,9 +186,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
               <Button variant="icon" aria-label={`Move ${nameOf(id)} down`} disabled={index === ids.length - 1 || save.isPending} onClick={() => save.mutate({ quality_profile_ids: moveItem(ids, index, 1) })}>
                 <ArrowDown aria-hidden className="size-4" />
               </Button>
-              <Button disabled={save.isPending} onClick={() => save.mutate({ quality_profile_ids: ids.filter((one) => one !== id) })}>
-                Remove
-              </Button>
+              <Button disabled={save.isPending} onClick={() => save.mutate({ quality_profile_ids: ids.filter((one) => one !== id) })}>{t("mediaServers.removePair")}</Button>
             </div>
           ))}
           {addable.length > 0 && (
@@ -203,7 +197,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
               disabled={save.isPending}
               onChange={(event) => event.target.value && save.mutate({ quality_profile_ids: [...ids, Number(event.target.value)] })}
             >
-              <option value="">Add a profile…</option>
+              <option value="">{t("typeDefaults.addAProfile")}</option>
               {addable.map((profile) => (
                 <option key={profile.id} value={profile.id}>
                   {profile.name}

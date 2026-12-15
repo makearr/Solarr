@@ -85,7 +85,7 @@ export function RootFolderSection() {
   return (
     <section className="flex flex-col gap-3">
       <header className="flex flex-col gap-0.5">
-        <h2 className="text-sm font-semibold">Root folders</h2>
+        <h2 className="text-sm font-semibold">{t("rootFolders.rootFolders")}</h2>
         <p className="text-xs leading-relaxed text-ink-muted">
           Where each library keeps its files. One that cannot be reached is declared offline by Solarr and back online
           once it is reached again, checked every five minutes; one you declare offline stays offline until you declare
@@ -93,7 +93,7 @@ export function RootFolderSection() {
         </p>
       </header>
 
-      {roots.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {roots.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {roots.error !== null && <p className="text-sm text-danger">{t("rootFolders.rootFoldersCouldNot")}</p>}
 
       {roots.data && roots.data.length > 0 ? (
@@ -170,7 +170,7 @@ function groupByLibrary(roots: RootFolder[], categories: LibraryCategory[]): Lib
     }))
     .filter((group) => group.roots.length > 0);
   const unassigned = roots.filter((root) => (root.categories ?? []).length === 0);
-  if (unassigned.length > 0) groups.push({ key: "none", name: "Not in a library", roots: unassigned });
+  if (unassigned.length > 0) groups.push({ key: "none", name: t("rootFolders.notInALibrary"), roots: unassigned });
   return groups;
 }
 
@@ -327,7 +327,7 @@ function RootFolderCard({
             type="checkbox"
             checked={readOnly || root.read_only_detected === true}
             disabled={busy || root.read_only_detected === true}
-            title={root.read_only_detected ? "The filesystem is mounted read only, so this is on whatever you choose here." : undefined}
+            title={root.read_only_detected ? t("rootFolders.theFilesystemIsMountedRead") : undefined}
             onChange={(event) => setReadOnly(event.target.checked)}
             className="size-3.5"
           />
@@ -362,24 +362,20 @@ function RootFolderCard({
           %
         </label>
         {dirty && (
-          <Button variant="primary" className="!px-2 !py-0.5 !text-xs" disabled={busy} onClick={() => onSavePolicy(readOnly, allowRename, minFreeBytes, minFreePercent)}>
-            Save
-          </Button>
+          <Button variant="primary" className="!px-2 !py-0.5 !text-xs" disabled={busy} onClick={() => onSavePolicy(readOnly, allowRename, minFreeBytes, minFreePercent)}>{t("mediaServers.save")}</Button>
         )}
       </div>
       <RootMoveControls root={root}>
         <Button variant="ghost" disabled={busy} onClick={onToggleOnline}>
-          {root.online ? "Declare offline" : "Declare online"}
+          {root.online ? t("rootFolders.declareOffline") : t("rootFolders.declareOnline")}
         </Button>
         <Button
           variant="ghost"
           className="enabled:hover:!text-danger"
           disabled={removeBusy}
-          title={attached.length > 0 ? "Take it out of its library first" : "Remove this root folder"}
+          title={attached.length > 0 ? t("rootFolders.takeItOutOfIts") : t("rootFolders.removeThisRootFolder")}
           onClick={() => setConfirming("remove")}
-        >
-          Remove
-        </Button>
+        >{t("mediaServers.removePair")}</Button>
       </RootMoveControls>
       {attached.length === 0 && (
         <p className="text-warn">{t("rootFolders.notInAnyLibrary")}</p>
@@ -398,14 +394,14 @@ function RootFolderCard({
         </div>
       )}
       {removeError !== null && (
-        <p className="text-danger">{(removeError as { detail?: string }).detail ?? "That root folder could not be removed."}</p>
+        <p className="text-danger">{(removeError as { detail?: string }).detail ?? t("rootFolders.thatRootFolderCouldNot")}</p>
       )}
 
       {confirming === "remove" && (
         <ConfirmDialog
           title={`Remove ${name}?`}
           consequence="Solarr forgets this root folder. Nothing on disk is touched."
-          confirmLabel="Remove"
+          confirmLabel={t("mediaServers.removePair")}
           danger
           onConfirm={() => {
             setConfirming(undefined);
@@ -418,7 +414,7 @@ function RootFolderCard({
         <ConfirmDialog
           title={`Take ${name} out of ${confirming.detach.name}?`}
           consequence="The library stops placing files here and no longer lists what is on it until it is added again. Nothing on disk is touched."
-          confirmLabel="Take it out"
+          confirmLabel={t("rootFolders.takeItOut")}
           danger
           onConfirm={() => {
             onDetachCategory(confirming.detach.id);
@@ -554,9 +550,9 @@ function AddRootFolder({
         create.mutate();
       }}
     >
-      <PathPicker value={path} onChange={setPath} recent={[]} label="Path" placeholder="/media/music" />
+      <PathPicker value={path} onChange={setPath} recent={[]} label={t("diskSettings.path")} placeholder="/media/music" />
       <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
-        Label
+        {t("downloadFolders.label")}
         <input
           className={inputStyle}
           value={label}
@@ -566,7 +562,7 @@ function AddRootFolder({
         />
       </label>
       <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
-        Library
+        {t("addDialog.library")}
         <select
           className={inputStyle}
           value={libraryChoice}
@@ -590,7 +586,7 @@ function AddRootFolder({
         disabled={!ready || create.isPending}
       >
         <Plus aria-hidden className="size-3.5" />
-        {create.isPending ? "Adding…" : "Add root folder"}
+        {create.isPending ? t("addDialog.adding") : t("rootFolders.addRootFolder")}
       </Button>
       {create.isError && (
         <p className="w-full text-xs text-danger">
@@ -634,18 +630,14 @@ function VanishedHeld({ root }: { root: RootFolder }) {
             >
               Mark {count.toLocaleString()} as gone
             </button>
-            <button type="button" onClick={() => setConfirming(false)} className="text-xs text-ink-muted hover:text-ink">
-              Cancel
-            </button>
+            <button type="button" onClick={() => setConfirming(false)} className="text-xs text-ink-muted hover:text-ink">{t("mediaServers.cancel")}</button>
           </>
         ) : (
           <button
             type="button"
             onClick={() => setConfirming(true)}
             className="rounded-md border border-border-subtle px-2.5 py-1 text-xs hover:border-accent"
-          >
-            Accept as gone…
-          </button>
+          >{t("rootFolders.acceptAsGone")}</button>
         )}
         {accept.isError && <span className="text-xs text-danger">{t("rootFolders.thatWasRefused")}</span>}
       </div>

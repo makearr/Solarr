@@ -58,7 +58,7 @@ export function RecycleBin() {
     onSuccess: (data) => queryClient.setQueryData(["recycleBinLimits"], data),
   });
 
-  if (!limits.data) return <p className="p-6 text-sm text-ink-muted">{limits.isError ? "The limits could not be read." : "Loading…"}</p>;
+  if (!limits.data) return <p className="p-6 text-sm text-ink-muted">{limits.isError ? t("recycleBin.theLimitsCouldNotBe") : t("mediaServers.loading")}</p>;
   const dirty =
     maxBytes !== limits.data.max_bytes ||
     percent !== limits.data.max_percent_of_root ||
@@ -90,7 +90,7 @@ export function RecycleBin() {
           <input type="number" min={0} max={100} value={percent} onChange={(event) => setPercent(Number(event.target.value))} className={`${inputStyle} w-24`} />
           <span className="text-xs text-ink-muted">% of the root folder; 0 is no limit.</span>
         </label>
-        <p className="text-xs text-ink-muted">Or by what the root folder has left: its bin is emptied, oldest first, while the root has less free space than the larger of these. 0 is no floor.</p>
+        <p className="text-xs text-ink-muted">{t("recycleBin.orByWhatTheRoot")}</p>
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="w-56 shrink-0">{t("recycleBin.keepFreeOnA")}</span>
           <input type="number" min={0} value={minFreeGB} onChange={(event) => setMinFreeGB(Math.max(0, Number(event.target.value)))} className={`${inputStyle} w-24`} />
@@ -110,18 +110,18 @@ export function RecycleBin() {
             disabled={!contents.data?.total_entries || empty.isPending}
             onClick={() =>
               ask({
-                title: "Empty the recycle bin?",
-                consequence: "Everything in it is removed for good. This cannot be undone.",
-                confirmLabel: "Empty recycle bin",
+                title: t("recycleBin.emptyTheRecycleBin"),
+                consequence: t("recycleBin.everythingInItIsRemoved"),
+                confirmLabel: t("recycleBin.emptyRecycleBin"),
                 run: () => empty.mutate(),
               })
             }
             className="ml-auto rounded-md border border-danger px-3 py-1 text-xs text-danger disabled:opacity-50"
           >
-            {empty.isPending ? "Emptying…" : "Empty recycle bin"}
+            {empty.isPending ? t("recycleBin.emptying") : t("recycleBin.emptyRecycleBin")}
           </button>
         </div>
-        {empty.isError && <p className="text-xs text-danger">The bin could not be emptied (administrators only).</p>}
+        {empty.isError && <p className="text-xs text-danger">{t("recycleBin.theBinCouldNotBe")}</p>}
         {empty.data && (
           <p className="text-xs text-ink-muted">
             Removed {empty.data.removed} files, {formatBytes(empty.data.freed_bytes)}

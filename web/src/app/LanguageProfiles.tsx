@@ -40,18 +40,18 @@ export function LanguageProfiles() {
   return (
     <Card
       title={t("languageProfiles.languageProfiles")}
-      help="A required list means at least one listed language must be present, evaluated from the probe, never the release name. An empty profile carries no language policy at all."
+      help={t("languageProfiles.aRequiredListMeansAt")}
     >
       {remove.isError && (
         <p className="text-xs text-danger">
-          {(remove.error as { detail?: string }).detail ?? "That profile could not be removed."}
+          {(remove.error as { detail?: string }).detail ?? t("languageProfiles.thatProfileCouldNotBe")}
         </p>
       )}
 
-      {profiles.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {profiles.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {profiles.error !== null && (
         <p className="text-sm text-danger">
-          {(profiles.error as { detail?: string }).detail ?? "Language profiles could not be read."}
+          {(profiles.error as { detail?: string }).detail ?? t("languageProfiles.languageProfilesCouldNotBe")}
         </p>
       )}
 
@@ -88,12 +88,10 @@ export function LanguageProfiles() {
                   className="ml-auto rounded-md border border-border-subtle px-2 py-1 text-xs
                              text-ink-muted hover:text-ink focus-visible:outline-2
                              focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  Edit
-                </button>
+                >{t("mediaServers.edit")}</button>
                 <RemoveButton
                   aria-label={`Remove language profile ${profile.name}`}
-                  confirm={{ title: "Remove this language profile?", body: `Removes ${profile.name}.` }}
+                  confirm={{ title: t("languageProfiles.removeThisLanguageProfile"), body: `Removes ${profile.name}.` }}
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(profile.id)}
                 />
@@ -180,7 +178,7 @@ function LanguageProfileForm({
       }}
     >
       <label className={labelStyle}>
-        Name
+        {t("mediaServers.name")}
         <input
           className={inputStyle}
           value={name}
@@ -190,10 +188,10 @@ function LanguageProfileForm({
         />
       </label>
       <div className="grid grid-cols-2 gap-3">
-        <LanguagePicker label="Audio preferred" value={audioPreferred} onChange={setAudioPreferred} />
-        <LanguagePicker label="Audio required (any of)" value={audioRequired} onChange={setAudioRequired} />
-        <LanguagePicker label="Subtitle preferred" value={subtitlePreferred} onChange={setSubtitlePreferred} />
-        <LanguagePicker label="Subtitle required (any of)" value={subtitleRequired} onChange={setSubtitleRequired} />
+        <LanguagePicker label={t("languageProfiles.audioPreferred")} value={audioPreferred} onChange={setAudioPreferred} />
+        <LanguagePicker label={t("languageProfiles.audioRequiredAnyOf")} value={audioRequired} onChange={setAudioRequired} />
+        <LanguagePicker label={t("languageProfiles.subtitlePreferred")} value={subtitlePreferred} onChange={setSubtitlePreferred} />
+        <LanguagePicker label={t("languageProfiles.subtitleRequiredAnyOf")} value={subtitleRequired} onChange={setSubtitleRequired} />
       </div>
       <label className="flex items-center gap-2 text-xs text-ink-muted">
         <input
@@ -210,12 +208,10 @@ function LanguageProfileForm({
           checked={rejectDubbed}
           onChange={(event) => setRejectDubbed(event.target.checked)}
           className="size-3.5"
-        />
-        Reject dubbed
-      </label>
+        />{t("languageProfiles.rejectDubbed")}</label>
       {save.isError && (
         <p className="text-xs text-danger">
-          {(save.error as { detail?: string }).detail ?? "That profile could not be saved."}
+          {(save.error as { detail?: string }).detail ?? t("languageProfiles.thatProfileCouldNotBe2")}
         </p>
       )}
       <div className="flex gap-2">
@@ -224,7 +220,7 @@ function LanguageProfileForm({
           type="submit"
           disabled={!name.trim() || save.isPending}
         >
-          {save.isPending ? "Saving…" : "Save"}
+          {save.isPending ? t("categories.saving") : t("mediaServers.save")}
         </Button>
         <button
           type="button"
@@ -232,9 +228,7 @@ function LanguageProfileForm({
           className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted
                      hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2
                      focus-visible:outline-accent"
-        >
-          Cancel
-        </button>
+        >{t("mediaServers.cancel")}</button>
       </div>
     </form>
   );

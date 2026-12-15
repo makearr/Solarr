@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "@/lib/i18n";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -27,16 +28,16 @@ export function DefaultLanguagesEditor({ onSaved, saveLabel = "Save" }: { onSave
   return (
     <div className="flex flex-col gap-3">
       <LanguagePicker
-        label="Preferred audio languages, best first"
-        help="Each library you add starts with these. An anime library puts Japanese first, since the originals are Japanese. Each library can be changed afterwards."
+        label={t("setup.languages.label")}
+        help={t("defaultLanguages.eachLibraryYouAddStarts")}
         value={languages}
         onChange={setLanguages}
       />
       <div className="flex items-center gap-2">
         <Button variant="primary" type="button" disabled={save.isPending || languages.length === 0 || (!changed && !onSaved)} onClick={() => save.mutate()}>
-          {save.isPending ? "Saving…" : saveLabel}
+          {save.isPending ? t("categories.saving") : saveLabel}
         </Button>
-        {save.isError && <span className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? "That could not be saved."}</span>}
+        {save.isError && <span className="text-xs text-danger">{(save.error as { detail?: string }).detail ?? t("common.saveFailed")}</span>}
       </div>
     </div>
   );

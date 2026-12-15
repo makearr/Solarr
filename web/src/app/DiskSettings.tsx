@@ -21,10 +21,10 @@ const RAISE_WATCHES_HELP =
   "On the host (not in the container): sudo sysctl fs.inotify.max_user_watches=<number>, and the same line without sudo in /etc/sysctl.d/99-inotify.conf to keep it after a reboot.";
 
 const SCAN_CHOICES = [
-  { hours: 0, label: "Automatic" },
-  { hours: 6, label: "Every 6 hours" },
-  { hours: 24, label: "Daily" },
-  { hours: 168, label: "Weekly" },
+  { hours: 0, label: t("diskSettings.automatic") },
+  { hours: 6, label: t("diskSettings.every6Hours") },
+  { hours: 24, label: t("diskSettings.daily") },
+  { hours: 168, label: t("diskSettings.weekly") },
 ];
 
 const DEPTH_NAMES: Record<number, string> = { 0: "the root folder", 1: "artist, series or movie folders", 2: "season or album folders" };
@@ -49,7 +49,7 @@ export function DiskSettingsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
         <header className="flex flex-col gap-1">
-          <PageHeader title="Disk" />
+          <PageHeader title={t("diskSettings.disk")} />
         </header>
         {isTierVisible(tier, "expert") ? (
           <DiskSettings />
@@ -112,18 +112,18 @@ function DiskSettings() {
             rows={data.paths}
             rowKey={(row) => row.path}
             columns={[
-              { key: "path", header: "Path", width: 280, sortValue: (row) => row.path, render: (row) => <span className="font-mono">{row.path}</span> },
+              { key: "path", header: t("diskSettings.path"), width: 280, sortValue: (row) => row.path, render: (row) => <span className="font-mono">{row.path}</span> },
               {
                 key: "fs",
-                header: "Filesystem",
+                header: t("diskSettings.filesystem"),
                 sortValue: (row) => row.fs_type,
                 render: (row) => `${row.fs_type || "unknown"}${row.pool ? `, ${row.pool}` : ""}${row.disk ? `, disk ${row.disk}` : ""}`,
               },
-              { key: "space", header: "Space", sortValue: (row) => row.free_bytes, render: (row) => (row.total_bytes > 0 ? `${formatBytes(row.free_bytes)} free of ${formatBytes(row.total_bytes)}` : "-") },
-              { key: "why", header: "Why", sortValue: (row) => row.evidence, render: (row) => <span className="text-ink-muted">{row.evidence}</span> },
+              { key: "space", header: t("diskSettings.space"), sortValue: (row) => row.free_bytes, render: (row) => (row.total_bytes > 0 ? `${formatBytes(row.free_bytes)} free of ${formatBytes(row.total_bytes)}` : "-") },
+              { key: "why", header: t("transcode.files.why"), sortValue: (row) => row.evidence, render: (row) => <span className="text-ink-muted">{row.evidence}</span> },
               {
                 key: "group",
-                header: "Group",
+                header: t("diskSettings.group"),
                 width: 240,
                 sortValue: (row) => groups[row.path] ?? row.group,
                 render: (row) => (
@@ -143,15 +143,13 @@ function DiskSettings() {
           />
         </div>
         <div className="flex items-center gap-3">
-          <Button disabled={!dirty || save.isPending} onClick={() => save.mutate(corrections)}>
-            Save corrections
-          </Button>
+          <Button disabled={!dirty || save.isPending} onClick={() => save.mutate(corrections)}>{t("diskSettings.saveCorrections")}</Button>
           {save.error && <span className="text-xs text-danger">{String(save.error)}</span>}
         </div>
       </Card>
 
       <Card
-        title="Latency"
+        title={t("diskSettings.latency")}
         help="How long a directory read takes per disk group. Solarr measures only while work is waiting for that disk, so an idle drive is left to spin down; Measure now touches every disk once."
       >
         <DataTable
@@ -160,22 +158,20 @@ function DiskSettings() {
           rows={data.latencies}
           rowKey={(row) => row.group}
           columns={[
-            { key: "group", header: "Group", sortValue: (row) => row.group, render: (row) => <span className="font-mono">{row.group}</span> },
-            { key: "last", header: "Last", sortValue: (row) => (row.measured_at ? row.last_ms : null), render: (row) => (row.measured_at ? `${row.last_ms.toFixed(1)} ms` : "-") },
-            { key: "avg", header: "Average", sortValue: (row) => (row.samples > 0 ? row.mean_ms : null), render: (row) => (row.samples > 0 ? `${row.mean_ms.toFixed(1)} ms` : "-") },
-            { key: "readings", header: "Readings", align: "right", sortValue: (row) => row.samples, render: (row) => row.samples },
+            { key: "group", header: t("diskSettings.group"), sortValue: (row) => row.group, render: (row) => <span className="font-mono">{row.group}</span> },
+            { key: "last", header: t("diskSettings.last"), sortValue: (row) => (row.measured_at ? row.last_ms : null), render: (row) => (row.measured_at ? `${row.last_ms.toFixed(1)} ms` : "-") },
+            { key: "avg", header: t("diskSettings.average"), sortValue: (row) => (row.samples > 0 ? row.mean_ms : null), render: (row) => (row.samples > 0 ? `${row.mean_ms.toFixed(1)} ms` : "-") },
+            { key: "readings", header: t("diskSettings.readings"), align: "right", sortValue: (row) => row.samples, render: (row) => row.samples },
             {
               key: "measured",
-              header: "Measured",
+              header: t("diskSettings.measured"),
               sortValue: (row) => row.measured_at,
               render: (row) => (row.error ? <span className="text-danger">{row.error}</span> : row.measured_at ? new Date(row.measured_at * 1000).toLocaleString() : "never"),
             },
           ]}
         />
         <div>
-          <Button disabled={measure.isPending} onClick={() => measure.mutate()}>
-            Measure now
-          </Button>
+          <Button disabled={measure.isPending} onClick={() => measure.mutate()}>{t("diskSettings.timingsMeasureNow")}</Button>
         </div>
       </Card>
 
@@ -219,7 +215,7 @@ function DiskSettings() {
 
       <Card
         title={t("diskSettings.libraryScans")}
-        help="Solarr scans a root when it has reason to: right after start if the last scan is over 12 hours old, then weekly where its folders are watched, daily while its size and entry count are unchanged, every 6 hours otherwise. Changes inside watched folders are rescanned as they happen."
+        help={t("diskSettings.solarrScansARootWhen")}
       >
         <label className="flex items-center gap-3 text-xs">
           {t("diskSettings.timeBetweenScans")}
@@ -244,16 +240,16 @@ function DiskSettings() {
           rows={data.scan.roots}
           rowKey={(row) => row.root_folder_id}
           columns={[
-            { key: "root", header: "Root", width: 280, sortValue: (row) => row.path, render: (row) => <span className="font-mono">{row.path}</span> },
-            { key: "last", header: "Last scan", sortValue: (row) => row.last_scan, render: (row) => (row.last_scan ? new Date(row.last_scan * 1000).toLocaleString() : "never") },
+            { key: "root", header: t("diskSettings.root"), width: 280, sortValue: (row) => row.path, render: (row) => <span className="font-mono">{row.path}</span> },
+            { key: "last", header: t("diskSettings.lastScan"), sortValue: (row) => row.last_scan, render: (row) => (row.last_scan ? new Date(row.last_scan * 1000).toLocaleString() : "never") },
             {
               key: "watched",
-              header: "Watched",
+              header: t("watch.watched"),
               render: (row) => (row.watching ? `yes, down to ${DEPTH_NAMES[row.covered_depth] ?? `level ${row.covered_depth}`}` : row.live ? t("diskSettings.watchingNotTrusted") : "no"),
             },
             {
               key: "now",
-              header: "Now",
+              header: t("diskSettings.now"),
               sortValue: (row) => (row.due ? 0 : 1),
               render: (row) => (
                 <>
@@ -267,7 +263,7 @@ function DiskSettings() {
 
       <Card title={t("diskSettings.inotifyWatches")} help="Solarr watches folders for changes so it does not have to rescan; it never takes more than half of what the host allows.">
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-xs">
-          <dt className="text-ink-muted">Host limit</dt>
+          <dt className="text-ink-muted">{t("diskSettings.hostLimit")}</dt>
           <dd title={RAISE_WATCHES_HELP}>{data.inotify.max_user_watches > 0 ? data.inotify.max_user_watches.toLocaleString() : "unreadable"}</dd>
           <dt className="text-ink-muted">Solarr's budget (50%)</dt>
           <dd>{data.inotify.budget_watches.toLocaleString()}</dd>

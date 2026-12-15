@@ -1,4 +1,5 @@
 import { useWhenChanged } from "@/lib/useWhenChanged";
+import { t } from "@/lib/i18n";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -137,18 +138,14 @@ export function SaveBar({
 
   return (
     <div ref={bar} className={`flex min-h-8 items-center gap-3 text-xs text-ink-muted ${sticky ? "sticky bottom-0 -mx-1 min-h-12 border-t border-border-subtle bg-canvas/95 px-1 py-3 backdrop-blur" : ""}`} aria-live="polite">
-      {busy && <span>Saving…</span>}
-      {!busy && dirty && canSave && !error && <span>Unsaved changes: saving in a moment</span>}
+      {busy && <span>{t("categories.saving")}</span>}
+      {!busy && dirty && canSave && !error && <span>{t("settingsCard.unsavedChangesSavingInA")}</span>}
       {!busy && !dirty && saved && !error && (
         <span className="flex items-center gap-1 text-ok">
-          <Check aria-hidden className="size-3.5" />
-          Saved
-        </span>
+          <Check aria-hidden className="size-3.5" />{t("systemStatistics.figures.saved")}</span>
       )}
       {dirty && onUndo && (
-        <button type="button" onClick={onUndo} className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink">
-          Undo
-        </button>
+        <button type="button" onClick={onUndo} className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink">{t("discover.undo")}</button>
       )}
       {error && <span className="text-danger">{error}</span>}
     </div>

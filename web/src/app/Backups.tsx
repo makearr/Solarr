@@ -56,7 +56,7 @@ export function Backups() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
-      <PageHeader title="Backups" />
+      <PageHeader title={t("backups.backups")} />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" busy={runNow.isPending} busyLabel="Backing up…" onClick={() => runNow.mutate()}>
           {t("backups.backupNow")}
@@ -86,9 +86,9 @@ export function Backups() {
 
       <Card
         title={t("backups.databaseBackups")}
-        help="Taken automatically, and before every migration. Restoring a database is an offline procedure: stop the server and put the file back. There is no button for it on purpose."
+        help={t("backups.takenAutomaticallyAndBeforeEvery")}
       >
-        {files.isLoading && <Message>Loading…</Message>}
+        {files.isLoading && <Message>{t("mediaServers.loading")}</Message>}
         {files.error !== null && <Message>{t("backups.theBackupDirectoryCould")}</Message>}
         {files.data && files.data.length === 0 && <EmptyState icon={<Archive aria-hidden className="size-6" />} title={t("backups.noBackupsYet")} />}
         {groups.map((group) => (
@@ -137,7 +137,7 @@ function BackupGroup({ group }: { group: { database: string; files: BackupFile[]
       </ul>
       {group.files.length > newestShown && (
         <button type="button" onClick={() => setAll(!all)} className="self-start text-xs text-accent hover:underline">
-          {all ? "Show fewer" : `Show all ${group.files.length}`}
+          {all ? t("backups.showFewer") : `Show all ${group.files.length}`}
         </button>
       )}
     </div>
@@ -164,7 +164,7 @@ function SettingsDocument() {
     meta: { handlesErrors: true },
     mutationFn: async (file: File): Promise<ImportWarning[]> => {
       const response = await fetchRaw("/settings/import", {
-        method: "POST",
+        method: t("backups.post"),
         headers: { "Content-Type": "application/yaml" },
         body: await file.text(),
       });
@@ -191,11 +191,9 @@ function SettingsDocument() {
           disabled={download.isPending}
           onClick={() => download.mutate()}
           className="rounded-md border border-border-subtle px-3 py-1 text-ink-muted enabled:hover:text-ink disabled:opacity-50"
-        >
-          Download settings
-        </button>
+        >{t("backups.downloadSettings")}</button>
         <label className="flex items-center gap-2">
-          <span className="text-ink">Restore from</span>
+          <span className="text-ink">{t("backups.restoreFrom")}</span>
           <input
             ref={input}
             type="file"
@@ -221,7 +219,7 @@ function SettingsDocument() {
             onClick={() => restore.mutate(chosen)}
             className="rounded-md bg-accent px-3 py-1 text-accent-ink disabled:opacity-50"
           >
-            {restore.isPending ? "Restoring…" : "Restore"}
+            {restore.isPending ? t("backups.restoring") : t("discover.restore")}
           </button>
         </div>
       )}

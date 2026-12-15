@@ -31,7 +31,7 @@ export function CacheSettingsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
         <header className="flex flex-col gap-1">
-          <PageHeader title="Cache" />
+          <PageHeader title={t("systemStatistics.tab.cache")} />
         </header>
         {isTierVisible(tier, "expert") ? (
           <CacheSettings />
@@ -90,14 +90,14 @@ export function CacheSettings() {
         is always safe.
       </p>
 
-      <Card title="Usage" help="How much of its budget each part of the cache uses.">
+      <Card title={t("cacheSettings.usage")} help={t("cacheSettings.howMuchOfItsBudget")}>
         <NamespaceBar
-          label="Images"
+          label={t("cacheSettings.images")}
           bytes={report.data.images_bytes}
           budgetBytes={(report.data.max_bytes * report.data.images_share_percent) / 100}
         />
         <NamespaceBar
-          label="Metadata"
+          label={t("mediaServers.useMetadata")}
           bytes={report.data.metadata_bytes}
           budgetBytes={(report.data.max_bytes * report.data.metadata_share_percent) / 100}
         />
@@ -108,7 +108,7 @@ export function CacheSettings() {
         <p className="text-xs text-ink-muted">
           {report.data.measured_at
             ? `Measured ${new Date(report.data.measured_at).toLocaleString()}.`
-            : "Not measured yet: the cache maintenance task has not run."}
+            : t("cacheSettings.notMeasuredYetTheCache")}
         </p>
         {report.data.disk_total_bytes != null && report.data.disk_free_bytes != null && (
           <p className="text-xs text-ink-muted">
@@ -139,7 +139,7 @@ export function CacheSettings() {
       >
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="secondary" onClick={() => shrink.mutate()} disabled={shrink.isPending}>
-            {shrink.isPending ? "Shrinking…" : "Shrink cache"}
+            {shrink.isPending ? t("cacheSettings.shrinking") : t("cacheSettings.shrinkCache")}
           </Button>
         </div>
         {shrink.isError && <p className="text-xs text-danger">{t("cacheSettings.theCacheCouldNot")}</p>}
@@ -198,7 +198,7 @@ function MemoryCopiesCard() {
     <Card
       title={t("cacheSettings.keepTheCacheAnd")}
       tone="warn"
-      help="Runs them from memory and copies them back to disk on an interval. Faster, but it takes a lot of additional RAM, and what changed since the last copy is lost if Solarr or the machine dies."
+      help={t("cacheSettings.runsThemFromMemoryAnd")}
     >
       <dl className="grid max-w-xl grid-cols-[1fr_auto] gap-x-6 gap-y-0.5 text-xs">
         {(
@@ -231,7 +231,7 @@ function MemoryCopiesCard() {
         ; {data.tmpfs_dir} has room for {formatBytes(data.tmpfs_free_bytes)} (raise shm_size to give it more).
       </p>
       <MemoryCopyRow
-        label="Cache (pictures and provider responses)"
+        label={t("cacheSettings.cachePicturesAndProviderResponses")}
         needed={data.cache_bytes_needed}
         enabled={current.cache_enabled}
         running={data.cache_running}
@@ -242,7 +242,7 @@ function MemoryCopiesCard() {
         onMinutes={(cache_sync_minutes) => change({ cache_sync_minutes })}
       />
       <MemoryCopyRow
-        label="Databases"
+        label={t("cacheSettings.databases")}
         needed={data.database_bytes_needed}
         enabled={current.database_enabled}
         running={data.database_running}
@@ -266,9 +266,7 @@ function MemoryCopiesCard() {
       )}
       {turnsOn && (
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={current.acknowledged} onChange={(event) => change({ acknowledged: event.target.checked })} />
-          I understand the risk
-        </label>
+          <input type="checkbox" checked={current.acknowledged} onChange={(event) => change({ acknowledged: event.target.checked })} />{t("cacheSettings.iUnderstandTheRisk")}</label>
       )}
       <div className="flex items-center gap-3">
         <SaveBar dirty={dirty} busy={save.isPending} canSave={!turnsOn || (current.acknowledged && !short)} onSave={() => save.mutate(current)} sticky={false} />
@@ -366,7 +364,7 @@ function DatabaseMemoryCard() {
         help="One ceiling for the page caches SQLite keeps in memory, all databases and connections together. The library takes most of it. A bigger ceiling means fewer reads from disk; it is a limit, not memory held from the start."
       >
         <div className="flex flex-wrap items-end gap-4">
-          <Field label="Total database cache ceiling (MB)" help={`Default ${Math.round(data.default_kb / 1024)} MB.`} className="w-56">
+          <Field label={t("cacheSettings.totalDatabaseCacheCeilingMb")} help={`Default ${Math.round(data.default_kb / 1024)} MB.`} className="w-56">
             <input
               type="number"
               min={128}
@@ -382,9 +380,7 @@ function DatabaseMemoryCard() {
             disabled={shown * 1024 === data.default_kb}
             className="mb-5 rounded-md border border-border-subtle px-2 py-1.5 text-xs text-ink-muted hover:text-ink disabled:opacity-50
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            Set defaults
-          </button>
+          >{t("cacheSettings.setDefaults")}</button>
           <div className="mb-5">
             <SaveBar dirty={dirty} busy={save.isPending} onSave={submit} sticky={false} error={save.isError ? t("cacheSettings.memoryNotSaved") : null} />
           </div>
@@ -498,20 +494,20 @@ function BudgetForm({
       }}
     >
       <Card
-        title="Limits"
-        help="The cache is trimmed when it passes its size, and anything older than the age is dropped. It also shrinks, below its size, when its disk runs short of the free share."
+        title={t("cacheSettings.limits")}
+        help={t("cacheSettings.theCacheIsTrimmedWhen")}
       >
         <div className="flex flex-wrap items-start gap-4">
-          <Field label="Max size (GB)" className="w-36">
+          <Field label={t("cacheSettings.maxSizeGb")} className="w-36">
             {number(maxGB, setMaxGB, 1)}
           </Field>
-          <Field label="Max age (days)" className="w-36">
+          <Field label={t("cacheSettings.maxAgeDays")} className="w-36">
             {number(maxAgeDays, setMaxAgeDays, 1)}
           </Field>
-          <Field label="Images share (%)" help={`Metadata gets ${100 - imagesShare}%.`} className="w-36">
+          <Field label={t("cacheSettings.imagesShare")} help={`Metadata gets ${100 - imagesShare}%.`} className="w-36">
             {number(imagesShare, setImagesShare, 0, 100)}
           </Field>
-          <Field label="Keep disk free (%)" help="0 turns it off." className="w-36">
+          <Field label={t("cacheSettings.keepDiskFree")} help="0 turns it off." className="w-36">
             {number(minFree, setMinFree, 0, 90)}
           </Field>
         </div>
@@ -533,14 +529,12 @@ function ClearButton({ onClear, busy }: { onClear: () => void; busy: boolean }) 
                    text-xs text-ink-muted hover:text-danger focus-visible:outline-2
                    focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <Trash2 aria-hidden className="size-3.5" />
-        Clear cache
-      </button>
+        <Trash2 aria-hidden className="size-3.5" />{t("cacheSettings.clearCache")}</button>
     );
   }
   return (
     <span className="flex items-center gap-2 text-xs">
-      <span className="text-ink-muted">Clear everything? A miss just re-fetches.</span>
+      <span className="text-ink-muted">{t("cacheSettings.clearEverythingAMissJust")}</span>
       <button
         type="button"
         onClick={() => {
@@ -558,9 +552,7 @@ function ClearButton({ onClear, busy }: { onClear: () => void; busy: boolean }) 
         type="button"
         onClick={() => setConfirming(false)}
         className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink"
-      >
-        Cancel
-      </button>
+      >{t("mediaServers.cancel")}</button>
     </span>
   );
 }

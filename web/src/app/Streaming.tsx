@@ -13,11 +13,11 @@ type StreamingReport = components["schemas"]["StreamingReport"];
 type StreamingSettings = components["schemas"]["StreamingSettings"];
 
 const HARDWARE: Record<StreamingSettings["hardware"], string> = {
-  auto: "Automatic",
-  software: "Processor only",
-  vaapi: "VAAPI (Intel and AMD)",
-  qsv: "Intel Quick Sync",
-  nvenc: "NVIDIA NVENC",
+  auto: t("diskSettings.automatic"),
+  software: t("streaming.processorOnly"),
+  vaapi: t("streaming.vaapiIntelAndAmd"),
+  qsv: t("transcode.setup.engine.qsv"),
+  nvenc: t("transcode.setup.engine.nvenc"),
 };
 
 /** The built-in player's server-side conversion: whether it is on, which encoder it uses (detected, or chosen here)
@@ -79,20 +79,20 @@ function StreamingForm({
     >
       <Card
         title={t("streaming.converting")}
-        help="Files the browser cannot play as they are (most MKV, HEVC, FLAC in Safari, WMA) are converted by ffmpeg while they stream. Off, only files the browser plays itself can be previewed."
+        help={t("streaming.filesTheBrowserCannotPlay")}
       >
-        <SettingRow label="Convert on the server" help={report.ffmpeg_available ? undefined : "ffmpeg is not installed, so nothing can be converted."}>
-          <Switch label="Convert on the server" checked={draft.transcode_enabled} onChange={(value) => set({ transcode_enabled: value })} />
+        <SettingRow label={t("streaming.convertOnTheServer")} help={report.ffmpeg_available ? undefined : "ffmpeg is not installed, so nothing can be converted."}>
+          <Switch label={t("streaming.convertOnTheServer")} checked={draft.transcode_enabled} onChange={(value) => set({ transcode_enabled: value })} />
         </SettingRow>
-        <SettingRow label="Conversions at once" help="A further one is refused until one ends.">
+        <SettingRow label={t("streaming.conversionsAtOnce")} help={t("streaming.aFurtherOneIsRefused")}>
           <input type="number" min={1} max={32} className={`${inputStyle} w-24`} value={draft.max_sessions}
             onChange={(event) => set({ max_sessions: Number(event.target.value) })} />
         </SettingRow>
-        <SettingRow label="Largest picture height" help="Taller video is scaled down while it is converted, whatever quality the viewer picks. 0 sets no cap.">
+        <SettingRow label={t("streaming.largestPictureHeight")} help={t("streaming.tallerVideoIsScaledDown")}>
           <input type="number" min={0} max={4320} className={`${inputStyle} w-24`} value={draft.max_height}
             onChange={(event) => set({ max_height: Number(event.target.value) })} />
         </SettingRow>
-        <SettingRow label="Fallback video bitrate (kbit/s)" help="For a converted original whose own bitrate is unknown; each quality profile sets its own.">
+        <SettingRow label={t("streaming.fallbackVideoBitrateKbitS")} help="For a converted original whose own bitrate is unknown; each quality profile sets its own.">
           <input type="number" min={200} max={100000} step={500} className={`${inputStyle} w-24`} value={draft.video_kbps}
             onChange={(event) => set({ video_kbps: Number(event.target.value) })} />
         </SettingRow>
@@ -102,7 +102,7 @@ function StreamingForm({
         title={t("streaming.hardware")}
         help="Encoding on a GPU leaves the processor free. Automatic uses the best encoder found working at start; choose one here to override it."
       >
-        <SettingRow label="Encoder">
+        <SettingRow label={t("transcode.setup.encoder")}>
           <select className={inputStyle} value={draft.hardware}
             onChange={(event) => set({ hardware: event.target.value as StreamingSettings["hardware"] })}>
             {Object.entries(HARDWARE).map(([value, label]) => (
@@ -110,30 +110,33 @@ function StreamingForm({
             ))}
           </select>
         </SettingRow>
-        <SettingRow label="Render device" help="Empty takes the one found, such as /dev/dri/renderD128.">
+        <SettingRow label={t("streaming.renderDevice")} help={t("streaming.emptyTakesTheOneFound")}>
           <input type="text" placeholder="/dev/dri/renderD128" className={`${inputStyle} w-56 font-mono`} value={draft.device ?? ""}
             onChange={(event) => set({ device: event.target.value })} />
         </SettingRow>
         <div className="flex flex-col gap-1 border-t border-border-subtle pt-3 text-sm" aria-live="polite">
           <p>
-            In use: <strong>{effective.accel === "software" ? "the processor" : `${effective.accel.toUpperCase()}${effective.device ? ` on ${effective.device}` : ""}`}</strong>
+            {t("streaming.inUse")}
+            <strong>{effective.accel === "software" ? "the processor" : `${effective.accel.toUpperCase()}${effective.device ? ` on ${effective.device}` : ""}`}</strong>
             {report.active_sessions > 0 && ` · ${report.active_sessions} converting now`}
           </p>
           {effective.note && <p className="text-xs text-warn">{effective.note}</p>}
           {report.detected.length === 0 ? (
-            <p className="text-xs text-ink-muted">No graphics encoder was found. Inside Docker, pass the device through (for Intel and AMD: <code>--device /dev/dri</code>).</p>
+            <p className="text-xs text-ink-muted">
+              {t("streaming.noGraphicsEncoderWasFound")}
+              <code>--device /dev/dri</code>).</p>
           ) : (
             <ul className="text-xs text-ink-muted">
               {report.detected.map((found) => (
                 <li key={`${found.accel}-${found.device ?? ""}`}>
-                  {found.name ?? "GPU"} · {found.accel.toUpperCase()}{found.device ? ` · ${found.device}` : ""} ·{" "}
+                  {found.name ?? t("systemStatistics.gaugeGpu")} · {found.accel.toUpperCase()}{found.device ? ` · ${found.device}` : ""} ·{" "}
                   <span className={found.working ? "text-ok" : "text-danger"}>{found.working ? "works" : `does not work${found.detail ? `: ${found.detail}` : ""}`}</span>
                 </li>
               ))}
             </ul>
           )}
           <div>
-            <Button busy={detecting} busyLabel="Looking…" onClick={onDetect}>Detect again</Button>
+            <Button busy={detecting} busyLabel="Looking…" onClick={onDetect}>{t("transcode.detect")}</Button>
           </div>
         </div>
       </Card>

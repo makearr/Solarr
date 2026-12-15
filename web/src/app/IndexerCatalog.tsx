@@ -17,9 +17,9 @@ import { inputStyle } from "@/ui/form";
 
 type IndexerKind = components["schemas"]["IndexerKind"];
 
-const PROTOCOLS = { usenet: "Usenet", torrent: "Torrent", ddl: "Soulseek" } as const;
-const PRIVACY = { public: "Public", "semi-private": "Semi-private", private: "Private" } as const;
-const MEDIA = { music: "Music", tv: "TV", movies: "Movies", anime: "Anime", books: "Books", adult: "Adult" } as const;
+const PROTOCOLS = { usenet: t("downloaders.usenet"), torrent: t("downloaders.torrent"), ddl: t("indexerCatalog.soulseek") } as const;
+const PRIVACY = { public: t("indexerCatalog.public"), "semi-private": "Semi-private", private: t("indexerCatalog.private") } as const;
+const MEDIA = { music: t("indexerCatalog.music"), tv: "TV", movies: t("discover.kind.movies"), anime: t("discover.kind.anime"), books: t("transcode.lane.books"), adult: t("indexerCatalog.adult") } as const;
 
 const useIndexers = () => useQuery({ queryKey: ["indexers"], queryFn: () => ok(api.GET("/indexers")) });
 const useDownloaders = () => useQuery({ queryKey: ["downloaders"], queryFn: () => ok(api.GET("/downloaders")) });
@@ -43,7 +43,7 @@ export function IndexerCatalog() {
     <div ref={scroller} className="mx-auto flex h-full max-w-4xl flex-col gap-4 overflow-y-auto p-6">
       <PageHeader
         breadcrumbs={[
-          <Link key="indexers" to="/connections/indexers" className="hover:text-ink hover:underline">Indexers</Link>,
+          <Link key="indexers" to="/connections/indexers" className="hover:text-ink hover:underline">{t("providerDefs.tab.indexer")}</Link>,
           <span key="add" aria-current="page">{t("pageTitle.addIndexers")}</span>,
         ]}
         title={t("pageTitle.addIndexers")}
@@ -52,7 +52,7 @@ export function IndexerCatalog() {
 
       <div className="flex flex-wrap items-end gap-2 text-xs">
         <label className="flex min-w-56 flex-1 flex-col gap-1 text-ink-muted">
-          Search
+          {t("action.search")}
           <input
             className={inputStyle}
             value={filter.text}
@@ -60,11 +60,11 @@ export function IndexerCatalog() {
             onChange={(event) => setFilter({ ...filter, text: event.target.value })}
           />
         </label>
-        <FilterSelect label="Protocol" value={filter.protocol} options={PROTOCOLS} onChange={(protocol) => setFilter({ ...filter, protocol })} />
-        <FilterSelect label="Privacy" value={filter.privacy} options={PRIVACY} onChange={(privacy) => setFilter({ ...filter, privacy })} />
-        <FilterSelect label="Media" value={filter.media} options={MEDIA} onChange={(media) => setFilter({ ...filter, media })} />
+        <FilterSelect label={t("indexerCatalog.protocol")} value={filter.protocol} options={PROTOCOLS} onChange={(protocol) => setFilter({ ...filter, protocol })} />
+        <FilterSelect label={t("indexerCatalog.privacy")} value={filter.privacy} options={PRIVACY} onChange={(privacy) => setFilter({ ...filter, privacy })} />
+        <FilterSelect label={t("indexerCatalog.media")} value={filter.media} options={MEDIA} onChange={(media) => setFilter({ ...filter, media })} />
         <label className="flex flex-col gap-1 text-ink-muted">
-          Language
+          {t("metadataSettings.language")}
           <select className={inputStyle} value={filter.language} onChange={(event) => setFilter({ ...filter, language: event.target.value })}>
             <option value="">Any</option>
             {[...new Set((kinds.data ?? []).map((kind) => kind.language))].sort().map((language) => (
@@ -73,12 +73,10 @@ export function IndexerCatalog() {
           </select>
         </label>
         <label className="flex items-center gap-1.5 pb-1.5 text-ink-muted" title={t("indexerCatalog.someSitesNeedSomething")}>
-          <input type="checkbox" checked={filter.searchableOnly} onChange={(event) => setFilter({ ...filter, searchableOnly: event.target.checked })} />
-          Searchable only
-        </label>
+          <input type="checkbox" checked={filter.searchableOnly} onChange={(event) => setFilter({ ...filter, searchableOnly: event.target.checked })} />{t("indexerCatalog.searchableOnly")}</label>
       </div>
 
-      {kinds.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {kinds.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {kinds.isError && <p className="text-sm text-danger">{t("indexerCatalog.theIndexerListCould")}</p>}
       {kinds.data && (
         <p className="text-xs text-ink-muted">
@@ -132,13 +130,9 @@ export function IndexerCatalog() {
           variant="primary"
           disabled={chosen.length === 0}
           onClick={() => void navigate({ to: "/connections/indexers/add/setup", search: { ids: chosen.join(",") } })}
-        >
-          Next
-        </Button>
+        >{t("player.next")}</Button>
         {chosen.length > 0 && (
-          <button type="button" onClick={() => setChosen([])} className="text-xs text-ink-muted hover:text-ink">
-            Clear
-          </button>
+          <button type="button" onClick={() => setChosen([])} className="text-xs text-ink-muted hover:text-ink">{t("transcode.files.clear")}</button>
         )}
       </div>
     </div>
@@ -217,7 +211,7 @@ export function IndexerSetup() {
           },
         });
         if (error || !data) {
-          results[kind.id] = { state: "failed", message: (error as { detail?: string } | undefined)?.detail ?? "It could not be added." };
+          results[kind.id] = { state: "failed", message: (error as { detail?: string } | undefined)?.detail ?? t("indexers.itCouldNotBe") };
           continue;
         }
         if (draft.companion) {
@@ -243,17 +237,17 @@ export function IndexerSetup() {
     <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto p-6">
       <PageHeader
         breadcrumbs={[
-          <Link key="indexers" to="/connections/indexers" className="hover:text-ink hover:underline">Indexers</Link>,
+          <Link key="indexers" to="/connections/indexers" className="hover:text-ink hover:underline">{t("providerDefs.tab.indexer")}</Link>,
           <Link key="choose" to="/connections/indexers/add" className="hover:text-ink hover:underline">{t("pageTitle.addIndexers")}</Link>,
-          <span key="set-up" aria-current="page">Set up</span>,
+          <span key="set-up" aria-current="page">{t("indexerCatalog.setUp")}</span>,
         ]}
         title={`Set up ${chosen.length} indexer${chosen.length === 1 ? "" : "s"}`}
         subtitle={t("indexerCatalog.eachNeedsItsAddress")}
       />
-      {kinds.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {kinds.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {!kinds.isLoading && chosen.length === 0 && (
         <p className="text-sm text-ink-muted">
-          {tr("indexerCatalog.nothingChosen", { link: <Link to="/connections/indexers/add" className="text-accent underline">Choose indexers</Link> })}
+          {tr("indexerCatalog.nothingChosen", { link: <Link to="/connections/indexers/add" className="text-accent underline">{t("indexerCatalog.chooseIndexers")}</Link> })}
         </p>
       )}
       {chosen.map((kind) => (
@@ -269,7 +263,7 @@ export function IndexerSetup() {
       {chosen.length > 0 && (
         <div className="flex items-center gap-3">
           <Button variant="primary" disabled={!ready || addAll.isPending} onClick={() => addAll.mutate()}>
-            {addAll.isPending ? "Adding…" : `Add ${chosen.length} indexer${chosen.length === 1 ? "" : "s"}`}
+            {addAll.isPending ? t("addDialog.adding") : `Add ${chosen.length} indexer${chosen.length === 1 ? "" : "s"}`}
           </Button>
           {!ready && <span className="text-xs text-ink-muted">{t("indexerCatalog.fillInWhatEach")}</span>}
         </div>
@@ -301,20 +295,20 @@ function SetupCard({
       <div className="flex flex-wrap items-end gap-2 text-xs">
         {presets.length > 1 && (
           <label className="flex flex-col gap-1 text-ink-muted">
-            Mirror
+            {t("indexerCatalog.mirror")}
             <select
               className={inputStyle}
               value={custom ? "" : draft.address}
               onChange={(event) => onChange({ address: event.target.value })}
             >
               {presets.map((url) => <option key={url} value={url}>{url}</option>)}
-              <option value="">Other…</option>
+              <option value="">{t("indexerCatalog.other")}</option>
             </select>
           </label>
         )}
         {(presets.length <= 1 || custom) && (
           <label className="flex min-w-56 flex-1 flex-col gap-1 text-ink-muted">
-            Address
+            {t("mediaServers.address")}
             <input
               className={inputStyle}
               value={draft.address}
@@ -357,7 +351,7 @@ function SetupCard({
           onClick={() => test.mutate()}
           className="rounded-md border border-border-subtle px-3 py-1.5 text-ink-muted hover:text-ink disabled:opacity-50"
         >
-          {test.isPending ? "Testing…" : "Test"}
+          {test.isPending ? t("mediaServers.testing") : t("mediaServers.test")}
         </button>
       </div>
       {companion && (

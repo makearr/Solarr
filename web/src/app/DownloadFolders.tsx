@@ -41,7 +41,7 @@ export function DownloadFolderSection() {
   return (
     <section className="flex flex-col gap-3">
       <header className="flex flex-col gap-0.5">
-        <h2 className="text-sm font-semibold">Download folders</h2>
+        <h2 className="text-sm font-semibold">{t("downloadFolders.downloadFolders")}</h2>
         <p className="text-xs leading-relaxed text-ink-muted">
           Folders your download clients write to. A watched folder is checked every five minutes:
           anything in it that has not changed for ten minutes is imported once into the library the folder
@@ -49,7 +49,7 @@ export function DownloadFolderSection() {
         </p>
       </header>
 
-      {folders.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {folders.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {folders.error !== null && <p className="text-sm text-danger">{t("downloadFolders.downloadFoldersCouldNot")}</p>}
 
       {folders.data && folders.data.length > 0 ? (
@@ -129,7 +129,7 @@ function DownloadFolderCard({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          aria-label={expanded ? "Collapse contents" : "Show contents"}
+          aria-label={expanded ? t("downloadFolders.collapseContents") : t("downloadFolders.showContents")}
           onClick={onToggleExpanded}
           className="p-0.5 text-ink-muted hover:text-ink focus-visible:outline-2
                      focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -162,13 +162,13 @@ function DownloadFolderCard({
             type="checkbox"
             checked={folder.watch}
             disabled={update.isPending || (folder.category_id == null && !folder.watch)}
-            title={folder.category_id == null ? "Choose the library this folder's downloads go into first" : undefined}
+            title={folder.category_id == null ? t("downloadFolders.chooseTheLibraryThisFolder") : undefined}
             onChange={(event) => update.mutate({ watch: event.target.checked })}
           />
           {t("downloadFolders.watchForImports")}
         </label>
         <label className="flex items-center gap-1.5 text-ink-muted">
-          Library
+          {t("addDialog.library")}
           <select
             value={folder.category_id ?? ""}
             disabled={update.isPending}
@@ -180,7 +180,7 @@ function DownloadFolderCard({
             }
             className={inputStyle}
           >
-            <option value="">No library</option>
+            <option value="">{t("downloadFolders.noLibrary")}</option>
             {libraries.map((library) => (
               <option key={library.id} value={library.id}>
                 {libraryLabel(library)}
@@ -223,7 +223,7 @@ function DownloadFolderCard({
         <ConfirmDialog
           title={`Stop watching ${folder.label || folder.path}?`}
           consequence="Solarr forgets this download folder and imports nothing more from it. Nothing on disk is touched."
-          confirmLabel="Remove"
+          confirmLabel={t("mediaServers.removePair")}
           danger
           onConfirm={() => {
             setConfirmingRemove(false);
@@ -235,7 +235,7 @@ function DownloadFolderCard({
 
       {expanded && (
         <div className="border-t border-border-subtle pt-2">
-          {contents.isLoading && <p className="text-xs text-ink-muted">Reading…</p>}
+          {contents.isLoading && <p className="text-xs text-ink-muted">{t("downloadFolders.reading")}</p>}
           {contents.error !== null && <p className="text-xs text-danger">{t("downloadFolders.contentsCouldNotBe")}</p>}
           {contents.data && contents.data.length === 0 && (
             <p className="text-xs text-ink-muted">Empty.</p>
@@ -299,9 +299,9 @@ function AddDownloadFolder({
         create.mutate();
       }}
     >
-      <PathPicker value={path} onChange={setPath} recent={[]} label="Path" placeholder="/downloads/sabnzbd" />
+      <PathPicker value={path} onChange={setPath} recent={[]} label={t("diskSettings.path")} placeholder="/downloads/sabnzbd" />
       <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
-        Label
+        {t("downloadFolders.label")}
         <input
           className={inputStyle}
           value={label}
@@ -311,9 +311,9 @@ function AddDownloadFolder({
         />
       </label>
       <label className={labelStyle}>
-        Library
+        {t("addDialog.library")}
         <select className={inputStyle} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-          <option value="">All libraries</option>
+          <option value="">{t("systemStatistics.allLibraries")}</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
               {libraryLabel(category)}
@@ -326,7 +326,7 @@ function AddDownloadFolder({
         type="submit"
         disabled={!path.trim() || create.isPending}
       >
-        {create.isPending ? "Adding…" : "Watch folder"}
+        {create.isPending ? t("addDialog.adding") : t("downloadFolders.watchFolder")}
       </Button>
       {create.isError && (
         <p className="w-full text-xs text-danger">

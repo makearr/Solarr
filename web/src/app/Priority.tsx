@@ -36,7 +36,7 @@ export function Priority() {
   });
 
   if (!isTierVisible(tier, "advanced")) {
-    return <p className="text-sm text-ink-muted">{t("settings.tierGate", { tier: "Advanced" })}</p>;
+    return <p className="text-sm text-ink-muted">{t("settings.tierGate", { tier: t("priority.advanced") })}</p>;
   }
   if (priority.error !== null || !priority.data) return null;
 
@@ -91,18 +91,18 @@ function PriorityForm({ priority, onSave, busy }: { priority: PrioritySettings; 
       }}
     >
       <Card
-        title="Urgency"
-        help="How urgently each kind of wish is fetched: a bigger weight is searched sooner. Waiting also raises an item's urgency, so nothing starves."
+        title={t("priority.urgency")}
+        help={t("priority.howUrgentlyEachKindOf")}
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <WeightField label="User request" value={userRequestWeight} onChange={setUserRequestWeight} />
-          <WeightField label="New release" value={newReleaseWeight} onChange={setNewReleaseWeight} />
-          <WeightField label="Gap" value={gapWeight} onChange={setGapWeight} />
-          <WeightField label="Upgrade" value={upgradeWeight} onChange={setUpgradeWeight} />
+          <WeightField label={t("priority.userRequest")} value={userRequestWeight} onChange={setUserRequestWeight} />
+          <WeightField label={t("priority.newRelease")} value={newReleaseWeight} onChange={setNewReleaseWeight} />
+          <WeightField label={t("priority.gap")} value={gapWeight} onChange={setGapWeight} />
+          <WeightField label={t("priority.upgrade")} value={upgradeWeight} onChange={setUpgradeWeight} />
         </div>
         <Field
-          label="Freshness window (days)"
-          help="Days after release an item still counts as newly released rather than a gap."
+          label={t("priority.freshnessWindowDays")}
+          help={t("priority.daysAfterReleaseAnItem")}
           className="max-w-sm"
         >
           <input
@@ -115,8 +115,8 @@ function PriorityForm({ priority, onSave, busy }: { priority: PrioritySettings; 
           />
         </Field>
         <Field
-          label="RSS freshness window (hours)"
-          help="Hours after an RSS feed first shows a release for a wanted item that it still counts as newly arrived."
+          label={t("priority.rssFreshnessWindowHours")}
+          help={t("priority.hoursAfterAnRssFeed")}
           className="max-w-sm"
         >
           <input

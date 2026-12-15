@@ -98,7 +98,7 @@ export function Categories() {
     onSuccess: ({ id, duplicate }) =>
       setSearchMessages((prev) => ({
         ...prev,
-        [id]: duplicate ? "Already running" : "Search started",
+        [id]: duplicate ? t("categories.alreadyRunning") : t("categories.searchStarted"),
       })),
   });
 
@@ -322,10 +322,10 @@ function Row({
             type="button"
             onClick={onSearch}
             disabled={searchPending || !mediaType?.searches_library}
-            title={mediaType?.searches_library ? "Search every monitored, incomplete album in this library" : "This kind of library is searched per item"}
+            title={mediaType?.searches_library ? t("categories.searchEveryMonitoredIncompleteAlbum") : t("categories.thisKindOfLibraryIs")}
             className={button}
           >
-            {searchPending ? "…" : searchMessage ?? "Search"}
+            {searchPending ? "…" : searchMessage ?? t("action.search")}
           </button>
         </div>
         <div className={slot}>
@@ -352,14 +352,14 @@ function Row({
                 ask({
                   title: `Merge ${category.name} into ${target.name}?`,
                   consequence: `Its works, folders and follows become ${target.name}'s and ${category.name} is removed. Files stay where they are.`,
-                  confirmLabel: "Merge",
+                  confirmLabel: t("work.merge.confirm"),
                   run: () => onMerge(into),
                 });
               }
             }}
             className="rounded-md border border-border-subtle bg-canvas px-1 py-1 text-xs text-ink-muted disabled:opacity-50"
           >
-            <option value="">Merge into…</option>
+            <option value="">{t("categories.mergeInto")}</option>
             {mergeTargets.map((other) => (
               <option key={other.id} value={other.id}>
                 {other.name}
@@ -368,9 +368,7 @@ function Row({
           </select>
         </div>
         <div className={slot}>
-          <button type="button" onClick={onEdit} className={button}>
-            Edit
-          </button>
+          <button type="button" onClick={onEdit} className={button}>{t("mediaServers.edit")}</button>
         </div>
         <div className="flex items-center">
           <RemoveButton aria-label={t("categories.removeLabel", { name: category.name })} confirm={{ title: t("categories.removeTitle"), body: t("categories.removeBody", { name: category.name, works: category.works ?? 0, files: category.files ?? 0 }) }} onClick={onRemove} disabled={busy} />
@@ -402,7 +400,7 @@ export function EditCategoryForm({
   const qualityProfiles = useQualityProfiles();
   const languageProfiles = useLanguageProfiles();
 
-  if (detail.isLoading) return <p className="text-xs text-ink-muted">Loading…</p>;
+  if (detail.isLoading) return <p className="text-xs text-ink-muted">{t("mediaServers.loading")}</p>;
   if (detail.error !== null || !detail.data) {
     return <p className="text-xs text-danger">{t("categories.thisLibraryCouldNot")}</p>;
   }
@@ -489,7 +487,7 @@ function EditCategoryFields({
       <div className="grid grid-cols-2 gap-2">
         {!isFurtherType && (
         <label className={labelStyle}>
-          Name
+          {t("mediaServers.name")}
           <input
             className={inputStyle}
             value={name}
@@ -501,7 +499,7 @@ function EditCategoryFields({
         )}
         {!isFurtherType && (
         <label className={labelStyle}>
-          Priority rank
+          {t("categories.priorityRank")}
           <input
             className={inputStyle}
             type="number"
@@ -512,7 +510,7 @@ function EditCategoryFields({
         </label>
         )}
         <label className={labelStyle}>
-          Quality profile
+          {t("addDialog.profile")}
           <select
             className={inputStyle}
             value={qualityProfileId}
@@ -527,7 +525,7 @@ function EditCategoryFields({
           </select>
         </label>
         <label className={labelStyle}>
-          Language profile
+          {t("categories.languageProfile")}
           <select
             className={inputStyle}
             value={languageProfileId}
@@ -564,7 +562,7 @@ function EditCategoryFields({
         )}
         {info?.ratings && !isFurtherType && (
           <label className={labelStyle}>
-            Maximum rating
+            {t("categories.maximumRating")}
             <select
               className={inputStyle}
               value={maxAge ?? ""}
@@ -592,7 +590,7 @@ function EditCategoryFields({
       )}
       {save.isError && (
         <p className="text-xs text-danger">
-          {(save.error as { detail?: string }).detail ?? "That library could not be saved."}
+          {(save.error as { detail?: string }).detail ?? t("categories.thatLibraryCouldNotBe")}
         </p>
       )}
       <div className="flex gap-2">
@@ -601,7 +599,7 @@ function EditCategoryFields({
           type="submit"
           disabled={!name.trim() || save.isPending}
         >
-          {save.isPending ? "Saving…" : "Save"}
+          {save.isPending ? t("categories.saving") : t("mediaServers.save")}
         </Button>
         <button
           type="button"
@@ -609,9 +607,7 @@ function EditCategoryFields({
           className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted
                      hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2
                      focus-visible:outline-accent"
-        >
-          Cancel
-        </button>
+        >{t("mediaServers.cancel")}</button>
       </div>
     </form>
   );

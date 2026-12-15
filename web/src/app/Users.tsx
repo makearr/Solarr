@@ -31,19 +31,19 @@ type CategoryGrant = components["schemas"]["CategoryGrant"];
 const TIER_RANK: Record<Tier, number> = { normal: 0, advanced: 1, expert: 2 };
 
 const PERMISSIONS: readonly { id: Permission; label: string }[] = [
-  { id: "none", label: "No access" },
-  { id: "request", label: "Request" },
-  { id: "add", label: "Add" },
-  { id: "manage", label: "Manage" },
+  { id: "none", label: t("users.noAccess") },
+  { id: "request", label: t("addDialog.requestTitle") },
+  { id: "add", label: t("coverage.addRange") },
+  { id: "manage", label: t("nav.manage") },
 ];
 
 /** Add is a request that is approved at once; the old view-only grant is listed only where an account still has one. */
 const PERMISSION_HELP = "No access: the library is not there. Request: browse and ask, an administrator approves. Add: like Request, approved at once. Manage: add, edit and delete.";
 
 const TIERS: readonly { id: Tier; label: string; blurb: string }[] = [
-  { id: "normal", label: "Normal", blurb: "Browsing, wanting and adding. Everything a working library needs." },
-  { id: "advanced", label: "Advanced", blurb: "Adds Import, Activity, Unidentified, Packs, Naming and new libraries." },
-  { id: "expert", label: "Expert", blurb: "Adds quality and language profiles, cache sizing and internal knobs." },
+  { id: "normal", label: t("settings.normal"), blurb: "Browsing, wanting and adding. Everything a working library needs." },
+  { id: "advanced", label: t("priority.advanced"), blurb: t("users.addsImportActivityUnidentifiedPacks") },
+  { id: "expert", label: t("qualityProfileEditor.expert"), blurb: t("users.addsQualityAndLanguageProfiles") },
 ];
 
 /** The User settings page: who can sign in (Access), the accounts
@@ -58,7 +58,7 @@ export function UserSettings() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
-        <PageHeader title="User" />
+        <PageHeader title={t("users.user")} />
 
         {me.data && <MyTierSection tier={me.data.tier} tierMax={me.data.tier_max} />}
         <APIKeysSection />
@@ -140,8 +140,8 @@ const KEY_LIFETIMES = [
   { id: "30", label: "30 days", days: 30 },
   { id: "90", label: "90 days", days: 90 },
   { id: "365", label: "365 days", days: 365 },
-  { id: "custom", label: "Until a date", days: 0 },
-  { id: "never", label: "Unlimited", days: 0 },
+  { id: "custom", label: t("users.untilADate"), days: 0 },
+  { id: "never", label: t("users.unlimited"), days: 0 },
 ] as const;
 
 function expiryFor(lifetime: string, custom: string): string | undefined {
@@ -212,9 +212,7 @@ function APIKeysPanel({ userId }: { userId?: number }) {
               onClick={() => setJustCreated(null)}
               className="shrink-0 rounded-md border border-border-subtle px-2 py-1.5 text-xs
                          text-ink-muted hover:text-ink"
-            >
-              Done
-            </button>
+            >{t("addDialog.done")}</button>
           </div>
         </div>
       )}
@@ -245,7 +243,7 @@ function APIKeysPanel({ userId }: { userId?: number }) {
         }}
       >
         <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-ink-muted">
-          Name
+          {t("mediaServers.name")}
           <input
             className="rounded-md border border-border-subtle bg-canvas px-2 py-1.5 text-sm
                        text-ink focus-visible:outline-2 focus-visible:outline-offset-2
@@ -281,7 +279,7 @@ function APIKeysPanel({ userId }: { userId?: number }) {
           type="submit"
           disabled={name.trim() === "" || (lifetime === "custom" && customDate === "") || create.isPending}
         >
-          {create.isPending ? "Creating…" : "New key"}
+          {create.isPending ? t("setup.account.creating") : t("users.newKey")}
         </Button>
       </form>
     </div>
@@ -291,7 +289,7 @@ function APIKeysPanel({ userId }: { userId?: number }) {
 function APIKeysSection() {
   return (
     <Card
-      title="API keys"
+      title={t("users.apiKeys")}
       help="For an upstream app that authenticates as you (an *Arr-style X-Api-Key or Bearer header) rather than a person signing in. Show a key again with the eye beside it."
     >
       <APIKeysPanel />
@@ -340,8 +338,8 @@ function APIKeyRow({
         {canReveal && (
           <button
             type="button"
-            aria-label={`${shown ? "Hide" : "Show"} ${apiKey.name}`}
-            title={apiKey.revealable ? undefined : "Made before keys could be shown again: revoke it and make a new one"}
+            aria-label={`${shown ? t("users.hide") : t("discover.kind")} ${apiKey.name}`}
+            title={apiKey.revealable ? undefined : t("users.madeBeforeKeysCouldBe")}
             aria-pressed={shown}
             onClick={() => setShown(!shown)}
             disabled={!apiKey.revealable}
@@ -354,7 +352,7 @@ function APIKeyRow({
         )}
         <RemoveButton
           aria-label={`Revoke ${apiKey.name}`}
-          confirm={{ title: "Revoke this API key?", body: `Anything using "${apiKey.name}" will stop working immediately.` }}
+          confirm={{ title: t("users.revokeThisApiKey"), body: `Anything using "${apiKey.name}" will stop working immediately.` }}
           onClick={onRevoke}
           disabled={busy}
           className="shrink-0"
@@ -363,7 +361,7 @@ function APIKeyRow({
       {shown && canReveal && (
         <div className="flex items-center gap-1.5">
           <code className="min-w-0 flex-1 truncate rounded bg-canvas px-2 py-1 font-mono text-xs">
-            {reveal.data?.key ?? (reveal.isError ? "That could not be shown." : "…")}
+            {reveal.data?.key ?? (reveal.isError ? t("users.thatCouldNotBeShown") : "…")}
           </code>
           {reveal.data && <CopyKeyButton value={reveal.data.key} />}
         </div>
@@ -416,7 +414,7 @@ function AccessSection() {
   const needsPassword = !required && !policy.data.can_sign_in;
 
   return (
-    <Card title="Access" help="Whether anyone reaching Solarr's port must sign in." tone={required ? "plain" : "warn"}>
+    <Card title={t("users.access")} help={t("users.whetherAnyoneReachingSolarrS")} tone={required ? "plain" : "warn"}>
       <div className="flex items-start gap-2.5">
         {required ? (
           <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" />
@@ -425,7 +423,7 @@ function AccessSection() {
         )}
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium">
-            {required ? "A login is required" : "No login is required"}
+            {required ? t("users.aLoginIsRequired") : t("users.noLoginIsRequired")}
           </span>
           <span className="text-xs text-ink-muted">
             {required
@@ -482,16 +480,16 @@ function AccessSection() {
                    focus-visible:outline-accent"
       >
         {change.isPending
-          ? "Saving…"
+          ? t("categories.saving")
           : required
-            ? "Stop requiring a login"
-            : "Require a login"}
+            ? t("users.stopRequiringALogin2")
+            : t("users.requireALogin")}
       </button>
       {confirmingOff && (
         <ConfirmDialog
-          title="Stop requiring a login?"
+          title={t("users.stopRequiringALogin")}
           consequence="Anyone who can reach this port will be the administrator: every setting, key and library is open to them."
-          confirmLabel="Stop requiring a login"
+          confirmLabel={t("users.stopRequiringALogin2")}
           danger
           disabled={typed !== NO_LOGIN_PHRASE}
           onCancel={() => setConfirmingOff(false)}
@@ -511,9 +509,9 @@ function AccessSection() {
 }
 
 const ROLES: readonly { id: Role; label: string; blurb: string }[] = [
-  { id: "admin", label: "Administrator", blurb: "Changes settings, indexers and downloaders." },
-  { id: "user", label: "User", blurb: "Works the queue; libraries are granted per category." },
-  { id: "readonly", label: "Read only", blurb: "Looks, and requests where allowed." },
+  { id: "admin", label: t("users.administrator"), blurb: t("users.changesSettingsIndexersAndDownloaders") },
+  { id: "user", label: t("users.user"), blurb: "Works the queue; libraries are granted per category." },
+  { id: "readonly", label: t("users.readOnly"), blurb: "Looks, and requests where allowed." },
 ];
 
 /** Accounts and what they may do: role, the libraries each may use, and the interface levels an
@@ -563,7 +561,7 @@ export function Users({ currentUserId }: { currentUserId: number }) {
   const libraries = (categories.data ?? []).filter((category) => category.library_id == null);
 
   return (
-    <Card title="Users" help="Who may sign in: what each may change, which libraries each sees, and how much of the interface each may choose.">
+    <Card title={t("nav.users")} help={t("users.whoMaySignInWhat")}>
       <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
         {(users.data ?? []).map((user) => (
           <Row
@@ -614,7 +612,7 @@ function NewLibraryDefault() {
         {t("users.newAccountsGetThis")}
       </span>
       <PermissionSelect
-        label="Default for new libraries"
+        label={t("users.defaultForNewLibraries")}
         value={defaults.data.new_library_permission}
         disabled={save.isPending}
         onChange={(permission) => save.mutate(permission)}
@@ -642,7 +640,7 @@ function PermissionSelect({
       onChange={(event) => onChange(event.target.value as Permission)}
       className="rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 text-xs disabled:opacity-60"
     >
-      {(value === "read" ? [{ id: "read" as Permission, label: "View only (old)" }, ...PERMISSIONS] : PERMISSIONS).map((permission) => (
+      {(value === "read" ? [{ id: "read" as Permission, label: t("users.viewOnlyOld") }, ...PERMISSIONS] : PERMISSIONS).map((permission) => (
         <option key={permission.id} value={permission.id}>
           {permission.label}
         </option>
@@ -689,7 +687,7 @@ function BlockedTagsField({
           }}
           className="rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 text-xs"
         >
-          <option value="">Add a tag…</option>
+          <option value="">{t("users.addATag")}</option>
           {all
             .filter((tag) => !chosen.has(tag.id))
             .map((tag) => (
@@ -751,7 +749,7 @@ function LimitsFields({
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted">
       <span className="flex items-center gap-1.5">
-        Starts at
+        {t("users.startsAt")}
         <TierSelect
           label={`Starting interface level for ${who}`}
           value={limits.tier_default}
@@ -919,13 +917,11 @@ function Row({
           className="rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted
                      hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2
                      focus-visible:outline-accent"
-        >
-          Edit
-        </button>
+        >{t("mediaServers.edit")}</button>
 
         <RemoveButton
           aria-label={`Remove ${user.username}`}
-          confirm={{ title: "Remove this account?", body: `Removes ${user.username} with their API keys, favourites, preferences and access grants.` }}
+          confirm={{ title: t("users.removeThisAccount"), body: `Removes ${user.username} with their API keys, favourites, preferences and access grants.` }}
           onClick={onRemove}
           disabled={busy}
         />
@@ -933,9 +929,9 @@ function Row({
 
       <p className="text-xs text-ink-muted">
         {isAdmin
-          ? "Manages every library."
+          ? t("users.managesEveryLibrary")
           : granted.length === 0
-            ? "No libraries: this account sees nothing yet."
+            ? t("users.noLibrariesThisAccountSees")
             : granted
                 .map((library) => {
                   const permission = user.access.find((entry) => entry.category_id === library.id)?.permission;
@@ -951,7 +947,7 @@ function Row({
       {open && (
         <div className="flex flex-col gap-3 rounded-md border border-border-subtle bg-canvas p-2.5">
           <label className="flex items-center gap-2 text-xs text-ink-muted">
-            Role
+            {t("users.role")}
             <select
               aria-label={`Role for ${user.username}`}
               value={user.role}
@@ -973,13 +969,13 @@ function Row({
           </label>
           {pendingRole !== undefined && (
             <ConfirmDialog
-              title={pendingRole === "admin" ? "Make this account an administrator?" : "Take administration away?"}
+              title={pendingRole === "admin" ? t("users.makeThisAccountAnAdministrator") : t("users.takeAdministrationAway")}
               consequence={
                 pendingRole === "admin"
                   ? `${user.username} will be able to change every setting, key and account.`
                   : `${user.username} will no longer be able to change settings, keys or accounts.`
               }
-              confirmLabel="Change role"
+              confirmLabel={t("users.changeRole")}
               danger
               onCancel={() => setPendingRole(undefined)}
               onConfirm={() => {
@@ -1020,9 +1016,7 @@ function Row({
             type="button"
             onClick={() => setResetting(!resetting)}
             className="self-start rounded-md border border-border-subtle px-2 py-0.5 text-xs text-ink-muted hover:text-ink"
-          >
-            Change password
-          </button>
+          >{t("users.changePassword")}</button>
         </div>
       )}
 
@@ -1109,7 +1103,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
       </div>
       <div className="flex flex-wrap items-start gap-2">
         <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-ink-muted">
-          Username
+          {t("setup.account.username")}
           <input
             className={inputStyle}
             value={username}
@@ -1126,7 +1120,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
           inputClassName={inputStyle}
         />
         <label className={labelStyle}>
-          Role
+          {t("users.role")}
           <select
             className={inputStyle}
             value={role}
@@ -1142,7 +1136,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs text-ink-muted">Libraries</span>
+        <span className="text-xs text-ink-muted">{t("mediaServers.librariesTitle")}</span>
         <AccessGrid
           who="the new account"
           libraries={libraries}
@@ -1171,7 +1165,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
           type="submit"
           disabled={!username.trim() || !passwordReady(password, repeat, allowUnsafe) || create.isPending}
         >
-          {create.isPending ? "Adding…" : "Add user"}
+          {create.isPending ? t("addDialog.adding") : t("users.addUser")}
         </Button>
         {create.isError && (
           <p className="text-xs text-danger">

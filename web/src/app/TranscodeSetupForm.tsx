@@ -18,12 +18,12 @@ type State = components["schemas"]["TranscodeSetupState"];
 type Availability = components["schemas"]["TranscodeEngineAvailability"];
 
 const PRESETS = ["fast", "normal", "slow", "slower", "veryslow"] as const;
-const QUALITY_LABEL: Record<string, string> = { crf: "CRF", la_icq: "ICQ (global quality)", icq: "ICQ (global quality)", cqp: "QP", cq: "CQ" };
+const QUALITY_LABEL: Record<string, string> = { crf: t("qualityTargets.crf"), la_icq: t("transcodeSetupForm.icqGlobalQuality"), icq: t("transcodeSetupForm.icqGlobalQuality"), cqp: "QP", cq: "CQ" };
 
 /** The label of the quality number for the engine the setup picks: software and auto speak CRF. */
 export function qualityLabel(engine: string, availability: Availability[]): string {
   const mode = availability.find((one) => one.engine === engine)?.quality_mode ?? "";
-  return QUALITY_LABEL[engine === "software" || engine === "auto" || mode === "" ? "crf" : mode] ?? "CRF";
+  return QUALITY_LABEL[engine === "software" || engine === "auto" || mode === "" ? "crf" : mode] ?? t("qualityTargets.crf");
 }
 
 function Check({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {

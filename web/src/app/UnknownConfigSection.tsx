@@ -5,7 +5,7 @@ import { EmptyState } from "@/ui/EmptyState";
 export function UnknownConfigSection() {
   return (
     <div className="p-6">
-      <h1 className="sr-only">Not found</h1>
+      <h1 className="sr-only">{t("unknownConfigSection.notFound")}</h1>
       <EmptyState title={t("unknownConfig.title")} />
     </div>
   );

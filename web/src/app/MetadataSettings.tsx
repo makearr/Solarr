@@ -19,7 +19,7 @@ import { mediaTypeName } from "@/lib/mediaTypeIcon";
 type Settings = components["schemas"]["MetadataSettings"];
 type Provider = components["schemas"]["MetadataProviderInfo"];
 
-const LIBRARY_LABEL: Record<string, string> = { music: "Music", tv: "Series", movie: "Movies", book: "Books", audiobook: "Audiobooks", adult: "Adult" };
+const LIBRARY_LABEL: Record<string, string> = { music: t("indexerCatalog.music"), tv: t("coverage.series"), movie: t("discover.kind.movies"), book: t("transcode.lane.books"), audiobook: t("metadataSettings.audiobooks"), adult: t("indexerCatalog.adult") };
 
 /** What a provider is beyond what it carries. BrainzMash's is a privacy disclosure: a third party sees the searches. */
 const NOTES: Record<string, string> = {
@@ -30,32 +30,32 @@ const NOTES: Record<string, string> = {
   brainzmash:
     "A third-party service, not run by this project and not by MusicBrainz. Artist and album searches from your library are " +
     "sent to it, and its operator can see them. It is fast and answers more than direct MusicBrainz.",
-  "musicbrainz-proxy": "The Servarr project's own MusicBrainz proxy. Searches reach it rather than MusicBrainz directly.",
+  "musicbrainz-proxy": t("metadataSettings.theServarrProjectSOwn"),
   musicbrainz:
     "The upstream database the others proxy: one request a second. While on, it answers after the library's own order; switched off, " +
     "only BrainzMash or Lidarr's service is asked, and one of the three stays on.",
   skyhook: "Sonarr's own service: series, seasons, episodes and their numbering, as Sonarr has them. No key.",
   tmdb: "Cast, crew, guest stars, artwork, certifications, studios and collections, for series and films. Free, needs your own key.",
-  tvdb: "Episodes in TheTVDB's other orderings (DVD, absolute) and its artwork. Works with Solarr's own key.",
-  tvmaze: "Air times with their time zone, networks and cast. No key.",
+  tvdb: t("metadataSettings.episodesInThetvdbSOther"),
+  tvmaze: t("metadataSettings.airTimesWithTheirTime"),
   anilist: "Anime: titles in every language, cours, sequels and spin-offs. No key.",
   radarr: "Radarr's own service: TMDB's films with IMDb, Rotten Tomatoes and Metacritic ratings and release dates. No key.",
-  theaudiodb: "Artist photos and biographies where Wikidata has none, and album covers. Works with the free public key.",
+  theaudiodb: t("metadataSettings.artistPhotosAndBiographiesWhere"),
   coverartarchive: "MusicBrainz's cover archive, by release and then by release group.",
-  acoustid: "Identifies a file by its sound when its tags and folder name cannot. Needs a free key.",
-  mdblist: "Every site's rating of a film in one request: IMDb, TMDB, Trakt, Letterboxd, Rotten Tomatoes, Metacritic. Free key, 1,000 requests a day.",
+  acoustid: t("metadataSettings.identifiesAFileByIts"),
+  mdblist: t("metadataSettings.everySiteSRatingOf"),
   omdb: "IMDb, Rotten Tomatoes and Metacritic ratings and the full English plot of a film. Free key, 1,000 requests a day.",
-  fanart: "Clear logos, clear art, disc art and banners of films, as media servers show them. Free personal key.",
-  openlibrary: "The Internet Archive's open catalogue: works, editions, ISBNs, authors and covers. Names a book in book libraries. No key.",
+  fanart: t("metadataSettings.clearLogosClearArtDisc"),
+  openlibrary: t("metadataSettings.theInternetArchiveSOpen"),
   googlebooks:
     "Descriptions, publishers, page counts and covers. Answers without a key on a small quota everyone shares; your own free key raises it.",
-  hardcover: "The readers' catalogue: descriptions, ratings, genres and covers of books. Needs your own free token.",
+  hardcover: t("metadataSettings.theReadersCatalogueDescriptionsRatings"),
   itunes: "Apple's audiobook catalogue: titles, authors, descriptions and large covers. No key.",
   bookbrainz: "The open book database in MusicBrainz style: works with their authors, language and a description a contributor wrote. Coverage is thin; it fills what other sources lack. No key.",
-  fantlab: "The Russian fantasy and science fiction catalogue, as Audiobookshelf offers it: original titles, descriptions, ratings and covers. No key.",
+  fantlab: t("metadataSettings.theRussianFantasyAndScience"),
   audible: "Audible's catalogue, read through Audnexus as Audiobookshelf does: narrators, length, series and covers of audiobooks. No key.",
   whisparr: "Whisparr's own metadata server, backed by ThePornDB: scenes with their performers, sites and genres. No key.",
-  stashdb: "The community database Stash and Whisparr identify scenes with: scenes, performers, studios, tags and fingerprints. Needs your own key.",
+  stashdb: t("metadataSettings.theCommunityDatabaseStashAnd"),
   theporndb: "Scenes, performers, sites and movies, with fingerprints. Needs your own key.",
   fansdb: "StashDB's sister database for fan-platform creators and their scenes. Needs your own key.",
 };
@@ -136,7 +136,7 @@ export function MetadataSettings() {
   const airTimes = settings.availability_grace_hours ? (
     <Card
           title={t("metadataSettings.airTimes")}
-          help="How long after an episode airs it is waited for before it counts as missing and is searched for: releases need a while to appear."
+          help={t("metadataSettings.howLongAfterAnEpisode")}
         >
           <GraceForm
             key={JSON.stringify(settings.availability_grace_hours)}
@@ -149,11 +149,11 @@ export function MetadataSettings() {
   return (
     <SubTabs
       tabs={[
-        { key: "providers", label: "Providers", content: providerList },
+        { key: "providers", label: t("providerDefs.title"), content: providerList },
         ...(typeDefaults.data ?? [])
           .filter((entry) => entry.metadata_available.length > 0)
           .map((entry) => ({ key: `type-${entry.media_type}`, label: mediaTypeName(entry.media_type), content: <MetadataTypeTab entry={entry} /> })),
-        { key: "air-times", label: "Air times", hidden: !isTierVisible(tier, "advanced") || !airTimes, content: airTimes },
+        { key: "air-times", label: t("metadataSettings.airTimes"), hidden: !isTierVisible(tier, "advanced") || !airTimes, content: airTimes },
       ]}
     />
   );
@@ -185,13 +185,13 @@ function useKeySaver(path: "/metadata/tmdb/apikey" | "/metadata/tvdb/apikey" | "
 
 /** The providers in the order the page lists them: the id hub, the *Arrs' own services, then each media type. */
 const PROVIDER_GROUPS: readonly { group: string; keys: readonly string[] }[] = [
-  { group: "Wikidata", keys: ["wikidata"] },
+  { group: t("metadataSettings.wikidata"), keys: ["wikidata"] },
   { group: "*Arr metadata", keys: ["musicbrainz-proxy", "skyhook", "radarr", "whisparr"] },
-  { group: "Music", keys: ["brainzmash", "musicbrainz", "theaudiodb", "coverartarchive", "acoustid"] },
-  { group: "Movies", keys: ["tmdb", "mdblist", "omdb", "fanart"] },
-  { group: "Series", keys: ["tvdb", "tvmaze", "anilist", "thexem"] },
-  { group: "Books and audiobooks", keys: ["openlibrary", "googlebooks", "hardcover", "fantlab", "bookbrainz", "audible", "itunes"] },
-  { group: "Adult", keys: ["stashdb", "theporndb", "fansdb"] },
+  { group: t("indexerCatalog.music"), keys: ["brainzmash", "musicbrainz", "theaudiodb", "coverartarchive", "acoustid"] },
+  { group: t("discover.kind.movies"), keys: ["tmdb", "mdblist", "omdb", "fanart"] },
+  { group: t("coverage.series"), keys: ["tvdb", "tvmaze", "anilist", "thexem"] },
+  { group: t("metadataSettings.booksAndAudiobooks"), keys: ["openlibrary", "googlebooks", "hardcover", "fantlab", "bookbrainz", "audible", "itunes"] },
+  { group: t("indexerCatalog.adult"), keys: ["stashdb", "theporndb", "fansdb"] },
 ];
 
 function groupProviders(providers: readonly Provider[]): { group: string; members: Provider[] }[] {
@@ -202,7 +202,7 @@ function groupProviders(providers: readonly Provider[]): { group: string; member
     return { group, members };
   });
   const rest = providers.filter((provider) => !placed.has(provider.key));
-  return [...groups, { group: "Other", members: rest }].filter(({ members }) => members.length > 0);
+  return [...groups, { group: t("releaseTypes.Other"), members: rest }].filter(({ members }) => members.length > 0);
 }
 
 /** Whether a provider has what it needs, in a word: its key, or none needed. */
@@ -265,7 +265,7 @@ function ProviderRow({
           </span>
         )}
         {provider.can_disable ? (
-          <Toggle label={provider.enabled ? "On" : "Off"} checked={provider.enabled} disabled={busy} onChange={onSwitch} />
+          <Toggle label={provider.enabled ? "On" : t("player.subtitles.off")} checked={provider.enabled} disabled={busy} onChange={onSwitch} />
         ) : (
           <span className="text-xs text-ink-muted" title={t("metadataSettings.everyMusicLookupAsks")}>
             last music source on
@@ -315,7 +315,7 @@ function PaceForm({ provider }: { provider: Provider }) {
       </span>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5 text-ink-muted">
-          Requests
+          {t("providerDefs.testRequests")}
           <input
             type="number"
             min={0}
@@ -326,7 +326,7 @@ function PaceForm({ provider }: { provider: Provider }) {
           />
         </label>
         <select
-          aria-label="Per"
+          aria-label={t("metadataSettings.per")}
           value={unit}
           onChange={(event) => {
             const next = event.target.value as "second" | "minute";
@@ -338,9 +338,7 @@ function PaceForm({ provider }: { provider: Provider }) {
           <option value="second">a second</option>
           <option value="minute">a minute</option>
         </select>
-        <Button busy={save.isPending} disabled={!valid || perMinute === provider.per_minute} onClick={() => save.mutate(perMinute)}>
-          Save
-        </Button>
+        <Button busy={save.isPending} disabled={!valid || perMinute === provider.per_minute} onClick={() => save.mutate(perMinute)}>{t("mediaServers.save")}</Button>
         {provider.per_minute !== provider.default_per_minute && (
           <Button variant="ghost" disabled={save.isPending} onClick={() => save.mutate(0)}>
             Back to {provider.default_per_minute > 0 ? formatPace(provider.default_per_minute) : "no limit"}
@@ -348,7 +346,7 @@ function PaceForm({ provider }: { provider: Provider }) {
         )}
       </div>
       {!valid && draft !== "" && <p className="text-warn">{t("metadataSettings.paceRange", { max: formatPace(provider.max_per_minute) })}</p>}
-      {save.isError && <p className="text-danger">{(save.error as { detail?: string }).detail ?? "That pace was refused."}</p>}
+      {save.isError && <p className="text-danger">{(save.error as { detail?: string }).detail ?? t("metadataSettings.thatPaceWasRefused")}</p>}
     </div>
   );
 }
@@ -385,7 +383,7 @@ function ProviderDetails({
     case "tmdb":
       return (
         <>
-          <ApiKeyForm key={`tmdb-${String(settings.tmdb_api_key?.has_value ?? false)}`} label="TMDB key" unset="not set" stored={settings.tmdb_api_key?.has_value ?? false} onSave={(key) => tmdb.mutate(key)} busy={tmdb.isPending} maxLength={512}>
+          <ApiKeyForm key={`tmdb-${String(settings.tmdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.tmdbKey")} unset="not set" stored={settings.tmdb_api_key?.has_value ?? false} onSave={(key) => tmdb.mutate(key)} busy={tmdb.isPending} maxLength={512}>
             Free: create an account at{" "}
             <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
               themoviedb.org/settings/api
@@ -399,7 +397,7 @@ function ProviderDetails({
     case "tvdb":
       return (
         <>
-          <ApiKeyForm key={`tvdb-${String(settings.tvdb_api_key?.has_value ?? false)}`} label="TheTVDB key" unset="the built-in key is used" stored={settings.tvdb_api_key?.has_value ?? false} onSave={(key) => tvdb.mutate(key)} busy={tvdb.isPending}>
+          <ApiKeyForm key={`tvdb-${String(settings.tvdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.thetvdbKey")} unset="the built-in key is used" stored={settings.tvdb_api_key?.has_value ?? false} onSave={(key) => tvdb.mutate(key)} busy={tvdb.isPending}>
             Optional. TheTVDB works with Solarr&apos;s own project key; a key of your own from thetvdb.com replaces it.
           </ApiKeyForm>
           {tvdb.isError && failed}
@@ -408,7 +406,7 @@ function ProviderDetails({
     case "theaudiodb":
       return (
         <>
-          <ApiKeyForm key={`theaudiodb-${String(settings.theaudiodb_api_key?.has_value ?? false)}`} label="TheAudioDB API key" unset="the free public key is used" stored={settings.theaudiodb_api_key?.has_value ?? false} onSave={(key) => audiodb.mutate(key)} busy={audiodb.isPending}>
+          <ApiKeyForm key={`theaudiodb-${String(settings.theaudiodb_api_key?.has_value ?? false)}`} label={t("metadataSettings.theaudiodbApiKey")} unset="the free public key is used" stored={settings.theaudiodb_api_key?.has_value ?? false} onSave={(key) => audiodb.mutate(key)} busy={audiodb.isPending}>
             Optional. A supporter key from theaudiodb.com replaces the public key and its limits.
           </ApiKeyForm>
           {audiodb.isError && failed}
@@ -417,7 +415,7 @@ function ProviderDetails({
     case "acoustid":
       return (
         <>
-          <ApiKeyForm key={`acoustid-${String(settings.acoustid_api_key?.has_value ?? false)}`} label="AcoustID API key" unset="not set" stored={settings.acoustid_api_key?.has_value ?? false} onSave={(key) => acoustid.mutate(key)} busy={acoustid.isPending}>
+          <ApiKeyForm key={`acoustid-${String(settings.acoustid_api_key?.has_value ?? false)}`} label={t("metadataSettings.acoustidApiKey")} unset="not set" stored={settings.acoustid_api_key?.has_value ?? false} onSave={(key) => acoustid.mutate(key)} busy={acoustid.isPending}>
             {tr("metadataSettings.acoustidHelp", { link: <a href="https://acoustid.org/new-application" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
               acoustid.org/new-application
             </a> })}
@@ -478,7 +476,7 @@ function ProviderTest() {
         className="w-fit rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-50
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        {test.isPending ? "Testing..." : "Test the series providers"}
+        {test.isPending ? "Testing..." : t("metadataSettings.testTheSeriesProviders")}
       </button>
       {test.isError && <span className="text-danger">{t("indexerCatalog.theTestCouldNot")}</span>}
       {(providers.data ?? []).map((provider) => {
@@ -538,7 +536,7 @@ function ApiKeyForm({
           spellCheck={false}
           autoComplete="off"
           maxLength={maxLength}
-          placeholder={stored ? "A key is stored. Type a new one to replace it." : "Paste the key"}
+          placeholder={stored ? t("metadataSettings.aKeyIsStoredType") : t("metadataSettings.pasteTheKey")}
           onChange={(event) => setApiKey(event.target.value)}
           className={`${inputStyle} max-w-md font-mono`}
         />
@@ -552,9 +550,7 @@ function ApiKeyForm({
             disabled={busy}
             className="w-fit rounded-md bg-accent px-2 py-1 text-accent-ink disabled:opacity-50
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            Save
-          </button>
+          >{t("mediaServers.save")}</button>
         )}
         {stored && (
           <button
@@ -567,9 +563,7 @@ function ApiKeyForm({
             className="w-fit rounded-md border border-border-subtle px-2 py-1 text-ink-muted
                        hover:text-ink disabled:opacity-50
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            Clear
-          </button>
+          >{t("transcode.files.clear")}</button>
         )}
       </div>
     </form>
@@ -732,7 +726,7 @@ function UserAgentForm({
       }}
     >
       <label className="flex flex-col gap-1">
-        BrainzMash User-Agent
+        {t("metadataSettings.brainzmashUserAgent")}
         <input
           type="text"
           value={agent}
@@ -757,9 +751,9 @@ function UserAgentForm({
 type Grace = { high: number; medium: number; low: number };
 
 const GRACE_FIELDS: readonly { key: keyof Grace; label: string; help: string }[] = [
-  { key: "high", label: "After an exact air time", help: "The provider states the minute it airs. Default 2 hours." },
-  { key: "medium", label: "After a likely air time", help: "A provider worked the time out from the network's schedule. Default 12 hours." },
-  { key: "low", label: "After an air date", help: "Only the day is known; counted from its start. Default 36 hours." },
+  { key: "high", label: t("metadataSettings.afterAnExactAirTime"), help: t("metadataSettings.theProviderStatesTheMinute") },
+  { key: "medium", label: t("metadataSettings.afterALikelyAirTime"), help: t("metadataSettings.aProviderWorkedTheTime") },
+  { key: "low", label: t("metadataSettings.afterAnAirDate"), help: "Only the day is known; counted from its start. Default 36 hours." },
 ];
 
 function GraceForm({ stored, onSave, busy }: { stored: Grace; onSave: (grace: Grace) => void; busy: boolean }) {
@@ -870,7 +864,7 @@ const inputStyle =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 // What is wrong with a provider, and when it is asked again. Nothing is shown while it answers.
-const PROVIDER_STATUS_LABELS = { failing: "Failing", key_rejected: "Key rejected", paused: "Paused" } as const;
+const PROVIDER_STATUS_LABELS = { failing: t("metadataSettings.failing"), key_rejected: t("metadataSettings.keyRejected"), paused: t("metadataSettings.paused") } as const;
 
 function ProviderStatus({ provider }: { provider: Provider }) {
   if (provider.status === "answering") return null;

@@ -101,9 +101,9 @@ function NetworkForm({
         submit();
       }}
     >
-      <Card title={t("network.listenPort")} help="The port Solarr serves on. A change needs a restart of the container.">
+      <Card title={t("network.listenPort")} help={t("network.thePortSolarrServesOn")}>
         <label className="flex w-40 flex-col gap-1 text-xs text-ink-muted">
-          Port
+          {t("network.port")}
           <input
             type="number"
             min={0}
@@ -124,12 +124,12 @@ function NetworkForm({
 
       <Card
         title={t("network.proxy")}
-        help="Send Solarr's own internet traffic (metadata providers, indexers) through a proxy. Addresses in the bypass list always go direct."
-        toggle={<Toggle label="Use a proxy" checked={proxyEnabled} onChange={setProxyEnabled} />}
+        help={t("network.sendSolarrSOwnInternet")}
+        toggle={<Toggle label={t("network.useAProxy")} checked={proxyEnabled} onChange={setProxyEnabled} />}
       >
         <div className={`flex flex-col gap-3 ${proxyEnabled ? "" : "opacity-60"}`}>
           <label className={labelStyle}>
-            Proxy address
+            {t("network.proxyAddress")}
             <input
               type="text"
               placeholder="socks5://host:1080"
@@ -141,7 +141,7 @@ function NetworkForm({
             <span>http, https or socks5, with a port.</span>
           </label>
           <label className={labelStyle}>
-            Bypass
+            {t("network.bypass")}
             <textarea
               rows={4}
               placeholder={"10.0.0.0/8\n.lan"}
@@ -150,18 +150,18 @@ function NetworkForm({
               onChange={(event) => setProxyBypass(event.target.value)}
               className={`${inputStyle} max-w-md font-mono`}
             />
-            <span>One network (CIDR) or host suffix (.lan) per line.</span>
+            <span>{t("network.oneNetworkCidrOrHost")}</span>
           </label>
         </div>
       </Card>
 
       <Card
-        title="IP whitelist"
-        help="Only these addresses may reach Solarr. /api/v1/health always stays reachable, and a list that would exclude the address you are using now is refused."
-        toggle={<Toggle label="Only allow these addresses" checked={allowEnabled} onChange={setAllowEnabled} />}
+        title={t("network.ipWhitelist")}
+        help={t("network.onlyTheseAddressesMayReach")}
+        toggle={<Toggle label={t("network.onlyAllowTheseAddresses")} checked={allowEnabled} onChange={setAllowEnabled} />}
       >
         <label className={`flex flex-col gap-1 text-xs text-ink-muted ${allowEnabled ? "" : "opacity-60"}`}>
-          Allowed networks
+          {t("network.allowedNetworks")}
           <textarea
             rows={4}
             placeholder={"10.0.0.0/8\n192.168.1.0/24"}
@@ -170,7 +170,7 @@ function NetworkForm({
             onChange={(event) => setAllowCIDRs(event.target.value)}
             className={`${inputStyle} max-w-md font-mono`}
           />
-          <span>One network (CIDR) per line.</span>
+          <span>{t("network.oneNetworkCidrPerLine")}</span>
         </label>
       </Card>
 

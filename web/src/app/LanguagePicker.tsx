@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 import { LANGUAGES, languageName } from "@/lib/languages";
 import { labelStyle } from "@/ui/form";
@@ -39,7 +40,7 @@ export function LanguagePicker({
           onChange={(event) => event.target.value && onChange([...value, event.target.value])}
           className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs text-ink"
         >
-          <option value="">Add…</option>
+          <option value="">{t("languagePicker.add")}</option>
           {remaining.map((language) => (
             <option key={language.code} value={language.code}>
               {language.name}

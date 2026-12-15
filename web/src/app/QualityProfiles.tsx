@@ -19,7 +19,7 @@ import { inputStyle } from "@/ui/form";
 
 /** Says a setting follows its media type's default, or offers to return an own choice to it (the choice cleared). */
 function InheritNote({ inherited, onReset }: { inherited: boolean; onReset: () => void }) {
-  if (inherited) return <p className="text-xs text-accent">This is the default of the library type (Settings, Quality, Defaults by library type).</p>;
+  if (inherited) return <p className="text-xs text-accent">{t("qualityProfiles.thisIsTheDefaultOf")}</p>;
   return (
     <button type="button" onClick={onReset} className="self-start text-xs text-ink-muted underline hover:text-ink">
       Use the library type&apos;s default, then Save
@@ -33,7 +33,7 @@ export function QualityProfiles() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
       <div className="flex items-baseline gap-3">
-        <PageHeader title="Quality" />
+        <PageHeader title={t("player.quality")} />
         <Link to="/quality-profiles" className="ml-auto text-xs text-ink-muted hover:text-ink hover:underline">
           {t("qualityProfiles.createAndEditTargets")}
         </Link>
@@ -93,7 +93,7 @@ function ChangePreview({ id, body, unit }: { id: number; body: components["schem
     staleTime: 30_000,
   });
   const data = preview.data;
-  if (preview.isLoading) return <p className="text-xs text-ink-muted">Counting what this would change…</p>;
+  if (preview.isLoading) return <p className="text-xs text-ink-muted">{t("qualityProfiles.countingWhatThisWouldChange")}</p>;
   if (!data) return null;
   if (!data.available) return <p className="text-xs text-ink-muted">No preview: {data.reason ?? "it cannot be counted"}.</p>;
   const plural = (count: number) => `${count} ${unit}${count === 1 ? "" : "s"}`;
@@ -204,7 +204,7 @@ function LibraryQualityEditor() {
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">Target quality: the goal</h2>
+        <h2 className="text-sm font-medium">{t("qualityProfiles.targetQualityTheGoal")}</h2>
         <p className="text-xs text-ink-muted">
           What you want this library to hold. Pick one and that is enough: a target with no quality profile ranks every
           release by how near it is, and Solarr aims a little over rather than under. Automatic works the target out from
@@ -221,7 +221,7 @@ function LibraryQualityEditor() {
           }}
           className={`${inputStyle} max-w-full self-start`}
         >
-          <option value="">Nothing in particular: the first profile decides</option>
+          <option value="">{t("qualityProfiles.nothingInParticularTheFirst")}</option>
           <option value="auto" disabled={order.length === 0}>
             Automatic: the average of the first profile{order.length === 0 ? " (needs a profile)" : ""}
           </option>
@@ -244,7 +244,7 @@ function LibraryQualityEditor() {
       </section>
 
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">Language</h2>
+        <h2 className="text-sm font-medium">{t("metadataSettings.language")}</h2>
         <p className="text-xs text-ink-muted">
           Which audio and subtitle languages this library prefers. Like the target, it needs no quality profile; new libraries start with the
           languages chosen in setup.
@@ -254,7 +254,7 @@ function LibraryQualityEditor() {
           onChange={(event) => setLanguageId(Number(event.target.value) || 0)}
           className={`${inputStyle} max-w-full self-start`}
         >
-          <option value="">No preference</option>
+          <option value="">{t("qualityProfiles.noPreference")}</option>
           {(quality.data.available_languages ?? []).map((language) => (
             <option key={language.id} value={language.id}>
               {language.name}
@@ -266,7 +266,7 @@ function LibraryQualityEditor() {
 
       {isTierVisible(tier, "expert") && (
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">Quality profiles (expert)</h2>
+        <h2 className="text-sm font-medium">{t("qualityProfiles.qualityProfilesExpert")}</h2>
         <p className="text-xs text-ink-muted">
           Optional, for experts and anyone coming from the *Arrs. With none the target alone decides. A release the first
           profile wants is preferred; later ones are fallbacks when nothing better is found; a profile not listed is never taken.
@@ -324,7 +324,7 @@ function LibraryQualityEditor() {
         <InheritNote inherited={quality.data.profiles_inherited === true} onReset={() => setOrder([])} />
         {(quality.data.suggested_profiles ?? []).filter((profile) => !order.includes(profile.id)).length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-ink-muted">Suggested for this kind of library:</span>
+            <span className="text-ink-muted">{t("qualityProfiles.suggestedForThisKindOf")}</span>
             {(quality.data.suggested_profiles ?? [])
               .filter((profile) => !order.includes(profile.id))
               .map((profile) => (
@@ -352,11 +352,11 @@ function LibraryQualityEditor() {
       )}
 
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">Upgrades</h2>
+        <h2 className="text-sm font-medium">{t("searching.split.upgrade")}</h2>
         <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" className="mt-0.5" checked={upgrades} onChange={(event) => setUpgrades(event.target.checked)} />
           <span className="flex flex-col">
-            <span className="text-ink">Upgrades allowed</span>
+            <span className="text-ink">{t("qualityProfiles.upgradesAllowed")}</span>
             <span className="text-ink-muted">
               Off, {aUnit} with all its files is complete whatever its quality: nothing is searched for an upgrade.
             </span>
@@ -371,7 +371,7 @@ function LibraryQualityEditor() {
           onChange={(event) => setCutoff(event.target.value === "" ? undefined : Number(event.target.value))}
           className={`${inputStyle} max-w-full self-start`}
         >
-          <option value="">No cutoff: always upgrade to the first profile</option>
+          <option value="">{t("qualityProfiles.noCutoffAlwaysUpgradeTo")}</option>
           {order.map((profileId) => (
             <option key={profileId} value={profileId}>
               {names.get(profileId)}
@@ -381,26 +381,26 @@ function LibraryQualityEditor() {
       </section>
 
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">Delay profile</h2>
+        <h2 className="text-sm font-medium">{t("qualityProfiles.delayProfile")}</h2>
         <p className="text-xs text-ink-muted">
           Prefer one kind of download and give it a head start: a release of the other kind is held back until it has been
           posted this long, then taken like any other. Nothing is refused, so {aUnit} only one kind has is still found.
         </p>
         <div className="flex flex-wrap items-end gap-3 text-xs text-ink-muted">
           <label className="flex flex-col gap-1">
-            Prefer
+            {t("releaseFilters.kind.prefer")}
             <select
               value={preferred}
               onChange={(event) => setPreferred(event.target.value as "" | "usenet" | "torrent")}
               className={inputStyle}
             >
-              <option value="">No preference</option>
-              <option value="usenet">Usenet</option>
-              <option value="torrent">Torrents</option>
+              <option value="">{t("qualityProfiles.noPreference")}</option>
+              <option value="usenet">{t("downloaders.usenet")}</option>
+              <option value="torrent">{t("qualityProfiles.torrents")}</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            Wait for the other (minutes)
+            {t("qualityProfiles.waitForTheOtherMinutes")}
             <input
               type="number"
               min={0}
@@ -425,7 +425,7 @@ function LibraryQualityEditor() {
       ))}
       {isTierVisible(tier, "advanced") && (quality.data.suggested_targets ?? []).length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-ink-muted">Targets this library's first profile accepts:</span>
+          <span className="text-ink-muted">{t("qualityProfiles.targetsThisLibrarySFirst")}</span>
           {(quality.data.suggested_targets ?? []).map((target) => (
             <button key={target.id} type="button" onClick={() => setTargetId(target.id)} className="rounded-md border border-border-subtle px-2 py-1 hover:border-accent">
               {target.name}
@@ -464,13 +464,11 @@ function LibraryQualityEditor() {
               setDelayMinutes(quality.data.protocol_delay_minutes);
             }}
             className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink"
-          >
-            Discard changes
-          </button>
+          >{t("qualityProfiles.discardChanges")}</button>
         )}
         {save.isError && (
           <p className="whitespace-pre-wrap text-xs text-danger">
-            {(save.error as { detail?: string }).detail ?? "The quality could not be saved."}
+            {(save.error as { detail?: string }).detail ?? t("qualityProfiles.theQualityCouldNotBe")}
           </p>
         )}
       </div>

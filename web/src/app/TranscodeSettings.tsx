@@ -116,7 +116,7 @@ function Banners({ summary }: { summary: components["schemas"]["TranscodeSummary
           <p key={health.kind} role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-warn p-2 text-sm">
             <span>
               {t("transcode.paused", {
-                kind: health.kind === "video" ? "Video" : health.kind === "comic" ? "Comic" : health.kind === "ebook" ? "Ebook" : "Audio",
+                kind: health.kind === "video" ? t("transcode.lane.cpu") : health.kind === "comic" ? t("transcodeSettings.comic") : health.kind === "ebook" ? t("transcodeSettings.ebook") : t("transcode.lane.audio"),
                 time: health.backoff_until ? new Date(health.backoff_until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "-",
                 count: health.consecutive_failures,
                 error: health.last_error ?? "",

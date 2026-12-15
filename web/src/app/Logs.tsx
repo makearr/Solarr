@@ -36,7 +36,7 @@ export function Logs() {
   return (
     <div className="flex h-full flex-col gap-3 p-4">
       <PageHeader
-        title="Logs"
+        title={t("logs.logs")}
         facts={
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex gap-1">
@@ -59,7 +59,7 @@ export function Logs() {
         <input
           type="search"
           value={query}
-          placeholder="Filter…"
+          placeholder={t("logs.filter")}
           onChange={(event) => setQuery(event.target.value)}
           className="w-48 rounded-md border border-border-subtle bg-surface px-2 py-1 text-sm"
         />
@@ -71,7 +71,7 @@ export function Logs() {
         restart.
       </p>
 
-      {records.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {records.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {records.error !== null && <p className="text-sm text-ink-muted">{t("logs.readFailed")}</p>}
       {records.data && records.data.length === 0 && (
         <EmptyState icon={<ScrollText aria-hidden className="size-6" />} title={t("logs.nothingMatches")} />
