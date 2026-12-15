@@ -171,8 +171,27 @@ func TestReadThrough_NothingKeptWhenTheProviderFailsOrAnswersOtherThan200(t *tes
 		t.Fatalf("got %d %q, want the 404 passed through", status, body)
 	}
 	provider.set(`{"v":1}`, http.StatusOK, nil)
+	live, _ := http.NewRequestWithContext(metacache.Live(t.Context()), http.MethodGet, address, nil)
+	if response, err := through.Do(metacache.Live(t.Context()), live); err != nil || response.StatusCode != http.StatusOK {
+		t.Fatalf("live read = %v, %v, want 200", response, err)
+	}
 	if status, _ := read(t, through, http.MethodGet, address); status != http.StatusOK || provider.called() != 3 {
-		t.Fatalf("got %d after %d calls, want 200 after 3: a 404 must not be kept", status, provider.called())
+		t.Fatalf("got %d after %d calls, want 200 after 3: a failure is not kept, and a 404 never outranks a 200", status, provider.called())
+	}
+}
+
+func TestReadThrough_ANotFoundIsKeptForItsOwnShorterTime(t *testing.T) {
+	through, provider, paced := newThrough(t)
+	const address = "https://api.example/3/search/remoteid?q=none"
+	provider.set(`{"status":"gone"}`, http.StatusNotFound, nil)
+	read(t, through, http.MethodGet, address)
+	if status, body := read(t, through, http.MethodGet, address); status != http.StatusNotFound || body != `{"status":"gone"}` || provider.called() != 1 {
+		t.Fatalf("got %d %q after %d calls, want the kept 404 and one call", status, body, provider.called())
+	}
+	paced.Advance(metacache.NotFoundFresh + time.Minute)
+	read(t, through, http.MethodGet, address)
+	if provider.called() != 2 {
+		t.Fatalf("%d calls, want 2: a 404 past its time is asked again", provider.called())
 	}
 }
 

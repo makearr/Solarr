@@ -32,6 +32,8 @@ const (
 	refreshRetryAfter = 5 * time.Minute
 	// refreshWorkers bounds the background refreshes in flight.
 	refreshWorkers = 4
+	// NotFoundFresh is how long a 404 is served without asking again: shorter than a real answer, as a title appears at a provider later.
+	NotFoundFresh = 12 * time.Hour
 	refreshTimeout = 2 * time.Minute
 )
 
@@ -114,6 +116,11 @@ func (r *ReadThrough) Do(ctx context.Context, request *http.Request) (*http.Resp
 		}
 		return answerOf(entry.Body), nil
 	}
+	if !kept && !live {
+		if gone, err := r.cache.Get(ctx, notFoundKind(kind), id); err == nil && r.clock.Since(gone.FetchedAt) <= NotFoundFresh {
+			return notFoundOf(gone.Body), nil
+		}
+	}
 	answered, err := r.fetch(ctx, request, kind, id)
 	if kept && (err != nil || answered.StatusCode != http.StatusOK) {
 		return answerOf(entry.Body), nil //nolint:nilerr // the last good answer outlives a failing provider
@@ -124,7 +131,7 @@ func (r *ReadThrough) Do(ctx context.Context, request *http.Request) (*http.Resp
 	return answered, nil
 }
 
-// fetch asks the provider and keeps a 200 answer; a cache write that fails never fails the read.
+// fetch asks the provider and keeps a 200 answer (a 404 apart, shorter-lived); a cache write that fails never fails the read.
 func (r *ReadThrough) fetch(ctx context.Context, request *http.Request, kind, id string) (*http.Response, error) {
 	response, err := r.next.Do(ctx, request)
 	if err != nil {
@@ -138,8 +145,21 @@ func (r *ReadThrough) fetch(ctx context.Context, request *http.Request, kind, id
 	if response.StatusCode == http.StatusOK && len(body) <= maxCachedBytes && !r.refusedInBody(request, body) {
 		_ = r.cache.Set(ctx, kind, id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
 	}
+	if response.StatusCode == http.StatusNotFound && len(body) <= maxCachedBytes {
+		_ = r.cache.Set(ctx, notFoundKind(kind), id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
+	}
 	response.Body = io.NopCloser(bytes.NewReader(body))
 	return response, nil
+}
+
+// notFoundKind keeps a provider's 404s apart from its answers so a later 200 never has to overwrite or outrank one.
+func notFoundKind(kind string) string { return "404:" + kind }
+
+func notFoundOf(body string) *http.Response {
+	return &http.Response{
+		StatusCode: http.StatusNotFound, Status: "404 Not Found", Header: http.Header{"Content-Type": {"application/json"}},
+		Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)),
+	}
 }
 
 func (r *ReadThrough) refreshInBackground(ctx context.Context, request *http.Request, kind, id string) {

@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Metadata providers: a "not found" answer is now remembered for twelve hours for every provider, so a view no longer re-asks a provider about a title it just said it does not have.
+
 ## 2026.12.2.1926 — 2026-12-15
 
 **Upgrading from 2026.12.1.1816**: the databases upgrade in place on the first start, one migration each (take a backup first, as always). settings.db rebuilds the library table for sections; jobs.db adds the retry back-off; library.db adds follow read times, kept works, recommendation credits, the merge log, kept tag counts (filled once from the existing tags) and units waiting per import session, and replaces the old video frame hashes with Stash phashes, which the probe sweep takes again for every video in the background.
