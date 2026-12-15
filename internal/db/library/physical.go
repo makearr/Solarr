@@ -968,9 +968,10 @@ func recomputeWorkItemsTx(ctx context.Context, queries *librarydb.Queries, workI
 	if err != nil {
 		return err
 	}
+	listed := &workParts{}
 	for _, item := range items {
 		if item.SatisfactionKind == "SET" {
-			if err := recomputeAlbumTx(ctx, queries, item.ID, workID, now); err != nil {
+			if err := recomputeItemTx(ctx, queries, listed, item.ID, workID, now); err != nil {
 				return err
 			}
 			continue

@@ -731,14 +731,35 @@ func (d Desired) RecomputeAlbum(ctx context.Context, itemID, workID int64) error
 	return nil
 }
 
+// workParts lists a work's parts at most once per transaction: a long series re-counts every one of its seasons against the same thousands of parts.
+type workParts struct {
+	rows   []librarydb.WorkPart
+	loaded bool
+}
+
+func (w *workParts) of(ctx context.Context, queries *librarydb.Queries, workID int64) ([]librarydb.WorkPart, error) {
+	if !w.loaded {
+		rows, err := queries.ListWorkParts(ctx, workID)
+		if err != nil {
+			return nil, fmt.Errorf("list parts: %w", err)
+		}
+		w.rows, w.loaded = rows, true
+	}
+	return w.rows, nil
+}
+
 func recomputeAlbumTx(ctx context.Context, queries *librarydb.Queries, itemID, workID int64, now time.Time) error {
+	return recomputeItemTx(ctx, queries, &workParts{}, itemID, workID, now)
+}
+
+func recomputeItemTx(ctx context.Context, queries *librarydb.Queries, listed *workParts, itemID, workID int64, now time.Time) error {
 	item, err := queries.GetDesiredItem(ctx, itemID)
 	if err != nil {
 		return fmt.Errorf("get item: %w", err)
 	}
-	parts, err := queries.ListWorkParts(ctx, workID)
+	parts, err := listed.of(ctx, queries, workID)
 	if err != nil {
-		return fmt.Errorf("list parts: %w", err)
+		return err
 	}
 	required := requiredOf(item, parts, now)
 	if err := queries.SetDesiredItemRequiredCount(ctx,

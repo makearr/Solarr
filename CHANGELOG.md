@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Scanning a library with a very long series (daily news shows with thousands of episodes) no longer holds the library database for seconds: a season recount read the series' whole episode list once per season, it now reads it once.
+
 - Pages that need a provider answer no longer wait for the metadata cache to be written: the write runs behind the answer, and writes made for a person's request overtake a scan's queue of bulk writes.
 
 - Metadata providers: a "not found" answer is now remembered for twelve hours for every provider, so a view no longer re-asks a provider about a title it just said it does not have.

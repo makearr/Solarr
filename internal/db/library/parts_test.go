@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
@@ -468,5 +469,25 @@ func TestAggregateSeriesGaps_LeavesSpecialsOut(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].Missing+rows[0].Unaired != 1 {
 		t.Errorf("gaps = %+v, want one series with one episode owed (the special does not count)", rows)
+	}
+}
+
+// A season-by-season recount of one long series must read its parts once, not once per season.
+func TestWorkPartsAreListedOncePerTransaction(t *testing.T) {
+	opened, queries := newLibrary(t)
+	work := createWork(t, opened, "tv", "Daily Bulletin")
+	createPart(t, opened, work.ID, "s1e1", "0001", "One")
+	var listed library.WorkPartsForTest
+	first, err := listed.Of(t.Context(), queries, work.ID)
+	if err != nil {
+		t.Fatalf("Of: %v", err)
+	}
+	createPart(t, opened, work.ID, "s1e2", "0002", "Two")
+	second, err := listed.Of(t.Context(), queries, work.ID)
+	if err != nil {
+		t.Fatalf("Of: %v", err)
+	}
+	if len(first) != 1 || len(second) != 1 {
+		t.Fatalf("listed %d then %d parts, want 1 and 1: the second call read the table again", len(first), len(second))
 	}
 }

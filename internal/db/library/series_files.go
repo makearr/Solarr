@@ -115,8 +115,9 @@ func (s Series) AttachFiles(ctx context.Context, at time.Time, workID, rootFolde
 				attachedParts = append(attachedParts, part.ID)
 			}
 		}
+		listed := &workParts{}
 		for itemID := range touched {
-			if err := recomputeAlbumTx(ctx, queries, itemID, workID, s.store.Now()); err != nil {
+			if err := recomputeItemTx(ctx, queries, listed, itemID, workID, s.store.Now()); err != nil {
 				return err
 			}
 		}
