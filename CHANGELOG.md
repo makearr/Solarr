@@ -2,7 +2,10 @@
 
 Changes since the last release; earlier releases are on the [GitHub releases page](https://github.com/makearr/Solarr/releases) and in the git history. Version is `YYYY.MM.R.BBBB` (year.month.release.build); see `documentation/versioning.md`.
 
+
 ## Unreleased
+
+## 2026.12.2.1926 — 2026-12-15
 
 **Upgrading from 2026.12.1.1816**: the databases upgrade in place on the first start, one migration each (take a backup first, as always). settings.db rebuilds the library table for sections; jobs.db adds the retry back-off; library.db adds follow read times, kept works, recommendation credits, the merge log, kept tag counts (filled once from the existing tags) and units waiting per import session, and replaces the old video frame hashes with Stash phashes, which the probe sweep takes again for every video in the background.
 
@@ -180,4 +183,3 @@ Hundreds of smaller fixes, among them: album and show counts in the sidebar and 
 downloads; errors are no longer reported as success; request bodies and options are validated strictly; ebooks and
 archives are never written truncated; a blackhole download that resumes writing is no longer taken as complete;
 removing a title also removes its running downloads; tabs and filters keep their place.
-
