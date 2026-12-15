@@ -182,6 +182,8 @@ export function PeopleIndex() {
     { key: "favorite", header: t("libraryLevelList.favorite"), width: "5rem", render: (person) => <HeartButton subject="person" id={person.id} name={person.name} /> },
   ];
 
+  // Taken off the list first: the compiler reads `ref={list.scrollRef}` as reading a ref during render.
+  const { scrollRef } = list;
   return (
     <div ref={frameRef} className="flex h-full flex-col">
       <Toolbar
@@ -241,7 +243,7 @@ export function PeopleIndex() {
         )}
         {list.items.length > 0 && mode === "list" && <ListTable list={list} columns={columns} idOf={(person) => person.id} />}
         {list.items.length > 0 && mode === "overview" && (
-          <div ref={list.scrollRef} className="h-full overflow-auto">
+          <div ref={scrollRef} className="h-full overflow-auto">
             <div style={{ height: list.totalSize, position: "relative" }}>
               {list.virtualItems.map((virtual) => {
                 const person = list.items[virtual.index];

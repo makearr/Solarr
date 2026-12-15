@@ -11,8 +11,10 @@ export function ListGrid<T>({
   idOf: (item: T) => Id;
   renderCard: (item: T) => React.ReactNode;
 }) {
+  // Taken off the list first: the compiler reads `ref={list.scrollRef}` as reading a ref during render.
+  const { scrollRef } = list;
   return (
-    <div ref={list.scrollRef} className="h-full overflow-auto p-3">
+    <div ref={scrollRef} className="h-full overflow-auto p-3">
       <div style={{ height: list.totalSize, position: "relative" }}>
         {list.virtualItems.map((virtual) => {
           const item = list.items[virtual.index];

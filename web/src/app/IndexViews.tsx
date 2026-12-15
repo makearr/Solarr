@@ -256,8 +256,10 @@ export function OverviewList<T>({
   list: ReturnType<typeof useLibraryList<T>>;
   entryOf: (item: T) => IndexEntry;
 }) {
+  // Taken off the list first: the compiler reads `ref={list.scrollRef}` as reading a ref during render.
+  const { scrollRef } = list;
   return (
-    <div ref={list.scrollRef} className="h-full overflow-auto">
+    <div ref={scrollRef} className="h-full overflow-auto">
       <div style={{ height: list.totalSize, position: "relative" }}>
         {list.virtualItems.map((virtual) => {
           const item = list.items[virtual.index];

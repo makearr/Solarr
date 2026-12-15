@@ -72,6 +72,8 @@ export function ListTable<T>({
     return <CardList list={list} columns={columns} idOf={idOf} />;
   }
 
+  // Taken off the list first: the compiler reads `ref={list.scrollRef}` as reading a ref during render.
+  const { scrollRef } = list;
   return (
     <div className="flex h-full flex-col">
       <div
@@ -116,7 +118,7 @@ export function ListTable<T>({
         ))}
       </div>
 
-      <div ref={list.scrollRef} className="min-h-0 flex-1 overflow-auto">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
         {/* Full collection height, so the scrollbar tells the truth. */}
         <div style={{ height: list.totalSize, position: "relative" }}>
           {list.virtualItems.map((virtual) => {
@@ -183,8 +185,10 @@ function CardList<T>({
   columns: readonly Column<T>[];
   idOf: (item: T) => Id;
 }) {
+  // Taken off the list first: the compiler reads `ref={list.scrollRef}` as reading a ref during render.
+  const { scrollRef } = list;
   return (
-    <div ref={list.scrollRef} className="h-full overflow-auto p-2">
+    <div ref={scrollRef} className="h-full overflow-auto p-2">
       <div style={{ height: list.totalSize, position: "relative" }}>
         {list.virtualItems.map((virtual) => {
           const item = list.items[virtual.index];

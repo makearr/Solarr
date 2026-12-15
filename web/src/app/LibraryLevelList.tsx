@@ -380,6 +380,8 @@ function LevelTable({
       <span>{label}</span>
     );
 
+  // Taken off the list first: the compiler reads `ref={list.scrollRef}` as reading a ref during render.
+  const { scrollRef } = list;
   return (
     <div className="flex h-full flex-col">
       <div
@@ -393,7 +395,7 @@ function LevelTable({
           <span key={column.key}>{header(column.header, column.sort)}</span>
         ))}
       </div>
-      <div ref={list.scrollRef} className="min-h-0 flex-1 overflow-auto">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
         <div style={{ height: list.totalSize, position: "relative" }}>
           {list.virtualItems.map((virtual) => {
             const item = list.items[virtual.index];

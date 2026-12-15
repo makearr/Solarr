@@ -8,8 +8,15 @@ import (
 	"testing"
 )
 
-// mediaRegistration is the one file that may import a media module: it registers them.
+// mediaRegistration is the file that may import a media module: it registers them. Its per-type
+// companions, registered_<what>.go beside it, build one registration each.
 const mediaRegistration = "cmd/solarr/app/registered.go"
+
+const mediaRegistrationCompanion = "cmd/solarr/app/registered_"
+
+func isMediaRegistration(path string) bool {
+	return path == mediaRegistration || strings.HasPrefix(path, mediaRegistrationCompanion)
+}
 
 // mediaModulePrefix is where media types live; internal/media itself is the registry everyone may ask.
 const mediaModulePrefix = "internal/media/"
@@ -29,15 +36,9 @@ var directWiredMediaFiles = []string{
 	"cmd/solarr/app/addplacement.go",
 	"cmd/solarr/app/artwork_choice.go",
 	"cmd/solarr/app/fingerprint_retry.go",
-	"cmd/solarr/app/job_artwork.go",
-	"cmd/solarr/app/job_bridge.go",
 	"cmd/solarr/app/job_categorycounts.go",
-	"cmd/solarr/app/job_discography.go",
-	"cmd/solarr/app/job_enrich.go",
 	"cmd/solarr/app/job_import.go",
 	"cmd/solarr/app/job_search.go",
-	"cmd/solarr/app/job_tagwriteback.go",
-	"cmd/solarr/app/job_tvrefresh.go",
 	"cmd/solarr/app/providers.go",
 	"cmd/solarr/app/serve.go",
 }
@@ -78,7 +79,7 @@ func TestMediaModules_AreImportedOnlyByTheRegistration(t *testing.T) {
 	}
 
 	for _, importer := range importers {
-		if importer != mediaRegistration && !slices.Contains(directWiredMediaFiles, importer) {
+		if !isMediaRegistration(importer) && !slices.Contains(directWiredMediaFiles, importer) {
 			t.Errorf("%s imports a media module; ask the media registry instead (internal/media)", importer)
 		}
 	}
