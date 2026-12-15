@@ -33,7 +33,7 @@ const (
 	// refreshWorkers bounds the background refreshes in flight.
 	refreshWorkers = 4
 	// NotFoundFresh is how long a 404 is served without asking again: shorter than a real answer, as a title appears at a provider later.
-	NotFoundFresh = 12 * time.Hour
+	NotFoundFresh  = 12 * time.Hour
 	refreshTimeout = 2 * time.Minute
 )
 
