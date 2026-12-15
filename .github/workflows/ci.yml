@@ -71,14 +71,13 @@ jobs:
       - name: Release scripts
         run: scripts/test-release-scan.sh
 
+      # Blocking, like make audit: a known vulnerability fails the push that brings it in.
       - name: Go vulnerabilities
-        continue-on-error: true
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
       - name: Web vulnerabilities
-        continue-on-error: true
         working-directory: web
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --audit-level=moderate
 
       - name: Generated API up to date
         run: |

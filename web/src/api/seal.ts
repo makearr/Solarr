@@ -1,7 +1,7 @@
-import { x25519 } from "@noble/curves/ed25519";
-import { hkdf } from "@noble/hashes/hkdf";
-import { sha256 } from "@noble/hashes/sha2";
-import { gcm } from "@noble/ciphers/aes";
+import { x25519 } from "@noble/curves/ed25519.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { gcm } from "@noble/ciphers/aes.js";
 
 /** A secret sealed for the server (internal/api/auth/transport.go): X25519 with a fresh key per value, HKDF-SHA256,
  *  AES-256-GCM. Pure JavaScript, because WebCrypto is missing on plain-HTTP pages, the very case this is for. */
@@ -16,7 +16,7 @@ export function sealWith(
   nonce: Uint8Array = crypto.getRandomValues(new Uint8Array(12)),
 ): string {
   const shared = x25519.getSharedSecret(ephemeral, serverPublic);
-  const key = hkdf(sha256, shared, undefined, SEAL_INFO, 32);
+  const key = hkdf(sha256, shared, undefined, new TextEncoder().encode(SEAL_INFO), 32);
   const ciphertext = gcm(key, nonce).encrypt(new TextEncoder().encode(plain));
   return `${SEALED_PREFIX}${base64(x25519.getPublicKey(ephemeral))}:${base64(nonce)}:${base64(ciphertext)}`;
 }

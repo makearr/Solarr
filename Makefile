@@ -16,8 +16,9 @@ LINT_IMAGE  ?= golangci/golangci-lint:latest
 
 # Generator versions are pinned, not floated: generated output is committed, so a generator that
 # changes its formatting turns every unrelated build red on the CI staleness check (ADR-31).
-OAPI_VERSION        ?= v2.4.1
-OPENAPI_TS_VERSION  ?= 7.4.4
+OAPI_VERSION        ?= v2.9.0
+OPENAPI_TS_VERSION  ?= 7.13.0
+GOVULNCHECK_VERSION ?= v1.11.0
 OAPI_CODEGEN        := github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(OAPI_VERSION)
 
 UID         := $(shell id -u)
@@ -41,7 +42,7 @@ RUN_NODE_ROOT := docker run --rm -u $(UID):$(GID) $(DNS_FLAGS) $(MOUNT) \
 
 .PHONY: help verify build test race bench bench-drivers lint vet fmt fmt-check sqlc sqlc-check \
         api web web-test web-dev e2e image image-local push scan-image builder binfmt milestone version cache-init clean-cache deps tidy \
-        license-check pull
+        license-check pull audit
 
 # Version is year.month.release.build, YYYY.MM.R.BBBB (documentation/versioning.md). Never parse
 # it as one decimal; build is a zero-padded string, so arithmetic goes through expr and pad4.
@@ -107,11 +108,16 @@ cache-init:
 	   done'
 
 ## ---- the gate: everything that must pass before a subsystem is "done" ----
-verify: pull fmt-check vet lint test sqlc-check license-check  ## Full check, as CI runs it
+verify: pull fmt-check vet lint test sqlc-check license-check audit  ## Full check, as CI runs it
 
 # Images track channels, not versions: each verify picks up the newest toolchain.
 pull:       ## Refresh the floating toolchain images
 	@for i in $(GO_IMAGE) $(NODE_IMAGE) $(SQLC_IMAGE) $(LINT_IMAGE); do docker pull -q $$i >/dev/null || exit 1; done
+
+# Dependabot alerts on main surface at a release; this fails the commit that brings a known vulnerability in.
+audit: cache-init  ## Fail on a known vulnerability in a Go module the code reaches or any web package
+	$(RUN_GO) go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+	$(RUN_NODE) npm audit --audit-level=moderate
 
 license-check: ## Fail if the About page's embedded LICENSE/ATTRIBUTION copies drifted from the root
 	@diff -q LICENSE internal/api/apiserver/legal/LICENSE >/dev/null || \

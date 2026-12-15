@@ -20,22 +20,23 @@ export function PdfReader({ mediaObjectId }: { mediaObjectId: number }) {
 
   useEffect(() => {
     let cancelled = false;
-    let opened: PdfDocument | null = null;
+    let loading: { destroy(): Promise<void> } | null = null;
     void (async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-        const loaded = await pdfjs.getDocument({ url: fileUrl(mediaObjectId), withCredentials: true }).promise;
-        if (cancelled) return void loaded.destroy();
-        opened = loaded;
-        setDocument(loaded);
+        const task = pdfjs.getDocument({ url: fileUrl(mediaObjectId), withCredentials: true });
+        loading = task;
+        if (cancelled) return void task.destroy();
+        const loaded = await task.promise;
+        if (!cancelled) setDocument(loaded);
       } catch {
         if (!cancelled) setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
-      void opened?.destroy();
+      void loading?.destroy();
     };
   }, [mediaObjectId]);
 
@@ -58,8 +59,7 @@ export function PdfReader({ mediaObjectId }: { mediaObjectId: number }) {
       target.width = viewport.width;
       target.height = viewport.height;
       target.style.width = `${viewport.width / (window.devicePixelRatio || 1)}px`;
-      const context = target.getContext("2d");
-      if (context) void one.render({ canvasContext: context, viewport }).promise.catch(() => undefined);
+      void one.render({ canvas: target, viewport }).promise.catch(() => undefined);
     });
     return () => {
       cancelled = true;

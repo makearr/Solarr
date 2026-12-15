@@ -12,9 +12,10 @@ export default tseslint.config(
   {
     files: ["src/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
+    // v7's recommended set adds the React Compiler rules; the code is not written for the compiler, so the v5 pair stays.
     rules: {
-      ...reactHooks.configs.recommended.rules,
       "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
     },
   },
 );
