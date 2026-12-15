@@ -29,3 +29,22 @@ SELECT lp.rel_path
 FROM library_path lp
 JOIN identification_hold h ON h.media_object_id = lp.media_object_id
 WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.rel_path IN (SELECT value FROM json_each(sqlc.arg(rel_paths_json)));
+
+-- name: ListObjectsUnderDirectory :many
+-- The files whose primary path is directly in, or (recursive = 1) anywhere below, a directory of a root; '' is the root itself.
+SELECT lp.media_object_id, lp.rel_path
+FROM library_path lp
+WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.is_primary = 1 AND lp.missing_since IS NULL
+  AND lp.media_object_id > sqlc.arg(after_id)
+  AND (sqlc.arg(directory) = '' OR substr(lp.rel_path, 1, length(sqlc.arg(directory)) + 1) = sqlc.arg(directory) || '/')
+  AND (sqlc.arg(recursive) = 1
+       OR instr(substr(lp.rel_path, length(sqlc.arg(directory)) + CASE WHEN sqlc.arg(directory) = '' THEN 1 ELSE 2 END), '/') = 0)
+ORDER BY lp.media_object_id
+LIMIT sqlc.arg(page_size);
+
+-- name: HoldIdentification :exec
+INSERT INTO identification_hold (media_object_id, held_at) VALUES (?, ?)
+ON CONFLICT (media_object_id) DO UPDATE SET held_at = excluded.held_at;
+
+-- name: ReleaseIdentificationHold :exec
+DELETE FROM identification_hold WHERE media_object_id = ?;

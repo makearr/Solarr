@@ -970,6 +970,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/library/unidentified", server.routeListUnidentified)
 			secured.Post("/library/unidentified/{mediaObjectId}/resolve", wrapped.ResolveUnidentified)
 			secured.Post("/library/unidentified/{mediaObjectId}/not-media", wrapped.MarkUnidentifiedNotMedia)
+			secured.Post("/library/unmatch", wrapped.UnmatchFolder)
 			secured.Get("/library/unidentified/{mediaObjectId}/attempts", wrapped.ListIdentificationAttempts)
 			secured.Get("/search", server.routeSearch)
 			secured.Post("/score/simulate", server.SimulateScore)

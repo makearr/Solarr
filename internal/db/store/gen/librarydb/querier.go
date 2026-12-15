@@ -630,6 +630,7 @@ type Querier interface {
 	// The ids a user's image picker asks the providers with.
 	GetWorkReleaseGroupMBID(ctx context.Context, workID int64) (string, error)
 	GetWorkWriteDigest(ctx context.Context, workID int64) ([]byte, error)
+	HoldIdentification(ctx context.Context, arg HoldIdentificationParams) error
 	// A mass vanish is held, not marked: the count and the sweep start a later accept marks against.
 	HoldVanished(ctx context.Context, arg HoldVanishedParams) error
 	// Ignores a held person under every provider id they have, scoped to the media type of the library asking.
@@ -982,6 +983,8 @@ type Querier interface {
 	// A file of a root shared by several types of one library is judged for the type whose work owns it; one no work owns, for the type taking the unowned.
 	// Audio, video and book (comic) files under the roots that were never judged, or were judged against another target or setup revision.
 	ListObjectsToAnalyze(ctx context.Context, arg ListObjectsToAnalyzeParams) ([]ListObjectsToAnalyzeRow, error)
+	// The files whose primary path is directly in, or (recursive = 1) anywhere below, a directory of a root; '' is the root itself.
+	ListObjectsUnderDirectory(ctx context.Context, arg ListObjectsUnderDirectoryParams) ([]ListObjectsUnderDirectoryRow, error)
 	ListOldestTranscodeOriginals(ctx context.Context, limit int64) ([]ListOldestTranscodeOriginalsRow, error)
 	ListOrganisationExternalIDs(ctx context.Context, organisationID int64) ([]ListOrganisationExternalIDsRow, error)
 	ListOrganisationLinksOfType(ctx context.Context, mediaType string) ([]ListOrganisationLinksOfTypeRow, error)
@@ -1518,6 +1521,7 @@ type Querier interface {
 	// Recycled bytes count against the free-space gate, so they are summed per
 	// root rather than assumed to be free (ADR-12).
 	RecycledBytesForRoot(ctx context.Context, rootFolderID sql.NullInt64) (int64, error)
+	ReleaseIdentificationHold(ctx context.Context, mediaObjectID int64) error
 	RelocateLibraryPath(ctx context.Context, arg RelocateLibraryPathParams) (int64, error)
 	// A pass that no longer finds a work in a franchise takes it out; one a person put there stays.
 	RemoveAutoCollectionMember(ctx context.Context, arg RemoveAutoCollectionMemberParams) error

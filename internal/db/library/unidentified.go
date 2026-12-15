@@ -152,6 +152,10 @@ func (u Unidentified) Clear(ctx context.Context, mediaObjectIDs []int64) error {
 			if err := queries.DeleteUnidentified(ctx, id); err != nil {
 				return fmt.Errorf("clear %d: %w", id, err)
 			}
+			// A file placed again is no longer held out of identification.
+			if err := queries.ReleaseIdentificationHold(ctx, id); err != nil {
+				return fmt.Errorf("release hold %d: %w", id, err)
+			}
 		}
 		return nil
 	})

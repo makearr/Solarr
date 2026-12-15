@@ -43,6 +43,7 @@ func (a Unidentified) ListUnidentified(
 // UnidentifiedResolver satisfies apiserver.UnidentifiedResolver: a file is placed through its library's media type.
 type UnidentifiedResolver struct {
 	Unidentified library.Unidentified
+	Identity     library.Identity
 	Attempts     library.Attempts
 	Cache        *settings.Cache
 	PlacingFiles func(mediaType string) (media.PlacingFiles, bool)
@@ -131,6 +132,12 @@ func (a MusicFiles) PlaceFile(
 		resolved++
 	}
 	return workID, resolved, nil
+}
+
+// TakeBackMatch detaches a folder's files from their works and holds them in the queue.
+func (a UnidentifiedResolver) TakeBackMatch(ctx context.Context, rootFolderID int64, directory string, recursive bool) (int, []string, error) {
+	result, err := a.Identity.TakeBackMatch(ctx, rootFolderID, directory, recursive, a.Clock.Now().Unix())
+	return result.Files, result.WorksRemoved, err
 }
 
 func (a UnidentifiedResolver) MarkNotMedia(ctx context.Context, mediaObjectID int64) error {

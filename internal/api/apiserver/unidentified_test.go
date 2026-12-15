@@ -54,9 +54,15 @@ type fakeUnidentifiedResolver struct {
 	lastPlacement     apiserver.FilePlacement
 	resolveCalls      int
 	notMedia          []int64
+	takenBack         string
 
 	attempts     []apiserver.IdentificationAttempt
 	attemptCalls int
+}
+
+func (f *fakeUnidentifiedResolver) TakeBackMatch(_ context.Context, rootFolderID int64, directory string, recursive bool) (int, []string, error) {
+	f.takenBack = fmt.Sprintf("%d|%s|%t", rootFolderID, directory, recursive)
+	return 3, nil, nil
 }
 
 func (f *fakeUnidentifiedResolver) IdentificationAttempts(context.Context, int64) ([]apiserver.IdentificationAttempt, error) {
@@ -455,5 +461,30 @@ func TestResolveUnidentified_NeedsManageOnTheLibrary(t *testing.T) {
 	}
 	if fixture.unidentifiedResolver.lastCategoryID != nil || len(fixture.unidentifiedResolver.notMedia) != 0 {
 		t.Errorf("the resolver was reached: library %v, not media %v", fixture.unidentifiedResolver.lastCategoryID, fixture.unidentifiedResolver.notMedia)
+	}
+}
+
+func TestUnmatchFolder_AdministratorOnAVisibleRootAndNoOneElse(t *testing.T) {
+	fixture := newWorksFixture(t)
+	_, root := fixture.createCategoryWithRoot(t, "Films", "/media/films")
+	_, hidden := fixture.createCategoryWithRoot(t, "Private Stash", "/media/private")
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	fixture.createUser(t, "listener", settings.RoleReadonly)
+
+	if recorder := fixture.do(authedPost(t, fixture.signIn(t, "listener"), "/api/v1/library/unmatch",
+		fmt.Sprintf(`{"root_folder_id":%d,"directory":"Some Film"}`, hidden.ID))); recorder.Code != http.StatusNotFound || fixture.unidentifiedResolver.takenBack != "" {
+		t.Errorf("hidden root: status %d, call %q; want 404 and none", recorder.Code, fixture.unidentifiedResolver.takenBack)
+	}
+	if recorder := fixture.do(authedPost(t, fixture.signIn(t, "listener"), "/api/v1/library/unmatch",
+		fmt.Sprintf(`{"root_folder_id":%d,"directory":"Some Film"}`, root.ID))); recorder.Code == http.StatusOK || fixture.unidentifiedResolver.takenBack != "" {
+		t.Errorf("reader: status %d, call %q; want a refusal and none", recorder.Code, fixture.unidentifiedResolver.takenBack)
+	}
+	admin := fixture.signIn(t, "admin")
+	if recorder := fixture.do(authedPost(t, admin, "/api/v1/library/unmatch", fmt.Sprintf(`{"root_folder_id":%d,"directory":"../etc"}`, root.ID))); recorder.Code != http.StatusBadRequest {
+		t.Errorf("escaping folder: status %d, want 400", recorder.Code)
+	}
+	recorder := fixture.do(authedPost(t, admin, "/api/v1/library/unmatch", fmt.Sprintf(`{"root_folder_id":%d,"directory":"/Some Film/","recursive":true}`, root.ID)))
+	if want := fmt.Sprintf("%d|Some Film|true", root.ID); recorder.Code != http.StatusOK || fixture.unidentifiedResolver.takenBack != want {
+		t.Errorf("admin: status %d, call %q; want 200 and %q", recorder.Code, fixture.unidentifiedResolver.takenBack, want)
 	}
 }

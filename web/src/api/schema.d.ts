@@ -4242,6 +4242,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/unmatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back the match of a folder's files.
+         * @description Detaches the files of one folder (and, when asked, of every folder below it) from the works they were matched to and puts them in the Unidentified list, held there: a later scan does not match them again until a person places them (or the match is made by hand). A work left with no file nobody asked for is removed. Nothing is moved or deleted on disk. Needs the manage permission on one of the root folder's libraries.
+         */
+        post: operations["unmatchFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/unidentified/{mediaObjectId}/attempts": {
         parameters: {
             query?: never;
@@ -22365,6 +22385,49 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             /** @description No such queued file, or the caller cannot read its root folder. */
+            404: components["responses"]["Problem"];
+        };
+    };
+    unmatchFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    root_folder_id: number;
+                    /** @description The folder below the root folder, "" for the root folder itself. */
+                    directory: string;
+                    /** @description Also take back the files of the folders below it. */
+                    recursive?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: int64
+                         * @description How many files were taken back.
+                         */
+                        files: number;
+                        /** @description The works that were left with no file and removed, by title. */
+                        works_removed: string[];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };
     };

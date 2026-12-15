@@ -14051,6 +14051,16 @@ type ResolveUnidentifiedJSONBody struct {
 	WholeFolder *bool `json:"whole_folder,omitempty"`
 }
 
+// UnmatchFolderJSONBody defines body for UnmatchFolder for application/json ContentType.
+type UnmatchFolderJSONBody struct {
+	// Directory The folder below the root folder, "" for the root folder itself.
+	Directory string `json:"directory"`
+
+	// Recursive Also take back the files of the folders below it.
+	Recursive    *bool `json:"recursive,omitempty"`
+	RootFolderId int64 `json:"root_folder_id"`
+}
+
 // CreateMyAPIKeyJSONBody defines body for CreateMyAPIKey for application/json ContentType.
 type CreateMyAPIKeyJSONBody struct {
 	// ExpiresAt When the key stops working; absent or null is never. Must be in the future.
@@ -15217,6 +15227,9 @@ type SetLibraryTypeDefaultsJSONRequestBody = LibraryTypeDefaultsWrite
 // ResolveUnidentifiedJSONRequestBody defines body for ResolveUnidentified for application/json ContentType.
 type ResolveUnidentifiedJSONRequestBody ResolveUnidentifiedJSONBody
 
+// UnmatchFolderJSONRequestBody defines body for UnmatchFolder for application/json ContentType.
+type UnmatchFolderJSONRequestBody UnmatchFolderJSONBody
+
 // CreateMyAPIKeyJSONRequestBody defines body for CreateMyAPIKey for application/json ContentType.
 type CreateMyAPIKeyJSONRequestBody CreateMyAPIKeyJSONBody
 
@@ -16197,6 +16210,9 @@ type ServerInterface interface {
 	// ResolveUnidentified Confirm a candidate for a queued file (section 21.3's manual-resolve action).
 	// (POST /library/unidentified/{mediaObjectId}/resolve)
 	ResolveUnidentified(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
+	// UnmatchFolder Take back the match of a folder's files.
+	// (POST /library/unmatch)
+	UnmatchFolder(w http.ResponseWriter, r *http.Request)
 	// GetMe Who the caller is and what they may see.
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -18371,6 +18387,12 @@ func (_ Unimplemented) MarkUnidentifiedNotMedia(w http.ResponseWriter, r *http.R
 // ResolveUnidentified Confirm a candidate for a queued file (section 21.3's manual-resolve action).
 // (POST /library/unidentified/{mediaObjectId}/resolve)
 func (_ Unimplemented) ResolveUnidentified(w http.ResponseWriter, r *http.Request, mediaObjectId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnmatchFolder Take back the match of a folder's files.
+// (POST /library/unmatch)
+func (_ Unimplemented) UnmatchFolder(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26414,6 +26436,20 @@ func (siw *ServerInterfaceWrapper) ResolveUnidentified(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResolveUnidentified(w, r, mediaObjectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnmatchFolder operation middleware
+func (siw *ServerInterfaceWrapper) UnmatchFolder(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnmatchFolder(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34624,6 +34660,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/unidentified/{mediaObjectId}/not-media", wrapper.MarkUnidentifiedNotMedia)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/library/unmatch", wrapper.UnmatchFolder)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/library/unidentified/{mediaObjectId}/attempts", wrapper.ListIdentificationAttempts)

@@ -6453,6 +6453,50 @@ paths:
           $ref: "#/components/responses/Problem"
           description: No such queued file, or the caller cannot read its root folder.
 
+  /library/unmatch:
+    post:
+      operationId: unmatchFolder
+      tags: [library]
+      summary: Take back the match of a folder's files.
+      description: >-
+        Detaches the files of one folder (and, when asked, of every folder below it) from the works they were matched
+        to and puts them in the Unidentified list, held there: a later scan does not match them again until a person
+        places them (or the match is made by hand). A work left with no file nobody asked for is removed. Nothing is
+        moved or deleted on disk. Needs the manage permission on one of the root folder's libraries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [root_folder_id, directory]
+              properties:
+                root_folder_id: { type: integer, format: int64 }
+                directory:
+                  type: string
+                  description: The folder below the root folder, "" for the root folder itself.
+                recursive:
+                  type: boolean
+                  description: Also take back the files of the folders below it.
+      responses:
+        "200":
+          description: Taken back.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files, works_removed]
+                properties:
+                  files: { type: integer, format: int64, description: How many files were taken back. }
+                  works_removed:
+                    type: array
+                    items: { type: string }
+                    description: The works that were left with no file and removed, by title.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /library/unidentified/{mediaObjectId}/attempts:
     parameters:
       - name: mediaObjectId

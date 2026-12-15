@@ -1052,7 +1052,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Search:       adapters.Search{Search: library.NewSearch(p.library)},
 		Unidentified: adapters.Unidentified{Unidentified: library.NewUnidentified(p.library)},
 		UnidentifiedResolver: adapters.UnidentifiedResolver{
-			Unidentified: library.NewUnidentified(p.library), Attempts: library.NewAttempts(p.library), Cache: p.cache,
+			Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library), Attempts: library.NewAttempts(p.library), Cache: p.cache,
 			PlacingFiles: adapters.MediaTypes{Registry: p.media}.PlacingFilesOf, Clock: clock.NewSystem(),
 		},
 		Artwork: adapters.Artwork{Artworks: library.NewArtworks(p.library), Works: library.NewWorks(p.library)},

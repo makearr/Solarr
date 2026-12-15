@@ -570,6 +570,34 @@ func TestJob_AFullRescanLeavesAnUnchangedAttachedFileAlone(t *testing.T) {
 	}
 }
 
+// A person took the match of this file back: no scan hands it to a consumer, and none marks it missing.
+func TestJob_AHeldFileIsNeitherObservedNorMarkedMissing(t *testing.T) {
+	fixture := newJobFixture(t, "a/01.flac", "a/02.flac")
+	handler := fixture.job(t, scan.IsAudio)
+	registered, err := library.NewPhysical(fixture.store).RegisterBatch(t.Context(), 1, []library.PhysicalFile{
+		{RelPath: "a/01.flac", SizeBytes: int64(len("a/01.flac")), QuickHash: "q1", FirstSeenAt: fixture.clock.Now()},
+	})
+	if err != nil {
+		t.Fatalf("RegisterBatch: %v", err)
+	}
+	if err := fixture.store.Write(t.Context(), store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO identification_hold (media_object_id, held_at) VALUES (?, 1)", registered[0].MediaObjectID)
+		return err
+	}); err != nil {
+		t.Fatalf("hold: %v", err)
+	}
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Full: true}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := fixture.recorder.paths(); !slices.Equal(got, []string{"a/02.flac"}) {
+		t.Fatalf("consumer saw %v, want only the file that is not held", got)
+	}
+	var missing int
+	if err := fixture.store.Read().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM library_path WHERE missing_since IS NOT NULL").Scan(&missing); err != nil || missing != 0 {
+		t.Fatalf("%d paths missing (%v), want none: a held file was still seen", missing, err)
+	}
+}
+
 // A media type decides what its own files look like (ADR-23); the sweep has no view.
 func TestJob_ProbesOnlyWhatIncludeAccepts(t *testing.T) {
 	fixture := newJobFixture(t, "a/01.flac", "a/cover.jpg", "a/notes.txt")

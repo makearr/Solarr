@@ -9,6 +9,21 @@ import (
 	"context"
 )
 
+const holdIdentification = `-- name: HoldIdentification :exec
+INSERT INTO identification_hold (media_object_id, held_at) VALUES (?, ?)
+ON CONFLICT (media_object_id) DO UPDATE SET held_at = excluded.held_at
+`
+
+type HoldIdentificationParams struct {
+	MediaObjectID int64
+	HeldAt        int64
+}
+
+func (q *Queries) HoldIdentification(ctx context.Context, arg HoldIdentificationParams) error {
+	_, err := q.db.ExecContext(ctx, holdIdentification, arg.MediaObjectID, arg.HeldAt)
+	return err
+}
+
 const listHeldPaths = `-- name: ListHeldPaths :many
 SELECT lp.rel_path
 FROM library_path lp
@@ -35,6 +50,61 @@ func (q *Queries) ListHeldPaths(ctx context.Context, arg ListHeldPathsParams) ([
 			return nil, err
 		}
 		items = append(items, rel_path)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listObjectsUnderDirectory = `-- name: ListObjectsUnderDirectory :many
+SELECT lp.media_object_id, lp.rel_path
+FROM library_path lp
+WHERE lp.root_folder_id = ?1 AND lp.is_primary = 1 AND lp.missing_since IS NULL
+  AND lp.media_object_id > ?2
+  AND (?3 = '' OR substr(lp.rel_path, 1, length(?3) + 1) = ?3 || '/')
+  AND (?4 = 1
+       OR instr(substr(lp.rel_path, length(?3) + CASE WHEN ?3 = '' THEN 1 ELSE 2 END), '/') = 0)
+ORDER BY lp.media_object_id
+LIMIT ?5
+`
+
+type ListObjectsUnderDirectoryParams struct {
+	RootFolderID int64
+	AfterID      int64
+	Directory    interface{}
+	Recursive    interface{}
+	PageSize     int64
+}
+
+type ListObjectsUnderDirectoryRow struct {
+	MediaObjectID int64
+	RelPath       string
+}
+
+// The files whose primary path is directly in, or (recursive = 1) anywhere below, a directory of a root; ” is the root itself.
+func (q *Queries) ListObjectsUnderDirectory(ctx context.Context, arg ListObjectsUnderDirectoryParams) ([]ListObjectsUnderDirectoryRow, error) {
+	rows, err := q.db.QueryContext(ctx, listObjectsUnderDirectory,
+		arg.RootFolderID,
+		arg.AfterID,
+		arg.Directory,
+		arg.Recursive,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListObjectsUnderDirectoryRow{}
+	for rows.Next() {
+		var i ListObjectsUnderDirectoryRow
+		if err := rows.Scan(&i.MediaObjectID, &i.RelPath); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -89,6 +159,15 @@ func (q *Queries) ListUnchangedAttachedPaths(ctx context.Context, arg ListUnchan
 		return nil, err
 	}
 	return items, nil
+}
+
+const releaseIdentificationHold = `-- name: ReleaseIdentificationHold :exec
+DELETE FROM identification_hold WHERE media_object_id = ?
+`
+
+func (q *Queries) ReleaseIdentificationHold(ctx context.Context, mediaObjectID int64) error {
+	_, err := q.db.ExecContext(ctx, releaseIdentificationHold, mediaObjectID)
+	return err
 }
 
 const setLibraryPathMtime = `-- name: SetLibraryPathMtime :exec

@@ -5,6 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"path"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -97,6 +100,8 @@ type UnidentifiedResolver interface {
 	MarkNotMedia(ctx context.Context, mediaObjectID int64) error
 	// IdentificationAttempts answers a file's recorded identification runs, newest first.
 	IdentificationAttempts(ctx context.Context, mediaObjectID int64) ([]IdentificationAttempt, error)
+	// TakeBackMatch detaches a folder's files from their works and holds them in the queue; answers the files and the works removed.
+	TakeBackMatch(ctx context.Context, rootFolderID int64, directory string, recursive bool) (files int, worksRemoved []string, err error)
 }
 
 // IdentificationAttempt is one identification run for a file.
@@ -382,4 +387,47 @@ func optionalTime(at time.Time) *time.Time {
 		return nil
 	}
 	return &at
+}
+
+// UnmatchFolder takes back the match of a folder's files: they wait unidentified, held out of the scans' identification.
+func (s *Server) UnmatchFolder(w http.ResponseWriter, r *http.Request) {
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if s.unidentifiedResolver == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "manual resolution is not available")
+		return
+	}
+	var body gen.UnmatchFolderJSONRequestBody
+	if !s.decodeBody(w, r, maxImportBody, &body, "the request body could not be read") {
+		return
+	}
+	directory := strings.Trim(path.Clean("/"+body.Directory), "/")
+	if strings.Contains(body.Directory, "..") {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "the folder must lie below the root folder")
+		return
+	}
+	rootFolderIDs, _, err := s.visibility(access, nil)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if !slices.Contains(rootFolderIDs, body.RootFolderId) {
+		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such root folder")
+		return
+	}
+	if !s.managesAnyLibraryOf(w, access, body.RootFolderId) {
+		return
+	}
+	files, removed, err := s.unidentifiedResolver.TakeBackMatch(r.Context(), body.RootFolderId, directory, body.Recursive != nil && *body.Recursive)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	if removed == nil {
+		removed = []string{}
+	}
+	writeJSON(w, s.logger, http.StatusOK, map[string]any{"files": files, "works_removed": removed})
 }

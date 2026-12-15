@@ -2348,6 +2348,10 @@ const catalogue = {
   "settings.assistant": "Setup assistant",
   "settings.assistantHelp": "Run the first-run questions again to add libraries, connect more apps or set up search and download tools. It only adds: nothing you have set up is changed or removed.",
   "settings.assistantRun": "Run setup assistant",
+  "unmatch.button": "Take back this match",
+  "unmatch.title": "Take back this match?",
+  "unmatch.consequence": "The files in {folder} stop belonging to this work and wait under Unidentified; scans leave them there until you place them. Nothing is moved or deleted on disk. A work left with no files nobody asked for is removed.",
+  "unmatch.confirm": "Take back",
 } as const;
 
 export type MessageKey = keyof typeof catalogue;
