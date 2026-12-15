@@ -1,4 +1,4 @@
--- Stash phashes of unplaced videos (migration 0147): the third recognition step after the name and the oshash.
+-- Stash phashes of unplaced videos (migration 0148): the third recognition step after the name and the oshash.
 
 -- Unplaced videos of the given roots with no phash attempt at their current size, oldest id first.
 -- name: ListUnplacedVideoWithoutStashPhash :many

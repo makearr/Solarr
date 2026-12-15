@@ -4,6 +4,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Upgrading from 2026.12.1.1816 works: this release's library schema changes are in their own migration (0148) and the one that release shipped is unchanged, so an upgraded database no longer refuses to start with "migration changed".
 - A book whose record says nothing of being a translation (no language, original or series) is folded into the author's book it translates when another provider lists an edition with its title in a language the libraries do not read; a foreign ISBN registration group backs this up. A book no provider explains stays listed, and every fold can be undone.
 - Measuring a disk now finds a large file deep in the folder tree (artist/album, studio/scene) and shows that read's own speed as the root's throughput, not an average over the minute.
 - The picture hash and preview backfill of videos already in the library now runs only while nothing else uses their disk (no import, stream, or other job on it); a newly imported video is still hashed at once.

@@ -126,7 +126,7 @@ DELETE FROM blocked_tag WHERE name = ? AND genre_tree = ?;
 -- name: ListAliasesOfTag :many
 SELECT alias FROM tag_alias WHERE tag_id = ? ORDER BY alias;
 
--- A library's tag filter: the kept counts, never a live count (migration 0147's category_tag_count).
+-- A library's tag filter: the kept counts, never a live count (migration 0148's category_tag_count).
 -- name: ListTagCountsInCategory :many
 SELECT t.id, t.name, CAST(COALESCE(t.parent_id, 0) AS INTEGER) AS parent_id, t.genre_tree, n.works
 FROM category_tag_count n JOIN tag t ON t.id = n.tag_id

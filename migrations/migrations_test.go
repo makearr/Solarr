@@ -51,11 +51,18 @@ var shippedBaselines = map[string]string{
 	"statistics": "7ff5346b3bdc01d91af2e0fafc0c59de54da8944066854ada2c487b8a1fbc469",
 }
 
-// The change files after the baseline that the last release (2026.12.1.1816) already shipped; one more may follow, edited in place.
-var shippedChangeFiles = map[string]int{"settings": 1, "jobs": 1}
+// Every change file after the baseline that the last release shipped, in order: an upgraded database recorded these
+// checksums, so an edit makes it refuse to start (ErrMigrationChanged). A release adds its new files here.
+var shippedChangeFiles = map[string][]string{
+	"settings":   {"41b0b205eb379f170e98453adaa2be83bbf6f8629ac06ee97f04e39182e2419e", "76de51d38be070cf8d2ef8bd92fe42861745fa40f7b9803f7cb93798a04dfb1f"},
+	"jobs":       {"f8fbf58d539e409d3c2289031308114ca430f330c782b4eff71401151394d101", "6b257b39a88648ae00b46f9d4a77814d38cb0e4ae47531687874eba7e238d988"},
+	"library":    {"c7150bbe707ac36708f97ae9de34d4d620bbeab604b9832518cc8e70cb057511", "eae89c87201f93c71c3416ac7c5daf120a7f33ad7563bedca0db295cdc904604"},
+	"metadata":   {"74051eaa028d8f3f4764d457de26cde3234787d93a7b20f99b107c610b385657"},
+	"statistics": {"d65828b73216f7c942cf4be0f5bc02777a39dadb0ec9ba19bc52ed7b22adfd80"},
+}
 
-// Upgrades are owed from the last release only: its baseline unchanged, then at most one file of changes per database.
-func TestEveryDatabase_KeepsTheShippedBaselineAndOneChangeFile(t *testing.T) {
+// Upgrades are owed from the last release only: its baseline and change files unchanged, then at most one more file per database.
+func TestEveryDatabase_KeepsTheShippedMigrationsAndOneChangeFile(t *testing.T) {
 	for name, load := range map[string]func() (store.Owner, error){
 		"settings": migrations.Settings, "jobs": migrations.Jobs, "library": migrations.Library,
 		"metadata": migrations.Metadata, "statistics": migrations.Statistics,
@@ -64,12 +71,19 @@ func TestEveryDatabase_KeepsTheShippedBaselineAndOneChangeFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		sum := sha256.Sum256([]byte(owner.Migrations[0].Up))
-		if got := hex.EncodeToString(sum[:]); got != shippedBaselines[name] {
-			t.Errorf("%s: baseline %d is %s, but the release shipped %s", name, owner.Migrations[0].Version, got[:12], shippedBaselines[name][:12])
+		shipped := append([]string{shippedBaselines[name]}, shippedChangeFiles[name]...)
+		for i, want := range shipped {
+			if i >= len(owner.Migrations) {
+				t.Errorf("%s: shipped migration %d of %d is missing", name, i+1, len(shipped))
+				break
+			}
+			sum := sha256.Sum256([]byte(owner.Migrations[i].Up))
+			if got := hex.EncodeToString(sum[:]); got != want {
+				t.Errorf("%s: migration %d is %s, but the release shipped %s", name, owner.Migrations[i].Version, got[:12], want[:12])
+			}
 		}
-		if allowed := shippedChangeFiles[name] + 1; len(owner.Migrations)-1 > allowed {
-			t.Errorf("%s: %d migrations after the baseline, want at most %d (the shipped ones and one edited in place)", name, len(owner.Migrations)-1, allowed)
+		if len(owner.Migrations) > len(shipped)+1 {
+			t.Errorf("%s: %d migrations after the release, want at most one edited in place", name, len(owner.Migrations)-len(shipped))
 		}
 	}
 }

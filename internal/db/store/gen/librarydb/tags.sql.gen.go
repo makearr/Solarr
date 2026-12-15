@@ -596,7 +596,7 @@ type ListTagCountsInCategoryRow struct {
 	Works     int64
 }
 
-// A library's tag filter: the kept counts, never a live count (migration 0147's category_tag_count).
+// A library's tag filter: the kept counts, never a live count (migration 0148's category_tag_count).
 func (q *Queries) ListTagCountsInCategory(ctx context.Context, categoryID int64) ([]ListTagCountsInCategoryRow, error) {
 	rows, err := q.db.QueryContext(ctx, listTagCountsInCategory, categoryID)
 	if err != nil {

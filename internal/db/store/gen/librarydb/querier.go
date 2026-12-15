@@ -1133,7 +1133,7 @@ type Querier interface {
 	ListTagCountCategories(ctx context.Context) ([]int64, error)
 	// Several libraries: their kept counts summed, less a work counted again for each further library of the set it is in.
 	ListTagCountsInCategories(ctx context.Context, arg ListTagCountsInCategoriesParams) ([]ListTagCountsInCategoriesRow, error)
-	// A library's tag filter: the kept counts, never a live count (migration 0147's category_tag_count).
+	// A library's tag filter: the kept counts, never a live count (migration 0148's category_tag_count).
 	ListTagCountsInCategory(ctx context.Context, categoryID int64) ([]ListTagCountsInCategoryRow, error)
 	ListTagNamesForSubjectBySource(ctx context.Context, arg ListTagNamesForSubjectBySourceParams) ([]ListTagNamesForSubjectBySourceRow, error)
 	ListTagTree(ctx context.Context, genreTree interface{}) ([]ListTagTreeRow, error)
@@ -1198,7 +1198,7 @@ type Querier interface {
 	// what distinguishes the two, since nothing sets it before the IMPORTING
 	// phase runs.
 	ListUnplacedCommitUnits(ctx context.Context, sessionID int64) ([]ImportUnit, error)
-	// Stash phashes of unplaced videos (migration 0147): the third recognition step after the name and the oshash.
+	// Stash phashes of unplaced videos (migration 0148): the third recognition step after the name and the oshash.
 	// Unplaced videos of the given roots with no phash attempt at their current size, oldest id first.
 	ListUnplacedVideoWithoutStashPhash(ctx context.Context, arg ListUnplacedVideoWithoutStashPhashParams) ([]ListUnplacedVideoWithoutStashPhashRow, error)
 	// Pairs of works a person said do not belong together.
