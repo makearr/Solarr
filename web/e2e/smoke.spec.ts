@@ -157,7 +157,7 @@ async function loadedImages(page: Page): Promise<number> {
 // none had ever been fetched. This scans the mounted library (read-only, ~1,100 files) with the real
 // metadata providers and waits for the walls to show real pictures.
 test("a scan fills the artist wall with photos and the album wall with covers", async ({ page }) => {
-  test.setTimeout(10 * 60_000);
+  test.setTimeout(14 * 60_000);
   await signIn(page);
 
   await page.goto("/storage/roots");
@@ -169,8 +169,8 @@ test("a scan fills the artist wall with photos and the album wall with covers", 
   await form.getByRole("button", { name: /add root folder/i }).click();
   await expect(page.getByText(MOUNTED_MUSIC).first()).toBeVisible();
 
-  // The scan starts on attach; the Albums count in the tree says how many it has found.
-  await expect.poll(async () => albumCount(page), { timeout: 4 * 60_000, intervals: [3_000] }).toBeGreaterThan(0);
+  // The scan starts on attach; the Albums count says what it found once the recount runs, up to five minutes after the last one.
+  await expect.poll(async () => albumCount(page), { timeout: 8 * 60_000, intervals: [5_000] }).toBeGreaterThan(0);
   await page.goto("/library/1/artists");
 
   // Photos come from the providers in the background, a few a minute at MusicBrainz's pace.
