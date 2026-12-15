@@ -451,6 +451,11 @@ type IdentificationAttempt struct {
 	PassesJson    string
 }
 
+type IdentificationHold struct {
+	MediaObjectID int64
+	HeldAt        int64
+}
+
 type IdentificationQueue struct {
 	MediaObjectID  int64
 	RootFolderID   int64
@@ -580,6 +585,7 @@ type LibraryPath struct {
 	CreatedAt     int64
 	LastSeenAt    int64
 	MissingSince  sql.NullInt64
+	MtimeNs       int64
 }
 
 type LiveLibraryPath struct {
@@ -1309,6 +1315,10 @@ type WorkPartExternalID struct {
 	ExternalID string
 	PartID     int64
 	Confidence float64
+}
+
+type WorkPartLocal struct {
+	PartID int64
 }
 
 type WorkPartTitle struct {

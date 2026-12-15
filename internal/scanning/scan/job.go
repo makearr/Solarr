@@ -249,7 +249,7 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	flow := pipeline{
 		work: ctx,
 		observe: func(ctx context.Context, batch Batch) error {
-			if err := j.observe(ctx, root, sweep, payload.CategoryID, batch, spent); err != nil {
+			if err := j.observe(ctx, root, sweep, payload.CategoryID, batch, spent, payload.Full); err != nil {
 				return err
 			}
 			job.Progress.Add(int64(len(batch.Files)))
@@ -373,7 +373,7 @@ func (j *Job) rescanDirectories(
 	// Identified side by side as a sweep's are: one lookup after another, a few dozen waiting folders took many minutes.
 	failed := parallel.Do(ctx, len(changed), observeConcurrency, func(ctx context.Context, index int) error {
 		defer progress.Add(1)
-		return j.observe(ctx, root, sweep, payload.CategoryID, changed[index], &timing{})
+		return j.observe(ctx, root, sweep, payload.CategoryID, changed[index], &timing{}, false)
 	})
 	if err := errors.Join(failed...); err != nil {
 		return err
@@ -435,7 +435,11 @@ func (j *Job) markMissing(ctx context.Context, root settings.RootFolder, sweptTh
 
 // observe probes one batch in a single mediatool call and hands it to the consumer; a file the sweep does not probe
 // goes with an empty probe.
-func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep, categoryID int64, batch Batch, spent *timing) error {
+func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep, categoryID int64, batch Batch, spent *timing, skipUnchanged bool) error {
+	batch, err := j.withoutSettled(ctx, root, batch, skipUnchanged)
+	if err != nil || len(batch.Files) == 0 {
+		return err
+	}
 	var paths []string
 	var probed []int
 	for index, file := range batch.Files {
@@ -446,7 +450,7 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 
 	var probes []mediatool.Probe
 	asked := j.clock.Now()
-	err := iogate.OnDisk(ctx, "", paths, func() (readErr error) {
+	err = iogate.OnDisk(ctx, "", paths, func() (readErr error) {
 		started := j.clock.Now()
 		spent.diskWait.Add(int64(started.Sub(asked)))
 		probes, readErr = j.tool.ReadTags(ctx, paths)
@@ -490,6 +494,9 @@ func (j *Job) observe(ctx context.Context, root settings.RootFolder, sweep Sweep
 	}
 	if err == nil && unreadable > 0 {
 		j.recordUnreadable(ctx, root, observed)
+	}
+	if err == nil {
+		j.rememberMtimes(ctx, root, batch.Files)
 	}
 	took := j.clock.Now().Sub(started)
 	spent.identifying.Add(int64(took))

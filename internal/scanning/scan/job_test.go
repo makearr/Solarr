@@ -515,6 +515,61 @@ func TestJob_ListsAFileFfprobeCannotReadAsWaitingToBeIdentified(t *testing.T) {
 	}
 }
 
+// A full rescan reads again what changed or was never placed; a file measured, attached and untouched since is only noted as seen.
+func TestJob_AFullRescanLeavesAnUnchangedAttachedFileAlone(t *testing.T) {
+	fixture := newJobFixture(t, "a/01.flac", "a/02.flac")
+	handler := fixture.job(t, scan.IsAudio)
+	physical := library.NewPhysical(fixture.store)
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Full: true}); err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	registered, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{
+		{RelPath: "a/01.flac", SizeBytes: int64(len("a/01.flac")), QuickHash: "q1", FirstSeenAt: fixture.clock.Now()},
+		{RelPath: "a/02.flac", SizeBytes: int64(len("a/02.flac")), QuickHash: "q2", FirstSeenAt: fixture.clock.Now()},
+	})
+	if err != nil {
+		t.Fatalf("RegisterBatch: %v", err)
+	}
+	for index, file := range registered {
+		if err := physical.RecordMeasured(t.Context(), file.MediaObjectID, library.AttributeClaim{}, library.MeasuredScalars{}, "", 1); err != nil {
+			t.Fatalf("RecordMeasured: %v", err)
+		}
+		if err := fixture.store.Write(t.Context(), store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'music', 'x', 'x', 1, 1)"); err != nil {
+				return err
+			}
+			_, err := tx.ExecContext(ctx, "INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (1, ?, 1)", file.MediaObjectID)
+			return err
+		}); err != nil {
+			t.Fatalf("attach %d: %v", index, err)
+		}
+	}
+	// This pass reads both and keeps their modification times.
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Full: true}); err != nil {
+		t.Fatalf("second Run: %v", err)
+	}
+	seen := len(fixture.recorder.seen)
+	// The recording consumer touches no paths, so the second sweep marked them missing, as a consumer's registration would not.
+	if err := fixture.store.Write(t.Context(), store.PrioNormal, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "UPDATE library_path SET missing_since = NULL")
+		return err
+	}); err != nil {
+		t.Fatalf("clear missing: %v", err)
+	}
+	fixture.write(t, "a/03.flac")
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Full: true}); err != nil {
+		t.Fatalf("third Run: %v", err)
+	}
+	fresh := fixture.recorder.seen[seen:]
+	if len(fresh) != 1 || fresh[0].File.RelPath != "a/03.flac" {
+		t.Fatalf("third scan observed %v, want only the new file", fresh)
+	}
+	var missing int
+	if err := fixture.store.Read().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM library_path WHERE missing_since IS NOT NULL").Scan(&missing); err != nil || missing != 0 {
+		t.Fatalf("%d paths marked missing (%v), want none: a skipped file was still seen", missing, err)
+	}
+}
+
 // A media type decides what its own files look like (ADR-23); the sweep has no view.
 func TestJob_ProbesOnlyWhatIncludeAccepts(t *testing.T) {
 	fixture := newJobFixture(t, "a/01.flac", "a/cover.jpg", "a/notes.txt")

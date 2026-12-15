@@ -271,12 +271,12 @@ UPDATE library_path SET media_object_id = ? WHERE id = ?;
 
 -- name: ListPathsForObject :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since
+       created_at, last_seen_at, missing_since, mtime_ns
 FROM library_path WHERE media_object_id = ? ORDER BY is_primary DESC, id;
 
 -- name: GetPathByLocation :one
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since
+       created_at, last_seen_at, missing_since, mtime_ns
 FROM library_path WHERE root_folder_id = ? AND rel_path = ?;
 
 -- name: DeleteLibraryPath :exec
@@ -286,7 +286,7 @@ DELETE FROM library_path WHERE id = ?;
 -- (section 10.4), so the scan lists a root rather than removing from it.
 -- name: ListPathsInRoot :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since
+       created_at, last_seen_at, missing_since, mtime_ns
 FROM library_path
 WHERE root_folder_id = sqlc.arg(root_folder_id) AND id > sqlc.arg(after_id)
 ORDER BY id

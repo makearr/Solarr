@@ -876,6 +876,8 @@ type Querier interface {
 	ListHashedVideos(ctx context.Context) ([]ListHashedVideosRow, error)
 	// The parts of a work that a held collected edition stands for, with the edition's work and title.
 	ListHeldCoverageOfWork(ctx context.Context, workID int64) ([]ListHeldCoverageOfWorkRow, error)
+	// Of the given paths of a root, those whose file a person took the match back of.
+	ListHeldPaths(ctx context.Context, arg ListHeldPathsParams) ([]string, error)
 	// The artists with something held in a library, and the release groups they hold there: what a discography is
 	// compared against. A held work without a release-group id yields an empty id.
 	ListHeldReleaseGroupsByArtist(ctx context.Context, categoryID int64) ([]ListHeldReleaseGroupsByArtistRow, error)
@@ -1175,6 +1177,9 @@ type Querier interface {
 	// Files of a library's works that cover no track (a second copy of an album's file, placed beside it): they cannot be
 	// told by a title, only by their audio fingerprint, so those with none are left out.
 	ListUnattachedAudioFiles(ctx context.Context, categoryID int64) ([]ListUnattachedAudioFilesRow, error)
+	// A full rescan leaves a file alone when its path, size and modification time are those of an object that is measured and attached.
+	// files_json is [{"p": rel_path, "s": size, "m": mtime_ns}]; a path marked missing, queued for identification or held is not unchanged.
+	ListUnchangedAttachedPaths(ctx context.Context, arg ListUnchangedAttachedPathsParams) ([]string, error)
 	// Media objects not yet given a kind, oldest first, each with its primary path: what the start-up pass classifies.
 	ListUnclassifiedMediaObjects(ctx context.Context, arg ListUnclassifiedMediaObjectsParams) ([]ListUnclassifiedMediaObjectsRow, error)
 	// filter_root_folders=0 means unfiltered; =1 filters to root_folder_ids, which is
@@ -1641,6 +1646,7 @@ type Querier interface {
 	SetImportUnitPlacement(ctx context.Context, arg SetImportUnitPlacementParams) error
 	SetItemFileRefs(ctx context.Context, arg SetItemFileRefsParams) error
 	SetLibraryPathLinkKind(ctx context.Context, arg SetLibraryPathLinkKindParams) error
+	SetLibraryPathMtime(ctx context.Context, arg SetLibraryPathMtimeParams) error
 	SetLibraryPathObject(ctx context.Context, arg SetLibraryPathObjectParams) error
 	// Measured attributes replace claimed ones after probing; the claim is kept so a
 	// mismatch stays visible (ADR-39). The scalars land on the object, not the
@@ -1725,6 +1731,8 @@ type Querier interface {
 	// missing mark (section 10.4): a file coming back is exactly the case this exists
 	// for.
 	TouchLibraryPath(ctx context.Context, arg TouchLibraryPathParams) error
+	// The paths a rescan skipped were still there: seen now, so the missing sweep leaves them.
+	TouchPathsSeen(ctx context.Context, arg TouchPathsSeenParams) error
 	// A transition names the state the caller read, so a row the user cancelled meanwhile is not written back.
 	TransitionAcquisitionState(ctx context.Context, arg TransitionAcquisitionStateParams) (int64, error)
 	// The queue holds at most keep entries: what would be sent last goes first (section 10.5).

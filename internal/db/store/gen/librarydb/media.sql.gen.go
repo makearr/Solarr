@@ -644,7 +644,7 @@ func (q *Queries) GetMediaObjectByOshash(ctx context.Context, oshash sql.NullStr
 
 const getPathByLocation = `-- name: GetPathByLocation :one
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since
+       created_at, last_seen_at, missing_since, mtime_ns
 FROM library_path WHERE root_folder_id = ? AND rel_path = ?
 `
 
@@ -666,6 +666,7 @@ func (q *Queries) GetPathByLocation(ctx context.Context, arg GetPathByLocationPa
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.MissingSince,
+		&i.MtimeNs,
 	)
 	return i, err
 }
@@ -1057,7 +1058,7 @@ func (q *Queries) ListPartVideoHashes(ctx context.Context, partIds []int64) ([]L
 
 const listPathsForObject = `-- name: ListPathsForObject :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since
+       created_at, last_seen_at, missing_since, mtime_ns
 FROM library_path WHERE media_object_id = ? ORDER BY is_primary DESC, id
 `
 
@@ -1080,6 +1081,7 @@ func (q *Queries) ListPathsForObject(ctx context.Context, mediaObjectID int64) (
 			&i.CreatedAt,
 			&i.LastSeenAt,
 			&i.MissingSince,
+			&i.MtimeNs,
 		); err != nil {
 			return nil, err
 		}
@@ -1154,7 +1156,7 @@ func (q *Queries) ListPathsForRootWithSize(ctx context.Context, arg ListPathsFor
 
 const listPathsInRoot = `-- name: ListPathsInRoot :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since
+       created_at, last_seen_at, missing_since, mtime_ns
 FROM library_path
 WHERE root_folder_id = ?1 AND id > ?2
 ORDER BY id
@@ -1188,6 +1190,7 @@ func (q *Queries) ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams
 			&i.CreatedAt,
 			&i.LastSeenAt,
 			&i.MissingSince,
+			&i.MtimeNs,
 		); err != nil {
 			return nil, err
 		}
