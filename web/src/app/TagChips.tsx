@@ -74,7 +74,7 @@ export function TagChips({ categoryId, wholeLibrary = false, value, onChange }: 
           onClick={() => setOpen(!open)}
           className="rounded-md border border-border-subtle px-3 py-1.5 text-sm"
         >
-          Tags{chips.length > 0 ? ` (${chips.length})` : ""}
+          {t("tagChips.tags")}{chips.length > 0 ? ` (${chips.length})` : ""}
           <ChevronDown aria-hidden className="ml-1 inline size-3.5" />
         </button>
         {open && (
@@ -83,7 +83,7 @@ export function TagChips({ categoryId, wholeLibrary = false, value, onChange }: 
             autoFocus
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Find a tag…"
+            placeholder={t("tagChips.findATag")}
             aria-label={t("tags.find")}
             className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm"
           />
@@ -107,7 +107,7 @@ export function TagChips({ categoryId, wholeLibrary = false, value, onChange }: 
               </li>
             ))}
             {shown.length === 0 && (
-              <li className="px-2 py-1 text-ink-muted">{inLibrary.isLoading ? "Loading…" : options.length === 0 ? "Nothing here carries a tag yet." : "No tag matches."}</li>
+              <li className="px-2 py-1 text-ink-muted">{inLibrary.isLoading ? t("mediaServers.loading") : options.length === 0 ? t("tagChips.nothingHereCarriesATag") : t("tagChips.noTagMatches")}</li>
             )}
           </ul>
         </div>

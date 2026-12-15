@@ -300,7 +300,7 @@ function TagItems({ tag }: { tag: TagNode }) {
   const rows = items.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <section className="flex max-w-3xl flex-col gap-1" aria-label={`Items tagged ${tag.name}`}>
-      <h3 className="text-sm font-medium">Items tagged {tag.name}</h3>
+      <h3 className="text-sm font-medium">{t("tags.itemsTaggedTag", { tag: tag.name })}</h3>
       {items.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {items.isError && <p className="text-sm text-danger">{t("tags.theItemsCouldNot")}</p>}
       {items.isSuccess && rows.length === 0 && <p className="text-sm text-ink-muted">{t("tags.nothingCarriesThisTag")}</p>}

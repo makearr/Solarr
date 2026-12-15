@@ -167,7 +167,7 @@ export function MonthView({ anchor, today }: { anchor: Date; today: string }) {
           );
         })}
       </div>
-      {releases.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {releases.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {releases.error !== null && <p className="text-sm text-danger">{t("calendarViews.theCalendarCouldNot")}</p>}
       <UndatedStrip entries={partial} today={today} />
     </>
@@ -196,7 +196,7 @@ export function DaysView({
           const date = addDays(start, index);
           const iso = isoDate(date);
           const entries = grouped.get(iso) ?? [];
-          const relative = iso === today ? "Today" : iso === isoDate(addDays(parseIso(today), 1)) ? "Tomorrow" : null;
+          const relative = iso === today ? t("calendarViews.today") : iso === isoDate(addDays(parseIso(today), 1)) ? t("calendarViews.tomorrow") : null;
           return (
             <section
               key={iso}
@@ -209,12 +209,12 @@ export function DaysView({
               {entries.map((entry) => (
                 <ReleaseCard key={entryKey(entry)} entry={entry} today={today} />
               ))}
-              {entries.length === 0 && <span className="text-xs text-ink-muted">Nothing</span>}
+              {entries.length === 0 && <span className="text-xs text-ink-muted">{t("calendarViews.nothing")}</span>}
             </section>
           );
         })}
       </div>
-      {releases.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {releases.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {releases.error !== null && <p className="text-sm text-danger">{t("calendarViews.theCalendarCouldNot")}</p>}
     </>
   );
@@ -226,7 +226,7 @@ export function DayView({ date, today }: { date: Date; today: string }) {
   return (
     <section className="flex max-w-2xl flex-col gap-2">
       <h3 className="text-sm font-medium">{date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h3>
-      {releases.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {releases.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {releases.data && releases.data.length === 0 && <p className="text-sm text-ink-muted">{t("calendarViews.noReleasesOnThis")}</p>}
       {(releases.data ?? []).map((entry) => (
         <ReleaseCard key={entryKey(entry)} entry={entry} today={today} />

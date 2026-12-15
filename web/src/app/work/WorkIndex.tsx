@@ -656,7 +656,7 @@ function Exclusions({ mediaType, words }: { mediaType: string | undefined; words
   return (
     <details className="border-b border-border-subtle px-4 py-1.5 text-xs text-ink-muted">
       <summary className="cursor-pointer">
-        Removed {words.works} that are not added back ({excluded.data.length})
+        {t("workIndex.removedWorksThatAreNot", { works: words.works ?? "", data: excluded.data.length })}
       </summary>
       <ul className="mt-1 flex flex-col gap-1">
         {excluded.data.map((entry) => (

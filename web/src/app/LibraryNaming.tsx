@@ -162,7 +162,7 @@ export function LibraryNaming() {
         />
         <Toggle
           label={t("libraryNaming.replaceIllegalCharacters")}
-          help='Replace characters some filesystems refuse ( / becomes +, ? becomes ! ). Off, they are removed.'
+          help={t("libraryNaming.replaceIllegalHelp")}
           checked={draft.replace_illegal_characters}
           onChange={(checked) => setDraft({ ...draft, replace_illegal_characters: checked })}
         />
@@ -498,8 +498,7 @@ function TokenBuilder({
           </button>
         </div>
         <p className="text-xs text-ink-muted">
-          Click a token to insert it at the cursor. Text outside braces is written as typed, and a / starts
-          a folder.
+          {t("libraryNaming.clickATokenToInsert")}
         </p>
         <div className="flex flex-wrap gap-2 text-xs">
           <select value={separator} onChange={(event) => setSeparator(event.target.value)} className={inputStyle}>

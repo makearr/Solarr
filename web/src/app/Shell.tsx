@@ -65,7 +65,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             >
               <Search aria-hidden className="size-3.5 shrink-0" />
               <span className="min-w-0 flex-1 truncate">{t("palette.trigger")}</span>
-              <kbd aria-hidden className="rounded border border-border-subtle px-1.5 text-[0.6875rem] leading-4">Ctrl K</kbd>
+              <kbd aria-hidden className="rounded border border-border-subtle px-1.5 text-[0.6875rem] leading-4">{t("shell.ctrlK")}</kbd>
             </button>
             <NotificationBell />
             <UserMenu />

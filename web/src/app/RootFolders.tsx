@@ -87,9 +87,7 @@ export function RootFolderSection() {
       <header className="flex flex-col gap-0.5">
         <h2 className="text-sm font-semibold">{t("rootFolders.rootFolders")}</h2>
         <p className="text-xs leading-relaxed text-ink-muted">
-          Where each library keeps its files. One that cannot be reached is declared offline by Solarr and back online
-          once it is reached again, checked every five minutes; one you declare offline stays offline until you declare
-          it online.
+          {t("rootFolders.whereEachLibraryKeepsIts")}
         </p>
       </header>
 
@@ -283,7 +281,7 @@ function RootFolderCard({
         </span>
       </div>
       {!root.online && root.offline_auto && root.offline_reason && (
-        <p className="text-warn">Solarr cannot reach it: {root.offline_reason}. It comes back online by itself once reached.</p>
+        <p className="text-warn">{t("rootFolders.solarrCannotReachItOffline", { offline_reason: root.offline_reason })}</p>
       )}
 
       {(root.vanished_held ?? 0) > 0 && <VanishedHeld root={root} />}
@@ -628,7 +626,7 @@ function VanishedHeld({ root }: { root: RootFolder }) {
               disabled={accept.isPending}
               className="rounded-md bg-danger px-2.5 py-1 text-xs font-medium text-accent-ink disabled:opacity-50"
             >
-              Mark {count.toLocaleString()} as gone
+              {t("rootFolders.markCountAsGone", { count: count.toLocaleString() })}
             </button>
             <button type="button" onClick={() => setConfirming(false)} className="text-xs text-ink-muted hover:text-ink">{t("mediaServers.cancel")}</button>
           </>

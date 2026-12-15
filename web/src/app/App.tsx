@@ -1,4 +1,5 @@
 import { tr } from "@/lib/i18nRich";
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { RouterProvider } from "@tanstack/react-router";
@@ -58,7 +59,7 @@ export function App() {
   // every hook above, or React renders fewer hooks on some passes than others.
   if (window.location.pathname === "/about") return <About />;
 
-  if (setup.isLoading) return <Splash>Starting…</Splash>;
+  if (setup.isLoading) return <Splash>{t("renamePlanner.starting")}</Splash>;
 
   // Said out loud rather than fallen through. Treating an unreadable setup
   // state as "configured" is what hid a broken API base URL: the wizard never
@@ -75,7 +76,7 @@ export function App() {
   // rest of the interface cannot load at all.
   if (setup.data.needs_administrator) return <Setup onDone={() => setSkipped(true)} />;
 
-  if (me.isLoading || (me.isSuccess && imageVersions.isLoading)) return <Splash>Starting…</Splash>;
+  if (me.isLoading || (me.isSuccess && imageVersions.isLoading)) return <Splash>{t("renamePlanner.starting")}</Splash>;
   // An account exists but this caller has no session.
   if (me.error !== null) return <Login />;
 

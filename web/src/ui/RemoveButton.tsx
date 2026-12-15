@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import { t } from "@/lib/i18n";
 import { useState, type ButtonHTMLAttributes } from "react";
 
 import { Button } from "./Button";
@@ -35,7 +36,7 @@ export function RemoveButton({
         <ConfirmDialog
           title={confirm.title}
           consequence={confirm.body}
-          confirmLabel="Remove"
+          confirmLabel={t("mediaServers.removePair")}
           danger
           onCancel={() => setAsking(false)}
           onConfirm={() => {

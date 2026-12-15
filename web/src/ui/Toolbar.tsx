@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { t } from "@/lib/i18n";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Heart, Plus, Search } from "lucide-react";
@@ -55,7 +56,7 @@ export function ToolbarFavorites({ active, onChange }: { active: boolean; onChan
       }`}
     >
       <Heart aria-hidden className={`size-3.5 ${active ? "fill-current text-danger" : ""}`} />
-      Favorites
+      {t("toolbar.favorites")}
     </button>
   );
 }
@@ -112,7 +113,7 @@ export function ToolbarSort({
   const Arrow = descending ? ArrowDown : ArrowUp;
   return (
     <>
-      <ToolbarSelect label="Sort" value={sort} onChange={onSort}>
+      <ToolbarSelect label={t("franchise.sort")} value={sort} onChange={onSort}>
         {choices.map(([key, label]) => (
           <option key={key} value={key}>
             {label}
@@ -122,7 +123,7 @@ export function ToolbarSort({
       <button
         type="button"
         aria-label={descending ? "Descending: turn the order round" : "Ascending: turn the order round"}
-        title={descending ? "Descending" : "Ascending"}
+        title={descending ? t("personPage.descending") : t("personPage.ascending")}
         onClick={onTurn}
         className="rounded-md border border-border-subtle p-1.5 text-ink-muted hover:text-ink"
       >
@@ -141,7 +142,7 @@ export function ToolbarAdd({ categoryId }: { categoryId: string }) {
       className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <Plus aria-hidden className="size-3.5" />
-      Add new
+      {t("toolbar.addNew")}
     </Link>
   );
 }

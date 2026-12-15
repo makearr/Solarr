@@ -14,10 +14,10 @@ import { Card } from "./SettingsCard";
 type RequestView = components["schemas"]["RequestView"];
 
 const STATE_LABEL: Record<RequestView["state"], string> = {
-  PENDING: "Waiting for approval",
-  APPROVED: "Approved",
-  DECLINED: "Declined",
-  FULFILLED: "Added",
+  PENDING: t("requests.waitingForApproval"),
+  APPROVED: t("requests.approved"),
+  DECLINED: t("requests.declined"),
+  FULFILLED: t("peopleIndex.added"),
 };
 
 /** What people asked to have added. An administrator sees everyone's and decides the waiting ones; anyone else sees
@@ -51,14 +51,14 @@ export function Requests() {
 
   return (
     <Card
-      title="Requests"
+      title={t("providerDefs.testRequests")}
       help={
         administrator
           ? "Works people asked for. Approving adds the work to its library as they asked; declining tells them why."
-          : "What you asked for, and whether it was added. Anything you request waits here until an administrator approves it."
+          : t("requests.whatYouAskedForAnd")
       }
     >
-      {requests.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {requests.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {requests.error !== null && <p className="text-sm text-ink-muted">{t("requests.readFailed")}</p>}
       {requests.data && items.length === 0 && (
         <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("requests.empty")} hint={t("requests.emptyHint")} action={<Link to="/add" className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink">{t("addAnywhere.addToLibrary")}</Link>} />
@@ -95,7 +95,7 @@ export function Requests() {
                     onClick={() => approve.mutate(entry.id)}
                     className="rounded-md border border-border-subtle px-2 py-1 text-xs enabled:hover:text-accent disabled:opacity-50"
                   >
-                    Approve
+                    {t("requests.approve")}
                   </button>
                   <button
                     type="button"
@@ -105,7 +105,7 @@ export function Requests() {
                     }}
                     className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink"
                   >
-                    Decline…
+                    {t("requests.decline")}
                   </button>
                 </div>
               )}
@@ -123,12 +123,12 @@ export function Requests() {
                   autoFocus
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
-                  placeholder="Reason shown to the requester (optional)"
+                  placeholder={t("requests.reasonShownToTheRequester")}
                   aria-label={t("requests.declineReason")}
                   className="min-w-0 flex-1 rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs"
                 />
                 <button type="submit" className="rounded-md border border-border-subtle px-2 py-1 text-xs">
-                  Decline
+                  {t("requests.decline2")}
                 </button>
               </form>
             )}
@@ -136,7 +136,7 @@ export function Requests() {
         ))}
       </ul>
       {(approve.isError || decline.isError) && (
-        <p className="text-xs text-danger">{((approve.error ?? decline.error) as { detail?: string }).detail ?? "That could not be decided."}</p>
+        <p className="text-xs text-danger">{((approve.error ?? decline.error) as { detail?: string }).detail ?? t("requests.thatCouldNotBeDecided")}</p>
       )}
     </Card>
   );

@@ -210,8 +210,7 @@ function SettingsDocument() {
       {chosen && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle p-2">
           <span className="text-ink-muted">
-            Apply {chosen.name} on top of the current settings? Nothing is deleted, and nothing changes
-            unless all of it is valid.
+            {t("backups.applyChosenOnTopOf", { chosen: chosen.name })}
           </span>
           <button
             type="button"

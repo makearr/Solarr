@@ -105,8 +105,7 @@ export function MetadataSettings() {
   const providerList = (
     <section className="flex flex-col gap-4">
       <p className="max-w-2xl text-sm text-ink-muted">
-        Every provider Solarr can ask. One switched off is asked by no library; its key stays stored. The order a library asks them in is
-        set per library type in the tabs beside this one, and a library can keep its own under its Settings, Metadata.
+        {t("metadataSettings.everyProviderSolarrCanAsk")}
       </p>
       <Card title={t("metadataSettings.language")} help={t("metadataSettings.languageHelp")}>
         <LanguageForm stored={settings.language ?? "en"} busy={patch.isPending} onSave={(language) => patch.mutate({ language })} />
@@ -309,7 +308,7 @@ function PaceForm({ provider }: { provider: Provider }) {
   return (
     <div className="flex flex-col gap-1.5 text-xs">
       <span className="text-ink-muted">
-        It can take: {provider.published}. Solarr ships{" "}
+        {t("metadataSettings.itCanTake", { published: provider.published })}{" "}
         {provider.default_per_minute > 0 ? formatPace(provider.default_per_minute) : "no limit"}
         {provider.max_per_minute < 6000 && `, and allows at most ${formatPace(provider.max_per_minute)}`}.
       </span>
@@ -341,7 +340,7 @@ function PaceForm({ provider }: { provider: Provider }) {
         <Button busy={save.isPending} disabled={!valid || perMinute === provider.per_minute} onClick={() => save.mutate(perMinute)}>{t("mediaServers.save")}</Button>
         {provider.per_minute !== provider.default_per_minute && (
           <Button variant="ghost" disabled={save.isPending} onClick={() => save.mutate(0)}>
-            Back to {provider.default_per_minute > 0 ? formatPace(provider.default_per_minute) : "no limit"}
+            {t("metadataSettings.backTo", { pace: provider.default_per_minute > 0 ? formatPace(provider.default_per_minute) : t("metadataSettings.noLimit") })}
           </Button>
         )}
       </div>
@@ -384,7 +383,7 @@ function ProviderDetails({
       return (
         <>
           <ApiKeyForm key={`tmdb-${String(settings.tmdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.tmdbKey")} unset="not set" stored={settings.tmdb_api_key?.has_value ?? false} onSave={(key) => tmdb.mutate(key)} busy={tmdb.isPending} maxLength={512}>
-            Free: create an account at{" "}
+            {t("metadataSettings.freeCreateAnAccountAt")}{" "}
             <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
               themoviedb.org/settings/api
             </a>{" "}
@@ -445,7 +444,7 @@ function GenericKeyForm({ provider }: { provider: Provider }) {
   return (
     <>
       <ApiKeyForm key={`${provider.key}-${String(provider.key_stored)}`} label={`${provider.label} key`} unset="not set" stored={provider.key_stored} onSave={(key) => save.mutate(key)} busy={save.isPending}>
-        Free: get one at{" "}
+        {t("metadataSettings.freeGetOneAt")}{" "}
         <a href={signup?.url} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
           {signup?.label}
         </a>
@@ -849,8 +848,7 @@ function BackfillForm({
           className={`${inputStyle} w-28`}
         />
         <span className="text-[0.6875rem]">
-          How many artists each metadata refresh gives a photo and biography. Higher fills a new
-          library sooner; each artist costs a few requests. Default 200, at most 10,000.
+          {t("metadataSettings.howManyArtistsEachMetadata")}
         </span>
       </label>
 

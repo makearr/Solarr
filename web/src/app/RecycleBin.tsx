@@ -71,8 +71,7 @@ export function RecycleBin() {
       {dialog}
       <PageHeader title={t("pageTitle.recycleBin")} />
       <p className="text-xs text-ink-muted">
-        Nothing Solarr removes is deleted at once: it goes to its root folder&apos;s recycle bin and is removed after
-        the days set below, or sooner, oldest first, once a limit below is passed. Every limit applies to each root folder&apos;s bin on its own.
+        {t("recycleBin.nothingSolarrRemovesIsDeleted")}
       </p>
       <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4 text-sm">
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -86,7 +85,7 @@ export function RecycleBin() {
           <span className="text-xs text-ink-muted">GB; 0 is no limit.</span>
         </label>
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="w-56 shrink-0">One root folder&apos;s recycle bin</span>
+          <span className="w-56 shrink-0">{t("recycleBin.oneRootFolderAposS")}</span>
           <input type="number" min={0} max={100} value={percent} onChange={(event) => setPercent(Number(event.target.value))} className={`${inputStyle} w-24`} />
           <span className="text-xs text-ink-muted">% of the root folder; 0 is no limit.</span>
         </label>
@@ -124,7 +123,7 @@ export function RecycleBin() {
         {empty.isError && <p className="text-xs text-danger">{t("recycleBin.theBinCouldNotBe")}</p>}
         {empty.data && (
           <p className="text-xs text-ink-muted">
-            Removed {empty.data.removed} files, {formatBytes(empty.data.freed_bytes)}
+            {t("recycleBin.removedFiles", { count: empty.data.removed, size: formatBytes(empty.data.freed_bytes) })}
             {empty.data.failed > 0 ? `; ${empty.data.failed} could not be removed` : ""}.
           </p>
         )}

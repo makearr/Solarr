@@ -40,8 +40,7 @@ export function HashingSwitch() {
       <span className="flex flex-col gap-0.5">
         <span className="font-medium">{t("videoDuplicates.hashVideosInThe")}</span>
         <span className="text-ink-muted">
-          Takes every video's Stash phash (25 frames read with ffmpeg) so re-encodes can be found. Switch it off to save the load;
-          hashes already stored keep working.
+          {t("videoDuplicates.takesEveryVideoSStash")}
         </span>
         {save.isError && <span className="text-danger">{t("importLists.refused")}</span>}
       </span>
@@ -127,8 +126,7 @@ export function VideoDuplicates() {
       <header className="flex flex-col gap-1">
         <PageHeader title={t("files.tab.duplicates")} />
         <p className="text-sm text-ink-muted">
-          The same video stored more than once anywhere in the libraries. You choose the file to keep; each other file is merged into it
-          (linked, when it is in the same library and on the same filesystem) or moved to the recycle bin.
+          {t("videoDuplicates.theSameVideoStoredMore")}
         </p>
       </header>
       <HashingSwitch />

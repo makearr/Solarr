@@ -112,7 +112,7 @@ export function PathPicker({
         >
           {recent.length > 0 && (
             <div className="border-b border-border-subtle">
-              <p className="px-2 py-1 text-[0.6875rem] uppercase tracking-wide text-ink-muted">Recent</p>
+              <p className="px-2 py-1 text-[0.6875rem] uppercase tracking-wide text-ink-muted">{t("diskSettings.timingsRecent")}</p>
               {recent.map((path) => (
                 <Row key={path} icon={<Clock aria-hidden className="size-3.5" />} label={path}
                      onPick={() => { onChange(path); setOpen(false); }} />
@@ -126,7 +126,7 @@ export function PathPicker({
               {listing.data.parent !== undefined && (
                 <Row
                   icon={<ChevronUp aria-hidden className="size-3.5" />}
-                  label="Up one level"
+                  label={t("pathPicker.upOneLevel")}
                   onPick={() => descend(listing.data.parent!)}
                 />
               )}

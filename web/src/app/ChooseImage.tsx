@@ -104,7 +104,7 @@ function ImagePicker({ subject, id, title, shape = "cover", onChosen, onClose }:
                      bg-canvas p-4 shadow-xl"
         >
           <div className="flex items-center gap-2">
-            <Dialog.Title className="text-sm font-medium">Choose an image: {title}</Dialog.Title>
+            <Dialog.Title className="text-sm font-medium">{t("chooseImage.chooseAnImageTitle", { title })}</Dialog.Title>
             <Dialog.Close aria-label={t("action.close")} className="ml-auto rounded-md p-1 text-ink-muted hover:text-ink">
               <X aria-hidden className="size-4" />
             </Dialog.Close>

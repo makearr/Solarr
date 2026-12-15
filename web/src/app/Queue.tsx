@@ -27,9 +27,9 @@ export function Queue() {
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       {/* The section tab already names the page on screen. */}
-      <h1 className="sr-only">Queue</h1>
+      <h1 className="sr-only">{t("transcode.tab.queue")}</h1>
       <div className="flex flex-col gap-4 p-4">
-        {queue.isLoading && <Message>Loading the queue…</Message>}
+        {queue.isLoading && <Message>{t("unidentified.loadingTheQueue")}</Message>}
         {queue.error !== null && <Message>{t("unidentified.theQueueCouldNot")}</Message>}
         {queue.data && (
           <>
@@ -114,7 +114,7 @@ function PauseMine({ client, items }: { client: QueueClient; items: readonly Que
       title="Only Solarr's downloads; anything else in the client carries on"
       className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-50"
     >
-      {allPaused ? "Resume Solarr's downloads" : "Pause Solarr's downloads"}
+      {allPaused ? t("queue.resumeSolarrSDownloads") : t("queue.pauseSolarrSDownloads")}
     </button>
   );
 }
@@ -124,12 +124,12 @@ const statusRank = (item: QueueItem) => item.state;
 const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
   {
     key: "title",
-    header: "Title",
+    header: t("watched.columnTitle"),
     sortValue: (item) => [item.artist, item.album].filter(Boolean).join(" — "),
     render: (item) =>
       item.work_id != null ? (
         <Link to="/works/$id" params={{ id: String(item.work_id) }} className="text-ink hover:underline">
-          {[item.artist, item.album].filter(Boolean).join(" — ") || "Untitled"}
+          {[item.artist, item.album].filter(Boolean).join(" — ") || t("history.untitled")}
         </Link>
       ) : (
         (item.album ?? "")
@@ -137,7 +137,7 @@ const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
   },
   {
     key: "release",
-    header: "Release",
+    header: t("history.release"),
     width: 320,
     sortValue: (item) => item.release_title,
     render: (item) => (
@@ -152,7 +152,7 @@ const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
               <>
                 {" "}
                 <Link to="/files" search={{ page: "import" }} className="underline">
-                  Review
+                  {t("setup.step.review")}
                 </Link>
               </>
             )}
@@ -163,20 +163,20 @@ const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
   },
   {
     key: "status",
-    header: "Status",
+    header: t("libraryLevelList.status"),
     sortValue: statusRank,
     render: (item) => <span className={clientCannotUseItsDisk(item) ? "text-warn" : undefined}>{statusLabel(item)}</span>,
   },
   {
     key: "progress",
-    header: "Progress",
+    header: t("queue.progress"),
     width: 160,
     sortValue: (item) => (item.size_bytes ? 1 - (item.size_left_bytes ?? 0) / item.size_bytes : null),
     render: (item) => <ProgressBar item={item} />,
   },
   {
     key: "left",
-    header: "Time left",
+    header: t("queue.timeLeft"),
     sortValue: (item) => item.eta_seconds,
     render: (item) => <span className="text-ink-muted">{item.eta_seconds != null ? formatDuration(item.eta_seconds) : ""}</span>,
   },
@@ -221,10 +221,10 @@ function RemoveCell({ item }: { item: QueueItem }) {
         </label>
         <span className="flex gap-1.5">
           <button type="button" disabled={remove.isPending} onClick={() => remove.mutate()} className="rounded-md bg-danger px-2 py-0.5 text-accent-ink disabled:opacity-50">
-            Remove
+            {t("mediaServers.removePair")}
           </button>
           <button type="button" onClick={() => setConfirming(false)} className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink">
-            Cancel
+            {t("mediaServers.cancel")}
           </button>
         </span>
         {remove.isError && <span className="text-danger">{t("queue.itCouldNotBe")}</span>}
@@ -233,12 +233,12 @@ function RemoveCell({ item }: { item: QueueItem }) {
   }
   return removable ? (
     <button type="button" onClick={() => setConfirming(true)} title={t("queue.removeFromTheDownload")} className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-danger">
-      Remove
+      {t("mediaServers.removePair")}
     </button>
   ) : null;
 }
 
-const ORIGIN_LABELS: Record<HeldRelease["origin"], string> = { user: "You", rss: "RSS", automatic: "Automatic" };
+const ORIGIN_LABELS: Record<HeldRelease["origin"], string> = { user: t("queue.you"), rss: t("queue.rss"), automatic: t("diskSettings.automatic") };
 
 type HeldRow = { release: HeldRelease; position: number };
 
@@ -246,22 +246,22 @@ const HELD_COLUMNS: readonly DataColumn<HeldRow>[] = [
   { key: "position", header: "#", width: 48, align: "right", sortValue: (row) => row.position, render: (row) => <span className="text-ink-muted">{row.position}</span> },
   {
     key: "title",
-    header: "Title",
+    header: t("watched.columnTitle"),
     sortValue: (row) => [row.release.artist, row.release.album].filter(Boolean).join(" — "),
     render: ({ release }) =>
       release.work_id != null ? (
         <Link to="/works/$id" params={{ id: String(release.work_id) }} className="text-ink hover:underline">
-          {[release.artist, release.album].filter(Boolean).join(" — ") || "Untitled"}
+          {[release.artist, release.album].filter(Boolean).join(" — ") || t("history.untitled")}
         </Link>
       ) : (
         (release.album ?? "")
       ),
   },
-  { key: "release", header: "Release", width: 320, sortValue: (row) => row.release.release_title, render: ({ release }) => <span className="text-ink-muted" title={release.release_title}>{release.release_title}</span> },
-  { key: "size", header: "Size", sortValue: (row) => row.release.size_bytes, render: ({ release }) => <span className="text-ink-muted">{release.size_bytes != null ? formatBytes(release.size_bytes) : ""}</span> },
-  { key: "origin", header: "Asked by", sortValue: (row) => ORIGIN_LABELS[row.release.origin], render: ({ release }) => ORIGIN_LABELS[release.origin] },
-  { key: "indexer", header: "Indexer", sortValue: (row) => row.release.indexer, render: ({ release }) => <span className="text-ink-muted">{release.indexer ?? ""}</span> },
-  { key: "since", header: "Waiting since", sortValue: (row) => Date.parse(row.release.held_at), render: ({ release }) => <span className="text-ink-muted">{new Date(release.held_at).toLocaleString()}</span> },
+  { key: "release", header: t("history.release"), width: 320, sortValue: (row) => row.release.release_title, render: ({ release }) => <span className="text-ink-muted" title={release.release_title}>{release.release_title}</span> },
+  { key: "size", header: t("transcode.files.size"), sortValue: (row) => row.release.size_bytes, render: ({ release }) => <span className="text-ink-muted">{release.size_bytes != null ? formatBytes(release.size_bytes) : ""}</span> },
+  { key: "origin", header: t("queue.askedBy"), sortValue: (row) => ORIGIN_LABELS[row.release.origin], render: ({ release }) => ORIGIN_LABELS[release.origin] },
+  { key: "indexer", header: t("queue.indexer"), sortValue: (row) => row.release.indexer, render: ({ release }) => <span className="text-ink-muted">{release.indexer ?? ""}</span> },
+  { key: "since", header: t("queue.waitingSince"), sortValue: (row) => Date.parse(row.release.held_at), render: ({ release }) => <span className="text-ink-muted">{new Date(release.held_at).toLocaleString()}</span> },
 ];
 
 /** ADR-57's HELD: found and chosen, waiting because the client already has as many as it may. */
@@ -269,11 +269,10 @@ function HeldList({ held }: { held: readonly HeldRelease[] }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-        Waiting for room in the download client ({held.length})
+        {t("queue.waitingForRoomInThe", { held: held.length })}
       </h3>
       <p className="text-xs text-ink-muted">
-        Releases found while the client already had as many as its &ldquo;Downloads at once&rdquo;. They are sent
-        in this order as downloads finish: your own grabs first, then RSS, then new releases, then older ones.
+        {t("queue.releasesFoundWhileTheClient")}
       </p>
       {held.length === 0 ? (
         <Message>{t("queue.nothingIsWaiting")}</Message>
@@ -308,7 +307,7 @@ export function statusLabel(item: QueueItem): string {
     case "IMPORTING":
       return "Importing";
     case "COMPLETED":
-      return item.error ? "Downloaded, waiting" : "Downloaded";
+      return item.error ? "Downloaded, waiting" : t("queue.downloaded");
   }
   if (item.client_disabled) return t("queue.clientDisabled");
   switch (item.client_state) {
@@ -321,7 +320,7 @@ export function statusLabel(item: QueueItem): string {
     case "completed":
       return "Downloaded";
     case "failed":
-      return clientCannotUseItsDisk(item) ? t("queue.clientCannotWrite") : "Failed";
+      return clientCannotUseItsDisk(item) ? t("queue.clientCannotWrite") : t("dashboard.tile.failed");
     default:
       return "Queued";
   }

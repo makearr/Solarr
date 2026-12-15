@@ -382,7 +382,7 @@ function WorkHeader({
               )}
               {work.rating && (
                 <Chip tone={work.rating.above_limit ? "warn" : "neutral"} title={work.rating.age < 0 ? t("workPage.aRatingSolarrCannotRead") : `Admits ${work.rating.age} and older.`}>
-                  Rated {work.rating.text || "unrated"}
+                  {t("workPage.rated", { rating: work.rating.text || t("workPage.unrated") })}
                 </Chip>
               )}
               {work.scores?.map((score) => (
@@ -703,7 +703,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
       ) : null}
       {work.editions.length > 0 && (
         <details className="rounded-lg border border-border-subtle bg-surface p-3 text-sm">
-          <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-ink-muted">Releases ({work.editions.length})</summary>
+          <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-ink-muted">{t("workPage.releases", { count: work.editions.length })}</summary>
           <ul className="mt-2 flex flex-col gap-2">
             {work.editions.map((edition) => (
               <EditionCard key={edition.id} edition={edition} workTitle={work.title} />

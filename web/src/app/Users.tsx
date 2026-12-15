@@ -323,7 +323,7 @@ function APIKeyRow({
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{apiKey.name}</span>
           <span className="text-xs text-ink-muted">
-            Created {new Date(apiKey.created_at).toLocaleDateString()}
+            {t("users.created", { date: new Date(apiKey.created_at).toLocaleDateString() })}
             {apiKey.last_used_at
               ? ` · last used ${new Date(apiKey.last_used_at).toLocaleString()}`
               : " · never used"}
@@ -774,7 +774,7 @@ function LimitsFields({
         />
       </span>
       <span className="flex items-center gap-1.5">
-        New libraries
+        {t("users.newLibraries")}
         {isAdmin ? (
           <span className="text-ink">managed</span>
         ) : (
@@ -985,7 +985,7 @@ function Row({
             />
           )}
           <span className="text-xs text-ink-muted" title={PERMISSION_HELP}>
-            Libraries ({PERMISSION_HELP})
+            {t("users.librariesHelp", { help: PERMISSION_HELP })}
           </span>
           <AccessGrid
             who={user.username}
@@ -1099,7 +1099,7 @@ function AddUser({ libraries, onAdded }: { libraries: readonly Library[]; onAdde
     >
       <div className="flex flex-col gap-0.5">
         <h3 className="text-sm font-medium">{t("users.addAUser")}</h3>
-        <p className="max-w-xl text-xs text-ink-muted">Their role sets what they may change; the libraries below set what they may see.</p>
+        <p className="max-w-xl text-xs text-ink-muted">{t("users.theirRoleSetsWhatThey")}</p>
       </div>
       <div className="flex flex-wrap items-start gap-2">
         <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-ink-muted">

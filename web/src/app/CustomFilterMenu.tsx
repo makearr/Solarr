@@ -38,7 +38,7 @@ export function CustomFilterMenu({ fields, storageKey, where, quick, watched, on
   const quickNow = quick === undefined ? undefined : Object.fromEntries(Object.entries(quick).filter(([, value]) => value !== ""));
   const hasQuick = quickNow !== undefined && Object.keys(quickNow).length > 0;
   const current = saved.find((filter) => toWhere(filter.conditions) === where && (quick === undefined || quickKey(filter.quick) === quickKey(quickNow)));
-  const label = where === "" && !hasQuick ? "Filter" : current?.name || "Custom filter";
+  const label = where === "" && !hasQuick ? t("customFilterMenu.filter") : current?.name || t("customFilterMenu.customFilter2");
   const apply = (filter: SavedFilter) => onChange(toWhere(filter.conditions), quick === undefined ? undefined : (filter.quick ?? {}));
 
   const save = (filter: SavedFilter, apply: boolean) => {
@@ -65,7 +65,7 @@ export function CustomFilterMenu({ fields, storageKey, where, quick, watched, on
               className="flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
             >
               <span className="size-3.5">{where === "" && !hasQuick && <Check aria-hidden className="size-3.5" />}</span>
-              Everything
+              {t("discover.allKinds")}
             </DropdownMenu.Item>
             {saved.map((filter) => (
               <DropdownMenu.Item
@@ -107,7 +107,7 @@ export function CustomFilterMenu({ fields, storageKey, where, quick, watched, on
               className="flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
             >
               <Plus aria-hidden className="size-3.5" />
-              Custom filter…
+              {t("customFilterMenu.customFilter")}
             </DropdownMenu.Item>
             {current && (
               <DropdownMenu.Item
@@ -124,7 +124,7 @@ export function CustomFilterMenu({ fields, storageKey, where, quick, watched, on
                 className="flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
               >
                 <span className="size-3.5" />
-                Save this filter…
+                {t("customFilterMenu.saveThisFilter")}
               </DropdownMenu.Item>
             )}
           </DropdownMenu.Content>
@@ -184,29 +184,29 @@ function FilterBuilder({
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border border-border-subtle bg-canvas p-4 shadow-xl">
           <div className="flex items-center gap-2">
-            <Dialog.Title className="text-sm font-medium">{initial.id ? "Edit filter" : "Custom filter"}</Dialog.Title>
-            <Dialog.Close aria-label="Close" className="ml-auto rounded-md p-1 text-ink-muted hover:text-ink">
+            <Dialog.Title className="text-sm font-medium">{initial.id ? t("customFilterMenu.editFilter") : t("customFilterMenu.customFilter2")}</Dialog.Title>
+            <Dialog.Close aria-label={t("action.close")} className="ml-auto rounded-md p-1 text-ink-muted hover:text-ink">
               <X aria-hidden className="size-4" />
             </Dialog.Close>
           </div>
           <Dialog.Description className="text-xs text-ink-muted">{t("customFilterMenu.everythingInTheList")}</Dialog.Description>
           <label className="flex items-center gap-2 text-xs text-ink-muted">
-            Name
-            <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Optional" className={`${control} w-64`} />
+            {t("mediaServers.name")}
+            <input value={name} onChange={(event) => setName(event.target.value)} placeholder={t("customFilterMenu.optional")} className={`${control} w-64`} />
           </label>
           <ul className="flex flex-col gap-2 overflow-y-auto">
             {conditions.map((condition, index) => {
               const field = fields.find((entry) => entry.key === condition.field) ?? fields[0]!;
               return (
                 <li key={index} className="flex flex-wrap items-center gap-2">
-                  <select value={condition.field} onChange={(event) => changeField(index, event.target.value)} aria-label="Field" className={control}>
+                  <select value={condition.field} onChange={(event) => changeField(index, event.target.value)} aria-label={t("customFilterMenu.field")} className={control}>
                     {fields.map((entry) => (
                       <option key={entry.key} value={entry.key}>
                         {entry.label}
                       </option>
                     ))}
                   </select>
-                  <select value={condition.op} onChange={(event) => set(index, { op: event.target.value })} aria-label="Condition" className={control}>
+                  <select value={condition.op} onChange={(event) => set(index, { op: event.target.value })} aria-label={t("customFilterMenu.condition")} className={control}>
                     {OPERATORS[field.kind].map(([key, text]) => (
                       <option key={key} value={key}>
                         {text}
@@ -214,12 +214,12 @@ function FilterBuilder({
                     ))}
                   </select>
                   {field.kind === "bool" ? (
-                    <select value={condition.value} onChange={(event) => set(index, { value: event.target.value })} aria-label="Value" className={control}>
+                    <select value={condition.value} onChange={(event) => set(index, { value: event.target.value })} aria-label={t("libraryRules.value")} className={control}>
                       <option value="true">yes</option>
                       <option value="false">no</option>
                     </select>
                   ) : field.kind === "enum" ? (
-                    <select value={condition.value} onChange={(event) => set(index, { value: event.target.value })} aria-label="Value" className={control}>
+                    <select value={condition.value} onChange={(event) => set(index, { value: event.target.value })} aria-label={t("libraryRules.value")} className={control}>
                       {(field.choices ?? []).map(([key, text]) => (
                         <option key={key} value={key}>
                           {text}
@@ -231,7 +231,7 @@ function FilterBuilder({
                       type={field.kind === "number" ? "number" : "text"}
                       value={condition.value}
                       onChange={(event) => set(index, { value: event.target.value })}
-                      aria-label="Value"
+                      aria-label={t("libraryRules.value")}
                       className={`${control} w-40`}
                     />
                   )}
@@ -256,7 +256,7 @@ function FilterBuilder({
           </button>
           <div className="flex items-center gap-2">
             <Button variant="primary" type="button" disabled={!complete} onClick={() => finish(true)}>
-              {name.trim() ? "Save and apply" : "Apply"}
+              {name.trim() ? t("customFilterMenu.saveAndApply") : t("numbering.apply")}
             </Button>
             {initial.id && (
               <button
@@ -267,7 +267,7 @@ function FilterBuilder({
                 }}
                 className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-danger"
               >
-                Delete
+                {t("tags.delete")}
               </button>
             )}
           </div>

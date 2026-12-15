@@ -100,7 +100,7 @@ export function WorkSearchTab({ work, info, words, lead }: { work: Work; info: M
         {grab.data && <span className="text-xs text-ink-muted">{grabNote(grab.data)}</span>}
       </div>
       {group === "" && work.wanted ? <AutomaticSearchLine wanted={work.wanted} /> : selected?.last_searched_at && (
-        <p className="text-xs text-ink-muted">Last searched {relativeTime(Date.parse(selected.last_searched_at) / 1000)}.</p>
+        <p className="text-xs text-ink-muted">{t("workSearchTab.lastSearchedLastSearchedAt", { last_searched_at: relativeTime(Date.parse(selected.last_searched_at) / 1000) })}</p>
       )}
       {(info?.search_terms.length ?? 0) > 0 && (
         <DifferentTerms

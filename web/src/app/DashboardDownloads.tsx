@@ -32,7 +32,7 @@ export function DashboardDownloads() {
     return (
       <p className="text-sm text-ink-muted">
         {tr("dashboardDownloads.noClient", { link: <Link to="/connections/downloaders" className="text-accent underline underline-offset-2">
-          Add one
+          {t("dashboardDownloads.addOne")}
         </Link> })}
       </p>
     );
@@ -47,9 +47,9 @@ export function DashboardDownloads() {
     <div className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col">
-          <span className="text-2xl font-semibold tabular-nums">{speed > 0 ? `${formatBytes(speed)}/s` : "Idle"}</span>
+          <span className="text-2xl font-semibold tabular-nums">{speed > 0 ? `${formatBytes(speed)}/s` : t("dashboardDownloads.idle")}</span>
           <span className="text-xs text-ink-muted">
-            {items.length === 0 ? "Nothing of Solarr's is downloading" : `${items.length} of Solarr's downloads in flight${drainSeconds !== undefined ? `, all done in ${drainSeconds < 60 ? formatDuration(drainSeconds) : `about ${formatDuration(drainSeconds)}`}` : ""}`}
+            {items.length === 0 ? t("dashboardDownloads.nothingOfSolarrSIs") : `${items.length} of Solarr's downloads in flight${drainSeconds !== undefined ? `, all done in ${drainSeconds < 60 ? formatDuration(drainSeconds) : `about ${formatDuration(drainSeconds)}`}` : ""}`}
           </span>
         </div>
         <SpeedGraph samples={samples} />
@@ -92,7 +92,7 @@ export function DashboardDownloads() {
         </ul>
       )}
       <Link to="/activity/queue" className="self-start text-xs text-ink-muted underline hover:text-ink">
-        {ordered.length > SHOWN ? `All ${ordered.length} downloads` : "Open the queue"}
+        {ordered.length > SHOWN ? `All ${ordered.length} downloads` : t("dashboardDownloads.openTheQueue")}
       </Link>
     </div>
   );

@@ -58,23 +58,23 @@ export function ArrImportPreviewPanel({
         name="arr-import-roots"
         columns={[
           { key: "path", header: `${appName}'s folder`, sortValue: (root) => root.path, render: (root) => <span className="font-mono">{root.path}</span> },
-          { key: "local", header: "Here", sortValue: (root) => root.local_path, render: (root) => <span className="font-mono">{root.local_path}</span> },
+          { key: "local", header: t("arrImportPreview.here"), sortValue: (root) => root.local_path, render: (root) => <span className="font-mono">{root.local_path}</span> },
           {
             key: "library",
-            header: "Library",
+            header: t("addDialog.library"),
             sortValue: (root) => libraryName(root.library_id) ?? "",
             render: (root) => (
               <>
                 {libraryName(root.library_id) ?? (
-                  <span className="text-warn">{root.chosen > 0 ? "No library uses this folder: add it above" : "None"}</span>
+                  <span className="text-warn">{root.chosen > 0 ? t("arrImportPreview.noLibraryUsesThisFolder") : t("indexers.none")}</span>
                 )}
                 {root.library_id != null && root.root_folder_id == null && <span className="text-ink-muted"> (not a root folder here yet)</span>}
               </>
             ),
           },
-          { key: "new", header: "New", align: "right", sortValue: (root) => root.new, render: (root) => root.new },
-          { key: "in", header: "In Solarr", align: "right", sortValue: (root) => root.in_library, render: (root) => root.in_library },
-          { key: "noid", header: "No id", align: "right", sortValue: (root) => root.without_id, render: (root) => root.without_id },
+          { key: "new", header: t("arrImportPreview.new"), align: "right", sortValue: (root) => root.new, render: (root) => root.new },
+          { key: "in", header: t("arrImportPreview.inSolarr"), align: "right", sortValue: (root) => root.in_library, render: (root) => root.in_library },
+          { key: "noid", header: t("arrImportPreview.noId"), align: "right", sortValue: (root) => root.without_id, render: (root) => root.without_id },
         ]}
         rows={preview.roots}
         rowKey={(root) => root.path}
@@ -82,7 +82,7 @@ export function ArrImportPreviewPanel({
 
       {preview.profiles.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="font-medium text-ink">Quality profiles</span>
+          <span className="font-medium text-ink">{t("qualityProfileEditor.qualityProfiles")}</span>
           <span className="text-ink-muted">
             {appName}'s profiles do not translate one to one: choose the Solarr profile each one's {preview.item_kind} take.
           </span>
@@ -143,7 +143,7 @@ export function ArrImportPreviewPanel({
                 )
               }
             />
-            Take {appName}'s Media Management into {libraryName(library.library_id) ?? "the library"}
+            {t("arrImportPreview.take", { app: appName, library: libraryName(library.library_id) ?? t("arrImportPreview.theLibrary") })}
             {library.changes.length === 0 && <span className="font-normal text-ink-muted"> (already the same)</span>}
           </label>
           {library.changes.length > 0 && (

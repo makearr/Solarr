@@ -51,8 +51,7 @@ function IdenticalCopies({ categoryId }: { categoryId: number }) {
     <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
       <h2 className="text-sm font-medium">{t("duplicates.identicalFiles")}</h2>
       <p className="max-w-xl text-xs text-ink-muted">
-        The same bytes stored at two paths of this library can be stored once: the second path becomes a reflink of the first
-        where the filesystem offers it, otherwise a hardlink. Both paths keep working and stay in every folder they are in.
+        {t("duplicates.theSameBytesStoredAt")}
       </p>
       {data.total > 0 ? (
         <p className="text-sm">
@@ -73,7 +72,7 @@ function IdenticalCopies({ categoryId }: { categoryId: number }) {
       )}
       {data.links.length > 0 && (
         <details className="text-xs">
-          <summary className="cursor-pointer text-ink-muted">Show {data.links.length < data.total ? `the first ${data.links.length}` : "them"}</summary>
+          <summary className="cursor-pointer text-ink-muted">{t("duplicates.show", { which: data.links.length < data.total ? t("duplicates.theFirst", { count: data.links.length }) : t("duplicates.them") })}</summary>
           <ul className="mt-1 flex flex-col gap-1">
             {data.links.map((link) => (
               <li key={link.replace} className="break-all font-mono text-ink-muted">
@@ -94,7 +93,7 @@ function IdenticalCopies({ categoryId }: { categoryId: number }) {
             {queued ? t("importLists.queued") : t("duplicates.linkIdenticalFiles")}
           </Button>
           {start.isError && <span className="text-xs text-danger">{t("duplicates.notQueuedThisNeedsManage")}</span>}
-          {queued && <span className="text-xs text-ink-muted">Running in the background; see Activity.</span>}
+          {queued && <span className="text-xs text-ink-muted">{t("duplicates.runningInTheBackgroundSee")}</span>}
         </div>
       )}
     </section>
@@ -180,7 +179,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
           </li>
         ))}
       </ul>
-      <p className="text-xs text-ink-muted">Library's choice: {group.keep_reason}.</p>
+      <p className="text-xs text-ink-muted">{t("duplicates.librarySChoiceKeepReason", { keep_reason: group.keep_reason })}</p>
       {done ? (
         <p className="text-xs text-ok">
           Done: {done.linked} linked, {done.recycled} recycled.
@@ -298,12 +297,7 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
       <header className="flex flex-col gap-1">
         {!embedded && <PageHeader title={t("files.tab.duplicates")} />}
         <p className="text-sm text-ink-muted">
-          {info?.duplicates_by_name
-            ? `The same recording stored more than once: the same audio by its fingerprint (the same artist and title until a file is fingerprinted), lengths within a few seconds, in any format and on any ${words.work}.`
-            : `Two files on one ${words.part}.`}{" "}
-          The library suggests the copy closer to its target quality; you decide. Giving a copy up either links its file to the
-          kept one (so the other {words.work} keeps its {words.part}) or moves it to the recycle bin. Files the probe has not
-          measured yet are not compared.
+          {t("duplicates.infoDuplicatesByNameThe", { work: words.work ?? "", part: words.part ?? "", work2: words.work ?? "", part2: words.part ?? "" })}
         </p>
       </header>
       {categoryId !== undefined && <IdenticalCopies categoryId={Number(categoryId)} />}

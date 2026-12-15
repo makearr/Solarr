@@ -41,11 +41,11 @@ export function Import() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5 p-6">
-      <PageHeader title="Import" />
+      <PageHeader title={t("files.tab.import")} />
 
       <InspectForm />
 
-      <h2 className="text-sm font-semibold">Imports</h2>
+      <h2 className="text-sm font-semibold">{t("setup.finish.imports")}</h2>
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
         <SessionList
           selectedId={selectedSessionId}

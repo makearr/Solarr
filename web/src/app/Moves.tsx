@@ -116,7 +116,7 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
       <div className="flex flex-col gap-1 text-xs">
         {preview.isLoading && <p className="text-ink-muted">{t("moves.workingOutWhatWouldMove")}</p>}
         {preview.isError && <p className="text-danger">{problemDetail(preview.error, "The drain could not be planned.")}</p>}
-        {plan && refusal && <p className="text-danger">It cannot drain: {refusal}</p>}
+        {plan && refusal && <p className="text-danger">{t("moves.itCannotDrainRefusal", { refusal })}</p>}
         {plan && !refusal && plan.moves.length === 0 && <p className="text-ink-muted">{t("moves.nothingOnItTo")}</p>}
         {ready && (
           <>
@@ -160,7 +160,7 @@ function PlanPreview({
   if (plan.accepted) {
     return (
       <div className="rounded-md border border-accent/40 bg-canvas p-2 text-xs text-ink-muted">
-        Move job #{plan.move_job_id} started -- {plan.files_total} files, {formatBytes(plan.bytes_total)}.
+        {t("moves.moveJobMoveJobId", { move_job_id: plan.move_job_id ?? "", files_total: plan.files_total, bytes_total: formatBytes(plan.bytes_total) })}
       </div>
     );
   }
@@ -174,8 +174,7 @@ function PlanPreview({
       <div className="flex items-center gap-2 rounded-md border border-border-subtle bg-canvas p-2 text-xs text-ink-muted">
         {leftOut[0] ? (
           <span>
-            Every other file already has its name; {leftOut.length} {leftOut.length === 1 ? "stays" : "stay"} as {leftOut.length === 1 ? "it is" : "they are"}:{" "}
-            {leftOut[0].reason}
+            {t("moves.everyOtherFileAlreadyHas", { leftOut: leftOut.length, stay: leftOut.length === 1 ? "stays" : "stay", are: leftOut.length === 1 ? "it is" : "they are", reason: leftOut[0].reason })}
           </span>
         ) : (
           "Every file already has its name."

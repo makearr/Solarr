@@ -116,7 +116,7 @@ export function SearchBox({ variant = "header" }: { variant?: "header" | "hero" 
         type="search"
         aria-keyshortcuts={hero ? undefined : "/"}
         value={query}
-        placeholder="Search the library…"
+        placeholder={t("searchBox.searchTheLibrary")}
         onChange={(event) => setQuery(event.target.value)}
         onFocus={() => setFocused(true)}
         // A click on a result would otherwise blur the field and unmount the
@@ -149,7 +149,7 @@ export function SearchBox({ variant = "header" }: { variant?: "header" | "hero" 
           className="absolute top-full left-0 z-10 mt-1 max-h-80 w-full overflow-y-auto
                      rounded-md border border-border-subtle bg-surface text-sm shadow-lg"
         >
-          {results.isLoading && <li className="px-3 py-2 text-ink-muted">Searching…</li>}
+          {results.isLoading && <li className="px-3 py-2 text-ink-muted">{t("identifyAs.searching")}</li>}
           {results.error != null && <li className="px-3 py-2 text-danger">{t("searchBox.theSearchCouldNot")}</li>}
           {results.data?.length === 0 && artists.data?.length === 0 && (
             <li className="px-3 py-2 text-ink-muted">{t("searchBox.noMatchesInYour")}</li>
@@ -164,7 +164,7 @@ export function SearchBox({ variant = "header" }: { variant?: "header" | "hero" 
               >
                 <CoverArt subject="people" workId={person.id} title={person.name} size="thumb" className="size-7 shrink-0 rounded-full object-cover" />
                 <span className="truncate font-medium">{person.name}</span>
-                <span className="ml-auto shrink-0 text-ink-muted">Artist</span>
+                <span className="ml-auto shrink-0 text-ink-muted">{t("identificationCandidates.artist")}</span>
               </Link>
             </li>
           ))}
@@ -189,7 +189,7 @@ export function SearchBox({ variant = "header" }: { variant?: "header" | "hero" 
               )}
             </li>
           )}
-          {destination && discovered.isLoading && <li className="px-3 py-2 text-ink-muted">Searching the metadata sources…</li>}
+          {destination && discovered.isLoading && <li className="px-3 py-2 text-ink-muted">{t("searchBox.searchingTheMetadataSources")}</li>}
           {destination && discovered.error != null && (
             <li className="px-3 py-2 text-danger">{t("searchBox.theMetadataSourcesCould")}</li>
           )}
@@ -247,7 +247,7 @@ function NewResultRow({ result, kindLabel, libraryId, query }: { result: AddCand
         </span>
         <span className="truncate font-medium">{result.title}</span>
         <span className="truncate text-ink-muted">{[result.subtitle, result.year].filter(Boolean).join(" · ")}</span>
-        <span className="ml-auto shrink-0 text-xs text-ink-muted">{kindLabel} · {result.refusal ? t(`add.refusal.${result.refusal}` as MessageKey) : "Add"}</span>
+        <span className="ml-auto shrink-0 text-xs text-ink-muted">{kindLabel} · {result.refusal ? t(`add.refusal.${result.refusal}` as MessageKey) : t("coverage.addRange")}</span>
       </Link>
     </li>
   );

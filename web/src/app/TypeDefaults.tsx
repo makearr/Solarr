@@ -53,7 +53,7 @@ export function MetadataTypeTab({ entry }: { entry: TypeDefaults }) {
       </p>
       <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold">Order for {name.toLowerCase()} libraries</h2>
+          <h2 className="text-sm font-semibold">{t("typeDefaults.orderForTolowercaseLibraries", { toLowerCase: name.toLowerCase() })}</h2>
           <Chip>{entry.metadata_custom ? "changed here" : "the shipped order"}</Chip>
           {entry.metadata_custom && (
             <Button className="ml-auto" busy={save.isPending} onClick={() => set([])}>
@@ -80,7 +80,7 @@ export function MetadataTypeTab({ entry }: { entry: TypeDefaults }) {
         </ol>
         {unused.length > 0 && (
           <div className="flex flex-col gap-1 border-t border-border-subtle pt-2 text-sm">
-            <span className="text-xs text-ink-muted">Off for {name.toLowerCase()} libraries</span>
+            <span className="text-xs text-ink-muted">{t("typeDefaults.offForTolowercaseLibraries", { toLowerCase: name.toLowerCase() })}</span>
             {unused.map((provider) => (
               <div key={provider.key} className="flex flex-wrap items-center gap-2">
                 <span>{provider.label}</span>
@@ -109,8 +109,7 @@ export function QualityTypeDefaults() {
   return (
     <div className="flex flex-col gap-4">
       <p className="max-w-2xl text-sm text-ink-muted">
-        What a library of each type aims for until it chooses itself: the target quality, the language, then the quality profiles. A library&apos;s own
-        choice, under Settings, Libraries or its Quality page, always wins, and can be reset to follow these.
+        {t("typeDefaults.whatALibraryOfEach")}
       </p>
       {defaults.data.map((entry) => (
         <TypeQualityCard key={entry.media_type} entry={entry} />

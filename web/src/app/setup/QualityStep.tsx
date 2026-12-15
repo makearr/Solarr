@@ -12,13 +12,13 @@ type QualityProfile = components["schemas"]["QualityProfile"];
 
 // The shipped profile each starter means, by library type; a type with no entry keeps what its library starts with.
 const STARTERS: Record<string, Record<"best" | "balanced" | "space", string>> = {
-  music: { best: "Lossless preferred", balanced: "Lossy 320", space: "Space conscious" },
-  tv: { best: "UHD 2160p", balanced: "WEB 1080p", space: "Space conscious (x265 1080p)" },
-  movie: { best: "Movie UHD 2160p", balanced: "Movie HD 1080p", space: "Movie space conscious (x265 1080p)" },
+  music: { best: t("qualityStep.losslessPreferred"), balanced: t("qualityStep.lossy320"), space: t("qualityStep.spaceConscious") },
+  tv: { best: t("qualityStep.uhd2160p"), balanced: t("qualityStep.web1080p"), space: t("qualityStep.spaceConsciousX2651080p") },
+  movie: { best: t("qualityStep.movieUhd2160p"), balanced: t("qualityStep.movieHd1080p"), space: t("qualityStep.movieSpaceConsciousX2651080p") },
   book: { best: "Ebook: EPUB preferred", balanced: "Ebook: EPUB preferred", space: "Ebook: any format" },
   audiobook: { best: "Audiobook: M4B preferred", balanced: "Audiobook: M4B preferred", space: "Audiobook: any format" },
   adult: { best: "Adult: 1080p preferred", balanced: "Adult: 720p to 1080p", space: "Adult: any quality" },
-  comic: { best: "High resolution", balanced: "CBZ preferred", space: "Any comic" },
+  comic: { best: t("qualityStep.highResolution"), balanced: t("qualityStep.cbzPreferred"), space: t("qualityStep.anyComic") },
 };
 
 /** The quality profile a starter stands for in a library of this type, when there is one. */

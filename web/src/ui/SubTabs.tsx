@@ -1,4 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { t } from "@/lib/i18n";
 
 export interface SubTab {
   key: string;
@@ -18,7 +19,7 @@ export function SubTabs({ tabs }: { tabs: readonly SubTab[] }) {
   return (
     <div className="flex flex-col gap-4">
       {shown.length > 1 && (
-        <nav aria-label="Pages" className="flex flex-wrap gap-x-1 border-b border-border-subtle text-sm">
+        <nav aria-label={t("qualityTargets.pages")} className="flex flex-wrap gap-x-1 border-b border-border-subtle text-sm">
           {shown.map((tab) => (
             <button
               key={tab.key}

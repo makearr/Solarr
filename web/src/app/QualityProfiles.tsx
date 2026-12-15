@@ -22,7 +22,7 @@ function InheritNote({ inherited, onReset }: { inherited: boolean; onReset: () =
   if (inherited) return <p className="text-xs text-accent">{t("qualityProfiles.thisIsTheDefaultOf")}</p>;
   return (
     <button type="button" onClick={onReset} className="self-start text-xs text-ink-muted underline hover:text-ink">
-      Use the library type&apos;s default, then Save
+      {t("qualityProfiles.useTheLibraryTypeApos")}
     </button>
   );
 }
@@ -95,15 +95,14 @@ function ChangePreview({ id, body, unit }: { id: number; body: components["schem
   const data = preview.data;
   if (preview.isLoading) return <p className="text-xs text-ink-muted">{t("qualityProfiles.countingWhatThisWouldChange")}</p>;
   if (!data) return null;
-  if (!data.available) return <p className="text-xs text-ink-muted">No preview: {data.reason ?? "it cannot be counted"}.</p>;
+  if (!data.available) return <p className="text-xs text-ink-muted">{t("qualityProfiles.noPreviewCounted", { counted: data.reason ?? "it cannot be counted" })}</p>;
   const plural = (count: number) => `${count} ${unit}${count === 1 ? "" : "s"}`;
   if (data.become_upgradable === 0 && data.stop_being_upgradable === 0) {
-    return <p className="text-xs text-ink-muted">Of {plural(data.items)} with files, none would change: {data.upgradable_now} stay upgradable.</p>;
+    return <p className="text-xs text-ink-muted">{t("qualityProfiles.ofItemsWithFilesNone", { items: plural(data.items), upgradable_now: data.upgradable_now })}</p>;
   }
   return (
     <p className="rounded-md border border-border-subtle bg-canvas p-2 text-xs">
-      Of {plural(data.items)} with files, {data.become_upgradable} would become upgradable and be searched for a better file,{" "}
-      {data.stop_being_upgradable} would count as complete. Upgradable: {data.upgradable_now} now, {data.upgradable_after} after saving.
+      {t("qualityProfiles.ofItemsWithFilesBecome", { items: plural(data.items), become_upgradable: data.become_upgradable, stop_being_upgradable: data.stop_being_upgradable, upgradable_now: data.upgradable_now, upgradable_after: data.upgradable_after })}
     </p>
   );
 }
@@ -206,9 +205,7 @@ function LibraryQualityEditor() {
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
         <h2 className="text-sm font-medium">{t("qualityProfiles.targetQualityTheGoal")}</h2>
         <p className="text-xs text-ink-muted">
-          What you want this library to hold. Pick one and that is enough: a target with no quality profile ranks every
-          release by how near it is, and Solarr aims a little over rather than under. Automatic works the target out from
-          the first quality profile.{" "}
+          {t("qualityProfiles.whatYouWantThisLibrary")}{" "}
           <Link to="/quality-profiles" className="underline hover:text-ink">
             {t("qualityProfiles.createAndEditTargets")}
           </Link>
@@ -223,7 +220,7 @@ function LibraryQualityEditor() {
         >
           <option value="">{t("qualityProfiles.nothingInParticularTheFirst")}</option>
           <option value="auto" disabled={order.length === 0}>
-            Automatic: the average of the first profile{order.length === 0 ? " (needs a profile)" : ""}
+            {t("qualityProfiles.automaticTheAverageOfThe", { profile: order.length === 0 ? " (needs a profile)" : "" })}
           </option>
           {(quality.data.available_targets ?? []).map((target) => (
             <option key={target.id} value={target.id}>
@@ -246,8 +243,7 @@ function LibraryQualityEditor() {
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
         <h2 className="text-sm font-medium">{t("metadataSettings.language")}</h2>
         <p className="text-xs text-ink-muted">
-          Which audio and subtitle languages this library prefers. Like the target, it needs no quality profile; new libraries start with the
-          languages chosen in setup.
+          {t("qualityProfiles.whichAudioAndSubtitleLanguages")}
         </p>
         <select
           value={languageId || ""}
@@ -273,7 +269,7 @@ function LibraryQualityEditor() {
         </p>
         {order.length === 0 ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-ink-muted">None chosen: the target above ranks what is found on its own; with no target either, the instance default profile does.</span>
+            <span className="text-ink-muted">{t("qualityProfiles.noneChosenTheTargetAbove")}</span>
             <button
               type="button"
               onClick={() => setOrder(quality.data.available.map((profile) => profile.id))}
@@ -358,7 +354,7 @@ function LibraryQualityEditor() {
           <span className="flex flex-col">
             <span className="text-ink">{t("qualityProfiles.upgradesAllowed")}</span>
             <span className="text-ink-muted">
-              Off, {aUnit} with all its files is complete whatever its quality: nothing is searched for an upgrade.
+              {t("qualityProfiles.offAunitWithAllIts", { aUnit })}
             </span>
           </span>
         </label>
@@ -383,8 +379,7 @@ function LibraryQualityEditor() {
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
         <h2 className="text-sm font-medium">{t("qualityProfiles.delayProfile")}</h2>
         <p className="text-xs text-ink-muted">
-          Prefer one kind of download and give it a head start: a release of the other kind is held back until it has been
-          posted this long, then taken like any other. Nothing is refused, so {aUnit} only one kind has is still found.
+          {t("qualityProfiles.preferOneKindOfDownload", { aUnit })}
         </p>
         <div className="flex flex-wrap items-end gap-3 text-xs text-ink-muted">
           <label className="flex flex-col gap-1">

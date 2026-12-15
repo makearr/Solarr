@@ -67,8 +67,7 @@ export function Logs() {
         }
       />
       <p className="text-xs text-ink-muted">
-        Kept in memory since this process started — not a log file. Nothing here survives a
-        restart.
+        {t("logs.keptInMemorySinceThis")}
       </p>
 
       {records.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}

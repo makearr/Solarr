@@ -86,7 +86,7 @@ const clock = (hour: number, minute: number) =>
 function describeTrigger(trigger: Trigger): string {
   switch (trigger.mode) {
     case "minutes":
-      return trigger.minutes === 1 ? "Every minute" : `Every ${trigger.minutes} minutes`;
+      return trigger.minutes === 1 ? t("scheduler.everyMinute") : `Every ${trigger.minutes} minutes`;
     case "hours": {
       const past = trigger.minute === 0 ? "on the hour" : `at :${String(trigger.minute).padStart(2, "0")}`;
       return trigger.hours === 1 ? `Every hour, ${past}` : `Every ${trigger.hours} hours, ${past}`;
@@ -103,11 +103,11 @@ function describeTrigger(trigger: Trigger): string {
 }
 
 const CATEGORIES: readonly { id: Schedule["category"]; label: string }[] = [
-  { id: "library", label: "Library" },
-  { id: "metadata", label: "Metadata" },
-  { id: "downloads", label: "Downloads" },
-  { id: "statistics", label: "Statistics" },
-  { id: "maintenance", label: "Maintenance" },
+  { id: "library", label: t("addDialog.library") },
+  { id: "metadata", label: t("mediaServers.useMetadata") },
+  { id: "downloads", label: t("dashboard.section.downloads") },
+  { id: "statistics", label: t("nav.statistics") },
+  { id: "maintenance", label: t("databaseSettings.maintenance") },
 ];
 
 /** todo 4.19, ADR-59: every periodic action this process runs, made visible
@@ -119,7 +119,7 @@ export function SchedulerPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
         <header className="flex flex-col gap-1">
-          <PageHeader title="Scheduler" />
+          <PageHeader title={t("systemStatistics.tab.scheduler")} />
         </header>
         <SafeModeBanner />
         <Scheduler />
@@ -195,7 +195,7 @@ function Heatmap() {
   return (
     <section className="flex flex-col gap-2" aria-label={t("scheduler.scheduleHeatmap")}>
       <p className="text-xs text-ink-muted">
-        Run time per hour over the last seven days, all jobs together, as the workers did it; the frame marks this hour. Hover or focus an hour to list what ran.
+        {t("scheduler.runTimePerHourOver")}
       </p>
       <div className="overflow-x-auto">
         <table className="border-separate border-spacing-0.5 text-[10px] text-ink-muted">
@@ -238,12 +238,12 @@ function Heatmap() {
         </table>
       </div>
       <p role="status" className="min-h-8 rounded-md border border-border-subtle bg-surface px-2 py-1 text-xs text-ink">
-        {active === null ? "Hover or focus an hour to see what ran." : describe(active)}
+        {active === null ? t("scheduler.hoverOrFocusAnHour") : describe(active)}
       </p>
-      <div className="flex items-center gap-2 text-xs text-ink-muted" role="group" aria-label="Legend">
+      <div className="flex items-center gap-2 text-xs text-ink-muted" role="group" aria-label={t("scheduler.legend")}>
         <span className="size-3 rounded-sm border border-border-subtle bg-white" aria-hidden />
-        <span>Nothing ran</span>
-        <span className="ml-2">Light</span>
+        <span>{t("scheduler.nothingRan")}</span>
+        <span className="ml-2">{t("scheduler.light")}</span>
         <span
           aria-hidden
           className="h-3 w-24 rounded-sm border border-border-subtle"
@@ -256,11 +256,11 @@ function Heatmap() {
 }
 
 const RUNNING_SORTS: readonly { key: RunningSortKey; label: string }[] = [
-  { key: "runtime", label: "Runtime" },
-  { key: "started", label: "Start time" },
-  { key: "remaining", label: "Remaining time" },
-  { key: "cpu", label: "CPU load" },
-  { key: "io", label: "IO load" },
+  { key: "runtime", label: t("external.fact.runtime_min") },
+  { key: "started", label: t("scheduler.startTime") },
+  { key: "remaining", label: t("scheduler.remainingTime") },
+  { key: "cpu", label: t("scheduler.cpuLoad") },
+  { key: "io", label: t("scheduler.ioLoad") },
 ];
 
 const LOAD_WORDS = ["none", "low", "medium", "high"];
@@ -311,7 +311,7 @@ function RunningJobs() {
           ))}
         </ul>
       )}
-      <p className="text-xs text-ink-muted">CPU and IO load are estimated from the kind of work, not measured.</p>
+      <p className="text-xs text-ink-muted">{t("scheduler.cpuAndIoLoadAre")}</p>
     </section>
   );
 }
@@ -427,9 +427,9 @@ export function Scheduler() {
                    disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {allPaused ? <Play aria-hidden className="size-3.5" /> : <Pause aria-hidden className="size-3.5" />}
-        {allPaused ? "Resume all tasks" : "Pause all tasks"}
+        {allPaused ? t("scheduler.resumeAllTasks") : t("scheduler.pauseAllTasks")}
       </button>
-      {allPaused && <span>Every task is paused; running jobs stopped and wait in the queue where they were.</span>}
+      {allPaused && <span>{t("scheduler.everyTaskIsPausedRunning")}</span>}
       {pauseAll.isError && <span className="text-danger">{problemText(pauseAll.error)}</span>}
     </div>
   );
@@ -470,7 +470,7 @@ export function Scheduler() {
   return (
     <SubTabs
       tabs={[
-        { key: "overview", label: "Overview", content: (
+        { key: "overview", label: t("tab.overview"), content: (
             <div className="flex flex-col gap-6">
               {pauseBar}
               <SchedulerOverview />
@@ -543,15 +543,15 @@ function ScheduleRow({
             schedule.paused_by_all
               ? "Every task is paused; resume them all from the top of the screen."
               : schedule.paused
-                ? "Lets the task's jobs run again, from where they were stopped."
-                : "Stops the task's running jobs and holds its queued ones until it is resumed."
+                ? t("scheduler.letsTheTaskSJobs")
+                : t("scheduler.stopsTheTaskSRunning")
           }
           className="ml-auto flex shrink-0 items-center gap-1 rounded-md border border-border-subtle
                      px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {schedule.paused ? <Play aria-hidden className="size-3.5" /> : <Pause aria-hidden className="size-3.5" />}
-          {schedule.paused ? "Resume" : "Pause"}
+          {schedule.paused ? t("player.resume") : t("player.pause")}
         </button>
         {schedule.supports_full && (
           <button
@@ -565,7 +565,7 @@ function ScheduleRow({
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <Play aria-hidden className="size-3.5" />
-            Full rescan
+            {t("scheduler.fullRescan")}
           </button>
         )}
         <button
@@ -577,7 +577,7 @@ function ScheduleRow({
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <Play aria-hidden className="size-3.5" />
-          Run now
+          {t("importLists.runNow")}
         </button>
       </div>
 
@@ -605,7 +605,7 @@ function ScheduleRow({
       <div className="flex flex-col gap-1.5 text-xs text-ink-muted">
         {schedule.run_at_startup && (
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-md border border-border-subtle bg-canvas px-2 py-0.5 text-ink">At startup</span>
+            <span className="rounded-md border border-border-subtle bg-canvas px-2 py-0.5 text-ink">{t("scheduler.atStartup")}</span>
             <button
               type="button"
               aria-label={t("scheduler.removeScheduleAtStartup")}
@@ -670,7 +670,7 @@ function ScheduleRow({
                 className="rounded-md bg-accent px-2 py-0.5 text-accent-ink disabled:opacity-50
                            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
-                Save
+                {t("mediaServers.save")}
               </button>
               <button
                 type="button"
@@ -678,7 +678,7 @@ function ScheduleRow({
                 disabled={busy}
                 className="rounded-md border border-border-subtle px-2 py-0.5 hover:text-ink"
               >
-                Undo
+                {t("discover.undo")}
               </button>
             </>
           )}
@@ -747,12 +747,12 @@ function TriggerEditor({
         }}
         className={triggerInputStyle}
       >
-        <option value="minutes">Every (minutes)</option>
-        <option value="hours">Every (hours)</option>
-        <option value="daily">Daily at</option>
-        <option value="weekly">Weekly on</option>
+        <option value="minutes">{t("scheduler.everyMinutes")}</option>
+        <option value="hours">{t("scheduler.everyHours")}</option>
+        <option value="daily">{t("scheduler.dailyAt")}</option>
+        <option value="weekly">{t("scheduler.weeklyOn")}</option>
         <option value="monthly">{t("scheduler.monthlyOnDay")}</option>
-        <option value="advanced">Advanced (cron)</option>
+        <option value="advanced">{t("scheduler.advancedCron")}</option>
       </select>
 
       {trigger.mode === "minutes" && (
@@ -874,7 +874,7 @@ export function BackupRetentionEditor() {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
-      Keep
+      {t("duplicates.keep")}
       <select
         aria-label={t("scheduler.keepBackupsBy")}
         value={current.mode}
@@ -923,7 +923,7 @@ export function BackupRetentionEditor() {
             className="rounded-md bg-accent px-2 py-0.5 text-accent-ink disabled:opacity-50
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            Save
+            {t("mediaServers.save")}
           </button>
           <button
             type="button"
@@ -931,7 +931,7 @@ export function BackupRetentionEditor() {
             disabled={save.isPending}
             className="rounded-md border border-border-subtle px-2 py-0.5 hover:text-ink"
           >
-            Undo
+            {t("discover.undo")}
           </button>
         </>
       )}

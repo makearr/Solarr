@@ -151,13 +151,13 @@ function FollowRow({
         <BellRing aria-hidden className={`size-4 ${follow ? "text-accent" : "text-ink-muted"}`} />
         {follow ? (
           <span>
-            Following{where}
+            {t("followPanel.following")}{where}
             {follow.roles.length > 0 ? ` as ${follow.roles.map((role) => labelOf(mediaType, role)).join(", ")}` : ""}: new {works} are added
             automatically.
           </span>
         ) : (
           <span className="text-ink-muted">
-            Not following{where}: new {works} are not added for you.
+            {t("followPanel.notFollowingWhereNewWorks", { where, works })}
           </span>
         )}
         <button type="button" onClick={() => setOpen(!open)} className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink">
@@ -236,7 +236,7 @@ function FollowRow({
             {preview.isLoading && <span className="text-ink-muted">{t("duplicates.looking")}</span>}
             {preview.isError && <span className="text-ink-muted">{problemOf(preview.error) ?? t("followPanel.thePreviewIsNotAvailable")}</span>}
             {preview.data && preview.data.would_add.length === 0 && (
-              <span className="text-ink-muted">Nothing new at the moment; {works} that appear later are added as they do.</span>
+              <span className="text-ink-muted">{t("followPanel.nothingNewAtTheMoment", { works })}</span>
             )}
             {preview.data && preview.data.would_add.length > 0 && (
               <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">

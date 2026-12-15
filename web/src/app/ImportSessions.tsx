@@ -133,10 +133,10 @@ export function SessionList({
           {dismissFinished.isSuccess && <span className="text-xs text-ok">{t("import.dismissedCount", { count: dismissFinished.data.count })}</span>}
         </div>
       )}
-      {sessions.isLoading && <Message>Loading sessions…</Message>}
+      {sessions.isLoading && <Message>{t("importSessions.loadingSessions")}</Message>}
       {sessions.error !== null && <Message>{t("import.sessionsCouldNotBe")}</Message>}
       {sessions.data && rows.length === 0 && (
-        <Message>{attention ? "Nothing needs you." : "No import has run yet."}</Message>
+        <Message>{attention ? t("importSessions.nothingNeedsYou") : t("importSessions.noImportHasRunYet")}</Message>
       )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
@@ -169,7 +169,7 @@ export function SessionList({
           onClick={() => void sessions.fetchNextPage()}
           className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50"
         >
-          {sessions.isFetchingNextPage ? "Loading…" : "Show more"}
+          {sessions.isFetchingNextPage ? t("mediaServers.loading") : t("tags.showMore")}
         </button>
       )}
     </div>
@@ -184,8 +184,8 @@ export function SessionTabs({ attention, onChange }: { attention: boolean; onCha
   return (
     <div className="flex gap-1" role="tablist" aria-label={t("import.importsShown")}>
       {[
-        { id: true, label: "Needs attention" },
-        { id: false, label: "All" },
+        { id: true, label: t("categories.health.warning") },
+        { id: false, label: t("providerDefs.filter.all") },
       ].map((entry) => (
         <button
           key={entry.label}
@@ -297,7 +297,7 @@ function SessionRow({
           )}
           {session.error && <span className="text-danger">{session.error}</span>}
           {!selected && session.units_total > 0 && (
-            <span className="text-accent">Show what was found →</span>
+            <span className="text-accent">{t("importSessions.showWhatWasFound")}</span>
           )}
         </button>
         {RUNNING_STATES.has(session.state) && (
@@ -329,9 +329,9 @@ function SessionRow({
             type="button"
             onClick={() =>
               ask({
-                title: "Revert this session?",
-                consequence: "Every placed file moves back through the recycle bin.",
-                confirmLabel: "Revert",
+                title: t("importSessions.revertThisSession"),
+                consequence: t("importSessions.everyPlacedFileMovesBack"),
+                confirmLabel: t("importSessions.revert"),
                 run: () => revert.mutate(),
               })
             }
@@ -354,8 +354,8 @@ function SessionRow({
             onClick={() =>
               ask({
                 title: `Commit all ${session.units_queued} held units?`,
-                consequence: "Each is placed using its top-ranked candidate.",
-                confirmLabel: "Commit all",
+                consequence: t("importSessions.eachIsPlacedUsingIts"),
+                confirmLabel: t("importSessions.commitAll"),
                 danger: false,
                 run: () => commitHeld.mutate(),
               })
@@ -365,10 +365,10 @@ function SessionRow({
                        disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2
                        focus-visible:outline-accent"
           >
-            {placing ? "Placing…" : `Commit all ${session.units_queued} held`}
+            {placing ? t("identifyAs.placing") : `Commit all ${session.units_queued} held`}
           </button>
           {commitHeld.data?.already_queued && (
-            <span className="text-ink-muted">A placement of this import was already running.</span>
+            <span className="text-ink-muted">{t("importSessions.aPlacementOfThisImport")}</span>
           )}
           {commitHeld.isError && <span className="text-danger">{t("import.thatCouldNotBe2")}</span>}
         </div>
@@ -420,10 +420,10 @@ function AssignCategory({ sessionId }: { sessionId: number }) {
         className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
                    disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        Assign
+        {t("importSessions.assign")}
       </button>
       {assign.isError && <span className="text-danger">{t("import.couldNotAssign")}</span>}
-      {assign.isSuccess && <span className="text-ink-muted">Placing what was already decided…</span>}
+      {assign.isSuccess && <span className="text-ink-muted">{t("importSessions.placingWhatWasAlreadyDecided")}</span>}
     </div>
   );
 }
@@ -479,11 +479,11 @@ export function UnitList({ sessionId }: { sessionId: number }) {
             title={`Places every waiting unit identified at ${Math.round(threshold * 100)}% confidence or more; the rest stay for review`}
             className="rounded-md bg-accent px-2.5 py-1 text-accent-ink disabled:opacity-50"
           >
-            {placeAll.isPending ? "Placing…" : `Place all identified (${identified.length})`}
+            {placeAll.isPending ? t("identifyAs.placing") : `Place all identified (${identified.length})`}
           </button>
         </div>
       )}
-      {units.isLoading && <Message>Loading units…</Message>}
+      {units.isLoading && <Message>{t("importSessions.loadingUnits")}</Message>}
       {units.error !== null && <Message>{t("import.unitsCouldNotBe")}</Message>}
       {units.data && units.data.length === 0 && <Message>{t("import.nothingFoundUnderThis")}</Message>}
       {units.data && units.data.length > 0 && (
@@ -594,7 +594,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
                        disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            {commit.isPending ? "Committing…" : "Commit anyway"}
+            {commit.isPending ? t("importSessions.committing") : t("importSessions.commitAnyway")}
           </button>
         )}
         {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && categoryId !== null && (
@@ -605,22 +605,22 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            Identify as…
+            {t("importSessions.identifyAs")}
           </button>
         )}
       </div>
       {identifying && categoryId !== null && (
-        <Dialog title="Identify as…" width="wide" onClose={() => setIdentifying(false)}>
+        <Dialog title={t("importSessions.identifyAs")} width="wide" onClose={() => setIdentifying(false)}>
           <IdentifyAs
             categoryId={categoryId}
             guess={queryFromPath(`${unit.rel_path}/`)}
             busy={commit.isPending}
-            failed={commit.isError ? ((commit.error as { detail?: string }).detail ?? "That could not be placed. Pick another or try again.") : null}
+            failed={commit.isError ? ((commit.error as { detail?: string }).detail ?? t("importSessions.thatCouldNotBePlaced")) : null}
             onPlace={(choice) => commit.mutate(choice)}
           />
         </Dialog>
       )}
-      {commit.isError && <span className="text-danger">{(commit.error as { detail?: string }).detail ?? "That could not be committed."}</span>}
+      {commit.isError && <span className="text-danger">{(commit.error as { detail?: string }).detail ?? t("import.thatCouldNotBe2")}</span>}
       {expanded && (
         <div className="flex flex-col gap-1 rounded-md bg-canvas p-2 text-ink-muted">
           {unit.evidence?.signals && unit.evidence.signals.length > 0 ? (

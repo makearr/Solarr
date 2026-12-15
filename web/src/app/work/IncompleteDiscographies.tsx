@@ -34,7 +34,7 @@ export function IncompleteDiscographies({ categoryId }: { categoryId: number }) 
       </p>
       {artists.isLoading && <p className="text-sm text-ink-muted">{t("downloadFolders.reading")}</p>}
       {artists.data && artists.data.length === 0 && (
-        <p className="text-sm text-ink-muted">Nothing yet. This fills in after the weekly comparison has run (Settings → Scheduler → Compare discographies).</p>
+        <p className="text-sm text-ink-muted">{t("incompleteDiscographies.nothingYetThisFillsIn")}</p>
       )}
       <ul className="flex flex-col gap-1">
         {artists.data?.map((artist) => (

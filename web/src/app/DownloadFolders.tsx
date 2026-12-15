@@ -43,9 +43,7 @@ export function DownloadFolderSection() {
       <header className="flex flex-col gap-0.5">
         <h2 className="text-sm font-semibold">{t("downloadFolders.downloadFolders")}</h2>
         <p className="text-xs leading-relaxed text-ink-muted">
-          Folders your download clients write to. A watched folder is checked every five minutes:
-          anything in it that has not changed for ten minutes is imported once into the library the folder
-          names, and shows up under Import like any other import. A folder must name a library to be watched. Solarr only reads here, unless an import method lets it Move.
+          {t("downloadFolders.foldersYourDownloadClientsWrite")}
         </p>
       </header>
 

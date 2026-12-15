@@ -357,10 +357,10 @@ function SetupCard({
       {companion && (
         <label className="flex items-center gap-2 text-xs text-ink-muted">
           <input type="checkbox" checked={draft.companion} onChange={(event) => onChange({ companion: event.target.checked })} />
-          Also add {companion} as a download client at this address, with the same key (its releases download through it)
+          {t("indexerCatalog.alsoAddCompanionAsA", { companion })}
         </label>
       )}
-      {missing.length > 0 && <p className="text-xs text-ink-muted">Still needed: {missing.join(", ")}.</p>}
+      {missing.length > 0 && <p className="text-xs text-ink-muted">{t("downloaders.stillNeededMissing", { missing: missing.join(", ") })}</p>}
       {test.data && <p className={`text-xs ${test.data.ok ? "text-ok" : "text-danger"}`}>{test.data.message}</p>}
       {test.isError && <p className="text-xs text-danger">{t("indexerCatalog.theTestCouldNot")}</p>}
       {outcome?.state === "failed" && <p className="text-xs text-danger">{outcome.message}</p>}

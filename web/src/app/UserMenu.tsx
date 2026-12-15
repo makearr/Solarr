@@ -11,9 +11,9 @@ import { useSetMyTier, type Tier } from "@/lib/useTier";
 import { MenuCheck } from "@/ui/MenuCheck";
 
 const TIERS: readonly { tier: Tier; label: string }[] = [
-  { tier: "normal", label: "Normal" },
-  { tier: "advanced", label: "Advanced" },
-  { tier: "expert", label: "Expert" },
+  { tier: "normal", label: t("settings.normal") },
+  { tier: "advanced", label: t("priority.advanced") },
+  { tier: "expert", label: t("qualityProfileEditor.expert") },
 ];
 
 const TIER_RANK: Record<Tier, number> = { normal: 0, advanced: 1, expert: 2 };
@@ -26,7 +26,7 @@ function Appearance() {
   const scheme = SCHEMES.find((entry) => entry.id === theme.scheme);
   return (
     <>
-      <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">Appearance</DropdownMenu.Label>
+      <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">{t("userMenu.appearance")}</DropdownMenu.Label>
       <DropdownMenu.RadioGroup value={theme.mode} onValueChange={(value) => theme.setMode(value as Mode)}>
         {MODES.map((entry) => (
           <DropdownMenu.RadioItem
@@ -44,7 +44,7 @@ function Appearance() {
       <DropdownMenu.Sub>
         <DropdownMenu.SubTrigger className={`${itemStyle} data-[state=open]:bg-canvas`}>
           <span className="size-3.5" />
-          <span className="flex-1">Colour scheme</span>
+          <span className="flex-1">{t("userMenu.colourScheme")}</span>
           <span className="text-xs text-ink-muted">{scheme?.label}</span>
           <ChevronRight aria-hidden className="size-3.5" />
         </DropdownMenu.SubTrigger>
@@ -98,7 +98,7 @@ export function UserMenu() {
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <CircleUser aria-hidden className="size-4" />
-        <span>{username ?? "Account"}</span>
+        <span>{username ?? t("setup.step.account")}</span>
         <ChevronDown aria-hidden className="size-3.5" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -115,7 +115,7 @@ export function UserMenu() {
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
           <Appearance />
-          <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">Interface level</DropdownMenu.Label>
+          <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">{t("users.interfaceLevel")}</DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={tier} onValueChange={(value) => setTier.mutate(value as Tier)}>
             {TIERS.filter((entry) => TIER_RANK[entry.tier] <= TIER_RANK[tierMax]).map((entry) => (
               <DropdownMenu.RadioItem
@@ -136,13 +136,13 @@ export function UserMenu() {
                 onSelect={() => void signOut()}
                 className="cursor-default rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
               >
-                Switch user
+                {t("userMenu.switchUser")}
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 onSelect={() => void signOut()}
                 className="cursor-default rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
               >
-                Log out
+                {t("userMenu.logOut")}
               </DropdownMenu.Item>
             </>
           )}

@@ -55,7 +55,7 @@ export function LibraryHealth() {
             <Note>{t("libraryHealth.nothingIsWaitingFor")}</Note>
           ) : (
             <Link to="/unidentified" className="text-xs text-accent underline underline-offset-2">
-              Review in the identification queue →
+              {t("libraryHealth.reviewInTheIdentificationQueue")}
             </Link>
           )}
         </Section>

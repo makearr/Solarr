@@ -292,7 +292,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
           {t("player.previous")}
         </button>
         <span>
-          Page {page + 1}
+          {t("workWanted.page", { page: page + 1 })}
           {pages !== undefined && ` of ${pages}`}
           {total !== undefined && ` · ${total.toLocaleString()} ${total === 1 ? words.work : words.works}`}
         </span>

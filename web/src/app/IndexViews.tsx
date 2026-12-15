@@ -159,7 +159,7 @@ export function IndexPoster({ entry, options }: { entry: IndexEntry; options: Po
           className="mt-1.5 w-full truncate rounded-md border border-border-subtle py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50"
           title={actions.note}
         >
-          {actions.note ?? "Search"}
+          {actions.note ?? t("action.search")}
         </button>
       )}
     </div>
@@ -171,10 +171,10 @@ const menuItem = "flex cursor-default items-center gap-2 rounded px-2 py-1 outli
 /** Radarr's poster Options menu. */
 export function PosterOptionsMenu({ options, onChange }: { options: PosterOptions; onChange: (next: PosterOptions) => void }) {
   const toggles: readonly { key: "showTitle" | "showMonitored" | "showAvailability" | "showSearch"; label: string }[] = [
-    { key: "showTitle", label: "Show title" },
-    { key: "showMonitored", label: "Show monitored" },
-    { key: "showAvailability", label: "Show availability bar" },
-    { key: "showSearch", label: "Show search button" },
+    { key: "showTitle", label: t("indexViews.showTitle") },
+    { key: "showMonitored", label: t("indexViews.showMonitored") },
+    { key: "showAvailability", label: t("indexViews.showAvailabilityBar") },
+    { key: "showSearch", label: t("indexViews.showSearchButton") },
   ];
   return (
     <DropdownMenu.Root>
@@ -183,7 +183,7 @@ export function PosterOptionsMenu({ options, onChange }: { options: PosterOption
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-48 rounded-md border border-border-subtle bg-surface p-1 text-sm shadow-lg">
-          <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">Poster size</DropdownMenu.Label>
+          <DropdownMenu.Label className="px-2 py-1 text-xs text-ink-muted">{t("indexViews.posterSize")}</DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={options.size} onValueChange={(size) => onChange({ ...options, size: size as PosterSize })}>
             {(Object.keys(POSTER_WIDTHS) as PosterSize[]).map((size) => (
               <DropdownMenu.RadioItem key={size} value={size} onSelect={(event) => event.preventDefault()} className={`${menuItem} capitalize`}>
@@ -223,9 +223,9 @@ export function IndexViewToggle({
   offered?: readonly IndexView[];
 }) {
   const modes = [
-    { mode: "poster" as const, icon: LayoutGrid, label: "Posters" },
-    { mode: "overview" as const, icon: StretchHorizontal, label: "Overview" },
-    { mode: "list" as const, icon: Rows3, label: "Table" },
+    { mode: "poster" as const, icon: LayoutGrid, label: t("franchise.view.poster") },
+    { mode: "overview" as const, icon: StretchHorizontal, label: t("tab.overview") },
+    { mode: "list" as const, icon: Rows3, label: t("activity.table") },
   ].filter(({ mode }) => !offered || offered.includes(mode));
   return (
     <div className="flex items-center rounded-md border border-border-subtle">

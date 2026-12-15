@@ -25,7 +25,7 @@ export function ReplacementHistory({ workId }: { workId: number }) {
   if (!decisions.data || decisions.data.length === 0) return null;
   return (
     <details className="text-xs">
-      <summary className="cursor-pointer text-ink-muted hover:text-ink">Why files were replaced or kept ({decisions.data.length})</summary>
+      <summary className="cursor-pointer text-ink-muted hover:text-ink">{t("replacementHistory.whyFilesWereReplacedOr", { data: decisions.data.length })}</summary>
       <ul className="mt-2 flex flex-col gap-2">
         {decisions.data.map((decision) => (
           <li key={decision.id} className="rounded-lg border border-border-subtle bg-surface p-3">

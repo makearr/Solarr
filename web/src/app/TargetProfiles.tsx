@@ -145,7 +145,7 @@ export function TargetProfilesSection() {
                   <span className="text-xs font-normal text-ink-muted">{profile.media_types.map((key) => TARGET_FAMILIES.find((family) => family.key === key)?.label ?? key).join(", ")}</span>
                 </span>
                 <span className="block text-xs text-ink-muted">{profile.description}</span>
-                {profile.recommended_target && <span className="block truncate text-xs text-ink-muted">Recommends {profile.recommended_target}</span>}
+                {profile.recommended_target && <span className="block truncate text-xs text-ink-muted">{t("targetProfiles.recommends", { target: profile.recommended_target })}</span>}
               </span>
               <button type="button" onClick={() => setEditing(profile.id ?? null)} className={smallButton}>{t("mediaServers.edit")}</button>
               <RemoveButton aria-label={`Remove content profile ${profile.name}`} confirm={{ title: t("targetProfiles.removeThisContentProfile"), body: `Removes ${profile.name}.` }} disabled={remove.isPending} onClick={() => profile.id && remove.mutate(profile.id)} />

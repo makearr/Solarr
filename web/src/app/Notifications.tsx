@@ -118,7 +118,7 @@ export function NotificationBell() {
                   ? <XCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
                   : <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" />}
                 <span className="min-w-0 flex-1 truncate">
-                  {item.kind === "failed" ? "Download failed" : item.kind === "imported" ? "Imported" : item.kind}: {item.album ?? item.release_title}
+                  {item.kind === "failed" ? t("blocklist.downloadFailed") : item.kind === "imported" ? t("notifications.imported") : item.kind}: {item.album ?? item.release_title}
                 </span>
               </Link>
             </DropdownMenu.Item>
@@ -145,15 +145,15 @@ export function Notifications() {
   return (
     <div className="mx-auto flex h-full max-w-3xl flex-col gap-6 overflow-y-auto p-6">
       <header className="flex flex-col gap-1">
-        <PageHeader title="Notifications" />
+        <PageHeader title={t("notifications.bell")} />
         <p className="text-sm text-ink-muted">
-          What needs your attention: warnings that stay until their cause is fixed, and what failed in the last week.
+          {t("notifications.whatNeedsYourAttentionWarnings")}
         </p>
       </header>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">Warnings</h2>
-        {loading && <p className="text-sm text-ink-muted">Loading…</p>}
+        <h2 className="text-sm font-medium">{t("notifications.warnings")}</h2>
+        {loading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
         {!loading && warnings.length === 0 && (
           <p className="flex items-center gap-2 text-sm text-ink-muted">
             <CheckCircle2 aria-hidden className="size-4 text-ok" />
@@ -200,7 +200,7 @@ export function Notifications() {
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate">
-                  {item.kind === "failed" ? "Download failed" : item.kind === "imported" ? "Imported" : item.kind}:{" "}
+                  {item.kind === "failed" ? t("blocklist.downloadFailed") : item.kind === "imported" ? t("notifications.imported") : item.kind}:{" "}
                   {item.work_id != null ? (
                     <Link to="/works/$id" params={{ id: String(item.work_id) }} className="hover:underline">
                       {item.album ?? item.release_title}
@@ -217,7 +217,7 @@ export function Notifications() {
           ))}
         </ul>
         <Link to="/activity/history" className="w-fit text-xs text-accent hover:underline">
-          All history
+          {t("notifications.allHistory")}
         </Link>
       </section>
     </div>

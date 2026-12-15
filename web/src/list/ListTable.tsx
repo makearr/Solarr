@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Fragment, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 
@@ -167,7 +168,7 @@ function LoadingRow({ virtual }: { virtual: { size: number; start: number } }) {
       className="absolute inset-x-0 px-3 text-sm text-ink-muted"
       style={{ height: virtual.size, transform: `translateY(${virtual.start}px)` }}
     >
-      Loading more…
+      {t("listTable.loadingMore")}
     </div>
   );
 }

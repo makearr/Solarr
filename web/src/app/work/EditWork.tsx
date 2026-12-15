@@ -121,7 +121,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
           {moving ? (
             <>
               <span className="mr-auto text-sm">
-                Move {moving.files} {moving.files === 1 ? "file" : "files"} to {moving.rootPath}?
+                {t("editWork.moveFilesFiles2ToRootpath", { files: moving.files, files2: moving.files === 1 ? "file" : "files", rootPath: moving.rootPath })}
               </span>
               <Button variant="ghost" onClick={() => setMoving(null)}>
                 {t("setup.back")}
@@ -148,7 +148,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
           </label>
           {(info?.monitor_options.length ?? 0) > 0 && (
             <label className="flex flex-col gap-1">
-              <span className="text-xs text-ink-muted">Monitor which {info?.part.many.toLowerCase() || "parts"}</span>
+              <span className="text-xs text-ink-muted">{t("editWork.monitorWhichParts", { parts: info?.part.many.toLowerCase() || "parts" })}</span>
               <span className="flex flex-wrap items-center gap-2">
                 <select value={form.option} onChange={(event) => change({ option: event.target.value })} className={field}>
                   <option value="">{t("editWork.keepAsTheyAre")}</option>
@@ -173,7 +173,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
               onChange={(event) => change({ profileId: Number(event.target.value) || null })}
               className={field}
             >
-              <option value={0}>The library&apos;s default</option>
+              <option value={0}>{t("addToSolarr.theLibraryAposSDefault")}</option>
               {(profiles.data ?? [])
                 .filter((profile) => profile.media_type === work.media_type)
                 .map((profile) => (
@@ -200,7 +200,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
             <label key={facet.key} className="flex flex-col gap-1">
               <span className="text-xs text-ink-muted">{facet.label}</span>
               <select value={form.fields[facet.key] ?? ""} onChange={(event) => change({ fields: { ...form.fields, [facet.key]: event.target.value } })} className={field}>
-                <option value="">Automatic{work.facets?.[facet.key]?.[0] ? ` (now ${work.facets[facet.key]?.[0]})` : ""}</option>
+                <option value="">{t("editWork.automatic")}{work.facets?.[facet.key]?.[0] ? ` (now ${work.facets[facet.key]?.[0]})` : ""}</option>
                 {(facet.choices ?? []).map((choice) => (
                   <option key={choice.key} value={choice.key}>
                     {choice.label}
@@ -340,7 +340,7 @@ export function BulkEditWork({
         <>
           {count !== null && (
             <span className="mr-auto text-sm">
-              Change {count} {count === 1 ? words.work : words.works}?
+              {t("editWork.change", { count, what: (count === 1 ? words.work : words.works) ?? "" })}
             </span>
           )}
           <Button variant="ghost" onClick={onClose}>
@@ -369,7 +369,7 @@ export function BulkEditWork({
         </label>
         {(info?.monitor_options.length ?? 0) > 0 && (
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-ink-muted">Monitor which {words.parts}</span>
+            <span className="text-xs text-ink-muted">{t("editWork.monitorWhichParts", { parts: words.parts ?? "" })}</span>
             <span className="flex flex-wrap items-center gap-2">
               <select value={option} onChange={(event) => { setOption(event.target.value); changed(); }} className={field}>
                 <option value="">{t("editWork.noChange")}</option>
@@ -399,7 +399,7 @@ export function BulkEditWork({
             className={field}
           >
             <option value="keep">{t("editWork.noChange")}</option>
-            <option value="default">The library&apos;s default</option>
+            <option value="default">{t("addToSolarr.theLibraryAposSDefault")}</option>
             {(profiles.data ?? [])
               .filter((one) => one.media_type === info?.key)
               .map((one) => (

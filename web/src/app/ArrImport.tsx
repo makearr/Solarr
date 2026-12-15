@@ -58,11 +58,11 @@ export function ArrImport() {
   return (
     <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto p-6">
       <header className="flex flex-col gap-1">
-        <PageHeader title="Arr" />
+        <PageHeader title={t("arrImport.arr")} />
         <p className="text-sm leading-relaxed text-ink-muted">{t("arrImport.intro")}</p>
       </header>
 
-      {instances.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {instances.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {instances.error !== null && <p className="text-sm text-danger">{t("arrImport.connectionsCouldNotBe")}</p>}
 
       {instances.data && instances.data.length > 0 ? (
@@ -123,7 +123,7 @@ function InstanceCard({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          aria-label={expanded ? "Collapse history" : "Show history"}
+          aria-label={expanded ? t("arrImport.collapseHistory") : t("arrImport.showHistory")}
           onClick={onToggleExpanded}
           className="p-0.5 text-ink-muted hover:text-ink focus-visible:outline-2
                      focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -164,7 +164,7 @@ function InstanceCard({
                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <RefreshCw aria-hidden className="size-3.5" />
-          Import…
+          {t("arrImport.import")}
         </button>
         )}
         <button
@@ -175,11 +175,11 @@ function InstanceCard({
           className={`${instance.app === "prowlarr" ? "ml-auto " : ""}flex shrink-0 items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
         >
           <Pencil aria-hidden className="size-3.5" />
-          Edit
+          {t("mediaServers.edit")}
         </button>
         <RemoveButton
           aria-label={`Remove ${instance.name}`}
-          confirm={{ title: "Remove this connection?", body: `Removes the connection ${instance.name} and its stored API key, which cannot be shown again. What it already imported stays.` }}
+          confirm={{ title: t("arrImport.removeThisConnection"), body: `Removes the connection ${instance.name} and its stored API key, which cannot be shown again. What it already imported stays.` }}
           onClick={onRemove}
           disabled={busy}
           className="shrink-0"
@@ -252,11 +252,11 @@ function EditInstance({ instance, onDone }: { instance: ArrInstance; onDone: () 
       }}
     >
       <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
-        Name
+        {t("mediaServers.name")}
         <input className={inputStyle} value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
       </label>
       <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-ink-muted">
-        Base URL
+        {t("indexers.baseUrl")}
         <input className={inputStyle} value={baseUrl} autoComplete="off" onChange={(event) => setBaseUrl(event.target.value)} />
       </label>
       <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
@@ -264,7 +264,7 @@ function EditInstance({ instance, onDone }: { instance: ArrInstance; onDone: () 
         <input className={inputStyle} type="password" value={apiKey} placeholder="unchanged" autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
       </label>
       <label className={labelStyle}>
-        Library
+        {t("addDialog.library")}
         <select className={inputStyle} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
           <option value="">{t("arrImport.matchByRootFolder")}</option>
           {(categories.data ?? []).filter((category) => librariesOfApp(instance.app, category.media_type)).map((category) => (
@@ -276,15 +276,15 @@ function EditInstance({ instance, onDone }: { instance: ArrInstance; onDone: () 
       </label>
       <label className="flex items-center gap-1.5 text-xs text-ink-muted">
         <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
-        Enabled
+        {t("importLists.enabled")}
       </label>
       <Button variant="primary" type="submit" disabled={!name.trim() || !baseUrl.trim() || save.isPending}>
-        {save.isPending ? "Saving…" : "Save"}
+        {save.isPending ? t("categories.saving") : t("mediaServers.save")}
       </Button>
       <Button type="button" onClick={onDone}>
-        Cancel
+        {t("mediaServers.cancel")}
       </Button>
-      {save.isError && <p className="w-full text-xs text-danger">{(save.error as { detail?: string }).detail ?? "That connection could not be changed."}</p>}
+      {save.isError && <p className="w-full text-xs text-danger">{(save.error as { detail?: string }).detail ?? t("arrImport.thatConnectionCouldNotBe")}</p>}
     </form>
   );
 }
@@ -316,23 +316,23 @@ function PushMonitoring({ instance, onChanged }: { instance: ArrInstance; onChan
       <SafeModeBanner />
       <label className="flex items-center gap-1.5">
         <input type="checkbox" checked={on} disabled={toggle.isPending} onChange={(event) => toggle.mutate(event.target.checked)} />
-        <span title={`Write the monitored flag of what an import brought in back to ${instance.name}, whenever it changes here. The one thing Solarr ever writes to an *Arr.`}>Send back</span>
+        <span title={`Write the monitored flag of what an import brought in back to ${instance.name}, whenever it changes here. The one thing Solarr ever writes to an *Arr.`}>{t("arrImport.sendBack")}</span>
       </label>
-      <span>Only items an import brought in, only their monitored flag; Solarr's state stands.</span>
+      <span>{t("arrImport.onlyItemsAnImportBrought")}</span>
       {on && (
         <button type="button" disabled={send.isPending} onClick={() => send.mutate()}
           className="rounded-md border border-border-subtle px-2 py-1 hover:text-ink disabled:opacity-50">
-          {send.isPending ? "Sending…" : "Send now"}
+          {send.isPending ? t("webhooks.testing") : t("arrImport.sendNow")}
         </button>
       )}
-      {on && instance.last_pushed_at && <span>Last sent {new Date(instance.last_pushed_at).toLocaleString()}</span>}
+      {on && instance.last_pushed_at && <span>{t("arrImport.lastSentLastPushedAt", { last_pushed_at: new Date(instance.last_pushed_at).toLocaleString() })}</span>}
       {result && (
         <span>
           {result.checked} compared, {result.changed} changed there
           {result.unknown > 0 && `, ${result.unknown} left alone (Solarr holds nothing wanted of them)`}.
         </span>
       )}
-      {(toggle.isError || send.isError) && <span className="text-danger">{((send.error ?? toggle.error) as { detail?: string })?.detail ?? "That did not work."}</span>}
+      {(toggle.isError || send.isError) && <span className="text-danger">{((send.error ?? toggle.error) as { detail?: string })?.detail ?? t("setup.test.other")}</span>}
     </div>
   );
 }
@@ -354,7 +354,7 @@ function RunSummary({ run }: { run: ArrImportRun }) {
       <p className="rounded-md bg-canvas px-2 py-1.5 text-xs text-ink-muted">
         {run.artists_total
           ? t("arrImport.walking", { what: t(`arrImport.walk.${run.app}`), done: Math.min((run.artists_done ?? 0) + 1, run.artists_total), total: run.artists_total })
-          : "Started."}{" "}
+          : t("transcode.now.started")}{" "}
         A real library takes a while (one call per artist or series, one pass over the movies); expand history below to watch it finish.
       </p>
     );
@@ -403,7 +403,7 @@ function InstanceHistory({ instanceId }: { instanceId: number }) {
 
   return (
     <div className="border-t border-border-subtle pt-2">
-      {runs.isLoading && <p className="text-xs text-ink-muted">Reading…</p>}
+      {runs.isLoading && <p className="text-xs text-ink-muted">{t("downloadFolders.reading")}</p>}
       {runs.error !== null && <p className="text-xs text-danger">{t("history.readFailed")}</p>}
       {runs.data && runs.data.length === 0 && <p className="text-xs text-ink-muted">{t("arrImport.noRunYet")}</p>}
       {runs.data && runs.data.length > 0 && (
@@ -497,7 +497,7 @@ function AddInstance({
         </select>
       </label>
       <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
-        Name
+        {t("mediaServers.name")}
         <input
           className={inputStyle}
           value={name}
@@ -507,7 +507,7 @@ function AddInstance({
         />
       </label>
       <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-ink-muted">
-        Base URL
+        {t("indexers.baseUrl")}
         <input
           className={inputStyle}
           value={baseUrl}
@@ -517,7 +517,7 @@ function AddInstance({
         />
       </label>
       <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
-        API key
+        {t("setup.connect.key")}
         <input
           className={inputStyle}
           type="password"
@@ -527,7 +527,7 @@ function AddInstance({
         />
       </label>
       <label className={labelStyle}>
-        Library
+        {t("addDialog.library")}
         <select className={inputStyle} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
           <option value="">{t("arrImport.matchByRootFolder")}</option>
           {categories.filter((category) => librariesOfApp(app, category.media_type)).map((category) => (
@@ -546,7 +546,7 @@ function AddInstance({
         type="submit"
         disabled={!name.trim() || !baseUrl.trim() || !apiKey.trim() || create.isPending}
       >
-        {create.isPending ? "Connecting…" : "Connect"}
+        {create.isPending ? t("indexers.connecting") : t("indexers.connect")}
       </Button>
       {create.isError && (
         <p className="w-full text-xs text-danger">{t("arrImport.thatConnectionCouldNot2")}</p>

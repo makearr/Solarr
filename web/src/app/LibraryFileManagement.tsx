@@ -61,7 +61,7 @@ export function LibraryFileManagement() {
 
   if (id === undefined) return <Message>{t("libraryFiles.noLibrary")}</Message>;
   if (saved.isLoading || !draft) return <Message>{t("mediaServers.loading")}</Message>;
-  if (saved.error !== null || !saved.data) return <Message>This library&apos;s file management could not be read.</Message>;
+  if (saved.error !== null || !saved.data) return <Message>{t("libraryFileManagement.thisLibraryAposSFile")}</Message>;
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.data);
   const set = (patch: Partial<FileManagement>) => setDraft({ ...draft, ...patch });
@@ -71,7 +71,7 @@ export function LibraryFileManagement() {
       <header className="flex flex-col gap-1">
         <PageHeader title={t("pageTitle.fileManagement")} />
         <p className="text-sm leading-relaxed text-ink-muted">
-          What Solarr does with this library&apos;s folders and files, as in Sonarr&apos;s Media Management.
+          {t("libraryFileManagement.whatSolarrDoesWithThis")}
         </p>
       </header>
 

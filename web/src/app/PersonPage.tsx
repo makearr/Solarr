@@ -852,7 +852,7 @@ function KnownForTile({ title, onAdd }: { title: KnownFor; onAdd: () => void }) 
     return (
       <a href={outbound} target="_blank" rel="noreferrer" className="flex flex-col gap-1 focus-visible:outline-2 focus-visible:outline-accent">
         {caption}
-        <span className="text-xs text-ink-muted">No {mediaTypeName(mediaType)} library to add it to</span>
+        <span className="text-xs text-ink-muted">{t("personPage.noMediatypeLibraryToAdd", { mediaType: mediaTypeName(mediaType) })}</span>
       </a>
     );
   }

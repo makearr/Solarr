@@ -82,7 +82,7 @@ export function StatusBar() {
   const running = activity.data ?? [];
 
   const latest = recent[0];
-  const idle = lastDownload.data ? describe(historyNotification(lastDownload.data)) : "No downloads yet";
+  const idle = lastDownload.data ? describe(historyNotification(lastDownload.data)) : t("statusBar.noDownloadsYet");
   const queueItems = queue.data?.items.length ?? 0;
   const speed = queue.data ? ownSpeed(queue.data.items) : 0;
   const nodes: Record<FooterItem, React.ReactNode> = {
@@ -130,7 +130,7 @@ export function StatusBar() {
     queue: queue.data && queue.data.clients.length > 0 && (
       <Link to="/activity/queue" title={t("statusBar.downloadQueue")} className="flex shrink-0 items-center gap-1.5 text-ink-muted hover:text-ink hover:underline">
         <Download aria-hidden className="size-3" />
-        {queueItems === 0 ? "Queue idle" : `${queueItems} downloading${speed > 0 ? ` · ${formatBytes(speed)}/s` : ""}`}
+        {queueItems === 0 ? t("statusBar.queueIdle") : `${queueItems} downloading${speed > 0 ? ` · ${formatBytes(speed)}/s` : ""}`}
       </Link>
     ),
     transcode: conversions.length > 0 && (
@@ -228,10 +228,10 @@ function Light({ connection }: { connection: Connection }) {
         : "bg-ink-muted";
   const label =
     connection === "live"
-      ? "Live"
+      ? t("statusBar.live")
       : connection === "dropped"
-        ? "Reconnecting"
-        : "Connecting";
+        ? t("statusBar.reconnecting")
+        : t("statusBar.connecting");
   return (
     <span
       title={`Event stream: ${label.toLowerCase()}`}

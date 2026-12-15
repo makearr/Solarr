@@ -90,8 +90,7 @@ export function Indexers() {
       <header className="flex flex-col gap-1">
         <PageHeader title={t("providerDefs.tab.indexer")} />
         <p className="text-sm leading-relaxed text-ink-muted">
-          Where releases are searched for. Choose them from the list of every indexer Solarr can search, or keep them in step
-          with a Prowlarr under Connections → Arr.
+          {t("indexers.whereReleasesAreSearchedFor")}
         </p>
         <Link
           to="/connections/indexers/add"
@@ -195,7 +194,7 @@ export function Indexers() {
                       onClick={() => addCompanion.mutate(indexer.id)}
                       className="rounded-md border border-border-subtle px-2 py-0.5 text-ink hover:border-accent disabled:opacity-50"
                     >
-                      Add {companion.label} as a download client
+                      {t("indexers.addLabelAsADownload", { label: companion.label })}
                     </button>
                     <button type="button" onClick={() => setDismissed([...dismissed, key])} className="hover:text-ink">{t("downloaders.notNow")}</button>
                     {addCompanion.isError && <span className="text-danger">{t("indexers.itCouldNotBe")}</span>}
@@ -491,7 +490,7 @@ function Proxies() {
   });
   return (
     <details className="rounded-lg border border-border-subtle bg-surface p-3 text-sm">
-      <summary className="cursor-pointer font-medium">Proxies ({proxies.data?.length ?? 0})</summary>
+      <summary className="cursor-pointer font-medium">{t("indexers.proxies", { count: proxies.data?.length ?? 0 })}</summary>
       <ul className="mt-2 flex flex-col gap-1 text-xs">
         {proxies.data?.map((proxy) => (
           <li key={proxy.id} className="flex items-center gap-2">

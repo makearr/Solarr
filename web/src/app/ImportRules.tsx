@@ -31,7 +31,7 @@ function RenameOnImportControl() {
 
   return (
     <fieldset className="flex flex-col gap-1 border-0 p-0 text-xs">
-      <legend className="mb-1 p-0 text-sm font-medium text-ink">Naming</legend>
+      <legend className="mb-1 p-0 text-sm font-medium text-ink">{t("libraryNaming.naming")}</legend>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"
@@ -43,7 +43,7 @@ function RenameOnImportControl() {
         <span className="flex flex-col">
           <span className="text-ink">{t("import.renameOnImport")}</span>
           <span className="text-[0.6875rem] text-ink-muted">
-            Off keeps each file's own name; the folders still follow the template.
+            {t("importRules.offKeepsEachFileS")}
           </span>
         </span>
       </label>
@@ -166,11 +166,11 @@ function HistoryKeepControl() {
  *  anything the API returns. */
 // What clears each level on the calibrated scale (documentation/music-identification.md).
 const THRESHOLD_LEVELS: readonly { value: number; label: string; description: string }[] = [
-  { value: 0.97, label: "Only what the files say", description: "Release and release-group IDs in the tags" },
-  { value: 0.95, label: "Near-certain", description: "The above, plus an almost perfect tracklist or title match" },
-  { value: 0.9, label: "Confident", description: "The above, plus close tracklist and title matches" },
-  { value: 0.85, label: "Balanced", description: "Every accepted tracklist match, and fairly close titles" },
-  { value: 0.8, label: "Trusting", description: "The above, plus files tagged only with a recording ID" },
+  { value: 0.97, label: t("importRules.onlyWhatTheFilesSay"), description: t("importRules.releaseAndReleaseGroupIds") },
+  { value: 0.95, label: "Near-certain", description: t("importRules.theAbovePlusAnAlmost") },
+  { value: 0.9, label: t("importRules.confident"), description: t("importRules.theAbovePlusCloseTracklist") },
+  { value: 0.85, label: t("setup.quality.balanced"), description: t("importRules.everyAcceptedTracklistMatchAnd") },
+  { value: 0.8, label: t("importRules.trusting"), description: t("importRules.theAbovePlusFilesTagged") },
 ];
 
 function ThresholdControl() {
@@ -192,7 +192,7 @@ function ThresholdControl() {
 
   return (
     <fieldset className="flex flex-col gap-1 border-0 p-0 text-xs">
-      <legend className="mb-1 p-0 text-sm font-medium text-ink">Identification confidence</legend>
+      <legend className="mb-1 p-0 text-sm font-medium text-ink">{t("importRules.identificationConfidence")}</legend>
       {THRESHOLD_LEVELS.map((level) => (
         <label key={level.value} className="flex items-start gap-2">
           <input
@@ -229,7 +229,7 @@ const TRANSFER_METHODS: readonly {
 }[] = [
   {
     id: "reflink",
-    label: "Reflink",
+    label: t("importRules.reflink"),
     summary: "Clone, sharing disk blocks",
     detail:
       "Copy-on-write clone. Costs almost no extra disk space, because both files share the " +
@@ -240,8 +240,8 @@ const TRANSFER_METHODS: readonly {
   },
   {
     id: "hardlink",
-    label: "Hardlink",
-    summary: "A second name for the same bytes",
+    label: t("importRules.hardlink"),
+    summary: t("importRules.aSecondNameForThe"),
     detail:
       "Adds a second directory entry pointing at the same bytes, so it costs no extra disk " +
       "space at all. Both names are equal: deleting one leaves the other working. Only " +
@@ -251,7 +251,7 @@ const TRANSFER_METHODS: readonly {
   },
   {
     id: "move",
-    label: "Move",
+    label: t("libraryMoveDialog.move"),
     summary: "Relocate the file; the source is gone",
     detail:
       "Renames the file into the library, or copies it and deletes the source when a rename " +
@@ -262,8 +262,8 @@ const TRANSFER_METHODS: readonly {
   },
   {
     id: "copy",
-    label: "Copy",
-    summary: "Independent bytes, full disk cost",
+    label: t("webhooks.copy"),
+    summary: t("importRules.independentBytesFullDiskCost"),
     detail:
       "Writes a completely independent second copy and verifies it against the source. " +
       "Uses as much extra disk space as the file itself, and works everywhere. The copy is " +
@@ -271,8 +271,8 @@ const TRANSFER_METHODS: readonly {
   },
   {
     id: "symlink",
-    label: "Symlink",
-    summary: "A pointer to the source, not a real file",
+    label: t("importRules.symlink"),
+    summary: t("importRules.aPointerToTheSource"),
     detail:
       "Leaves the library holding a pointer to the original file rather than any bytes of " +
       "its own. Costs no space, but the library entry breaks the moment the source is " +
@@ -345,11 +345,11 @@ export function TransferLadderEditor({
   return (
     <fieldset className="flex flex-col gap-1 border-0 p-0 text-xs">
       <legend className="mb-1 flex items-center gap-1 p-0 text-sm font-medium text-ink">
-        Import method
+        {t("importRules.importMethod")}
         <button
           type="button"
           className="rounded p-0.5 text-ink-muted hover:text-ink"
-          aria-label="What do the import methods do?"
+          aria-label={t("importRules.whatDoTheImportMethods")}
           onClick={() => setExplaining(true)}
         >
           <HelpCircle size={12} />
@@ -438,14 +438,14 @@ function TransferMethodHelp({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-start justify-between gap-2">
           <h2 id="transfer-help-title" className="text-sm text-ink">
-            Transfer methods
+            {t("importRules.transferMethods")}
           </h2>
           <button
             type="button"
             className="rounded px-2 py-0.5 text-ink-muted hover:text-ink"
             onClick={onClose}
           >
-            Close
+            {t("action.close")}
           </button>
         </div>
         <p className="pt-2 text-ink-muted">

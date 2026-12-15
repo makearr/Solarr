@@ -15,7 +15,7 @@ import { useConfirm } from "@/ui/useConfirm";
 type CalendarEntry = components["schemas"]["CalendarEntry"];
 
 const WINDOWS = [
-  { label: "This month", back: 0, forward: 31 },
+  { label: t("calendar.thisMonth"), back: 0, forward: 31 },
   { label: "±30 days", back: 30, forward: 30 },
   { label: "±90 days", back: 90, forward: 90 },
 ] as const;
@@ -64,16 +64,16 @@ export function Calendar() {
         : view === "day"
           ? anchor.toLocaleDateString()
           : view === "forecast"
-            ? "Next 7 days"
+            ? t("calendar.next7Days")
             : view === "year"
               ? String(year)
-              : "Coming and recent";
+              : t("calendar.comingAndRecent");
   const stepped = view === "month" || view === "week" || view === "pull" || view === "day";
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto p-4">
       <PageHeader
-        title="Calendar"
+        title={t("nav.calendar")}
         subtitle={<span className="tabular-nums">{heading}</span>}
         facts={
       <div className="flex flex-wrap items-center gap-3">
@@ -82,7 +82,7 @@ export function Calendar() {
             <Link
               to="/calendar"
               search={{ view, date: moved(-1) }}
-              aria-label="Previous"
+              aria-label={t("player.previous")}
               className="rounded-md border border-border-subtle p-1 text-ink-muted hover:text-ink"
             >
               <ChevronLeft aria-hidden className="size-4" />
@@ -92,12 +92,12 @@ export function Calendar() {
               search={{ view, date: today }}
               className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink"
             >
-              Today
+              {t("calendarViews.today")}
             </Link>
             <Link
               to="/calendar"
               search={{ view, date: moved(1) }}
-              aria-label="Next"
+              aria-label={t("player.next")}
               className="rounded-md border border-border-subtle p-1 text-ink-muted hover:text-ink"
             >
               <ChevronRight aria-hidden className="size-4" />
@@ -126,8 +126,7 @@ export function Calendar() {
       />
       <p className="flex flex-wrap items-center gap-x-3 text-xs text-ink-muted">
         <span>
-          What you follow or have asked for (albums, episodes, films, books) in the libraries you can see. Dates come from
-          the metadata provider and are sometimes only a month or a year.
+          {t("calendar.whatYouFollowOrHave")}
         </span>
         <span className="flex items-center gap-2">
           <Key className="border-l-ok" label="have it" />
@@ -203,16 +202,16 @@ function FeedPanel() {
             }}
             className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink"
           >
-            {copied ? "Copied" : "Copy"}
+            {copied ? t("webhooks.copied") : t("webhooks.copy")}
           </button>
           <button
             type="button"
             disabled={create.isPending}
             onClick={() =>
               ask({
-                title: "Make a new link?",
-                consequence: "The current one stops working.",
-                confirmLabel: "Make a new link",
+                title: t("calendar.makeANewLink"),
+                consequence: t("calendar.theCurrentOneStopsWorking"),
+                confirmLabel: t("calendar.makeANewLink2"),
                 danger: false,
                 run: () => {
                   setCopied(false);
@@ -222,7 +221,7 @@ function FeedPanel() {
             }
             className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink"
           >
-            New link
+            {t("calendar.newLink")}
           </button>
           <button
             type="button"
@@ -230,14 +229,13 @@ function FeedPanel() {
             onClick={() => revoke.mutate()}
             className="rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-danger"
           >
-            Revoke
+            {t("calendar.revoke")}
           </button>
         </>
       ) : (
         <>
           <span className="text-ink-muted">
-            Subscribe from a calendar app. The link shows only your libraries; anyone who has it can
-            read your calendar.
+            {t("calendar.subscribeFromACalendarApp")}
           </span>
           <button
             type="button"
@@ -251,7 +249,7 @@ function FeedPanel() {
       )}
       {(create.isError || revoke.isError) && (
         <span className="text-danger">
-          {((create.error ?? revoke.error) as { detail?: string } | null)?.detail ?? "That did not work."}
+          {((create.error ?? revoke.error) as { detail?: string } | null)?.detail ?? t("setup.test.other")}
         </span>
       )}
     </section>
@@ -303,7 +301,7 @@ function YearView({ year }: { year: number }) {
             {yearOnly} {yearOnly === 1 ? "release" : "releases"} dated only {year}
           </button>
         )}
-        {dates.isLoading && <span className="text-xs text-ink-muted">Loading…</span>}
+        {dates.isLoading && <span className="text-xs text-ink-muted">{t("mediaServers.loading")}</span>}
         {dates.error !== null && <span className="text-xs text-danger">{t("calendarViews.theCalendarCouldNot")}</span>}
       </div>
 
@@ -420,11 +418,11 @@ function PickedReleases({ pick, onClose }: { pick: Pick; onClose: () => void }) 
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-medium">{pick.label}</h3>
         <button type="button" onClick={onClose} className="text-xs text-ink-muted hover:text-ink">
-          Close
+          {t("action.close")}
         </button>
       </div>
-      {entries.isLoading && <Message>Loading…</Message>}
-      {entries.data && entries.data.length === 0 && <Message>Nothing here.</Message>}
+      {entries.isLoading && <Message>{t("mediaServers.loading")}</Message>}
+      {entries.data && entries.data.length === 0 && <Message>{t("calendar.nothingHere")}</Message>}
       {entries.data && <ReleaseList entries={entries.data} />}
     </section>
   );
@@ -461,7 +459,7 @@ function ListView() {
           </button>
         ))}
       </div>
-      {entries.isLoading && <Message>Loading…</Message>}
+      {entries.isLoading && <Message>{t("mediaServers.loading")}</Message>}
       {entries.error !== null && <Message>{t("calendarViews.theCalendarCouldNot")}</Message>}
       {entries.data && entries.data.length === 0 && (
         <Message>

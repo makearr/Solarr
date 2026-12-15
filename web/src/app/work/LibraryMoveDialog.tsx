@@ -114,7 +114,7 @@ export function LibraryMoveDialog({
           </div>
           {changesType && <p className="text-ink-muted">{t("libraryMoveDialog.changesType")}</p>}
           {plan.isError && <p className="text-danger">{t("libraryMoveDialog.thatCouldNotBe")}</p>}
-          {single?.refusal && <p className="text-danger">It cannot go there: {single.refusal}.</p>}
+          {single?.refusal && <p className="text-danger">{t("libraryMoveDialog.itCannotGoThereRefusal", { refusal: single.refusal })}</p>}
           {single && !single.refusal && (
             <>
               <p className="text-ink-muted">

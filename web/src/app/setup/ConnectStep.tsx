@@ -24,14 +24,14 @@ type Found = components["schemas"]["DiscoveredService"];
 
 /** The apps the migrate path connects, with the port each one's own image uses and a library to suggest for it. */
 export const CONNECT_APPS: readonly { app: ArrApp; title: string; port: number; mediaType?: string; library?: string }[] = [
-  { app: "radarr", title: "Radarr", port: 7878, mediaType: "movie", library: "Movies" },
-  { app: "sonarr", title: "Sonarr", port: 8989, mediaType: "tv", library: "TV" },
-  { app: "lidarr", title: "Lidarr", port: 8686, mediaType: "music", library: "Music" },
-  { app: "readarr", title: "Readarr", port: 8787, mediaType: "book", library: "Books" },
-  { app: "whisparr", title: "Whisparr", port: 6969, mediaType: "adult", library: "Adult" },
-  { app: "kapowarr", title: "Kapowarr", port: 5656, mediaType: "comic", library: "Comics" },
-  { app: "mylar3", title: "Mylar3", port: 8090, mediaType: "comic", library: "Comics" },
-  { app: "prowlarr", title: "Prowlarr", port: 9696 },
+  { app: "radarr", title: t("connectStep.radarr"), port: 7878, mediaType: "movie", library: t("discover.kind.movies") },
+  { app: "sonarr", title: t("connectStep.sonarr"), port: 8989, mediaType: "tv", library: "TV" },
+  { app: "lidarr", title: t("connectStep.lidarr"), port: 8686, mediaType: "music", library: t("indexerCatalog.music") },
+  { app: "readarr", title: t("connectStep.readarr"), port: 8787, mediaType: "book", library: t("transcode.lane.books") },
+  { app: "whisparr", title: t("connectStep.whisparr"), port: 6969, mediaType: "adult", library: t("indexerCatalog.adult") },
+  { app: "kapowarr", title: t("connectStep.kapowarr"), port: 5656, mediaType: "comic", library: t("webhooks.comics") },
+  { app: "mylar3", title: "Mylar3", port: 8090, mediaType: "comic", library: t("webhooks.comics") },
+  { app: "prowlarr", title: t("connectStep.prowlarr"), port: 9696 },
 ];
 
 const SIX: readonly ArrApp[] = ["radarr", "sonarr", "lidarr", "readarr", "whisparr", "prowlarr"];

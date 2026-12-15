@@ -137,7 +137,7 @@ export function UnidentifiedReview() {
           </span>
         </div>
 
-        {choose.isError && <p className="text-xs text-danger">That {words.work} could not be applied.</p>}
+        {choose.isError && <p className="text-xs text-danger">{t("unidentifiedReview.thatWorkCouldNotBe", { work: words.work ?? "" })}</p>}
         {notMedia.isError && <p className="text-xs text-danger">{t("unidentifiedReview.theFileCouldNot")}</p>}
 
         {suggestions.length > 0 && (
@@ -187,7 +187,7 @@ export function UnidentifiedReview() {
 
         {older.length > 0 && (
           <details className="rounded-lg border border-border-subtle bg-surface p-3 text-xs">
-            <summary className="cursor-pointer text-ink-muted">Earlier runs ({older.length})</summary>
+            <summary className="cursor-pointer text-ink-muted">{t("unidentifiedReview.earlierRunsOlder", { older: older.length })}</summary>
             <div className="mt-3 flex flex-col gap-4">
               {older.map((attempt) => (
                 <Attempt key={attempt.attempted_at} attempt={attempt} />

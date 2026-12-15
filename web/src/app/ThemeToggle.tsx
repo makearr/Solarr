@@ -1,4 +1,5 @@
 import { Moon, Sun } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 import { useTheme } from "@/lib/useTheme";
 
@@ -7,8 +8,8 @@ import { useTheme } from "@/lib/useTheme";
 export function ThemeToggle() {
   const theme = useTheme();
   const label = theme.hasBothModes
-    ? theme.showingDark ? "Switch to light" : "Switch to dark"
-    : "This colour scheme has only one variant";
+    ? theme.showingDark ? t("themeToggle.switchToLight") : t("themeToggle.switchToDark")
+    : t("themeToggle.thisColourSchemeHasOnly");
   const Icon = theme.showingDark ? Sun : Moon;
   return (
     <button

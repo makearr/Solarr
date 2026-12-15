@@ -13,22 +13,22 @@ import { useMediaTypes } from "@/lib/useMediaTypes";
 import { formatBytes } from "./Queue";
 
 const OUTCOME_LABELS: Record<string, string> = {
-  ACCEPT: "Acceptable",
-  REJECT: "Rejected",
-  DEFER: "Waiting for facts",
+  ACCEPT: t("statistics.acceptable"),
+  REJECT: t("statistics.rejected"),
+  DEFER: t("statistics.waitingForFacts"),
 };
 
 const STATE_LABELS: Record<string, string> = {
-  COMPLETE: "Complete",
-  PARTIAL: "Partial",
-  MISSING: "Missing",
-  UPGRADABLE: "Below cutoff",
-  IMPORTED: "Imported",
-  CLEANED: "Imported and cleaned up",
-  IMPORTING: "Importing",
-  FAILED: "Failed",
-  SENT: "In progress",
-  PREPARED: "Prepared",
+  COMPLETE: t("peopleIndex.complete"),
+  PARTIAL: t("workWanted.partial"),
+  MISSING: t("workIndex.status.missing"),
+  UPGRADABLE: t("statistics.belowCutoff"),
+  IMPORTED: t("notifications.imported"),
+  CLEANED: t("statistics.importedAndCleanedUp"),
+  IMPORTING: t("libraryFileManagement.importing"),
+  FAILED: t("dashboard.tile.failed"),
+  SENT: t("watch.inProgress"),
+  PREPARED: t("statistics.prepared"),
 };
 
 type FileFigures = components["schemas"]["StatisticsFiles"][];
@@ -138,12 +138,12 @@ function FilesSection({ totalFiles, unidentified, states, items, categoryId, wor
   const missing = states.find((row) => row.key === "MISSING")?.count ?? 0;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium">Files</h2>
+      <h2 className="text-sm font-medium">{t("tab.files")}</h2>
       <p className="text-xs text-ink-muted">{t("statistics.filesIntro", { items })}</p>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile value={String(totalFiles)} label="Files in the library" to={`/library/${categoryId}/${worksLevel}`} />
-        <StatTile value={String(identified)} label="Identified" note={share(identified, totalFiles)} />
-        <StatTile value={String(unidentified)} label="Not identified" note={share(unidentified, totalFiles)} to="/unidentified" />
+        <StatTile value={String(totalFiles)} label={t("statistics.filesInTheLibrary")} to={`/library/${categoryId}/${worksLevel}`} />
+        <StatTile value={String(identified)} label={t("workIndex.identified")} note={share(identified, totalFiles)} />
+        <StatTile value={String(unidentified)} label={t("statistics.notIdentified")} note={share(unidentified, totalFiles)} to="/unidentified" />
         <StatTile value={String(missing)} label={`Wanted but missing ${items}`} note={`${share(missing, wanted)} of ${wanted} wanted`} to={`/library/${categoryId}/wanted`} />
       </ul>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -167,10 +167,10 @@ function StorageSection({ usedBytes, categoryId }: { usedBytes: number; category
   const total = [...disks.values()].reduce((sum, disk) => sum + disk.total, 0);
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium">Storage</h2>
+      <h2 className="text-sm font-medium">{t("statistics.storage")}</h2>
       <ul className="grid gap-2 sm:grid-cols-3">
-        <StatTile value={formatBytes(usedBytes)} label="Used by the library" />
-        <StatTile value={total > 0 ? formatBytes(free) : "unknown"} label="Available" note={total > 0 ? `${share(free, total)} of ${formatBytes(total)}` : undefined} />
+        <StatTile value={formatBytes(usedBytes)} label={t("statistics.usedByTheLibrary")} />
+        <StatTile value={total > 0 ? formatBytes(free) : "unknown"} label={t("workIndex.status.present")} note={total > 0 ? `${share(free, total)} of ${formatBytes(total)}` : undefined} />
       </ul>
     </section>
   );
@@ -209,14 +209,14 @@ export function Statistics() {
   return (
     <div className="mx-auto flex h-full max-w-4xl flex-col gap-6 overflow-y-auto p-6">
       <header className="flex flex-col gap-1">
-        <PageHeader title="Statistics" />
+        <PageHeader title={t("nav.statistics")} />
         <p className="text-sm text-ink-muted">
           {data?.computed_at
             ? `As of ${new Date(data.computed_at).toLocaleString()}. Computed once a day in the background; nothing here is counted live.`
             : "Not computed yet. It runs once a day in the background, and under Settings → Scheduler → Statistics on demand."}
         </p>
       </header>
-      {stats.isLoading && <p className="text-sm text-ink-muted">Loading…</p>}
+      {stats.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
       {stats.error !== null && <p className="text-sm text-danger">{t("statistics.theStatisticsCouldNot")}</p>}
 
       {data && (
@@ -226,12 +226,12 @@ export function Statistics() {
             searches={data.searches}
             mostSearched={data.most_searched}
             categoryId={categoryId ?? ""}
-            group={words.Group ?? "Group"}
+            group={words.Group ?? t("diskSettings.group")}
           />
 
           {data.indexers !== undefined && data.indexers.length > 0 && (
             <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-medium">Indexers, last {data.window_days} days</h2>
+              <h2 className="text-sm font-medium">{t("statistics.indexersLastWindowDaysDays", { window_days: data.window_days })}</h2>
               <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
                 {data.indexers.map((row) => (
                   <li key={row.name} className="flex items-center gap-3 px-3 py-2 text-sm">
@@ -246,7 +246,7 @@ export function Statistics() {
           )}
 
           <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">Acquisition, last {data.window_days} days</h2>
+            <h2 className="text-sm font-medium">{t("statistics.acquisitionLastWindowDaysDays", { window_days: data.window_days })}</h2>
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {data.downloads_by_state.map((row) => (
                 <li key={row.key}>
@@ -274,7 +274,7 @@ export function Statistics() {
           {(data.quality_vs_target ?? []).length > 0 && (
             <section className="flex flex-col gap-2">
               <h2 className="text-sm font-medium">{t("statistics.qualityAgainstTheTarget")}</h2>
-              <p className="text-xs text-ink-muted">Monitored files the quality profile judged, against the library&apos;s target and its cutoff. Updated by the cutoff check.</p>
+              <p className="text-xs text-ink-muted">{t("statistics.monitoredFilesTheQualityProfile")}</p>
               <ul className="flex flex-col gap-1.5">
                 {(data.quality_vs_target ?? []).map((row) => (
                   <li key={row.key} className="flex items-center gap-3 text-sm">
@@ -306,22 +306,22 @@ export function Statistics() {
           <TargetSize categoryId={categoryId ?? ""} />
           {video && (
             <>
-              <Breakdown title="Resolution" note="As the probe measured each file." rows={data.files_by_resolution} />
+              <Breakdown title={t("release.claim.resolution")} note="As the probe measured each file." rows={data.files_by_resolution} />
               <Breakdown title={t("release.claim.video_codec")} note="As the probe measured each file." rows={data.files_by_video_codec} />
-              <Breakdown title="HDR" note="Files without an HDR format count as sdr." rows={data.files_by_hdr} />
-              <Breakdown title="Audio" note="Codec and channel layout of the first audio track." rows={data.files_by_audio} />
+              <Breakdown title={t("release.claim.hdr")} note="Files without an HDR format count as sdr." rows={data.files_by_hdr} />
+              <Breakdown title={t("transcode.lane.audio")} note="Codec and channel layout of the first audio track." rows={data.files_by_audio} />
             </>
           )}
           <WorkList title={`Biggest ${words.works}`} note={`The 6 ${words.works} taking most space, each file counted once.`} rows={data.series_by_size} categoryId={categoryId ?? ""} />
           <WorkList
-            title="Gaps"
+            title={t("searching.split.gap")}
             note={`Monitored ${words.parts} without a file: the ones already out are missing, the others are still to come.`}
             rows={data.series_gaps}
             categoryId={categoryId ?? ""}
             gaps
           />
           <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">{video ? "Audio codecs (by file)" : "Composition"}</h2>
+            <h2 className="text-sm font-medium">{video ? t("statistics.audioCodecsByFile") : t("statistics.composition")}</h2>
             <p className="text-xs text-ink-muted">
               {totalFiles} files, {formatBytes(totalBytes)}, by audio codec. Files the probe has not measured yet are
               unknown.
@@ -346,7 +346,7 @@ export function Statistics() {
           </section>
 
           <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-medium">Growth</h2>
+            <h2 className="text-sm font-medium">{t("statistics.growth")}</h2>
             <p className="text-xs text-ink-muted">
               {t("statistics.filesByTheMonth")}
             </p>
@@ -415,9 +415,9 @@ function Searching({
   ];
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium">Searching, last {windowDays} days</h2>
+      <h2 className="text-sm font-medium">{t("statistics.searchingLastWindowdaysDays", { windowDays })}</h2>
       <p className="text-xs text-ink-muted">
-        Automatic and manual searches; one found something when it turned up a release your profile accepts.
+        {t("statistics.automaticAndManualSearchesOne")}
       </p>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map(([value, label]) => (
@@ -470,10 +470,10 @@ function TargetSize({ categoryId }: { categoryId: string }) {
   const data = size.data;
   if (!data || data.judged === 0) return null;
   const buckets = [
-    { label: "On the target", note: "within 10%", count: data.on_target, bar: "bg-ok" },
-    { label: "A bit off", note: "10% to 25%", count: data.a_bit_off, bar: "bg-caution" },
-    { label: "Further off", note: "25% to 50%", count: data.further_off, bar: "bg-orange" },
-    { label: "Far off", note: "half or double and beyond", count: data.far_off, bar: "bg-danger" },
+    { label: t("statistics.onTheTarget"), note: "within 10%", count: data.on_target, bar: "bg-ok" },
+    { label: t("statistics.aBitOff"), note: "10% to 25%", count: data.a_bit_off, bar: "bg-caution" },
+    { label: t("statistics.furtherOff"), note: "25% to 50%", count: data.further_off, bar: "bg-orange" },
+    { label: t("statistics.farOff"), note: "half or double and beyond", count: data.far_off, bar: "bg-danger" },
   ];
   return (
     <section className="flex flex-col gap-2">

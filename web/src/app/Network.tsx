@@ -41,8 +41,7 @@ export function Network() {
   return (
     <section className="flex flex-col gap-3">
       <p className="max-w-2xl text-sm text-ink-muted">
-        Where Solarr listens, how it reaches the internet, and who may reach it. The IP whitelist can only deny: it never
-        authenticates and never grants.
+        {t("network.whereSolarrListensHowIt")}
       </p>
       <NetworkForm network={network.data} onSave={(body) => update.mutate(body)} busy={update.isPending} />
       {update.isError && (
@@ -117,7 +116,7 @@ function NetworkForm({
         {network.restart_required && (
           <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
             <AlertTriangle aria-hidden className="size-3.5" />
-            Port {network.port} is saved but not live yet: restart the container.
+            {t("network.portPortIsSavedBut", { port: network.port })}
           </p>
         )}
       </Card>

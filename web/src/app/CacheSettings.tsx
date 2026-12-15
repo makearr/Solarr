@@ -86,8 +86,7 @@ export function CacheSettings() {
   return (
     <section className="flex flex-col gap-4">
       <p className="max-w-2xl text-sm text-ink-muted">
-        Provider responses and resized artwork. Never the only copy of anything: a miss just costs a re-fetch, so clearing it
-        is always safe.
+        {t("cacheSettings.providerResponsesAndResizedArtwork")}
       </p>
 
       <Card title={t("cacheSettings.usage")} help={t("cacheSettings.howMuchOfItsBudget")}>
@@ -102,8 +101,7 @@ export function CacheSettings() {
           budgetBytes={(report.data.max_bytes * report.data.metadata_share_percent) / 100}
         />
         <p className="text-xs text-ink-muted">
-          Hit ratio since the start: images {hitRatio(report.data.images_hits, report.data.images_misses)}, provider responses{" "}
-          {hitRatio(report.data.metadata_hits, report.data.metadata_misses)}.
+          {t("cacheSettings.hitRatioSinceTheStart", { images_misses: hitRatio(report.data.images_hits, report.data.images_misses), metadata_misses: hitRatio(report.data.metadata_hits, report.data.metadata_misses) })}
         </p>
         <p className="text-xs text-ink-muted">
           {report.data.measured_at
@@ -112,7 +110,7 @@ export function CacheSettings() {
         </p>
         {report.data.disk_total_bytes != null && report.data.disk_free_bytes != null && (
           <p className="text-xs text-ink-muted">
-            The disk under the cache: {formatBytes(report.data.disk_free_bytes)} free of {formatBytes(report.data.disk_total_bytes)}
+            {t("cacheSettings.diskUnderCache", { free: formatBytes(report.data.disk_free_bytes), total: formatBytes(report.data.disk_total_bytes) })}
             {report.data.max_bytes > report.data.disk_total_bytes && (
               <span className="text-warn">; the size limit is larger than the whole disk</span>
             )}
@@ -220,8 +218,7 @@ function MemoryCopiesCard() {
       </dl>
       {data.tmpfs_total_bytes < (data.cache_disk_bytes + data.database_disk_bytes) * 1.2 && (
         <p className="text-xs text-warn">
-          The shared memory is smaller than both need. Raise shm_size for the container (docker run --shm-size, or shm_size in compose) and restart it; an option is turned on only when
-          the shared memory is at least 20% larger than what it would hold.
+          {t("cacheSettings.theSharedMemoryIsSmaller")}
         </p>
       )}
       <p className="text-xs text-ink-muted">
@@ -260,8 +257,7 @@ function MemoryCopiesCard() {
       )}
       {(current.cache_enabled || current.database_enabled) && (
         <p className={`text-xs ${short ? "text-danger" : "text-ink-muted"}`}>
-          Needs {formatBytes(need)} of RAM (their size plus 10%).
-          {shmTooSmall ? " The shared memory is not 20% larger than that, so it cannot be turned on." : short ? " That is more than is free, so it cannot be turned on." : ""}
+          {t("cacheSettings.needsNeedOfRamTheir", { need: formatBytes(need), on: shmTooSmall ? " The shared memory is not 20% larger than that, so it cannot be turned on." : short ? " That is more than is free, so it cannot be turned on." : "" })}
         </p>
       )}
       {turnsOn && (
@@ -387,7 +383,7 @@ function DatabaseMemoryCard() {
         </div>
         {data.restart_required && (
           <p className="text-xs text-warn">
-            Saved as {Math.round(data.configured_kb / 1024)} MB; the databases run with {Math.round(data.running_kb / 1024)} MB until Solarr restarts.
+            {t("cacheSettings.savedAsConfiguredKbMb", { configured_kb: Math.round(data.configured_kb / 1024), running_kb: Math.round(data.running_kb / 1024) })}
           </p>
         )}
         {save.isError && <p className="text-xs text-danger">{t("cacheSettings.thatSizeWasRefused")}</p>}

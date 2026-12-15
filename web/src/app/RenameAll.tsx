@@ -23,9 +23,7 @@ export function RenameAll() {
           </Button>
         </div>
         <p className="max-w-2xl text-xs text-ink-muted">
-          Brings the files of your libraries into line with each library&apos;s naming (Library → Settings → Naming). Nothing changes until
-          you press Rename under a library&apos;s preview; files are moved by the same engine as every move, and can be found again under
-          Storage → Folders.
+          {t("renameAll.bringsTheFilesOfYour")}
         </p>
         {categories.data?.map((category) => (
           <section key={`${category.id}-${previewing}`} className="rounded-lg border border-border-subtle bg-surface p-4">

@@ -112,7 +112,7 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
   if (path === "/unidentified" && search.category_id) activeKeys.push(`library:${search.category_id}`);
   if (inSettings) {
     activeKeys.push("settings");
-    const group = settingsTabs.find((entry) => isAt(entry, place))?.group ?? (onLibraryConfig ? "Media" : undefined);
+    const group = settingsTabs.find((entry) => isAt(entry, place))?.group ?? (onLibraryConfig ? t("indexerCatalog.media") : undefined);
     if (group) activeKeys.push(`settings:${group}`);
   }
   const sections = useOpenSections(activeKeys);
@@ -124,7 +124,7 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
   return (
     <nav
       data-region="sidebar"
-      aria-label="Sections"
+      aria-label={t("sidebar.sections")}
       className={`flex shrink-0 flex-col overflow-y-auto border-r border-border-subtle bg-surface ${
         expanded ? "h-full w-64" : collapsed ? "w-14" : "w-52"
       }`}
@@ -320,7 +320,7 @@ function ExpandToggle({ label, isOpen, onToggle }: { label: string; isOpen: bool
       type="button"
       onClick={onToggle}
       aria-expanded={isOpen}
-      aria-label={`${isOpen ? "Collapse" : "Expand"} ${label}`}
+      aria-label={`${isOpen ? t("sidebar.collapse") : t("sidebar.expand")} ${label}`}
       className="rounded-md p-1 text-ink-muted hover:bg-canvas hover:text-ink
                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
@@ -469,5 +469,5 @@ export function libraryEntries(
       id: String(entry.id), key: level.key, label: ownLabels.has(level.label) ? `${level.label} \u00b7 ${options.typeName(entry)}` : level.label,
     })),
   );
-  return [...(otherTypes.length > 0 ? [{ id: String(library.id), key: "all", label: "All" } as TreeRow] : []), ...rows, ...furtherTypes];
+  return [...(otherTypes.length > 0 ? [{ id: String(library.id), key: "all", label: t("providerDefs.filter.all") } as TreeRow] : []), ...rows, ...furtherTypes];
 }

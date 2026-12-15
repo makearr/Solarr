@@ -90,7 +90,7 @@ export function IdentifyAs({
 
   return (
     <section className="flex min-h-0 flex-col gap-3 text-sm">
-      <h2 className="text-sm font-medium">Which {words.work} is this?</h2>
+      <h2 className="text-sm font-medium">{t("identifyAs.whichWorkIsThis", { work: words.work ?? "" })}</h2>
       <label className="relative flex items-center">
         <Search aria-hidden className="pointer-events-none absolute left-2 size-3.5 text-ink-muted" />
         <input
@@ -103,7 +103,7 @@ export function IdentifyAs({
       </label>
       {results.isFetching && <p className="text-xs text-ink-muted">{t("identifyAs.searching")}</p>}
       {results.isError && <p className="text-xs text-danger">{t("identifyAs.searchFailed")}</p>}
-      {results.data?.length === 0 && <p className="text-xs text-ink-muted">Nothing found for “{query}”.</p>}
+      {results.data?.length === 0 && <p className="text-xs text-ink-muted">{t("identifyAs.nothingFoundForQuery", { query })}</p>}
       <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto">
         {(results.data ?? []).map((candidate) => {
           const picked = chosen?.provider === candidate.provider && chosen.external_id === candidate.external_id;

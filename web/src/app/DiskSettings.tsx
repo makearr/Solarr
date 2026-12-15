@@ -100,8 +100,7 @@ function DiskSettings() {
   return (
     <section className="flex flex-col gap-4">
       <p className="max-w-2xl text-sm text-ink-muted">
-        Paths in the same group share one disk's IO: Solarr gives them one budget, so a scan of one library does not starve an import into another.
-        Detected from the container's mount table and /sys; correct a group here when the guess is wrong, for example two datasets on different pools that you know share a disk.
+        {t("diskSettings.pathsInTheSameGroup")}
       </p>
 
       <Card title={t("diskSettings.detectedLayout")} help="Each folder Solarr uses, and the disk group it was placed in. Type the same group name on two rows to make them share a disk; clear a row to go back to the detected group.">

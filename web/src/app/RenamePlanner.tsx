@@ -61,14 +61,14 @@ export function RenamePlanner({
           {run.isPending && run.variables ? t("libraryCheck.checking") : t("renamePlanner.previewRenames")}
         </button>
       </div>
-      {unsaved && <p className="text-xs text-ink-muted">Save the naming first; the library is renamed with what is saved.</p>}
+      {unsaved && <p className="text-xs text-ink-muted">{t("renamePlanner.saveTheNamingFirstThe")}</p>}
       {run.isError && <p className="text-xs text-danger">{(run.error as { detail?: string }).detail ?? t("renamePlanner.theRenameCouldNotBe")}</p>}
 
       {plan && started && (
         <p className="text-sm">
-          Renaming {moves.length} {moves.length === 1 ? "file" : "files"}. Progress is under{" "}
+          {t("renamePlanner.renamingMovesFilesProgressIs", { moves: moves.length, files: moves.length === 1 ? "file" : "files" })}
           <Link to="/storage/folders" className="text-accent hover:underline">
-            Storage → Folders
+            {t("renamePlanner.storageFolders")}
           </Link>
           .
         </p>

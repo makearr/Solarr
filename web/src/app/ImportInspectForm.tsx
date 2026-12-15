@@ -138,7 +138,7 @@ export function InspectForm() {
         </summary>
         <div className="mt-3 flex flex-col gap-3">
           <label className={labelStyle}>
-            Origin
+            {t("providerDefs.filter.origin")}
             <select className={inputStyle} value={origin} onChange={(event) => setOrigin(event.target.value as ImportOrigin)}>
               {ORIGINS.map((entry) => (
                 <option key={entry.id} value={entry.id}>
@@ -169,7 +169,7 @@ export function InspectForm() {
       </details>
       {addRoot.isSuccess && (
         <p className="w-full text-xs text-ink-muted">
-          Added as a root folder of the library; it is being scanned where it is. See Storage → Folders.
+          {t("importInspectForm.addedAsARootFolder")}
         </p>
       )}
       {addRoot.isError && (

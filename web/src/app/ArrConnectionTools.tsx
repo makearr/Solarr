@@ -59,15 +59,15 @@ function UseIndexers({ instanceId }: { instanceId: number }) {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={button}>
-        Use its active indexers…
+        {t("arrConnectionTools.useItsActiveIndexers")}
       </button>
     );
   }
   return (
     <section className="flex flex-col gap-1.5 text-sm">
-      <h3 className="text-xs font-medium text-ink-muted">Indexers</h3>
-      {found.isLoading && <p className="text-xs text-ink-muted">Reading Prowlarr…</p>}
-      {found.isError && <p className="text-xs text-danger">{(found.error as { detail?: string }).detail ?? "Prowlarr could not be read."}</p>}
+      <h3 className="text-xs font-medium text-ink-muted">{t("providerDefs.tab.indexer")}</h3>
+      {found.isLoading && <p className="text-xs text-ink-muted">{t("arrConnectionTools.readingProwlarr")}</p>}
+      {found.isError && <p className="text-xs text-danger">{(found.error as { detail?: string }).detail ?? t("arrConnectionTools.prowlarrCouldNotBeRead")}</p>}
       {found.data?.map((entry) => (
         <label key={entry.prowlarr_id} className="flex items-center gap-2 text-xs">
           <input
@@ -92,7 +92,7 @@ function UseIndexers({ instanceId }: { instanceId: number }) {
       ))}
       {found.data && (
         <button type="button" disabled={selected.size === 0 || use.isPending} onClick={() => use.mutate()} className={button}>
-          {use.isPending ? "Adding…" : `Use ${selected.size} indexer${selected.size === 1 ? "" : "s"}`}
+          {use.isPending ? t("addDialog.adding") : `Use ${selected.size} indexer${selected.size === 1 ? "" : "s"}`}
         </button>
       )}
       {use.isSuccess && <p className="text-xs text-ink-muted">{use.data.added} added under Connections → Indexers.</p>}
@@ -111,15 +111,15 @@ function UseDownloadClients({ instanceId, app }: { instanceId: number; app: ArrA
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={button}>
-        Use its download clients…
+        {t("arrConnectionTools.useItsDownloadClients")}
       </button>
     );
   }
   return (
     <section className="flex flex-col gap-1.5 text-sm">
-      <h3 className="text-xs font-medium text-ink-muted">Download clients</h3>
-      {found.isLoading && <p className="text-xs text-ink-muted">Reading…</p>}
-      {found.isError && <p className="text-xs text-danger">{(found.error as { detail?: string }).detail ?? "The connection could not be read."}</p>}
+      <h3 className="text-xs font-medium text-ink-muted">{t("providerDefs.tab.download")}</h3>
+      {found.isLoading && <p className="text-xs text-ink-muted">{t("downloadFolders.reading")}</p>}
+      {found.isError && <p className="text-xs text-danger">{(found.error as { detail?: string }).detail ?? t("arrConnectionTools.theConnectionCouldNotBe")}</p>}
       {found.data?.length === 0 && <p className="text-xs text-ink-muted">{t("arrConnectionTools.itHasNone")}</p>}
       {found.data?.map((client) => (
         <DownloadClientRow key={`${client.name}-${client.base_url}`} client={client} instanceId={instanceId} keepCategory={app === "lidarr"} />
@@ -141,7 +141,7 @@ function ExistingClient({ baseURL }: { baseURL: string }) {
       <span className="text-ink-muted">already added</span>
       {here && (
         <button type="button" onClick={() => setEditing(!editing)} className={button}>
-          {editing ? "Close" : "Edit"}
+          {editing ? t("action.close") : t("mediaServers.edit")}
         </button>
       )}
       {here && editing && (
@@ -229,9 +229,9 @@ function DownloadClientRow({ client, instanceId, keepCategory }: { client: ArrDo
             onClick={() => add.mutate()}
             className={button}
           >
-            {add.isPending ? "Adding…" : kind.secret_label && !key.trim() ? "Add without password" : "Add"}
+            {add.isPending ? t("addDialog.adding") : kind.secret_label && !key.trim() ? t("arrConnectionTools.addWithoutPassword") : t("coverage.addRange")}
           </button>
-          {add.isError && <span className="text-danger">{(add.error as { detail?: string }).detail ?? "It could not be added."}</span>}
+          {add.isError && <span className="text-danger">{(add.error as { detail?: string }).detail ?? t("indexers.itCouldNotBe")}</span>}
         </>
       )}
     </div>
@@ -241,13 +241,13 @@ function DownloadClientRow({ client, instanceId, keepCategory }: { client: ArrDo
 type SyncOptions = components["schemas"]["ProwlarrSyncOptions"];
 
 const syncChoices: { key: keyof SyncOptions; label: string }[] = [
-  { key: "active_indexers", label: "Active indexers" },
-  { key: "paused_indexers", label: "Paused indexers (added paused)" },
-  { key: "supported_only", label: "Only indexers with categories Solarr serves" },
-  { key: "download_clients", label: "Active download clients" },
-  { key: "proxies", label: "Proxies the indexers use (FlareSolverr)" },
-  { key: "automatic", label: "Keep in step every hour" },
-  { key: "prowlarr_as_indexer", label: "Use Prowlarr itself as the indexer (off: each indexer is the site behind it)" },
+  { key: "active_indexers", label: t("arrConnectionTools.activeIndexers") },
+  { key: "paused_indexers", label: t("arrConnectionTools.pausedIndexersAddedPaused") },
+  { key: "supported_only", label: t("arrConnectionTools.onlyIndexersWithCategoriesSolarr") },
+  { key: "download_clients", label: t("arrConnectionTools.activeDownloadClients") },
+  { key: "proxies", label: t("arrConnectionTools.proxiesTheIndexersUseFlaresolverr") },
+  { key: "automatic", label: t("arrConnectionTools.keepInStepEveryHour") },
+  { key: "prowlarr_as_indexer", label: t("arrConnectionTools.useProwlarrItselfAsThe") },
 ];
 
 /** A FlareSolverr address added to the proxy list on the next sync; each indexer then picks it under its own proxy. */
@@ -265,9 +265,9 @@ function FlareSolverrField({ value, disabled, onSave }: { value: string; disable
         className="w-64 rounded-md border border-border-subtle bg-canvas px-2 py-1 font-mono"
       />
       <button type="button" disabled={disabled || draft === value} onClick={() => onSave(draft.trim())} className={button}>
-        Save
+        {t("mediaServers.save")}
       </button>
-      <span className="text-ink-muted">Added as a proxy; choose it per indexer.</span>
+      <span className="text-ink-muted">{t("arrConnectionTools.addedAsAProxyChoose")}</span>
     </label>
   );
 }
@@ -312,7 +312,7 @@ function ProwlarrSync({ instanceId }: { instanceId: number }) {
         onSave={(url) => options.data && save.mutate({ ...options.data, flaresolverr_url: url })}
       />
       <button type="button" disabled={sync.isPending} onClick={() => sync.mutate()} className={button}>
-        {sync.isPending ? "Syncing…" : "Sync now"}
+        {sync.isPending ? t("arrConnectionTools.syncing") : t("arrConnectionTools.syncNow")}
       </button>
       {sync.isSuccess && (
         <p className="text-xs text-ink-muted">
@@ -323,7 +323,7 @@ function ProwlarrSync({ instanceId }: { instanceId: number }) {
           {(sync.data.clients_waiting ?? 0) > 0 && ` ${sync.data.clients_waiting} more need a password or key: use "Use its download clients…".`}
         </p>
       )}
-      {sync.isError && <p className="text-xs text-danger">{(sync.error as { detail?: string }).detail ?? "The sync failed."}</p>}
+      {sync.isError && <p className="text-xs text-danger">{(sync.error as { detail?: string }).detail ?? t("arrConnectionTools.theSyncFailed")}</p>}
     </section>
   );
 }
@@ -332,15 +332,15 @@ type PullOptions = components["schemas"]["ArrPullOptions"];
 type PullKey = "present" | "monitored" | "unmonitored" | "indexers" | "download_clients" | "root_folders" | "import_lists" | "automatic";
 
 const PULL_CONTENT: { key: PullKey; label: string; hint: string }[] = [
-  { key: "present", label: "Present", hint: "Items the *Arr holds files for, monitored or not." },
-  { key: "monitored", label: "Monitored", hint: "Items the *Arr monitors." },
-  { key: "unmonitored", label: "Unmonitored", hint: "Items the *Arr does not monitor; they stay unmonitored here." },
+  { key: "present", label: t("arrConnectionTools.present"), hint: "Items the *Arr holds files for, monitored or not." },
+  { key: "monitored", label: t("franchise.monitored"), hint: "Items the *Arr monitors." },
+  { key: "unmonitored", label: t("workIndex.status.unmonitored"), hint: "Items the *Arr does not monitor; they stay unmonitored here." },
 ];
 const PULL_SETTINGS: { key: PullKey; label: string; hint: string }[] = [
-  { key: "download_clients", label: "Download clients", hint: "Added switched off, because the *Arr hides their passwords." },
-  { key: "indexers", label: "Indexers", hint: "Its Newznab and Torznab indexers, found by address." },
-  { key: "root_folders", label: "Root folders", hint: "Added to the library below, read through the path rewrites." },
-  { key: "import_lists", label: "Import lists", hint: "Its TMDb and MDBList lists, added switched off to the library below; other kinds are named, not copied." },
+  { key: "download_clients", label: t("providerDefs.tab.download"), hint: "Added switched off, because the *Arr hides their passwords." },
+  { key: "indexers", label: t("providerDefs.tab.indexer"), hint: t("arrConnectionTools.itsNewznabAndTorznabIndexers") },
+  { key: "root_folders", label: t("rootFolders.rootFolders"), hint: t("arrConnectionTools.addedToTheLibraryBelow") },
+  { key: "import_lists", label: t("importLists.title"), hint: "Its TMDb and MDBList lists, added switched off to the library below; other kinds are named, not copied." },
 ];
 
 /** What this connection brings in (asked 2026-09-30, three times since): items by present, monitored and unmonitored,
@@ -386,11 +386,11 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
     <section className="flex flex-col gap-1.5 text-xs">
       <h3 className="font-medium text-ink-muted">{t("arrConnectionTools.pullFromThisConnection")}</h3>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="text-ink-muted">Content</span>
+        <span className="text-ink-muted">{t("arrConnectionTools.content")}</span>
         {PULL_CONTENT.map(box)}
         {app === "lidarr" && (
           <label className="flex items-center gap-1.5">
-            Albums
+            {t("releaseTypes.Album")}
             <select
               className={input}
               value={current?.albums ?? "all"}
@@ -405,7 +405,7 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
         )}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="text-ink-muted">Also</span>
+        <span className="text-ink-muted">{t("arrConnectionTools.also")}</span>
         {PULL_SETTINGS.filter((choice) => app !== "mylar3" && (app !== "kapowarr" || choice.key === "root_folders")).map(box)}
       </div>
       {needsLibrary && (
@@ -425,7 +425,7 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
         </label>
       )}
       <div className="flex flex-col gap-1">
-        <span className="text-ink-muted">Its paths read here as (a folder that is /media/tv there and /mnt/media/tv here, say)</span>
+        <span className="text-ink-muted">{t("arrConnectionTools.itsPathsReadHereAs")}</span>
         {rewrites.map((entry, index) => (
           <div key={`${index}-${entry.from}-${entry.to}`} className="flex items-center gap-1">
             <input className={input} defaultValue={entry.from} aria-label="Path in the *Arr"
@@ -433,7 +433,7 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
             <span className="text-ink-muted">→</span>
             <input className={input} defaultValue={entry.to} aria-label={t("arrConnectionTools.pathHere")}
               onBlur={(event) => change({ path_rewrites: rewrites.map((old, i) => (i === index ? { ...old, to: event.target.value } : old)) })} />
-            <button type="button" className={button} onClick={() => change({ path_rewrites: rewrites.filter((_, i) => i !== index) })}>Remove</button>
+            <button type="button" className={button} onClick={() => change({ path_rewrites: rewrites.filter((_, i) => i !== index) })}>{t("mediaServers.removePair")}</button>
           </div>
         ))}
         <button type="button" className={button} disabled={!current}
@@ -470,14 +470,14 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
       <label className="flex items-center gap-1.5" title="Pull every hour; otherwise only when you press Pull now.">
         <input type="checkbox" checked={current?.automatic === true} disabled={!current || save.isPending}
           onChange={(event) => change({ automatic: event.target.checked })} />
-        Pull automatically
+        {t("arrConnectionTools.pullAutomatically")}
       </label>
       <button type="button" disabled={!current || pull.isPending} onClick={() => pull.mutate()} className={button}>
-        {pull.isPending ? "Starting…" : "Pull now"}
+        {pull.isPending ? t("renamePlanner.starting") : t("arrConnectionTools.pullNow")}
       </button>
       {pull.isSuccess && <p className="text-ink-muted">Started. Progress and result are in this connection's history (the arrow on the left).</p>}
-      {pull.isError && <p className="text-danger">{(pull.error as { detail?: string }).detail ?? "The pull could not start."}</p>}
-      {save.isError && <p className="text-danger">{(save.error as { detail?: string }).detail ?? "That could not be saved."}</p>}
+      {pull.isError && <p className="text-danger">{(pull.error as { detail?: string }).detail ?? t("arrConnectionTools.thePullCouldNotStart")}</p>}
+      {save.isError && <p className="text-danger">{(save.error as { detail?: string }).detail ?? t("common.saveFailed")}</p>}
     </section>
   );
 }

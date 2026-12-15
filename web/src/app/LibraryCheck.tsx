@@ -131,11 +131,11 @@ export function LibraryCheckBody({ id }: { id: number }) {
                   {row.kind === "missing" && (
                     <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-surface p-3 text-sm">
                       <span>
-                        No {row.missing.label} library for {typeName(row.missing.media_type)} yet: {row.missing.works} here would go there.
+                        {t("libraryCheck.noLabelLibraryForMedia", { label: row.missing.label, media_type: typeName(row.missing.media_type), works: row.missing.works })}
                       </span>
                       {administrator && (
                         <Link to="/settings/libraries" className="ml-auto text-accent hover:underline">
-                          Add a {row.missing.label} library
+                          {t("libraryCheck.addALabelLibrary", { label: row.missing.label })}
                         </Link>
                       )}
                     </div>

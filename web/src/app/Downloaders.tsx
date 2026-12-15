@@ -166,14 +166,14 @@ export function Downloaders() {
                 const key = `downloader:${downloader.id}`;
                 return companion && indexers.data && !dismissed.includes(key) && (
                   <span className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle p-2 text-xs text-ink-muted">
-                    Nothing searches {companion.name} for it yet.
+                    {t("downloaders.nothingSearchesCompanionForIt", { companion: companion.name })}
                     <button
                       type="button"
                       disabled={addCompanion.isPending}
                       onClick={() => addCompanion.mutate(downloader.id)}
                       className="rounded-md border border-border-subtle px-2 py-0.5 text-ink hover:border-accent disabled:opacity-50"
                     >
-                      Add the {companion.name} indexer
+                      {t("downloaders.addTheCompanionIndexer", { companion: companion.name })}
                     </button>
                     <button type="button" onClick={() => setDismissed([...dismissed, key])} className="hover:text-ink">{t("downloaders.notNow")}</button>
                     {addCompanion.isError && <span className="text-danger">{t("indexers.itCouldNotBe")}</span>}
@@ -459,10 +459,10 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
       {searcher && (
         <label className="flex items-center gap-2 text-xs text-ink-muted">
           <input type="checkbox" checked={addSearcher} onChange={(event) => setAddSearcher(event.target.checked)} />
-          Also search {searcher.name} through it: add its indexer at this address, with the same key
+          {t("downloaders.alsoSearchSearcherThroughIt", { searcher: searcher.name })}
         </label>
       )}
-      {missing.length > 0 && <p className="text-xs text-ink-muted">Still needed: {missing.join(", ")}.</p>}
+      {missing.length > 0 && <p className="text-xs text-ink-muted">{t("downloaders.stillNeededMissing", { missing: missing.join(", ") })}</p>}
       {test.data && (
         <p className={`text-xs ${test.data.ok ? "text-ok" : "text-danger"}`}>{test.data.message}</p>
       )}
@@ -475,7 +475,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
           </label>
           {addFolder && (
             <label className="flex min-w-64 flex-1 flex-col gap-1 text-ink-muted">
-              Solarr sees {reported} at
+              {t("downloaders.solarrSeesReportedAt", { reported })}
               <input className={inputStyle} value={localFolder} onChange={(event) => setLocalFolder(event.target.value)} />
             </label>
           )}

@@ -19,10 +19,10 @@ const CARD_HEIGHT = 132;
 
 const COLUMNS: readonly Column<Job>[] = [
   { key: "id", header: "ID", width: "5rem", render: (job) => job.id },
-  { key: "type", header: "Type", width: "12rem", render: (job) => job.type },
-  { key: "pool", header: "Pool", width: "8rem", render: (job) => job.pool },
-  { key: "state", header: "State", width: "9rem", render: (job) => <State job={job} /> },
-  { key: "created_at", header: "Created", render: (job) => job.created_at },
+  { key: "type", header: t("importLists.form.type"), width: "12rem", render: (job) => job.type },
+  { key: "pool", header: t("activity.pool"), width: "8rem", render: (job) => job.pool },
+  { key: "state", header: t("providerDefs.filter.state"), width: "9rem", render: (job) => <State job={job} /> },
+  { key: "created_at", header: t("activity.created"), render: (job) => job.created_at },
 ];
 
 // Module scope, so the identity is stable across renders.
@@ -59,7 +59,7 @@ export function Activity() {
     <div className="flex h-full flex-col">
       <div className="shrink-0 border-b border-border-subtle px-4 py-2">
         <PageHeader
-          title="Jobs"
+          title={t("activity.jobs")}
           facts={
         <select
           aria-label={t("activity.filterState")}
@@ -67,7 +67,7 @@ export function Activity() {
           value={list.query.filters.state ?? ""}
           onChange={(event) => list.filterBy("state", event.target.value)}
         >
-          <option value="">Any state</option>
+          <option value="">{t("transcode.files.anyState")}</option>
           {["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"].map((state) => (
             <option key={state} value={state}>
               {state}
@@ -80,10 +80,10 @@ export function Activity() {
           {!list.selectionIsEmpty && (
             <>
               <span className="text-ink-muted">
-                {list.selectionCount === null ? "All matching" : `${list.selectionCount} selected`}
+                {list.selectionCount === null ? t("transcode.files.allMatching") : `${list.selectionCount} selected`}
               </span>
               <button type="button" onClick={list.clearSelection} className={quietButton}>
-                Clear
+                {t("transcode.files.clear")}
               </button>
             </>
           )}
@@ -95,7 +95,7 @@ export function Activity() {
             onClick={() => setView(view === "table" ? "grid" : "table")}
             className={quietButton}
           >
-            {view === "table" ? "Grid" : "Table"}
+            {view === "table" ? t("activity.grid") : t("activity.table")}
           </button>
         </div>
           }
@@ -103,7 +103,7 @@ export function Activity() {
       </div>
 
       <div className="min-h-0 flex-1">
-        {list.isLoading && <Message>Loading jobs…</Message>}
+        {list.isLoading && <Message>{t("activity.loadingJobs")}</Message>}
         {list.error !== null && <Message>{t("activity.readFailed")}</Message>}
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <EmptyState icon={<Briefcase aria-hidden className="size-6" />} title={t("activity.empty")} />

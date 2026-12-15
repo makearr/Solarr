@@ -157,7 +157,7 @@ export function ArrSyncOptions({
   const appLibraries = (libraries.data ?? []).filter((library) => library.media_type === words.mediaType || words.also?.includes(library.media_type) === true);
   return (
     <section className="flex flex-col gap-2 rounded-md border border-border-subtle bg-canvas p-3 text-xs">
-      <h3 className="font-medium text-ink">Import from {instance.name}</h3>
+      <h3 className="font-medium text-ink">{t("arrSyncOptions.importFromInstance", { instance: instance.name })}</h3>
       <fieldset className="flex flex-col gap-1">
         <legend className="mb-1 text-ink-muted">{t("arrSyncOptions.whatToBringIn")}</legend>
         <label className="flex items-center gap-1.5">
@@ -166,16 +166,16 @@ export function ArrSyncOptions({
         </label>
         <label className="flex items-center gap-1.5">
           <input type="radio" name={`arr-mode-${instance.id}`} checked={monitoringOnly} onChange={() => setMonitoringOnly(true)} />
-          <span title="Add nothing. Items already here are monitored when the *Arr monitors them.">Monitoring only</span>
+          <span title="Add nothing. Items already here are monitored when the *Arr monitors them.">{t("arrSyncOptions.monitoringOnly")}</span>
         </label>
         {!comicManager && (<>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={indexers} onChange={(event) => setIndexers(event.target.checked)} />
-          <span title={t("arrSyncOptions.copyItsNewznabAnd")}>Indexers</span>
+          <span title={t("arrSyncOptions.copyItsNewznabAnd")}>{t("providerDefs.tab.indexer")}</span>
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={downloadClients} onChange={(event) => setDownloadClients(event.target.checked)} />
-          <span title="Copy its download clients. They arrive switched off, because the *Arr hides their passwords.">Download clients</span>
+          <span title="Copy its download clients. They arrive switched off, because the *Arr hides their passwords.">{t("providerDefs.tab.download")}</span>
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={importLists} onChange={(event) => setImportLists(event.target.checked)} />
@@ -187,7 +187,7 @@ export function ArrSyncOptions({
         <>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={importFolders} onChange={(event) => setImportFolders(event.target.checked)} />
-        <span title="Add the *Arr's root folders to the library chosen here and scan them.">Libraries</span>
+        <span title="Add the *Arr's root folders to the library chosen here and scan them.">{t("mediaServers.librariesTitle")}</span>
         <select
           aria-label={t("arrSyncOptions.intoWhichLibrary")}
           value={libraryId ?? ""}
@@ -215,7 +215,7 @@ export function ArrSyncOptions({
       </label>
       <div className="flex flex-col gap-1">
         <span className="text-ink-muted">
-          Its paths read here as ({instance.name}'s {words.path} is /mnt/media{words.path} here, say)
+          {t("arrSyncOptions.itsPathsReadHereAs", { instance: instance.name, path: words.path, path2: words.path })}
         </span>
         {rewrites.map((entry, index) => (
           <div key={index} className="flex items-center gap-1">
@@ -236,15 +236,15 @@ export function ArrSyncOptions({
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={monitored} onChange={(event) => setMonitored(event.target.checked)} />
-          <span title={`${t(words.monitored)}. ${t("arrSyncOptions.monitoredAsIntent")}`}>Monitored</span>
+          <span title={`${t(words.monitored)}. ${t("arrSyncOptions.monitoredAsIntent")}`}>{t("franchise.monitored")}</span>
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={unmonitored} onChange={(event) => setUnmonitored(event.target.checked)} />
-          <span title="Also bring in what the *Arr does not monitor. These stay unmonitored here.">Unmonitored</span>
+          <span title="Also bring in what the *Arr does not monitor. These stay unmonitored here.">{t("workIndex.status.unmonitored")}</span>
         </label>
         {instance.app === "lidarr" && (
         <label className="flex items-center gap-1.5">
-          Albums
+          {t("releaseTypes.Album")}
           <select value={albums} onChange={(event) => setAlbums(event.target.value as typeof albums)} className={input}>
             <option value="all">All</option>
             <option value="missing">{t("arrConnectionTools.missingTracksInLidarr")}</option>
@@ -276,7 +276,7 @@ export function ArrSyncOptions({
             onClick={() => start.mutate()}
             className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
           >
-            {start.isPending ? "Starting…" : "Import"}
+            {start.isPending ? t("renamePlanner.starting") : t("files.tab.import")}
           </button>
         ) : (
           <button
@@ -285,13 +285,13 @@ export function ArrSyncOptions({
             onClick={() => previewing.mutate()}
             className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
           >
-            {previewing.isPending ? `Reading ${instance.name}…` : "Preview"}
+            {previewing.isPending ? `Reading ${instance.name}…` : t("libraryFiles.preview")}
           </button>
         )}
         <button type="button" onClick={onCancel} className={button}>
           {cancelLabel}
         </button>
-        {start.isError && <span className="text-danger">{(start.error as { detail?: string }).detail ?? "The import could not start."}</span>}
+        {start.isError && <span className="text-danger">{(start.error as { detail?: string }).detail ?? t("setup.task.importRefused")}</span>}
         {previewing.isError && (
           <span className="text-danger">{(previewing.error as { detail?: string }).detail ?? `${instance.name} could not be read.`}</span>
         )}

@@ -20,8 +20,8 @@ function Failure({ title, error, where, onRetry }: { title: string; error: unkno
       <p className="font-medium">{title}</p>
       <p className="mt-1 break-words text-ink-muted">{message}</p>
       <div className="mt-3 flex gap-2">
-        <Button onClick={onRetry}>Try again</Button>
-        <Button onClick={() => void navigator.clipboard.writeText(reportText(error, version, where))}>Report</Button>
+        <Button onClick={onRetry}>{t("personPage.knownForRetry")}</Button>
+        <Button onClick={() => void navigator.clipboard.writeText(reportText(error, version, where))}>{t("errorBoundary.report")}</Button>
       </div>
     </div>
   );

@@ -277,7 +277,7 @@ export function AddToSolarr({
               <label className="flex flex-wrap items-center gap-2">
                 <span className={LABEL}>{t("addDialog.profile")}</span>
                 <select value={profileId} onChange={(event) => setProfileId(Number(event.target.value))} className={FIELD}>
-                  <option value={0}>The library&apos;s default</option>
+                  <option value={0}>{t("addToSolarr.theLibraryAposSDefault")}</option>
                   {(profiles.data ?? [])
                     .filter((profile) => profile.media_type === info.key)
                     .map((profile) => (

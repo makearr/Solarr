@@ -191,7 +191,7 @@ export function CandidateCard({
           {candidate.overview && <p className="line-clamp-3 text-xs text-ink-muted">{candidate.overview}</p>}
           {!libraries && held === undefined && candidate.suggestion && String(candidate.suggestion.category_id) !== categoryId && (
             <p className="text-xs text-warn">
-              Fits{" "}
+              {t("addWork.fits")}{" "}
               <Link to="/library/$categoryId/discover" params={{ categoryId: String(candidate.suggestion.category_id) }} search={{ q: candidate.title }} className="underline">
                 {candidate.suggestion.name}
               </Link>{" "}

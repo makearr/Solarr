@@ -214,10 +214,10 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
               <Button onClick={() => setPending({ drops: unkept, action: "recycle" })}>{t("similarVideos.deleteAllTheOthers")}</Button>
             </>
           )}
-          <Button onClick={() => setPending({ drops: group.videos, action: "recycle" })}>Delete all {group.videos.length} files…</Button>
+          <Button onClick={() => setPending({ drops: group.videos, action: "recycle" })}>{t("similarVideos.deleteAllVideosFiles", { videos: group.videos.length })}</Button>
         </div>
       )}
-      {apply.isError && <p className="text-warn">That could not be done; nothing was changed.</p>}
+      {apply.isError && <p className="text-warn">{t("similarVideos.thatCouldNotBeDone")}</p>}
     </li>
   );
 }

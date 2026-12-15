@@ -209,7 +209,7 @@ export function Dashboard() {
                          hover:border-accent hover:text-ink focus-visible:outline-2
                          focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              Browse libraries
+              {t("dashboard.browseLibraries")}
             </Link>
             <Link
               to="/settings/webui"
@@ -260,7 +260,7 @@ function LibraryStrip({ libraries }: { libraries: readonly LibraryEntry[] }) {
       <Section title={t("dashboard.widget.libraries")}>
         <Note>
           {tr("dashboard.noLibrary", { link: <Link to="/settings/libraries" className="text-accent underline underline-offset-2">
-            Add one
+            {t("dashboardDownloads.addOne")}
           </Link> })}
         </Note>
       </Section>

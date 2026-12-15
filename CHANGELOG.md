@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Web interface: every screen takes its text from the i18n catalogue, and a test fails on a new English phrase written into a screen.
 - Web interface: the library, people, file and work screens take their text from the i18n catalogue.
 - Web interface: the settings screens take their text from the i18n catalogue.
 - Web interface: drafts seeded from loaded settings are right in the first paint, dates compared against "now" refresh by the minute, and media-type icons render as components (React Compiler lint fixes, no change of behaviour intended).

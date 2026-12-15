@@ -36,7 +36,7 @@ export function Login() {
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 p-6">
         <div className="flex flex-col items-center gap-3">
           <img src="/favicon.svg" alt="" className="size-24" />
-          <span className="text-2xl font-semibold tracking-tight">Solarr</span>
+          <span className="text-2xl font-semibold tracking-tight">{t("about.solarr")}</span>
         </div>
         <form
           className="flex w-full max-w-sm flex-col gap-3 rounded-lg border border-border-subtle
@@ -46,10 +46,10 @@ export function Login() {
             signIn.mutate();
           }}
         >
-          <h1 className="text-sm font-medium">Sign in</h1>
+          <h1 className="text-sm font-medium">{t("login.signIn")}</h1>
 
           <label className={labelStyle}>
-            Username
+            {t("setup.account.username")}
             <input
               className={inputStyle}
               value={username}
@@ -60,7 +60,7 @@ export function Login() {
           </label>
 
           <label className={labelStyle}>
-            Password
+            {t("mediaServers.password")}
             <input
               className={inputStyle}
               type="password"
@@ -91,7 +91,7 @@ export function Login() {
             type="submit"
             disabled={signIn.isPending || username === "" || password === ""}
           >
-            {signIn.isPending ? "Signing in…" : "Sign in"}
+            {signIn.isPending ? t("login.signingIn") : t("login.signIn")}
           </Button>
         </form>
       </main>

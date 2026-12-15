@@ -1,4 +1,5 @@
 import { Heart } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 import { useFavoriteIds, useSetFavorite, type FavoriteSubject } from "@/lib/useFavorites";
 
@@ -11,7 +12,7 @@ export function HeartButton({ subject, id, name, className = "" }: { subject: Fa
       type="button"
       aria-pressed={favorite}
       aria-label={favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
-      title={favorite ? "Favorite" : "Add to favorites"}
+      title={favorite ? t("libraryLevelList.favorite") : t("heartButton.addToFavorites")}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();

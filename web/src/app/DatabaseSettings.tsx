@@ -137,7 +137,7 @@ function PicturesCard() {
         <Button variant="secondary" onClick={() => recompress.mutate()} disabled={recompress.isPending || run?.running === true || dirty}>
           {run?.running ? t("databaseSettings.recompressing") : t("databaseSettings.recompressStoredPictures")}
         </Button>
-        {dirty && <span className="text-xs text-ink-muted">Recompress uses the saved figures; it waits for the save.</span>}
+        {dirty && <span className="text-xs text-ink-muted">{t("databaseSettings.recompressUsesTheSavedFigures")}</span>}
       </div>
       {run && (
         <p className="text-xs text-ink-muted">
@@ -187,7 +187,7 @@ function BackupsCard() {
         </div>
       )}
       {clear.isError && <p className="text-xs text-danger">{t("databaseSettings.theNewestBackupDid")}</p>}
-      {clear.isSuccess && <p className="text-xs text-ink-muted">Removed {clear.data.removed}; kept {clear.data.kept}.</p>}
+      {clear.isSuccess && <p className="text-xs text-ink-muted">{t("backups.deleted", { removed: clear.data.removed, kept: clear.data.kept })}</p>}
     </Card>
   );
 }
