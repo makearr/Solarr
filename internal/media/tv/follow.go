@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
 	"github.com/makearr/Solarr/internal/metadata/tvdb"
+	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -41,6 +42,11 @@ type PersonCreditSource interface {
 	PersonCredits(ctx context.Context, ref tvdb.PersonRef) ([]tvdb.PersonCredit, error)
 }
 
+// PersonCastSource is Wikidata as a third source of a person's series.
+type PersonCastSource interface {
+	PersonSeries(ctx context.Context, personQID string) ([]wikidata.PersonSeries, error)
+}
+
 // FollowFilters is what a TV follow's filters hold.
 type FollowFilters struct {
 	// Monitor is the add dialog's monitor option for each series the follow adds; "future" when absent.
@@ -53,8 +59,10 @@ type Following struct {
 	Subscriptions library.Subscriptions
 	Source        FollowSource
 	// TVDB is optional: nil lists a person's series from TMDB alone.
-	TVDB    PersonCreditSource
-	Service Service
+	TVDB PersonCreditSource
+	// Wikidata is optional: it adds the series whose cast holds the person's item.
+	Wikidata PersonCastSource
+	Service  Service
 	// DefaultProfileID is used when the library names no profile.
 	DefaultProfileID int64
 	Categories       interface {
@@ -201,10 +209,11 @@ func (f Following) personCandidates(ctx context.Context, follow media.Follow, si
 		}
 	}
 	more := f.tvdbCandidates(ctx, follow, person, since)
-	if len(more) == 0 {
+	cast := f.wikidataCandidates(ctx, follow, person, since)
+	if len(more) == 0 && len(cast) == 0 {
 		return unique, nil
 	}
-	merged := works.UnionFollowCandidates(unique, more)
+	merged := works.UnionFollowCandidates(unique, more, cast)
 	slices.SortStableFunc(merged, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
 	return merged, nil
 }
@@ -237,6 +246,40 @@ func (f Following) tvdbCandidates(ctx context.Context, follow media.Follow, pers
 		listed = append(listed, media.FollowCandidate{
 			Provider: ProviderTVDB, ExternalID: strconv.FormatInt(credit.SeriesID, 10), Title: credit.Title, Year: int64(credit.Year), Role: role,
 		})
+	}
+	return listed
+}
+
+// wikidataCandidates are the series Wikidata lists the person in the cast of; they are actor credits, and a failure
+// only leaves them out.
+func (f Following) wikidataCandidates(ctx context.Context, follow media.Follow, person tmdb.Person, since string) []media.FollowCandidate {
+	if f.Wikidata == nil || person.ExternalIDs.Wikidata == "" || (len(follow.Roles) > 0 && !slices.Contains(follow.Roles, RoleActor)) {
+		return nil
+	}
+	series, err := f.Wikidata.PersonSeries(ctx, person.ExternalIDs.Wikidata)
+	if err != nil {
+		return nil
+	}
+	sinceYear := 0
+	if since != "" {
+		sinceYear = yearOf(since)
+	}
+	var listed []media.FollowCandidate
+	for _, entry := range series {
+		if sinceYear > 0 && entry.Year > 0 && entry.Year < sinceYear {
+			continue
+		}
+		candidate := media.FollowCandidate{Title: entry.Title, Year: int64(entry.Year), Role: RoleActor}
+		switch {
+		case entry.TMDB > 0:
+			candidate.Provider, candidate.ExternalID = ProviderTMDB, strconv.FormatInt(entry.TMDB, 10)
+			if entry.TVDB > 0 {
+				candidate.Also = map[string]string{ProviderTVDB: strconv.FormatInt(entry.TVDB, 10)}
+			}
+		default:
+			candidate.Provider, candidate.ExternalID = ProviderTVDB, strconv.FormatInt(entry.TVDB, 10)
+		}
+		listed = append(listed, candidate)
 	}
 	return listed
 }

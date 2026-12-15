@@ -240,7 +240,7 @@ func (p *process) tvModule() tv.Module {
 			},
 		},
 		Following: tv.Following{
-			People: library.NewPeople(p.library), Subscriptions: library.NewSubscriptions(p.library), Source: p.tmdbShared, TVDB: p.tvdbClient(),
+			People: library.NewPeople(p.library), Subscriptions: library.NewSubscriptions(p.library), Source: p.tmdbShared, TVDB: p.tvdbClient(), Wikidata: p.wikidataFetcher(),
 			Service: p.tvService(), DefaultProfileID: p.defaultQualityProfileID, Categories: adapters.Categories{Cache: p.cache},
 			Clock: clock.NewSystem(),
 		},

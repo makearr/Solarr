@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
 	"github.com/makearr/Solarr/internal/metadata/tvdb"
+	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -200,6 +201,45 @@ func TestFollowingAPersonUnionsTheSeriesTheTVDBListsBesideTMDBs(t *testing.T) {
 	}
 	if again, _ := fixture.following.FollowCandidates(t.Context(), followed); !again[1].Held || again[0].Held {
 		t.Errorf("after adding, held = %v %v, want the TheTVDB series held by its TheTVDB id", again[0].Held, again[1].Held)
+	}
+}
+
+type fakeCast struct{ series []wikidata.PersonSeries }
+
+func (f fakeCast) PersonSeries(_ context.Context, qid string) ([]wikidata.PersonSeries, error) {
+	if qid != "Q11" {
+		return nil, nil
+	}
+	return f.series, nil
+}
+
+func TestFollowingAPersonAlsoListsTheSeriesWikidataHoldsTheirCastOf(t *testing.T) {
+	var person tmdb.Person
+	person.ID = 11
+	person.ExternalIDs.Wikidata = "Q11"
+	person.CombinedCredits.Cast = []tmdb.Credit{recentCredit(70, "2019-03-01", 40)}
+	fixture := newFollowFixture(t, fakeFollowSource{person: person})
+	fixture.following.Wikidata = fakeCast{series: []wikidata.PersonSeries{
+		{Title: "Example Show", Year: 2019, TMDB: 70, TVDB: 900},
+		{Title: "Third Show", Year: 2001, TMDB: 71},
+		{Title: "Fourth Show", Year: 1999, TVDB: 72},
+	}}
+	followed := media.Follow{SubjectType: "person", SubjectID: fixture.person, CategoryID: 3, Roles: []string{tv.RoleActor}, BackCatalogue: true, CreatedAt: addNow.Unix()}
+	candidates, err := fixture.following.FollowCandidates(t.Context(), followed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got [][3]string
+	for _, candidate := range candidates {
+		got = append(got, [3]string{candidate.Provider, candidate.ExternalID, candidate.Also["tvdb"]})
+	}
+	want := [][3]string{{"tmdb", "70", "900"}, {"tmdb", "71", ""}, {"tvdb", "72", ""}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("candidates = %v, want %v: the series TMDB lists once, Wikidata's two others added", got, want)
+	}
+	followed.Roles = []string{tv.RoleDirector}
+	if directed, _ := fixture.following.FollowCandidates(t.Context(), followed); len(directed) != 0 {
+		t.Errorf("a directing follow listed %d series from the cast", len(directed))
 	}
 }
 

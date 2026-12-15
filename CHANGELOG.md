@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- TV: following an actor now also lists the series Wikidata holds them in the cast of, beside TMDB and TheTVDB, so a series either misses is still offered.
 - Music: when a recording is released both as a plain single and as a "feat." single, the artist credit in the file's tags now picks between them.
 - Comics: an issue, volume or chapter a file names that the provider's list lacks is now placed as a local part (monitored off, flagged local) under the matched series, and a later provider refresh adopts it.
 - TV: a multi-episode file whose name lists fewer titles than its range is wide (S01E15-E30 and three titles) now holds as many episodes as titles, as Sonarr maps them, instead of sixteen.
