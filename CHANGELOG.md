@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Movies: a film a media server matched to a namesake of another year than the folder names is no longer taken on the server's word; the name decides.
+
 - A file the media probe cannot read is now listed under Unidentified and asked about again on the queue's back-off, instead of being ignored for good until its folder changed.
 
 - Scanning a library with a very long series (daily news shows with thousands of episodes) no longer holds the library database for seconds: a season recount read the series' whole episode list once per season, it now reads it once.

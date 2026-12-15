@@ -78,13 +78,13 @@ func (s Service) askLocal(ctx context.Context, categoryID int64, source string, 
 }
 
 // IDsByPath names a library file by what the media servers hold of it, for a file nothing else has named; no server, no match
-// and an item with no id all answer none.
-func (s Service) IDsByPath(ctx context.Context, categoryID int64, filePath string) IDs {
+// and an item with no id all answer none, and so does a server film dated more than a year from the year the folder names (a namesake).
+func (s Service) IDsByPath(ctx context.Context, categoryID int64, filePath string, namedYear int) IDs {
 	if s.Local == nil || categoryID == 0 {
 		return IDs{}
 	}
 	item, found, err := s.Local.AskByPath(ctx, categoryID, filePath)
-	if err != nil || !found || item.MediaType != "movie" {
+	if err != nil || !found || item.MediaType != "movie" || namedYear != 0 && !yearsAgree(item.Year, namedYear) {
 		return IDs{}
 	}
 	ids := IDs{IMDb: item.IDs["imdb"]}

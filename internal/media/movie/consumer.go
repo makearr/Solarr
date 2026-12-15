@@ -81,7 +81,7 @@ func (s scanning) Resolve(ctx context.Context, root settings.RootFolder, categor
 		info.DurationSec = int(file.Probe.Measured.Duration.Seconds())
 		named := NFOIDs(s.fs, path.Join(root.Path, file.File.RelPath))
 		if named == (IDs{}) {
-			named = s.resolver.Service.IDsByPath(ctx, categoryID, path.Join(root.Path, file.File.RelPath))
+			named = s.resolver.Service.IDsByPath(ctx, categoryID, path.Join(root.Path, file.File.RelPath), info.Year)
 		}
 		workID, candidates := s.resolver.Resolve(ctx, categoryID, info, named)
 		if folderInfo, found := parsemovie.ParseFolderAt(file.File.RelPath, s.clock.Now().Year()); workID == 0 && found && folderInfo.Title != "" && (folderInfo.Year != info.Year || folderInfo.Title != info.Title) {
