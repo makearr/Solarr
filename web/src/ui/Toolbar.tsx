@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Heart, Plus, Search } from "lucide-react";
 
@@ -73,7 +74,7 @@ export function ToolbarSearch({
 }) {
   const [typed, setTyped] = useState(value);
   // A change from outside replaces what is typed; the echo of the typing itself must not.
-  useEffect(() => setTyped((now) => (now.trimStart() === value ? now : value)), [value]);
+  useWhenChanged([value], () => setTyped((now) => (now.trimStart() === value ? now : value)));
   useEffect(() => {
     const timer = setTimeout(() => {
       if (typed.trimStart() !== value) onChange(typed.trimStart());

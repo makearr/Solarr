@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,9 +42,9 @@ export function LibraryFileManagement() {
     queryFn: () => ok(api.GET("/categories/{id}/file-management", { params: { path: { id: id! } } })),
   });
   const [draft, setDraft] = useState<FileManagement | undefined>();
-  useEffect(() => {
+  useWhenChanged([saved.data], () => {
     if (saved.data) setDraft(saved.data);
-  }, [saved.data]);
+  });
 
   const save = useMutation({
     meta: { handlesErrors: true },

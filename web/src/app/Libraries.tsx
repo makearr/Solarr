@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
-import { mediaTypeIcon, mediaTypeName } from "@/lib/mediaTypeIcon";
+import { mediaTypeName } from "@/lib/mediaTypeIcon";
+import { MediaTypeIcon } from "@/ui/MediaTypeIcon";
 import { useLibraryTree } from "@/lib/resources";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
@@ -45,12 +46,11 @@ export function Libraries() {
 }
 
 function LibraryCard({ library }: { library: LibraryEntry }) {
-  const Icon = mediaTypeIcon(library.media_type);
   const level = defaultLevelKey(library);
   const content = (
     <>
       <span className="flex items-center gap-2">
-        <Icon aria-hidden className="size-5 shrink-0 text-accent" />
+        <MediaTypeIcon mediaType={library.media_type} aria-hidden className="size-5 shrink-0 text-accent" />
         <span className="truncate font-medium">{library.name}</span>
         <span className="ml-auto shrink-0 text-xs uppercase tracking-wide text-ink-muted">{mediaTypeName(library.media_type)}</span>
       </span>

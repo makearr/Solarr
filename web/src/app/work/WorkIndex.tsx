@@ -147,6 +147,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const { categoryId, level } = useParams({ strict: false }) as { categoryId: string; level: string };
   useRecordLastLevel(categoryId, level);
   const library = useLibrary(categoryId);
+  const libraryKind = library?.kind;
   const mediaTypes = useMediaTypes();
   // A mixed library's All list (L4): every type's works, its type chip narrowing to one, each work in its own type.
   const types = wholeLibrary && library ? [library, ...(library.members ?? [])] : [];
@@ -238,8 +239,8 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
     listView,
   );
 
-  const columns = useMemo(() => buildColumns(info, categoryId, new Set(hidden), library?.kind), [info, categoryId, hidden, library?.kind]);
-  const choosable = useMemo(() => buildColumns(info, categoryId, new Set(), library?.kind).filter((column) => column.header !== ""), [info, categoryId, library?.kind]);
+  const columns = useMemo(() => buildColumns(info, categoryId, new Set(hidden), libraryKind), [info, categoryId, hidden, libraryKind]);
+  const choosable = useMemo(() => buildColumns(info, categoryId, new Set(), libraryKind).filter((column) => column.header !== ""), [info, categoryId, libraryKind]);
   // The A-Z jump is for the orderings by name, ascending: it starts the list at the letter.
   const jumpable = (sort === "title" || sort === "artist") && routeView.query.direction !== "desc";
   const setQuery = (next: Partial<ViewState["query"]>) => routeView.setQuery({ ...routeView.query, ...next });

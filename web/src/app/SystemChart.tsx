@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { useNow } from "@/lib/useNow";
 import { useState } from "react";
 
 import { api, ok } from "@/api/client";
@@ -67,12 +68,13 @@ export function MetricChart({ title, lines, range, format }: { title: string; li
   });
   const [hidden, setHidden] = useState<readonly number[]>([]);
   const [hover, setHover] = useState<number | null>(null);
+  const now = useNow();
   const spanSeconds = SPAN_SECONDS[range];
   const measured: Points[] = results.map((result) => result.data?.points ?? []);
   const lastMeasured = Math.max(0, ...measured.flatMap((points) => points.map((point) => point.at)));
   const step = bucketSeconds(spanSeconds);
   // A series that stopped being measured runs on as zero up to now, less two buckets so the one being measured is not drawn as a drop.
-  const end = lastMeasured > 0 ? Math.max(lastMeasured, Math.floor(Date.now() / 1000 / step) * step - 2 * step) : 0;
+  const end = lastMeasured > 0 ? Math.max(lastMeasured, Math.floor(now / 1000 / step) * step - 2 * step) : 0;
   const start = end - spanSeconds;
   // Every line gets a point for every bucket, zero where nothing was measured, so a gap is never drawn as a slope.
   const loaded: Points[] = measured.map((points) => (points.length > 0 ? fillSeries(points, start, end, step) : []));

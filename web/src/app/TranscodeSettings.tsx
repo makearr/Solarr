@@ -1,7 +1,8 @@
 import { ConvertingNow } from "./ConvertingNow";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -232,7 +233,7 @@ function LibrariesCard({ libraries }: { libraries: Library[] }) {
 function LibraryRow({ library }: { library: Library }) {
   const queryClient = useQueryClient();
   const [priority, setPriority] = useState(String(library.priority));
-  useEffect(() => setPriority(String(library.priority)), [library.priority]);
+  useWhenChanged([library.priority], () => setPriority(String(library.priority)));
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: (row: components["schemas"]["TranscodeLibraryRow"]) =>
@@ -332,12 +333,12 @@ function ParallelCard({ global, onSave, busy }: { global: Global; onSave: (next:
   const [playing, setPlaying] = useState(global.playback_parallel);
   const [parallelAuto, setParallelAuto] = useState(global.parallel_auto);
   const [playingAuto, setPlayingAuto] = useState(global.playback_parallel_auto);
-  useEffect(() => {
+  useWhenChanged([global.parallel, global.playback_parallel, global.parallel_auto, global.playback_parallel_auto], () => {
     setParallel(global.parallel);
     setPlaying(global.playback_parallel);
     setParallelAuto(global.parallel_auto);
     setPlayingAuto(global.playback_parallel_auto);
-  }, [global.parallel, global.playback_parallel, global.parallel_auto, global.playback_parallel_auto]);
+  });
   return (
     <Card title={t("transcode.parallel")} help={t("transcode.parallelHelp")}>
       <LaneInputs
@@ -364,10 +365,10 @@ function ParallelCard({ global, onSave, busy }: { global: Global; onSave: (next:
 function OriginalsCard({ global, held, count, nextExpiry, onSave, busy }: { global: Global; held: number; count: number; nextExpiry: string | undefined; onSave: (next: Global) => void; busy: boolean }) {
   const [days, setDays] = useState(String(global.originals_retain_days));
   const [cap, setCap] = useState(String(global.originals_cap_gb));
-  useEffect(() => {
+  useWhenChanged([global.originals_retain_days, global.originals_cap_gb], () => {
     setDays(String(global.originals_retain_days));
     setCap(String(global.originals_cap_gb));
-  }, [global.originals_retain_days, global.originals_cap_gb]);
+  });
   return (
     <Card title={t("transcode.originals")} help={[t("transcode.originalsHelp", { size: formatSize(held) }), nextExpiry ? t("transcode.originalsNext", { count, date: new Date(nextExpiry).toLocaleDateString() }) : ""].filter(Boolean).join(" ")}>
       <div className="flex flex-wrap items-end gap-4">

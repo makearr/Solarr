@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useLocation } from "@tanstack/react-router";
 import { Menu, Search, X } from "lucide-react";
 
@@ -34,7 +35,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const path = useLocation({ select: (location) => location.pathname });
   // Following any link closes the drawer; so does leaving the narrow layout.
-  useEffect(() => setDrawerOpen(false), [path, narrow]);
+  useWhenChanged([path, narrow], () => setDrawerOpen(false));
   return (
     <PlayerProvider>
     <div className="flex h-full flex-col">

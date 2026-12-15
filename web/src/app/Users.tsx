@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { useNow } from "@/lib/useNow";
 import { PageHeader } from "@/ui/PageHeader";
 import { NewPassword, passwordReady, useAllowUnsafePasswords } from "./NewPassword";
 import { useState } from "react";
@@ -152,6 +153,7 @@ function expiryFor(lifetime: string, custom: string): string | undefined {
 
 /** Own keys (userId absent) or one account's keys (an administrator): one component for both places. */
 function APIKeysPanel({ userId }: { userId?: number }) {
+  const now = useNow();
   const queryClient = useQueryClient();
   const scope = userId === undefined ? ["me", "apikeys"] : ["users", userId, "apikeys"];
   const keys = useQuery({
@@ -269,7 +271,7 @@ function APIKeysPanel({ userId }: { userId?: number }) {
               type="date"
               className={inputStyle}
               value={customDate}
-              min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}
+              min={new Date(now + 86_400_000).toISOString().slice(0, 10)}
               onChange={(event) => setCustomDate(event.target.value)}
             />
           </label>
@@ -308,6 +310,7 @@ function APIKeyRow({
   busy: boolean;
   onRevoke: () => void;
 }) {
+  const now = useNow();
   const [shown, setShown] = useState(false);
   const reveal = useQuery({
     queryKey: ["me", "apikeys", apiKey.id, "key"],
@@ -315,7 +318,7 @@ function APIKeyRow({
     enabled: shown && canReveal,
     staleTime: Infinity,
   });
-  const expired = apiKey.expires_at != null && new Date(apiKey.expires_at).getTime() <= Date.now();
+  const expired = apiKey.expires_at != null && new Date(apiKey.expires_at).getTime() <= now;
   return (
     <li className="flex flex-col gap-1.5 py-2 text-sm">
       <div className="flex items-center gap-2">

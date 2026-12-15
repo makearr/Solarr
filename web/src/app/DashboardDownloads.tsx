@@ -1,5 +1,6 @@
 import { tr } from "@/lib/i18nRich";
-import { useEffect, useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { t } from "@/lib/i18n";
 
@@ -20,10 +21,10 @@ export function DashboardDownloads() {
   const ownItems = queue.data?.items;
   const updatedAt = queue.dataUpdatedAt;
 
-  useEffect(() => {
+  useWhenChanged([clients, ownItems, updatedAt], () => {
     if (clients === undefined || clients.length === 0 || ownItems === undefined) return;
     setSamples((previous) => appendSample(previous, { at: updatedAt, bytesPerSec: ownSpeed(ownItems) }));
-  }, [clients, ownItems, updatedAt]);
+  });
 
   if (!queue.data) return null;
   const { items } = queue.data;

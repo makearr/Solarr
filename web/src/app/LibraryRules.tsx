@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { t } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
@@ -29,9 +30,9 @@ export function LibraryRules() {
   const queryClient = useQueryClient();
   const rules = useQuery({ queryKey: ["library-rules", id], queryFn: () => ok(api.GET("/categories/{id}/rules", { params: { path: { id } } })) });
   const [draft, setDraft] = useState<LibraryRule[]>();
-  useEffect(() => {
+  useWhenChanged([rules.data], () => {
     if (rules.data) setDraft(rules.data.rules);
-  }, [rules.data]);
+  });
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: (next: LibraryRule[] | null) => ok(api.PUT("/categories/{id}/rules", { params: { path: { id } }, body: { rules: next } })),

@@ -8,7 +8,8 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { albumStatusLabel, albumStatusText } from "@/lib/albumStatus";
-import { mediaTypeIcon, mediaTypeName } from "@/lib/mediaTypeIcon";
+import { mediaTypeName } from "@/lib/mediaTypeIcon";
+import { MediaTypeIcon } from "@/ui/MediaTypeIcon";
 import { originalArtwork, remoteImage } from "@/lib/remoteImage";
 import { invalidatePeopleLists, invalidateWorkLists, useLibraries } from "@/lib/resources";
 import { discCountOf, formatTrackNumber } from "@/lib/trackNumber";
@@ -678,7 +679,6 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
 }
 
 function PosterImage({ url, kind, workId, title }: { url?: string; kind: string; workId?: number; title: string }) {
-  const Icon = mediaTypeIcon(kind);
   const [failed, setFailed] = useState(false);
   return (
     <span className="block aspect-[2/3] overflow-hidden rounded-lg border border-border-subtle bg-surface">
@@ -688,7 +688,7 @@ function PosterImage({ url, kind, workId, title }: { url?: string; kind: string;
         <CoverArt workId={workId} title={title} size="small" className="size-full object-cover" />
       ) : (
         <span className="flex size-full items-center justify-center text-ink-muted">
-          <Icon aria-hidden className="size-8" />
+          <MediaTypeIcon mediaType={kind} aria-hidden className="size-8" />
         </span>
       )}
     </span>

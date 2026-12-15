@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { t } from "@/lib/i18n";
@@ -40,12 +41,12 @@ export function PdfReader({ mediaObjectId }: { mediaObjectId: number }) {
     };
   }, [mediaObjectId]);
 
-  useEffect(() => {
+  useWhenChanged([page, document, saved], () => {
     if (page === null && document && saved !== undefined) {
       const resumed = Number(saved?.position ?? 1);
       setPage(Number.isFinite(resumed) ? Math.min(Math.max(Math.trunc(resumed), 1), document.numPages) : 1);
     }
-  }, [page, document, saved]);
+  });
 
   useEffect(() => {
     if (!document || page === null || !canvas.current || !holder.current) return;

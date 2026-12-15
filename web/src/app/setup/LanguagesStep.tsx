@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useQuery } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -27,9 +28,9 @@ export function LanguagesStep({ state, onChange, onBack, onNext }: {
   const current = useQuery({ queryKey: ["defaultLanguages"], queryFn: () => ok(api.GET("/defaultlanguages")) });
   const suggestion = suggestedLanguages(state);
   const [languages, setLanguages] = useState<string[]>(state.languages ?? suggestion);
-  useEffect(() => {
+  useWhenChanged([current.data, languages.length], () => {
     if (languages.length === 0 && current.data) setLanguages(current.data.languages.length > 0 ? current.data.languages : ["en"]);
-  }, [current.data, languages.length]);
+  });
   const choose = (next: string[]) => {
     setLanguages(next);
     onChange(next);

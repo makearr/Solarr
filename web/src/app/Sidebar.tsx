@@ -20,7 +20,7 @@ import {
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 import { useSidebarCollapsed } from "@/list/useNarrow";
-import { mediaTypeIcon } from "@/lib/mediaTypeIcon";
+import { MediaTypeIcon } from "@/ui/MediaTypeIcon";
 import { useDiscoverLibraries, useLibraryTree } from "@/lib/resources";
 import { useShowCollections } from "@/lib/useShowCollections";
 import { useMediaTypes } from "@/lib/useMediaTypes";
@@ -351,7 +351,6 @@ function LibraryNode({
   const mediaTypes = useMediaTypes();
   const members = library.members ?? [];
   const target = defaultLevelKey(library);
-  const Icon = mediaTypeIcon(library.media_type);
   const categoryId = String(library.id);
   const isActive = activeId !== undefined;
   const showCollections = useShowCollections();
@@ -374,12 +373,12 @@ function LibraryNode({
             aria-label={collapsed ? library.name : undefined}
             className={sectionLinkClass(isActive && !activeLevel, collapsed) + " flex-1"}
           >
-            <Icon aria-hidden className="size-4 shrink-0" />
+            <MediaTypeIcon mediaType={library.media_type} aria-hidden className="size-4 shrink-0" />
             {!collapsed && <span className="truncate">{library.name}</span>}
           </Link>
         ) : (
           <span className={sectionLinkClass(false, collapsed) + " flex-1 cursor-default"}>
-            <Icon aria-hidden className="size-4 shrink-0" />
+            <MediaTypeIcon mediaType={library.media_type} aria-hidden className="size-4 shrink-0" />
             {!collapsed && <span className="truncate">{library.name}</span>}
           </span>
         )}

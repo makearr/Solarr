@@ -1,4 +1,5 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { useNow } from "@/lib/useNow";
 import { Link } from "@tanstack/react-router";
 import { EmptyState } from "@/ui/EmptyState";
 import { PageHeader } from "@/ui/PageHeader";
@@ -41,6 +42,7 @@ function readSeen(): number {
  *  imports, newer than what this browser has seen. The warnings go away when their cause does. */
 function useNotificationCentre() {
   const tier = useTier();
+  const now = useNow();
   // The instance checks are the administrator's; anyone else gets only their own failed downloads.
   const administrator = useIsAdministrator();
   const health = useQuery({
@@ -59,7 +61,7 @@ function useNotificationCentre() {
     refetchInterval: 60_000,
   });
   const warnings = (health.data ?? []).filter((check) => check.link == null || isTierVisible(tier, pageTier(check.link)));
-  const cutoff = Date.now() - WEEK_MS;
+  const cutoff = now - WEEK_MS;
   const events = (history.data ?? []).filter((item) => item.kind !== "grabbed" && new Date(item.at).getTime() >= cutoff);
   return { warnings, events, loading: health.isLoading || history.isLoading };
 }

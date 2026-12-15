@@ -1,7 +1,8 @@
 import { tr } from "@/lib/i18nRich";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PathPicker } from "./PathPicker";
 import { t } from "@/lib/i18n";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { HardDrive, Pencil, Plus, X } from "lucide-react";
 
@@ -509,9 +510,9 @@ function AddRootFolder({
   // library instead of leaving "+ New library" selected under someone who
   // already has libraries -- but only until they have touched the field
   // themselves.
-  useEffect(() => {
+  useWhenChanged([categories, libraryChoiceTouched], () => {
     if (!libraryChoiceTouched && categories[0]) setLibraryChoice(String(categories[0].id));
-  }, [categories, libraryChoiceTouched]);
+  });
 
   const create = useMutation({
     meta: { handlesErrors: true },

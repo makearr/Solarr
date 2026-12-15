@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -131,7 +132,7 @@ function LibraryQualityEditor() {
   const mediaType = useMediaType(useLibrary(categoryId)?.media_type);
   const unit = ((mediaType?.wanted_grain === "part" ? mediaType.group.one : mediaType?.work.one) ?? "work").toLowerCase();
   const aUnit = `${/^[aeiou]/.test(unit) ? "an" : "a"} ${unit}`;
-  useEffect(() => {
+  useWhenChanged([quality.data], () => {
     if (!quality.data) return;
     setOrder(quality.data.profiles.map((profile) => profile.id));
     setCutoff(quality.data.cutoff_profile_id ?? undefined);
@@ -141,7 +142,7 @@ function LibraryQualityEditor() {
     setUpgrades(quality.data.upgrades_allowed);
     setPreferred(quality.data.preferred_protocol);
     setDelayMinutes(quality.data.protocol_delay_minutes);
-  }, [quality.data]);
+  });
 
   const save = useMutation({
     meta: { handlesErrors: true },

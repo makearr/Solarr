@@ -1,6 +1,7 @@
 import { t } from "@/lib/i18n";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -70,10 +71,10 @@ function DiskSettings() {
   });
   const [groups, setGroups] = useState<Record<string, string>>({});
 
-  useEffect(() => {
+  useWhenChanged([report.data], () => {
     if (!report.data) return;
     setGroups(Object.fromEntries(report.data.paths.map((row) => [row.path, row.group])));
-  }, [report.data]);
+  });
 
   const store = (data: DiskReport) => queryClient.setQueryData(["disk"], data);
   const save = useMutation({

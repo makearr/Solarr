@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 
 import type { components } from "@/api/schema";
 import { usePreference } from "@/lib/usePreference";
@@ -93,9 +94,9 @@ export const WIZARD_KEY = "setup.wizard";
 export function useWizardState(): { state: WizardState; ready: boolean; update: (next: WizardState) => void; reset: () => void } {
   const [stored, setStored, loaded] = usePreference<WizardState | null>(WIZARD_KEY, null);
   const [local, setLocal] = useState<WizardState | null>(null);
-  useEffect(() => {
+  useWhenChanged([loaded, stored, local], () => {
     if (loaded && local === null) setLocal(stored?.v === 1 ? stored : EMPTY_WIZARD);
-  }, [loaded, stored, local]);
+  });
   const update = (next: WizardState) => {
     setLocal(next);
     setStored(next);

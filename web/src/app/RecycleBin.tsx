@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { t } from "@/lib/i18n";
@@ -25,14 +26,14 @@ export function RecycleBin() {
   const [minFreeGB, setMinFreeGB] = useState(0);
   const [minFreePercent, setMinFreePercent] = useState(0);
   const [ageDays, setAgeDays] = useState(30);
-  useEffect(() => {
+  useWhenChanged([limits.data], () => {
     if (!limits.data) return;
     setMaxGB(Math.round(limits.data.max_bytes / GB));
     setPercent(limits.data.max_percent_of_root);
     setMinFreeGB(Math.round((limits.data.min_free_bytes ?? 0) / GB));
     setMinFreePercent(limits.data.min_free_percent ?? 0);
     setAgeDays(limits.data.max_age_days ?? 30);
-  }, [limits.data]);
+  });
 
   const contents = useQuery({
     queryKey: ["recycleBinEntries"],

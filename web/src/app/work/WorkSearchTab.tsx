@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNow } from "@/lib/useNow";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -169,6 +170,7 @@ function DifferentTerms({
 
 /** F2: when the work was and will be searched on its own, or why it will not be. */
 function AutomaticSearchLine({ wanted }: { wanted: Wanted }) {
+  const now = useNow();
   const last = wanted.last_searched_at ? `Last searched ${relativeTime(wanted.last_searched_at)}. ` : "Not searched yet. ";
   const next = wanted.next_search_at;
   const why: Record<string, string> = {
@@ -181,7 +183,7 @@ function AutomaticSearchLine({ wanted }: { wanted: Wanted }) {
     not_planned: "It will be scheduled for an automatic search within 5 minutes.",
     waiting_for_release: next != null ? `Searched automatically from ${new Date(next * 1000).toLocaleString()}, after its release.` : "",
     scheduled:
-      next != null && next * 1000 > Date.now() ? `Next automatic search ${relativeTime(next)}.` : "Next automatic search within 15 minutes, as the hourly budget allows.",
+      next != null && next * 1000 > now ? `Next automatic search ${relativeTime(next)}.` : "Next automatic search within 15 minutes, as the hourly budget allows.",
   };
   const reason = why[wanted.automatic_search ?? "not_wanted"];
   if (!reason && wanted.automatic_search === "not_wanted") return null;

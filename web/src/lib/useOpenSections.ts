@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 
 const STORAGE_KEY = "solarr.sidebar.open";
 
@@ -27,7 +28,7 @@ export function useOpenSections(activeKeys: readonly string[], defaultOpen: read
 
   // Navigating into a branch opens it, additively -- following a deep link
   // still reveals where you landed without collapsing what you left open.
-  useEffect(() => {
+  useWhenChanged([activeSignature], () => {
     const keys = activeSignature === "" ? [] : activeSignature.split("|");
     if (keys.length === 0) return;
     setOpen((current) => {
@@ -35,7 +36,7 @@ export function useOpenSections(activeKeys: readonly string[], defaultOpen: read
       if (missing.length === 0) return current;
       return new Set([...current, ...missing]);
     });
-  }, [activeSignature]);
+  });
 
   useEffect(() => {
     try {

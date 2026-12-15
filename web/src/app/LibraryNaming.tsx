@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
@@ -61,9 +62,9 @@ export function LibraryNaming() {
   });
 
   const [draft, setDraft] = useState<NamingSettings | undefined>();
-  useEffect(() => {
+  useWhenChanged([naming.data], () => {
     if (naming.data) setDraft(naming.data.naming);
-  }, [naming.data]);
+  });
 
   const debouncedDraft = useDebouncedValue(draft, 250);
   const examples = useQuery({
@@ -81,9 +82,9 @@ export function LibraryNaming() {
     queryFn: () => ok(api.GET("/categories/{id}/tagging", { params: { path: { id: id! } } })),
   });
   const [taggingDraft, setTaggingDraft] = useState<Tagging | undefined>();
-  useEffect(() => {
+  useWhenChanged([tagging.data], () => {
     if (tagging.data) setTaggingDraft(tagging.data);
-  }, [tagging.data]);
+  });
 
   const save = useMutation({
     meta: { handlesErrors: true },

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { BookOpen, ChevronLeft, ChevronRight, Columns2, ArrowLeftRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -25,12 +26,12 @@ export function ComicReader({ mediaObjectId, rightToLeftDefault }: { mediaObject
   const count = pages.data?.count ?? 0;
 
   // The saved place is taken once, when it has loaded.
-  useEffect(() => {
+  useWhenChanged([position, saved, pages.data, count], () => {
     if (position === null && saved !== undefined && pages.data) {
       const resumed = Number(saved?.position ?? 0);
       setPosition(Number.isFinite(resumed) ? Math.min(Math.max(Math.trunc(resumed), 0), Math.max(count - 1, 0)) : 0);
     }
-  }, [position, saved, pages.data, count]);
+  });
 
   // Every move keeps the place, a jump to the first or last page as much as a turn.
   const moveTo = useCallback(

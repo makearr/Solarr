@@ -1,3 +1,4 @@
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -101,13 +102,13 @@ export function SaveBar({
   const latest = useRef({ dirty: dirty && canSave, busy, onSave });
   latest.current = { dirty: dirty && canSave, busy, onSave };
   const [saved, setSaved] = useState(false);
-  const wasBusy = useRef(false);
+  const [wasBusy, setWasBusy] = useState(false);
 
-  useEffect(() => {
-    if (wasBusy.current && !busy && !dirty && !error) setSaved(true);
+  useWhenChanged([busy, dirty, error], () => {
+    if (wasBusy && !busy && !dirty && !error) setSaved(true);
     if (dirty) setSaved(false);
-    wasBusy.current = busy;
-  }, [busy, dirty, error]);
+    setWasBusy(busy);
+  });
 
   useEffect(() => {
     const scope = bar.current?.closest("form") ?? bar.current?.closest("main") ?? bar.current?.parentElement;

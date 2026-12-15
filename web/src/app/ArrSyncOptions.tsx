@@ -1,5 +1,6 @@
 import { t, type MessageKey } from "@/lib/i18n";
-import { useEffect, useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 
@@ -62,7 +63,7 @@ export function ArrSyncOptions({
   const [settingsInto, setSettingsInto] = useState<number[]>([]);
   const [namingInto, setNamingInto] = useState<number[]>([]);
   // A preview answers the options it was asked with; any change asks again.
-  useEffect(() => setPreview(null), [monitored, unmonitored, albums, rewrites, importFolders, libraryId, monitoringOnly]);
+  useWhenChanged([monitored, unmonitored, albums, rewrites, importFolders, libraryId, monitoringOnly], () => setPreview(null));
 
   const libraries = useLibraries();
   const folders = useQuery({

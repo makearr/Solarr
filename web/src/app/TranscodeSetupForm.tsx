@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
+import { useState } from "react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -61,7 +62,7 @@ function Pick<T extends string>({ label, value, options, onChange, disabled }: {
 /** A comma-separated list of codec names, edited as text and committed on leaving the field. */
 function CodecList({ label, value, onChange }: { label: string; value: string[]; onChange: (value: string[]) => void }) {
   const [text, setText] = useState(value.join(", "));
-  useEffect(() => setText(value.join(", ")), [value]);
+  useWhenChanged([value], () => setText(value.join(", ")));
   return (
     <label className={labelStyle}>
       {label}
@@ -95,9 +96,9 @@ export function TranscodeSetupForm({ targetId: id }: { targetId: number }) {
   const state = useQuery({ queryKey: ["transcode-setup", id], queryFn: () => ok(api.GET("/settings/transcode/targets/{target_id}", { params: { path: { target_id: id } } })) });
   const targets = useQuery({ queryKey: ["qualityTargets"], queryFn: () => ok(api.GET("/qualitytargets")) });
   const [draft, setDraft] = useState<Setup | null>(null);
-  useEffect(() => {
+  useWhenChanged([state.data], () => {
     if (state.data) setDraft(state.data.setup);
-  }, [state.data]);
+  });
   const receive = (data: State) => {
     queryClient.setQueryData(["transcode-setup", id], data);
     void queryClient.invalidateQueries({ queryKey: ["transcode-summary"] });

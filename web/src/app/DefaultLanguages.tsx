@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useWhenChanged } from "@/lib/useWhenChanged";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
@@ -11,9 +12,9 @@ export function DefaultLanguagesEditor({ onSaved, saveLabel = "Save" }: { onSave
   const queryClient = useQueryClient();
   const current = useQuery({ queryKey: ["defaultLanguages"], queryFn: () => ok(api.GET("/defaultlanguages")) });
   const [languages, setLanguages] = useState<string[]>([]);
-  useEffect(() => {
+  useWhenChanged([current.data], () => {
     if (current.data) setLanguages(current.data.languages.length > 0 ? current.data.languages : ["en"]);
-  }, [current.data]);
+  });
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: () => ok(api.PUT("/defaultlanguages", { body: { languages } })),

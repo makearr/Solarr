@@ -21,4 +21,9 @@ export default tseslint.config(
       "react-hooks/incompatible-library": "off",
     },
   },
+  {
+    // A test probe captures the hook's value in a module variable on purpose.
+    files: ["src/**/*.test.tsx"],
+    rules: { "react-hooks/globals": "off" },
+  },
 );
