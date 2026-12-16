@@ -581,6 +581,15 @@
       {
         "column": false,
         "entity": "work",
+        "filterable": false,
+        "key": "removed_upstream",
+        "kind": "text",
+        "label": "Episodes the provider no longer lists",
+        "sortable": false
+      },
+      {
+        "column": false,
+        "entity": "work",
         "filterable": true,
         "key": "genre",
         "kind": "list",

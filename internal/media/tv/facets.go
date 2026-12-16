@@ -44,6 +44,10 @@ var facets = []media.Facet{
 		Source: media.FacetSource{Kind: media.SourceOrganisation, Name: "network"}, Column: true, Sortable: true, Filterable: true, Badge: true,
 	},
 	{
+		Key: "removed_upstream", Label: "Episodes the provider no longer lists", Entity: model.LevelEntityWork, Kind: media.FacetText,
+		Source: media.FacetSource{Kind: media.SourceField, Name: FieldRemovedUpstream},
+	},
+	{
 		Key: "genre", Label: "Genre", Entity: model.LevelEntityWork, Kind: media.FacetList,
 		Source: media.FacetSource{Kind: media.SourceGenreTree, Name: screen.GenreTree.Key}, Sortable: true, Filterable: true,
 	},

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Series: episodes the provider no longer lists but your library still holds a file for are kept and listed on the series page (facet "Episodes the provider no longer lists").
 - Sonarr import: the tags a series carries in Sonarr become labels on the series Solarr creates.
 - Anime: an episode file is named with the stored absolute episode number ({absolute}) on import and rename; it was always empty.
 - Scenes: a library can write Jellyfin and Kodi files (an nfo with performers, studio and ids, and a poster, beside each file), like movies and series.

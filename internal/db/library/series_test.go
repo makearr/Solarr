@@ -410,9 +410,9 @@ func TestPrunePartsRemovesOnlyWhatNothingHoldsOnTo(t *testing.T) {
 	for _, ref := range []string{"s01:e06", "s01:e07", "s01:e08", "s01:e09", "s01:e10", "s01:e11"} {
 		keep[ref] = true
 	}
-	removed, err := series.PruneParts(t.Context(), work.ID, keep, 0.25)
-	if err != nil || !reflect.DeepEqual(removed, []string{gone.MediaRef}) {
-		t.Fatalf("removed %v, %v; want only %s (the file, the event and the shared broadcast hold the rest)", removed, err, gone.MediaRef)
+	pruned, err := series.PruneParts(t.Context(), work.ID, keep, 0.25)
+	if want := (library.Pruned{Removed: []string{gone.MediaRef}, Stranded: []string{held.MediaRef, listed.MediaRef, shared.MediaRef}}); err != nil || !reflect.DeepEqual(pruned, want) {
+		t.Fatalf("pruned %+v, %v; want %+v (the file, the event and the shared broadcast hold the rest)", pruned, err, want)
 	}
 
 	third := createWork(t, opened, "tv", "Invented Third")

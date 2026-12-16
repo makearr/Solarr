@@ -1071,15 +1071,31 @@ func (s Service) pruneVanished(ctx context.Context, workID int64, series Series,
 	for _, part := range write.Parts {
 		keep[part.MediaRef] = true
 	}
-	removed, err := s.Series.PruneParts(ctx, workID, keep, maxPruneShare)
+	pruned, err := s.Series.PruneParts(ctx, workID, keep, maxPruneShare)
 	if err != nil {
 		s.warn("prune vanished episodes", workID, err)
 		return nil
 	}
-	if len(removed) > 0 && s.Logger != nil {
-		s.Logger.Info("episodes the provider no longer lists were removed", slog.Int64("work_id", workID), slog.Any("episodes", removed))
+	if len(pruned.Removed) > 0 && s.Logger != nil {
+		s.Logger.Info("episodes the provider no longer lists were removed", slog.Int64("work_id", workID), slog.Any("episodes", pruned.Removed))
 	}
-	return removed
+	// The ones something holds on to stay, and the series page says the provider dropped them.
+	if err := s.Series.SetDerivedField(ctx, s.Clock.Now(), workID, FieldRemovedUpstream, seasonEpisodeList(pruned.Stranded)); err != nil {
+		s.warn("mark episodes removed upstream", workID, err)
+	}
+	return pruned.Removed
+}
+
+// FieldRemovedUpstream is the work field listing the episodes a provider no longer lists that the library keeps.
+const FieldRemovedUpstream = "removed_upstream"
+
+// seasonEpisodeList reads episode refs as a person does: "S01E05, S02E01".
+func seasonEpisodeList(refs []string) string {
+	labels := make([]string, len(refs))
+	for index, ref := range refs {
+		labels[index] = refLabel(ref)
+	}
+	return strings.Join(labels, ", ")
 }
 
 func (s Service) ensureSeasons(

@@ -330,6 +330,45 @@ func TestRefreshRemovesAnEpisodeSkyhookNoLongerListsWhenNothingHoldsOnToIt(t *te
 	}
 }
 
+func TestRefreshMarksAHeldEpisodeSkyhookNoLongerListsAsRemovedUpstream(t *testing.T) {
+	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	service.Reader = library.NewSeriesReader(opened)
+	added, err := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 1234}, CategoryID: 3, ProfileID: 1, Monitor: tv.MonitorAll})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinProfile(t, opened, added.WorkID, 1)
+	registered, err := library.NewPhysical(opened).RegisterBatch(t.Context(), 1, []library.PhysicalFile{{RelPath: "Example Show/Season 02/e03.mkv", SizeBytes: 1, QuickHash: "held", FirstSeenAt: time.Unix(1, 0)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := []library.SeriesFileLink{{MediaObjectID: registered[0].MediaObjectID, Parts: []library.PartKey{{MediaRef: tv.MediaRef(2, 3)}}}}
+	if _, err := library.NewSeries(opened).AttachFiles(t.Context(), addNow, added.WorkID, 1, links); err != nil {
+		t.Fatal(err)
+	}
+	shrunk := fixtureSkyhook()
+	shrunk.Episodes = shrunk.Episodes[:len(shrunk.Episodes)-1]
+	service.Skyhook = searchSkyhook{series: shrunk}
+	refreshed, err := service.Refresh(t.Context(), tv.RefreshRequest{WorkID: added.WorkID, CategoryID: 3, ProfileID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail, err := service.Reader.Get(t.Context(), 3, added.WorkID, addNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(refreshed.Pruned) != 0 || detail.Summary.Fields[tv.FieldRemovedUpstream] != "S02E03" {
+		t.Errorf("pruned %v, removed_upstream %q; want the held episode kept and marked S02E03", refreshed.Pruned, detail.Summary.Fields[tv.FieldRemovedUpstream])
+	}
+	service.Skyhook = searchSkyhook{series: fixtureSkyhook()}
+	if _, err := service.Refresh(t.Context(), tv.RefreshRequest{WorkID: added.WorkID, CategoryID: 3, ProfileID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if detail, err = service.Reader.Get(t.Context(), 3, added.WorkID, addNow); err != nil || detail.Summary.Fields[tv.FieldRemovedUpstream] != "" {
+		t.Errorf("listed again, the mark should go: %q, %v", detail.Summary.Fields[tv.FieldRemovedUpstream], err)
+	}
+}
+
 func TestApplyMonitorReappliesSonarrsChoicesToAHeldSeries(t *testing.T) {
 	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
 	service.Reader = library.NewSeriesReader(opened)

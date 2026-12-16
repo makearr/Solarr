@@ -814,14 +814,20 @@ func (s Series) Renumber(ctx context.Context, workID int64, moves []PartMove) er
 	return nil
 }
 
+// Pruned is what one prune did: the parts it removed, and the ones the provider no longer lists that something holds on
+// to (a file, an event), which stay.
+type Pruned struct {
+	Removed, Stranded []string
+}
+
 // ErrPruneTooLarge is a prune that would remove more than the share of a series' parts it may.
 var ErrPruneTooLarge = errors.New("library: prune would remove too many parts")
 
 // PruneParts removes the parts of a series that a provider no longer lists (not in keep), but only those nothing holds
-// on to: no file, no crossover event, no shared broadcast. More than maxShare of the series' parts is refused, since a
-// provider that answered badly would otherwise empty a series. It answers the refs removed, and recounts the series.
-func (s Series) PruneParts(ctx context.Context, workID int64, keep map[string]bool, maxShare float64) ([]string, error) {
-	var removed []string
+// on to (no file, event or shared broadcast); more than maxShare of the parts is refused, as a badly answering provider
+// would empty a series. It answers the refs removed and the ones held on to, and recounts.
+func (s Series) PruneParts(ctx context.Context, workID int64, keep map[string]bool, maxShare float64) (Pruned, error) {
+	var result Pruned
 	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		all, err := queries.ListWorkPartRefs(ctx, workID)
@@ -833,9 +839,16 @@ func (s Series) PruneParts(ctx context.Context, workID int64, keep map[string]bo
 			return err
 		}
 		var drop []librarydb.ListPrunableWorkPartsRow
+		prunable := make(map[string]bool, len(candidates))
 		for _, part := range candidates {
+			prunable[part.MediaRef] = true
 			if !keep[part.MediaRef] {
 				drop = append(drop, part)
+			}
+		}
+		for _, part := range all {
+			if !keep[part.MediaRef] && !prunable[part.MediaRef] {
+				result.Stranded = append(result.Stranded, part.MediaRef)
 			}
 		}
 		if len(drop) == 0 {
@@ -848,12 +861,30 @@ func (s Series) PruneParts(ctx context.Context, workID int64, keep map[string]bo
 			if err := queries.DeleteWorkPart(ctx, part.ID); err != nil {
 				return err
 			}
-			removed = append(removed, part.MediaRef)
+			result.Removed = append(result.Removed, part.MediaRef)
 		}
 		return recomputeWorkItemsTx(ctx, queries, workID, s.store.Now())
 	})
 	if err != nil {
-		return nil, err
+		return Pruned{}, err
 	}
-	return removed, nil
+	slices.Sort(result.Stranded)
+	return result, nil
+}
+
+// SetDerivedField keeps a field Solarr worked out itself under provider "merge", dropping it when value is empty.
+func (s Series) SetDerivedField(ctx context.Context, at time.Time, workID int64, field, value string) error {
+	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		if value == "" {
+			return queries.DeleteWorkFieldByProvider(ctx, librarydb.DeleteWorkFieldByProviderParams{WorkID: workID, Field: field, Provider: "merge"})
+		}
+		return queries.SetWorkField(ctx, librarydb.SetWorkFieldParams{
+			WorkID: workID, Field: field, Provider: "merge", Value: sql.NullString{String: value, Valid: true}, FetchedAt: at.Unix(),
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("library: set %s of work %d: %w", field, workID, err)
+	}
+	return nil
 }
