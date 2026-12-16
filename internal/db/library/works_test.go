@@ -878,6 +878,48 @@ func TestListWorks_ProfileAndTagSortsWalkEveryAlbumInOrder(t *testing.T) {
 	}
 }
 
+// A work is filtered by the quality profile one of its items follows, by id.
+func TestWorksList_CustomFilterByQualityProfile(t *testing.T) {
+	opened, _ := newLibrary(t)
+	works := library.NewWorks(opened)
+	profiles := map[string]int64{"Alpha": 3, "Bravo": 1, "Charlie": 3, "Delta": 2}
+	for _, title := range []string{"Alpha", "Bravo", "Charlie", "Delta"} {
+		work := createWork(t, opened, "tv", title)
+		write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+			_, err := q.CreateDesiredItem(ctx, librarydb.CreateDesiredItemParams{
+				WorkID: work.ID, CategoryID: 1, ProfileID: profiles[title], Monitored: 1, Dirty: 1, SatisfactionKind: "SET", State: "MISSING",
+			})
+			return err
+		})
+	}
+	titles := func(raw string) []string {
+		t.Helper()
+		conditions, err := listfilter.Parse(raw, library.WorkFields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := works.List(t.Context(), library.WorkFilter{Where: conditions}, library.WorkCursor{}, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, row := range rows {
+			out = append(out, row.CanonicalTitle)
+		}
+		slices.Sort(out)
+		return out
+	}
+	if got := titles(`[{"field":"profile","op":"is","value":"3"}]`); !slices.Equal(got, []string{"Alpha", "Charlie"}) {
+		t.Errorf("profile 3 = %v", got)
+	}
+	if got := titles(`[{"field":"profile","op":"is_not","value":"3"}]`); !slices.Equal(got, []string{"Bravo", "Delta"}) {
+		t.Errorf("not profile 3 = %v", got)
+	}
+	if _, err := listfilter.Parse(`[{"field":"profile","op":"is","value":"Standard"}]`, library.WorkFields); err == nil {
+		t.Error("a profile is named by its id: a name is refused")
+	}
+}
+
 // A custom filter narrows the Albums list by what the conditions name, and every field the list offers is valid SQL.
 func TestWorksList_CustomFilterConditions(t *testing.T) {
 	opened, _ := newLibrary(t)
@@ -909,6 +951,9 @@ func TestWorksList_CustomFilterConditions(t *testing.T) {
 	}
 	for field, spec := range library.WorkFields {
 		value := map[listfilter.Kind]string{listfilter.Text: "x", listfilter.Number: "1", listfilter.Bool: "true", listfilter.Enum: "MISSING"}[spec.Kind]
+		if spec.Valid != nil {
+			value = "1"
+		}
 		op := map[listfilter.Kind]string{listfilter.Text: "contains", listfilter.Number: "ge", listfilter.Bool: "is", listfilter.Enum: "is"}[spec.Kind]
 		titles(`[{"field":"` + field + `","op":"` + op + `","value":"` + value + `"}]`)
 		if spec.Kind == listfilter.Text {

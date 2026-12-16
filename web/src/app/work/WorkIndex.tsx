@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { showToast } from "@/lib/toast";
 import { api, ok } from "@/api/client";
-import { invalidateWorkLists } from "@/lib/resources";
+import { invalidateWorkLists, useQualityProfiles } from "@/lib/resources";
 import type { components } from "@/api/schema";
 import { albumStatusLabel } from "@/lib/albumStatus";
 import { t, vocabularyOf } from "@/lib/i18n";
@@ -67,9 +67,10 @@ const BASE_FIELDS: readonly FilterField[] = [
 ];
 
 /** What a custom filter may name for a type: the base fields, the lead where there is one, and its own facets. */
-export function filterFieldsOf(info: MediaTypeInfo | undefined): FilterField[] {
+export function filterFieldsOf(info: MediaTypeInfo | undefined, profiles: readonly { id: number; name: string }[] = []): FilterField[] {
   const lead = info?.roles.find((role) => role.lead);
-  const fields: FilterField[] = [...BASE_FIELDS, ...(lead ? [{ key: "artist", label: lead.label, kind: "text" as const }] : [])];
+  const profile: FilterField[] = profiles.length > 0 ? [{ key: "profile", label: t("workIndex.qualityProfile"), kind: "enum", choices: profiles.map((entry) => [String(entry.id), entry.name] as const) }] : [];
+  const fields: FilterField[] = [...BASE_FIELDS, ...profile, ...(lead ? [{ key: "artist", label: lead.label, kind: "text" as const }] : [])];
   for (const facet of info?.facets ?? []) {
     if (!facet.filterable || facet.entity !== "work") continue;
     const field: FilterField =
@@ -160,6 +161,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
   const chosenMediaType = chosenSection === undefined ? chosenType : types.find((entry) => entry.id === chosenSection)?.media_type;
   const infoKey = wholeLibrary ? chosenMediaType : library?.media_type;
   // Memoised, as types is: the compiler takes a plain find result for something a later call may mutate, and drops the column memos.
+  const qualityProfiles = useQualityProfiles();
   const info = useMemo(() => mediaTypes.find((entry) => entry.key === infoKey), [mediaTypes, infoKey]);
   const infoOf = (mediaType: string) => mediaTypes.find((entry) => entry.key === mediaType);
   const kindOfType = (mediaType: string) => (chosenSection === undefined ? types.find((entry) => entry.media_type === mediaType) : types.find((entry) => entry.id === chosenSection))?.kind;
@@ -309,7 +311,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
         <TagChips categoryId={Number(categoryId)} wholeLibrary={wholeLibrary} value={routeView.query.filters.tags ?? ""} onChange={(tags) => setFilter("tags", tags)} />
         <PersonFilter categoryId={Number(categoryId)} value={routeView.query.filters.person ?? ""} onChange={(person) => setFilter("person", person)} />
         <CustomFilterMenu
-          fields={filterFieldsOf(info)}
+          fields={filterFieldsOf(info, qualityProfiles.data)}
           storageKey={`${categoryId}.${level}`}
           where={routeView.query.filters.where ?? ""}
           watched={{ value: routeView.query.filters.watched ?? "", onChange: (value) => setFilter("watched", value) }}

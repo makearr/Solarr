@@ -1,6 +1,8 @@
 package library
 
 import (
+	"strconv"
+
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/platform/listfilter"
 )
@@ -17,6 +19,11 @@ var WorkFields = map[string]listfilter.Field{
 	"size_mb":   {Kind: listfilter.Number},
 	"on_disk":   {Kind: listfilter.Bool},
 	"verified":  {Kind: listfilter.Bool},
+	// profile is a quality profile's id: the work has an item that follows it.
+	"profile": {Kind: listfilter.Enum, Valid: func(value string) bool {
+		id, err := strconv.ParseInt(value, 10, 64)
+		return err == nil && id > 0
+	}},
 }
 
 // existsText is a text condition over the rows of a subquery: "has a genre containing", and for the negative
@@ -76,6 +83,12 @@ func addWorkConditions(predicates *store.Predicates, conditions []listfilter.Con
 			fragment, arguments = condition.SQL(listfilter.Bool, "EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id WHERE wf.work_id = work.id AND lp.missing_since IS NULL)")
 		case "verified":
 			fragment, arguments = condition.SQL(listfilter.Bool, "NOT "+unverifiedColumn)
+		case "profile":
+			id, _ := strconv.ParseInt(condition.Value, 10, 64)
+			fragment, arguments = "EXISTS (SELECT 1 FROM desired_item pd WHERE pd.work_id = work.id AND pd.profile_id = ?)", []any{id}
+			if condition.Op == "is_not" {
+				fragment = "NOT " + fragment
+			}
 		default:
 			continue
 		}

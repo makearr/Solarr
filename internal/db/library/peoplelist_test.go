@@ -634,3 +634,51 @@ func TestPeopleWithGap_ThoseWithTheKnownIDAndNotTheMissingOneNotAskedSince(t *te
 		t.Errorf("people = %v, %v; want %v", got, err, want)
 	}
 }
+
+// A person followed for a role is in the monitored list of the library however the list is sorted and whatever roles it asks.
+func TestListPeople_AMonitoredFilterKeepsAPersonFollowedForARole(t *testing.T) {
+	opened, _ := newLibrary(t)
+	people := library.NewPeople(opened)
+	credited := resolvePersonNamed(t, people, "a-credited", "Credited")
+	actor := resolvePersonNamed(t, people, "a-actor", "Actor")
+	directing := resolvePersonNamed(t, people, "a-directing", "Directing")
+	work := createWork(t, opened, "tv", "One")
+	createDesiredInCategory(t, opened, work.ID, 1)
+	if err := people.AddCredit(t.Context(), work.ID, credited, "actor", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := people.AddCredit(t.Context(), work.ID, directing, "director", 2); err != nil {
+		t.Fatal(err)
+	}
+	for _, followed := range []struct {
+		id    int64
+		roles []string
+	}{{actor, []string{"actor"}}, {directing, []string{"actor"}}} {
+		if _, err := people.Subscribe(t.Context(), firstSeen, followed.id, 1,
+			library.SubscriptionRequest{CategoryID: 1, MediaTypes: []string{"tv"}, Roles: followed.roles}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	monitored := true
+	for _, sort := range []string{library.PeopleByName, library.PeopleByWorks, library.PeopleByLatest} {
+		for _, roles := range [][]string{nil, {"actor"}} {
+			page, err := people.List(t.Context(), library.PeopleFilter{Category: 1, Visible: []int64{1}, Roles: roles, Sort: sort, Monitored: &monitored}, library.PeopleCursor{}, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []int64
+			for _, entry := range page {
+				got = append(got, entry.ID)
+			}
+			slices.Sort(got)
+			want := []int64{actor, directing}
+			if len(roles) == 1 {
+				want = []int64{actor, directing}
+			}
+			slices.Sort(want)
+			if !slices.Equal(got, want) {
+				t.Errorf("sort %v roles %v: monitored people = %v, want %v", sort, roles, got, want)
+			}
+		}
+	}
+}

@@ -14661,7 +14661,7 @@ type ListWorksParams struct {
 	// MediaType Only works of this media type (the All list's type chip).
 	MediaType *string `form:"media_type,omitempty" json:"media_type,omitempty"`
 
-	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status.
+	// Where A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status; profile (a quality profile's id).
 	Where *string `form:"where,omitempty" json:"where,omitempty"`
 
 	// Tags The list's tag chips, comma-separated tag ids: a work must carry each (or a tag below it); a negative id is a tag it must not carry.

@@ -1,4 +1,4 @@
-package works
+package media
 
 import (
 	"context"

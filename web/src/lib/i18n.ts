@@ -3056,6 +3056,7 @@ const catalogue = {
   "workIndex.hasFiles": "Has files",
   "workIndex.identified": "Identified",
   "workIndex.sizeOnDiskMb": "Size on disk (MB)",
+  "workIndex.qualityProfile": "Quality profile",
   "workIndex.availability": "Availability",
   "workIndex.aboveRating": "Above rating",
   "workIndex.columns": "Columns",

@@ -18446,7 +18446,7 @@ export interface operations {
                 watched?: "yes" | "no" | "in_progress";
                 /** @description Only works of this media type (the All list's type chip). */
                 media_type?: string;
-                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status. */
+                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status; profile (a quality profile's id). */
                 where?: string;
                 /** @description The list's tag chips, comma-separated tag ids: a work must carry each (or a tag below it); a negative id is a tag it must not carry. */
                 tags?: string;

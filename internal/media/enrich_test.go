@@ -1,4 +1,4 @@
-package works_test
+package media_test
 
 import (
 	"context"
@@ -7,17 +7,17 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/jobs"
-	"github.com/makearr/Solarr/internal/media/works"
+	"github.com/makearr/Solarr/internal/media"
 )
 
 func TestEnrichJobReadsTheWorkThroughItsTypesRefresh(t *testing.T) {
 	var read []int64
-	job := works.EnrichJob{Refresh: map[string]func(context.Context, int64) error{
+	job := media.EnrichJob{Refresh: map[string]func(context.Context, int64) error{
 		"movie": func(_ context.Context, id int64) error { read = append(read, id); return nil },
 		"tv":    func(context.Context, int64) error { return errors.New("down") },
 	}}
 	run := func(payload string) error {
-		return job.Run(t.Context(), jobs.Job{Type: works.EnrichJobType, Payload: []byte(payload)})
+		return job.Run(t.Context(), jobs.Job{Type: media.EnrichJobType, Payload: []byte(payload)})
 	}
 
 	if err := run(`{"media_type":"movie","work_id":42}`); err != nil || !reflect.DeepEqual(read, []int64{42}) {

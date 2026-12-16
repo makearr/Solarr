@@ -22,10 +22,12 @@ const (
 	Enum   Kind = "enum"
 )
 
-// Field declares one filterable field of a list; Choices are the values of an Enum.
+// Field declares one filterable field of a list; Choices are the values of an Enum, Valid those of an Enum whose values
+// are the library's own (a quality profile's id) and so not known here.
 type Field struct {
 	Kind    Kind
 	Choices []string
+	Valid   func(value string) bool
 }
 
 // Condition is one rule of a filter; all rules of a filter must hold.
@@ -89,7 +91,11 @@ func Parse(raw string, fields map[string]Field) ([]Condition, error) {
 				problems = append(problems, fmt.Sprintf("condition %d: %q is not true or false", index+1, condition.Value))
 			}
 		case Enum:
-			if !slices.Contains(field.Choices, condition.Value) {
+			if field.Valid != nil {
+				if !field.Valid(condition.Value) {
+					problems = append(problems, fmt.Sprintf("condition %d: %q is not a value of %s", index+1, condition.Value, condition.Field))
+				}
+			} else if !slices.Contains(field.Choices, condition.Value) {
 				problems = append(problems, fmt.Sprintf("condition %d: %q is not one of %s", index+1, condition.Value, strings.Join(field.Choices, ", ")))
 			}
 		case Text:

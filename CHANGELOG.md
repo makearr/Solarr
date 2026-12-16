@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- TV (and every work list): a quality profile filter next to the existing genre and network ones, in the custom filter menu.
 - Adding a work no longer waits for the slow providers (Wikidata, MDBList, OMDb): the add asks the fast ones and a low-priority job fills in the rest, for every media type that has a source order.
 - Books and audiobooks: a book Open Library does not know gets its Wikidata item (and so its Wikipedia link) by ISBN.
 - TV: following a person that no provider gave a TMDB id (an actor a library credits) finds their TMDB profile by exact name, and the series page shows an air time with no known zone as "(zone unknown)".

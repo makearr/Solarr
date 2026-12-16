@@ -9,7 +9,6 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -78,7 +77,7 @@ func (p *process) enrichRefreshers() map[string]func(ctx context.Context, workID
 // enrichAfterAdd is what a type's add calls once the work is stored from its fast providers: the slow ones are asked by a low-priority job.
 func (p *process) enrichAfterAdd(mediaType string) func(ctx context.Context, workID int64) {
 	return func(ctx context.Context, workID int64) {
-		if _, err := works.EnqueueEnrich(ctx, p.queue, mediaType, workID); err != nil {
+		if _, err := media.EnqueueEnrich(ctx, p.queue, mediaType, workID); err != nil {
 			p.logger.Warn("enrich after add not queued", "media_type", mediaType, "work_id", workID, "error", err)
 		}
 	}
@@ -93,7 +92,7 @@ func (p *process) registerMediaJobs(registry *jobs.Registry, executor *jobs.Exec
 		executor.Handle(definition.Type, handler)
 		return nil
 	}
-	if err := register(works.EnrichDefinition, works.EnrichJob{Refresh: p.enrichRefreshers()}); err != nil {
+	if err := register(media.EnrichDefinition, media.EnrichJob{Refresh: p.enrichRefreshers()}); err != nil {
 		return err
 	}
 	for _, descriptor := range p.media.Descriptors() {
