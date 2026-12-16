@@ -6,18 +6,20 @@ import (
 	"log/slog"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
-// Excluded is what a media type's resolve answers for a work a person removed and asked not to see again: not a place
-// to put the file, and not a question for the Review queue either.
-const Excluded int64 = -1
+// Excluded is what a media type's match answers for a work a person removed and asked not to see again.
+const Excluded = batch.Excluded
 
 // ScanResolver is a media type's part of a scan of a library that holds one work per file or folder.
 type ScanResolver interface {
@@ -43,8 +45,16 @@ type ConsumerConfig struct {
 	MediaType string
 	Plural    string
 	// OSHash fingerprints each file as it is registered, for a type that finds its works by fingerprint.
-	OSHash       bool
-	Resolver     ScanResolver
+	OSHash bool
+	// Resolver is a type's own scan resolve, for a type whose Matcher does not answer in place yet.
+	Resolver ScanResolver
+	// Readable says whether a file the sweep found is one to register; nil registers every file ffprobe could read.
+	Readable func(observed scan.Observed) bool
+	// UnitOf is the unit a file is matched with, files of one key together (an audiobook's folder); nil matches each
+	// file alone.
+	UnitOf func(categoryID int64, relPath string) string
+	// Matcher is the type's IDENTIFY, the one its import asks, here asked in place.
+	Matcher      batch.Matcher
 	FS           fsx.FS
 	Physical     library.Physical
 	Unidentified library.Unidentified
@@ -72,11 +82,11 @@ func NewConsumer(config ConsumerConfig) Consumer {
 var _ scan.Consumer = Consumer{}
 
 // Observe implements scan.Consumer.
-func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categoryID int64, batch []scan.Observed) error {
+func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categoryID int64, observedBatch []scan.Observed) error {
 	now := c.config.Clock.Now()
-	readable := make([]scan.Observed, 0, len(batch))
-	for _, observed := range batch {
-		if c.config.Resolver.Readable(observed) {
+	readable := make([]scan.Observed, 0, len(observedBatch))
+	for _, observed := range observedBatch {
+		if c.readable(observed) {
 			readable = append(readable, observed)
 		}
 	}
@@ -110,7 +120,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	partLinks := map[int64][]library.SeriesFileLink{}
 	var order []int64
 	var queued []library.QueueEntry
-	matches := c.config.Resolver.Resolve(ctx, root, categoryID, readable, files)
+	matches := c.match(ctx, root, categoryID, readable, files)
 	// A slice ending mid-lookup cancels the providers: what they did not answer is not unidentified, the batch is read again.
 	if err := ctx.Err(); err != nil {
 		return err
@@ -182,4 +192,84 @@ func relPathOf(registered []library.RegisteredFile, readable []scan.Observed, me
 		}
 	}
 	return ""
+}
+
+func (c Consumer) readable(observed scan.Observed) bool {
+	switch {
+	case c.config.Resolver != nil:
+		return c.config.Resolver.Readable(observed)
+	case c.config.Readable != nil:
+		return c.config.Readable(observed)
+	}
+	return observed.Probe.Err == nil
+}
+
+// match is IDENTIFY in place: the registered files as the units the type matches them in, each file answered from its unit.
+func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryID int64, readable []scan.Observed, files []library.PhysicalFile) []ScanMatch {
+	if c.config.Resolver != nil {
+		return c.config.Resolver.Resolve(ctx, root, categoryID, readable, files)
+	}
+	request := batch.MatchRequest{
+		CategoryID: categoryID, SourcePath: root.Path, RootFolderID: root.ID, InPlace: true,
+		Scanned: make(map[string]batch.ScannedFile, len(readable)),
+	}
+	unitOf := make([]int, len(readable))
+	byKey := map[string]int{}
+	for i, observed := range readable {
+		relPath := observed.File.RelPath
+		request.Scanned[relPath] = batch.ScannedFile{Probe: observed.Probe, OSHash: files[i].OSHash}
+		key := relPath
+		if c.config.UnitOf != nil {
+			key = c.config.UnitOf(categoryID, relPath)
+		}
+		index, seen := byKey[key]
+		if !seen {
+			index = len(request.Units)
+			byKey[key] = index
+			request.Units = append(request.Units, inspect.Unit{})
+		}
+		unitOf[i] = index
+		request.Units[index].Media = append(request.Units[index].Media, inspect.File{RelPath: relPath, SizeBytes: observed.File.SizeBytes, ModTime: observed.File.ModTime, Class: inspect.ClassMedia})
+	}
+	for index := range request.Units {
+		request.Units[index].Directory = commonDirectory(request.Units[index].Media)
+	}
+	unitMatches := c.config.Matcher.MatchUnits(ctx, request)
+	matches := make([]ScanMatch, len(readable))
+	for i, observed := range readable {
+		if unitOf[i] >= len(unitMatches) {
+			continue
+		}
+		unit := unitMatches[unitOf[i]]
+		file := unit.Files[observed.File.RelPath]
+		switch {
+		case file.Ignored || unit.WorkID < 0:
+			matches[i].WorkID = Excluded
+		case file.Unplaced || unit.WorkID == 0:
+			matches[i].Candidates = unit.Candidates
+			if file.Unplaced {
+				matches[i].Candidates = file.Candidates
+			}
+		default:
+			matches[i] = ScanMatch{WorkID: unit.WorkID, Parts: file.Parts}
+		}
+	}
+	return matches
+}
+
+// commonDirectory is the deepest folder holding every file, "" for the root.
+func commonDirectory(files []inspect.File) string {
+	if len(files) == 0 {
+		return ""
+	}
+	common := path.Dir(files[0].RelPath)
+	for _, file := range files[1:] {
+		for common != "." && !strings.HasPrefix(file.RelPath, common+"/") {
+			common = path.Dir(common)
+		}
+	}
+	if common == "." {
+		return ""
+	}
+	return common
 }

@@ -16,13 +16,17 @@ import (
 	"github.com/makearr/Solarr/internal/importing/placer"
 )
 
-// UnitPlacer is a media type's part of an import that places one work per download: which work a unit holds, which
-// one a person named, and how its files are placed.
-type UnitPlacer interface {
+// UnitResolver is a type's own import resolve, for a type whose Matcher is not the works importer's yet.
+type UnitResolver interface {
 	// Resolve finds the work a unit holds; 0 with the candidates it might be when it is not sure.
 	Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (workID int64, candidates []model.Identification)
 	// ResolveByName is Resolve from the unit's folder and file names alone: no file opened, no tag, nfo or fingerprint read.
 	ResolveByName(ctx context.Context, request batch.Request, unit inspect.Unit) (workID int64, candidates []model.Identification)
+}
+
+// UnitPlacer is a media type's part of an import that places one work per download: which one a person named, and how
+// its files are placed.
+type UnitPlacer interface {
 	// ResolveNamed is the work a person named for a held unit, 0 when none of the library is; an error refuses the name.
 	ResolveNamed(ctx context.Context, categoryID int64, named batch.Named) (int64, error)
 	// Place places the unit's files as the work's: batch.ErrNothingToPlace when none adds anything, a
@@ -41,8 +45,10 @@ type ImporterConfig struct {
 	// MediaType prefixes what is logged.
 	MediaType string
 	// Noun is what the type calls its work in the Review queue's reason ("no film of the library was found in it").
-	Noun         string
-	GuessFloor   float64
+	Noun       string
+	GuessFloor float64
+	// Matcher is the type's IDENTIFY, the one its library scan asks in place; nil resolves through Units.
+	Matcher      batch.Matcher
 	Units        UnitPlacer
 	Acquisitions batch.AcquisitionSource
 	Desired      library.Desired
@@ -75,18 +81,18 @@ var (
 // MatchUnits implements batch.Matcher: a download holds one work, so each unit is the placer's resolve, by name alone
 // when NamesOnly.
 func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	if i.config.Matcher != nil {
+		return i.config.Matcher.MatchUnits(ctx, request)
+	}
+	units, _ := i.config.Units.(UnitResolver)
 	matches := make([]batch.UnitMatch, len(request.Units))
 	asked := batch.Request{CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID, Units: request.Units, Threshold: request.Threshold}
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		resolve := i.config.Units.Resolve
+		resolve := units.Resolve
 		if request.NamesOnly {
-			resolve = i.config.Units.ResolveByName
+			resolve = units.ResolveByName
 		}
-		workID, candidates := resolve(ctx, asked, request.Units[index])
-		matches[index] = batch.UnitMatch{WorkID: workID, Candidates: candidates, Confidence: batch.BestConfidence(candidates)}
-		if workID > 0 {
-			matches[index].Confidence = 1
-		}
+		matches[index] = batch.UnitMatchOf(resolve(ctx, asked, request.Units[index]))
 	})
 	return matches
 }
@@ -111,9 +117,9 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 	}
 	resolved := make([]resolution, len(request.Units))
 	if seeded == 0 {
-		batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-			resolved[index].workID, resolved[index].candidates = i.config.Units.Resolve(ctx, request, request.Units[index])
-		})
+		for index, match := range i.MatchUnits(ctx, batch.MatchRequestOf(request, false)) {
+			resolved[index].workID, resolved[index].candidates = match.WorkID, match.Candidates
+		}
 	}
 	// Every unit of a tracked download is the seeded work, so the first one placed wins: the largest goes first.
 	for _, index := range visitOrder(request.Units, seeded != 0) {

@@ -181,7 +181,7 @@ func (p *process) movieImporter() movie.Importer {
 			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 		}),
-		Resolver:   p.movieResolver(),
+		Resolver: p.movieResolver(), Matcher: p.movieMatcher(),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured,

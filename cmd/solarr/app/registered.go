@@ -470,10 +470,11 @@ func (p *process) tvTitleRenameTask() jobs.Task {
 func (p *process) movieModule() movie.Module {
 	consumer := movie.NewConsumer(movie.ConsumerConfig{
 		FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
-		Service: p.movieService(), Clock: clock.NewSystem(), Logger: p.logger, Resolver: p.movieResolver(),
+		Service: p.movieService(), Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.movieMatcher(),
 	})
 	catalog := p.movieCatalog()
 	return movie.Module{
+		Identifying:    p.movieMatcher(),
 		Feeds:          p.tmdbFeeds(tmdb.MediaMovie),
 		Registrations:  p.movieJobs(),
 		TMDBConfigured: func() bool { return p.cache.Snapshot().TMDBConfigured() },
@@ -898,6 +899,11 @@ func (p *process) tvResolver() tv.Resolver {
 		DefaultProfileID: p.defaultQualityProfileID, Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
 		Locks: p.locksFor("tv"),
 	}
+}
+
+// movieMatcher is the movie type's IDENTIFY, one for its import and its library scan.
+func (p *process) movieMatcher() movie.Matcher {
+	return movie.Matcher{Resolver: p.movieResolver(), FS: p.fsys, Clock: clock.NewSystem()}
 }
 
 func (p *process) movieResolver() movie.Resolver {

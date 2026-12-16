@@ -164,6 +164,15 @@ type UnitMatch struct {
 	Files map[string]FileMatch
 }
 
+// UnitMatchOf is the match of a unit resolved to workID, sure of it, or unsure with the candidates it might be.
+func UnitMatchOf(workID int64, candidates []model.Identification) UnitMatch {
+	match := UnitMatch{WorkID: workID, Candidates: candidates, Confidence: BestConfidence(candidates)}
+	if workID > 0 {
+		match.Confidence = 1
+	}
+	return match
+}
+
 // FileMatch is what a match says of one file of its unit.
 type FileMatch struct {
 	// Parts are the parts of the work the file is, for a work that holds its files per part; empty attaches the file to

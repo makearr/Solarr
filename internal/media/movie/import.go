@@ -11,7 +11,6 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -28,6 +27,8 @@ const defaultMovieMinutes = 90
 type ImporterConfig struct {
 	works.ImportDeps
 	Resolver Resolver
+	// Matcher is the movie type's IDENTIFY, the one its library scan asks in place.
+	Matcher Matcher
 	// Probe measures a downloaded file for the sample and audio checks; nil skips those two checks.
 	Probe func(ctx context.Context, absolutePath string) (measured mediatool.Measured, ok bool)
 }
@@ -46,7 +47,7 @@ type placing struct {
 // NewImporter builds the importer.
 func NewImporter(config ImporterConfig) Importer {
 	return Importer{works.NewImporter(works.ImporterConfig{
-		MediaType: MediaType, Noun: "film", GuessFloor: GuessFloor, Units: placing{config: config},
+		MediaType: MediaType, Noun: "film", GuessFloor: GuessFloor, Matcher: config.Matcher, Units: placing{config: config},
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}
 }
@@ -59,34 +60,6 @@ var (
 	_ batch.HeldCommitter = Importer{}
 	_ batch.SizeFloor     = Importer{}
 )
-
-// Resolve implements works.UnitPlacer: the film from its folder and file names, and the ids an nfo beside the file names.
-func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
-	resolver := p.config.Resolver
-	resolver.Threshold = request.Floor(resolver.Threshold)
-	file := works.LargestFile(unit.Media)
-	if file == nil {
-		return 0, nil
-	}
-	info, ok := parsemovie.ParsePathAt(file.RelPath, p.config.Clock.Now().Year())
-	if !ok {
-		return 0, nil
-	}
-	return resolver.Resolve(ctx, request.CategoryID, info, NFOIDs(p.config.FS, path.Join(request.SourcePath, file.RelPath)))
-}
-
-// ResolveByName implements works.UnitPlacer: Resolve without the nfo beside the file.
-func (p placing) ResolveByName(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
-	file := works.LargestFile(unit.Media)
-	if file == nil {
-		return 0, nil
-	}
-	info, ok := parsemovie.ParsePathAt(file.RelPath, p.config.Clock.Now().Year())
-	if !ok {
-		return 0, nil
-	}
-	return p.config.Resolver.Resolve(ctx, request.CategoryID, info, IDs{})
-}
 
 // ResolveNamed implements works.UnitPlacer: a TMDB or IMDb id a person named.
 func (p placing) ResolveNamed(ctx context.Context, categoryID int64, named batch.Named) (int64, error) {

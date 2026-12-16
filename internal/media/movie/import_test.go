@@ -97,6 +97,7 @@ func newImporterFrom(t *testing.T, source movie.TMDBSource, free int64, acquisit
 			Affinity: memoryAffinity{}, Identity: identity, Clock: fake,
 		}),
 		Resolver:   movie.Resolver{Service: service, Reader: reader, DefaultProfileID: 1, Categories: categories{}},
+		Matcher:    movie.Matcher{Resolver: movie.Resolver{Service: service, Reader: reader, DefaultProfileID: 1, Categories: categories{}}, FS: fsys, Clock: fake},
 		Categories: categories{}, Clock: fake,
 	}), fsys, write, identity, opened
 }

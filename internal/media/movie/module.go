@@ -25,6 +25,8 @@ type Module struct {
 	// Wiring is the add, pictures, refresh and hunt services.
 	media.Wiring
 	Sweep scan.Sweep
+	// Identifying is the type's IDENTIFY, the one its import and its library scan ask.
+	media.Identifying
 	// Feed is the movie module's part of the RSS sync.
 	Feed
 	// CutoffJob is the movie module's part of the cutoff check.
@@ -213,7 +215,10 @@ func (m Module) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, 
 	return m.Files.PlaceFile(ctx, categoryID, mediaObjectID, placement, wholeFolder)
 }
 
-var _ media.AffinityKeyer = Module{}
+var (
+	_ media.AffinityKeyer = Module{}
+	_ media.Identifying   = Module{}
+)
 
 // RecommendationFeeds implements media.Recommending.
 func (m Module) RecommendationFeeds(ctx context.Context, categoryID int64) ([]media.RecommendationFeed, map[media.RecommendationFeed]string) {

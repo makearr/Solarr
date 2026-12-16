@@ -74,8 +74,11 @@ func newConsumer(t *testing.T, source movie.TMDBSource, policy string) (movie.Co
 	}
 	consumer := movie.NewConsumer(movie.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service,
-		Clock:    fake,
-		Resolver: movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{policy}},
+		Clock: fake,
+		Matcher: movie.Matcher{
+			Resolver: movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{policy}},
+			FS:       fsys, Clock: fake,
+		},
 	})
 	return consumer, opened, fsys
 }

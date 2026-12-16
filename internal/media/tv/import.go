@@ -139,11 +139,7 @@ func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []
 		if seasonFolder.MatchString(path.Base(unit.Directory)) {
 			named.Path = path.Dir(named.Path)
 		}
-		workID, candidates := resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)
-		matches[index] = batch.UnitMatch{WorkID: workID, Candidates: candidates, Confidence: batch.BestConfidence(candidates)}
-		if workID > 0 {
-			matches[index].Confidence = 1
-		}
+		matches[index] = batch.UnitMatchOf(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named))
 	})
 	return matches
 }
