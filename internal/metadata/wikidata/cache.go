@@ -119,6 +119,33 @@ func (c *Cached) BookIDs(ctx context.Context, openLibrary string) (WorkIDs, bool
 	return found.IDs, ok && err == nil, err
 }
 
+// BookIDsByISBN answers the work an ISBN names, kept like the facts are; a work Wikidata does not know is kept as such.
+func (c *Cached) BookIDsByISBN(ctx context.Context, isbn string) (WorkIDs, bool, error) {
+	isbn = normalISBN(isbn)
+	if !isbnPattern.MatchString(isbn) {
+		return WorkIDs{}, false, nil
+	}
+	key := c.fetcher.tongue() + ":isbn:" + isbn
+	now := c.clock.Now()
+	c.mu.Lock()
+	entry, kept := c.entries[key]
+	c.mu.Unlock()
+	if kept && now.Sub(entry.at) <= c.ttl {
+		return entry.facts.IDs, entry.known, nil
+	}
+	found, ok, err := c.fetcher.BookIDsByISBN(ctx, isbn)
+	if err != nil {
+		return WorkIDs{}, false, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.entries)+1 > cachedFactsLimit {
+		c.forgetOldest()
+	}
+	c.entries[key] = cachedFacts{facts: WorkFacts{QID: found.QID, IDs: found}, known: ok, at: now}
+	return found, ok, nil
+}
+
 // forgetOldest drops the older half of what is kept; called with the lock held.
 func (c *Cached) forgetOldest() {
 	times := make([]time.Time, 0, len(c.entries))

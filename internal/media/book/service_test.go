@@ -93,6 +93,10 @@ func (fakeWikidata) BookIDs(context.Context, string) (wikidata.WorkIDs, bool, er
 	return wikidata.WorkIDs{QID: "Q500", OpenLibrary: "OL1001W", GoogleBooks: "abcDEF123", Goodreads: "77"}, true, nil
 }
 
+func (fakeWikidata) BookIDsByISBN(context.Context, string) (wikidata.WorkIDs, bool, error) {
+	return wikidata.WorkIDs{}, false, nil
+}
+
 func (fakeWikidata) FactsOf(_ context.Context, _ wikidata.FactKind, ids []string) (map[string]wikidata.WorkFacts, error) {
 	return map[string]wikidata.WorkFacts{ids[0]: {QID: "Q500", OriginalTitle: "Der Laternenhüter", Summary: "Wikipedia's lead.", Date: "1986-11-02",
 		Makers: []string{"Mara Quell"}, Series: &wikidata.SeriesPlace{QID: "Q600", Name: "The Lantern Cycle", Position: "1"}}}, nil
@@ -507,5 +511,33 @@ func TestConfidenceOf_ABookTheNameItselfSaysIsBackedWhateverTheTagCallsIt(t *tes
 		if model.AcceptsFolderMatch(got, resolver.Threshold) != want.backed {
 			t.Errorf("%+v scored %v, want placed %v", want.pick, got, want.backed)
 		}
+	}
+}
+
+// isbnWikidata knows one book by its ISBN only, as an item no Open Library work is recorded on.
+type isbnWikidata struct {
+	fakeWikidata
+	asked []string
+}
+
+func (w *isbnWikidata) BookIDsByISBN(_ context.Context, isbn string) (wikidata.WorkIDs, bool, error) {
+	w.asked = append(w.asked, isbn)
+	return wikidata.WorkIDs{QID: "Q777"}, true, nil
+}
+
+func TestFetchFor_ABookWithoutAnOpenLibraryWorkTakesItsWikidataItemByISBN(t *testing.T) {
+	bridge := &isbnWikidata{}
+	service := Service{Format: Ebook, GoogleBooks: fakeGoogle{}, Wikidata: bridge}
+	book, err := service.FetchFor(t.Context(), 0, IDs{ISBN: "9780000000002"}, Hint{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if book.IDs.Wikidata != "Q777" || !reflect.DeepEqual(bridge.asked, []string{"9780000000002"}) {
+		t.Errorf("wikidata id = %q, asked = %v", book.IDs.Wikidata, bridge.asked)
+	}
+	known := &isbnWikidata{}
+	service.Wikidata = known
+	if book, err = service.FetchFor(t.Context(), 0, IDs{ISBN: "9780000000002", Wikidata: "Q1"}, Hint{}); err != nil || book.IDs.Wikidata != "Q1" || len(known.asked) != 0 {
+		t.Errorf("an item already held is not asked again: %q, %v, %v", book.IDs.Wikidata, known.asked, err)
 	}
 }

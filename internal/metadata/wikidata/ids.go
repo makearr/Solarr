@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // imdbPattern is an IMDb title id, the only shape that reaches a query.
@@ -92,4 +93,50 @@ func containsID(ids []int64, id int64) bool {
 		}
 	}
 	return false
+}
+
+// isbnPattern is an ISBN-13 or ISBN-10 without hyphens, the only shapes that reach a query.
+var isbnPattern = regexp.MustCompile(`^(?:[0-9]{13}|[0-9]{9}[0-9X])$`)
+
+// BookIDsByISBN answers the ids of the work an ISBN names: an edition item (P212 or P957) stands for its work (P629)
+// when it records one. False when no item has the ISBN or two different works do.
+func (f Fetcher) BookIDsByISBN(ctx context.Context, isbn string) (WorkIDs, bool, error) {
+	if isbn = normalISBN(isbn); !isbnPattern.MatchString(isbn) {
+		return WorkIDs{}, false, nil
+	}
+	property := "wdt:P957"
+	if len(isbn) == 13 {
+		property = "wdt:P212"
+	}
+	rows, err := f.sparql(ctx, `SELECT ?item ?work ?openLibrary ?workOpenLibrary WHERE { ?item `+property+` `+strconv.Quote(isbn)+` .
+  OPTIONAL { ?item wdt:P629 ?work . OPTIONAL { ?work wdt:P648 ?workOpenLibrary } } OPTIONAL { ?item wdt:P648 ?openLibrary } } LIMIT 20`)
+	if err != nil || len(rows) == 0 {
+		return WorkIDs{}, false, err
+	}
+	var ids WorkIDs
+	for _, row := range rows {
+		qid := qidOf(row["item"].Value)
+		if work := row["work"].Value; work != "" {
+			qid = qidOf(work)
+		}
+		if !qidPattern.MatchString(qid) {
+			return WorkIDs{}, false, nil
+		}
+		switch {
+		case ids.QID == "":
+			ids.QID = qid
+		case ids.QID != qid:
+			return WorkIDs{}, false, nil
+		}
+		for _, id := range []string{row["workOpenLibrary"].Value, row["openLibrary"].Value} {
+			if openLibraryWorkPattern.MatchString(id) && ids.OpenLibrary == "" {
+				ids.OpenLibrary = id
+			}
+		}
+	}
+	return ids, true, nil
+}
+
+func normalISBN(isbn string) string {
+	return strings.ToUpper(strings.ReplaceAll(strings.ReplaceAll(isbn, "-", ""), " ", ""))
 }

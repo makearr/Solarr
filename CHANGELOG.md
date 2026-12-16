@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Books and audiobooks: a book Open Library does not know gets its Wikidata item (and so its Wikipedia link) by ISBN.
 - TV: following a person that no provider gave a TMDB id (an actor a library credits) finds their TMDB profile by exact name, and the series page shows an air time with no known zone as "(zone unknown)".
 - Scan: movies, episodes and adult scenes fingerprint a batch of files up to "Videos hashed at once" at a time (default 2) instead of one by one; the category-count sweep logs any library that takes over 10 seconds.
 - Import: unit shapes and evidence signals read as words instead of codes, a skipped unit shows no 0% confidence, and a session that only skipped files no longer offers a library to assign; a filtered People list says no one matches instead of "Nobody here yet".

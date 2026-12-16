@@ -86,6 +86,7 @@ type HardcoverSource interface {
 // IDBridge is Wikidata as a fetch asks it: the ids its item records for a book, and what it says of it.
 type IDBridge interface {
 	BookIDs(ctx context.Context, openLibrary string) (wikidata.WorkIDs, bool, error)
+	BookIDsByISBN(ctx context.Context, isbn string) (wikidata.WorkIDs, bool, error)
 	FactsOf(ctx context.Context, kind wikidata.FactKind, ids []string) (map[string]wikidata.WorkFacts, error)
 }
 
@@ -494,8 +495,11 @@ func (s Service) completeIDs(ctx context.Context, ids IDs, hint Hint) IDs {
 // Wikidata also replaces the Google Books id it disagrees with. Open Library's id found the item and is never changed.
 func (s Service) bridgeIDs(ctx context.Context, ids IDs, order []string) IDs {
 	at := slices.Index(order, settings.SourceWikidata)
-	if s.Wikidata == nil || at < 0 || ids.OpenLibrary == "" {
+	if s.Wikidata == nil || at < 0 {
 		return ids
+	}
+	if ids.OpenLibrary == "" {
+		return s.bridgeByISBN(ctx, ids)
 	}
 	found, ok, err := s.Wikidata.BookIDs(ctx, ids.OpenLibrary)
 	if err != nil {
@@ -514,6 +518,23 @@ func (s Service) bridgeIDs(ctx context.Context, ids IDs, order []string) IDs {
 	}
 	ids.Goodreads = cmp.Or(ids.Goodreads, found.Goodreads)
 	ids.Wikidata = cmp.Or(ids.Wikidata, found.QID)
+	return ids
+}
+
+// bridgeByISBN gives a book Open Library does not know the Wikidata item (and so the Wikipedia link) its ISBN names.
+func (s Service) bridgeByISBN(ctx context.Context, ids IDs) IDs {
+	if ids.ISBN == "" || ids.Wikidata != "" {
+		return ids
+	}
+	found, ok, err := s.Wikidata.BookIDsByISBN(ctx, ids.ISBN)
+	if err != nil {
+		s.warn(sourceWikidata, ids.ISBN, err)
+		return ids
+	}
+	if ok {
+		ids.Wikidata = found.QID
+		ids.OpenLibrary = found.OpenLibrary
+	}
 	return ids
 }
 

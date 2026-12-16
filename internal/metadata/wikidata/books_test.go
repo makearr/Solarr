@@ -86,3 +86,42 @@ func TestAMalformedIDOfAnyKindIsLeftOutOfTheBatch(t *testing.T) {
 		}
 	}
 }
+
+// isbnTransport answers an ISBN lookup with the rows it is given and keeps the query.
+type isbnTransport struct {
+	rows  string
+	query string
+}
+
+func (i *isbnTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	i.query = request.URL.Query().Get("query")
+	body := `{"results":{"bindings":[` + i.rows + `]}}`
+	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+}
+
+func TestABookIsFoundByItsISBNAsTheWorkItsEditionStandsFor(t *testing.T) {
+	const edition = `{"item":{"value":"http://www.wikidata.org/entity/Q10"},"work":{"value":"http://www.wikidata.org/entity/Q500"},"workOpenLibrary":{"value":"OL1001W"}}`
+	transport := &isbnTransport{rows: edition}
+	paced := clock.NewFakeAtEpoch()
+	fetcher := wikidata.New(wikidata.Config{WikidataClient: newTestClient(t, transport, "wikidata"), WikipediaClient: newTestClient(t, transport, "wikipedia"), Clock: paced})
+	cache := wikidata.NewCached(fetcher, paced, time.Hour)
+
+	ids, found, err := cache.BookIDsByISBN(t.Context(), "978-0-00-000000-2")
+	if want := (wikidata.WorkIDs{QID: "Q500", OpenLibrary: "OL1001W"}); err != nil || !found || !reflect.DeepEqual(ids, want) {
+		t.Errorf("ids = %+v, %v, %v; want %+v", ids, found, err, want)
+	}
+	if !strings.Contains(transport.query, `wdt:P212 "9780000000002"`) {
+		t.Errorf("query = %s", transport.query)
+	}
+	transport.query = ""
+	if _, found, _ = cache.BookIDsByISBN(t.Context(), "9780000000002"); !found || transport.query != "" {
+		t.Errorf("the second ask should come from the cache: found %v, query %q", found, transport.query)
+	}
+	if _, found, err = cache.BookIDsByISBN(t.Context(), "not an isbn"); found || err != nil || transport.query != "" {
+		t.Errorf("a malformed ISBN must not reach a query: %v %v %q", found, err, transport.query)
+	}
+	transport.rows = `{"item":{"value":"http://www.wikidata.org/entity/Q10"}},{"item":{"value":"http://www.wikidata.org/entity/Q11"}}`
+	if _, found, _ = cache.BookIDsByISBN(t.Context(), "0306406152"); found {
+		t.Error("an ISBN two items claim says nothing")
+	}
+}
