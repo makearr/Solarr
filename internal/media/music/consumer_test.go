@@ -412,12 +412,12 @@ func TestObserve_SearchIdentifierResolvesAFileWithNoMBIDWhenASearcherIsConfigure
 
 	consumer := music.NewConsumer(music.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
-		Unidentified: library.NewUnidentified(opened), Search: &fakeSearcher{
+		Unidentified: library.NewUnidentified(opened), Matcher: music.NewMatcher(music.MatcherConfig{Search: &fakeSearcher{
 			matches: []musicbrainz.ReleaseGroupMatch{
 				{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: releaseGroupMBID, Title: "The Sezo Siluko"},
 					ArtistCredit: "Vutu Doci"},
 			},
-		},
+		}}),
 		Clock: fake, Logger: slog.New(slog.DiscardHandler),
 	})
 
@@ -654,8 +654,9 @@ func newAlbumConsumer(t *testing.T, lookup music.AlbumLookup, searcher music.Sea
 	attempts := library.NewAttempts(opened)
 	consumer := music.NewConsumer(music.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
-		Unidentified: library.NewUnidentified(opened), Attempts: &attempts, Albums: lookup, Search: searcher,
-		Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		Unidentified: library.NewUnidentified(opened), Attempts: &attempts,
+		Matcher: music.NewMatcher(music.MatcherConfig{Albums: lookup, Search: searcher}),
+		Clock:   fake, Logger: slog.New(slog.DiscardHandler),
 	})
 	return consumer, opened, fsys
 }
@@ -862,8 +863,8 @@ func newFingerprintConsumer(
 	consumer := music.NewConsumer(music.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
 		Unidentified: library.NewUnidentified(opened), Attempts: &attempts,
-		Fingerprints: prints, AcoustID: lookup,
-		Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		Matcher: music.NewMatcher(music.MatcherConfig{Fingerprints: prints, AcoustID: lookup}),
+		Clock:   fake, Logger: slog.New(slog.DiscardHandler),
 	})
 	return consumer, opened, fsys
 }
@@ -1007,9 +1008,8 @@ func TestObserve_FingerprintNamesAFolderAndTheAlbumMatcherIdentifiesIt(t *testin
 	consumer := music.NewConsumer(music.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
 		Unidentified: library.NewUnidentified(opened), Attempts: &attempts,
-		Albums:       traumaLookup(releaseGroupMBID),
-		Fingerprints: prints, AcoustID: lookup,
-		Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		Matcher: music.NewMatcher(music.MatcherConfig{Albums: traumaLookup(releaseGroupMBID), Fingerprints: prints, AcoustID: lookup}),
+		Clock:   fake, Logger: slog.New(slog.DiscardHandler),
 	})
 	root := settings.RootFolder{ID: 1, Path: testRoot, Online: true}
 
@@ -1090,9 +1090,8 @@ func TestObserve_AWrongRecordingIsOutvotedByTheRestOfTheFolder(t *testing.T) {
 	consumer := music.NewConsumer(music.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
 		Unidentified: library.NewUnidentified(opened), Attempts: &attempts,
-		Albums:       albums,
-		Fingerprints: prints, AcoustID: lookup,
-		Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		Matcher: music.NewMatcher(music.MatcherConfig{Albums: albums, Fingerprints: prints, AcoustID: lookup}),
+		Clock:   fake, Logger: slog.New(slog.DiscardHandler),
 	})
 	root := settings.RootFolder{ID: 1, Path: testRoot, Online: true}
 
@@ -1459,8 +1458,8 @@ func TestObserve_AFingerprintedSongOfTheSiblingsAlbumStaysWithThem(t *testing.T)
 	attempts := library.NewAttempts(opened)
 	consumer := music.NewConsumer(music.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
-		Unidentified: library.NewUnidentified(opened), Attempts: &attempts, Albums: albums,
-		Fingerprints: prints, AcoustID: lookup, Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		Unidentified: library.NewUnidentified(opened), Attempts: &attempts,
+		Matcher: music.NewMatcher(music.MatcherConfig{Albums: albums, Fingerprints: prints, AcoustID: lookup}), Clock: fake, Logger: slog.New(slog.DiscardHandler),
 	})
 
 	if err := consumer.Observe(t.Context(), settings.RootFolder{ID: 1, Path: testRoot, Online: true}, 0, batch); err != nil {

@@ -481,7 +481,7 @@ func (o folderOutcome) String() string {
 }
 
 // scanFixture sweeps the fixture through consumer as the scan would, one directory per batch.
-func scanFixture(t *testing.T, consumer music.Consumer, fsys *fsx.Mem, folders []fixtureFolder, audio fixtureAudio) {
+func scanFixture(t *testing.T, consumer music.Consumer, folders []fixtureFolder, audio fixtureAudio) {
 	t.Helper()
 	byDirectory := map[string][]scan.Observed{}
 	for _, folder := range folders {
@@ -618,10 +618,12 @@ func TestScanFixture_PerFolderOutcomes(t *testing.T) {
 	consumer := music.NewConsumer(music.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
 		Unidentified: library.NewUnidentified(opened), Attempts: &attempts,
-		Search: audio.catalogue, Albums: audio.catalogue, Tracks: audio.catalogue, Fingerprints: audio, AcoustID: audio,
+		Matcher: music.NewMatcher(music.MatcherConfig{
+			Search: audio.catalogue, Albums: audio.catalogue, Tracks: audio.catalogue, Fingerprints: audio, AcoustID: audio,
+		}),
 		Clock: fake, Logger: slog.New(slog.DiscardHandler),
 	})
-	scanFixture(t, consumer, fsys, folders, audio)
+	scanFixture(t, consumer, folders, audio)
 	scanned := scanOutcomes(t, opened, folders)
 
 	importer := music.NewImporter(music.ImporterConfig{
@@ -631,7 +633,7 @@ func TestScanFixture_PerFolderOutcomes(t *testing.T) {
 
 	wantScan := map[string]folderOutcome{
 		"clean": {Matched: 6}, "text tags": {Matched: 5}, "multi-disc": {Matched: 8}, "compilation": {Matched: 5},
-		"singles": {Matched: 3}, "compiled singles": {Wrong: 3}, "untagged": {Matched: 5}, "untagged reissue": {Matched: 4},
+		"singles": {Matched: 3}, "compiled singles": {Matched: 3}, "untagged": {Matched: 5}, "untagged reissue": {Matched: 4},
 		"partly tagged": {Matched: 5}, "mixed": {Matched: 4, Unidentified: 1}, "unknown": {Unverified: 3},
 		"untagged unheard": {Matched: 5}, "untagged discs": {Unverified: 8}, "partial album": {Matched: 3},
 		"bonus track": {Matched: 6}, "loose tracks": {Matched: 2}, "named reissue": {Matched: 4},

@@ -45,17 +45,17 @@ type TrackLookup interface {
 // trackPass identifies each pending file by its recording, then places it on the album that
 // recording belongs to: the one the folder or siblings name when the recording is on it, else
 // the artist's own earliest studio album before an EP, a single or a compilation.
-func (c Consumer) trackPass(ctx context.Context, out *batchResult, files []pendingFile) []pendingFile {
+func (m Matcher) trackPass(ctx context.Context, out *batchResult, files []pendingFile) []pendingFile {
 	var hints []string
 	if sibling, agreed := soleSiblingIdentity(out.links); agreed && sibling.Provider == ProviderReleaseGroup {
 		hints = append(hints, sibling.ExternalID)
 	}
-	siblingTitles := c.albumTitles(ctx, hints)
+	siblingTitles := m.albumTitles(ctx, hints)
 	var pending []pendingFile
 	for _, file := range files {
 		one := out.observed[file.index]
 		local := ReadLocalTrack(one.Probe.Tags, one.Probe.Measured, one.File.RelPath)
-		recordings, confidence, unanswered := c.recordingsFor(ctx, file, local)
+		recordings, confidence, unanswered := m.recordingsFor(ctx, file, local)
 		if unanswered {
 			out.unanswered[file.index] = true
 		}
@@ -124,13 +124,13 @@ func versionOf(title string) string {
 
 // albumTitles are the track titles of every release of the given release groups, from the cache
 // album matching filled; nil without an album lookup.
-func (c Consumer) albumTitles(ctx context.Context, groups []string) []string {
-	if c.albums == nil {
+func (m Matcher) albumTitles(ctx context.Context, groups []string) []string {
+	if m.albums == nil {
 		return nil
 	}
 	var titles []string
 	for _, group := range groups {
-		releases, err := c.albums.Releases(ctx, musicbrainz.PriorityIdentify, group)
+		releases, err := m.albums.Releases(ctx, musicbrainz.PriorityIdentify, group)
 		if err != nil {
 			continue
 		}
@@ -147,14 +147,14 @@ func (c Consumer) albumTitles(ctx context.Context, groups []string) []string {
 
 // recordingsFor answers what recording the file is: every one its fingerprint or embedded id names,
 // else the recordings a search finds by its artist and title at its length.
-func (c Consumer) recordingsFor(ctx context.Context, file pendingFile, local LocalTrack) (recordings []musicbrainz.RecordingMatch, confidence float64, unanswered bool) {
+func (m Matcher) recordingsFor(ctx context.Context, file pendingFile, local LocalTrack) (recordings []musicbrainz.RecordingMatch, confidence float64, unanswered bool) {
 	var known []musicbrainz.RecordingMatch
 	for _, mbid := range append(slices.Clone(file.recordings), local.RecordingMBID) {
 		if mbid == "" || slices.ContainsFunc(known, func(r musicbrainz.RecordingMatch) bool { return r.RecordingMBID == mbid }) {
 			continue
 		}
 		// One lookup failing, or 404 for a retired id, leaves the file's other names to answer.
-		recording, err := c.tracks.Recording(ctx, musicbrainz.PriorityIdentify, mbid)
+		recording, err := m.tracks.Recording(ctx, musicbrainz.PriorityIdentify, mbid)
 		// A fingerprint's link to a song of another title is a wrong link, not this file (a live
 		// "Zacami of Lupidegep" named for "Tusa I'fi Zoke", 2026-09-27).
 		if err == nil && len(recording.ReleaseGroups) > 0 && (!local.Title.present() || sameTrackTitle(local.Title.Value, recording.Title)) {
@@ -169,7 +169,7 @@ func (c Consumer) recordingsFor(ctx context.Context, file pendingFile, local Loc
 	}
 	// Named only as a qualified version -- an instrumental for a sung file -- the search may still
 	// find the exact song; both are ranked together.
-	searched, err := c.searchedRecordings(ctx, local)
+	searched, err := m.searchedRecordings(ctx, local)
 	switch {
 	case len(known) > 0:
 		return append(known, searched...), trackKnownConfidence, err != nil
@@ -180,7 +180,7 @@ func (c Consumer) recordingsFor(ctx context.Context, file pendingFile, local Loc
 }
 
 // searchedRecordings are the recordings a search finds by the file's artist and title at its length.
-func (c Consumer) searchedRecordings(ctx context.Context, local LocalTrack) ([]musicbrainz.RecordingMatch, error) {
+func (m Matcher) searchedRecordings(ctx context.Context, local LocalTrack) ([]musicbrainz.RecordingMatch, error) {
 	if !local.Title.present() || !local.Artist.present() || local.Duration <= 0 {
 		return nil, nil
 	}
@@ -190,17 +190,17 @@ func (c Consumer) searchedRecordings(ctx context.Context, local LocalTrack) ([]m
 	if core := titleCore(title); core != "" {
 		title = core
 	}
-	fitting, err := c.searchFitting(ctx, local, local.Artist.Value, title)
+	fitting, err := m.searchFitting(ctx, local, local.Artist.Value, title)
 	if err != nil || len(fitting) > 0 || !local.TrackArtist.present() || firstCredit(local.TrackArtist.Value) == firstCredit(local.Artist.Value) {
 		return fitting, err
 	}
 	// The album artist found nothing: the track's own artist may be the one MusicBrainz credits.
-	return c.searchFitting(ctx, local, local.TrackArtist.Value, title)
+	return m.searchFitting(ctx, local, local.TrackArtist.Value, title)
 }
 
 // searchFitting searches by the first credit of artist and keeps the recordings that fit the file's length, title and artist.
-func (c Consumer) searchFitting(ctx context.Context, local LocalTrack, artist, title string) ([]musicbrainz.RecordingMatch, error) {
-	found, err := c.tracks.SearchRecordings(ctx, musicbrainz.PriorityIdentify, firstCredit(artist), title, trackSearchLimit)
+func (m Matcher) searchFitting(ctx context.Context, local LocalTrack, artist, title string) ([]musicbrainz.RecordingMatch, error) {
+	found, err := m.tracks.SearchRecordings(ctx, musicbrainz.PriorityIdentify, firstCredit(artist), title, trackSearchLimit)
 	if err != nil {
 		return nil, err
 	}

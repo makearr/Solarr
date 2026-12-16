@@ -72,7 +72,9 @@ type ProfileGate struct {
 // and its audio, decide, and place what clears the session's threshold.
 type Importer struct {
 	config ImporterConfig
-	logger *slog.Logger
+	// matcher is music's IDENTIFY over the import's lookups, the one a library scan asks too.
+	matcher Matcher
+	logger  *slog.Logger
 	// inspected holds the probes the inspection read, until the batch that follows takes them.
 	inspected *probeMemo
 }
@@ -89,7 +91,10 @@ func NewImporter(config ImporterConfig) Importer {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return Importer{config: config, logger: logger, inspected: &probeMemo{}}
+	matcher := NewMatcher(MatcherConfig{
+		Search: config.Search, Albums: config.Albums, Fingerprints: config.Tool, AcoustID: config.AcoustID, Logger: logger,
+	})
+	return Importer{config: config, matcher: matcher, logger: logger, inspected: &probeMemo{}}
 }
 
 // InspectTags implements batch.TagEvidence: the tags of the audio files among relPaths, read in one batch.
@@ -167,11 +172,11 @@ type unreadTags struct{}
 
 func (unreadTags) TagsFor(context.Context, model.FileRef) (mediatool.Tags, error) { return nil, nil }
 
-// MatchUnits implements batch.Matcher: each unit's album by its tags, its tracklist and its audio; NamesOnly the album
-// its folder names, searched through the same identifier but fed no tags, so nothing of the audio is read.
+// MatchUnits implements batch.Matcher: each unit's album by its tags, its tracklist and its audio, the files read
+// here; NamesOnly and InPlace are the Matcher's own.
 func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
-	if request.NamesOnly {
-		return i.matchNames(ctx, request)
+	if request.NamesOnly || request.InPlace {
+		return i.matcher.MatchUnits(ctx, request)
 	}
 	identified, err := i.identify(ctx, batch.Request{
 		CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID,
@@ -183,39 +188,8 @@ func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []
 		return matches
 	}
 	for index, result := range identified.results {
-		matches[index] = batch.UnitMatch{Confidence: identified.decisions[index].Confidence, Candidates: result.Candidates}
-		if best := result.Best; best != nil && best.ExternalID != nil {
-			matches[index].External, matches[index].Title = best.ExternalID, nameMatchTitle(*best)
-		}
+		matches[index] = unitMatchOf(identified.decisions[index], result)
 	}
-	return matches
-}
-
-// matchNames is MatchUnits by the units' names alone.
-func (i Importer) matchNames(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
-	matches := make([]batch.UnitMatch, len(request.Units))
-	if i.config.Search == nil {
-		return matches
-	}
-	ctx = musicbrainz.ForLibrary(ctx, request.CategoryID)
-	identifiers := []model.Identifier{NewSearchIdentifier(SearchIdentifierConfig{Tags: unreadTags{}, Search: i.config.Search})}
-	cfg := model.ChainConfig{AcceptThreshold: DefaultAcceptThreshold, AmbiguityThreshold: request.Threshold}
-	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		unit := request.Units[index]
-		if len(unit.Media) == 0 {
-			return
-		}
-		named := unit
-		named.Media = unit.Media[:1]
-		result, err := IdentifyUnit(ctx, named, identifiers, cfg)
-		if err != nil || result.Best == nil || result.Best.ExternalID == nil || result.Best.Confidence < batch.NameMatchFloor {
-			return
-		}
-		matches[index] = batch.UnitMatch{
-			External: result.Best.ExternalID, Title: nameMatchTitle(*result.Best),
-			Confidence: result.Best.Confidence, Candidates: []model.Identification{*result.Best},
-		}
-	})
 	return matches
 }
 
@@ -268,13 +242,13 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 	tags := UnitTagSourceFor(request.SourcePath, probes)
 	// A second opinion raises request.Threshold; the chain must not stop early on a candidate it would then refuse.
 	cfg := model.ChainConfig{AcceptThreshold: max(DefaultAcceptThreshold, request.Threshold), AmbiguityThreshold: request.Threshold}
-	refine := i.albumRefiner(request.SourcePath, relPaths, probes, request.Threshold, i.provenanceSeeds(ctx, request.AcquisitionID))
+	refine := i.matcher.albumRefiner(request.SourcePath, relPaths, probes, request.Threshold, i.provenanceSeeds(ctx, request.AcquisitionID))
 
 	decisions := make([]library.UnitDecision, len(request.Units))
 	results := make([]model.ChainResult, len(request.Units))
 	matched := make([]*AlbumPlacement, len(request.Units))
 	videoIdentities := make([][]*VideoIdentity, len(request.Units))
-	identifiers := i.identifiers(request.SourcePath, tags)
+	identifiers := i.matcher.identifiers(request.SourcePath, tags)
 	identified := parallel.Do(ctx, len(request.Units), identifyParallelism, func(ctx context.Context, index int) error {
 		if isVideoUnit(request.Units[index]) {
 			decisions[index] = i.decideVideoUnit(ctx, request, index, relPaths, probes, videoIdentities, cfg.AmbiguityThreshold)
@@ -559,22 +533,6 @@ func (i Importer) placement(unitID int64, placed Placed) *library.Placement {
 	}
 }
 
-// identifiers are IDENTIFY's rungs for one batch: embedded ids, then a search, then the audio's fingerprint.
-func (i Importer) identifiers(sourcePath string, tags Resolved) []model.Identifier {
-	identifiers := []model.Identifier{NewMBIDIdentifier(tags)}
-	if i.config.Search != nil {
-		identifiers = append(identifiers, NewSearchIdentifier(SearchIdentifierConfig{Tags: tags, Search: i.config.Search}))
-	}
-	// No Enabled() check: without a key the identifier answers nothing, so one place decides whether the rung is on (D12).
-	if i.config.AcoustID != nil {
-		identifiers = append(identifiers, NewAcoustIDIdentifier(AcoustIDIdentifierConfig{
-			Fingerprints: i.config.Tool, Lookup: i.config.AcoustID,
-			Absolute: func(relPath string) string { return path.Join(sourcePath, relPath) },
-		}))
-	}
-	return identifiers
-}
-
 // provenanceSeeds are the release groups a download was grabbed for, none for any other import; best-effort.
 func (i Importer) provenanceSeeds(ctx context.Context, acquisitionID *int64) []string {
 	if i.config.Provenance == nil || acquisitionID == nil {
@@ -585,54 +543,6 @@ func (i Importer) provenanceSeeds(ctx context.Context, acquisitionID *int64) []s
 		i.logger.Warn("import provenance unreadable", slog.Int64("acquisition_id", *acquisitionID), slog.Any("error", err))
 	}
 	return seeds
-}
-
-// refineUnit improves one unit's chain result; it must be safe to call concurrently.
-type refineUnit func(ctx context.Context, unit inspect.Unit, result model.ChainResult) (model.ChainResult, *AlbumPlacement)
-
-// albumRefiner matches units as albums over the batch's probes, then by their audio; nil without an album lookup.
-// seeds are release groups always scored, whatever the files' names recall.
-func (i Importer) albumRefiner(sourcePath string, relPaths []string, probes []mediatool.Probe, threshold float64, seeds []string) refineUnit {
-	if i.config.Albums == nil {
-		return nil
-	}
-	naming := AudioNaming{Fingerprints: i.config.Tool, AcoustID: i.config.AcoustID, Albums: i.config.Albums}
-	byPath := make(map[string]mediatool.Probe, len(probes))
-	for index, probe := range probes {
-		byPath[relPaths[index]] = probe
-	}
-	return func(ctx context.Context, unit inspect.Unit, result model.ChainResult) (model.ChainResult, *AlbumPlacement) {
-		unitSeeds := seeds
-		if named := NamedReleaseOf(unit); named != "" {
-			// The folder names the release: the files' own ids name its singles, so only the whole tracklist may decide.
-			unitSeeds = append(slices.Clone(seeds), named)
-			result.Best = nil
-		}
-		refined, placement, err := RefineUnitByAlbum(ctx, i.config.Albums, unit, byPath, result, threshold, unitSeeds)
-		if err != nil {
-			i.logger.Warn("import album identification failed", slog.String("unit", unit.Directory), slog.Any("error", err))
-		}
-		// Still nothing: name the files from their audio (D12), as a scan does.
-		if refined.Best == nil && placement == nil {
-			audio, audioPlacement, err := RefineUnitByAudio(ctx, naming, unit, byPath,
-				func(relPath string) string { return path.Join(sourcePath, relPath) }, refined, threshold, unitSeeds)
-			if err != nil {
-				i.logger.Warn("import audio identification failed", slog.String("unit", unit.Directory), slog.Any("error", err))
-			} else {
-				refined, placement = audio, audioPlacement
-			}
-		}
-		// No tracklist fitted and the fingerprints name an album and its namesake equally: the folder's name may choose.
-		if refined.Best == nil && placement == nil {
-			folder := path.Base(path.Join(sourcePath, commonDirectory(unitPaths(unit))))
-			broken, err := BreakTieByFolder(ctx, i.config.Albums, refined, folder, len(unit.Media), threshold)
-			if err != nil {
-				i.logger.Warn("import folder name could not be checked", slog.String("unit", unit.Directory), slog.Any("error", err))
-			}
-			refined = broken
-		}
-		return refined, placement
-	}
 }
 
 // identifyUnit runs IDENTIFY for one unit and turns DECIDE's outcome into a decision; an unreadable unit is FAILED.

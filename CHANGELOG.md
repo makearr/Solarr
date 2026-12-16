@@ -9,6 +9,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Discover: with recommendations switched off the libraries list is empty instead of an error, so no page logs a 404 any more.
 - Import: after a manual commit or a revert the session's committed, waiting and byte counters are right at once.
 - Settings: the media server push wait and the played-at share can be set from Settings -> General.
+- Music: the library scan identifies through the same Matcher as the import; a folder of singles named after the compilation that collects them ("Artist - Best Of (Year)") is now found as that compilation by a scan too, not as its singles.
 - Movies: import and library scan identify a film by one and the same match; an import whose file name finds no film now also tries its folder's name, as a scan already did.
 - Web interface: every screen takes its text from the i18n catalogue, and a test fails on a new English phrase written into a screen.
 - Web interface: the library, people, file and work screens take their text from the i18n catalogue.

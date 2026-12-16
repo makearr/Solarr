@@ -49,10 +49,7 @@ func (c Consumer) observeVideos(ctx context.Context, root settings.RootFolder, c
 		}
 	}
 	now := c.clock.Now()
-	threshold := DefaultAmbiguityThreshold
-	if c.threshold != nil {
-		threshold = c.threshold()
-	}
+	threshold := c.matcher.chainConfig().AmbiguityThreshold
 	links := make([]library.WorkLink, len(videos))
 	artists := make([]string, len(videos))
 	identities := make([]*VideoIdentity, len(videos))

@@ -42,8 +42,9 @@ func newTrackConsumer(t *testing.T, albums music.AlbumLookup, search music.Searc
 	attempts := library.NewAttempts(opened)
 	consumer := music.NewConsumer(music.ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
-		Unidentified: library.NewUnidentified(opened), Attempts: &attempts, Albums: albums, Search: search, Tracks: tracks,
-		Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		Unidentified: library.NewUnidentified(opened), Attempts: &attempts,
+		Matcher: music.NewMatcher(music.MatcherConfig{Albums: albums, Search: search, Tracks: tracks}),
+		Clock:   fake, Logger: slog.New(slog.DiscardHandler),
 	})
 	return consumer, opened, fsys
 }
