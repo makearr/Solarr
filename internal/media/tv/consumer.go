@@ -31,14 +31,16 @@ func ClaimOf(clock clock.Clock) func(relPath string) scan.Claim {
 // ConsumerConfig is what a Consumer needs; Logger and SharedFiles are optional.
 type ConsumerConfig struct {
 	// Matcher is the TV type's IDENTIFY, the one its import asks.
-	Matcher      Matcher
-	FS           fsx.FS
-	Physical     library.Physical
-	Unidentified library.Unidentified
-	Service      Service
-	Clock        clock.Clock
-	Logger       *slog.Logger
-	Categories   interface {
+	Matcher Matcher
+	// ParallelFiles is how many files of a scan batch are fingerprinted at once; nil reads one at a time.
+	ParallelFiles func() int
+	FS            fsx.FS
+	Physical      library.Physical
+	Unidentified  library.Unidentified
+	Service       Service
+	Clock         clock.Clock
+	Logger        *slog.Logger
+	Categories    interface {
 		Category(id int64) (settings.Category, bool)
 	}
 	// SharedFiles asks for the shared-broadcast pass after files of a linked episode were found; nil never asks.
@@ -54,7 +56,7 @@ type Consumer struct {
 // NewConsumer builds the consumer.
 func NewConsumer(config ConsumerConfig) Consumer {
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
-		MediaType: MediaType, Plural: "episodes", OSHash: true, Matcher: config.Matcher, UnitOf: config.Matcher.UnitOf,
+		MediaType: MediaType, Plural: "episodes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, UnitOf: config.Matcher.UnitOf,
 		KeepMonitoring: func(categoryID int64) bool { return keepsMonitoring(config.Categories, categoryID) },
 		OnShared:       config.SharedFiles,
 		FS:             config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,

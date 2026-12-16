@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"maps"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
@@ -443,5 +445,18 @@ func TestCategoryCounters_RecordLeavesTheSubtypeCountersAlone(t *testing.T) {
 	want := map[string]int64{album: 3, library.MetricFilesDuplicates: 1}
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("counters = %v, %v; want %v", got, err, want)
+	}
+}
+
+func TestCategoryCounters_NamesEachScopeItTimed(t *testing.T) {
+	opened, _ := newLibrary(t)
+	counters := library.NewCategoryCounters(opened, clock.NewFakeAtEpoch())
+	var heard []string
+	counters.OnScope = func(scopeKey string, _ time.Duration) { heard = append(heard, scopeKey) }
+	if _, err := counters.Reconcile(t.Context(), []library.CategoryScope{{CategoryID: 1}, {CategoryID: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"category:1", "category:2"}; !slices.Equal(heard, want) {
+		t.Errorf("timed scopes = %v, want %v", heard, want)
 	}
 }

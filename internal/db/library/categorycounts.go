@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -29,6 +30,8 @@ type CategoryScope struct {
 type CategoryCounters struct {
 	store *store.Store
 	clock clock.Clock
+	// OnScope, when set, hears how long each scope took, so a slow sweep names the library that makes it slow.
+	OnScope func(scopeKey string, elapsed time.Duration)
 }
 
 // NewCategoryCounters builds one over an open library store.
@@ -53,7 +56,11 @@ func (c CategoryCounters) Reconcile(ctx context.Context, scopes []CategoryScope)
 	now := c.clock.Now().Unix()
 	var corrections []Correction
 	for _, scope := range scopes {
+		began := c.clock.Now()
 		found, err := c.reconcileScope(ctx, reader, now, scope, filesByRoot)
+		if c.OnScope != nil {
+			c.OnScope(fmt.Sprintf("category:%d", scope.CategoryID), c.clock.Now().Sub(began))
+		}
 		if err != nil {
 			return nil, fmt.Errorf("library: category counters: reconcile category:%d: %w", scope.CategoryID, err)
 		}

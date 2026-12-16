@@ -57,7 +57,13 @@ func (j categoryCountsJob) Run(ctx context.Context, _ jobs.Job) error {
 		}
 	}
 
-	corrections, err := j.counters.Reconcile(ctx, scopes)
+	counters := j.counters
+	counters.OnScope = func(scopeKey string, elapsed time.Duration) {
+		if elapsed > categoryCountsSlowScope {
+			j.logger.Warn("category counters slow", slog.String("scope", scopeKey), slog.Duration("elapsed", elapsed))
+		}
+	}
+	corrections, err := counters.Reconcile(ctx, scopes)
 	if err != nil {
 		return fmt.Errorf("reconcile category counters: %w", err)
 	}
@@ -79,6 +85,9 @@ func (p *process) registerCategoryCountsJob(registry *jobs.Registry, executor *j
 	executor.Handle(categoryCountsJobType, job)
 	return nil
 }
+
+// categoryCountsSlowScope is how long one library's recount may take before the log names it.
+const categoryCountsSlowScope = 10 * time.Second
 
 // categoryCountsEventGap keeps a burst of moves, imports and additions to one recount.
 const categoryCountsEventGap = 5 * time.Minute

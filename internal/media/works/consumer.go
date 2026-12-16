@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -39,6 +40,8 @@ type ConsumerConfig struct {
 	Plural    string
 	// OSHash fingerprints each file as it is registered, for a type that finds its works by fingerprint.
 	OSHash bool
+	// ParallelFiles is how many files of a batch are fingerprinted at once; nil reads one at a time.
+	ParallelFiles func() int
 	// Readable says whether a file the sweep found is one to register; nil registers every file ffprobe could read.
 	Readable func(observed scan.Observed) bool
 	// UnitOf is the unit a file is matched with, files of one key together (an audiobook's folder); nil matches each
@@ -56,6 +59,46 @@ type ConsumerConfig struct {
 	Series       library.Series
 	Clock        clock.Clock
 	Logger       *slog.Logger
+}
+
+// fileHash is one file's fingerprints, or why there are none: a vanished file is left for the next scan.
+type fileHash struct {
+	quick, oshash string
+	vanished      bool
+	err           error
+}
+
+// hashAll fingerprints the files, up to ParallelFiles at a time (one without it: a network share is read gently by default),
+// and answers the first failure other than a vanished file.
+func (c Consumer) hashAll(ctx context.Context, root settings.RootFolder, files []scan.Observed) ([]fileHash, error) {
+	workers := 1
+	if c.config.ParallelFiles != nil {
+		workers = max(1, c.config.ParallelFiles())
+	}
+	hashed := make([]fileHash, len(files))
+	var running sync.WaitGroup
+	slots := make(chan struct{}, workers)
+	for i, observed := range files {
+		if ctx.Err() != nil {
+			break
+		}
+		slots <- struct{}{}
+		running.Go(func() {
+			defer func() { <-slots }()
+			quick, oshash, err := library.Hashes(c.config.FS, path.Join(root.Path, observed.File.RelPath), observed.File.SizeBytes, c.config.OSHash)
+			hashed[i] = fileHash{quick: quick, oshash: oshash, vanished: library.FileVanished(err), err: err}
+		})
+	}
+	running.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	for _, one := range hashed {
+		if one.err != nil && !one.vanished {
+			return nil, fmt.Errorf("%s: %w", c.config.MediaType, one.err)
+		}
+	}
+	return hashed, nil
 }
 
 // Consumer is the scan.Consumer of movies, adult scenes, books and audiobooks: it registers what a sweep found, has the
@@ -88,20 +131,19 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	if len(readable) == 0 {
 		return nil
 	}
+	hashed, err := c.hashAll(ctx, root, readable)
+	if err != nil {
+		return err
+	}
 	files := make([]library.PhysicalFile, 0, len(readable))
 	kept := readable[:0:0]
-	for _, observed := range readable {
-		absolute := path.Join(root.Path, observed.File.RelPath)
-		hash, oshash, err := library.Hashes(c.config.FS, absolute, observed.File.SizeBytes, c.config.OSHash)
-		if library.FileVanished(err) {
-			c.logger.Debug("file gone or shorter than scanned; left for the next scan", slog.String("path", observed.File.RelPath), slog.Any("error", err))
+	for i, observed := range readable {
+		if hashed[i].vanished {
+			c.logger.Debug("file gone or shorter than scanned; left for the next scan", slog.String("path", observed.File.RelPath), slog.Any("error", hashed[i].err))
 			continue
 		}
-		if err != nil {
-			return fmt.Errorf("%s: %w", c.config.MediaType, err)
-		}
 		kept = append(kept, observed)
-		files = append(files, library.PhysicalFile{RelPath: observed.File.RelPath, SizeBytes: observed.File.SizeBytes, QuickHash: hash, OSHash: oshash, FirstSeenAt: now})
+		files = append(files, library.PhysicalFile{RelPath: observed.File.RelPath, SizeBytes: observed.File.SizeBytes, QuickHash: hashed[i].quick, OSHash: hashed[i].oshash, FirstSeenAt: now})
 	}
 	if readable = kept; len(readable) == 0 {
 		return nil

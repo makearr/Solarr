@@ -164,7 +164,8 @@ func (p *process) musicModule() music.Module {
 // tvModule wires TV's sweep; its waiting files are identified again by the shared identify-retry task.
 func (p *process) tvModule() tv.Module {
 	consumer := tv.NewConsumer(tv.ConsumerConfig{
-		FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
+		ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
+		FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
 		Service: p.tvService(), Clock: clock.NewSystem(), Logger: p.logger,
 		Categories: adapters.Categories{Cache: p.cache}, Matcher: p.tvMatcher(), SharedFiles: p.enqueueSharedFiles,
 	})
@@ -467,7 +468,8 @@ func (p *process) tvTitleRenameTask() jobs.Task {
 // jobs that keep the metadata and pictures current.
 func (p *process) movieModule() movie.Module {
 	consumer := movie.NewConsumer(movie.ConsumerConfig{
-		FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
+		ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
+		FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
 		Service: p.movieService(), Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.movieMatcher(),
 	})
 	catalog := p.movieCatalog()
@@ -753,7 +755,8 @@ func (p *process) adultModule() adult.Module {
 		},
 		Sweep: scan.Sweep{
 			Consumer: adult.NewConsumer(adult.ConsumerConfig{
-				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
+				ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
+				FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
 				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.adultMatcher(),
 			}),
 			Include:     adult.IsScene,

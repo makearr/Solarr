@@ -13,13 +13,15 @@ import (
 // ConsumerConfig is what a Consumer needs; every field but Logger is required.
 type ConsumerConfig struct {
 	// Matcher is the adult type's IDENTIFY, the one its import asks.
-	Matcher      Matcher
-	FS           fsx.FS
-	Physical     library.Physical
-	Unidentified library.Unidentified
-	Service      Service
-	Clock        clock.Clock
-	Logger       *slog.Logger
+	Matcher Matcher
+	// ParallelFiles is how many files of a scan batch are fingerprinted at once; nil reads one at a time.
+	ParallelFiles func() int
+	FS            fsx.FS
+	Physical      library.Physical
+	Unidentified  library.Unidentified
+	Service       Service
+	Clock         clock.Clock
+	Logger        *slog.Logger
 }
 
 // Consumer is the adult module's scan.Consumer: it registers what a sweep found with its oshash, reads each file's
@@ -36,7 +38,7 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		logger = slog.Default()
 	}
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
-		MediaType: MediaType, Plural: "scenes", OSHash: true, Matcher: config.Matcher,
+		MediaType: MediaType, Plural: "scenes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
 		Clock: config.Clock, Logger: logger,
 	})}
