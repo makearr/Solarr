@@ -41,6 +41,8 @@ type secondLook struct {
 	// fs and root read a file's directory for sidecar subtitles; nil fs looks at none.
 	fs   fsx.FS
 	root string
+	// placing holds the episode refs other files of the unit are matched to, held once the unit is placed.
+	placing map[string]bool
 }
 
 func (l *secondLook) series(ctx context.Context) library.SeriesDetailRow {
@@ -221,7 +223,7 @@ func (l *secondLook) continued(ctx context.Context, relPath string) (model.Ident
 		ExternalID: &model.ExternalID{Provider: ProviderContinued, ExternalID: continuedID(tvdb, group, parts), Confidence: 1},
 		Precedence: model.PrecedenceSearched,
 		Confidence: 0.5,
-		Evidence:   []model.MatchEvidence{{Kind: "parse", Detail: continuedDetail(series, info.SeasonNumber, group, parts)}},
+		Evidence:   []model.MatchEvidence{{Kind: "parse", Detail: continuedDetail(series, l.placing, info.SeasonNumber, group, parts)}},
 	}, true
 }
 
@@ -296,13 +298,13 @@ func countedOn(episodes []library.SeriesEpisode, info parsetv.Info) (int, []int,
 	return group, parts, true
 }
 
-func continuedDetail(series library.SeriesDetailRow, pastSeason, group int, parts []int) string {
+func continuedDetail(series library.SeriesDetailRow, placing map[string]bool, pastSeason, group int, parts []int) string {
 	first := parts[0]
 	label := fmt.Sprintf("S%02dE%02d", group, first)
-	title, held := "", false
+	title, held := "", placing[MediaRef(group, first)]
 	for _, episode := range series.Episodes {
 		if episode.Season == group && episode.Number == first {
-			title, held = episode.Title, episode.Present
+			title, held = episode.Title, held || episode.Present
 		}
 	}
 	if held {

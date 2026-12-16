@@ -8,7 +8,7 @@ import (
 )
 
 func TestUnitFolderNamesTheSeriesFromTheRightPlace(t *testing.T) {
-	importer := Importer{config: ImporterConfig{Clock: clock.NewFakeAtEpoch()}}
+	matcher := Matcher{Clock: clock.NewFakeAtEpoch()}
 	episode := func(rel string) []inspect.File { return []inspect.File{{RelPath: rel}} }
 	cases := []struct {
 		name   string
@@ -24,7 +24,7 @@ func TestUnitFolderNamesTheSeriesFromTheRightPlace(t *testing.T) {
 		{"a loose file that names no series keeps the folder", "/downloads/Example Show", inspect.Unit{Media: episode("03 - Title.mkv")}, "Example Show"},
 	}
 	for _, c := range cases {
-		if got := importer.unitFolder(c.source, c.unit); got != c.want {
+		if got := matcher.unitFolder(c.source, c.unit); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}

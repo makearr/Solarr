@@ -1,0 +1,188 @@
+package tv
+
+import (
+	"context"
+	"path"
+	"strings"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/fsx"
+)
+
+// Matcher is the TV type's IDENTIFY (plan/09 section 11): the series a unit's folder and files are and, asked in place
+// by a library scan, the episodes each file is. An import asks it for the series and reads the episodes as it places.
+type Matcher struct {
+	Resolver Resolver
+	FS       fsx.FS
+	Clock    clock.Clock
+	// Reader reads the series a library folder's files are already placed under, and a series' episodes.
+	Reader library.SeriesReader
+	// memory remembers the series of a library's folders across a scan's batches; nil remembers none.
+	memory *FolderMemory
+}
+
+var _ batch.Matcher = Matcher{}
+
+// NewMatcher builds the matcher with its memory of the series each library folder is.
+func NewMatcher(matcher Matcher) Matcher {
+	matcher.memory = &FolderMemory{}
+	return matcher
+}
+
+// UnitOf is the unit a library scan matches a file with: its series folder, or for a loose file the series it names,
+// since two side by side may be two series (one lookup per series, not per file).
+func (m Matcher) UnitOf(_ int64, relPath string) string {
+	if folder, _, nested := strings.Cut(relPath, "/"); nested {
+		return folder
+	}
+	if info, ok := parsetv.Parse(relPath, m.Clock.Now()); ok && info.SeriesTitle != "" {
+		return "/" + strings.ToLower(info.SeriesTitle)
+	}
+	return "/" + relPath
+}
+
+// MatchUnits implements batch.Matcher: the series from the folder and file names, the nfo beside them and, for a
+// library's folder, the series its files are already placed under and what its media servers say; in place also each
+// file's episodes, by number, then by title, tags or a sidecar.
+func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	resolver := m.Resolver
+	resolver.Threshold = request.Floor(resolver.Threshold)
+	if request.InPlace {
+		resolver.Resolved = m.memory
+	}
+	matches := make([]batch.UnitMatch, len(request.Units))
+	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
+		if request.InPlace {
+			matches[index] = m.matchInPlace(ctx, resolver, request, request.Units[index])
+			return
+		}
+		unit := request.Units[index]
+		folder := m.unitFolder(request.SourcePath, unit)
+		var named FolderGuess
+		if !request.NamesOnly {
+			named = ShowNFOIDs(m.FS, path.Join(request.SourcePath, unit.Directory))
+		}
+		// A season or specials folder is placed with the series folder above it, so the two share one memory.
+		named.Path = path.Join(request.SourcePath, unit.Directory)
+		if seasonFolder.MatchString(path.Base(unit.Directory)) {
+			named.Path = path.Dir(named.Path)
+		}
+		matches[index] = batch.UnitMatchOf(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named))
+	})
+	return matches
+}
+
+// matchInPlace is one series folder of a library, or the loose files naming one series: the series, then each file's episodes.
+func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) batch.UnitMatch {
+	if len(unit.Media) == 0 {
+		return batch.UnitMatch{}
+	}
+	folder, _, nested := strings.Cut(unit.Media[0].RelPath, "/")
+	if !nested {
+		folder = ""
+	}
+	relPaths := make([]string, len(unit.Media))
+	for n, file := range unit.Media {
+		relPaths[n] = file.RelPath
+	}
+	var named FolderGuess
+	if folder != "" {
+		named = ShowNFOIDs(m.FS, path.Join(request.SourcePath, folder))
+		named.Path = path.Join(request.SourcePath, folder)
+		if named.TVDBID == 0 && named.TMDBID == 0 && named.IMDbID == "" {
+			guess := resolver.Service.GuessByPath(ctx, request.CategoryID, named.Path)
+			named.TVDBID, named.TMDBID, named.IMDbID = guess.TVDBID, guess.TMDBID, guess.IMDbID
+			named.Suggested = true
+		}
+	}
+	var series int64
+	var candidates []model.Identification
+	// Files already placed under the folder name its series, which a directory of specials cannot show alone.
+	if held, found, err := m.Reader.WorkOfFolder(ctx, MediaType, request.RootFolderID, folder); folder != "" && err == nil && found {
+		series = held
+	} else {
+		series, candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
+	}
+	match := batch.UnitMatchOf(series, candidates)
+	if series == ExcludedSeries {
+		return match
+	}
+	now := m.Clock.Now()
+	look := secondLook{reader: m.Reader, categoryID: request.CategoryID, workID: series, now: now, fs: m.FS, root: request.SourcePath}
+	match.Files = make(map[string]batch.FileMatch, len(unit.Media))
+	look.placing = map[string]bool{}
+	for _, file := range unit.Media {
+		probe := request.Scanned[file.RelPath].Probe
+		info, ok := parsetv.ParsePath(file.RelPath, now)
+		keys := partKeys(info)
+		if series != 0 && ok {
+			keys = look.byTitleOverNumber(ctx, file.RelPath, keys)
+		}
+		if series != 0 && (!ok || len(keys) == 0) && model.AcceptsFolderMatch(model.FolderExactMatch, resolver.Threshold) {
+			if keys = look.byTags(ctx, probe.Tags); len(keys) == 0 {
+				keys = look.byTitle(ctx, file.RelPath, probe.Tags.First("title"), probe.Measured.Duration)
+			}
+			if len(keys) == 0 {
+				keys = look.bySidecar(file.RelPath, now)
+			}
+		}
+		for _, key := range keys {
+			if series != 0 && key.MediaRef != "" {
+				look.placing[key.MediaRef] = true
+			}
+		}
+		duration := probe.Measured.Duration
+		match.Files[file.RelPath] = batch.FileMatch{
+			Parts: keys, Unplaced: series == 0 || len(keys) == 0, Candidates: candidates, Ignored: duration > 0 && duration < sampleRuntime,
+		}
+	}
+	// A file the series has no episode for may be one numbered past its season's end: the person sees which.
+	for relPath, file := range match.Files {
+		if series == 0 {
+			continue
+		}
+		if continued, found := look.continued(ctx, relPath); found {
+			file.Candidates = []model.Identification{continued}
+			match.Files[relPath] = file
+		}
+	}
+	return match
+}
+
+// unitFolder is the name a downloaded unit's series is looked up by: its own folder, the series folder above a season
+// folder, and the file's own name when the unit lies loose in a folder that is no release name (a download folder
+// holding several shows).
+func (m Matcher) unitFolder(sourcePath string, unit inspect.Unit) string {
+	folder := path.Base(sourcePath)
+	if unit.Directory != "" {
+		folder = path.Base(unit.Directory)
+		if seasonFolder.MatchString(folder) {
+			if parent := path.Dir(unit.Directory); parent != "." {
+				return path.Base(parent)
+			}
+			folder = path.Base(sourcePath)
+		}
+		return folder
+	}
+	if looksLikeRelease(folder) {
+		return folder
+	}
+	if info, ok := parsetv.Parse(path.Base(firstMedia(unit)), m.Clock.Now()); ok && info.SeriesTitle != "" {
+		return ""
+	}
+	return folder
+}
+
+// keepsMonitoring says a library of the policy "none" keeps the monitoring of episodes its scan finds files of.
+func keepsMonitoring(categories interface {
+	Category(id int64) (settings.Category, bool)
+}, categoryID int64) bool {
+	category, found := categories.Category(categoryID)
+	return found && category.TVMonitor == settings.TVMonitorNone
+}

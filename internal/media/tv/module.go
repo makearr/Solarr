@@ -18,6 +18,8 @@ import (
 
 // Module is TV as the media registry sees it. The zero value declares the type; Sweep makes it scannable.
 type Module struct {
+	// Identifying is the type's IDENTIFY, the one its import and its library scan ask.
+	media.Identifying
 	// Feeds reads the library type's recommendation charts; nil recommends nothing.
 	Feeds media.Recommending
 	// TMDBConfigured says the owner has stored a TMDB key; nil leaves the missing-key check out.
@@ -339,7 +341,10 @@ func (m Module) ApplyMonitorOption(ctx context.Context, categoryID, workID int64
 	return m.Service.ApplyMonitor(ctx, categoryID, workID, MonitorOption(option), withSpecials)
 }
 
-var _ media.AffinityKeyer = Module{}
+var (
+	_ media.AffinityKeyer = Module{}
+	_ media.Identifying   = Module{}
+)
 
 // RecommendationFeeds implements media.Recommending.
 func (m Module) RecommendationFeeds(ctx context.Context, categoryID int64) ([]media.RecommendationFeed, map[media.RecommendationFeed]string) {

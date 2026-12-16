@@ -167,10 +167,10 @@ func (p *process) musicModule() music.Module {
 func (p *process) tvModule() tv.Module {
 	consumer := tv.NewConsumer(tv.ConsumerConfig{
 		FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
-		Service: p.tvService(), Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem(), Logger: p.logger,
-		Categories: adapters.Categories{Cache: p.cache}, Resolver: p.tvResolver(), SharedFiles: p.enqueueSharedFiles,
+		Service: p.tvService(), Clock: clock.NewSystem(), Logger: p.logger,
+		Categories: adapters.Categories{Cache: p.cache}, Matcher: p.tvMatcher(), SharedFiles: p.enqueueSharedFiles,
 	})
-	return tv.Module{Feeds: p.tmdbFeeds(tmdb.MediaTV), Registrations: p.tvJobs(), SourcesPaused: p.tvSourcesPaused, SceneNumberingDown: p.sceneNumberingDown, TMDBConfigured: func() bool { return p.cache.Snapshot().TMDBConfigured() },
+	return tv.Module{Identifying: p.tvMatcher(), Feeds: p.tmdbFeeds(tmdb.MediaTV), Registrations: p.tvJobs(), SourcesPaused: p.tvSourcesPaused, SceneNumberingDown: p.sceneNumberingDown, TMDBConfigured: func() bool { return p.cache.Snapshot().TMDBConfigured() },
 		Sweep: scan.Sweep{
 			Consumer: consumer, Include: tv.IsVideo, Claim: tv.ClaimOf(clock.NewSystem()),
 			OnSwept: p.afterSweep,
@@ -894,6 +894,11 @@ func (p *process) refreshArtistNow(ctx context.Context, personID int64) error {
 
 // The resolvers below are the only place a media type's resolver is built: scan, import and watch take the same
 // value, so they share one lock and one threshold.
+
+// tvMatcher is the TV type's IDENTIFY, with its own memory of the series each library folder is.
+func (p *process) tvMatcher() tv.Matcher {
+	return tv.NewMatcher(tv.Matcher{Resolver: p.tvResolver(), FS: p.fsys, Clock: clock.NewSystem(), Reader: library.NewSeriesReader(p.library)})
+}
 
 func (p *process) tvResolver() tv.Resolver {
 	return tv.Resolver{

@@ -21,15 +21,6 @@ import (
 // Excluded is what a media type's match answers for a work a person removed and asked not to see again.
 const Excluded = batch.Excluded
 
-// ScanResolver is a media type's part of a scan of a library that holds one work per file or folder.
-type ScanResolver interface {
-	// Readable says whether a file the sweep found is one to register.
-	Readable(observed scan.Observed) bool
-	// Resolve answers the work of each registered file, in order: 0 queues it for review with its candidates,
-	// Excluded passes it by.
-	Resolve(ctx context.Context, root settings.RootFolder, categoryID int64, observed []scan.Observed, files []library.PhysicalFile) []ScanMatch
-}
-
 // ScanMatch is the work a scanned file belongs to, or the candidates it might.
 type ScanMatch struct {
 	WorkID     int64
@@ -37,6 +28,8 @@ type ScanMatch struct {
 	// Parts are the parts of the work the file is, for a work that holds its files per part (a show's episodes); empty
 	// attaches the file to the work as a whole.
 	Parts []library.PartKey
+	// Ignored is a file not worth a person's time (a sample): never sent to the Review queue.
+	Ignored bool
 }
 
 // ConsumerConfig is what a Consumer needs; Logger is optional.
@@ -46,15 +39,17 @@ type ConsumerConfig struct {
 	Plural    string
 	// OSHash fingerprints each file as it is registered, for a type that finds its works by fingerprint.
 	OSHash bool
-	// Resolver is a type's own scan resolve, for a type whose Matcher does not answer in place yet.
-	Resolver ScanResolver
 	// Readable says whether a file the sweep found is one to register; nil registers every file ffprobe could read.
 	Readable func(observed scan.Observed) bool
 	// UnitOf is the unit a file is matched with, files of one key together (an audiobook's folder); nil matches each
 	// file alone.
 	UnitOf func(categoryID int64, relPath string) string
 	// Matcher is the type's IDENTIFY, the one its import asks, here asked in place.
-	Matcher      batch.Matcher
+	Matcher batch.Matcher
+	// KeepMonitoring says a library leaves the monitoring of parts it finds files of as it is; nil keeps it.
+	KeepMonitoring func(categoryID int64) bool
+	// OnShared is told after files turned out linked to parts another work shares (a broadcast two series air); nil is told nothing.
+	OnShared     func(ctx context.Context) error
 	FS           fsx.FS
 	Physical     library.Physical
 	Unidentified library.Unidentified
@@ -116,6 +111,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 		return fmt.Errorf("%s: %w", c.config.MediaType, err)
 	}
 
+	keepMonitoring := c.config.KeepMonitoring == nil || c.config.KeepMonitoring(categoryID)
 	byWork := map[int64][]int64{}
 	partLinks := map[int64][]library.SeriesFileLink{}
 	var order []int64
@@ -139,7 +135,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 			order = append(order, match.WorkID)
 		}
 		if len(match.Parts) > 0 {
-			partLinks[match.WorkID] = append(partLinks[match.WorkID], library.SeriesFileLink{MediaObjectID: registered[i].MediaObjectID, Parts: match.Parts, KeepMonitoring: true})
+			partLinks[match.WorkID] = append(partLinks[match.WorkID], library.SeriesFileLink{MediaObjectID: registered[i].MediaObjectID, Parts: match.Parts, KeepMonitoring: keepMonitoring})
 			continue
 		}
 		byWork[match.WorkID] = append(byWork[match.WorkID], registered[i].MediaObjectID)
@@ -161,11 +157,19 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 				return fmt.Errorf("%s: %w", c.config.MediaType, err)
 			}
 			attached += result.Attached
+			if result.Shared > 0 && c.config.OnShared != nil {
+				if err := c.config.OnShared(ctx); err != nil {
+					c.logger.Warn(c.config.MediaType+": shared parts pass not queued", slog.Any("error", err))
+				}
+			}
 			for _, link := range links {
-				if slices.Contains(result.Unresolved, link.MediaObjectID) {
-					queued = append(queued, library.QueueEntry{MediaObjectID: link.MediaObjectID, RootFolderID: root.ID, RelPath: relPathOf(registered, readable, link.MediaObjectID), At: now.Unix()})
-				} else {
+				if !slices.Contains(result.Unresolved, link.MediaObjectID) {
 					placed = append(placed, link.MediaObjectID)
+					continue
+				}
+				// A file whose parts the work does not list waits for a person with what its match offered.
+				if i := indexOf(registered, link.MediaObjectID); i >= 0 && !matches[i].Ignored {
+					queued = append(queued, library.QueueEntry{MediaObjectID: link.MediaObjectID, RootFolderID: root.ID, RelPath: readable[i].File.RelPath, Candidates: matches[i].Candidates, At: now.Unix()})
 				}
 			}
 		}
@@ -184,21 +188,18 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	return nil
 }
 
-// relPathOf is the path of the registered file with that media object.
-func relPathOf(registered []library.RegisteredFile, readable []scan.Observed, mediaObjectID int64) string {
+// indexOf is the index of the registered file with that media object, -1 for none.
+func indexOf(registered []library.RegisteredFile, mediaObjectID int64) int {
 	for i, file := range registered {
 		if file.MediaObjectID == mediaObjectID {
-			return readable[i].File.RelPath
+			return i
 		}
 	}
-	return ""
+	return -1
 }
 
 func (c Consumer) readable(observed scan.Observed) bool {
-	switch {
-	case c.config.Resolver != nil:
-		return c.config.Resolver.Readable(observed)
-	case c.config.Readable != nil:
+	if c.config.Readable != nil {
 		return c.config.Readable(observed)
 	}
 	return observed.Probe.Err == nil
@@ -206,9 +207,6 @@ func (c Consumer) readable(observed scan.Observed) bool {
 
 // match is IDENTIFY in place: the registered files as the units the type matches them in, each file answered from its unit.
 func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryID int64, readable []scan.Observed, files []library.PhysicalFile) []ScanMatch {
-	if c.config.Resolver != nil {
-		return c.config.Resolver.Resolve(ctx, root, categoryID, readable, files)
-	}
 	request := batch.MatchRequest{
 		CategoryID: categoryID, SourcePath: root.Path, RootFolderID: root.ID, InPlace: true,
 		Scanned: make(map[string]batch.ScannedFile, len(readable)),
@@ -243,15 +241,14 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 		unit := unitMatches[unitOf[i]]
 		file := unit.Files[observed.File.RelPath]
 		switch {
-		case file.Ignored || unit.WorkID < 0:
+		case unit.WorkID < 0, file.Ignored && (file.Unplaced || unit.WorkID == 0):
 			matches[i].WorkID = Excluded
-		case file.Unplaced || unit.WorkID == 0:
+		case file.Unplaced:
+			matches[i].Candidates = file.Candidates
+		case unit.WorkID == 0:
 			matches[i].Candidates = unit.Candidates
-			if file.Unplaced {
-				matches[i].Candidates = file.Candidates
-			}
 		default:
-			matches[i] = ScanMatch{WorkID: unit.WorkID, Parts: file.Parts}
+			matches[i] = ScanMatch{WorkID: unit.WorkID, Parts: file.Parts, Candidates: file.Candidates, Ignored: file.Ignored}
 		}
 	}
 	return matches

@@ -102,6 +102,8 @@ type Importer struct {
 	config ImporterConfig
 	logger *slog.Logger
 	placer placer.Placer
+	// matcher is the TV type's IDENTIFY over the importer's resolver, the one its library scan asks in place.
+	matcher Matcher
 }
 
 // NewImporter builds the importer.
@@ -110,7 +112,8 @@ func NewImporter(config ImporterConfig) Importer {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return Importer{config: config, logger: logger, placer: placer.New(placer.Config{
+	matcher := Matcher{Resolver: config.Resolver, FS: config.FS, Clock: config.Clock, Reader: config.Reader}
+	return Importer{config: config, logger: logger, matcher: matcher, placer: placer.New(placer.Config{
 		FS: config.FS, Roots: config.Roots, Affinity: config.Affinity, Identity: config.Identity, Blocked: config.BlockedContent,
 		Clock: config.Clock, Logger: logger, TransferLadder: config.TransferLadder, GroupID: config.GroupID,
 	})}
@@ -121,50 +124,9 @@ func (Importer) MediaSizeFloorBytes() int64 { return batch.VideoSizeFloorBytes }
 
 var _ batch.Importer = Importer{}
 
-// MatchUnits implements batch.Matcher: the series each unit is, from its folder and file names and the nfo beside them
-// (no nfo NamesOnly).
+// MatchUnits implements batch.Matcher: the type's own, the one its library scan asks in place.
 func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
-	matches := make([]batch.UnitMatch, len(request.Units))
-	resolver := i.config.Resolver
-	resolver.Threshold = request.Floor(resolver.Threshold)
-	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		unit := request.Units[index]
-		folder := i.unitFolder(request.SourcePath, unit)
-		var named FolderGuess
-		if !request.NamesOnly {
-			named = ShowNFOIDs(i.config.FS, path.Join(request.SourcePath, unit.Directory))
-		}
-		// A season or specials folder is placed with the series folder above it, so the two share one memory.
-		named.Path = path.Join(request.SourcePath, unit.Directory)
-		if seasonFolder.MatchString(path.Base(unit.Directory)) {
-			named.Path = path.Dir(named.Path)
-		}
-		matches[index] = batch.UnitMatchOf(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named))
-	})
-	return matches
-}
-
-// unitFolder is the name a unit's series is looked up by: its own folder, the series folder above a season folder, and the
-// file's own name when the unit lies loose in a folder that is no release name (a download folder holding several shows).
-func (i Importer) unitFolder(sourcePath string, unit inspect.Unit) string {
-	folder := path.Base(sourcePath)
-	if unit.Directory != "" {
-		folder = path.Base(unit.Directory)
-		if seasonFolder.MatchString(folder) {
-			if parent := path.Dir(unit.Directory); parent != "." {
-				return path.Base(parent)
-			}
-			folder = path.Base(sourcePath)
-		}
-		return folder
-	}
-	if looksLikeRelease(folder) {
-		return folder
-	}
-	if info, ok := parsetv.Parse(path.Base(firstMedia(unit)), i.config.Clock.Now()); ok && info.SeriesTitle != "" {
-		return ""
-	}
-	return folder
+	return i.matcher.MatchUnits(ctx, request)
 }
 
 // ImportBatch implements batch.Importer.
