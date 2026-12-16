@@ -3,8 +3,10 @@ package tv
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/importing/arrimport"
 )
 
@@ -90,4 +92,38 @@ func TestCarryOverProfileFollowsThePreviewsMapping(t *testing.T) {
 	if recorder.set {
 		t.Errorf("mapped to the library's own, yet a profile was set: %v", recorder.profile)
 	}
+}
+
+type recordingTags struct {
+	own  []string
+	kept []string
+}
+
+func (r *recordingTags) UserTags(context.Context, int64) ([]library.TagName, error) {
+	var names []library.TagName
+	for _, name := range r.own {
+		names = append(names, library.TagName{Name: name})
+	}
+	return names, nil
+}
+func (r *recordingTags) SetUserTags(_ context.Context, _ int64, _ string, names []string) error {
+	r.kept = names
+	return nil
+}
+
+func TestCarryOverTagsAddsSonarrsLabelsBesideTheWorksOwnAndSkipsUnknownIDs(t *testing.T) {
+	keeper := &recordingTags{own: []string{"favourite"}}
+	sync := SonarrImport{Tags: keeper}
+	series := arrimport.SonarrSeries{Title: "Example", Tags: []int64{1, 2, 9}}
+	sync.carryOverTags(t.Context(), 5, series, map[int64]string{1: "weekend", 2: "favourite"})
+	if want := []string{"favourite", "weekend"}; !slices.Equal(keeper.kept, want) {
+		t.Errorf("kept = %v, want %v", keeper.kept, want)
+	}
+
+	keeper.kept = nil
+	sync.carryOverTags(t.Context(), 5, arrimport.SonarrSeries{Tags: []int64{2}}, map[int64]string{2: "favourite"})
+	if keeper.kept != nil {
+		t.Errorf("a label the work has already is written again: %v", keeper.kept)
+	}
+	(SonarrImport{}).carryOverTags(t.Context(), 5, series, map[int64]string{1: "weekend"})
 }

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Sonarr import: the tags a series carries in Sonarr become labels on the series Solarr creates.
 - Anime: an episode file is named with the stored absolute episode number ({absolute}) on import and rename; it was always empty.
 - Scenes: a library can write Jellyfin and Kodi files (an nfo with performers, studio and ids, and a poster, beside each file), like movies and series.
 - Change File Date: movies now really take their cinema release date as the file date on import (the setting existed but nothing applied it), and scene and book libraries get the same setting (off by default).

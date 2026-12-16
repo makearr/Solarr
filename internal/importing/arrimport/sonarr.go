@@ -84,6 +84,21 @@ func (c SonarrClient) Episodes(ctx context.Context, seriesID int64) ([]SonarrEpi
 	return episodes, nil
 }
 
+// SonarrTag is one of the instance's tags: series carry tag ids, the label is what a person reads.
+type SonarrTag struct {
+	ID    int64  `json:"id"`
+	Label string `json:"label"`
+}
+
+// Tags answers the instance's tags, so a series' tag ids can be read as labels.
+func (c SonarrClient) Tags(ctx context.Context) ([]SonarrTag, error) {
+	var tags []SonarrTag
+	if err := c.inner.get(ctx, "/api/v3/tag", &tags); err != nil {
+		return nil, err
+	}
+	return tags, nil
+}
+
 // SonarrQualityProfile is a quality profile's id and name.
 type SonarrQualityProfile struct {
 	ID   int64  `json:"id"`

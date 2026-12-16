@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/arrimport"
 	"github.com/makearr/Solarr/internal/importing/arrmap"
+	"github.com/makearr/Solarr/internal/media/screen"
 )
 
 // seriesAdder is the service's add, which a Sonarr import maps each series through.
@@ -32,13 +34,21 @@ type SonarrImport struct {
 	// Warm reads in bulk what Wikidata says of the series about to be added; nil warms nothing.
 	Warm     func(ctx context.Context, ids []string)
 	Monitors arrmap.Monitors
-	Logger   *slog.Logger
+	// Tags keeps a work's own labels; nil carries no Sonarr tag over.
+	Tags   workTags
+	Logger *slog.Logger
+}
+
+// workTags is the library's own labels of a work, which a Sonarr tag becomes.
+type workTags interface {
+	UserTags(ctx context.Context, workID int64) ([]library.TagName, error)
+	SetUserTags(ctx context.Context, workID int64, genreTree string, names []string) error
 }
 
 // Import walks Sonarr's series.
 func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrImportCounts, error) {
 	client := run.Client.Sonarr()
-	var profileNames map[int64]string
+	var profileNames, tagLabels map[int64]string
 	return arrmap.Walk(ctx, run, arrmap.Source[arrimport.SonarrSeries]{
 		Connect: func(ctx context.Context) error {
 			if s.Adder == nil {
@@ -48,7 +58,7 @@ func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 			return err
 		},
 		List: func(ctx context.Context) ([]arrimport.SonarrSeries, error) {
-			profileNames = sonarrProfileNames(ctx, client)
+			profileNames, tagLabels = sonarrProfileNames(ctx, client), s.sonarrTagLabels(ctx, client)
 			return client.Series(ctx)
 		},
 		Prepare: func(ctx context.Context, chosen []arrimport.SonarrSeries) {
@@ -71,7 +81,7 @@ func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 			return s.monitorSeries(ctx, run, categoryID, series, client)
 		},
 		Sync: func(ctx context.Context, categoryID int64, series arrimport.SonarrSeries) (library.ArrImportCounts, error) {
-			return arrmap.Tally(s.syncSeries(ctx, run, categoryID, series, client, profileNames))
+			return arrmap.Tally(s.syncSeries(ctx, run, categoryID, series, client, profileNames, tagLabels))
 		},
 	})
 }
@@ -82,8 +92,54 @@ func sonarrProfileNames(ctx context.Context, client arrimport.SonarrClient) map[
 	})
 }
 
+// sonarrTagLabels are the instance's tag labels by id; none when there is no place to keep them or Sonarr will not say.
+func (s SonarrImport) sonarrTagLabels(ctx context.Context, client arrimport.SonarrClient) map[int64]string {
+	if s.Tags == nil {
+		return nil
+	}
+	tags, err := client.Tags(ctx)
+	if err != nil {
+		if s.Logger != nil {
+			s.Logger.Warn("sonarr import: tags not read", "error", err)
+		}
+		return nil
+	}
+	labels := make(map[int64]string, len(tags))
+	for _, tag := range tags {
+		labels[tag.ID] = tag.Label
+	}
+	return labels
+}
+
+// carryOverTags gives a created series the labels of the Sonarr tags it carries, beside any it already has.
+func (s SonarrImport) carryOverTags(ctx context.Context, workID int64, series arrimport.SonarrSeries, labels map[int64]string) {
+	if s.Tags == nil || len(series.Tags) == 0 {
+		return
+	}
+	names, err := s.Tags.UserTags(ctx, workID)
+	if err != nil {
+		return
+	}
+	var all []string
+	for _, name := range names {
+		all = append(all, name.Name)
+	}
+	added := false
+	for _, id := range series.Tags {
+		if label := labels[id]; label != "" && !slices.Contains(all, label) {
+			all, added = append(all, label), true
+		}
+	}
+	if !added {
+		return
+	}
+	if err := s.Tags.SetUserTags(ctx, workID, screen.GenreTree.Key, all); err != nil && s.Logger != nil {
+		s.Logger.Warn("sonarr import: tags not carried over", "series", series.Title, "error", err)
+	}
+}
+
 func (s SonarrImport) syncSeries(
-	ctx context.Context, run arrmap.Run, categoryID int64, series arrimport.SonarrSeries, client arrimport.SonarrClient, profileNames map[int64]string,
+	ctx context.Context, run arrmap.Run, categoryID int64, series arrimport.SonarrSeries, client arrimport.SonarrClient, profileNames, tagLabels map[int64]string,
 ) (bool, error) {
 	if series.TVDBID == 0 {
 		return false, errors.New("no TVDB id")
@@ -106,6 +162,7 @@ func (s SonarrImport) syncSeries(
 			return false, err
 		}
 		s.carryOverProfile(ctx, categoryID, result.WorkID, series, profileNames, run.Options.ProfileMap)
+		s.carryOverTags(ctx, result.WorkID, series, tagLabels)
 		if kind := SeriesType(series.SeriesType); kind == SeriesAnime || kind == SeriesDaily {
 			if err := s.Adder.SetSeriesType(ctx, result.WorkID, kind); err != nil {
 				return false, fmt.Errorf("series type: %w", err)
