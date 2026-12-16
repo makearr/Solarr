@@ -546,9 +546,14 @@ func (s ImportSessions) SetUnitsEstimated(ctx context.Context, sessionID, estima
 // ImportReverted) and records when and why.
 func (s ImportSessions) Finish(ctx context.Context, sessionID int64, state string, finishedAt int64, errMsg string) error {
 	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).FinishImportSession(ctx, librarydb.FinishImportSessionParams{
+		queries := librarydb.New(tx)
+		if err := queries.FinishImportSession(ctx, librarydb.FinishImportSessionParams{
 			ID: sessionID, State: state, FinishedAt: nullInt64(&finishedAt), Error: nullString(errMsg),
-		})
+		}); err != nil {
+			return err
+		}
+		// A reverted session has no waiting units: its counters change with its state.
+		return queries.RecomputeImportSessionCounts(ctx, sessionID)
 	})
 	if err != nil {
 		return fmt.Errorf("library: finish import session %d: %w", sessionID, err)

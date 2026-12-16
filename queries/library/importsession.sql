@@ -86,8 +86,8 @@ UPDATE import_session SET
   units_total = (SELECT COUNT(*) FROM import_unit iu WHERE iu.session_id = sqlc.arg(session_id)),
   units_committed = (SELECT COUNT(*) FROM import_unit iu
                       WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'COMMIT' AND iu.work_id IS NOT NULL),
-  units_waiting = (SELECT COUNT(*) FROM import_unit iu
-                    WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'COMMIT' AND iu.work_id IS NULL),
+  units_waiting = CASE WHEN state = 'REVERTED' THEN 0 ELSE (SELECT COUNT(*) FROM import_unit iu
+                    WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'COMMIT' AND iu.work_id IS NULL) END,
   units_queued = (SELECT COUNT(*) FROM import_unit iu
                    WHERE iu.session_id = sqlc.arg(session_id) AND iu.decision = 'QUEUE'),
   units_skipped = (SELECT COUNT(*) FROM import_unit iu

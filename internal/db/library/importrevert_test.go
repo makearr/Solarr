@@ -107,6 +107,9 @@ func TestImportRevert_UndoesAPlacedUnitAndDeletesTheWorkItCreated(t *testing.T) 
 	if session.State != library.ImportReverted {
 		t.Errorf("session.State = %q, want %q", session.State, library.ImportReverted)
 	}
+	if session.UnitsCommitted != 0 || session.UnitsWaiting != 0 {
+		t.Errorf("reverted session counts committed %d waiting %d, want 0 and 0", session.UnitsCommitted, session.UnitsWaiting)
+	}
 
 	// A second revert must refuse -- there is nothing left to undo.
 	if _, err := revert.Revert(ctx, sessionID, library.Recycling{Retain: 168 * time.Hour}, 300); !errors.Is(err, library.ErrSessionNotRevertible) {
