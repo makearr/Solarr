@@ -147,6 +147,7 @@ func (f Format) fileSettings() []media.FileSetting {
 		{Key: media.FileUnmonitorDeleted, Label: "Unmonitor Deleted " + f.Many, Help: "A " + lower(f.One) + " whose files are deleted from disk is unmonitored instead of being fetched again."},
 		{Key: media.FileImportExtraFiles, Label: "Import Extra Files", Help: "Bring files found beside the " + lower(f.One) + " along with it, such as its cover or an OPF file."},
 		{Key: media.FileExtraFileExtensions, Label: "Extra File Extensions", Help: "Comma separated, such as jpg,opf,cue."},
+		{Key: media.FileChangeFileDate, Label: "Change File Date", Help: "Change the file date on import.", Options: []media.Choice{{Key: "none", Label: "None"}, {Key: "release_date", Label: "Publication Date"}}},
 	}
 }
 

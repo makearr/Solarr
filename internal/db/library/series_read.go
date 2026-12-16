@@ -626,7 +626,11 @@ type WorkBasics struct {
 	Title     string
 	Year      int64
 	RuntimeMs int64
-	Aliases   []string
+	// ReleasedOn is the work's earliest release date ("2006-01-02"), empty when it has none.
+	ReleasedOn string
+	// Fields are the work's fields as the list shows them, the user's own first.
+	Fields  map[string]string
+	Aliases []string
 }
 
 // Basics reads a work's title, year, runtime and aliases.
@@ -643,6 +647,20 @@ func (r SeriesReader) Basics(ctx context.Context, workID int64) (WorkBasics, err
 	basics := WorkBasics{Title: work.CanonicalTitle, Year: work.Year.Int64, RuntimeMs: work.RuntimeMs.Int64}
 	for _, title := range titles {
 		basics.Aliases = append(basics.Aliases, title.Title)
+	}
+	fields, err := queries.ListWorkFields(ctx, workID)
+	if err != nil {
+		return WorkBasics{}, fmt.Errorf("library: fields of work %d: %w", workID, err)
+	}
+	basics.Fields = mergeFields(fields)
+	dates, err := queries.ListWorkDates(ctx, workID)
+	if err != nil {
+		return WorkBasics{}, fmt.Errorf("library: dates of work %d: %w", workID, err)
+	}
+	for _, date := range dates {
+		if date.Kind == "release" && len(date.Date) >= 10 && (basics.ReleasedOn == "" || date.Date[:10] < basics.ReleasedOn) {
+			basics.ReleasedOn = date.Date[:10]
+		}
 	}
 	return basics, nil
 }

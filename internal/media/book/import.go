@@ -222,7 +222,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		}
 		placed = append(placed, placer.Placed{Source: sourceAbs, Dest: destAbs, Rel: destRel, Hash: hashes[index], Size: file.SizeBytes, Method: method})
 		if method != mover.PlaceSymlink {
-			p.config.Placer.Finish(destRoot, destAbs, fileManagement, time.Time{})
+			p.config.Placer.Finish(destRoot, destAbs, fileManagement, works.ReleaseInstant(basics.ReleasedOn))
 		}
 		physical = append(physical, library.PhysicalFile{RelPath: destRel, SizeBytes: file.SizeBytes, QuickHash: hashes[index], FirstSeenAt: now})
 		owners = append(owners, placer.Owner{SourceRel: file.RelPath, DestRel: destRel})

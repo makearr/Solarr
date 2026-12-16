@@ -124,6 +124,7 @@ func fileSettings() []media.FileSetting {
 		{Key: media.FileUnmonitorDeleted, Label: "Unmonitor Deleted Scenes", Help: "A scene whose file is deleted from disk is unmonitored instead of being fetched again."},
 		{Key: media.FileImportExtraFiles, Label: "Import Extra Files", Help: "Bring files found beside the scene along with it, such as its poster, subtitles or nfo."},
 		{Key: media.FileExtraFileExtensions, Label: "Extra File Extensions", Help: "Comma separated, such as srt,nfo,jpg."},
+		{Key: media.FileChangeFileDate, Label: "Change File Date", Help: "Change the file date on import.", Options: []media.Choice{{Key: "none", Label: "None"}, {Key: "release_date", Label: "Scene Release Date"}}},
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"math"
 	"path"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -65,6 +66,12 @@ func newImporterOver(t *testing.T, free int64, acquisitions batch.AcquisitionSou
 // newImporterFrom is newImporterOver over a chosen TMDB.
 func newImporterFrom(t *testing.T, source movie.TMDBSource, free int64, acquisitions batch.AcquisitionSource) (movie.Importer, *fsx.Mem, func(rel string) inspect.File, library.Identity, *store.Store) {
 	t.Helper()
+	return newImporterIn(t, source, free, acquisitions, categories{})
+}
+
+// newImporterIn is newImporterFrom over a chosen library's settings.
+func newImporterIn(t *testing.T, source movie.TMDBSource, free int64, acquisitions batch.AcquisitionSource, libraries categories) (movie.Importer, *fsx.Mem, func(rel string) inspect.File, library.Identity, *store.Store) {
+	t.Helper()
 	service, opened := newService(t, source, nil)
 	fake := clock.NewFakeAtEpoch()
 	fake.Set(addNow)
@@ -96,9 +103,9 @@ func newImporterFrom(t *testing.T, source movie.TMDBSource, free int64, acquisit
 			FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &total}},
 			Affinity: memoryAffinity{}, Identity: identity, Clock: fake,
 		}),
-		Resolver:   movie.Resolver{Service: service, Reader: reader, DefaultProfileID: 1, Categories: categories{}},
-		Matcher:    movie.Matcher{Resolver: movie.Resolver{Service: service, Reader: reader, DefaultProfileID: 1, Categories: categories{}}, FS: fsys, Clock: fake},
-		Categories: categories{}, Clock: fake,
+		Resolver:   movie.Resolver{Service: service, Reader: reader, DefaultProfileID: 1, Categories: libraries},
+		Matcher:    movie.Matcher{Resolver: movie.Resolver{Service: service, Reader: reader, DefaultProfileID: 1, Categories: libraries}, FS: fsys, Clock: fake},
+		Categories: libraries, Clock: fake,
 	}), fsys, write, identity, opened
 }
 
@@ -390,6 +397,32 @@ func TestImportAtARaisedThresholdHoldsALooseMatch(t *testing.T) {
 		got.WorkID, got.CandidatesJSON = nil, ""
 		if got != c.want || (result.Placements[0] != nil) != c.placed {
 			t.Errorf("%s: decision = %+v, placed %v; want %+v, placed %v", c.name, result.Decisions[0], result.Placements[0] != nil, c.want, c.placed)
+		}
+	}
+}
+
+// With "Change File Date" on, the placed file takes the film's release date; off, it keeps the time it was placed.
+func TestImportChangesTheFileDateToTheReleaseDateWhenTheLibraryAsks(t *testing.T) {
+	for _, check := range []struct {
+		setting settings.ChangeFileDate
+		want    time.Time
+	}{
+		{settings.FileDateReleaseDate, time.Date(1999, 3, 30, 0, 0, 0, 0, time.UTC)},
+		{settings.FileDateNone, addNow},
+	} {
+		importer, fsys, write, _, _ := newImporterIn(t, byTitle{movies: []tmdb.Movie{simpleMovie(603, "The Example Film", "1999-03-30")}}, 1<<40, noAcquisition{}, categories{fileDate: check.setting})
+		unit := inspect.Unit{Directory: "The.Example.Film.1999.1080p.BluRay.x264-GRP", Media: []inspect.File{
+			write("The.Example.Film.1999.1080p.BluRay.x264-GRP/The.Example.Film.1999.1080p.BluRay.x264-GRP.mkv"),
+		}}
+		if _, err := importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{5}}); err != nil {
+			t.Fatal(err)
+		}
+		info, err := fsys.Stat("/library/The Example Film (1999)/The Example Film (1999).mkv")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.ModTime; !got.Equal(check.want) {
+			t.Errorf("change file date %q: modified %v, want %v", check.setting, got, check.want)
 		}
 	}
 }

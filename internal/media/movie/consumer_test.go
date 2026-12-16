@@ -22,10 +22,13 @@ import (
 
 const scanRoot = "/library"
 
-type categories struct{ policy string }
+type categories struct {
+	policy   string
+	fileDate settings.ChangeFileDate
+}
 
 func (c categories) Category(int64) (settings.Category, bool) {
-	return settings.Category{TVMonitor: c.policy}, true
+	return settings.Category{TVMonitor: c.policy, FileManagement: settings.FileManagement{ChangeFileDate: c.fileDate}}, true
 }
 func (categories) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }
 
@@ -77,7 +80,7 @@ func newConsumer(t *testing.T, source movie.TMDBSource, policy string) (movie.Co
 		FS:            fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service,
 		Clock: fake,
 		Matcher: movie.Matcher{
-			Resolver: movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{policy}},
+			Resolver: movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{policy: policy}},
 			FS:       fsys, Clock: fake,
 		},
 	})

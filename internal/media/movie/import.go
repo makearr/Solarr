@@ -98,7 +98,18 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		MediaType: MediaType, Noun: "movie", DefaultMinutes: defaultMovieMinutes, Probe: p.config.Probe,
 		AffinityKey: func(basics library.WorkBasics) string { return affinityKey(basics.Title, basics.Year) },
 		Name:        p.name,
+		ReleaseDay:  releaseDay,
 	}, request, unit, workID, upgrade)
+}
+
+// releaseDay is the day a film came out: in cinemas, else its premiere, else the first home release.
+func releaseDay(basics library.WorkBasics) string {
+	for _, field := range []string{"in_cinemas", "premiere", "digital_release", "physical_release"} {
+		if day := basics.Fields[field]; len(day) >= 10 {
+			return day[:10]
+		}
+	}
+	return basics.ReleasedOn
 }
 
 // name renders where a film's file goes below its root.

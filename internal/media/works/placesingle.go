@@ -30,6 +30,8 @@ type SingleFile struct {
 	AffinityKey func(basics library.WorkBasics) string
 	// Name answers the destination path below the root and the file management of the library.
 	Name func(ctx context.Context, request batch.Request, workID int64, basics library.WorkBasics, file *inspect.File, now time.Time) (destRel string, management settings.FileManagement, err error)
+	// ReleaseDay is the day a placed file's date becomes when the library asks; nil takes the work's earliest release date.
+	ReleaseDay func(basics library.WorkBasics) string
 	// OSHash stores the placed file's OpenSubtitles hash.
 	OSHash bool
 }
@@ -90,7 +92,11 @@ func PlaceSingleFile(
 		return nil, errors.Join(cause, deps.Placer.Undo(placed), deps.Physical.Unregister(context.WithoutCancel(ctx), registered))
 	}
 	if method != mover.PlaceSymlink {
-		deps.Placer.Finish(destRoot, destAbs, management, time.Time{})
+		day := basics.ReleasedOn
+		if kind.ReleaseDay != nil {
+			day = kind.ReleaseDay(basics)
+		}
+		deps.Placer.Finish(destRoot, destAbs, management, ReleaseInstant(day))
 	}
 	physical := library.PhysicalFile{RelPath: destRel, SizeBytes: file.SizeBytes, QuickHash: hashes[0], FirstSeenAt: now}
 	if kind.OSHash {
@@ -112,4 +118,13 @@ func PlaceSingleFile(
 		placement.Extras = deps.Placer.Extras(ctx, deps.ExtraFiles(request.CategoryID), request.SourcePath, destRoot, unit.Other, owners, methods)
 	}
 	return placement, nil
+}
+
+// ReleaseInstant is a work's release day as the date its file takes: midnight UTC, zero when the day is not a whole one.
+func ReleaseInstant(day string) time.Time {
+	at, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return time.Time{}
+	}
+	return at
 }

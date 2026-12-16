@@ -1343,6 +1343,21 @@
         "help": "Comma separated, such as srt,nfo,jpg.",
         "key": "extra_file_extensions",
         "label": "Extra File Extensions"
+      },
+      {
+        "help": "Change the file date on import.",
+        "key": "change_file_date",
+        "label": "Change File Date",
+        "options": [
+          {
+            "key": "none",
+            "label": "None"
+          },
+          {
+            "key": "release_date",
+            "label": "Scene Release Date"
+          }
+        ]
       }
     ],
     "follow_options": [],
@@ -1896,6 +1911,21 @@
         "help": "Comma separated, such as jpg,opf,cue.",
         "key": "extra_file_extensions",
         "label": "Extra File Extensions"
+      },
+      {
+        "help": "Change the file date on import.",
+        "key": "change_file_date",
+        "label": "Change File Date",
+        "options": [
+          {
+            "key": "none",
+            "label": "None"
+          },
+          {
+            "key": "release_date",
+            "label": "Publication Date"
+          }
+        ]
       }
     ],
     "follow_options": [],
@@ -2140,6 +2170,21 @@
         "help": "Comma separated, such as jpg,opf,cue.",
         "key": "extra_file_extensions",
         "label": "Extra File Extensions"
+      },
+      {
+        "help": "Change the file date on import.",
+        "key": "change_file_date",
+        "label": "Change File Date",
+        "options": [
+          {
+            "key": "none",
+            "label": "None"
+          },
+          {
+            "key": "release_date",
+            "label": "Publication Date"
+          }
+        ]
       }
     ],
     "follow_options": [],
