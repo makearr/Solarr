@@ -26,10 +26,6 @@ const mediaModulePrefix = "internal/media/"
 // directWiredMediaFiles still import a media module directly. The list only shrinks: each entry
 // goes when its file asks the registry instead, and nothing is ever added.
 var directWiredMediaFiles = []string{
-	"cmd/solarr/adapters/artistactions.go",
-	"cmd/solarr/adapters/artwork.go",
-	"cmd/solarr/adapters/candidatesearch.go",
-	"cmd/solarr/adapters/worksmonitor.go",
 	"cmd/solarr/app/artwork_choice.go",
 	"cmd/solarr/app/fingerprint_retry.go",
 	"cmd/solarr/app/job_categorycounts.go",

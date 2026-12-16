@@ -12,12 +12,17 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/listfilter"
 )
 
-// WorksMonitor satisfies apiserver.WorksMonitor over library.Desired, resolving category and profile as music.SubscriptionExpandJob does, since a work page has no root folder to derive one from.
+// CategoryFinder resolves a library's category by id, or the one a media type's works belong in when none is named.
+type CategoryFinder interface {
+	Category(id int64) (settings.Category, bool)
+	CategoryForMediaType(mediaType string) (settings.Category, bool)
+}
+
+// WorksMonitor satisfies apiserver.WorksMonitor over library.Desired, resolving category and profile as the subscription expansion job does, since a work page has no root folder to derive one from.
 type WorksMonitor struct {
 	// WantedVideos answers the video works the Wanted list includes; nil includes none.
 	WantedVideos func() library.WantedVideos
@@ -28,7 +33,7 @@ type WorksMonitor struct {
 	Desired     library.Desired
 	// Remover recycles the files of an album being deleted with them.
 	Remover    FileRemover
-	Categories music.CategoryFinder
+	Categories CategoryFinder
 	// Libraries gives a removal its library's recycling bin.
 	Libraries        LibraryLookup
 	DefaultProfileID int64

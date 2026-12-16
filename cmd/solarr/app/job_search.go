@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/statistics"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/adult"
 	"github.com/makearr/Solarr/internal/media/book"
@@ -176,6 +177,12 @@ func (p *process) dispatchOf(mediaType string) music.Dispatch {
 	return dispatch
 }
 
+// blocklistStore is the blocklist every search and candidate list reads.
+func (p *process) blocklistStore() *library.BlocklistStore {
+	store := library.NewBlocklistStore(p.library)
+	return &store
+}
+
 // musicSearch builds internal/media/music.Search over the real stores.
 func (p *process) musicSearch() music.Search {
 	blocklist, sightings := library.NewBlocklistStore(p.library), library.NewSightings(p.library)
@@ -295,7 +302,17 @@ func (p *process) candidateSearcher() adapters.CandidateSearch {
 	return adapters.CandidateSearch{
 		Works: library.NewWorks(p.library), Desired: library.NewDesired(p.library), Searching: adapters.MediaTypes{Registry: p.media}.SearchingOf,
 		Recognising: adapters.MediaTypes{Registry: p.media}.RecognisingOf,
-		Search:      p.musicSearch(), Dispatch: p.musicDispatch(), DispatchFor: p.dispatchOf, Queue: p.queue, Clock: clock.NewSystem(),
+		Candidates:  statistics.NewCandidates(p.statistics), Settings: p.cache, Blocklist: p.blocklistStore(),
+		Dispatch: p.musicDispatch(), DispatchFor: p.dispatchOf, Clock: clock.NewSystem(),
+		EnqueueCategory: func(ctx context.Context, categoryID int64) (jobs.EnqueueResult, error) {
+			return music.EnqueueSearchCategory(ctx, p.queue, jobs.PriorityInteractive, categoryID)
+		},
+		EnqueueItems: func(ctx context.Context, categoryID int64, itemIDs []int64) (jobs.EnqueueResult, error) {
+			return music.EnqueueSearchItems(ctx, p.queue, jobs.PriorityInteractive, categoryID, itemIDs)
+		},
+		EnqueueCutoffUnmet: func(ctx context.Context, categoryID int64) (jobs.EnqueueResult, error) {
+			return music.EnqueueSearchCutoffUnmet(ctx, p.queue, jobs.PriorityInteractive, categoryID)
+		},
 		SearchesStopped: func() bool { return p.solarrMode().SearchesStopped() },
 	}
 }

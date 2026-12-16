@@ -10,7 +10,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/music"
 )
 
 // Artwork satisfies apiserver.ArtworkReader over library.Artworks, with the provider poster of a work without a cover.
@@ -46,13 +45,20 @@ func (a Artwork) GetPersonArtwork(ctx context.Context, personID int64) (apiserve
 	return apiserver.PersonArtworkRow{CacheKey: found.CacheKey, Found: found.Found, SourceURL: found.SourceURL}, nil
 }
 
+// PersonPictures is a media type's choice of pictures for a person, as the person page offers them.
+type PersonPictures interface {
+	PersonOptions(ctx context.Context, personID int64) ([]media.ImageOption, error)
+	PickPerson(ctx context.Context, personID int64, imageURL string) error
+	StorePersonPicture(ctx context.Context, personID int64, imageURL string) error
+}
+
 // ArtworkChoices satisfies apiserver.ArtworkChoices: a work's pictures through its media type's Picturing, a person's
-// through music's choice, the one type with pictures of people to choose from.
+// through the choice of the type that has them, the one type with pictures of people to choose from.
 type ArtworkChoices struct {
 	Artworks  library.Artworks
 	Works     library.Works
 	Picturing func(mediaType string) (media.Picturing, bool)
-	People    *music.ArtworkChoice
+	People    PersonPictures
 	// Organisations keeps the logos providers named; Fallback lists and keeps the pictures providers stored for a work of a type with no picture choice of its own.
 	Organisations library.Organisations
 	Fallback      media.Picturing

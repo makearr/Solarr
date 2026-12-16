@@ -5,17 +5,17 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
-	"github.com/makearr/Solarr/internal/media/music"
 )
 
 // A torrent ranked best with no torrent client cannot be sent: it is marked and listed after
 // every sendable release, each group keeping its best-first order (2026-09-30).
 func TestSendableFirst_ListsWhatNoClientTakesLast(t *testing.T) {
-	search := CandidateSearch{Dispatch: music.Dispatch{
-		Downloaders: func(context.Context) ([]music.DownloaderConn, error) {
-			return []music.DownloaderConn{{ID: 1, Protocol: "usenet"}}, nil
+	search := CandidateSearch{Dispatch: dispatch.Dispatch{
+		Downloaders: func(context.Context) ([]dispatch.DownloaderConn, error) {
+			return []dispatch.DownloaderConn{{ID: 1, Protocol: "usenet"}}, nil
 		},
 	}}
 	views := []apiserver.CandidateDecision{

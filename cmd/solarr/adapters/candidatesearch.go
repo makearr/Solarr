@@ -8,14 +8,16 @@ import (
 	"slices"
 	"time"
 
+	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -29,12 +31,17 @@ type CandidateSearch struct {
 	// Recognising answers how a media type reads a release title; nil or false shows none.
 	Recognising func(mediaType string) (media.RecognisingReleases, bool)
 	// Search carries the stores decision rows and blocklisting read; any type's will do.
-	Search   music.Search
-	Dispatch music.Dispatch
+	Candidates statistics.Candidates
+	Settings   *settings.Cache
+	Blocklist  *library.BlocklistStore
+	Dispatch   dispatch.Dispatch
 	// DispatchFor is the dispatch of one media type (its client category and how it names a release's parts); nil uses Dispatch.
-	DispatchFor func(mediaType string) music.Dispatch
-	Queue       *jobs.Queue
-	Clock       clock.Clock
+	DispatchFor func(mediaType string) dispatch.Dispatch
+	// The library-wide searches are queued by the type that runs them.
+	EnqueueCategory    func(ctx context.Context, categoryID int64) (jobs.EnqueueResult, error)
+	EnqueueItems       func(ctx context.Context, categoryID int64, itemIDs []int64) (jobs.EnqueueResult, error)
+	EnqueueCutoffUnmet func(ctx context.Context, categoryID int64) (jobs.EnqueueResult, error)
+	Clock              clock.Clock
 	// SearchesStopped says the instance's mode (or safe mode) keeps indexers from being asked; nil says it does not.
 	SearchesStopped func() bool
 }
@@ -175,7 +182,7 @@ func (c CandidateSearch) BlocklistCandidate(ctx context.Context, workID int64, s
 	if err != nil {
 		return err
 	}
-	return translateDispatchError(c.Search.BlocklistRelease(ctx, itemID, decisionID, c.Clock.Now()))
+	return translateDispatchError(c.blocklistRelease(ctx, itemID, decisionID, c.Clock.Now()))
 }
 
 // ListWorkCandidates answers the latest search's decisions for the scope's wanted item, best first: empty, not an
@@ -188,7 +195,7 @@ func (c CandidateSearch) ListWorkCandidates(ctx context.Context, workID int64, s
 	if err != nil {
 		return nil, err
 	}
-	details, err := c.Search.Candidates.ListDecisionsForItem(ctx, itemID, candidateHistoryLimit)
+	details, err := c.Candidates.ListDecisionsForItem(ctx, itemID, candidateHistoryLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -238,11 +245,11 @@ func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope 
 	if err != nil {
 		return apiserver.Acquisition{}, err
 	}
-	dispatch := c.Dispatch
+	sender := c.Dispatch
 	if mediaType, err := c.Works.MediaTypeOf(ctx, workID); c.DispatchFor != nil && err == nil {
-		dispatch = c.DispatchFor(mediaType)
+		sender = c.DispatchFor(mediaType)
 	}
-	acquisition, err := dispatch.Send(ctx, itemID, decisionID, c.Clock.Now())
+	acquisition, err := sender.Send(ctx, itemID, decisionID, c.Clock.Now())
 	if err != nil {
 		return apiserver.Acquisition{}, translateDispatchError(err)
 	}
@@ -252,19 +259,19 @@ func (c CandidateSearch) SendCandidate(ctx context.Context, workID int64, scope 
 // translateDispatchError maps music/library dispatch errors to apiserver's sentinels, since apiserver never imports those packages and handlers switch on its own.
 func translateDispatchError(err error) error {
 	switch {
-	case errors.Is(err, music.ErrDecisionNotFound):
+	case errors.Is(err, dispatch.ErrDecisionNotFound):
 		return apiserver.ErrCandidateDecisionNotFound
-	case errors.Is(err, music.ErrDecisionNotAccepted):
+	case errors.Is(err, dispatch.ErrDecisionNotAccepted):
 		return apiserver.ErrDecisionNotAccepted
-	case errors.Is(err, music.ErrNoDownloaderForProtocol):
+	case errors.Is(err, dispatch.ErrNoDownloaderForProtocol):
 		return apiserver.ErrNoDownloaderForProtocol
-	case errors.Is(err, music.ErrDownloadsPaused):
+	case errors.Is(err, dispatch.ErrDownloadsPaused):
 		return apiserver.ErrDownloadsPaused
 	case errors.Is(err, library.ErrAcquisitionAlreadyInFlight):
 		return apiserver.ErrAcquisitionAlreadyInFlight
-	case errors.Is(err, music.ErrContentBlocklisted):
+	case errors.Is(err, dispatch.ErrContentBlocklisted):
 		return apiserver.ErrContentBlocklisted
-	case errors.Is(err, music.ErrReleaseUnavailable), errors.Is(err, music.ErrReleaseFetchFailed):
+	case errors.Is(err, dispatch.ErrReleaseUnavailable), errors.Is(err, dispatch.ErrReleaseFetchFailed):
 		return fmt.Errorf("%w: %s", apiserver.ErrReleaseNotFetched, err.Error())
 	case errors.Is(err, download.ErrRefused):
 		return fmt.Errorf("%w: %s", apiserver.ErrDownloadClientRefused, err.Error())
@@ -282,10 +289,10 @@ func acquisitionView(acquisition library.Acquisition) apiserver.Acquisition {
 	}
 }
 
-// SearchCategory enqueues music.SearchCategoryJob for categoryID.
+// SearchCategory enqueues the library search job for categoryID.
 func (c CandidateSearch) SearchCategory(ctx context.Context, categoryID int64, workIDs []int64) (bool, error) {
 	enqueue := func() (jobs.EnqueueResult, error) {
-		return music.EnqueueSearchCategory(ctx, c.Queue, jobs.PriorityInteractive, categoryID)
+		return c.EnqueueCategory(ctx, categoryID)
 	}
 	if len(workIDs) > 0 {
 		itemIDs := make([]int64, 0, len(workIDs))
@@ -304,7 +311,7 @@ func (c CandidateSearch) SearchCategory(ctx context.Context, categoryID int64, w
 			return false, nil
 		}
 		enqueue = func() (jobs.EnqueueResult, error) {
-			return music.EnqueueSearchItems(ctx, c.Queue, jobs.PriorityInteractive, categoryID, itemIDs)
+			return c.EnqueueItems(ctx, categoryID, itemIDs)
 		}
 	}
 	result, err := enqueue()
@@ -316,7 +323,7 @@ func (c CandidateSearch) SearchCategory(ctx context.Context, categoryID int64, w
 
 // SearchCutoffUnmet enqueues the search of every album of categoryID that is below its cutoff.
 func (c CandidateSearch) SearchCutoffUnmet(ctx context.Context, categoryID int64) (bool, error) {
-	result, err := music.EnqueueSearchCutoffUnmet(ctx, c.Queue, jobs.PriorityInteractive, categoryID)
+	result, err := c.EnqueueCutoffUnmet(ctx, categoryID)
 	if err != nil {
 		return false, err
 	}
@@ -327,8 +334,8 @@ func (c CandidateSearch) SearchCutoffUnmet(ctx context.Context, categoryID int64
 // release has been blocklisted since.
 func (c CandidateSearch) decisionViews(ctx context.Context, details []library.DecisionDetail, recogniser media.RecognisingReleases) []apiserver.CandidateDecision {
 	names := map[int64]string{}
-	if c.Search.Settings != nil {
-		if indexers, err := c.Search.Settings.Indexers(ctx); err == nil {
+	if c.Settings != nil {
+		if indexers, err := c.Settings.Indexers(ctx); err == nil {
 			for _, found := range indexers {
 				names[found.ID] = found.Name
 			}
@@ -344,9 +351,9 @@ func (c CandidateSearch) decisionViews(ctx context.Context, details []library.De
 			}
 		}
 		views[index].IndexerName = names[detail.ReleaseCandidate.IndexerID]
-		if c.Search.Blocklist != nil {
+		if c.Blocklist != nil {
 			indexerID := detail.ReleaseCandidate.IndexerID
-			blocked, err := c.Search.Blocklist.IsBlocked(ctx, &indexerID, detail.ReleaseCandidate.GUID, "", now)
+			blocked, err := c.Blocklist.IsBlocked(ctx, &indexerID, detail.ReleaseCandidate.GUID, "", now)
 			views[index].Blocklisted = err == nil && blocked
 		}
 	}
@@ -426,4 +433,29 @@ func decodeJSON[T any](raw string) []T {
 		return nil
 	}
 	return decoded
+}
+
+// blocklistRelease blocklists the release a decision recorded against itemID, permanently and as the user's choice
+// (only automatic entries expire).
+func (c CandidateSearch) blocklistRelease(ctx context.Context, itemID, decisionID int64, at time.Time) error {
+	if c.Blocklist == nil {
+		return errors.New("blocklist is not available")
+	}
+	details, err := c.Candidates.ListDecisionsForItem(ctx, itemID, dispatch.DecisionLookupLimit)
+	if err != nil {
+		return fmt.Errorf("blocklist release: %w", err)
+	}
+	for _, detail := range details {
+		if detail.Decision.ID != decisionID {
+			continue
+		}
+		indexerID := detail.ReleaseCandidate.IndexerID
+		_, err := c.Blocklist.Create(ctx, library.NewBlocklistEntry{
+			IndexerID: &indexerID, GUID: detail.ReleaseCandidate.GUID, Title: detail.ReleaseCandidate.Title,
+			DesiredItemID: &itemID, Reason: library.BlocklistManual, Source: library.BlocklistSourceUser,
+			CreatedAt: at.Unix(),
+		})
+		return err
+	}
+	return dispatch.ErrDecisionNotFound
 }

@@ -9,7 +9,6 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/metacache"
 )
 
@@ -18,7 +17,9 @@ import (
 type ArtistActions struct {
 	People  library.People
 	Monitor WorksMonitor
-	Queue   *jobs.Queue
+	// SearchArtist and RefreshArtist queue the artist's job; the type that runs it supplies them.
+	SearchArtist  func(ctx context.Context, categoryID, personID int64) (jobs.EnqueueResult, error)
+	RefreshArtist func(ctx context.Context, personID int64) (jobs.EnqueueResult, error)
 }
 
 // SearchMissing searches the artist's missing albums in each library named; duplicate when every
@@ -29,7 +30,7 @@ func (a ArtistActions) SearchMissing(ctx context.Context, personID int64, catego
 	}
 	duplicate := true
 	for _, categoryID := range categoryIDs {
-		result, err := music.EnqueueSearchArtist(ctx, a.Queue, jobs.PriorityInteractive, categoryID, personID)
+		result, err := a.SearchArtist(ctx, categoryID, personID)
 		if err != nil {
 			return false, err
 		}
@@ -43,7 +44,7 @@ func (a ArtistActions) Refresh(ctx context.Context, personID int64) (bool, error
 	if _, err := a.People.Person(ctx, personID); err != nil {
 		return false, err
 	}
-	result, err := music.EnqueueRefreshArtist(ctx, a.Queue, personID)
+	result, err := a.RefreshArtist(ctx, personID)
 	if err != nil {
 		return false, err
 	}

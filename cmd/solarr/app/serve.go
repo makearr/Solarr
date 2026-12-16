@@ -1107,7 +1107,13 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		},
 		Organisations: adapters.Organisations{Now: func() int64 { return p.now().Unix() }, Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library)},
 		ArtistActions: adapters.ArtistActions{
-			People: library.NewPeople(p.library), Monitor: p.worksMonitor(), Queue: p.queue,
+			People: library.NewPeople(p.library), Monitor: p.worksMonitor(),
+			SearchArtist: func(ctx context.Context, categoryID, personID int64) (jobs.EnqueueResult, error) {
+				return music.EnqueueSearchArtist(ctx, p.queue, jobs.PriorityInteractive, categoryID, personID)
+			},
+			RefreshArtist: func(ctx context.Context, personID int64) (jobs.EnqueueResult, error) {
+				return music.EnqueueRefreshArtist(ctx, p.queue, personID)
+			},
 		},
 		WorkExclusions: adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		Favorites:      library.NewFavorites(p.library, clock.NewSystem()),
