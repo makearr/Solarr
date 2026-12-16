@@ -7750,6 +7750,12 @@ type GeneralSettings struct {
 	// HuntOldMissing The automatic search also looks for missing items released before the freshness window (search.hunt_gaps). Default off.
 	HuntOldMissing *bool `json:"hunt_old_missing,omitempty"`
 
+	// MediaServerPlayedPercent How much of an item counts as played where a media server reports only a position (media_server.played_percent); 0 uses the default.
+	MediaServerPlayedPercent *int `json:"media_server_played_percent,omitempty"`
+
+	// MediaServerPushDebounceSeconds How long a queued push to a media server waits so changes arrive as one (media_server.push_debounce_seconds); 0 uses the default.
+	MediaServerPushDebounceSeconds *int `json:"media_server_push_debounce_seconds,omitempty"`
+
 	// Recommendations Discover: recommendations of works that are not in Solarr or not monitored (discover.enabled). Default off.
 	Recommendations *bool `json:"recommendations,omitempty"`
 

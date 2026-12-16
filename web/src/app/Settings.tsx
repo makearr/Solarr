@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { api, ok } from "@/api/client";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 
 import { Blocklist } from "./Blocklist";
@@ -68,6 +68,14 @@ const SOLARR_MODES: readonly { value: SolarrMode; label: string; help: string }[
 ];
 
 /** Switches that belong to no one page. */
+type GeneralNumberField = "follow_sweep_budget" | "media_server_push_debounce_seconds" | "media_server_played_percent";
+
+const GENERAL_NUMBERS: { field: GeneralNumberField; label: MessageKey; help: MessageKey; max: number }[] = [
+  { field: "follow_sweep_budget", label: "settings.followBudget", help: "settings.followBudgetHelp", max: 10000 },
+  { field: "media_server_push_debounce_seconds", label: "settings.pushWait", help: "settings.pushWaitHelp", max: 3600 },
+  { field: "media_server_played_percent", label: "settings.playedShare", help: "settings.playedShareHelp", max: 100 },
+];
+
 export function GeneralSettings() {
   const queryClient = useQueryClient();
   const general = useQuery({ queryKey: ["general-settings"], queryFn: () => ok(api.GET("/settings/general")) });
@@ -202,26 +210,28 @@ export function GeneralSettings() {
         </label>
         <GenerateButton label={t("settings.generateMissingPreviews")} busy={generate.isPending} onClick={() => generate.mutate("/settings/general/video-previews/generate")} />
         </div>
-        <label className="flex items-start justify-between gap-3 text-sm">
-          <span>
-            {t("settings.followBudget")}
-            <span className="block text-xs text-ink-muted">{t("settings.followBudgetHelp")}</span>
-          </span>
-          <input
-            type="number"
-            min={0}
-            max={10000}
-            aria-label={t("settings.followBudget")}
-            className="w-24 rounded-md border border-border-subtle bg-surface px-2 py-1"
-            disabled={!general.data || change.isPending}
-            key={`budget-${general.data?.follow_sweep_budget ?? ""}`}
-            defaultValue={general.data?.follow_sweep_budget}
-            onBlur={(event) => {
-              const value = Number(event.target.value);
-              if (event.target.value !== "" && Number.isInteger(value) && value !== general.data?.follow_sweep_budget) change.mutate({ follow_sweep_budget: value });
-            }}
-          />
-        </label>
+        {GENERAL_NUMBERS.map(({ field, label, help, max }) => (
+          <label key={field} className="flex items-start justify-between gap-3 text-sm">
+            <span>
+              {t(label)}
+              <span className="block text-xs text-ink-muted">{t(help)}</span>
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={max}
+              aria-label={t(label)}
+              className="w-24 rounded-md border border-border-subtle bg-surface px-2 py-1"
+              disabled={!general.data || change.isPending}
+              key={`${field}-${general.data?.[field] ?? ""}`}
+              defaultValue={general.data?.[field]}
+              onBlur={(event) => {
+                const value = Number(event.target.value);
+                if (event.target.value !== "" && Number.isInteger(value) && value !== general.data?.[field]) change.mutate({ [field]: value });
+              }}
+            />
+          </label>
+        ))}
         <div className="flex items-start justify-between gap-3">
           <span className="text-sm">
             {t("settings.unreadable.title")}

@@ -138,3 +138,31 @@ func TestGeneralSettings_FollowSweepBudgetIsSavedAndBounded(t *testing.T) {
 		t.Fatalf("patch 20000 = %d, %s, budget %d, want 400 and unchanged", recorder.Code, recorder.Body, budget())
 	}
 }
+
+func TestGeneralSettings_MediaServerTuningIsSavedAndBounded(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	read := func() (int, int) {
+		recorder := fixture.do(authedGet(t, cookies, "/api/v1/settings/general"))
+		var body gen.GeneralSettings
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || body.MediaServerPushDebounceSeconds == nil || body.MediaServerPlayedPercent == nil {
+			t.Fatalf("general = %d, %s (%v)", recorder.Code, recorder.Body, err)
+		}
+		return *body.MediaServerPushDebounceSeconds, *body.MediaServerPlayedPercent
+	}
+	if recorder := fixture.do(authedPatch(t, cookies, "/api/v1/settings/general", `{"media_server_push_debounce_seconds":30,"media_server_played_percent":80}`)); recorder.Code != http.StatusOK {
+		t.Fatalf("patch = %d, %s", recorder.Code, recorder.Body)
+	}
+	if wait, percent := read(); wait != 30 || percent != 80 {
+		t.Fatalf("saved = %d, %d, want 30, 80", wait, percent)
+	}
+	for _, bad := range []string{`{"media_server_played_percent":101}`, `{"media_server_push_debounce_seconds":99999}`} {
+		if recorder := fixture.do(authedPatch(t, cookies, "/api/v1/settings/general", bad)); recorder.Code != http.StatusBadRequest {
+			t.Fatalf("patch %s = %d, want 400", bad, recorder.Code)
+		}
+	}
+	if wait, percent := read(); wait != 30 || percent != 80 {
+		t.Fatalf("after refused = %d, %d, want unchanged", wait, percent)
+	}
+}

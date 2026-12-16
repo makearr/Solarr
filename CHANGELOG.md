@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Settings: the media server push wait and the played-at share can be set from Settings -> General.
 - Movies: import and library scan identify a film by one and the same match; an import whose file name finds no film now also tries its folder's name, as a scan already did.
 - Web interface: every screen takes its text from the i18n catalogue, and a test fails on a new English phrase written into a screen.
 - Web interface: the library, people, file and work screens take their text from the i18n catalogue.

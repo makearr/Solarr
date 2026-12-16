@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
@@ -411,4 +413,23 @@ const KeyMediaServerPlayedPercent = "media_server.played_percent"
 // MediaServerPlayedPercent is the configured share; zero means the service default.
 func (c *Cache) MediaServerPlayedPercent() int64 {
 	return c.Snapshot().policyInt(KeyMediaServerPlayedPercent, 0)
+}
+
+// MaxMediaServerPushDebounceSeconds bounds the wait a person may state.
+const MaxMediaServerPushDebounceSeconds = 3600
+
+// SetMediaServerPushDebounceSeconds writes the wait, validated on write; 0 means the service default.
+func (c *Cache) SetMediaServerPushDebounceSeconds(ctx context.Context, cl clock.Clock, seconds int64) error {
+	if seconds < 0 || seconds > MaxMediaServerPushDebounceSeconds {
+		return config.Problems{{Path: KeyMediaServerPushDebounce, Value: strconv.FormatInt(seconds, 10), Expectation: "0 to " + strconv.Itoa(MaxMediaServerPushDebounceSeconds)}}
+	}
+	return c.setPolicies(ctx, cl, map[string]string{KeyMediaServerPushDebounce: strconv.FormatInt(seconds, 10)})
+}
+
+// SetMediaServerPlayedPercent writes the share, validated on write; 0 means the service default.
+func (c *Cache) SetMediaServerPlayedPercent(ctx context.Context, cl clock.Clock, percent int64) error {
+	if percent < 0 || percent > 100 {
+		return config.Problems{{Path: KeyMediaServerPlayedPercent, Value: strconv.FormatInt(percent, 10), Expectation: "0 to 100"}}
+	}
+	return c.setPolicies(ctx, cl, map[string]string{KeyMediaServerPlayedPercent: strconv.FormatInt(percent, 10)})
 }

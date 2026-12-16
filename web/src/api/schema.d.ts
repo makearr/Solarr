@@ -13838,6 +13838,10 @@ export interface components {
             allow_unsafe_passwords?: boolean;
             /** @description The interface lists collections in the navigation and on item pages (ui.show_collections). Off hides them only; collections are still collected. Default off. */
             show_collections?: boolean;
+            /** @description How long a queued push to a media server waits so changes arrive as one (media_server.push_debounce_seconds); 0 uses the default. */
+            media_server_push_debounce_seconds?: number;
+            /** @description How much of an item counts as played where a media server reports only a position (media_server.played_percent); 0 uses the default. */
+            media_server_played_percent?: number;
             /** @description How many followed people, labels and studios one sweep reads, the longest unread first; 0 reads every follow (follow.sweep_budget). Default 100. */
             follow_sweep_budget?: number;
             /**

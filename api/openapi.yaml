@@ -18280,6 +18280,8 @@ components:
         verify_files: { type: boolean, description: "The probe decodes the end of each video and audio file and marks one that stops short as defective (scan.verify_files). Default off." }
         allow_unsafe_passwords: { type: boolean, description: "New and changed passwords may be any non-empty text instead of at least 8 characters (auth.allow_unsafe_passwords). Default off." }
         show_collections: { type: boolean, description: "The interface lists collections in the navigation and on item pages (ui.show_collections). Off hides them only; collections are still collected. Default off." }
+        media_server_push_debounce_seconds: { type: integer, minimum: 0, maximum: 3600, description: "How long a queued push to a media server waits so changes arrive as one (media_server.push_debounce_seconds); 0 uses the default." }
+        media_server_played_percent: { type: integer, minimum: 0, maximum: 100, description: "How much of an item counts as played where a media server reports only a position (media_server.played_percent); 0 uses the default." }
         follow_sweep_budget: { type: integer, minimum: 0, maximum: 10000, description: "How many followed people, labels and studios one sweep reads, the longest unread first; 0 reads every follow (follow.sweep_budget). Default 100." }
         solarr_mode:
           type: string

@@ -7,6 +7,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
 
@@ -18,7 +19,8 @@ func (s *Server) generalSettings() gen.GeneralSettings {
 	safe := s.auth.SafeMode
 	unsafe := snapshot.AllowUnsafePasswords()
 	budget := snapshot.FollowSweepBudget()
-	return gen.GeneralSettings{AllowUnsafePasswords: &unsafe, VideoHashing: &hashing, VideoPreviews: &previews, HuntOldMissing: &gaps, Recommendations: &recommendations, ShowCollections: &collections, VerifyFiles: &verify, SolarrMode: &mode, SafeMode: &safe, FollowSweepBudget: &budget}
+	debounce, played := int(s.auth.Settings.MediaServerPushDebounceSeconds()), int(s.auth.Settings.MediaServerPlayedPercent())
+	return gen.GeneralSettings{AllowUnsafePasswords: &unsafe, VideoHashing: &hashing, VideoPreviews: &previews, HuntOldMissing: &gaps, Recommendations: &recommendations, ShowCollections: &collections, VerifyFiles: &verify, SolarrMode: &mode, SafeMode: &safe, FollowSweepBudget: &budget, MediaServerPushDebounceSeconds: &debounce, MediaServerPlayedPercent: &played}
 }
 
 // GetGeneralSettings answers the instance-wide switches of Settings -> General.
@@ -74,6 +76,16 @@ func (s *Server) PatchGeneralSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			writeError(w, s.logger, err)
+			return
+		}
+	}
+	if body.MediaServerPushDebounceSeconds != nil {
+		if !s.setGeneralTuning(w, r, "the media server push wait", s.auth.Settings.SetMediaServerPushDebounceSeconds, int64(*body.MediaServerPushDebounceSeconds)) {
+			return
+		}
+	}
+	if body.MediaServerPlayedPercent != nil {
+		if !s.setGeneralTuning(w, r, "the played share", s.auth.Settings.SetMediaServerPlayedPercent, int64(*body.MediaServerPlayedPercent)) {
 			return
 		}
 	}
@@ -162,4 +174,19 @@ func (s *Server) RetryUnreadableFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, s.logger, http.StatusAccepted, gen.UnreadableFilesRetry{Count: count})
+}
+
+// setGeneralTuning writes one validated number; a refused value answers 400 and reports false.
+func (s *Server) setGeneralTuning(w http.ResponseWriter, r *http.Request, what string, set func(context.Context, clock.Clock, int64) error, value int64) bool {
+	err := set(r.Context(), s.auth.Clock, value)
+	var problems config.Problems
+	if errors.As(err, &problems) {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report(what, "Nothing was changed."))
+		return false
+	}
+	if err != nil {
+		writeError(w, s.logger, err)
+		return false
+	}
+	return true
 }
