@@ -111,7 +111,7 @@ type readingPosition struct {
 	Progress float64 `json:"progress"`
 }
 
-// routeGetReadingPosition answers the caller's place in a file; 404 when they have none.
+// routeGetReadingPosition answers the caller's place in a file; 204 when they have none, which is not an error.
 func (s *Server) routeGetReadingPosition(w http.ResponseWriter, r *http.Request) {
 	userID, file, ok := s.readingContext(w, r)
 	if !ok {
@@ -123,7 +123,7 @@ func (s *Server) routeGetReadingPosition(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if !found {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no reading position yet")
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, readingPosition{Position: place.Position, Progress: place.Progress})

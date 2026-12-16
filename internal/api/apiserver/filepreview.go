@@ -27,7 +27,7 @@ func (s *Server) routeGetFilePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.previewsDir == "" {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no preview for this file")
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	var target string
@@ -40,7 +40,7 @@ func (s *Server) routeGetFilePreview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no preview for this file")
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	defer func() { _ = opened.Close() }()

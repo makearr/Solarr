@@ -15954,7 +15954,7 @@ type ServerInterface interface {
 	// GetFilePreview A preview picture of a video file, made by the probe sweep when previews are on.
 	// (GET /files/{mediaObjectId}/preview/{kind})
 	GetFilePreview(w http.ResponseWriter, r *http.Request, mediaObjectId int64, kind string)
-	// GetReadingPosition Where the caller stopped reading the file; 404 when they have not started.
+	// GetReadingPosition Where the caller stopped reading the file; 204 when they have not started.
 	// (GET /files/{mediaObjectId}/reading-position)
 	GetReadingPosition(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
 	// SetReadingPosition Keep where the caller stopped reading the file.
@@ -17867,7 +17867,7 @@ func (_ Unimplemented) GetFilePreview(w http.ResponseWriter, r *http.Request, me
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetReadingPosition Where the caller stopped reading the file; 404 when they have not started.
+// GetReadingPosition Where the caller stopped reading the file; 204 when they have not started.
 // (GET /files/{mediaObjectId}/reading-position)
 func (_ Unimplemented) GetReadingPosition(w http.ResponseWriter, r *http.Request, mediaObjectId int64) {
 	w.WriteHeader(http.StatusNotImplemented)

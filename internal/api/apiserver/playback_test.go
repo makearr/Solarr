@@ -168,8 +168,8 @@ func TestFilePreview_ServedToWhoMayReadTheFileAndNotToAnyoneElse(t *testing.T) {
 	if seen.Code != http.StatusOK || seen.Body.String() != "jpeg bytes" || seen.Header().Get("Content-Type") != "image/jpeg" {
 		t.Errorf("viewer: %d %q %q, want the picture", seen.Code, seen.Body, seen.Header().Get("Content-Type"))
 	}
-	if got := fixture.do(authedGet(t, fixture.signIn(t, "viewer"), "/api/v1/files/7/preview/frame")).Code; got != http.StatusNotFound {
-		t.Errorf("a picture never made = %d, want 404", got)
+	if got := fixture.do(authedGet(t, fixture.signIn(t, "viewer"), "/api/v1/files/7/preview/frame")).Code; got != http.StatusNoContent {
+		t.Errorf("a picture never made = %d, want 204", got)
 	}
 	if got := fixture.do(authedGet(t, fixture.signIn(t, "stranger"), "/api/v1/files/7/preview/sheet")).Code; got != http.StatusNotFound {
 		t.Errorf("a file the caller cannot read = %d, want 404", got)

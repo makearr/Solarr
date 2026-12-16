@@ -980,7 +980,7 @@ export interface paths {
         };
         /**
          * A preview picture of a video file, made by the probe sweep when previews are on.
-         * @description 404 when the file has none, or is not in a library the caller can read (ADR-27).
+         * @description 204 when the file has none yet (an absent picture is not an error), 404 when it is not in a library the caller can read (ADR-27).
          */
         get: operations["getFilePreview"];
         put?: never;
@@ -1059,7 +1059,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Where the caller stopped reading the file; 404 when they have not started. */
+        /** Where the caller stopped reading the file; 204 when they have not started. */
         get: operations["getReadingPosition"];
         /** Keep where the caller stopped reading the file. */
         put: operations["setReadingPosition"];
@@ -16499,6 +16499,13 @@ export interface operations {
                     "image/jpeg": string;
                 };
             };
+            /** @description The file has no such picture yet. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };
@@ -16605,6 +16612,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReadingPosition"];
                 };
+            };
+            /** @description The caller has not started the file. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
