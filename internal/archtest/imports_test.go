@@ -464,7 +464,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/moving/renamejob", "internal/moving/sidecar", "internal/platform/clock", "internal/platform/filekind", "internal/platform/fsx", "internal/platform/keyedlock",
 		"internal/platform/mediatool", "internal/platform/parallel", "internal/platform/paginate", "internal/scanning/scan", "internal/db/statistics",
 	},
-	"internal/media/adult": {"internal/metadata/specprovider", "internal/mediaserver", "internal/platform/parallel", "internal/importing/arrmap", "internal/importing/arrimport", "internal/media/works", "internal/media/picturesweep", "internal/db/library", "internal/db/settings", "internal/identify/model",
+	"internal/media/adult": {"internal/moving/sidecar", "internal/metadata/specprovider", "internal/mediaserver", "internal/platform/parallel", "internal/importing/arrmap", "internal/importing/arrimport", "internal/media/works", "internal/media/picturesweep", "internal/db/library", "internal/db/settings", "internal/identify/model",
 		"internal/identify/parseadult", "internal/importing/batch", "internal/importing/inspect", "internal/importing/placer", "internal/importing/rules",
 		"internal/jobs", "internal/media", "internal/metadata/stashbox", "internal/metadata/theporndb", "internal/metadata/whisparr", "internal/acquiring/plan", "internal/moving/mover",
 		"internal/moving/naming", "internal/moving/renamejob", "internal/platform/clock", "internal/platform/fsx", "internal/platform/httpx",
