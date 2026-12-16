@@ -746,6 +746,7 @@ func (p *process) adultModule() adult.Module {
 	conns := p.adultIndexerConns
 	resolver := p.adultResolver()
 	return adult.Module{
+		Identifying: p.adultMatcher(),
 		Registrations: []media.JobRegistration{
 			{Definition: adult.RefreshDefinition(), Handler: adult.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
 			{Definition: adult.ArtworkDefinition(), Handler: adult.NewArtworkJob(p.pictureReader(adult.MediaType), p.patientImages(), p.logger)},
@@ -754,7 +755,7 @@ func (p *process) adultModule() adult.Module {
 		Sweep: scan.Sweep{
 			Consumer: adult.NewConsumer(adult.ConsumerConfig{
 				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
-				Clock: clock.NewSystem(), Logger: p.logger, Resolver: resolver,
+				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.adultMatcher(),
 			}),
 			Include:     adult.IsScene,
 			GatherFiles: adult.ScanGather,
@@ -925,6 +926,11 @@ func (p *process) bookResolver(format book.Format) book.Resolver {
 // bookLanguages are the languages a book library prefers: its editions, and the books a collection lists.
 func (p *process) bookLanguages(int64) []string {
 	return settings.LanguageProfileFor(p.cache.Snapshot().DefaultLanguages(), false).AudioPreferred
+}
+
+// adultMatcher is the adult type's IDENTIFY, one for its import and its library scan.
+func (p *process) adultMatcher() adult.Matcher {
+	return adult.Matcher{Resolver: p.adultResolver(), FS: p.fsys, Phashes: library.NewPhysical(p.library)}
 }
 
 func (p *process) adultResolver() adult.Resolver {

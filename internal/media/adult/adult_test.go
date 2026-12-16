@@ -12,9 +12,10 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
-	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/stashbox"
@@ -22,7 +23,6 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/whisparr"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
-	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
 type fakeServer struct {
@@ -964,11 +964,13 @@ func TestFetchForSurvivesAProviderThatPanics(t *testing.T) {
 }
 
 // A resolver that panics leaves its file unplaced; the scan's batch goes on (RACE-3).
-func TestScanningResolveSurvivesAResolverThatPanics(t *testing.T) {
+func TestMatchUnitsSurvivesAResolverThatPanics(t *testing.T) {
 	// The zero Resolver has no library to look in, so resolving a titled file with no date panics.
-	observed := []scan.Observed{{File: scan.Found{RelPath: "Plain Film(2007)/Plain Film (2007).mp4"}}}
-	files := []library.PhysicalFile{{OSHash: "h1"}}
-	matches := scanning{}.Resolve(t.Context(), settings.RootFolder{}, 1, observed, files)
+	const relPath = "Plain Film(2007)/Plain Film (2007).mp4"
+	matches := Matcher{}.MatchUnits(t.Context(), batch.MatchRequest{
+		CategoryID: 1, InPlace: true, Units: []inspect.Unit{{Media: []inspect.File{{RelPath: relPath}}}},
+		Scanned: map[string]batch.ScannedFile{relPath: {OSHash: "h1"}},
+	})
 	if len(matches) != 1 || matches[0].WorkID != 0 {
 		t.Errorf("matches = %+v, want one unplaced file", matches)
 	}

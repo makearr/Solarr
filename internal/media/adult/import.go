@@ -9,7 +9,6 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
@@ -31,6 +30,8 @@ const defaultSceneMinutes = 20
 type ImporterConfig struct {
 	works.ImportDeps
 	Resolver Resolver
+	// Matcher is the adult type's IDENTIFY, the one its library scan asks in place.
+	Matcher Matcher
 	// Held are the studios and people the adult library names, for the screen; nil leaves that signal out.
 	Held HeldNames
 	// Probe measures a downloaded file for the sample and audio checks; nil skips those two checks.
@@ -54,7 +55,7 @@ type placing struct {
 // NewImporter builds the importer.
 func NewImporter(config ImporterConfig) Importer {
 	return Importer{files: config.FS, fingerprints: config.Resolver.Service, held: newHeldCache(config.Held, config.Clock), Importer: works.NewImporter(works.ImporterConfig{
-		MediaType: MediaType, Noun: "scene", GuessFloor: GuessFloor, Units: placing{config: config},
+		MediaType: MediaType, Noun: "scene", GuessFloor: GuessFloor, Matcher: config.Matcher, Units: placing{config: config},
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}
 }
@@ -67,49 +68,6 @@ var (
 	_ batch.HeldCommitter = Importer{}
 	_ batch.SizeFloor     = Importer{}
 )
-
-// Resolve implements works.UnitPlacer: the scene from its file's fingerprint and name, else from the download's name.
-func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
-	resolver := p.config.Resolver
-	resolver.Threshold = request.Floor(resolver.Threshold)
-	file := works.LargestFile(unit.Media)
-	if file == nil {
-		return 0, nil
-	}
-	oshash, _ := library.OSHash(p.config.FS, path.Join(request.SourcePath, file.RelPath), file.SizeBytes)
-	var candidates []model.Identification
-	info, parsed := parseadult.ParsePath(file.RelPath)
-	if parsed || oshash != "" {
-		workID, found := resolver.Resolve(ctx, request.CategoryID, info, oshash)
-		if workID != 0 {
-			return workID, nil
-		}
-		candidates = found
-	}
-	if release, ok := parseadult.ParseName(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
-		if workID, found := resolver.Resolve(ctx, request.CategoryID, release, ""); workID != 0 || len(candidates) == 0 {
-			return workID, found
-		}
-	}
-	return 0, candidates
-}
-
-// ResolveByName implements works.UnitPlacer: Resolve without the file's fingerprint.
-func (p placing) ResolveByName(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
-	file := works.LargestFile(unit.Media)
-	if file == nil {
-		return 0, nil
-	}
-	if info, parsed := parseadult.ParsePath(file.RelPath); parsed {
-		if workID, found := p.config.Resolver.Resolve(ctx, request.CategoryID, info, ""); workID != 0 {
-			return workID, found
-		}
-	}
-	if release, ok := parseadult.ParseName(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
-		return p.config.Resolver.Resolve(ctx, request.CategoryID, release, "")
-	}
-	return 0, nil
-}
 
 // ResolveNamed implements works.UnitPlacer: a film's id adds the film, a scene's finds the scene.
 func (p placing) ResolveNamed(ctx context.Context, categoryID int64, named batch.Named) (int64, error) {

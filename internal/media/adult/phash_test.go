@@ -5,13 +5,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/makearr/Solarr/internal/db/library"
-	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/metadata/stashbox"
 	"github.com/makearr/Solarr/internal/metadata/whisparr"
-	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
 // listing is a scene a server holds with these PHASH fingerprints.
@@ -163,9 +162,11 @@ func TestAScanPlacesANamelessFileByItsPhash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	observed := []scan.Observed{{File: scan.Found{RelPath: "x.mp4"}}, {File: scan.Found{RelPath: "y.mp4"}}}
-	files := []library.PhysicalFile{{RelPath: "x.mp4"}, {RelPath: "y.mp4"}}
-	matches := scanning{resolver: Resolver{Service: service}, phashes: fakePhashes{"x.mp4": 0xabc}}.Resolve(t.Context(), settings.RootFolder{ID: 1}, 3, observed, files)
+	request := batch.MatchRequest{
+		CategoryID: 3, RootFolderID: 1, InPlace: true,
+		Units: []inspect.Unit{{Media: []inspect.File{{RelPath: "x.mp4"}}}, {Media: []inspect.File{{RelPath: "y.mp4"}}}},
+	}
+	matches := Matcher{Resolver: Resolver{Service: service}, Phashes: fakePhashes{"x.mp4": 0xabc}}.MatchUnits(t.Context(), request)
 	if len(matches) != 2 || matches[0].WorkID != added.WorkID || matches[1].WorkID != 0 {
 		t.Errorf("matches = %+v, want x placed on %d and y left", matches, added.WorkID)
 	}

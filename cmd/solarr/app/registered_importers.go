@@ -213,7 +213,7 @@ func (p *process) adultImporter() adult.Importer {
 			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 		}),
-		Resolver: p.adultResolver(), Held: library.NewHeldNames(p.library),
+		Resolver: p.adultResolver(), Matcher: p.adultMatcher(), Held: library.NewHeldNames(p.library),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured, AfterPlacing: p.afterPlacing,
