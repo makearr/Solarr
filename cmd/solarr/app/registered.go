@@ -376,9 +376,20 @@ func (p *process) enqueueMovieServerFilesFor(ctx context.Context, categoryID, wo
 	p.recordServerPush(ctx, categoryID, workID, library.PendingCreated)
 }
 
+// enqueueAdultServerFilesFor submits the pass for one scene, right after an import placed a file of it.
+func (p *process) enqueueAdultServerFilesFor(ctx context.Context, categoryID, workID int64) {
+	if _, err := adult.EnqueueServerFilesFor(ctx, p.queue, categoryID, workID); err != nil {
+		p.logger.Warn("could not queue the media server files of an imported scene", "work_id", workID, "error", err)
+	}
+	p.recordServerPush(ctx, categoryID, workID, library.PendingCreated)
+}
+
 // enqueueServerFiles submits the passes writing Jellyfin and Kodi files, one per media type that has them.
 func (p *process) enqueueServerFiles(ctx context.Context) (jobs.EnqueueResult, error) {
 	if _, err := movie.EnqueueServerFiles(ctx, p.queue); err != nil {
+		return jobs.EnqueueResult{}, err
+	}
+	if _, err := adult.EnqueueServerFiles(ctx, p.queue); err != nil {
 		return jobs.EnqueueResult{}, err
 	}
 	if _, err := comic.EnqueueReaderFiles(ctx, p.queue); err != nil {
@@ -750,6 +761,18 @@ func (p *process) adultModule() adult.Module {
 		Identifying: p.adultMatcher(),
 		Registrations: []media.JobRegistration{
 			{Definition: adult.RefreshDefinition(), Handler: adult.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
+			{Definition: adult.ServerFilesDefinition, Handler: adult.ServerFilesJob{
+				Writer: adult.ServerFiles{
+					Sidecar: sidecar.Writer{FS: p.fsys, Picture: p.remoteImages().Original}, Reader: library.NewSeriesReader(p.library),
+					Physical: library.NewPhysical(p.library), Identity: library.NewIdentity(p.library),
+					Roots: adapters.Roots{Cache: p.cache}, Clock: clock.NewSystem(),
+				},
+				Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },
+				RootsOf: func(categoryID int64) []settings.RootFolder {
+					return p.cache.Snapshot().RootFoldersForCategory(categoryID)
+				},
+				Logger: p.logger,
+			}},
 			{Definition: adult.ArtworkDefinition(), Handler: adult.NewArtworkJob(p.pictureReader(adult.MediaType), p.patientImages(), p.logger)},
 			{Definition: adult.PerformersDefinition(), Handler: adult.Performers{Service: service, People: library.NewPeople(p.library), Wikidata: p.wikidataFetcher(), Clock: clock.NewSystem(), Logger: p.logger}},
 		},

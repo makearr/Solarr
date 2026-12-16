@@ -1345,6 +1345,11 @@
         "label": "Extra File Extensions"
       },
       {
+        "help": "Write what Jellyfin and Kodi read beside each scene: an nfo named after the file with its performers, studio and ids, and the scene's poster. Only where none exists, never on a read-only root; daily, and at once when switched on.",
+        "key": "media_server_files",
+        "label": "Jellyfin and Kodi files"
+      },
+      {
         "help": "Change the file date on import.",
         "key": "change_file_date",
         "label": "Change File Date",

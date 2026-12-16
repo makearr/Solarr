@@ -216,7 +216,7 @@ func (p *process) adultImporter() adult.Importer {
 		Resolver: p.adultResolver(), Matcher: p.adultMatcher(), Held: library.NewHeldNames(p.library),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
-		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured, AfterPlacing: p.afterPlacing,
+		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured, AfterPlacing: p.enqueueAdultServerFilesFor,
 	})
 }
 

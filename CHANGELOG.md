@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Scenes: a library can write Jellyfin and Kodi files (an nfo with performers, studio and ids, and a poster, beside each file), like movies and series.
 - Change File Date: movies now really take their cinema release date as the file date on import (the setting existed but nothing applied it), and scene and book libraries get the same setting (off by default).
 - TV (and every work list): a quality profile filter next to the existing genre and network ones, in the custom filter menu.
 - Adding a work no longer waits for the slow providers (Wikidata, MDBList, OMDb): the add asks the fast ones and a low-priority job fills in the rest, for every media type that has a source order.
