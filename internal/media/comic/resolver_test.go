@@ -2,6 +2,7 @@ package comic
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -134,5 +135,21 @@ func TestPick_AWidenedPickNeedsTheFilesOwnEvidence(t *testing.T) {
 				t.Errorf("picked %s at %.2f (ok %v), commit want %v", got.ID, confidence, ok, tc.commit)
 			}
 		})
+	}
+}
+
+// The one series of a title is picked when the folder's year fits none of its runs, once the files' own evidence corroborates it.
+func TestPick_TheOnlyRunOfATitleIsPickedWhenTheFolderYearFitsNone(t *testing.T) {
+	found := []Candidate{{ID: "only", Title: "Etoile Nord", Year: 1969, Language: "en", Count: 45}}
+	got, confidence, ok := pick(found, Evidence{Series: "Etoile Nord", Year: 1961, Files: 40}, []string{"en"})
+	if !ok || got.ID != "only" || !model.AcceptsFolderMatch(confidence, nil) {
+		t.Errorf("picked %+v at %.2f (ok %v), want the only run committed", got, confidence, ok)
+	}
+	if _, confidence, _ := pick(found, Evidence{Series: "Etoile Nord", Year: 1961, Files: 2}, []string{"en"}); model.AcceptsFolderMatch(confidence, nil) {
+		t.Errorf("files that do not corroborate committed at %.2f", confidence)
+	}
+	two := append(slices.Clone(found), Candidate{ID: "other", Title: "Etoile Nord", Year: 1990, Language: "en", Count: 45})
+	if _, _, ok := pick(two, Evidence{Series: "Etoile Nord", Year: 1961, Files: 40}, []string{"en"}); ok {
+		t.Error("two runs, neither at the year, were guessed between")
 	}
 }

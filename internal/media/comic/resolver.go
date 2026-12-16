@@ -181,7 +181,7 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 		}
 	}
 	if len(same) == 0 {
-		return Candidate{}, 0, false
+		return pickOnlyRun(found, ev, preferred)
 	}
 	if widened, found := pickBeyondForeignYear(found, same, ev, preferred); found {
 		return widened, widenedConfidence(widened, ev), true
@@ -203,6 +203,22 @@ func pick(found []Candidate, ev Evidence, preferred []string) (Candidate, float6
 		confidence -= foreignPenalty
 	}
 	return best, confidence, true
+}
+
+// pickOnlyRun answers the one series of the written title in a wanted edition when the claimed year fits none of them: a
+// folder's year is a hint (a volume number, a store date), so the files' own evidence decides, as for a widened pick.
+func pickOnlyRun(found []Candidate, ev Evidence, preferred []string) (Candidate, float64, bool) {
+	var titled []Candidate
+	for _, candidate := range found {
+		if sameSeriesTitle(candidate.Title, ev.Series) && !edition.Foreign(candidate.Language, ev.Language, preferred) {
+			titled = append(titled, candidate)
+		}
+	}
+	titled = edition.ExactSpelling(titled, func(c Candidate) string { return c.Title }, ev.Series)
+	if len(titled) != 1 {
+		return Candidate{}, 0, false
+	}
+	return titled[0], widenedConfidence(titled[0], ev), true
 }
 
 // widenedBase is the confidence of the one series of the wanted edition at another year, below the threshold until the

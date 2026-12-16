@@ -37,13 +37,23 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 	if len(files) == 0 {
 		return batch.UnitMatch{}
 	}
-	ev := evidenceOfPath(files[0].RelPath, m.factsOf(ctx, request, files[0].RelPath))
+	// Each archive is opened once for the evidence, the numbers and the parts, not once for each.
+	opened := make(map[string]Facts, len(files))
+	factsOf := func(relPath string) Facts {
+		if facts, seen := opened[relPath]; seen {
+			return facts
+		}
+		facts := m.factsOf(ctx, request, relPath)
+		opened[relPath] = facts
+		return facts
+	}
+	ev := evidenceOfPath(files[0].RelPath, factsOf(files[0].RelPath))
 	if request.InPlace {
 		// A library folder's files are all read by the scan: the numbers they name tell one series from its namesakes.
 		ev.Files = len(files)
 		manga := isMangaKind(resolver.Service.kind(request.CategoryID))
 		for _, file := range files {
-			ev.Numbers = append(ev.Numbers, wholeNumbers(PartKeys(claimsOfPath(file.RelPath, m.factsOf(ctx, request, file.RelPath)), manga))...)
+			ev.Numbers = append(ev.Numbers, wholeNumbers(PartKeys(claimsOfPath(file.RelPath, factsOf(file.RelPath)), manga))...)
 		}
 	} else if titleKey(ev.Series) == "" || ev.Series == "." || ev.Series == "/" {
 		// A download's own name is the weakest evidence, and a library root's name none.
@@ -61,7 +71,7 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 	manga := isMangaKind(resolver.Service.kind(request.CategoryID))
 	match.Files = make(map[string]batch.FileMatch, len(files))
 	for _, file := range files {
-		keys := PartKeys(claimsOfPath(file.RelPath, m.factsOf(ctx, request, file.RelPath)), manga)
+		keys := PartKeys(claimsOfPath(file.RelPath, factsOf(file.RelPath)), manga)
 		match.Files[file.RelPath] = batch.FileMatch{Parts: keys, Unplaced: match.WorkID == 0 || len(keys) == 0, Candidates: match.Candidates}
 	}
 	return match
