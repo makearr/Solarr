@@ -3177,7 +3177,7 @@ paths:
       operationId: listDiscoverLibraries
       tags: [discover]
       summary: The libraries the caller may read that have Discover on, with the lists each offers.
-      description: Answers 404 while Discover is switched off for the instance.
+      description: Answers an empty list while Discover is switched off for the instance.
       responses:
         "200":
           description: The libraries.
@@ -13430,10 +13430,11 @@ components:
       description: >-
         The job's payload is deliberately absent. It can carry paths and provider
         identifiers, and a listing is not the place to hand that out.
-      required: [id, type, pool, state, priority, attempts, max_attempts, run_after, created_at, updated_at]
+      required: [id, type, name, pool, state, priority, attempts, max_attempts, run_after, created_at, updated_at]
       properties:
         id: { type: integer, format: int64 }
         type: { type: string, example: "library.scan" }
+        name: { type: string, description: "What the job does in words: the registered name, else the type with its namespace dropped.", example: "Library scan" }
         pool: { $ref: "#/components/schemas/JobPool" }
         state: { $ref: "#/components/schemas/JobState" }
         priority: { type: integer }

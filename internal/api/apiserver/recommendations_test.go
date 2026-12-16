@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -75,7 +76,10 @@ func TestRecommendations_AnswerNotFoundWhileDiscoverIsOff(t *testing.T) {
 	fixture := newWorksFixture(t)
 	fixture.createUser(t, "admin", settings.RoleAdmin)
 	cookies := fixture.signIn(t, "admin")
-	for _, path := range []string{"/api/v1/discover/libraries", "/api/v1/discover/dashboard", "/api/v1/discover/dismissals", "/api/v1/discover/genres?category_id=1"} {
+	if recorder := fixture.do(authedGet(t, cookies, "/api/v1/discover/libraries")); recorder.Code != http.StatusOK || strings.TrimSpace(recorder.Body.String()) != "[]" {
+		t.Errorf("GET /discover/libraries = %d %s, want 200 []", recorder.Code, recorder.Body)
+	}
+	for _, path := range []string{"/api/v1/discover/dashboard", "/api/v1/discover/dismissals", "/api/v1/discover/genres?category_id=1"} {
 		if recorder := fixture.do(authedGet(t, cookies, path)); recorder.Code != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", path, recorder.Code)
 		}

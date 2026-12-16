@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { Briefcase } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
+import { Timestamp } from "@/ui/Timestamp";
 import { api, ok } from "@/api/client";
 import { ListGrid } from "@/list/ListGrid";
 import { ListTable, type Column } from "@/list/ListTable";
@@ -9,7 +10,7 @@ import { useLibraryList } from "@/list/useLibraryList";
 import { useRouteView } from "@/list/useRouteView";
 import { useNarrow } from "@/list/useNarrow";
 import type { components } from "@/api/schema";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
 
 type Job = components["schemas"]["Job"];
@@ -19,10 +20,10 @@ const CARD_HEIGHT = 132;
 
 const COLUMNS: readonly Column<Job>[] = [
   { key: "id", header: "ID", width: "5rem", render: (job) => job.id },
-  { key: "type", header: t("importLists.form.type"), width: "12rem", render: (job) => job.type },
+  { key: "type", header: t("importLists.form.type"), width: "12rem", render: (job) => job.name },
   { key: "pool", header: t("activity.pool"), width: "8rem", render: (job) => job.pool },
   { key: "state", header: t("providerDefs.filter.state"), width: "9rem", render: (job) => <State job={job} /> },
-  { key: "created_at", header: t("activity.created"), render: (job) => job.created_at },
+  { key: "created_at", header: t("activity.created"), render: (job) => <Timestamp value={job.created_at} /> },
 ];
 
 // Module scope, so the identity is stable across renders.
@@ -70,7 +71,7 @@ export function Activity() {
           <option value="">{t("transcode.files.anyState")}</option>
           {["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"].map((state) => (
             <option key={state} value={state}>
-              {state}
+              {t(JOB_STATE_LABEL[state as Job["state"]])}
             </option>
           ))}
         </select>
@@ -119,7 +120,7 @@ export function Activity() {
               renderCard={(job) => (
                 <span className="flex w-full items-center gap-3">
                   <span className="font-mono text-xs text-ink-muted">{job.id}</span>
-                  <span className="truncate">{job.type}</span>
+                  <span className="truncate">{job.name}</span>
                   <span className="ml-auto">
                     <State job={job} />
                   </span>
@@ -132,6 +133,16 @@ export function Activity() {
   );
 }
 
+const JOB_STATE_LABEL: Record<Job["state"], MessageKey> = {
+  PENDING: "activity.state.pending",
+  PENDING_RETRY: "activity.state.pendingRetry",
+  LEASED: "activity.state.leased",
+  RUNNING: "activity.state.running",
+  SUCCEEDED: "activity.state.succeeded",
+  FAILED: "activity.state.failed",
+  CANCELLED: "activity.state.cancelled",
+};
+
 function State({ job }: { job: Job }) {
   const tone =
     job.state === "FAILED"
@@ -141,7 +152,7 @@ function State({ job }: { job: Job }) {
         : job.state === "RUNNING"
           ? "text-accent"
           : "text-ink-muted";
-  return <span className={tone}>{job.state}</span>;
+  return <span className={tone}>{t(JOB_STATE_LABEL[job.state])}</span>;
 }
 
 function Message({ children }: { children: React.ReactNode }) {

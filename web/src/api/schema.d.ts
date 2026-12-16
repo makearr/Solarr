@@ -2190,7 +2190,7 @@ export interface paths {
         };
         /**
          * The libraries the caller may read that have Discover on, with the lists each offers.
-         * @description Answers 404 while Discover is switched off for the instance.
+         * @description Answers an empty list while Discover is switched off for the instance.
          */
         get: operations["listDiscoverLibraries"];
         put?: never;
@@ -9485,6 +9485,11 @@ export interface components {
             id: number;
             /** @example library.scan */
             type: string;
+            /**
+             * @description What the job does in words: the registered name, else the type with its namespace dropped.
+             * @example Library scan
+             */
+            name: string;
             pool: components["schemas"]["JobPool"];
             state: components["schemas"]["JobState"];
             priority: number;

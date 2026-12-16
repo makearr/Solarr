@@ -1,3 +1,4 @@
+import { Timestamp } from "@/ui/Timestamp";
 import { useState } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -93,12 +94,12 @@ export function Unidentified() {
       header: t("unidentified.bestGuess"),
       render: (file) => (file.candidates.length > 0 ? describeBest(file) : t("unidentified.noMatchFound")),
     },
-    { key: "first_seen_at", header: t("unidentified.firstSeen"), width: "12rem", render: (file) => file.first_seen_at },
+    { key: "first_seen_at", header: t("unidentified.firstSeen"), width: "12rem", render: (file) => <Timestamp value={file.first_seen_at} /> },
     {
       key: "next_try_at",
       header: t("unidentified.nextAutomaticTry"),
       width: "12rem",
-      render: (file) => file.next_try_at ?? t("unidentified.nextDailyRun"),
+      render: (file) => (file.next_try_at ? <Timestamp value={file.next_try_at} /> : t("unidentified.nextDailyRun")),
     },
     {
       key: "actions",

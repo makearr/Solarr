@@ -114,7 +114,12 @@ func recommendationView(item DiscoverItem) gen.Recommendation {
 }
 
 // ListDiscoverLibraries answers the libraries the caller may read that have Discover on.
+// While Discover is off the list is empty, not an error: every page asks for it to decide on a sidebar link.
 func (s *Server) ListDiscoverLibraries(w http.ResponseWriter, r *http.Request) {
+	if !s.auth.Settings.Snapshot().DiscoverGlobal().Enabled || s.discoverPool == nil {
+		writeJSON(w, s.logger, http.StatusOK, []gen.DiscoverLibrary{})
+		return
+	}
 	access, ok := s.discoverReady(w, r)
 	if !ok {
 		return

@@ -79,7 +79,7 @@ export function invalidatePeopleLists(queryClient: QueryClient) {
   });
 }
 
-/** The libraries with recommendations on; a 404 means Discover is off, and the sidebar then shows no link. */
+/** The libraries with recommendations on; none while Discover is off, and the sidebar then shows no link. */
 export const useDiscoverLibraries = () =>
   useQuery({
     queryKey: ["discover-libraries"],

@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Activity: jobs list a readable name and state and a relative created time instead of raw type keys and ISO stamps; Unidentified shows relative times too.
+- Discover: with recommendations switched off the libraries list is empty instead of an error, so no page logs a 404 any more.
 - Import: after a manual commit or a revert the session's committed, waiting and byte counters are right at once.
 - Settings: the media server push wait and the played-at share can be set from Settings -> General.
 - Movies: import and library scan identify a film by one and the same match; an import whose file name finds no film now also tries its folder's name, as a scan already did.

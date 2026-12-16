@@ -3,6 +3,7 @@ package apiserver
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
@@ -44,7 +45,7 @@ func (s *Server) ListJobs(w http.ResponseWriter, r *http.Request, params gen.Lis
 		return
 	}
 	writeJSON(w, s.logger, http.StatusOK, paginate.Page[jobView]{
-		Items: toJobViews(page.Items), NextCursor: page.NextCursor,
+		Items: s.toJobViews(page.Items), NextCursor: page.NextCursor,
 	})
 }
 
@@ -74,6 +75,7 @@ func parseState(raw string) (jobs.State, error) {
 type jobView struct {
 	ID            int64  `json:"id"`
 	Type          string `json:"type"`
+	Name          string `json:"name"`
 	Pool          string `json:"pool"`
 	State         string `json:"state"`
 	Priority      int    `json:"priority"`
@@ -87,11 +89,32 @@ type jobView struct {
 	UpdatedAt     string `json:"updated_at"`
 }
 
-func toJobViews(from []jobs.Job) []jobView {
+// jobName is what a job does in words: its registered name, else the type with its namespace dropped ("library.webhook_deliver" is "Webhook deliver").
+func (s *Server) jobName(jobType jobs.Type) string {
+	if s.jobDefs != nil {
+		if definition, found := s.jobDefs.Lookup(jobType); found && definition.Name != "" {
+			return definition.Name
+		}
+	}
+	return humanizeJobType(string(jobType))
+}
+
+func humanizeJobType(raw string) string {
+	if _, rest, found := strings.Cut(raw, "."); found {
+		raw = rest
+	}
+	words := strings.ReplaceAll(strings.ReplaceAll(raw, "_", " "), ".", " ")
+	if words == "" {
+		return raw
+	}
+	return strings.ToUpper(words[:1]) + words[1:]
+}
+
+func (s *Server) toJobViews(from []jobs.Job) []jobView {
 	views := make([]jobView, 0, len(from))
 	for _, job := range from {
 		views = append(views, jobView{
-			ID: job.ID, Type: string(job.Type), Pool: string(job.Pool),
+			ID: job.ID, Type: string(job.Type), Name: s.jobName(job.Type), Pool: string(job.Pool),
 			State: string(job.State), Priority: int(job.Priority),
 			Attempts: job.Attempts, MaxAttempts: job.MaxAttempts,
 			CategoryID: job.CategoryID, CorrelationID: job.CorrelationID,

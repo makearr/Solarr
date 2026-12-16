@@ -8640,10 +8640,15 @@ type Job struct {
 	Id            int64     `json:"id"`
 	LastError     *string   `json:"last_error,omitempty"`
 	MaxAttempts   int       `json:"max_attempts"`
-	Pool          JobPool   `json:"pool"`
-	Priority      int       `json:"priority"`
-	RunAfter      time.Time `json:"run_after"`
-	State         JobState  `json:"state"`
+
+	// Name What the job does in words: the registered name, else the type with its namespace dropped.
+	//
+	// Example: Library scan
+	Name     string    `json:"name"`
+	Pool     JobPool   `json:"pool"`
+	Priority int       `json:"priority"`
+	RunAfter time.Time `json:"run_after"`
+	State    JobState  `json:"state"`
 
 	// Type Example: library.scan
 	Type      string    `json:"type"`
