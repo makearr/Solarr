@@ -297,7 +297,7 @@ func (a Transcode) Run(ctx context.Context, id int64) error {
 	err := a.Service.RunNow(ctx, id)
 	switch {
 	case errors.Is(err, transcoder.ErrRunNoTarget):
-		return apiserver.ErrTranscodeNoTarget
+		return fmt.Errorf("%w: %s", apiserver.ErrTranscodeNoTarget, strings.TrimPrefix(err.Error(), transcoder.ErrRunNoTarget.Error()+": "))
 	case errors.Is(err, transcoder.ErrRunAlreadyRunning):
 		return apiserver.ErrTranscodeRunning
 	case errors.Is(err, transcoder.ErrRunReadOnly):

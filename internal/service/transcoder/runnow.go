@@ -60,7 +60,7 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 		return err
 	}
 	if !found {
-		return ErrRunNoTarget
+		return s.noTargetBecause(ctx, chosen.RootFolderID)
 	}
 	if !s.canConvertOn(one.CategoryID, chosen.RootFolderID) {
 		return ErrRunReadOnly
@@ -98,6 +98,28 @@ func (s *Service) RunNow(ctx context.Context, mediaObjectID int64) error {
 	return s.begin(ctx, pick, from, jobs.PriorityInteractive, func(item *library.TranscodeItem) {
 		item.Attempts, item.Pass, item.Interrupted, item.OverrideJSON = 0, 0, false, string(encoded)
 	})
+}
+
+// noTargetBecause says what the library holding the root lacks, so a book library without an ebook container is not told
+// it has "no target" at all.
+func (s *Service) noTargetBecause(ctx context.Context, rootID int64) error {
+	libraries, err := s.Settings.Libraries(ctx)
+	if err != nil {
+		return err
+	}
+	for _, one := range libraries {
+		if !slices.ContainsFunc(s.Settings.RootFolders(one.CategoryID), func(root settings.RootFolder) bool { return root.ID == rootID }) {
+			continue
+		}
+		switch {
+		case one.Target == nil:
+			return fmt.Errorf("%w: the library %q has no quality target", ErrRunNoTarget, one.Name)
+		case one.MediaType == "book":
+			return fmt.Errorf("%w: the quality target of the library %q names no ebook format; set its container to epub", ErrRunNoTarget, one.Name)
+		}
+		return fmt.Errorf("%w: the library %q has a target conversion does not cover", ErrRunNoTarget, one.Name)
+	}
+	return ErrRunNoTarget
 }
 
 // libraryOfRoot is the library with an audio or video target that holds the root folder; of several types sharing it, the

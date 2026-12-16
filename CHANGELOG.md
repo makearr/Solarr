@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Conversion: 'Transcode now' on a file whose library cannot convert it says which library and what its target is missing (for books: set the container to epub).
 - Comics: a folder whose year matches none of its series' runs is attached to the only run of that title once the files fit it (issue count, numbers, language, publisher); each archive is opened once per match.
 - Activity: jobs list a readable name and state and a relative created time instead of raw type keys and ISO stamps; Unidentified shows relative times too.
 - Discover: with recommendations switched off the libraries list is empty instead of an error, so no page logs a 404 any more.

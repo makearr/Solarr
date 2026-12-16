@@ -65,6 +65,8 @@ func TestRunNow_RefusesAFileWhoseLibraryHasNoTargetOrWhoseSourceIsGone(t *testin
 	p.items.items[1].State = library.TranscodeNeeded
 	if err := p.svc.RunNow(t.Context(), 1); !errors.Is(err, transcoder.ErrRunNoTarget) {
 		t.Errorf("a book library whose target converts to nothing: %v, want ErrRunNoTarget", err)
+	} else if !strings.Contains(err.Error(), "names no ebook format") {
+		t.Errorf("the refusal %q does not say the target names no ebook format", err)
 	}
 	q := newPipeline(t, musicTarget(), nil)
 	if err := q.svc.RunNow(t.Context(), 99); !errors.Is(err, transcoder.ErrRunMissing) {

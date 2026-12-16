@@ -496,7 +496,7 @@ func (s *Server) RunTranscodeItem(w http.ResponseWriter, r *http.Request, mediaO
 	err := pipeline.Run(r.Context(), mediaObjectID)
 	switch {
 	case errors.Is(err, ErrTranscodeNoTarget):
-		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "No target", "the file's library has no conversion target (a video or audio target, a comic or an ebook container) to convert to")
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "No target", transcodeNoTargetDetail(err))
 		return
 	case errors.Is(err, ErrTranscodeRunning):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already converting", "the file is being converted")
@@ -639,4 +639,12 @@ func (s *Server) GetTranscodeFigures(w http.ResponseWriter, r *http.Request, par
 		out.Engines = append(out.Engines, transcodeFigure(one))
 	}
 	writeJSON(w, s.logger, http.StatusOK, out)
+}
+
+// transcodeNoTargetDetail says why, when the adapter knew, else what a target is.
+func transcodeNoTargetDetail(err error) string {
+	if reason, found := strings.CutPrefix(err.Error(), ErrTranscodeNoTarget.Error()+": "); found {
+		return reason
+	}
+	return "the file's library has no conversion target (a video or audio target, a comic or an ebook container) to convert to"
 }
