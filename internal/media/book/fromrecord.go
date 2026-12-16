@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/specprovider"
 )
@@ -87,7 +88,7 @@ func (s Service) askRecord(ctx context.Context, key string, hint Hint, failed *[
 		return Book{}, false
 	}
 	for _, record := range found {
-		if strings.EqualFold(strings.TrimSpace(record.Title), strings.TrimSpace(hint.Title)) {
+		if titlekey.Fold(record.Title, titlekey.Words) == titlekey.Fold(hint.Title, titlekey.Words) {
 			if full, err := provider.Item(ctx, record.IDs[provider.Namespace()]); err == nil && full.Title != "" {
 				record = full
 			}

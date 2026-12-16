@@ -12,12 +12,12 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
@@ -481,16 +481,8 @@ func titleMatches(candidates []Candidate, guess FolderGuess) []Candidate {
 	return exact
 }
 
-// plainTitleKey is a title's letters and digits alone, lower case, articles kept.
-func plainTitleKey(title string) string {
-	var key strings.Builder
-	for _, r := range strings.ToLower(strings.ReplaceAll(title, "&", "and")) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			key.WriteRune(r)
-		}
-	}
-	return key.String()
-}
+// plainTitleKey is a title's letters and digits alone, lower case and without accents, articles kept.
+func plainTitleKey(title string) string { return titlekey.Fold(title, titlekey.Compact) }
 
 // yearsAgree is a candidate first aired within a year of the folder's, or one whose own title carries that year in
 // brackets: TheTVDB's first-aired date and a release's year differ by a year more often than they are wrong.
