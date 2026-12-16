@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
@@ -87,6 +88,40 @@ type Resolver struct {
 	Threshold func() float64
 	// Languages are the editions the library prefers, best first (ISO 639-1); nil prefers none.
 	Languages func(categoryID int64) []string
+	// Searched, when set, answers a title already searched in this batch, so units of one unidentified series cost one search.
+	Searched *SearchMemo
+}
+
+// SearchMemo keeps the answers of one match batch's provider searches.
+type SearchMemo struct {
+	mu      sync.Mutex
+	answers map[string]searchAnswer
+}
+
+type searchAnswer struct {
+	found []Candidate
+	err   error
+}
+
+func (r Resolver) search(ctx context.Context, categoryID int64, title string) ([]Candidate, error) {
+	if r.Searched == nil {
+		return r.Service.Search(ctx, categoryID, title, 8)
+	}
+	key := strconv.FormatInt(categoryID, 10) + "|" + titleKey(title)
+	r.Searched.mu.Lock()
+	answer, seen := r.Searched.answers[key]
+	r.Searched.mu.Unlock()
+	if seen {
+		return answer.found, answer.err
+	}
+	found, err := r.Service.Search(ctx, categoryID, title, 8)
+	r.Searched.mu.Lock()
+	if r.Searched.answers == nil {
+		r.Searched.answers = map[string]searchAnswer{}
+	}
+	r.Searched.answers[key] = searchAnswer{found: found, err: err}
+	r.Searched.mu.Unlock()
+	return found, err
 }
 
 // Confidence of a provider's single title match: the title alone is the threshold's floor, a year or publisher that agrees
@@ -120,7 +155,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (i
 	if id, held := r.inLibrary(ctx, categoryID, ev); held {
 		return id, nil
 	}
-	found, err := r.Service.Search(ctx, categoryID, ev.Series, 8)
+	found, err := r.search(ctx, categoryID, ev.Series)
 	if err != nil {
 		r.warn("search", ev.Series, err)
 		return 0, nil
@@ -275,9 +310,9 @@ func sameSeriesTitle(candidate, series string) bool {
 func scoreOf(c Candidate, ev Evidence, preferred []string) float64 {
 	score := 0.3
 	switch {
-	case strings.EqualFold(strings.TrimSpace(c.Title), strings.TrimSpace(ev.Series)):
+	case sameTitle(c.Title, ev.Series):
 		score = 0.8
-	case strings.EqualFold(strings.TrimSpace(yearSuffix.ReplaceAllString(c.Title, "")), strings.TrimSpace(ev.Series)):
+	case sameTitle(yearSuffix.ReplaceAllString(c.Title, ""), ev.Series):
 		score = 0.75
 	case sameSeriesTitle(c.Title, ev.Series):
 		score = 0.6
@@ -293,6 +328,9 @@ func scoreOf(c Candidate, ev Evidence, preferred []string) float64 {
 	if ev.Year > 0 && c.Year > 0 {
 		if yearsAgree(ev.Year, c.Year) {
 			score += 0.05
+			if ev.Year == c.Year {
+				score += 0.05
+			}
 		} else {
 			// A series of the same title that began years away is another run, which the edition language alone must not outrank.
 			score -= 0.4

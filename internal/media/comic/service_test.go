@@ -338,3 +338,33 @@ func TestEnsurePartsMakesTheIssueAFileNamesAsALocalPartEvenPastAListedSeriesAndA
 		t.Errorf("%d local parts, want the one made from the file", got)
 	}
 }
+
+type countingComicVine struct {
+	fakeComicVine
+	searches *int
+}
+
+func (c countingComicVine) SearchSeries(ctx context.Context, q string, n int) ([]comicvine.Series, error) {
+	*c.searches++
+	return c.fakeComicVine.SearchSeries(ctx, q, n)
+}
+
+func TestResolver_ABatchSearchesATitleOnce(t *testing.T) {
+	var searches int
+	service := comicService(t, Sources{ComicVine: countingComicVine{searches: &searches}})
+	service.ProvidersOf = func(int64) []string { return []string{settings.ComicSourceComicVine} }
+	resolver := Resolver{Service: service, Searched: &SearchMemo{}}
+	for range 3 {
+		if _, err := resolver.search(t.Context(), 1, "Lantern Wardens"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if searches != 1 {
+		t.Errorf("provider searched %d times for one title in one batch, want 1", searches)
+	}
+	resolver.Searched = nil
+	_, _ = resolver.search(t.Context(), 1, "Lantern Wardens")
+	if searches != 2 {
+		t.Errorf("without a memo the search must reach the provider, got %d searches", searches)
+	}
+}

@@ -153,3 +153,13 @@ func TestPick_TheOnlyRunOfATitleIsPickedWhenTheFolderYearFitsNone(t *testing.T) 
 		t.Error("two runs, neither at the year, were guessed between")
 	}
 }
+
+func TestScoreOf_AnAccentedTitleScoresAsItsPlainSpellingAndTheExactYearOutranksANeighbour(t *testing.T) {
+	ev := Evidence{Series: "Etoile Nord", Year: 1961}
+	plain := scoreOf(Candidate{Title: "Etoile Nord (1961)", Year: 1961}, ev, nil)
+	accented := scoreOf(Candidate{Title: "Étoile Nord (1961)", Year: 1961}, ev, nil)
+	neighbour := scoreOf(Candidate{Title: "Étoile Nord (1962)", Year: 1962}, ev, nil)
+	if plain != accented || accented <= neighbour {
+		t.Errorf("plain %v accented %v neighbour %v, want the two spellings equal and a neighbour year lower", plain, accented, neighbour)
+	}
+}

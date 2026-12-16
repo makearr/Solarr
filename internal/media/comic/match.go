@@ -25,6 +25,7 @@ var _ batch.Matcher = Matcher{}
 func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
 	resolver := m.Resolver
 	resolver.Threshold = request.Floor(resolver.Threshold)
+	resolver.Searched = &SearchMemo{}
 	matches := make([]batch.UnitMatch, len(request.Units))
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
 		matches[index] = m.matchUnit(ctx, resolver, request, request.Units[index])
