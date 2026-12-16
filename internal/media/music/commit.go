@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -147,10 +148,10 @@ func (p Placed) TransferMethodNames() []string {
 }
 
 // ErrNoPlacement is no root folder in the category qualifies, so the unit stays decided but unplaced for a retry (section 11.7).
-var ErrNoPlacement = errors.New("music: no root folder available to place this unit")
+var ErrNoPlacement = media.ErrNoPlacement
 
 // ErrBlockedContent is a quick hash matched blocked_content (ADR-53); the message starts with model.ReasonBlockedContent so callers can record the reason.
-var ErrBlockedContent = errors.New(model.ReasonBlockedContent)
+var ErrBlockedContent = media.ErrBlockedContent
 
 // errNoExternalID is a genuine caller error (no current identifier produces it); refuse loudly rather than key a work on an empty id pair.
 var errNoExternalID = errors.New("music: identification has no external id to resolve a work by")

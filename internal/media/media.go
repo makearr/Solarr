@@ -555,6 +555,18 @@ func (p Passes) StartPass(ctx context.Context, pass Pass, manual bool) (started,
 // ErrSourceUnavailable reports an add or lookup whose metadata providers could not answer.
 var ErrSourceUnavailable = errors.New("media: the metadata sources are not available")
 
+// ErrNoPlacement is no root folder in the category qualifies, so an import unit stays decided but unplaced for a retry.
+var ErrNoPlacement = errors.New("media: no root folder available to place this unit")
+
+// ErrBlockedContent is a quick hash matched blocked_content; the message starts with model.ReasonBlockedContent so callers can record the reason.
+var ErrBlockedContent = errors.New(model.ReasonBlockedContent)
+
+// ErrUnsupportedProvider is a manual resolve naming a provider the media type cannot read.
+var ErrUnsupportedProvider = errors.New("media: unsupported provider for manual resolve")
+
+// ErrNotAWorkID is a named work whose id is not one of the media type's sources.
+var ErrNotAWorkID = errors.New("media: that is not a work id")
+
 // ErrInvalidAdd reports an add or lookup the type cannot take: an id it does not know, a monitor option it lacks.
 var ErrInvalidAdd = errors.New("media: that cannot be added")
 

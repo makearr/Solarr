@@ -23,6 +23,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/importing/rules"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -262,7 +263,7 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 var _ batch.HeldCommitter = Importer{}
 
 // ErrNotASeriesID is a named work whose id is not one of a series source.
-var ErrNotASeriesID = errors.New("tv: that is not a series id")
+var ErrNotASeriesID = media.ErrNotAWorkID
 
 // CommitHeld implements batch.HeldCommitter: the unit goes to the series named, else the one it resolved to.
 func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (library.Placement, error) {

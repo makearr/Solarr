@@ -5,12 +5,13 @@ import (
 	"fmt"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // ErrUnsupportedProvider is only ProviderReleaseGroup is wired, the only provider chain candidates carry into the queue.
-var ErrUnsupportedProvider = fmt.Errorf("music: unsupported provider for manual resolve")
+var ErrUnsupportedProvider = media.ErrUnsupportedProvider
 
 // ResolveUnidentified is section 21.3's manual resolve: fetch the picked candidate's title, resolve or create the work, link the root and clear the queue entry, at confidence 1.0 (a human chose); like SearchIdentifier it attempts no edition or tracklist alignment.
 func ResolveUnidentified(

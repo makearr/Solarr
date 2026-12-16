@@ -11,8 +11,6 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/music"
-	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/paginate"
 )
@@ -47,14 +45,6 @@ type UnidentifiedResolver struct {
 	Attempts     library.Attempts
 	Cache        *settings.Cache
 	PlacingFiles func(mediaType string) (media.PlacingFiles, bool)
-	Clock        clock.Clock
-}
-
-// MusicFiles is music's media.PlacingFiles over music.ResolveUnidentified: a file becomes part of the album named.
-type MusicFiles struct {
-	Unidentified library.Unidentified
-	Identity     library.Identity
-	Provider     musicbrainz.Provider
 	Clock        clock.Clock
 }
 
@@ -106,34 +96,6 @@ func (a UnidentifiedResolver) ResolveUnidentified(
 	return workID, resolved, err
 }
 
-// PlaceFile implements media.PlacingFiles for music; an album has no groups, so the placement's are not read.
-func (a MusicFiles) PlaceFile(
-	ctx context.Context, categoryID, mediaObjectID int64, placement media.Placement, wholeFolder bool,
-) (workID, resolved int64, err error) {
-	ctx = musicbrainz.ForLibrary(ctx, categoryID)
-	provider, externalID := placement.Provider, placement.ExternalID
-	ids := []int64{mediaObjectID}
-	if wholeFolder {
-		entry, err := a.Unidentified.Get(ctx, mediaObjectID)
-		if err != nil {
-			return 0, 0, err
-		}
-		if ids, err = a.Unidentified.InFolder(ctx, entry.RootFolderID, entry.RelPath); err != nil {
-			return 0, 0, err
-		}
-	}
-	for _, id := range ids {
-		resolvedWorkID, err := music.ResolveUnidentified(ctx, a.Clock, a.Provider, a.Identity, a.Unidentified,
-			id, provider, externalID)
-		if err != nil {
-			return workID, resolved, translateResolveError(err)
-		}
-		workID = resolvedWorkID
-		resolved++
-	}
-	return workID, resolved, nil
-}
-
 // TakeBackMatch detaches a folder's files from their works and holds them in the queue.
 func (a UnidentifiedResolver) TakeBackMatch(ctx context.Context, rootFolderID int64, directory string, recursive bool) (int, []string, error) {
 	result, err := a.Identity.TakeBackMatch(ctx, rootFolderID, directory, recursive, a.Clock.Now().Unix())
@@ -171,13 +133,6 @@ func (a UnidentifiedResolver) IdentificationAttempts(
 		views[i] = apiserver.IdentificationAttempt{At: time.Unix(attempt.At, 0), Outcome: attempt.Outcome, Passes: passes}
 	}
 	return views, nil
-}
-
-func translateResolveError(err error) error {
-	if errors.Is(err, music.ErrUnsupportedProvider) {
-		return apiserver.ErrUnsupportedProvider
-	}
-	return err
 }
 
 func toCandidateRows(from []library.Candidate) []apiserver.UnidentifiedCandidate {

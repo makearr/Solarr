@@ -12,10 +12,12 @@ import (
 // companions, registered_<what>.go beside it, build one registration each.
 const mediaRegistration = "cmd/solarr/app/registered.go"
 
-const mediaRegistrationCompanion = "cmd/solarr/app/registered_"
+// mediaRegistrationCompanions name the files that wire one media type: the app's registrations and the adapters that
+// connect a type to the API's ports.
+var mediaRegistrationCompanions = []string{"cmd/solarr/app/registered_", "cmd/solarr/adapters/registered_"}
 
 func isMediaRegistration(path string) bool {
-	return path == mediaRegistration || strings.HasPrefix(path, mediaRegistrationCompanion)
+	return path == mediaRegistration || slices.ContainsFunc(mediaRegistrationCompanions, func(prefix string) bool { return strings.HasPrefix(path, prefix) })
 }
 
 // mediaModulePrefix is where media types live; internal/media itself is the registry everyone may ask.
@@ -27,10 +29,6 @@ var directWiredMediaFiles = []string{
 	"cmd/solarr/adapters/artistactions.go",
 	"cmd/solarr/adapters/artwork.go",
 	"cmd/solarr/adapters/candidatesearch.go",
-	"cmd/solarr/adapters/importsessions.go",
-	"cmd/solarr/adapters/series.go",
-	"cmd/solarr/adapters/unidentified.go",
-	"cmd/solarr/adapters/unidentified_tv.go",
 	"cmd/solarr/adapters/worksmonitor.go",
 	"cmd/solarr/app/artwork_choice.go",
 	"cmd/solarr/app/fingerprint_retry.go",

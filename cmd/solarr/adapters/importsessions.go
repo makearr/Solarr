@@ -19,8 +19,6 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/music"
-	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
@@ -295,9 +293,9 @@ func (a ImportSessions) CommitImportUnit(
 			return apiserver.ImportUnitRow{}, apiserver.ErrImportSessionReverted
 		case errors.Is(err, importjob.ErrUnitChanged):
 			return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitChanged
-		case errors.Is(err, music.ErrNoPlacement):
+		case errors.Is(err, media.ErrNoPlacement):
 			return apiserver.ImportUnitRow{}, apiserver.ErrNoPlacement
-		case errors.Is(err, music.ErrBlockedContent):
+		case errors.Is(err, media.ErrBlockedContent):
 			return apiserver.ImportUnitRow{}, apiserver.ErrBlockedContent
 		case errors.Is(err, batch.ErrUnresolved):
 			return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitHasNoCandidate
@@ -309,7 +307,7 @@ func (a ImportSessions) CommitImportUnit(
 			return apiserver.ImportUnitRow{}, fmt.Errorf("%w: the best guess is too weak to place on its own; say what it is with Identify as", apiserver.ErrInvalidChoice)
 		case errors.Is(err, media.ErrInvalidAdd):
 			return apiserver.ImportUnitRow{}, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
-		case errors.Is(err, tv.ErrNotASeriesID):
+		case errors.Is(err, media.ErrNotAWorkID):
 			return apiserver.ImportUnitRow{}, fmt.Errorf("%w: that is not a series id", apiserver.ErrInvalidChoice)
 		default:
 			return apiserver.ImportUnitRow{}, err
