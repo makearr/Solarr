@@ -4,7 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { Ban, ChevronDown, ChevronRight, Undo2, X } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { api, ok } from "@/api/client";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 import { factsOf } from "@/lib/identificationEvidence";
 import { useLibraryLabel } from "@/lib/libraryLabel";
@@ -344,7 +344,7 @@ function SessionRow({
           </button>
         )}
       </div>
-      {session.category_id === undefined && session.state !== "REVERTED" && (
+      {session.category_id === undefined && session.state !== "REVERTED" && session.units_total > session.units_skipped && (
         <AssignCategory sessionId={session.id} />
       )}
       {FINISHED_STATES.has(session.state) && session.units_queued > 0 && session.category_id !== undefined && (
@@ -579,7 +579,9 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
           <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} waiting={unit.decision === "COMMIT" && unit.work_id == null} />
           {unit.category_id != null && library && <span className="text-ink-muted">in {library.name}</span>}
           <span className="text-ink-muted">
-            {unit.file_count} files, {Math.round(unit.confidence * 100)}% confidence
+            {unit.decision === "SKIP" || unit.confidence === 0
+              ? t("importSessions.fileCount", { count: unit.file_count })
+              : t("importSessions.fileCountConfidence", { count: unit.file_count, percent: Math.round(unit.confidence * 100) })}
           </span>
           {(unit.transfer_methods?.length ?? 0) > 0 && (
             <span className="text-ink-muted">{describeTransfer(unit.transfer_methods!)}</span>
@@ -627,7 +629,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             <ul className="flex flex-col gap-0.5">
               {unit.evidence.signals.map((signal, index) => (
                 <li key={index}>
-                  <span className="font-medium text-ink">{signal.kind}</span>
+                  <span className="font-medium text-ink">{codeWords(SIGNAL_LABEL, signal.kind)}</span>
                   {signal.detail && `: ${signal.detail}`}
                 </li>
               ))}
@@ -671,10 +673,35 @@ function StateBadge({ state }: { state: ImportSession["state"] }) {
   );
 }
 
+const SHAPE_LABEL: Record<string, MessageKey> = {
+  SINGLE: "importSessions.shape.single",
+  SET: "importSessions.shape.set",
+  MULTI_DISC: "importSessions.shape.multiDisc",
+  PACK: "importSessions.shape.pack",
+};
+
+const SIGNAL_LABEL: Record<string, MessageKey> = {
+  embedded_release_id: "importSessions.signal.embeddedReleaseId",
+  tag_agreement: "importSessions.signal.tagAgreement",
+  disc_subfolder: "importSessions.signal.discSubfolder",
+  directory_boundary: "importSessions.signal.directoryBoundary",
+  track_continuity: "importSessions.signal.trackContinuity",
+  disc_structure: "importSessions.signal.discStructure",
+  named_release: "importSessions.signal.namedRelease",
+};
+
+/** The words for a server code; one this build has no words for reads as its code spelled out, never the raw key. */
+function codeWords(labels: Record<string, MessageKey>, code: string): string {
+  const key = labels[code];
+  if (key) return t(key);
+  const spelled = code.replaceAll("_", " ").toLowerCase();
+  return spelled.charAt(0).toUpperCase() + spelled.slice(1);
+}
+
 function ShapeBadge({ shape }: { shape: ImportUnit["shape"] }) {
   return (
     <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-      {shape}
+      {codeWords(SHAPE_LABEL, shape)}
     </span>
   );
 }

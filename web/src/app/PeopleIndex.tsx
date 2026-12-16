@@ -161,6 +161,8 @@ export function PeopleIndex() {
   const count = (person: Person) => `${person.works} ${person.works === 1 ? workOne : works}`;
   const setFilter = (key: string, value: string) => view.setQuery({ ...view.query, filters: { ...view.query.filters, [key]: value } });
   const monitored = view.query.filters.monitored ?? "";
+  // A search, a custom filter or a status narrows the list; its emptiness is then no sign the library has no people.
+  const filtered = Boolean(view.query.filters.q || view.query.filters.where || view.query.filters.status || view.query.filters.from);
   const title = categoryId ? (type?.lead_people.many || t("external.cast")) : t("external.cast");
   const canAdd = categoryId && library && (library.permission === "request" || library.permission === "manage") && lead?.lead;
 
@@ -240,7 +242,9 @@ export function PeopleIndex() {
               ? t("peopleIndex.nobodyIsFollowedYetOpen")
               : monitored === "false"
                 ? t("peopleIndex.everyoneListedHereIsFollowed")
-                : t("peopleIndex.nobodyHereYetPeopleArrive")} />
+                : filtered
+                  ? t("peopleIndex.noMatch")
+                  : t("peopleIndex.nobodyHereYetPeopleArrive")} />
           </div>
         )}
         {list.items.length > 0 && mode === "list" && <ListTable list={list} columns={columns} idOf={(person) => person.id} />}

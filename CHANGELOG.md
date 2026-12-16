@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Import: unit shapes and evidence signals read as words instead of codes, a skipped unit shows no 0% confidence, and a session that only skipped files no longer offers a library to assign; a filtered People list says no one matches instead of "Nobody here yet".
 - Conversion: 'Transcode now' on a file whose library cannot convert it says which library and what its target is missing (for books: set the container to epub).
 - Comics: a folder whose year matches none of its series' runs is attached to the only run of that title once the files fit it (issue count, numbers, language, publisher); each archive is opened once per match.
 - Activity: jobs list a readable name and state and a relative created time instead of raw type keys and ISO stamps; Unidentified shows relative times too.
