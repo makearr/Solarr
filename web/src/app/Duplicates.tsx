@@ -297,7 +297,10 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
       <header className="flex flex-col gap-1">
         {!embedded && <PageHeader title={t("files.tab.duplicates")} />}
         <p className="text-sm text-ink-muted">
-          {t("duplicates.infoDuplicatesByNameThe", { work: words.work ?? "", part: words.part ?? "", work2: words.work ?? "", part2: words.part ?? "" })}
+          {info?.duplicates_by_name
+            ? t("duplicates.introByName", { work: words.work ?? "" })
+            : t("duplicates.introByFile", { part: words.part ?? "" })}{" "}
+          {t("duplicates.introRest", { work: words.work ?? "", part: words.part ?? "" })}
         </p>
       </header>
       {categoryId !== undefined && <IdenticalCopies categoryId={Number(categoryId)} />}

@@ -48,3 +48,15 @@ describe("i18n coverage", () => {
     expect(actual).toEqual({});
   });
 });
+
+const catalogueSource = import.meta.glob<string>("./i18n.ts", { query: "?raw", import: "default", eager: true })["./i18n.ts"] ?? "";
+
+describe("the catalogue", () => {
+  // A bulk move once carried JSX expressions and comments into messages, which then showed as code on screen.
+  it("holds text, not code", () => {
+    const entries = catalogueSource.split("\nexport type MessageKey")[0]?.split("\n").filter((line) => /^\s+"[\w.]+": /.test(line)) ?? [];
+    const code = entries.filter((line) => /`|\$\{|\?\.|\*\/|\/\*|=>|\breturn \(|\bconst \{/.test(line.replace(/^\s+"[\w.]+": /, "")));
+    expect(entries.length).toBeGreaterThan(1000);
+    expect(code).toEqual([]);
+  });
+});
