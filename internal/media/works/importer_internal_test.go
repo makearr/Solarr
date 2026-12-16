@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
-	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 )
@@ -16,8 +15,16 @@ type resolvedAs struct {
 	workID int64
 }
 
-func (r resolvedAs) Resolve(context.Context, batch.Request, inspect.Unit) (int64, []model.Identification) {
-	return r.workID, nil
+func (r resolvedAs) MatchUnits(_ context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	matches := make([]batch.UnitMatch, len(request.Units))
+	for i := range matches {
+		matches[i] = batch.UnitMatchOf(r.workID, nil)
+	}
+	return matches
+}
+
+func importerOf(work resolvedAs) Importer {
+	return NewImporter(ImporterConfig{Units: work, Matcher: work})
 }
 
 func unitOf(size int64) inspect.Unit {
@@ -38,7 +45,7 @@ func TestVisitOrder_ASeededDownloadTriesItsLargestUnitFirst(t *testing.T) {
 
 // A preview holds a unit that resolved to a work for a person, and says it resolved: confidence 1, the work named.
 func TestImportBatch_APreviewHoldsAResolvedUnitAtFullConfidence(t *testing.T) {
-	importer := NewImporter(ImporterConfig{Units: resolvedAs{workID: 41}})
+	importer := importerOf(resolvedAs{workID: 41})
 	result, err := importer.ImportBatch(t.Context(), batch.Request{Units: []inspect.Unit{unitOf(10)}, UnitIDs: []int64{1}, Preview: true})
 	if err != nil {
 		t.Fatal(err)
@@ -51,13 +58,9 @@ func TestImportBatch_APreviewHoldsAResolvedUnitAtFullConfidence(t *testing.T) {
 	}
 }
 
-func (r resolvedAs) ResolveByName(context.Context, batch.Request, inspect.Unit) (int64, []model.Identification) {
-	return r.workID, nil
-}
-
 // A unit whose files resolve to another work than its names did is held for a person, not placed.
 func TestImportBatch_AUnitWhoseNamesAndFilesDisagreeWaitsForAPerson(t *testing.T) {
-	importer := NewImporter(ImporterConfig{Units: resolvedAs{workID: 41}})
+	importer := importerOf(resolvedAs{workID: 41})
 	request := batch.Request{
 		Units: []inspect.Unit{unitOf(10)}, UnitIDs: []int64{1},
 		Names: []batch.UnitMatch{{WorkID: 7, Confidence: 1}},
@@ -73,11 +76,11 @@ func TestImportBatch_AUnitWhoseNamesAndFilesDisagreeWaitsForAPerson(t *testing.T
 
 // The name stage shows a resolved work at full confidence and nothing for a unit its names cannot place.
 func TestMatchUnits_NamesOnlyShowTheWorkTheNamesResolveTo(t *testing.T) {
-	matches := NewImporter(ImporterConfig{Units: resolvedAs{workID: 41}}).MatchUnits(t.Context(), batch.MatchRequest{Units: []inspect.Unit{unitOf(10)}, NamesOnly: true})
+	matches := importerOf(resolvedAs{workID: 41}).MatchUnits(t.Context(), batch.MatchRequest{Units: []inspect.Unit{unitOf(10)}, NamesOnly: true})
 	if len(matches) != 1 || matches[0].WorkID != 41 || !matches[0].Matched() {
 		t.Errorf("matches = %+v, want work 41 matched", matches)
 	}
-	none := NewImporter(ImporterConfig{Units: resolvedAs{}}).MatchUnits(t.Context(), batch.MatchRequest{Units: []inspect.Unit{unitOf(10)}, NamesOnly: true})
+	none := importerOf(resolvedAs{}).MatchUnits(t.Context(), batch.MatchRequest{Units: []inspect.Unit{unitOf(10)}, NamesOnly: true})
 	if none[0].Matched() {
 		t.Errorf("a unit the names cannot place matched: %+v", none[0])
 	}

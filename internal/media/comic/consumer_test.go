@@ -94,7 +94,7 @@ func TestAScanPlacesFilesOnIssuesAddsTheSeriesAndKeepsAnIdBeforeAName(t *testing
 	categories := inLibrary{}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
-		Resolver: Resolver{Service: service, Categories: categories, DefaultProfileID: 1},
+		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: categories, DefaultProfileID: 1}},
 	})
 	root := settings.RootFolder{ID: 1, Path: scanRoot, Online: true}
 	batch := []scan.Observed{
@@ -201,7 +201,7 @@ func TestAChapterFileLinksToTheVolumeThatHoldsItAndAnUnlistedChapterStandsAlone(
 	}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
-		Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1},
+		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}},
 	})
 	batch := []scan.Observed{
 		scanned(t, fsys, "Moon Orchard/Moon Orchard c002.cbz", ""),
@@ -246,7 +246,7 @@ func TestAMangaWhoseVolumeCountNoProviderStatesGainsTheVolumesItsFilesName(t *te
 	}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
-		Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1},
+		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}},
 	})
 	batch := []scan.Observed{scanned(t, fsys, "Moon Orchard/Moon Orchard v01.cbz", ""), scanned(t, fsys, "Moon Orchard/Moon Orchard c050.cbz", "")}
 	if err := consumer.Observe(t.Context(), settings.RootFolder{ID: 1, Path: scanRoot, Online: true}, 3, batch); err != nil {
@@ -278,7 +278,7 @@ func TestAScannedVolumeAlsoSatisfiesTheItemWantingThatVolumeOnItsOwn(t *testing.
 	}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
-		Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1},
+		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}},
 	})
 	root := settings.RootFolder{ID: 1, Path: scanRoot, Online: true}
 	if err := consumer.Observe(t.Context(), root, 3, []scan.Observed{scanned(t, fsys, "Moon Orchard/Moon Orchard v01.cbz", "")}); err != nil {
@@ -327,7 +327,7 @@ func TestAScanDoesNotAddBackASeriesAPersonRemoved(t *testing.T) {
 	}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
-		Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1},
+		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}},
 	})
 	root := settings.RootFolder{ID: 1, Path: scanRoot, Online: true}
 	batch := []scan.Observed{scanned(t, fsys, "Lantern Wardens (2019)/Lantern Wardens 002 (2019).cbz", "")}

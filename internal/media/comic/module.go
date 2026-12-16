@@ -39,6 +39,8 @@ const (
 
 // Module is the comic media type as the media registry sees it; a zero value declares the type, the wiring brings its services.
 type Module struct {
+	// Identifying is the type's IDENTIFY, the match its import and its library scan share.
+	media.Identifying
 	// Feeds are the recommendation feeds (Discover); nil leaves comics without them.
 	Feeds media.Recommending
 	// Registrations are the job types the type brings, with their handlers.
@@ -69,7 +71,10 @@ type Module struct {
 	Covers *CoverJob
 }
 
-var _ media.EmbeddedPicturing = Module{}
+var (
+	_ media.EmbeddedPicturing = Module{}
+	_ media.Identifying       = Module{}
+)
 
 // EmbeddedPicture implements media.EmbeddedPicturing: the first page a series' cover is taken from.
 func (m Module) EmbeddedPicture(ctx context.Context, workID int64) ([]byte, error) {

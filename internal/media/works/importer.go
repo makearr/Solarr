@@ -16,14 +16,6 @@ import (
 	"github.com/makearr/Solarr/internal/importing/placer"
 )
 
-// UnitResolver is a type's own import resolve, for a type whose Matcher is not the works importer's yet.
-type UnitResolver interface {
-	// Resolve finds the work a unit holds; 0 with the candidates it might be when it is not sure.
-	Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (workID int64, candidates []model.Identification)
-	// ResolveByName is Resolve from the unit's folder and file names alone: no file opened, no tag, nfo or fingerprint read.
-	ResolveByName(ctx context.Context, request batch.Request, unit inspect.Unit) (workID int64, candidates []model.Identification)
-}
-
 // UnitPlacer is a media type's part of an import that places one work per download: which one a person named, and how
 // its files are placed.
 type UnitPlacer interface {
@@ -47,7 +39,7 @@ type ImporterConfig struct {
 	// Noun is what the type calls its work in the Review queue's reason ("no film of the library was found in it").
 	Noun       string
 	GuessFloor float64
-	// Matcher is the type's IDENTIFY, the one its library scan asks in place; nil resolves through Units.
+	// Matcher is the type's IDENTIFY, the one its library scan asks in place.
 	Matcher      batch.Matcher
 	Units        UnitPlacer
 	Acquisitions batch.AcquisitionSource
@@ -78,23 +70,9 @@ var (
 	_ batch.HeldCommitter = Importer{}
 )
 
-// MatchUnits implements batch.Matcher: a download holds one work, so each unit is the placer's resolve, by name alone
-// when NamesOnly.
+// MatchUnits implements batch.Matcher: the type's own.
 func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
-	if i.config.Matcher != nil {
-		return i.config.Matcher.MatchUnits(ctx, request)
-	}
-	units, _ := i.config.Units.(UnitResolver)
-	matches := make([]batch.UnitMatch, len(request.Units))
-	asked := batch.Request{CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID, Units: request.Units, Threshold: request.Threshold}
-	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		resolve := units.Resolve
-		if request.NamesOnly {
-			resolve = units.ResolveByName
-		}
-		matches[index] = batch.UnitMatchOf(resolve(ctx, asked, request.Units[index]))
-	})
-	return matches
+	return i.config.Matcher.MatchUnits(ctx, request)
 }
 
 // ImportBatch implements batch.Importer.

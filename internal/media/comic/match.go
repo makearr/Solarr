@@ -1,0 +1,80 @@
+package comic
+
+import (
+	"context"
+	"path"
+
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/platform/fsx"
+)
+
+// Matcher is the comic type's IDENTIFY (plan/09 section 11): the series a unit's files are and, in place, which issues,
+// volumes or chapters each file is, asked by an import and by a library scan.
+type Matcher struct {
+	Resolver Resolver
+	FS       fsx.FS
+	// read are the facts a scan already read from the archives, by relative path; nil opens each file asked about.
+	read map[string]Facts
+}
+
+var _ batch.Matcher = Matcher{}
+
+// MatchUnits implements batch.Matcher: the first file's embedded ids, name and folders, else the download's own name; in
+// place also the numbers every file of the unit names, and each file's parts.
+func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	resolver := m.Resolver
+	resolver.Threshold = request.Floor(resolver.Threshold)
+	matches := make([]batch.UnitMatch, len(request.Units))
+	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
+		matches[index] = m.matchUnit(ctx, resolver, request, request.Units[index])
+	})
+	return matches
+}
+
+func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) batch.UnitMatch {
+	files := comicFiles(unit)
+	if len(files) == 0 {
+		return batch.UnitMatch{}
+	}
+	ev := evidenceOfPath(files[0].RelPath, m.factsOf(ctx, request, files[0].RelPath))
+	if request.InPlace {
+		// A library folder's files are all read by the scan: the numbers they name tell one series from its namesakes.
+		ev.Files = len(files)
+		manga := isMangaKind(resolver.Service.kind(request.CategoryID))
+		for _, file := range files {
+			ev.Numbers = append(ev.Numbers, wholeNumbers(PartKeys(claimsOfPath(file.RelPath, m.factsOf(ctx, request, file.RelPath)), manga))...)
+		}
+	} else if titleKey(ev.Series) == "" || ev.Series == "." || ev.Series == "/" {
+		// A download's own name is the weakest evidence, and a library root's name none.
+		if extra := EvidenceOf(nil, downloadClaims(request.SourcePath)...); extra.Series != "" {
+			ev.Series = extra.Series
+			if ev.Year == 0 {
+				ev.Year = extra.Year
+			}
+		}
+	}
+	match := batch.UnitMatchOf(resolver.Resolve(ctx, request.CategoryID, ev))
+	if !request.InPlace || match.WorkID < 0 {
+		return match
+	}
+	manga := isMangaKind(resolver.Service.kind(request.CategoryID))
+	match.Files = make(map[string]batch.FileMatch, len(files))
+	for _, file := range files {
+		keys := PartKeys(claimsOfPath(file.RelPath, m.factsOf(ctx, request, file.RelPath)), manga)
+		match.Files[file.RelPath] = batch.FileMatch{Parts: keys, Unplaced: match.WorkID == 0 || len(keys) == 0, Candidates: match.Candidates}
+	}
+	return match
+}
+
+// factsOf is what a file's archive holds: nothing for names alone, what the scan read, else the file opened.
+func (m Matcher) factsOf(ctx context.Context, request batch.MatchRequest, relPath string) Facts {
+	if request.NamesOnly {
+		return Facts{}
+	}
+	if facts, read := m.read[relPath]; read || m.read != nil {
+		return facts
+	}
+	facts, _ := Probe(ctx, m.FS, path.Join(request.SourcePath, relPath))
+	return facts
+}

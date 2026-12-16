@@ -47,7 +47,7 @@ type placing struct {
 func NewImporter(config ImporterConfig) Importer {
 	units := placing{config: config}
 	return Importer{works.NewImporter(works.ImporterConfig{
-		MediaType: MediaType, Noun: "series", GuessFloor: GuessFloor, Units: units,
+		MediaType: MediaType, Noun: "series", GuessFloor: GuessFloor, Units: units, Matcher: Matcher{Resolver: config.Resolver, FS: config.FS},
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	}), units}
 }
@@ -102,47 +102,11 @@ func leadingDigits(text string) string {
 }
 
 // downloadClaims are what the download's own folder name says, the weakest evidence of a file.
-func downloadClaims(request batch.Request) []parsecomic.Claim {
-	if request.SourcePath == "" {
+func downloadClaims(sourcePath string) []parsecomic.Claim {
+	if sourcePath == "" {
 		return nil
 	}
-	return []parsecomic.Claim{parsecomic.Parse(path.Base(request.SourcePath))}
-}
-
-// Resolve implements works.UnitPlacer: the series from the first file's embedded ids, name and folders, else from the
-// download's own name.
-func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
-	resolver := p.config.Resolver
-	resolver.Threshold = request.Floor(resolver.Threshold)
-	files := comicFiles(unit)
-	if len(files) == 0 {
-		return 0, nil
-	}
-	facts, _ := Probe(ctx, p.config.FS, path.Join(request.SourcePath, files[0].RelPath))
-	ev := evidenceOfPath(files[0].RelPath, facts)
-	if titleKey(ev.Series) == "" || ev.Series == "." || ev.Series == "/" {
-		if extra := EvidenceOf(nil, downloadClaims(request)...); extra.Series != "" {
-			ev.Series = extra.Series
-			if ev.Year == 0 {
-				ev.Year = extra.Year
-			}
-		}
-	}
-	return resolver.Resolve(ctx, request.CategoryID, ev)
-}
-
-// ResolveByName implements works.UnitPlacer: the series from the first file's name and folders, without opening the archive.
-func (p placing) ResolveByName(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
-	files := comicFiles(unit)
-	if len(files) == 0 {
-		return 0, nil
-	}
-	ev := evidenceOfPath(files[0].RelPath, Facts{})
-	if titleKey(ev.Series) == "" || ev.Series == "." || ev.Series == "/" {
-		extra := EvidenceOf(nil, downloadClaims(request)...)
-		ev.Series = extra.Series
-	}
-	return p.config.Resolver.Resolve(ctx, request.CategoryID, ev)
+	return []parsecomic.Claim{parsecomic.Parse(path.Base(sourcePath))}
 }
 
 // ResolveNamed implements works.UnitPlacer: an id of the type's providers a person named.
@@ -189,7 +153,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 			return nil, &batch.RejectedError{MediaType: MediaType, Rejections: []model.Rejection{*rejection}}
 		}
 		facts, _ := Probe(ctx, p.config.FS, absolute)
-		claims := append(claimsOfPath(file.RelPath, facts), downloadClaims(request)...)
+		claims := append(claimsOfPath(file.RelPath, facts), downloadClaims(request.SourcePath)...)
 		keys := PartKeys(claims, manga)
 		if len(keys) == 0 {
 			continue

@@ -13,6 +13,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -32,7 +34,7 @@ func Includes(relPath string) bool {
 
 // ConsumerConfig is what a Consumer needs.
 type ConsumerConfig struct {
-	Resolver     Resolver
+	Matcher      Matcher
 	FS           fsx.FS
 	Physical     library.Physical
 	Unidentified library.Unidentified
@@ -69,11 +71,11 @@ type observedFile struct {
 }
 
 // Observe implements scan.Consumer.
-func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categoryID int64, batch []scan.Observed) error {
+func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categoryID int64, observedBatch []scan.Observed) error {
 	now := c.config.Clock.Now()
-	files := make([]library.PhysicalFile, 0, len(batch))
-	kept := make([]scan.Observed, 0, len(batch))
-	for _, observed := range batch {
+	files := make([]library.PhysicalFile, 0, len(observedBatch))
+	kept := make([]scan.Observed, 0, len(observedBatch))
+	for _, observed := range observedBatch {
 		hash, oshash, err := library.Hashes(c.config.FS, path.Join(root.Path, observed.File.RelPath), observed.File.SizeBytes, false)
 		if library.FileVanished(err) {
 			c.logger.Debug("file gone or shorter than scanned; left for the next scan", slog.String("path", observed.File.RelPath), slog.Any("error", err))
@@ -92,8 +94,9 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	if err != nil {
 		return fmt.Errorf("comic: %w", err)
 	}
-	manga := isMangaKind(c.config.Service.kind(categoryID))
 	byGroup := map[string][]observedFile{}
+	var order []string
+	read := make(map[string]Facts, len(kept))
 	for i, observed := range kept {
 		file := observedFile{Observed: observed, registered: registered[i]}
 		facts, err := Probe(ctx, c.config.FS, path.Join(root.Path, observed.File.RelPath))
@@ -103,28 +106,43 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 		} else {
 			file.facts, file.readable = facts, true
 		}
+		read[observed.File.RelPath] = file.facts
 		group := groupOf(file)
+		if _, seen := byGroup[group]; !seen {
+			order = append(order, group)
+		}
 		byGroup[group] = append(byGroup[group], file)
 	}
+	request := batch.MatchRequest{CategoryID: categoryID, SourcePath: root.Path, RootFolderID: root.ID, InPlace: true}
+	for _, group := range order {
+		unit := inspect.Unit{}
+		for _, file := range byGroup[group] {
+			unit.Media = append(unit.Media, inspect.File{RelPath: file.File.RelPath, SizeBytes: file.File.SizeBytes, ModTime: file.File.ModTime, Class: inspect.ClassMedia})
+		}
+		request.Units = append(request.Units, unit)
+	}
+	matcher := c.config.Matcher
+	matcher.read = read
+	matches := matcher.MatchUnits(ctx, request)
 
 	var queued []library.QueueEntry
 	attached := 0
-	for _, group := range byGroup {
-		first := group[0]
-		series, candidates := c.config.Resolver.Resolve(ctx, categoryID, withFiles(evidenceOf(first), group, manga))
+	for index, key := range order {
+		group, match := byGroup[key], matches[index]
+		series := match.WorkID
 		if series == works.Excluded {
 			continue
 		}
 		var links []library.SeriesFileLink
 		var leftover []observedFile
 		for _, file := range group {
-			keys := PartKeys(claimsOf(file), manga)
-			if series <= 0 || len(keys) == 0 {
+			matched := match.Files[file.File.RelPath]
+			if series <= 0 || matched.Unplaced {
 				leftover = append(leftover, file)
 				continue
 			}
-			c.config.Service.EnsureParts(ctx, categoryID, series, keys)
-			links = append(links, library.SeriesFileLink{MediaObjectID: file.registered.MediaObjectID, Parts: keys})
+			c.config.Service.EnsureParts(ctx, categoryID, series, matched.Parts)
+			links = append(links, library.SeriesFileLink{MediaObjectID: file.registered.MediaObjectID, Parts: matched.Parts})
 		}
 		if len(links) > 0 {
 			result, err := c.config.Service.Series.AttachFiles(ctx, now, series, root.ID, links)
@@ -150,7 +168,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 		}
 		for _, file := range leftover {
 			queued = append(queued, library.QueueEntry{
-				MediaObjectID: file.registered.MediaObjectID, RootFolderID: root.ID, RelPath: file.File.RelPath, Candidates: candidates, At: now.Unix(),
+				MediaObjectID: file.registered.MediaObjectID, RootFolderID: root.ID, RelPath: file.File.RelPath, Candidates: match.Candidates, At: now.Unix(),
 			})
 		}
 	}
@@ -186,11 +204,7 @@ func groupOf(file observedFile) string {
 	return key + "|" + ev.IDs[ProviderComicVine] + ev.IDs[ProviderMetron] + "|" + strconv.Itoa(ev.Year)
 }
 
-// claimsOf are the file's claims, strongest first: its embedded metadata, its name, its folder, its parent folder.
-func claimsOf(file observedFile) []parsecomic.Claim {
-	return claimsOfPath(file.File.RelPath, file.facts)
-}
-
+// claimsOfPath are a file's claims, strongest first: its embedded metadata, its name, its folder, its parent folder.
 func claimsOfPath(rel string, facts Facts) []parsecomic.Claim {
 	var claims []parsecomic.Claim
 	if info := embedded(facts); info != nil {
@@ -296,16 +310,15 @@ func numbersBetween(from, to string) []string {
 	return numbers
 }
 
-func withFiles(ev Evidence, group []observedFile, manga bool) Evidence {
-	ev.Files = len(group)
-	for _, file := range group {
-		for _, key := range PartKeys(claimsOf(file), manga) {
-			if _, number, found := strings.Cut(key.MediaRef, ":"); found {
-				if whole, err := strconv.Atoi(number); err == nil && whole >= 0 {
-					ev.Numbers = append(ev.Numbers, whole)
-				}
+// wholeNumbers are the whole numbers of the parts keys name, the numbers a series' files cover.
+func wholeNumbers(keys []library.PartKey) []int {
+	var numbers []int
+	for _, key := range keys {
+		if _, number, found := strings.Cut(key.MediaRef, ":"); found {
+			if whole, err := strconv.Atoi(number); err == nil && whole >= 0 {
+				numbers = append(numbers, whole)
 			}
 		}
 	}
-	return ev
+	return numbers
 }

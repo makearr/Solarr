@@ -1054,6 +1054,11 @@ func (p *process) comicGrab() comic.Grab {
 }
 
 // comicResolver finds or adds the series a file or a download names.
+// comicMatcher is the comic IDENTIFY its import and its library scan ask.
+func (p *process) comicMatcher() comic.Matcher {
+	return comic.Matcher{Resolver: p.comicResolver(), FS: p.fsys}
+}
+
 func (p *process) comicResolver() comic.Resolver {
 	return comic.Resolver{
 		Service: p.comicService(), Logger: p.logger, Categories: adapters.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
@@ -1101,6 +1106,7 @@ func (p *process) comicModule() comic.Module {
 		FS: p.fsys, ImagesDir: p.config.Paths.MediaCoverDir, Clock: clock.NewSystem(), Logger: p.logger, Crops: p.imageCrops().CropOf,
 	})
 	return comic.Module{
+		Identifying: p.comicMatcher(),
 		Feeds:       mangafeeds.Feeds{Charts: p.aniListClient(), Kind: comic.AddKindSeries, Provider: comic.ProviderAniListManga, Clock: clock.NewSystem()},
 		Follow:      follow,
 		Covers:      comicCovers,
@@ -1123,7 +1129,7 @@ func (p *process) comicModule() comic.Module {
 		Sweep: scan.Sweep{
 			Consumer: comic.NewConsumer(comic.ConsumerConfig{
 				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
-				Clock: clock.NewSystem(), Logger: p.logger, Resolver: resolver,
+				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.comicMatcher(),
 			}),
 			Include: comic.Includes, Probe: func(string) bool { return false },
 			Housekeeping: housekeeping.Sweep{
