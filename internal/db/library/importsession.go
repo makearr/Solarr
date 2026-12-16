@@ -375,8 +375,27 @@ func (s ImportSessions) RecordPlacement(ctx context.Context, unitID int64, place
 				return fmt.Errorf("insert unit %d extra %q: %w", unitID, extra.RelPath, err)
 			}
 		}
-		return nil
+		return recomputeCountsOfUnits(ctx, queries, unitID)
 	})
+}
+
+// recomputeCountsOfUnits refreshes the session counters of every session the units belong to, so a write that changes a unit's work leaves them right in the same transaction.
+func recomputeCountsOfUnits(ctx context.Context, queries *librarydb.Queries, unitIDs ...int64) error {
+	seen := make(map[int64]bool, 1)
+	for _, unitID := range unitIDs {
+		unit, err := queries.GetImportUnit(ctx, unitID)
+		if err != nil {
+			return fmt.Errorf("read unit %d: %w", unitID, err)
+		}
+		if seen[unit.SessionID] {
+			continue
+		}
+		seen[unit.SessionID] = true
+		if err := queries.RecomputeImportSessionCounts(ctx, unit.SessionID); err != nil {
+			return fmt.Errorf("recompute counts of session %d: %w", unit.SessionID, err)
+		}
+	}
+	return nil
 }
 
 // UnitExtras maps every unit in a session to the extra files its placement brought along.
@@ -406,7 +425,11 @@ func (s ImportSessions) DeleteUnitExtras(ctx context.Context, unitID int64) erro
 // ClearUnitPlacement is revert's first step per unit: it restores the pre-placement values so the work/edition can be deleted (import_unit's FKs have no cascade).
 func (s ImportSessions) ClearUnitPlacement(ctx context.Context, unitID int64) error {
 	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).ClearImportUnitPlacement(ctx, unitID)
+		queries := librarydb.New(tx)
+		if err := queries.ClearImportUnitPlacement(ctx, unitID); err != nil {
+			return err
+		}
+		return recomputeCountsOfUnits(ctx, queries, unitID)
 	})
 	if err != nil {
 		return fmt.Errorf("library: clear unit %d placement: %w", unitID, err)
@@ -423,6 +446,9 @@ func (s ImportSessions) ReleaseAndDelete(ctx context.Context, unitIDs []int64, e
 			if err := queries.ClearImportUnitPlacement(ctx, unitID); err != nil {
 				return err
 			}
+		}
+		if err := recomputeCountsOfUnits(ctx, queries, unitIDs...); err != nil {
+			return err
 		}
 		if editionID != nil {
 			if err := queries.DeleteEdition(ctx, *editionID); err != nil {

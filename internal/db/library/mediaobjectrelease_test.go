@@ -48,3 +48,46 @@ func TestRecordPlacement_KeepsTheReleaseWithTheFile(t *testing.T) {
 		t.Errorf("the scanned file = %+v, want no release recorded", none)
 	}
 }
+
+// A placement moves its unit from waiting to committed in the session counters, and undoing it moves it back (R1 of the b1957 pass).
+func TestRecordPlacement_KeepsTheSessionCountersRight(t *testing.T) {
+	opened, _ := newLibrary(t)
+	work := createWork(t, opened, "movie", "Quiet Harbour")
+	object := createObject(t, opened, "quick-counted", 4096)
+	sessions := library.NewImportSessions(opened)
+	ctx := t.Context()
+	categoryID := int64(1)
+	sessionID, err := sessions.Create(ctx, library.NewSession{SourcePath: "/downloads/y", Origin: library.ImportOriginManual, CategoryID: &categoryID, Threshold: 0.9, StartedAt: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unitIDs, err := sessions.AddUnits(ctx, sessionID, []library.NewUnit{{RelPath: "a", Shape: library.UnitSet, FileCount: 1, Bytes: 7, EvidenceJSON: "{}"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sessions.SetUnitDecisions(ctx, sessionID, []library.UnitDecision{{UnitID: unitIDs[0], Decision: library.UnitCommit, Confidence: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	counts := func() (committed, waiting, bytes int64) {
+		session, err := sessions.Get(ctx, sessionID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return session.UnitsCommitted, session.UnitsWaiting, session.BytesImported
+	}
+	if committed, waiting, _ := counts(); committed != 0 || waiting != 1 {
+		t.Fatalf("before placement committed %d waiting %d, want 0 and 1", committed, waiting)
+	}
+	if err := sessions.RecordPlacement(ctx, unitIDs[0], library.Placement{WorkID: work.ID, MediaObjectIDs: []int64{object.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if committed, waiting, bytes := counts(); committed != 1 || waiting != 0 || bytes != 7 {
+		t.Fatalf("after placement committed %d waiting %d bytes %d, want 1, 0, 7", committed, waiting, bytes)
+	}
+	if err := sessions.ClearUnitPlacement(ctx, unitIDs[0]); err != nil {
+		t.Fatal(err)
+	}
+	if committed, waiting, bytes := counts(); committed != 0 || waiting != 1 || bytes != 0 {
+		t.Fatalf("after clearing committed %d waiting %d bytes %d, want 0, 1, 0", committed, waiting, bytes)
+	}
+}
