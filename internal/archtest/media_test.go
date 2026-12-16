@@ -23,18 +23,6 @@ func isMediaRegistration(path string) bool {
 // mediaModulePrefix is where media types live; internal/media itself is the registry everyone may ask.
 const mediaModulePrefix = "internal/media/"
 
-// directWiredMediaFiles still import a media module directly. The list only shrinks: each entry
-// goes when its file asks the registry instead, and nothing is ever added.
-var directWiredMediaFiles = []string{
-	"cmd/solarr/app/artwork_choice.go",
-	"cmd/solarr/app/fingerprint_retry.go",
-	"cmd/solarr/app/job_categorycounts.go",
-	"cmd/solarr/app/job_import.go",
-	"cmd/solarr/app/job_search.go",
-	"cmd/solarr/app/providers.go",
-	"cmd/solarr/app/serve.go",
-}
-
 func TestMediaModules_AreImportedOnlyByTheRegistration(t *testing.T) {
 	root := repoRoot(t)
 	module := modulePath(t, root)
@@ -71,13 +59,8 @@ func TestMediaModules_AreImportedOnlyByTheRegistration(t *testing.T) {
 	}
 
 	for _, importer := range importers {
-		if !isMediaRegistration(importer) && !slices.Contains(directWiredMediaFiles, importer) {
+		if !isMediaRegistration(importer) {
 			t.Errorf("%s imports a media module; ask the media registry instead (internal/media)", importer)
-		}
-	}
-	for _, listed := range directWiredMediaFiles {
-		if !slices.Contains(importers, listed) {
-			t.Errorf("%s no longer imports a media module; remove it from directWiredMediaFiles", listed)
 		}
 	}
 }

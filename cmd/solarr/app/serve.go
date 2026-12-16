@@ -30,17 +30,10 @@ import (
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/identify/score"
-	"github.com/makearr/Solarr/internal/importing/arrmap"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/jobs/cachebudget"
 	"github.com/makearr/Solarr/internal/media"
-	"github.com/makearr/Solarr/internal/media/adult"
-	"github.com/makearr/Solarr/internal/media/book"
-	"github.com/makearr/Solarr/internal/media/comic"
-	"github.com/makearr/Solarr/internal/media/movie"
-	"github.com/makearr/Solarr/internal/media/music"
-	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/acoustid"
 	"github.com/makearr/Solarr/internal/metadata/anilist"
 	"github.com/makearr/Solarr/internal/metadata/imdbdata"
@@ -219,17 +212,7 @@ type process struct {
 	// localOnce builds the asker of the media servers used as metadata once.
 	localOnce   sync.Once
 	localShared *localAsker
-	tvOnce      sync.Once
-	tvShared    tv.Service
-	// movieOnce builds the movie providers once, on the same TMDB bucket as TV.
-	movieOnce   sync.Once
-	movieShared movie.Service
-	// bookOnce builds the book providers once, books and audiobooks sharing their buckets; bookShared by media type.
-	bookOnce   sync.Once
-	bookShared map[string]book.Service
-	// adultOnce builds the adult providers once; adultShared is the one service over them.
-	adultOnce   sync.Once
-	adultShared adult.Service
+	typeServices
 	// wikidataOnce builds the one cache of what Wikidata says of works, shared by TV and movies.
 	wikidataOnce   sync.Once
 	wikidataShared *wikidata.Cached
@@ -1108,12 +1091,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Organisations: adapters.Organisations{Now: func() int64 { return p.now().Unix() }, Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library)},
 		ArtistActions: adapters.ArtistActions{
 			People: library.NewPeople(p.library), Monitor: p.worksMonitor(),
-			SearchArtist: func(ctx context.Context, categoryID, personID int64) (jobs.EnqueueResult, error) {
-				return music.EnqueueSearchArtist(ctx, p.queue, jobs.PriorityInteractive, categoryID, personID)
-			},
-			RefreshArtist: func(ctx context.Context, personID int64) (jobs.EnqueueResult, error) {
-				return music.EnqueueRefreshArtist(ctx, p.queue, personID)
-			},
+			SearchArtist: p.searchArtistJob, RefreshArtist: p.refreshArtistJob,
 		},
 		WorkExclusions: adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		Favorites:      library.NewFavorites(p.library, clock.NewSystem()),
@@ -1133,7 +1111,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Packs:            adapters.Packs{Packs: library.NewPacks(p.library)},
 		RemoveAndBlocker: p.fileRemover(),
 		Playback:         adapters.Playback{Physical: library.NewPhysical(p.library), Cache: p.cache},
-		ComicPages:       &comic.PageReader{FS: p.fsys},
+		ComicPages:       p.comicPages(),
 		ReadingPlaces:    adapters.ReadingPlaces{Store: library.NewReadingPositions(p.library)},
 		Transcoder:       p.transcoder,
 		TranscodeItems: adapters.Transcode{
@@ -1344,44 +1322,6 @@ func (p *process) arrSync() adapters.ArrSync {
 	}
 }
 
-// arrImporters is each *Arr app's mapping onto its media type.
-func (p *process) arrImporters() map[settings.ArrApp]arrmap.Importer {
-	wall := clock.NewSystem()
-	monitors := arrmap.Monitors{
-		Series: library.NewSeries(p.library), Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),
-		Subscriptions: library.NewSubscriptions(p.library), Organisations: library.NewOrganisations(p.library), Registry: p.media, Clock: wall,
-	}
-	categories := adapters.Categories{Cache: p.cache}
-	profileFor := func(category settings.Category) int64 {
-		return categories.ProfileFor(category, p.defaultQualityProfileID)
-	}
-	warm := func(what string, fact wikidata.FactKind) func(context.Context, []string) {
-		return arrmap.LogWarm(p.logger, wall, what, func(ctx context.Context, ids []string) error { return p.wikidataFacts().Warm(ctx, fact, ids) })
-	}
-	return map[settings.ArrApp]arrmap.Importer{
-		settings.ArrAppLidarr: music.LidarrImport{
-			Categories: categories, Identity: library.NewIdentity(p.library), People: library.NewPeople(p.library), Desired: library.NewDesired(p.library),
-			Monitors: monitors, DefaultProfileID: p.defaultQualityProfileID, Clock: wall,
-		},
-		settings.ArrAppSonarr: tv.SonarrImport{
-			Adder: p.tvService(), Cache: p.cache, Desired: library.NewDesired(p.library), ProfileFor: profileFor,
-			Warm: warm("series", wikidata.FactSeries), Monitors: monitors, Logger: p.logger,
-		},
-		settings.ArrAppRadarr: movie.RadarrImport{
-			Adding: p.movieCatalog(), Cache: p.cache, ProfileFor: profileFor, Warm: warm("films", wikidata.FactFilm), Monitors: monitors,
-		},
-		settings.ArrAppWhisparr: adult.WhisparrImport{
-			Adding: p.adultCatalog(), Organisations: library.NewOrganisations(p.library), Monitors: monitors,
-		},
-		settings.ArrAppReadarr: book.ReadarrImport{
-			Adding: map[string]media.Adding{book.Ebook.MediaType: p.bookCatalog(book.Ebook), book.Audiobook.MediaType: p.bookCatalog(book.Audiobook)},
-			Cache:  p.cache, Monitors: monitors,
-		},
-		settings.ArrAppKapowarr: comic.ManagerImport{App: settings.ArrAppKapowarr, Adding: p.comicCatalog(), Monitors: monitors},
-		settings.ArrAppMylar:    comic.ManagerImport{App: settings.ArrAppMylar, Adding: p.comicCatalog(), Monitors: monitors},
-	}
-}
-
 // detectTranscodeHardware tries every GPU encoder once at start, off the serving path: each try runs ffmpeg.
 func (p *process) detectTranscodeHardware(ctx context.Context) {
 	for _, found := range p.transcoder.Detect(ctx) {
@@ -1472,9 +1412,4 @@ func (p *process) systemHealth() adapters.SystemHealth {
 			return jobs.CadenceInterval(p.cache.Snapshot().ScheduleCadences("backup", backupScheduleCron), backupScheduleCron, now)
 		},
 	}
-}
-
-// wantedVideos is the video works the Wanted list includes: those of the libraries that switched music videos on.
-func (p *process) wantedVideos() library.WantedVideos {
-	return music.WantedVideosOf(p.cache.Snapshot())
 }

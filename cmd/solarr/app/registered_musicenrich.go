@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/deezer"
@@ -162,4 +163,17 @@ func (p *process) enrichmentRecords() []music.RecordProvider {
 		providers = append(providers, (*held)[key].provider)
 	}
 	return providers
+}
+
+// musicVideoSubtypes are the video kinds a music library may list as wanted.
+func musicVideoSubtypes() []string { return music.VideoSubtypes() }
+
+// searchArtistJob queues the search of an artist's missing albums in one library.
+func (p *process) searchArtistJob(ctx context.Context, categoryID, personID int64) (jobs.EnqueueResult, error) {
+	return music.EnqueueSearchArtist(ctx, p.queue, jobs.PriorityInteractive, categoryID, personID)
+}
+
+// refreshArtistJob queues an artist's refresh.
+func (p *process) refreshArtistJob(ctx context.Context, personID int64) (jobs.EnqueueResult, error) {
+	return music.EnqueueRefreshArtist(ctx, p.queue, personID)
 }
