@@ -824,10 +824,16 @@ func episodeNaming(detail library.SeriesDetailRow, file fileEpisodes) EpisodeNam
 		bSeason, bEpisode := splitRef(b.MediaRef)
 		return cmp.Or(cmp.Compare(aSeason, bSeason), cmp.Compare(aEpisode, bEpisode))
 	})
+	absolutes := make(map[string]int, len(detail.Episodes))
+	for _, episode := range detail.Episodes {
+		if absolute, err := strconv.Atoi(episode.Absolute); err == nil && absolute > 0 {
+			absolutes[episode.MediaRef] = absolute
+		}
+	}
 	for _, part := range parts {
 		season, number := splitRef(part.MediaRef)
 		naming.Season = season
-		naming.Episodes = append(naming.Episodes, EpisodeNumbering{Number: number, Title: part.Title})
+		naming.Episodes = append(naming.Episodes, EpisodeNumbering{Number: number, Absolute: absolutes[part.MediaRef], Title: part.Title})
 		if naming.AirDate == "" {
 			naming.AirDate = part.Date
 		}
