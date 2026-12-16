@@ -34,8 +34,8 @@ const GuessFloor = 0.75
 type ImporterConfig struct {
 	works.ImportDeps
 	Resolver Resolver
-	// Tags reads an audiobook's tags; nil leaves a folder to its name.
-	Tags TagReader
+	// Matcher is the format's IDENTIFY, the one its library scan asks in place.
+	Matcher Matcher
 }
 
 // TagReader reads the tags of audio files, one result per path, as mediatool.Tool does.
@@ -53,11 +53,9 @@ type Importer struct {
 // placing is the book's part of works.Importer.
 type placing struct {
 	config ImporterConfig
-	// resolved carries the episodes Resolve placed to the Place that follows, so one import places a unit once.
-	resolved *resolvedEpisodes
 }
 
-// resolvedEpisodes holds the placements Resolve made until Place takes them; it is bounded because a unit that
+// resolvedEpisodes holds the placements a match made until Place takes them; it is bounded because a unit that
 // resolves to nothing is never placed.
 type resolvedEpisodes struct {
 	mu    sync.Mutex
@@ -95,9 +93,12 @@ func (r *resolvedEpisodes) take(key string) ([]EpisodePlacement, bool) {
 
 // NewImporter builds the importer.
 func NewImporter(config ImporterConfig) Importer {
-	units := placing{config: config, resolved: &resolvedEpisodes{}}
+	if config.Matcher.episodes == nil {
+		config.Matcher.episodes = &resolvedEpisodes{}
+	}
+	units := placing{config: config}
 	return Importer{works.NewImporter(works.ImporterConfig{
-		MediaType: "book", Noun: "book", GuessFloor: GuessFloor, Units: units,
+		MediaType: "book", Noun: "book", GuessFloor: GuessFloor, Matcher: config.Matcher, Units: units,
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	}), units}
 }
@@ -117,61 +118,6 @@ var (
 	_ batch.BookFiles     = Importer{}
 )
 
-// Resolve implements works.UnitPlacer: the book from its file's name (an ebook) or its folder's (an audiobook), else
-// from the download's own name.
-func (p placing) Resolve(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
-	resolver := p.config.Resolver
-	resolver.Threshold = request.Floor(resolver.Threshold)
-	files := p.bookFiles(unit)
-	if len(files) == 0 {
-		return 0, nil
-	}
-	if p.isEpisodeLibrary(request.CategoryID) {
-		return p.showOf(ctx, request, files)
-	}
-	var candidates []model.Identification
-	if info, ok := p.format().Parse(files[0].RelPath); ok {
-		absolute := path.Join(request.SourcePath, files[0].RelPath)
-		info = withEmbedded(ctx, p.config.FS, absolute, info)
-		if p.format().ByFolder && p.config.Tags != nil {
-			if probes, err := p.config.Tags.ReadTags(ctx, []string{absolute}); err == nil && len(probes) == 1 && probes[0].Err == nil {
-				info = withTags(info, probes[0].Tags)
-			}
-		}
-		workID, found := resolver.Resolve(ctx, request.CategoryID, info)
-		if workID != 0 {
-			return workID, nil
-		}
-		candidates = found
-	}
-	if info, ok := parsebook.Parse(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
-		if workID, found := resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || len(candidates) == 0 {
-			return workID, found
-		}
-	}
-	return 0, candidates
-}
-
-// ResolveByName implements works.UnitPlacer: Resolve from the file's and folder's names, without the file's embedded metadata or tags.
-func (p placing) ResolveByName(ctx context.Context, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
-	files := p.bookFiles(unit)
-	if len(files) == 0 {
-		return 0, nil
-	}
-	if p.isEpisodeLibrary(request.CategoryID) {
-		return p.showOf(ctx, request, files)
-	}
-	if info, ok := p.format().Parse(files[0].RelPath); ok {
-		if workID, _ := p.config.Resolver.Resolve(ctx, request.CategoryID, info); workID != 0 {
-			return workID, nil
-		}
-	}
-	if info, ok := parsebook.Parse(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
-		return p.config.Resolver.Resolve(ctx, request.CategoryID, info)
-	}
-	return 0, nil
-}
-
 // ResolveNamed implements works.UnitPlacer: an id of the format's providers a person named.
 func (p placing) ResolveNamed(ctx context.Context, categoryID int64, named batch.Named) (int64, error) {
 	ids, ok := p.format().NamedIDs(named.Provider, named.ExternalID)
@@ -186,17 +132,7 @@ func (p placing) ResolveNamed(ctx context.Context, categoryID int64, named batch
 	return p.config.Resolver.ByIDs(ctx, categoryID, ids), nil
 }
 
-// bookFiles are the unit's files of the format, in the order their names sort as chapters ("2" before "10").
-func (p placing) bookFiles(unit inspect.Unit) []inspect.File {
-	var files []inspect.File
-	for _, file := range unit.Media {
-		if p.format().Includes(file.RelPath) {
-			files = append(files, file)
-		}
-	}
-	slices.SortStableFunc(files, func(a, b inspect.File) int { return NaturalCompare(a.RelPath, b.RelPath) })
-	return files
-}
+func (p placing) bookFiles(unit inspect.Unit) []inspect.File { return bookFilesOf(p.format(), unit) }
 
 // placeUnit places the book's files: an ebook's file (each format a version of it), or an audiobook's chapters as its
 // numbered parts. A book that already has files takes more only as an upgrade of an ebook.
@@ -408,15 +344,15 @@ func (p placing) isEpisodeLibrary(categoryID int64) bool {
 
 // episodesOf places the unit's files as episodes through the scan's own resolver: the same show work and part refs, none
 // for a show the files are less surely than floor (0 takes any).
-func (p placing) episodesOf(ctx context.Context, request batch.Request, files []inspect.File, floor float64) []EpisodePlacement {
+func (m Matcher) episodesOf(ctx context.Context, request batch.Request, files []inspect.File, floor float64) []EpisodePlacement {
 	episodeFiles := make([]EpisodeFile, len(files))
 	var tags []mediatool.Probe
-	if p.config.Tags != nil {
+	if m.Tags != nil {
 		paths := make([]string, len(files))
 		for i, file := range files {
 			paths[i] = path.Join(request.SourcePath, file.RelPath)
 		}
-		if read, err := p.config.Tags.ReadTags(ctx, paths); err == nil && len(read) == len(files) {
+		if read, err := m.Tags.ReadTags(ctx, paths); err == nil && len(read) == len(files) {
 			tags = read
 		}
 	}
@@ -428,31 +364,31 @@ func (p placing) episodesOf(ctx context.Context, request batch.Request, files []
 		}
 		episodeFiles[i] = one
 	}
-	return p.config.Resolver.PlaceEpisodes(ctx, request.CategoryID, episodeFiles, floor, nil)
+	return m.Resolver.PlaceEpisodes(ctx, request.CategoryID, episodeFiles, floor, nil)
 }
 
 // episodesFor is the placement Resolve already made for this unit when it names the same show, else a fresh one; the
 // show is resolved by then, so no floor applies.
 func (p placing) episodesFor(ctx context.Context, request batch.Request, files []inspect.File, workID int64) []EpisodePlacement {
-	if placements, found := p.resolved.take(unitKey(request, files)); found && len(placements) == len(files) && showOfPlacements(placements) == workID {
+	if placements, found := p.config.Matcher.episodes.take(unitKey(request, files)); found && len(placements) == len(files) && showOfPlacements(placements) == workID {
 		return placements
 	}
-	return p.episodesOf(ctx, request, files, 0)
+	return p.config.Matcher.episodesOf(ctx, request, files, 0)
 }
 
 // showOf is the show work the unit's episodes belong to, 0 when it cannot be stored or is less sure than the request's
 // floor (a second opinion asks more), then with the show as the one candidate; the placements wait for Place.
-func (p placing) showOf(ctx context.Context, request batch.Request, files []inspect.File) (int64, []model.Identification) {
-	placements := p.episodesOf(ctx, request, files, request.Floor(p.config.Resolver.Threshold)())
+func (m Matcher) showOf(ctx context.Context, request batch.Request, files []inspect.File) (int64, []model.Identification) {
+	placements := m.episodesOf(ctx, request, files, request.Floor(m.Resolver.Threshold)())
 	if workID := showOfPlacements(placements); workID != 0 {
-		p.resolved.keep(unitKey(request, files), placements)
+		m.episodes.keep(unitKey(request, files), placements)
 		return workID, nil
 	}
 	for _, one := range placements {
 		if one.Held != nil {
 			return 0, []model.Identification{{
 				Strategy: "parse", Precedence: model.PrecedenceSearched, Confidence: one.Held.Confidence,
-				ExternalID: &model.ExternalID{Provider: p.format().Provider(ProviderPodcast), ExternalID: PersonKey(one.Held.Name), Confidence: one.Held.Confidence},
+				ExternalID: &model.ExternalID{Provider: m.format().Provider(ProviderPodcast), ExternalID: PersonKey(one.Held.Name), Confidence: one.Held.Confidence},
 			}}
 		}
 	}
@@ -470,12 +406,12 @@ func (p placing) ResolveNamedHeld(ctx context.Context, request batch.HeldRequest
 		return 0, true, batch.ErrNothingToPlace
 	}
 	asked := batch.Request{SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath}
-	placements := p.episodesOf(ctx, asked, files, 0)
+	placements := p.config.Matcher.episodesOf(ctx, asked, files, 0)
 	workID := showOfPlacements(placements)
 	if workID <= 0 {
 		return 0, true, batch.ErrUnresolved
 	}
-	p.resolved.keep(unitKey(asked, files), placements)
+	p.config.Matcher.episodes.keep(unitKey(asked, files), placements)
 	return workID, true, nil
 }
 

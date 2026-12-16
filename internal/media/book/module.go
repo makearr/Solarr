@@ -17,6 +17,8 @@ import (
 // Module is one of the two book types as the media registry sees it. A zero value but its Format declares the type;
 // Sweep makes it scannable.
 type Module struct {
+	// Identifying is the format's IDENTIFY, the one its import and its library scan ask.
+	media.Identifying
 	Format Format
 	// Feeds are the recommendation feeds (Discover); nil leaves the format without them.
 	Feeds media.Recommending
@@ -233,8 +235,9 @@ func (m Module) Recommend(ctx context.Context, query media.RecommendQuery) ([]me
 }
 
 var (
-	_ media.Numbering = Module{}
-	_ media.Grouping  = Module{}
+	_ media.Numbering   = Module{}
+	_ media.Grouping    = Module{}
+	_ media.Identifying = Module{}
 )
 
 // PartPosition implements media.Numbering: a show's episode "s03:e0007.<hash>" is shown as 7; one with no number as none.

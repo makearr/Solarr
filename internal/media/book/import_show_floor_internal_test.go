@@ -44,12 +44,12 @@ func TestResolve_ASecondOpinionAddsAShowOnlyWithEvidenceBeyondItsName(t *testing
 		t.Run(name, func(t *testing.T) {
 			setup := newShowImport(t, tc.tags)
 			if tc.heldFirst {
-				if held, _ := setup.importing.Resolve(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads"}, setup.unit("Earlier 2024-01-02.mp3")); held <= 0 {
+				if held, _ := matchUnit(t, setup.importing, batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads"}, setup.unit("Earlier 2024-01-02.mp3")); held <= 0 {
 					t.Fatalf("the first import found no show: %d", held)
 				}
 			}
 			request := batch.Request{SessionID: 2, CategoryID: 3, SourcePath: "/downloads", Threshold: tc.threshold}
-			workID, candidates := setup.importing.Resolve(t.Context(), request, setup.unit(tc.files...))
+			workID, candidates := matchUnit(t, setup.importing, request, setup.unit(tc.files...))
 			if placed := workID > 0; placed != (candidates == nil) {
 				t.Errorf("placed %v with candidates %v: a held show is the one candidate", placed, candidates)
 			}
@@ -68,7 +68,7 @@ func TestCommitHeld_ACommittedHeldShowIsAddedFromItsFiles(t *testing.T) {
 	setup := newShowImport(t, nil)
 	unit := setup.unit("Special 2024-03-01.mp3")
 	request := batch.Request{SessionID: 2, CategoryID: 3, SourcePath: "/downloads", Threshold: 0.95}
-	_, candidates := setup.importing.Resolve(t.Context(), request, unit)
+	_, candidates := matchUnit(t, setup.importing, request, unit)
 	if len(candidates) != 1 || setup.shows(t) != 0 {
 		t.Fatalf("candidates %v, shows %d: want the show held", candidates, setup.shows(t))
 	}
@@ -109,8 +109,7 @@ func newShowImport(t *testing.T, tags mediatool.Tags) showImport {
 		Shows: &ShowCache{Source: authoredFeed{}}, Format: Audiobook, Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened),
 		Desired: library.NewDesired(opened), Franchises: library.NewFranchises(opened), Exclusions: library.NewExclusions(opened), Clock: fake, Logger: slog.New(slog.DiscardHandler),
 	}
-	importing := placing{resolved: &resolvedEpisodes{}, config: ImporterConfig{
-		Tags: sameTags{tags: tags},
+	importing := placing{config: ImporterConfig{
 		ImportDeps: works.ImportDeps{
 			FS: fsys, Physical: library.NewPhysical(opened), Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened),
 			Identity: identity, Desired: library.NewDesired(opened), Categories: newsImportCategories{}, Clock: fake,
@@ -120,6 +119,7 @@ func newShowImport(t *testing.T, tags mediatool.Tags) showImport {
 			}),
 		},
 		Resolver: Resolver{Service: service, Categories: newsCategories{kind: "news"}},
+		Matcher:  Matcher{Resolver: Resolver{Service: service, Categories: newsCategories{kind: "news"}}, Tags: sameTags{tags: tags}, episodes: &resolvedEpisodes{}},
 	}}
 	return showImport{importing: importing, fsys: fsys, opened: opened}
 }

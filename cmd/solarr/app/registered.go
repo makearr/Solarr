@@ -639,7 +639,8 @@ func (p *process) bookModule(format book.Format) book.Module {
 	conns := p.bookIndexerConns(format)
 	module := book.Module{Format: format}
 	return book.Module{
-		Format: format, Feeds: p.bookFeeds(format),
+		Identifying: p.bookMatcher(format),
+		Format:      format, Feeds: p.bookFeeds(format),
 		Registrations: append([]media.JobRegistration{
 			{Definition: format.RefreshDefinition(), Handler: format.NewRefreshJob(library.NewSeriesReader(p.library), service, clock.NewSystem(), p.logger)},
 			{Definition: format.ArtworkDefinition(), Handler: format.NewArtworkJob(p.pictureReader(format.MediaType), p.patientImages(), p.logger)},
@@ -647,7 +648,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 		Sweep: scan.Sweep{
 			Consumer: book.NewConsumer(book.ConsumerConfig{
 				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
-				Clock: clock.NewSystem(), Logger: p.logger, Resolver: resolver,
+				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.bookMatcher(format),
 			}),
 			Include: format.Includes, Probe: format.Probes,
 			Housekeeping: housekeeping.Sweep{
@@ -913,6 +914,11 @@ func (p *process) movieResolver() movie.Resolver {
 		DefaultProfileID: p.defaultQualityProfileID, Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
 		Locks: p.locksFor("movie"),
 	}
+}
+
+// bookMatcher is a book format's IDENTIFY, one for its import and its library scan.
+func (p *process) bookMatcher(format book.Format) book.Matcher {
+	return book.Matcher{Resolver: p.bookResolver(format), FS: p.fsys, Tags: p.mediaTool()}
 }
 
 func (p *process) bookResolver(format book.Format) book.Resolver {

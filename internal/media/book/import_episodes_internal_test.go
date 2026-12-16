@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/importing/placer"
@@ -48,8 +49,7 @@ func TestImport_AShowFolderBecomesOneShowWithItsEpisodesAsParts(t *testing.T) {
 		Desired: library.NewDesired(opened), Franchises: library.NewFranchises(opened), Exclusions: library.NewExclusions(opened), Clock: fake, Logger: slog.New(slog.DiscardHandler),
 	}
 	tags := &countingTags{}
-	importing := placing{resolved: &resolvedEpisodes{}, config: ImporterConfig{
-		Tags: tags,
+	importing := placing{config: ImporterConfig{
 		ImportDeps: works.ImportDeps{
 			FS: fsys, Physical: library.NewPhysical(opened), Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened),
 			Identity: identity, Desired: library.NewDesired(opened), Categories: newsImportCategories{}, Clock: fake,
@@ -59,9 +59,10 @@ func TestImport_AShowFolderBecomesOneShowWithItsEpisodesAsParts(t *testing.T) {
 			}),
 		},
 		Resolver: Resolver{Service: service, Categories: newsCategories{kind: "news"}},
+		Matcher:  Matcher{Resolver: Resolver{Service: service, Categories: newsCategories{kind: "news"}}, Tags: tags, episodes: &resolvedEpisodes{}},
 	}}
 	request := batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads"}
-	workID, candidates := importing.Resolve(t.Context(), request, unit)
+	workID, candidates := matchUnit(t, importing, request, unit)
 	if workID <= 0 || candidates != nil {
 		t.Fatalf("Resolve = %d, %v; want the show work", workID, candidates)
 	}
@@ -98,4 +99,12 @@ type newsImportCategories struct{}
 
 func (newsImportCategories) Category(int64) (settings.Category, bool) {
 	return settings.Category{ID: 3, MediaType: "audiobook", Kind: "news"}, true
+}
+
+// matchUnit is the import's match of one unit, as its batch asks it.
+func matchUnit(t *testing.T, importing placing, request batch.Request, unit inspect.Unit) (int64, []model.Identification) {
+	t.Helper()
+	request.Units = []inspect.Unit{unit}
+	match := importing.config.Matcher.MatchUnits(t.Context(), batch.MatchRequestOf(request, false))[0]
+	return match.WorkID, match.Candidates
 }
