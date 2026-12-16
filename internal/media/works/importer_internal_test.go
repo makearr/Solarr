@@ -60,7 +60,7 @@ func TestImportBatch_AUnitWhoseNamesAndFilesDisagreeWaitsForAPerson(t *testing.T
 	importer := NewImporter(ImporterConfig{Units: resolvedAs{workID: 41}})
 	request := batch.Request{
 		Units: []inspect.Unit{unitOf(10)}, UnitIDs: []int64{1},
-		Names: []batch.NameMatch{{WorkID: 7, Confidence: 1}},
+		Names: []batch.UnitMatch{{WorkID: 7, Confidence: 1}},
 	}
 	result, err := importer.ImportBatch(t.Context(), request)
 	if err != nil {
@@ -72,12 +72,12 @@ func TestImportBatch_AUnitWhoseNamesAndFilesDisagreeWaitsForAPerson(t *testing.T
 }
 
 // The name stage shows a resolved work at full confidence and nothing for a unit its names cannot place.
-func TestNameMatches_ShowTheWorkTheNamesResolveTo(t *testing.T) {
-	matches := NewImporter(ImporterConfig{Units: resolvedAs{workID: 41}}).NameMatches(t.Context(), batch.Request{Units: []inspect.Unit{unitOf(10)}})
+func TestMatchUnits_NamesOnlyShowTheWorkTheNamesResolveTo(t *testing.T) {
+	matches := NewImporter(ImporterConfig{Units: resolvedAs{workID: 41}}).MatchUnits(t.Context(), batch.MatchRequest{Units: []inspect.Unit{unitOf(10)}, NamesOnly: true})
 	if len(matches) != 1 || matches[0].WorkID != 41 || !matches[0].Matched() {
 		t.Errorf("matches = %+v, want work 41 matched", matches)
 	}
-	none := NewImporter(ImporterConfig{Units: resolvedAs{}}).NameMatches(t.Context(), batch.Request{Units: []inspect.Unit{unitOf(10)}})
+	none := NewImporter(ImporterConfig{Units: resolvedAs{}}).MatchUnits(t.Context(), batch.MatchRequest{Units: []inspect.Unit{unitOf(10)}, NamesOnly: true})
 	if none[0].Matched() {
 		t.Errorf("a unit the names cannot place matched: %+v", none[0])
 	}

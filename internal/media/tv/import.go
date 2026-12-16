@@ -121,19 +121,28 @@ func (Importer) MediaSizeFloorBytes() int64 { return batch.VideoSizeFloorBytes }
 
 var _ batch.Importer = Importer{}
 
-// NameMatches implements batch.Importer: the series from each unit's folder and file names, with no nfo read.
-func (i Importer) NameMatches(ctx context.Context, request batch.Request) []batch.NameMatch {
-	matches := make([]batch.NameMatch, len(request.Units))
+// MatchUnits implements batch.Matcher: the series each unit is, from its folder and file names and the nfo beside them
+// (no nfo NamesOnly).
+func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	matches := make([]batch.UnitMatch, len(request.Units))
+	resolver := i.config.Resolver
+	resolver.Threshold = request.Floor(resolver.Threshold)
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
 		unit := request.Units[index]
 		folder := i.unitFolder(request.SourcePath, unit)
-		guess := FolderGuess{Path: path.Join(request.SourcePath, unit.Directory)}
-		if seasonFolder.MatchString(path.Base(unit.Directory)) {
-			guess.Path = path.Dir(guess.Path)
+		var named FolderGuess
+		if !request.NamesOnly {
+			named = ShowNFOIDs(i.config.FS, path.Join(request.SourcePath, unit.Directory))
 		}
-		workID, candidates := i.config.Resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, guess)
+		// A season or specials folder is placed with the series folder above it, so the two share one memory.
+		named.Path = path.Join(request.SourcePath, unit.Directory)
+		if seasonFolder.MatchString(path.Base(unit.Directory)) {
+			named.Path = path.Dir(named.Path)
+		}
+		workID, candidates := resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)
+		matches[index] = batch.UnitMatch{WorkID: workID, Candidates: candidates, Confidence: batch.BestConfidence(candidates)}
 		if workID > 0 {
-			matches[index] = batch.NameMatch{WorkID: workID, Confidence: 1, Candidates: candidates}
+			matches[index].Confidence = 1
 		}
 	})
 	return matches
@@ -187,19 +196,9 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 	}
 	resolved := make([]resolution, len(request.Units))
 	if seeded == 0 {
-		resolver := i.config.Resolver
-		resolver.Threshold = request.Floor(resolver.Threshold)
-		batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-			unit := request.Units[index]
-			folder := i.unitFolder(request.SourcePath, unit)
-			named := ShowNFOIDs(i.config.FS, path.Join(request.SourcePath, unit.Directory))
-			// A season or specials folder is placed with the series folder above it, so the two share one memory.
-			named.Path = path.Join(request.SourcePath, unit.Directory)
-			if seasonFolder.MatchString(path.Base(unit.Directory)) {
-				named.Path = path.Dir(named.Path)
-			}
-			resolved[index].workID, resolved[index].candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)
-		})
+		for index, match := range i.MatchUnits(ctx, batch.MatchRequestOf(request, false)) {
+			resolved[index].workID, resolved[index].candidates = match.WorkID, match.Candidates
+		}
 	}
 	for index, unit := range request.Units {
 		decision := library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "no episode of a known series was found in it"}

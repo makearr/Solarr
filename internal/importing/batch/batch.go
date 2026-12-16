@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 // ReasonPreview is why a unit a preview run would otherwise have placed waits for a person.
@@ -66,15 +67,15 @@ type Request struct {
 	// type's second opinion. An importer neither adds nor places a work it is less sure of (Floor).
 	Threshold float64
 	// Names is what the name stage matched each unit to before any file was read, parallel to Units; nil when it ran for none.
-	Names []NameMatch
+	Names []UnitMatch
 }
 
 // NameOf is what the name stage matched unit index to, the zero match when it ran for none.
-func (r Request) NameOf(index int) NameMatch {
+func (r Request) NameOf(index int) UnitMatch {
 	if index < len(r.Names) {
 		return r.Names[index]
 	}
-	return NameMatch{}
+	return UnitMatch{}
 }
 
 // Floor is the confidence a resolver of this request needs before it adds or places a work: the configured one (nil takes
@@ -101,26 +102,92 @@ func BestConfidence(candidates []model.Identification) float64 {
 // NameMatchFloor is the confidence a name-only match needs to show its work on a unit before its files are read.
 const NameMatchFloor = 0.90
 
-// NameMatch is what a unit's folder and file names alone say it is. The zero value says nothing.
-type NameMatch struct {
-	// WorkID is the work of the library the names resolved to, 0 when the type has no work for it yet.
+// MatchRequest asks a media type which of its works each unit's files are: IDENTIFY, the one step an import and a library
+// scan share (plan/09 section 11). A scan asks InPlace, so its files stay where they are and PLACE is skipped.
+type MatchRequest struct {
+	CategoryID int64
+	// SourcePath is what the units' paths are relative to: a download, or the library root a scan sweeps.
+	SourcePath string
+	// RootFolderID is the library root a scan sweeps; 0 for an import.
+	RootFolderID int64
+	// AcquisitionID is the download an import brings in, nil for a folder a person pointed at and for a scan.
+	AcquisitionID *int64
+	Units         []inspect.Unit
+	// Scanned is what a scan already read of each media file, by path; an import has read none.
+	Scanned map[string]ScannedFile
+	// InPlace is a library scan's question: the files are the library's own, and what holds them may name the work.
+	InPlace bool
+	// NamesOnly reads no file at all (no tag, nfo or fingerprint): the names stage an import shows before its files are read.
+	NamesOnly bool
+	// Threshold raises the confidence a match needs, as for another type's second opinion; 0 keeps the configured one.
+	Threshold float64
+}
+
+// Floor is the confidence a matcher of this request needs before it adds or places a work: the configured one (nil
+// takes the default), or the request's own when that is higher.
+func (r MatchRequest) Floor(configured func() float64) func() float64 {
+	return Request{Threshold: r.Threshold}.Floor(configured)
+}
+
+// ScannedFile is what a library scan read of a file before asking which work it is.
+type ScannedFile struct {
+	Probe  mediatool.Probe
+	OSHash string
+}
+
+// Matcher is a media type's IDENTIFY: the whole unit against what the type knows, one answer per unit, parallel to
+// request.Units. The import and the library scan both ask it.
+type Matcher interface {
+	MatchUnits(ctx context.Context, request MatchRequest) []UnitMatch
+}
+
+// MatchRequestOf is the question an import's batch asks of its type: the same units, read or by their names only.
+func MatchRequestOf(request Request, namesOnly bool) MatchRequest {
+	return MatchRequest{
+		CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID,
+		Units: request.Units, NamesOnly: namesOnly, Threshold: request.Threshold,
+	}
+}
+
+// UnitMatch is what a media type matched a unit to. The zero value says nothing.
+type UnitMatch struct {
+	// WorkID is the work of the library the unit resolved to, 0 when the type has no work for it yet, Excluded for a
+	// work a person removed and asked not to see again.
 	WorkID int64
-	// External is the provider id the names resolved to when no work of the library holds it yet.
+	// External is the provider id the unit resolved to when no work of the library holds it yet.
 	External *model.ExternalID
 	// Title is how to show the match; empty lets the import job read the work's title.
 	Title      string
 	Confidence float64
 	Candidates []model.Identification
+	// Files are the unit's media files the match says more of, by path: the parts each is, or why it is left out.
+	Files map[string]FileMatch
 }
 
+// FileMatch is what a match says of one file of its unit.
+type FileMatch struct {
+	// Parts are the parts of the work the file is, for a work that holds its files per part; empty attaches the file to
+	// the work as a whole, or leaves it unplaced when Unplaced.
+	Parts []library.PartKey
+	// Unplaced is a file of a matched unit none of whose parts could be told; it waits with Candidates.
+	Unplaced   bool
+	Candidates []model.Identification
+	// Ignored is a file not worth a person's time (a sample): neither placed nor queued.
+	Ignored bool
+}
+
+// Excluded is the work a match answers for one a person removed and asked not to see again: not a place to put the
+// files, and not a question for the Review queue either.
+const Excluded int64 = -1
+
 // Matched says the names named something sure enough to show.
-func (m NameMatch) Matched() bool {
-	return m.Confidence >= NameMatchFloor && (m.WorkID != 0 || m.External != nil)
+func (m UnitMatch) Matched() bool {
+	return m.Confidence >= NameMatchFloor && (m.WorkID > 0 || m.External != nil)
 }
 
 // Disagrees says the file evidence settled on something else than the names did; a names stage that matched nothing
 // disagrees with nothing.
-func (m NameMatch) Disagrees(workID int64, external *model.ExternalID) bool {
+func (m UnitMatch) Disagrees(workID int64, external *model.ExternalID) bool {
 	if !m.Matched() {
 		return false
 	}
@@ -136,14 +203,6 @@ func (m NameMatch) Disagrees(workID int64, external *model.ExternalID) bool {
 // ReasonNameDisagrees holds a unit whose files point to another work than its names did, for a person to settle.
 const ReasonNameDisagrees = "the names and the files point to different works"
 
-// NamesNothing is the name stage of an Importer that cannot tell a unit from its names; embed it to opt out.
-type NamesNothing struct{}
-
-// NameMatches implements Importer.
-func (NamesNothing) NameMatches(_ context.Context, request Request) []NameMatch {
-	return make([]NameMatch, len(request.Units))
-}
-
 // Result is what a media type decided and placed for a batch; both are parallel to Request.Units.
 type Result struct {
 	Decisions []library.UnitDecision
@@ -155,9 +214,9 @@ type Result struct {
 // season or an album is (ADR-23).
 type Importer interface {
 	ImportBatch(ctx context.Context, request Request) (Result, error)
-	// NameMatches matches each unit to a work from its folder and file names alone (no tag or content read), parallel
-	// to request.Units, so the import shows a provisional match before the files are read; the files then confirm it.
-	NameMatches(ctx context.Context, request Request) []NameMatch
+	// Matcher is the type's IDENTIFY; asked NamesOnly first, so the import shows a provisional match before the files
+	// are read and the files then confirm it.
+	Matcher
 }
 
 // ReleaseFacts is what a media type reads from a release name: where it came from, who made it, and which revision.

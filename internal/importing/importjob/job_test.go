@@ -1410,11 +1410,11 @@ type namingImporter struct {
 	names    map[string]int64
 }
 
-func (n *namingImporter) NameMatches(_ context.Context, request batch.Request) []batch.NameMatch {
-	matches := make([]batch.NameMatch, len(request.Units))
+func (n *namingImporter) MatchUnits(_ context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	matches := make([]batch.UnitMatch, len(request.Units))
 	for index, unit := range request.Units {
 		if strings.HasPrefix(unit.Directory, "Show") {
-			matches[index] = batch.NameMatch{WorkID: 5, Confidence: 1}
+			matches[index] = batch.UnitMatch{WorkID: 5, Confidence: 1}
 		}
 	}
 	return matches

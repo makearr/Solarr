@@ -179,8 +179,8 @@ func (u *unidentifyingImporter) Fit(unit inspect.Unit) float64 { return u.fittin
 
 func (u *unidentifyingImporter) MediaSizeFloorBytes() int64 { return u.fitting.floor }
 
-func (u *unidentifyingImporter) NameMatches(ctx context.Context, request batch.Request) []batch.NameMatch {
-	return u.fitting.NameMatches(ctx, request)
+func (u *unidentifyingImporter) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	return u.fitting.MatchUnits(ctx, request)
 }
 
 func (u *unidentifyingImporter) ImportBatch(_ context.Context, request batch.Request) (batch.Result, error) {
@@ -207,8 +207,8 @@ func (u *judgingImporter) Fit(unit inspect.Unit) float64 { return u.fitting.Fit(
 
 func (u *judgingImporter) MediaSizeFloorBytes() int64 { return u.fitting.floor }
 
-func (u *judgingImporter) NameMatches(ctx context.Context, request batch.Request) []batch.NameMatch {
-	return u.fitting.NameMatches(ctx, request)
+func (u *judgingImporter) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	return u.fitting.MatchUnits(ctx, request)
 }
 
 func (u *judgingImporter) ImportBatch(_ context.Context, request batch.Request) (batch.Result, error) {

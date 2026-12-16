@@ -72,13 +72,20 @@ var (
 	_ batch.HeldCommitter = Importer{}
 )
 
-// NameMatches implements batch.Importer: a download holds one work, so the names stage is the placer's name-only resolve.
-func (i Importer) NameMatches(ctx context.Context, request batch.Request) []batch.NameMatch {
-	matches := make([]batch.NameMatch, len(request.Units))
+// MatchUnits implements batch.Matcher: a download holds one work, so each unit is the placer's resolve, by name alone
+// when NamesOnly.
+func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	matches := make([]batch.UnitMatch, len(request.Units))
+	asked := batch.Request{CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID, Units: request.Units, Threshold: request.Threshold}
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		workID, candidates := i.config.Units.ResolveByName(ctx, request, request.Units[index])
+		resolve := i.config.Units.Resolve
+		if request.NamesOnly {
+			resolve = i.config.Units.ResolveByName
+		}
+		workID, candidates := resolve(ctx, asked, request.Units[index])
+		matches[index] = batch.UnitMatch{WorkID: workID, Candidates: candidates, Confidence: batch.BestConfidence(candidates)}
 		if workID > 0 {
-			matches[index] = batch.NameMatch{WorkID: workID, Confidence: 1, Candidates: candidates}
+			matches[index].Confidence = 1
 		}
 	})
 	return matches

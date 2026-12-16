@@ -118,7 +118,7 @@ type Job struct {
 	provisionalMu sync.Mutex
 	provisional   map[int64]map[string]int64
 	// nameMatches holds, per running session and unit folder, what the name stage matched, for the identifying pass to confirm.
-	nameMatches map[int64]map[string]importbatch.NameMatch
+	nameMatches map[int64]map[string]importbatch.UnitMatch
 	// workTitle shows a matched work by its title; nil shows none.
 	workTitle func(ctx context.Context, workID int64) (string, error)
 }
@@ -1140,17 +1140,17 @@ func (j *Job) nameStage(ctx context.Context, sessionID int64, payload Payload, l
 			SourcePath: payload.SourcePath, Units: listed[from:to], UnitIDs: ids[from:to], Threshold: session.Threshold,
 		}
 		var shown []library.UnitDecision
-		for k, match := range importer.NameMatches(ctx, request) {
+		for k, match := range importer.MatchUnits(ctx, importbatch.MatchRequestOf(request, true)) {
 			if !match.Matched() {
 				continue
 			}
 			unit := listed[from+k]
 			j.provisionalMu.Lock()
 			if j.nameMatches == nil {
-				j.nameMatches = map[int64]map[string]importbatch.NameMatch{}
+				j.nameMatches = map[int64]map[string]importbatch.UnitMatch{}
 			}
 			if j.nameMatches[sessionID] == nil {
-				j.nameMatches[sessionID] = map[string]importbatch.NameMatch{}
+				j.nameMatches[sessionID] = map[string]importbatch.UnitMatch{}
 			}
 			j.nameMatches[sessionID][unit.Directory] = match
 			j.provisionalMu.Unlock()
@@ -1167,7 +1167,7 @@ func (j *Job) nameStage(ctx context.Context, sessionID int64, payload Payload, l
 }
 
 // provisionalDecision is a unit still being identified, carrying the work its names matched.
-func (j *Job) provisionalDecision(ctx context.Context, unitID int64, match importbatch.NameMatch) library.UnitDecision {
+func (j *Job) provisionalDecision(ctx context.Context, unitID int64, match importbatch.UnitMatch) library.UnitDecision {
 	title := match.Title
 	if title == "" && match.WorkID != 0 && j.workTitle != nil {
 		title, _ = j.workTitle(ctx, match.WorkID)
@@ -1193,14 +1193,14 @@ func (j *Job) provisionalDecision(ctx context.Context, unitID int64, match impor
 }
 
 // namesOf is what the name stage matched each unit of a group to, nothing for a unit it matched to nothing.
-func (j *Job) namesOf(sessionID int64, units []inspect.Unit) []importbatch.NameMatch {
+func (j *Job) namesOf(sessionID int64, units []inspect.Unit) []importbatch.UnitMatch {
 	j.provisionalMu.Lock()
 	defer j.provisionalMu.Unlock()
 	known := j.nameMatches[sessionID]
 	if len(known) == 0 {
 		return nil
 	}
-	names := make([]importbatch.NameMatch, len(units))
+	names := make([]importbatch.UnitMatch, len(units))
 	for index, unit := range units {
 		names[index] = known[unit.Directory]
 	}

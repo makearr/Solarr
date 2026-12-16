@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/rss"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/naming"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
@@ -634,6 +635,12 @@ type Naming interface {
 // Scanning is the capability of a media type whose libraries are swept on disk.
 type Scanning interface {
 	ScanSweep() scan.Sweep
+}
+
+// Identifying is the capability of a media type that says which of its works a unit of files is (plan/09 section 11):
+// the one match its import and its library scan share, the scan asking it in place.
+type Identifying interface {
+	batch.Matcher
 }
 
 // Hunting is the capability of a media type whose wanted items are searched for without being asked.

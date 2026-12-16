@@ -137,6 +137,6 @@ func TestCommitCluster_ALaterTypesFailureKeepsTheEarlierUnitAndHoldsItsOwn(t *te
 	}
 }
 
-func (typedImporter) NameMatches(_ context.Context, request importbatch.Request) []importbatch.NameMatch {
-	return make([]importbatch.NameMatch, len(request.Units))
+func (typedImporter) MatchUnits(_ context.Context, request importbatch.MatchRequest) []importbatch.UnitMatch {
+	return make([]importbatch.UnitMatch, len(request.Units))
 }

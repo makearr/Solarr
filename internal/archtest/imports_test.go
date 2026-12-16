@@ -293,7 +293,7 @@ var allowedInternalImports = map[string][]string{
 	// The enrichment job adds musicbrainz (ADR-29) and jobs (its own handler,
 	// mirroring scan.Job).
 	"internal/acquiring/judge": {"internal/identify/titlekey", "internal/db/statistics", "internal/platform/parallel", "internal/acquiring/indexer", "internal/db/library", "internal/db/settings", "internal/identify/model", "internal/identify/quality", "internal/identify/score"},
-	"internal/importing/batch": {"internal/db/library", "internal/identify/model", "internal/importing/inspect", "internal/platform/parallel"},
+	"internal/importing/batch": {"internal/db/library", "internal/identify/model", "internal/importing/inspect", "internal/platform/mediatool", "internal/platform/parallel"},
 	// The RSS sync of every media type: feeds read once, each type judging its own.
 	"internal/acquiring/rss": {"internal/acquiring/indexer", "internal/acquiring/judge", "internal/jobs", "internal/platform/clock"},
 	// The cutoff check of every media type: paging, state writes and counting once, each type judging its own.
@@ -438,7 +438,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/service/discover": {"internal/db/library", "internal/db/settings", "internal/jobs", "internal/media", "internal/platform/clock"},
 	// Import lists (ADR-38): AniList and TMDB lists read, previewed and synced through each media type's add.
 	"internal/service/importlist": {"internal/db/library", "internal/db/settings", "internal/jobs", "internal/media", "internal/metadata/anilist", "internal/metadata/hardcover", "internal/metadata/listenbrainz", "internal/metadata/mdblist", "internal/metadata/openlibrary", "internal/metadata/stashbox", "internal/metadata/tmdb", "internal/platform/clock", "internal/platform/config"},
-	"internal/media":              {"internal/acquiring/cutoff", "internal/acquiring/dispatch", "internal/acquiring/judge", "internal/acquiring/rss", "internal/moving/renamejob", "internal/acquiring/plan", "internal/db/settings", "internal/identify/model", "internal/jobs", "internal/moving/naming", "internal/scanning/scan"},
+	"internal/media":              {"internal/acquiring/cutoff", "internal/acquiring/dispatch", "internal/acquiring/judge", "internal/acquiring/rss", "internal/moving/renamejob", "internal/acquiring/plan", "internal/db/settings", "internal/identify/model", "internal/importing/batch", "internal/jobs", "internal/moving/naming", "internal/scanning/scan"},
 	"internal/moving/sidecar":     {"internal/db/settings", "internal/identify/parsetv", "internal/moving/mover", "internal/platform/fsx"},
 	"internal/importing/placer":   {"internal/identify/parsetv", "internal/importing/inspect", "internal/db/library", "internal/db/settings", "internal/moving/mover", "internal/moving/placement", "internal/platform/clock", "internal/platform/fsx"},
 	"internal/media/knownfor":     {"internal/db/library", "internal/identify/titlekey", "internal/media", "internal/metadata/tmdb", "internal/metadata/tvdb"},

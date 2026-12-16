@@ -26,6 +26,8 @@ type Module struct {
 	// Wiring is the add, pictures, refresh and hunt services.
 	media.Wiring
 	Sweep scan.Sweep
+	// Identifying is the import's IDENTIFY of a unit: tags, tracklist and audio.
+	media.Identifying
 	// Files places a library file nothing identified; nil leaves such files to wait.
 	Files media.PlacingFiles
 	// Realign places an album's claimed files on its tracks; nil leaves merged files where they were.
@@ -229,3 +231,5 @@ func (m Module) Recommend(ctx context.Context, query media.RecommendQuery) ([]me
 func (Module) ChooseKeeper(snapshot *settings.Snapshot, categoryID int64, files []media.KeeperFile) (int, string) {
 	return ChooseKeeper(snapshot, categoryID, files)
 }
+
+var _ media.Identifying = Module{}

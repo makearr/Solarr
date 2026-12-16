@@ -167,10 +167,33 @@ type unreadTags struct{}
 
 func (unreadTags) TagsFor(context.Context, model.FileRef) (mediatool.Tags, error) { return nil, nil }
 
-// NameMatches implements batch.Importer: the album a unit's folder names, searched through the same identifier the
-// files go through but fed no tags, so nothing of the audio is read.
-func (i Importer) NameMatches(ctx context.Context, request batch.Request) []batch.NameMatch {
-	matches := make([]batch.NameMatch, len(request.Units))
+// MatchUnits implements batch.Matcher: each unit's album by its tags, its tracklist and its audio; NamesOnly the album
+// its folder names, searched through the same identifier but fed no tags, so nothing of the audio is read.
+func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	if request.NamesOnly {
+		return i.matchNames(ctx, request)
+	}
+	identified, err := i.identify(ctx, batch.Request{
+		CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID,
+		Units: request.Units, UnitIDs: make([]int64, len(request.Units)), Threshold: request.Threshold,
+	})
+	matches := make([]batch.UnitMatch, len(request.Units))
+	if err != nil {
+		i.logger.Warn("music: units not identified", slog.Any("error", err))
+		return matches
+	}
+	for index, result := range identified.results {
+		matches[index] = batch.UnitMatch{Confidence: identified.decisions[index].Confidence, Candidates: result.Candidates}
+		if best := result.Best; best != nil && best.ExternalID != nil {
+			matches[index].External, matches[index].Title = best.ExternalID, nameMatchTitle(*best)
+		}
+	}
+	return matches
+}
+
+// matchNames is MatchUnits by the units' names alone.
+func (i Importer) matchNames(ctx context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	matches := make([]batch.UnitMatch, len(request.Units))
 	if i.config.Search == nil {
 		return matches
 	}
@@ -188,7 +211,7 @@ func (i Importer) NameMatches(ctx context.Context, request batch.Request) []batc
 		if err != nil || result.Best == nil || result.Best.ExternalID == nil || result.Best.Confidence < batch.NameMatchFloor {
 			return
 		}
-		matches[index] = batch.NameMatch{
+		matches[index] = batch.UnitMatch{
 			External: result.Best.ExternalID, Title: nameMatchTitle(*result.Best),
 			Confidence: result.Best.Confidence, Candidates: []model.Identification{*result.Best},
 		}
@@ -213,8 +236,19 @@ func nameMatchTitle(best model.Identification) string {
 // identifyParallelism bounds IDENTIFY's fan-out across one batch's units; writes stay with the import job.
 const identifyParallelism = 8
 
-// ImportBatch implements batch.Importer.
-func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
+// identifiedBatch is IDENTIFY's outcome for an import's units, parallel to them, with what DECIDE and PLACE read again.
+type identifiedBatch struct {
+	relPaths        []string
+	probes          []mediatool.Probe
+	tags            Resolved
+	decisions       []library.UnitDecision
+	results         []model.ChainResult
+	matched         []*AlbumPlacement
+	videoIdentities [][]*VideoIdentity
+}
+
+// identify runs the chain and the album refiner over every unit, a video unit by its own lookup; one bad unit fails alone.
+func (i Importer) identify(ctx context.Context, request batch.Request) (identifiedBatch, error) {
 	// The import is looked up in its library's provider order; one deciding per unit has none yet and takes the default.
 	ctx = musicbrainz.ForLibrary(ctx, request.CategoryID)
 	var relPaths []string
@@ -229,7 +263,7 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 	}
 	probes, err := i.probesFor(ctx, absolute)
 	if err != nil {
-		return batch.Result{}, fmt.Errorf("music: probe batch: %w", err)
+		return identifiedBatch{}, fmt.Errorf("music: probe batch: %w", err)
 	}
 	tags := UnitTagSourceFor(request.SourcePath, probes)
 	// A second opinion raises request.Threshold; the chain must not stop early on a candidate it would then refuse.
@@ -255,6 +289,20 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			decisions[index] = library.UnitDecision{UnitID: request.UnitIDs[index], Decision: string(model.DecisionFailed)}
 		}
 	}
+	return identifiedBatch{
+		relPaths: relPaths, probes: probes, tags: tags, decisions: decisions, results: results, matched: matched, videoIdentities: videoIdentities,
+	}, nil
+}
+
+// ImportBatch implements batch.Importer.
+func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
+	identified, err := i.identify(ctx, request)
+	if err != nil {
+		return batch.Result{}, err
+	}
+	ctx = musicbrainz.ForLibrary(ctx, request.CategoryID)
+	relPaths, probes, tags, decisions, results := identified.relPaths, identified.probes, identified.tags, identified.decisions, identified.results
+	matched, videoIdentities := identified.matched, identified.videoIdentities
 	lengths := meanTrackLengths(request.Units, probes)
 	// A spoken recording is held below the threshold so another type is asked for it, a preview included.
 	for index, decision := range decisions {
