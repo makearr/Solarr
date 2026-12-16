@@ -21,6 +21,11 @@ import (
 type fakeFollowSource struct {
 	person tmdb.Person
 	hits   []tmdb.Hit
+	people []tmdb.PersonHit
+}
+
+func (f fakeFollowSource) SearchPeople(context.Context, string) ([]tmdb.PersonHit, error) {
+	return f.people, nil
 }
 
 func (fakeFollowSource) Configured() bool { return true }
@@ -344,5 +349,34 @@ func TestBridgeSweepMergesAnActorIntoTheArtistWikidataSaysTheyAre(t *testing.T) 
 	}
 	if id, found, _ := people.FindByExternalID(t.Context(), "tmdb", "11"); !found || id != artist {
 		t.Errorf("tmdb 11 -> %d, found %v; want it folded into the artist %d although the artist carried no item", id, found, artist)
+	}
+}
+
+// A person TMDB's id is not known for is found there by exactly their name, and not guessed between namesakes.
+func TestFollowingAPersonWithoutATMDBIDFindsThemByName(t *testing.T) {
+	var person tmdb.Person
+	recent := addNow.AddDate(0, 0, -10).Format("2006-01-02")
+	person.CombinedCredits.Cast = []tmdb.Credit{recentCredit(7, recent, 1)}
+	for name, tc := range map[string]struct {
+		hits []tmdb.PersonHit
+		want int
+	}{
+		"one of that name":  {[]tmdb.PersonHit{{ID: 31, Name: "Local Actor"}, {ID: 32, Name: "Local Actors"}}, 1},
+		"two of that name":  {[]tmdb.PersonHit{{ID: 31, Name: "Local Actor"}, {ID: 33, Name: "Local Actor"}}, 0},
+		"none of that name": {[]tmdb.PersonHit{{ID: 32, Name: "Someone Else"}}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture := newFollowFixture(t, fakeFollowSource{person: person, people: tc.hits})
+			people := library.NewPeople(fixture.opened)
+			local, err := people.ResolvePerson(t.Context(), addNow, library.PersonLink{Provider: "local", ExternalID: "x", Person: library.PersonIdentity{Name: "Local Actor"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			followed := media.Follow{SubjectType: "person", SubjectID: local, CategoryID: 3, Roles: []string{tv.RoleActor}, CreatedAt: addNow.Unix()}
+			candidates, err := fixture.following.FollowCandidates(t.Context(), followed)
+			if err != nil || len(candidates) != tc.want {
+				t.Fatalf("candidates = %+v, %v; want %d", candidates, err, tc.want)
+			}
+		})
 	}
 }

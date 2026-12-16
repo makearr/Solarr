@@ -517,6 +517,22 @@ func (c Client) Person(ctx context.Context, id int64) (Person, error) {
 	return person, nil
 }
 
+// PersonHit is one person a name search found.
+type PersonHit struct {
+	ID                 int64  `json:"id"`
+	Name               string `json:"name"`
+	KnownForDepartment string `json:"known_for_department"`
+}
+
+// SearchPeople finds people by name, the most popular first.
+func (c Client) SearchPeople(ctx context.Context, name string) ([]PersonHit, error) {
+	var answer struct {
+		Results []PersonHit `json:"results"`
+	}
+	err := c.get(ctx, "/search/person", url.Values{"query": {name}, "include_adult": {"false"}}, &answer)
+	return answer.Results, err
+}
+
 // IsConnectionTest is true for the request Ping makes, which a cache in front of the client must never answer.
 func IsConnectionTest(request *http.Request) bool {
 	return strings.HasSuffix(request.URL.Path, "/configuration")

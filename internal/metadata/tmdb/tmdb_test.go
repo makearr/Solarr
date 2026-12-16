@@ -219,3 +219,14 @@ func TestLanguageFollowsTheMetadataSettingAndFallsBackToEnglishOverview(t *testi
 		t.Errorf("English asks once in en-US, got %v (%v)", transport.requested, err)
 	}
 }
+
+func TestSearchPeopleAsksForAPersonByName(t *testing.T) {
+	transport := &canned{body: `{"results":[{"id":11,"name":"A Person","known_for_department":"Acting"}]}`}
+	hits, err := newClient(t, transport, "k").SearchPeople(t.Context(), "A Person")
+	if err != nil || len(hits) != 1 || hits[0].ID != 11 || hits[0].KnownForDepartment != "Acting" {
+		t.Fatalf("hits = %+v, err = %v", hits, err)
+	}
+	if got := transport.requested[0]; got.URL.Path != "/3/search/person" || got.URL.Query().Get("query") != "A Person" {
+		t.Errorf("request = %s %v", got.URL.Path, got.URL.Query())
+	}
+}

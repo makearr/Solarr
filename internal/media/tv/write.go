@@ -338,11 +338,7 @@ func fieldWrites(series Series, source string) []library.SeriesFieldWrite {
 		fields = append(fields, library.SeriesFieldWrite{Field: "series_type", Provider: "detected", Value: string(series.Type)})
 	}
 	if series.AirTime != nil {
-		guess := ""
-		if series.AirTime.Guessed {
-			guess = " (guess)"
-		}
-		add("air_time", fmt.Sprintf("%02d:%02d %s%s", series.AirTime.Hour, series.AirTime.Minute, series.AirTime.Timezone, guess))
+		add("air_time", airTimeText(*series.AirTime))
 	}
 	if len(series.Cast) > 0 {
 		if encoded, err := json.Marshal(series.Cast); err == nil {
@@ -394,4 +390,16 @@ func seasonList(seasons []int) string {
 		parts[index] = strconv.Itoa(season)
 	}
 	return strings.Join(parts, ", ")
+}
+
+// airTimeText is the clock time with its zone; a time no source gave a zone for says so, as the time on its own reads as local.
+func airTimeText(at AirTime) string {
+	clock := fmt.Sprintf("%02d:%02d", at.Hour, at.Minute)
+	switch {
+	case at.Timezone == "":
+		return clock + " (zone unknown)"
+	case at.Guessed:
+		return clock + " " + at.Timezone + " (guess)"
+	}
+	return clock + " " + at.Timezone
 }

@@ -34,6 +34,7 @@ var ErrNoFollowSource = fmt.Errorf("%w: following needs a TMDB key", media.ErrNo
 type FollowSource interface {
 	Configured() bool
 	Person(ctx context.Context, id int64) (tmdb.Person, error)
+	SearchPeople(ctx context.Context, name string) ([]tmdb.PersonHit, error)
 	NewOnNetwork(ctx context.Context, networkID int64, since string) ([]tmdb.Hit, error)
 }
 
@@ -158,10 +159,42 @@ func (f Following) held(ctx context.Context, candidate media.FollowCandidate) (b
 	return false, nil
 }
 
+// linkByName gives a person no provider knew by TMDB's id the one TMDB person of exactly their name, so the follow
+// works for anyone a library credits; several of the name are not guessed between.
+func (f Following) linkByName(ctx context.Context, personID int64) (string, bool, error) {
+	name, err := f.People.Name(ctx, personID)
+	if err != nil || strings.TrimSpace(name) == "" {
+		return "", false, err
+	}
+	hits, err := f.Source.SearchPeople(ctx, name)
+	if err != nil {
+		return "", false, fmt.Errorf("tv: find %q at TMDB: %w", name, err)
+	}
+	var same []tmdb.PersonHit
+	for _, hit := range hits {
+		if normalised(hit.Name) == normalised(name) {
+			same = append(same, hit)
+		}
+	}
+	if len(same) != 1 {
+		return "", false, nil
+	}
+	external := strconv.FormatInt(same[0].ID, 10)
+	if err := f.People.AddExternalID(ctx, personID, ProviderTMDB, external); err != nil {
+		return "", false, err
+	}
+	return external, true, nil
+}
+
 func (f Following) personCandidates(ctx context.Context, follow media.Follow, since string) ([]media.FollowCandidate, error) {
 	external, found, err := f.People.ExternalIDFor(ctx, follow.SubjectID, ProviderTMDB)
-	if err != nil || !found {
+	if err != nil {
 		return nil, err
+	}
+	if !found {
+		if external, found, err = f.linkByName(ctx, follow.SubjectID); err != nil || !found {
+			return nil, err
+		}
 	}
 	id, ok := ParseID(external)
 	if !ok {
