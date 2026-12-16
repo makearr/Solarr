@@ -245,7 +245,7 @@ func (p *process) tvModule() tv.Module {
 		},
 		Profiling: tv.Profiling{People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: p.tmdbShared, Albums: p.knownAlbums(), TVDB: p.tvdbClient()},
 		Lists:     tv.Lists{Service: p.tvService()},
-		Wiring: media.Wiring{Hunt: p.tvHunt, Adder: p.seriesCatalog(), Pictures: p.seriesCatalog(), // A series is read again at once, as Sonarr's Refresh: it is one work and a handful of requests.
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(tv.MediaType), Hunt: p.tvHunt, Adder: p.seriesCatalog(), Pictures: p.seriesCatalog(), // A series is read again at once, as Sonarr's Refresh: it is one work and a handful of requests.
 			Refresh: func(ctx context.Context, workID int64) (bool, error) {
 				libraries, err := p.workLibraries(ctx, workID)
 				if err != nil {
@@ -525,7 +525,7 @@ func (p *process) movieModule() movie.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Adder: catalog, Hunt: p.movieHunt, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, // A movie is read again at once, as Radarr's Refresh: it is one work and a couple of requests.
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(movie.MediaType), Adder: catalog, Hunt: p.movieHunt, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, // A movie is read again at once, as Radarr's Refresh: it is one work and a couple of requests.
 			Refresh: func(ctx context.Context, workID int64) (bool, error) {
 				libraries, err := p.workLibraries(ctx, workID)
 				if err != nil {
@@ -687,7 +687,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Adder: catalog, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(format.MediaType), Adder: catalog, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
 			found, err := conns(ctx)
 			if err != nil {
 				return plan.OutcomeSearched, err
@@ -809,7 +809,7 @@ func (p *process) adultModule() adult.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Adder: catalog, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(adult.MediaType), Adder: catalog, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
 			found, err := conns(ctx)
 			if err != nil {
 				return plan.OutcomeSearched, err
@@ -1167,6 +1167,7 @@ func (p *process) comicModule() comic.Module {
 			},
 		},
 		Wiring: media.Wiring{
+			Enrich:   p.enrichAfterAdd(comic.MediaType),
 			Adder:    catalog,
 			Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()},
 			Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {

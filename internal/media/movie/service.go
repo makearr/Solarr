@@ -117,7 +117,7 @@ func (s Service) order(categoryID int64) []string {
 // FetchFor merges every source the library asks that knows the movie, the first supplying what it holds and each later
 // one only filling what is missing. A failing source is skipped; only all failing is an error.
 func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs) (Movie, error) {
-	order := s.order(categoryID)
+	order := media.FastAddOrder(ctx, s.order(categoryID))
 	ids = s.completeIDs(ctx, s.bridgeIDs(ctx, ids, order))
 	// Each source has its own rate bucket and none uses an id another supplied here, so they are asked at once.
 	replies := metaresolve.AskAll(ctx, order, func(ctx context.Context, name string) (Movie, error) {

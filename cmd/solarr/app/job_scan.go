@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -58,6 +59,31 @@ func (m scanMeasurements) Keep(ctx context.Context, rootFolderID int64, probes m
 	return m.p.probeJob.Keep(ctx, rootFolderID, probes)
 }
 
+// enrichRefreshers reads each type's work again through the registry's refresh, as the enrich job after a fast add does.
+func (p *process) enrichRefreshers() map[string]func(ctx context.Context, workID int64) error {
+	refreshers := map[string]func(ctx context.Context, workID int64) error{}
+	for _, descriptor := range p.media.Descriptors() {
+		module, ok := media.Capability[media.Refreshing](p.media, descriptor.Key)
+		if !ok {
+			continue
+		}
+		refreshers[string(descriptor.Key)] = func(ctx context.Context, workID int64) error {
+			_, err := module.RefreshWork(ctx, workID)
+			return err
+		}
+	}
+	return refreshers
+}
+
+// enrichAfterAdd is what a type's add calls once the work is stored from its fast providers: the slow ones are asked by a low-priority job.
+func (p *process) enrichAfterAdd(mediaType string) func(ctx context.Context, workID int64) {
+	return func(ctx context.Context, workID int64) {
+		if _, err := works.EnqueueEnrich(ctx, p.queue, mediaType, workID); err != nil {
+			p.logger.Warn("enrich after add not queued", "media_type", mediaType, "work_id", workID, "error", err)
+		}
+	}
+}
+
 // registerMediaJobs registers the job types each media type brings of its own.
 func (p *process) registerMediaJobs(registry *jobs.Registry, executor *jobs.Executor) error {
 	register := func(definition jobs.Definition, handler jobs.Handler) error {
@@ -66,6 +92,9 @@ func (p *process) registerMediaJobs(registry *jobs.Registry, executor *jobs.Exec
 		}
 		executor.Handle(definition.Type, handler)
 		return nil
+	}
+	if err := register(works.EnrichDefinition, works.EnrichJob{Refresh: p.enrichRefreshers()}); err != nil {
+		return err
 	}
 	for _, descriptor := range p.media.Descriptors() {
 		module, ok := media.Capability[media.Jobs](p.media, descriptor.Key)

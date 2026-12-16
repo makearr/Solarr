@@ -541,3 +541,27 @@ func TestFetchFor_ABookWithoutAnOpenLibraryWorkTakesItsWikidataItemByISBN(t *tes
 		t.Errorf("an item already held is not asked again: %q, %v, %v", book.IDs.Wikidata, known.asked, err)
 	}
 }
+
+// countingWikidata counts the facts it is asked for.
+type countingWikidata struct {
+	fakeWikidata
+	asked int
+}
+
+func (w *countingWikidata) FactsOf(ctx context.Context, kind wikidata.FactKind, ids []string) (map[string]wikidata.WorkFacts, error) {
+	w.asked++
+	return w.fakeWikidata.FactsOf(ctx, kind, ids)
+}
+
+func TestFetchFor_AnAddSkipsWikidataAndTheEnrichingFetchAsksIt(t *testing.T) {
+	bridge := &countingWikidata{}
+	service := Service{Format: Ebook, OpenLibrary: &fakeOpenLibrary{}, GoogleBooks: fakeGoogle{}, Wikidata: bridge}
+	added, err := service.FetchFor(media.WithFastAdd(t.Context()), 0, IDs{OpenLibrary: "OL1001W"}, Hint{})
+	if err != nil || bridge.asked != 0 || added.IDs.Wikidata != "" || added.Overview == "Wikipedia's lead." {
+		t.Errorf("add: asked %d, ids %+v, overview %q, %v", bridge.asked, added.IDs, added.Overview, err)
+	}
+	enriched, err := service.FetchFor(t.Context(), 0, IDs{OpenLibrary: "OL1001W"}, Hint{})
+	if err != nil || bridge.asked != 1 || enriched.IDs.Wikidata != "Q500" || enriched.Overview != "Wikipedia's lead." {
+		t.Errorf("enrich: asked %d, ids %+v, overview %q, %v", bridge.asked, enriched.IDs, enriched.Overview, err)
+	}
+}

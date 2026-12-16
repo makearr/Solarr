@@ -158,7 +158,7 @@ func (s Service) Fetch(ctx context.Context, ids IDs) (Series, error) {
 
 // FetchFor is Fetch in the order of a library, which also decides the media servers asked.
 func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs) (Series, error) {
-	return s.fetch(ctx, categoryID, ids, false, s.order(categoryID))
+	return s.fetch(ctx, categoryID, ids, false, media.FastAddOrder(ctx, s.order(categoryID)))
 }
 
 // order is the providers a library asks, best first: its own, else the instance's.

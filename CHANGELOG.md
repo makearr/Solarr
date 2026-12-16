@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Adding a work no longer waits for the slow providers (Wikidata, MDBList, OMDb): the add asks the fast ones and a low-priority job fills in the rest, for every media type that has a source order.
 - Books and audiobooks: a book Open Library does not know gets its Wikidata item (and so its Wikipedia link) by ISBN.
 - TV: following a person that no provider gave a TMDB id (an actor a library credits) finds their TMDB profile by exact name, and the series page shows an air time with no known zone as "(zone unknown)".
 - Scan: movies, episodes and adult scenes fingerprint a batch of files up to "Videos hashed at once" at a time (default 2) instead of one by one; the category-count sweep logs any library that takes over 10 seconds.

@@ -15,6 +15,8 @@ type Wiring struct {
 	Pictures Picturing
 	// Refresh reads one work again from its sources; nil leaves it unrefreshable.
 	Refresh func(ctx context.Context, workID int64) (duplicate bool, err error)
+	// Enrich asks for a work's slow providers after an add that skipped them; nil makes an add ask every provider at once.
+	Enrich func(ctx context.Context, workID int64)
 	// Hunt searches for one wanted item and sends the best release; nil leaves the type unhunted.
 	Hunt func(ctx context.Context, itemID int64) (plan.Outcome, error)
 }
@@ -32,7 +34,14 @@ func (w Wiring) AddWork(ctx context.Context, request AddRequest) (AddResult, err
 	if w.Adder == nil {
 		return AddResult{}, ErrNotWired
 	}
-	return w.Adder.AddWork(ctx, request)
+	if w.Enrich == nil {
+		return w.Adder.AddWork(ctx, request)
+	}
+	result, err := w.Adder.AddWork(WithFastAdd(ctx), request)
+	if err == nil && result.WorkID != 0 {
+		w.Enrich(ctx, result.WorkID)
+	}
+	return result, err
 }
 
 // DescribeWork implements Describing through the Adder when it describes; ErrNotWired otherwise.

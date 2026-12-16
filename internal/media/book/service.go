@@ -156,7 +156,7 @@ type Hint struct {
 // FetchFor merges every source the library asks that knows the book, the first supplying what it holds and each later
 // one only filling what is missing. A failing source is skipped; only all failing is an error.
 func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs, hint Hint) (Book, error) {
-	order := s.order(categoryID)
+	order := media.FastAddOrder(ctx, s.order(categoryID))
 	if ids.MusicBrainz != "" && !slices.Contains(order, settings.SourceMusicBrainz) && s.MusicBrainzOn != nil && s.MusicBrainzOn() {
 		order = append(slices.Clone(order), settings.SourceMusicBrainz)
 	}

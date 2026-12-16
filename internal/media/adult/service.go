@@ -127,7 +127,7 @@ const providerPatience = 2 * time.Minute
 
 // fetch is FetchFor; quick stops asking once the scene holds what placing a file needs, leaving the rest to its refresh.
 func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, hint Hint, quick bool, seed *Scene) (Scene, error) {
-	order := s.order(categoryID)
+	order := media.FastAddOrder(ctx, s.order(categoryID))
 	answers := map[string]Scene{}
 	if seed != nil && len(seed.Sources) > 0 && slices.Contains(order, seed.Sources[0]) {
 		answers[seed.Sources[0]] = *seed
