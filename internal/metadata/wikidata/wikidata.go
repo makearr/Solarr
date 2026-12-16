@@ -37,7 +37,10 @@ type Biography struct {
 type entitiesResponse struct {
 	Entities map[string]struct {
 		// Missing is present (even empty) when a well-formed QID does not exist, unlike a malformed QID, which answers a top-level "error" object instead of an "entities" map.
-		Missing      *string `json:"missing"`
+		Missing *string `json:"missing"`
+		Labels  map[string]struct {
+			Value string `json:"value"`
+		} `json:"labels"`
 		Descriptions map[string]struct {
 			Value string `json:"value"`
 		} `json:"descriptions"`

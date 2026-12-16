@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Authors and other people shown in a native script follow the metadata language: when Wikidata knows the person, opening their page shows the name in your language and keeps the old spelling searchable (names you typed are left alone).
 - Work pages no longer log failed requests for a film preview picture or a reading position that does not exist yet; the server answers "none yet" with 204.
 - Comics: the series a folder year names now outranks a same-titled series of another year even when the provider spells the title with accents, and one unidentified series costs one provider search per scan instead of one per folder.
 - A reverted import no longer shows its units as "waiting".

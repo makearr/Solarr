@@ -1746,6 +1746,21 @@ func (q *Queries) RenamePersonByHand(ctx context.Context, arg RenamePersonByHand
 	return err
 }
 
+const renamePersonFromProvider = `-- name: RenamePersonFromProvider :exec
+UPDATE person SET name = ?1, sort_name = ?1 WHERE id = ?2 AND name_locked = 0
+`
+
+type RenamePersonFromProviderParams struct {
+	Name string
+	ID   int64
+}
+
+// A provider's own spelling replaces the stored one unless a person typed the name.
+func (q *Queries) RenamePersonFromProvider(ctx context.Context, arg RenamePersonFromProviderParams) error {
+	_, err := q.db.ExecContext(ctx, renamePersonFromProvider, arg.Name, arg.ID)
+	return err
+}
+
 const setOrganisationMonitored = `-- name: SetOrganisationMonitored :exec
 UPDATE organisation SET monitored = ? WHERE id = ?
 `

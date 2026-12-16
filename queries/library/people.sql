@@ -369,5 +369,9 @@ WHERE work.id = sqlc.arg(work_id)
 -- name: RenamePersonByHand :exec
 UPDATE person SET name = sqlc.arg(name), sort_name = sqlc.arg(name), name_locked = 1 WHERE id = sqlc.arg(id);
 
+-- A provider's own spelling replaces the stored one unless a person typed the name.
+-- name: RenamePersonFromProvider :exec
+UPDATE person SET name = sqlc.arg(name), sort_name = sqlc.arg(name) WHERE id = sqlc.arg(id) AND name_locked = 0;
+
 -- name: SetPersonGender :exec
 UPDATE person SET gender = ? WHERE id = ?;

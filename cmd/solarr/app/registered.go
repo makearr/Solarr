@@ -898,6 +898,7 @@ func (p *process) personReaders(people library.People) []namedPersonReader {
 			return nil
 		}},
 		{name: "tmdb", read: tmdbPeople.Details},
+		{name: "display name", read: knownfor.DisplayNames{People: people, Source: p.wikidataFetcher()}.Read},
 		{name: "book authors", read: func(ctx context.Context, personID int64) error {
 			source, ok := p.bookService(book.Ebook).OpenLibrary.(interface {
 				Author(ctx context.Context, authorID string) (openlibrary.Author, error)

@@ -1535,6 +1535,8 @@ type Querier interface {
 	RenameCollection(ctx context.Context, arg RenameCollectionParams) error
 	RenameCollectionByHand(ctx context.Context, arg RenameCollectionByHandParams) (int64, error)
 	RenamePersonByHand(ctx context.Context, arg RenamePersonByHandParams) error
+	// A provider's own spelling replaces the stored one unless a person typed the name.
+	RenamePersonFromProvider(ctx context.Context, arg RenamePersonFromProviderParams) error
 	ReplaceCoverageSource(ctx context.Context, arg ReplaceCoverageSourceParams) error
 	RepointEditionExternalID(ctx context.Context, arg RepointEditionExternalIDParams) (int64, error)
 	RepointItemProfileChunk(ctx context.Context, arg RepointItemProfileChunkParams) (int64, error)
