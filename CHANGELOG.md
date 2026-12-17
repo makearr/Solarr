@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The statistics rollup no longer waits for a disk turn: it reads only Solarr's own databases, so it stays out of the shared disk queue that imports and scans use.
 - Interface text: about eighty help lines, tooltips and messages that were still written into the screens in English now come from the one text catalogue, and the coverage check catches phrases with punctuation too.
 - Adult: a film or scene candidate in Review keeps its studio and year, so the Review list shows them.
 - Episode titles follow the metadata language through TheTVDB as well: when the language is not the show's own, a refresh takes TheTVDB's translated titles (about 37 languages).

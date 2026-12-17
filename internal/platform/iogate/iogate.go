@@ -24,7 +24,6 @@ const (
 	ClassDrain
 	ClassScan
 	ClassProbe
-	ClassStatistics
 	ClassRecycleBin
 	ClassPreviews
 	ClassTranscode

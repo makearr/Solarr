@@ -27,7 +27,8 @@ const (
 	stalledDiskLatency = time.Second
 )
 
-// jobClasses ranks the job types that read or write library disks; a type not listed is not held back.
+// jobClasses ranks the job types that read or write library disks; a type not listed is not held back (the statistics
+// rollup reads only databases, so it is not listed).
 var jobClasses = map[jobs.Type]iogate.Class{
 	"import.run": iogate.ClassImport, "import.inspect": iogate.ClassImport,
 	"import.place_unplaced": iogate.ClassImport, "import.download_watch": iogate.ClassImport,
@@ -35,7 +36,6 @@ var jobClasses = map[jobs.Type]iogate.Class{
 	"move.apply":          iogate.ClassDrain, "link.identical": iogate.ClassProbe,
 	"library.scan": iogate.ClassScan, "library.rescan": iogate.ClassScan,
 	"library.probe":               iogate.ClassProbe,
-	"library.statistics":          iogate.ClassStatistics,
 	"library.recycle_bin_cleanup": iogate.ClassRecycleBin,
 	"transcode.file":              iogate.ClassTranscode,
 	"library.video_pictures":      iogate.ClassPreviews, "library.preview_cleanup": iogate.ClassPreviews,
@@ -52,7 +52,6 @@ var stallPolicies = map[iogate.Class]jobs.StallPolicy{
 	iogate.ClassDrain:        {Floor: 60 * time.Minute, Restart: 60 * time.Second},
 	iogate.ClassScan:         {Floor: 30 * time.Minute, Restart: 5 * time.Minute},
 	iogate.ClassProbe:        {Floor: 20 * time.Minute, Restart: 5 * time.Minute},
-	iogate.ClassStatistics:   {Floor: 20 * time.Minute, Restart: 5 * time.Minute},
 	iogate.ClassRecycleBin:   {Floor: 20 * time.Minute, Restart: 5 * time.Minute},
 	iogate.ClassPreviews:     {Floor: 30 * time.Minute, Restart: 15 * time.Minute},
 	iogate.ClassTranscode:    {Floor: 60 * time.Minute, Restart: 15 * time.Minute},
@@ -90,7 +89,7 @@ func newDiskTurns(disks diskLayout, monitor *disklatency.Monitor, c clock.Clock)
 
 // wholeRun are the job types that hold their disk for the entire run; every other listed type takes turns per batch.
 var wholeRun = map[jobs.Type]bool{
-	"library.statistics": true, "library.recycle_bin_cleanup": true, "library.preview_cleanup": true,
+	"library.recycle_bin_cleanup": true, "library.preview_cleanup": true,
 }
 
 // Acquire is jobs.DiskGate: the turn of a job that holds one disk for its whole run.
