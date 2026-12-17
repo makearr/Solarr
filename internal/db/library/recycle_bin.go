@@ -92,6 +92,8 @@ type RecycleBin struct {
 	online func(rootFolderID int64) bool
 	// recycled runs after a file went into the bin; nil does nothing.
 	recycled func(ctx context.Context, entry Entry)
+	// onDisk is the sweep's turn on a disk, set for one Sweep from its config.
+	onDisk func(ctx context.Context, paths []string, fn func() error) error
 }
 
 // WithOnRecycled returns the bin telling recycled after every file it takes, for the media servers.

@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/iogate"
 )
 
 // Database maintenance, backups and their cleanup, all scheduler tasks since 2026-09-24.
@@ -188,6 +189,9 @@ func (j recycleBinCleanupJob) Run(ctx context.Context, _ jobs.Job) error {
 	result, err := j.recycleBin.Sweep(ctx, library.RecycleBinConfig{
 		MaxBytes: limits.MaxBytes, MaxPercentOfRoot: float64(limits.MaxPercentOfRoot),
 		MinFreeBytes: limits.MinFreeBytes, MinFreePercent: float64(limits.MinFreePercent), Free: free,
+		OnDisk: func(ctx context.Context, paths []string, fn func() error) error {
+			return iogate.OnDisk(ctx, "", paths, fn)
+		},
 	}, capacity, rootFolderIDs)
 	if err != nil {
 		return err

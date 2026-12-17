@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"sort"
 	"time"
@@ -87,20 +86,6 @@ func newDiskTurns(disks diskLayout, monitor *disklatency.Monitor, c clock.Clock)
 	return turns
 }
 
-// wholeRun are the job types that hold their disk for the entire run; every other listed type takes turns per batch.
-var wholeRun = map[jobs.Type]bool{
-	"library.recycle_bin_cleanup": true, "library.preview_cleanup": true,
-}
-
-// Acquire is jobs.DiskGate: the turn of a job that holds one disk for its whole run.
-func (d *diskTurns) Acquire(ctx context.Context, job jobs.Job) (func(), error) {
-	class, gated := jobClasses[job.Type]
-	if !gated || !wholeRun[job.Type] {
-		return func() {}, nil
-	}
-	return d.gate.Acquire(ctx, d.groupOf(job), class)
-}
-
 // TurnsFor is jobs.DiskGate.
 func (d *diskTurns) TurnsFor(job jobs.Job) iogate.Turns { return jobTurns{d: d, job: job} }
 
@@ -162,19 +147,6 @@ func (d *diskTurns) acquireGroups(ctx context.Context, class iogate.Class, paths
 		releases = append(releases, release)
 	}
 	return releaseAll, nil
-}
-
-// groupOf is the disk a whole-run job works on: its root folder's group when the payload names one.
-func (d *diskTurns) groupOf(job jobs.Job) string {
-	var named struct {
-		RootFolderID int64 `json:"root_folder_id"`
-	}
-	if json.Unmarshal(job.Payload, &named) == nil && named.RootFolderID != 0 {
-		if group, _, found := d.disks.GroupOfRoot(named.RootFolderID); found {
-			return group
-		}
-	}
-	return unknownDiskGroup
 }
 
 // slots is the group's width, narrowed while its disk answers slowly.

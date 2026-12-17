@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/iogate"
 )
 
 const previewCleanupJobType = jobs.Type("library.preview_cleanup")
@@ -46,8 +47,8 @@ func (j previewCleanupJob) Run(ctx context.Context, _ jobs.Job) error {
 			continue
 		}
 		path := filepath.Join(j.dir, folder.Name)
-		files, err := j.fs.ReadDir(path)
-		if err != nil {
+		var files []fsx.DirEntry
+		if err := iogate.OnDisk(ctx, "", []string{path}, func() (readErr error) { files, readErr = j.fs.ReadDir(path); return readErr }); err != nil {
 			return err
 		}
 		owners := map[string][]string{}
@@ -71,11 +72,15 @@ func (j previewCleanupJob) Run(ctx context.Context, _ jobs.Job) error {
 			if existing[number] {
 				continue
 			}
-			for _, name := range owners[strconv.FormatInt(number, 10)] {
-				if err := j.fs.Remove(filepath.Join(path, name)); err == nil {
-					removed++
+			names := owners[strconv.FormatInt(number, 10)]
+			_ = iogate.OnDisk(ctx, "", []string{path}, func() error {
+				for _, name := range names {
+					if err := j.fs.Remove(filepath.Join(path, name)); err == nil {
+						removed++
+					}
 				}
-			}
+				return nil
+			})
 		}
 		// An emptied folder goes too; Remove refuses a folder that still holds a picture.
 		_ = j.fs.Remove(path)

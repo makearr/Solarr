@@ -51,43 +51,6 @@ func TestAcquirePaths_BatchesNeedingTheSameDisksInOppositeOrderDoNotDeadlock(t *
 	}
 }
 
-func TestAcquire_OnlyWholeRunJobsHoldADiskForTheirRunAndUnlistedJobsAreNeverHeld(t *testing.T) {
-	turns := newTestTurns(fakeLayout{})
-	ctx := context.Background()
-	if turns.gate.Waiting("disk:root") != 0 {
-		t.Fatal("nothing should wait yet")
-	}
-	statistics, err := turns.Acquire(ctx, jobs.Job{Type: "library.recycle_bin_cleanup", Payload: []byte(`{"root_folder_id":1}`)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if turns.gate.Idle("disk:root", time.Hour) {
-		t.Fatal("a recycle bin run of root 1 must hold a slot on that root's disk")
-	}
-	statistics()
-	scan, err := turns.Acquire(ctx, jobs.Job{Type: "library.scan", Payload: []byte(`{"root_folder_id":1}`)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !turns.gate.Idle("disk:root", 0) {
-		t.Fatal("a scan takes its turns per directory, not a slot for its run")
-	}
-	scan()
-	probe, err := turns.Acquire(ctx, jobs.Job{Type: "library.probe"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	probe()
-	other, err := turns.Acquire(ctx, jobs.Job{Type: "acquire.hunt"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	other()
-	if !turns.gate.Idle(unknownDiskGroup, time.Hour) {
-		t.Fatal("per-batch and unlisted jobs must not take the shared group for their run")
-	}
-}
-
 var _ iogate.Turns = jobTurns{}
 
 func TestStallPolicy_EveryDiskClassWaitsItsOwnTimeBeforeRestarting(t *testing.T) {

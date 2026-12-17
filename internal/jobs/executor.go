@@ -328,14 +328,6 @@ func (e *Executor) runOnDisk(ctx context.Context, handler Handler, job Job) erro
 		turns = beatingTurns{inner: turns, progress: progress}
 	}
 	ctx = iogate.WithTurns(ctx, turns)
-	progress := e.running.progressOf(job.ID)
-	progress.setWaiting(true)
-	release, err := e.diskGate.Acquire(ctx, job)
-	progress.setWaiting(false)
-	if err != nil {
-		return err
-	}
-	defer release()
 	return runWithRecovery(ctx, handler, job)
 }
 

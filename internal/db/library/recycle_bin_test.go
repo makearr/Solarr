@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -593,3 +594,32 @@ func TestRecycleBin_AnOfflineRootsEntriesAreNeitherPurgedNorForgotten(t *testing
 }
 
 func int64Ptr(value int64) *int64 { return &value }
+
+func TestRecycleBinSweep_TakesItsDisksTurnForEachEntryItPurges(t *testing.T) {
+	opened, _ := newLibrary(t)
+	fake := clock.NewFakeAtEpoch()
+	fsys := fsx.NewMem(fake)
+	q := library.NewRecycleBin(opened, fsys, fake)
+	for _, name := range []string{"a.flac", "b.flac"} {
+		putTestFile(t, fsys, "/media/root/"+name, []byte("aaaa"))
+		if _, err := q.Put(t.Context(), library.PutRequest{
+			RootPath: "/media/root", OriginalPath: "/media/root/" + name, Reason: library.ReasonJunk, Retain: time.Hour,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fake.Advance(2 * time.Hour)
+	turns := 0
+	result, err := q.Sweep(t.Context(), library.RecycleBinConfig{
+		OnDisk: func(_ context.Context, paths []string, fn func() error) error {
+			if len(paths) != 1 {
+				t.Errorf("a turn on paths %v, want one", paths)
+			}
+			turns++
+			return fn()
+		},
+	}, nil, nil)
+	if err != nil || result.Purged != 2 || turns != 2 {
+		t.Errorf("Sweep = %+v, %v with %d turns; want two purged in two turns", result, err, turns)
+	}
+}

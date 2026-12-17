@@ -11,6 +11,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Adult: a scene whose title holds the same words in another order (performers swapped) on the same day and studio is placed as a loose match.
 - Documentation: why the image keeps Mesa with LLVM (AMD hardware encode).
 - The statistics rollup no longer waits for a disk turn: it reads only Solarr's own databases, so it stays out of the shared disk queue that imports and scans use.
+- Emptying the recycle bin and removing orphaned previews now take their disk turn one entry at a time instead of holding the disk for the whole run, so imports and playback are not starved behind them.
 - Interface text: about eighty help lines, tooltips and messages that were still written into the screens in English now come from the one text catalogue, and the coverage check catches phrases with punctuation too.
 - Adult: a film or scene candidate in Review keeps its studio and year, so the Review list shows them.
 - Episode titles follow the metadata language through TheTVDB as well: when the language is not the show's own, a refresh takes TheTVDB's translated titles (about 37 languages).

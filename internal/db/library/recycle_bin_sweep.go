@@ -26,6 +26,8 @@ type RecycleBinConfig struct {
 	MinFreeBytes   int64
 	MinFreePercent float64
 	Free           RootFree
+	// OnDisk runs one purge while holding its turn on the disk under the paths; nil runs it at once.
+	OnDisk func(ctx context.Context, paths []string, fn func() error) error
 }
 
 // RootFree answers one root folder's free and total bytes, for the minimum free space guard.
@@ -49,6 +51,7 @@ func (q RecycleBin) Sweep(
 	ctx context.Context, cfg RecycleBinConfig, capacity RootCapacity, rootFolderIDs []int64,
 ) (RecycleBinSweepResult, error) {
 	var result RecycleBinSweepResult
+	q.onDisk = cfg.OnDisk
 	// Entries that could not be purged this run (an I/O error, a root that is offline) are passed over, not retried
 	// and not allowed to hold up the entries behind them.
 	skipped := map[int64]bool{}
@@ -226,7 +229,7 @@ func (q RecycleBin) sweepRootBudget(
 // the entry in skipped for the rest of the run; only a failure is an error.
 func (q RecycleBin) purgeRecycleBinRows(ctx context.Context, result *RecycleBinSweepResult, skipped map[int64]bool, rows []librarydb.RecycleBin) {
 	for _, row := range rows {
-		err := q.Purge(ctx, row.ID)
+		err := q.purgeOnDisk(ctx, row)
 		switch {
 		case errors.Is(err, ErrRootOffline):
 			skipped[row.ID] = true
@@ -238,4 +241,16 @@ func (q RecycleBin) purgeRecycleBinRows(ctx context.Context, result *RecycleBinS
 			result.BytesFreed += row.SizeBytes
 		}
 	}
+}
+
+// purgeOnDisk purges one entry inside its disk's turn, so a long sweep gives the disk back between entries.
+func (q RecycleBin) purgeOnDisk(ctx context.Context, row librarydb.RecycleBin) error {
+	if q.onDisk == nil {
+		return q.Purge(ctx, row.ID)
+	}
+	var purged error
+	if err := q.onDisk(ctx, []string{row.RecycledPath}, func() error { purged = q.Purge(ctx, row.ID); return nil }); err != nil {
+		return err
+	}
+	return purged
 }
