@@ -124,6 +124,7 @@ func (r *Registry) All() []SettingDef {
 // NewDefaultRegistry registers every scalar written through Cache.setPolicy, excluding schedule.<task>.* (tiered via jobs.Task.Tier) and cache.measured.* (probe facts, not policy writes).
 func NewDefaultRegistry() *Registry {
 	registry := NewRegistry()
+	registerPoolSizes(registry)
 
 	registry.MustRegister(SettingDef{
 		Key: KeyAuthRequired, Kind: KindBool, Tier: TierNormal,

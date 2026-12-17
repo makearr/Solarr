@@ -577,6 +577,17 @@ const (
 	housekeepingWorkers = 2
 )
 
+// poolSize is a pool's worker count: the one a person stored, else the built-in or config.yml figure.
+func (p *process) poolSize(pool string, fallback int) int {
+	snapshot := p.cache.Snapshot()
+	for _, def := range settings.PoolSizeDefs {
+		if def.Pool == pool && snapshot.PoolSizeStored(pool) {
+			return snapshot.PoolSize(pool)
+		}
+	}
+	return fallback
+}
+
 func (p *process) storeConfig(profile databaseProfile) store.Config {
 	// The writer is one more connection than the read pool.
 	cacheSizeKB := max(minConnectionCacheKB, p.config.Database.CacheSizeKB*profile.sharePercent/100/(profile.readPoolSize+1))
@@ -756,15 +767,15 @@ func (p *process) startJobs(ctx context.Context) error {
 		ShutdownGrace: p.config.Workers.ShutdownGrace.AsDuration(),
 		Pressure:      func() float64 { return p.timings.rec.Load(measure.Disk) },
 		Sizes: []jobs.PoolSize{
-			{Pool: jobs.PoolSearch, Capacity: p.config.Workers.Search},
-			{Pool: jobs.PoolAcquire, Capacity: p.config.Workers.Acquire},
-			{Pool: jobs.PoolMetadata, Capacity: p.config.Workers.Metadata},
+			{Pool: jobs.PoolSearch, Capacity: p.poolSize("search", p.config.Workers.Search)},
+			{Pool: jobs.PoolAcquire, Capacity: p.poolSize("acquire", p.config.Workers.Acquire)},
+			{Pool: jobs.PoolMetadata, Capacity: p.poolSize("metadata", p.config.Workers.Metadata)},
 			{Pool: jobs.PoolImport, Capacity: jobs.ImportCapacity},
-			{Pool: jobs.PoolScan, Capacity: scanWorkers},
+			{Pool: jobs.PoolScan, Capacity: p.poolSize("scan", scanWorkers)},
 			{Pool: jobs.PoolRescan, Capacity: 1},
-			{Pool: jobs.PoolFiles, Capacity: fileWorkers},
+			{Pool: jobs.PoolFiles, Capacity: p.poolSize("files", fileWorkers)},
 			{Pool: jobs.PoolMove, Capacity: 1},
-			{Pool: jobs.PoolHousekeeping, Capacity: housekeepingWorkers},
+			{Pool: jobs.PoolHousekeeping, Capacity: p.poolSize("housekeeping", housekeepingWorkers)},
 			{Pool: jobs.PoolMaintenance, Capacity: 1},
 			{Pool: jobs.PoolTranscode, Capacity: 16},
 		},

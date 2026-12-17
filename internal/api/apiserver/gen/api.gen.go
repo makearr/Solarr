@@ -10358,6 +10358,19 @@ type PersonWorkStatus string
 // PersonWorkWantedState Set when this work has a monitored desired_item, same as Work's own.
 type PersonWorkWantedState string
 
+// PoolSize One job pool's worker count (scheduler.pool.<pool>).
+type PoolSize struct {
+	// Default What the pool has until a size is chosen.
+	Default int    `json:"default"`
+	Pool    string `json:"pool"`
+	Size    int    `json:"size"`
+}
+
+// PoolSizes defines model for PoolSizes.
+type PoolSizes struct {
+	Pools []PoolSize `json:"pools"`
+}
+
 // PrioritySettings ADR-36's trigger weights and ADR-55's release-date freshness window.
 type PrioritySettings struct {
 	// GapWeight Bigger is more urgent. Default 20.
@@ -15379,6 +15392,9 @@ type SetRootFolderOnlineJSONRequestBody SetRootFolderOnlineJSONBody
 // RenameRootFolderJSONRequestBody defines body for RenameRootFolder for application/json ContentType.
 type RenameRootFolderJSONRequestBody RenameRootFolderJSONBody
 
+// SetPoolSizeJSONRequestBody defines body for SetPoolSize for application/json ContentType.
+type SetPoolSizeJSONRequestBody = PoolSize
+
 // SetAllSchedulesPausedJSONRequestBody defines body for SetAllSchedulesPaused for application/json ContentType.
 type SetAllSchedulesPausedJSONRequestBody SetAllSchedulesPausedJSONBody
 
@@ -16587,6 +16603,12 @@ type ServerInterface interface {
 	// ListScans Each library scan under way, with how far it has come.
 	// (GET /scans)
 	ListScans(w http.ResponseWriter, r *http.Request)
+	// GetPoolSizes How many workers each sizable job pool runs. Administrator only.
+	// (GET /scheduler/pools)
+	GetPoolSizes(w http.ResponseWriter, r *http.Request)
+	// SetPoolSize Change one pool's worker count; it applies after a restart. Administrator only.
+	// (PUT /scheduler/pools)
+	SetPoolSize(w http.ResponseWriter, r *http.Request)
 	// ListSchedules Every registered periodic task (ADR-59). Administrator only.
 	// (GET /schedules)
 	ListSchedules(w http.ResponseWriter, r *http.Request)
@@ -19130,6 +19152,18 @@ func (_ Unimplemented) AcceptVanishedFiles(w http.ResponseWriter, r *http.Reques
 // ListScans Each library scan under way, with how far it has come.
 // (GET /scans)
 func (_ Unimplemented) ListScans(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPoolSizes How many workers each sizable job pool runs. Administrator only.
+// (GET /scheduler/pools)
+func (_ Unimplemented) GetPoolSizes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPoolSize Change one pool's worker count; it applies after a restart. Administrator only.
+// (PUT /scheduler/pools)
+func (_ Unimplemented) SetPoolSize(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29783,6 +29817,34 @@ func (siw *ServerInterfaceWrapper) ListScans(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetPoolSizes operation middleware
+func (siw *ServerInterfaceWrapper) GetPoolSizes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPoolSizes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPoolSize operation middleware
+func (siw *ServerInterfaceWrapper) SetPoolSize(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPoolSize(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSchedules operation middleware
 func (siw *ServerInterfaceWrapper) ListSchedules(w http.ResponseWriter, r *http.Request) {
 
@@ -34497,6 +34559,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/downloaders", wrapper.AddDownloader)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/scheduler/pools", wrapper.GetPoolSizes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/scheduler/pools", wrapper.SetPoolSize)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/downloaders/queue-limit", wrapper.GetReadyQueueLimit)

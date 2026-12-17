@@ -52,7 +52,7 @@ func TestSuggester_NamesTheLibraryAWorkBelongsIn(t *testing.T) {
 	opened := newSuggestLibrary(t)
 	people := library.NewPeople(opened)
 	if err := people.SeedGenreTree(t.Context(), screen.GenreTree.Key, 1, []library.GenreTreeTag{
-		{Name: "Animation", Children: []library.GenreTreeTag{{Name: "Anime"}}}, {Name: "Family"}, {Name: "Drama"}, {Name: "Documentary"},
+		{Name: "Animation", Children: []library.GenreTreeTag{{Name: "Anime"}}}, {Name: "Family"}, {Name: "Children's"}, {Name: "Drama"}, {Name: "Documentary"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,11 @@ func TestSuggester_NamesTheLibraryAWorkBelongsIn(t *testing.T) {
 	}
 	created := map[string]int64{}
 	for _, entry := range []struct{ name, kind string }{{"Series", "series"}, {"Anime", "anime"}, {"Kids", "kids"}} {
-		category, err := cache.CreateCategory(t.Context(), "tv", entry.name, 10)
+		rank := int64(10)
+		if entry.name == "Series" {
+			rank = 1 // ranked above Kids, so only the children's rule can put Kids first
+		}
+		category, err := cache.CreateCategory(t.Context(), "tv", entry.name, rank)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,6 +110,19 @@ func TestSuggester_NamesTheLibraryAWorkBelongsIn(t *testing.T) {
 		if got := suggest(want.traits); got != want.want {
 			t.Errorf("%s: suggested %q, want %q", name, got, want.want)
 		}
+	}
+
+	// A rule both Kids and Series hold: the work for children goes to the library limited to children's ages.
+	if _, err := cache.SetCategoryRules(t.Context(), created["Series"], []settings.LibraryRule{
+		{Conditions: []settings.RuleCondition{{Field: settings.RuleGenre, Value: "Family"}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := suggest(media.Traits{Genres: []string{"Family", "Children's"}}); got != "Kids: Family" {
+		t.Errorf("a children's work with two libraries claiming it: %q, want Kids", got)
+	}
+	if _, err := cache.SetCategoryRules(t.Context(), created["Series"], nil); err != nil {
+		t.Fatal(err)
 	}
 
 	if !suggester.GeneralLibraryFitsBetter(mustCategory(t, cache, created["Anime"])) || suggester.GeneralLibraryFitsBetter(mustCategory(t, cache, created["Series"])) {

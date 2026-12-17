@@ -3554,6 +3554,8 @@ const catalogue = {
   "toolbar.descendingTurnTheOrder": "Descending: turn the order round",
   "toolbar.ascendingTurnTheOrder": "Ascending: turn the order round",
   "metadataSettings.tvdbKeyOptional": "Optional. TheTVDB works with Solarr’s own project key; a key of your own from thetvdb.com replaces it.",
+  "scheduler.poolSizes": "Workers per pool",
+  "scheduler.poolSizesHelp": "How many jobs of each pool run at once. A change applies after a restart.",
 } as const;
 
 export type MessageKey = keyof typeof catalogue;

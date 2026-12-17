@@ -78,8 +78,7 @@ func (s Suggester) best(snapshot *settings.Snapshot, mediaType string, known fac
 		if matched == nil {
 			continue
 		}
-		library := snapshot.LibraryOf(category.ID)
-		if len(matched) > len(winning) || len(matched) == len(winning) && s.rank(snapshot, library) < s.rank(snapshot, snapshot.LibraryOf(winner.ID)) {
+		if len(matched) > len(winning) || len(matched) == len(winning) && s.preferred(snapshot, known, category, winner) {
 			winner, winning = category, matched
 		}
 	}
@@ -88,6 +87,25 @@ func (s Suggester) best(snapshot *settings.Snapshot, mediaType string, known fac
 	}
 	return apiserver.LibrarySuggestion{CategoryID: winner.ID, Name: winner.Name, Reason: reasonOf(winning)}, len(winning)
 }
+
+// preferred says a tied candidate beats the current winner: a library limited to children's ages for a work made for
+// children, else the better-ranked one.
+func (s Suggester) preferred(snapshot *settings.Snapshot, known facts, candidate, winner settings.Category) bool {
+	if known.forChildren() && kidsLibrary(candidate) != kidsLibrary(winner) {
+		return kidsLibrary(candidate)
+	}
+	return s.rank(snapshot, snapshot.LibraryOf(candidate.ID)) < s.rank(snapshot, snapshot.LibraryOf(winner.ID))
+}
+
+// kidsMaxAge is the highest age limit that makes a library a children's one.
+const kidsMaxAge = 12
+
+func kidsLibrary(category settings.Category) bool {
+	return category.MaxAge != nil && *category.MaxAge <= kidsMaxAge
+}
+
+// forChildren says the work's genres name it as made for children.
+func (f facts) forChildren() bool { return f.genres["children's"] || f.genres["kids"] }
 
 func (s Suggester) rank(snapshot *settings.Snapshot, categoryID int64) int64 {
 	if category, found := snapshot.Category(categoryID); found {

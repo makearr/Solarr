@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Library suggestions: a work made for children goes to the library limited to ages 12 and under when another library's rule claims it as well.
+- Settings, Scheduler (expert level): the worker count of the search, acquire, metadata, scan, files and housekeeping pools can be changed; it applies after a restart and overrides config.yml.
 - TV: a download that would replace an owned episode is now judged by the quality profile before anything is placed; one that does not strictly win (a tie keeps your file) is turned away with a "not an upgrade" reason and recorded.
 - Adult: a scene whose title holds the same words in another order (performers swapped) on the same day and studio is placed as a loose match.
 - Documentation: why the image keeps Mesa with LLVM (AMD hardware encode).

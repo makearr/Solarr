@@ -4881,6 +4881,38 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /scheduler/pools:
+    get:
+      operationId: getPoolSizes
+      tags: [settings]
+      summary: How many workers each sizable job pool runs. Administrator only.
+      responses:
+        "200":
+          description: The sizes in force at the next start.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PoolSizes" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setPoolSize
+      tags: [settings]
+      summary: Change one pool's worker count; it applies after a restart. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PoolSize" }
+      responses:
+        "200":
+          description: The sizes now stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PoolSizes" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /downloaders/queue-limit:
     get:
       operationId: getReadyQueueLimit
@@ -17229,6 +17261,21 @@ components:
             A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until
             the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice
             while the download exists.
+
+    PoolSize:
+      type: object
+      description: One job pool's worker count (scheduler.pool.<pool>).
+      required: [pool, size, default]
+      properties:
+        pool: { type: string }
+        size: { type: integer, minimum: 1, maximum: 32 }
+        default: { type: integer, description: What the pool has until a size is chosen. }
+
+    PoolSizes:
+      type: object
+      required: [pools]
+      properties:
+        pools: { type: array, items: { $ref: "#/components/schemas/PoolSize" } }
 
     ReadyQueueLimit:
       type: object

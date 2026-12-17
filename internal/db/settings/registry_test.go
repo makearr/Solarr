@@ -133,6 +133,9 @@ func TestNewDefaultRegistry_CoversEveryKnownScalarSetting(t *testing.T) {
 		settings.KeyTranscodeOriginalsRetainDays, settings.KeyTranscodeOriginalsCapGB,
 		settings.KeyImageFormat, settings.KeyDiscoverClassicYears, settings.KeyDiscoverMinRating, settings.KeyDiscoverMinVotes, settings.KeyDiscoverAutoAddPerDay, settings.KeyDiscoverAutoAddSearch,
 	}
+	for _, def := range settings.PoolSizeDefs {
+		known = append(known, def.Key)
+	}
 	for _, key := range known {
 		if _, found := registry.Lookup(key); !found {
 			t.Errorf("NewDefaultRegistry: %q is not registered", key)

@@ -238,3 +238,56 @@ func TestImportOfAPackReadsTheSeriesHashesOnce(t *testing.T) {
 		t.Errorf("fingerprints %d, series loads %d, per-file asks %d; want 2, 1, 0", fingerprints, loads, perFile)
 	}
 }
+
+type packAcquisition struct{ parts []string }
+
+func (p packAcquisition) Get(context.Context, int64) (library.Acquisition, error) {
+	return library.Acquisition{Parts: p.parts}, nil
+}
+
+// A pack grabbed for several seasons places each file under its own season; nothing is refused as "not in the release".
+func TestImportOfAPackClosingSeveralSeasonsPlacesEachFileInItsSeason(t *testing.T) {
+	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	fake := clock.NewFakeAtEpoch()
+	fake.Set(addNow)
+	fsys := fsx.NewMem(fake)
+	for _, dir := range []string{"/downloads/Example.Show.S01-S02.GRP", "/library"} {
+		if err := fsys.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var media []inspect.File
+	for _, rel := range []string{"Example.Show.S01E01.1080p.WEB-DL.H.264-GRP.mkv", "Example.Show.S02E01.1080p.WEB-DL.H.264-GRP.mkv"} {
+		abs := path.Join("/downloads/Example.Show.S01-S02.GRP", rel)
+		file, err := fsys.Create(abs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = file.Write([]byte("video " + rel))
+		_ = file.Close()
+		media = append(media, inspect.File{RelPath: "Example.Show.S01-S02.GRP/" + rel, SizeBytes: int64(len("video " + rel)), Class: inspect.ClassMedia})
+	}
+	reader := library.NewSeriesReader(opened)
+	free := int64(1 << 40)
+	imp := tv.NewImporter(tv.ImporterConfig{
+		FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &free}},
+		Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened),
+		Acquisitions: packAcquisition{parts: []string{tv.MediaRef(1, 1), tv.MediaRef(2, 1)}},
+		Resolver:     tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
+		Categories:   categories{}, Clock: fake,
+	})
+	unit := inspect.Unit{Directory: "Example.Show.S01-S02.GRP", Media: media}
+	result, err := imp.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{1}, AcquisitionID: ptr(int64(1))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Placements[0] == nil || len(result.Placements[0].MediaObjectIDs) != 2 {
+		t.Fatalf("both seasons' files are placed: %+v", result.Decisions[0])
+	}
+	for _, want := range []string{"/library/Example Show/Season 1/Example Show - S01E01 - Episode.mkv", "/library/Example Show/Season 2/Example Show - S02E01 - Episode.mkv"} {
+		if _, err := fsys.Stat(want); err != nil {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+}

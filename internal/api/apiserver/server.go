@@ -959,6 +959,8 @@ func New(config Config) (*Server, error) {
 			secured.Get("/downloaders", server.ListDownloaders)
 			secured.Post("/downloaders", server.AddDownloader)
 			secured.Get("/downloaders/schema", server.ListDownloaderKinds)
+			secured.Get("/scheduler/pools", server.GetPoolSizes)
+			secured.Put("/scheduler/pools", server.SetPoolSize)
 			secured.Get("/downloaders/queue-limit", server.GetReadyQueueLimit)
 			secured.Put("/downloaders/queue-limit", server.SetReadyQueueLimit)
 			secured.Post("/downloaders/{id}/companion", wrapped.AddDownloaderCompanion)

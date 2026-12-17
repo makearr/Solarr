@@ -115,6 +115,7 @@ const CATEGORIES: readonly { id: Schedule["category"]; label: string }[] = [
  *  screen before this. Run now is also what closes todo 4.8's own
  *  "trigger a scan, a probe sweep or a metadata refresh from the interface". */
 export function SchedulerPage() {
+  const tier = useTier();
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
@@ -123,6 +124,7 @@ export function SchedulerPage() {
         </header>
         <SafeModeBanner />
         <Scheduler />
+        {isTierVisible(tier, "expert") && <PoolSizesEditor />}
       </div>
     </div>
   );
@@ -937,5 +939,43 @@ export function BackupRetentionEditor() {
       )}
       {save.isError && <span className="text-danger">{t("scheduler.refusedAtLeastBackups")}</span>}
     </div>
+  );
+}
+
+/** How many workers each sizable job pool runs; a change applies at the next start. */
+function PoolSizesEditor() {
+  const queryClient = useQueryClient();
+  const saved = useQuery({ queryKey: ["scheduler", "pools"], queryFn: () => ok(api.GET("/scheduler/pools")) });
+  const save = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (body: components["schemas"]["PoolSize"]) => ok(api.PUT("/scheduler/pools", { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["scheduler", "pools"] }),
+  });
+  if (!saved.data) return null;
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("scheduler.poolSizes")}>
+      <h2 className="text-sm font-medium">{t("scheduler.poolSizes")}</h2>
+      <p className="text-xs text-ink-muted">{t("scheduler.poolSizesHelp")}</p>
+      <div className="flex flex-wrap gap-3 text-xs text-ink-muted">
+        {saved.data.pools.map((pool) => (
+          <label key={pool.pool} className="flex items-center gap-1.5">
+            {pool.pool}
+            <input
+              type="number"
+              min={1}
+              max={32}
+              defaultValue={pool.size}
+              aria-label={pool.pool}
+              disabled={save.isPending}
+              onBlur={(event) => {
+                const size = Math.max(1, Math.min(32, Number(event.target.value) || pool.default));
+                if (size !== pool.size) save.mutate({ pool: pool.pool, size, default: pool.default });
+              }}
+              className={`${triggerInputStyle} w-16`}
+            />
+          </label>
+        ))}
+      </div>
+    </section>
   );
 }

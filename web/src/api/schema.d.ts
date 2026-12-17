@@ -3283,6 +3283,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scheduler/pools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many workers each sizable job pool runs. Administrator only. */
+        get: operations["getPoolSizes"];
+        /** Change one pool's worker count; it applies after a restart. Administrator only. */
+        put: operations["setPoolSize"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/downloaders/queue-limit": {
         parameters: {
             query?: never;
@@ -12988,6 +13006,16 @@ export interface components {
             /** @description A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice while the download exists. */
             copy_linked_files: boolean;
         };
+        /** @description One job pool's worker count (scheduler.pool.<pool>). */
+        PoolSize: {
+            pool: string;
+            size: number;
+            /** @description What the pool has until a size is chosen. */
+            default: number;
+        };
+        PoolSizes: {
+            pools: components["schemas"]["PoolSize"][];
+        };
         /** @description The ready queue's bound (acquire.ready_queue_limit). */
         ReadyQueueLimit: {
             /** @description Default 200. */
@@ -20635,6 +20663,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Downloader"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getPoolSizes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sizes in force at the next start. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolSizes"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setPoolSize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoolSize"];
+            };
+        };
+        responses: {
+            /** @description The sizes now stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolSizes"];
                 };
             };
             400: components["responses"]["Problem"];
