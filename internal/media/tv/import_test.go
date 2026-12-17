@@ -6,10 +6,12 @@ import (
 	"math"
 	"path"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/tv"
@@ -691,5 +693,41 @@ func TestImportKeepsAFileItsTitlePutsOnAHeldEpisodeBesideTheHeldOne(t *testing.T
 	list, err := seriesIn(t.Context(), opened, 3)
 	if err != nil || len(list) != 1 || list[0].Counts.Present != 1 {
 		t.Errorf("episodes present = %+v, %v; want the one titled episode only, the first stays empty", list, err)
+	}
+}
+
+// A unit named like a film (title and the year the series first aired, no episode) is the series when its title is
+// exact, so the second opinion for a film-shaped unit finds it; a year that is not the series' is not enough.
+func TestAFilmShapedUnitNamedByAnExactSeriesTitleAndItsFirstYearIsThatSeries(t *testing.T) {
+	for _, c := range []struct {
+		name, file string
+		resolved   bool
+	}{
+		{"first-aired year", "Example Show (2025)/Example Show (2025).mkv", true},
+		{"another year", "Example Show (1992)/Example Show (1992).mkv", false},
+	} {
+		service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+		fake := clock.NewFakeAtEpoch()
+		fake.Set(addNow)
+		fsys := fsx.NewMem(fake)
+		reader := library.NewSeriesReader(opened)
+		importer := tv.NewImporter(tv.ImporterConfig{
+			FS: fsys, Roots: oneRoot{}, Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
+			Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
+			Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, Categories: categories{}},
+			Categories: categories{}, Clock: fake,
+		})
+		folder, _, _ := strings.Cut(c.file, "/")
+		unit := inspect.Unit{Directory: folder, Media: []inspect.File{{RelPath: c.file, SizeBytes: 5, Class: inspect.ClassMedia}}}
+		result, err := importer.ImportBatch(t.Context(), batch.Request{
+			CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{1}, Preview: true, Threshold: 0.9,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got := result.Decisions[0]
+		if resolved := got.WorkID != nil && got.Confidence > model.FolderLooseMatch; resolved != c.resolved {
+			t.Errorf("%s: decision = %+v, resolved %v; want %v", c.name, got, resolved, c.resolved)
+		}
 	}
 }
