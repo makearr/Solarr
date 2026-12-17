@@ -141,6 +141,9 @@ func (Module) FiltersReleases() {}
 // GapCounting implements media.GapCounting: episodes are owed one by one, season 0 (specials) never is.
 func (Module) GapCounting() (mediaType, specialsPattern string) { return MediaType, "s00:%" }
 
+// PlacedByPart implements media.PlacedByPart: a file attached to an episode is identified.
+func (Module) PlacedByPart() string { return MediaType }
+
 // ImportListTypes implements media.ListResolving.
 func (m Module) ImportListTypes() []media.ListType { return m.Lists.ImportListTypes() }
 

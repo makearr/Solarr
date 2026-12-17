@@ -37,6 +37,7 @@ type Querier interface {
 	AddPersonAlias(ctx context.Context, arg AddPersonAliasParams) error
 	// A further id of a person: the first person to claim it keeps it, so a key never moves between same-named people.
 	AddPersonExternalID(ctx context.Context, arg AddPersonExternalIDParams) error
+	AddPlacedByPartType(ctx context.Context, mediaType string) error
 	AddRecommendationCredit(ctx context.Context, arg AddRecommendationCreditParams) error
 	AddRecommendationGenre(ctx context.Context, arg AddRecommendationGenreParams) error
 	AddRelationship(ctx context.Context, arg AddRelationshipParams) error
@@ -370,7 +371,7 @@ type Querier interface {
 	DeletePersonSubscriptions(ctx context.Context, subjectID int64) error
 	// What the winner already had stays; the loser's duplicates go with it.
 	DeletePersonTagAssignments(ctx context.Context, subjectID int64) error
-	// A file that covers an episode is identified, whoever placed it and whenever. TV only: an unverified album's files
+	// A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
 	// are attached to it and still await identification (D6).
 	DeletePlacedUnidentified(ctx context.Context) error
 	DeletePlaybackStateChunk(ctx context.Context, serverID int64) (int64, error)
@@ -719,7 +720,7 @@ type Querier interface {
 	ListAltNumbersForWork(ctx context.Context, arg ListAltNumbersForWorkParams) ([]ListAltNumbersForWorkRow, error)
 	// The anime (series with an AniList id) whose relations have not been read yet.
 	// One entry per series: the crawl follows sequels and prequels from it to the rest of the franchise.
-	ListAnimeWithoutRelationCheck(ctx context.Context, limit int64) ([]ListAnimeWithoutRelationCheckRow, error)
+	ListAnimeWithoutRelationCheck(ctx context.Context, arg ListAnimeWithoutRelationCheckParams) ([]ListAnimeWithoutRelationCheckRow, error)
 	ListArrImportItems(ctx context.Context, importID int64) ([]ArrImportItem, error)
 	ListArrImportsForInstance(ctx context.Context, instanceID int64) ([]ArrImport, error)
 	ListArrLinksForInstance(ctx context.Context, instanceID int64) ([]ListArrLinksForInstanceRow, error)
@@ -1114,7 +1115,7 @@ type Querier interface {
 	ListSameTitleWorkPairs(ctx context.Context, arg ListSameTitleWorkPairsParams) ([]ListSameTitleWorkPairsRow, error)
 	ListScanStates(ctx context.Context) ([]ScanState, error)
 	// Every series with the ids Wikidata is asked by.
-	ListSeriesProviderIDs(ctx context.Context) ([]ListSeriesProviderIDsRow, error)
+	ListSeriesProviderIDs(ctx context.Context, mediaType string) ([]ListSeriesProviderIDsRow, error)
 	// Every title a library's series answers to, canonical and alias, for matching folder names (ADR-41).
 	ListSeriesTitles(ctx context.Context, arg ListSeriesTitlesParams) ([]ListSeriesTitlesRow, error)
 	// The sessions holding a unit their library could not take yet, for the import retry: only those that finished

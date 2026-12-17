@@ -296,7 +296,7 @@ func (p FranchisePass) findProviderCrossovers(ctx context.Context, known *wikida
 	for _, work := range works {
 		titles[work.WorkID] = work.Title
 	}
-	series, err := p.Franchises.SeriesIDs(ctx)
+	series, err := p.Franchises.SeriesIDs(ctx, MediaType)
 	if err != nil {
 		return err
 	}

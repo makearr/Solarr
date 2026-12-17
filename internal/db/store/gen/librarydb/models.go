@@ -860,6 +860,10 @@ type PersonRefresh struct {
 	RefreshedAt int64
 }
 
+type PlacedByPartType struct {
+	MediaType string
+}
+
 type PlaybackState struct {
 	ServerID     int64
 	ServerUserID string

@@ -26,3 +26,8 @@ INSERT INTO arr_link_new (instance_id, source_kind, source_id, local_kind, local
   SELECT instance_id, source_kind, source_id, local_kind, local_id, synced_monitored FROM arr_link;
 DROP TABLE arr_link;
 ALTER TABLE arr_link_new RENAME TO arr_link;
+
+-- The media types whose files are identified once attached to a part (episodes); written at start from the modules.
+CREATE TABLE placed_by_part_type (
+  media_type TEXT PRIMARY KEY
+) WITHOUT ROWID;

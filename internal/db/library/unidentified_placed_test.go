@@ -29,6 +29,9 @@ func TestClearPlacedDropsOnlyTheEntriesWhoseFileIsAttached(t *testing.T) {
 		t.Fatal(err)
 	}
 	queue := library.NewUnidentified(opened)
+	if err := queue.SetPlacedByPart(t.Context(), []string{"tv"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := queue.Record(t.Context(), []library.QueueEntry{
 		{MediaObjectID: registered[0].MediaObjectID, RootFolderID: 1, RelPath: "a/placed.mkv", Candidates: nil, At: 1},
 		{MediaObjectID: registered[1].MediaObjectID, RootFolderID: 1, RelPath: "a/waiting.mkv", Candidates: nil, At: 1},

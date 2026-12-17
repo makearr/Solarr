@@ -48,13 +48,14 @@ ON CONFLICT (media_object_id) DO UPDATE SET
 -- name: DeleteUnidentified :exec
 DELETE FROM identification_queue WHERE media_object_id = ?;
 
--- A file that covers an episode is identified, whoever placed it and whenever. TV only: an unverified album's files
+-- A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
 -- are attached to it and still await identification (D6).
 -- name: DeletePlacedUnidentified :exec
 DELETE FROM identification_queue
 WHERE EXISTS (SELECT 1 FROM desired_item_file f
               JOIN desired_item d ON d.id = f.desired_item_id
-              JOIN work w ON w.id = d.work_id AND w.media_type = 'tv'
+              JOIN work w ON w.id = d.work_id
+              JOIN placed_by_part_type t ON t.media_type = w.media_type
               WHERE f.media_object_id = identification_queue.media_object_id);
 
 -- One entry, for the manual resolve action -- confirming a candidate needs the
@@ -73,7 +74,8 @@ WHERE (sqlc.arg(filter_root_folders) = 0
        OR root_folder_id IN (SELECT value FROM json_each(sqlc.arg(root_folder_ids))))
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f
                   JOIN desired_item d ON d.id = f.desired_item_id
-                  JOIN work w ON w.id = d.work_id AND w.media_type = 'tv'
+                  JOIN work w ON w.id = d.work_id
+              JOIN placed_by_part_type t ON t.media_type = w.media_type
                   WHERE f.media_object_id = identification_queue.media_object_id);
 
 -- filter_root_folders=0 means unfiltered; =1 filters to root_folder_ids, which is
@@ -88,7 +90,8 @@ WHERE (sqlc.arg(filter_root_folders) = 0
        OR (first_seen_at = sqlc.arg(after_seen) AND identification_queue.media_object_id > sqlc.arg(after_id)))
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f
                   JOIN desired_item d ON d.id = f.desired_item_id
-                  JOIN work w ON w.id = d.work_id AND w.media_type = 'tv'
+                  JOIN work w ON w.id = d.work_id
+              JOIN placed_by_part_type t ON t.media_type = w.media_type
                   WHERE f.media_object_id = identification_queue.media_object_id)
 ORDER BY first_seen_at, media_object_id
 LIMIT sqlc.arg(page_size);
@@ -102,7 +105,8 @@ WHERE root_folder_id = sqlc.arg(root_folder_id) AND next_try_at <= sqlc.arg(due_
        OR (first_seen_at = sqlc.arg(after_seen) AND identification_queue.media_object_id > sqlc.arg(after_id)))
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f
                   JOIN desired_item d ON d.id = f.desired_item_id
-                  JOIN work w ON w.id = d.work_id AND w.media_type = 'tv'
+                  JOIN work w ON w.id = d.work_id
+              JOIN placed_by_part_type t ON t.media_type = w.media_type
                   WHERE f.media_object_id = identification_queue.media_object_id)
 ORDER BY first_seen_at, media_object_id
 LIMIT sqlc.arg(page_size);
@@ -128,3 +132,6 @@ ON CONFLICT (media_object_id) DO UPDATE SET work_id = excluded.work_id, decided_
 SELECT media_object_id FROM manual_identification
 WHERE media_object_id IN (SELECT value FROM json_each(CAST(sqlc.arg(media_object_ids) AS TEXT)))
 ORDER BY media_object_id;
+
+-- name: AddPlacedByPartType :exec
+INSERT INTO placed_by_part_type (media_type) VALUES (?) ON CONFLICT (media_type) DO NOTHING;

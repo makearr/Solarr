@@ -72,6 +72,9 @@ func (p *process) registerMedia() error {
 		return err
 	}
 	p.media = registry
+	if err := p.recordPlacedByPart(context.Background()); err != nil {
+		return err
+	}
 	p.cache.EnableNamingValidation(adapters.NamingValidator(registry))
 	p.cache.EnableDownloadUsage(library.NewAcquisitions(p.library))
 	p.cache.EnableLibraryUsage(library.NewUsage(p.library))
@@ -1473,4 +1476,15 @@ func (p *process) moreSeriesListers(format book.Format, service book.Service) []
 		return nil
 	}
 	return []book.SeriesLister{book.AudibleSeries{Source: service.Audible}}
+}
+
+// recordPlacedByPart tells the library which types identify a file by attaching it to a part.
+func (p *process) recordPlacedByPart(ctx context.Context) error {
+	var types []string
+	for _, descriptor := range p.media.Descriptors() {
+		if placing, ok := media.Capability[media.PlacedByPart](p.media, descriptor.Key); ok {
+			types = append(types, placing.PlacedByPart())
+		}
+	}
+	return library.NewUnidentified(p.library).SetPlacedByPart(ctx, types)
 }

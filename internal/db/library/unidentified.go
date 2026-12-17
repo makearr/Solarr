@@ -327,3 +327,16 @@ func CandidatesJSON(candidates []model.Identification) string {
 	}
 	return encoded
 }
+
+// SetPlacedByPart records the media types that identify a file by attaching it to a part; the others keep it queued.
+func (u Unidentified) SetPlacedByPart(ctx context.Context, mediaTypes []string) error {
+	return u.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		for _, kind := range mediaTypes {
+			if err := queries.AddPlacedByPartType(ctx, kind); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

@@ -445,7 +445,7 @@ SELECT w.id AS work_id,
        CAST(COALESCE((SELECT e.external_id FROM work_external_id e WHERE e.work_id = w.id AND e.provider = 'tvdb' LIMIT 1), '') AS TEXT) AS tvdb,
        CAST(COALESCE((SELECT e.external_id FROM work_external_id e WHERE e.work_id = w.id AND e.provider = 'tmdb' LIMIT 1), '') AS TEXT) AS tmdb
 FROM work w
-WHERE w.media_type = 'tv'
+WHERE w.media_type = ?
 ORDER BY w.id;
 
 -- Every work of a media type with its name, for finding which belong together.
@@ -539,7 +539,7 @@ WHERE r.kind = 'unrelated_series' AND r.from_type = 'work' AND r.to_type = 'work
 -- name: ListAnimeWithoutRelationCheck :many
 SELECT w.id AS work_id, CAST(MIN(e.external_id) AS TEXT) AS anilist
 FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = 'anilist'
-WHERE w.media_type = 'tv' AND NOT EXISTS (SELECT 1 FROM work_anime_check c WHERE c.work_id = w.id)
+WHERE w.media_type = ? AND NOT EXISTS (SELECT 1 FROM work_anime_check c WHERE c.work_id = w.id)
 GROUP BY w.id
 ORDER BY w.id
 LIMIT ?;

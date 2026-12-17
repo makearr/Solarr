@@ -340,9 +340,9 @@ type SeriesIDs struct {
 	TVDB, TMDB int64
 }
 
-// SeriesIDs lists every series with its TheTVDB and TMDB ids.
-func (f Franchises) SeriesIDs(ctx context.Context) ([]SeriesIDs, error) {
-	rows, err := librarydb.New(f.store.Read()).ListSeriesProviderIDs(ctx)
+// SeriesIDs lists every work of the media type with its TheTVDB and TMDB ids.
+func (f Franchises) SeriesIDs(ctx context.Context, mediaType string) ([]SeriesIDs, error) {
+	rows, err := librarydb.New(f.store.Read()).ListSeriesProviderIDs(ctx, mediaType)
 	if err != nil {
 		return nil, fmt.Errorf("library: series ids: %w", err)
 	}
@@ -711,8 +711,8 @@ func refuseCollection(ctx context.Context, queries *librarydb.Queries, collectio
 type UncheckedAnime struct{ WorkID, AniList int64 }
 
 // AnimeWithoutRelationCheck lists up to limit entries (a series may have several) not yet crawled.
-func (f Franchises) AnimeWithoutRelationCheck(ctx context.Context, limit int64) ([]UncheckedAnime, error) {
-	rows, err := librarydb.New(f.store.Read()).ListAnimeWithoutRelationCheck(ctx, limit)
+func (f Franchises) AnimeWithoutRelationCheck(ctx context.Context, mediaType string, limit int64) ([]UncheckedAnime, error) {
+	rows, err := librarydb.New(f.store.Read()).ListAnimeWithoutRelationCheck(ctx, librarydb.ListAnimeWithoutRelationCheckParams{MediaType: mediaType, Limit: limit})
 	if err != nil {
 		return nil, fmt.Errorf("library: anime without a relation check: %w", err)
 	}

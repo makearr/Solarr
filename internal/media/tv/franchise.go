@@ -118,7 +118,7 @@ func (p FranchisePass) readAnime(ctx context.Context) error {
 	if p.Anime == nil {
 		return nil
 	}
-	entries, err := p.Franchises.AnimeWithoutRelationCheck(ctx, animePerRun)
+	entries, err := p.Franchises.AnimeWithoutRelationCheck(ctx, MediaType, animePerRun)
 	if err != nil {
 		return err
 	}
@@ -193,7 +193,7 @@ func (p FranchisePass) readWikidata(ctx context.Context) (*wikidataKnowledge, er
 	if p.Source == nil {
 		return nil, nil
 	}
-	series, err := p.Franchises.SeriesIDs(ctx)
+	series, err := p.Franchises.SeriesIDs(ctx, MediaType)
 	if err != nil {
 		return nil, err
 	}
@@ -385,7 +385,7 @@ func familySeries(refs []wikidata.SeriesRef, franchises []string, ties map[wikid
 
 // countFamilies keeps how many series each collection has, those the library lacks included, as Wikidata knows them.
 func (p FranchisePass) countFamilies(ctx context.Context, known wikidataKnowledge) error {
-	series, err := p.Franchises.SeriesIDs(ctx)
+	series, err := p.Franchises.SeriesIDs(ctx, MediaType)
 	if err != nil {
 		return err
 	}
@@ -609,7 +609,7 @@ func (f Franchising) missing(ctx context.Context, franchiseID int64) ([]wikidata
 	if err != nil {
 		return nil, nil, row, err
 	}
-	series, err := f.Franchises.SeriesIDs(ctx)
+	series, err := f.Franchises.SeriesIDs(ctx, MediaType)
 	if err != nil {
 		return nil, nil, row, err
 	}

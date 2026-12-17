@@ -693,6 +693,12 @@ type GapCounting interface {
 	GapCounting() (mediaType, specialsPattern string)
 }
 
+// PlacedByPart is the capability of a media type whose file, once attached to a part (an episode), is identified: the
+// unidentified queue never holds it. An album's files are attached too and still await identification, so it has none.
+type PlacedByPart interface {
+	PlacedByPart() (mediaType string)
+}
+
 // Follow is one follow of a person or organisation in a library of this media type, as a module reads it.
 type Follow struct {
 	SubjectType string

@@ -9,6 +9,15 @@ import (
 	"context"
 )
 
+const addPlacedByPartType = `-- name: AddPlacedByPartType :exec
+INSERT INTO placed_by_part_type (media_type) VALUES (?) ON CONFLICT (media_type) DO NOTHING
+`
+
+func (q *Queries) AddPlacedByPartType(ctx context.Context, mediaType string) error {
+	_, err := q.db.ExecContext(ctx, addPlacedByPartType, mediaType)
+	return err
+}
+
 const countUnidentified = `-- name: CountUnidentified :one
 SELECT CAST(count(*) AS INTEGER) AS total
 FROM identification_queue
@@ -16,7 +25,8 @@ WHERE (?1 = 0
        OR root_folder_id IN (SELECT value FROM json_each(?2)))
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f
                   JOIN desired_item d ON d.id = f.desired_item_id
-                  JOIN work w ON w.id = d.work_id AND w.media_type = 'tv'
+                  JOIN work w ON w.id = d.work_id
+              JOIN placed_by_part_type t ON t.media_type = w.media_type
                   WHERE f.media_object_id = identification_queue.media_object_id)
 `
 
@@ -38,11 +48,12 @@ const deletePlacedUnidentified = `-- name: DeletePlacedUnidentified :exec
 DELETE FROM identification_queue
 WHERE EXISTS (SELECT 1 FROM desired_item_file f
               JOIN desired_item d ON d.id = f.desired_item_id
-              JOIN work w ON w.id = d.work_id AND w.media_type = 'tv'
+              JOIN work w ON w.id = d.work_id
+              JOIN placed_by_part_type t ON t.media_type = w.media_type
               WHERE f.media_object_id = identification_queue.media_object_id)
 `
 
-// A file that covers an episode is identified, whoever placed it and whenever. TV only: an unverified album's files
+// A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
 // are attached to it and still await identification (D6).
 func (q *Queries) DeletePlacedUnidentified(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, deletePlacedUnidentified)
@@ -93,7 +104,8 @@ WHERE root_folder_id = ?1 AND next_try_at <= ?2
        OR (first_seen_at = ?3 AND identification_queue.media_object_id > ?4))
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f
                   JOIN desired_item d ON d.id = f.desired_item_id
-                  JOIN work w ON w.id = d.work_id AND w.media_type = 'tv'
+                  JOIN work w ON w.id = d.work_id
+              JOIN placed_by_part_type t ON t.media_type = w.media_type
                   WHERE f.media_object_id = identification_queue.media_object_id)
 ORDER BY first_seen_at, media_object_id
 LIMIT ?5
@@ -186,7 +198,8 @@ WHERE (?1 = 0
        OR (first_seen_at = ?3 AND identification_queue.media_object_id > ?4))
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f
                   JOIN desired_item d ON d.id = f.desired_item_id
-                  JOIN work w ON w.id = d.work_id AND w.media_type = 'tv'
+                  JOIN work w ON w.id = d.work_id
+              JOIN placed_by_part_type t ON t.media_type = w.media_type
                   WHERE f.media_object_id = identification_queue.media_object_id)
 ORDER BY first_seen_at, media_object_id
 LIMIT ?5

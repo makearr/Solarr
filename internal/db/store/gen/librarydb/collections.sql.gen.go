@@ -840,11 +840,16 @@ func (q *Queries) ListAllDeclaredKeys(ctx context.Context) ([]CollectionDeclared
 const listAnimeWithoutRelationCheck = `-- name: ListAnimeWithoutRelationCheck :many
 SELECT w.id AS work_id, CAST(MIN(e.external_id) AS TEXT) AS anilist
 FROM work w JOIN work_external_id e ON e.work_id = w.id AND e.provider = 'anilist'
-WHERE w.media_type = 'tv' AND NOT EXISTS (SELECT 1 FROM work_anime_check c WHERE c.work_id = w.id)
+WHERE w.media_type = ? AND NOT EXISTS (SELECT 1 FROM work_anime_check c WHERE c.work_id = w.id)
 GROUP BY w.id
 ORDER BY w.id
 LIMIT ?
 `
+
+type ListAnimeWithoutRelationCheckParams struct {
+	MediaType string
+	Limit     int64
+}
 
 type ListAnimeWithoutRelationCheckRow struct {
 	WorkID  int64
@@ -853,8 +858,8 @@ type ListAnimeWithoutRelationCheckRow struct {
 
 // The anime (series with an AniList id) whose relations have not been read yet.
 // One entry per series: the crawl follows sequels and prequels from it to the rest of the franchise.
-func (q *Queries) ListAnimeWithoutRelationCheck(ctx context.Context, limit int64) ([]ListAnimeWithoutRelationCheckRow, error) {
-	rows, err := q.db.QueryContext(ctx, listAnimeWithoutRelationCheck, limit)
+func (q *Queries) ListAnimeWithoutRelationCheck(ctx context.Context, arg ListAnimeWithoutRelationCheckParams) ([]ListAnimeWithoutRelationCheckRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAnimeWithoutRelationCheck, arg.MediaType, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -2520,7 +2525,7 @@ SELECT w.id AS work_id,
        CAST(COALESCE((SELECT e.external_id FROM work_external_id e WHERE e.work_id = w.id AND e.provider = 'tvdb' LIMIT 1), '') AS TEXT) AS tvdb,
        CAST(COALESCE((SELECT e.external_id FROM work_external_id e WHERE e.work_id = w.id AND e.provider = 'tmdb' LIMIT 1), '') AS TEXT) AS tmdb
 FROM work w
-WHERE w.media_type = 'tv'
+WHERE w.media_type = ?
 ORDER BY w.id
 `
 
@@ -2531,8 +2536,8 @@ type ListSeriesProviderIDsRow struct {
 }
 
 // Every series with the ids Wikidata is asked by.
-func (q *Queries) ListSeriesProviderIDs(ctx context.Context) ([]ListSeriesProviderIDsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listSeriesProviderIDs)
+func (q *Queries) ListSeriesProviderIDs(ctx context.Context, mediaType string) ([]ListSeriesProviderIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSeriesProviderIDs, mediaType)
 	if err != nil {
 		return nil, err
 	}
