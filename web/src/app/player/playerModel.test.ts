@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { audioTrackLabel, describeSource, firstRoute, remuxUrl, routeForAudioTrack, formatBitrate, formatClock, isPlayableExtension, isVideoExtension, resumeSecond, routeAfterFailure, storedVolume, transcodeUrl, VOLUME_KEY } from "./playerModel";
+import { audioTrackLabel, describeSource, firstRoute, remuxUrl, routeForAudioTrack, formatBitrate, formatClock, isPlayableExtension, isVideoExtension, resumePoint, resumeSecond, routeAfterFailure, storedVolume, transcodeUrl, VOLUME_KEY } from "./playerModel";
 
 describe("playerModel", () => {
   it("offers the player for media types only", () => {
@@ -77,5 +77,21 @@ describe("storedVolume", () => {
       localStorage.setItem(VOLUME_KEY, kept);
       expect(storedVolume(), kept).toBe(want);
     }
+  });
+});
+
+describe("resumePoint", () => {
+  const at = (position: string, progress: number) => ({ position, progress });
+  it("carries on in the last file with a place, at its second", () => {
+    expect(resumePoint([at("0", 1), at("90", 0.4), null])).toEqual({ index: 1, second: 90 });
+  });
+  it("moves to the next file once the last played one is finished", () => {
+    expect(resumePoint([at("0", 1), at("0", 1), null])).toEqual({ index: 2, second: 0 });
+  });
+  it("stays on the last file when it is finished and there is no next", () => {
+    expect(resumePoint([at("0", 1)])).toEqual({ index: 0, second: 0 });
+  });
+  it("starts at the first file when nothing was played", () => {
+    expect(resumePoint([null, undefined])).toEqual({ index: 0, second: 0 });
   });
 });

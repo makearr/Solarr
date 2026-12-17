@@ -48,6 +48,16 @@ export function resumeSecond(saved: { position: string; progress: number } | nul
   return Number.isFinite(second) && second > 0 ? Math.floor(second) : 0;
 }
 
+/** Where Play on a work with several files carries on: the last file with a saved place (its second when unfinished, the
+ *  next file when finished); the first file when nothing was played. */
+export function resumePoint(saved: ({ position: string; progress: number } | null | undefined)[]): { index: number; second: number } {
+  const last = saved.reduce((found, place, at) => (place && place.progress > 0 ? at : found), -1);
+  if (last < 0) return { index: 0, second: 0 };
+  const second = resumeSecond(saved[last]);
+  if (second > 0) return { index: last, second };
+  return { index: Math.min(last + 1, saved.length - 1), second: 0 };
+}
+
 /** The subtitle as WebVTT; a converted stream began at `startSecond`, so the cues move back by it. */
 export function subtitleUrl(mediaObjectId: number, track: number, startSecond: number): string {
   return `${API_PREFIX}/files/${mediaObjectId}/subtitles/${track}?start=${Math.max(0, Math.floor(startSecond))}`;

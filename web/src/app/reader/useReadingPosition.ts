@@ -3,19 +3,20 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { api } from "@/api/client";
 
+export const readingPositionQuery = (mediaObjectId: number) => ({
+  queryKey: ["reading-position", mediaObjectId],
+  queryFn: async () => {
+    const { data, response } = await api.GET("/files/{mediaObjectId}/reading-position", { params: { path: { mediaObjectId } } });
+    if (response.status === 404) return null;
+    return data ?? null;
+  },
+  staleTime: Infinity,
+});
+
 /** The caller's saved place in a file (undefined while it loads, null when there is none) and a saver that writes the
  *  latest place a moment after the last change, so turning pages quickly makes one request. */
 export function useReadingPosition(mediaObjectId: number) {
-  const saved = useQuery({
-    queryKey: ["reading-position", mediaObjectId],
-    queryFn: async () => {
-      const { data, response } = await api.GET("/files/{mediaObjectId}/reading-position", { params: { path: { mediaObjectId } } });
-      if (response.status === 404) return null;
-      return data ?? null;
-    },
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-  });
+  const saved = useQuery({ ...readingPositionQuery(mediaObjectId), refetchOnWindowFocus: false });
   const queryClient = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef<{ position: string; progress: number } | null>(null);
