@@ -56,3 +56,28 @@ func (p Physical) RenameFilesOnRoot(ctx context.Context, categoryID, rootFolderI
 		}
 	}
 }
+
+// RenameLinkedFilesOnRoot answers the further paths of shared files on the root, each as a file of the one work whose
+// naming it follows: a crossover's second series names its own copy, as the first names the primary.
+func (p Physical) RenameLinkedFilesOnRoot(ctx context.Context, categoryID, rootFolderID, workID int64) ([]RenameFile, error) {
+	rows, err := librarydb.New(p.store.Read()).ListLinkedRenameFilesOnRoot(ctx, librarydb.ListLinkedRenameFilesOnRootParams{
+		CategoryID: categoryID, RootFolderID: rootFolderID, WorkID: workID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: linked rename files on root %d: %w", rootFolderID, err)
+	}
+	var files []RenameFile
+	for _, row := range rows {
+		if len(files) == 0 || files[len(files)-1].MediaObjectID != row.MediaObjectID || files[len(files)-1].RelPath != row.RelPath {
+			files = append(files, RenameFile{
+				FileOnRoot: FileOnRoot{MediaObjectID: row.MediaObjectID, RelPath: row.RelPath, SizeBytes: row.SizeBytes},
+				Works:      []RenameWork{{WorkID: row.WorkID, EditionID: row.EditionID}},
+			})
+		}
+		work := &files[len(files)-1].Works[0]
+		if !slices.Contains(work.MediaRefs, row.MediaRef) {
+			work.MediaRefs = append(work.MediaRefs, row.MediaRef)
+		}
+	}
+	return files, nil
+}

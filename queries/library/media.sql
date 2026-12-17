@@ -251,8 +251,8 @@ ORDER BY lp.root_folder_id;
 -- The second half of importing a file, and execlastid for the same reason.
 -- name: AddLibraryPath :execlastid
 INSERT INTO library_path (media_object_id, root_folder_id, rel_path, link_kind,
-                          is_primary, created_at, last_seen_at, missing_since)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                          is_primary, created_at, last_seen_at, missing_since, owner_work_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- A file changed in place is the same object with new bytes: what was derived from the old bytes is cleared so the
 -- fingerprint and probe jobs measure it again.
@@ -271,12 +271,12 @@ UPDATE library_path SET media_object_id = ? WHERE id = ?;
 
 -- name: ListPathsForObject :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since, mtime_ns
+       created_at, last_seen_at, missing_since, mtime_ns, owner_work_id
 FROM library_path WHERE media_object_id = ? ORDER BY is_primary DESC, id;
 
 -- name: GetPathByLocation :one
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since, mtime_ns
+       created_at, last_seen_at, missing_since, mtime_ns, owner_work_id
 FROM library_path WHERE root_folder_id = ? AND rel_path = ?;
 
 -- name: DeleteLibraryPath :exec
@@ -286,7 +286,7 @@ DELETE FROM library_path WHERE id = ?;
 -- (section 10.4), so the scan lists a root rather than removing from it.
 -- name: ListPathsInRoot :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since, mtime_ns
+       created_at, last_seen_at, missing_since, mtime_ns, owner_work_id
 FROM library_path
 WHERE root_folder_id = sqlc.arg(root_folder_id) AND id > sqlc.arg(after_id)
 ORDER BY id
@@ -447,6 +447,7 @@ FROM library_path lp
 JOIN media_object o ON o.id = lp.media_object_id
 JOIN desired_item_file f ON f.media_object_id = lp.media_object_id AND f.role = 'primary'
 JOIN desired_item d ON d.id = f.desired_item_id AND d.category_id = sqlc.arg(category_id)
+  AND d.work_id NOT IN (SELECT o.owner_work_id FROM library_path o WHERE o.media_object_id = lp.media_object_id AND o.owner_work_id <> 0 AND o.missing_since IS NULL)
 WHERE lp.media_object_id IN (
     SELECT p.media_object_id FROM library_path p
     WHERE p.root_folder_id = sqlc.arg(root_folder_id) AND p.is_primary = 1 AND p.missing_since IS NULL
@@ -458,6 +459,18 @@ WHERE lp.media_object_id IN (
     LIMIT sqlc.arg(page_size))
   AND lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.is_primary = 1 AND lp.missing_since IS NULL
 ORDER BY lp.media_object_id, d.work_id, f.media_ref;
+
+-- The further paths of shared files on a root, each with the one work whose naming it follows: what a rename of the shared file's other series moves.
+-- name: ListLinkedRenameFilesOnRoot :many
+SELECT lp.media_object_id, lp.rel_path, o.size_bytes, d.work_id, CAST(COALESCE(d.edition_id, 0) AS INTEGER) AS edition_id,
+       f.media_ref
+FROM library_path lp
+JOIN media_object o ON o.id = lp.media_object_id
+JOIN desired_item_file f ON f.media_object_id = lp.media_object_id AND f.role = 'primary'
+JOIN desired_item d ON d.id = f.desired_item_id AND d.category_id = sqlc.arg(category_id) AND d.work_id = lp.owner_work_id
+WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.is_primary = 0 AND lp.owner_work_id <> 0 AND lp.missing_since IS NULL
+  AND (CAST(sqlc.arg(work_id) AS INTEGER) = 0 OR lp.owner_work_id = sqlc.arg(work_id))
+ORDER BY lp.media_object_id, f.media_ref;
 
 -- Whether the library still has a file on a root that is not missing: an empty root then is an unmounted disk.
 -- name: RootHoldsFiles :one

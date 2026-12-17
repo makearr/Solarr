@@ -19,8 +19,8 @@ const (
 )
 
 // AddLinkedPath records a further path of a media object, placed as a link (or a copy, LinkPrimary) of one it has;
-// a path already recorded for the object is fine, one recorded for another object is an error.
-func (l ObjectLinks) AddLinkedPath(ctx context.Context, mediaObjectID, rootFolderID int64, relPath, kind string) error {
+// ownerWorkID is the work whose naming the path follows (0 for a copy of the same work); a path already recorded for the object is fine, one recorded for another object is an error.
+func (l ObjectLinks) AddLinkedPath(ctx context.Context, mediaObjectID, rootFolderID int64, relPath, kind string, ownerWorkID int64) error {
 	return l.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		existing, err := queries.GetPathByLocation(ctx, librarydb.GetPathByLocationParams{RootFolderID: rootFolderID, RelPath: relPath})
@@ -35,7 +35,7 @@ func (l ObjectLinks) AddLinkedPath(ctx context.Context, mediaObjectID, rootFolde
 		}
 		now := l.store.Now().Unix()
 		_, err = queries.AddLibraryPath(ctx, librarydb.AddLibraryPathParams{
-			MediaObjectID: mediaObjectID, RootFolderID: rootFolderID, RelPath: relPath, LinkKind: kind, CreatedAt: now, LastSeenAt: now,
+			MediaObjectID: mediaObjectID, RootFolderID: rootFolderID, RelPath: relPath, LinkKind: kind, CreatedAt: now, LastSeenAt: now, OwnerWorkID: ownerWorkID,
 		})
 		return err
 	})

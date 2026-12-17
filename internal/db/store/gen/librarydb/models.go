@@ -586,6 +586,7 @@ type LibraryPath struct {
 	LastSeenAt    int64
 	MissingSince  sql.NullInt64
 	MtimeNs       int64
+	OwnerWorkID   int64
 }
 
 type LiveLibraryPath struct {

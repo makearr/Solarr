@@ -3,6 +3,7 @@ package renamejob
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -58,6 +59,45 @@ func (e Engine) Start(
 	if err != nil {
 		return mover.MovePlan{}, 0, nil, err
 	}
+	plan, jobID, warnings, err := e.startFiles(ctx, namer, category, rootFolderID, listed, preview)
+	if err != nil {
+		return mover.MovePlan{}, 0, nil, err
+	}
+	linking, ok := e.Files.(LinkedFiles)
+	if !ok {
+		return plan, jobID, warnings, nil
+	}
+	linked, err := linking.RenameLinkedFilesOnRoot(ctx, category.ID, rootFolderID, workID)
+	if err != nil || len(linked) == 0 {
+		return plan, jobID, warnings, err
+	}
+	// A further path is a job of its own: a move item is keyed by its file, and each path is moved by its own series' naming.
+	more, moreJob, moreWarnings, err := e.startFiles(ctx, namer, category, rootFolderID, linked, preview)
+	if err != nil {
+		return mover.MovePlan{}, 0, nil, err
+	}
+	plan.Moves = append(plan.Moves, more.Moves...)
+	plan.Refused = append(plan.Refused, more.Refused...)
+	if jobID == 0 {
+		jobID = moreJob
+	}
+	if warnings == nil {
+		warnings = moreWarnings
+	} else {
+		maps.Copy(warnings, moreWarnings)
+	}
+	return plan, jobID, warnings, nil
+}
+
+// LinkedFiles is Files that also lists the further paths of shared files, which a rename moves under their own series' names.
+type LinkedFiles interface {
+	RenameLinkedFilesOnRoot(ctx context.Context, categoryID, rootFolderID, workID int64) ([]library.RenameFile, error)
+}
+
+// startFiles names and moves one listing's files as one job.
+func (e Engine) startFiles(
+	ctx context.Context, namer Namer, category settings.Category, rootFolderID int64, listed []library.RenameFile, preview bool,
+) (mover.MovePlan, int64, map[int64][]string, error) {
 	var shared []mover.RefusedFile
 	byWork := map[int64][]File{}
 	var order []int64

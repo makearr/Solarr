@@ -152,7 +152,7 @@ func (s SharedFiles) placeOne(ctx context.Context, category settings.Category, w
 	if err != nil {
 		return err
 	}
-	if err := s.Links.AddLinkedPath(ctx, source.MediaObjectID, root.ID, rel, linkKindOf(method)); err != nil {
+	if err := s.Links.AddLinkedPath(ctx, source.MediaObjectID, root.ID, rel, linkKindOf(method), workID); err != nil {
 		return errors.Join(err, s.FS.Remove(destAbs))
 	}
 	_, err = s.Series.AttachFiles(ctx, now, workID, root.ID, []library.SeriesFileLink{{

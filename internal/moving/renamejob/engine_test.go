@@ -293,3 +293,55 @@ func TestEngine_StartReturnPutsFilesBackAsOneJobWithItsChange(t *testing.T) {
 		t.Errorf("to an offline root: job %d, refused %+v, %v, %d created; want it refused and nothing started", jobID, plan.Refused, err, recorded.created)
 	}
 }
+
+type listedWithLinks struct {
+	listedFiles
+	linked []library.RenameFile
+}
+
+func (l *listedWithLinks) RenameLinkedFilesOnRoot(context.Context, int64, int64, int64) ([]library.RenameFile, error) {
+	return l.linked, nil
+}
+
+// A crossover file lives at one path per series: the primary follows the first series' naming and the further path
+// the second's, each as a move of its own path (plan 05 T23).
+func TestEngine_RenamesBothPathsOfASharedFileEachByItsOwnSeries(t *testing.T) {
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	onDisk(t, fsys, "Show A/Crossover.mkv", "Show B/Crossover.mkv")
+	primary := listed(1, 5, "Show A/Crossover.mkv")
+	further := listed(1, 6, "Show B/Crossover.mkv")
+	files := &listedWithLinks{listedFiles: listedFiles{files: []library.RenameFile{primary}}, linked: []library.RenameFile{further}}
+	byWork := map[int64]string{5: "Show A/Season 1/Crossover.mkv", 6: "Show B/Season 2/Crossover.mkv"}
+	namer := renamerByWork(byWork)
+	recorded := &recordedJobs{}
+	e := engine(t, fsys, &files.listedFiles, recorded)
+	e.Files = files
+
+	plan, jobID, _, err := e.Start(t.Context(), namer, settings.Category{ID: 3}, 1, 0, false)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var got [][2]string
+	for _, item := range recorded.items {
+		got = append(got, [2]string{item.SourceRelPath, item.DestRelPath})
+	}
+	slices.SortFunc(got, func(a, b [2]string) int { return compare(a[0], b[0]) })
+	want := [][2]string{
+		{"Show A/Crossover.mkv", "Show A/Season 1/Crossover.mkv"},
+		{"Show B/Crossover.mkv", "Show B/Season 2/Crossover.mkv"},
+	}
+	if jobID == 0 || recorded.created != 2 || len(plan.Moves) != 2 || !reflect.DeepEqual(got, want) {
+		t.Errorf("job %d, %d created, %d moves, items %v; want both paths moved as two jobs: %v", jobID, recorded.created, len(plan.Moves), got, want)
+	}
+}
+
+// renamerByWork names every file by the work asked, as a series' own naming does.
+type renamerByWork map[int64]string
+
+func (n renamerByWork) NameFiles(_ context.Context, _ settings.Category, workID int64, files []renamejob.File) ([]renamejob.Named, error) {
+	var named []renamejob.Named
+	for _, file := range files {
+		named = append(named, renamejob.Named{MediaObjectID: file.MediaObjectID, RelPath: n[workID]})
+	}
+	return named, nil
+}

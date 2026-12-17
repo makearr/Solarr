@@ -13,8 +13,8 @@ import (
 
 const addLibraryPath = `-- name: AddLibraryPath :execlastid
 INSERT INTO library_path (media_object_id, root_folder_id, rel_path, link_kind,
-                          is_primary, created_at, last_seen_at, missing_since)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                          is_primary, created_at, last_seen_at, missing_since, owner_work_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type AddLibraryPathParams struct {
@@ -26,6 +26,7 @@ type AddLibraryPathParams struct {
 	CreatedAt     int64
 	LastSeenAt    int64
 	MissingSince  sql.NullInt64
+	OwnerWorkID   int64
 }
 
 // The second half of importing a file, and execlastid for the same reason.
@@ -39,6 +40,7 @@ func (q *Queries) AddLibraryPath(ctx context.Context, arg AddLibraryPathParams) 
 		arg.CreatedAt,
 		arg.LastSeenAt,
 		arg.MissingSince,
+		arg.OwnerWorkID,
 	)
 	if err != nil {
 		return 0, err
@@ -645,7 +647,7 @@ func (q *Queries) GetMediaObjectByOshash(ctx context.Context, oshash sql.NullStr
 
 const getPathByLocation = `-- name: GetPathByLocation :one
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since, mtime_ns
+       created_at, last_seen_at, missing_since, mtime_ns, owner_work_id
 FROM library_path WHERE root_folder_id = ? AND rel_path = ?
 `
 
@@ -668,6 +670,7 @@ func (q *Queries) GetPathByLocation(ctx context.Context, arg GetPathByLocationPa
 		&i.LastSeenAt,
 		&i.MissingSince,
 		&i.MtimeNs,
+		&i.OwnerWorkID,
 	)
 	return i, err
 }
@@ -931,6 +934,64 @@ func (q *Queries) ListHashedVideos(ctx context.Context) ([]ListHashedVideosRow, 
 	return items, nil
 }
 
+const listLinkedRenameFilesOnRoot = `-- name: ListLinkedRenameFilesOnRoot :many
+SELECT lp.media_object_id, lp.rel_path, o.size_bytes, d.work_id, CAST(COALESCE(d.edition_id, 0) AS INTEGER) AS edition_id,
+       f.media_ref
+FROM library_path lp
+JOIN media_object o ON o.id = lp.media_object_id
+JOIN desired_item_file f ON f.media_object_id = lp.media_object_id AND f.role = 'primary'
+JOIN desired_item d ON d.id = f.desired_item_id AND d.category_id = ?1 AND d.work_id = lp.owner_work_id
+WHERE lp.root_folder_id = ?2 AND lp.is_primary = 0 AND lp.owner_work_id <> 0 AND lp.missing_since IS NULL
+  AND (CAST(?3 AS INTEGER) = 0 OR lp.owner_work_id = ?3)
+ORDER BY lp.media_object_id, f.media_ref
+`
+
+type ListLinkedRenameFilesOnRootParams struct {
+	CategoryID   int64
+	RootFolderID int64
+	WorkID       int64
+}
+
+type ListLinkedRenameFilesOnRootRow struct {
+	MediaObjectID int64
+	RelPath       string
+	SizeBytes     int64
+	WorkID        int64
+	EditionID     int64
+	MediaRef      string
+}
+
+// The further paths of shared files on a root, each with the one work whose naming it follows: what a rename of the shared file's other series moves.
+func (q *Queries) ListLinkedRenameFilesOnRoot(ctx context.Context, arg ListLinkedRenameFilesOnRootParams) ([]ListLinkedRenameFilesOnRootRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLinkedRenameFilesOnRoot, arg.CategoryID, arg.RootFolderID, arg.WorkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLinkedRenameFilesOnRootRow{}
+	for rows.Next() {
+		var i ListLinkedRenameFilesOnRootRow
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.RelPath,
+			&i.SizeBytes,
+			&i.WorkID,
+			&i.EditionID,
+			&i.MediaRef,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLivePathsForWork = `-- name: ListLivePathsForWork :many
 SELECT wf.media_object_id, lp.root_folder_id, lp.rel_path, lp.link_kind, lp.is_primary
 FROM work_file wf
@@ -1062,7 +1123,7 @@ func (q *Queries) ListPartVideoHashes(ctx context.Context, partIds []int64) ([]L
 
 const listPathsForObject = `-- name: ListPathsForObject :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since, mtime_ns
+       created_at, last_seen_at, missing_since, mtime_ns, owner_work_id
 FROM library_path WHERE media_object_id = ? ORDER BY is_primary DESC, id
 `
 
@@ -1086,6 +1147,7 @@ func (q *Queries) ListPathsForObject(ctx context.Context, mediaObjectID int64) (
 			&i.LastSeenAt,
 			&i.MissingSince,
 			&i.MtimeNs,
+			&i.OwnerWorkID,
 		); err != nil {
 			return nil, err
 		}
@@ -1160,7 +1222,7 @@ func (q *Queries) ListPathsForRootWithSize(ctx context.Context, arg ListPathsFor
 
 const listPathsInRoot = `-- name: ListPathsInRoot :many
 SELECT id, media_object_id, root_folder_id, rel_path, link_kind, is_primary,
-       created_at, last_seen_at, missing_since, mtime_ns
+       created_at, last_seen_at, missing_since, mtime_ns, owner_work_id
 FROM library_path
 WHERE root_folder_id = ?1 AND id > ?2
 ORDER BY id
@@ -1195,6 +1257,7 @@ func (q *Queries) ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams
 			&i.LastSeenAt,
 			&i.MissingSince,
 			&i.MtimeNs,
+			&i.OwnerWorkID,
 		); err != nil {
 			return nil, err
 		}
@@ -1259,6 +1322,7 @@ FROM library_path lp
 JOIN media_object o ON o.id = lp.media_object_id
 JOIN desired_item_file f ON f.media_object_id = lp.media_object_id AND f.role = 'primary'
 JOIN desired_item d ON d.id = f.desired_item_id AND d.category_id = ?1
+  AND d.work_id NOT IN (SELECT o.owner_work_id FROM library_path o WHERE o.media_object_id = lp.media_object_id AND o.owner_work_id <> 0 AND o.missing_since IS NULL)
 WHERE lp.media_object_id IN (
     SELECT p.media_object_id FROM library_path p
     WHERE p.root_folder_id = ?2 AND p.is_primary = 1 AND p.missing_since IS NULL

@@ -918,3 +918,45 @@ func TestJob_ARecordingErrorAfterTheMoveIsRetriedNotFailed(t *testing.T) {
 		t.Fatalf("paths = %+v, want the one path relocated", paths)
 	}
 }
+
+// A shared file's further path is renamed on its own: the item names the path, so the primary stays where it is.
+func TestJob_RenamesTheFurtherPathAnItemNamesAndLeavesThePrimary(t *testing.T) {
+	fx := newFixture(t)
+	fx.writeFile(t, "/root1/Show A/ep.mkv", "bytes")
+	fx.writeFile(t, "/root1/Show B/ep.mkv", "bytes")
+	objectID := fx.registerObject(t, 1, "Show A/ep.mkv", "bytes")
+	if err := library.NewObjectLinks(fx.store).AddLinkedPath(t.Context(), objectID, 1, "Show B/ep.mkv", library.LinkHardlink, 6); err != nil {
+		t.Fatal(err)
+	}
+
+	moveJobs := library.NewMoveJobs(fx.store)
+	jobID, err := moveJobs.Create(t.Context(), library.NewMoveJob{
+		Reason: string(mover.ReasonRename), FilesTotal: 1, BytesTotal: 5, PlanJSON: "{}", CreatedAt: fx.clock.Now().Unix(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := moveJobs.AddItems(t.Context(), jobID, []library.NewMoveItem{{
+		MediaObjectID: objectID, SourceRootID: 1, SourceRelPath: "Show B/ep.mkv", DestRootID: 1, DestRelPath: "Show B/Season 1/ep.mkv", Bytes: 5,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.run(t, fx.job(fakeRoots{1: {Path: "/root1", FSID: "fs-a"}}), jobID); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if !fx.exists("/root1/Show B/Season 1/ep.mkv") || fx.exists("/root1/Show B/ep.mkv") || !fx.exists("/root1/Show A/ep.mkv") {
+		t.Error("the named path was not the one renamed, or the primary moved")
+	}
+	paths, err := library.NewPhysical(fx.store).PathsForObject(t.Context(), objectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rels []string
+	for _, path := range paths {
+		rels = append(rels, path.RelPath)
+	}
+	if len(rels) != 2 || rels[0] != "Show A/ep.mkv" || rels[1] != "Show B/Season 1/ep.mkv" {
+		t.Errorf("paths = %v, want the primary unchanged and the further one renamed", rels)
+	}
+}

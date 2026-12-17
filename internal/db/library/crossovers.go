@@ -94,6 +94,9 @@ func (c Crossovers) Update(ctx context.Context, id int64, name string, partIDs [
 		if err != nil {
 			return err
 		}
+		if reordered, err := reorderInPlace(ctx, queries, event, name, partIDs); err != nil || reordered {
+			return err
+		}
 		keepsDetecting := event.Source == AutoCrossoverSource && eventKey(event.Name) == eventKey(name)
 		total := int64(len(partIDs))
 		if keepsDetecting {
@@ -127,6 +130,31 @@ func (c Crossovers) Update(ctx context.Context, id int64, name string, partIDs [
 		return fmt.Errorf("library: update crossover %d: %w", id, err)
 	}
 	return nil
+}
+
+// reorderInPlace puts the same members of an event in a new order without rebuilding it, so what is known of each member
+// (its guess, its origin, the event's source) stays; it answers false when the name or the member set differs.
+func reorderInPlace(ctx context.Context, queries *librarydb.Queries, event librarydb.Collection, name string, partIDs []int64) (bool, error) {
+	if event.Name != name {
+		return false, nil
+	}
+	current, err := queries.ListPartCollectionMembers(ctx, []int64{event.ID})
+	if err != nil {
+		return false, err
+	}
+	if len(current) != len(partIDs) {
+		return false, nil
+	}
+	held := map[int64]bool{}
+	for _, member := range current {
+		held[member.PartID] = true
+	}
+	for _, partID := range partIDs {
+		if !held[partID] {
+			return false, nil
+		}
+	}
+	return true, setMembersTx(ctx, queries, event.ID, partIDs)
 }
 
 // rememberRemovedParts excludes the members an edit took out of the event, forgets the exclusion of those it put back,

@@ -951,6 +951,8 @@ type Querier interface {
 	ListLinkableCollections(ctx context.Context) ([]ListLinkableCollectionsRow, error)
 	// What the collection on the other end of every link holds, once from each side, so a list can add linked works up.
 	ListLinkedCollectionCounts(ctx context.Context) ([]ListLinkedCollectionCountsRow, error)
+	// The further paths of shared files on a root, each with the one work whose naming it follows: what a rename of the shared file's other series moves.
+	ListLinkedRenameFilesOnRoot(ctx context.Context, arg ListLinkedRenameFilesOnRootParams) ([]ListLinkedRenameFilesOnRootRow, error)
 	// Every live path of a work's files, with how each was placed.
 	ListLivePathsForWork(ctx context.Context, workID int64) ([]ListLivePathsForWorkRow, error)
 	// Identified files under the given roots that were never asked about, or asked and not found before the cutoff.

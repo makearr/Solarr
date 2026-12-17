@@ -256,6 +256,12 @@ func (j *Job) applyItem(
 			break
 		}
 	}
+	// A rename of a shared file's further path names that path; the primary is only the default.
+	for _, candidate := range paths {
+		if item.SourceRootID != 0 && candidate.RootFolderID == item.SourceRootID && candidate.RelPath == item.SourceRelPath && !candidate.MissingSince.Valid {
+			primary = candidate
+		}
+	}
 
 	if primary.RootFolderID == item.DestRootID && primary.RelPath == item.DestRelPath {
 		// The saved plan supplies the old path if a crash followed RECORD but preceded UNLINK.
@@ -552,7 +558,7 @@ func (j *Job) copyItem(
 		if err := mover.Verify(j.fsys, sourceAbs, destAbs, item.Bytes); err != nil {
 			return fmt.Errorf("destination %q is occupied by different content: %w", destAbs, err)
 		}
-		if err := j.links.AddLinkedPath(ctx, item.MediaObjectID, item.DestRootID, item.DestRelPath, library.LinkPrimary); err != nil {
+		if err := j.links.AddLinkedPath(ctx, item.MediaObjectID, item.DestRootID, item.DestRelPath, library.LinkPrimary, 0); err != nil {
 			return fmt.Errorf("record existing copy: %w", err)
 		}
 	} else if errors.Is(err, fs.ErrNotExist) {
@@ -565,7 +571,7 @@ func (j *Job) copyItem(
 				j.logger.Warn("permissions not set", slog.String("path", destAbs), slog.Any("error", err))
 			}
 		}
-		if err := j.links.AddLinkedPath(ctx, item.MediaObjectID, item.DestRootID, item.DestRelPath, linkKindOf(method)); err != nil {
+		if err := j.links.AddLinkedPath(ctx, item.MediaObjectID, item.DestRootID, item.DestRelPath, linkKindOf(method), 0); err != nil {
 			return errors.Join(fmt.Errorf("record the copy: %w", err), j.fsys.Remove(destAbs))
 		}
 	} else {

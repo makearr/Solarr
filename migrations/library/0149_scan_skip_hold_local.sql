@@ -34,3 +34,6 @@ CREATE TABLE placed_by_part_type (
 
 -- How many chapter marks a probed file carries (NULL: never probed for them), judged against a target that keeps chapters.
 ALTER TABLE media_attributes ADD COLUMN chapter_count INTEGER;
+
+-- The work whose naming a further path of a shared file follows (a crossover's second series); 0 for every other path.
+ALTER TABLE library_path ADD COLUMN owner_work_id INTEGER NOT NULL DEFAULT 0;

@@ -75,3 +75,31 @@ func TestCrossover_KeepsItsPartsInOrderAndIsFoundFromEachSeries(t *testing.T) {
 		t.Errorf("after delete: %v, want ErrNotACrossover", err)
 	}
 }
+
+// The same members in another order keep the event as it is: its name and monitoring stay, only the order changes.
+func TestCrossover_ReordersTheSameMembersInPlace(t *testing.T) {
+	opened, _ := newLibrary(t)
+	crossovers := library.NewCrossovers(opened)
+	first := createWork(t, opened, "tv", "Invented Show")
+	second := createWork(t, opened, "tv", "Invented Spinoff")
+	opening := createPart(t, opened, first.ID, "s03:e09", "s03:e09", "Night One")
+	closing := createPart(t, opened, second.ID, "s01:e08", "s01:e08", "Night Two")
+	id, err := crossovers.Create(t.Context(), "tv", "Invented Event", []int64{opening.ID, closing.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := crossovers.Update(t.Context(), id, "Invented Event", []int64{closing.ID, opening.ID}); err != nil {
+		t.Fatal(err)
+	}
+	event, err := crossovers.Get(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []int64
+	for _, member := range event.Members {
+		order = append(order, member.PartID)
+	}
+	if event.Name != "Invented Event" || !reflect.DeepEqual(order, []int64{closing.ID, opening.ID}) {
+		t.Errorf("event = %q %v, want the same event with the parts reversed", event.Name, order)
+	}
+}
