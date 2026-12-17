@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -24,7 +25,14 @@ func (p *process) registerStatisticsJob(registry *jobs.Registry, executor *jobs.
 	if err := registry.Register(statisticsDefinition); err != nil {
 		return err
 	}
-	measure, rollup := library.NewStatistics(p.library), statistics.NewRollup(p.statistics)
+	var gaps []library.GapRule
+	for _, descriptor := range p.media.Descriptors() {
+		if counting, ok := media.Capability[media.GapCounting](p.media, descriptor.Key); ok {
+			mediaType, specials := counting.GapCounting()
+			gaps = append(gaps, library.GapRule{MediaType: mediaType, SpecialsPattern: specials})
+		}
+	}
+	measure, rollup := library.NewStatistics(p.library).WithGaps(gaps), statistics.NewRollup(p.statistics)
 	decisions := statistics.NewCandidates(p.statistics)
 	executor.Handle(statisticsJobType, jobs.HandlerFunc(func(ctx context.Context, _ jobs.Job) error {
 		categoryOfRoot := make(map[int64]int64)

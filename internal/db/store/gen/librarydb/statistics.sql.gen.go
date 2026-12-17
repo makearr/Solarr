@@ -300,9 +300,9 @@ SELECT d.category_id, wp.work_id, w.canonical_title AS title,
        CAST(SUM(CASE WHEN COALESCE(wp.date, '') <> '' AND wp.date <= ?1 THEN 1 ELSE 0 END) AS INTEGER) AS missing,
        CAST(SUM(CASE WHEN COALESCE(wp.date, '') = '' OR wp.date > ?1 THEN 1 ELSE 0 END) AS INTEGER) AS unaired
 FROM work_part wp
-JOIN work w ON w.id = wp.work_id AND w.media_type = 'tv'
+JOIN work w ON w.id = wp.work_id AND w.media_type = ?2
 JOIN (SELECT DISTINCT work_id, category_id FROM desired_item) d ON d.work_id = wp.work_id
-WHERE wp.monitored = 1 AND wp.media_ref NOT LIKE 's00:%'
+WHERE wp.monitored = 1 AND wp.media_ref NOT LIKE CAST(?3 AS TEXT)
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item di ON di.id = f.desired_item_id
                   WHERE di.work_id = wp.work_id AND f.role = 'primary' AND f.media_ref = wp.media_ref)
 GROUP BY d.category_id, wp.work_id
@@ -310,6 +310,12 @@ HAVING missing + unaired > 0
 ORDER BY missing DESC, unaired DESC
 LIMIT 2000
 `
+
+type AggregateSeriesGapsParams struct {
+	Today           sql.NullString
+	MediaType       string
+	SpecialsPattern string
+}
 
 type AggregateSeriesGapsRow struct {
 	CategoryID int64
@@ -320,8 +326,8 @@ type AggregateSeriesGapsRow struct {
 }
 
 // Monitored episodes without a file, by series: aired ones are missing, the rest are still to come.
-func (q *Queries) AggregateSeriesGaps(ctx context.Context, today sql.NullString) ([]AggregateSeriesGapsRow, error) {
-	rows, err := q.db.QueryContext(ctx, aggregateSeriesGaps, today)
+func (q *Queries) AggregateSeriesGaps(ctx context.Context, arg AggregateSeriesGapsParams) ([]AggregateSeriesGapsRow, error) {
+	rows, err := q.db.QueryContext(ctx, aggregateSeriesGaps, arg.Today, arg.MediaType, arg.SpecialsPattern)
 	if err != nil {
 		return nil, err
 	}

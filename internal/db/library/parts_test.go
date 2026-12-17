@@ -463,7 +463,7 @@ func TestAggregateSeriesGaps_LeavesSpecialsOut(t *testing.T) {
 	createPart(t, opened, series.ID, "s01:e01", "1:001", "Pilot")
 	createDesired(t, opened, series.ID, "SET", 2)
 
-	rows, err := queries.AggregateSeriesGaps(t.Context(), sql.NullString{String: "2000-01-01", Valid: true})
+	rows, err := queries.AggregateSeriesGaps(t.Context(), librarydb.AggregateSeriesGapsParams{Today: sql.NullString{String: "2000-01-01", Valid: true}, MediaType: "tv", SpecialsPattern: "s00:%"})
 	if err != nil {
 		t.Fatalf("AggregateSeriesGaps: %v", err)
 	}

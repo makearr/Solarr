@@ -86,7 +86,20 @@ func MostSearchedKey(workID int64, mediaRef, lead, title string) string {
 const StatisticsWindowDays = 30
 
 // Statistics is section 21.12's rollup: a background job computes it, the statistics page only reads it.
-type Statistics struct{ store *store.Store }
+type Statistics struct {
+	store *store.Store
+	gaps  []GapRule
+}
+
+// GapRule says which media type owes its parts one by one (episodes), and which of its part refs are specials that never
+// count as missing (a SQL LIKE pattern). The media type supplies it; the statistics name no type.
+type GapRule struct{ MediaType, SpecialsPattern string }
+
+// WithGaps counts the series gaps of the given media types.
+func (s Statistics) WithGaps(rules []GapRule) Statistics {
+	s.gaps = rules
+	return s
+}
 
 // NewStatistics builds it over an open library store.
 func NewStatistics(opened *store.Store) Statistics { return Statistics{store: opened} }
@@ -137,9 +150,15 @@ func (s Statistics) Figures(ctx context.Context, categoryOfRoot map[int64]int64,
 	if err != nil {
 		return nil, fmt.Errorf("library: statistics: series size: %w", err)
 	}
-	seriesGaps, err := reader.AggregateSeriesGaps(ctx, sql.NullString{String: time.Unix(now, 0).UTC().Format("2006-01-02"), Valid: true})
-	if err != nil {
-		return nil, fmt.Errorf("library: statistics: series gaps: %w", err)
+	var seriesGaps []librarydb.AggregateSeriesGapsRow
+	for _, rule := range s.gaps {
+		rows, err := reader.AggregateSeriesGaps(ctx, librarydb.AggregateSeriesGapsParams{
+			Today: sql.NullString{String: time.Unix(now, 0).UTC().Format("2006-01-02"), Valid: true}, MediaType: rule.MediaType, SpecialsPattern: rule.SpecialsPattern,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("library: statistics: series gaps: %w", err)
+		}
+		seriesGaps = append(seriesGaps, rows...)
 	}
 	perHour, err := reader.AggregateSizePerHour(ctx)
 	if err != nil {

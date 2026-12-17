@@ -70,7 +70,7 @@ type Querier interface {
 	// Files and bytes per root folder and measured video attributes; what the probe could not read is "unknown".
 	AggregateFilesByRootAndVideo(ctx context.Context) ([]AggregateFilesByRootAndVideoRow, error)
 	// Monitored episodes without a file, by series: aired ones are missing, the rest are still to come.
-	AggregateSeriesGaps(ctx context.Context, today sql.NullString) ([]AggregateSeriesGapsRow, error)
+	AggregateSeriesGaps(ctx context.Context, arg AggregateSeriesGapsParams) ([]AggregateSeriesGapsRow, error)
 	// The 20 works of each library taking most space; each file counted once however many items cover it.
 	AggregateSeriesSize(ctx context.Context) ([]AggregateSeriesSizeRow, error)
 	// Bytes per hour of picture and the average video bitrate by resolution and codec: bloated or starved files show here.

@@ -687,6 +687,12 @@ type Upgrading interface {
 	cutoff.Check
 }
 
+// GapCounting is the capability of a media type whose parts are owed one by one (episodes): the statistics count the
+// monitored ones still without a file. SpecialsPattern is a SQL LIKE pattern over part refs that never count.
+type GapCounting interface {
+	GapCounting() (mediaType, specialsPattern string)
+}
+
 // Follow is one follow of a person or organisation in a library of this media type, as a module reads it.
 type Follow struct {
 	SubjectType string
