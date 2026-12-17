@@ -21,6 +21,7 @@ type seriesAdder interface {
 	SetEpisodeMonitoring(ctx context.Context, categoryID, workID int64, wanted map[Key]bool) error
 	SetProfile(ctx context.Context, categoryID, workID int64, profileID *int64) error
 	SetSeriesType(ctx context.Context, workID int64, kind SeriesType) error
+	EpisodeParts(ctx context.Context, categoryID, workID int64) (map[Key]int64, error)
 }
 
 // SonarrImport adds Sonarr's series, four at once, each by its TVDB id. A series Solarr already holds is matched and left
@@ -177,12 +178,30 @@ func (s SonarrImport) syncSeries(
 		return false, err
 	}
 	run.Link(ctx, arrmap.LinkSeries, series.ID, "work", workID)
+	s.linkEpisodes(ctx, run, categoryID, workID, series.ID, client)
 	return result.Created, nil
 }
 
 // sonarrEpisodes is the one call carryOverMonitoring makes of the Sonarr client.
 type sonarrEpisodes interface {
 	Episodes(ctx context.Context, seriesID int64) ([]arrimport.SonarrEpisode, error)
+}
+
+// linkEpisodes remembers which part of the series each Sonarr episode id is; only the link is kept, nothing is pushed.
+func (s SonarrImport) linkEpisodes(ctx context.Context, run arrmap.Run, categoryID, workID, seriesID int64, client sonarrEpisodes) {
+	episodes, err := client.Episodes(ctx, seriesID)
+	if err != nil || len(episodes) == 0 {
+		return
+	}
+	parts, err := s.Adder.EpisodeParts(ctx, categoryID, workID)
+	if err != nil {
+		return
+	}
+	for _, episode := range episodes {
+		if part, held := parts[Key{Season: episode.SeasonNumber, Number: episode.EpisodeNumber}]; held && episode.ID != 0 {
+			run.Link(ctx, arrmap.LinkEpisode, episode.ID, "episode", part)
+		}
+	}
 }
 
 // carryOverMonitoring gives a series Solarr just created the monitoring Sonarr holds, episode by episode; when the
@@ -248,6 +267,7 @@ func (s SonarrImport) monitorSeries(ctx context.Context, run arrmap.Run, categor
 		}
 	}
 	run.Link(ctx, arrmap.LinkSeries, series.ID, "work", workID)
+	s.linkEpisodes(ctx, run, item.CategoryID, workID, series.ID, client)
 	return arrmap.Found(true, s.carryOverMonitoring(ctx, item.CategoryID, workID, series, client))
 }
 

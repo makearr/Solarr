@@ -954,6 +954,19 @@ func (s Service) SetEpisodeMonitoring(ctx context.Context, categoryID, workID in
 	return s.Desired.ApplyPartMonitoring(ctx, workID, byPart)
 }
 
+// EpisodeParts is the part id of each episode the series holds, by season and number.
+func (s Service) EpisodeParts(ctx context.Context, categoryID, workID int64) (map[Key]int64, error) {
+	detail, err := s.Reader.Get(ctx, categoryID, workID, s.Clock.Now())
+	if err != nil {
+		return nil, err
+	}
+	parts := make(map[Key]int64, len(detail.Episodes))
+	for _, held := range detail.Episodes {
+		parts[Key{held.Season, held.Number}] = held.PartID
+	}
+	return parts, nil
+}
+
 // SetSeriesType records the user's own choice of series type; an empty type returns to what the providers say.
 func (s Service) SetSeriesType(ctx context.Context, workID int64, kind SeriesType) error {
 	return s.Series.SetManualField(ctx, s.Clock.Now(), workID, "series_type", string(kind))

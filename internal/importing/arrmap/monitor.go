@@ -165,6 +165,7 @@ const (
 	LinkArtist    = "artist"
 	LinkAlbum     = "album"
 	LinkSeries    = "series"
+	LinkEpisode   = "episode"
 	LinkMovie     = "movie"
 	LinkBook      = "book"
 	LinkScene     = "scene"

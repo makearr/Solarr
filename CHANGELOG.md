@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A Sonarr import now remembers which Sonarr episode each of your episodes is (link only; nothing is sent back to Sonarr).
 - A manual import that strictly beats an owned file now replaces it right after the files are measured (old file to the recycle bin), the way a download does, instead of waiting for the nightly check; a tie or a worse file keeps the owned one.
 - Authors and other people shown in a native script follow the metadata language: when Wikidata knows the person, opening their page shows the name in your language and keeps the old spelling searchable (names you typed are left alone).
 - Work pages no longer log failed requests for a film preview picture or a reading position that does not exist yet; the server answers "none yet" with 204.

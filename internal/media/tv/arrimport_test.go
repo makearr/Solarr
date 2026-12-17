@@ -3,11 +3,13 @@ package tv
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/importing/arrimport"
+	"github.com/makearr/Solarr/internal/importing/arrmap"
 )
 
 type fakeEpisodes struct {
@@ -37,6 +39,30 @@ func (r *recordingTV) SetProfile(_ context.Context, _, _ int64, profile *int64) 
 	return nil
 }
 func (*recordingTV) SetSeriesType(context.Context, int64, SeriesType) error { return nil }
+func (*recordingTV) EpisodeParts(context.Context, int64, int64) (map[Key]int64, error) {
+	return map[Key]int64{{Season: 1, Number: 1}: 41, {Season: 1, Number: 2}: 42}, nil
+}
+
+func TestLinkEpisodesKeepsOneLinkPerSonarrEpisodeTheSeriesHolds(t *testing.T) {
+	type link struct {
+		kind  string
+		id    int64
+		local string
+		to    int64
+	}
+	var got []link
+	run := arrmap.Run{Link: func(_ context.Context, kind string, id int64, local string, to int64) {
+		got = append(got, link{kind, id, local, to})
+	}}
+	client := fakeEpisodes{episodes: []arrimport.SonarrEpisode{
+		{ID: 501, SeasonNumber: 1, EpisodeNumber: 1}, {ID: 502, SeasonNumber: 1, EpisodeNumber: 2}, {ID: 503, SeasonNumber: 1, EpisodeNumber: 9},
+	}}
+	SonarrImport{Adder: &recordingTV{}}.linkEpisodes(t.Context(), run, 3, 9, 7, client)
+	want := []link{{"episode", 501, "episode", 41}, {"episode", 502, "episode", 42}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("links = %v, want %v", got, want)
+	}
+}
 
 func TestCarryOverMonitoringGivesTheCreatedSeriesSonarrsEpisodeChoices(t *testing.T) {
 	recorder := &recordingTV{}

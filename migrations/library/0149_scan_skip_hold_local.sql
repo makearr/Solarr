@@ -11,3 +11,18 @@ CREATE TABLE identification_hold (
 CREATE TABLE work_part_local (
   part_id INTEGER PRIMARY KEY REFERENCES work_part(id) ON DELETE CASCADE
 );
+
+-- An *Arr episode is linked to the part it is here, beside works, people and organisations.
+CREATE TABLE arr_link_new (
+  instance_id INTEGER NOT NULL,
+  source_kind TEXT    NOT NULL,
+  source_id   TEXT    NOT NULL,
+  local_kind  TEXT    NOT NULL CHECK (local_kind IN ('work', 'person', 'organisation', 'episode')),
+  local_id    INTEGER NOT NULL,
+  synced_monitored INTEGER,
+  PRIMARY KEY (instance_id, source_kind, source_id)
+) WITHOUT ROWID;
+INSERT INTO arr_link_new (instance_id, source_kind, source_id, local_kind, local_id, synced_monitored)
+  SELECT instance_id, source_kind, source_id, local_kind, local_id, synced_monitored FROM arr_link;
+DROP TABLE arr_link;
+ALTER TABLE arr_link_new RENAME TO arr_link;

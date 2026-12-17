@@ -69,10 +69,11 @@ func (c SonarrClient) Series(ctx context.Context) ([]SonarrSeries, error) {
 
 // SonarrEpisode is one episode's monitored flag and whether Sonarr has a file for it.
 type SonarrEpisode struct {
-	SeasonNumber  int  `json:"seasonNumber"`
-	EpisodeNumber int  `json:"episodeNumber"`
-	Monitored     bool `json:"monitored"`
-	HasFile       bool `json:"hasFile"`
+	ID            int64 `json:"id"`
+	SeasonNumber  int   `json:"seasonNumber"`
+	EpisodeNumber int   `json:"episodeNumber"`
+	Monitored     bool  `json:"monitored"`
+	HasFile       bool  `json:"hasFile"`
 }
 
 // Episodes answers every episode of one series, with the monitoring Sonarr holds for each.
