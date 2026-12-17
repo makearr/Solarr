@@ -11,6 +11,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Adult: a scene whose title holds the same words in another order (performers swapped) on the same day and studio is placed as a loose match.
 - Documentation: why the image keeps Mesa with LLVM (AMD hardware encode).
 - The statistics rollup no longer waits for a disk turn: it reads only Solarr's own databases, so it stays out of the shared disk queue that imports and scans use.
+- A library target now judges a video's colour depth (a 10-bit target is not met by an 8-bit file) and whether it keeps chapters; the probe records both, so videos scanned before need a re-probe to be judged on them. The encoder preset stays a transcode setting only (a file cannot tell it). A dev library database needs recreating.
 - The unidentified-files queue and the franchise passes no longer name a media type in their queries: a type says through the registry whether attaching a file to an episode identifies it. A dev library database needs recreating (migration 0149 gained a table).
 - Play on a work with several files (a series, an audiobook in parts) carries on in the file you last played, at its second, or in the next one once it is finished.
 - Leaving a work page while its video plays inline moves the player to the bar and carries on from the same second instead of restarting at 0:00.

@@ -67,6 +67,10 @@ type Measured struct {
 	// has no real bit depth to report (ADR-39's measured-attributes list).
 	BitDepth int
 	Channels int
+	// VideoBitDepth is the picture's colour depth (8, 10, 12), 0 for a file with no picture or no statement.
+	VideoBitDepth int
+	// Chapters is how many chapter marks the file carries; 0 is none.
+	Chapters int
 	Width    int
 	Height   int
 	// PixelAspect is the width of a pixel over its height; 0 when the file states none, which means square.

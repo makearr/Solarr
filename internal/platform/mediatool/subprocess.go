@@ -220,7 +220,7 @@ func (s *Subprocess) probeOne(ctx context.Context, path string, patience time.Du
 
 	// A downloaded file is untrusted: a playlist-shaped one must not make the probe fetch a URL or open another file.
 	output, err := s.runner.Run(bounded, ffprobeBinary,
-		"-v", "error", "-protocol_whitelist", "file", "-print_format", "json", "-show_format", "-show_streams", path)
+		"-v", "error", "-protocol_whitelist", "file", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", path)
 	if err != nil {
 		return Probe{Path: path, Err: err, Raw: rawOutput(output)}
 	}
@@ -282,6 +282,7 @@ type ffprobeOutput struct {
 		Duration         string            `json:"duration"`
 		SampleRate       string            `json:"sample_rate"`
 		BitsPerRawSample string            `json:"bits_per_raw_sample"`
+		PixFmt           string            `json:"pix_fmt"`
 		Channels         int               `json:"channels"`
 		Width            int               `json:"width"`
 		Height           int               `json:"height"`
@@ -299,6 +300,7 @@ type ffprobeOutput struct {
 			SideDataType string `json:"side_data_type"`
 		} `json:"side_data_list"`
 	} `json:"streams"`
+	Chapters []json.RawMessage `json:"chapters"`
 }
 
 func parseProbe(output []byte) (Probe, error) {
@@ -344,6 +346,7 @@ func parseProbe(output []byte) (Probe, error) {
 				measured.VideoBitrate = parseInt(stream.BitRate)
 				measured.Width = stream.Width
 				measured.Height = stream.Height
+				measured.VideoBitDepth = videoBitDepth(stream.BitsPerRawSample, stream.PixFmt)
 				measured.PixelAspect = pixelAspect(stream.SampleAspect)
 				measured.FrameRate = frameRate(stream.AvgFrameRate, stream.RFrameRate)
 				measured.ScanType = scanType(stream.FieldOrder)
@@ -362,6 +365,7 @@ func parseProbe(output []byte) (Probe, error) {
 			measured.Duration = parseSeconds(stream.Duration)
 		}
 	}
+	measured.Chapters = len(decoded.Chapters)
 	mergeTags(tags, decoded.Format.Tags)
 	measured.SubtitleLanguages = uniqueStrings(subtitleLanguages)
 	measured.AudioLanguages = audioLanguages(streamLanguages, tags)
@@ -432,4 +436,20 @@ func firstTag(tags map[string]string, names ...string) string {
 // rawOutput is the part of a failed probe's output that is kept.
 func rawOutput(output []byte) string {
 	return string(output[:min(len(output), RawLimit)])
+}
+
+// videoBitDepth is the picture's colour depth: the stream's own statement, else what its pixel format implies; 0 when neither says.
+func videoBitDepth(stated, pixelFormat string) int {
+	if depth := int(parseInt(stated)); depth > 0 {
+		return depth
+	}
+	switch {
+	case strings.Contains(pixelFormat, "12le"), strings.Contains(pixelFormat, "12be"):
+		return 12
+	case strings.Contains(pixelFormat, "10le"), strings.Contains(pixelFormat, "10be"), strings.HasPrefix(pixelFormat, "p010"):
+		return 10
+	case pixelFormat != "":
+		return 8
+	}
+	return 0
 }

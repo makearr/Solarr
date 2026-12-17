@@ -135,6 +135,16 @@ func Distance(target settings.QualityTarget, file score.FileFacts) (closeness Cl
 	if target.BitDepth > 0 && file.BitDepth > 0 && !target.IsVideo() {
 		number("bit depth", float64(target.BitDepth), float64(file.BitDepth), 1, "-bit", 0, true)
 	}
+	if target.BitDepth > 0 && file.ColourDepth > 0 && target.IsVideo() {
+		number("colour depth", float64(target.BitDepth), float64(file.ColourDepth), 1, "-bit", 0, true)
+	}
+	if target.Chapters && file.ChaptersProbed {
+		have, value := "none", 0.0
+		if file.ChapterCount > 0 {
+			have, value = strconv.Itoa(file.ChapterCount), 1
+		}
+		add("chapters", "kept", have, 1, value)
+	}
 	if target.VideoBitrateKbps != nil {
 		videoTolerance := tolerance
 		if crfWithinTarget(target, file) {

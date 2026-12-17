@@ -31,3 +31,6 @@ ALTER TABLE arr_link_new RENAME TO arr_link;
 CREATE TABLE placed_by_part_type (
   media_type TEXT PRIMARY KEY
 ) WITHOUT ROWID;
+
+-- How many chapter marks a probed file carries (NULL: never probed for them), judged against a target that keeps chapters.
+ALTER TABLE media_attributes ADD COLUMN chapter_count INTEGER;

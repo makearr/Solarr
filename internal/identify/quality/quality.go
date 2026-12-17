@@ -188,6 +188,13 @@ func meetsVideoTarget(target settings.QualityTarget, file score.FileFacts) bool 
 	if target.MaxFrameRate > 0 && file.FrameRate > target.MaxFrameRate*(1+frameRateMargin) {
 		return false
 	}
+	// A transcode only lowers the colour depth, so a file at the depth or above meets it.
+	if target.BitDepth > 0 && file.ColourDepth > 0 && int64(file.ColourDepth) < target.BitDepth {
+		return false
+	}
+	if target.Chapters && file.ChaptersProbed && file.ChapterCount == 0 {
+		return false
+	}
 	if target.FrameRate > 0 && file.FrameRate > 0 && math.Abs(file.FrameRate-target.FrameRate) > target.FrameRate*frameRateMargin {
 		return false
 	}

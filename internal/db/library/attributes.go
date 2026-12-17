@@ -33,6 +33,8 @@ type AttributeClaim struct {
 	LyricsLanguages                     []string
 	// CRF is the constant rate factor the encoder's settings state; 0 when the file states none.
 	CRF float64
+	// ChapterCount is how many chapter marks the file carries; nil when never probed for them, which is every claim but a probed file's.
+	ChapterCount *int
 }
 
 // Hash is media_attributes.attr_hash, a digest of every field in fixed order so identical sets intern to one row (section 5.2); the field order must never change once rows exist.
@@ -53,6 +55,9 @@ func (c AttributeClaim) Hash() string {
 	}
 	if c.CRF > 0 {
 		fields = append(fields, "crf="+strconv.FormatFloat(c.CRF, 'f', -1, 64))
+	}
+	if c.ChapterCount != nil {
+		fields = append(fields, "chapters="+strconv.Itoa(*c.ChapterCount))
 	}
 	for _, field := range fields {
 		sum.Write([]byte(field))
@@ -106,6 +111,7 @@ func internParams(c AttributeClaim) librarydb.InternAttributesParams {
 		BitrateMode: nullString(c.BitrateMode), VbrPreset: nullString(c.VBRPreset),
 		LyricsLanguages: jsonArray(c.LyricsLanguages),
 		Crf:             sql.NullFloat64{Float64: c.CRF, Valid: c.CRF > 0},
+		ChapterCount:    chapterCountColumn(c.ChapterCount),
 	}
 }
 
@@ -124,8 +130,23 @@ func attributeClaimFromRow(row librarydb.MediaAttribute) AttributeClaim {
 		ColourDepth: int(row.ColourDepth.Int64), PageCount: int(row.PageCount.Int64),
 		BitrateKbps: int(row.BitrateKbps.Int64), BitrateMode: row.BitrateMode.String,
 		VBRPreset: row.VbrPreset.String, LyricsLanguages: jsonStrings(row.LyricsLanguages),
-		CRF: row.Crf.Float64,
+		CRF: row.Crf.Float64, ChapterCount: chapterCountOf(row.ChapterCount),
 	}
+}
+
+func chapterCountColumn(count *int) sql.NullInt64 {
+	if count == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: int64(*count), Valid: true}
+}
+
+func chapterCountOf(column sql.NullInt64) *int {
+	if !column.Valid {
+		return nil
+	}
+	count := int(column.Int64)
+	return &count
 }
 
 func jsonStrings(column sql.NullString) []string {

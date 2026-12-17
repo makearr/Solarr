@@ -635,6 +635,7 @@ type MediaAttribute struct {
 	VbrPreset       sql.NullString
 	LyricsLanguages sql.NullString
 	Crf             sql.NullFloat64
+	ChapterCount    sql.NullInt64
 }
 
 type MediaObject struct {

@@ -32,6 +32,9 @@ func attributeClaimFromMeasured(m mediatool.Measured, sidecarSubtitles []string)
 		claim.VideoCodec, claim.Resolution = videoCodecName(m.VideoCodec), quality.ResolutionOf(m.Width, m.Height)
 		claim.HDR, claim.FrameRate, claim.ScanType = m.HDR, m.FrameRate, m.ScanType
 		claim.CRF = m.CRF
+		claim.ColourDepth = m.VideoBitDepth
+		chapters := m.Chapters
+		claim.ChapterCount = &chapters
 		claim.Lossless = false
 	}
 	claim.Subtitles = mergedLanguages(m.SubtitleLanguages, sidecarSubtitles)

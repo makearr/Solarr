@@ -326,3 +326,41 @@ func TestBelowTarget_LosslessIsAboveALossyTargetAndALossyFileIsBelowALosslessOne
 		t.Error("a FLAC album must not be upgrade-wanted in a library with an AAC target")
 	}
 }
+
+func TestMeetsTarget_AVideosColourDepthAndChaptersAreJudgedOnlyWhenMeasured(t *testing.T) {
+	cases := []struct {
+		name   string
+		target settings.QualityTarget
+		file   score.FileFacts
+		want   bool
+	}{
+		{"8-bit file, 10-bit target", settings.QualityTarget{Resolution: "1080p", BitDepth: 10}, score.FileFacts{Resolution: "1080p", ColourDepth: 8}, false},
+		{"10-bit file, 10-bit target", settings.QualityTarget{Resolution: "1080p", BitDepth: 10}, score.FileFacts{Resolution: "1080p", ColourDepth: 10}, true},
+		{"10-bit file, 8-bit target", settings.QualityTarget{Resolution: "1080p", BitDepth: 8}, score.FileFacts{Resolution: "1080p", ColourDepth: 10}, true},
+		{"depth unknown", settings.QualityTarget{Resolution: "1080p", BitDepth: 10}, score.FileFacts{Resolution: "1080p"}, true},
+		{"chapters wanted, file has none", settings.QualityTarget{Resolution: "1080p", Chapters: true}, score.FileFacts{Resolution: "1080p", ChaptersProbed: true}, false},
+		{"chapters wanted, file has some", settings.QualityTarget{Resolution: "1080p", Chapters: true}, score.FileFacts{Resolution: "1080p", ChaptersProbed: true, ChapterCount: 4}, true},
+		{"chapters wanted, never probed", settings.QualityTarget{Resolution: "1080p", Chapters: true}, score.FileFacts{Resolution: "1080p"}, true},
+		{"chapters not wanted, file has none", settings.QualityTarget{Resolution: "1080p"}, score.FileFacts{Resolution: "1080p", ChaptersProbed: true}, true},
+	}
+	for _, c := range cases {
+		if got := quality.MeetsTarget(c.target, c.file); got != c.want {
+			t.Errorf("%s: MeetsTarget = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestDistance_ColourDepthAndChaptersCountForAVideoTarget(t *testing.T) {
+	target := settings.QualityTarget{Resolution: "1080p", BitDepth: 10, Chapters: true}
+	closeness, ok := quality.Distance(target, score.FileFacts{Resolution: "1080p", ColourDepth: 8, ChaptersProbed: true})
+	if !ok {
+		t.Fatal("not judged")
+	}
+	dimensions := map[string]string{}
+	for _, part := range closeness.Parts {
+		dimensions[part.Dimension] = part.Have
+	}
+	if dimensions["colour depth"] != "8-bit" || dimensions["chapters"] != "none" {
+		t.Errorf("parts = %+v, want a colour depth of 8-bit and no chapters", closeness.Parts)
+	}
+}

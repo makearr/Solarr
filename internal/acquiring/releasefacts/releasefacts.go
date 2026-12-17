@@ -102,6 +102,7 @@ func FromFile(file library.EpisodeFile) score.Facts {
 		Resolution: file.Resolution, VideoCodec: file.VideoCodec, HDR: file.HDR, AudioCodec: file.AudioCodec,
 		AudioChannels: file.AudioChannels, Container: file.Container, AudioLanguages: file.Languages, SubtitleLanguages: file.Subtitles,
 		FrameRate: file.FrameRate, VideoBitrate: file.VideoBitrate, AudioBitrate: file.AudioBitrate, CRF: file.CRF,
+		ColourDepth: int(file.ColourDepth), ChapterCount: int(max(file.Chapters, 0)), ChaptersProbed: file.Chapters >= 0,
 	}}
 }
 
@@ -114,6 +115,7 @@ func FromMeasured(measured mediatool.Measured, name string) score.Facts {
 		AudioLanguages: measured.AudioLanguages, SubtitleLanguages: measured.SubtitleLanguages, FrameRate: measured.FrameRate,
 		VideoBitrate: measured.VideoBitrate, AudioBitrate: measured.AudioBitrate, CRF: measured.CRF, Container: measured.FormatName,
 		Width: measured.Width, Height: measured.Height, DurationMs: measured.Duration.Milliseconds(), ScanType: measured.ScanType,
+		ColourDepth: measured.VideoBitDepth, ChapterCount: measured.Chapters, ChaptersProbed: true,
 	}}
 }
 

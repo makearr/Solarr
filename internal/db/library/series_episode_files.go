@@ -20,6 +20,8 @@ type EpisodeFile struct {
 	AudioBitrate int64
 	// CRF is the constant rate factor the encoder states; 0 when the file states none.
 	CRF float64
+	// ColourDepth is the picture's bits per colour (0 unstated) and Chapters the chapter marks it carries (-1 never probed).
+	ColourDepth, Chapters int64
 	// RelPath is the file's primary library path; its name is the only evidence of the source (WEB-DL, Blu-ray) a probe cannot measure.
 	RelPath string
 	// ReleaseSource, ReleaseGroup and Revision are what was known of the release the file came in (QUAL-1); Revision is 0
@@ -37,7 +39,7 @@ func (r SeriesReader) episodeFiles(ctx context.Context, workID int64) (map[strin
 		`SELECT f.media_ref, mo.id, mo.size_bytes, COALESCE(ma.resolution, ''), COALESCE(ma.video_codec, ''), COALESCE(ma.hdr, ''),
        COALESCE(ma.audio_codec, ''), COALESCE(ma.audio_channels, ''), COALESCE(ma.subtitles, ''),
        COALESCE(mo.video_bitrate, 0), COALESCE(mo.duration_ms, 0), COALESCE(ma.container, ''),
-       COALESCE(ma.languages, ''), COALESCE(ma.frame_rate, 0), COALESCE(mo.audio_bitrate, 0), COALESCE(ma.crf, 0),
+       COALESCE(ma.languages, ''), COALESCE(ma.frame_rate, 0), COALESCE(mo.audio_bitrate, 0), COALESCE(ma.crf, 0), COALESCE(ma.colour_depth, 0), COALESCE(ma.chapter_count, -1),
        COALESCE(lp.rel_path, ''), COALESCE(r.source, ''), COALESCE(r.release_group, ''), COALESCE(r.revision, 0)
 FROM desired_item_file f
 JOIN desired_item d ON d.id = f.desired_item_id
@@ -57,7 +59,7 @@ ORDER BY f.media_ref, mo.id`, workID)
 		var file EpisodeFile
 		if err := rows.Scan(&ref, &file.MediaObjectID, &file.SizeBytes, &file.Resolution, &file.VideoCodec, &file.HDR,
 			&file.AudioCodec, &file.AudioChannels, &subtitles, &file.VideoBitrate, &file.DurationMs, &file.Container,
-			&languages, &file.FrameRate, &file.AudioBitrate, &file.CRF, &file.RelPath,
+			&languages, &file.FrameRate, &file.AudioBitrate, &file.CRF, &file.ColourDepth, &file.Chapters, &file.RelPath,
 			&file.ReleaseSource, &file.ReleaseGroup, &file.Revision); err != nil {
 			return nil, fmt.Errorf("library: scan episode file: %w", err)
 		}

@@ -55,6 +55,9 @@ type FileFacts struct {
 	Extension  string
 	Lossless   bool
 	SampleRate int
+	// ColourDepth is the picture's bits per colour, 0 when unknown; ChapterCount the chapter marks, known only when ChaptersProbed.
+	ColourDepth, ChapterCount int
+	ChaptersProbed            bool
 }
 
 // stringField resolves a scoring spec's field name to a string. File-level facts
