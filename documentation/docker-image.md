@@ -43,7 +43,7 @@ More in [container runtime](container-runtime.md) and [startup checks](startup-c
 The Go binary is static (`CGO_ENABLED=0`) with the interface embedded: no .NET runtime, no Node, no database server, no
 message broker. The rest is a small Alpine base plus the few tools Solarr needs: `ffprobe`/`ffmpeg` (measuring files,
 the player, transcoding), `fpcalc` (audio fingerprints) and a tag writer. GPU drivers for Intel and AMD are included and
-use no memory or CPU unless you pass a device in, but they are most of the image's size (Mesa with LLVM, about 260 MB). Each addition is weighed against its size (the tag writer was accepted at
+use no memory or CPU unless you pass a device in, but they are most of the image's size (Mesa with LLVM, about 260 MB; kept because AMD hardware encode, radeonsi, links libLLVM directly). Each addition is weighed against its size (the tag writer was accepted at
 +57 MB and is noted as such in the Dockerfile). Details: [media tools](media-tools.md).
 
 ## Memory

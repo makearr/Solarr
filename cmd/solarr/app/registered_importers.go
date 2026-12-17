@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/internal/acquiring/judge"
+	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/quality"
@@ -160,7 +162,7 @@ func (p *process) tvImporter() tv.Importer {
 		Resolver:   p.tvResolver(),
 		Categories: categories, BlockedContent: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
-		TransferLadder: p.transferLadder, RenameOnImport: p.renameOnImport, GroupID: lookupGroupID, BelowCutoff: p.belowCutoff,
+		TransferLadder: p.transferLadder, RenameOnImport: p.renameOnImport, GroupID: lookupGroupID, BelowCutoff: p.belowCutoff, RefuseWorse: p.refuseWorseEpisode,
 		ExtraFiles: p.extraFileExtensions, SharedFiles: p.enqueueSharedFiles, AfterPlacing: p.enqueueServerFilesFor, Probe: p.probeMeasured,
 		Fingerprint: p.fingerprintVideo, SameVideos: p.sameVideos, SeriesVideos: p.seriesVideos,
 		ParallelFiles:  func() int { return p.cache.Snapshot().VideoParallelFiles() },
@@ -198,6 +200,16 @@ func (p *process) belowCutoff(categoryID int64, file library.EpisodeFile) bool {
 	}
 	judged, ok := quality.Judge(snapshot, category, tv.FileFacts(file))
 	return ok && !judged.MeetsCutoff
+}
+
+// refuseWorseEpisode is the import-time upgrade judgement: the arrival is measured by the probe, the owned file by its
+// stored facts, and both are ranked by the item's profile.
+func (p *process) refuseWorseEpisode(ctx context.Context, categoryID, itemID int64, arrived mediatool.Measured, arrivedName string, owned library.EpisodeFile) (*model.Rejection, error) {
+	if itemID == 0 {
+		return nil, nil
+	}
+	return judge.RefuseWorse(ctx, library.NewDesired(p.library), p.cache.Snapshot(), itemID, categoryID, owned.MediaObjectID,
+		releasefacts.FromMeasured(arrived, arrivedName), releasefacts.FromFile(owned))
 }
 
 // adultImporter is the adult module's batch importer, placing through the same steps as a movie's.

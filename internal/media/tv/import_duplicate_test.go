@@ -6,16 +6,19 @@ import (
 	"path"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 // A release labeled S01E02 whose picture is the S01E01 the series holds is that episode: it replaces the file only
@@ -43,6 +46,7 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 	}
 	reader := library.NewSeriesReader(opened)
 	free := int64(1 << 40)
+	var refuse func(context.Context, int64, int64, mediatool.Measured, string, library.EpisodeFile) (*model.Rejection, error)
 	importer := func(below bool, same func(context.Context, int64, uint64, int64) ([]int64, error)) tv.Importer {
 		return tv.NewImporter(tv.ImporterConfig{
 			FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &free}},
@@ -50,7 +54,10 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 			Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened), Acquisitions: noAcquisition{},
 			Resolver:   tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
 			Categories: categories{}, Clock: fake,
-			BelowCutoff: func(int64, library.EpisodeFile) bool { return below },
+			BelowCutoff: func(int64, library.EpisodeFile) bool { return below }, RefuseWorse: refuse,
+			Probe: func(context.Context, string) (mediatool.Measured, bool) {
+				return mediatool.Measured{Duration: 45 * time.Minute, VideoCodec: "h264", AudioCodec: "aac"}, true
+			},
 			Fingerprint: func(context.Context, string) (uint64, int64, bool) {
 				return 1, 1_500_000, true
 			},
@@ -84,6 +91,14 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 		t.Fatalf("a copy of the same size as the held file is skipped even below the cutoff: %+v", d)
 	}
 
+	refuse = func(context.Context, int64, int64, mediatool.Measured, string, library.EpisodeFile) (*model.Rejection, error) {
+		return &model.Rejection{Rule: "not_an_upgrade"}, nil
+	}
+	worse := run(importer(true, sameAsHeld), 5, "Example.Show.S01E02.720p.WEB-DL.H.264-GRP.mkv")
+	if worse.Placements[0] != nil {
+		t.Fatalf("a file that does not beat the owned one is refused before it is placed: %+v", worse.Decisions[0])
+	}
+	refuse = nil
 	replacing := run(importer(true, sameAsHeld), 3, "Example.Show.S01E02.1080p.WEB-DL.H.264.PROPER-GRP.mkv")
 	if replacing.Placements[0] == nil {
 		t.Fatalf("a copy of a file below its cutoff is placed beside it: %+v", replacing.Decisions[0])

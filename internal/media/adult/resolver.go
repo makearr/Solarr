@@ -286,10 +286,42 @@ func pickCandidate(candidates []Candidate, info parseadult.Info) (Candidate, flo
 			return candidate, model.FolderLooseMatch, true
 		}
 	}
+	if pick, ok := pickByWordSet(candidates, info); ok {
+		return pick, model.FolderLooseMatch, true
+	}
 	if pick, confidence, ok := pickByDayAndPerformer(candidates, info); ok {
 		return pick, confidence, true
 	}
 	return pickByTitleTail(candidates, info)
+}
+
+// pickByWordSet is the one scene of the file's studio on the file's day whose title holds the same words in another
+// order (performers listed the other way round); two such scenes are not told apart.
+func pickByWordSet(candidates []Candidate, info parseadult.Info) (Candidate, bool) {
+	if info.Date == "" || info.Studio == "" {
+		return Candidate{}, false
+	}
+	want := wordSetKey(info.Title)
+	if strings.Count(want, " ") < 1 {
+		return Candidate{}, false
+	}
+	var found []Candidate
+	for _, candidate := range candidates {
+		if candidate.Date == info.Date && studioWithin(candidate.Studio, info.Studio) && wordSetKey(candidate.Title) == want {
+			found = append(found, candidate)
+		}
+	}
+	if len(found) != 1 {
+		return Candidate{}, false
+	}
+	return found[0], true
+}
+
+// wordSetKey is a title's words, numbers unpadded and sorted, so "A and B" and "B and A" are one key.
+func wordSetKey(title string) string {
+	words := strings.Fields(numberedKey(title))
+	slices.Sort(words)
+	return strings.Join(words, " ")
 }
 
 // pickByDayAndPerformer is a release named only by its studio, its day and its performers: the one scene of that studio on

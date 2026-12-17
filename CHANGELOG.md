@@ -5,6 +5,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- TV: a download that would replace an owned episode is now judged by the quality profile before anything is placed; one that does not strictly win (a tie keeps your file) is turned away with a "not an upgrade" reason and recorded.
+- Adult: a scene whose title holds the same words in another order (performers swapped) on the same day and studio is placed as a loose match.
+- Documentation: why the image keeps Mesa with LLVM (AMD hardware encode).
 - The statistics rollup no longer waits for a disk turn: it reads only Solarr's own databases, so it stays out of the shared disk queue that imports and scans use.
 - Interface text: about eighty help lines, tooltips and messages that were still written into the screens in English now come from the one text catalogue, and the coverage check catches phrases with punctuation too.
 - Adult: a film or scene candidate in Review keeps its studio and year, so the Review list shows them.

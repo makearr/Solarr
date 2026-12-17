@@ -74,6 +74,9 @@ type ImporterConfig struct {
 	// BelowCutoff says an owned file misses its library's cutoff, so a download may replace it; nil lets any owned
 	// file of an upgrading season be replaced.
 	BelowCutoff func(categoryID int64, file library.EpisodeFile) bool
+	// RefuseWorse judges a file about to replace an owned one before anything is placed: the rejection says it does not
+	// strictly win; nil places it. nil skips the judgement (the cutoff check settles afterwards).
+	RefuseWorse func(ctx context.Context, categoryID, itemID int64, arrived mediatool.Measured, arrivedName string, owned library.EpisodeFile) (*model.Rejection, error)
 	// Probe measures a downloaded video file for the sample and audio checks; ok is false when it cannot be read. nil
 	// skips those two checks.
 	Probe func(ctx context.Context, absolutePath string) (measured mediatool.Measured, ok bool)
@@ -358,6 +361,46 @@ func (i Importer) screen(ctx context.Context, sourceAbs string, info parsetv.Inf
 	return rules.HasAudio(ok && measured.VideoCodec != "", audioStreams)
 }
 
+// refuseWorse is the rejection for a file that would only replace owned files it does not strictly beat; a file that also
+// brings an episode the series lacks is never refused, and one the probe cannot read is left to the cutoff check.
+func (i Importer) refuseWorse(
+	ctx context.Context, categoryID int64, detail library.SeriesDetailRow, sourceAbs string, parts []library.ResolvedPart, present map[string]bool,
+) (*model.Rejection, error) {
+	if i.config.RefuseWorse == nil || i.config.Probe == nil {
+		return nil, nil
+	}
+	if slices.ContainsFunc(parts, func(part library.ResolvedPart) bool { return !present[part.MediaRef] }) {
+		return nil, nil
+	}
+	measured, ok := i.config.Probe(ctx, sourceAbs)
+	if !ok {
+		return nil, nil
+	}
+	var refusal *model.Rejection
+	for _, part := range parts {
+		for _, episode := range detail.Episodes {
+			if episode.MediaRef != part.MediaRef || episode.File == nil {
+				continue
+			}
+			itemID := int64(0)
+			for _, season := range detail.Summary.Seasons {
+				if season.Number == episode.Season {
+					itemID = season.DesiredItemID
+				}
+			}
+			rejection, err := i.config.RefuseWorse(ctx, categoryID, itemID, measured, sourceAbs, *episode.File)
+			if err != nil {
+				return nil, err
+			}
+			if rejection == nil {
+				return nil, nil
+			}
+			refusal = rejection
+		}
+	}
+	return refusal, nil
+}
+
 // defaultEpisodeMinutes is what Sonarr assumes an episode runs when nothing says.
 const defaultEpisodeMinutes = 45
 
@@ -485,6 +528,14 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			continue
 		}
 		replacing := slices.ContainsFunc(fresh, func(part library.ResolvedPart) bool { return present[part.MediaRef] })
+		if replacing {
+			if rejection, err := i.refuseWorse(ctx, request.CategoryID, detail, sourceAbs, fresh, present); err != nil {
+				return nil, err
+			} else if rejection != nil {
+				rejections = append(rejections, *rejection)
+				continue
+			}
+		}
 		if rejection := i.screen(ctx, sourceAbs, info, fresh, runtimes); rejection != nil {
 			rejections = append(rejections, *rejection)
 			continue

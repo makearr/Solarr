@@ -13,7 +13,9 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/quality"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 // FromRelease stands a release name's claims in for measured facts.
@@ -100,6 +102,18 @@ func FromFile(file library.EpisodeFile) score.Facts {
 		Resolution: file.Resolution, VideoCodec: file.VideoCodec, HDR: file.HDR, AudioCodec: file.AudioCodec,
 		AudioChannels: file.AudioChannels, Container: file.Container, AudioLanguages: file.Languages, SubtitleLanguages: file.Subtitles,
 		FrameRate: file.FrameRate, VideoBitrate: file.VideoBitrate, AudioBitrate: file.AudioBitrate, CRF: file.CRF,
+	}}
+}
+
+// FromMeasured is what the probe measured of a file not yet in the library, as the facts a profile or a target judges;
+// name is the file's own name, the only evidence of its source.
+func FromMeasured(measured mediatool.Measured, name string) score.Facts {
+	return score.Facts{File: score.FileFacts{
+		Source: Source(parsetv.ParseClaims(path.Base(name))), Resolution: quality.ResolutionOf(measured.Width, measured.Height),
+		VideoCodec: measured.VideoCodec, HDR: measured.HDR, AudioCodec: measured.AudioCodec, AudioChannels: measured.ChannelLayout,
+		AudioLanguages: measured.AudioLanguages, SubtitleLanguages: measured.SubtitleLanguages, FrameRate: measured.FrameRate,
+		VideoBitrate: measured.VideoBitrate, AudioBitrate: measured.AudioBitrate, CRF: measured.CRF, Container: measured.FormatName,
+		Width: measured.Width, Height: measured.Height, DurationMs: measured.Duration.Milliseconds(), ScanType: measured.ScanType,
 	}}
 }
 
