@@ -41,7 +41,7 @@ export function Blocklist() {
   return (
     <Card
       title={t("blocklist.failedReleases")}
-      help="Releases that failed and will not be grabbed again. Removing an entry lets the next search choose it; it downloads nothing now."
+      help={t("blocklist.releasesThatFailedAnd")}
     >
       {entries.isLoading && <Message>{t("mediaServers.loading")}</Message>}
       {entries.error !== null && <Message>{t("blocklist.theBlocklistCouldNot")}</Message>}

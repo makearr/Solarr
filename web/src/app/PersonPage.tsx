@@ -627,7 +627,7 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
             <select aria-label={t("searching.order")} value={sort} onChange={(event) => order({ sort: event.target.value || undefined })} className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs text-ink">
               {WORK_ORDERS.map(([key, text]) => (
                 <option key={key} value={key}>
-                  {key === "" ? "Order: default" : text}
+                  {key === "" ? t("personPage.orderDefault") : text}
                 </option>
               ))}
             </select>

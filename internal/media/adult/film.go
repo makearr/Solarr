@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -83,6 +84,17 @@ func filmOf(candidates []Candidate, info parseadult.Info) (foundFilm, bool) {
 	return best, len(best.Scenes) >= 2 && !tied
 }
 
+// year is the earliest year a scene of the film is listed in, 0 when none says.
+func (f foundFilm) year() int {
+	year := 0
+	for _, scene := range f.Scenes {
+		if scene.Year != 0 && (year == 0 || scene.Year < year) {
+			year = scene.Year
+		}
+	}
+	return year
+}
+
 // identification offers the film in Review, ahead of its scenes.
 func (f foundFilm) identification() model.Identification {
 	members := make([]string, 0, len(f.Scenes))
@@ -94,12 +106,19 @@ func (f foundFilm) identification() model.Identification {
 	if f.Studio != "" {
 		detail += " (" + f.Studio + ")"
 	}
+	evidence := []model.MatchEvidence{{Kind: "parse", Detail: detail}}
+	if f.Studio != "" {
+		evidence = append(evidence, model.MatchEvidence{Kind: "studio", Detail: f.Studio})
+	}
+	if year := f.year(); year != 0 {
+		evidence = append(evidence, model.MatchEvidence{Kind: "year", Detail: strconv.Itoa(year)})
+	}
 	return model.Identification{
 		Strategy:   "parse",
 		ExternalID: &model.ExternalID{Provider: ProviderFilm, ExternalID: strings.Join(members, ","), Confidence: 1},
 		Precedence: model.PrecedenceSearched,
 		Confidence: 0.6,
-		Evidence:   []model.MatchEvidence{{Kind: "parse", Detail: detail}},
+		Evidence:   evidence,
 	}
 }
 

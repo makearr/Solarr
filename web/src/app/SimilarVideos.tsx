@@ -158,7 +158,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
                 {!isKept && (
                   <Button
                     disabled={!canMerge}
-                    title={canMerge ? undefined : primary ? "Only a file in the same library and of the same kind can be merged; delete it instead." : t("similarVideos.keepAtLeastOneFile")}
+                    title={canMerge ? undefined : primary ? t("similarVideos.mergeScope") : t("similarVideos.keepAtLeastOneFile")}
                     onClick={() => setPending({ drops: [video], action: "link" })}
                   >
                     {t("similarVideos.mergeIntoTheKept")}
@@ -299,7 +299,7 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
           {data.computed_at === 0 ? t("similarVideos.comparingTheVideosForThe") : `Compared ${relativeTime(data.computed_at)}; the comparison runs every night.`}
           {scope === "everywhere" && (
             <Button busy={refresh.isPending} disabled={refresh.isSuccess} onClick={() => refresh.mutate()}>
-              {refresh.isSuccess ? "Queued, reload in a minute" : t("similarVideos.compareAgainNow")}
+              {refresh.isSuccess ? t("similarVideos.queuedReloadInA") : t("similarVideos.compareAgainNow")}
             </Button>
           )}
         </p>

@@ -142,7 +142,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
                 else save.mutate({ target_auto: false, target_id: choice === "" ? 0 : Number(choice) });
               }}
             >
-              <option value="">None: libraries choose</option>
+              <option value="">{t("typeDefaults.noneLibrariesChoose")}</option>
               <option value="auto" disabled={ids.length === 0}>{t("addDialog.autoTarget")}</option>
               {entry.available_targets.map((target) => (
                 <option key={target.id} value={target.id}>
@@ -161,7 +161,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
               disabled={save.isPending}
               onChange={(event) => save.mutate({ language_profile_id: Number(event.target.value) })}
             >
-              <option value="">None: libraries choose</option>
+              <option value="">{t("typeDefaults.noneLibrariesChoose2")}</option>
               {entry.available_languages.map((language) => (
                 <option key={language.id} value={language.id}>
                   {language.name}
@@ -174,7 +174,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
       {entry.available_profiles.length > 0 && (
         <div className="flex flex-col gap-1 text-sm">
           <span className="text-xs text-ink-muted">{t("typeDefaults.qualityProfilesBestFirst")}</span>
-          {ids.length === 0 && <span className="text-xs text-ink-muted">None: libraries choose, or aim for their target alone.</span>}
+          {ids.length === 0 && <span className="text-xs text-ink-muted">{t("typeDefaults.noneLibrariesChooseOr")}</span>}
           {ids.map((id, index) => (
             <div key={id} className="flex items-center gap-2">
               <span className="w-5 text-right tabular-nums text-ink-muted">{index + 1}.</span>

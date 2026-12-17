@@ -132,7 +132,7 @@ function PriorityForm({ priority, onSave, busy }: { priority: PrioritySettings; 
 
       <Card
         title={t("priority.outbound")}
-        help="When a provider is busy, its waiting requests are served in these proportions; a kind nobody is waiting for gives its part to the others, so none is ever shut out."
+        help={t("priority.whenAProviderIs")}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {LANES.map(([key, label, help]) => (

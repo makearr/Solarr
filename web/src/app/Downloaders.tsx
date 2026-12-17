@@ -235,7 +235,7 @@ function AddReportedFolder({ path, label }: { path: string; label: string }) {
       title={t("downloaders.withoutItFinishedDownloads")}
       className="ml-2 rounded border border-border-subtle px-1.5 py-0.5 text-ink hover:bg-canvas"
     >
-      {add.isError ? "Could not add; set it under Download folders" : t("downloaders.addAsDownloadFolder")}
+      {add.isError ? t("downloaders.couldNotAdd") : t("downloaders.addAsDownloadFolder")}
     </button>
   );
 }
@@ -654,7 +654,7 @@ function OptionFields({
             {t("downloaders.seedForMinutes")}
             <input className={inputStyle} type="number" min={0} step={10} value={seed.minutes} placeholder="e.g. 4320" onChange={(event) => seed.onMinutes(event.target.value)} />
           </label>
-          <label className="flex items-center gap-2 text-ink-muted" title="Off removes the torrent at the first limit reached; on waits for both">
+          <label className="flex items-center gap-2 text-ink-muted" title={t("downloaders.offRemovesTheTorrent")}>
             <input type="checkbox" checked={seed.both} onChange={(event) => seed.onBoth(event.target.checked)} />
             {t("downloaders.waitForBothLimits")}
           </label>

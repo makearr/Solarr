@@ -340,7 +340,7 @@ const PULL_SETTINGS: { key: PullKey; label: string; hint: string }[] = [
   { key: "download_clients", label: t("providerDefs.tab.download"), hint: "Added switched off, because the *Arr hides their passwords." },
   { key: "indexers", label: t("providerDefs.tab.indexer"), hint: t("arrConnectionTools.itsNewznabAndTorznabIndexers") },
   { key: "root_folders", label: t("rootFolders.rootFolders"), hint: t("arrConnectionTools.addedToTheLibraryBelow") },
-  { key: "import_lists", label: t("importLists.title"), hint: "Its TMDb and MDBList lists, added switched off to the library below; other kinds are named, not copied." },
+  { key: "import_lists", label: t("importLists.title"), hint: t("arrConnectionTools.itsTmdbAndMdblist") },
 ];
 
 /** What this connection brings in (asked 2026-09-30, three times since): items by present, monitored and unmonitored,
@@ -467,7 +467,7 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
           {t("arrConnectionTools.addRootLibrary")}
         </button>
       </div>
-      <label className="flex items-center gap-1.5" title="Pull every hour; otherwise only when you press Pull now.">
+      <label className="flex items-center gap-1.5" title={t("arrConnectionTools.pullEveryHourOtherwise")}>
         <input type="checkbox" checked={current?.automatic === true} disabled={!current || save.isPending}
           onChange={(event) => change({ automatic: event.target.checked })} />
         {t("arrConnectionTools.pullAutomatically")}
@@ -475,7 +475,7 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
       <button type="button" disabled={!current || pull.isPending} onClick={() => pull.mutate()} className={button}>
         {pull.isPending ? t("renamePlanner.starting") : t("arrConnectionTools.pullNow")}
       </button>
-      {pull.isSuccess && <p className="text-ink-muted">Started. Progress and result are in this connection's history (the arrow on the left).</p>}
+      {pull.isSuccess && <p className="text-ink-muted">{t("arrConnectionTools.startedProgressAndResult")}</p>}
       {pull.isError && <p className="text-danger">{(pull.error as { detail?: string }).detail ?? t("arrConnectionTools.thePullCouldNotStart")}</p>}
       {save.isError && <p className="text-danger">{(save.error as { detail?: string }).detail ?? t("common.saveFailed")}</p>}
     </section>

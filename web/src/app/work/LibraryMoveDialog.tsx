@@ -106,7 +106,7 @@ export function LibraryMoveDialog({
               {t("libraryMoveDialog.move")}
             </label>
             {!changesType && (
-              <label className="flex items-center gap-1.5" title="The files are placed again in the other library (reflink or hardlink where the disk allows); it is unmonitored there.">
+              <label className="flex items-center gap-1.5" title={t("libraryMoveDialog.theFilesArePlaced")}>
                 <input type="radio" checked={copy} onChange={() => { setCopy(true); plan.reset(); }} />
                 {t("webhooks.copy")}
               </label>
@@ -119,7 +119,7 @@ export function LibraryMoveDialog({
             <>
               <p className="text-ink-muted">
                 {single.plan.files_total === 0
-                  ? "No files to move; the work alone changes library."
+                  ? t("libraryMoveDialog.noFiles")
                   : changesType
                     ? t("libraryMoveDialog.keptNames", { files: single.plan.files_total, size: formatBytes(single.plan.bytes_total) })
                     : `${single.plan.files_total} ${single.plan.files_total === 1 ? "file" : "files"}, ${formatBytes(single.plan.bytes_total)}, named by the other library's naming.`}

@@ -54,7 +54,7 @@ export function Requests() {
       title={t("providerDefs.testRequests")}
       help={
         administrator
-          ? "Works people asked for. Approving adds the work to its library as they asked; declining tells them why."
+          ? t("requests.adminHelp")
           : t("requests.whatYouAskedForAnd")
       }
     >

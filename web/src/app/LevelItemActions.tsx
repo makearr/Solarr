@@ -84,7 +84,7 @@ const stop = (event: React.MouseEvent, run: () => void) => {
 export function MonitorToggle({ actions, className = "" }: { actions: Actions; className?: string }) {
   if (!actions.album || actions.monitored === undefined || !actions.allowed.change) return null;
   const Icon = actions.monitored ? BookmarkCheck : Bookmark;
-  const label = actions.monitored ? "Monitored: click to stop" : t("levelItemActions.notMonitoredClickToMonitor");
+  const label = actions.monitored ? t("levelItemActions.monitoredClickToStop") : t("levelItemActions.notMonitoredClickToMonitor");
   return (
     <button
       type="button"
@@ -104,7 +104,7 @@ export function MonitorToggle({ actions, className = "" }: { actions: Actions; c
 export function ActionButtons({ actions, showNote = true }: { actions: Actions; showNote?: boolean }) {
   const button =
     "flex size-7 items-center justify-center rounded-full border border-border-subtle bg-canvas/85 text-ink-muted shadow-sm hover:text-ink disabled:opacity-50";
-  const searchLabel = actions.album ? "Search: send the best release" : t("levelItemActions.searchAllMissingAlbums");
+  const searchLabel = actions.album ? t("levelItemActions.searchSendTheBest") : t("levelItemActions.searchAllMissingAlbums");
   if (!actions.allowed.change) return null;
   return (
     <span className="flex items-center gap-1">

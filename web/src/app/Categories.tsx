@@ -108,7 +108,7 @@ export function Categories() {
 
   return (
     <>
-    <Card title={t("categories.defaultLanguages")} help="What a library you add prefers to hear. Each library keeps its own language, set in its row below or on its Quality page; no quality profile is needed."><DefaultLanguagesEditor /></Card>
+    <Card title={t("categories.defaultLanguages")} help={t("categories.whatALibraryYou")}><DefaultLanguagesEditor /></Card>
     <Card title={t("categories.everyLibrary")} help="A library holds one or more kinds of media (Anime: series and movies), each kind in its own root folders with its own quality, naming and searching; name, priority, maximum rating and access are the library's.">
       {categories.data && categories.data.length > 0 ? (
         <>
@@ -516,7 +516,7 @@ function EditCategoryFields({
             value={qualityProfileId}
             onChange={(event) => setQualityProfileId(Number(event.target.value))}
           >
-            <option value={0}>{initial.quality_profile_inherited ? `Type default: ${qualityProfiles.find((profile) => profile.id === initial.quality_profile_id)?.name ?? "set"}` : "None, or the type's default"}</option>
+            <option value={0}>{initial.quality_profile_inherited ? `Type default: ${qualityProfiles.find((profile) => profile.id === initial.quality_profile_id)?.name ?? "set"}` : t("categories.noneOrTheType")}</option>
             {qualityProfiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profile.name}
@@ -531,7 +531,7 @@ function EditCategoryFields({
             value={languageProfileId}
             onChange={(event) => setLanguageProfileId(Number(event.target.value))}
           >
-            <option value={0}>{initial.language_profile_inherited ? `Type default: ${languageProfiles.find((profile) => profile.id === initial.language_profile_id)?.name ?? "set"}` : "None, or the type's default"}</option>
+            <option value={0}>{initial.language_profile_inherited ? `Type default: ${languageProfiles.find((profile) => profile.id === initial.language_profile_id)?.name ?? "set"}` : t("categories.noneOrTheType2")}</option>
             {languageProfiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profile.name}

@@ -171,7 +171,7 @@ export function Tags() {
   return (
     <Card
       title={t("settings.tags")}
-      help="Genres are tags in a tree per kind of media: choosing Rock in a library's Tags filter finds Metal too. Providers' genres land in it by name or alias; yours are never removed by a refresh. Your tags are labels of your own outside any tree. A refresh adds tags to an item but never removes one; delete a tag here to remove it. Press a tag to see its items, the heart to make it a favorite."
+      help={t("tags.genresAreTagsIn")}
     >
       <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("tags.genreTree")}>
         {[...genreTrees, ["", "Your tags"] as [string, string]].map(([key, label]) => (

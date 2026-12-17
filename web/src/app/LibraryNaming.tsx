@@ -154,8 +154,8 @@ export function LibraryNaming() {
           label={isTV ? t("libraryNaming.renameEpisodes") : t("libraryNaming.renameTracks")}
           help={
             isTV
-              ? "Off, a file keeps the name it arrived with; it still goes into the series and season folders."
-              : "Off, a file keeps the name it arrived with; it still goes into the artist and album folders."
+              ? t("libraryNaming.offAFileKeeps")
+              : t("libraryNaming.offAFileKeeps2")
           }
           checked={draft.rename_files}
           onChange={(checked) => setDraft({ ...draft, rename_files: checked })}
@@ -307,7 +307,7 @@ export function LibraryNaming() {
           />
           <Toggle
             label={t("libraryNaming.writeOtherTags")}
-            help="Album, album artist, track title, track and disc number, date and genre from the metadata providers, overwriting what the file says."
+            help={t("libraryNaming.albumAlbumArtistTrack")}
             checked={taggingDraft.write_metadata}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, write_metadata: checked })}
           />

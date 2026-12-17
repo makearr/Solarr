@@ -187,7 +187,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
             <label className="flex flex-col gap-1">
               <span className="text-xs text-ink-muted">{t("addDialog.target")}</span>
               <select value={form.targetId ?? 0} onChange={(event) => change({ targetId: Number(event.target.value) || null })} className={field}>
-                <option value={0}>The library&apos;s{quality?.target ? `: ${targetTitle(quality.target)}` : ""}</option>
+                <option value={0}>{t("editWork.libraryTarget")}{quality?.target ? `: ${targetTitle(quality.target)}` : ""}</option>
                 {(quality?.available_targets ?? []).map((entry) => (
                   <option key={entry.id} value={entry.id}>
                     {targetTitle(entry)}

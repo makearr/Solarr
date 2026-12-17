@@ -131,7 +131,7 @@ function SpeedGraph({ samples }: { samples: readonly SpeedSample[] }) {
         {path && <path d={path} className="fill-accent/30 stroke-accent" strokeWidth={1} />}
       </svg>
       <figcaption className="text-[10px] text-ink-muted">
-        {samples.length < 2 ? "Speed, measured while this page is open" : `Last ${minutesOf(samples)} · peak ${formatBytes(peak)}/s`}
+        {samples.length < 2 ? t("dashboardDownloads.speedMeasuredWhileThis") : `Last ${minutesOf(samples)} · peak ${formatBytes(peak)}/s`}
       </figcaption>
     </figure>
   );

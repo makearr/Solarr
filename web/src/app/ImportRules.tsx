@@ -230,7 +230,7 @@ const TRANSFER_METHODS: readonly {
   {
     id: "reflink",
     label: t("importRules.reflink"),
-    summary: "Clone, sharing disk blocks",
+    summary: t("importRules.cloneSharingDiskBlocks"),
     detail:
       "Copy-on-write clone. Costs almost no extra disk space, because both files share the " +
       "same blocks until one is changed, and the two are fully independent afterwards. " +
@@ -252,7 +252,7 @@ const TRANSFER_METHODS: readonly {
   {
     id: "move",
     label: t("libraryMoveDialog.move"),
-    summary: "Relocate the file; the source is gone",
+    summary: t("importRules.relocateTheFileThe"),
     detail:
       "Renames the file into the library, or copies it and deletes the source when a rename " +
       "is not possible across filesystems. The source no longer exists afterwards, so never " +

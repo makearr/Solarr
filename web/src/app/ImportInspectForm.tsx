@@ -184,7 +184,7 @@ export function InspectForm() {
       )}
       {inspect.isSuccess && !inspect.data?.already_queued && (
         <p className="w-full text-xs text-ink-muted">
-          Queued. It appears below when it starts; imports run one at a time.
+          {t("importInspect.queued")}
         </p>
       )}
       {inspect.isError && (

@@ -40,7 +40,7 @@ export function Streaming() {
       key={JSON.stringify(report.data.settings)}
       report={report.data}
       busy={save.isPending}
-      error={save.isError ? "That was refused; check the values." : null}
+      error={save.isError ? t("streaming.refused") : null}
       onSave={(body) => save.mutate(body)}
       detecting={detect.isPending}
       onDetect={() => detect.mutate()}
@@ -92,7 +92,7 @@ function StreamingForm({
           <input type="number" min={0} max={4320} className={`${inputStyle} w-24`} value={draft.max_height}
             onChange={(event) => set({ max_height: Number(event.target.value) })} />
         </SettingRow>
-        <SettingRow label={t("streaming.fallbackVideoBitrateKbitS")} help="For a converted original whose own bitrate is unknown; each quality profile sets its own.">
+        <SettingRow label={t("streaming.fallbackVideoBitrateKbitS")} help={t("streaming.forAConvertedOriginal")}>
           <input type="number" min={200} max={100000} step={500} className={`${inputStyle} w-24`} value={draft.video_kbps}
             onChange={(event) => set({ video_kbps: Number(event.target.value) })} />
         </SettingRow>
@@ -100,7 +100,7 @@ function StreamingForm({
 
       <Card
         title={t("streaming.hardware")}
-        help="Encoding on a GPU leaves the processor free. Automatic uses the best encoder found working at start; choose one here to override it."
+        help={t("streaming.encodingOnAGpu")}
       >
         <SettingRow label={t("transcode.setup.encoder")}>
           <select className={inputStyle} value={draft.hardware}

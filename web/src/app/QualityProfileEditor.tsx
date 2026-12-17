@@ -360,7 +360,7 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
   return (
     <div className="flex flex-col gap-4">
       <RankedList
-        label="Resolution, best first"
+        label={t("qualityProfileEditor.resolutionBestFirst")}
         help={t("qualityProfileEditor.equalTiersRankTogetherA")}
         options={RESOLUTIONS}
         value={rules.resolutions}
@@ -402,7 +402,7 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
           <button type="button" className={smallButton} onClick={() => set({ minResolution: "", maxResolution: "" })}>{t("users.maxAgeNone")}</button>
         )}
       </fieldset>
-      <RankedList label="Source, best first" options={SOURCES} value={rules.sources} onChange={(sources) => set({ sources })} />
+      <RankedList label={t("qualityProfileEditor.sourceBestFirst")} options={SOURCES} value={rules.sources} onChange={(sources) => set({ sources })} />
       <RankedList label={t("qualityProfileEditor.videoCodecBestFirst")} options={VIDEO_CODECS} value={rules.videoCodecs} onChange={(videoCodecs) => set({ videoCodecs })} />
       <Chips label={t("qualityProfileEditor.neverAcceptTheseVideoCodecs")} options={VIDEO_CODECS} value={rules.rejectCodecs} onChange={(rejectCodecs) => set({ rejectCodecs })} />
       <RankedList label="HDR, best first" options={HDR_KINDS} value={rules.hdr} onChange={(hdr) => set({ hdr })} />
@@ -439,7 +439,7 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
       />
       <LanguagePicker
         label={t("qualityProfileEditor.acceptOnlyFilesWithOne")}
-        help="Read from the file once it is probed; a release's name alone never decides. Empty accepts any."
+        help={t("qualityProfileEditor.readFromTheFile")}
         value={rules.audioLanguages}
         onChange={(audioLanguages) => set({ audioLanguages })}
       />
@@ -456,7 +456,7 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
   return (
     <div className="flex flex-col gap-4">
       <RankedList
-        label="Codecs, best first"
+        label={t("qualityProfileEditor.codecsBestFirst")}
         help={t("qualityProfileEditor.codecsOnOneLineAre")}
         options={CODECS}
         value={rules.codecs}
@@ -470,7 +470,7 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
       />
       <RankedList
         label={t("qualityProfileEditor.fileExtensionsBestFirst")}
-        help="Optional: rank by the ending of the file name. Adding one also adds the container it holds below."
+        help={t("qualityProfileEditor.optionalRankByThe")}
         options={EXTENSIONS}
         value={rules.extensions}
         onChange={(extensions) => {
@@ -482,13 +482,13 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
         }}
       />
       <RankedList
-        label="Containers, best first"
-        help="Optional: rank by the format inside, whatever the file is called."
+        label={t("qualityProfileEditor.containersBestFirst")}
+        help={t("qualityProfileEditor.optionalRankByThe2")}
         options={CONTAINERS}
         value={rules.containers}
         onChange={(containers) => set({ containers })}
       />
-      <RankedList label="Channels, best first" options={CHANNELS} value={rules.channels} onChange={(channels) => set({ channels })} />
+      <RankedList label={t("qualityProfileEditor.channelsBestFirst")} options={CHANNELS} value={rules.channels} onChange={(channels) => set({ channels })} />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-xs font-medium">{t("qualityProfileEditor.bitrateTargetsKbps")}</legend>

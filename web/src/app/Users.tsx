@@ -99,7 +99,7 @@ function MyTierSection({ tier, tierMax }: { tier: Tier; tierMax: Tier }) {
   return (
     <Card
       title={t("users.interfaceLevel")}
-      help="How much of the interface you see; each level includes the ones below it. A display preference only: it never changes what Solarr does."
+      help={t("users.howMuchOfThe")}
     >
       <div className="flex flex-wrap gap-2">
         {TIERS.map((option) => (
@@ -499,7 +499,7 @@ function AccessSection() {
           }}
         >
           <label className="flex flex-col gap-1 text-xs text-ink-muted">
-            Type "{NO_LOGIN_PHRASE}" to confirm
+            {t("users.typeToConfirm", { phrase: NO_LOGIN_PHRASE })}
             <input className={inputStyle} value={typed} onChange={(event) => setTyped(event.target.value)} />
           </label>
         </ConfirmDialog>

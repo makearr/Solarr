@@ -58,7 +58,7 @@ export function LibraryTargetSelect({ categoryId, name }: { categoryId: number; 
         className={`${selectStyle} min-w-0 flex-1`}
       >
         <option value="">
-          {quality.target_inherited && quality.target ? `Type default: ${targetTitle(quality.target)}` : "None, or the type's default"}
+          {quality.target_inherited && quality.target ? `Type default: ${targetTitle(quality.target)}` : t("libraryTargetSelect.noneOrTheType")}
         </option>
         <option value="auto" disabled={quality.profiles.length === 0}>
           {t("addDialog.autoTarget")}

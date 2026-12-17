@@ -115,7 +115,7 @@ export function CustomFilterMenu({ fields, storageKey, where, quick, watched, on
                 className="flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
               >
                 <span className="size-3.5" />
-                Edit “{current.name}”
+                {t("customFilterMenu.edit", { name: current.name })}
               </DropdownMenu.Item>
             )}
             {(where !== "" || hasQuick) && !current && (

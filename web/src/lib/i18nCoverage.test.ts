@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const sources = import.meta.glob<string>(["../app/**/*.tsx", "../ui/**/*.tsx", "../list/**/*.tsx", "!**/*.test.tsx"], { query: "?raw", import: "default", eager: true });
 
 // A phrase: capitalised, two or more words. A lone word is a name, a unit or a key, and is left to review.
-const phrase = /^[A-Z][a-z]+(?: [A-Za-z0-9,'’.:/()%&+!?—–…-]+)+$/;
+const phrase = /^[A-Z][a-z]+[.,:;!?]?(?: [A-Za-z0-9,'’.:;"“”/()%&+!?—–…-]+)+$/;
 const word = /^[A-Z][a-z]{3,}…?$/;
 const shown = new Set([
   "label", "help", "description", "hint", "placeholder", "title", "aria-label", "alt", "emptyText", "message", "heading", "tooltip",

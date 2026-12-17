@@ -56,7 +56,7 @@ export function LibraryMetadata() {
       <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
         <PageHeader
           title={t("libraryMetadata.providers")}
-          subtitle="Where this library's titles, descriptions, people and pictures come from. The first provider that has a field supplies it; each one after it only fills in what the ones before left empty. A provider left out is not asked."
+          subtitle={t("libraryMetadata.whereThisLibraryS")}
         />
         <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
           <div className="flex items-center gap-2">
@@ -168,7 +168,7 @@ function CoverOrder() {
     <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
       <h2 className="text-sm font-semibold">{t("coverage.action")}</h2>
       <OrderedSources
-        title="Each source in turn; a later one only fills what the earlier ones left missing. One order for every music library."
+        title={t("libraryMetadata.eachSourceInTurn")}
         sources={COVER_SOURCES}
         order={metadata.data.cover_sources ?? []}
         busy={patch.isPending}

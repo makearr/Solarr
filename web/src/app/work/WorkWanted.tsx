@@ -144,7 +144,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
         title={t("workIndex.status.wanted")}
         subtitle={view === "missing"
             ? t("workWanted.monitoredAndNotYetComplete")
-            : "Complete, but a file is below the library's cutoff. Search all looks for a strictly better release of each; the hunt also does it on its own, a few a day."}
+            : t("workWanted.completeButAFile")}
         facts={
         <div className="flex gap-1" role="group" aria-label={`Which wanted ${words.works}`}>
           {(["missing", "cutoff"] as const).map((option) => (
@@ -256,7 +256,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
               {searchable && (
               <button
                 type="button"
-                title="Search: send the best release"
+                title={t("workWanted.searchSendTheBest")}
                 aria-label={`Search for ${work.title}`}
                 disabled={grab.isPending && grab.variables === work.id}
                 onClick={() => grab.mutate(work.id)}

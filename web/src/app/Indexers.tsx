@@ -101,7 +101,7 @@ export function Indexers() {
       <Proxies />
 
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium">Connected, by priority</h2>
+        <h2 className="text-sm font-medium">{t("indexers.connectedByPriority")}</h2>
         <button
           type="button"
           aria-label={t("indexers.whatPriorityMeans")}

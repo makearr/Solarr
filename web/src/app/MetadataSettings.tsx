@@ -397,7 +397,7 @@ function ProviderDetails({
       return (
         <>
           <ApiKeyForm key={`tvdb-${String(settings.tvdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.thetvdbKey")} unset="the built-in key is used" stored={settings.tvdb_api_key?.has_value ?? false} onSave={(key) => tvdb.mutate(key)} busy={tvdb.isPending}>
-            Optional. TheTVDB works with Solarr&apos;s own project key; a key of your own from thetvdb.com replaces it.
+            {t("metadataSettings.tvdbKeyOptional")}
           </ApiKeyForm>
           {tvdb.isError && failed}
         </>
@@ -406,7 +406,7 @@ function ProviderDetails({
       return (
         <>
           <ApiKeyForm key={`theaudiodb-${String(settings.theaudiodb_api_key?.has_value ?? false)}`} label={t("metadataSettings.theaudiodbApiKey")} unset="the free public key is used" stored={settings.theaudiodb_api_key?.has_value ?? false} onSave={(key) => audiodb.mutate(key)} busy={audiodb.isPending}>
-            Optional. A supporter key from theaudiodb.com replaces the public key and its limits.
+            {t("metadataSettings.optionalASupporterKey")}
           </ApiKeyForm>
           {audiodb.isError && failed}
         </>
@@ -752,7 +752,7 @@ type Grace = { high: number; medium: number; low: number };
 const GRACE_FIELDS: readonly { key: keyof Grace; label: string; help: string }[] = [
   { key: "high", label: t("metadataSettings.afterAnExactAirTime"), help: t("metadataSettings.theProviderStatesTheMinute") },
   { key: "medium", label: t("metadataSettings.afterALikelyAirTime"), help: t("metadataSettings.aProviderWorkedTheTime") },
-  { key: "low", label: t("metadataSettings.afterAnAirDate"), help: "Only the day is known; counted from its start. Default 36 hours." },
+  { key: "low", label: t("metadataSettings.afterAnAirDate"), help: t("metadataSettings.onlyTheDayIs") },
 ];
 
 function GraceForm({ stored, onSave, busy }: { stored: Grace; onSave: (grace: Grace) => void; busy: boolean }) {

@@ -518,6 +518,9 @@ func (r Resolver) identifications(candidates []Candidate) []model.Identification
 		if candidate.Studio != "" {
 			evidence = append(evidence, model.MatchEvidence{Kind: "studio", Detail: candidate.Studio})
 		}
+		if candidate.Year != 0 {
+			evidence = append(evidence, model.MatchEvidence{Kind: "year", Detail: strconv.Itoa(candidate.Year)})
+		}
 		out = append(out, model.Identification{
 			Strategy:   "parse",
 			ExternalID: &model.ExternalID{Provider: provider, ExternalID: externalID, Confidence: 1 - 0.05*float64(rank)},

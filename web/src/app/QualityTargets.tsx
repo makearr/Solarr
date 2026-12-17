@@ -226,7 +226,7 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
           <Pick label={t("qualityTargets.colourDepth")} value={target.bit_depth ? String(target.bit_depth) : ""} options={["8", "10"]} onChange={(depth) => set({ bit_depth: depth === "" ? undefined : Number(depth) })} />
           <Pick label={t("qualityTargets.encoderPreset")} value={target.encoder_preset} options={ENCODER_PRESETS} onChange={(encoder_preset) => set({ encoder_preset })} />
           <Pick label={t("qualityTargets.encoderTune")} value={target.encoder_tune} options={ENCODER_TUNES} onChange={(encoder_tune) => set({ encoder_tune })} />
-          <label className="flex items-center gap-2 text-sm" title="An encode of this quality deinterlaces; an interlaced file counts as short of it">
+          <label className="flex items-center gap-2 text-sm" title={t("qualityTargets.anEncodeOfThis")}>
             <input type="checkbox" checked={target.deinterlace ?? false} onChange={(event) => set({ deinterlace: event.target.checked })} />{t("transcode.setup.vf.deinterlace")}</label>
           <Num label={t("transcode.retryWith.bitrate")} value={target.video_bitrate_kbps} onChange={(video_bitrate_kbps) => set({ video_bitrate_kbps })} hint={t("qualityTargets.aReleaseSSizeOver")} />
           <Num
@@ -235,7 +235,7 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
             step={0.5}
             width="w-20"
             onChange={(crf) => set({ crf })}
-            hint="The constant rate factor an x264 or x265 encode states in its settings; lower is better. A file at or below it meets it; a file that states none is not held against it."
+            hint={t("qualityTargets.theConstantRateFactor")}
           />
         </Group>
       )}
@@ -280,12 +280,12 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
           value={target.tolerance_pct || undefined}
           width="w-20"
           onChange={(tolerance_pct) => set({ tolerance_pct: tolerance_pct ?? 0 })}
-          hint="How far a bitrate may be from the target; 25 when empty for video"
+          hint={t("qualityTargets.howFarABitrate")}
         />
         {!audioOnly && (
           <LanguagePicker
             label={t("qualityTargets.audioLanguageAnyOf")}
-            help="Read from the file's tags; a file that states none is not held against it."
+            help={t("qualityTargets.readFromTheFile")}
             value={target.audio_languages ?? []}
             onChange={(audio_languages) => set({ audio_languages })}
           />
@@ -361,7 +361,7 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: QualityTarget; on
                 if (profile) setTarget(applyProfile(target, profile, targets.data ?? []));
               }}
               className={smallButton}
-              title="Fill in the settings that suit the profile; you can change every one afterwards"
+              title={t("qualityTargets.fillInTheSettings")}
             >
               {t("qualityTargets.applyItsRecommendedSettings")}
             </button>

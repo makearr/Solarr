@@ -52,6 +52,13 @@ func TestFilmOf_FindsTheScenesOfTheFilesTitle(t *testing.T) {
 	if got := picked.Evidence[0].Detail; got != "Long Summer: the whole film of 2 scenes (Night Studio)" {
 		t.Errorf("detail = %q", got)
 	}
+	kinds := map[string]string{}
+	for _, evidence := range picked.Evidence {
+		kinds[evidence.Kind] = evidence.Detail
+	}
+	if kinds["studio"] != "Night Studio" || kinds["year"] == "" {
+		t.Errorf("evidence = %+v, want the studio and the year kept for the queue", picked.Evidence)
+	}
 	if members, ok := filmMembers(picked.ExternalID.ExternalID); !ok || !reflect.DeepEqual(members, []IDs{{StashDB: "s1"}, {ThePornDB: "s2"}}) {
 		t.Errorf("members = %+v, %v", members, ok)
 	}

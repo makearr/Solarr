@@ -48,10 +48,10 @@ export function LibraryRules() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <Card
         title={t("libraryRules.suggestedFor")}
-        help="When you add something from anywhere, this library is suggested for it when every condition of one of these rules holds; the library whose rule matches the most wins. A genre matches the genres below it too."
+        help={t("libraryRules.whenYouAddSomething")}
       >
         <p className="text-xs text-ink-muted">
-          {rules.data.own ? t("libraryRules.thisLibrarySOwnRules") : rules.data.rules.length > 0 ? "Its kind's rules; change them to make them this library's own." : t("libraryRules.noRulesNothingIsSuggested")}
+          {rules.data.own ? t("libraryRules.thisLibrarySOwnRules") : rules.data.rules.length > 0 ? t("libraryRules.kindRules") : t("libraryRules.noRulesNothingIsSuggested")}
         </p>
         <ul className="flex flex-col gap-2">
           {draft.map((rule, index) => (

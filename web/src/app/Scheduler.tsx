@@ -541,7 +541,7 @@ function ScheduleRow({
           disabled={busy || schedule.paused_by_all}
           title={
             schedule.paused_by_all
-              ? "Every task is paused; resume them all from the top of the screen."
+              ? t("scheduler.allPausedHint")
               : schedule.paused
                 ? t("scheduler.letsTheTaskSJobs")
                 : t("scheduler.stopsTheTaskSRunning")
@@ -935,7 +935,7 @@ export function BackupRetentionEditor() {
           </button>
         </>
       )}
-      {save.isError && <span className="text-danger">Refused: at least 3 backups, at least 1 day.</span>}
+      {save.isError && <span className="text-danger">{t("scheduler.refusedAtLeastBackups")}</span>}
     </div>
   );
 }

@@ -169,7 +169,7 @@ export function AddToSolarr({
       onClose={onClose}
       actions={
         add.data?.data.request_id ? (
-          <span className="text-xs text-ok">Requested: an administrator will look at it. See Activity, Requests.</span>
+          <span className="text-xs text-ok">{t("addToSolarr.requestedAnAdministratorWill")}</span>
         ) : (
           <>
             <Button onClick={onClose}>{t("action.cancel")}</Button>
@@ -308,7 +308,7 @@ export function AddToSolarr({
         {add.isError && <span className="text-xs text-danger">{(add.error as { detail?: string }).detail ?? t("addToSolarr.itCouldNotBeAdded")}</span>}
         {add.data?.data.work_id && add.data.data.request_id === undefined && (
           <Link to="/library/$categoryId/works/$workId" params={{ categoryId, workId: String(add.data.data.work_id) }} className="text-xs text-ok">
-            Added: open it
+            {t("addToSolarr.addedOpenIt")}
           </Link>
         )}
       </div>

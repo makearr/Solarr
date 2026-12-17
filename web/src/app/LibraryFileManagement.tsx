@@ -198,7 +198,7 @@ export function LibraryFileManagement() {
         />
         {draft.set_permissions && (
           <>
-            <SettingRow label="chmod Folder" help="Octal. Files get the same without the execute bits.">
+            <SettingRow label="chmod Folder" help={t("libraryFileManagement.octalFilesGetThe")}>
               <input
                 value={draft.chmod_folder}
                 onChange={(event) => set({ chmod_folder: event.target.value })}

@@ -123,7 +123,7 @@ export function TargetProfilesSection() {
   return (
     <Card
       title={t("targetProfiles.title")}
-      help="What kind of material a target quality is for: anime, sports, a CD rip. Each carries recommended settings and the shipped target that fits it best; picking one on a target fills them in, and you can change every number afterwards."
+      help={t("targetProfiles.whatKindOfMaterial")}
       toggle={
         <button type="button" onClick={() => setEditing("new")} className="flex shrink-0 items-center gap-1 rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink">
           <Plus aria-hidden className="size-4" />{t("qualityProfileEditor.newProfile")}</button>

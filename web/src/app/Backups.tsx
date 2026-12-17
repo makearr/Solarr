@@ -183,7 +183,7 @@ function SettingsDocument() {
   return (
     <Card
       title={t("backups.settingsFile")}
-      help="Libraries, root folders, profiles, naming, schedules and every setting, as one file. Accounts and API keys are never in it."
+      help={t("backups.librariesRootFoldersProfiles")}
     >
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <button

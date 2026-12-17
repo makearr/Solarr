@@ -111,7 +111,7 @@ function PauseMine({ client, items }: { client: QueueClient; items: readonly Que
       type="button"
       disabled={toggle.isPending}
       onClick={() => toggle.mutate()}
-      title="Only Solarr's downloads; anything else in the client carries on"
+      title={t("queue.onlySolarrSDownloads")}
       className="rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink disabled:opacity-50"
     >
       {allPaused ? t("queue.resumeSolarrSDownloads") : t("queue.pauseSolarrSDownloads")}
@@ -307,7 +307,7 @@ export function statusLabel(item: QueueItem): string {
     case "IMPORTING":
       return "Importing";
     case "COMPLETED":
-      return item.error ? "Downloaded, waiting" : t("queue.downloaded");
+      return item.error ? t("queue.downloadedWaiting") : t("queue.downloaded");
   }
   if (item.client_disabled) return t("queue.clientDisabled");
   switch (item.client_state) {

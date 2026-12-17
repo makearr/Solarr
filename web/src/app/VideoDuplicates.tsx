@@ -110,7 +110,7 @@ function ImportSwitches() {
         <span className="flex flex-col gap-0.5">
           <span className="font-medium">{t("videoDuplicates.blocklistReleasesThatDuplicate")}</span>
           <span className="text-ink-muted">
-            Off, the same release can be grabbed again by a later search. On, it is kept out for 30 days.
+            {t("videoDuplicates.offTheSameRelease")}
           </span>
           {save.isError && <span className="text-danger">{t("importLists.refused")}</span>}
         </span>

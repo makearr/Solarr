@@ -133,7 +133,7 @@ export function CacheSettings() {
 
       <Card
         title={t("cacheSettings.shrinkOrClearThe")}
-        help="Shrink drops what has not been used for seven days. Clear throws everything away; either is fetched again as it is needed."
+        help={t("cacheSettings.shrinkDropsWhatHas")}
       >
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="secondary" onClick={() => shrink.mutate()} disabled={shrink.isPending}>
@@ -266,9 +266,9 @@ function MemoryCopiesCard() {
       )}
       <div className="flex items-center gap-3">
         <SaveBar dirty={dirty} busy={save.isPending} canSave={!turnsOn || (current.acknowledged && !short)} onSave={() => save.mutate(current)} sticky={false} />
-        {data.restart_required && <span className="text-xs text-warn">Saved; restart Solarr to apply it.</span>}
+        {data.restart_required && <span className="text-xs text-warn">{t("cacheSettings.savedRestartSolarrTo")}</span>}
       </div>
-      {save.isError && <p className="text-xs text-danger">Refused: the container does not have the memory, or the risk was not confirmed.</p>}
+      {save.isError && <p className="text-xs text-danger">{t("cacheSettings.refusedTheContainerDoes")}</p>}
       {data.notice && <p className="text-xs text-warn">{data.notice}</p>}
     </Card>
   );
@@ -357,7 +357,7 @@ function DatabaseMemoryCard() {
     >
       <Card
         title={t("cacheSettings.databaseMemory")}
-        help="One ceiling for the page caches SQLite keeps in memory, all databases and connections together. The library takes most of it. A bigger ceiling means fewer reads from disk; it is a limit, not memory held from the start."
+        help={t("cacheSettings.oneCeilingForThe")}
       >
         <div className="flex flex-wrap items-end gap-4">
           <Field label={t("cacheSettings.totalDatabaseCacheCeilingMb")} help={`Default ${Math.round(data.default_kb / 1024)} MB.`} className="w-56">
@@ -542,7 +542,7 @@ function ClearButton({ onClear, busy }: { onClear: () => void; busy: boolean }) 
         className="rounded-md border border-danger px-2 py-1 text-danger disabled:opacity-50
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        Yes, clear it
+        {t("cacheSettings.yesClearIt")}
       </button>
       <button
         type="button"

@@ -228,7 +228,7 @@ function ResolveAction({ file, onConfirm }: { file: UnidentifiedFile; onConfirm:
         className="rounded-md bg-accent px-2 py-0.5 text-accent-ink focus-visible:outline-2
                    focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        Yes, this one
+        {t("unidentified.yesThisOne")}
       </button>
       <button
         type="button"

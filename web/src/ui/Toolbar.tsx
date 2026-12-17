@@ -122,7 +122,7 @@ export function ToolbarSort({
       </ToolbarSelect>
       <button
         type="button"
-        aria-label={descending ? "Descending: turn the order round" : "Ascending: turn the order round"}
+        aria-label={descending ? t("toolbar.descendingTurnTheOrder") : t("toolbar.ascendingTurnTheOrder")}
         title={descending ? t("personPage.descending") : t("personPage.ascending")}
         onClick={onTurn}
         className="rounded-md border border-border-subtle p-1.5 text-ink-muted hover:text-ink"

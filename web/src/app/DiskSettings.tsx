@@ -103,7 +103,7 @@ function DiskSettings() {
         {t("diskSettings.pathsInTheSameGroup")}
       </p>
 
-      <Card title={t("diskSettings.detectedLayout")} help="Each folder Solarr uses, and the disk group it was placed in. Type the same group name on two rows to make them share a disk; clear a row to go back to the detected group.">
+      <Card title={t("diskSettings.detectedLayout")} help={t("diskSettings.eachFolderSolarrUses")}>
         <div className="overflow-x-auto">
           <DataTable
             name="disk-paths"
@@ -149,7 +149,7 @@ function DiskSettings() {
 
       <Card
         title={t("diskSettings.latency")}
-        help="How long a directory read takes per disk group. Solarr measures only while work is waiting for that disk, so an idle drive is left to spin down; Measure now touches every disk once."
+        help={t("diskSettings.howLongADirectory")}
       >
         <DataTable
           name="disk-latency"
@@ -260,7 +260,7 @@ function DiskSettings() {
         />
       </Card>
 
-      <Card title={t("diskSettings.inotifyWatches")} help="Solarr watches folders for changes so it does not have to rescan; it never takes more than half of what the host allows.">
+      <Card title={t("diskSettings.inotifyWatches")} help={t("diskSettings.solarrWatchesFoldersFor")}>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-xs">
           <dt className="text-ink-muted">{t("diskSettings.hostLimit")}</dt>
           <dd title={RAISE_WATCHES_HELP}>{data.inotify.max_user_watches > 0 ? data.inotify.max_user_watches.toLocaleString() : "unreadable"}</dd>

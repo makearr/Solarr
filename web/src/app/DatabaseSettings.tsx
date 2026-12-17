@@ -104,7 +104,7 @@ function PicturesCard() {
   return (
     <Card
       title={t("systemStatistics.cacheImages")}
-      help="The format, the longest edge and the compression of the stored pictures of library items and of video previews. New pictures use the figures at once; changing the format converts the stored ones in the background, and Recompress makes them again at the figures (a picture that would not come out smaller is left alone)."
+      help={t("databaseSettings.theFormatTheLongest")}
     >
       <div className="flex flex-wrap items-start gap-4">
         <Field label={t("release.claim.format")} help={t("databaseSettings.itemPicturesAndVideoPreviews")} className="w-40">
@@ -166,7 +166,7 @@ function BackupsCard() {
   return (
     <Card
       title={t("backups.backups")}
-      help="Each backup is one compressed bundle of the databases and config.yml, checked before it is kept. The Backup task makes them; this decides how many stay."
+      help={t("databaseSettings.eachBackupIsOne")}
     >
       <BackupRetentionEditor />
       <p className="text-xs text-ink-muted">
@@ -218,7 +218,7 @@ function MaintenanceCard() {
         ))}
       </ul>
       {run.isError && <p className="text-xs text-danger">{t("databaseSettings.thatTaskCouldNot")}</p>}
-      {run.isSuccess && <p className="text-xs text-ink-muted">Started; watch Scheduler or Activity for the result.</p>}
+      {run.isSuccess && <p className="text-xs text-ink-muted">{t("databaseSettings.startedWatchSchedulerOr")}</p>}
     </Card>
   );
 }

@@ -123,7 +123,7 @@ export function TagChips({ categoryId, wholeLibrary = false, value, onChange }: 
           >
             <button
               type="button"
-              title={without ? "Leaving these out; click to show only these" : "Showing only these; click to leave them out"}
+              title={without ? t("tagChips.leavingOut") : t("tagChips.showingOnly")}
               onClick={() => set(chips.map((other) => (other === chip ? -other : other)))}
               className={without ? "line-through" : ""}
             >
@@ -178,7 +178,7 @@ export function TagPicker({ genreTree, names, onChange, label }: { genreTree: st
               add(text);
             }
           }}
-          placeholder={names.length === 0 ? "Jazz, Science Fiction, a label of your own…" : ""}
+          placeholder={names.length === 0 ? t("tagChips.jazzScienceFictionA") : ""}
           className="min-w-32 flex-1 bg-transparent py-0.5 text-sm outline-none"
         />
       </div>

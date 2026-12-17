@@ -201,7 +201,7 @@ export function CandidateCard({
           <div className="mt-auto">
             {held !== undefined ? (
               <Link {...heldLink} className="inline-flex items-center gap-1 text-xs text-ok">
-                <Check aria-hidden className="size-3.5" /> {added ? "Added: open it" : t("addWork.alreadyInYourLibrary")}
+                <Check aria-hidden className="size-3.5" /> {added ? t("addWork.addedOpenIt") : t("addWork.alreadyInYourLibrary")}
               </Link>
             ) : candidate.refusal ? (
               <span className="inline-flex flex-wrap items-center gap-2 text-xs text-warn">

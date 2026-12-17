@@ -207,7 +207,7 @@ function PlanPreview({
       )}
       {firstRefusal && (
         <p className="text-warn">
-          {runnable.length === 0 ? "Shown, but nothing can be renamed" : `${plan.moves.length - runnable.length} of these cannot be renamed`}: {firstRefusal.reason}
+          {runnable.length === 0 ? t("moves.shownButNothingCan") : `${plan.moves.length - runnable.length} of these cannot be renamed`}: {firstRefusal.reason}
         </p>
       )}
       <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">

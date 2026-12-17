@@ -331,7 +331,7 @@ export function WebUISettings() {
   const [density, setDensity] = useDensity();
   return (
     <SettingsPage title={t("settings.webUi")}>
-      <Card title={t("settings.layout")} help="Your own view only; every other account keeps its own.">
+      <Card title={t("settings.layout")} help={t("settings.yourOwnViewOnly")}>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={showCalendar} onChange={(event) => setShowCalendar(event.target.checked)} />
           {t("settings.showCalendarInThe")}

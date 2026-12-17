@@ -202,7 +202,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex w-[min(36rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border border-border-subtle bg-canvas p-4">
             <Dialog.Title className="text-sm font-medium">
-              Keep one copy of &ldquo;{group.title}&rdquo;?
+              {t("duplicates.keepOneCopy", { title: group.title })}
             </Dialog.Title>
             <Dialog.Description className="text-xs text-ink-muted">
               Kept: {keep.paths[0]}
@@ -213,7 +213,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
                   <span className={actionFor(copy) === "recycle" ? "font-medium text-warn" : "font-medium"}>
                     {actionFor(copy) === "recycle"
                       ? `Moved to the recycle bin (restorable for 7 days). The ${words.work} it is on will miss this ${words.part}.`
-                      : "Every path becomes a link to the kept file; the old file waits in the recycle bin for 7 days."}
+                      : t("duplicates.linkExplain")}
                   </span>
                   <span className="break-all font-mono text-ink-muted">{copy.paths.join("\n")}</span>
                 </li>
@@ -234,7 +234,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
                 }
                 className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
               >
-                {apply.isPending ? t("importInspect.working") : "Yes, do it"}
+                {apply.isPending ? t("importInspect.working") : t("duplicates.yesDoIt")}
               </button>
             </div>
           </Dialog.Content>

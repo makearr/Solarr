@@ -204,7 +204,7 @@ export function LibraryLevelList() {
           <ToolbarSearch
             value={list.query.filters.q ?? ""}
             onChange={(value) => list.filterBy("q", value)}
-            placeholder="Track, album or artist…"
+            placeholder={t("libraryLevelList.trackAlbumOrArtist")}
             label={t("libraryLevelList.searchTracks")}
           />
         )}

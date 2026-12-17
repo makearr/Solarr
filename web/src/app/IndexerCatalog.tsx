@@ -47,7 +47,7 @@ export function IndexerCatalog() {
           <span key="add" aria-current="page">{t("pageTitle.addIndexers")}</span>,
         ]}
         title={t("pageTitle.addIndexers")}
-        subtitle="Tick the ones to add; the next page asks for their addresses and keys. None is added until you confirm."
+        subtitle={t("indexerCatalog.tickTheOnesTo")}
       />
 
       <div className="flex flex-wrap items-end gap-2 text-xs">
