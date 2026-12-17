@@ -127,6 +127,17 @@ func (p *process) afterDownloadImported(ctx context.Context, acquisition library
 	}
 }
 
+// settleAfterImport measures what an import placed and queues the cutoff check, so a file that strictly beats an owned
+// one replaces it now instead of at the nightly check; a tie or a loss keeps the owned file.
+func (p *process) settleAfterImport(ctx context.Context) {
+	if _, err := probe.Enqueue(ctx, p.queue); err != nil {
+		p.logger.Warn("after import: probe not queued", slog.Any("error", err))
+	}
+	if _, err := p.enqueueCutoff(ctx); err != nil {
+		p.logger.Warn("after import: cutoff check not queued", slog.Any("error", err))
+	}
+}
+
 func (p *process) enqueueCutoff(ctx context.Context) (jobs.EnqueueResult, error) {
 	return p.queue.Enqueue(ctx, jobs.Request{
 		Type: cutoff.JobType, ActionKey: string(cutoff.JobType), Priority: jobs.PriorityLow, Payload: []byte("{}"),

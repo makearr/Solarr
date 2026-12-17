@@ -53,6 +53,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 			_, _ = p.enrichmentPass(ctx, false)
 			p.requestCategoryCounts(ctx)
 			p.enqueueAnalyze(ctx)
+			p.settleAfterImport(ctx)
 		},
 		Clock:  clock.NewSystem(),
 		Logger: p.logger,
