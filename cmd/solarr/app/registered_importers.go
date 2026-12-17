@@ -184,7 +184,7 @@ func (p *process) movieImporter() movie.Importer {
 			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 		}),
 		Resolver: p.movieResolver(), Matcher: p.movieMatcher(),
-		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
+		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger, Snapshot: p.cache.Snapshot,
 		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured,
 		AfterPlacing: p.enqueueMovieServerFilesFor,
@@ -226,7 +226,7 @@ func (p *process) adultImporter() adult.Importer {
 			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 		}),
 		Resolver: p.adultResolver(), Matcher: p.adultMatcher(), Held: library.NewHeldNames(p.library),
-		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
+		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger, Snapshot: p.cache.Snapshot,
 		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured, AfterPlacing: p.enqueueAdultServerFilesFor,
 	})

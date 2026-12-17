@@ -65,6 +65,17 @@ func PlaceSingleFile(
 	if rejection := ScreenVideo(ctx, kind.Probe, sourceAbs, siblings, int(basics.RuntimeMs/60_000), kind.DefaultMinutes); rejection != nil {
 		return nil, &batch.RejectedError{MediaType: kind.MediaType, Rejections: []model.Rejection{*rejection}}
 	}
+	if len(roots) > 0 && kind.Probe != nil {
+		if measured, ok := kind.Probe(ctx, sourceAbs); ok {
+			rejection, err := RefuseWorse(ctx, deps, request.CategoryID, workID, measured, sourceAbs)
+			if err != nil {
+				return nil, err
+			}
+			if rejection != nil {
+				return nil, &batch.RejectedError{MediaType: kind.MediaType, Rejections: []model.Rejection{*rejection}}
+			}
+		}
+	}
 	hashes, err := deps.Placer.CheckBlocked(ctx, request.SourcePath, []placer.File{{RelPath: file.RelPath, SizeBytes: file.SizeBytes}})
 	if err != nil {
 		return nil, err

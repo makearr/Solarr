@@ -37,6 +37,8 @@ type ImportDeps struct {
 	ExtraFiles func(categoryID int64) []string
 	// AfterPlacing is told of each work an import placed files of.
 	AfterPlacing func(ctx context.Context, categoryID, workID int64)
+	// Snapshot is the settings the quality profiles are read from; nil skips the import-time upgrade judgement.
+	Snapshot func() *settings.Snapshot
 }
 
 // CategoryNaming answers a library's naming profile (nil when it has none) and file management for an import, and
