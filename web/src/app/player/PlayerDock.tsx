@@ -109,6 +109,7 @@ function Dock({ item }: { item: PlayerItem }) {
   const resumeAt = useRef(item.startSecond ?? 0);
   const place = useReadingPosition(item.mediaObjectId);
   const lastSaved = useRef(0);
+  const lastHost = useRef(inlineHost);
 
   const facts: FilePlayback | undefined = info.data;
   const isVideo = facts?.kind === "video";
@@ -121,6 +122,20 @@ function Dock({ item }: { item: PlayerItem }) {
         : (chosenRoute ?? (facts ? firstRoute(facts) : null));
   const produced = isProduced(route);
   const position = produced ? offset + clock : clock;
+  // Moving between the work page's frame and the bar re-creates the video element; it picks up where it was.
+  const [seenHost, setSeenHost] = useState(inlineHost);
+  if (seenHost !== inlineHost) {
+    setSeenHost(inlineHost);
+    if (produced) {
+      setOffset(position);
+      setClock(0);
+    }
+  }
+  useEffect(() => {
+    if (lastHost.current === inlineHost) return;
+    lastHost.current = inlineHost;
+    if (position > 0) resumeAt.current = position;
+  }, [inlineHost, position]);
   const elementKey = `${route}-${offset}-${quality}-${audioTrack}`;
   // The element's own duration, kept from its events with the element it came from: a re-keyed element starts unknown.
   const [elementLength, setElementLength] = useState({ elementKey: "", seconds: 0 });
