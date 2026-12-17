@@ -177,6 +177,10 @@ func TestFilePreview_ServedToWhoMayReadTheFileAndNotToAnyoneElse(t *testing.T) {
 	if got := fixture.do(authedGet(t, fixture.signIn(t, "viewer"), "/api/v1/files/7/preview/poster")).Code; got != http.StatusBadRequest && got != http.StatusNotFound {
 		t.Errorf("an unknown kind = %d, want 400", got)
 	}
+	fixture.playback.files = []apiserver.PlaybackFile{{MediaObjectID: 7, AbsolutePath: "/media/video/a.pdf", RootFolderID: root.ID}}
+	if got := fixture.do(authedGet(t, fixture.signIn(t, "viewer"), "/api/v1/files/7/preview/frame")).Code; got != http.StatusNoContent {
+		t.Errorf("a document's frame = %d, want 204", got)
+	}
 }
 
 // SEC-13: a file of a work an account is kept from is as missing as the work.

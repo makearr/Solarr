@@ -22,7 +22,8 @@ func (s *Server) routeGetFilePreview(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a preview is frame or sheet")
 		return
 	}
-	file, _, ok := s.playbackFile(w, r)
+	// Any file the caller may read: a document or an audio file simply has no picture (204), like a video not yet previewed.
+	file, ok := s.visibleFile(w, r)
 	if !ok {
 		return
 	}

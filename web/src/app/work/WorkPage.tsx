@@ -6,7 +6,7 @@ import { FilePen, Filter, Layers, Library, ListChecks, ListOrdered, Pencil, Refr
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { HistoryKind, historySource, historyWhen } from "@/lib/downloadHistory";
-import { t, vocabularyOf, type Vocabulary } from "@/lib/i18n";
+import { t, tOr, vocabularyOf, type Vocabulary } from "@/lib/i18n";
 import { originalArtwork, remoteImage } from "@/lib/remoteImage";
 import { invalidateWorkLists } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
@@ -936,9 +936,9 @@ function DownloadingBadge({ workId }: { workId: number }) {
 }
 
 
-// A local media server's score reads as the server's name; every other source keeps its short uppercase key.
+// A local media server's score reads as the server's name; every other source its catalogue name, never a raw key.
 function scoreSourceLabel(provider: string): string {
   const local = provider.startsWith("local:") ? provider.slice("local:".length) : "";
   if (provider === "omdb") return "IMDb via OMDb";
-  return local === "" ? provider.toUpperCase() : local.charAt(0).toUpperCase() + local.slice(1);
+  return local === "" ? tOr(`ratingSource.${provider}`, provider.replaceAll("_", " ").toUpperCase()) : local.charAt(0).toUpperCase() + local.slice(1);
 }

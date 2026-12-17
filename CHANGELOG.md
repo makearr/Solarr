@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Work pages: rating chips name their source ("Rotten Tomatoes audience", "Metacritic users") instead of a raw key, and a book's file row no longer asks for a video picture that answers with an error.
 - Library suggestions: a work made for children goes to the library limited to ages 12 and under when another library's rule claims it as well.
 - Settings, Scheduler (expert level): the worker count of the search, acquire, metadata, scan, files and housekeeping pools can be changed; it applies after a restart and overrides config.yml.
 - TV: a download that would replace an owned episode is now judged by the quality profile before anything is placed; one that does not strictly win (a tie keeps your file) is turned away with a "not an upgrade" reason and recorded.
