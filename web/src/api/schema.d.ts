@@ -12229,6 +12229,16 @@ export interface components {
             image_format?: string;
             /**
              * Format: int64
+             * @description The picture's bits per colour the probe read; absent when it read none.
+             */
+            colour_depth?: number;
+            /**
+             * Format: int64
+             * @description How many chapter marks the file carries; absent for a file never probed for them
+             */
+            chapter_count?: number;
+            /**
+             * Format: int64
              * @description The file's bitrate as a percentage of the bitrate a file on the library's target would have (its video and audio bitrates plus container and subtitle overhead): 100 on it, 618 for six times as large, 50 for half. Absent when the target names no bitrate or the file's is unknown.
              */
             target_size_pct?: number;

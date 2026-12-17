@@ -16256,6 +16256,8 @@ components:
         page_short: { type: integer, format: int64, description: The median short edge of a comic file's pages in pixels; absent when unknown. }
         page_long: { type: integer, format: int64, description: The median long edge of a comic file's pages in pixels; absent when unknown. }
         image_format: { type: string, description: The commonest page image format of a comic file (jpg, png, webp). }
+        colour_depth: { type: integer, format: int64, description: The picture's bits per colour the probe read; absent when it read none. }
+        chapter_count: { type: integer, format: int64, description: How many chapter marks the file carries; absent for a file never probed for them, 0 for none. }
         target_size_pct:
           type: integer
           format: int64

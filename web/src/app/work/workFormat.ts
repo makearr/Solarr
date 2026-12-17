@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { t } from "@/lib/i18n";
 import type { ChipTone } from "@/ui/Chip";
 
 type Part = components["schemas"]["WorkPart"];
@@ -67,6 +68,8 @@ export function fileTagChips(file: PartFile): FileChip[] {
         toned(file, "resolution", file.resolution),
         toned(file, "video_codec", file.video_codec.toUpperCase()),
         plain(file.hdr ? file.hdr.toUpperCase() : undefined),
+        plain(file.colour_depth ? t("work.colourDepthChip", { bits: file.colour_depth }) : undefined),
+        plain(file.chapter_count === undefined ? undefined : file.chapter_count > 0 ? t("work.chaptersChip", { count: file.chapter_count }) : t("work.noChaptersChip")),
         toned(file, "audio_codec", audio),
         toned(file, "audio_language", known(file.audio_languages).length > 0 ? `audio: ${known(file.audio_languages).join(", ")}` : undefined),
         toned(file, "subtitle_language", subtitles),

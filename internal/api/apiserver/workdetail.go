@@ -141,6 +141,7 @@ type PartFileRow struct {
 	HeightPx, DurationMs           int64
 	PageCount, PageShort, PageLong int64
 	ImageFormat                    string
+	ColourDepth, ChapterCount      int64
 }
 
 // CreditRow is one work-level credit, the person's own name included so a
@@ -470,7 +471,8 @@ func partFileFacts(file gen.PartFile) score.Facts {
 		AudioChannels: derefOr(file.AudioChannels, ""), AudioLanguages: derefOr(file.AudioLanguages, nil),
 		SubtitleLanguages: derefOr(file.Subtitles, nil), VideoBitrate: derefOr(file.VideoBitrateKbps, 0) * 1000,
 		FrameRate: float64(derefOr(file.FrameRate, 0)), CRF: float64(derefOr(file.Crf, 0)),
-		Height: int(derefOr(file.Height, 0)),
+		Height: int(derefOr(file.Height, 0)), ColourDepth: int(derefOr(file.ColourDepth, 0)),
+		ChapterCount: int(derefOr(file.ChapterCount, 0)), ChaptersProbed: file.ChapterCount != nil,
 	}}
 	return facts
 }
@@ -1100,6 +1102,12 @@ func partFileView(file PartFileRow) *gen.PartFile {
 		view.Pages = &file.PageCount
 		view.PageShort, view.PageLong = &file.PageShort, &file.PageLong
 		view.ImageFormat = strPtr(file.ImageFormat)
+	}
+	if file.ColourDepth > 0 {
+		view.ColourDepth = &file.ColourDepth
+	}
+	if file.ChapterCount >= 0 {
+		view.ChapterCount = &file.ChapterCount
 	}
 	if file.HeightPx > 0 {
 		view.Height = &file.HeightPx

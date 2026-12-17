@@ -246,6 +246,7 @@ func partFileRow(file *library.PartFile) apiserver.PartFileRow {
 		VideoBitrateKbps: file.VideoBitrateKbps, AudioLanguages: file.AudioLanguages, Subtitles: file.Subtitles,
 		FrameRate: file.FrameRate, CRF: file.CRF, HeightPx: file.HeightPx, DurationMs: file.DurationMs,
 		PageCount: file.PageCount, PageShort: file.PageShort, PageLong: file.PageLong, ImageFormat: file.ImageFormat,
+		ColourDepth: file.ColourDepth, ChapterCount: file.ChapterCount,
 	}
 }
 

@@ -10056,7 +10056,13 @@ type PartFile struct {
 	AudioLanguages *[]string `json:"audio_languages,omitempty"`
 
 	// BitrateKbps 0 when the attribute probe has not measured this file yet.
-	BitrateKbps int64   `json:"bitrate_kbps"`
+	BitrateKbps int64 `json:"bitrate_kbps"`
+
+	// ChapterCount How many chapter marks the file carries; absent for a file never probed for them
+	ChapterCount *int64 `json:"chapter_count,omitempty"`
+
+	// ColourDepth The picture's bits per colour the probe read; absent when it read none.
+	ColourDepth *int64  `json:"colour_depth,omitempty"`
 	Container   *string `json:"container,omitempty"`
 
 	// Crf The constant rate factor the encoder states.
