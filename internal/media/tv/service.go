@@ -29,6 +29,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/omdb"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
+	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -137,6 +138,8 @@ type Service struct {
 	KindOf func(categoryID int64) string
 	// Orderings lists a series in TheTVDB's other orderings (DVD, absolute, ...); nil offers the aired one only.
 	Orderings OrderingSource
+	// MetadataLanguage is the language episode titles are wanted in, a two-letter code; nil or empty asks no translation.
+	MetadataLanguage func() string
 	// Wikidata gives the ids its item records, steering the other providers to the right entry; nil asks none.
 	Wikidata IDBridge
 	// Scene is TheXEM, the numbers scene releases carry where they differ from TheTVDB's; nil maps none.
@@ -319,6 +322,7 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 	}
 	ApplyPriority(&merged, bySource, order)
 	s.fillTitlesFromTVDB(ctx, &merged, ids.TVDB)
+	s.translateTitlesFromTVDB(ctx, &merged, ids.TVDB)
 	// Wikidata's genres are too fine ("crime drama television series") to lead; they only fill where no one has any.
 	if len(merged.Genres) == 0 && haveFacts {
 		merged.Genres = facts.Genres
@@ -1326,6 +1330,43 @@ func (s Service) fillTitlesFromTVDB(ctx context.Context, series *Series, tvdbID 
 		if name, found := byID[have.IDs[ProviderTVDB]]; found {
 			have.Title = name
 		} else if name, found := byKey[Key{have.Season, have.Number}]; found {
+			have.Title = name
+		}
+	}
+}
+
+// translateTitlesFromTVDB gives each episode the title TheTVDB holds in the metadata language when that is not the
+// series' own: the other sources answer one language, and a show watched in translation wants its titles in it.
+func (s Service) translateTitlesFromTVDB(ctx context.Context, series *Series, tvdbID int64) {
+	if s.Orderings == nil || s.MetadataLanguage == nil || tvdbID == 0 || len(series.Episodes) == 0 {
+		return
+	}
+	language := s.MetadataLanguage()
+	if language == "" || tvdb.SameLanguage(language, series.OriginalLanguage) {
+		return
+	}
+	listed, known, err := s.Orderings.EpisodesIn(ctx, tvdbID, "default", language)
+	if err != nil {
+		s.warn("tvdb", tvdbID, err)
+		return
+	}
+	if !known {
+		return
+	}
+	byID := map[int64]string{}
+	byKey := map[Key]string{}
+	for _, episode := range listed {
+		if name := strings.TrimSpace(episode.Name); name != "" && !untitled.MatchString(name) {
+			byID[episode.ID], byKey[Key{episode.SeasonNumber, episode.Number}] = name, name
+		}
+	}
+	for index := range series.Episodes {
+		have := &series.Episodes[index]
+		name, found := byID[have.IDs[ProviderTVDB]]
+		if !found {
+			name, found = byKey[Key{have.Season, have.Number}]
+		}
+		if found && name != have.Title {
 			have.Title = name
 		}
 	}

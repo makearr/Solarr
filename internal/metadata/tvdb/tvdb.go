@@ -200,13 +200,27 @@ type Episode struct {
 // Episodes reads every episode of a series in one ordering ("default", "official", "dvd", "absolute", "alternate",
 // "regional", "altdvd"), following the pages.
 func (c Client) Episodes(ctx context.Context, id int64, order string) ([]Episode, error) {
+	return c.episodesAt(ctx, "/series/"+strconv.FormatInt(id, 10)+"/episodes/"+url.PathEscape(order))
+}
+
+// EpisodesIn is Episodes with the names and overviews TheTVDB holds in a language (two letters, as the interface
+// offers them); ok is false for a language the table does not know.
+func (c Client) EpisodesIn(ctx context.Context, id int64, order, language string) (episodes []Episode, ok bool, err error) {
+	three, known := ThreeLetter(language)
+	if !known {
+		return nil, false, nil
+	}
+	episodes, err = c.episodesAt(ctx, "/series/"+strconv.FormatInt(id, 10)+"/episodes/"+url.PathEscape(order)+"/"+three)
+	return episodes, true, err
+}
+
+func (c Client) episodesAt(ctx context.Context, path string) ([]Episode, error) {
 	var all []Episode
 	for page := 0; page < 200; page++ {
 		var answer struct {
 			Episodes []Episode `json:"episodes"`
 		}
-		links, err := c.getPaged(ctx, "/series/"+strconv.FormatInt(id, 10)+"/episodes/"+url.PathEscape(order),
-			url.Values{"page": {strconv.Itoa(page)}}, &answer)
+		links, err := c.getPaged(ctx, path, url.Values{"page": {strconv.Itoa(page)}}, &answer)
 		if err != nil {
 			return nil, err
 		}

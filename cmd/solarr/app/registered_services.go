@@ -112,7 +112,7 @@ func (p *process) tvService() tv.Service {
 				return slices.Compact(languages)
 			},
 			Grace:     p.availabilityGrace,
-			Orderings: p.tvdbShared,
+			Orderings: p.tvdbShared, MetadataLanguage: p.metadataLanguage,
 			IgnoreNewSeasons: func(categoryID int64) bool {
 				category, _ := p.cache.Snapshot().Category(categoryID)
 				return category.FileManagement.IgnoreNewSeasons

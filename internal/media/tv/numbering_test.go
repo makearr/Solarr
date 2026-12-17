@@ -32,6 +32,10 @@ func (fakeOrderings) Episodes(_ context.Context, _ int64, order string) ([]tvdb.
 	}, nil
 }
 
+func (fakeOrderings) EpisodesIn(context.Context, int64, string, string) ([]tvdb.Episode, bool, error) {
+	return nil, false, nil
+}
+
 // A series numbered by another of TheTVDB's orderings moves its episodes, files and all, and stays that way.
 func TestApplyNumberingMovesTheEpisodesAndTheirFilesAndKeepsTheOrdering(t *testing.T) {
 	cache := settingsCache(t)
