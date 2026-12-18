@@ -2,7 +2,9 @@ package music
 
 import (
 	"cmp"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -45,6 +47,13 @@ type albumGroupKey struct{ release, title, artist string }
 // GroupByAlbumTags groups files, by index, into the albums their tags name; scan and import share it (MERGE-2).
 // Rules and the measurement that chose them: documentation/music-identification.md, "Grouping files into albums".
 func GroupByAlbumTags(files []AlbumTags) [][]int {
+	if compilationOfSingles(files) {
+		whole := make([]int, len(files))
+		for i := range whole {
+			whole[i] = i
+		}
+		return [][]int{whole}
+	}
 	keys := make([]albumGroupKey, len(files))
 	byTitle := map[string][]int{}
 	var titles []string
@@ -209,4 +218,24 @@ func pileOfSingles(files []AlbumTags, members []int) bool {
 		}
 	}
 	return colliding*2 > len(members)
+}
+
+// variousArtists are the album-artist spellings that say a folder is a compilation.
+var variousArtists = map[string]bool{"various artists": true, "various": true, "va": true, "v.a.": true, "v/a": true}
+
+// compilationOfSingles is a folder whose every file names Various Artists as album artist, carries no release id and
+// names no album twice: a compilation whose tracks kept their original albums' tags. It is one unit, which the folder's
+// own name then identifies, or which stays one unidentified unit instead of splitting per track.
+func compilationOfSingles(files []AlbumTags) bool {
+	if len(files) < 3 {
+		return false
+	}
+	titles := map[string]int{}
+	for _, file := range files {
+		if file.ReleaseID != "" || !variousArtists[foldTag(file.AlbumArtist)] {
+			return false
+		}
+		titles[albumTitleKey(file.Album)]++
+	}
+	return len(titles) > 1 && slices.Max(slices.Collect(maps.Values(titles)))*2 < len(files)
 }

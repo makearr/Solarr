@@ -99,6 +99,17 @@ func TestGroupByAlbum(t *testing.T) {
 	untagged := []mediatool.Tags{
 		{"album": "Invented Record", "albumartist": "Ixu Band"}, {"artist": "Ixu Band"}, {},
 	}
+	variousSingles := []mediatool.Tags{
+		{"album": "Invented Hits", "albumartist": "Various Artists", "artist": "Artist 1"},
+		{"album": "Invented Record", "albumartist": "various artists", "artist": "Artist 2"},
+		{"album": "Other Record", "albumartist": "Various Artists", "artist": "Artist 3"},
+		{"album": "Third Record", "albumartist": "VA", "artist": "Artist 4"},
+	}
+	variousOneAlbum := []mediatool.Tags{
+		{"album": "Invented Hits", "albumartist": "Various Artists"}, {"album": "Invented Hits", "albumartist": "Various Artists"},
+		{"album": "Invented Hits", "albumartist": "Various Artists"}, {"album": "Other Record", "albumartist": "Various Artists"},
+	}
+	variousWithOneNamedArtist := append(append([]mediatool.Tags{}, variousSingles...), mediatool.Tags{"album": "Fifth Record", "albumartist": "Ixu Band"})
 	notADisc := []mediatool.Tags{{"album": "Abcd 2", "albumartist": "Ixu Band"}, {"album": "Abcd 3", "albumartist": "Ixu Band"}}
 	for name, test := range map[string]struct {
 		tags []mediatool.Tags
@@ -123,6 +134,9 @@ func TestGroupByAlbum(t *testing.T) {
 		"a file with no album artists beside a release joins it":         {lostIDOtherArtist, []int{2}},
 		"a release id is compared without its case":                      {idCase, []int{2}},
 		"files with no album tag join the only album":                    {untagged, []int{3}},
+		"singles of a compilation keep one unit under Various Artists":   {variousSingles, []int{4}},
+		"a Various Artists album with one other title is not singles":    {variousOneAlbum, []int{3, 1}},
+		"one named album artist among the singles splits them as before": {variousWithOneNamedArtist, []int{1, 1, 1, 1, 1}},
 		"a title merely ending in cd and a number is not a disc marker":  {notADisc, []int{1, 1}},
 	} {
 		t.Run(name, func(t *testing.T) {

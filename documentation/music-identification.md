@@ -24,7 +24,10 @@ reaches it through the `inspect.TagGrouper` the music importer returns, so the w
 3. Such a title group joins the one release whose files all carry its title and whose artists
    (album artist, else track artist) include its own; a file with no album artist also joins a release
    without album artists. A second copy joins as well; album matching places it on the track it copies.
-4. Files naming no album (no album tag, no release id; an artist alone says nothing) join the only
+4. A folder of at least three files that all name Various Artists as album artist, carry no release id and repeat no
+   album title (a compilation whose tracks kept their original albums' tags) is one group, so it is identified by
+   its folder's name or stays one unidentified unit instead of splitting per track.
+5. Files naming no album (no album tag, no release id; an artist alone says nothing) join the only
    group there is, else form a last group of their own, which import marks ambiguous. A folder where no
    file names an album falls through to import's structural signals.
 
