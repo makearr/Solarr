@@ -495,10 +495,9 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		if err != nil {
 			return nil, err
 		}
-		// The picture says which episode a file is, whatever its release named it.
 		sourceAbs := path.Join(request.SourcePath, media.RelPath)
 		replaceableHere := replaceable
-		hash, copied, err := i.heldCopy(ctx, request.CategoryID, workID, sourceAbs, media.SizeBytes, detail.Episodes, checks)
+		hash, copied, err := i.heldCopy(ctx, request.CategoryID, workID, sourceAbs, media.SizeBytes, detail.Episodes, parts, checks)
 		if err != nil {
 			return nil, err
 		}
@@ -718,9 +717,10 @@ func (i Importer) prepareHeldChecks(ctx context.Context, sourcePath string, work
 	return checks
 }
 
-// heldCopy reads a downloaded file's pictures and finds the file of the series that shows the same; nil when the check
-// is off, cannot read the file or finds none. hash is the file's pictures whenever they were read.
-func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, sourceAbs string, sourceBytes int64, episodes []library.SeriesEpisode, checks *heldChecks) (*uint64, *copyOf, error) {
+// heldCopy reads a downloaded file's pictures and finds the file of the series that shows the same and covers an episode
+// the file is named as; nil when the check is off, cannot read the file or finds none. hash is the file's pictures
+// whenever they were read.
+func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, sourceAbs string, sourceBytes int64, episodes []library.SeriesEpisode, named []library.ResolvedPart, checks *heldChecks) (*uint64, *copyOf, error) {
 	if !i.duplicateCheckOn() {
 		return nil, nil, nil
 	}
@@ -744,16 +744,23 @@ func (i Importer) heldCopy(ctx context.Context, categoryID, workID int64, source
 			return nil, nil, err
 		}
 	}
+	namedRefs := map[string]bool{}
+	for _, part := range named {
+		namedRefs[part.MediaRef] = true
+	}
 	for _, held := range same {
 		var refs []string
 		var file *library.EpisodeFile
+		namesHeld := false
 		for _, episode := range episodes {
 			if episode.File != nil && episode.File.MediaObjectID == held {
 				refs = append(refs, MediaRef(episode.Season, episode.Number))
+				namesHeld = namesHeld || namedRefs[refs[len(refs)-1]]
 				file = episode.File
 			}
 		}
-		if file == nil {
+		// Episodes of one series sharing an opening and a length hash alike (plan T25): a picture never renames a file.
+		if file == nil || !namesHeld {
 			continue
 		}
 		keys := make([]library.PartKey, len(refs))

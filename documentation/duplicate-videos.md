@@ -67,8 +67,10 @@ A file linked at several paths (one media object, many paths) is one video in a 
 ## At import
 
 A downloaded TV episode gets its Stash phash and is compared with the hashed files of the series it resolved to,
-at the medium level (`SimilarVideos.MatchInWork`). A match is the episode the held file covers, whatever the release
-named it, so a release labeled S01E02 that shows S01E01 never fills S01E02.
+at the medium level (`SimilarVideos.MatchInWork`). Only a held file of an episode the download is named as counts: a
+picture never renames a file. Episodes of one series that share an opening, ending and length hash alike, as close as
+0 bits apart (measured on a real library, see "Measured distances" below), so a picture match on another episode says
+nothing about which episode a download is.
 
 - The held file below its library's cutoff: the download is placed beside it and the cutoff step keeps the strictly better
   file (a tie keeps the held one), recycling the other.
@@ -113,6 +115,7 @@ Stash phashes set 32 of 64 bits, so distances are even.
 | Two releases of one episode (other source or cut) | 4 to 14 |
 
 So the crossover signal uses the medium level (8): it holds every same-video pair seen and stays below the first
-unrelated pair. Within one series no level separates episodes, so Similar videos flags a group whose files of one series are named as different episodes (`SxxExx`); files of two series
+unrelated pair. Within one series no level separates episodes, so the import judges copies only for the named episode and
+Similar videos flags a group whose files of one series are named as different episodes (`SxxExx`); files of two series
 carry different numbers by nature and are not flagged. Two releases of one episode reach 14 bits, so the finder's Lowest
 level is what finds them.

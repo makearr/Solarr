@@ -21,9 +21,10 @@ import (
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
-// A release labeled S01E02 whose picture is the S01E01 the series holds is that episode: it replaces the file only
-// when the library's cutoff lets it, and is skipped as a duplicate otherwise, leaving S01E02 missing.
-func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
+// A release whose picture is the file the series holds for the episode it is named as replaces that file only when the
+// library's cutoff lets it, and is skipped as a duplicate otherwise. A picture of another episode renames nothing:
+// episodes sharing an opening and a length hash alike.
+func TestImportJudgesACopyByItsPictureOnlyForTheEpisodeItIsNamedAs(t *testing.T) {
 	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
 	fake := clock.NewFakeAtEpoch()
 	fake.Set(addNow)
@@ -81,12 +82,20 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 	held := first.Placements[0].MediaObjectIDs[0]
 	sameAsHeld := func(context.Context, int64, uint64, int64) ([]int64, error) { return []int64{held}, nil }
 
-	skipped := run(importer(false, sameAsHeld), 2, "Example.Show.S01E02.1080p.WEB-DL.H.264-GRP.mkv")
+	other := run(importer(false, sameAsHeld), 2, "Example.Show.S01E02.1080p.WEB-DL.H.264-GRP.mkv")
+	if other.Placements[0] == nil {
+		t.Fatalf("an episode whose picture matches another episode is placed as the episode it is named as: %+v", other.Decisions[0])
+	}
+	if _, err := fsys.Stat("/library/Example Show/Season 1/Example Show - S01E02 - Episode.mkv"); err != nil {
+		t.Errorf("the file was filed under the episode its release named: %v", err)
+	}
+
+	skipped := run(importer(false, sameAsHeld), 3, "Example.Show.S01E01.1080p.WEB-DL.H.265-GRP.mkv")
 	if d := skipped.Decisions[0]; skipped.Placements[0] != nil || d.Decision != library.UnitSkip || d.Reason != batch.ReasonDuplicate {
 		t.Fatalf("a copy of a file at its cutoff is skipped as a duplicate: %+v", d)
 	}
 
-	identical := run(importer(true, sameAsHeld), 4, "Example.Show.S01E02.1080p.WEB-DL.H.264-GRP.mkv")
+	identical := run(importer(true, sameAsHeld), 4, "Example.Show.S01E01.1080p.WEB-DL.H.264-GRP.mkv")
 	if d := identical.Decisions[0]; identical.Placements[0] != nil || d.Decision != library.UnitSkip || d.Reason != batch.ReasonDuplicate {
 		t.Fatalf("a copy of the same size as the held file is skipped even below the cutoff: %+v", d)
 	}
@@ -94,20 +103,17 @@ func TestImportReadsAMislabeledEpisodeByItsPicture(t *testing.T) {
 	refuse = func(context.Context, int64, int64, mediatool.Measured, string, library.EpisodeFile) (*model.Rejection, error) {
 		return &model.Rejection{Rule: "not_an_upgrade"}, nil
 	}
-	worse := run(importer(true, sameAsHeld), 5, "Example.Show.S01E02.720p.WEB-DL.H.264-GRP.mkv")
+	worse := run(importer(true, sameAsHeld), 5, "Example.Show.S01E01.720p.WEB-DL.H.264-GRP.mkv")
 	if worse.Placements[0] != nil {
 		t.Fatalf("a file that does not beat the owned one is refused before it is placed: %+v", worse.Decisions[0])
 	}
 	refuse = nil
-	replacing := run(importer(true, sameAsHeld), 3, "Example.Show.S01E02.1080p.WEB-DL.H.264.PROPER-GRP.mkv")
+	replacing := run(importer(true, sameAsHeld), 6, "Example.Show.S01E01.1080p.WEB-DL.H.264.PROPER-GRP.mkv")
 	if replacing.Placements[0] == nil {
 		t.Fatalf("a copy of a file below its cutoff is placed beside it: %+v", replacing.Decisions[0])
 	}
 	if _, err := fsys.Stat("/library/Example Show/Season 1/Example Show - S01E01 - Episode [upgrade].mkv"); err != nil {
-		t.Errorf("the copy was filed as the episode its picture shows: %v", err)
-	}
-	if _, err := fsys.Stat("/library/Example Show/Season 1/Example Show - S01E02 - Episode.mkv"); err == nil {
-		t.Error("the copy must not be filed under the episode its release named")
+		t.Errorf("the copy was filed beside the episode it is: %v", err)
 	}
 }
 

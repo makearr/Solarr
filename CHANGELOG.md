@@ -83,6 +83,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Metadata providers: a "not found" answer is now remembered for twelve hours for every provider, so a view no longer re-asks a provider about a title it just said it does not have.
 - Crossovers: episodes of two series whose video files show the same pictures are now suggested as one broadcast even when the two series list them under different titles or days; on the same day they are linked without asking, on different days (often a copy filed under the wrong series) you decide. Files that look alike now count a little further apart (medium level), measured on a real library.
+- TV import no longer files a download under another episode because its picture resembles that episode's file: episodes of one series that share an opening and a length can look identical to the picture hash. A download is judged a copy only of the episode it is named as.
 - Similar videos no longer warns about different episode numbers when the files belong to two different series (a crossover or one video filed twice); the warning stays for files of one series.
 
 ## 2026.12.2.1926 — 2026-12-15
