@@ -880,6 +880,60 @@ func (q *Queries) ListAudioWithoutFingerprint(ctx context.Context, arg ListAudio
 	return items, nil
 }
 
+const listCategoryPartVideoHashes = `-- name: ListCategoryPartVideoHashes :many
+SELECT wp.id AS part_id, wp.work_id, o.id, o.phash, o.duration_ms
+FROM desired_item d
+JOIN work w ON w.id = d.work_id
+JOIN desired_item_file df ON df.desired_item_id = d.id AND df.role = 'primary' AND df.media_ref != ''
+JOIN work_part wp ON wp.work_id = d.work_id AND wp.media_ref = df.media_ref
+JOIN media_object o ON o.id = df.media_object_id
+WHERE d.category_id = ?1 AND w.media_type = ?2 AND o.phash IS NOT NULL AND o.kind = 'video'
+ORDER BY wp.id, o.id
+`
+
+type ListCategoryPartVideoHashesParams struct {
+	CategoryID int64
+	MediaType  string
+}
+
+type ListCategoryPartVideoHashesRow struct {
+	PartID     int64
+	WorkID     int64
+	ID         int64
+	Phash      sql.NullInt64
+	DurationMs sql.NullInt64
+}
+
+// Every hashed video of a library's works of one media type, with the part it covers: what the crossover signal compares.
+func (q *Queries) ListCategoryPartVideoHashes(ctx context.Context, arg ListCategoryPartVideoHashesParams) ([]ListCategoryPartVideoHashesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCategoryPartVideoHashes, arg.CategoryID, arg.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCategoryPartVideoHashesRow{}
+	for rows.Next() {
+		var i ListCategoryPartVideoHashesRow
+		if err := rows.Scan(
+			&i.PartID,
+			&i.WorkID,
+			&i.ID,
+			&i.Phash,
+			&i.DurationMs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHashedVideos = `-- name: ListHashedVideos :many
 SELECT o.id, o.size_bytes, o.phash, o.duration_ms, o.width, o.height, lp.root_folder_id, lp.rel_path
 FROM media_object o

@@ -227,15 +227,12 @@ func collectVideos(rows []librarydb.ListHashedVideosRow, rootFolderIDs []int64) 
 	return videos, nil
 }
 
-// groupSimilar joins videos whose phashes are within maxBits and whose lengths agree into groups of two or more. Two
-// hashes within maxBits bits agree on at least one of maxBits+1 bands, so only files sharing a band are compared.
 // bucketsPerCheck is how many band buckets are compared between looks at ctx.
 const bucketsPerCheck = 1000
 
-// groupSimilar stops when ctx ends. A pair is compared only in the first band its videos share, and only when their
-// lengths agree: members of a bucket are ordered by length so the ones too long or too short for each other are never visited.
+// groupSimilar joins videos whose phashes are within maxBits and whose lengths agree into groups of two or more, and
+// stops when ctx ends.
 func groupSimilar(ctx context.Context, videos []hashedVideo, maxBits, limit int) ([]SimilarGroup, error) {
-	bands := maxBits + 1
 	parent := make([]int, len(videos))
 	for index := range parent {
 		parent[index] = index
@@ -248,62 +245,16 @@ func groupSimilar(ctx context.Context, videos []hashedVideo, maxBits, limit int)
 		return index
 	}
 	widest := make(map[int]int)
-	compare := func(first, second, band int) {
-		distance := bits.OnesCount64(videos[first].phash ^ videos[second].phash)
-		if distance > maxBits || firstSharedBand(videos[first].phash^videos[second].phash, bands) != band ||
-			!sameLength(videos[first].video.DurationMs, videos[second].video.DurationMs) {
-			return
-		}
+	err := eachSimilarPair(ctx, videos, maxBits, func(first, second, distance int) {
 		rootFirst, rootSecond := find(first), find(second)
 		if rootFirst != rootSecond {
 			parent[rootSecond] = rootFirst
 			widest[rootFirst] = max(widest[rootFirst], widest[rootSecond])
 		}
 		widest[rootFirst] = max(widest[rootFirst], distance)
-	}
-	checked := 0
-	for band := range bands {
-		low, high := band*64/bands, (band+1)*64/bands
-		mask := uint64(1)<<(high-low) - 1
-		buckets := make(map[uint64][]int)
-		for index, video := range videos {
-			key := video.phash >> low & mask
-			buckets[key] = append(buckets[key], index)
-		}
-		for _, members := range buckets {
-			if checked++; checked%bucketsPerCheck == 0 {
-				if err := ctx.Err(); err != nil {
-					return nil, err
-				}
-			}
-			// Unknown lengths (0) are comparable with everything; the rest are ordered, and a longer one that is too
-			// long for this one is too long for all that follow.
-			var unknown, known []int
-			for _, member := range members {
-				if videos[member].video.DurationMs == 0 {
-					unknown = append(unknown, member)
-				} else {
-					known = append(known, member)
-				}
-			}
-			slices.SortFunc(known, func(a, b int) int { return cmp.Compare(videos[a].video.DurationMs, videos[b].video.DurationMs) })
-			for i, first := range known {
-				for _, second := range known[i+1:] {
-					if !sameLength(videos[first].video.DurationMs, videos[second].video.DurationMs) {
-						break
-					}
-					compare(first, second, band)
-				}
-			}
-			for i, first := range unknown {
-				for _, second := range unknown[i+1:] {
-					compare(first, second, band)
-				}
-				for _, second := range known {
-					compare(first, second, band)
-				}
-			}
-		}
+	})
+	if err != nil {
+		return nil, err
 	}
 	byRoot := make(map[int][]SimilarVideo)
 	for index, video := range videos {
@@ -337,4 +288,63 @@ func firstSharedBand(xor uint64, bands int) int {
 		}
 	}
 	return bands
+}
+
+// eachSimilarPair visits once every pair within maxBits whose lengths agree: such hashes share one of maxBits+1 bands, so
+// only a band's bucket is compared, in the first band shared, ordered by length to skip pairs too long for each other.
+func eachSimilarPair(ctx context.Context, videos []hashedVideo, maxBits int, visit func(first, second, distance int)) error {
+	bands := maxBits + 1
+	compare := func(first, second, band int) {
+		distance := bits.OnesCount64(videos[first].phash ^ videos[second].phash)
+		if distance > maxBits || firstSharedBand(videos[first].phash^videos[second].phash, bands) != band ||
+			!sameLength(videos[first].video.DurationMs, videos[second].video.DurationMs) {
+			return
+		}
+		visit(first, second, distance)
+	}
+	checked := 0
+	for band := range bands {
+		low, high := band*64/bands, (band+1)*64/bands
+		mask := uint64(1)<<(high-low) - 1
+		buckets := make(map[uint64][]int)
+		for index, video := range videos {
+			key := video.phash >> low & mask
+			buckets[key] = append(buckets[key], index)
+		}
+		for _, members := range buckets {
+			if checked++; checked%bucketsPerCheck == 0 {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+			}
+			// Unknown lengths (0) are comparable with everything; the rest are ordered, and a longer one that is too
+			// long for this one is too long for all that follow.
+			var unknown, known []int
+			for _, member := range members {
+				if videos[member].video.DurationMs == 0 {
+					unknown = append(unknown, member)
+				} else {
+					known = append(known, member)
+				}
+			}
+			slices.SortFunc(known, func(a, b int) int { return cmp.Compare(videos[a].video.DurationMs, videos[b].video.DurationMs) })
+			for i, first := range known {
+				for _, second := range known[i+1:] {
+					if !sameLength(videos[first].video.DurationMs, videos[second].video.DurationMs) {
+						break
+					}
+					compare(first, second, band)
+				}
+			}
+			for i, first := range unknown {
+				for _, second := range unknown[i+1:] {
+					compare(first, second, band)
+				}
+				for _, second := range known {
+					compare(first, second, band)
+				}
+			}
+		}
+	}
+	return nil
 }

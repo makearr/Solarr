@@ -548,6 +548,17 @@ JOIN media_object o ON o.id = df.media_object_id
 WHERE wp.id IN (sqlc.slice(part_ids)) AND o.phash IS NOT NULL AND o.kind = 'video'
 ORDER BY wp.id, o.id;
 
+-- Every hashed video of a library's works of one media type, with the part it covers: what the crossover signal compares.
+-- name: ListCategoryPartVideoHashes :many
+SELECT wp.id AS part_id, wp.work_id, o.id, o.phash, o.duration_ms
+FROM desired_item d
+JOIN work w ON w.id = d.work_id
+JOIN desired_item_file df ON df.desired_item_id = d.id AND df.role = 'primary' AND df.media_ref != ''
+JOIN work_part wp ON wp.work_id = d.work_id AND wp.media_ref = df.media_ref
+JOIN media_object o ON o.id = df.media_object_id
+WHERE d.category_id = sqlc.arg(category_id) AND w.media_type = sqlc.arg(media_type) AND o.phash IS NOT NULL AND o.kind = 'video'
+ORDER BY wp.id, o.id;
+
 -- The download a placed file came in with, nothing when a person imported it by hand.
 -- name: GetAcquisitionIDOfMediaObject :one
 SELECT s.acquisition_id

@@ -37,9 +37,18 @@ const LEVELS: readonly { id: Level; label: string; help: string }[] = [
 const extensionOf = (path: string) => (path.match(/\.[^./\\]+$/)?.[0] ?? "").toLowerCase();
 const episodeTokenOf = (path: string) => path.match(/S\d+E\d+/i)?.[0]?.toUpperCase() ?? "";
 
-/** File names that say two different episodes outweigh a picture match; the group is flagged, not hidden. */
-const namesOtherEpisodes = (group: Group) =>
-  new Set(group.videos.map((video) => episodeTokenOf(video.path)).filter((token) => token !== "")).size > 1;
+/** Names of two episodes of one series outweigh a picture match (shared openings hash alike); two series' numbers differ by nature. */
+export const namesOtherEpisodes = (videos: readonly Pick<Video, "path" | "work_id">[]) => {
+  const tokensByWork = new Map<number, Set<string>>();
+  for (const video of videos) {
+    const token = episodeTokenOf(video.path);
+    if (token === "") continue;
+    const tokens = tokensByWork.get(video.work_id) ?? new Set<string>();
+    tokens.add(token);
+    tokensByWork.set(video.work_id, tokens);
+  }
+  return [...tokensByWork.values()].some((tokens) => tokens.size > 1);
+};
 
 const formatDuration = (ms: number) => {
   const seconds = Math.round(ms / 1000);
@@ -171,7 +180,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
           </div>
         );
       })}
-      {namesOtherEpisodes(group) && <p className="text-warn">{t("similarVideos.theseFileNamesSay")}</p>}
+      {namesOtherEpisodes(group.videos) && <p className="text-warn">{t("similarVideos.theseFileNamesSay")}</p>}
       {primary === undefined && !done && <p className="text-ink-muted">{t("similarVideos.tickAFileTo")}</p>}
       {done ? (
         <p className="text-ok">

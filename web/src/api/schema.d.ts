@@ -9707,6 +9707,12 @@ export interface components {
             other_work_id: number;
             other_work_title: string;
             other_ref: string;
+            /** @description The other episode's title; differs from title when the pair was found by its pictures. */
+            other_title: string;
+            /** @description The other episode's air day; differs from date when the pair was found by its pictures. */
+            other_date: string;
+            /** @description Both episodes hold a video and the two show the same pictures. */
+            files_match: boolean;
         };
         NumberingMove: {
             title: string;

@@ -126,6 +126,12 @@ export function CrossoverIndex() {
                     <Link {...seriesLink({ work_id: suggestion.other_work_id }, categoryId)} className="hover:underline">{suggestion.other_work_title}</Link>{" "}
                     {refLabel(suggestion.other_ref)}
                   </span>
+                  {(suggestion.other_title !== suggestion.title || suggestion.other_date !== suggestion.date) && (
+                    <span className="text-xs text-ink-muted">
+                      {t("crossover.listedThereAs", { title: suggestion.other_title, date: suggestion.other_date })}
+                    </span>
+                  )}
+                  {suggestion.files_match && <Chip>{t("crossover.samePictures")}</Chip>}
                   {administrator && (
                     <span className="ml-auto flex gap-2">
                       <Button busy={link.isPending && link.variables === suggestion} onClick={() => link.mutate(suggestion)}>

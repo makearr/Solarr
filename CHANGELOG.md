@@ -77,6 +77,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Pages that need a provider answer no longer wait for the metadata cache to be written: the write runs behind the answer, and writes made for a person's request overtake a scan's queue of bulk writes.
 
 - Metadata providers: a "not found" answer is now remembered for twelve hours for every provider, so a view no longer re-asks a provider about a title it just said it does not have.
+- Crossovers: episodes of two series whose video files show the same pictures are now suggested as one broadcast even when the two series list them under different titles or days; on the same day they are linked without asking, on different days (often a copy filed under the wrong series) you decide. Files that look alike now count a little further apart (medium level), measured on a real library.
+- Similar videos no longer warns about different episode numbers when the files belong to two different series (a crossover or one video filed twice); the warning stays for files of one series.
 
 ## 2026.12.2.1926 — 2026-12-15
 

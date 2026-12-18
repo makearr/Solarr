@@ -13638,7 +13638,7 @@ components:
 
     SameContentSuggestion:
       type: object
-      required: [part_id, work_id, work_title, media_ref, title, date, other_part_id, other_work_id, other_work_title, other_ref]
+      required: [part_id, work_id, work_title, media_ref, title, date, other_part_id, other_work_id, other_work_title, other_ref, other_title, other_date, files_match]
       properties:
         part_id: { type: integer, format: int64 }
         work_id: { type: integer, format: int64 }
@@ -13650,6 +13650,9 @@ components:
         other_work_id: { type: integer, format: int64 }
         other_work_title: { type: string }
         other_ref: { type: string }
+        other_title: { type: string, description: "The other episode's title; differs from title when the pair was found by its pictures." }
+        other_date: { type: string, description: "The other episode's air day; differs from date when the pair was found by its pictures." }
+        files_match: { type: boolean, description: "Both episodes hold a video and the two show the same pictures." }
 
     NumberingMove:
       type: object

@@ -1,11 +1,14 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -470,10 +473,12 @@ func (c Crossovers) SameContentOf(ctx context.Context, partIDs []int64) ([]SameC
 // SameContentSuggestion is a pair of parts of two works with one title on one day: a candidate for one broadcast twice,
 // with what tells whether it is.
 type SameContentSuggestion struct {
-	PartID, WorkID                    int64
-	WorkTitle, MediaRef, Title, Date  string
-	OtherPartID, OtherWorkID          int64
-	OtherWorkTitle, OtherRef          string
+	PartID, WorkID                   int64
+	WorkTitle, MediaRef, Title, Date string
+	OtherPartID, OtherWorkID         int64
+	OtherWorkTitle, OtherRef         string
+	// OtherTitle and OtherDate are the other episode's; a pair found by its pictures alone may differ in both.
+	OtherTitle, OtherDate             string
 	RuntimeMs, OtherRuntimeMs         int64
 	People, OtherPeople, SharedPeople int64
 	// AvailableAt are the moments the two episodes aired, 0 when not known; SharedOrganisations counts the networks the series share.
@@ -482,10 +487,14 @@ type SameContentSuggestion struct {
 	FilesMatch bool
 }
 
-// Certain says the evidence is enough to link without asking: a title that names the episode, and lengths within 5% (or
-// the same minute on air), and one of: a near identical cast of three or more, the same moment on air, or a network the
-// two series share with a title of more than one word.
+// Certain says the evidence is enough to link without asking: the same day, and either files that look alike, or one
+// title that names the episode, lengths within 5% (or the same minute on air), and one of: a near identical cast of
+// three or more, the same moment on air, or a network the two series share with a title of more than one word.
 func (s SameContentSuggestion) Certain() bool {
+	// One video filed under two works on different days is a misfiled copy as often as a crossover: a person decides.
+	if s.Date == "" || s.Date != s.OtherDate {
+		return false
+	}
 	if s.FilesMatch {
 		return true
 	}
@@ -534,7 +543,12 @@ func genericTitle(title string) bool {
 // IsGenericEpisodeTitle says a title any series may have, which says nothing about two episodes being one.
 func IsGenericEpisodeTitle(title string) bool { return genericTitle(title) }
 
-// Suggestions answers up to limit plausible same-broadcast pairs in a library not linked or ruled out; nothing is linked.
+// crossoverSimilarity is how near two works' files must look to be one video. Measured on a real library (plan T25): the
+// same video under two works sat within 6 bits, unrelated files of one length began at 10.
+const crossoverSimilarity = SimilarityMedium
+
+// Suggestions answers up to limit plausible same-broadcast pairs in a library not linked or ruled out, those with one
+// title on one day first, then those whose files look alike; nothing is linked.
 func (c Crossovers) Suggestions(ctx context.Context, mediaType string, categoryID int64, limit int64) ([]SameContentSuggestion, error) {
 	rows, err := librarydb.New(c.store.Read()).ListSameContentSuggestions(ctx, librarydb.ListSameContentSuggestionsParams{
 		MediaType: mediaType, CategoryID: categoryID, PageSize: limit * 4,
@@ -547,7 +561,7 @@ func (c Crossovers) Suggestions(ctx context.Context, mediaType string, categoryI
 		suggestion := SameContentSuggestion{
 			PartID: row.PartID, WorkID: row.WorkID, WorkTitle: row.WorkTitle, MediaRef: row.MediaRef, Title: row.Title, Date: row.Date,
 			OtherPartID: row.OtherPartID, OtherWorkID: row.OtherWorkID, OtherWorkTitle: row.OtherWorkTitle, OtherRef: row.OtherRef,
-			RuntimeMs: row.RuntimeMs, OtherRuntimeMs: row.OtherRuntimeMs,
+			OtherTitle: row.Title, OtherDate: row.Date, RuntimeMs: row.RuntimeMs, OtherRuntimeMs: row.OtherRuntimeMs,
 			People: row.People, OtherPeople: row.OtherPeople, SharedPeople: row.SharedPeople,
 			AvailableAt: row.AvailableAt, OtherAvailableAt: row.OtherAvailableAt, SharedOrganisations: row.SharedOrganisations,
 		}
@@ -558,7 +572,74 @@ func (c Crossovers) Suggestions(ctx context.Context, mediaType string, categoryI
 			break
 		}
 	}
-	return suggestions, c.markFilesMatching(ctx, suggestions)
+	if err := c.markFilesMatching(ctx, suggestions); err != nil {
+		return nil, err
+	}
+	if int64(len(suggestions)) >= limit {
+		return suggestions, nil
+	}
+	pictured, err := c.pictureSuggestions(ctx, mediaType, categoryID, suggestions, limit-int64(len(suggestions)))
+	return append(suggestions, pictured...), err
+}
+
+// pictureSuggestions answers up to limit pairs of episodes of two works whose files look alike, past those already
+// suggested: one broadcast listed under two titles or days that the title match cannot see.
+func (c Crossovers) pictureSuggestions(ctx context.Context, mediaType string, categoryID int64, suggested []SameContentSuggestion, limit int64) ([]SameContentSuggestion, error) {
+	queries := librarydb.New(c.store.Read())
+	rows, err := queries.ListCategoryPartVideoHashes(ctx, librarydb.ListCategoryPartVideoHashesParams{CategoryID: categoryID, MediaType: mediaType})
+	if err != nil {
+		return nil, fmt.Errorf("library: hashed episodes: %w", err)
+	}
+	videos := make([]hashedVideo, len(rows))
+	for i, row := range rows {
+		videos[i] = hashedVideo{video: SimilarVideo{MediaObjectID: row.ID, DurationMs: row.DurationMs.Int64}, phash: uint64(row.Phash.Int64)}
+	}
+	seen := map[[2]int64]bool{}
+	for _, suggestion := range suggested {
+		seen[[2]int64{suggestion.PartID, suggestion.OtherPartID}] = true
+	}
+	var pairs [][2]int64
+	err = eachSimilarPair(ctx, videos, crossoverSimilarity.MaxBits(), func(first, second, _ int) {
+		a, b := rows[first], rows[second]
+		// Episodes of one work that look alike share an opening and a length, not a broadcast.
+		if a.WorkID == b.WorkID {
+			return
+		}
+		if a.WorkID > b.WorkID {
+			a, b = b, a
+		}
+		pair := [2]int64{a.PartID, b.PartID}
+		if !seen[pair] {
+			seen[pair] = true
+			pairs = append(pairs, pair)
+		}
+	})
+	if err != nil || len(pairs) == 0 {
+		return nil, err
+	}
+	slices.SortFunc(pairs, func(x, y [2]int64) int { return cmp.Or(cmp.Compare(x[0], y[0]), cmp.Compare(x[1], y[1])) })
+	var suggestions []SameContentSuggestion
+	for start := 0; start < len(pairs) && int64(len(suggestions)) < limit; start += factsChunk {
+		chunk, err := json.Marshal(pairs[start:min(start+factsChunk, len(pairs))])
+		if err != nil {
+			return nil, err
+		}
+		candidates, err := queries.ListSameContentCandidates(ctx, string(chunk))
+		if err != nil {
+			return nil, fmt.Errorf("library: same-broadcast candidates: %w", err)
+		}
+		for _, row := range candidates {
+			suggestions = append(suggestions, SameContentSuggestion{
+				PartID: row.PartID, WorkID: row.WorkID, WorkTitle: row.WorkTitle, MediaRef: row.MediaRef, Title: row.Title, Date: row.Date,
+				OtherPartID: row.OtherPartID, OtherWorkID: row.OtherWorkID, OtherWorkTitle: row.OtherWorkTitle, OtherRef: row.OtherRef,
+				OtherTitle: row.OtherTitle, OtherDate: row.OtherDate, RuntimeMs: row.RuntimeMs, OtherRuntimeMs: row.OtherRuntimeMs,
+				People: row.People, OtherPeople: row.OtherPeople, SharedPeople: row.SharedPeople,
+				AvailableAt: row.AvailableAt, OtherAvailableAt: row.OtherAvailableAt, SharedOrganisations: row.SharedOrganisations,
+				FilesMatch: true,
+			})
+		}
+	}
+	return suggestions[:min(int64(len(suggestions)), limit)], nil
 }
 
 // markFilesMatching tests each pair's two videos against each other, as the duplicate finder does: a pair whose pictures agree is one broadcast.
@@ -587,7 +668,7 @@ func (c Crossovers) markFilesMatching(ctx context.Context, suggestions []SameCon
 	for i := range suggestions {
 		for _, held := range byPart[suggestions[i].PartID] {
 			for _, other := range byPart[suggestions[i].OtherPartID] {
-				if matchesHash(held.phash, held.video.DurationMs, other.phash, other.video.DurationMs, SimilarityHigh.MaxBits()) {
+				if matchesHash(held.phash, held.video.DurationMs, other.phash, other.video.DurationMs, crossoverSimilarity.MaxBits()) {
 					suggestions[i].FilesMatch = true
 				}
 			}

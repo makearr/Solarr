@@ -763,6 +763,8 @@ type Querier interface {
 	ListCalendarEpisodes(ctx context.Context, arg ListCalendarEpisodesParams) ([]ListCalendarEpisodesRow, error)
 	// Each primary file of a library, of any kind, with the size and running time its bitrate is judged from, one row per file.
 	ListCategoryFileRates(ctx context.Context, categoryID int64) ([]ListCategoryFileRatesRow, error)
+	// Every hashed video of a library's works of one media type, with the part it covers: what the crossover signal compares.
+	ListCategoryPartVideoHashes(ctx context.Context, arg ListCategoryPartVideoHashesParams) ([]ListCategoryPartVideoHashesRow, error)
 	// Certifications written before their age was read, a page at a time.
 	ListCertificationsWithoutAge(ctx context.Context, limit int64) ([]ListCertificationsWithoutAgeRow, error)
 	// Who plays whom in each work of a media type, once per work: a character two series share makes them one family.
@@ -1103,6 +1105,9 @@ type Querier interface {
 	ListRunningTranscodeItems(ctx context.Context) ([]ListRunningTranscodeItemsRow, error)
 	// Other files with the same bytes (size and head and tail sample) as each of a work's files.
 	ListSameBytesPeersForWork(ctx context.Context, workID int64) ([]ListSameBytesPeersForWorkRow, error)
+	// Episodes of two works whose files show the same pictures, given as a JSON array of [part id, other part id] pairs with
+	// the lower work first; not linked and not ruled out. The same columns as ListSameContentSuggestions, the other title and day too.
+	ListSameContentCandidates(ctx context.Context, pairs interface{}) ([]ListSameContentCandidatesRow, error)
 	// Every same-broadcast link of a media type, once from each side.
 	ListSameContentPairs(ctx context.Context, mediaType string) ([]ListSameContentPairsRow, error)
 	// The parts one part is the same broadcast as, either way round, with what a list shows of them.

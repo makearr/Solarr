@@ -11319,10 +11319,19 @@ type SameContentLink struct {
 
 // SameContentSuggestion defines model for SameContentSuggestion.
 type SameContentSuggestion struct {
-	Date           string `json:"date"`
-	MediaRef       string `json:"media_ref"`
-	OtherPartId    int64  `json:"other_part_id"`
-	OtherRef       string `json:"other_ref"`
+	Date string `json:"date"`
+
+	// FilesMatch Both episodes hold a video and the two show the same pictures.
+	FilesMatch bool   `json:"files_match"`
+	MediaRef   string `json:"media_ref"`
+
+	// OtherDate The other episode's air day; differs from date when the pair was found by its pictures.
+	OtherDate   string `json:"other_date"`
+	OtherPartId int64  `json:"other_part_id"`
+	OtherRef    string `json:"other_ref"`
+
+	// OtherTitle The other episode's title; differs from title when the pair was found by its pictures.
+	OtherTitle     string `json:"other_title"`
 	OtherWorkId    int64  `json:"other_work_id"`
 	OtherWorkTitle string `json:"other_work_title"`
 	PartId         int64  `json:"part_id"`

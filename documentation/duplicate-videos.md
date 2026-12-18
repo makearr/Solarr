@@ -92,4 +92,27 @@ video file with no picture yet shows a placeholder linking to Settings while pre
 
 ## Crossover episodes
 
-Same-broadcast suggestions between series (`library.Crossovers.Suggestions`) also test the two episodes' videos against each other with the finder's phash comparison at the high level (`SameContentSuggestion.FilesMatch`). A pair whose pictures agree is certain and is linked by the pass that links certain pairs, whatever its title says. Nothing is tested when either episode has no frame hash (hashing off or not yet reached).
+Same-broadcast suggestions between series (`library.Crossovers.Suggestions`) come from two sources: episodes of two
+series with one title on one day, and episodes of two series whose files look alike at the medium level
+(`crossoverSimilarity`), whatever their titles and days. Both are tested with the finder's phash comparison
+(`SameContentSuggestion.FilesMatch`). A pair whose pictures agree on the same day is certain and is linked by the pass
+that links certain pairs; on two different days it is only suggested, because one video filed under two series is a
+misfiled copy (a remake's folder holding the original's files) as often as a crossover. Episodes of one series are never
+paired. Nothing is tested when either episode has no frame hash (hashing off or not yet reached).
+
+## Measured distances
+
+Every pair of the Stash-phashed videos of a real library (2026-12-18), lengths agreeing as the finder's gate requires.
+Stash phashes set 32 of 64 bits, so distances are even.
+
+| Pair | Hamming distance seen |
+|---|---|
+| One video under two series (crossover, spin-off, misfiled copy) | 0 to 6 |
+| Unrelated episodes of two series | 10 and up, growing fast from 12 |
+| Different episodes of one series | from 0: series with a fixed length and a shared opening collide at 0 to 8 |
+| Two releases of one episode (other source or cut) | 4 to 14 |
+
+So the crossover signal uses the medium level (8): it holds every same-video pair seen and stays below the first
+unrelated pair. Within one series no level separates episodes, so Similar videos flags a group whose files of one series are named as different episodes (`SxxExx`); files of two series
+carry different numbers by nature and are not flagged. Two releases of one episode reach 14 bits, so the finder's Lowest
+level is what finds them.

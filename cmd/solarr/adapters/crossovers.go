@@ -89,6 +89,7 @@ func (a Crossovers) List(ctx context.Context, mediaType string, categoryID int64
 		views[i] = gen.SameContentSuggestion{
 			PartId: s.PartID, WorkId: s.WorkID, WorkTitle: s.WorkTitle, MediaRef: s.MediaRef, Title: s.Title, Date: s.Date,
 			OtherPartId: s.OtherPartID, OtherWorkId: s.OtherWorkID, OtherWorkTitle: s.OtherWorkTitle, OtherRef: s.OtherRef,
+			OtherTitle: s.OtherTitle, OtherDate: s.OtherDate, FilesMatch: s.FilesMatch,
 		}
 	}
 	return crossoverViews(events), views, nil

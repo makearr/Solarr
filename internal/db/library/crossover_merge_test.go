@@ -328,12 +328,16 @@ func TestListInCategoryShowsOnlyEventsWithAPartOfTheLibrary(t *testing.T) {
 }
 
 func TestFilesThatLookAlikeSettleASuggestionTheTitleCannot(t *testing.T) {
-	generic := library.SameContentSuggestion{Title: "Episode 4", RuntimeMs: 1, OtherRuntimeMs: 100}
+	generic := library.SameContentSuggestion{Title: "Episode 4", OtherTitle: "Episode 4", Date: "2020-01-02", OtherDate: "2020-01-02", RuntimeMs: 1, OtherRuntimeMs: 100}
 	if generic.Certain() {
 		t.Fatal("a generic title with far apart lengths must not be certain")
 	}
 	generic.FilesMatch = true
 	if !generic.Certain() {
-		t.Fatal("pictures that agree prove one broadcast")
+		t.Fatal("pictures that agree on one day prove one broadcast")
+	}
+	generic.OtherDate = "2021-05-06"
+	if generic.Certain() {
+		t.Fatal("pictures that agree on two days are a person's call")
 	}
 }

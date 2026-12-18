@@ -341,6 +341,32 @@ WHERE a.date IS NOT NULL AND a.title IS NOT NULL AND LENGTH(a.title) > 3 AND wa.
 ORDER BY a.date DESC, a.id
 LIMIT sqlc.arg(page_size);
 
+-- Episodes of two works whose files show the same pictures, given as a JSON array of [part id, other part id] pairs with
+-- the lower work first; not linked and not ruled out. The same columns as ListSameContentSuggestions, the other title and day too.
+-- name: ListSameContentCandidates :many
+SELECT a.id AS part_id, a.work_id, wa.canonical_title AS work_title, a.media_ref, CAST(COALESCE(a.title, '') AS TEXT) AS title,
+       b.id AS other_part_id, b.work_id AS other_work_id, wb.canonical_title AS other_work_title, b.media_ref AS other_ref,
+       CAST(COALESCE(a.date, '') AS TEXT) AS date,
+       CAST(COALESCE(b.title, '') AS TEXT) AS other_title, CAST(COALESCE(b.date, '') AS TEXT) AS other_date,
+       CAST(COALESCE(a.runtime_ms, 0) AS INTEGER) AS runtime_ms, CAST(COALESCE(b.runtime_ms, 0) AS INTEGER) AS other_runtime_ms,
+       CAST((SELECT COUNT(DISTINCT ca.person_id) FROM credit ca WHERE ca.part_id = a.id AND ca.part_id != 0) AS INTEGER) AS people,
+       CAST((SELECT COUNT(DISTINCT cb.person_id) FROM credit cb WHERE cb.part_id = b.id AND cb.part_id != 0) AS INTEGER) AS other_people,
+       CAST((SELECT COUNT(DISTINCT ca.person_id) FROM credit ca JOIN credit cb ON cb.person_id = ca.person_id AND cb.part_id = b.id AND cb.part_id != 0
+             WHERE ca.part_id = a.id AND ca.part_id != 0) AS INTEGER) AS shared_people,
+       CAST(COALESCE(a.available_at, 0) AS INTEGER) AS available_at, CAST(COALESCE(b.available_at, 0) AS INTEGER) AS other_available_at,
+       CAST((SELECT COUNT(*) FROM work_organisation oa JOIN work_organisation ob ON ob.organisation_id = oa.organisation_id AND ob.work_id = b.work_id
+             WHERE oa.work_id = a.work_id) AS INTEGER) AS shared_organisations
+FROM json_each(sqlc.arg(pairs)) p
+JOIN work_part a ON a.id = json_extract(p.value, '$[0]')
+JOIN work_part b ON b.id = json_extract(p.value, '$[1]')
+JOIN work wa ON wa.id = a.work_id
+JOIN work wb ON wb.id = b.work_id
+WHERE NOT EXISTS (SELECT 1 FROM relationship r WHERE r.kind IN ('same_content', 'different_content')
+                  AND ((r.from_id = a.id AND r.to_id = b.id) OR (r.from_id = b.id AND r.to_id = a.id)))
+  AND NOT EXISTS (SELECT 1 FROM crossover_not_same n WHERE n.low_work_id = a.work_id AND n.low_ref = a.media_ref
+                  AND n.high_work_id = b.work_id AND n.high_ref = b.media_ref)
+ORDER BY a.date DESC, a.id, b.id;
+
 -- Every same-broadcast link of a media type, once from each side.
 -- name: ListSameContentPairs :many
 SELECT a.id AS part_id, a.work_id, a.media_ref, CAST(COALESCE(a.title, '') AS TEXT) AS title,
