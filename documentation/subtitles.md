@@ -22,7 +22,7 @@ lack a wanted subtitle.
 OpenSubtitles.com (account: api key, user name, password), Podnapisi (no account) and Subdl (api key). Accounts are
 stored encrypted in `settings.db`. Every call goes through the shared outbound client, so the address check, the pace
 and the circuit breaker apply, and answers are kept six hours so asking for several languages costs one search.
-Subsource and Addic7ed are not built; see `private/questions.md` for why.
+Searches carry the work's IMDb and TMDb ids where a provider accepts them (not Podnapisi, which searches by title). Subsource and Addic7ed are not built; see `private/questions.md` for why.
 
 ## Choosing
 

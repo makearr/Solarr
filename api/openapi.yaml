@@ -5472,6 +5472,11 @@ paths:
         - { name: media_object_id, in: query, required: true, schema: { type: integer, format: int64 } }
         - { name: language, in: query, required: true, schema: { type: string, pattern: "^[a-z]{2}$" } }
         - { name: forced, in: query, required: false, schema: { type: boolean } }
+        - name: hearing_impaired
+          in: query
+          required: false
+          description: Overrides the library profile's rule for hearing-impaired tracks.
+          schema: { type: string, enum: [ignore, only, any] }
       responses:
         "200":
           description: Every candidate, the usable ones first, best first.
@@ -12272,8 +12277,12 @@ components:
 
     SubtitleSearch:
       type: object
-      required: [candidates, failed_providers]
+      required: [candidates, failed_providers, hearing_impaired_rule]
       properties:
+        hearing_impaired_rule:
+          type: string
+          enum: [ignore, only, any]
+          description: The rule the candidates were judged by, the library's unless the request overrode it.
         candidates:
           type: array
           items: { $ref: "#/components/schemas/SubtitleCandidate" }

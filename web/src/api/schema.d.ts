@@ -8133,6 +8133,11 @@ export interface components {
             }[];
         };
         SubtitleSearch: {
+            /**
+             * @description The rule the candidates were judged by, the library's unless the request overrode it.
+             * @enum {string}
+             */
+            hearing_impaired_rule: "ignore" | "only" | "any";
             candidates: components["schemas"]["SubtitleCandidate"][];
             failed_providers: string[];
         };
@@ -21651,6 +21656,8 @@ export interface operations {
                 media_object_id: number;
                 language: string;
                 forced?: boolean;
+                /** @description Overrides the library profile's rule for hearing-impaired tracks. */
+                hearing_impaired?: "ignore" | "only" | "any";
             };
             header?: never;
             path: {

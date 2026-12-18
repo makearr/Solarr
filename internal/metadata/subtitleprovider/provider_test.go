@@ -82,7 +82,7 @@ func TestOpenSubtitles_SearchesWithTheHashAndDownloadsThroughTheLink(t *testing.
 	}
 	provider.base = server.URL
 
-	found, err := provider.Search(t.Context(), Query{Hash: "8e245d9679d31e12", Title: "Invented Film", Year: 2010, Languages: []string{"en", "de"}})
+	found, err := provider.Search(t.Context(), Query{Hash: "8e245d9679d31e12", Title: "Invented Film", Year: 2010, IMDb: 12345, TMDb: 603, Languages: []string{"en", "de"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestOpenSubtitles_SearchesWithTheHashAndDownloadsThroughTheLink(t *testing.
 	if !reflect.DeepEqual(found, want) {
 		t.Errorf("candidates = %+v, want %+v", found, want)
 	}
-	if searched["moviehash"] != "8e245d9679d31e12" || searched["languages"] != "en,de" || searched["query"] != "Invented Film" || searched["type"] != "movie" {
+	if searched["moviehash"] != "8e245d9679d31e12" || searched["languages"] != "en,de" || searched["imdb_id"] != "12345" || searched["tmdb_id"] != "603" || searched["query"] != "" || searched["type"] != "movie" {
 		t.Errorf("search query = %v", searched)
 	}
 	got, err := provider.Download(t.Context(), found[0])
@@ -181,5 +181,40 @@ func TestSubdl_SearchesByImdbIDAndRefusesAForeignDownloadPath(t *testing.T) {
 	}
 	if _, err := provider.Download(t.Context(), Candidate{ID: "http://elsewhere/x.zip"}); err == nil {
 		t.Error("a foreign path must be refused")
+	}
+}
+
+// An episode is searched under its series' ids as the parent, with the season and episode numbers.
+func TestOpenSubtitles_AnEpisodeUsesTheSeriesIDsAsParent(t *testing.T) {
+	var searched url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login" {
+			_, _ = io.WriteString(w, `{"token":"tok"}`)
+			return
+		}
+		searched = r.URL.Query()
+		_, _ = io.WriteString(w, `{"data":[]}`)
+	}))
+	defer server.Close()
+	provider, _ := NewOpenSubtitles(plain{}, "k:u:p", "")
+	provider.base = server.URL
+	if _, err := provider.Search(t.Context(), Query{Title: "Invented Show", IMDb: 777, TMDb: 88, Season: 2, Episode: 5, Languages: []string{"en"}}); err != nil {
+		t.Fatal(err)
+	}
+	if searched.Get("parent_imdb_id") != "777" || searched.Get("parent_tmdb_id") != "88" || searched.Get("imdb_id") != "" || searched.Get("type") != "episode" ||
+		searched.Get("season_number") != "2" || searched.Get("episode_number") != "5" || searched.Get("query") != "" {
+		t.Errorf("query = %v", searched)
+	}
+}
+
+func TestSubdl_AnEpisodeSendsTmdbIDAndNumbers(t *testing.T) {
+	var asked url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { asked = r.URL.Query() }))
+	defer server.Close()
+	provider, _ := NewSubdl(plain{}, "k", "")
+	provider.search = server.URL
+	_, _ = provider.Search(t.Context(), Query{TMDb: 88, Season: 2, Episode: 5, Languages: []string{"en"}})
+	if asked.Get("tmdb_id") != "88" || asked.Get("type") != "tv" || asked.Get("season_number") != "2" || asked.Get("episode_number") != "5" || asked.Get("film_name") != "" {
+		t.Errorf("query = %v", asked)
 	}
 }

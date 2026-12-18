@@ -59,6 +59,8 @@ export function SubtitlesPanel({ workId }: { workId: number }) {
   );
 }
 
+const HEARING_RULE = { any: "subtitleSearch.hearingAny", ignore: "subtitleSearch.hearingIgnore", only: "subtitleSearch.hearingOnly" } as const;
+
 type Candidate = components["schemas"]["SubtitleCandidate"];
 
 /** Manual search: ask every provider for one language, see each candidate's score broken into parts, download or block one. */
@@ -66,12 +68,13 @@ export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workI
   const queryClient = useQueryClient();
   const [language, setLanguage] = useState("en");
   const [forced, setForced] = useState(false);
-  const [asked, setAsked] = useState<{ language: string; forced: boolean } | null>(null);
+  const [hearing, setHearing] = useState<"" | "ignore" | "only" | "any">("");
+  const [asked, setAsked] = useState<{ language: string; forced: boolean; hearing: "" | "ignore" | "only" | "any" } | null>(null);
   const search = useQuery({
     queryKey: ["subtitle-search", workId, mediaObjectId, asked],
     enabled: asked !== null,
     queryFn: () =>
-      ok(api.GET("/works/{id}/subtitles/search", { params: { path: { id: workId }, query: { media_object_id: mediaObjectId, language: asked?.language ?? "", forced: asked?.forced } } })),
+      ok(api.GET("/works/{id}/subtitles/search", { params: { path: { id: workId }, query: { media_object_id: mediaObjectId, language: asked?.language ?? "", forced: asked?.forced, hearing_impaired: asked?.hearing || undefined } } })),
   });
   const choice = (candidate: Candidate) => ({
     media_object_id: mediaObjectId,
@@ -110,11 +113,21 @@ export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workI
           <input type="checkbox" checked={forced} onChange={(event) => setForced(event.target.checked)} />
           {t("subtitleSearch.forced")}
         </label>
-        <Button disabled={!/^[a-z]{2}$/.test(language)} onClick={() => setAsked({ language, forced })}>
+        <label className={labelStyle}>
+          {t("subtitleSearch.hearing")}
+          <select className={inputStyle} value={hearing} onChange={(event) => setHearing(event.target.value as typeof hearing)}>
+            <option value="">{t("subtitleSearch.hearingLibrary")}</option>
+            <option value="any">{t("subtitleSearch.hearingAny")}</option>
+            <option value="ignore">{t("subtitleSearch.hearingIgnore")}</option>
+            <option value="only">{t("subtitleSearch.hearingOnly")}</option>
+          </select>
+        </label>
+        <Button disabled={!/^[a-z]{2}$/.test(language)} onClick={() => setAsked({ language, forced, hearing })}>
           {t("subtitleSearch.search")}
         </Button>
       </div>
       {search.isError && <p className="mt-2 text-xs text-danger">{t("subtitleSearch.error")}</p>}
+      {search.data && <p className="mt-2 text-xs text-ink-muted">{t("subtitleSearch.ruleUsed", { rule: t(HEARING_RULE[search.data.hearing_impaired_rule]) })}</p>}
       {search.data && search.data.failed_providers.length > 0 && (
         <p className="mt-2 text-xs text-ink-muted">{t("subtitleSearch.failed", { providers: search.data.failed_providers.join(", ") })}</p>
       )}

@@ -43,7 +43,7 @@ func (q *Queries) DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64)
 }
 
 const getVideoFileOf = `-- name: GetVideoFileOf :one
-SELECT o.id AS media_object_id, f.work_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.root_folder_id, p.rel_path
+SELECT o.id AS media_object_id, f.work_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, CAST(COALESCE((SELECT x.external_id FROM work_external_id x WHERE x.work_id = w.id AND x.provider = 'imdb' LIMIT 1), '') AS TEXT) AS imdb_id, CAST(COALESCE((SELECT x.external_id FROM work_external_id x WHERE x.work_id = w.id AND x.provider IN ('tmdb', 'tmdb:movie') ORDER BY x.provider LIMIT 1), '') AS TEXT) AS tmdb_id, p.root_folder_id, p.rel_path
 FROM media_object o
 JOIN library_path p ON p.media_object_id = o.id AND p.is_primary = 1 AND p.missing_since IS NULL
 JOIN work_file f ON f.media_object_id = o.id
@@ -58,6 +58,8 @@ type GetVideoFileOfRow struct {
 	WorkID         int64
 	CanonicalTitle string
 	Year           int64
+	ImdbID         string
+	TmdbID         string
 	RootFolderID   int64
 	RelPath        string
 }
@@ -71,6 +73,8 @@ func (q *Queries) GetVideoFileOf(ctx context.Context, mediaObjectID int64) (GetV
 		&i.WorkID,
 		&i.CanonicalTitle,
 		&i.Year,
+		&i.ImdbID,
+		&i.TmdbID,
 		&i.RootFolderID,
 		&i.RelPath,
 	)
@@ -178,7 +182,7 @@ func (q *Queries) ListSubtitleTracksOf(ctx context.Context, objectIds interface{
 }
 
 const listVideoFilesInRoots = `-- name: ListVideoFilesInRoots :many
-SELECT o.id AS media_object_id, f.work_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.root_folder_id, p.rel_path
+SELECT o.id AS media_object_id, f.work_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, CAST(COALESCE((SELECT x.external_id FROM work_external_id x WHERE x.work_id = w.id AND x.provider = 'imdb' LIMIT 1), '') AS TEXT) AS imdb_id, CAST(COALESCE((SELECT x.external_id FROM work_external_id x WHERE x.work_id = w.id AND x.provider IN ('tmdb', 'tmdb:movie') ORDER BY x.provider LIMIT 1), '') AS TEXT) AS tmdb_id, p.root_folder_id, p.rel_path
 FROM media_object o
 JOIN media_probe mp ON mp.media_object_id = o.id AND mp.probe_version >= ?1
 JOIN library_path p ON p.media_object_id = o.id AND p.is_primary = 1 AND p.missing_since IS NULL
@@ -202,6 +206,8 @@ type ListVideoFilesInRootsRow struct {
 	WorkID         int64
 	CanonicalTitle string
 	Year           int64
+	ImdbID         string
+	TmdbID         string
 	RootFolderID   int64
 	RelPath        string
 }
@@ -226,6 +232,8 @@ func (q *Queries) ListVideoFilesInRoots(ctx context.Context, arg ListVideoFilesI
 			&i.WorkID,
 			&i.CanonicalTitle,
 			&i.Year,
+			&i.ImdbID,
+			&i.TmdbID,
 			&i.RootFolderID,
 			&i.RelPath,
 		); err != nil {

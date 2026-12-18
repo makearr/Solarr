@@ -3430,6 +3430,27 @@ func (e SubtitleLibraryRowHearingImpaired) Valid() bool {
 	}
 }
 
+// Defines values for SubtitleSearchHearingImpairedRule.
+const (
+	SubtitleSearchHearingImpairedRuleAny    SubtitleSearchHearingImpairedRule = "any"
+	SubtitleSearchHearingImpairedRuleIgnore SubtitleSearchHearingImpairedRule = "ignore"
+	SubtitleSearchHearingImpairedRuleOnly   SubtitleSearchHearingImpairedRule = "only"
+)
+
+// Valid indicates whether the value is a known member of the SubtitleSearchHearingImpairedRule enum.
+func (e SubtitleSearchHearingImpairedRule) Valid() bool {
+	switch e {
+	case SubtitleSearchHearingImpairedRuleAny:
+		return true
+	case SubtitleSearchHearingImpairedRuleIgnore:
+		return true
+	case SubtitleSearchHearingImpairedRuleOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubtitleTrackSource.
 const (
 	SubtitleTrackSourceEmbedded SubtitleTrackSource = "embedded"
@@ -5548,6 +5569,27 @@ func (e GetWorkArtworkParamsSize) Valid() bool {
 	case GetWorkArtworkParamsSizeSmall:
 		return true
 	case GetWorkArtworkParamsSizeThumb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchSubtitlesParamsHearingImpaired.
+const (
+	SearchSubtitlesParamsHearingImpairedAny    SearchSubtitlesParamsHearingImpaired = "any"
+	SearchSubtitlesParamsHearingImpairedIgnore SearchSubtitlesParamsHearingImpaired = "ignore"
+	SearchSubtitlesParamsHearingImpairedOnly   SearchSubtitlesParamsHearingImpaired = "only"
+)
+
+// Valid indicates whether the value is a known member of the SearchSubtitlesParamsHearingImpaired enum.
+func (e SearchSubtitlesParamsHearingImpaired) Valid() bool {
+	switch e {
+	case SearchSubtitlesParamsHearingImpairedAny:
+		return true
+	case SearchSubtitlesParamsHearingImpairedIgnore:
+		return true
+	case SearchSubtitlesParamsHearingImpairedOnly:
 		return true
 	default:
 		return false
@@ -12009,7 +12051,13 @@ type SubtitleProviderState struct {
 type SubtitleSearch struct {
 	Candidates      []SubtitleCandidate `json:"candidates"`
 	FailedProviders []string            `json:"failed_providers"`
+
+	// HearingImpairedRule The rule the candidates were judged by, the library's unless the request overrode it.
+	HearingImpairedRule SubtitleSearchHearingImpairedRule `json:"hearing_impaired_rule"`
 }
+
+// SubtitleSearchHearingImpairedRule The rule the candidates were judged by, the library's unless the request overrode it.
+type SubtitleSearchHearingImpairedRule string
 
 // SubtitleSettings defines model for SubtitleSettings.
 type SubtitleSettings struct {
@@ -15304,7 +15352,13 @@ type SearchSubtitlesParams struct {
 	MediaObjectId int64  `form:"media_object_id" json:"media_object_id"`
 	Language      string `form:"language" json:"language"`
 	Forced        *bool  `form:"forced,omitempty" json:"forced,omitempty"`
+
+	// HearingImpaired Overrides the library profile's rule for hearing-impaired tracks.
+	HearingImpaired *SearchSubtitlesParamsHearingImpaired `form:"hearing_impaired,omitempty" json:"hearing_impaired,omitempty"`
 }
+
+// SearchSubtitlesParamsHearingImpaired defines parameters for SearchSubtitles.
+type SearchSubtitlesParamsHearingImpaired string
 
 // AddArrInstanceJSONRequestBody defines body for AddArrInstance for application/json ContentType.
 type AddArrInstanceJSONRequestBody = AddArrInstanceRequest
@@ -34441,6 +34495,19 @@ func (siw *ServerInterfaceWrapper) SearchSubtitles(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "forced"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "forced", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "hearing_impaired" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hearing_impaired", r.URL.Query(), &params.HearingImpaired, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hearing_impaired"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hearing_impaired", Err: err})
 		}
 		return
 	}

@@ -968,7 +968,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			PartPosition: adapters.MediaTypes{Registry: p.media}.PartPosition, Admits: p.ratingAdmits,
 		},
 		Subtitles: adapters.Subtitles{
-			Store: library.NewSubtitles(p.library), Registry: p.media, Fetcher: p.subtitleFetcher(),
+			Store: library.NewSubtitles(p.library), Registry: p.media, Fetcher: p.subtitleFetcher(), CategoryOfRoot: p.categoryOfRoot,
 			Lister: subtitles.Lister{
 				Profiles: p.cache, Files: library.NewSubtitles(p.library),
 				Roots: func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },
@@ -1444,4 +1444,17 @@ func rootIDs(folders []settings.RootFolder) []int64 {
 		ids[index] = folder.ID
 	}
 	return ids
+}
+
+// categoryOfRoot answers the library a root folder serves, 0 when none does.
+func (p *process) categoryOfRoot(rootFolderID int64) int64 {
+	snapshot := p.cache.Snapshot()
+	for _, category := range snapshot.Categories() {
+		for _, root := range snapshot.RootFoldersForCategory(category.ID) {
+			if root.ID == rootFolderID {
+				return category.ID
+			}
+		}
+	}
+	return 0
 }

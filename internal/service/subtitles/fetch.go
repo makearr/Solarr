@@ -114,7 +114,7 @@ func (f *Fetcher) Search(ctx context.Context, file library.VideoFile, language s
 		return nil, nil, err
 	}
 	target := targetOf(file, subtitleWant{language, forced}, hearingImpaired, f.Clock.Now())
-	query := subtitleprovider.Query{Title: target.Title, Year: target.Year, Season: target.Season, Episode: target.Episode, Languages: []string{language}}
+	query := subtitleprovider.Query{Title: target.Title, Year: target.Year, Season: target.Season, Episode: target.Episode, IMDb: file.IMDb, TMDb: file.TMDb, Languages: []string{language}}
 	if absolute, ok := f.AbsolutePath(file.RootFolderID, file.RelPath); ok {
 		if info, statErr := f.FS.Stat(absolute); statErr == nil {
 			query.Size = info.Size

@@ -18,6 +18,8 @@ type Subtitles struct {
 	Lister   subtitles.Lister
 	Registry *media.Registry
 	Fetcher  *subtitles.Fetcher
+	// CategoryOfRoot answers the library a root folder belongs to, 0 for none.
+	CategoryOfRoot func(rootFolderID int64) int64
 }
 
 var _ apiserver.SubtitleService = Subtitles{}
@@ -74,14 +76,21 @@ func (s Subtitles) videoOfWork(ctx context.Context, workID, mediaObjectID int64)
 }
 
 // SearchSubtitles implements apiserver.SubtitleService.
-func (s Subtitles) SearchSubtitles(ctx context.Context, workID, mediaObjectID int64, language string, forced bool) ([]apiserver.SubtitleCandidateRow, []string, error) {
+func (s Subtitles) SearchSubtitles(ctx context.Context, workID, mediaObjectID int64, language string, forced bool, hearingImpaired string) ([]apiserver.SubtitleCandidateRow, []string, string, error) {
 	file, err := s.videoOfWork(ctx, workID, mediaObjectID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
-	found, failed, err := s.Fetcher.Search(ctx, file, language, forced, "any")
+	rule := hearingImpaired
+	if rule == "" {
+		rule = "any"
+		if profile, _, profileErr := s.Lister.Profile(ctx, s.CategoryOfRoot(file.RootFolderID)); profileErr == nil && profile.HearingImpaired != "" {
+			rule = profile.HearingImpaired
+		}
+	}
+	found, failed, err := s.Fetcher.Search(ctx, file, language, forced, rule)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	rows := make([]apiserver.SubtitleCandidateRow, len(found))
 	for index, one := range found {
@@ -93,7 +102,7 @@ func (s Subtitles) SearchSubtitles(ctx context.Context, workID, mediaObjectID in
 			rows[index].Components = append(rows[index].Components, apiserver.SubtitleComponentRow{Name: component.Name, Points: component.Points})
 		}
 	}
-	return rows, failed, nil
+	return rows, failed, rule, nil
 }
 
 // DownloadSubtitle implements apiserver.SubtitleService.

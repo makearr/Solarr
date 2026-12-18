@@ -140,11 +140,16 @@ func (o *OpenSubtitles) Search(ctx context.Context, query Query) ([]Candidate, e
 	if query.Hash != "" {
 		values.Set("moviehash", query.Hash)
 	}
+	// For an episode the work's ids name the series, which the API takes as its parent.
+	imdbKey, tmdbKey := "imdb_id", "tmdb_id"
+	if query.IsEpisode() {
+		imdbKey, tmdbKey = "parent_imdb_id", "parent_tmdb_id"
+	}
 	if query.IMDb > 0 {
-		values.Set("imdb_id", strconv.FormatInt(query.IMDb, 10))
+		values.Set(imdbKey, strconv.FormatInt(query.IMDb, 10))
 	}
 	if query.TMDb > 0 {
-		values.Set("tmdb_id", strconv.FormatInt(query.TMDb, 10))
+		values.Set(tmdbKey, strconv.FormatInt(query.TMDb, 10))
 	}
 	if query.IMDb == 0 && query.TMDb == 0 && query.Title != "" {
 		values.Set("query", query.Title)

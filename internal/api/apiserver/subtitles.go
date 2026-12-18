@@ -42,7 +42,8 @@ type SubtitleService interface {
 	// VideoLibrary says a library of the media type holds video, so subtitles apply to it.
 	VideoLibrary(mediaType string) bool
 	// SearchSubtitles asks the providers for one subtitle of a file of the work; failed names the providers that did not answer.
-	SearchSubtitles(ctx context.Context, workID, mediaObjectID int64, language string, forced bool) (candidates []SubtitleCandidateRow, failed []string, err error)
+	// hearingImpaired is "ignore", "only" or "any", empty for the library profile's rule; rule is the one used.
+	SearchSubtitles(ctx context.Context, workID, mediaObjectID int64, language string, forced bool, hearingImpaired string) (candidates []SubtitleCandidateRow, failed []string, rule string, err error)
 	// DownloadSubtitle writes the chosen subtitle beside the file and answers the track it became.
 	DownloadSubtitle(ctx context.Context, workID int64, choice SubtitleChoiceRow) (SubtitleTrackRow, error)
 	// BlockSubtitle keeps a subtitle from being offered or chosen for the file again.
@@ -397,12 +398,16 @@ func (s *Server) SearchSubtitles(w http.ResponseWriter, r *http.Request, id int6
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "language must be a two-letter code")
 		return
 	}
-	rows, failed, err := s.subtitles.SearchSubtitles(r.Context(), id, params.MediaObjectId, params.Language, params.Forced != nil && *params.Forced)
+	override := ""
+	if params.HearingImpaired != nil {
+		override = string(*params.HearingImpaired)
+	}
+	rows, failed, rule, err := s.subtitles.SearchSubtitles(r.Context(), id, params.MediaObjectId, params.Language, params.Forced != nil && *params.Forced, override)
 	if err != nil {
 		s.writeSubtitleServiceError(w, err)
 		return
 	}
-	out := gen.SubtitleSearch{Candidates: make([]gen.SubtitleCandidate, len(rows)), FailedProviders: append([]string{}, failed...)}
+	out := gen.SubtitleSearch{HearingImpairedRule: gen.SubtitleSearchHearingImpairedRule(rule), Candidates: make([]gen.SubtitleCandidate, len(rows)), FailedProviders: append([]string{}, failed...)}
 	for index, row := range rows {
 		candidate := gen.SubtitleCandidate{
 			Provider: row.Provider, Id: row.ID, Language: row.Language, Forced: row.Forced, HearingImpaired: row.HearingImpaired, HashMatch: row.HashMatch,

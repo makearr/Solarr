@@ -289,13 +289,15 @@ type fakeSubtitleService struct {
 	rows       []apiserver.SubtitleFileRow
 	downloaded []apiserver.SubtitleChoiceRow
 	blocked    []apiserver.SubtitleChoiceRow
+	asked      string
 }
 
-func (f *fakeSubtitleService) SearchSubtitles(_ context.Context, _, _ int64, language string, forced bool) ([]apiserver.SubtitleCandidateRow, []string, error) {
+func (f *fakeSubtitleService) SearchSubtitles(_ context.Context, _, _ int64, language string, forced bool, hearingImpaired string) ([]apiserver.SubtitleCandidateRow, []string, string, error) {
+	f.asked = hearingImpaired
 	return []apiserver.SubtitleCandidateRow{
 		{Provider: "podnapisi", ID: "abc", Language: language, Forced: forced, Score: 72, Components: []apiserver.SubtitleComponentRow{{Name: "release_group", Points: 20}}},
 		{Provider: "podnapisi", ID: "old", Language: language, Rejected: "blocked"},
-	}, []string{"subdl"}, nil
+	}, []string{"subdl"}, "only", nil
 }
 
 func (f *fakeSubtitleService) DownloadSubtitle(_ context.Context, _ int64, choice apiserver.SubtitleChoiceRow) (apiserver.SubtitleTrackRow, error) {
@@ -457,7 +459,7 @@ func TestSubtitleActions_NeedAddPermissionAndReachTheService(t *testing.T) {
 		t.Fatal("a reader reached the service")
 	}
 
-	recorder := fixture.do(authedGet(t, adderCookies, "/api/v1/works/1/subtitles/search?media_object_id=9&language=en&forced=true"))
+	recorder := fixture.do(authedGet(t, adderCookies, "/api/v1/works/1/subtitles/search?media_object_id=9&language=en&forced=true&hearing_impaired=ignore"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("search: status = %d, body %s", recorder.Code, recorder.Body)
 	}
@@ -469,11 +471,12 @@ func TestSubtitleActions_NeedAddPermissionAndReachTheService(t *testing.T) {
 			Forced   bool
 		}
 		FailedProviders []string `json:"failed_providers"`
+		Rule            string   `json:"hearing_impaired_rule"`
 	}
 	if err := json.Unmarshal(recorder.Body.Bytes(), &found); err != nil {
 		t.Fatal(err)
 	}
-	if len(found.Candidates) != 2 || found.Candidates[0].Score != 72 || !found.Candidates[0].Forced || found.Candidates[1].Rejected != "blocked" || !slices.Equal(found.FailedProviders, []string{"subdl"}) {
+	if len(found.Candidates) != 2 || found.Candidates[0].Score != 72 || !found.Candidates[0].Forced || found.Candidates[1].Rejected != "blocked" || !slices.Equal(found.FailedProviders, []string{"subdl"}) || found.Rule != "only" || fixture.subtitles.asked != "ignore" {
 		t.Errorf("search body = %s", recorder.Body)
 	}
 	if recorder := fixture.do(authedGet(t, adderCookies, "/api/v1/works/1/subtitles/search?media_object_id=9&language=english")); recorder.Code != http.StatusBadRequest {

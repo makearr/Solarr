@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -119,7 +121,9 @@ type VideoFile struct {
 	WorkID        int64
 	Title         string
 	// Year is the work's year, 0 when unknown.
-	Year         int
+	Year int
+	// IMDb and TMDb are the work's ids at those providers, 0 when it has none.
+	IMDb, TMDb   int64
 	RootFolderID int64
 	RelPath      string
 	Tracks       []SubtitleTrack
@@ -145,7 +149,7 @@ func (s Subtitles) VideoFiles(ctx context.Context, rootFolderIDs []int64, afterI
 	ids := make([]int64, len(rows))
 	index := make(map[int64]int, len(rows))
 	for at, row := range rows {
-		files[at] = VideoFile{MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Title: row.CanonicalTitle, Year: int(row.Year), RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+		files[at] = VideoFile{MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Title: row.CanonicalTitle, Year: int(row.Year), IMDb: numericID(row.ImdbID), TMDb: numericID(row.TmdbID), RootFolderID: row.RootFolderID, RelPath: row.RelPath}
 		ids[at], index[row.MediaObjectID] = row.MediaObjectID, at
 	}
 	if len(ids) == 0 {
@@ -175,7 +179,7 @@ func (s Subtitles) VideoFile(ctx context.Context, mediaObjectID int64) (VideoFil
 	if err != nil {
 		return VideoFile{}, err
 	}
-	file := VideoFile{MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Title: row.CanonicalTitle, Year: int(row.Year), RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+	file := VideoFile{MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Title: row.CanonicalTitle, Year: int(row.Year), IMDb: numericID(row.ImdbID), TMDb: numericID(row.TmdbID), RootFolderID: row.RootFolderID, RelPath: row.RelPath}
 	encoded, err := json.Marshal([]int64{mediaObjectID})
 	if err != nil {
 		return VideoFile{}, fmt.Errorf("library: subtitle objects: %w", err)
@@ -191,4 +195,14 @@ func (s Subtitles) VideoFile(ctx context.Context, mediaObjectID int64) (VideoFil
 		})
 	}
 	return file, nil
+}
+
+// numericID reads the digits of a provider id ("tt0123456", "603"); 0 when there are none.
+func numericID(text string) int64 {
+	digits := strings.TrimLeft(strings.TrimPrefix(text, "tt"), "0")
+	id, err := strconv.ParseInt(digits, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return id
 }

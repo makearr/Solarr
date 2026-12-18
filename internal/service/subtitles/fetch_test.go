@@ -15,11 +15,13 @@ type fakeProvider struct {
 	key      string
 	found    []subtitleprovider.Candidate
 	searches int
+	asked    subtitleprovider.Query
 	fail     bool
 }
 
 func (p *fakeProvider) Key() string { return p.key }
-func (p *fakeProvider) Search(context.Context, subtitleprovider.Query) ([]subtitleprovider.Candidate, error) {
+func (p *fakeProvider) Search(_ context.Context, query subtitleprovider.Query) ([]subtitleprovider.Candidate, error) {
+	p.asked = query
 	p.searches++
 	if p.fail {
 		return nil, errors.New("down")
@@ -67,7 +69,7 @@ func newFetcher(t *testing.T, providers ...subtitleprovider.Provider) (*Fetcher,
 	}, tracks, fsys
 }
 
-var film = library.VideoFile{MediaObjectID: 5, Title: "Invented Film", Year: 2010, RootFolderID: 1, RelPath: "Invented Film (2010)/Invented Film (2010).mkv"}
+var film = library.VideoFile{MediaObjectID: 5, Title: "Invented Film", Year: 2010, RootFolderID: 1, IMDb: 12345, TMDb: 603, RelPath: "Invented Film (2010)/Invented Film (2010).mkv"}
 
 // The best allowed subtitle across providers is written beside the video under the companion naming and recorded as a track;
 // a rejected one is never chosen again, and a second search inside the cache window does not ask the provider again.
@@ -115,6 +117,9 @@ func TestFetcher_ChoosesTheBestAllowedWritesItAndSkipsWhatWasRejected(t *testing
 	}
 	if candidates[0].ID != "2" || candidates[len(candidates)-1].Decision.Rejected != RejectBlocked {
 		t.Errorf("after the rejection: %+v", candidates)
+	}
+	if a.asked.IMDb != 12345 || a.asked.TMDb != 603 || a.asked.Year != 2010 {
+		t.Errorf("query carried %+v, want the work's ids and year", a.asked)
 	}
 	if a.searches != 1 {
 		t.Errorf("provider asked %d times, want once (cache)", a.searches)
