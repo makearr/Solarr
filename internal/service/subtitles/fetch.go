@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/identify/subtitlesync"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -41,6 +42,8 @@ type Fetcher struct {
 	Clock     clock.Clock
 	// AbsolutePath is where a library file lives on disk.
 	AbsolutePath func(rootFolderID int64, relPath string) (string, bool)
+	// Sync, when set, moves a downloaded subtitle to meet the video's speech and records the shift.
+	Sync Syncer
 
 	mu    sync.Mutex
 	cache map[string]cachedSearch
@@ -203,6 +206,17 @@ func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate C
 	if extension == "" {
 		extension = ".srt"
 	}
+	var offset *int64
+	if f.Sync != nil {
+		if result, measured := f.Sync.Measure(ctx, absolute, downloaded.Data); measured {
+			shift := int64(0)
+			if !result.Aligned && result.Confidence >= syncMinConfidence {
+				shift = result.OffsetMs
+				downloaded.Data = subtitlesync.Shift(downloaded.Data, shift)
+			}
+			offset = &shift
+		}
+	}
 	name := SidecarName(file.RelPath, candidate.Language, candidate.Forced, candidate.HearingImpaired, extension)
 	target := path.Join(path.Dir(absolute), name)
 	if _, statErr := f.FS.Stat(target); statErr == nil {
@@ -225,7 +239,7 @@ func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate C
 	}
 	track := library.SubtitleTrack{
 		Sidecar: true, FileName: name, Language: candidate.Language, Forced: candidate.Forced,
-		HearingImpaired: candidate.HearingImpaired, Format: strings.TrimPrefix(strings.ToLower(extension), "."),
+		HearingImpaired: candidate.HearingImpaired, Format: strings.TrimPrefix(strings.ToLower(extension), "."), SyncOffsetMs: offset,
 	}
 	if err := f.Tracks.ReplaceTracks(ctx, file.MediaObjectID, append(slices.Clone(tracks), track)); err != nil {
 		return track, fmt.Errorf("subtitles: record %s: %w", name, err)

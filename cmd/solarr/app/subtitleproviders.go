@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/service/subtitles"
 )
 
@@ -92,7 +93,7 @@ func (s *subtitleProviders) provider(key, credentials string) (subtitleprovider.
 func (p *process) subtitleFetcher() *subtitles.Fetcher {
 	if p.subtitles == nil {
 		p.subtitles = &subtitles.Fetcher{
-			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(),
+			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(), Sync: subtitles.AudioSyncer{Runner: mediatool.ExecRunner{IONice: mediatool.IONice{Class: 3}}},
 			AbsolutePath: func(rootFolderID int64, relPath string) (string, bool) {
 				for _, folder := range p.cache.Snapshot().RootFolders() {
 					if folder.ID == rootFolderID {

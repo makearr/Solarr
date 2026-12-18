@@ -10,6 +10,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Settings > Subtitles: choose per video library which subtitle languages are wanted (with forced and hearing-impaired preferences and a minimum score), store provider accounts encrypted, and see which videos still lack a wanted subtitle. Nothing is downloaded yet.
 - A held import folder whose series matches by exact title and exact year (but sits under the confidence floor, for example because the edition is in another language) now offers a one-click Confirm.
 - Subtitles: Subsource (api key) and Addic7ed (episodes only; paste the cookie of a signed-in browser) join OpenSubtitles.com, Podnapisi and Subdl. Addic7ed is best effort and says so when its pages change.
+- A downloaded subtitle is checked against the video's audio (speech against cue times, ffmpeg) and moved when it is late or early; the measured shift is kept with the track. Schema: `subtitle_track.sync_offset_ms` (library 0149, edited in place).
 - Video work pages list each file's subtitles (embedded streams and sidecar files, with forced and hearing-impaired marks) on the Files tab; videos are probed once more to read them.
 - Following an audiobook author also brings in the titles only Audible's store lists.
 - Music: a folder of Various Artists tracks that kept their original albums' tags stays one unit instead of splitting per track.

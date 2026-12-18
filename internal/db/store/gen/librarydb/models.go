@@ -1090,6 +1090,7 @@ type SubtitleTrack struct {
 	Forced          int64
 	HearingImpaired int64
 	Format          string
+	SyncOffsetMs    sql.NullInt64
 }
 
 type Tag struct {

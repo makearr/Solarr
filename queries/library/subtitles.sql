@@ -4,11 +4,15 @@
 DELETE FROM subtitle_track WHERE media_object_id = ?;
 
 -- name: InsertSubtitleTrack :exec
-INSERT INTO subtitle_track (media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO subtitle_track (media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format, sync_offset_ms)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- The offsets already measured, so a probe that re-reads the sidecars does not forget them.
+-- name: ListSubtitleSyncOffsets :many
+SELECT file_name, CAST(sync_offset_ms AS INTEGER) AS sync_offset_ms FROM subtitle_track WHERE media_object_id = ? AND sync_offset_ms IS NOT NULL;
 
 -- name: ListWorkSubtitleTracks :many
-SELECT t.media_object_id, t.ordinal, t.source, t.file_name, t.language, t.forced, t.hearing_impaired, t.format
+SELECT t.media_object_id, t.ordinal, t.source, t.file_name, t.language, t.forced, t.hearing_impaired, t.format, t.sync_offset_ms
 FROM work_file f JOIN subtitle_track t ON t.media_object_id = f.media_object_id
 WHERE f.work_id = ?
 ORDER BY t.media_object_id, t.ordinal;
@@ -45,6 +49,6 @@ ORDER BY f.work_id
 LIMIT 1;
 
 -- name: ListSubtitleTracksOf :many
-SELECT media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format
+SELECT media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format, sync_offset_ms
 FROM subtitle_track WHERE media_object_id IN (SELECT value FROM json_each(sqlc.arg(object_ids)))
 ORDER BY media_object_id, ordinal;

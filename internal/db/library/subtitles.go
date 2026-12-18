@@ -21,6 +21,8 @@ type SubtitleTrack struct {
 	Forced          bool
 	HearingImpaired bool
 	Format          string
+	// SyncOffsetMs is how far a downloaded sidecar was moved to meet the audio; nil when its timing was never measured.
+	SyncOffsetMs *int64
 }
 
 // SubtitleFile is one file of a work with the subtitles it has and where it is.
@@ -41,6 +43,10 @@ func NewSubtitles(opened *store.Store) Subtitles { return Subtitles{store: opene
 func (s Subtitles) ReplaceTracks(ctx context.Context, mediaObjectID int64, tracks []SubtitleTrack) error {
 	return s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
+		measured, err := queries.ListSubtitleSyncOffsets(ctx, mediaObjectID)
+		if err != nil {
+			return fmt.Errorf("library: read subtitle offsets: %w", err)
+		}
 		if err := queries.DeleteSubtitleTracks(ctx, mediaObjectID); err != nil {
 			return fmt.Errorf("library: forget subtitle tracks: %w", err)
 		}
@@ -49,9 +55,19 @@ func (s Subtitles) ReplaceTracks(ctx context.Context, mediaObjectID int64, track
 			if track.Sidecar {
 				source = "sidecar"
 			}
+			offset := track.SyncOffsetMs
+			for _, kept := range measured {
+				if offset == nil && track.Sidecar && kept.FileName == track.FileName {
+					offset = &kept.SyncOffsetMs
+				}
+			}
+			var syncOffset sql.NullInt64
+			if offset != nil {
+				syncOffset = sql.NullInt64{Int64: *offset, Valid: true}
+			}
 			if err := queries.InsertSubtitleTrack(ctx, librarydb.InsertSubtitleTrackParams{
 				MediaObjectID: mediaObjectID, Ordinal: int64(ordinal), Source: source, FileName: track.FileName, Language: track.Language,
-				Forced: boolToInt(track.Forced), HearingImpaired: boolToInt(track.HearingImpaired), Format: track.Format,
+				Forced: boolToInt(track.Forced), HearingImpaired: boolToInt(track.HearingImpaired), Format: track.Format, SyncOffsetMs: syncOffset,
 			}); err != nil {
 				return fmt.Errorf("library: record subtitle track: %w", err)
 			}
@@ -87,7 +103,7 @@ func (s Subtitles) ForWork(ctx context.Context, workID int64) ([]SubtitleFile, e
 		}
 		files[at].Tracks = append(files[at].Tracks, SubtitleTrack{
 			Sidecar: row.Source == "sidecar", FileName: row.FileName, Language: row.Language,
-			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format,
+			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs),
 		})
 	}
 	return files, nil
@@ -166,7 +182,7 @@ func (s Subtitles) VideoFiles(ctx context.Context, rootFolderIDs []int64, afterI
 	for _, row := range tracks {
 		files[index[row.MediaObjectID]].Tracks = append(files[index[row.MediaObjectID]].Tracks, SubtitleTrack{
 			Sidecar: row.Source == "sidecar", FileName: row.FileName, Language: row.Language,
-			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format,
+			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs),
 		})
 	}
 	return files, nil
@@ -191,7 +207,7 @@ func (s Subtitles) VideoFile(ctx context.Context, mediaObjectID int64) (VideoFil
 	for _, track := range tracks {
 		file.Tracks = append(file.Tracks, SubtitleTrack{
 			Sidecar: track.Source == "sidecar", FileName: track.FileName, Language: track.Language,
-			Forced: track.Forced != 0, HearingImpaired: track.HearingImpaired != 0, Format: track.Format,
+			Forced: track.Forced != 0, HearingImpaired: track.HearingImpaired != 0, Format: track.Format, SyncOffsetMs: nullOffset(track.SyncOffsetMs),
 		})
 	}
 	return file, nil
@@ -205,4 +221,11 @@ func numericID(text string) int64 {
 		return 0
 	}
 	return id
+}
+
+func nullOffset(value sql.NullInt64) *int64 {
+	if !value.Valid {
+		return nil
+	}
+	return &value.Int64
 }

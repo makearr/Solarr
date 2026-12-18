@@ -7,6 +7,7 @@ package librarydb
 
 import (
 	"context"
+	"database/sql"
 )
 
 const blockSubtitle = `-- name: BlockSubtitle :exec
@@ -82,8 +83,8 @@ func (q *Queries) GetVideoFileOf(ctx context.Context, mediaObjectID int64) (GetV
 }
 
 const insertSubtitleTrack = `-- name: InsertSubtitleTrack :exec
-INSERT INTO subtitle_track (media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO subtitle_track (media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format, sync_offset_ms)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertSubtitleTrackParams struct {
@@ -95,6 +96,7 @@ type InsertSubtitleTrackParams struct {
 	Forced          int64
 	HearingImpaired int64
 	Format          string
+	SyncOffsetMs    sql.NullInt64
 }
 
 func (q *Queries) InsertSubtitleTrack(ctx context.Context, arg InsertSubtitleTrackParams) error {
@@ -107,6 +109,7 @@ func (q *Queries) InsertSubtitleTrack(ctx context.Context, arg InsertSubtitleTra
 		arg.Forced,
 		arg.HearingImpaired,
 		arg.Format,
+		arg.SyncOffsetMs,
 	)
 	return err
 }
@@ -143,8 +146,41 @@ func (q *Queries) ListBlockedSubtitles(ctx context.Context, mediaObjectID int64)
 	return items, nil
 }
 
+const listSubtitleSyncOffsets = `-- name: ListSubtitleSyncOffsets :many
+SELECT file_name, CAST(sync_offset_ms AS INTEGER) AS sync_offset_ms FROM subtitle_track WHERE media_object_id = ? AND sync_offset_ms IS NOT NULL
+`
+
+type ListSubtitleSyncOffsetsRow struct {
+	FileName     string
+	SyncOffsetMs int64
+}
+
+// The offsets already measured, so a probe that re-reads the sidecars does not forget them.
+func (q *Queries) ListSubtitleSyncOffsets(ctx context.Context, mediaObjectID int64) ([]ListSubtitleSyncOffsetsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSubtitleSyncOffsets, mediaObjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSubtitleSyncOffsetsRow{}
+	for rows.Next() {
+		var i ListSubtitleSyncOffsetsRow
+		if err := rows.Scan(&i.FileName, &i.SyncOffsetMs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSubtitleTracksOf = `-- name: ListSubtitleTracksOf :many
-SELECT media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format
+SELECT media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format, sync_offset_ms
 FROM subtitle_track WHERE media_object_id IN (SELECT value FROM json_each(?1))
 ORDER BY media_object_id, ordinal
 `
@@ -167,6 +203,7 @@ func (q *Queries) ListSubtitleTracksOf(ctx context.Context, objectIds interface{
 			&i.Forced,
 			&i.HearingImpaired,
 			&i.Format,
+			&i.SyncOffsetMs,
 		); err != nil {
 			return nil, err
 		}
@@ -251,7 +288,7 @@ func (q *Queries) ListVideoFilesInRoots(ctx context.Context, arg ListVideoFilesI
 }
 
 const listWorkSubtitleTracks = `-- name: ListWorkSubtitleTracks :many
-SELECT t.media_object_id, t.ordinal, t.source, t.file_name, t.language, t.forced, t.hearing_impaired, t.format
+SELECT t.media_object_id, t.ordinal, t.source, t.file_name, t.language, t.forced, t.hearing_impaired, t.format, t.sync_offset_ms
 FROM work_file f JOIN subtitle_track t ON t.media_object_id = f.media_object_id
 WHERE f.work_id = ?
 ORDER BY t.media_object_id, t.ordinal
@@ -275,6 +312,7 @@ func (q *Queries) ListWorkSubtitleTracks(ctx context.Context, workID int64) ([]S
 			&i.Forced,
 			&i.HearingImpaired,
 			&i.Format,
+			&i.SyncOffsetMs,
 		); err != nil {
 			return nil, err
 		}

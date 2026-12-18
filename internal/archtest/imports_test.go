@@ -113,6 +113,7 @@ var allowedInternalImports = map[string][]string{
 	// model.Decision-shaped explanation the same way internal/identify/score does.
 	"internal/identify/match":        {"internal/identify/titlekey", "internal/identify/model"},
 	"internal/identify/subtitlefile": {"internal/identify/edition"},
+	"internal/identify/subtitlesync": {},
 	// Field-level provider merge (ADR-8): no I/O, the caller fetches rows and
 	// priority order.
 	"internal/metadata/metaresolve": {"internal/platform/parallel"},
@@ -142,7 +143,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/platform/mediatool": {"internal/platform/artwork"},
 	// The player's ffmpeg conversion: encoder detection reads device nodes through fsx.
 	// The transcode analysis is pure: what a conversion of one file to its target would do.
-	"internal/service/subtitles":  {"internal/jobs", "internal/db/settings", "internal/db/library", "internal/identify/subtitlefile", "internal/identify/parsetv", "internal/metadata/subtitleprovider", "internal/platform/fsx", "internal/platform/clock"},
+	"internal/service/subtitles":  {"internal/identify/subtitlesync", "internal/platform/mediatool", "internal/jobs", "internal/db/settings", "internal/db/library", "internal/identify/subtitlefile", "internal/identify/parsetv", "internal/metadata/subtitleprovider", "internal/platform/fsx", "internal/platform/clock"},
 	"internal/service/transcoder": {"internal/moving/placement", "internal/platform/ebookconv", "internal/platform/comicrepack", "internal/platform/fsx", "internal/platform/iogate", "internal/platform/transcode", "internal/platform/mediatool", "internal/platform/clock", "internal/db/settings", "internal/db/library", "internal/jobs", "internal/identify/quality", "internal/identify/score"},
 	"internal/platform/transcode": {"internal/platform/fsx", "internal/platform/mediatool", "internal/platform/clock"},
 	// Section 21.6's resize-and-encode step: pure image processing (stdlib image

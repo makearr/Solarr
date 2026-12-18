@@ -38,6 +38,18 @@ func TestSubtitles_ATracksReplacedWholeAndListedWithTheFileOfItsWork(t *testing.
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("files = %+v\nwant %+v", got, want)
 	}
+	// A probe that re-reads the sidecars keeps the offset measured for one.
+	offset := int64(-2400)
+	if err := subtitles.ReplaceTracks(t.Context(), 31, []library.SubtitleTrack{{Sidecar: true, FileName: "one.de.forced.srt", Language: "de", Format: "srt", SyncOffsetMs: &offset}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := subtitles.ReplaceTracks(t.Context(), 31, []library.SubtitleTrack{{Sidecar: true, FileName: "one.de.forced.srt", Language: "de", Format: "srt"}, {Sidecar: true, FileName: "one.fr.srt", Language: "fr", Format: "srt"}}); err != nil {
+		t.Fatal(err)
+	}
+	again, err := subtitles.ForWork(t.Context(), 1)
+	if err != nil || again[0].Tracks[0].SyncOffsetMs == nil || *again[0].Tracks[0].SyncOffsetMs != -2400 || again[0].Tracks[1].SyncOffsetMs != nil {
+		t.Errorf("offsets after a re-read = %+v, %v", again[0].Tracks, err)
+	}
 	for range 2 {
 		if err := subtitles.Block(t.Context(), 31, "opensubtitles", "99", 5); err != nil {
 			t.Fatal(err)

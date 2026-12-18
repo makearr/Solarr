@@ -49,6 +49,8 @@ CREATE TABLE subtitle_track (
   forced           INTEGER NOT NULL DEFAULT 0 CHECK (forced IN (0, 1)),
   hearing_impaired INTEGER NOT NULL DEFAULT 0 CHECK (hearing_impaired IN (0, 1)),
   format           TEXT    NOT NULL DEFAULT '',
+  -- How far a downloaded sidecar was moved to meet the audio; NULL when its timing was never measured.
+  sync_offset_ms   INTEGER,
   PRIMARY KEY (media_object_id, ordinal)
 ) WITHOUT ROWID;
 
