@@ -111,7 +111,8 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/score": {"internal/identify/model"},
 	// Section 10.2's weighted-distance identity matcher: pure, no I/O. Produces a
 	// model.Decision-shaped explanation the same way internal/identify/score does.
-	"internal/identify/match": {"internal/identify/titlekey", "internal/identify/model"},
+	"internal/identify/match":        {"internal/identify/titlekey", "internal/identify/model"},
+	"internal/identify/subtitlefile": {"internal/identify/edition"},
 	// Field-level provider merge (ADR-8): no I/O, the caller fetches rows and
 	// priority order.
 	"internal/metadata/metaresolve": {"internal/platform/parallel"},
