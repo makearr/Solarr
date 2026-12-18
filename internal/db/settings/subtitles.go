@@ -39,7 +39,7 @@ var SubtitleProviders = []SubtitleProvider{
 	{Key: SubtitlePodnapisi, Label: "Podnapisi"},
 	{Key: SubtitleSubdl, Label: "Subdl", Account: "api key"},
 	{Key: SubtitleSubsource, Label: "Subsource", Account: "api key"},
-	{Key: SubtitleAddic7ed, Label: "Addic7ed", TVOnly: true},
+	{Key: SubtitleAddic7ed, Label: "Addic7ed", Account: "cookie of a signed-in browser", TVOnly: true},
 }
 
 // SubtitleProfile is what one library wants for subtitles: languages in order of preference, how forced and hearing-impaired

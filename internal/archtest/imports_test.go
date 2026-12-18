@@ -501,7 +501,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/metadata/podcast":          {},
 	"internal/metadata/animeids":         {"internal/platform/clock"},
 	"internal/metadata/lrclib":           {"internal/platform/httpx"},
-	"internal/metadata/subtitleprovider": {"internal/platform/httpx", "internal/identify/subtitlefile"},
+	"internal/metadata/subtitleprovider": {"internal/platform/httpx", "internal/identify/subtitlefile", "internal/platform/clock"},
 	"internal/metadata/fantlab":          {},
 	"internal/metadata/bookbrainz":       {},
 	"internal/metadata/hardcover":        {"internal/platform/httpx"},

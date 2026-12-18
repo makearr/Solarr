@@ -218,3 +218,143 @@ func TestSubdl_AnEpisodeSendsTmdbIDAndNumbers(t *testing.T) {
 		t.Errorf("query = %v", asked)
 	}
 }
+
+func TestSubsource_FindsTheTitleByImdbThenListsAndDownloadsItsSubtitles(t *testing.T) {
+	var titleAsked, listAsked url.Values
+	var key string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key = r.Header.Get("X-API-Key")
+		switch r.URL.Path {
+		case "/movies/search":
+			titleAsked = r.URL.Query()
+			_, _ = io.WriteString(w, `{"success":true,"data":[{"title":"Other","releaseYear":1999,"movieId":5},{"title":"Invented Film","releaseYear":2010,"movieId":77}]}`)
+		case "/subtitles":
+			listAsked = r.URL.Query()
+			_, _ = io.WriteString(w, `{"success":true,"data":[{"subtitleId":901,"language":"english","releaseInfo":"Invented.Film.2010","hearingImpaired":true},{"language":"english"}]}`)
+		case "/subtitles/901/download":
+			_, _ = w.Write(zipOf(t, map[string]string{"film.srt": "text"}))
+		}
+	}))
+	defer server.Close()
+	provider, err := NewSubsource(plain{}, " k ", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.base = server.URL
+	found, err := provider.Search(t.Context(), Query{IMDb: 1234567, Year: 2010, Languages: []string{"en", "xx"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Candidate{{Provider: "subsource", ID: "901", Language: "en", HearingImpaired: true, Release: "Invented.Film.2010"}}
+	if !reflect.DeepEqual(found, want) {
+		t.Errorf("candidates = %+v, want %+v", found, want)
+	}
+	if titleAsked.Get("searchType") != "imdb" || titleAsked.Get("imdb") != "tt1234567" || listAsked.Get("movieId") != "77" || listAsked.Get("language") != "english" || key != "k" {
+		t.Errorf("title query %v, list query %v, key %q", titleAsked, listAsked, key)
+	}
+	got, err := provider.Download(t.Context(), found[0])
+	if err != nil || got.Name != "film.srt" {
+		t.Errorf("download = %+v, %v", got, err)
+	}
+	if _, err := provider.Download(t.Context(), Candidate{ID: "../x"}); err == nil {
+		t.Error("a path in the id must be refused")
+	}
+}
+
+func TestSubsource_AnEpisodeSearchesByNameWithSeasonAndEpisode(t *testing.T) {
+	var titleAsked, listAsked url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/movies/search" {
+			titleAsked = r.URL.Query()
+			_, _ = io.WriteString(w, `{"data":[{"movieId":"abc"}]}`)
+			return
+		}
+		listAsked = r.URL.Query()
+		_, _ = io.WriteString(w, `{"data":[]}`)
+	}))
+	defer server.Close()
+	provider, _ := NewSubsource(plain{}, "k", "")
+	provider.base = server.URL
+	if _, err := provider.Search(t.Context(), Query{Title: "Invented Show", Season: 2, Episode: 5, Languages: []string{"en"}}); err != nil {
+		t.Fatal(err)
+	}
+	if titleAsked.Get("searchType") != "text" || titleAsked.Get("q") != "invented show" || titleAsked.Get("season") != "2" ||
+		listAsked.Get("movieId") != "abc" || listAsked.Get("seasonNumber") != "2" || listAsked.Get("episodeNumber") != "5" {
+		t.Errorf("title query %v, list query %v", titleAsked, listAsked)
+	}
+}
+
+const addic7edShows = `<table><tr><td><h3><a href="/show/12">Invented Show</a></h3></td></tr><tr><td><h3><a href="/show/13">Other (2014)</a></h3></td></tr></table>`
+
+func addic7edRow(season, episode, language, status, hearing, link string) string {
+	return `<tr class="epeven"><td>` + season + `</td><td>` + episode + `</td><td>Title</td><td>` + language + `</td><td>Rel.GRP</td><td>` + status + `</td><td>` + hearing + `</td><td></td><td></td><td><a href="` + link + `">Download</a></td></tr>`
+}
+
+func TestAddic7ed_FindsTheShowThenTheEpisodeRowsInTheWantedLanguage(t *testing.T) {
+	var cookie, referer string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cookie = r.Header.Get("Cookie")
+		switch r.URL.Path {
+		case "/shows.php":
+			_, _ = io.WriteString(w, addic7edShows)
+		case "/ajax_loadShow.php":
+			if r.URL.Query().Get("show") != "12" || r.URL.Query().Get("season") != "2" {
+				t.Errorf("query %v", r.URL.Query())
+			}
+			_, _ = io.WriteString(w, `<table>`+addic7edRow("2", "5", "English", "Completed", "", "/original/1/0")+
+				addic7edRow("2", "5", "French", "Completed", "", "/original/1/1")+
+				addic7edRow("2", "5", "English", "45% Completed", "", "/original/1/2")+
+				addic7edRow("2", "6", "English", "Completed", "", "/original/2/0")+
+				addic7edRow("2", "5", "English", "Completed", "x", "/updated/1/3")+`</table>`)
+		case "/original/1/0":
+			referer = r.Header.Get("Referer")
+			w.Header().Set("Content-Type", "application/x-subrip")
+			_, _ = io.WriteString(w, "1\n")
+		case "/original/1/9":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(w, "<html>limit</html>")
+		}
+	}))
+	defer server.Close()
+	provider, err := NewAddic7ed(plain{}, "a=1; b=2", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.base = server.URL
+	found, err := provider.Search(t.Context(), Query{Title: "Invented Show", Season: 2, Episode: 5, Languages: []string{"en"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Candidate{
+		{Provider: "addic7ed", ID: "/original/1/0", Language: "en", Release: "Rel.GRP", FeatureTitle: "Invented Show", Season: 2, Episode: 5},
+		{Provider: "addic7ed", ID: "/updated/1/3", Language: "en", HearingImpaired: true, Release: "Rel.GRP", FeatureTitle: "Invented Show", Season: 2, Episode: 5},
+	}
+	if !reflect.DeepEqual(found, want) || cookie != "a=1; b=2" {
+		t.Errorf("candidates = %+v, cookie %q", found, cookie)
+	}
+	got, err := provider.Download(t.Context(), found[0])
+	if err != nil || got.Name != "0.srt" || referer != server.URL+"/" {
+		t.Errorf("download = %+v, %v, referer %q", got, err, referer)
+	}
+	if _, err := provider.Download(t.Context(), Candidate{ID: "/original/1/9"}); !errors.Is(err, ErrUnauthorized) {
+		t.Errorf("a page of HTML must read as the limit, got %v", err)
+	}
+	if films, _ := provider.Search(t.Context(), Query{Title: "Invented Show", Languages: []string{"en"}}); films != nil {
+		t.Errorf("a film got %v", films)
+	}
+}
+
+func TestAddic7ed_AShowListWithoutShowsIsALayoutChange(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "<html><body>new design</body></html>")
+	}))
+	defer server.Close()
+	provider, _ := NewAddic7ed(plain{}, "a=1", "")
+	provider.base = server.URL
+	if _, err := provider.Search(t.Context(), Query{Title: "Invented Show", Season: 1, Episode: 1, Languages: []string{"en"}}); !errors.Is(err, ErrLayoutChanged) {
+		t.Errorf("got %v, want a layout change", err)
+	}
+	if _, err := NewAddic7ed(plain{}, "no cookie", ""); !errors.Is(err, ErrUnauthorized) {
+		t.Errorf("a cookie without a name is refused, got %v", err)
+	}
+}
