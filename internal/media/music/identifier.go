@@ -119,19 +119,27 @@ func evidenceFor(mbids MBIDs) []model.MatchEvidence {
 
 // BatchTags is a TagSource over tags already read for a batch of files, which is how
 // a scan keeps one ffprobe invocation per file instead of one per chain run.
-type BatchTags struct{ byPath map[string]mediatool.Tags }
+type BatchTags struct {
+	byPath map[string]mediatool.Tags
+	// measured holds what the probe measured of each file whose audio it read, for judging a file before it is placed.
+	measured map[string]mediatool.Measured
+}
 
 // NewBatchTags builds one from a probed batch, keyed by the path each was asked for.
 func NewBatchTags(probes []mediatool.Probe) *BatchTags {
 	byPath := make(map[string]mediatool.Tags, len(probes))
+	measured := make(map[string]mediatool.Measured, len(probes))
 	for _, probe := range probes {
 		// A file that failed to probe carries no tags, and is absent rather than
 		// present-and-empty so TagsFor can say which it was.
 		if probe.Err == nil {
 			byPath[probe.Path] = probe.Tags
+			if probe.Measured.AudioCodec != "" {
+				measured[probe.Path] = probe.Measured
+			}
 		}
 	}
-	return &BatchTags{byPath: byPath}
+	return &BatchTags{byPath: byPath, measured: measured}
 }
 
 // PathOf is how a FileRef becomes the absolute path the batch was probed under.
@@ -167,4 +175,14 @@ func (r Resolved) TagsFor(_ context.Context, file model.FileRef) (mediatool.Tags
 		return nil, fmt.Errorf("music: %s was not in the probed batch", path)
 	}
 	return tags, nil
+}
+
+// MeasuredFor is what the probe measured of a file's audio; ok is false when it read none.
+func (r Resolved) MeasuredFor(file model.FileRef) (mediatool.Measured, bool) {
+	path, ok := r.Path(file)
+	if !ok || r.Tags == nil {
+		return mediatool.Measured{}, false
+	}
+	measured, ok := r.Tags.measured[path]
+	return measured, ok
 }

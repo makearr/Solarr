@@ -117,6 +117,13 @@ that measured no better (facts win over the release name). Every path of a recyc
 (Invariant 92), and only tracks a Solarr download touched are ever settled this way: duplicates you
 placed yourself are left alone. The nightly cutoff check does the same for anything missed.
 
+**Judged before placing.** An import first judges each file landing on a track the album already holds against
+the owned file, by the same rules: a file that does not strictly beat any owned copy of its track is not placed
+(its lyrics stay with it), is recorded as `REJECT_WORSE` and refuses the unit with `not_an_upgrade` when no file is
+left; a partly better album places only its winning tracks. A winner lands beside the owned file (` [upgrade]` when
+the names would collide) and the check above recycles the loser once both are measured, so the owned file is never
+touched before its replacement is placed and recorded. A file the probe could not read is left to that check.
+
 **Preferred languages** (profile editor, 2026-10-02). Audio, lyrics and subtitle language, as two-letter codes,
 are tie-breakers: each is a scoring rule named `Preferred <kind> language: <code>` worth +2, never a gate, so a
 file that states no language is never refused. The probe reads them from the file's tags and stores them

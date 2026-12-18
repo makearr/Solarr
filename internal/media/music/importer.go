@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"path"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -331,6 +330,12 @@ func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch
 			decisions[index].Reason = err.Error()
 			continue
 		}
+		var refused *batch.RejectedError
+		if errors.As(err, &refused) {
+			// Held for a person with the rule that refused it, as Lidarr leaves such files in the download folder.
+			decisions[index].Decision, decisions[index].Reason = library.UnitQueue, refused.Error()
+			continue
+		}
 		if err != nil {
 			i.logger.Warn("import commit: could not place unit", slog.Int64("unit_id", request.UnitIDs[index]),
 				slog.String("path", request.Units[index].Directory), slog.Any("error", err))
@@ -630,10 +635,7 @@ func (i Importer) probedFilesFit(request batch.Request, unit inspect.Unit, relPa
 			continue
 		}
 		measured := probes[index].Measured
-		facts := score.Facts{File: score.FileFacts{
-			AudioCodec: measured.AudioCodec, Extension: strings.TrimPrefix(strings.ToLower(path.Ext(file.RelPath)), "."),
-			Lossless: mediatool.LosslessCodec(measured.AudioCodec), AudioBitrate: measured.AudioBitrate, OverallBitrate: measured.OverallBitrate,
-		}}
+		facts := arrivedFacts(measured, file.RelPath)
 		if accepts, known := i.config.Profile.Accepts(request.CategoryID, facts); known && !accepts {
 			i.logger.Info("import: a probed file meets no profile of the library", slog.String("file", file.RelPath), slog.String("codec", measured.AudioCodec))
 			return false

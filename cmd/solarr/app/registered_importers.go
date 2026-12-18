@@ -84,6 +84,7 @@ func (p *process) importCommitter() music.Committer {
 		ExtraFiles:       p.extraFileExtensions,
 		GroupID:          lookupGroupID,
 		People:           &people,
+		Snapshot:         p.cache.Snapshot,
 		Logger:           p.logger,
 	})
 }
