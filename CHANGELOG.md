@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Music video and concert video libraries count their works as videos (not albums), and a work with no parts no longer shows an empty parts table.
 - Libraries with several sections of one type (scenes, movies, JAV): the Add and command-palette chips name each section by its kind instead of repeating the type's noun.
 - Work pages: rating chips name their source ("Rotten Tomatoes audience", "Metacritic users") instead of a raw key, and a book's file row no longer asks for a video picture that answers with an error.
 - Library suggestions: a work made for children goes to the library limited to ages 12 and under when another library's rule claims it as well.

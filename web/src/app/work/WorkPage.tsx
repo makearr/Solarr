@@ -721,6 +721,8 @@ function WholeParts({ work, info, words, categoryId, actions, focusRef }: { work
   const { parts, loading } = useAllParts(work.id, undefined);
   const group = work.groups?.find((entry) => entry.ref === "");
   if (loading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
+  // A work the provider lists no parts for (a video of a music library) has no empty table to show.
+  if (parts.length === 0) return null;
   return (
     <section className="rounded-lg border border-border-subtle bg-surface">
       <header className="flex items-center gap-3 border-b border-border-subtle px-3 py-2">

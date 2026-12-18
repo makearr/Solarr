@@ -281,12 +281,20 @@
       {
         "help": "Concert films: video works of an artist, kept with their live album.",
         "key": "concert_videos",
-        "label": "Concert videos"
+        "label": "Concert videos",
+        "work": {
+          "many": "Videos",
+          "one": "Video"
+        }
       },
       {
         "help": "Music videos: video works of a track.",
         "key": "music_videos",
-        "label": "Music videos"
+        "label": "Music videos",
+        "work": {
+          "many": "Videos",
+          "one": "Video"
+        }
       }
     ],
     "label": "Music",
