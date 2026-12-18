@@ -309,7 +309,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/metadata/acoustid", "internal/metadata/musicbrainz",
 		"internal/moving/naming", "internal/moving/placement",
 		"internal/identify/parse", "internal/identify/score", "internal/scanning/scan", "internal/db/settings",
-		"internal/metadata/wikidata", "internal/identify/quality", "internal/importing/batch",
+		"internal/metadata/wikidata", "internal/identify/quality", "internal/importing/batch", "internal/importing/placer",
 	},
 	"internal/platform/paginate":   {},
 	"internal/platform/listfilter": {},

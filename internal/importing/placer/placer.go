@@ -93,7 +93,12 @@ func (p Placer) Methods(ladder []string) []mover.PlaceMethod {
 
 // FreeName keeps an upgrade from landing on the file it replaces when both are named alike.
 func (p Placer) FreeName(rootPath, rel string) string {
-	if _, err := p.config.FS.Stat(path.Join(rootPath, rel)); err != nil {
+	return FreeNameOn(p.config.FS, rootPath, rel)
+}
+
+// FreeNameOn is FreeName for an importer that places without a Placer (music's Committer).
+func FreeNameOn(fsys fsx.FS, rootPath, rel string) string {
+	if _, err := fsys.Stat(path.Join(rootPath, rel)); err != nil {
 		return rel
 	}
 	extension := path.Ext(rel)

@@ -8,6 +8,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Work pages: rating chips name their source ("Rotten Tomatoes audience", "Metacritic users") instead of a raw key, and a book's file row no longer asks for a video picture that answers with an error.
 - Library suggestions: a work made for children goes to the library limited to ages 12 and under when another library's rule claims it as well.
 - Settings, Scheduler (expert level): the worker count of the search, acquire, metadata, scan, files and housekeeping pools can be changed; it applies after a restart and overrides config.yml.
+- Music: a download or import whose tracks the album already holds is judged track by track before anything is placed; a track that does not strictly beat the owned file (a tie keeps yours) stays in the download folder with a "not an upgrade" reason, the better tracks are placed and replace the owned ones, and an album with no better track waits in the review queue. A same-format upgrade (a 320 kbps MP3 over a 128 kbps one) no longer fails the import on the file name it shares with the owned track.
 - TV: a download that would replace an owned episode is now judged by the quality profile before anything is placed; one that does not strictly win (a tie keeps your file) is turned away with a "not an upgrade" reason and recorded.
 - Adult: a scene whose title holds the same words in another order (performers swapped) on the same day and studio is placed as a loose match.
 - Documentation: why the image keeps Mesa with LLVM (AMD hardware encode).

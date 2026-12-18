@@ -220,6 +220,40 @@ func TestImporter_ImportBatch_AFolderKeptWholeIsMatchedAsTheReleaseItNames(t *te
 	}
 }
 
+// refusingCommitter refuses every unit by the import rules, as a download no better than the held album is.
+type refusingCommitter struct{}
+
+func (refusingCommitter) CommitMatchedUnit(
+	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string,
+) (music.Placed, error) {
+	return music.Placed{}, &batch.RejectedError{MediaType: "music", Rejections: []model.Rejection{{Rule: "not_an_upgrade"}}}
+}
+
+// A unit the import rules refuse is held for a person with the rule as its reason, not failed and not placed.
+func TestImporter_ImportBatch_AUnitTheRulesRefuseIsHeldWithTheRule(t *testing.T) {
+	tool, relPaths := singlesTool("/in/Rel", false)
+	lookup := compilationLookup("Kafu Hits", "Ixu Band", 6)
+	lookup.groupOf = map[string]string{singleARelease: "rg-single-a", singleBRelease: "rg-single-b"}
+	unit := inspect.Unit{Directory: "Rel", Evidence: inspect.Evidence{Signals: []inspect.Signal{{Kind: inspect.SignalNamedRelease, Detail: "rg-comp"}}}}
+	for _, relPath := range relPaths {
+		unit.Media = append(unit.Media, inspect.File{RelPath: "Rel/" + relPath, Class: inspect.ClassMedia})
+	}
+	importer := music.NewImporter(music.ImporterConfig{Tool: tool, Albums: lookup, Committer: refusingCommitter{}})
+
+	result, err := importer.ImportBatch(t.Context(), batch.Request{
+		SourcePath: "/in", CategoryID: 3, Units: []inspect.Unit{unit}, UnitIDs: []int64{9}, Threshold: 0.9,
+	})
+	if err != nil {
+		t.Fatalf("ImportBatch: %v", err)
+	}
+	got := result.Decisions[0]
+	want := library.UnitDecision{UnitID: 9, Decision: library.UnitQueue, Reason: "music: refused by the import rules: not_an_upgrade", Confidence: got.Confidence,
+		CandidatesJSON: got.CandidatesJSON, WorkID: got.WorkID, EditionID: got.EditionID}
+	if !reflect.DeepEqual(got, want) || result.Placements[0] != nil {
+		t.Errorf("decision %+v, placement %+v; want %+v and nothing placed", got, result.Placements[0], want)
+	}
+}
+
 // An identified release group that reads as spoken word is held, never committed to a music library.
 func TestImporter_ImportBatch_ASpokenWordReleaseIsHeldNotCommitted(t *testing.T) {
 	tool, relPaths := singlesTool("/in/Rel", false)

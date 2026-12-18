@@ -12,7 +12,9 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/placement"
@@ -50,6 +52,7 @@ type Committer struct {
 	extraFiles       ExtraFiles
 	groupID          GroupID
 	people           *library.People
+	snapshot         func() *settings.Snapshot
 	logger           *slog.Logger
 }
 
@@ -93,6 +96,8 @@ type CommitterConfig struct {
 	GroupID          GroupID
 	// People credits an unverified album's artist (D6); optional.
 	People *library.People
+	// Snapshot judges a file landing on a track the album holds against the owned one; nil places it unjudged.
+	Snapshot func() *settings.Snapshot
 	// Logger says what was kept despite a failure; optional.
 	Logger *slog.Logger
 }
@@ -109,7 +114,7 @@ func NewCommitter(config CommitterConfig) Committer {
 		blockedContent: config.BlockedContent, clock: config.Clock,
 		defaultProfileID: config.DefaultProfileID, transferLadder: config.TransferLadder,
 		renameOnImport: config.RenameOnImport, extraFiles: config.ExtraFiles, groupID: config.GroupID, people: config.People,
-		logger: logger,
+		snapshot: config.Snapshot, logger: logger,
 	}
 }
 
@@ -230,6 +235,14 @@ func (c Committer) CommitMatchedUnit(
 	if len(unit.Media) == 0 {
 		return Placed{}, fmt.Errorf("music: commit unit %q: no media files", unit.Directory)
 	}
+	judged, err := c.refuseWorse(ctx, unit, best, tags, categoryID, matched)
+	if err != nil {
+		return Placed{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, err)
+	}
+	if len(judged.unit.Media) == 0 {
+		return Placed{}, &batch.RejectedError{MediaType: "music", Rejections: judged.rejections}
+	}
+	unit = judged.unit
 
 	totalBytes := unitBytes(unit)
 	quickHashes, err := c.quickHashesChecked(ctx, sourceRoot, unit)
@@ -327,6 +340,10 @@ func (c Committer) CommitMatchedUnit(
 			return undo(fmt.Errorf("music: commit unit %q: %w", unit.Directory, err))
 		}
 		pathWarnings[index] = warnings
+		if judged.replacing[media.RelPath] {
+			// An upgrade lands beside the file it replaces; the cutoff check after the import recycles the loser.
+			destRelPath = placer.FreeNameOn(c.fsys, destRoot.Path, destRelPath)
+		}
 
 		sourceAbs := path.Join(sourceRoot, media.RelPath)
 		destAbs := path.Join(destRoot.Path, destRelPath)
