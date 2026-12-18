@@ -543,6 +543,10 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
   // Below the type's floor a guess is named by a person (Identify as), never placed as it stands.
   const topGuess = Math.max(0, ...(unit.candidates ?? []).map((candidate) => candidate.confidence));
   const guessPlaceable = unit.work_id != null || topGuess >= (mediaType?.commit_guess_floor ?? 0);
+  // A candidate of the exact title and year is one click to confirm, whatever held the confidence under the floor.
+  const exact = (unit.candidates ?? []).find(
+    (candidate) => candidate.provider && candidate.external_id && candidate.evidence?.some((fact) => fact.kind === "exact_title_year"),
+  );
 
   const commit = useMutation({
     meta: { handlesErrors: true },
@@ -597,6 +601,18 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
                        disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {commit.isPending ? t("importSessions.committing") : t("importSessions.commitAnyway")}
+          </button>
+        )}
+        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !guessPlaceable && exact !== undefined && (
+          <button
+            type="button"
+            onClick={() => commit.mutate({ provider: exact.provider!, external_id: exact.external_id! })}
+            disabled={commit.isPending}
+            title={t("importSessions.confirmExactTitle")}
+            className="shrink-0 rounded-md border border-accent px-2 py-1 text-accent hover:bg-accent hover:text-accent-ink
+                       disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {t("importSessions.confirmExact")}
           </button>
         )}
         {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && categoryId !== null && (

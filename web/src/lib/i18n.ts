@@ -3265,6 +3265,8 @@ const catalogue = {
   "importSessions.eachIsPlacedUsingIts": "Each is placed using its top-ranked candidate.",
   "importSessions.committing": "Committing…",
   "importSessions.commitAnyway": "Commit anyway",
+  "importSessions.confirmExact": "Confirm",
+  "importSessions.confirmExactTitle": "The title and the year match exactly: place the folder in this series although its language or edition held the match back",
   "importSessions.thatCouldNotBePlaced": "That could not be placed. Pick another or try again.",
   "themeToggle.switchToLight": "Switch to light",
   "themeToggle.switchToDark": "Switch to dark",

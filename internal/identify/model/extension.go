@@ -15,6 +15,9 @@ const (
 	CoveragePartial Coverage = "PARTIAL"
 )
 
+// EvidenceExactTitleYear marks a candidate whose normalised title and year are the unit's own: a held unit offers it as one-click Confirm.
+const EvidenceExactTitleYear = "exact_title_year"
+
 // MatchEvidence is why a Match or Identification was made -- data, never a formatted
 // string (ADR-10), so F1's "why?" can render it directly and a translation never has
 // to touch matching logic.

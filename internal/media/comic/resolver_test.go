@@ -163,3 +163,24 @@ func TestScoreOf_AnAccentedTitleScoresAsItsPlainSpellingAndTheExactYearOutranksA
 		t.Errorf("plain %v accented %v neighbour %v, want the two spellings equal and a neighbour year lower", plain, accented, neighbour)
 	}
 }
+
+// A candidate of the exact title and the folder's own year is marked so a held unit offers one-click Confirm, even when its
+// language puts the confidence under the floor.
+func TestIdentifications_ExactTitleAndYearIsMarkedForConfirm(t *testing.T) {
+	found := []Candidate{
+		{Provider: "gcd", ID: "fr", Title: "Etoile Nord", Year: 1961, Language: "fr", Count: 50},
+		{Provider: "gcd", ID: "near", Title: "Etoile Nord", Year: 1962, Language: "en", Count: 50},
+	}
+	got := identifications(found, Evidence{Series: "Etoile Nord", Year: 1961, Files: 40}, []string{"en"})
+	marked := map[string]bool{}
+	for _, one := range got {
+		for _, fact := range one.Evidence {
+			if fact.Kind == model.EvidenceExactTitleYear {
+				marked[one.ExternalID.ExternalID] = true
+			}
+		}
+	}
+	if !reflect.DeepEqual(marked, map[string]bool{"fr": true}) {
+		t.Errorf("marked %v, want only the candidate of the exact year", marked)
+	}
+}

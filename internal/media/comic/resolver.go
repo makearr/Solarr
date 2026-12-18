@@ -361,12 +361,16 @@ func identifications(found []Candidate, ev Evidence, preferred []string) []model
 			detail += ", " + candidate.Publisher
 		}
 		score := scoreOf(candidate, ev, preferred)
+		evidence := []model.MatchEvidence{{Kind: "parse", Detail: detail}}
+		if ev.Year > 0 && candidate.Year == ev.Year && sameSeriesTitle(candidate.Title, ev.Series) {
+			evidence = append(evidence, model.MatchEvidence{Kind: model.EvidenceExactTitleYear, Detail: detail})
+		}
 		out = append(out, model.Identification{
 			Strategy:   "parse",
 			ExternalID: &model.ExternalID{Provider: candidate.Provider, ExternalID: candidate.ID, Confidence: score},
 			Precedence: model.PrecedenceSearched,
 			Confidence: max(0.1, 0.8*score),
-			Evidence:   []model.MatchEvidence{{Kind: "parse", Detail: detail}},
+			Evidence:   evidence,
 		})
 	}
 	return out
