@@ -656,3 +656,28 @@ func TestListWorks_SectionNarrowsTheAllListToOneMember(t *testing.T) {
 		}
 	}
 }
+
+// A page of a further media type of a multi-section library records that type's level under the library's first category.
+func TestSetLibraryLastLevel_AcceptsALevelOfAnotherSectionOfTheLibrary(t *testing.T) {
+	navigation := fakeNavigation{
+		"music": {{Key: "albums", Label: "Albums", Entity: model.LevelEntityWork}},
+		"movie": {{Key: "films", Label: "Films", Entity: model.LevelEntityWork}},
+	}
+	fixture := newWorksFixtureWithLibrarySizeAndNavigation(t, nil, navigation)
+	head, err := fixture.cache.CreateCategory(t.Context(), "music", "Music", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.cache.AddLibraryType(t.Context(), head.ID, "movie", ""); err != nil {
+		t.Fatal(err)
+	}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	target := fmt.Sprintf("/api/v1/libraries/%d/last-level", head.ID)
+	if recorder := fixture.do(authedPut(t, cookies, target, `{"level":"films"}`)); recorder.Code != http.StatusNoContent {
+		t.Errorf("a level of the movie section: status %d (%s), want 204", recorder.Code, recorder.Body)
+	}
+	if recorder := fixture.do(authedPut(t, cookies, target, `{"level":"nonsense"}`)); recorder.Code != http.StatusNotFound {
+		t.Errorf("an unknown level: status %d, want 404", recorder.Code)
+	}
+}

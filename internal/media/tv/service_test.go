@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -710,4 +711,37 @@ func TestFetchFillsAnimeRegistryIDsFromTheIDMapWhereNoneIsKnown(t *testing.T) {
 	if !reflect.DeepEqual(series.IDs.AniDB, []int64{10}) || !reflect.DeepEqual(series.IDs.MAL, []int64{30}) || !reflect.DeepEqual(series.IDs.AniList, []int64{77}) {
 		t.Errorf("ids = %+v, want the map's AniDB and MAL and the AniList id already held", series.IDs)
 	}
+}
+
+// Every source that answers an outage, not just "no such series", is named in Failed so a refresh is not built on fewer sources.
+func TestFetchNamesAnOMDbAndFanartOutageInFailedButNotTheirNotFound(t *testing.T) {
+	for name, test := range map[string]struct {
+		omdbErr, fanartErr error
+		want               []string
+	}{
+		"outage":    {errors.New("omdb timed out"), errors.New("fanart timed out"), []string{"omdb", "fanart"}},
+		"not found": {omdb.ErrNotFound, fanart.ErrNotFound, nil},
+	} {
+		service, _ := newService(t, fakeSkyhook{err: errors.New("proxy down")}, fakeTVmaze{show: tvmaze.Show{ID: 42, Name: "Example Show", Status: "Running"}})
+		service.OMDb = fakeOMDb{err: test.omdbErr}
+		service.Fanart = failingFanart{err: test.fanartErr}
+		series, err := service.Fetch(t.Context(), tv.IDs{TVDB: 1234, IMDb: "tt9000009"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		failed := slices.DeleteFunc(slices.Clone(series.Failed), func(source string) bool { return source == "skyhook" })
+		slices.Sort(failed)
+		want := slices.Clone(test.want)
+		slices.Sort(want)
+		if !slices.Equal(failed, want) {
+			t.Errorf("%s: failed = %v, want %v", name, failed, want)
+		}
+	}
+}
+
+type failingFanart struct{ err error }
+
+func (failingFanart) Configured() bool { return true }
+func (f failingFanart) Show(context.Context, int64) (fanart.Show, error) {
+	return fanart.Show{}, f.err
 }

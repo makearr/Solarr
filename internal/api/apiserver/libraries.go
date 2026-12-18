@@ -104,7 +104,7 @@ func (s *Server) SetLibraryLastLevel(w http.ResponseWriter, r *http.Request, id 
 	if !s.decodeBody(w, r, maxImportBody, &body, "the request body could not be read") {
 		return
 	}
-	if _, ok := s.findLevel(category.MediaType, body.Level); !ok {
+	if !s.libraryDeclaresLevel(category, body.Level) {
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound,
 			"Not found", "this library declares no such level")
 		return
@@ -512,6 +512,20 @@ func (s *Server) ListLibraryLevel(w http.ResponseWriter, r *http.Request, id int
 }
 
 // findLevel looks up one level by key among what mediaType declares.
+// libraryDeclaresLevel says the library declares the level in any of its sections: a page of a further media type of a
+// multi-section library records that type's levels under the library's first category.
+func (s *Server) libraryDeclaresLevel(category settings.Category, key string) bool {
+	if _, ok := s.findLevel(category.MediaType, key); ok {
+		return true
+	}
+	for _, member := range s.auth.Settings.Snapshot().LibraryCategories(category.ID) {
+		if _, ok := s.findLevel(member.MediaType, key); ok {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) findLevel(mediaType, key string) (model.Level, bool) {
 	if s.navigation == nil {
 		return model.Level{}, false

@@ -236,23 +236,23 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 				series, found, failed := s.fetchAniList(ctx, ids)
 				return fetched{series: series, found: found, failed: failed}, nil
 			case settings.TVSourceKitsu:
-				series, found := s.fetchKitsu(ctx, ids)
-				return fetched{series: series, found: found}, nil
+				series, found, failed := s.fetchKitsu(ctx, ids)
+				return fetched{series: series, found: found, failed: failed}, nil
 			case settings.TVSourceMAL:
-				series, found := s.fetchMAL(ctx, ids)
-				return fetched{series: series, found: found}, nil
+				series, found, failed := s.fetchMAL(ctx, ids)
+				return fetched{series: series, found: found, failed: failed}, nil
 			case settings.TVSourceAniDB:
-				series, found := s.fetchAniDB(ctx, ids)
-				return fetched{series: series, found: found}, nil
+				series, found, failed := s.fetchAniDB(ctx, ids)
+				return fetched{series: series, found: found, failed: failed}, nil
 			case settings.MovieSourceIMDb:
-				series, found := s.fetchIMDb(ctx, ids)
-				return fetched{series: series, found: found}, nil
+				series, found, failed := s.fetchIMDb(ctx, ids)
+				return fetched{series: series, found: found, failed: failed}, nil
 			case settings.TVSourceOMDb:
-				series, found := s.fetchOMDb(ctx, ids)
-				return fetched{series: series, found: found}, nil
+				series, found, failed := s.fetchOMDb(ctx, ids)
+				return fetched{series: series, found: found, failed: failed}, nil
 			case settings.TVSourceFanart:
-				series, found := s.fetchFanart(ctx, ids)
-				return fetched{series: series, found: found}, nil
+				series, found, failed := s.fetchFanart(ctx, ids)
+				return fetched{series: series, found: found, failed: failed}, nil
 			}
 			if strings.HasPrefix(source, settings.LocalSourcePrefix) {
 				series, found := s.fetchLocal(ctx, categoryID, source, ids)
@@ -358,48 +358,48 @@ type AnimeRegistrySource interface {
 }
 
 // fetchMAL reads the score and synopsis of the anime's first MyAnimeList id.
-func (s Service) fetchMAL(ctx context.Context, ids IDs) (Series, bool) {
+func (s Service) fetchMAL(ctx context.Context, ids IDs) (Series, bool, bool) {
 	if s.MAL == nil || !s.MAL.Configured() || len(ids.MAL) == 0 {
-		return Series{}, false
+		return Series{}, false, false
 	}
 	anime, err := s.MAL.Anime(ctx, ids.MAL[0])
 	if err != nil {
-		if !errors.Is(err, myanimelist.ErrNotFound) {
-			s.warn("myanimelist", ids.TVDB, err)
-		}
-		return Series{}, false
+		return Series{}, false, s.askFailed("myanimelist", ids.TVDB, err, myanimelist.ErrNotFound)
 	}
-	return FromMAL(anime), true
+	return FromMAL(anime), true, false
 }
 
 // fetchAniDB reads the rating and description of the anime's first AniDB id.
-func (s Service) fetchAniDB(ctx context.Context, ids IDs) (Series, bool) {
+func (s Service) fetchAniDB(ctx context.Context, ids IDs) (Series, bool, bool) {
 	if s.AniDB == nil || !s.AniDB.Configured() || len(ids.AniDB) == 0 {
-		return Series{}, false
+		return Series{}, false, false
 	}
 	anime, err := s.AniDB.Anime(ctx, ids.AniDB[0])
 	if err != nil {
-		if !errors.Is(err, anidb.ErrNotFound) {
-			s.warn("anidb", ids.TVDB, err)
-		}
-		return Series{}, false
+		return Series{}, false, s.askFailed("anidb", ids.TVDB, err, anidb.ErrNotFound)
 	}
-	return FromAniDB(anime), true
+	return FromAniDB(anime), true, false
 }
 
 // fetchKitsu asks Kitsu for the first AniList entry of an anime; a series AniList does not know is not asked.
-func (s Service) fetchKitsu(ctx context.Context, ids IDs) (Series, bool) {
+// askFailed logs a source's error and says it is an outage: anything but the source not knowing the series.
+func (s Service) askFailed(source string, id int64, err, notFound error) bool {
+	if errors.Is(err, notFound) {
+		return false
+	}
+	s.warn(source, id, err)
+	return true
+}
+
+func (s Service) fetchKitsu(ctx context.Context, ids IDs) (Series, bool, bool) {
 	if s.Kitsu == nil || len(ids.AniList) == 0 {
-		return Series{}, false
+		return Series{}, false, false
 	}
 	entry, err := s.Kitsu.ByAniList(ctx, ids.AniList[0])
 	if err != nil {
-		if !errors.Is(err, kitsu.ErrNotFound) {
-			s.warn("kitsu", ids.TVDB, err)
-		}
-		return Series{}, false
+		return Series{}, false, s.askFailed("kitsu", ids.TVDB, err, kitsu.ErrNotFound)
 	}
-	return FromKitsu(entry), true
+	return FromKitsu(entry), true, false
 }
 
 // DatasetRatings is IMDb's ratings dataset as the service needs it.
@@ -408,35 +408,29 @@ type DatasetRatings interface {
 }
 
 // fetchIMDb reads the series' rating from IMDb's dataset by its IMDb id.
-func (s Service) fetchIMDb(ctx context.Context, ids IDs) (Series, bool) {
+func (s Service) fetchIMDb(ctx context.Context, ids IDs) (Series, bool, bool) {
 	if s.IMDb == nil || ids.IMDb == "" {
-		return Series{}, false
+		return Series{}, false, false
 	}
 	score, votes, err := s.IMDb.Rating(ctx, ids.IMDb)
 	if err != nil {
-		if !errors.Is(err, imdbdata.ErrNotFound) {
-			s.warn("imdb", ids.TVDB, err)
-		}
-		return Series{}, false
+		return Series{}, false, s.askFailed("imdb", ids.TVDB, err, imdbdata.ErrNotFound)
 	}
-	return Series{Rating: score, RatingVotes: int(votes), Sources: []string{settings.MovieSourceIMDb}}, true
+	return Series{Rating: score, RatingVotes: int(votes), Sources: []string{settings.MovieSourceIMDb}}, true, false
 }
 
 // fetchOMDb asks OMDb for the series by its IMDb id; a series without one, or a missing key, is not asked.
-func (s Service) fetchOMDb(ctx context.Context, ids IDs) (Series, bool) {
+func (s Service) fetchOMDb(ctx context.Context, ids IDs) (Series, bool, bool) {
 	if s.OMDb == nil || !s.OMDb.Configured() || ids.IMDb == "" {
-		return Series{}, false
+		return Series{}, false, false
 	}
 	movie, err := s.OMDb.Movie(ctx, ids.IMDb)
 	if err != nil {
-		if !errors.Is(err, omdb.ErrNotFound) {
-			s.warn("omdb", ids.TVDB, err)
-		}
-		return Series{}, false
+		return Series{}, false, s.askFailed("omdb", ids.TVDB, err, omdb.ErrNotFound)
 	}
 	series := FromOMDb(movie)
 	series.EpisodeRatings = s.omdbEpisodeRatings(ctx, ids, movie)
-	return series, true
+	return series, true, false
 }
 
 // maxRatedSeasons bounds the season requests of one refresh: OMDb's free key allows a thousand a day.
@@ -467,18 +461,15 @@ func (s Service) omdbEpisodeRatings(ctx context.Context, ids IDs, movie omdb.Mov
 }
 
 // fetchFanart asks fanart.tv for the series' pictures by its TheTVDB id.
-func (s Service) fetchFanart(ctx context.Context, ids IDs) (Series, bool) {
+func (s Service) fetchFanart(ctx context.Context, ids IDs) (Series, bool, bool) {
 	if s.Fanart == nil || !s.Fanart.Configured() || ids.TVDB == 0 {
-		return Series{}, false
+		return Series{}, false, false
 	}
 	show, err := s.Fanart.Show(ctx, ids.TVDB)
 	if err != nil {
-		if !errors.Is(err, fanart.ErrNotFound) {
-			s.warn("fanart", ids.TVDB, err)
-		}
-		return Series{}, false
+		return Series{}, false, s.askFailed("fanart", ids.TVDB, err, fanart.ErrNotFound)
 	}
-	return FromFanart(show), true
+	return FromFanart(show), true, false
 }
 
 // fetchAniList asks AniList for each cour of an anime Skyhook knows by AniList id; a series with none is not asked.
