@@ -511,6 +511,9 @@ func (s *Server) ListLibraryLevel(w http.ResponseWriter, r *http.Request, id int
 	}
 }
 
+// wholeLibraryLevel is the level key of the page listing every section of a library at once.
+const wholeLibraryLevel = "all"
+
 // findLevel looks up one level by key among what mediaType declares.
 // libraryDeclaresLevel says the library declares the level in any of its sections: a page of a further media type of a
 // multi-section library records that type's levels under the library's first category.
@@ -518,7 +521,12 @@ func (s *Server) libraryDeclaresLevel(category settings.Category, key string) bo
 	if _, ok := s.findLevel(category.MediaType, key); ok {
 		return true
 	}
-	for _, member := range s.auth.Settings.Snapshot().LibraryCategories(category.ID) {
+	members := s.auth.Settings.Snapshot().LibraryCategories(category.ID)
+	// The web interface's whole-library page of a library of several sections.
+	if key == wholeLibraryLevel && len(members) > 1 {
+		return true
+	}
+	for _, member := range members {
 		if _, ok := s.findLevel(member.MediaType, key); ok {
 			return true
 		}

@@ -254,6 +254,10 @@ func TestSetLibraryLastLevel_UnknownLevelAnswers404(t *testing.T) {
 	if recorder.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", recorder.Code)
 	}
+	if recorder := fixture.do(authedPut(t, cookies,
+		fmt.Sprintf("/api/v1/libraries/%d/last-level", category.ID), `{"level":"all"}`)); recorder.Code != http.StatusNotFound {
+		t.Errorf("the whole-library page of a one-section library: status %d, want 404", recorder.Code)
+	}
 }
 
 // Unauthenticated requests answer 401, same as every other route in the
@@ -676,6 +680,9 @@ func TestSetLibraryLastLevel_AcceptsALevelOfAnotherSectionOfTheLibrary(t *testin
 	target := fmt.Sprintf("/api/v1/libraries/%d/last-level", head.ID)
 	if recorder := fixture.do(authedPut(t, cookies, target, `{"level":"films"}`)); recorder.Code != http.StatusNoContent {
 		t.Errorf("a level of the movie section: status %d (%s), want 204", recorder.Code, recorder.Body)
+	}
+	if recorder := fixture.do(authedPut(t, cookies, target, `{"level":"all"}`)); recorder.Code != http.StatusNoContent {
+		t.Errorf("the whole-library page: status %d (%s), want 204", recorder.Code, recorder.Body)
 	}
 	if recorder := fixture.do(authedPut(t, cookies, target, `{"level":"nonsense"}`)); recorder.Code != http.StatusNotFound {
 		t.Errorf("an unknown level: status %d, want 404", recorder.Code)

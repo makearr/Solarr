@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Opening a library of several sections on its whole-library page no longer fails to remember that page.
 - Subtitle searches now carry the work's IMDb and TMDb ids (a series' ids as the parent for an episode), and the manual search follows the library's hearing-impaired rule unless you override it in the dialog.
 - Subtitles can be fetched: OpenSubtitles.com, Podnapisi and Subdl are searched, each candidate is scored (exact file hash, release group, source, resolution, title, year or episode) and the best is written beside the video as `Name.en.srt`. "Find subtitles" on a video's Files tab searches by hand and lets you block a subtitle; a nightly task and the end of each probe fetch what the library profiles want, within the providers' daily limits. Off in safe mode.
 - Settings > Subtitles: choose per video library which subtitle languages are wanted (with forced and hearing-impaired preferences and a minimum score), store provider accounts encrypted, and see which videos still lack a wanted subtitle. Nothing is downloaded yet.
