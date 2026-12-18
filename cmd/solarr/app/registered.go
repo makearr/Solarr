@@ -674,7 +674,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 		Files:   book.NewFiles(resolver, library.NewUnidentified(p.library), clock.NewSystem(), catalog.AllowAgain),
 		Rename:  &book.RenameConfig{Format: format, Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem()},
 		Authors: &authors,
-		Follow:  &book.Following{Authors: authors, Catalog: catalog, Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover))},
+		Follow:  &book.Following{Authors: authors, Catalog: catalog, Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Audible: audible.New(p.providerClient(providerAudible, nil, httpx.ClientConfig{}), p.providerClient(providerAudible, nil, httpx.ClientConfig{}), nil)},
 		Series: &book.SeriesBooks{
 			Franchises: library.NewFranchises(p.library), Reader: library.NewSeriesReader(p.library), Source: p.wikidataFetcher(), Catalog: catalog,
 			Lister:      hardcoverSeries{client: hardcover.New(p.readThrough(providerHardcover, p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), metacache.ReadThroughConfig{CachePosts: true}), p.providerKey(settings.BookSourceHardcover))},

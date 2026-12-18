@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Following an audiobook author also brings in the titles only Audible's store lists.
 - Music: a folder of Various Artists tracks that kept their original albums' tags stays one unit instead of splitting per track.
 - Music video and concert video libraries count their works as videos (not albums), and a work with no parts no longer shows an empty parts table.
 - Libraries with several sections of one type (scenes, movies, JAV): the Add and command-palette chips name each section by its kind instead of repeating the type's noun.

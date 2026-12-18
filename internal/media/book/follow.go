@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
+	"github.com/makearr/Solarr/internal/metadata/audible"
 	"github.com/makearr/Solarr/internal/metadata/hardcover"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
 )
@@ -27,7 +29,14 @@ type Following struct {
 	Hardcover interface {
 		AuthorBooks(ctx context.Context, name string, limit int) ([]hardcover.AuthorBook, error)
 	}
+	// Audible lists an audiobook author's titles as a further source; nil lists none, and only a by-folder format asks it.
+	Audible interface {
+		AuthorProducts(ctx context.Context, name string, limit int) ([]audible.Product, error)
+	}
 }
+
+// audibleBooksPerFollow bounds what one follow reads from Audible.
+const audibleBooksPerFollow = 200
 
 // hardcoverBooksPerFollow bounds what one follow reads from Hardcover.
 const hardcoverBooksPerFollow = 500
@@ -107,8 +116,40 @@ func (f Following) FollowCandidates(ctx context.Context, follow media.Follow) ([
 		}
 		candidates = works.UnionFollowCandidates(candidates, more)
 	}
+	if f.Audible != nil && f.Authors.Format.ByFolder {
+		more, err := f.audibleCandidates(ctx, person.Name, since, held, source)
+		if err != nil {
+			return nil, err
+		}
+		candidates = works.UnionFollowCandidates(candidates, more)
+	}
 	slices.SortStableFunc(candidates, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
 	return candidates, nil
+}
+
+// audibleCandidates are the author's audiobooks in Audible's store; a source that cannot answer leaves the others' list whole.
+func (f Following) audibleCandidates(ctx context.Context, name string, since int, held map[string]bool, source catalogSource) ([]media.FollowCandidate, error) {
+	listed, err := f.Audible.AuthorProducts(ctx, name, audibleBooksPerFollow)
+	if err != nil {
+		return nil, nil //nolint:nilerr // a source that cannot answer leaves the other lists whole; the next sweep asks again
+	}
+	provider := f.Authors.Format.Provider(ProviderAudible)
+	var out []media.FollowCandidate
+	for _, one := range listed {
+		released := strings.TrimSpace(one.ReleaseDate)
+		year, _ := strconv.Atoi(released[:min(4, len(released))])
+		if since > 0 && year > 0 && year < since {
+			continue
+		}
+		_, heldByID, err := source.Held(ctx, provider, one.ASIN)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, media.FollowCandidate{
+			Provider: provider, ExternalID: one.ASIN, Title: one.Title, Year: int64(year), PosterURL: one.Cover(), Role: RoleAuthor, Held: heldByID || held[foldTitle(one.Title)],
+		})
+	}
+	return out, nil
 }
 
 // AddFollowed implements media.Following: added as the add dialog adds it, monitored, but never past an exclusion.

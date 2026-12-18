@@ -211,6 +211,41 @@ func (c Client) Search(ctx context.Context, title, author string, limit int) ([]
 	return products, nil
 }
 
+// AuthorProducts lists the store's audiobooks that name the author exactly, newest first, up to limit: the catalog's
+// author filter is a text match, so a namesake's or a co-credited title is kept out by the credit itself.
+func (c Client) AuthorProducts(ctx context.Context, name string, limit int) ([]Product, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || limit <= 0 {
+		return nil, nil
+	}
+	var products []Product
+	for page := 0; len(products) < limit; page++ {
+		query := url.Values{
+			"author": {name}, "num_results": {strconv.Itoa(SearchPageSize)}, "page": {strconv.Itoa(page)},
+			"products_sort_by": {"-ReleaseDate"}, "response_groups": {searchGroups},
+		}
+		var found struct {
+			Products []productJSON `json:"products"`
+		}
+		if err := get(ctx, c.catalog, c.catalogBase+c.domain()+"/1.0/catalog/products?"+query.Encode(), &found); err != nil {
+			if len(products) > 0 {
+				break
+			}
+			return nil, err
+		}
+		for _, product := range found.Products {
+			product.Images = product.ProductImages
+			if slices.ContainsFunc(product.Authors, func(person Person) bool { return strings.EqualFold(person.Name, name) }) {
+				products = append(products, product.Product)
+			}
+		}
+		if len(found.Products) < SearchPageSize {
+			break
+		}
+	}
+	return products[:min(len(products), limit)], nil
+}
+
 // ChartSort is one of the catalog's own orderings, named as its API spells them.
 type ChartSort string
 

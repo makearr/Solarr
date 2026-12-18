@@ -137,3 +137,24 @@ func TestChartAsksTheZeroBasedPageInTheOrderingAndReadsTheRating(t *testing.T) {
 		t.Errorf("asked %s", asked)
 	}
 }
+
+func TestAuthorProductsKeepsOnlyTitlesCreditingTheAuthor(t *testing.T) {
+	transport := &answer{bodies: map[string]string{"api.audible.com/1.0/catalog/products": `{"products":[
+		{"asin":"B000000001","title":"The Lantern Keeper","authors":[{"asin":"B00AUTHOR1","name":"Mara Quell"}]},
+		{"asin":"B000000002","title":"A Namesake","authors":[{"asin":"B00AUTHOR2","name":"Mara Quellen"}]},
+		{"asin":"B000000003","title":"Shared Shelf","authors":[{"asin":"B00AUTHOR3","name":"Other Name"},{"asin":"B00AUTHOR1","name":"mara quell"}]}]}`}}
+	got, err := client(t, transport, "us").AuthorProducts(t.Context(), "Mara Quell", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asins []string
+	for _, product := range got {
+		asins = append(asins, product.ASIN)
+	}
+	if !slices.Equal(asins, []string{"B000000001", "B000000003"}) {
+		t.Errorf("asins = %v, want the two titles crediting the author", asins)
+	}
+	if !strings.Contains(transport.asked[0], "author=Mara+Quell") || strings.Contains(transport.asked[0], "title=") {
+		t.Errorf("asked %s, want an author-only query", transport.asked[0])
+	}
+}
