@@ -90,6 +90,7 @@ type Querier interface {
 	// already holds something -- a backfill for people resolved before a field
 	// had a source, not a refresh (a manual override must always win, ADR-8).
 	BackfillPersonDetails(ctx context.Context, arg BackfillPersonDetailsParams) error
+	BlockSubtitle(ctx context.Context, arg BlockSubtitleParams) error
 	BlockTagSlug(ctx context.Context, arg BlockTagSlugParams) error
 	// Which of a result list's guids an indexer has blocklisted: one read for the list.
 	BlockedGuidsAmong(ctx context.Context, arg BlockedGuidsAmongParams) ([]sql.NullString, error)
@@ -399,6 +400,8 @@ type Querier interface {
 	// What a refresh no longer names: this source's items of the list outside the new set.
 	DeleteStaleRecommendationFeedItems(ctx context.Context, arg DeleteStaleRecommendationFeedItemsParams) error
 	DeleteSubscription(ctx context.Context, id int64) error
+	// Subtitle tracks of a video file and the subtitles a person rejected.
+	DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64) error
 	DeleteTag(ctx context.Context, id int64) (int64, error)
 	DeleteTranscodeCopy(ctx context.Context, originalID int64) error
 	// Links nothing explains: no recorded origin and no provider id the two collections share.
@@ -658,6 +661,7 @@ type Querier interface {
 	InsertMoveItem(ctx context.Context, arg InsertMoveItemParams) error
 	InsertMoveItemCompanion(ctx context.Context, arg InsertMoveItemCompanionParams) error
 	InsertPackItem(ctx context.Context, arg InsertPackItemParams) error
+	InsertSubtitleTrack(ctx context.Context, arg InsertSubtitleTrackParams) error
 	InsertTranscodeCopy(ctx context.Context, arg InsertTranscodeCopyParams) error
 	// Physical files. Column lists follow table order, or sqlc stops reusing models.
 	InternAttributes(ctx context.Context, arg InternAttributesParams) (MediaAttribute, error)
@@ -750,6 +754,7 @@ type Querier interface {
 	// page -- acceptable today since a block rarely has more than a handful of
 	// present copies, revisit if that stops being true.
 	ListBlockedContentPresentInLibrary(ctx context.Context, arg ListBlockedContentPresentInLibraryParams) ([]ListBlockedContentPresentInLibraryRow, error)
+	ListBlockedSubtitles(ctx context.Context, mediaObjectID int64) ([]SubtitleBlock, error)
 	ListBlockedTags(ctx context.Context) ([]BlockedTag, error)
 	ListBlocklist(ctx context.Context, arg ListBlocklistParams) ([]BlocklistedRelease, error)
 	// Releases in a date window that this library has a reason to care about:
@@ -1302,6 +1307,7 @@ type Querier interface {
 	// A work's release filters (stage 8 T2c): required, denied and preferred words, allowed and denied release groups.
 	ListWorkReleaseFilters(ctx context.Context, workID int64) ([]WorkReleaseFilter, error)
 	ListWorkReleaseMBIDs(ctx context.Context, workID int64) ([]string, error)
+	ListWorkSubtitleTracks(ctx context.Context, workID int64) ([]SubtitleTrack, error)
 	ListWorkTitles(ctx context.Context, workID int64) ([]WorkTitle, error)
 	ListWorkTitlesForPush(ctx context.Context, ids interface{}) ([]ListWorkTitlesForPushRow, error)
 	// The facts a library's rules read of each of its works (plan 10-libraries L5).

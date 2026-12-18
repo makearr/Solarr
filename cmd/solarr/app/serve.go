@@ -962,6 +962,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Facets: adapters.MediaTypes{Registry: p.media}.WorkFacets, GroupLabel: adapters.MediaTypes{Registry: p.media}.GroupLabel,
 			PartPosition: adapters.MediaTypes{Registry: p.media}.PartPosition, Admits: p.ratingAdmits,
 		},
+		Subtitles:    adapters.Subtitles{Store: library.NewSubtitles(p.library)},
 		WorksMonitor: webhookWorksMonitor{WorksMonitor: p.worksMonitor(), p: p},
 		WorkEditor: adapters.WorkEdit{
 			Monitor: p.worksMonitor(), Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),

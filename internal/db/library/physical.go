@@ -495,8 +495,8 @@ func (p Physical) SetVideoPreview(ctx context.Context, mediaObjectID int64, hasF
 const (
 	// ProbeVersionLyrics read the lyrics language too.
 	ProbeVersionLyrics = 2
-	// ProbeVersionVideo read a video's picture, subtitle tracks and encoder's CRF too; what the probe reads now.
-	ProbeVersionVideo   = 3
+	// ProbeVersionVideo read a video's picture, subtitle tracks (with their forced and hearing-impaired marks) and encoder's CRF too; what the probe reads now.
+	ProbeVersionVideo   = 4
 	ProbeVersionCurrent = ProbeVersionVideo
 )
 

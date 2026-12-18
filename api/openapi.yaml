@@ -5438,6 +5438,26 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /works/{id}/subtitles:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getWorkSubtitles
+      tags: [library]
+      summary: The subtitles each of a work's video files has, embedded and beside it.
+      responses:
+        "200":
+          description: One entry per file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkSubtitles" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /works/{id}/playback:
     parameters:
       - name: id
@@ -12008,6 +12028,35 @@ components:
           type: array
           description: The audio streams of a video with more than one; absent otherwise or when ffmpeg is missing.
           items: { $ref: "#/components/schemas/FilePlaybackAudioTrack" }
+
+    WorkSubtitles:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/FileSubtitles" }
+
+    FileSubtitles:
+      type: object
+      required: [media_object_id, path, tracks]
+      properties:
+        media_object_id: { type: integer, format: int64 }
+        path: { type: string, description: The file's primary path. }
+        tracks:
+          type: array
+          items: { $ref: "#/components/schemas/SubtitleTrack" }
+
+    SubtitleTrack:
+      type: object
+      required: [source, forced, hearing_impaired]
+      properties:
+        source: { type: string, enum: [embedded, sidecar] }
+        file_name: { type: string, description: The sidecar's own file name; absent for an embedded stream. }
+        language: { type: string, description: Two-letter code; absent when the track states none. }
+        forced: { type: boolean }
+        hearing_impaired: { type: boolean }
+        format: { type: string, description: The stream's codec or the sidecar's extension. }
 
     WorkFileDetails:
       type: object

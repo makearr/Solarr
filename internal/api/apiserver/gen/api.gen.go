@@ -3322,6 +3322,24 @@ func (e StreamingSettingsHardware) Valid() bool {
 	}
 }
 
+// Defines values for SubtitleTrackSource.
+const (
+	SubtitleTrackSourceEmbedded SubtitleTrackSource = "embedded"
+	SubtitleTrackSourceSidecar  SubtitleTrackSource = "sidecar"
+)
+
+// Valid indicates whether the value is a known member of the SubtitleTrackSource enum.
+func (e SubtitleTrackSource) Valid() bool {
+	switch e {
+	case SubtitleTrackSourceEmbedded:
+		return true
+	case SubtitleTrackSourceSidecar:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TVProviderId.
 const (
 	TVProviderIdAnilist TVProviderId = "anilist"
@@ -7525,6 +7543,15 @@ type FilePlaybackSubtitle struct {
 
 	// Title The track's own name, or the subtitle file's name.
 	Title *string `json:"title,omitempty"`
+}
+
+// FileSubtitles defines model for FileSubtitles.
+type FileSubtitles struct {
+	MediaObjectId int64 `json:"media_object_id"`
+
+	// Path The file's primary path.
+	Path   string          `json:"path"`
+	Tracks []SubtitleTrack `json:"tracks"`
 }
 
 // FilesCounts defines model for FilesCounts.
@@ -11762,6 +11789,24 @@ type StreamingSettings struct {
 // StreamingSettingsHardware defines model for StreamingSettings.Hardware.
 type StreamingSettingsHardware string
 
+// SubtitleTrack defines model for SubtitleTrack.
+type SubtitleTrack struct {
+	// FileName The sidecar's own file name; absent for an embedded stream.
+	FileName *string `json:"file_name,omitempty"`
+	Forced   bool    `json:"forced"`
+
+	// Format The stream's codec or the sidecar's extension.
+	Format          *string `json:"format,omitempty"`
+	HearingImpaired bool    `json:"hearing_impaired"`
+
+	// Language Two-letter code; absent when the track states none.
+	Language *string             `json:"language,omitempty"`
+	Source   SubtitleTrackSource `json:"source"`
+}
+
+// SubtitleTrackSource defines model for SubtitleTrack.Source.
+type SubtitleTrackSource string
+
 // SystemMetricPoint defines model for SystemMetricPoint.
 type SystemMetricPoint struct {
 	// At Unix seconds of the start of the bucket.
@@ -13430,6 +13475,11 @@ type WorkScore struct {
 
 	// Votes Votes behind the score; 0 when the provider gave none.
 	Votes int64 `json:"votes"`
+}
+
+// WorkSubtitles defines model for WorkSubtitles.
+type WorkSubtitles struct {
+	Files []FileSubtitles `json:"files"`
 }
 
 // WorkWatch defines model for WorkWatch.
@@ -17047,6 +17097,9 @@ type ServerInterface interface {
 	// SearchWork Interactive search: ask every enabled indexer for what the scope names (the work's own item, one group, or one part of a group) and record a decision per release. Nothing is sent. With a body, searches those terms instead, keyed by the media type's search_terms; a release matching them counts as matching the work.
 	// (POST /works/{id}/search)
 	SearchWork(w http.ResponseWriter, r *http.Request, id int64, params SearchWorkParams)
+	// GetWorkSubtitles The subtitles each of a work's video files has, embedded and beside it.
+	// (GET /works/{id}/subtitles)
+	GetWorkSubtitles(w http.ResponseWriter, r *http.Request, id int64)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -20025,6 +20078,12 @@ func (_ Unimplemented) RequestWorkSearch(w http.ResponseWriter, r *http.Request,
 // SearchWork Interactive search: ask every enabled indexer for what the scope names (the work's own item, one group, or one part of a group) and record a decision per release. Nothing is sent. With a body, searches those terms instead, keyed by the media type's search_terms; a release matching them counts as matching the work.
 // (POST /works/{id}/search)
 func (_ Unimplemented) SearchWork(w http.ResponseWriter, r *http.Request, id int64, params SearchWorkParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWorkSubtitles The subtitles each of a work's video files has, embedded and beside it.
+// (GET /works/{id}/subtitles)
+func (_ Unimplemented) GetWorkSubtitles(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33813,6 +33872,32 @@ func (siw *ServerInterfaceWrapper) SearchWork(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkSubtitles operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkSubtitles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkSubtitles(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -34652,6 +34737,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/file-details", wrapper.GetWorkFileDetails)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/subtitles", wrapper.GetWorkSubtitles)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/playback", wrapper.GetWorkPlayback)

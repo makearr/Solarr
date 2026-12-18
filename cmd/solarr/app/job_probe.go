@@ -24,6 +24,7 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 	}
 	job := probe.NewJob(probe.Config{
 		Physical:          library.NewPhysical(p.library),
+		Subtitles:         library.NewSubtitles(p.library),
 		Coverage:          library.NewProbeCoverage(p.library, clock.NewSystem()),
 		Roots:             adapters.Roots{Cache: p.cache},
 		Tool:              mediatool.New(nil, 0),

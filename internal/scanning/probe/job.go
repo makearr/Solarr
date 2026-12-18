@@ -118,6 +118,7 @@ type Roots interface {
 // resumable batches, until none remain or the context is cancelled.
 type Job struct {
 	physical    library.Physical
+	subtitles   library.Subtitles
 	parallel    func() int
 	pressure    func(rootPath string) float64
 	coverage    library.ProbeCoverage
@@ -143,9 +144,11 @@ type Job struct {
 // Config is what a Job needs. Every field is required except Logger.
 type Config struct {
 	Physical library.Physical
-	Coverage library.ProbeCoverage
-	Roots    Roots
-	Tool     mediatool.Tool
+	// Subtitles keeps each probed video's subtitle tracks; the zero value keeps none.
+	Subtitles library.Subtitles
+	Coverage  library.ProbeCoverage
+	Roots     Roots
+	Tool      mediatool.Tool
 	// FS lists the folder of a video for subtitle files beside it; nil leaves those out.
 	FS fsx.FS
 	// PerceptualHashing says whether videos are hashed this run; nil means always.
@@ -179,7 +182,7 @@ func NewJob(config Config) *Job {
 		logger = slog.Default()
 	}
 	return &Job{
-		physical: config.Physical, coverage: config.Coverage, roots: config.Roots,
+		physical: config.Physical, subtitles: config.Subtitles, coverage: config.Coverage, roots: config.Roots,
 		tool: config.Tool, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting, diskQuiet: config.DiskQuiet,
 		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed,
 	}
@@ -553,6 +556,9 @@ func (j *Job) record(ctx context.Context, file library.UnmeasuredFile, absolute 
 	}
 
 	defer j.verifyEnd(ctx, file, absolute, measured.Duration)
+	if err := j.recordSubtitles(ctx, file.MediaObjectID, absolute, measured); err != nil {
+		j.logger.WarnContext(ctx, "subtitle tracks not kept", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", err))
+	}
 	return j.physical.RecordMeasured(ctx, file.MediaObjectID, claim, library.MeasuredScalars{
 		DurationMs:     measured.Duration.Milliseconds(),
 		Width:          measured.Width,

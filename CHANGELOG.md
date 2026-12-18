@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Video work pages list each file's subtitles (embedded streams and sidecar files, with forced and hearing-impaired marks) on the Files tab; videos are probed once more to read them.
 - Following an audiobook author also brings in the titles only Audible's store lists.
 - Music: a folder of Various Artists tracks that kept their original albums' tags stays one unit instead of splitting per track.
 - Music video and concert video libraries count their works as videos (not albums), and a work with no parts no longer shows an empty parts table.

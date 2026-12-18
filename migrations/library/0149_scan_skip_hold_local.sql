@@ -37,3 +37,26 @@ ALTER TABLE media_attributes ADD COLUMN chapter_count INTEGER;
 
 -- The work whose naming a further path of a shared file follows (a crossover's second series); 0 for every other path.
 ALTER TABLE library_path ADD COLUMN owner_work_id INTEGER NOT NULL DEFAULT 0;
+
+-- A video file's subtitles as the probe and its folder show them, embedded streams and sidecar files (ordinal = position in that list).
+CREATE TABLE subtitle_track (
+  media_object_id  INTEGER NOT NULL REFERENCES media_object(id) ON DELETE CASCADE,
+  ordinal          INTEGER NOT NULL,
+  source           TEXT    NOT NULL CHECK (source IN ('embedded', 'sidecar')),
+  -- The sidecar's own file name; empty for an embedded stream.
+  file_name        TEXT    NOT NULL DEFAULT '',
+  language         TEXT    NOT NULL DEFAULT '',
+  forced           INTEGER NOT NULL DEFAULT 0 CHECK (forced IN (0, 1)),
+  hearing_impaired INTEGER NOT NULL DEFAULT 0 CHECK (hearing_impaired IN (0, 1)),
+  format           TEXT    NOT NULL DEFAULT '',
+  PRIMARY KEY (media_object_id, ordinal)
+) WITHOUT ROWID;
+
+-- A subtitle a person rejected for a file, so a search never offers it again.
+CREATE TABLE subtitle_block (
+  media_object_id INTEGER NOT NULL REFERENCES media_object(id) ON DELETE CASCADE,
+  provider        TEXT    NOT NULL,
+  subtitle_id     TEXT    NOT NULL,
+  blocked_at      INTEGER NOT NULL,
+  PRIMARY KEY (media_object_id, provider, subtitle_id)
+) WITHOUT ROWID;

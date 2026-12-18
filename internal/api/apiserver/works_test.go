@@ -71,6 +71,7 @@ type worksFixture struct {
 	cache                *settings.Cache
 	works                *fakeWorksReader
 	workDetail           *fakeWorkDetailReader
+	subtitles            *fakeSubtitleReader
 	worksMonitor         *fakeWorksMonitor
 	workEditor           *fakeWorkEditor
 	discoverRefresher    *fakeDiscoverRefresher
@@ -253,6 +254,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 
 	works := &fakeWorksReader{}
 	workDetail := &fakeWorkDetailReader{}
+	subtitles := &fakeSubtitleReader{}
 	worksMonitor := &fakeWorksMonitor{}
 	workEditor := &fakeWorkEditor{}
 	discoverRefresher := &fakeDiscoverRefresher{}
@@ -318,6 +320,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		Checker:              fakeChecker{},
 		Works:                works,
 		WorkDetail:           workDetail,
+		Subtitles:            subtitles,
 		WorksMonitor:         worksMonitor,
 		WorkEditor:           workEditor,
 		DiscoverRefresher:    discoverRefresher,
@@ -404,7 +407,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	}
 	return worksFixture{
 		hidden: hidden, tuned: tuned, definitions: definitions, webhooks: webhooks, inbound: inbound,
-		server: server, running: running, jobRegistry: jobRegistry, cache: cache, works: works, workDetail: workDetail, worksMonitor: worksMonitor, workEditor: workEditor, discoverRefresher: discoverRefresher,
+		server: server, running: running, jobRegistry: jobRegistry, cache: cache, works: works, workDetail: workDetail, subtitles: subtitles, worksMonitor: worksMonitor, workEditor: workEditor, discoverRefresher: discoverRefresher,
 		wantedParts: wantedParts, crossovers: crossovers, similarVideos: similarVideos, importLists: importLists,
 		defects: defects, filesCounters: filesCounters, search: search, unidentified: unidentified, unidentifiedResolver: unidentifiedResolver,
 		artwork: artwork, playback: playback, remoteImages: remoteImages, people: people, organisations: organisations, subscriber: subscriber, artistActions: artistActions,

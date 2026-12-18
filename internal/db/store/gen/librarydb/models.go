@@ -1074,6 +1074,24 @@ type SubscriptionRead struct {
 	ReadAt         int64
 }
 
+type SubtitleBlock struct {
+	MediaObjectID int64
+	Provider      string
+	SubtitleID    string
+	BlockedAt     int64
+}
+
+type SubtitleTrack struct {
+	MediaObjectID   int64
+	Ordinal         int64
+	Source          string
+	FileName        string
+	Language        string
+	Forced          int64
+	HearingImpaired int64
+	Format          string
+}
+
 type Tag struct {
 	ID          int64
 	Name        string

@@ -85,8 +85,18 @@ type Measured struct {
 	HDR               string
 	ChannelLayout     string
 	SubtitleLanguages []string
+	// SubtitleTracks are the embedded subtitle streams one by one, in stream order.
+	SubtitleTracks []SubtitleTrack
 	// CRF is the constant rate factor the encoder's own settings state, read from the file's start; 0 when it states none.
 	CRF float64
+}
+
+// SubtitleTrack is one embedded subtitle stream; Language is a two-letter code, empty when the stream states none.
+type SubtitleTrack struct {
+	Language        string
+	Codec           string
+	Forced          bool
+	HearingImpaired bool
 }
 
 // Probe is one file, as one invocation reported it.

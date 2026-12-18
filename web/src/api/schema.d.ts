@@ -3644,6 +3644,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/subtitles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** The subtitles each of a work's video files has, embedded and beside it. */
+        get: operations["getWorkSubtitles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/playback": {
         parameters: {
             query?: never;
@@ -7923,6 +7942,28 @@ export interface components {
             subtitles?: components["schemas"]["FilePlaybackSubtitle"][];
             /** @description The audio streams of a video with more than one; absent otherwise or when ffmpeg is missing. */
             audio_tracks?: components["schemas"]["FilePlaybackAudioTrack"][];
+        };
+        WorkSubtitles: {
+            files: components["schemas"]["FileSubtitles"][];
+        };
+        FileSubtitles: {
+            /** Format: int64 */
+            media_object_id: number;
+            /** @description The file's primary path. */
+            path: string;
+            tracks: components["schemas"]["SubtitleTrack"][];
+        };
+        SubtitleTrack: {
+            /** @enum {string} */
+            source: "embedded" | "sidecar";
+            /** @description The sidecar's own file name; absent for an embedded stream. */
+            file_name?: string;
+            /** @description Two-letter code; absent when the track states none. */
+            language?: string;
+            forced: boolean;
+            hearing_impaired: boolean;
+            /** @description The stream's codec or the sidecar's extension. */
+            format?: string;
         };
         WorkFileDetails: {
             files: components["schemas"]["WorkFileDetail"][];
@@ -21355,6 +21396,31 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getWorkSubtitles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSubtitles"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getWorkPlayback: {

@@ -330,7 +330,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/scanning/probe": {
 		"internal/platform/iogate", "internal/platform/artwork",
 		"internal/platform/clock", "internal/platform/filekind", "internal/jobs", "internal/db/library", "internal/platform/mediatool",
-		"internal/db/settings", "internal/platform/fsx", "internal/identify/parsetv", "internal/platform/previewstore", "internal/identify/quality",
+		"internal/db/settings", "internal/platform/fsx", "internal/identify/parsetv", "internal/identify/subtitlefile", "internal/platform/previewstore", "internal/identify/quality",
 	},
 	// ADR-48's import.inspect job: internal/importing/inspect for WALK/GROUP/SHAPE,
 	// internal/identify/model for the ADR-24 chain's own types (RunChainForFiles,

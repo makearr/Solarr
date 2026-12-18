@@ -7,6 +7,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { HistoryKind, historySource, historyWhen } from "@/lib/downloadHistory";
 import { t, tOr, vocabularyOf, type Vocabulary } from "@/lib/i18n";
+import { SubtitlesPanel } from "./Subtitles";
 import { originalArtwork, remoteImage } from "@/lib/remoteImage";
 import { invalidateWorkLists } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
@@ -101,7 +102,12 @@ function WorkView({ work, info, categoryId, tab }: { work: Work; info: MediaType
         <AbsorbedMerges workId={work.id} />
         <Tabs label={work.title} tabs={tabs} active={tab} />
         {tab === "overview" && <OverviewTab work={work} info={info} words={words} categoryId={categoryId} />}
-        {tab === "files" && <FilesTab work={work} words={words} info={info} categoryId={categoryId} />}
+        {tab === "files" && (
+          <>
+            <FilesTab work={work} words={words} info={info} categoryId={categoryId} />
+            {info?.video_files && <SubtitlesPanel workId={work.id} />}
+          </>
+        )}
         {tab === "history" && <HistoryTab workId={work.id} />}
         {tab === "search" && <WorkSearchTab work={work} info={info} words={words} lead={lead?.person_name ?? ""} />}
       </div>

@@ -280,3 +280,52 @@ func TestGetWork_MissingWorkAnswers404(t *testing.T) {
 		t.Errorf("status = %d, want 404 for an id that does not exist", recorder.Code)
 	}
 }
+
+type fakeSubtitleReader struct{ rows []apiserver.SubtitleFileRow }
+
+func (f *fakeSubtitleReader) WorkSubtitles(context.Context, int64) ([]apiserver.SubtitleFileRow, error) {
+	return f.rows, nil
+}
+
+// A work under a root folder the caller cannot read has no subtitle list for them either; one they may read lists each file's tracks.
+func TestGetWorkSubtitles_ListsTheTracksOfAVisibleWorkAndHidesOthers(t *testing.T) {
+	fixture := newWorksFixture(t)
+	films, visible := fixture.createCategoryWithRoot(t, "Films", "/media/films")
+	_, hidden := fixture.createCategoryWithRoot(t, "Private Stash", "/media/private")
+	user := fixture.createUser(t, "listener", settings.RoleReadonly)
+	if err := fixture.cache.SetCategoryAccess(t.Context(), user.ID, films.ID, settings.PermissionRead); err != nil {
+		t.Fatal(err)
+	}
+	cookies := fixture.signIn(t, "listener")
+	fixture.subtitles.rows = []apiserver.SubtitleFileRow{{
+		MediaObjectID: 31, RootFolderID: visible.ID, RelPath: "a/film.mkv",
+		Tracks: []apiserver.SubtitleTrackRow{{Language: "en", Format: "subrip"}, {Sidecar: true, FileName: "film.de.forced.srt", Language: "de", Forced: true, Format: "srt"}},
+	}}
+
+	fixture.workDetail.row = apiserver.WorkDetailRow{ID: 1, MediaType: "movie", Title: "Invented Film", RootFolderIDs: []int64{hidden.ID}}
+	if recorder := fixture.do(authedGet(t, cookies, "/api/v1/works/1/subtitles")); recorder.Code != http.StatusNotFound {
+		t.Errorf("hidden work: status = %d, want 404", recorder.Code)
+	}
+	fixture.workDetail.row = apiserver.WorkDetailRow{ID: 1, MediaType: "movie", Title: "Invented Film", RootFolderIDs: []int64{visible.ID}}
+	recorder := fixture.do(authedGet(t, cookies, "/api/v1/works/1/subtitles"))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", recorder.Code, recorder.Body)
+	}
+	var body struct {
+		Files []struct {
+			MediaObjectID int64 `json:"media_object_id"`
+			Path          string
+			Tracks        []struct {
+				Source, Language string
+				Forced           bool
+			}
+		}
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Files) != 1 || body.Files[0].Path != "/media/films/a/film.mkv" || len(body.Files[0].Tracks) != 2 ||
+		body.Files[0].Tracks[1].Source != "sidecar" || !body.Files[0].Tracks[1].Forced || body.Files[0].Tracks[1].Language != "de" {
+		t.Errorf("body = %+v", body)
+	}
+}

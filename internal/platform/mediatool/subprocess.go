@@ -294,7 +294,9 @@ type ffprobeOutput struct {
 		ColorTransfer    string            `json:"color_transfer"`
 		ChannelLayout    string            `json:"channel_layout"`
 		Disposition      struct {
-			AttachedPic int `json:"attached_pic"`
+			AttachedPic     int `json:"attached_pic"`
+			Forced          int `json:"forced"`
+			HearingImpaired int `json:"hearing_impaired"`
 		} `json:"disposition"`
 		SideDataList []struct {
 			SideDataType string `json:"side_data_type"`
@@ -336,9 +338,13 @@ func parseProbe(output []byte) (Probe, error) {
 				measured.ChannelLayout = channelLayout(stream.ChannelLayout, stream.Channels)
 			}
 		case "subtitle":
-			if language := normaliseLanguage(stream.Tags["language"]); language != "" {
+			language := normaliseLanguage(stream.Tags["language"])
+			if language != "" {
 				subtitleLanguages = append(subtitleLanguages, language)
 			}
+			measured.SubtitleTracks = append(measured.SubtitleTracks, SubtitleTrack{
+				Language: language, Codec: stream.CodecName, Forced: stream.Disposition.Forced != 0, HearingImpaired: stream.Disposition.HearingImpaired != 0,
+			})
 		case "video":
 			// A cover picture is a video stream to ffprobe; it is not the file's picture.
 			if measured.VideoCodec == "" && stream.Disposition.AttachedPic == 0 {

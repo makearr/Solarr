@@ -584,7 +584,8 @@ func TestReadTags_ReportsAVideoFilesPictureTracksAndSubtitles(t *testing.T) {
 	    {"codec_name":"eac3","codec_type":"audio","channels":6,"channel_layout":"5.1(side)","tags":{"language":"eng"}},
 	    {"codec_name":"subrip","codec_type":"subtitle","tags":{"language":"ger"}},
 	    {"codec_name":"subrip","codec_type":"subtitle","tags":{"language":"eng"}},
-	    {"codec_name":"subrip","codec_type":"subtitle","tags":{"language":"ger"}}],
+	    {"codec_name":"subrip","codec_type":"subtitle","tags":{"language":"ger"},"disposition":{"forced":1,"hearing_impaired":0}},
+	    {"codec_name":"ass","codec_type":"subtitle","tags":{"language":"eng"},"disposition":{"hearing_impaired":1}}],
 	  "format": {"format_name":"matroska,webm","duration":"3600","bit_rate":"16000000"}
 	}`)}
 	probes, err := mediatool.New(runner, 1).ReadTags(t.Context(), []string{"/tv/a.mkv"})
@@ -597,6 +598,12 @@ func TestReadTags_ReportsAVideoFilesPictureTracksAndSubtitles(t *testing.T) {
 	}
 	if got.FrameRate < 23.9 || got.FrameRate > 24 || got.ChannelLayout != "5.1" {
 		t.Errorf("frame rate = %v, layout = %q", got.FrameRate, got.ChannelLayout)
+	}
+	wantTracks := []mediatool.SubtitleTrack{
+		{Language: "de", Codec: "subrip"}, {Language: "en", Codec: "subrip"}, {Language: "de", Codec: "subrip", Forced: true}, {Language: "en", Codec: "ass", HearingImpaired: true},
+	}
+	if !reflect.DeepEqual(got.SubtitleTracks, wantTracks) {
+		t.Errorf("subtitle tracks = %+v, want %+v", got.SubtitleTracks, wantTracks)
 	}
 	if len(got.SubtitleLanguages) != 2 || got.SubtitleLanguages[0] != "de" || got.SubtitleLanguages[1] != "en" {
 		t.Errorf("subtitle languages = %v, want de and en once each", got.SubtitleLanguages)
