@@ -15,6 +15,12 @@ function sectionName(info: MediaTypeInfo | undefined, mediaType: string, kind: s
   return sections && named ? named.label : (info?.work.many ?? mediaType);
 }
 
+/** A member's name among its library's members: its kind where the library holds several of its type, else the type's works. */
+export function memberLabel(info: MediaTypeInfo | undefined, member: Named, members: readonly Named[]): string {
+  const mediaType = member.media_type ?? "";
+  return sectionName(info, mediaType, member.kind, members.filter((other) => other.media_type === member.media_type).length > 1);
+}
+
 function hasSections(libraries: readonly { id: number; media_type: string; library_id?: number }[], head: number, mediaType: string): boolean {
   return libraries.filter((library) => (library.id === head || library.library_id === head) && library.media_type === mediaType).length > 1;
 }

@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 
 import { api, ok } from "@/api/client";
+import { memberLabel } from "@/lib/libraryLabel";
 import { t } from "@/lib/i18n";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { setOverlay, useOverlay } from "@/lib/overlays";
@@ -97,8 +98,9 @@ function Palette() {
       id: `p:${tab.path}`, group: "pages" as const, label: t("palette.settingsPage", { page: tab.label }), hint: tab.group, run: go(tab.path),
     })),
     ...(libraries.data ?? []).flatMap((library) => {
-      const kinds = [library, ...(library.members ?? [])].map((entry) => ({
-        categoryId: String(entry.id), label: mediaTypes.find((info) => info.key === entry.media_type)?.work.many ?? entry.media_type,
+      const members = [library, ...(library.members ?? [])];
+      const kinds = members.map((entry) => ({
+        categoryId: String(entry.id), label: memberLabel(mediaTypes.find((info) => info.key === entry.media_type), entry, members),
       }));
       const levels = [library, ...(library.members ?? [])].flatMap((entry) =>
         entry.levels.map((level) => ({

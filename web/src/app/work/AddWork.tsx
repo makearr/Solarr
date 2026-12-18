@@ -5,6 +5,7 @@ import { Check, Plus, Search } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
+import { memberLabel } from "@/lib/libraryLabel";
 import { t, type MessageKey } from "@/lib/i18n";
 import { remoteImage } from "@/lib/remoteImage";
 import { useLibraries } from "@/lib/resources";
@@ -79,7 +80,7 @@ export function AddWork() {
                 aria-current={entry.id === library.id ? "page" : undefined}
                 className={`rounded-md border px-3 py-1.5 text-sm ${entry.id === library.id ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}
               >
-                {mediaTypes.find((type) => type.key === entry.media_type)?.work.many ?? entry.media_type}
+                {memberLabel(mediaTypes.find((type) => type.key === entry.media_type), entry, siblings)}
               </Link>
             ))}
           </div>
