@@ -35,7 +35,7 @@ func (s Subtitles) WorkSubtitles(ctx context.Context, workID int64) ([]apiserver
 		rows[index] = apiserver.SubtitleFileRow{MediaObjectID: file.MediaObjectID, RootFolderID: file.RootFolderID, RelPath: file.RelPath}
 		for _, track := range file.Tracks {
 			rows[index].Tracks = append(rows[index].Tracks, apiserver.SubtitleTrackRow{
-				Sidecar: track.Sidecar, FileName: track.FileName, Language: track.Language, Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: track.Format,
+				Sidecar: track.Sidecar, FileName: track.FileName, Language: track.Language, Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: track.Format, SyncOffsetMs: track.SyncOffsetMs,
 			})
 		}
 	}
@@ -124,7 +124,7 @@ func (s Subtitles) DownloadSubtitle(ctx context.Context, workID int64, choice ap
 		return apiserver.SubtitleTrackRow{}, err
 	}
 	return apiserver.SubtitleTrackRow{
-		Sidecar: true, FileName: track.FileName, Language: track.Language, Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: track.Format,
+		Sidecar: true, FileName: track.FileName, Language: track.Language, Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: track.Format, SyncOffsetMs: track.SyncOffsetMs,
 	}, nil
 }
 

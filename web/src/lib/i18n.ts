@@ -367,6 +367,7 @@ const catalogue = {
   "subtitles.couldNotRead": "The subtitles could not be read.",
   "subtitles.none": "No subtitles in or beside this file.",
   "subtitles.embedded": "in the file",
+  "subtitles.moved": "moved {seconds} s",
   "subtitles.sidecar": "beside it",
   "subtitles.forced": "forced",
   "subtitles.hearingImpaired": "hearing impaired",

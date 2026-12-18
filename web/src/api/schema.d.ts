@@ -8267,6 +8267,11 @@ export interface components {
             hearing_impaired: boolean;
             /** @description The stream's codec or the sidecar's extension. */
             format?: string;
+            /**
+             * Format: int64
+             * @description How far a downloaded sidecar was moved to meet the audio
+             */
+            sync_offset_ms?: number;
         };
         WorkFileDetails: {
             files: components["schemas"]["WorkFileDetail"][];

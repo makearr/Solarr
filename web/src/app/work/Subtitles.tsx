@@ -17,6 +17,7 @@ export function trackLabel(track: Track): { text: string; marks: string[] } {
   const marks = [t(track.source === "sidecar" ? "subtitles.sidecar" : "subtitles.embedded")];
   if (track.forced) marks.push(t("subtitles.forced"));
   if (track.hearing_impaired) marks.push(t("subtitles.hearingImpaired"));
+  if (track.sync_offset_ms) marks.push(t("subtitles.moved", { seconds: `${track.sync_offset_ms > 0 ? "+" : ""}${(track.sync_offset_ms / 1000).toFixed(1)}` }));
   return { text: track.language?.toUpperCase() ?? t("subtitles.unknownLanguage"), marks };
 }
 

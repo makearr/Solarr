@@ -12462,6 +12462,7 @@ components:
         forced: { type: boolean }
         hearing_impaired: { type: boolean }
         format: { type: string, description: The stream's codec or the sidecar's extension. }
+        sync_offset_ms: { type: integer, format: int64, description: How far a downloaded sidecar was moved to meet the audio, in milliseconds; absent when its timing was never measured. }
 
     WorkFileDetails:
       type: object

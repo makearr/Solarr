@@ -12130,6 +12130,9 @@ type SubtitleTrack struct {
 	// Language Two-letter code; absent when the track states none.
 	Language *string             `json:"language,omitempty"`
 	Source   SubtitleTrackSource `json:"source"`
+
+	// SyncOffsetMs How far a downloaded sidecar was moved to meet the audio
+	SyncOffsetMs *int64 `json:"sync_offset_ms,omitempty"`
 }
 
 // SubtitleTrackSource defines model for SubtitleTrack.Source.

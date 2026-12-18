@@ -24,6 +24,8 @@ type SubtitleTrackRow struct {
 	Forced          bool
 	HearingImpaired bool
 	Format          string
+	// SyncOffsetMs is how far the sidecar was moved to meet the audio; nil when never measured.
+	SyncOffsetMs *int64
 }
 
 // SubtitleFileRow is one video file of a work with its subtitles.
@@ -164,7 +166,7 @@ func (s *Server) GetWorkSubtitles(w http.ResponseWriter, r *http.Request, id int
 			}
 			tracks[at] = gen.SubtitleTrack{
 				Source: source, FileName: nonEmpty(track.FileName), Language: nonEmpty(track.Language),
-				Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: nonEmpty(track.Format),
+				Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: nonEmpty(track.Format), SyncOffsetMs: track.SyncOffsetMs,
 			}
 		}
 		files[index] = gen.FileSubtitles{MediaObjectId: row.MediaObjectID, Path: path.Join(rootPath[row.RootFolderID], row.RelPath), Tracks: tracks}
@@ -467,7 +469,7 @@ func (s *Server) DownloadSubtitle(w http.ResponseWriter, r *http.Request, id int
 	}
 	writeJSON(w, s.logger, http.StatusOK, gen.SubtitleTrack{
 		Source: gen.SubtitleTrackSourceSidecar, FileName: nonEmpty(track.FileName), Language: nonEmpty(track.Language),
-		Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: nonEmpty(track.Format),
+		Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: nonEmpty(track.Format), SyncOffsetMs: track.SyncOffsetMs,
 	})
 }
 
