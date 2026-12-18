@@ -170,6 +170,9 @@ func Best(candidates []Candidate, minScore int) (Candidate, bool) {
 	return Candidate{}, false
 }
 
+// ErrDownload means the provider could not deliver the chosen subtitle.
+var ErrDownload = errors.New("subtitles: the download failed")
+
 // ErrExists means the sidecar's name is already taken by a file Solarr did not write now.
 var ErrExists = errors.New("subtitles: a subtitle file of that name exists")
 
@@ -194,7 +197,7 @@ func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate C
 	}
 	downloaded, err := f.downloadFrom(ctx, candidate)
 	if err != nil {
-		return library.SubtitleTrack{}, err
+		return library.SubtitleTrack{}, fmt.Errorf("%w: %w", ErrDownload, err)
 	}
 	extension := path.Ext(downloaded.Name)
 	if extension == "" {

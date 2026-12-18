@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"path"
+	"regexp"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -40,6 +41,45 @@ type SubtitleService interface {
 	Missing(ctx context.Context, categoryID, afterID int64, limit int) (items []MissingSubtitleRow, next int64, err error)
 	// VideoLibrary says a library of the media type holds video, so subtitles apply to it.
 	VideoLibrary(mediaType string) bool
+	// SearchSubtitles asks the providers for one subtitle of a file of the work; failed names the providers that did not answer.
+	SearchSubtitles(ctx context.Context, workID, mediaObjectID int64, language string, forced bool) (candidates []SubtitleCandidateRow, failed []string, err error)
+	// DownloadSubtitle writes the chosen subtitle beside the file and answers the track it became.
+	DownloadSubtitle(ctx context.Context, workID int64, choice SubtitleChoiceRow) (SubtitleTrackRow, error)
+	// BlockSubtitle keeps a subtitle from being offered or chosen for the file again.
+	BlockSubtitle(ctx context.Context, workID int64, choice SubtitleChoiceRow) error
+}
+
+// The ways a subtitle request fails that the caller can act on.
+var (
+	// ErrNoSuchSubtitleFile means the media object is no video file of the work.
+	ErrNoSuchSubtitleFile = errors.New("apiserver: no such video file in the work")
+	// ErrSubtitleTaken means a subtitle of that name already lies beside the video.
+	ErrSubtitleTaken = errors.New("apiserver: the subtitle file already exists")
+	// ErrSubtitleProviderFailed means the provider could not deliver the subtitle.
+	ErrSubtitleProviderFailed = errors.New("apiserver: the subtitle provider failed")
+)
+
+// SubtitleCandidateRow is one subtitle a provider offers, with how it scored.
+type SubtitleCandidateRow struct {
+	Provider, ID, Language, Release string
+	Forced, HearingImpaired         bool
+	HashMatch                       bool
+	Downloads, Score                int
+	Rejected                        string
+	Components                      []SubtitleComponentRow
+}
+
+// SubtitleComponentRow is one part of a score.
+type SubtitleComponentRow struct {
+	Name   string
+	Points int
+}
+
+// SubtitleChoiceRow names a subtitle chosen for one file.
+type SubtitleChoiceRow struct {
+	MediaObjectID           int64
+	Provider, ID, Language  string
+	Forced, HearingImpaired bool
 }
 
 // MissingSubtitleRow is one video lacking subtitles.
@@ -314,4 +354,128 @@ func (s *Server) SetSubtitleLibrary(w http.ResponseWriter, r *http.Request, cate
 	}
 	library.SubtitleProfile = profile
 	writeJSON(w, s.logger, http.StatusOK, subtitleLibraryView(library))
+}
+
+func (s *Server) subtitleWriteAllowed(w http.ResponseWriter, r *http.Request, id int64) bool {
+	if s.subtitles == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "subtitles are not available")
+		return false
+	}
+	access, err := authz.FromContext(r.Context())
+	if err != nil {
+		writeError(w, s.logger, err)
+		return false
+	}
+	if s.workDetail == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "the library is not available")
+		return false
+	}
+	return s.workPermitted(w, r, access, id, actionLevels[actionFetchSubtitles])
+}
+
+func (s *Server) writeSubtitleServiceError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrNoSuchSubtitleFile):
+		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such video file in this work")
+	case errors.Is(err, ErrSubtitleTaken):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already there", "a subtitle file of that name already lies beside the video")
+	case errors.Is(err, ErrSubtitleProviderFailed):
+		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "Provider failed", "the subtitle provider could not deliver it")
+	default:
+		writeError(w, s.logger, err)
+	}
+}
+
+var subtitleLanguage = regexp.MustCompile(`^[a-z]{2}$`)
+
+// SearchSubtitles lists what the providers offer for one subtitle of a file, scored; the manual search dialog's answer.
+func (s *Server) SearchSubtitles(w http.ResponseWriter, r *http.Request, id int64, params gen.SearchSubtitlesParams) {
+	if !s.subtitleWriteAllowed(w, r, id) {
+		return
+	}
+	if !subtitleLanguage.MatchString(params.Language) {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "language must be a two-letter code")
+		return
+	}
+	rows, failed, err := s.subtitles.SearchSubtitles(r.Context(), id, params.MediaObjectId, params.Language, params.Forced != nil && *params.Forced)
+	if err != nil {
+		s.writeSubtitleServiceError(w, err)
+		return
+	}
+	out := gen.SubtitleSearch{Candidates: make([]gen.SubtitleCandidate, len(rows)), FailedProviders: append([]string{}, failed...)}
+	for index, row := range rows {
+		candidate := gen.SubtitleCandidate{
+			Provider: row.Provider, Id: row.ID, Language: row.Language, Forced: row.Forced, HearingImpaired: row.HearingImpaired, HashMatch: row.HashMatch,
+			Release: nonEmpty(row.Release), Downloads: row.Downloads, Score: row.Score,
+		}
+		if row.Rejected != "" {
+			rejected := gen.SubtitleCandidateRejected(row.Rejected)
+			candidate.Rejected = &rejected
+		}
+		for _, component := range row.Components {
+			candidate.Components = append(candidate.Components, struct {
+				Name   string `json:"name"`
+				Points int    `json:"points"`
+			}{component.Name, component.Points})
+		}
+		if candidate.Components == nil {
+			candidate.Components = []struct {
+				Name   string `json:"name"`
+				Points int    `json:"points"`
+			}{}
+		}
+		out.Candidates[index] = candidate
+	}
+	writeJSON(w, s.logger, http.StatusOK, out)
+}
+
+func (s *Server) readSubtitleChoice(w http.ResponseWriter, r *http.Request) (SubtitleChoiceRow, bool) {
+	var body gen.SubtitleChoice
+	if !s.decodeBody(w, r, maxUserBody, &body, "expected a JSON object") {
+		return SubtitleChoiceRow{}, false
+	}
+	if !subtitleLanguage.MatchString(body.Language) || body.Provider == "" || body.Id == "" {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "a subtitle needs a provider, an id and a two-letter language")
+		return SubtitleChoiceRow{}, false
+	}
+	return SubtitleChoiceRow{
+		MediaObjectID: body.MediaObjectId, Provider: body.Provider, ID: body.Id, Language: body.Language,
+		Forced: body.Forced != nil && *body.Forced, HearingImpaired: body.HearingImpaired != nil && *body.HearingImpaired,
+	}, true
+}
+
+// DownloadSubtitle writes a chosen subtitle beside its video.
+func (s *Server) DownloadSubtitle(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.subtitleWriteAllowed(w, r, id) {
+		return
+	}
+	choice, ok := s.readSubtitleChoice(w, r)
+	if !ok {
+		return
+	}
+	track, err := s.subtitles.DownloadSubtitle(r.Context(), id, choice)
+	if err != nil {
+		s.writeSubtitleServiceError(w, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, gen.SubtitleTrack{
+		Source: gen.SubtitleTrackSourceSidecar, FileName: nonEmpty(track.FileName), Language: nonEmpty(track.Language),
+		Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: nonEmpty(track.Format),
+	})
+}
+
+// BlockSubtitle keeps a subtitle from being offered for the file again.
+func (s *Server) BlockSubtitle(w http.ResponseWriter, r *http.Request, id int64) {
+	if !s.subtitleWriteAllowed(w, r, id) {
+		return
+	}
+	choice, ok := s.readSubtitleChoice(w, r)
+	if !ok {
+		return
+	}
+	if err := s.subtitles.BlockSubtitle(r.Context(), id, choice); err != nil {
+		s.writeSubtitleServiceError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -26,7 +26,7 @@ func TestActionLevels(t *testing.T) {
 	want := map[libraryAction]settings.Permission{
 		actionSearchWork: settings.PermissionAdd, actionSendCandidate: settings.PermissionAdd, actionGrabWork: settings.PermissionAdd,
 		actionSearchPersonMissing: settings.PermissionAdd, actionFollow: settings.PermissionAdd, actionSetMonitored: settings.PermissionAdd,
-		actionSearchLibrary: settings.PermissionManage, actionEditWork: settings.PermissionManage, actionRefreshWork: settings.PermissionRequest,
+		actionSearchLibrary: settings.PermissionManage, actionEditWork: settings.PermissionManage, actionRefreshWork: settings.PermissionRequest, actionFetchSubtitles: settings.PermissionAdd,
 	}
 	if !reflect.DeepEqual(actionLevels, want) {
 		t.Errorf("actionLevels = %v, want %v", actionLevels, want)

@@ -99,6 +99,7 @@ interface levels *normal / advanced / expert* in Settings → User.
 | [users-and-access.md](users-and-access.md) | Roles, the per-library grants (request, add, manage) and hiding tagged items from an account |
 | [benchmarks.md](benchmarks.md) | Resource use in practice, the 500k corpus, the performance targets as tests |
 | [duplicate-videos.md](duplicate-videos.md) | Perceptual hashing of videos, the finder's levels, why not Stash's method, merging |
+| [subtitles.md](subtitles.md) | Subtitle inventory, per-library profiles, providers, scoring, fetching |
 | [codebase-map.md](codebase-map.md) | The package tree, what depends on what, where to start reading |
 | [coding-standards.md](coding-standards.md) | Style, structure, comments, testing |
 | [sql-and-sqlc.md](sql-and-sqlc.md) | Writing queries, and the sqlc/SQLite constraints that bite silently |

@@ -285,7 +285,31 @@ func TestGetWork_MissingWorkAnswers404(t *testing.T) {
 	}
 }
 
-type fakeSubtitleService struct{ rows []apiserver.SubtitleFileRow }
+type fakeSubtitleService struct {
+	rows       []apiserver.SubtitleFileRow
+	downloaded []apiserver.SubtitleChoiceRow
+	blocked    []apiserver.SubtitleChoiceRow
+}
+
+func (f *fakeSubtitleService) SearchSubtitles(_ context.Context, _, _ int64, language string, forced bool) ([]apiserver.SubtitleCandidateRow, []string, error) {
+	return []apiserver.SubtitleCandidateRow{
+		{Provider: "podnapisi", ID: "abc", Language: language, Forced: forced, Score: 72, Components: []apiserver.SubtitleComponentRow{{Name: "release_group", Points: 20}}},
+		{Provider: "podnapisi", ID: "old", Language: language, Rejected: "blocked"},
+	}, []string{"subdl"}, nil
+}
+
+func (f *fakeSubtitleService) DownloadSubtitle(_ context.Context, _ int64, choice apiserver.SubtitleChoiceRow) (apiserver.SubtitleTrackRow, error) {
+	if choice.ID == "taken" {
+		return apiserver.SubtitleTrackRow{}, apiserver.ErrSubtitleTaken
+	}
+	f.downloaded = append(f.downloaded, choice)
+	return apiserver.SubtitleTrackRow{Sidecar: true, FileName: "film.en.srt", Language: choice.Language, Format: "srt"}, nil
+}
+
+func (f *fakeSubtitleService) BlockSubtitle(_ context.Context, _ int64, choice apiserver.SubtitleChoiceRow) error {
+	f.blocked = append(f.blocked, choice)
+	return nil
+}
 
 func (f *fakeSubtitleService) Missing(context.Context, int64, int64, int) ([]apiserver.MissingSubtitleRow, int64, error) {
 	return nil, 0, nil
@@ -391,5 +415,80 @@ func TestSubtitleSettings_SaveAProfileAndListItBack(t *testing.T) {
 	got := body.Libraries[0]
 	if !got.Enabled || !slices.Equal(got.Languages, []string{"en", "de"}) || got.Forced != "also" || got.HearingImpaired != "only" || got.MinScore != 70 {
 		t.Errorf("library = %+v", got)
+	}
+}
+
+func postJSON(t *testing.T, cookies []*http.Cookie, target, body string) *http.Request {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPost, target, strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	for _, cookie := range cookies {
+		request.AddCookie(cookie)
+	}
+	return request
+}
+
+// Searching, downloading and blocking a subtitle need the permission to add to the work's library; a reader gets none of them.
+func TestSubtitleActions_NeedAddPermissionAndReachTheService(t *testing.T) {
+	fixture := newWorksFixture(t)
+	films, root := fixture.createCategoryWithRoot(t, "Films", "/media/films")
+	reader := fixture.createUser(t, "reader", settings.RoleReadonly)
+	adder := fixture.createUser(t, "adder", settings.RoleReadonly)
+	if err := fixture.cache.SetCategoryAccess(t.Context(), reader.ID, films.ID, settings.PermissionRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.cache.SetCategoryAccess(t.Context(), adder.ID, films.ID, settings.PermissionAdd); err != nil {
+		t.Fatal(err)
+	}
+	fixture.workDetail.row = apiserver.WorkDetailRow{ID: 1, MediaType: "movie", Title: "Invented Film", RootFolderIDs: []int64{root.ID}, CategoryIDs: []int64{films.ID}}
+	readerCookies, adderCookies := fixture.signIn(t, "reader"), fixture.signIn(t, "adder")
+	choice := `{"media_object_id":9,"provider":"podnapisi","id":"abc","language":"en","forced":true}`
+
+	for _, request := range []*http.Request{
+		authedGet(t, readerCookies, "/api/v1/works/1/subtitles/search?media_object_id=9&language=en"),
+		postJSON(t, readerCookies, "/api/v1/works/1/subtitles/download", choice),
+		postJSON(t, readerCookies, "/api/v1/works/1/subtitles/block", choice),
+	} {
+		if recorder := fixture.do(request); recorder.Code != http.StatusForbidden && recorder.Code != http.StatusNotFound {
+			t.Errorf("%s %s as reader: status = %d, want a refusal", request.Method, request.URL.Path, recorder.Code)
+		}
+	}
+	if len(fixture.subtitles.downloaded)+len(fixture.subtitles.blocked) != 0 {
+		t.Fatal("a reader reached the service")
+	}
+
+	recorder := fixture.do(authedGet(t, adderCookies, "/api/v1/works/1/subtitles/search?media_object_id=9&language=en&forced=true"))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("search: status = %d, body %s", recorder.Code, recorder.Body)
+	}
+	var found struct {
+		Candidates []struct {
+			ID       string
+			Score    int
+			Rejected string
+			Forced   bool
+		}
+		FailedProviders []string `json:"failed_providers"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &found); err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Candidates) != 2 || found.Candidates[0].Score != 72 || !found.Candidates[0].Forced || found.Candidates[1].Rejected != "blocked" || !slices.Equal(found.FailedProviders, []string{"subdl"}) {
+		t.Errorf("search body = %s", recorder.Body)
+	}
+	if recorder := fixture.do(authedGet(t, adderCookies, "/api/v1/works/1/subtitles/search?media_object_id=9&language=english")); recorder.Code != http.StatusBadRequest {
+		t.Errorf("a long language: status = %d, want 400", recorder.Code)
+	}
+	if recorder := fixture.do(postJSON(t, adderCookies, "/api/v1/works/1/subtitles/download", choice)); recorder.Code != http.StatusOK {
+		t.Errorf("download: status = %d, body %s", recorder.Code, recorder.Body)
+	}
+	if recorder := fixture.do(postJSON(t, adderCookies, "/api/v1/works/1/subtitles/download", `{"media_object_id":9,"provider":"podnapisi","id":"taken","language":"en"}`)); recorder.Code != http.StatusConflict {
+		t.Errorf("a name already taken: status = %d, want 409", recorder.Code)
+	}
+	if recorder := fixture.do(postJSON(t, adderCookies, "/api/v1/works/1/subtitles/block", choice)); recorder.Code != http.StatusNoContent {
+		t.Errorf("block: status = %d", recorder.Code)
+	}
+	if len(fixture.subtitles.downloaded) != 1 || !fixture.subtitles.downloaded[0].Forced || len(fixture.subtitles.blocked) != 1 || fixture.subtitles.blocked[0].ID != "abc" {
+		t.Errorf("service saw downloads %+v, blocks %+v", fixture.subtitles.downloaded, fixture.subtitles.blocked)
 	}
 }

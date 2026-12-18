@@ -148,6 +148,7 @@ type process struct {
 	// indexerJars are the cookies of each indexer's sign-in, by id.
 	indexerJars sync.Map
 	cache       *settings.Cache
+	subtitles   *subtitles.Fetcher
 	// tool runs the external media tools (ADR-30); one for the process.
 	tool mediatool.Tool
 	// transcoder converts files for the built-in player; detection runs at start.
@@ -752,6 +753,9 @@ func (p *process) startJobs(ctx context.Context) error {
 	if err := p.registerOrganisationLogoJob(registry, executor); err != nil {
 		return err
 	}
+	if err := p.registerSubtitleJob(registry, executor); err != nil {
+		return err
+	}
 	if err := p.registerCoverJobs(registry, executor); err != nil {
 		return err
 	}
@@ -964,7 +968,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			PartPosition: adapters.MediaTypes{Registry: p.media}.PartPosition, Admits: p.ratingAdmits,
 		},
 		Subtitles: adapters.Subtitles{
-			Store: library.NewSubtitles(p.library), Registry: p.media,
+			Store: library.NewSubtitles(p.library), Registry: p.media, Fetcher: p.subtitleFetcher(),
 			Lister: subtitles.Lister{
 				Profiles: p.cache, Files: library.NewSubtitles(p.library),
 				Roots: func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },

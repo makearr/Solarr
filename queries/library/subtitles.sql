@@ -33,6 +33,17 @@ GROUP BY o.id
 ORDER BY o.id
 LIMIT sqlc.arg(page_size);
 
+-- One probed video with its work, as the manual search and the fetch read it.
+-- name: GetVideoFileOf :one
+SELECT o.id AS media_object_id, f.work_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.root_folder_id, p.rel_path
+FROM media_object o
+JOIN library_path p ON p.media_object_id = o.id AND p.is_primary = 1 AND p.missing_since IS NULL
+JOIN work_file f ON f.media_object_id = o.id
+JOIN work w ON w.id = f.work_id
+WHERE o.id = sqlc.arg(media_object_id) AND o.height > 0
+ORDER BY f.work_id
+LIMIT 1;
+
 -- name: ListSubtitleTracksOf :many
 SELECT media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format
 FROM subtitle_track WHERE media_object_id IN (SELECT value FROM json_each(sqlc.arg(object_ids)))

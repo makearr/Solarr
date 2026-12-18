@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/measure"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/probe"
+	"github.com/makearr/Solarr/internal/service/subtitles"
 )
 
 // registerProbeJob wires ADR-39's measured-half sweep with its own mediatool.Tool, separate from the scan's, since probing is background work at another priority (todo 4.2).
@@ -43,6 +44,11 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 		},
 		DiskQuiet:       p.diskTurns.rootQuietForProbe,
 		StashPhashRoots: p.stashPhashRoots,
+		Probed: func(ctx context.Context) {
+			if _, err := subtitles.Enqueue(ctx, p.queue); err != nil {
+				p.logger.Warn("enqueue subtitle fetch after probe", slog.Any("error", err))
+			}
+		},
 		StashPhashed: func(ctx context.Context) {
 			if _, err := p.identifyWaiting(ctx, p.stashPhashLibrary, false); err != nil {
 				p.logger.Warn("enqueue identify after stash phash", slog.Any("error", err))

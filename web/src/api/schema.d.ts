@@ -3663,6 +3663,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/subtitles/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** Ask the subtitle providers for one subtitle of one of a work's video files, scored. */
+        get: operations["searchSubtitles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/works/{id}/subtitles/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download a chosen subtitle and write it beside the video. */
+        post: operations["downloadSubtitle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/works/{id}/subtitles/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Never offer or choose this subtitle for the file again. */
+        post: operations["blockSubtitle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/playback": {
         parameters: {
             query?: never;
@@ -8074,6 +8131,39 @@ export interface components {
                 language: string;
                 forced: boolean;
             }[];
+        };
+        SubtitleSearch: {
+            candidates: components["schemas"]["SubtitleCandidate"][];
+            failed_providers: string[];
+        };
+        SubtitleCandidate: {
+            provider: string;
+            id: string;
+            language: string;
+            forced: boolean;
+            hearing_impaired: boolean;
+            hash_match: boolean;
+            release?: string;
+            downloads: number;
+            score: number;
+            /**
+             * @description Why it may not be used; absent when it may.
+             * @enum {string}
+             */
+            rejected?: "language" | "forced" | "hearing_impaired" | "title" | "numbering" | "blocked";
+            components: {
+                name: string;
+                points: number;
+            }[];
+        };
+        SubtitleChoice: {
+            /** Format: int64 */
+            media_object_id: number;
+            provider: string;
+            id: string;
+            language: string;
+            forced?: boolean;
+            hearing_impaired?: boolean;
         };
         WorkSubtitles: {
             files: components["schemas"]["FileSubtitles"][];
@@ -21549,6 +21639,93 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkSubtitles"];
                 };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    searchSubtitles: {
+        parameters: {
+            query: {
+                media_object_id: number;
+                language: string;
+                forced?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every candidate, the usable ones first, best first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtitleSearch"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    downloadSubtitle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtitleChoice"];
+            };
+        };
+        responses: {
+            /** @description The track now beside the file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtitleTrack"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    blockSubtitle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtitleChoice"];
+            };
+        };
+        responses: {
+            /** @description Blocked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

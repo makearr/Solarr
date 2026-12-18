@@ -1,9 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
+import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
+import { Dialog } from "@/ui/Dialog";
+import { inputStyle, labelStyle } from "@/ui/form";
+import { showToast } from "@/lib/toast";
 
 type Track = components["schemas"]["SubtitleTrack"];
 
@@ -17,6 +22,7 @@ export function trackLabel(track: Track): { text: string; marks: string[] } {
 
 /** The subtitles of each video file of a work, embedded and beside the file. */
 export function SubtitlesPanel({ workId }: { workId: number }) {
+  const [searching, setSearching] = useState<number | null>(null);
   const subtitles = useQuery({
     queryKey: ["work-subtitles", workId],
     queryFn: () => ok(api.GET("/works/{id}/subtitles", { params: { path: { id: workId } } })),
@@ -29,7 +35,12 @@ export function SubtitlesPanel({ workId }: { workId: number }) {
       <h2 className="text-sm font-semibold">{t("subtitles.title")}</h2>
       {files.map((file) => (
         <div key={file.media_object_id} className="flex flex-col gap-1">
-          <span className="break-all font-mono text-xs text-ink-muted">{file.path}</span>
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 break-all font-mono text-xs text-ink-muted">{file.path}</span>
+            <Button variant="ghost" onClick={() => setSearching(file.media_object_id)}>
+              {t("subtitleSearch.open")}
+            </Button>
+          </span>
           <span className="flex flex-wrap gap-1">
             {file.tracks.length === 0 && <span className="text-xs text-ink-muted">{t("subtitles.none")}</span>}
             {file.tracks.map((track, index) => {
@@ -43,6 +54,100 @@ export function SubtitlesPanel({ workId }: { workId: number }) {
           </span>
         </div>
       ))}
+      {searching !== null && <SubtitleSearchDialog workId={workId} mediaObjectId={searching} onClose={() => setSearching(null)} />}
     </section>
+  );
+}
+
+type Candidate = components["schemas"]["SubtitleCandidate"];
+
+/** Manual search: ask every provider for one language, see each candidate's score broken into parts, download or block one. */
+export function SubtitleSearchDialog({ workId, mediaObjectId, onClose }: { workId: number; mediaObjectId: number; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [language, setLanguage] = useState("en");
+  const [forced, setForced] = useState(false);
+  const [asked, setAsked] = useState<{ language: string; forced: boolean } | null>(null);
+  const search = useQuery({
+    queryKey: ["subtitle-search", workId, mediaObjectId, asked],
+    enabled: asked !== null,
+    queryFn: () =>
+      ok(api.GET("/works/{id}/subtitles/search", { params: { path: { id: workId }, query: { media_object_id: mediaObjectId, language: asked?.language ?? "", forced: asked?.forced } } })),
+  });
+  const choice = (candidate: Candidate) => ({
+    media_object_id: mediaObjectId,
+    provider: candidate.provider,
+    id: candidate.id,
+    language: candidate.language,
+    forced: candidate.forced,
+    hearing_impaired: candidate.hearing_impaired,
+  });
+  const download = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (candidate: Candidate) => ok(api.POST("/works/{id}/subtitles/download", { params: { path: { id: workId } }, body: choice(candidate) })),
+    onSuccess: () => {
+      showToast({ tone: "success", message: t("subtitleSearch.done") });
+      void queryClient.invalidateQueries({ queryKey: ["work-subtitles", workId] });
+    },
+    onError: (error) => showToast({ tone: "error", message: error instanceof Error && error.message.includes("409") ? t("subtitleSearch.taken") : t("subtitleSearch.error") }),
+  });
+  const block = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: (candidate: Candidate) => ok(api.POST("/works/{id}/subtitles/block", { params: { path: { id: workId } }, body: choice(candidate) })),
+    onSuccess: () => {
+      showToast({ tone: "success", message: t("subtitleSearch.blocked") });
+      void search.refetch();
+    },
+    onError: () => showToast({ tone: "error", message: t("subtitleSearch.error") }),
+  });
+  return (
+    <Dialog title={t("subtitleSearch.title")} width="wide" onClose={onClose}>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className={labelStyle}>
+          {t("subtitleSearch.language")}
+          <input className={`${inputStyle} w-24`} maxLength={2} value={language} onChange={(event) => setLanguage(event.target.value.toLowerCase())} />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={forced} onChange={(event) => setForced(event.target.checked)} />
+          {t("subtitleSearch.forced")}
+        </label>
+        <Button disabled={!/^[a-z]{2}$/.test(language)} onClick={() => setAsked({ language, forced })}>
+          {t("subtitleSearch.search")}
+        </Button>
+      </div>
+      {search.isError && <p className="mt-2 text-xs text-danger">{t("subtitleSearch.error")}</p>}
+      {search.data && search.data.failed_providers.length > 0 && (
+        <p className="mt-2 text-xs text-ink-muted">{t("subtitleSearch.failed", { providers: search.data.failed_providers.join(", ") })}</p>
+      )}
+      {search.data && search.data.candidates.length === 0 && <p className="mt-2 text-xs text-ink-muted">{t("subtitleSearch.none")}</p>}
+      <ul className="mt-2 flex flex-col gap-2">
+        {search.data?.candidates.map((candidate) => (
+          <li key={`${candidate.provider}/${candidate.id}`} className="flex flex-col gap-1 rounded-md border border-border-subtle p-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium">{candidate.provider}</span>
+              <span>{candidate.language.toUpperCase()}</span>
+              {candidate.hash_match && <Chip>{t("subtitleSearch.hash")}</Chip>}
+              {candidate.hearing_impaired && <Chip>{t("subtitles.hearingImpaired")}</Chip>}
+              {candidate.forced && <Chip>{t("subtitles.forced")}</Chip>}
+              {candidate.rejected ? <Chip>{t(`subtitleSearch.rejected.${candidate.rejected}` as MessageKey)}</Chip> : <Chip>{t("subtitleSearch.score", { score: candidate.score })}</Chip>}
+              <span className="text-ink-muted">{t("subtitleSearch.downloads", { count: candidate.downloads })}</span>
+              <span className="ml-auto flex gap-1">
+                <Button disabled={!!candidate.rejected || download.isPending} onClick={() => download.mutate(candidate)}>
+                  {t("subtitleSearch.download")}
+                </Button>
+                <Button variant="ghost" disabled={candidate.rejected === "blocked" || block.isPending} onClick={() => block.mutate(candidate)}>
+                  {t("subtitleSearch.block")}
+                </Button>
+              </span>
+            </div>
+            {candidate.release && <span className="break-all font-mono text-xs text-ink-muted">{candidate.release}</span>}
+            {!candidate.rejected && (
+              <span className="text-xs text-ink-muted">
+                {candidate.components.map((part) => `${t(`subtitleSearch.component.${part.name}` as MessageKey)} +${part.points}`).join(" · ")}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Dialog>
   );
 }

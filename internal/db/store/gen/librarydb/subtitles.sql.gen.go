@@ -42,6 +42,41 @@ func (q *Queries) DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64)
 	return err
 }
 
+const getVideoFileOf = `-- name: GetVideoFileOf :one
+SELECT o.id AS media_object_id, f.work_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.root_folder_id, p.rel_path
+FROM media_object o
+JOIN library_path p ON p.media_object_id = o.id AND p.is_primary = 1 AND p.missing_since IS NULL
+JOIN work_file f ON f.media_object_id = o.id
+JOIN work w ON w.id = f.work_id
+WHERE o.id = ?1 AND o.height > 0
+ORDER BY f.work_id
+LIMIT 1
+`
+
+type GetVideoFileOfRow struct {
+	MediaObjectID  int64
+	WorkID         int64
+	CanonicalTitle string
+	Year           int64
+	RootFolderID   int64
+	RelPath        string
+}
+
+// One probed video with its work, as the manual search and the fetch read it.
+func (q *Queries) GetVideoFileOf(ctx context.Context, mediaObjectID int64) (GetVideoFileOfRow, error) {
+	row := q.db.QueryRowContext(ctx, getVideoFileOf, mediaObjectID)
+	var i GetVideoFileOfRow
+	err := row.Scan(
+		&i.MediaObjectID,
+		&i.WorkID,
+		&i.CanonicalTitle,
+		&i.Year,
+		&i.RootFolderID,
+		&i.RelPath,
+	)
+	return i, err
+}
+
 const insertSubtitleTrack = `-- name: InsertSubtitleTrack :exec
 INSERT INTO subtitle_track (media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)

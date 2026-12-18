@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Subtitles can be fetched: OpenSubtitles.com, Podnapisi and Subdl are searched, each candidate is scored (exact file hash, release group, source, resolution, title, year or episode) and the best is written beside the video as `Name.en.srt`. "Find subtitles" on a video's Files tab searches by hand and lets you block a subtitle; a nightly task and the end of each probe fetch what the library profiles want, within the providers' daily limits. Off in safe mode.
 - Settings > Subtitles: choose per video library which subtitle languages are wanted (with forced and hearing-impaired preferences and a minimum score), store provider accounts encrypted, and see which videos still lack a wanted subtitle. Nothing is downloaded yet.
 - Video work pages list each file's subtitles (embedded streams and sidecar files, with forced and hearing-impaired marks) on the Files tab; videos are probed once more to read them.
 - Following an audiobook author also brings in the titles only Audible's store lists.

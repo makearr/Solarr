@@ -617,6 +617,8 @@ type Querier interface {
 	// file's own root_folder_id (to link work_root_folder), which the ranked
 	// candidates list alone does not carry.
 	GetUnidentified(ctx context.Context, mediaObjectID int64) (IdentificationQueue, error)
+	// One probed video with its work, as the manual search and the fetch read it.
+	GetVideoFileOf(ctx context.Context, mediaObjectID int64) (GetVideoFileOfRow, error)
 	GetWork(ctx context.Context, id int64) (Work, error)
 	GetWorkBarcode(ctx context.Context, workID int64) (string, error)
 	GetWorkByExternalID(ctx context.Context, arg GetWorkByExternalIDParams) (Work, error)

@@ -135,6 +135,7 @@ type Job struct {
 	diskQuiet   func(rootFolderID int64) bool
 	stashRoots  func() []int64
 	stashDone   func(ctx context.Context)
+	probed      func(ctx context.Context)
 	// forced is the pictures a person asked for from Settings (a PicturesMode), made whatever the settings say.
 	forced atomic.Value
 	// resumeAt is each list's place when a run yielded, so the continuation does not re-read the files that failed first.
@@ -173,6 +174,8 @@ type Config struct {
 	StashPhashRoots func() []int64
 	// StashPhashed is told after a run hashed files, so their libraries ask about them again; nil tells no one.
 	StashPhashed func(ctx context.Context)
+	// Probed is told after a run measured files, so what depends on a measured file (subtitles) can look again; nil tells no one.
+	Probed func(ctx context.Context)
 }
 
 // NewJob builds the handler.
@@ -184,7 +187,7 @@ func NewJob(config Config) *Job {
 	return &Job{
 		physical: config.Physical, subtitles: config.Subtitles, coverage: config.Coverage, roots: config.Roots,
 		tool: config.Tool, fs: config.FS, hashing: config.PerceptualHashing, verifying: config.VerifyFiles, previews: config.VideoPreviews, parallel: config.ParallelFiles, pressure: config.RootPressure, previewsDir: config.PreviewsDir, clock: config.Clock, logger: logger, waiting: config.OthersWaiting, diskQuiet: config.DiskQuiet,
-		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed,
+		stashRoots: config.StashPhashRoots, stashDone: config.StashPhashed, probed: config.Probed,
 	}
 }
 
@@ -243,6 +246,9 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 				return fmt.Errorf("probe: %d files in %s: %w", total, yieldAfter, jobs.ErrYield)
 			}
 		}
+	}
+	if total > 0 && j.probed != nil {
+		j.probed(ctx)
 	}
 	if err := j.backfill(ctx, started, oshashPass, "oshash", j.parallelFiles(), j.physical.ListVideoWithoutOshash, j.hashFile, request.Progress); err != nil {
 		return err

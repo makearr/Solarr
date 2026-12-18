@@ -3322,6 +3322,36 @@ func (e StreamingSettingsHardware) Valid() bool {
 	}
 }
 
+// Defines values for SubtitleCandidateRejected.
+const (
+	SubtitleCandidateRejectedBlocked         SubtitleCandidateRejected = "blocked"
+	SubtitleCandidateRejectedForced          SubtitleCandidateRejected = "forced"
+	SubtitleCandidateRejectedHearingImpaired SubtitleCandidateRejected = "hearing_impaired"
+	SubtitleCandidateRejectedLanguage        SubtitleCandidateRejected = "language"
+	SubtitleCandidateRejectedNumbering       SubtitleCandidateRejected = "numbering"
+	SubtitleCandidateRejectedTitle           SubtitleCandidateRejected = "title"
+)
+
+// Valid indicates whether the value is a known member of the SubtitleCandidateRejected enum.
+func (e SubtitleCandidateRejected) Valid() bool {
+	switch e {
+	case SubtitleCandidateRejectedBlocked:
+		return true
+	case SubtitleCandidateRejectedForced:
+		return true
+	case SubtitleCandidateRejectedHearingImpaired:
+		return true
+	case SubtitleCandidateRejectedLanguage:
+		return true
+	case SubtitleCandidateRejectedNumbering:
+		return true
+	case SubtitleCandidateRejectedTitle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubtitleLibraryForced.
 const (
 	SubtitleLibraryForcedAlso   SubtitleLibraryForced = "also"
@@ -11887,6 +11917,39 @@ type StreamingSettings struct {
 // StreamingSettingsHardware defines model for StreamingSettings.Hardware.
 type StreamingSettingsHardware string
 
+// SubtitleCandidate defines model for SubtitleCandidate.
+type SubtitleCandidate struct {
+	Components []struct {
+		Name   string `json:"name"`
+		Points int    `json:"points"`
+	} `json:"components"`
+	Downloads       int    `json:"downloads"`
+	Forced          bool   `json:"forced"`
+	HashMatch       bool   `json:"hash_match"`
+	HearingImpaired bool   `json:"hearing_impaired"`
+	Id              string `json:"id"`
+	Language        string `json:"language"`
+	Provider        string `json:"provider"`
+
+	// Rejected Why it may not be used; absent when it may.
+	Rejected *SubtitleCandidateRejected `json:"rejected,omitempty"`
+	Release  *string                    `json:"release,omitempty"`
+	Score    int                        `json:"score"`
+}
+
+// SubtitleCandidateRejected Why it may not be used; absent when it may.
+type SubtitleCandidateRejected string
+
+// SubtitleChoice defines model for SubtitleChoice.
+type SubtitleChoice struct {
+	Forced          *bool  `json:"forced,omitempty"`
+	HearingImpaired *bool  `json:"hearing_impaired,omitempty"`
+	Id              string `json:"id"`
+	Language        string `json:"language"`
+	MediaObjectId   int64  `json:"media_object_id"`
+	Provider        string `json:"provider"`
+}
+
 // SubtitleLibrary defines model for SubtitleLibrary.
 type SubtitleLibrary struct {
 	CategoryId      int64                          `json:"category_id"`
@@ -11940,6 +12003,12 @@ type SubtitleProviderState struct {
 	Key            string  `json:"key"`
 	Label          string  `json:"label"`
 	TvOnly         bool    `json:"tv_only"`
+}
+
+// SubtitleSearch defines model for SubtitleSearch.
+type SubtitleSearch struct {
+	Candidates      []SubtitleCandidate `json:"candidates"`
+	FailedProviders []string            `json:"failed_providers"`
 }
 
 // SubtitleSettings defines model for SubtitleSettings.
@@ -15230,6 +15299,13 @@ type SearchWorkParams struct {
 	Part *SearchPart `form:"part,omitempty" json:"part,omitempty"`
 }
 
+// SearchSubtitlesParams defines parameters for SearchSubtitles.
+type SearchSubtitlesParams struct {
+	MediaObjectId int64  `form:"media_object_id" json:"media_object_id"`
+	Language      string `form:"language" json:"language"`
+	Forced        *bool  `form:"forced,omitempty" json:"forced,omitempty"`
+}
+
 // AddArrInstanceJSONRequestBody defines body for AddArrInstance for application/json ContentType.
 type AddArrInstanceJSONRequestBody = AddArrInstanceRequest
 
@@ -15778,6 +15854,12 @@ type RemoveWorkJSONRequestBody RemoveWorkJSONBody
 
 // SearchWorkJSONRequestBody defines body for SearchWork for application/json ContentType.
 type SearchWorkJSONRequestBody SearchWorkJSONBody
+
+// BlockSubtitleJSONRequestBody defines body for BlockSubtitle for application/json ContentType.
+type BlockSubtitleJSONRequestBody = SubtitleChoice
+
+// DownloadSubtitleJSONRequestBody defines body for DownloadSubtitle for application/json ContentType.
+type DownloadSubtitleJSONRequestBody = SubtitleChoice
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -17284,6 +17366,15 @@ type ServerInterface interface {
 	// GetWorkSubtitles The subtitles each of a work's video files has, embedded and beside it.
 	// (GET /works/{id}/subtitles)
 	GetWorkSubtitles(w http.ResponseWriter, r *http.Request, id int64)
+	// BlockSubtitle Never offer or choose this subtitle for the file again.
+	// (POST /works/{id}/subtitles/block)
+	BlockSubtitle(w http.ResponseWriter, r *http.Request, id int64)
+	// DownloadSubtitle Download a chosen subtitle and write it beside the video.
+	// (POST /works/{id}/subtitles/download)
+	DownloadSubtitle(w http.ResponseWriter, r *http.Request, id int64)
+	// SearchSubtitles Ask the subtitle providers for one subtitle of one of a work's video files, scored.
+	// (GET /works/{id}/subtitles/search)
+	SearchSubtitles(w http.ResponseWriter, r *http.Request, id int64, params SearchSubtitlesParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -20292,6 +20383,24 @@ func (_ Unimplemented) SearchWork(w http.ResponseWriter, r *http.Request, id int
 // GetWorkSubtitles The subtitles each of a work's video files has, embedded and beside it.
 // (GET /works/{id}/subtitles)
 func (_ Unimplemented) GetWorkSubtitles(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BlockSubtitle Never offer or choose this subtitle for the file again.
+// (POST /works/{id}/subtitles/block)
+func (_ Unimplemented) BlockSubtitle(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadSubtitle Download a chosen subtitle and write it beside the video.
+// (POST /works/{id}/subtitles/download)
+func (_ Unimplemented) DownloadSubtitle(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchSubtitles Ask the subtitle providers for one subtitle of one of a work's video files, scored.
+// (GET /works/{id}/subtitles/search)
+func (_ Unimplemented) SearchSubtitles(w http.ResponseWriter, r *http.Request, id int64, params SearchSubtitlesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34227,6 +34336,126 @@ func (siw *ServerInterfaceWrapper) GetWorkSubtitles(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// BlockSubtitle operation middleware
+func (siw *ServerInterfaceWrapper) BlockSubtitle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BlockSubtitle(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadSubtitle operation middleware
+func (siw *ServerInterfaceWrapper) DownloadSubtitle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadSubtitle(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchSubtitles operation middleware
+func (siw *ServerInterfaceWrapper) SearchSubtitles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchSubtitlesParams
+
+	// ------------- Required query parameter "media_object_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "media_object_id", r.URL.Query(), &params.MediaObjectId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "media_object_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "media_object_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "language" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "language", r.URL.Query(), &params.Language, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "language"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "language", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "forced" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "forced", r.URL.Query(), &params.Forced, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "forced"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "forced", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchSubtitles(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -35069,6 +35298,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/subtitles", wrapper.GetWorkSubtitles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/subtitles/search", wrapper.SearchSubtitles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/subtitles/download", wrapper.DownloadSubtitle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/works/{id}/subtitles/block", wrapper.BlockSubtitle)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/playback", wrapper.GetWorkPlayback)

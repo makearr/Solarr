@@ -15,6 +15,7 @@ const (
 	actionSearchLibrary
 	actionEditWork
 	actionRefreshWork
+	actionFetchSubtitles
 )
 
 // actionLevels is the permission each action needs in one place, so a new handler cannot pick a level ad hoc. A request-only account asks for
@@ -29,4 +30,5 @@ var actionLevels = map[libraryAction]settings.Permission{
 	actionSearchLibrary:       settings.PermissionManage,
 	actionEditWork:            settings.PermissionManage,
 	actionRefreshWork:         settings.PermissionRequest,
+	actionFetchSubtitles:      settings.PermissionAdd,
 }

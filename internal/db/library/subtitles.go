@@ -167,3 +167,28 @@ func (s Subtitles) VideoFiles(ctx context.Context, rootFolderIDs []int64, afterI
 	}
 	return files, nil
 }
+
+// VideoFile answers one video with its work and subtitle tracks; sql.ErrNoRows when it is no video or has no live path.
+func (s Subtitles) VideoFile(ctx context.Context, mediaObjectID int64) (VideoFile, error) {
+	queries := librarydb.New(s.store.Read())
+	row, err := queries.GetVideoFileOf(ctx, mediaObjectID)
+	if err != nil {
+		return VideoFile{}, err
+	}
+	file := VideoFile{MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Title: row.CanonicalTitle, Year: int(row.Year), RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+	encoded, err := json.Marshal([]int64{mediaObjectID})
+	if err != nil {
+		return VideoFile{}, fmt.Errorf("library: subtitle objects: %w", err)
+	}
+	tracks, err := queries.ListSubtitleTracksOf(ctx, string(encoded))
+	if err != nil {
+		return VideoFile{}, fmt.Errorf("library: subtitle tracks: %w", err)
+	}
+	for _, track := range tracks {
+		file.Tracks = append(file.Tracks, SubtitleTrack{
+			Sidecar: track.Source == "sidecar", FileName: track.FileName, Language: track.Language,
+			Forced: track.Forced != 0, HearingImpaired: track.HearingImpaired != 0, Format: track.Format,
+		})
+	}
+	return file, nil
+}

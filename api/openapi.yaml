@@ -5458,6 +5458,78 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
 
+  /works/{id}/subtitles/search:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: searchSubtitles
+      tags: [library]
+      summary: Ask the subtitle providers for one subtitle of one of a work's video files, scored.
+      parameters:
+        - { name: media_object_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: language, in: query, required: true, schema: { type: string, pattern: "^[a-z]{2}$" } }
+        - { name: forced, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: Every candidate, the usable ones first, best first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubtitleSearch" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/subtitles/download:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: downloadSubtitle
+      tags: [library]
+      summary: Download a chosen subtitle and write it beside the video.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubtitleChoice" }
+      responses:
+        "200":
+          description: The track now beside the file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubtitleTrack" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/subtitles/block:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: blockSubtitle
+      tags: [library]
+      summary: Never offer or choose this subtitle for the file again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubtitleChoice" }
+      responses:
+        "204": { description: Blocked. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /works/{id}/playback:
     parameters:
       - name: id
@@ -12197,6 +12269,54 @@ components:
             properties:
               language: { type: string }
               forced: { type: boolean }
+
+    SubtitleSearch:
+      type: object
+      required: [candidates, failed_providers]
+      properties:
+        candidates:
+          type: array
+          items: { $ref: "#/components/schemas/SubtitleCandidate" }
+        failed_providers:
+          type: array
+          items: { type: string }
+
+    SubtitleCandidate:
+      type: object
+      required: [provider, id, language, forced, hearing_impaired, hash_match, downloads, score, components]
+      properties:
+        provider: { type: string }
+        id: { type: string }
+        language: { type: string }
+        forced: { type: boolean }
+        hearing_impaired: { type: boolean }
+        hash_match: { type: boolean }
+        release: { type: string }
+        downloads: { type: integer }
+        score: { type: integer }
+        rejected:
+          type: string
+          description: Why it may not be used; absent when it may.
+          enum: [language, forced, hearing_impaired, title, numbering, blocked]
+        components:
+          type: array
+          items:
+            type: object
+            required: [name, points]
+            properties:
+              name: { type: string }
+              points: { type: integer }
+
+    SubtitleChoice:
+      type: object
+      required: [media_object_id, provider, id, language]
+      properties:
+        media_object_id: { type: integer, format: int64 }
+        provider: { type: string }
+        id: { type: string }
+        language: { type: string, pattern: "^[a-z]{2}$" }
+        forced: { type: boolean }
+        hearing_impaired: { type: boolean }
 
     WorkSubtitles:
       type: object
