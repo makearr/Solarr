@@ -1145,6 +1145,7 @@ type Querier interface {
 	// "This tag or any descendant" is one join because the closure is materialised.
 	ListSubjectsForTagTree(ctx context.Context, arg ListSubjectsForTagTreeParams) ([]ListSubjectsForTagTreeRow, error)
 	ListSubscriptionsForSubject(ctx context.Context, arg ListSubscriptionsForSubjectParams) ([]Subscription, error)
+	ListSubtitleTracksOf(ctx context.Context, objectIds interface{}) ([]SubtitleTrack, error)
 	ListTagAliases(ctx context.Context) ([]TagAlias, error)
 	ListTagAncestorNames(ctx context.Context, descendantID int64) ([]string, error)
 	ListTagChildren(ctx context.Context, parentID sql.NullInt64) ([]int64, error)
@@ -1231,6 +1232,8 @@ type Querier interface {
 	ListUpgradableDesiredItems(ctx context.Context, arg ListUpgradableDesiredItemsParams) ([]ListUpgradableDesiredItemsRow, error)
 	// What the duplicate screens show of videos: their measured facts and the work each belongs to. ids is a JSON array of media object ids.
 	ListVideoFacts(ctx context.Context, ids interface{}) ([]ListVideoFactsRow, error)
+	// Probed video files under some roots, by id after a cursor: what the missing-subtitles list and sweep walk.
+	ListVideoFilesInRoots(ctx context.Context, arg ListVideoFilesInRootsParams) ([]ListVideoFilesInRootsRow, error)
 	// Which of the given media object ids still have a live primary path. ids is a JSON array.
 	ListVideoIDsWithLivePath(ctx context.Context, ids interface{}) ([]int64, error)
 	// Video files with no hash attempt at their current size (a failed attempt counts) and, when previews are wanted, those

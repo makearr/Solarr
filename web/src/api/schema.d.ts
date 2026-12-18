@@ -5838,6 +5838,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/subtitles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The subtitle providers with their switches and every video library's subtitle profile. Administrator only. */
+        get: operations["getSubtitleSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/subtitles/providers/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a subtitle provider and, when given, replace its sealed credentials. Administrator only. */
+        put: operations["setSubtitleProvider"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/subtitles/libraries/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Save one library's subtitle profile. Administrator only. */
+        put: operations["setSubtitleLibrary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categories/{id}/subtitles/missing": {
+        parameters: {
+            query?: {
+                /** @description The cursor an earlier answer gave as next_after. */
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** The library's video files that lack a subtitle its profile wants. */
+        get: operations["getMissingSubtitles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/transcode": {
         parameters: {
             query?: never;
@@ -7942,6 +8020,60 @@ export interface components {
             subtitles?: components["schemas"]["FilePlaybackSubtitle"][];
             /** @description The audio streams of a video with more than one; absent otherwise or when ffmpeg is missing. */
             audio_tracks?: components["schemas"]["FilePlaybackAudioTrack"][];
+        };
+        SubtitleSettings: {
+            providers: components["schemas"]["SubtitleProviderState"][];
+            libraries: components["schemas"]["SubtitleLibrary"][];
+        };
+        SubtitleProviderState: {
+            key: string;
+            label: string;
+            /** @description What the credentials hold ("api key:username:password"); absent for a provider with no account. */
+            account?: string;
+            tv_only: boolean;
+            enabled: boolean;
+            has_credentials: boolean;
+        };
+        SubtitleProviderRequest: {
+            enabled: boolean;
+            /** @description Replaces the stored credentials; an empty string clears them; absent keeps them. */
+            credentials?: string;
+        };
+        SubtitleLibraryRow: {
+            enabled: boolean;
+            /** @description Two-letter codes in order of preference. */
+            languages: string[];
+            /** @enum {string} */
+            forced: "ignore" | "also";
+            /** @enum {string} */
+            hearing_impaired: "ignore" | "only" | "any";
+            min_score: number;
+        };
+        SubtitleLibrary: components["schemas"]["SubtitleLibraryRow"] & {
+            /** Format: int64 */
+            category_id: number;
+            name: string;
+            media_type: string;
+        };
+        MissingSubtitles: {
+            items: components["schemas"]["MissingSubtitle"][];
+            /**
+             * Format: int64
+             * @description Absent when the library has ended.
+             */
+            next_after?: number;
+        };
+        MissingSubtitle: {
+            /** Format: int64 */
+            media_object_id: number;
+            /** Format: int64 */
+            work_id: number;
+            title: string;
+            path: string;
+            missing: {
+                language: string;
+                forced: boolean;
+            }[];
         };
         WorkSubtitles: {
             files: components["schemas"]["FileSubtitles"][];
@@ -25390,6 +25522,118 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getSubtitleSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtitleSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setSubtitleProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtitleProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description The provider as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtitleProviderState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setSubtitleLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtitleLibraryRow"];
+            };
+        };
+        responses: {
+            /** @description The library as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtitleLibrary"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getMissingSubtitles: {
+        parameters: {
+            query?: {
+                /** @description The cursor an earlier answer gave as next_after. */
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of files, with the cursor of the next page when there is one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingSubtitles"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getTranscodeSettings: {

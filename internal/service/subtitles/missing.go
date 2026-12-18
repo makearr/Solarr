@@ -1,0 +1,101 @@
+// Package subtitles is what Solarr does for subtitles (F28): which files of a library lack a wanted subtitle, where
+// to find one, how well it fits, and writing it beside the file.
+package subtitles
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
+)
+
+// Profiles reads the libraries' subtitle profiles.
+type Profiles interface {
+	SubtitleProfiles(ctx context.Context) ([]settings.SubtitleProfile, error)
+}
+
+// Files pages through a library's probed videos with their subtitle tracks.
+type Files interface {
+	VideoFiles(ctx context.Context, rootFolderIDs []int64, afterID int64, pageSize int) ([]library.VideoFile, error)
+}
+
+// Roots answers the root folders of a library.
+type Roots func(categoryID int64) []int64
+
+// WantedFile is a video that lacks subtitles its library's profile wants.
+type WantedFile struct {
+	File    library.VideoFile
+	Missing []subtitlefile.Want
+}
+
+// Lister finds what a library's files lack.
+type Lister struct {
+	Profiles Profiles
+	Files    Files
+	Roots    Roots
+}
+
+// pageSize is how many files one read looks at; a long library is walked in pages.
+const pageSize = 200
+
+// RulesOf is a profile as the rules the pure matcher takes.
+func RulesOf(profile settings.SubtitleProfile) subtitlefile.Rules {
+	return subtitlefile.Rules{
+		Languages: profile.Languages, Forced: subtitlefile.Preference(profile.Forced), HearingImpaired: subtitlefile.Preference(profile.HearingImpaired),
+	}
+}
+
+// TracksOf are a file's subtitle tracks as the pure matcher reads them.
+func TracksOf(file library.VideoFile) []subtitlefile.Track {
+	tracks := make([]subtitlefile.Track, len(file.Tracks))
+	for index, track := range file.Tracks {
+		tracks[index] = subtitlefile.Track{Language: track.Language, Forced: track.Forced, HearingImpaired: track.HearingImpaired, Format: track.Format}
+	}
+	return tracks
+}
+
+// Profile answers one library's profile; ok is false for a library with none saved or one switched off.
+func (l Lister) Profile(ctx context.Context, categoryID int64) (settings.SubtitleProfile, bool, error) {
+	profiles, err := l.Profiles.SubtitleProfiles(ctx)
+	if err != nil {
+		return settings.SubtitleProfile{}, false, err
+	}
+	for _, profile := range profiles {
+		if profile.CategoryID == categoryID {
+			return profile, profile.Enabled && len(profile.Languages) > 0, nil
+		}
+	}
+	return settings.SubtitleProfile{}, false, nil
+}
+
+// Missing walks a library's videos after the cursor until limit files lack something or the library ends; next is the
+// cursor to continue from, 0 when the library has ended. A library whose profile is off has nothing missing.
+func (l Lister) Missing(ctx context.Context, categoryID, afterID int64, limit int) (found []WantedFile, next int64, err error) {
+	profile, on, err := l.Profile(ctx, categoryID)
+	if err != nil || !on {
+		return nil, 0, err
+	}
+	roots := l.Roots(categoryID)
+	rules := RulesOf(profile)
+	for len(found) < limit {
+		page, err := l.Files.VideoFiles(ctx, roots, afterID, pageSize)
+		if err != nil {
+			return nil, 0, fmt.Errorf("subtitles: read videos: %w", err)
+		}
+		for _, file := range page {
+			afterID = file.MediaObjectID
+			if missing := subtitlefile.Missing(rules, TracksOf(file)); len(missing) > 0 {
+				found = append(found, WantedFile{File: file, Missing: missing})
+				if len(found) == limit {
+					return found, afterID, nil
+				}
+			}
+		}
+		if len(page) < pageSize {
+			return found, 0, nil
+		}
+	}
+	return found, afterID, nil
+}

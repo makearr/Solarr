@@ -4,7 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
@@ -281,9 +285,18 @@ func TestGetWork_MissingWorkAnswers404(t *testing.T) {
 	}
 }
 
-type fakeSubtitleReader struct{ rows []apiserver.SubtitleFileRow }
+type fakeSubtitleService struct{ rows []apiserver.SubtitleFileRow }
 
-func (f *fakeSubtitleReader) WorkSubtitles(context.Context, int64) ([]apiserver.SubtitleFileRow, error) {
+func (f *fakeSubtitleService) Missing(context.Context, int64, int64, int) ([]apiserver.MissingSubtitleRow, int64, error) {
+	return nil, 0, nil
+}
+
+// Every fixture library is "music", so the fake counts it as video.
+func (f *fakeSubtitleService) VideoLibrary(mediaType string) bool {
+	return mediaType == "movie" || mediaType == "music"
+}
+
+func (f *fakeSubtitleService) WorkSubtitles(context.Context, int64) ([]apiserver.SubtitleFileRow, error) {
 	return f.rows, nil
 }
 
@@ -327,5 +340,56 @@ func TestGetWorkSubtitles_ListsTheTracksOfAVisibleWorkAndHidesOthers(t *testing.
 	if len(body.Files) != 1 || body.Files[0].Path != "/media/films/a/film.mkv" || len(body.Files[0].Tracks) != 2 ||
 		body.Files[0].Tracks[1].Source != "sidecar" || !body.Files[0].Tracks[1].Forced || body.Files[0].Tracks[1].Language != "de" {
 		t.Errorf("body = %+v", body)
+	}
+}
+
+func putSubtitles(t *testing.T, cookies []*http.Cookie, target, body string) *http.Request {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPut, target, strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	for _, cookie := range cookies {
+		request.AddCookie(cookie)
+	}
+	return request
+}
+
+// A library's profile is saved and listed back, an invalid one changes nothing, and a reader may not touch the settings.
+func TestSubtitleSettings_SaveAProfileAndListItBack(t *testing.T) {
+	fixture := newWorksFixture(t)
+	films, _ := fixture.createCategoryWithRoot(t, "Films", "/media/films")
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	fixture.createUser(t, "listener", settings.RoleReadonly)
+	admin, reader := fixture.signIn(t, "admin"), fixture.signIn(t, "listener")
+	target := fmt.Sprintf("/api/v1/settings/subtitles/libraries/%d", films.ID)
+
+	if recorder := fixture.do(putSubtitles(t, reader, target, `{"enabled":true,"languages":["en"],"forced":"ignore","hearing_impaired":"any","min_score":60}`)); recorder.Code != http.StatusForbidden {
+		t.Errorf("reader: status = %d, want 403", recorder.Code)
+	}
+	if recorder := fixture.do(putSubtitles(t, admin, target, `{"enabled":true,"languages":["english"],"forced":"ignore","hearing_impaired":"any","min_score":60}`)); recorder.Code != http.StatusBadRequest {
+		t.Errorf("bad language: status = %d, want 400", recorder.Code)
+	}
+	if recorder := fixture.do(putSubtitles(t, admin, target, `{"enabled":true,"languages":["en","de"],"forced":"also","hearing_impaired":"only","min_score":70}`)); recorder.Code != http.StatusOK {
+		t.Fatalf("save: status = %d, body %s", recorder.Code, recorder.Body)
+	}
+	recorder := fixture.do(authedGet(t, admin, "/api/v1/settings/subtitles"))
+	var body struct {
+		Providers []struct{ Key string }
+		Libraries []struct {
+			Enabled         bool
+			Languages       []string
+			Forced          string
+			HearingImpaired string `json:"hearing_impaired"`
+			MinScore        int    `json:"min_score"`
+		}
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Providers) == 0 || len(body.Libraries) != 1 {
+		t.Fatalf("body = %s", recorder.Body)
+	}
+	got := body.Libraries[0]
+	if !got.Enabled || !slices.Equal(got.Languages, []string{"en", "de"}) || got.Forced != "also" || got.HearingImpaired != "only" || got.MinScore != 70 {
+		t.Errorf("library = %+v", got)
 	}
 }

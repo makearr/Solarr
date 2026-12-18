@@ -3322,6 +3322,84 @@ func (e StreamingSettingsHardware) Valid() bool {
 	}
 }
 
+// Defines values for SubtitleLibraryForced.
+const (
+	SubtitleLibraryForcedAlso   SubtitleLibraryForced = "also"
+	SubtitleLibraryForcedIgnore SubtitleLibraryForced = "ignore"
+)
+
+// Valid indicates whether the value is a known member of the SubtitleLibraryForced enum.
+func (e SubtitleLibraryForced) Valid() bool {
+	switch e {
+	case SubtitleLibraryForcedAlso:
+		return true
+	case SubtitleLibraryForcedIgnore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubtitleLibraryHearingImpaired.
+const (
+	SubtitleLibraryHearingImpairedAny    SubtitleLibraryHearingImpaired = "any"
+	SubtitleLibraryHearingImpairedIgnore SubtitleLibraryHearingImpaired = "ignore"
+	SubtitleLibraryHearingImpairedOnly   SubtitleLibraryHearingImpaired = "only"
+)
+
+// Valid indicates whether the value is a known member of the SubtitleLibraryHearingImpaired enum.
+func (e SubtitleLibraryHearingImpaired) Valid() bool {
+	switch e {
+	case SubtitleLibraryHearingImpairedAny:
+		return true
+	case SubtitleLibraryHearingImpairedIgnore:
+		return true
+	case SubtitleLibraryHearingImpairedOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubtitleLibraryRowForced.
+const (
+	SubtitleLibraryRowForcedAlso   SubtitleLibraryRowForced = "also"
+	SubtitleLibraryRowForcedIgnore SubtitleLibraryRowForced = "ignore"
+)
+
+// Valid indicates whether the value is a known member of the SubtitleLibraryRowForced enum.
+func (e SubtitleLibraryRowForced) Valid() bool {
+	switch e {
+	case SubtitleLibraryRowForcedAlso:
+		return true
+	case SubtitleLibraryRowForcedIgnore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubtitleLibraryRowHearingImpaired.
+const (
+	SubtitleLibraryRowHearingImpairedAny    SubtitleLibraryRowHearingImpaired = "any"
+	SubtitleLibraryRowHearingImpairedIgnore SubtitleLibraryRowHearingImpaired = "ignore"
+	SubtitleLibraryRowHearingImpairedOnly   SubtitleLibraryRowHearingImpaired = "only"
+)
+
+// Valid indicates whether the value is a known member of the SubtitleLibraryRowHearingImpaired enum.
+func (e SubtitleLibraryRowHearingImpaired) Valid() bool {
+	switch e {
+	case SubtitleLibraryRowHearingImpairedAny:
+		return true
+	case SubtitleLibraryRowHearingImpairedIgnore:
+		return true
+	case SubtitleLibraryRowHearingImpairedOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubtitleTrackSource.
 const (
 	SubtitleTrackSourceEmbedded SubtitleTrackSource = "embedded"
@@ -9787,6 +9865,26 @@ type MissingKind struct {
 	Works int64 `json:"works"`
 }
 
+// MissingSubtitle defines model for MissingSubtitle.
+type MissingSubtitle struct {
+	MediaObjectId int64 `json:"media_object_id"`
+	Missing       []struct {
+		Forced   bool   `json:"forced"`
+		Language string `json:"language"`
+	} `json:"missing"`
+	Path   string `json:"path"`
+	Title  string `json:"title"`
+	WorkId int64  `json:"work_id"`
+}
+
+// MissingSubtitles defines model for MissingSubtitles.
+type MissingSubtitles struct {
+	Items []MissingSubtitle `json:"items"`
+
+	// NextAfter Absent when the library has ended.
+	NextAfter *int64 `json:"next_after,omitempty"`
+}
+
 // MoveCompanion defines model for MoveCompanion.
 type MoveCompanion struct {
 	DestRelPath   string `json:"dest_rel_path"`
@@ -11789,6 +11887,67 @@ type StreamingSettings struct {
 // StreamingSettingsHardware defines model for StreamingSettings.Hardware.
 type StreamingSettingsHardware string
 
+// SubtitleLibrary defines model for SubtitleLibrary.
+type SubtitleLibrary struct {
+	CategoryId      int64                          `json:"category_id"`
+	Enabled         bool                           `json:"enabled"`
+	Forced          SubtitleLibraryForced          `json:"forced"`
+	HearingImpaired SubtitleLibraryHearingImpaired `json:"hearing_impaired"`
+
+	// Languages Two-letter codes in order of preference.
+	Languages []string `json:"languages"`
+	MediaType string   `json:"media_type"`
+	MinScore  int      `json:"min_score"`
+	Name      string   `json:"name"`
+}
+
+// SubtitleLibraryForced defines model for SubtitleLibrary.Forced.
+type SubtitleLibraryForced string
+
+// SubtitleLibraryHearingImpaired defines model for SubtitleLibrary.HearingImpaired.
+type SubtitleLibraryHearingImpaired string
+
+// SubtitleLibraryRow defines model for SubtitleLibraryRow.
+type SubtitleLibraryRow struct {
+	Enabled         bool                              `json:"enabled"`
+	Forced          SubtitleLibraryRowForced          `json:"forced"`
+	HearingImpaired SubtitleLibraryRowHearingImpaired `json:"hearing_impaired"`
+
+	// Languages Two-letter codes in order of preference.
+	Languages []string `json:"languages"`
+	MinScore  int      `json:"min_score"`
+}
+
+// SubtitleLibraryRowForced defines model for SubtitleLibraryRow.Forced.
+type SubtitleLibraryRowForced string
+
+// SubtitleLibraryRowHearingImpaired defines model for SubtitleLibraryRow.HearingImpaired.
+type SubtitleLibraryRowHearingImpaired string
+
+// SubtitleProviderRequest defines model for SubtitleProviderRequest.
+type SubtitleProviderRequest struct {
+	// Credentials Replaces the stored credentials; an empty string clears them; absent keeps them.
+	Credentials *string `json:"credentials,omitempty"`
+	Enabled     bool    `json:"enabled"`
+}
+
+// SubtitleProviderState defines model for SubtitleProviderState.
+type SubtitleProviderState struct {
+	// Account What the credentials hold ("api key:username:password"); absent for a provider with no account.
+	Account        *string `json:"account,omitempty"`
+	Enabled        bool    `json:"enabled"`
+	HasCredentials bool    `json:"has_credentials"`
+	Key            string  `json:"key"`
+	Label          string  `json:"label"`
+	TvOnly         bool    `json:"tv_only"`
+}
+
+// SubtitleSettings defines model for SubtitleSettings.
+type SubtitleSettings struct {
+	Libraries []SubtitleLibrary       `json:"libraries"`
+	Providers []SubtitleProviderState `json:"providers"`
+}
+
 // SubtitleTrack defines model for SubtitleTrack.
 type SubtitleTrack struct {
 	// FileName The sidecar's own file name; absent for an embedded stream.
@@ -13688,6 +13847,13 @@ type GetCategorySimilarVideosParams struct {
 // GetCategorySimilarVideosParamsLevel defines parameters for GetCategorySimilarVideos.
 type GetCategorySimilarVideosParamsLevel string
 
+// GetMissingSubtitlesParams defines parameters for GetMissingSubtitles.
+type GetMissingSubtitlesParams struct {
+	// After The cursor an earlier answer gave as next_after.
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListLibraryTagsParams defines parameters for ListLibraryTags.
 type ListLibraryTagsParams struct {
 	// WholeLibrary Every media type of the library (its All list), not that one category.
@@ -15499,6 +15665,12 @@ type SetImportDuplicatesJSONRequestBody = ImportDuplicates
 // SetLibrarySearchingJSONRequestBody defines body for SetLibrarySearching for application/json ContentType.
 type SetLibrarySearchingJSONRequestBody = SearchingLibraryChoices
 
+// SetSubtitleLibraryJSONRequestBody defines body for SetSubtitleLibrary for application/json ContentType.
+type SetSubtitleLibraryJSONRequestBody = SubtitleLibraryRow
+
+// SetSubtitleProviderJSONRequestBody defines body for SetSubtitleProvider for application/json ContentType.
+type SetSubtitleProviderJSONRequestBody = SubtitleProviderRequest
+
 // SetTranscodeSettingsJSONRequestBody defines body for SetTranscodeSettings for application/json ContentType.
 type SetTranscodeSettingsJSONRequestBody = TranscodeGlobalSettings
 
@@ -15852,6 +16024,9 @@ type ServerInterface interface {
 	// GetCategoryStatistics One library's statistics, as the last rollup computed them (section 21.12).
 	// (GET /categories/{id}/statistics)
 	GetCategoryStatistics(w http.ResponseWriter, r *http.Request, id int64)
+	// GetMissingSubtitles The library's video files that lack a subtitle its profile wants.
+	// (GET /categories/{id}/subtitles/missing)
+	GetMissingSubtitles(w http.ResponseWriter, r *http.Request, id int64, params GetMissingSubtitlesParams)
 	// SuggestLibraryTypes Media types the library does not hold yet although works in other libraries match its rules (anime films in a general movie library, for an Anime library of series). Administrator only.
 	// (GET /categories/{id}/suggested-types)
 	SuggestLibraryTypes(w http.ResponseWriter, r *http.Request, id int64)
@@ -16770,6 +16945,15 @@ type ServerInterface interface {
 	// SetLibrarySearching Save one library's automatic-search choices (and those of the media types that follow it). Administrator only.
 	// (PUT /settings/searching/libraries/{category_id})
 	SetLibrarySearching(w http.ResponseWriter, r *http.Request, categoryId int64)
+	// GetSubtitleSettings The subtitle providers with their switches and every video library's subtitle profile. Administrator only.
+	// (GET /settings/subtitles)
+	GetSubtitleSettings(w http.ResponseWriter, r *http.Request)
+	// SetSubtitleLibrary Save one library's subtitle profile. Administrator only.
+	// (PUT /settings/subtitles/libraries/{category_id})
+	SetSubtitleLibrary(w http.ResponseWriter, r *http.Request, categoryId int64)
+	// SetSubtitleProvider Switch a subtitle provider and, when given, replace its sealed credentials. Administrator only.
+	// (PUT /settings/subtitles/providers/{provider})
+	SetSubtitleProvider(w http.ResponseWriter, r *http.Request, provider string)
 	// GetTranscodeSettings The transcode switch, lane limits, originals policy and every library with its target and transcode row. Administrator only.
 	// (GET /settings/transcode)
 	GetTranscodeSettings(w http.ResponseWriter, r *http.Request)
@@ -17588,6 +17772,12 @@ func (_ Unimplemented) GetCategorySimilarVideos(w http.ResponseWriter, r *http.R
 // GetCategoryStatistics One library's statistics, as the last rollup computed them (section 21.12).
 // (GET /categories/{id}/statistics)
 func (_ Unimplemented) GetCategoryStatistics(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMissingSubtitles The library's video files that lack a subtitle its profile wants.
+// (GET /categories/{id}/subtitles/missing)
+func (_ Unimplemented) GetMissingSubtitles(w http.ResponseWriter, r *http.Request, id int64, params GetMissingSubtitlesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19424,6 +19614,24 @@ func (_ Unimplemented) GetSearchingSettings(w http.ResponseWriter, r *http.Reque
 // SetLibrarySearching Save one library's automatic-search choices (and those of the media types that follow it). Administrator only.
 // (PUT /settings/searching/libraries/{category_id})
 func (_ Unimplemented) SetLibrarySearching(w http.ResponseWriter, r *http.Request, categoryId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSubtitleSettings The subtitle providers with their switches and every video library's subtitle profile. Administrator only.
+// (GET /settings/subtitles)
+func (_ Unimplemented) GetSubtitleSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSubtitleLibrary Save one library's subtitle profile. Administrator only.
+// (PUT /settings/subtitles/libraries/{category_id})
+func (_ Unimplemented) SetSubtitleLibrary(w http.ResponseWriter, r *http.Request, categoryId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSubtitleProvider Switch a subtitle provider and, when given, replace its sealed credentials. Administrator only.
+// (PUT /settings/subtitles/providers/{provider})
+func (_ Unimplemented) SetSubtitleProvider(w http.ResponseWriter, r *http.Request, provider string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22185,6 +22393,61 @@ func (siw *ServerInterfaceWrapper) GetCategoryStatistics(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCategoryStatistics(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMissingSubtitles operation middleware
+func (siw *ServerInterfaceWrapper) GetMissingSubtitles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMissingSubtitlesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMissingSubtitles(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -30488,6 +30751,72 @@ func (siw *ServerInterfaceWrapper) SetLibrarySearching(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetSubtitleSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetSubtitleSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSubtitleSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSubtitleLibrary operation middleware
+func (siw *ServerInterfaceWrapper) SetSubtitleLibrary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "category_id" -------------
+	var categoryId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "category_id", chi.URLParam(r, "category_id"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSubtitleLibrary(w, r, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSubtitleProvider operation middleware
+func (siw *ServerInterfaceWrapper) SetSubtitleProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSubtitleProvider(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTranscodeSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetTranscodeSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -35151,6 +35480,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/settings/discover/libraries/{category_id}/preview", wrapper.PreviewLibraryDiscoverAutoAdd)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/subtitles", wrapper.GetSubtitleSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/subtitles/providers/{provider}", wrapper.SetSubtitleProvider)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/subtitles/libraries/{category_id}", wrapper.SetSubtitleLibrary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/categories/{id}/subtitles/missing", wrapper.GetMissingSubtitles)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/settings/transcode", wrapper.GetTranscodeSettings)

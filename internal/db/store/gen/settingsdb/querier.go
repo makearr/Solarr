@@ -114,6 +114,7 @@ type Querier interface {
 	GetPreference(ctx context.Context, arg GetPreferenceParams) (UserPreference, error)
 	GetProviderDefinitionState(ctx context.Context, arg GetProviderDefinitionStateParams) (ProviderDefinitionState, error)
 	GetProxy(ctx context.Context, id int64) (Proxy, error)
+	GetSubtitleProvider(ctx context.Context, provider string) (SubtitleProvider, error)
 	// Transcode setups per target quality and the per-library switch, priority and order.
 	GetTranscodeSetup(ctx context.Context, targetID int64) (TranscodeSetup, error)
 	GetUserByAPIKeyHash(ctx context.Context, arg GetUserByAPIKeyHashParams) (GetUserByAPIKeyHashRow, error)
@@ -144,6 +145,7 @@ type Querier interface {
 	ListCategoryMusicVideos(ctx context.Context) ([]CategoryMusicVideo, error)
 	ListCategoryQualityProfiles(ctx context.Context) ([]CategoryQualityProfile, error)
 	ListCategoryRootFolders(ctx context.Context) ([]CategoryRootFolder, error)
+	ListCategorySubtitle(ctx context.Context) ([]CategorySubtitle, error)
 	ListCategoryTargetAuto(ctx context.Context) ([]int64, error)
 	ListCategoryTargets(ctx context.Context) ([]CategoryTarget, error)
 	ListCategoryTranscode(ctx context.Context) ([]CategoryTranscode, error)
@@ -173,6 +175,7 @@ type Querier interface {
 	ListQualityProfiles(ctx context.Context) ([]QualityProfile, error)
 	ListQualityTargets(ctx context.Context) ([]QualityTarget, error)
 	ListRootFolders(ctx context.Context) ([]RootFolder, error)
+	ListSubtitleProviders(ctx context.Context) ([]SubtitleProvider, error)
 	ListTargetProfiles(ctx context.Context) ([]TargetProfile, error)
 	ListTranscodeSetups(ctx context.Context) ([]TranscodeSetup, error)
 	ListUsers(ctx context.Context) ([]AppUser, error)
@@ -278,7 +281,9 @@ type Querier interface {
 	UpsertCalendarFeed(ctx context.Context, arg UpsertCalendarFeedParams) error
 	UpsertCategoryDiscover(ctx context.Context, arg UpsertCategoryDiscoverParams) error
 	UpsertCategoryFileManagement(ctx context.Context, arg UpsertCategoryFileManagementParams) error
+	UpsertCategorySubtitle(ctx context.Context, arg UpsertCategorySubtitleParams) error
 	UpsertCategoryTranscode(ctx context.Context, arg UpsertCategoryTranscodeParams) error
+	UpsertSubtitleProvider(ctx context.Context, arg UpsertSubtitleProviderParams) error
 	UpsertTranscodeSetup(ctx context.Context, arg UpsertTranscodeSetupParams) error
 }
 

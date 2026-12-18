@@ -66,6 +66,7 @@ import (
 	"github.com/makearr/Solarr/internal/scanning/probe"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 	"github.com/makearr/Solarr/internal/scanning/watch"
+	"github.com/makearr/Solarr/internal/service/subtitles"
 	"github.com/makearr/Solarr/internal/service/transcoder"
 	"github.com/makearr/Solarr/migrations"
 )
@@ -962,7 +963,13 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Facets: adapters.MediaTypes{Registry: p.media}.WorkFacets, GroupLabel: adapters.MediaTypes{Registry: p.media}.GroupLabel,
 			PartPosition: adapters.MediaTypes{Registry: p.media}.PartPosition, Admits: p.ratingAdmits,
 		},
-		Subtitles:    adapters.Subtitles{Store: library.NewSubtitles(p.library)},
+		Subtitles: adapters.Subtitles{
+			Store: library.NewSubtitles(p.library), Registry: p.media,
+			Lister: subtitles.Lister{
+				Profiles: p.cache, Files: library.NewSubtitles(p.library),
+				Roots: func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },
+			},
+		},
 		WorksMonitor: webhookWorksMonitor{WorksMonitor: p.worksMonitor(), p: p},
 		WorkEditor: adapters.WorkEdit{
 			Monitor: p.worksMonitor(), Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),
@@ -1424,4 +1431,13 @@ func (p *process) systemHealth() adapters.SystemHealth {
 			return jobs.CadenceInterval(p.cache.Snapshot().ScheduleCadences("backup", backupScheduleCron), backupScheduleCron, now)
 		},
 	}
+}
+
+// rootIDs are the ids of root folders, in the order given.
+func rootIDs(folders []settings.RootFolder) []int64 {
+	ids := make([]int64, len(folders))
+	for index, folder := range folders {
+		ids[index] = folder.ID
+	}
+	return ids
 }

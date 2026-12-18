@@ -82,7 +82,7 @@ type Config struct {
 	// it, GetWork answers 503.
 	WorkDetail WorkDetailReader
 	// Subtitles reads the subtitles of a work's files. Optional: without it the subtitle routes answer 503.
-	Subtitles SubtitleReader
+	Subtitles SubtitleService
 	// WorksMonitor toggles monitored state at the album and part level
 	// (section 19.6). Optional: without it, SetWorkMonitored/SetPartMonitored
 	// answer 503.
@@ -399,7 +399,7 @@ type Server struct {
 	egress                  EgressReporter
 	works                   WorksReader
 	workDetail              WorkDetailReader
-	subtitles               SubtitleReader
+	subtitles               SubtitleService
 	worksMonitor            WorksMonitor
 	workEditor              WorkEditor
 	search                  SearchReader
@@ -859,6 +859,10 @@ func New(config Config) (*Server, error) {
 			secured.Get("/works/{id}/parts", server.routeListWorkParts)
 			secured.Get("/works/{id}/file-details", server.routeGetWorkFileDetails)
 			secured.Get("/works/{id}/subtitles", server.routeGetWorkSubtitles)
+			secured.Get("/categories/{id}/subtitles/missing", wrapped.GetMissingSubtitles)
+			secured.Get("/settings/subtitles", server.GetSubtitleSettings)
+			secured.Put("/settings/subtitles/providers/{provider}", wrapped.SetSubtitleProvider)
+			secured.Put("/settings/subtitles/libraries/{category_id}", wrapped.SetSubtitleLibrary)
 			secured.Get("/works/{id}/artwork", server.routeGetWorkArtwork)
 			secured.Put("/works/{id}/artwork", wrapped.ChooseWorkArtwork)
 			secured.Get("/works/{id}/artwork/options", wrapped.GetWorkArtworkOptions)

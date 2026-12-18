@@ -104,6 +104,107 @@ func (q *Queries) ListBlockedSubtitles(ctx context.Context, mediaObjectID int64)
 	return items, nil
 }
 
+const listSubtitleTracksOf = `-- name: ListSubtitleTracksOf :many
+SELECT media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format
+FROM subtitle_track WHERE media_object_id IN (SELECT value FROM json_each(?1))
+ORDER BY media_object_id, ordinal
+`
+
+func (q *Queries) ListSubtitleTracksOf(ctx context.Context, objectIds interface{}) ([]SubtitleTrack, error) {
+	rows, err := q.db.QueryContext(ctx, listSubtitleTracksOf, objectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SubtitleTrack{}
+	for rows.Next() {
+		var i SubtitleTrack
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.Ordinal,
+			&i.Source,
+			&i.FileName,
+			&i.Language,
+			&i.Forced,
+			&i.HearingImpaired,
+			&i.Format,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVideoFilesInRoots = `-- name: ListVideoFilesInRoots :many
+SELECT o.id AS media_object_id, f.work_id, w.canonical_title, p.root_folder_id, p.rel_path
+FROM media_object o
+JOIN media_probe mp ON mp.media_object_id = o.id AND mp.probe_version >= ?1
+JOIN library_path p ON p.media_object_id = o.id AND p.is_primary = 1 AND p.missing_since IS NULL
+JOIN work_file f ON f.media_object_id = o.id
+JOIN work w ON w.id = f.work_id
+WHERE o.id > ?2 AND o.height > 0 AND p.root_folder_id IN (SELECT value FROM json_each(?3))
+GROUP BY o.id
+ORDER BY o.id
+LIMIT ?4
+`
+
+type ListVideoFilesInRootsParams struct {
+	MinVersion int64
+	AfterID    int64
+	RootIds    interface{}
+	PageSize   int64
+}
+
+type ListVideoFilesInRootsRow struct {
+	MediaObjectID  int64
+	WorkID         int64
+	CanonicalTitle string
+	RootFolderID   int64
+	RelPath        string
+}
+
+// Probed video files under some roots, by id after a cursor: what the missing-subtitles list and sweep walk.
+func (q *Queries) ListVideoFilesInRoots(ctx context.Context, arg ListVideoFilesInRootsParams) ([]ListVideoFilesInRootsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listVideoFilesInRoots,
+		arg.MinVersion,
+		arg.AfterID,
+		arg.RootIds,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVideoFilesInRootsRow{}
+	for rows.Next() {
+		var i ListVideoFilesInRootsRow
+		if err := rows.Scan(
+			&i.MediaObjectID,
+			&i.WorkID,
+			&i.CanonicalTitle,
+			&i.RootFolderID,
+			&i.RelPath,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkSubtitleTracks = `-- name: ListWorkSubtitleTracks :many
 SELECT t.media_object_id, t.ordinal, t.source, t.file_name, t.language, t.forced, t.hearing_impaired, t.format
 FROM work_file f JOIN subtitle_track t ON t.media_object_id = f.media_object_id

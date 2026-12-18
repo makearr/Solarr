@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -110,4 +111,57 @@ func (s Subtitles) Blocked(ctx context.Context, mediaObjectID int64) (map[string
 		blocked[row.Provider+"/"+row.SubtitleID] = true
 	}
 	return blocked, nil
+}
+
+// VideoFile is a probed video with the work it belongs to, as the missing-subtitles walk reads it.
+type VideoFile struct {
+	MediaObjectID int64
+	WorkID        int64
+	Title         string
+	RootFolderID  int64
+	RelPath       string
+	Tracks        []SubtitleTrack
+}
+
+// VideoFiles pages through the probed videos under roots, by media object id after afterID, each with its subtitle tracks.
+func (s Subtitles) VideoFiles(ctx context.Context, rootFolderIDs []int64, afterID int64, pageSize int) ([]VideoFile, error) {
+	if len(rootFolderIDs) == 0 {
+		return nil, nil
+	}
+	roots, err := json.Marshal(rootFolderIDs)
+	if err != nil {
+		return nil, fmt.Errorf("library: subtitle roots: %w", err)
+	}
+	queries := librarydb.New(s.store.Read())
+	rows, err := queries.ListVideoFilesInRoots(ctx, librarydb.ListVideoFilesInRootsParams{
+		MinVersion: ProbeVersionCurrent, AfterID: afterID, RootIds: string(roots), PageSize: int64(pageSize),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: videos for subtitles: %w", err)
+	}
+	files := make([]VideoFile, len(rows))
+	ids := make([]int64, len(rows))
+	index := make(map[int64]int, len(rows))
+	for at, row := range rows {
+		files[at] = VideoFile{MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Title: row.CanonicalTitle, RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+		ids[at], index[row.MediaObjectID] = row.MediaObjectID, at
+	}
+	if len(ids) == 0 {
+		return files, nil
+	}
+	encoded, err := json.Marshal(ids)
+	if err != nil {
+		return nil, fmt.Errorf("library: subtitle objects: %w", err)
+	}
+	tracks, err := queries.ListSubtitleTracksOf(ctx, string(encoded))
+	if err != nil {
+		return nil, fmt.Errorf("library: subtitle tracks: %w", err)
+	}
+	for _, row := range tracks {
+		files[index[row.MediaObjectID]].Tracks = append(files[index[row.MediaObjectID]].Tracks, SubtitleTrack{
+			Sidecar: row.Source == "sidecar", FileName: row.FileName, Language: row.Language,
+			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format,
+		})
+	}
+	return files, nil
 }

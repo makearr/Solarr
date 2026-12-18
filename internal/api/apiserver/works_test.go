@@ -71,7 +71,7 @@ type worksFixture struct {
 	cache                *settings.Cache
 	works                *fakeWorksReader
 	workDetail           *fakeWorkDetailReader
-	subtitles            *fakeSubtitleReader
+	subtitles            *fakeSubtitleService
 	worksMonitor         *fakeWorksMonitor
 	workEditor           *fakeWorkEditor
 	discoverRefresher    *fakeDiscoverRefresher
@@ -254,7 +254,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 
 	works := &fakeWorksReader{}
 	workDetail := &fakeWorkDetailReader{}
-	subtitles := &fakeSubtitleReader{}
+	subtitles := &fakeSubtitleService{}
 	worksMonitor := &fakeWorksMonitor{}
 	workEditor := &fakeWorkEditor{}
 	discoverRefresher := &fakeDiscoverRefresher{}

@@ -58,6 +58,7 @@ export const SETTINGS: Section = {
     { group: "Media", label: "Libraries", path: "/settings/libraries", tier: "normal", administrator: true },
     { group: "Media", label: "Quality", path: "/quality-profiles", tier: "expert", administrator: true },
     { group: "Media", label: "Metadata", path: "/settings/metadata", tier: "expert", administrator: true },
+    { group: "Media", label: "Subtitles", path: "/settings/subtitles", tier: "normal", administrator: true },
     { group: "Media", label: "Discover", path: "/settings/discover", tier: "normal", administrator: true },
     { group: "Media", label: "Searching", path: "/settings/searching", tier: "normal", administrator: true },
     { group: "Media", label: "Player", path: "/settings/player", tier: "normal", administrator: true },

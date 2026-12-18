@@ -402,6 +402,7 @@ const routes = [
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/discover", component: lazyRouteComponent(() => import("./Settings"), "DiscoverSettingsPage") }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/subtitles", component: lazyRouteComponent(() => import("./SubtitleSettings"), "SubtitleSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/metadata", component: lazyRouteComponent(() => import("./Settings"), "MetadataSettingsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/providers", component: lazyRouteComponent(() => import("./ProviderDefinitions"), "ProviderDefinitionsPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings/backups", component: lazyRouteComponent(() => import("./Backups"), "Backups") }),

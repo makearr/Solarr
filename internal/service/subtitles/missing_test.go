@@ -1,0 +1,57 @@
+package subtitles
+
+import (
+	"context"
+	"reflect"
+	"testing"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/subtitlefile"
+)
+
+type fakeProfiles []settings.SubtitleProfile
+
+func (f fakeProfiles) SubtitleProfiles(context.Context) ([]settings.SubtitleProfile, error) {
+	return f, nil
+}
+
+type fakeFiles []library.VideoFile
+
+func (f fakeFiles) VideoFiles(_ context.Context, _ []int64, after int64, size int) ([]library.VideoFile, error) {
+	var page []library.VideoFile
+	for _, file := range f {
+		if file.MediaObjectID > after && len(page) < size {
+			page = append(page, file)
+		}
+	}
+	return page, nil
+}
+
+func TestLister_MissingListsOnlyFilesLackingAWantedSubtitleAndPages(t *testing.T) {
+	english := library.SubtitleTrack{Language: "en"}
+	files := fakeFiles{
+		{MediaObjectID: 1, Tracks: []library.SubtitleTrack{english}},
+		{MediaObjectID: 2},
+		{MediaObjectID: 3, Tracks: []library.SubtitleTrack{english}},
+		{MediaObjectID: 4},
+	}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, Forced: "ignore", HearingImpaired: "any"}
+	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
+
+	found, next, err := lister.Missing(t.Context(), 5, 0, 1)
+	if err != nil || len(found) != 1 || found[0].File.MediaObjectID != 2 || next != 2 {
+		t.Fatalf("first page = %+v next %d, %v; want file 2, cursor 2", found, next, err)
+	}
+	if !reflect.DeepEqual(found[0].Missing, []subtitlefile.Want{{Language: "en"}}) {
+		t.Errorf("missing = %+v", found[0].Missing)
+	}
+	found, next, err = lister.Missing(t.Context(), 5, next, 5)
+	if err != nil || len(found) != 1 || found[0].File.MediaObjectID != 4 || next != 0 {
+		t.Errorf("second page = %+v next %d, %v; want file 4 and the end", found, next, err)
+	}
+	off := Lister{Profiles: fakeProfiles{{CategoryID: 5, Languages: []string{"en"}}}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
+	if found, _, _ := off.Missing(t.Context(), 5, 0, 5); len(found) != 0 {
+		t.Errorf("a profile that is off listed %+v", found)
+	}
+}

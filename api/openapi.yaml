@@ -9017,6 +9017,100 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /settings/subtitles:
+    get:
+      operationId: getSubtitleSettings
+      tags: [settings]
+      summary: The subtitle providers with their switches and every video library's subtitle profile. Administrator only.
+      responses:
+        "200":
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubtitleSettings" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /settings/subtitles/providers/{provider}:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      operationId: setSubtitleProvider
+      tags: [settings]
+      summary: Switch a subtitle provider and, when given, replace its sealed credentials. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubtitleProviderRequest" }
+      responses:
+        "200":
+          description: The provider as it now stands.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubtitleProviderState" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /settings/subtitles/libraries/{category_id}:
+    parameters:
+      - name: category_id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: setSubtitleLibrary
+      tags: [settings]
+      summary: Save one library's subtitle profile. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubtitleLibraryRow" }
+      responses:
+        "200":
+          description: The library as it now stands.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubtitleLibrary" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /categories/{id}/subtitles/missing:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: after
+        in: query
+        schema: { type: integer, format: int64 }
+        description: The cursor an earlier answer gave as next_after.
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    get:
+      operationId: getMissingSubtitles
+      tags: [library]
+      summary: The library's video files that lack a subtitle its profile wants.
+      responses:
+        "200":
+          description: One page of files, with the cursor of the next page when there is one.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MissingSubtitles" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /settings/transcode:
     get:
       operationId: getTranscodeSettings
@@ -12028,6 +12122,81 @@ components:
           type: array
           description: The audio streams of a video with more than one; absent otherwise or when ffmpeg is missing.
           items: { $ref: "#/components/schemas/FilePlaybackAudioTrack" }
+
+    SubtitleSettings:
+      type: object
+      required: [providers, libraries]
+      properties:
+        providers:
+          type: array
+          items: { $ref: "#/components/schemas/SubtitleProviderState" }
+        libraries:
+          type: array
+          items: { $ref: "#/components/schemas/SubtitleLibrary" }
+
+    SubtitleProviderState:
+      type: object
+      required: [key, label, tv_only, enabled, has_credentials]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        account: { type: string, description: What the credentials hold ("api key:username:password"); absent for a provider with no account. }
+        tv_only: { type: boolean }
+        enabled: { type: boolean }
+        has_credentials: { type: boolean }
+
+    SubtitleProviderRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        credentials: { type: string, writeOnly: true, description: Replaces the stored credentials; an empty string clears them; absent keeps them. }
+
+    SubtitleLibraryRow:
+      type: object
+      required: [enabled, languages, forced, hearing_impaired, min_score]
+      properties:
+        enabled: { type: boolean }
+        languages: { type: array, items: { type: string }, description: Two-letter codes in order of preference. }
+        forced: { type: string, enum: [ignore, also] }
+        hearing_impaired: { type: string, enum: [ignore, only, any] }
+        min_score: { type: integer, minimum: 0, maximum: 100 }
+
+    SubtitleLibrary:
+      allOf:
+        - $ref: "#/components/schemas/SubtitleLibraryRow"
+        - type: object
+          required: [category_id, name, media_type]
+          properties:
+            category_id: { type: integer, format: int64 }
+            name: { type: string }
+            media_type: { type: string }
+
+    MissingSubtitles:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MissingSubtitle" }
+        next_after: { type: integer, format: int64, description: Absent when the library has ended. }
+
+    MissingSubtitle:
+      type: object
+      required: [media_object_id, work_id, title, path, missing]
+      properties:
+        media_object_id: { type: integer, format: int64 }
+        work_id: { type: integer, format: int64 }
+        title: { type: string }
+        path: { type: string }
+        missing:
+          type: array
+          items:
+            type: object
+            required: [language, forced]
+            properties:
+              language: { type: string }
+              forced: { type: boolean }
 
     WorkSubtitles:
       type: object

@@ -172,6 +172,15 @@ type CategoryRootFolder struct {
 	AcceptsNew   int64
 }
 
+type CategorySubtitle struct {
+	CategoryID      int64
+	Enabled         int64
+	LanguagesJson   string
+	Forced          string
+	HearingImpaired string
+	MinScore        int64
+}
+
 type CategoryTarget struct {
 	CategoryID int64
 	TargetID   int64
@@ -427,6 +436,12 @@ type RootFolder struct {
 	SeenEntries       int64
 	MinFreePercent    int64
 	LibraryBytes      int64
+}
+
+type SubtitleProvider struct {
+	Provider    string
+	Enabled     int64
+	Credentials []byte
 }
 
 type TargetProfile struct {

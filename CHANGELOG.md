@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Settings > Subtitles: choose per video library which subtitle languages are wanted (with forced and hearing-impaired preferences and a minimum score), store provider accounts encrypted, and see which videos still lack a wanted subtitle. Nothing is downloaded yet.
 - Video work pages list each file's subtitles (embedded streams and sidecar files, with forced and hearing-impaired marks) on the Files tab; videos are probed once more to read them.
 - Following an audiobook author also brings in the titles only Audible's store lists.
 - Music: a folder of Various Artists tracks that kept their original albums' tags stays one unit instead of splitting per track.
