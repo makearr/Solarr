@@ -1198,6 +1198,7 @@ const (
 	HistoryEntryKindGrabbed    HistoryEntryKind = "grabbed"
 	HistoryEntryKindImported   HistoryEntryKind = "imported"
 	HistoryEntryKindRemoved    HistoryEntryKind = "removed"
+	HistoryEntryKindSubtitled  HistoryEntryKind = "subtitled"
 	HistoryEntryKindTranscoded HistoryEntryKind = "transcoded"
 )
 
@@ -1211,6 +1212,8 @@ func (e HistoryEntryKind) Valid() bool {
 	case HistoryEntryKindImported:
 		return true
 	case HistoryEntryKindRemoved:
+		return true
+	case HistoryEntryKindSubtitled:
 		return true
 	case HistoryEntryKindTranscoded:
 		return true
@@ -6189,6 +6192,55 @@ type BackupRetention struct {
 
 // BackupRetentionMode count keeps the newest keep_count backups; days keeps those younger than keep_days.
 type BackupRetentionMode string
+
+// BazarrApplied defines model for BazarrApplied.
+type BazarrApplied struct {
+	Libraries int `json:"libraries"`
+
+	// NeedsCredentials Providers switched on without an account
+	NeedsCredentials []string `json:"needs_credentials"`
+	Providers        int      `json:"providers"`
+}
+
+// BazarrApply defines model for BazarrApply.
+type BazarrApply struct {
+	ApiKey    *string `json:"api_key,omitempty"`
+	BaseUrl   string  `json:"base_url"`
+	Libraries []struct {
+		CategoryId int64 `json:"category_id"`
+		ProfileId  int64 `json:"profile_id"`
+	} `json:"libraries"`
+
+	// Providers Provider keys to switch on.
+	Providers []string `json:"providers"`
+}
+
+// BazarrConnection defines model for BazarrConnection.
+type BazarrConnection struct {
+	ApiKey  *string `json:"api_key,omitempty"`
+	BaseUrl string  `json:"base_url"`
+}
+
+// BazarrSettings defines model for BazarrSettings.
+type BazarrSettings struct {
+	Profiles []struct {
+		// FiltersIgnored The profile has must-contain or must-not-contain words
+		FiltersIgnored bool  `json:"filters_ignored"`
+		Id             int64 `json:"id"`
+		Languages      []struct {
+			Forced          bool   `json:"forced"`
+			HearingImpaired bool   `json:"hearing_impaired"`
+			Language        string `json:"language"`
+		} `json:"languages"`
+		Name string `json:"name"`
+	} `json:"profiles"`
+	Providers []struct {
+		// HasApiKey Bazarr holds an api key Solarr can take over.
+		HasApiKey bool   `json:"has_api_key"`
+		Key       string `json:"key"`
+		Label     string `json:"label"`
+	} `json:"providers"`
+}
 
 // BlockedContentEntry Bytes that never enter the library again (ADR-53 part 2), keyed on content hashes, never on a filename (Invariant 82). At least one of `oshash`/`quick_hash`/`chromaprint`/`phash` is always present.
 type BlockedContentEntry struct {
@@ -15795,6 +15847,12 @@ type SetImportDuplicatesJSONRequestBody = ImportDuplicates
 // SetLibrarySearchingJSONRequestBody defines body for SetLibrarySearching for application/json ContentType.
 type SetLibrarySearchingJSONRequestBody = SearchingLibraryChoices
 
+// ApplyBazarrJSONRequestBody defines body for ApplyBazarr for application/json ContentType.
+type ApplyBazarrJSONRequestBody = BazarrApply
+
+// ReadBazarrJSONRequestBody defines body for ReadBazarr for application/json ContentType.
+type ReadBazarrJSONRequestBody = BazarrConnection
+
 // SetSubtitleLibraryJSONRequestBody defines body for SetSubtitleLibrary for application/json ContentType.
 type SetSubtitleLibraryJSONRequestBody = SubtitleLibraryRow
 
@@ -17084,6 +17142,12 @@ type ServerInterface interface {
 	// GetSubtitleSettings The subtitle providers with their switches and every video library's subtitle profile. Administrator only.
 	// (GET /settings/subtitles)
 	GetSubtitleSettings(w http.ResponseWriter, r *http.Request)
+	// ApplyBazarr Carry chosen Bazarr profiles into library subtitle profiles and switch on its providers. Administrator only.
+	// (POST /settings/subtitles/bazarr/apply)
+	ApplyBazarr(w http.ResponseWriter, r *http.Request)
+	// ReadBazarr Read an existing Bazarr's language profiles and enabled providers (GET only; nothing is stored). Administrator only.
+	// (POST /settings/subtitles/bazarr/read)
+	ReadBazarr(w http.ResponseWriter, r *http.Request)
 	// SetSubtitleLibrary Save one library's subtitle profile. Administrator only.
 	// (PUT /settings/subtitles/libraries/{category_id})
 	SetSubtitleLibrary(w http.ResponseWriter, r *http.Request, categoryId int64)
@@ -19765,6 +19829,18 @@ func (_ Unimplemented) SetLibrarySearching(w http.ResponseWriter, r *http.Reques
 // GetSubtitleSettings The subtitle providers with their switches and every video library's subtitle profile. Administrator only.
 // (GET /settings/subtitles)
 func (_ Unimplemented) GetSubtitleSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyBazarr Carry chosen Bazarr profiles into library subtitle profiles and switch on its providers. Administrator only.
+// (POST /settings/subtitles/bazarr/apply)
+func (_ Unimplemented) ApplyBazarr(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadBazarr Read an existing Bazarr's language profiles and enabled providers (GET only; nothing is stored). Administrator only.
+// (POST /settings/subtitles/bazarr/read)
+func (_ Unimplemented) ReadBazarr(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30928,6 +31004,34 @@ func (siw *ServerInterfaceWrapper) GetSubtitleSettings(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ApplyBazarr operation middleware
+func (siw *ServerInterfaceWrapper) ApplyBazarr(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyBazarr(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadBazarr operation middleware
+func (siw *ServerInterfaceWrapper) ReadBazarr(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadBazarr(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetSubtitleLibrary operation middleware
 func (siw *ServerInterfaceWrapper) SetSubtitleLibrary(w http.ResponseWriter, r *http.Request) {
 
@@ -35794,6 +35898,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/settings/subtitles/libraries/{category_id}", wrapper.SetSubtitleLibrary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/settings/subtitles/bazarr/read", wrapper.ReadBazarr)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/settings/subtitles/bazarr/apply", wrapper.ApplyBazarr)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/subtitles/missing", wrapper.GetMissingSubtitles)

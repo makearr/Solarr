@@ -33,10 +33,101 @@ export function SubtitleSettingsPage() {
       <Card title={t("subtitleSettings.providers")} help={t("subtitleSettings.providersHelp")}>
         {settings.data?.providers.map((provider) => <ProviderRow key={provider.key} provider={provider} />)}
       </Card>
+      <Card title={t("subtitleSettings.bazarr")} help={t("subtitleSettings.bazarrHelp")}>
+        <BazarrImport libraries={settings.data?.libraries ?? []} />
+      </Card>
       <Card title={t("subtitleSettings.libraries")} help={t("subtitleSettings.librariesHelp")}>
         {settings.data?.libraries.length === 0 && <p className="text-sm text-ink-muted">{t("subtitleSettings.noLibraries")}</p>}
         {settings.data?.libraries.map((library) => <LibraryRowForm key={library.category_id} library={library} />)}
       </Card>
+    </div>
+  );
+}
+
+type BazarrSettings = components["schemas"]["BazarrSettings"];
+
+/** Reads an existing Bazarr (GET only) and carries chosen profiles into library profiles and its providers into the list above. */
+function BazarrImport({ libraries }: { libraries: Library[] }) {
+  const queryClient = useQueryClient();
+  const [address, setAddress] = useState("");
+  const [key, setKey] = useState("");
+  const [targets, setTargets] = useState<Record<number, string>>({});
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const read = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: () => ok(api.POST("/settings/subtitles/bazarr/read", { body: { base_url: address, api_key: key } })),
+    onSuccess: () => {
+      setTargets({});
+      setSkipped([]);
+    },
+  });
+  const found: BazarrSettings | undefined = read.data;
+  const apply = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: () =>
+      ok(
+        api.POST("/settings/subtitles/bazarr/apply", {
+          body: {
+            base_url: address,
+            api_key: key,
+            libraries: Object.entries(targets).filter(([, category]) => category !== "").map(([profile, category]) => ({ profile_id: Number(profile), category_id: Number(category) })),
+            providers: (found?.providers ?? []).map((provider) => provider.key).filter((providerKey) => !skipped.includes(providerKey)),
+          },
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["subtitle-settings"] }),
+  });
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className={labelStyle}>
+          {t("subtitleSettings.bazarrAddress")}
+          <input className={inputStyle} value={address} placeholder="http://bazarr:6767" onChange={(event) => setAddress(event.target.value)} />
+        </label>
+        <label className={labelStyle}>
+          {t("subtitleSettings.bazarrKey")}
+          <input type="password" autoComplete="off" className={inputStyle} value={key} onChange={(event) => setKey(event.target.value)} />
+        </label>
+        <Button disabled={address === "" || key === "" || read.isPending} onClick={() => read.mutate()}>
+          {t("subtitleSettings.bazarrRead")}
+        </Button>
+      </div>
+      {read.isError && <p className="text-xs text-danger">{t("subtitleSettings.bazarrFailed")}</p>}
+      {found && (
+        <div className="flex flex-col gap-2">
+          {found.profiles.map((profile) => (
+            <div key={profile.id} className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="min-w-40 font-medium">{profile.name}</span>
+              <span className="text-xs text-ink-muted">{profile.languages.map((language) => language.language + (language.forced ? " (forced)" : "") + (language.hearing_impaired ? " (HI)" : "")).join(", ")}</span>
+              {profile.filters_ignored && <span className="text-xs text-ink-muted">{t("subtitleSettings.bazarrFilters")}</span>}
+              <select className={inputStyle} aria-label={t("subtitleSettings.bazarrLibrary", { name: profile.name })} value={targets[profile.id] ?? ""} onChange={(event) => setTargets({ ...targets, [profile.id]: event.target.value })}>
+                <option value="">{t("subtitleSettings.bazarrSkip")}</option>
+                {libraries.map((library) => (
+                  <option key={library.category_id} value={String(library.category_id)}>{library.name}</option>
+                ))}
+              </select>
+            </div>
+          ))}
+          {found.providers.map((provider) => (
+            <Toggle
+              key={provider.key}
+              label={provider.label + (provider.has_api_key ? "" : ` (${t("subtitleSettings.bazarrNoKey")})`)}
+              checked={!skipped.includes(provider.key)}
+              onChange={(on) => setSkipped(on ? skipped.filter((one) => one !== provider.key) : [...skipped, provider.key])}
+            />
+          ))}
+          <div>
+            <Button disabled={apply.isPending} onClick={() => apply.mutate()}>{t("subtitleSettings.bazarrImport")}</Button>
+          </div>
+        </div>
+      )}
+      {apply.isError && <p className="text-xs text-danger">{t("subtitleSettings.couldNotSave")}</p>}
+      {apply.data && (
+        <p className="text-xs text-ink-muted">
+          {t("subtitleSettings.bazarrDone", { libraries: apply.data.libraries, providers: apply.data.providers })}
+          {apply.data.needs_credentials.length > 0 && ` ${t("subtitleSettings.bazarrNeeds", { providers: apply.data.needs_credentials.join(", ") })}`}
+        </p>
+      )}
     </div>
   );
 }

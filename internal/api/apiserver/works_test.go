@@ -321,6 +321,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		Works:                works,
 		WorkDetail:           workDetail,
 		Subtitles:            subtitles,
+		Bazarr:               fakeBazarr{},
 		WorksMonitor:         worksMonitor,
 		WorkEditor:           workEditor,
 		DiscoverRefresher:    discoverRefresher,

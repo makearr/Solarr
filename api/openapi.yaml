@@ -9161,6 +9161,50 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
 
+  /settings/subtitles/bazarr/read:
+    post:
+      operationId: readBazarr
+      tags: [settings]
+      summary: Read an existing Bazarr's language profiles and enabled providers (GET only; nothing is stored). Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BazarrConnection" }
+      responses:
+        "200":
+          description: What the Bazarr holds.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BazarrSettings" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
+  /settings/subtitles/bazarr/apply:
+    post:
+      operationId: applyBazarr
+      tags: [settings]
+      summary: Carry chosen Bazarr profiles into library subtitle profiles and switch on its providers. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BazarrApply" }
+      responses:
+        "200":
+          description: What was carried over.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BazarrApplied" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+
   /categories/{id}/subtitles/missing:
     parameters:
       - name: id
@@ -12222,6 +12266,69 @@ components:
         enabled: { type: boolean }
         has_credentials: { type: boolean }
 
+    BazarrConnection:
+      type: object
+      required: [base_url, api_key]
+      properties:
+        base_url: { type: string }
+        api_key: { type: string, writeOnly: true }
+
+    BazarrSettings:
+      type: object
+      required: [profiles, providers]
+      properties:
+        profiles:
+          type: array
+          items:
+            type: object
+            required: [id, name, languages, filters_ignored]
+            properties:
+              id: { type: integer, format: int64 }
+              name: { type: string }
+              languages:
+                type: array
+                items:
+                  type: object
+                  required: [language, forced, hearing_impaired]
+                  properties:
+                    language: { type: string }
+                    forced: { type: boolean }
+                    hearing_impaired: { type: boolean }
+              filters_ignored: { type: boolean, description: The profile has must-contain or must-not-contain words, which Solarr has no rule for. }
+        providers:
+          type: array
+          items:
+            type: object
+            required: [key, label, has_api_key]
+            properties:
+              key: { type: string }
+              label: { type: string }
+              has_api_key: { type: boolean, description: Bazarr holds an api key Solarr can take over. }
+
+    BazarrApply:
+      type: object
+      required: [base_url, api_key, libraries, providers]
+      properties:
+        base_url: { type: string }
+        api_key: { type: string, writeOnly: true }
+        libraries:
+          type: array
+          items:
+            type: object
+            required: [profile_id, category_id]
+            properties:
+              profile_id: { type: integer, format: int64 }
+              category_id: { type: integer, format: int64 }
+        providers: { type: array, items: { type: string }, description: Provider keys to switch on. }
+
+    BazarrApplied:
+      type: object
+      required: [libraries, providers, needs_credentials]
+      properties:
+        libraries: { type: integer }
+        providers: { type: integer }
+        needs_credentials: { type: array, items: { type: string }, description: Providers switched on without an account, which Bazarr's key could not supply. }
+
     SubtitleProviderRequest:
       type: object
       required: [enabled]
@@ -14492,7 +14599,7 @@ components:
         at: { type: string, format: date-time }
         kind:
           type: string
-          enum: [grabbed, imported, failed, removed, transcoded]
+          enum: [grabbed, imported, failed, removed, transcoded, subtitled]
         work_id: { type: integer, format: int64 }
         album: { type: string }
         artist: { type: string }

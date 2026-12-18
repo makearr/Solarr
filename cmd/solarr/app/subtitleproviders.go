@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
@@ -93,7 +94,7 @@ func (s *subtitleProviders) provider(key, credentials string) (subtitleprovider.
 func (p *process) subtitleFetcher() *subtitles.Fetcher {
 	if p.subtitles == nil {
 		p.subtitles = &subtitles.Fetcher{
-			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(), Sync: subtitles.AudioSyncer{Runner: mediatool.ExecRunner{IONice: mediatool.IONice{Class: 3}}},
+			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(), Reporter: subtitleReporter{p: p}, Sync: subtitles.AudioSyncer{Runner: mediatool.ExecRunner{IONice: mediatool.IONice{Class: 3}}},
 			AbsolutePath: func(rootFolderID int64, relPath string) (string, bool) {
 				for _, folder := range p.cache.Snapshot().RootFolders() {
 					if folder.ID == rootFolderID {
@@ -105,4 +106,28 @@ func (p *process) subtitleFetcher() *subtitles.Fetcher {
 		}
 	}
 	return p.subtitles
+}
+
+// subtitleReporter puts every written subtitle in the history, under the first library of the video's root folder.
+type subtitleReporter struct{ p *process }
+
+// subtitleHistoryKind is the history row of a written subtitle; the download kinds carry "download.".
+const subtitleHistoryKind = "file.subtitled"
+
+func (r subtitleReporter) Downloaded(ctx context.Context, file library.VideoFile, track library.SubtitleTrack, candidate subtitles.Candidate) {
+	var categoryID int64
+	if ids := r.p.cache.Snapshot().CategoriesForRootFolder(file.RootFolderID); len(ids) > 0 {
+		categoryID = ids[0]
+	}
+	detail := fmt.Sprintf("%s, score %d", candidate.Provider, candidate.Decision.Score)
+	if track.SyncOffsetMs != nil && *track.SyncOffsetMs != 0 {
+		detail += fmt.Sprintf(", moved %.1f s", float64(*track.SyncOffsetMs)/1000)
+	}
+	_, err := statistics.NewHistory(r.p.statistics).Append(ctx, statistics.HistoryEntry{
+		At: clock.NewSystem().Now().Unix(), Kind: subtitleHistoryKind, CategoryID: categoryID, WorkID: file.WorkID,
+		WorkTitle: file.Title, ReleaseTitle: track.FileName, Indexer: candidate.Provider, Detail: detail,
+	})
+	if err != nil {
+		r.p.logger.Warn("subtitle history not recorded", "error", err)
+	}
 }

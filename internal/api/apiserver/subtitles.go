@@ -273,6 +273,8 @@ func (s *Server) writeSubtitleProblem(w http.ResponseWriter, err error) bool {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", problems.Report("the subtitle settings", "Nothing was changed."))
 	case errors.Is(err, settings.ErrNotFound):
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such library or provider")
+	case errors.Is(err, settings.ErrSecretsUnavailable):
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "no encryption key is configured; an account cannot be stored")
 	default:
 		writeError(w, s.logger, err)
 	}

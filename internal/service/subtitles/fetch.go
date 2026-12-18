@@ -30,6 +30,11 @@ type Tracks interface {
 	Block(ctx context.Context, mediaObjectID int64, provider, subtitleID string, at int64) error
 }
 
+// Reporter hears of a subtitle written beside a video.
+type Reporter interface {
+	Downloaded(ctx context.Context, file library.VideoFile, track library.SubtitleTrack, candidate Candidate)
+}
+
 // searchTTL is how long a provider's answer is kept: the same video asked about in several languages, or again by the
 // next sweep, costs the provider's daily quota once.
 const searchTTL = 6 * time.Hour
@@ -44,6 +49,8 @@ type Fetcher struct {
 	AbsolutePath func(rootFolderID int64, relPath string) (string, bool)
 	// Sync, when set, moves a downloaded subtitle to meet the video's speech and records the shift.
 	Sync Syncer
+	// Reporter, when set, hears of every subtitle written.
+	Reporter Reporter
 
 	mu    sync.Mutex
 	cache map[string]cachedSearch
@@ -243,6 +250,9 @@ func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate C
 	}
 	if err := f.Tracks.ReplaceTracks(ctx, file.MediaObjectID, append(slices.Clone(tracks), track)); err != nil {
 		return track, fmt.Errorf("subtitles: record %s: %w", name, err)
+	}
+	if f.Reporter != nil {
+		f.Reporter.Downloaded(ctx, file, track, candidate)
 	}
 	return track, nil
 }

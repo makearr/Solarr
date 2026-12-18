@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/subtitlesync"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -107,4 +108,23 @@ func TestAudioSyncer_MeasuresASubtitleAgainstDecodedAudio(t *testing.T) {
 
 func stampOf(ms int64) string {
 	return fmt.Sprintf("%02d:%02d:%02d,%03d", ms/3600000, ms/60000%60, ms/1000%60, ms%1000)
+}
+
+type heard struct{ tracks []string }
+
+func (h *heard) Downloaded(_ context.Context, _ library.VideoFile, track library.SubtitleTrack, _ Candidate) {
+	h.tracks = append(h.tracks, track.FileName)
+}
+
+func TestFetcher_AWrittenSubtitleIsReported(t *testing.T) {
+	provider := &srtProvider{fakeProvider{key: "a"}}
+	fetcher, _, _ := newFetcher(t, provider)
+	reporter := &heard{}
+	fetcher.Reporter = reporter
+	if _, err := fetcher.Fetch(t.Context(), film, Candidate{Candidate: subtitleprovider.Candidate{Provider: "a", ID: "1", Language: "en"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(reporter.tracks, []string{"Invented Film (2010).en.srt"}) {
+		t.Errorf("reported %v", reporter.tracks)
+	}
 }

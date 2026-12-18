@@ -83,6 +83,8 @@ type Config struct {
 	WorkDetail WorkDetailReader
 	// Subtitles reads the subtitles of a work's files. Optional: without it the subtitle routes answer 503.
 	Subtitles SubtitleService
+	// Bazarr reads an existing Bazarr for the subtitle settings' import. Optional: without it those routes answer 503.
+	Bazarr BazarrReader
 	// WorksMonitor toggles monitored state at the album and part level
 	// (section 19.6). Optional: without it, SetWorkMonitored/SetPartMonitored
 	// answer 503.
@@ -400,6 +402,7 @@ type Server struct {
 	works                   WorksReader
 	workDetail              WorkDetailReader
 	subtitles               SubtitleService
+	bazarr                  BazarrReader
 	worksMonitor            WorksMonitor
 	workEditor              WorkEditor
 	search                  SearchReader
@@ -578,6 +581,7 @@ func New(config Config) (*Server, error) {
 		works:                   config.Works,
 		workDetail:              config.WorkDetail,
 		subtitles:               config.Subtitles,
+		bazarr:                  config.Bazarr,
 		worksMonitor:            config.WorksMonitor,
 		workEditor:              config.WorkEditor,
 		search:                  config.Search,
@@ -866,6 +870,8 @@ func New(config Config) (*Server, error) {
 			secured.Get("/settings/subtitles", server.GetSubtitleSettings)
 			secured.Put("/settings/subtitles/providers/{provider}", wrapped.SetSubtitleProvider)
 			secured.Put("/settings/subtitles/libraries/{category_id}", wrapped.SetSubtitleLibrary)
+			secured.Post("/settings/subtitles/bazarr/read", server.ReadBazarr)
+			secured.Post("/settings/subtitles/bazarr/apply", server.ApplyBazarr)
 			secured.Get("/works/{id}/artwork", server.routeGetWorkArtwork)
 			secured.Put("/works/{id}/artwork", wrapped.ChooseWorkArtwork)
 			secured.Get("/works/{id}/artwork/options", wrapped.GetWorkArtworkOptions)

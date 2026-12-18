@@ -5950,6 +5950,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/subtitles/bazarr/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read an existing Bazarr's language profiles and enabled providers (GET only; nothing is stored). Administrator only. */
+        post: operations["readBazarr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/subtitles/bazarr/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Carry chosen Bazarr profiles into library subtitle profiles and switch on its providers. Administrator only. */
+        post: operations["applyBazarr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories/{id}/subtitles/missing": {
         parameters: {
             query?: {
@@ -8090,6 +8124,48 @@ export interface components {
             tv_only: boolean;
             enabled: boolean;
             has_credentials: boolean;
+        };
+        BazarrConnection: {
+            base_url: string;
+            api_key: string;
+        };
+        BazarrSettings: {
+            profiles: {
+                /** Format: int64 */
+                id: number;
+                name: string;
+                languages: {
+                    language: string;
+                    forced: boolean;
+                    hearing_impaired: boolean;
+                }[];
+                /** @description The profile has must-contain or must-not-contain words */
+                filters_ignored: boolean;
+            }[];
+            providers: {
+                key: string;
+                label: string;
+                /** @description Bazarr holds an api key Solarr can take over. */
+                has_api_key: boolean;
+            }[];
+        };
+        BazarrApply: {
+            base_url: string;
+            api_key: string;
+            libraries: {
+                /** Format: int64 */
+                profile_id: number;
+                /** Format: int64 */
+                category_id: number;
+            }[];
+            /** @description Provider keys to switch on. */
+            providers: string[];
+        };
+        BazarrApplied: {
+            libraries: number;
+            providers: number;
+            /** @description Providers switched on without an account */
+            needs_credentials: string[];
         };
         SubtitleProviderRequest: {
             enabled: boolean;
@@ -10478,7 +10554,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            kind: "grabbed" | "imported" | "failed" | "removed" | "transcoded";
+            kind: "grabbed" | "imported" | "failed" | "removed" | "transcoded" | "subtitled";
             /** Format: int64 */
             work_id?: number;
             album?: string;
@@ -25789,6 +25865,64 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    readBazarr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BazarrConnection"];
+            };
+        };
+        responses: {
+            /** @description What the Bazarr holds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BazarrSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    applyBazarr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BazarrApply"];
+            };
+        };
+        responses: {
+            /** @description What was carried over. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BazarrApplied"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getMissingSubtitles: {

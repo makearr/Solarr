@@ -269,7 +269,7 @@ const STALE_FAILURE_MS = 24 * 60 * 60 * 1000;
 /** The newest history entry that is a download: a finished conversion is not what "just happened" on a fresh page, nor is an old failure. */
 export function lastDownloadOf<Entry extends { kind: string; at?: string }>(entries: Entry[], now: number = Date.now()): Entry | null {
   const staleFailure = (entry: Entry) => entry.kind === "failed" && entry.at !== undefined && now - new Date(entry.at).getTime() > STALE_FAILURE_MS;
-  return entries.find((entry) => entry.kind !== "transcoded" && !staleFailure(entry)) ?? null;
+  return entries.find((entry) => entry.kind !== "transcoded" && entry.kind !== "subtitled" && !staleFailure(entry)) ?? null;
 }
 
 /** "Converting 2 · 41% · Food Boy…" with the waiting count when there is one: the first file's own share and name. */

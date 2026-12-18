@@ -8,6 +8,7 @@ const KIND_LABEL: Record<HistoryEntry["kind"], string> = {
   failed: "Failed",
   removed: "Removed",
   transcoded: "Converted",
+  subtitled: "Subtitled",
 };
 
 const KIND_TONE: Record<HistoryEntry["kind"], string> = {
@@ -16,6 +17,7 @@ const KIND_TONE: Record<HistoryEntry["kind"], string> = {
   failed: "text-danger",
   removed: "text-ink-muted",
   transcoded: "text-accent",
+  subtitled: "text-accent",
 };
 
 /** What happened to a download, in the words Lidarr's history uses. */

@@ -974,6 +974,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 				Roots: func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },
 			},
 		},
+		Bazarr:       bazarrReader{p: p},
 		WorksMonitor: webhookWorksMonitor{WorksMonitor: p.worksMonitor(), p: p},
 		WorkEditor: adapters.WorkEdit{
 			Monitor: p.worksMonitor(), Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),
