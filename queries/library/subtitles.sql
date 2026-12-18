@@ -22,7 +22,7 @@ SELECT media_object_id, provider, subtitle_id, blocked_at FROM subtitle_block WH
 
 -- Probed video files under some roots, by id after a cursor: what the missing-subtitles list and sweep walk.
 -- name: ListVideoFilesInRoots :many
-SELECT o.id AS media_object_id, f.work_id, w.canonical_title, p.root_folder_id, p.rel_path
+SELECT o.id AS media_object_id, f.work_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.root_folder_id, p.rel_path
 FROM media_object o
 JOIN media_probe mp ON mp.media_object_id = o.id AND mp.probe_version >= sqlc.arg(min_version)
 JOIN library_path p ON p.media_object_id = o.id AND p.is_primary = 1 AND p.missing_since IS NULL

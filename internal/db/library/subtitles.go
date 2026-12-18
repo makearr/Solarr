@@ -118,9 +118,11 @@ type VideoFile struct {
 	MediaObjectID int64
 	WorkID        int64
 	Title         string
-	RootFolderID  int64
-	RelPath       string
-	Tracks        []SubtitleTrack
+	// Year is the work's year, 0 when unknown.
+	Year         int
+	RootFolderID int64
+	RelPath      string
+	Tracks       []SubtitleTrack
 }
 
 // VideoFiles pages through the probed videos under roots, by media object id after afterID, each with its subtitle tracks.
@@ -143,7 +145,7 @@ func (s Subtitles) VideoFiles(ctx context.Context, rootFolderIDs []int64, afterI
 	ids := make([]int64, len(rows))
 	index := make(map[int64]int, len(rows))
 	for at, row := range rows {
-		files[at] = VideoFile{MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Title: row.CanonicalTitle, RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+		files[at] = VideoFile{MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Title: row.CanonicalTitle, Year: int(row.Year), RootFolderID: row.RootFolderID, RelPath: row.RelPath}
 		ids[at], index[row.MediaObjectID] = row.MediaObjectID, at
 	}
 	if len(ids) == 0 {

@@ -143,7 +143,7 @@ func (q *Queries) ListSubtitleTracksOf(ctx context.Context, objectIds interface{
 }
 
 const listVideoFilesInRoots = `-- name: ListVideoFilesInRoots :many
-SELECT o.id AS media_object_id, f.work_id, w.canonical_title, p.root_folder_id, p.rel_path
+SELECT o.id AS media_object_id, f.work_id, w.canonical_title, CAST(COALESCE(w.year, 0) AS INTEGER) AS year, p.root_folder_id, p.rel_path
 FROM media_object o
 JOIN media_probe mp ON mp.media_object_id = o.id AND mp.probe_version >= ?1
 JOIN library_path p ON p.media_object_id = o.id AND p.is_primary = 1 AND p.missing_since IS NULL
@@ -166,6 +166,7 @@ type ListVideoFilesInRootsRow struct {
 	MediaObjectID  int64
 	WorkID         int64
 	CanonicalTitle string
+	Year           int64
 	RootFolderID   int64
 	RelPath        string
 }
@@ -189,6 +190,7 @@ func (q *Queries) ListVideoFilesInRoots(ctx context.Context, arg ListVideoFilesI
 			&i.MediaObjectID,
 			&i.WorkID,
 			&i.CanonicalTitle,
+			&i.Year,
 			&i.RootFolderID,
 			&i.RelPath,
 		); err != nil {
