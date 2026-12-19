@@ -98,6 +98,7 @@ type MoveCompanionRow struct {
 // drain plan could not place.
 type DrainRefusalRow struct {
 	MediaObjectID int64
+	SourceRelPath string
 	AffinityKey   string
 	Reason        string
 }
@@ -311,7 +312,7 @@ func drainPlanView(result DrainPlanResult) gen.DrainPlan {
 	}
 	for i, refusal := range result.Refused {
 		view.Refused[i] = gen.DrainRefusal{
-			MediaObjectId: refusal.MediaObjectID, AffinityKey: refusal.AffinityKey, Reason: refusal.Reason,
+			MediaObjectId: refusal.MediaObjectID, SourceRelPath: strPtr(refusal.SourceRelPath), AffinityKey: refusal.AffinityKey, Reason: refusal.Reason,
 		}
 	}
 	for i, delta := range result.RootDeltas {

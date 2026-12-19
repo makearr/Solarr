@@ -77,6 +77,14 @@ export function RootMoveControls({ root, children }: { root: RootFolder; childre
   );
 }
 
+/** The first few files a refusal names, as " (a, b and 3 more)"; empty when none carries a path. */
+function refusedNames(refused: { source_rel_path?: string }[]): string {
+  const names = refused.flatMap((entry) => (entry.source_rel_path ? [entry.source_rel_path] : []));
+  if (names.length === 0) return "";
+  const shown = names.slice(0, 3).join(", ");
+  return names.length > 3 ? ` (${shown} and ${names.length - 3} more)` : ` (${shown})`;
+}
+
 /** The drain's confirmation: what would move where, then the drain itself; refused when the other roots cannot hold it. */
 function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -116,7 +124,7 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
       <div className="flex flex-col gap-1 text-xs">
         {preview.isLoading && <p className="text-ink-muted">{t("moves.workingOutWhatWouldMove")}</p>}
         {preview.isError && <p className="text-danger">{problemDetail(preview.error, "The drain could not be planned.")}</p>}
-        {plan && refusal && <p className="text-danger">{t("moves.itCannotDrainRefusal", { refusal })}</p>}
+        {plan && refusal && <p className="text-danger">{t("moves.itCannotDrainRefusal", { refusal })}{refusedNames(plan.refused)}</p>}
         {plan && !refusal && plan.moves.length === 0 && <p className="text-ink-muted">{t("moves.nothingOnItTo")}</p>}
         {ready && (
           <>
@@ -203,11 +211,12 @@ function PlanPreview({
         <p className="text-ink-muted">
           {leftOut.length} more {leftOut.length === 1 ? "file stays" : "files stay"} where {leftOut.length === 1 ? "it is" : "they are"}:{" "}
           {leftOut[0]!.reason}
+          {refusedNames(leftOut)}
         </p>
       )}
       {firstRefusal && (
         <p className="text-warn">
-          {runnable.length === 0 ? t("moves.shownButNothingCan") : `${plan.moves.length - runnable.length} of these cannot be renamed`}: {firstRefusal.reason}
+          {runnable.length === 0 ? t("moves.shownButNothingCan") : `${plan.moves.length - runnable.length} of these cannot be renamed`}: {firstRefusal.reason}{refusedNames(plan.refused)}
         </p>
       )}
       <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">

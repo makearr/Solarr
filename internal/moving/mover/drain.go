@@ -137,7 +137,7 @@ func refusedDrainPlan(req DrainRequest, groups []rootGroup) MovePlan {
 	for _, g := range groups {
 		for _, f := range g.files {
 			plan.Refused = append(plan.Refused, RefusedFile{
-				MediaObjectID: f.MediaObjectID, AffinityKey: g.affinityKey, Reason: reason,
+				MediaObjectID: f.MediaObjectID, SourceRelPath: f.RelPath, AffinityKey: g.affinityKey, Reason: reason,
 			})
 		}
 	}

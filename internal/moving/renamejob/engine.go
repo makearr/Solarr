@@ -103,7 +103,7 @@ func (e Engine) startFiles(
 	var order []int64
 	for _, file := range listed {
 		if len(file.Works) != 1 {
-			shared = append(shared, mover.RefusedFile{MediaObjectID: file.MediaObjectID, Reason: sharedRefusal})
+			shared = append(shared, mover.RefusedFile{MediaObjectID: file.MediaObjectID, SourceRelPath: file.RelPath, Reason: sharedRefusal})
 			continue
 		}
 		work := file.Works[0]

@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A refused rename or drain names the files it refused, not only the reason.
+
 - The files of a series, film or book show the release group their name claims, as a chip beside the quality tags.
 
 - Opening a library of several sections on its whole-library page no longer fails to remember that page.

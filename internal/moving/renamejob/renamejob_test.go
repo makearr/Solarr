@@ -48,7 +48,7 @@ func TestStart_PreviewNamesFilesOnARootItMayNotChange(t *testing.T) {
 		MediaObjectID: 7, SourceRootFolderID: 1, SourceRelPath: "a/old.flac", DestRootFolderID: 1,
 		DestRelPath: "a/new.flac", SizeBytes: 10, AffinityKey: "work:3",
 	}}
-	wantRefused := []mover.RefusedFile{{MediaObjectID: 7, AffinityKey: "work:3", Reason: "destination root 1 is not writable"}}
+	wantRefused := []mover.RefusedFile{{MediaObjectID: 7, SourceRelPath: "a/old.flac", AffinityKey: "work:3", Reason: "destination root 1 is not writable"}}
 	if jobID != 0 || !reflect.DeepEqual(plan.Moves, wantMoves) || !reflect.DeepEqual(plan.Refused, wantRefused) {
 		t.Errorf("preview = job %d, moves %+v, refused %+v; want no job, the rename named and refused", jobID, plan.Moves, plan.Refused)
 	}

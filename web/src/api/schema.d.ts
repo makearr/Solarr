@@ -9433,6 +9433,8 @@ export interface components {
         DrainRefusal: {
             /** Format: int64 */
             media_object_id: number;
+            /** @description The refused file's path below its root; absent when the refusal names no file. */
+            source_rel_path?: string;
             affinity_key: string;
             reason: string;
         };

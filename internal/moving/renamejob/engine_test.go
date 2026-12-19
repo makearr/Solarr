@@ -197,7 +197,7 @@ func TestEngine_RefusesAFileTwoWorksHold(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	want := []mover.RefusedFile{{MediaObjectID: 1, Reason: "held by two works; left where it is"}}
+	want := []mover.RefusedFile{{MediaObjectID: 1, SourceRelPath: "Show/Season 1/Crossover.mkv", Reason: "held by two works; left where it is"}}
 	if jobID != 0 || recorded.created != 0 || len(namer.works) != 0 || !reflect.DeepEqual(plan.Refused, want) {
 		t.Errorf("job %d, %d created, namer asked %v, refused %+v; want nothing started and the shared file named", jobID, recorded.created, namer.works, plan.Refused)
 	}

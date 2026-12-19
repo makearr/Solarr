@@ -132,6 +132,9 @@ func TestPlanDrain_RefusesTheWholeDrainWhenNoDestinationCanHoldAGroup(t *testing
 		if !strings.Contains(r.Reason, "exceed the") || !strings.Contains(r.Reason, "bytes short") {
 			t.Errorf("reason %q does not name the drain-wide shortfall in bytes", r.Reason)
 		}
+		if r.SourceRelPath == "" {
+			t.Errorf("refusal for object %d names no file", r.MediaObjectID)
+		}
 	}
 	if plan.Refused[0].Reason != plan.Refused[1].Reason {
 		t.Errorf("refusal reasons differ across files (%q vs %q), want one shared drain-wide reason",

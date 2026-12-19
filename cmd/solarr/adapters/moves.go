@@ -106,7 +106,7 @@ func movePlanResult(plan mover.MovePlan, accepted bool, moveJobID int64) apiserv
 	}
 	for _, r := range plan.Refused {
 		view.Refused = append(view.Refused, apiserver.DrainRefusalRow{
-			MediaObjectID: r.MediaObjectID, AffinityKey: r.AffinityKey, Reason: r.Reason,
+			MediaObjectID: r.MediaObjectID, SourceRelPath: r.SourceRelPath, AffinityKey: r.AffinityKey, Reason: r.Reason,
 		})
 	}
 	for _, d := range plan.RootDeltas {

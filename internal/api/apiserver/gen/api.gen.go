@@ -7424,6 +7424,9 @@ type DrainRefusal struct {
 	AffinityKey   string `json:"affinity_key"`
 	MediaObjectId int64  `json:"media_object_id"`
 	Reason        string `json:"reason"`
+
+	// SourceRelPath The refused file's path below its root; absent when the refusal names no file.
+	SourceRelPath *string `json:"source_rel_path,omitempty"`
 }
 
 // DuplicateReport defines model for DuplicateReport.

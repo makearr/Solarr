@@ -77,6 +77,8 @@ type PlannedMove struct {
 // placement.RejectedRoot already uses.
 type RefusedFile struct {
 	MediaObjectID int64
+	// SourceRelPath is the file's path below its root, so a refusal names what it refused.
+	SourceRelPath string
 	AffinityKey   string
 	Reason        string
 }
@@ -133,7 +135,7 @@ func Plan(req Request) (MovePlan, error) {
 		if !ok {
 			for _, f := range g.files {
 				pendingRefusal = append(pendingRefusal, RefusedFile{
-					MediaObjectID: f.MediaObjectID, AffinityKey: g.affinityKey, Reason: reason,
+					MediaObjectID: f.MediaObjectID, SourceRelPath: f.SourceRelPath, AffinityKey: g.affinityKey, Reason: reason,
 				})
 			}
 			continue
@@ -147,7 +149,7 @@ func Plan(req Request) (MovePlan, error) {
 				g.files[0].DestRootFolderID, shortfall)
 			for _, f := range g.files {
 				pendingRefusal = append(pendingRefusal, RefusedFile{
-					MediaObjectID: f.MediaObjectID, AffinityKey: g.affinityKey, Reason: reason,
+					MediaObjectID: f.MediaObjectID, SourceRelPath: f.SourceRelPath, AffinityKey: g.affinityKey, Reason: reason,
 				})
 			}
 			continue
@@ -183,7 +185,7 @@ func Plan(req Request) (MovePlan, error) {
 		for _, g := range groups {
 			for _, f := range g.files {
 				result.Refused = append(result.Refused, RefusedFile{
-					MediaObjectID: f.MediaObjectID, AffinityKey: g.affinityKey,
+					MediaObjectID: f.MediaObjectID, SourceRelPath: f.SourceRelPath, AffinityKey: g.affinityKey,
 					Reason: "drain refused: " + firstReasonFor(pendingRefusal, g.affinityKey),
 				})
 			}

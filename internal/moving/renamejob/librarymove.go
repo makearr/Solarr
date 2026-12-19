@@ -51,7 +51,7 @@ func (e Engine) StartLibraryMove(ctx context.Context, namer Namer, move LibraryM
 		for _, file := range listed {
 			known[file.RelPath] = true
 			if len(file.Works) != 1 {
-				plan.Refused = append(plan.Refused, mover.RefusedFile{MediaObjectID: file.MediaObjectID, Reason: sharedRefusal})
+				plan.Refused = append(plan.Refused, mover.RefusedFile{MediaObjectID: file.MediaObjectID, SourceRelPath: file.RelPath, Reason: sharedRefusal})
 				continue
 			}
 			work := file.Works[0]

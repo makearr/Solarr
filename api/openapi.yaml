@@ -13416,6 +13416,7 @@ components:
       required: [media_object_id, affinity_key, reason]
       properties:
         media_object_id: { type: integer, format: int64 }
+        source_rel_path: { type: string, description: The refused file's path below its root; absent when the refusal names no file. }
         affinity_key: { type: string }
         reason: { type: string }
 
