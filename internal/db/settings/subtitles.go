@@ -17,8 +17,6 @@ import (
 // The subtitle providers Solarr can ask.
 const (
 	SubtitleOpenSubtitles = "opensubtitles"
-	SubtitlePodnapisi     = "podnapisi"
-	SubtitleAddic7ed      = "addic7ed"
 	SubtitleSubdl         = "subdl"
 	SubtitleSubsource     = "subsource"
 )
@@ -36,10 +34,8 @@ type SubtitleProvider struct {
 // SubtitleProviders are the providers in the order they are asked.
 var SubtitleProviders = []SubtitleProvider{
 	{Key: SubtitleOpenSubtitles, Label: "OpenSubtitles.com", Account: "api key:username:password"},
-	{Key: SubtitlePodnapisi, Label: "Podnapisi"},
 	{Key: SubtitleSubdl, Label: "Subdl", Account: "api key"},
 	{Key: SubtitleSubsource, Label: "Subsource", Account: "api key"},
-	{Key: SubtitleAddic7ed, Label: "Addic7ed", Account: "cookie of a signed-in browser", TVOnly: true},
 }
 
 // SubtitleProfile is what one library wants for subtitles: languages in order of preference, how forced and hearing-impaired

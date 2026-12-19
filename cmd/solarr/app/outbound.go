@@ -81,10 +81,8 @@ var providerLimits = withMetadataPaces(map[string]httpx.Limits{
 	providerLRCLIB: {MinInterval: time.Second},
 	// The subtitle sites publish no pace; these keep a sweep of a long library polite.
 	settings.SubtitleOpenSubtitles: {MinInterval: 500 * time.Millisecond},
-	settings.SubtitlePodnapisi:     {MinInterval: 2 * time.Second},
 	settings.SubtitleSubdl:         {MinInterval: time.Second},
 	settings.SubtitleSubsource:     {MinInterval: time.Second},
-	settings.SubtitleAddic7ed:      {MinInterval: 3 * time.Second},
 	// A wall of posters must not starve the metadata calls.
 	providerImages: {MinInterval: imageMinInterval},
 })

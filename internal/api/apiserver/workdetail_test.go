@@ -295,8 +295,8 @@ type fakeSubtitleService struct {
 func (f *fakeSubtitleService) SearchSubtitles(_ context.Context, _, _ int64, language string, forced bool, hearingImpaired string) ([]apiserver.SubtitleCandidateRow, []string, string, error) {
 	f.asked = hearingImpaired
 	return []apiserver.SubtitleCandidateRow{
-		{Provider: "podnapisi", ID: "abc", Language: language, Forced: forced, Score: 72, Components: []apiserver.SubtitleComponentRow{{Name: "release_group", Points: 20}}},
-		{Provider: "podnapisi", ID: "old", Language: language, Rejected: "blocked"},
+		{Provider: "subdl", ID: "abc", Language: language, Forced: forced, Score: 72, Components: []apiserver.SubtitleComponentRow{{Name: "release_group", Points: 20}}},
+		{Provider: "subdl", ID: "old", Language: language, Rejected: "blocked"},
 	}, []string{"subdl"}, "only", nil
 }
 
@@ -444,7 +444,7 @@ func TestSubtitleActions_NeedAddPermissionAndReachTheService(t *testing.T) {
 	}
 	fixture.workDetail.row = apiserver.WorkDetailRow{ID: 1, MediaType: "movie", Title: "Invented Film", RootFolderIDs: []int64{root.ID}, CategoryIDs: []int64{films.ID}}
 	readerCookies, adderCookies := fixture.signIn(t, "reader"), fixture.signIn(t, "adder")
-	choice := `{"media_object_id":9,"provider":"podnapisi","id":"abc","language":"en","forced":true}`
+	choice := `{"media_object_id":9,"provider":"subdl","id":"abc","language":"en","forced":true}`
 
 	for _, request := range []*http.Request{
 		authedGet(t, readerCookies, "/api/v1/works/1/subtitles/search?media_object_id=9&language=en"),
@@ -485,7 +485,7 @@ func TestSubtitleActions_NeedAddPermissionAndReachTheService(t *testing.T) {
 	if recorder := fixture.do(postJSON(t, adderCookies, "/api/v1/works/1/subtitles/download", choice)); recorder.Code != http.StatusOK {
 		t.Errorf("download: status = %d, body %s", recorder.Code, recorder.Body)
 	}
-	if recorder := fixture.do(postJSON(t, adderCookies, "/api/v1/works/1/subtitles/download", `{"media_object_id":9,"provider":"podnapisi","id":"taken","language":"en"}`)); recorder.Code != http.StatusConflict {
+	if recorder := fixture.do(postJSON(t, adderCookies, "/api/v1/works/1/subtitles/download", `{"media_object_id":9,"provider":"subdl","id":"taken","language":"en"}`)); recorder.Code != http.StatusConflict {
 		t.Errorf("a name already taken: status = %d, want 409", recorder.Code)
 	}
 	if recorder := fixture.do(postJSON(t, adderCookies, "/api/v1/works/1/subtitles/block", choice)); recorder.Code != http.StatusNoContent {

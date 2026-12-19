@@ -69,14 +69,10 @@ func (s *subtitleProviders) provider(key, credentials string) (subtitleprovider.
 	switch key {
 	case settings.SubtitleOpenSubtitles:
 		built, err = subtitleprovider.NewOpenSubtitles(client, credentials, agent)
-	case settings.SubtitlePodnapisi:
-		built = subtitleprovider.NewPodnapisi(client, agent)
 	case settings.SubtitleSubdl:
 		built, err = subtitleprovider.NewSubdl(client, credentials, agent)
 	case settings.SubtitleSubsource:
 		built, err = subtitleprovider.NewSubsource(client, credentials, agent)
-	case settings.SubtitleAddic7ed:
-		built, err = subtitleprovider.NewAddic7ed(client, credentials, agent)
 	default:
 		err = fmt.Errorf("subtitles: no client for provider %q yet", key)
 	}

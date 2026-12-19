@@ -1,4 +1,4 @@
-// Package subtitleprovider asks subtitle sites (OpenSubtitles.com, Podnapisi, Subdl) for the subtitles of one video and
+// Package subtitleprovider asks subtitle sites (OpenSubtitles.com, Subdl, Subsource) for the subtitles of one video and
 // downloads the one chosen. Each answer is structured facts; scoring them is the caller's job.
 package subtitleprovider
 
