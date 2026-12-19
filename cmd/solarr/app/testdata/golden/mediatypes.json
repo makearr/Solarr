@@ -605,6 +605,15 @@
         "sortable": true
       },
       {
+        "column": false,
+        "entity": "work",
+        "filterable": true,
+        "key": "original_language",
+        "kind": "text",
+        "label": "Original language",
+        "sortable": false
+      },
+      {
         "column": true,
         "entity": "work",
         "filterable": false,
