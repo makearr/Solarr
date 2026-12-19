@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Following a person TMDB does not know now works through their Wikidata item (which also carries a MusicBrainz artist's); a person with neither says so instead of following nothing.
+
 - A series page has a Columns menu that hides file and quality chips, runtime, air date or credits; the choice is in the address, so a link carries it.
 
 - A Wanted page under Calendar lists what is wanted across every library you can see, with Recently added beside it, and filters by library. Episodes and other part-wanted types list together.

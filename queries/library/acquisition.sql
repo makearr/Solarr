@@ -22,6 +22,23 @@ SELECT id, desired_item_id, candidate_id, indexer_id, candidate_guid,
        created_at, updated_at, content_hash, size_bytes, parts_json
 FROM acquisition WHERE id = ?;
 
+-- The downloads on their way for parts that are the same broadcast as a part of this item's work: its part, the other
+-- part, and what the download and its item cover there.
+-- name: ListLinkedActiveDownloads :many
+SELECT p.media_ref AS part_ref, op.media_ref AS other_ref, di.media_ref AS other_item_ref, a.parts_json
+FROM desired_item mine
+JOIN work_part p ON p.work_id = mine.work_id
+JOIN (SELECT from_id AS part_id, to_id AS other_part_id FROM relationship
+      WHERE kind = 'same_content' AND from_type = 'part' AND to_type = 'part'
+      UNION ALL
+      SELECT to_id, from_id FROM relationship WHERE kind = 'same_content' AND from_type = 'part' AND to_type = 'part') l
+  ON l.part_id = p.id
+JOIN work_part op ON op.id = l.other_part_id
+JOIN desired_item di ON di.work_id = op.work_id
+JOIN acquisition a ON a.desired_item_id = di.id AND a.state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED')
+WHERE mine.id = ?
+ORDER BY p.media_ref, a.id;
+
 -- Every download of an item still on its way, with the parts each covers (several may run at once).
 -- name: ListActiveAcquisitionsForItem :many
 SELECT id, desired_item_id, candidate_id, indexer_id, candidate_guid,

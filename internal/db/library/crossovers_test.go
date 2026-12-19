@@ -103,3 +103,46 @@ func TestCrossover_ReordersTheSameMembersInPlace(t *testing.T) {
 		t.Errorf("event = %q %v, want the same event with the parts reversed", event.Name, order)
 	}
 }
+
+// One grab satisfies both wants: while a download brings an episode for one series, the other series' want for the
+// same broadcast is not sent again, and an unrelated episode still goes.
+func TestConflicts_AnEpisodeTheOtherSeriesIsAlreadyDownloadingIsNotSentTwice(t *testing.T) {
+	opened, _ := newLibrary(t)
+	first := createWork(t, opened, "tv", "Invented Show")
+	second := createWork(t, opened, "tv", "Invented Spinoff")
+	listed := createPart(t, opened, first.ID, "s01:e01", "s01:e01", "Pilot")
+	other := createPart(t, opened, second.ID, "s02:e05", "s02:e05", "Pilot")
+	createPart(t, opened, second.ID, "s02:e06", "s02:e06", "Next")
+	firstItem := createDesired(t, opened, first.ID, "SET", 1)
+	secondItem := createDesired(t, opened, second.ID, "SET", 2)
+	if err := library.NewCrossovers(opened).LinkSameContent(t.Context(), listed.ID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	acquisitions := library.NewAcquisitions(opened)
+	conflicts := func(parts ...string) bool {
+		t.Helper()
+		got, err := acquisitions.Conflicts(t.Context(), secondItem.ID, parts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if conflicts("s02:e05") {
+		t.Fatal("conflict with nothing on its way")
+	}
+	if _, err := acquisitions.Create(t.Context(), library.NewAcquisition{
+		DesiredItemID: &firstItem.ID, DownloaderID: 1, DownloadClientRef: "nzo-1", Protocol: "usenet", State: "DOWNLOADING",
+		CreatedAt: 1, UpdatedAt: 1, Parts: []string{"s01:e01"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !conflicts("s02:e05") {
+		t.Error("the linked episode is on its way for the other series, want a conflict")
+	}
+	if conflicts("s02:e06") {
+		t.Error("an episode no series' download brings conflicts")
+	}
+	if conflicts() {
+		t.Error("a whole-item download is judged by its own item only")
+	}
+}
