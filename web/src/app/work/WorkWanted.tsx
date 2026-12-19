@@ -50,8 +50,10 @@ const GRID = "grid grid-cols-[1fr_1.4fr_6rem_10rem_6rem_14rem] items-center gap-
 
 /** Lidarr's Wanted for a type wanted work by work: sortable by header, paged, searched one work, one page or the
  *  whole library at a time. Search sends the best release; the list icon lets a person choose it. */
-export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
-  const { categoryId } = useParams({ strict: false }) as { categoryId?: string };
+export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeInfo | undefined; libraryId?: string; all?: boolean }) {
+  const routed = (useParams({ strict: false }) as { categoryId?: string }).categoryId;
+  // The global Wanted page names its library, or lists every library at once.
+  const categoryId = all ? undefined : libraryId ?? routed;
   const kind = useLibrary(categoryId)?.kind;
   const words = vocabularyOf(info, kind);
   const COLUMNS = columnsOf(info);
@@ -102,12 +104,14 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
     view === "missing" ? libraries.data?.find((library) => String(library.id) === categoryId)?.wanted : undefined;
   const pages = total === undefined ? undefined : Math.max(1, Math.ceil(total / size));
 
-  const canAdd = useCanAdd((library) => String(library.id) === categoryId);
+  const canAdd = useCanAdd((library) => all || String(library.id) === categoryId);
   const searchable = canAdd;
+  // A search of the page or of everything is one library's; across libraries each row searches itself.
+  const searchesLibrary = searchable && !all;
 
   const setView = (next: {
     sort?: Sort; dir?: "asc" | "desc"; size?: number; view?: "missing" | "cutoff"; layout?: IndexView;
-  }) => void navigate({ to: ".", search: { sort, dir, size, view, layout, ...next }, replace: true });
+  }) => void navigate({ to: ".", search: (held: Record<string, unknown>) => ({ ...held, sort, dir, size, view, layout, ...next }), replace: true });
 
   const [rowResult, setRowResult] = useState<Record<number, string>>({});
   const grab = useMutation({
@@ -173,7 +177,7 @@ export function WorkWanted({ info }: { info: MediaTypeInfo | undefined }) {
             (searchLibrary.data?.duplicate ? t("workWanted.thatSearchIsAlreadyRunning") : t("personPage.searchingInTheBackground"))}
           {searchLibrary.isError && <span className="text-danger">{t("workWanted.theSearchCouldNot")}</span>}
           {!canAdd && <span>{t("workSearchTab.searchingNeedsAddAccess")}</span>}
-          {searchable && (
+          {searchesLibrary && (
           <>
           <button
             type="button"

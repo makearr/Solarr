@@ -5,6 +5,12 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A series page has a Columns menu that hides file and quality chips, runtime, air date or credits; the choice is in the address, so a link carries it.
+
+- A Wanted page under Calendar lists what is wanted across every library you can see, with Recently added beside it, and filters by library. Episodes and other part-wanted types list together.
+
+- Transcode, Files, Users and Statistics are tabs inside Settings (Storage and System) instead of sidebar entries of their own.
+
 - A series page with provider fanart shows it as a header backdrop.
 
 - The Sonarr import page says that tags, series type, release profiles and scored custom formats come along with each series.

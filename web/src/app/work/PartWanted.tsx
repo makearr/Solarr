@@ -9,6 +9,7 @@ import type { components } from "@/api/schema";
 
 import { vocabularyOf, t } from "@/lib/i18n";
 import { useLibrary } from "@/lib/useLibrary";
+import { useLibraries } from "@/lib/resources";
 import type { MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Chip } from "@/ui/Chip";
 
@@ -24,9 +25,13 @@ type View = "missing" | "cutoff";
 
 /** Sonarr's Wanted for a type wanted part by part: Missing (monitored, out, no file) and Cutoff unmet (files below the
  *  library's target or cutoff). A search covers the part's whole group, so a pack can fill several rows at once. */
-export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
-  const { categoryId } = useParams({ strict: false }) as { categoryId: string };
+export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeInfo | undefined; libraryId?: string; all?: boolean }) {
+  const routed = (useParams({ strict: false }) as { categoryId?: string }).categoryId;
+  // The global Wanted page names its library, or lists every part-wanted library at once.
+  const categoryId = all ? undefined : libraryId ?? routed;
   const words = vocabularyOf(info, useLibrary(categoryId)?.kind);
+  const libraries = useLibraries();
+  const libraryName = (id: number) => libraries.data?.find((library) => library.id === id)?.name ?? "";
   const [view, setView] = useState<View>("missing");
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Part | null>(null);
@@ -34,10 +39,10 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const pages = useInfiniteQuery({
-    queryKey: ["wanted", "parts", categoryId, view],
+    queryKey: ["wanted", "parts", categoryId ?? "all", view],
     initialPageParam: "",
     queryFn: ({ pageParam }) => ok(api.GET("/wanted/parts", {
-      params: { query: { category_id: Number(categoryId), limit: 100, view, ...(pageParam ? { cursor: pageParam } : {}) } },
+      params: { query: { category_id: categoryId ? Number(categoryId) : undefined, limit: 100, view, ...(pageParam ? { cursor: pageParam } : {}) } },
     })),
     getNextPageParam: (last) => last.next_cursor || undefined,
   });
@@ -52,7 +57,7 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
     },
     onSuccess: ({ part, data }) => {
       setNotes((current) => ({ ...current, [keyOf(part)]: grabNote(data) }));
-      void queryClient.invalidateQueries({ queryKey: ["wanted", "parts", categoryId] });
+      void queryClient.invalidateQueries({ queryKey: ["wanted", "parts"] });
     },
     onError: (_error, part) => setNotes((current) => ({ ...current, [keyOf(part)]: t("partWanted.searchFailedIsAnIndexer") })),
   });
@@ -127,9 +132,9 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
           ? `Monitored ${words.parts} that are out and not on disk. Search looks for the whole ${words.group}, so a pack can fill several rows at once.`
           : `${words.Parts} on disk whose file is below the library's target or cutoff (Quality page). Search looks for a strictly better release of the whole ${words.group}; Interactive picks one for one ${words.part}. The hunt also does this on its own, a few a day.`}
       </p>
-      {view === "cutoff" && !judged && (
+      {view === "cutoff" && !judged && categoryId && (
         <p className="text-sm text-ink-muted">
-          {tr("partWanted.noTarget", { link: <Link to="/library/$categoryId/config/quality" params={{ categoryId }} className="text-accent underline">
+          {tr("partWanted.noTarget", { link: <Link to="/library/$categoryId/config/quality" params={{ categoryId: categoryId ?? "" }} className="text-accent underline">
             {t("partWanted.qualityPage")}
           </Link> })}
         </p>
@@ -144,9 +149,10 @@ export function PartWanted({ info }: { info: MediaTypeInfo | undefined }) {
           const note = notes[keyOf(part)];
           return (
             <li key={part.part_id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-              <Link to="/library/$categoryId/works/$workId" params={{ categoryId, workId: String(part.work_id) }} className="w-56 truncate font-medium hover:underline">
+              <Link to="/library/$categoryId/works/$workId" params={{ categoryId: String(part.category_id), workId: String(part.work_id) }} className="w-56 truncate font-medium hover:underline">
                 {part.work_title}
               </Link>
+              {all && <span className="w-28 truncate text-xs text-ink-muted">{libraryName(part.category_id)}</span>}
               <span className="w-28 truncate text-ink-muted">
                 {part.group_label} · {part.number}
               </span>

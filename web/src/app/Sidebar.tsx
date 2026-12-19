@@ -8,12 +8,9 @@ import {
   Plus,
   Settings,
   CalendarDays,
+  ListChecks,
   Compass,
   Cable,
-  Users,
-  ChartLine,
-  Clapperboard,
-  FolderOpen,
   type LucideIcon,
 } from "lucide-react";
 
@@ -142,6 +139,7 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
         {showCalendar && (
           <NavLink to="/calendar" icon={CalendarDays} label={t("nav.calendar")} collapsed={collapsed} active={path.startsWith("/calendar")} />
         )}
+        <NavLink to="/wanted" icon={ListChecks} label={t("nav.wanted")} collapsed={collapsed} active={path === "/wanted"} />
       </ul>
 
       {(administrator || (libraries.data?.length ?? 0) > 0) && <Heading collapsed={collapsed}>{t("nav.libraries")}</Heading>}
@@ -182,18 +180,6 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
             collapsed={collapsed}
             active={visibleTabs(CONNECTIONS, viewer).some((entry) => isAt(entry, place)) && !routeParams.categoryId}
           />
-        )}
-        {administrator && isTierVisible(viewer.tier, "advanced") && (
-          <NavLink to="/transcode" icon={Clapperboard} label={t("nav.transcode")} collapsed={collapsed} active={path === "/transcode"} />
-        )}
-        {administrator && (
-          <NavLink to="/files" icon={FolderOpen} label={t("nav.files")} collapsed={collapsed} active={path === "/files"} />
-        )}
-        {administrator && (
-          <NavLink to="/users" icon={Users} label={t("nav.users")} collapsed={collapsed} active={path === "/users"} />
-        )}
-        {administrator && (
-          <NavLink to="/statistics" icon={ChartLine} label={t("nav.statistics")} collapsed={collapsed} active={path === "/statistics"} />
         )}
         {settingsEntry && collapsed && (
           <NavLink to={settingsEntry.path} icon={Settings} label={SETTINGS.label} collapsed active={inSettings} />

@@ -2,6 +2,7 @@
   "items": [
     {
       "available_at": "2020-02-17T20:00:00Z",
+      "category_id": 2,
       "date": "2020-02-17",
       "group_label": "Season 1",
       "group_ref": "s01",

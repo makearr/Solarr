@@ -211,6 +211,12 @@ func (s *Server) ListWorks(w http.ResponseWriter, r *http.Request, params gen.Li
 		return
 	}
 
+	if params.CategoryId == nil && (derefOr(params.Wanted, false) || derefOr(params.CutoffUnmet, false)) {
+		// Wanted across libraries lists works only where the type is wanted by work; the rest is /wanted/parts.
+		categoryIDs = s.workGrainedCategories(access, categoryIDs)
+		rootFolderIDs = s.rootsOf(categoryIDs)
+	}
+
 	sort := WorkSort(derefOr(params.Sort, ""))
 	direction := SortAscending
 	if derefOr(params.Dir, gen.ListWorksParamsDir("")) == gen.ListWorksParamsDirDesc {
@@ -588,4 +594,19 @@ func yearOf(year *int64) *int {
 	}
 	value := int(*year)
 	return &value
+}
+
+// workGrainedCategories keeps the libraries whose type's Wanted lists works.
+func (s *Server) workGrainedCategories(access authz.Access, ids []int64) []int64 {
+	kept := make([]int64, 0, len(ids))
+	for _, category := range access.Categories(settings.PermissionRead) {
+		if !slices.Contains(ids, category.ID) {
+			continue
+		}
+		if info, known := s.mediaTypeInfo(category.MediaType); known && info.WantedGrain == "part" {
+			continue
+		}
+		kept = append(kept, category.ID)
+	}
+	return kept
 }

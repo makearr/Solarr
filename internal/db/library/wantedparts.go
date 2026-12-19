@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -12,7 +13,9 @@ import (
 // WantedPart is one part of a library's work that is wanted at its own grain (an episode): out and without a file, or
 // held with a file to judge against the library's quality.
 type WantedPart struct {
-	PartID, WorkID      int64
+	PartID, WorkID int64
+	// CategoryID is the library the part is wanted in.
+	CategoryID          int64
 	WorkTitle, MediaRef string
 	Title, Date         string
 	AvailableAt         int64
@@ -26,15 +29,15 @@ type WantedPartsCursor struct {
 	ID   int64
 }
 
-// WantedParts lists a library's missing parts, newest first, up to pageSize after the cursor.
-func (w Works) WantedParts(ctx context.Context, categoryID int64, after WantedPartsCursor, pageSize int64, now time.Time) ([]WantedPart, error) {
+// WantedParts lists the missing parts of the given libraries, newest first, up to pageSize after the cursor.
+func (w Works) WantedParts(ctx context.Context, categoryIDs []int64, after WantedPartsCursor, pageSize int64, now time.Time) ([]WantedPart, error) {
 	afterDate, afterID := after.Date, after.ID
 	// The zero cursor alone is the first page: a page may end on a part with no date, which is Date "" too.
 	if afterDate == "" && afterID == 0 {
 		afterDate, afterID = "9999-99-99", 1<<62-1
 	}
 	rows, err := librarydb.New(w.store.Read()).ListWantedParts(ctx, librarydb.ListWantedPartsParams{
-		CategoryID: categoryID, Now: sql.NullInt64{Int64: now.Unix(), Valid: true},
+		CategoryIds: categoryIDsJSON(categoryIDs), Now: sql.NullInt64{Int64: now.Unix(), Valid: true},
 		Today:     sql.NullString{String: now.UTC().Format("2006-01-02"), Valid: true},
 		AfterDate: sql.NullString{String: afterDate, Valid: true}, AfterID: afterID, PageSize: pageSize,
 	})
@@ -44,7 +47,7 @@ func (w Works) WantedParts(ctx context.Context, categoryID int64, after WantedPa
 	parts := make([]WantedPart, len(rows))
 	for i, row := range rows {
 		parts[i] = WantedPart{
-			PartID: row.PartID, WorkID: row.WorkID, WorkTitle: row.WorkTitle, MediaRef: row.MediaRef,
+			PartID: row.PartID, WorkID: row.WorkID, CategoryID: row.CategoryID, WorkTitle: row.WorkTitle, MediaRef: row.MediaRef,
 			Title: row.Title.String, Date: row.Date.String, AvailableAt: row.AvailableAt.Int64,
 		}
 	}
@@ -89,7 +92,13 @@ ORDER BY w.sort_title COLLATE NOCASE, w.id, p.sort_key, p.id`, categoryID)
 		file.Subtitles = jsonStrings(nullString(subtitles))
 		file.AudioLanguages = jsonStrings(nullString(languages))
 		part.File = &file
+		part.CategoryID = categoryID
 		held = append(held, part)
 	}
 	return held, rows.Err()
+}
+
+func categoryIDsJSON(ids []int64) string {
+	encoded, _ := json.Marshal(ids)
+	return string(encoded)
 }

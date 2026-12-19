@@ -21,13 +21,13 @@ type WantedParts struct {
 	Clock        clock.Clock
 }
 
-// Missing answers a page of a library's missing parts.
-func (a WantedParts) Missing(ctx context.Context, categoryID int64, after paginate.TextCursor, limit int) ([]apiserver.WantedPartRow, error) {
-	parts, err := a.Works.WantedParts(ctx, categoryID, library.WantedPartsCursor{Date: after.Sort, ID: after.ID}, int64(limit), a.Clock.Now())
+// Missing answers a page of the given libraries' missing parts.
+func (a WantedParts) Missing(ctx context.Context, categoryIDs []int64, after paginate.TextCursor, limit int) ([]apiserver.WantedPartRow, error) {
+	parts, err := a.Works.WantedParts(ctx, categoryIDs, library.WantedPartsCursor{Date: after.Sort, ID: after.ID}, int64(limit), a.Clock.Now())
 	if err != nil {
 		return nil, err
 	}
-	return a.rows(categoryID, parts), nil
+	return a.rows(parts), nil
 }
 
 // Held answers every part of a library with a measured file.
@@ -36,18 +36,18 @@ func (a WantedParts) Held(ctx context.Context, categoryID int64) ([]apiserver.Wa
 	if err != nil {
 		return nil, err
 	}
-	return a.rows(categoryID, parts), nil
+	return a.rows(parts), nil
 }
 
 // rows places each part; its group is the ref its own scopes it under ("s03" of "s03:e07").
-func (a WantedParts) rows(categoryID int64, parts []library.WantedPart) []apiserver.WantedPartRow {
-	mediaType, _ := a.Categories.MediaTypeOf(categoryID)
+func (a WantedParts) rows(parts []library.WantedPart) []apiserver.WantedPartRow {
 	rows := make([]apiserver.WantedPartRow, len(parts))
 	for i, part := range parts {
+		mediaType, _ := a.Categories.MediaTypeOf(part.CategoryID)
 		group, _, _ := strings.Cut(part.MediaRef, ":")
 		_, number := a.PartPosition(mediaType, part.MediaRef)
 		rows[i] = apiserver.WantedPartRow{
-			PartID: part.PartID, WorkID: part.WorkID, WorkTitle: part.WorkTitle,
+			PartID: part.PartID, WorkID: part.WorkID, CategoryID: part.CategoryID, WorkTitle: part.WorkTitle,
 			GroupRef: group, GroupLabel: a.GroupLabel(mediaType, group), Number: number, Title: part.Title, Date: part.Date,
 		}
 		if part.AvailableAt > 0 {

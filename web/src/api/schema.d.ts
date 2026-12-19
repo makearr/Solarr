@@ -3498,7 +3498,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). */
+        /** Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a library it spans every library the caller can read whose type is wanted by part. */
         get: operations["listWantedParts"];
         put?: never;
         post?: never;
@@ -12026,6 +12026,11 @@ export interface components {
             part_id: number;
             /** Format: int64 */
             work_id: number;
+            /**
+             * Format: int64
+             * @description The library the part is wanted in.
+             */
+            category_id: number;
             work_title: string;
             /** @description The group the part is wanted through */
             group_ref: string;
@@ -21408,8 +21413,8 @@ export interface operations {
     };
     listWantedParts: {
         parameters: {
-            query: {
-                category_id: number;
+            query?: {
+                category_id?: number;
                 view?: "missing" | "cutoff";
                 cursor?: string;
                 limit?: number;
