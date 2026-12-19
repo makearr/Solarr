@@ -61,6 +61,58 @@ type ConsumerConfig struct {
 	Logger       *slog.Logger
 }
 
+// Registration is the REGISTER step every scan shares (plan/09 section 11): hash what a sweep found and record each file as
+// a media object. ParallelFiles and Logger are optional.
+type Registration struct {
+	// MediaType prefixes errors.
+	MediaType string
+	// OSHash fingerprints each file as it is registered, for a type that finds its works by fingerprint.
+	OSHash bool
+	// ParallelFiles is how many files of a batch are fingerprinted at once; nil reads one at a time.
+	ParallelFiles func() int
+	FS            fsx.FS
+	Physical      library.Physical
+	Clock         clock.Clock
+	Logger        *slog.Logger
+}
+
+// Register hashes and records the files, in order; a file gone or shorter than scanned is left for the next scan.
+// kept, files and registered are parallel.
+func (r Registration) Register(ctx context.Context, rootID int64, rootPath string, observed []scan.Observed) (
+	kept []scan.Observed, files []library.PhysicalFile, registered []library.RegisteredFile, err error,
+) {
+	if len(observed) == 0 {
+		return nil, nil, nil, nil
+	}
+	hashed, err := r.hashAll(ctx, rootPath, observed)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	now := r.Clock.Now()
+	for i, one := range observed {
+		if hashed[i].vanished {
+			r.logger().Debug("file gone or shorter than scanned; left for the next scan", slog.String("path", one.File.RelPath), slog.Any("error", hashed[i].err))
+			continue
+		}
+		kept = append(kept, one)
+		files = append(files, library.PhysicalFile{RelPath: one.File.RelPath, SizeBytes: one.File.SizeBytes, QuickHash: hashed[i].quick, OSHash: hashed[i].oshash, FirstSeenAt: now})
+	}
+	if len(kept) == 0 {
+		return nil, nil, nil, nil
+	}
+	if registered, err = r.Physical.RegisterBatch(ctx, rootID, files); err != nil {
+		return nil, nil, nil, fmt.Errorf("%s: %w", r.MediaType, err)
+	}
+	return kept, files, registered, nil
+}
+
+func (r Registration) logger() *slog.Logger {
+	if r.Logger != nil {
+		return r.Logger
+	}
+	return slog.Default()
+}
+
 // fileHash is one file's fingerprints, or why there are none: a vanished file is left for the next scan.
 type fileHash struct {
 	quick, oshash string
@@ -70,10 +122,10 @@ type fileHash struct {
 
 // hashAll fingerprints the files, up to ParallelFiles at a time (one without it: a network share is read gently by default),
 // and answers the first failure other than a vanished file.
-func (c Consumer) hashAll(ctx context.Context, root settings.RootFolder, files []scan.Observed) ([]fileHash, error) {
+func (r Registration) hashAll(ctx context.Context, rootPath string, files []scan.Observed) ([]fileHash, error) {
 	workers := 1
-	if c.config.ParallelFiles != nil {
-		workers = max(1, c.config.ParallelFiles())
+	if r.ParallelFiles != nil {
+		workers = max(1, r.ParallelFiles())
 	}
 	hashed := make([]fileHash, len(files))
 	var running sync.WaitGroup
@@ -85,7 +137,7 @@ func (c Consumer) hashAll(ctx context.Context, root settings.RootFolder, files [
 		slots <- struct{}{}
 		running.Go(func() {
 			defer func() { <-slots }()
-			quick, oshash, err := library.Hashes(c.config.FS, path.Join(root.Path, observed.File.RelPath), observed.File.SizeBytes, c.config.OSHash)
+			quick, oshash, err := library.Hashes(r.FS, path.Join(rootPath, observed.File.RelPath), observed.File.SizeBytes, r.OSHash)
 			hashed[i] = fileHash{quick: quick, oshash: oshash, vanished: library.FileVanished(err), err: err}
 		})
 	}
@@ -95,7 +147,7 @@ func (c Consumer) hashAll(ctx context.Context, root settings.RootFolder, files [
 	}
 	for _, one := range hashed {
 		if one.err != nil && !one.vanished {
-			return nil, fmt.Errorf("%s: %w", c.config.MediaType, one.err)
+			return nil, fmt.Errorf("%s: %w", r.MediaType, one.err)
 		}
 	}
 	return hashed, nil
@@ -131,26 +183,13 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	if len(readable) == 0 {
 		return nil
 	}
-	hashed, err := c.hashAll(ctx, root, readable)
-	if err != nil {
+	registration := Registration{
+		MediaType: c.config.MediaType, OSHash: c.config.OSHash, ParallelFiles: c.config.ParallelFiles,
+		FS: c.config.FS, Physical: c.config.Physical, Clock: c.config.Clock, Logger: c.logger,
+	}
+	readable, files, registered, err := registration.Register(ctx, root.ID, root.Path, readable)
+	if err != nil || len(readable) == 0 {
 		return err
-	}
-	files := make([]library.PhysicalFile, 0, len(readable))
-	kept := readable[:0:0]
-	for i, observed := range readable {
-		if hashed[i].vanished {
-			c.logger.Debug("file gone or shorter than scanned; left for the next scan", slog.String("path", observed.File.RelPath), slog.Any("error", hashed[i].err))
-			continue
-		}
-		kept = append(kept, observed)
-		files = append(files, library.PhysicalFile{RelPath: observed.File.RelPath, SizeBytes: observed.File.SizeBytes, QuickHash: hashed[i].quick, OSHash: hashed[i].oshash, FirstSeenAt: now})
-	}
-	if readable = kept; len(readable) == 0 {
-		return nil
-	}
-	registered, err := c.config.Physical.RegisterBatch(ctx, root.ID, files)
-	if err != nil {
-		return fmt.Errorf("%s: %w", c.config.MediaType, err)
 	}
 
 	keepMonitoring := c.config.KeepMonitoring == nil || c.config.KeepMonitoring(categoryID)

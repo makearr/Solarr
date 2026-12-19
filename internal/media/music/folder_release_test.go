@@ -437,3 +437,64 @@ func TestImporter_ImportBatch_ChapterLongFilesAreHeldAsSpokenWordWhateverTheAlbu
 		t.Errorf("decision %+v, committed %+v; want the unit held below the threshold as spoken word", got, committer.committed)
 	}
 }
+
+// erringCommitter fails every unit with err.
+type erringCommitter struct{ err error }
+
+func (e erringCommitter) CommitMatchedUnit(
+	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string,
+) (music.Placed, error) {
+	return music.Placed{}, e.err
+}
+
+// A music unit goes through the one import pipeline: what its placing answers, and the names stage's veto, are
+// decided as for every other media type.
+func TestImporter_ImportBatch_AMusicUnitIsDecidedByTheSharedPipeline(t *testing.T) {
+	noRoot := fmt.Errorf("%w: every root is full", music.ErrNoPlacement)
+	blocked := fmt.Errorf("%w: invented reason matched 01.flac", music.ErrBlockedContent)
+	rgComp := &model.ExternalID{Provider: music.ProviderReleaseGroup, ExternalID: "rg-comp", Confidence: 1}
+	for name, test := range map[string]struct {
+		err      error
+		names    []batch.UnitMatch
+		preview  bool
+		decision string
+		reason   string
+	}{
+		"no root waits decided":       {err: noRoot, decision: library.UnitCommit, reason: noRoot.Error()},
+		"blocked content is skipped":  {err: blocked, decision: library.UnitSkip, reason: blocked.Error()},
+		"a failure fails the unit":    {err: errors.New("disk on fire"), decision: library.UnitFailed, reason: "disk on fire"},
+		"names that disagree hold it": {names: []batch.UnitMatch{{External: &model.ExternalID{Provider: music.ProviderReleaseGroup, ExternalID: "rg-other"}, Confidence: 1}}, decision: library.UnitQueue, reason: batch.ReasonNameDisagrees},
+		"names that agree place it":   {names: []batch.UnitMatch{{External: rgComp, Confidence: 1}}, decision: library.UnitCommit},
+		"a preview holds it":          {preview: true, decision: library.UnitQueue, reason: batch.ReasonPreview},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tool, relPaths := singlesTool("/in/Rel", false)
+			lookup := compilationLookup("Kafu Hits", "Ixu Band", 6)
+			lookup.groupOf = map[string]string{singleARelease: "rg-single-a", singleBRelease: "rg-single-b"}
+			unit := inspect.Unit{Directory: "Rel", Evidence: inspect.Evidence{Signals: []inspect.Signal{{Kind: inspect.SignalNamedRelease, Detail: "rg-comp"}}}}
+			for _, relPath := range relPaths {
+				unit.Media = append(unit.Media, inspect.File{RelPath: "Rel/" + relPath, Class: inspect.ClassMedia})
+			}
+			var committer music.UnitCommitter = &matchedCommitter{}
+			if test.err != nil {
+				committer = erringCommitter{err: test.err}
+			}
+			importer := music.NewImporter(music.ImporterConfig{Tool: tool, Albums: lookup, Committer: committer})
+
+			result, err := importer.ImportBatch(t.Context(), batch.Request{
+				SourcePath: "/in", CategoryID: 3, Units: []inspect.Unit{unit}, UnitIDs: []int64{9}, Threshold: 0.9,
+				Names: test.names, Preview: test.preview,
+			})
+			if err != nil {
+				t.Fatalf("ImportBatch: %v", err)
+			}
+			got := result.Decisions[0]
+			if got.Decision != test.decision || got.Reason != test.reason {
+				t.Errorf("decision %q %q, want %q %q", got.Decision, got.Reason, test.decision, test.reason)
+			}
+			if placed := result.Placements[0] != nil; placed != (test.err == nil && test.decision == library.UnitCommit) {
+				t.Errorf("placement %+v for decision %q", result.Placements[0], got.Decision)
+			}
+		})
+	}
+}

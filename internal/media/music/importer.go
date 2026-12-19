@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/spokenword"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/filekind"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -267,84 +268,78 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 	}, nil
 }
 
-// ImportBatch implements batch.Importer.
+// ImportBatch implements batch.Importer through the one import pipeline (plan/09 section 11).
 func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
-	identified, err := i.identify(ctx, request)
+	return works.Pipeline[albumPlan]{Type: albumUnits{i}, MediaType: "music", Logger: i.logger}.ImportBatch(ctx, request)
+}
+
+// albumPlan is what PLACE reads of a unit: the batch IDENTIFY read it in, its place there, and whether the profile gate applies.
+type albumPlan struct {
+	read      *identifiedBatch
+	index     int
+	claimless bool
+}
+
+// albumUnits is music's part of the import pipeline: IDENTIFY by tags, tracklist and audio, PLACE by the Committer.
+type albumUnits struct {
+	importer Importer
+}
+
+var _ works.UnitType[albumPlan] = albumUnits{}
+
+// IdentifyBatch implements works.UnitType; a spoken recording is held below the threshold so another type is asked for it.
+func (u albumUnits) IdentifyBatch(ctx context.Context, request batch.Request) (works.IdentifiedBatch[albumPlan], error) {
+	i := u.importer
+	read, err := i.identify(ctx, request)
 	if err != nil {
-		return batch.Result{}, err
+		return works.IdentifiedBatch[albumPlan]{}, err
 	}
 	ctx = musicbrainz.ForLibrary(ctx, request.CategoryID)
-	relPaths, probes, tags, decisions, results := identified.relPaths, identified.probes, identified.tags, identified.decisions, identified.results
-	matched, videoIdentities := identified.matched, identified.videoIdentities
-	lengths := meanTrackLengths(request.Units, probes)
-	// A spoken recording is held below the threshold so another type is asked for it, a preview included.
-	for index, decision := range decisions {
+	lengths := meanTrackLengths(request.Units, read.probes)
+	claimless := !request.Preview && request.CategoryID != 0 && i.config.Committer != nil && i.claimless(ctx, request)
+	units := make([]works.Identified[albumPlan], len(request.Units))
+	for index, decision := range read.decisions {
+		best := read.results[index].Best
 		sure := decision.Decision == library.UnitCommit || (decision.Decision == library.UnitQueue && decision.Confidence >= request.Threshold)
-		if sure && i.spokenWord(ctx, results[index].Best, lengths[index]) {
-			decisions[index].Decision, decisions[index].Reason, decisions[index].Confidence = library.UnitQueue, ReasonSpokenWord, spokenHeldConfidence
+		if sure && i.spokenWord(ctx, best, lengths[index]) {
+			decision.Decision, decision.Reason, decision.Confidence = library.UnitQueue, ReasonSpokenWord, spokenHeldConfidence
+		}
+		units[index] = works.Identified[albumPlan]{Decision: decision, Plan: albumPlan{read: &read, index: index, claimless: claimless}}
+		if best != nil {
+			units[index].External = best.ExternalID
 		}
 	}
-	if request.Preview {
-		holdForReview(decisions)
-	}
+	return works.IdentifiedBatch[albumPlan]{Units: units}, nil
+}
 
-	for index, decision := range decisions {
-		if decision.Decision == library.UnitCommit && results[index].Best != nil &&
-			request.NameOf(index).Disagrees(0, results[index].Best.ExternalID) {
-			decisions[index].Decision, decisions[index].Reason = library.UnitQueue, batch.ReasonNameDisagrees
-		}
+// PlaceUnit implements works.UnitType: a video unit as unverified video works, an album by the Committer; without a
+// Committer nothing is placed.
+func (u albumUnits) PlaceUnit(ctx context.Context, request batch.Request, unit inspect.Unit, identified works.Identified[albumPlan]) (*library.Placement, error) {
+	i, plan := u.importer, identified.Plan
+	if i.config.Committer == nil {
+		return nil, nil
 	}
-
-	placements := make([]*library.Placement, len(request.Units))
-	if request.CategoryID == 0 || i.config.Committer == nil {
-		return batch.Result{Decisions: decisions, Placements: placements}, nil
-	}
-	claimless := i.claimless(ctx, request)
-	for index, decision := range decisions {
-		if decision.Decision == library.UnitCommit && isVideoUnit(request.Units[index]) {
-			placed, err := i.commitVideoUnit(ctx, request, index, relPaths, probes, videoIdentities[index])
-			if err != nil {
-				i.logger.Warn("import commit: could not place video unit", slog.Int64("unit_id", request.UnitIDs[index]), slog.Any("error", err))
-				decisions[index].Decision, decisions[index].Reason = library.UnitFailed, err.Error()
-				continue
-			}
-			placements[index] = i.placement(request.UnitIDs[index], placed)
-			continue
-		}
-		if decision.Decision != library.UnitCommit || results[index].Best == nil {
-			continue
-		}
-		if claimless && !i.probedFilesFit(request, request.Units[index], relPaths, probes) {
-			decisions[index] = library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitSkip, Reason: library.UnitReasonBelowProfile}
-			continue
-		}
-		placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, request.Units[index], *results[index].Best,
-			tags, request.CategoryID, matched[index], request.Ladder)
-		if errors.Is(err, ErrBlockedContent) {
-			// ADR-53 part 2: a blocked hash is loud, not a unit decided but silently unplaced.
-			decisions[index] = library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitSkip, Reason: err.Error()}
-			continue
-		}
-		if errors.Is(err, ErrNoPlacement) {
-			// Decided but unplaced: the download is kept and the import retry places it once a root can take it.
-			decisions[index].Reason = err.Error()
-			continue
-		}
-		var refused *batch.RejectedError
-		if errors.As(err, &refused) {
-			// Held for a person with the rule that refused it, as Lidarr leaves such files in the download folder.
-			decisions[index].Decision, decisions[index].Reason = library.UnitQueue, refused.Error()
-			continue
-		}
+	ctx = musicbrainz.ForLibrary(ctx, request.CategoryID)
+	unitID := request.UnitIDs[plan.index]
+	if isVideoUnit(unit) {
+		placed, err := i.commitVideoUnit(ctx, request, plan.index, plan.read.relPaths, plan.read.probes, plan.read.videoIdentities[plan.index])
 		if err != nil {
-			i.logger.Warn("import commit: could not place unit", slog.Int64("unit_id", request.UnitIDs[index]),
-				slog.String("path", request.Units[index].Directory), slog.Any("error", err))
-			decisions[index].Decision, decisions[index].Reason = library.UnitFailed, err.Error()
-			continue
+			return nil, err
 		}
-		placements[index] = i.placement(request.UnitIDs[index], placed)
+		return i.placement(unitID, placed), nil
 	}
-	return batch.Result{Decisions: decisions, Placements: placements}, nil
+	best := plan.read.results[plan.index].Best
+	if best == nil {
+		return nil, nil
+	}
+	if plan.claimless && !i.probedFilesFit(request, unit, plan.read.relPaths, plan.read.probes) {
+		return nil, &batch.SkipError{Reason: library.UnitReasonBelowProfile}
+	}
+	placed, err := i.config.Committer.CommitMatchedUnit(ctx, request.SourcePath, unit, *best, plan.read.tags, request.CategoryID, plan.read.matched[plan.index], request.Ladder)
+	if err != nil {
+		return nil, err
+	}
+	return i.placement(unitID, placed), nil
 }
 
 // ReasonSpokenWord holds a unit that identified as an audio drama or audiobook: it belongs in an audiobook library, not a music one.
@@ -576,17 +571,6 @@ func identifyUnit(
 	}
 	return library.UnitDecision{UnitID: unitID, Decision: string(decision), Confidence: confidence, CandidatesJSON: candidatesJSON},
 		result, placement
-}
-
-// holdForReview is a preview's own override of DECIDE: what would have committed waits for a person. Album matching
-// answers on its own capped scale, so raising the threshold could not do the same; SKIP and FAILED are left alone.
-func holdForReview(decisions []library.UnitDecision) {
-	for index, decision := range decisions {
-		if decision.Decision == library.UnitCommit {
-			decisions[index].Decision = library.UnitQueue
-			decisions[index].Reason = batch.ReasonPreview
-		}
-	}
 }
 
 // namedAlbumPlacement places a unit a person named as an album under that album, not under what its files and folder

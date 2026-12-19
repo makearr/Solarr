@@ -13,7 +13,6 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
-	"github.com/makearr/Solarr/internal/importing/placer"
 )
 
 // UnitPlacer is a media type's part of an import that places one work per download: which one a person named, and how
@@ -75,80 +74,62 @@ func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []
 	return i.config.Matcher.MatchUnits(ctx, request)
 }
 
-// ImportBatch implements batch.Importer.
+// ImportBatch implements batch.Importer through the one import pipeline.
 func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
-	result := batch.Result{
-		Decisions:  make([]library.UnitDecision, len(request.Units)),
-		Placements: make([]*library.Placement, len(request.Units)),
-	}
+	return Pipeline[singleWork]{Type: singleWorkUnits{i}, MediaType: i.config.MediaType, Logger: i.logger, AfterPlacing: i.config.AfterPlacing}.ImportBatch(ctx, request)
+}
+
+// singleWork is PLACE's plan for a unit of one work: whether it may add a better version of what is held.
+type singleWork struct {
+	upgrade bool
+}
+
+// singleWorkUnits is the Importer's part of the pipeline.
+type singleWorkUnits struct {
+	importer Importer
+}
+
+var _ UnitType[singleWork] = singleWorkUnits{}
+
+// IdentifyBatch implements UnitType: the work the download was grabbed for, else each unit's own match.
+func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Request) (IdentifiedBatch[singleWork], error) {
+	i := u.importer
 	var seeded int64
 	var upgrade bool
 	if request.AcquisitionID != nil {
 		var err error
 		if seeded, upgrade, err = i.seeded(ctx, *request.AcquisitionID); err != nil {
-			return batch.Result{}, fmt.Errorf("%s import: read the download's target: %w", i.config.MediaType, err)
+			return IdentifiedBatch[singleWork]{}, fmt.Errorf("%s import: read the download's target: %w", i.config.MediaType, err)
 		}
 	}
-	type resolution struct {
-		workID     int64
-		candidates []model.Identification
-	}
-	resolved := make([]resolution, len(request.Units))
+	var matches []batch.UnitMatch
 	if seeded == 0 {
-		for index, match := range i.MatchUnits(ctx, batch.MatchRequestOf(request, false)) {
-			resolved[index].workID, resolved[index].candidates = match.WorkID, match.Candidates
-		}
+		matches = i.MatchUnits(ctx, batch.MatchRequestOf(request, false))
 	}
-	// Every unit of a tracked download is the seeded work, so the first one placed wins: the largest goes first.
-	for _, index := range visitOrder(request.Units, seeded != 0) {
-		unit := request.Units[index]
+	units := make([]Identified[singleWork], len(request.Units))
+	for index := range request.Units {
 		decision := library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "no " + i.config.Noun + " of the library was found in it"}
 		workID, candidates := seeded, []model.Identification(nil)
-		if workID == 0 {
-			workID, candidates = resolved[index].workID, resolved[index].candidates
+		if seeded == 0 && index < len(matches) {
+			workID, candidates = matches[index].WorkID, matches[index].Candidates
 		}
 		if workID <= 0 {
 			decision.Confidence, decision.CandidatesJSON = batch.BestConfidence(candidates), library.CandidatesJSON(candidates)
-			result.Decisions[index] = decision
+			units[index] = Identified[singleWork]{Decision: decision}
 			continue
 		}
-		decision.WorkID = &workID
-		if seeded == 0 && request.NameOf(index).Disagrees(workID, nil) {
-			decision.Reason = batch.ReasonNameDisagrees
-			result.Decisions[index] = decision
-			continue
-		}
-		if request.Preview {
-			decision.Reason, decision.Confidence = batch.ReasonPreview, 1
-			result.Decisions[index] = decision
-			continue
-		}
-		placed, err := i.config.Units.Place(ctx, request, unit, workID, upgrade && workID == seeded)
-		var refused *batch.RejectedError
-		switch {
-		case errors.Is(err, batch.ErrNothingToPlace):
-			decision.Decision, decision.Reason, decision.WorkID = library.UnitSkip, batch.ReasonNothingNew, nil
-			result.Decisions[index] = decision
-		case errors.As(err, &refused):
-			// The work is resolved, its resolver sure past request.Threshold; only the import rules hold the files.
-			decision.Reason, decision.Confidence = refused.Error(), 1
-			result.Decisions[index] = decision
-		case errors.Is(err, placer.ErrNoRoot):
-			result.Decisions[index] = batch.WaitToPlace(decision, workID, err)
-		case err != nil:
-			i.logger.Warn(i.config.MediaType+" import: could not place unit", slog.String("unit", unit.Directory), slog.Any("error", err))
-			decision.Decision, decision.Reason, decision.WorkID = library.UnitFailed, err.Error(), nil
-			result.Decisions[index] = decision
-		default:
-			decision.Decision, decision.Reason, decision.Confidence = library.UnitCommit, "", 1
-			result.Decisions[index] = decision
-			result.Placements[index] = placed
-			if i.config.AfterPlacing != nil {
-				i.config.AfterPlacing(ctx, request.CategoryID, workID)
-			}
+		decision.Decision, decision.Reason, decision.Confidence, decision.WorkID = library.UnitCommit, "", 1, &workID
+		units[index] = Identified[singleWork]{
+			Decision: decision, WorkID: workID, Asserted: seeded != 0, Plan: singleWork{upgrade: upgrade && workID == seeded},
 		}
 	}
-	return result, nil
+	// Every unit of a tracked download is the seeded work, so the first one placed wins: the largest goes first.
+	return IdentifiedBatch[singleWork]{Units: units, Order: visitOrder(request.Units, seeded != 0)}, nil
+}
+
+// PlaceUnit implements UnitType: the type's own placing of the unit as its work.
+func (u singleWorkUnits) PlaceUnit(ctx context.Context, request batch.Request, unit inspect.Unit, identified Identified[singleWork]) (*library.Placement, error) {
+	return u.importer.config.Units.Place(ctx, request, unit, identified.WorkID, identified.Plan.upgrade)
 }
 
 // visitOrder is the order units are tried in: request order, or with several units of one seeded work the one holding

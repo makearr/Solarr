@@ -45,7 +45,7 @@ WHERE e.provider = sqlc.arg(provider) AND w.media_type = sqlc.arg(media_type) AN
 
 -- An import names an album it already knows by the canonical title and artist, never the tags.
 -- name: GetWorkNamingByExternalID :one
-SELECT w.canonical_title, w.year, p.name AS lead_person_name
+SELECT w.id, w.canonical_title, w.year, p.name AS lead_person_name
 FROM work w
 JOIN work_external_id e ON e.work_id = w.id
 LEFT JOIN person p ON p.id = w.lead_person_id

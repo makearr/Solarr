@@ -276,6 +276,13 @@ var ErrUnresolved = errors.New("batch: the unit was matched to nothing; say what
 // ErrNothingToPlace is a held unit none of whose files adds anything to the work.
 var ErrNothingToPlace = errors.New("batch: none of the unit's files is something the library does not already hold")
 
+// SkipError is a unit its type will not place for a reason no person settles (no probed file meets a profile): skipped with Reason.
+type SkipError struct {
+	Reason string
+}
+
+func (e *SkipError) Error() string { return e.Reason }
+
 // RejectedError is a unit whose files the import rules refused; its text is the Review queue's reason.
 type RejectedError struct {
 	MediaType  string

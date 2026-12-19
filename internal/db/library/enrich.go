@@ -156,8 +156,9 @@ type MergedIDs struct {
 	EditionProvider, OldEditionID, NewEditionID string
 }
 
-// KnownWorkNaming is what an already known work is named by: its canonical title, year and artist.
+// KnownWorkNaming is an already known work and what it is named by: its canonical title, year and artist.
 type KnownWorkNaming struct {
+	WorkID     int64
 	Title      string
 	Year       *int64
 	ArtistName string
@@ -173,7 +174,7 @@ func (i Identity) KnownWork(ctx context.Context, provider, externalID string) (K
 	if err != nil {
 		return KnownWorkNaming{}, false, fmt.Errorf("library: known work: %w", err)
 	}
-	known := KnownWorkNaming{Title: row.CanonicalTitle, ArtistName: row.LeadPersonName.String}
+	known := KnownWorkNaming{WorkID: row.ID, Title: row.CanonicalTitle, ArtistName: row.LeadPersonName.String}
 	if row.Year.Valid {
 		known.Year = &row.Year.Int64
 	}

@@ -1,0 +1,145 @@
+package works_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+	"testing"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/placer"
+	"github.com/makearr/Solarr/internal/media/works"
+)
+
+// fakeType proposes one decision per unit and answers PLACE from a table by the unit's folder.
+type fakeType struct {
+	units  []works.Identified[string]
+	order  []int
+	placed map[string]*library.Placement
+	errs   map[string]error
+	visits *[]string
+}
+
+func (f fakeType) IdentifyBatch(context.Context, batch.Request) (works.IdentifiedBatch[string], error) {
+	return works.IdentifiedBatch[string]{Units: f.units, Order: f.order}, nil
+}
+
+func (f fakeType) PlaceUnit(_ context.Context, _ batch.Request, unit inspect.Unit, identified works.Identified[string]) (*library.Placement, error) {
+	*f.visits = append(*f.visits, identified.Plan)
+	return f.placed[unit.Directory], f.errs[unit.Directory]
+}
+
+func committed(unitID, workID int64) works.Identified[string] {
+	return works.Identified[string]{
+		Decision: library.UnitDecision{UnitID: unitID, Decision: library.UnitCommit, Confidence: 0.95, CandidatesJSON: "[]"},
+		WorkID:   workID, Plan: fmt.Sprint("unit ", unitID),
+	}
+}
+
+func unitsIn(directories ...string) ([]inspect.Unit, []int64) {
+	units := make([]inspect.Unit, len(directories))
+	ids := make([]int64, len(directories))
+	for index, directory := range directories {
+		units[index], ids[index] = inspect.Unit{Directory: directory}, int64(index+1)
+	}
+	return units, ids
+}
+
+// Every way PLACE can fail says one thing for every media type: the decision the pipeline records for it.
+func TestPipeline_EachPlacingOutcomeIsOneDecisionForEveryType(t *testing.T) {
+	directories := []string{"placed", "nothing", "blocked", "skipped", "refused", "noroot-work", "noroot-new", "broken", "unplaced"}
+	units, ids := unitsIn(directories...)
+	identified := make([]works.Identified[string], len(units))
+	for index := range units {
+		identified[index] = committed(ids[index], 0)
+	}
+	identified[5].WorkID = 60
+	placement := &library.Placement{WorkID: 70}
+	blocked := fmt.Errorf("%w: invented reason", placer.ErrBlockedContent)
+	refused := &batch.RejectedError{MediaType: "movie", Rejections: []model.Rejection{{Rule: "size"}}}
+	noRoot := fmt.Errorf("%w: every root is full", placer.ErrNoRoot)
+	var visits []string
+	var told []int64
+	fake := fakeType{
+		units: identified, visits: &visits,
+		placed: map[string]*library.Placement{"placed": placement},
+		errs: map[string]error{
+			"nothing": batch.ErrNothingToPlace, "blocked": blocked, "skipped": &batch.SkipError{Reason: library.UnitReasonBelowProfile},
+			"refused": refused, "noroot-work": noRoot, "noroot-new": noRoot, "broken": errors.New("disk on fire"),
+		},
+	}
+	pipeline := works.Pipeline[string]{Type: fake, MediaType: "test", AfterPlacing: func(_ context.Context, _, workID int64) { told = append(told, workID) }}
+	result, err := pipeline.ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved := batch.WaitToPlace(library.UnitDecision{UnitID: 6, Decision: library.UnitCommit, Confidence: 0.95}, 60, noRoot)
+	want := []library.UnitDecision{
+		{UnitID: 1, Decision: library.UnitCommit, Confidence: 0.95, CandidatesJSON: "[]"},
+		{UnitID: 2, Decision: library.UnitSkip, Reason: batch.ReasonNothingNew, Confidence: 0.95, CandidatesJSON: "[]"},
+		{UnitID: 3, Decision: library.UnitSkip, Reason: blocked.Error()},
+		{UnitID: 4, Decision: library.UnitSkip, Reason: library.UnitReasonBelowProfile},
+		{UnitID: 5, Decision: library.UnitQueue, Reason: refused.Error(), Confidence: 0.95, CandidatesJSON: "[]"},
+		resolved,
+		{UnitID: 7, Decision: library.UnitCommit, Reason: noRoot.Error(), Confidence: 0.95, CandidatesJSON: "[]"},
+		{UnitID: 8, Decision: library.UnitFailed, Reason: "disk on fire", Confidence: 0.95, CandidatesJSON: "[]"},
+		{UnitID: 9, Decision: library.UnitCommit, Confidence: 0.95, CandidatesJSON: "[]"},
+	}
+	if !reflect.DeepEqual(result.Decisions, want) {
+		t.Errorf("decisions =\n%+v\nwant\n%+v", result.Decisions, want)
+	}
+	wantPlacements := make([]*library.Placement, len(units))
+	wantPlacements[0] = placement
+	if !reflect.DeepEqual(result.Placements, wantPlacements) {
+		t.Errorf("placements = %+v, want only the first", result.Placements)
+	}
+	if !reflect.DeepEqual(told, []int64{70}) {
+		t.Errorf("told of works %v, want [70]", told)
+	}
+}
+
+// DECIDE is the pipeline's: only a commit is placed, the names stage vetoes an unasserted unit, a preview holds the rest,
+// a batch without a library places nothing, and PLACE visits units in the type's order.
+func TestPipeline_DecideBeforePlace(t *testing.T) {
+	units, ids := unitsIn("queued", "vetoed", "asserted", "first")
+	queued := committed(1, 0)
+	queued.Decision.Decision = library.UnitQueue
+	vetoed, asserted := committed(2, 41), committed(3, 41)
+	asserted.Asserted = true
+	identified := []works.Identified[string]{queued, vetoed, asserted, committed(4, 0)}
+	names := []batch.UnitMatch{{}, {WorkID: 7, Confidence: 1}, {WorkID: 7, Confidence: 1}, {}}
+
+	var visits []string
+	fake := fakeType{units: identified, order: []int{3, 2, 1, 0}, visits: &visits}
+	result, err := works.Pipeline[string]{Type: fake}.ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids, Names: names})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := visits, []string{"unit 4", "unit 3"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("placed %v, want %v", got, want)
+	}
+	if got := result.Decisions[1]; got.Decision != library.UnitQueue || got.Reason != batch.ReasonNameDisagrees {
+		t.Errorf("vetoed = %+v, want queued as %q", got, batch.ReasonNameDisagrees)
+	}
+
+	visits = nil
+	preview, err := works.Pipeline[string]{Type: fake}.ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids, Preview: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(visits) != 0 || preview.Decisions[3].Decision != library.UnitQueue || preview.Decisions[3].Reason != batch.ReasonPreview {
+		t.Errorf("preview placed %v, decision %+v; want nothing placed, held as %q", visits, preview.Decisions[3], batch.ReasonPreview)
+	}
+
+	unassigned, err := works.Pipeline[string]{Type: fake}.ImportBatch(t.Context(), batch.Request{Units: units, UnitIDs: ids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(visits) != 0 || unassigned.Decisions[3].Decision != library.UnitCommit {
+		t.Errorf("without a library placed %v, decision %+v; want identified and placed nowhere", visits, unassigned.Decisions[3])
+	}
+}

@@ -979,7 +979,7 @@ func (q *Queries) GetWorkExternalIDByProvider(ctx context.Context, arg GetWorkEx
 }
 
 const getWorkNamingByExternalID = `-- name: GetWorkNamingByExternalID :one
-SELECT w.canonical_title, w.year, p.name AS lead_person_name
+SELECT w.id, w.canonical_title, w.year, p.name AS lead_person_name
 FROM work w
 JOIN work_external_id e ON e.work_id = w.id
 LEFT JOIN person p ON p.id = w.lead_person_id
@@ -992,6 +992,7 @@ type GetWorkNamingByExternalIDParams struct {
 }
 
 type GetWorkNamingByExternalIDRow struct {
+	ID             int64
 	CanonicalTitle string
 	Year           sql.NullInt64
 	LeadPersonName sql.NullString
@@ -1001,7 +1002,12 @@ type GetWorkNamingByExternalIDRow struct {
 func (q *Queries) GetWorkNamingByExternalID(ctx context.Context, arg GetWorkNamingByExternalIDParams) (GetWorkNamingByExternalIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getWorkNamingByExternalID, arg.Provider, arg.ExternalID)
 	var i GetWorkNamingByExternalIDRow
-	err := row.Scan(&i.CanonicalTitle, &i.Year, &i.LeadPersonName)
+	err := row.Scan(
+		&i.ID,
+		&i.CanonicalTitle,
+		&i.Year,
+		&i.LeadPersonName,
+	)
 	return i, err
 }
 

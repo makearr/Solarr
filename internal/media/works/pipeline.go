@@ -1,0 +1,142 @@
+package works
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"log/slog"
+
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/placer"
+)
+
+// Identified is IDENTIFY's answer for one unit of an import (plan/09 section 11): the type's proposal and its PLACE's plan.
+type Identified[P any] struct {
+	// Decision is the type's proposal: UnitCommit when sure past the request's threshold, else why the unit is not.
+	Decision library.UnitDecision
+	// WorkID is the library work the unit resolved to; External the provider id it resolved to when no work holds it yet.
+	WorkID   int64
+	External *model.ExternalID
+	// Asserted is a unit of the work its download was grabbed for, which the names stage cannot overrule.
+	Asserted bool
+	Plan     P
+}
+
+// IdentifiedBatch is IDENTIFY's answer for a batch, parallel to its units. Order is the order PLACE visits them in,
+// nil for the request's.
+type IdentifiedBatch[P any] struct {
+	Units []Identified[P]
+	Order []int
+}
+
+// UnitType is a media type's part of the one import pipeline: IDENTIFY over a batch and PLACE of one decided unit.
+// DECIDE, the preview, the names stage's veto and what a placing error means are the pipeline's.
+type UnitType[P any] interface {
+	IdentifyBatch(ctx context.Context, request batch.Request) (IdentifiedBatch[P], error)
+	// PlaceUnit ensures the unit's work and places its files; nil and no error leaves it decided and unplaced, and an
+	// error says why it was not placed (Pipeline.unplaced reads which).
+	PlaceUnit(ctx context.Context, request batch.Request, unit inspect.Unit, identified Identified[P]) (*library.Placement, error)
+}
+
+// Pipeline imports a batch through a media type's UnitType; MediaType prefixes what is logged, Logger and
+// AfterPlacing are optional.
+type Pipeline[P any] struct {
+	Type      UnitType[P]
+	MediaType string
+	Logger    *slog.Logger
+	// AfterPlacing is told of each work an import placed files of.
+	AfterPlacing func(ctx context.Context, categoryID, workID int64)
+}
+
+// ImportBatch implements batch.Importer's ImportBatch: IDENTIFY, DECIDE, then PLACE of every unit decided to commit.
+// A batch without a library is identified and placed nowhere.
+func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
+	identified, err := p.Type.IdentifyBatch(ctx, request)
+	if err != nil {
+		return batch.Result{}, err
+	}
+	result := batch.Result{
+		Decisions:  make([]library.UnitDecision, len(request.Units)),
+		Placements: make([]*library.Placement, len(request.Units)),
+	}
+	for index, unit := range identified.Units {
+		result.Decisions[index] = unit.Decision
+	}
+	order := identified.Order
+	if order == nil {
+		order = make([]int, len(request.Units))
+		for index := range order {
+			order[index] = index
+		}
+	}
+	for _, index := range order {
+		unit := identified.Units[index]
+		decision := &result.Decisions[index]
+		if decision.Decision != library.UnitCommit {
+			continue
+		}
+		if !unit.Asserted && request.NameOf(index).Disagrees(unit.WorkID, unit.External) {
+			decision.Decision, decision.Reason = library.UnitQueue, batch.ReasonNameDisagrees
+			continue
+		}
+		if request.Preview {
+			decision.Decision, decision.Reason = library.UnitQueue, batch.ReasonPreview
+			continue
+		}
+		if request.CategoryID == 0 {
+			continue
+		}
+		placed, err := p.Type.PlaceUnit(ctx, request, request.Units[index], unit)
+		if err != nil {
+			*decision = p.unplaced(*decision, unit, request.Units[index], err)
+			continue
+		}
+		if placed == nil {
+			continue
+		}
+		result.Placements[index] = placed
+		if workID := cmp.Or(unit.WorkID, placed.WorkID); p.AfterPlacing != nil && workID != 0 {
+			p.AfterPlacing(ctx, request.CategoryID, workID)
+		}
+	}
+	return result, nil
+}
+
+// unplaced is the decision for a unit decided to commit that PLACE did not place.
+func (p Pipeline[P]) unplaced(decision library.UnitDecision, identified Identified[P], unit inspect.Unit, err error) library.UnitDecision {
+	var refused *batch.RejectedError
+	var skipped *batch.SkipError
+	switch {
+	case errors.Is(err, batch.ErrNothingToPlace):
+		decision.Decision, decision.Reason, decision.WorkID = library.UnitSkip, batch.ReasonNothingNew, nil
+	case errors.Is(err, placer.ErrBlockedContent):
+		// ADR-53 part 2: a blocked hash is loud, not a unit decided but silently unplaced.
+		return library.UnitDecision{UnitID: decision.UnitID, Decision: library.UnitSkip, Reason: err.Error()}
+	case errors.As(err, &skipped):
+		return library.UnitDecision{UnitID: decision.UnitID, Decision: library.UnitSkip, Reason: skipped.Reason}
+	case errors.As(err, &refused):
+		// Held for a person with the rule that refused it, as the *Arrs leave such files in the download folder.
+		decision.Decision, decision.Reason = library.UnitQueue, refused.Error()
+	case errors.Is(err, placer.ErrNoRoot):
+		// Decided but unplaced: the download is kept and the import retry places it once a root can take it.
+		if identified.WorkID > 0 {
+			return batch.WaitToPlace(decision, identified.WorkID, err)
+		}
+		decision.Reason, decision.WorkID = err.Error(), nil
+	default:
+		p.logger().Warn(p.MediaType+" import: could not place unit", slog.Int64("unit_id", decision.UnitID),
+			slog.String("unit", unit.Directory), slog.Any("error", err))
+		decision.Decision, decision.Reason, decision.WorkID = library.UnitFailed, err.Error(), nil
+	}
+	return decision
+}
+
+func (p Pipeline[P]) logger() *slog.Logger {
+	if p.Logger != nil {
+		return p.Logger
+	}
+	return slog.Default()
+}

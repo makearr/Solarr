@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/naming"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
@@ -563,10 +564,10 @@ func (p Passes) StartPass(ctx context.Context, pass Pass, manual bool) (started,
 var ErrSourceUnavailable = errors.New("media: the metadata sources are not available")
 
 // ErrNoPlacement is no root folder in the category qualifies, so an import unit stays decided but unplaced for a retry.
-var ErrNoPlacement = errors.New("media: no root folder available to place this unit")
+var ErrNoPlacement = placer.ErrNoRoot
 
 // ErrBlockedContent is a quick hash matched blocked_content; the message starts with model.ReasonBlockedContent so callers can record the reason.
-var ErrBlockedContent = errors.New(model.ReasonBlockedContent)
+var ErrBlockedContent = placer.ErrBlockedContent
 
 // ErrUnsupportedProvider is a manual resolve naming a provider the media type cannot read.
 var ErrUnsupportedProvider = errors.New("media: unsupported provider for manual resolve")

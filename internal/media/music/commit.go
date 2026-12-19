@@ -17,7 +17,6 @@ import (
 	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
-	"github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -54,6 +53,8 @@ type Committer struct {
 	people           *library.People
 	snapshot         func() *settings.Snapshot
 	logger           *slog.Logger
+	// placer is the placing every media type shares: root, blocked content, transfer, finish, extras and take-back.
+	placer placer.Placer
 }
 
 // TransferLadder answers the ordered transfer methods, read per commit so a settings change needs no restart; nil or empty means mover.DefaultLadder.
@@ -115,6 +116,10 @@ func NewCommitter(config CommitterConfig) Committer {
 		defaultProfileID: config.DefaultProfileID, transferLadder: config.TransferLadder,
 		renameOnImport: config.RenameOnImport, extraFiles: config.ExtraFiles, groupID: config.GroupID, people: config.People,
 		snapshot: config.Snapshot, logger: logger,
+		placer: placer.New(placer.Config{
+			FS: config.FS, Roots: config.Roots, Affinity: config.Affinity, Identity: config.Identity, Blocked: config.BlockedContent,
+			Clock: config.Clock, Logger: logger, TransferLadder: config.TransferLadder, GroupID: config.GroupID,
+		}),
 	}
 }
 
@@ -245,7 +250,8 @@ func (c Committer) CommitMatchedUnit(
 	unit = judged.unit
 
 	totalBytes := unitBytes(unit)
-	quickHashes, err := c.quickHashesChecked(ctx, sourceRoot, unit)
+	// Its message is the import_unit reason itself (BLOCKED_CONTENT: ...), so it is not wrapped.
+	quickHashes, err := c.placer.CheckBlocked(ctx, sourceRoot, placerFiles(unit))
 	if err != nil {
 		return Placed{}, err
 	}
@@ -267,11 +273,13 @@ func (c Committer) CommitMatchedUnit(
 		artist, _ = folderNames(sourceRoot, unit.Directory)
 	}
 	year := parseYear(representative.First("date", "year"))
+	var knownWorkID int64
 	known, found, err := c.identity.KnownWork(ctx, best.ExternalID.Provider, best.ExternalID.ExternalID)
 	if err != nil {
 		return Placed{}, fmt.Errorf("music: commit unit %q: %w", unit.Directory, err)
 	}
 	if found {
+		knownWorkID = known.WorkID
 		// Tags said "HEKA" where MusicBrainz says "Heka": a known album is named canonically.
 		work.CanonicalTitle, work.SortTitle = known.Title, library.SortTitle(known.Title)
 		if known.ArtistName != "" {
@@ -288,12 +296,13 @@ func (c Committer) CommitMatchedUnit(
 		}
 	}
 
-	destRoot, err := c.resolveDestRoot(ctx, categoryID, artist, totalBytes, unit.Directory)
+	// A known album keeps to the root its files are on, then its artist's.
+	destRoot, err := c.placer.ChooseRoot(ctx, categoryID, knownWorkID, artistAffinityKey(artist), totalBytes)
 	if err != nil {
-		return Placed{}, err
+		return Placed{}, fmt.Errorf("music: place unit %q: %w", unit.Directory, err)
 	}
 	now := c.clock.Now()
-	methods := c.transferMethods(ladder)
+	methods := c.placer.Methods(ladder)
 
 	names := NamingFor(nil)
 	fileManagement := settings.DefaultFileManagement
@@ -311,11 +320,11 @@ func (c Committer) CommitMatchedUnit(
 	trackFiles := make([]TrackFile, len(unit.Media))
 	pathWarnings := make([][]string, len(unit.Media))
 	transferMethods := make([]mover.PlaceMethod, len(unit.Media))
-	var placedSoFar []placedFile
+	var placedSoFar []placer.Placed
 	var registered []library.RegisteredFile
 	// A unit that fails part-way takes back what it placed, rather than leaving files nothing tracks.
 	undo := func(err error) (Placed, error) {
-		return Placed{}, errors.Join(err, c.undoPlaced(placedSoFar), c.physical.Unregister(context.WithoutCancel(ctx), registered))
+		return Placed{}, errors.Join(err, c.placer.Undo(placedSoFar), c.physical.Unregister(context.WithoutCancel(ctx), registered))
 	}
 	// Unmatched, the files' own disc tags are all there is: two discs named as one would collide on their track numbers.
 	claimedDiscs := 0
@@ -342,7 +351,7 @@ func (c Committer) CommitMatchedUnit(
 		pathWarnings[index] = warnings
 		if judged.replacing[media.RelPath] {
 			// An upgrade lands beside the file it replaces; the cutoff check after the import recycles the loser.
-			destRelPath = placer.FreeNameOn(c.fsys, destRoot.Path, destRelPath)
+			destRelPath = c.placer.FreeName(destRoot.Path, destRelPath)
 		}
 
 		sourceAbs := path.Join(sourceRoot, media.RelPath)
@@ -351,10 +360,10 @@ func (c Committer) CommitMatchedUnit(
 		if err != nil {
 			return undo(fmt.Errorf("music: place %q: %w", media.RelPath, err))
 		}
-		placedSoFar = append(placedSoFar, placedFile{source: sourceAbs, dest: destAbs, sizeBytes: media.SizeBytes, method: method})
+		placedSoFar = append(placedSoFar, placer.Placed{Source: sourceAbs, Dest: destAbs, Rel: destRelPath, Size: media.SizeBytes, Method: method})
 		if method != mover.PlaceSymlink {
 			// A symlink's bytes are the source's; a hardlink's are shared, as in Sonarr.
-			pathWarnings[index] = append(pathWarnings[index], c.finishFile(destRoot.Path, destAbs, fileManagement, fileTags)...)
+			pathWarnings[index] = append(pathWarnings[index], c.placer.Finish(destRoot, destAbs, fileManagement, releaseDateOf(fileTags))...)
 		}
 		transferMethods[index] = method
 		destRelPaths[index] = destRelPath
@@ -410,7 +419,16 @@ func (c Committer) CommitMatchedUnit(
 	if c.extraFiles != nil {
 		extensions = c.extraFiles(categoryID)
 	}
-	extras, extrasSkipped := c.placeExtras(ctx, sourceRoot, destRoot.Path, unit, destRelPaths, extensions, methods)
+	owners := make([]placer.Owner, len(unit.Media))
+	for index, media := range unit.Media {
+		owners[index] = placer.Owner{SourceRel: media.RelPath, DestRel: destRelPaths[index]}
+	}
+	// Lidarr's "Import Extra Files": an album-wide file (a cue sheet) goes to the album's folder too.
+	placedExtras, extrasSkipped := c.placer.Extras(ctx, placer.ExtraFiles{Extensions: extensions, Folder: true}, sourceRoot, destRoot, unit.Other, owners, methods)
+	extras := make([]string, len(placedExtras))
+	for index, extra := range placedExtras {
+		extras[index] = extra.RelPath
+	}
 
 	return Placed{
 		WorkID: resolution.WorkID, WorkCreated: resolution.WorkCreated,
@@ -421,112 +439,24 @@ func (c Committer) CommitMatchedUnit(
 	}, nil
 }
 
-// placeExtras brings unit.Other files with a listed extension along: one named like a track
-// follows that track's new name (Lidarr's rule), any other goes to the folder of the tracks it
-// sat beside. An existing file is never overwritten, and a failure skips the file, not the album.
-func (c Committer) placeExtras(
-	ctx context.Context, sourceRoot, destRootPath string, unit inspect.Unit, destRelPaths, extensions []string, methods []mover.PlaceMethod,
-) (placed, skipped []string) {
-	if len(extensions) == 0 {
-		return nil, nil
-	}
-	wanted := make(map[string]bool, len(extensions))
-	for _, extension := range extensions {
-		wanted["."+extension] = true
-	}
-	trackByStem := make(map[string]string, len(unit.Media))
-	folderBySourceDir := make(map[string]string, len(unit.Media))
+// placerFiles are the unit's media files as the blocked-content check reads them.
+func placerFiles(unit inspect.Unit) []placer.File {
+	files := make([]placer.File, len(unit.Media))
 	for index, media := range unit.Media {
-		trackByStem[pathStem(media.RelPath)] = destRelPaths[index]
-		if _, found := folderBySourceDir[path.Dir(media.RelPath)]; !found {
-			folderBySourceDir[path.Dir(media.RelPath)] = path.Dir(destRelPaths[index])
-		}
+		files[index] = placer.File{RelPath: media.RelPath, SizeBytes: media.SizeBytes}
 	}
-
-	claimed := make(map[string]bool)
-	for _, other := range unit.Other {
-		extension := strings.ToLower(path.Ext(other.RelPath))
-		if !wanted[extension] {
-			continue
-		}
-		var destRelPath string
-		if track, found := trackByStem[pathStem(other.RelPath)]; found {
-			destRelPath = strings.TrimSuffix(track, path.Ext(track)) + extension
-		} else {
-			folder, found := folderBySourceDir[path.Dir(other.RelPath)]
-			if !found {
-				folder = path.Dir(destRelPaths[0])
-			}
-			destRelPath = path.Join(folder, fsx.SanitiseComponent(path.Base(other.RelPath)))
-		}
-		destAbs := path.Join(destRootPath, destRelPath)
-		if _, err := c.fsys.Stat(destAbs); err == nil || claimed[destRelPath] {
-			skipped = append(skipped, other.RelPath+": "+destRelPath+" already exists")
-			continue
-		}
-		if _, err := mover.PlaceOneOnDisk(ctx, c.fsys, path.Join(sourceRoot, other.RelPath), destAbs, other.SizeBytes, methods); err != nil {
-			skipped = append(skipped, other.RelPath+": "+err.Error())
-			continue
-		}
-		claimed[destRelPath] = true
-		placed = append(placed, destRelPath)
-	}
-	return placed, skipped
+	return files
 }
 
-// placedFile is one file a unit placed, enough to take it back.
-type placedFile struct {
-	source, dest string
-	sizeBytes    int64
-	method       mover.PlaceMethod
+// pathStem is a path without its extension, compared case-insensitively.
+func pathStem(relPath string) string {
+	return strings.ToLower(strings.TrimSuffix(relPath, path.Ext(relPath)))
 }
 
-// undoPlaced takes back a failed unit's files: a moved file goes back to its source, since it is the
-// only copy; anything else is removed from the library. Answers what could not be taken back.
-func (c Committer) undoPlaced(placed []placedFile) error {
-	var failures []error
-	for _, file := range placed {
-		var err error
-		if file.method == mover.PlaceMove {
-			// A take-back must finish, so it does not follow the caller's cancel.
-			_, err = mover.PlaceOne(context.Background(), c.fsys, file.dest, file.source, file.sizeBytes, []mover.PlaceMethod{mover.PlaceMove})
-		} else {
-			err = c.fsys.Remove(file.dest)
-		}
-		if err != nil {
-			failures = append(failures, fmt.Errorf("music: could not take back %q: %w", file.dest, err))
-		}
-	}
-	return errors.Join(failures...)
-}
-
-// finishFile applies the library's Change File Date and Set Permissions to one placed track.
-// Neither is worth failing an import over, so a failure comes back as a warning.
-func (c Committer) finishFile(
-	rootPath, fileAbs string, fileManagement settings.FileManagement, tags mediatool.Tags,
-) []string {
-	var warnings []string
-	if fileManagement.ChangeFileDate == settings.FileDateReleaseDate {
-		if released, ok := parseReleaseDate(tags.First("date", "originaldate", "year")); ok {
-			if err := c.fsys.Chtimes(fileAbs, released); err != nil {
-				warnings = append(warnings, "file date not changed: "+err.Error())
-			}
-		}
-	}
-	if fileManagement.SetPermissions {
-		permissions, err := c.permissions(fileManagement)
-		if err == nil {
-			err = mover.ApplyPermissions(c.fsys, rootPath, fileAbs, permissions)
-		}
-		if err != nil {
-			warnings = append(warnings, "permissions not set: "+err.Error())
-		}
-	}
-	return warnings
-}
-
-func (c Committer) permissions(fileManagement settings.FileManagement) (mover.Permissions, error) {
-	return PermissionsFor(fileManagement, c.groupID)
+// releaseDateOf is the day a track's tags say it was released, zero when they do not.
+func releaseDateOf(tags mediatool.Tags) time.Time {
+	released, _ := parseReleaseDate(tags.First("date", "originaldate", "year"))
+	return released
 }
 
 // PermissionsFor turns a library's settings into modes and a group id, -1 when no group is set.
@@ -544,44 +474,6 @@ func parseReleaseDate(value string) (time.Time, bool) {
 		}
 	}
 	return time.Time{}, false
-}
-
-// pathStem is a path without its extension, compared case-insensitively.
-func pathStem(relPath string) string {
-	return strings.ToLower(strings.TrimSuffix(relPath, path.Ext(relPath)))
-}
-
-// rootCandidates converts the category's roots to placement form; duplicated from drainjob because the two packages must not import each other.
-func (c Committer) rootCandidates(categoryID int64) []placement.RootCandidate {
-	return rootCandidates(c.roots, categoryID)
-}
-
-func rootCandidates(roots PlacementRoots, categoryID int64) []placement.RootCandidate {
-	acceptsNew := map[int64]bool{}
-	var order []int64
-	seen := map[int64]bool{}
-	for _, attachment := range roots.CategoryRoots() {
-		if attachment.CategoryID != categoryID {
-			continue
-		}
-		if !seen[attachment.RootFolderID] {
-			seen[attachment.RootFolderID] = true
-			order = append(order, attachment.RootFolderID)
-		}
-		if attachment.AcceptsNew {
-			acceptsNew[attachment.RootFolderID] = true
-		}
-	}
-
-	candidates := make([]placement.RootCandidate, 0, len(order))
-	for _, id := range order {
-		root, ok := roots.RootFolder(id)
-		if !ok {
-			continue
-		}
-		candidates = append(candidates, placement.CandidateOf(root, acceptsNew[id]))
-	}
-	return candidates
 }
 
 // artistAffinityKey builds section 11.7's lowercased, trimmed artist key (same as pack grouping); empty means affinity does not apply.
@@ -664,79 +556,4 @@ func unitBytes(unit inspect.Unit) int64 {
 		total += f.SizeBytes
 	}
 	return total
-}
-
-// quickHashesChecked hashes every file from the source before anything is placed (ADR-53 part 2), so a block on file 2 never leaves file 1 copied; the hashes are reused after placement.
-func (c Committer) quickHashesChecked(ctx context.Context, sourceRoot string, unit inspect.Unit) ([]string, error) {
-	quickHashes := make([]string, len(unit.Media))
-	for index, media := range unit.Media {
-		hash, err := library.QuickHash(c.fsys, path.Join(sourceRoot, media.RelPath), media.SizeBytes)
-		if err != nil {
-			return nil, fmt.Errorf("music: quick hash %q: %w", media.RelPath, err)
-		}
-		quickHashes[index] = hash
-	}
-	if c.blockedContent != nil {
-		now := c.clock.Now().Unix()
-		for index, hash := range quickHashes {
-			blocks, err := c.blockedContent.FindByHash(ctx, "", hash, now)
-			if err != nil {
-				return nil, fmt.Errorf("music: check blocked content for unit %q: %w", unit.Directory, err)
-			}
-			if len(blocks) > 0 {
-				return nil, fmt.Errorf("%w: %s matched %s", ErrBlockedContent, blocks[0].Reason, unit.Media[index].RelPath)
-			}
-		}
-	}
-	return quickHashes, nil
-}
-
-// resolveDestRoot picks the library's root folder a unit of this artist and size is placed in, remembering the artist's affinity.
-func (c Committer) resolveDestRoot(ctx context.Context, categoryID int64, artist string, totalBytes int64, directory string) (settings.RootFolder, error) {
-	affinityKey := artistAffinityKey(artist)
-	var existingAffinityRoot *int64
-	if affinityKey != "" {
-		if rootFolderID, found, err := c.affinity.PlacementAffinity(ctx, categoryID, affinityKey); err != nil {
-			return settings.RootFolder{}, fmt.Errorf("music: read placement affinity for unit %q: %w", directory, err)
-		} else if found {
-			existingAffinityRoot = &rootFolderID
-		}
-	}
-	root, decision, err := placement.Resolve(placement.Request{
-		CategoryID: categoryID, SizeBytes: totalBytes, Strategy: placement.StrategyMostFreeSpace,
-		AffinityEnabled: affinityKey != "", AffinityKey: affinityKey, ExistingAffinityRoot: existingAffinityRoot,
-	}, c.rootCandidates(categoryID))
-	if err != nil {
-		return settings.RootFolder{}, fmt.Errorf("music: resolve placement for unit %q: %w", directory, err)
-	}
-	if decision.Outcome != placement.OutcomePlaced {
-		return settings.RootFolder{}, fmt.Errorf("%w: %s", ErrNoPlacement, decision.Reason)
-	}
-	destRoot, ok := c.roots.RootFolder(root.RootFolderID)
-	if !ok {
-		return settings.RootFolder{}, fmt.Errorf("%w: unit %q: root folder %d has no known path", ErrNoPlacement, directory, root.RootFolderID)
-	}
-	if affinityKey != "" {
-		if err := c.affinity.SetPlacementAffinity(ctx, categoryID, affinityKey, root.RootFolderID, c.clock.Now().Unix()); err != nil {
-			return settings.RootFolder{}, fmt.Errorf("music: record placement affinity for unit %q: %w", directory, err)
-		}
-	}
-	return destRoot, nil
-}
-
-// transferMethods is the order files are placed by: the unit's own ladder, else the configured one, else the default.
-func (c Committer) transferMethods(ladder []string) []mover.PlaceMethod {
-	methods := mover.DefaultLadder
-	if c.transferLadder != nil {
-		if configured := c.transferLadder(); len(configured) > 0 {
-			methods = configured
-		}
-	}
-	if len(ladder) > 0 {
-		methods = make([]mover.PlaceMethod, len(ladder))
-		for i, method := range ladder {
-			methods[i] = mover.PlaceMethod(method)
-		}
-	}
-	return methods
 }
