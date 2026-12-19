@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -31,7 +32,7 @@ func (c Committer) CommitVideoUnit(
 	if len(unit.Media) == 0 || len(probes) != len(unit.Media) || len(identities) != len(unit.Media) {
 		return Placed{}, fmt.Errorf("music: commit video unit %q: %d files, %d probes", unit.Directory, len(unit.Media), len(probes))
 	}
-	quickHashes, err := c.quickHashesChecked(ctx, sourceRoot, unit)
+	quickHashes, err := c.placer.CheckBlocked(ctx, sourceRoot, placerFiles(unit))
 	if err != nil {
 		return Placed{}, err
 	}
@@ -46,17 +47,17 @@ func (c Committer) CommitVideoUnit(
 			claims[index].Artist, _ = folderNames(sourceRoot, unit.Directory)
 		}
 	}
-	destRoot, err := c.resolveDestRoot(ctx, categoryID, claims[0].Artist, unitBytes(unit), unit.Directory)
+	destRoot, err := c.placer.ChooseRoot(ctx, categoryID, 0, artistAffinityKey(claims[0].Artist), unitBytes(unit))
 	if err != nil {
-		return Placed{}, err
+		return Placed{}, fmt.Errorf("music: place video unit %q: %w", unit.Directory, err)
 	}
-	methods := c.transferMethods(ladder)
+	methods := c.placer.Methods(ladder)
 	now := c.clock.Now()
 
-	var placedSoFar []placedFile
+	var placedSoFar []placer.Placed
 	var registered []library.RegisteredFile
 	undo := func(err error) (Placed, error) {
-		return Placed{}, errors.Join(err, c.undoPlaced(placedSoFar), c.physical.Unregister(context.WithoutCancel(ctx), registered))
+		return Placed{}, errors.Join(err, c.placer.Undo(placedSoFar), c.physical.Unregister(context.WithoutCancel(ctx), registered))
 	}
 	destRelPaths := make([]string, len(unit.Media))
 	files := make([]library.PhysicalFile, len(unit.Media))
@@ -71,9 +72,9 @@ func (c Committer) CommitVideoUnit(
 		if err != nil {
 			return undo(fmt.Errorf("music: place %q: %w", media.RelPath, err))
 		}
-		placedSoFar = append(placedSoFar, placedFile{source: sourceAbs, dest: destAbs, sizeBytes: media.SizeBytes, method: method})
+		placedSoFar = append(placedSoFar, placer.Placed{Source: sourceAbs, Dest: destAbs, Rel: destRelPath, Size: media.SizeBytes, Method: method})
 		if method != mover.PlaceSymlink {
-			_ = c.finishFile(destRoot.Path, destAbs, fileManagement, probes[index].Tags)
+			c.placer.Finish(destRoot, destAbs, fileManagement, releaseDateOf(probes[index].Tags))
 		}
 		transferMethods[index], destRelPaths[index] = method, destRelPath
 		files[index] = library.PhysicalFile{RelPath: destRelPath, SizeBytes: media.SizeBytes, QuickHash: quickHashes[index], FirstSeenAt: now}

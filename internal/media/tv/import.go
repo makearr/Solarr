@@ -816,7 +816,8 @@ func (i Importer) placeExtras(
 	for index, one := range placed {
 		owners[index] = placer.Owner{SourceRel: one.file.media.RelPath, DestRel: one.Rel}
 	}
-	return i.placer.Extras(ctx, i.config.ExtraFiles(categoryID), sourceRoot, destRoot, unit.Other, owners, methods)
+	extras, _ := i.placer.Extras(ctx, placer.ExtraFiles{Extensions: i.config.ExtraFiles(categoryID)}, sourceRoot, destRoot, unit.Other, owners, methods)
+	return extras
 }
 
 func placedFiles(placed []placedEpisode) []placer.Placed {
