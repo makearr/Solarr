@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Imports of every media type now decide in one shared step: a film, scene, book or comic whose files match blocked content is reported as blocked content (skipped) instead of as a failure, and a music video that no root folder can take waits for room instead of failing.
+
 - A series page with provider fanart shows it as a header backdrop.
 
 - The Sonarr import page says that tags, series type, release profiles and scored custom formats come along with each series.
