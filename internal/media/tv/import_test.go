@@ -335,11 +335,6 @@ func TestCommitHeldPlacesAUnitAsTheSeriesNamedAndRefusesWhatAddsNothing(t *testi
 	}
 
 	named.As = &batch.Named{Provider: tv.ProviderTVDB, ExternalID: "1234"}
-	guessed := named
-	guessed.Guess = tv.GuessFloor - 0.01
-	if _, err := importer.CommitHeld(t.Context(), guessed); !errors.Is(err, batch.ErrGuessTooWeak) {
-		t.Fatalf("a guess below the floor: %v, want batch.ErrGuessTooWeak", err)
-	}
 	placement, err := importer.CommitHeld(t.Context(), named)
 	if err != nil || placement.WorkID == 0 || len(placement.MediaObjectIDs) != 1 {
 		t.Fatalf("placement = %+v, %v; want the one episode placed in the series added for it", placement, err)

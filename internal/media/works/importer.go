@@ -36,8 +36,7 @@ type ImporterConfig struct {
 	// MediaType prefixes what is logged.
 	MediaType string
 	// Noun is what the type calls its work in the Review queue's reason ("no film of the library was found in it").
-	Noun       string
-	GuessFloor float64
+	Noun string
 	// Matcher is the type's IDENTIFY, the one its library scan asks in place.
 	Matcher      batch.Matcher
 	Units        UnitPlacer
@@ -180,9 +179,6 @@ func (i Importer) seeded(ctx context.Context, acquisitionID int64) (workID int64
 // CommitHeld implements batch.HeldCommitter: the unit goes to the work named, else the one it resolved to.
 func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (library.Placement, error) {
 	workID := request.WorkID
-	if request.As != nil && request.Guess > 0 && request.Guess < i.config.GuessFloor {
-		return library.Placement{}, batch.ErrGuessTooWeak
-	}
 	if request.As != nil {
 		named, handled, err := int64(0), false, error(nil)
 		if held, ok := i.config.Units.(HeldNamer); ok {

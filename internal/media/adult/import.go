@@ -55,7 +55,7 @@ type placing struct {
 // NewImporter builds the importer.
 func NewImporter(config ImporterConfig) Importer {
 	return Importer{files: config.FS, fingerprints: config.Resolver.Service, held: newHeldCache(config.Held, config.Clock), Importer: works.NewImporter(works.ImporterConfig{
-		MediaType: MediaType, Noun: "scene", GuessFloor: GuessFloor, Matcher: config.Matcher, Units: placing{config: config},
+		MediaType: MediaType, Noun: "scene", Matcher: config.Matcher, Units: placing{config: config},
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}
 }

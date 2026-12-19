@@ -228,9 +228,6 @@ var ErrNotASeriesID = media.ErrNotAWorkID
 // CommitHeld implements batch.HeldCommitter: the unit goes to the series named, else the one it resolved to.
 func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (library.Placement, error) {
 	workID := request.WorkID
-	if request.As != nil && request.Guess > 0 && request.Guess < GuessFloor {
-		return library.Placement{}, batch.ErrGuessTooWeak
-	}
 	if request.As != nil {
 		id, err := strconv.ParseInt(request.As.ExternalID, 10, 64)
 		if err != nil || id <= 0 {

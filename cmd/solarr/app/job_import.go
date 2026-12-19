@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -161,7 +162,17 @@ func (p *process) manualCommitter() importjob.ManualCommitter {
 				return nil
 			}
 			return importers[category.MediaType]
-		}).WithReleases(library.NewAcquisitions(p.library), clock.NewSystem())
+		}).WithReleases(library.NewAcquisitions(p.library), clock.NewSystem()).WithGuessFloor(func(categoryID int64) float64 {
+		category, found := p.cache.Snapshot().Category(categoryID)
+		if !found {
+			return 0
+		}
+		module, found := p.media.Module(media.Key(category.MediaType))
+		if !found {
+			return 0
+		}
+		return module.Descriptor().GuessFloor
+	})
 }
 
 // probeMeasured is what ffprobe measured of one file, for the import rules (sample by runtime, no audio track).

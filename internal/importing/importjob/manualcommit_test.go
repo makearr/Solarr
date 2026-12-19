@@ -757,3 +757,37 @@ func TestManualCommitter_AHeldUnitOfALibraryWithItsOwnImporterGoesToThatImporter
 		t.Errorf("unit = %+v, %v; want COMMIT on work %d", updated, err, own.workID)
 	}
 }
+
+// "Commit anyway" on a guess below its library's floor is refused by the import itself, whichever type the library is;
+// a person naming the work is never held to it.
+func TestManualCommitter_CommitAnywayRefusesAGuessBelowTheLibrarysFloor(t *testing.T) {
+	fx := newFixture(t)
+	writeFile(t, fx.fsys, filepath.Join(root, "Show/Season 1/Show S01E01.mkv"), 31<<20)
+	catID := int64(7)
+	if err := fx.run(t, fx.job(t, 0.99), importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, CategoryID: &catID}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	sessions := fx.sessions()
+	done, _ := sessions.List(t.Context(), library.ImportDone, false)
+	units, err := sessions.ListUnits(t.Context(), done[0].ID)
+	if err != nil || len(units) != 1 {
+		t.Fatalf("units = %+v, %v", units, err)
+	}
+	own := &heldImporter{workID: seedWork(t, fx)}
+	manual := importjob.NewManualCommitter(fx.fsys, sessions, library.NewPacks(fx.store), func(int64) batch.Importer { return own }).
+		WithGuessFloor(func(categoryID int64) float64 { return map[int64]float64{catID: 0.75}[categoryID] })
+	guesses := library.CandidatesJSON([]model.Identification{{Strategy: "parse", ExternalID: &model.ExternalID{Provider: "tvdb", ExternalID: "77"}, Confidence: 0.74}})
+	requeue := func() {
+		t.Helper()
+		if err := sessions.SetUnitDecisions(t.Context(), done[0].ID, []library.UnitDecision{{UnitID: units[0].ID, Decision: library.UnitQueue, CandidatesJSON: guesses}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	requeue()
+	if _, err := manual.CommitHeld(t.Context(), units[0].ID); !errors.Is(err, batch.ErrGuessTooWeak) || len(own.requests) != 0 {
+		t.Fatalf("commit anyway at 0.74: %v with %d requests, want batch.ErrGuessTooWeak and the type never asked", err, len(own.requests))
+	}
+	if _, err := manual.CommitHeldAs(t.Context(), units[0].ID, "tvdb", "77"); err != nil || len(own.requests) != 1 {
+		t.Fatalf("identify as: %v with %d requests, want it placed", err, len(own.requests))
+	}
+}
