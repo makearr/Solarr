@@ -184,3 +184,25 @@ func TestIdentifications_ExactTitleAndYearIsMarkedForConfirm(t *testing.T) {
 		t.Errorf("marked %v, want only the candidate of the exact year", marked)
 	}
 }
+
+func TestEvidenceOfPath_AVolumeFolderYearAndTheSeriesFolderNameMarkTheAccentedEditionForConfirm(t *testing.T) {
+	for _, rel := range []string{"Asterisk/Volume 01 (1961)/Asterisk 001.cbz", "Asterisk/Volume 01 (1961)/001.cbz", "Volume 01 (1961)/001.cbz"} {
+		ev := evidenceOfPath(rel, Facts{})
+		if rel == "Volume 01 (1961)/001.cbz" {
+			ev.Series = "Asterisk"
+		}
+		found := []Candidate{{Provider: "gcd", ID: "1", Title: "Astérisk (1961)", Year: 1961, Language: "en"}}
+		got := identifications(found, ev, []string{"en"})
+		if len(got) != 1 || !slices.ContainsFunc(got[0].Evidence, func(e model.MatchEvidence) bool { return e.Kind == model.EvidenceExactTitleYear }) {
+			t.Errorf("%s: evidence %+v (series %q year %d), want exact_title_year", rel, got, ev.Series, ev.Year)
+		}
+	}
+}
+
+func TestNamesASeries_ABareNumberOrAVolumeFolderIsNoTitle(t *testing.T) {
+	for series, want := range map[string]bool{"Asterisk": true, "Astérisk 2": true, "001": false, "Volume 01": false, "Volume 01 (1961)": false, "": false, ".": false} {
+		if got := namesASeries(series); got != want {
+			t.Errorf("namesASeries(%q) = %v, want %v", series, got, want)
+		}
+	}
+}

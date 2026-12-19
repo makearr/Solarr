@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
@@ -54,7 +55,7 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 		}
 	}
 	for _, claim := range claims {
-		if ev.Series == "" {
+		if ev.Series == "" && namesASeries(claim.Series) {
 			ev.Series = claim.Series
 		}
 		if ev.Year == 0 {
@@ -69,6 +70,14 @@ func EvidenceOf(info *comicinfo.Info, claims ...parsecomic.Claim) Evidence {
 	}
 	return ev
 }
+
+// namesASeries says a claimed series has a letter in it: a bare issue number ("001") is the file's number, and a volume
+// folder ("Volume 01") is no title, so the folder above it names the series.
+func namesASeries(series string) bool {
+	return !volumeWord.MatchString(series) && strings.ContainsFunc(titleKey(series), unicode.IsLetter)
+}
+
+var volumeWord = regexp.MustCompile(`(?i)^\s*(?:vol(?:ume)?\.?|book|tome|v)\s*\d+(?:\s*\((?:19|20)\d\d\))?\s*$`)
 
 // Categories is what a resolver needs of the libraries.
 type Categories interface {

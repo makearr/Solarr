@@ -225,7 +225,7 @@ func evidenceOf(file observedFile) Evidence { return evidenceOfPath(file.File.Re
 func evidenceOfPath(rel string, facts Facts) Evidence {
 	// The file's own name first: a folder named after the series only fills what the file's name lacks.
 	ev := EvidenceOf(embedded(facts), claimsOfPath(rel, facts)...)
-	if ev.Series == "" {
+	if ev.Series == "" && namesASeries(path.Base(path.Dir(rel))) {
 		ev.Series = path.Base(path.Dir(rel))
 	}
 	return ev

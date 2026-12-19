@@ -14,6 +14,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Libraries page: each video library card shows how many videos still lack each wanted subtitle language and links to the missing list in Settings > Subtitles. The counts refresh after every probe and nightly fetch, also in safe mode.
 - Fixed: a non-English metadata language no longer makes every TV refresh fail (the Skyhook proxy only answers English; titles come from TheTVDB), and a source refusing one request (400/404) no longer counts as an outage that blocks a refresh.
 - Fixed: a film's file shows its chapters and colour depth on the work page.
+- Fixed: comic folders named like `Series/Volume 01 (1961)` with files named only by number now take the series from the folder above, so the exact title and year offers Confirm.
 - A downloaded subtitle is checked against the video's audio (speech against cue times, ffmpeg) and moved when it is late or early; the measured shift is kept with the track. Schema: `subtitle_track.sync_offset_ms` (library 0149, edited in place).
 - Every subtitle Solarr writes appears in History as "Subtitled" (provider, score, and how far it was moved).
 - Settings > Subtitles > Import from Bazarr: read an existing Bazarr's language profiles and enabled providers (read only) and carry the ones you pick into library subtitle profiles and provider switches (Subdl/Subsource keys are taken over; OpenSubtitles still needs its own account).

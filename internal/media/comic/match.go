@@ -56,7 +56,7 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 		for _, file := range files {
 			ev.Numbers = append(ev.Numbers, wholeNumbers(PartKeys(claimsOfPath(file.RelPath, factsOf(file.RelPath)), manga))...)
 		}
-	} else if titleKey(ev.Series) == "" || ev.Series == "." || ev.Series == "/" {
+	} else if !namesASeries(ev.Series) || ev.Series == "." || ev.Series == "/" {
 		// A download's own name is the weakest evidence, and a library root's name none.
 		if extra := EvidenceOf(nil, downloadClaims(request.SourcePath)...); extra.Series != "" {
 			ev.Series = extra.Series
