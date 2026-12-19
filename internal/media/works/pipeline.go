@@ -109,6 +109,7 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 func (p Pipeline[P]) unplaced(decision library.UnitDecision, identified Identified[P], unit inspect.Unit, err error) library.UnitDecision {
 	var refused *batch.RejectedError
 	var skipped *batch.SkipError
+	var held *batch.HoldError
 	switch {
 	case errors.Is(err, batch.ErrNothingToPlace):
 		decision.Decision, decision.Reason, decision.WorkID = library.UnitSkip, batch.ReasonNothingNew, nil
@@ -117,10 +118,12 @@ func (p Pipeline[P]) unplaced(decision library.UnitDecision, identified Identifi
 		return library.UnitDecision{UnitID: decision.UnitID, Decision: library.UnitSkip, Reason: err.Error()}
 	case errors.As(err, &skipped):
 		return library.UnitDecision{UnitID: decision.UnitID, Decision: library.UnitSkip, Reason: skipped.Reason}
+	case errors.As(err, &held):
+		decision.Decision, decision.Reason = library.UnitQueue, held.Reason
 	case errors.As(err, &refused):
 		// Held for a person with the rule that refused it, as the *Arrs leave such files in the download folder.
 		decision.Decision, decision.Reason = library.UnitQueue, refused.Error()
-	case errors.Is(err, placer.ErrNoRoot):
+	case errors.Is(err, placer.ErrNoRoot), errors.Is(err, batch.ErrWaitToPlace):
 		// Decided but unplaced: the download is kept and the import retry places it once a root can take it.
 		if identified.WorkID > 0 {
 			return batch.WaitToPlace(decision, identified.WorkID, err)

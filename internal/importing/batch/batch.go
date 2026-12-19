@@ -276,6 +276,16 @@ var ErrUnresolved = errors.New("batch: the unit was matched to nothing; say what
 // ErrNothingToPlace is a held unit none of whose files adds anything to the work.
 var ErrNothingToPlace = errors.New("batch: none of the unit's files is something the library does not already hold")
 
+// ErrWaitToPlace marks what a library gets past on its own (an episode title still TBA): the unit waits decided, unplaced.
+var ErrWaitToPlace = errors.New("batch: the library cannot take it yet")
+
+// HoldError is a unit whose files are good but that waits for a person, Reason saying why (which episode it is).
+type HoldError struct {
+	Reason string
+}
+
+func (e *HoldError) Error() string { return e.Reason }
+
 // SkipError is a unit its type will not place for a reason no person settles (no probed file meets a profile): skipped with Reason.
 type SkipError struct {
 	Reason string
