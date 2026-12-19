@@ -50,6 +50,17 @@ func TestSubtitles_ATracksReplacedWholeAndListedWithTheFileOfItsWork(t *testing.
 	if err != nil || again[0].Tracks[0].SyncOffsetMs == nil || *again[0].Tracks[0].SyncOffsetMs != -2400 || again[0].Tracks[1].SyncOffsetMs != nil {
 		t.Errorf("offsets after a re-read = %+v, %v", again[0].Tracks, err)
 	}
+	// The provider and score of a downloaded sidecar survive a re-read too; a person's own file stays without one.
+	if err := subtitles.ReplaceTracks(t.Context(), 31, []library.SubtitleTrack{{Sidecar: true, FileName: "one.fr.srt", Language: "fr", Format: "srt", Provider: "invented", Score: 72}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := subtitles.ReplaceTracks(t.Context(), 31, []library.SubtitleTrack{{Sidecar: true, FileName: "one.fr.srt", Language: "fr", Format: "srt"}, {Sidecar: true, FileName: "one.es.srt", Language: "es", Format: "srt"}}); err != nil {
+		t.Fatal(err)
+	}
+	marked, err := subtitles.ForWork(t.Context(), 1)
+	if err != nil || marked[0].Tracks[0].Provider != "invented" || marked[0].Tracks[0].Score != 72 || marked[0].Tracks[1].Provider != "" {
+		t.Errorf("marks after a re-read = %+v, %v", marked[0].Tracks, err)
+	}
 	for range 2 {
 		if err := subtitles.Block(t.Context(), 31, "opensubtitles", "99", 5); err != nil {
 			t.Fatal(err)

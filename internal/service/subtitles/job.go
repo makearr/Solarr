@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
@@ -39,23 +41,24 @@ type Job struct {
 	Fetcher  *Fetcher
 	Logger   *slog.Logger
 
-	mu     sync.Mutex
-	resume map[int64]int64
+	mu sync.Mutex
+	// resume and upgradeResume are where the missing walk and the upgrade walk of each library stopped.
+	resume, upgradeResume map[int64]int64
 }
 
-func (j *Job) resumeAt(categoryID int64) int64 {
+func (j *Job) resumeAt(from map[int64]int64, categoryID int64) int64 {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return j.resume[categoryID]
+	return from[categoryID]
 }
 
-func (j *Job) remember(categoryID, afterID int64) {
+func (j *Job) remember(into *map[int64]int64, categoryID, afterID int64) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.resume == nil {
-		j.resume = map[int64]int64{}
+	if *into == nil {
+		*into = map[int64]int64{}
 	}
-	j.resume[categoryID] = afterID
+	(*into)[categoryID] = afterID
 }
 
 // Run implements jobs.Handler.
@@ -69,11 +72,23 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 		if !profile.Enabled || len(profile.Languages) == 0 {
 			continue
 		}
-		if err := j.library(ctx, profile, run); err != nil {
+		if err := j.library(ctx, profile, run, j.Lister.Missing, &j.resume, j.file); err != nil {
 			return err
 		}
 		if run.finished() {
 			break
+		}
+	}
+	// Upgrades come after every missing subtitle, so a spent budget is never taken from a file that has none.
+	for _, profile := range profiles {
+		if run.finished() {
+			break
+		}
+		if !profile.Enabled || len(profile.Languages) == 0 {
+			continue
+		}
+		if err := j.library(ctx, profile, run, j.Lister.Upgradable, &j.upgradeResume, j.upgrade); err != nil {
+			return err
 		}
 	}
 	j.Logger.InfoContext(ctx, "subtitles fetched", slog.Int("searches", run.searches), slog.Int("downloads", run.downloads), slog.Int("failures", run.failures))
@@ -89,30 +104,32 @@ func (r *runState) finished() bool {
 	return r.searches >= searchesPerRun || r.downloads >= downloadsPerRun || r.inARow >= failuresInARow || r.quotaSpent
 }
 
-func (j *Job) library(ctx context.Context, profile settings.SubtitleProfile, run *runState) error {
-	after := j.resumeAt(profile.CategoryID)
+type walker func(ctx context.Context, categoryID, afterID int64, limit int) ([]WantedFile, int64, error)
+
+func (j *Job) library(ctx context.Context, profile settings.SubtitleProfile, run *runState, list walker, cursor *map[int64]int64, handle func(context.Context, settings.SubtitleProfile, WantedFile, *runState) error) error {
+	after := j.resumeAt(*cursor, profile.CategoryID)
 	for !run.finished() {
-		found, next, err := j.Lister.Missing(ctx, profile.CategoryID, after, pagePerRead)
+		found, next, err := list(ctx, profile.CategoryID, after, pagePerRead)
 		if err != nil {
 			return err
 		}
 		for _, wanted := range found {
-			if err := j.file(ctx, profile, wanted, run); err != nil {
+			if err := handle(ctx, profile, wanted, run); err != nil {
 				return err
 			}
 			after = wanted.File.MediaObjectID
 			if run.finished() {
-				j.remember(profile.CategoryID, after)
+				j.remember(cursor, profile.CategoryID, after)
 				return nil
 			}
 		}
 		if next == 0 {
-			j.remember(profile.CategoryID, 0)
+			j.remember(cursor, profile.CategoryID, 0)
 			return nil
 		}
 		after = next
 	}
-	j.remember(profile.CategoryID, after)
+	j.remember(cursor, profile.CategoryID, after)
 	return nil
 }
 
@@ -157,6 +174,51 @@ func (j *Job) file(ctx context.Context, profile settings.SubtitleProfile, wanted
 		run.downloads++
 		run.inARow = 0
 		tracks = append(tracks, track)
+	}
+	return nil
+}
+
+// upgrade searches again for each Solarr-downloaded sidecar a better score could replace and swaps it when one wins strictly.
+func (j *Job) upgrade(ctx context.Context, profile settings.SubtitleProfile, wanted WantedFile, run *runState) error {
+	tracks := wanted.File.Tracks
+	for _, old := range wanted.Weak {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if run.finished() {
+			return nil
+		}
+		run.searches++
+		candidates, failed, err := j.Fetcher.Search(ctx, wanted.File, old.Language, old.Forced, profile.HearingImpaired)
+		if err != nil {
+			return err
+		}
+		if len(failed) > 0 && len(candidates) == 0 {
+			run.failures++
+			run.inARow++
+			continue
+		}
+		best, ok := Best(candidates, max(profile.MinScore, old.Score+1))
+		if !ok {
+			continue
+		}
+		track, err := j.Fetcher.Upgrade(ctx, wanted.File, best, tracks, old)
+		switch {
+		case errors.Is(err, subtitleprovider.ErrUnauthorized):
+			run.quotaSpent = true
+			j.Logger.WarnContext(ctx, "subtitle provider refused the download; stopping this run", slog.String("provider", best.Provider))
+			return nil
+		case errors.Is(err, ErrExists):
+			continue
+		case err != nil:
+			run.failures++
+			run.inARow++
+			j.Logger.WarnContext(ctx, "subtitle upgrade failed", slog.Int64("media_object_id", wanted.File.MediaObjectID), slog.Any("error", err))
+			continue
+		}
+		run.downloads++
+		run.inARow = 0
+		tracks = append(slices.DeleteFunc(slices.Clone(tracks), func(one library.SubtitleTrack) bool { return one.Sidecar && one.FileName == old.FileName }), track)
 	}
 	return nil
 }

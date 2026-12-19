@@ -51,6 +51,9 @@ CREATE TABLE subtitle_track (
   format           TEXT    NOT NULL DEFAULT '',
   -- How far a downloaded sidecar was moved to meet the audio; NULL when its timing was never measured.
   sync_offset_ms   INTEGER,
+  -- The provider and score of a sidecar Solarr downloaded; empty and 0 for every other track (a person's own file is never upgraded).
+  provider         TEXT    NOT NULL DEFAULT '',
+  score            INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (media_object_id, ordinal)
 ) WITHOUT ROWID;
 

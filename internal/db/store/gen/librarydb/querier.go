@@ -1147,8 +1147,8 @@ type Querier interface {
 	// "This tag or any descendant" is one join because the closure is materialised.
 	ListSubjectsForTagTree(ctx context.Context, arg ListSubjectsForTagTreeParams) ([]ListSubjectsForTagTreeRow, error)
 	ListSubscriptionsForSubject(ctx context.Context, arg ListSubscriptionsForSubjectParams) ([]Subscription, error)
-	// The offsets already measured, so a probe that re-reads the sidecars does not forget them.
-	ListSubtitleSyncOffsets(ctx context.Context, mediaObjectID int64) ([]ListSubtitleSyncOffsetsRow, error)
+	// What Solarr recorded of its own sidecars (offset, provider, score), so a probe that re-reads the sidecars does not forget it.
+	ListSubtitleKept(ctx context.Context, mediaObjectID int64) ([]ListSubtitleKeptRow, error)
 	ListSubtitleTracksOf(ctx context.Context, objectIds interface{}) ([]SubtitleTrack, error)
 	ListTagAliases(ctx context.Context) ([]TagAlias, error)
 	ListTagAncestorNames(ctx context.Context, descendantID int64) ([]string, error)

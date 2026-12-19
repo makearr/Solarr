@@ -1,6 +1,7 @@
 package subtitles
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"testing"
@@ -52,5 +53,33 @@ func TestJob_FetchesWhatTheProfileWantsAndNothingBelowTheMinimum(t *testing.T) {
 	}
 	if _, err := fsys.Stat("/lib/Invented Film (2010)/Invented Film (2010).de.srt"); err == nil {
 		t.Error("a candidate below the minimum was written")
+	}
+}
+
+// After the missing pass the job looks again for a better subtitle than each Solarr-downloaded one and swaps it in.
+func TestJob_UpgradesADownloadedSidecarOnABetterScore(t *testing.T) {
+	provider := &fakeProvider{key: "a", found: []subtitleprovider.Candidate{
+		{Provider: "a", ID: "better", Language: "en", HashMatch: true, FeatureTitle: "Invented Film", FeatureYear: 2010},
+	}}
+	fetcher, tracks, fsys := newFetcher(t, provider)
+	writeSidecar(t, fsys, sidecarEnglish, "old")
+	fetcher.Recycle = func(_ context.Context, _ library.VideoFile, sidecarPath string) error {
+		return fsys.Remove(sidecarPath)
+	}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en"}, Forced: "ignore", HearingImpaired: "any", MinScore: 20}
+	file := film
+	file.Tracks = []library.SubtitleTrack{{Sidecar: true, FileName: sidecarEnglish, Language: "en", Provider: "a", Score: 20}}
+	job := &Job{
+		Profiles: fakeProfiles{profile}, Fetcher: fetcher, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lister: Lister{Profiles: fakeProfiles{profile}, Files: fakeFiles{file}, Roots: func(int64) []int64 { return []int64{1} }},
+	}
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := readSidecar(t, fsys, sidecarEnglish); got != "subtitle better" {
+		t.Errorf("sidecar holds %q, want the better subtitle", got)
+	}
+	if len(tracks.replaced) != 1 || tracks.replaced[0].Score != 60 {
+		t.Errorf("recorded %+v", tracks.replaced)
 	}
 }

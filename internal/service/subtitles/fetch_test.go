@@ -3,6 +3,7 @@ package subtitles
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -129,5 +130,122 @@ func TestFetcher_ChoosesTheBestAllowedWritesItAndSkipsWhatWasRejected(t *testing
 func TestSidecarName(t *testing.T) {
 	if got := SidecarName("Show/S01/Show S01E01.mkv", "de", true, true, ".SRT"); got != "Show S01E01.de.forced.hi.srt" {
 		t.Errorf("name = %q", got)
+	}
+}
+
+func writeSidecar(t *testing.T, fsys fsx.FS, name, text string) {
+	t.Helper()
+	file, err := fsys.Create("/lib/Invented Film (2010)/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = file.Write([]byte(text))
+	_ = file.Close()
+}
+
+func readSidecar(t *testing.T, fsys fsx.FS, name string) string {
+	t.Helper()
+	file, err := fsys.Open("/lib/Invented Film (2010)/" + name)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = file.Close() }()
+	data := make([]byte, 64)
+	count, _ := file.Read(data)
+	return string(data[:count])
+}
+
+const sidecarEnglish = "Invented Film (2010).en.srt"
+
+func upgradeFixture(t *testing.T) (*Fetcher, *fakeTracks, fsx.FS, *[]string) {
+	t.Helper()
+	fetcher, tracks, fsys := newFetcher(t, &fakeProvider{key: "a"})
+	writeSidecar(t, fsys, sidecarEnglish, "old")
+	var recycled []string
+	fetcher.Recycle = func(_ context.Context, _ library.VideoFile, sidecarPath string) error {
+		recycled = append(recycled, sidecarPath)
+		return fsys.Remove(sidecarPath)
+	}
+	return fetcher, tracks, fsys, &recycled
+}
+
+var betterEnglish = Candidate{Candidate: subtitleprovider.Candidate{Provider: "a", ID: "new", Language: "en"}, Decision: Decision{Score: 80}}
+
+// A Solarr-downloaded sidecar beaten strictly by score goes to the recycle bin and the new one takes its name.
+func TestFetcher_UpgradeReplacesADownloadedSidecarThroughTheRecycleBin(t *testing.T) {
+	fetcher, tracks, fsys, recycled := upgradeFixture(t)
+	old := library.SubtitleTrack{Sidecar: true, FileName: sidecarEnglish, Language: "en", Provider: "a", Score: 60}
+
+	track, err := fetcher.Upgrade(t.Context(), film, betterEnglish, []library.SubtitleTrack{old}, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readSidecar(t, fsys, sidecarEnglish); got != "subtitle new" {
+		t.Errorf("sidecar holds %q, want the new subtitle", got)
+	}
+	if len(*recycled) != 1 || (*recycled)[0] != "/lib/Invented Film (2010)/"+sidecarEnglish {
+		t.Errorf("recycled = %v", *recycled)
+	}
+	want := []library.SubtitleTrack{{Sidecar: true, FileName: sidecarEnglish, Language: "en", Format: "srt", Provider: "a", Score: 80}}
+	if !reflect.DeepEqual(tracks.replaced, want) || track.Score != 80 {
+		t.Errorf("recorded %+v, want %+v", tracks.replaced, want)
+	}
+}
+
+// A tie keeps the incumbent, and a person's own sidecar of the same name is never replaced, by the job or a manual pick.
+func TestFetcher_UpgradeKeepsTiesAndNeverTouchesAPersonsOwnSidecar(t *testing.T) {
+	fetcher, _, fsys, recycled := upgradeFixture(t)
+	old := library.SubtitleTrack{Sidecar: true, FileName: sidecarEnglish, Language: "en", Provider: "a", Score: 80}
+	if _, err := fetcher.Upgrade(t.Context(), film, betterEnglish, []library.SubtitleTrack{old}, old); !errors.Is(err, ErrExists) {
+		t.Errorf("a tie: %v, want ErrExists", err)
+	}
+	own := library.SubtitleTrack{Sidecar: true, FileName: sidecarEnglish, Language: "en"}
+	if _, err := fetcher.Fetch(t.Context(), film, betterEnglish, []library.SubtitleTrack{own}); !errors.Is(err, ErrExists) {
+		t.Errorf("a person's own sidecar: %v, want ErrExists", err)
+	}
+	manual := betterEnglish
+	manual.Manual = true
+	if _, err := fetcher.Fetch(t.Context(), film, manual, []library.SubtitleTrack{own}); !errors.Is(err, ErrExists) {
+		t.Errorf("a manual pick over a person's own sidecar: %v, want ErrExists", err)
+	}
+	if _, err := fetcher.Fetch(t.Context(), film, betterEnglish, []library.SubtitleTrack{{Sidecar: true, FileName: sidecarEnglish, Language: "en"}}); !errors.Is(err, ErrExists) {
+		t.Errorf("unrecorded provider: %v", err)
+	}
+	if got := readSidecar(t, fsys, sidecarEnglish); got != "old" || len(*recycled) != 0 {
+		t.Errorf("sidecar %q recycled %v, want untouched", got, *recycled)
+	}
+}
+
+// A manual pick replaces a downloaded sidecar whatever the scores, and is recorded as never to be upgraded.
+func TestFetcher_AManualPickReplacesADownloadedSidecarAndIsNotUpgradedLater(t *testing.T) {
+	fetcher, tracks, _, _ := upgradeFixture(t)
+	old := library.SubtitleTrack{Sidecar: true, FileName: sidecarEnglish, Language: "en", Provider: "a", Score: 90}
+	manual := betterEnglish
+	manual.Manual = true
+	manual.Decision.Score = 0
+	if _, err := fetcher.Fetch(t.Context(), film, manual, []library.SubtitleTrack{old}); err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks.replaced) != 1 || tracks.replaced[0].Score != maxScore {
+		t.Errorf("recorded %+v", tracks.replaced)
+	}
+}
+
+// If the old file cannot be recycled nothing is written over it, and the half-written partial is gone.
+func TestFetcher_UpgradeNeverLosesTheOldSubtitleBeforeTheNewIsInPlace(t *testing.T) {
+	fetcher, tracks, fsys, _ := upgradeFixture(t)
+	fetcher.Recycle = func(context.Context, library.VideoFile, string) error { return errors.New("bin full") }
+	old := library.SubtitleTrack{Sidecar: true, FileName: sidecarEnglish, Language: "en", Provider: "a", Score: 60}
+	if _, err := fetcher.Upgrade(t.Context(), film, betterEnglish, []library.SubtitleTrack{old}, old); err == nil {
+		t.Fatal("upgrade succeeded though the old file could not be recycled")
+	}
+	if got := readSidecar(t, fsys, sidecarEnglish); got != "old" {
+		t.Errorf("sidecar holds %q, want the old subtitle", got)
+	}
+	if _, err := fsys.Stat("/lib/Invented Film (2010)/" + sidecarEnglish + ".part"); err == nil {
+		t.Error("a partial file was left behind")
+	}
+	if tracks.replaced != nil {
+		t.Errorf("tracks recorded %+v", tracks.replaced)
 	}
 }

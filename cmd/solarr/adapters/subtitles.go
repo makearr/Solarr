@@ -113,7 +113,7 @@ func (s Subtitles) DownloadSubtitle(ctx context.Context, workID int64, choice ap
 	}
 	candidate := subtitles.Candidate{Candidate: subtitleprovider.Candidate{
 		Provider: choice.Provider, ID: choice.ID, Language: choice.Language, Forced: choice.Forced, HearingImpaired: choice.HearingImpaired,
-	}}
+	}, Manual: true}
 	track, err := s.Fetcher.Fetch(ctx, file, candidate, file.Tracks)
 	switch {
 	case errors.Is(err, subtitles.ErrExists):

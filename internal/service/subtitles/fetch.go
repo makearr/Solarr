@@ -51,6 +51,8 @@ type Fetcher struct {
 	Sync Syncer
 	// Reporter, when set, hears of every subtitle written.
 	Reporter Reporter
+	// Recycle moves a sidecar Solarr is replacing into the recycle bin; nil means nothing can be replaced.
+	Recycle func(ctx context.Context, file library.VideoFile, sidecarPath string) error
 
 	mu    sync.Mutex
 	cache map[string]cachedSearch
@@ -65,7 +67,12 @@ type cachedSearch struct {
 type Candidate struct {
 	subtitleprovider.Candidate
 	Decision Decision
+	// Manual marks a subtitle a person picked: it replaces a Solarr-downloaded one whatever the scores, and is never upgraded by the job.
+	Manual bool
 }
+
+// maxScore is what a person's own pick is recorded with, so the upgrade pass leaves it alone.
+const maxScore = 100
 
 // search asks one provider, answering from the cache while the earlier answer is fresh.
 func (f *Fetcher) search(ctx context.Context, provider subtitleprovider.Provider, query subtitleprovider.Query) ([]subtitleprovider.Candidate, error) {
@@ -183,7 +190,7 @@ func Best(candidates []Candidate, minScore int) (Candidate, bool) {
 // ErrDownload means the provider could not deliver the chosen subtitle.
 var ErrDownload = errors.New("subtitles: the download failed")
 
-// ErrExists means the sidecar's name is already taken by a file Solarr did not write now.
+// ErrExists means the sidecar's name is taken by a file that may not be replaced: a person's own, or one at least as good.
 var ErrExists = errors.New("subtitles: a subtitle file of that name exists")
 
 // SidecarName is the subtitle's file name beside a video: "<video name>.<language>[.forced][.hi].<extension>".
@@ -201,6 +208,19 @@ func SidecarName(videoRelPath, language string, forced, hearingImpaired bool, ex
 // Fetch downloads a candidate and writes it beside the video, then records it as the file's track. The companion
 // mover carries a ".<language>.srt" next to a video along whenever the video moves or is recycled.
 func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate Candidate, tracks []library.SubtitleTrack) (library.SubtitleTrack, error) {
+	return f.place(ctx, file, candidate, tracks, nil)
+}
+
+// Upgrade writes a better candidate in place of old, a sidecar Solarr downloaded: old goes to the recycle bin only once
+// the new subtitle is fully written beside it.
+func (f *Fetcher) Upgrade(ctx context.Context, file library.VideoFile, candidate Candidate, tracks []library.SubtitleTrack, old library.SubtitleTrack) (library.SubtitleTrack, error) {
+	if old.Provider == "" || !old.Sidecar || candidate.Decision.Score <= old.Score {
+		return library.SubtitleTrack{}, fmt.Errorf("%w: %s", ErrExists, old.FileName)
+	}
+	return f.place(ctx, file, candidate, tracks, &old)
+}
+
+func (f *Fetcher) place(ctx context.Context, file library.VideoFile, candidate Candidate, tracks []library.SubtitleTrack, replacing *library.SubtitleTrack) (library.SubtitleTrack, error) {
 	absolute, ok := f.AbsolutePath(file.RootFolderID, file.RelPath)
 	if !ok {
 		return library.SubtitleTrack{}, errors.New("subtitles: the video's folder is not available")
@@ -227,7 +247,14 @@ func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate C
 	name := SidecarName(file.RelPath, candidate.Language, candidate.Forced, candidate.HearingImpaired, extension)
 	target := path.Join(path.Dir(absolute), name)
 	if _, statErr := f.FS.Stat(target); statErr == nil {
-		return library.SubtitleTrack{}, fmt.Errorf("%w: %s", ErrExists, name)
+		taken := slices.IndexFunc(tracks, func(track library.SubtitleTrack) bool { return track.Sidecar && track.FileName == name })
+		switch {
+		case replacing != nil && replacing.FileName == name:
+		case taken < 0 || tracks[taken].Provider == "" || (!candidate.Manual && candidate.Decision.Score <= tracks[taken].Score):
+			return library.SubtitleTrack{}, fmt.Errorf("%w: %s", ErrExists, name)
+		default:
+			replacing = &tracks[taken]
+		}
 	}
 	partial := target + ".part"
 	writer, err := f.FS.Create(partial)
@@ -240,6 +267,22 @@ func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate C
 		_ = f.FS.Remove(partial)
 		return library.SubtitleTrack{}, fmt.Errorf("subtitles: write %s: %w", name, err)
 	}
+	kept := tracks
+	if replacing != nil {
+		old := *replacing
+		oldPath := path.Join(path.Dir(absolute), old.FileName)
+		if _, statErr := f.FS.Stat(oldPath); statErr == nil {
+			if f.Recycle == nil {
+				_ = f.FS.Remove(partial)
+				return library.SubtitleTrack{}, fmt.Errorf("%w: %s", ErrExists, old.FileName)
+			}
+			if err := f.Recycle(ctx, file, oldPath); err != nil {
+				_ = f.FS.Remove(partial)
+				return library.SubtitleTrack{}, fmt.Errorf("subtitles: recycle %s: %w", old.FileName, err)
+			}
+		}
+		kept = slices.DeleteFunc(slices.Clone(tracks), func(track library.SubtitleTrack) bool { return track.Sidecar && track.FileName == old.FileName })
+	}
 	if err := f.FS.Rename(partial, target); err != nil {
 		_ = f.FS.Remove(partial)
 		return library.SubtitleTrack{}, fmt.Errorf("subtitles: place %s: %w", name, err)
@@ -247,8 +290,12 @@ func (f *Fetcher) Fetch(ctx context.Context, file library.VideoFile, candidate C
 	track := library.SubtitleTrack{
 		Sidecar: true, FileName: name, Language: candidate.Language, Forced: candidate.Forced,
 		HearingImpaired: candidate.HearingImpaired, Format: strings.TrimPrefix(strings.ToLower(extension), "."), SyncOffsetMs: offset,
+		Provider: candidate.Provider, Score: candidate.Decision.Score,
 	}
-	if err := f.Tracks.ReplaceTracks(ctx, file.MediaObjectID, append(slices.Clone(tracks), track)); err != nil {
+	if candidate.Manual {
+		track.Score = maxScore
+	}
+	if err := f.Tracks.ReplaceTracks(ctx, file.MediaObjectID, append(slices.Clone(kept), track)); err != nil {
 		return track, fmt.Errorf("subtitles: record %s: %w", name, err)
 	}
 	if f.Reporter != nil {

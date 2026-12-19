@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"sync"
@@ -90,7 +91,7 @@ func (s *subtitleProviders) provider(key, credentials string) (subtitleprovider.
 func (p *process) subtitleFetcher() *subtitles.Fetcher {
 	if p.subtitles == nil {
 		p.subtitles = &subtitles.Fetcher{
-			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(), Reporter: subtitleReporter{p: p}, Sync: subtitles.AudioSyncer{Runner: mediatool.ExecRunner{IONice: mediatool.IONice{Class: 3}}},
+			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(), Reporter: subtitleReporter{p: p}, Recycle: p.recycleSubtitle, Sync: subtitles.AudioSyncer{Runner: mediatool.ExecRunner{IONice: mediatool.IONice{Class: 3}}},
 			AbsolutePath: func(rootFolderID int64, relPath string) (string, bool) {
 				for _, folder := range p.cache.Snapshot().RootFolders() {
 					if folder.ID == rootFolderID {
@@ -102,6 +103,23 @@ func (p *process) subtitleFetcher() *subtitles.Fetcher {
 		}
 	}
 	return p.subtitles
+}
+
+// recycleSubtitle moves a sidecar Solarr is replacing into its root's recycle bin, without telling media servers.
+func (p *process) recycleSubtitle(ctx context.Context, file library.VideoFile, sidecarPath string) error {
+	snapshot := p.cache.Snapshot()
+	for _, root := range snapshot.RootFolders() {
+		if root.ID != file.RootFolderID {
+			continue
+		}
+		var categoryID int64
+		if ids := snapshot.CategoriesForRootFolder(root.ID); len(ids) > 0 {
+			categoryID = ids[0]
+		}
+		_, err := p.recycleRewritten(ctx, categoryID, root, sidecarPath)
+		return err
+	}
+	return errors.New("subtitles: the video's root folder is not known")
 }
 
 // subtitleReporter puts every written subtitle in the history, under the first library of the video's root folder.

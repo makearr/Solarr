@@ -23,6 +23,9 @@ type SubtitleTrack struct {
 	Format          string
 	// SyncOffsetMs is how far a downloaded sidecar was moved to meet the audio; nil when its timing was never measured.
 	SyncOffsetMs *int64
+	// Provider and Score say a sidecar was downloaded by Solarr and how well it scored; Provider is empty for a person's own file or an embedded stream.
+	Provider string
+	Score    int
 }
 
 // SubtitleFile is one file of a work with the subtitles it has and where it is.
@@ -43,9 +46,9 @@ func NewSubtitles(opened *store.Store) Subtitles { return Subtitles{store: opene
 func (s Subtitles) ReplaceTracks(ctx context.Context, mediaObjectID int64, tracks []SubtitleTrack) error {
 	return s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
-		measured, err := queries.ListSubtitleSyncOffsets(ctx, mediaObjectID)
+		kept, err := queries.ListSubtitleKept(ctx, mediaObjectID)
 		if err != nil {
-			return fmt.Errorf("library: read subtitle offsets: %w", err)
+			return fmt.Errorf("library: read kept subtitle marks: %w", err)
 		}
 		if err := queries.DeleteSubtitleTracks(ctx, mediaObjectID); err != nil {
 			return fmt.Errorf("library: forget subtitle tracks: %w", err)
@@ -55,10 +58,15 @@ func (s Subtitles) ReplaceTracks(ctx context.Context, mediaObjectID int64, track
 			if track.Sidecar {
 				source = "sidecar"
 			}
-			offset := track.SyncOffsetMs
-			for _, kept := range measured {
-				if offset == nil && track.Sidecar && kept.FileName == track.FileName {
-					offset = &kept.SyncOffsetMs
+			offset, provider, score := track.SyncOffsetMs, track.Provider, int64(track.Score)
+			if track.Sidecar && provider == "" {
+				for _, mark := range kept {
+					if mark.FileName == track.FileName {
+						provider, score = mark.Provider, mark.Score
+						if offset == nil {
+							offset = nullOffset(mark.SyncOffsetMs)
+						}
+					}
 				}
 			}
 			var syncOffset sql.NullInt64
@@ -67,7 +75,7 @@ func (s Subtitles) ReplaceTracks(ctx context.Context, mediaObjectID int64, track
 			}
 			if err := queries.InsertSubtitleTrack(ctx, librarydb.InsertSubtitleTrackParams{
 				MediaObjectID: mediaObjectID, Ordinal: int64(ordinal), Source: source, FileName: track.FileName, Language: track.Language,
-				Forced: boolToInt(track.Forced), HearingImpaired: boolToInt(track.HearingImpaired), Format: track.Format, SyncOffsetMs: syncOffset,
+				Forced: boolToInt(track.Forced), HearingImpaired: boolToInt(track.HearingImpaired), Format: track.Format, SyncOffsetMs: syncOffset, Provider: provider, Score: score,
 			}); err != nil {
 				return fmt.Errorf("library: record subtitle track: %w", err)
 			}
@@ -103,7 +111,7 @@ func (s Subtitles) ForWork(ctx context.Context, workID int64) ([]SubtitleFile, e
 		}
 		files[at].Tracks = append(files[at].Tracks, SubtitleTrack{
 			Sidecar: row.Source == "sidecar", FileName: row.FileName, Language: row.Language,
-			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs),
+			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs), Provider: row.Provider, Score: int(row.Score),
 		})
 	}
 	return files, nil
@@ -182,7 +190,7 @@ func (s Subtitles) VideoFiles(ctx context.Context, rootFolderIDs []int64, afterI
 	for _, row := range tracks {
 		files[index[row.MediaObjectID]].Tracks = append(files[index[row.MediaObjectID]].Tracks, SubtitleTrack{
 			Sidecar: row.Source == "sidecar", FileName: row.FileName, Language: row.Language,
-			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs),
+			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs), Provider: row.Provider, Score: int(row.Score),
 		})
 	}
 	return files, nil
@@ -207,7 +215,7 @@ func (s Subtitles) VideoFile(ctx context.Context, mediaObjectID int64) (VideoFil
 	for _, track := range tracks {
 		file.Tracks = append(file.Tracks, SubtitleTrack{
 			Sidecar: track.Source == "sidecar", FileName: track.FileName, Language: track.Language,
-			Forced: track.Forced != 0, HearingImpaired: track.HearingImpaired != 0, Format: track.Format, SyncOffsetMs: nullOffset(track.SyncOffsetMs),
+			Forced: track.Forced != 0, HearingImpaired: track.HearingImpaired != 0, Format: track.Format, SyncOffsetMs: nullOffset(track.SyncOffsetMs), Provider: track.Provider, Score: int(track.Score),
 		})
 	}
 	return file, nil

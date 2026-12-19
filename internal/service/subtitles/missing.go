@@ -5,6 +5,7 @@ package subtitles
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -28,6 +29,8 @@ type Roots func(categoryID int64) []int64
 type WantedFile struct {
 	File    library.VideoFile
 	Missing []subtitlefile.Want
+	// Weak are the sidecars Solarr downloaded that a better score could replace.
+	Weak []library.SubtitleTrack
 }
 
 // Lister finds what a library's files lack.
@@ -73,6 +76,27 @@ func (l Lister) Profile(ctx context.Context, categoryID int64) (settings.Subtitl
 // Missing walks a library's videos after the cursor until limit files lack something or the library ends; next is the
 // cursor to continue from, 0 when the library has ended. A library whose profile is off has nothing missing.
 func (l Lister) Missing(ctx context.Context, categoryID, afterID int64, limit int) (found []WantedFile, next int64, err error) {
+	return l.walk(ctx, categoryID, afterID, limit, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
+		missing := subtitlefile.Missing(rules, TracksOf(file))
+		return WantedFile{File: file, Missing: missing}, len(missing) > 0
+	})
+}
+
+// Upgradable walks the same way for files whose wanted language is met by a subtitle Solarr downloaded that a better
+// score could still beat; a person's own sidecars and embedded streams are never listed.
+func (l Lister) Upgradable(ctx context.Context, categoryID, afterID int64, limit int) (found []WantedFile, next int64, err error) {
+	return l.walk(ctx, categoryID, afterID, limit, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
+		var weak []library.SubtitleTrack
+		for _, track := range file.Tracks {
+			if track.Sidecar && track.Provider != "" && track.Score < maxScore && slices.Contains(rules.Languages, track.Language) {
+				weak = append(weak, track)
+			}
+		}
+		return WantedFile{File: file, Weak: weak}, len(weak) > 0
+	})
+}
+
+func (l Lister) walk(ctx context.Context, categoryID, afterID int64, limit int, pick func(subtitlefile.Rules, library.VideoFile) (WantedFile, bool)) (found []WantedFile, next int64, err error) {
 	profile, on, err := l.Profile(ctx, categoryID)
 	if err != nil || !on {
 		return nil, 0, err
@@ -86,8 +110,8 @@ func (l Lister) Missing(ctx context.Context, categoryID, afterID int64, limit in
 		}
 		for _, file := range page {
 			afterID = file.MediaObjectID
-			if missing := subtitlefile.Missing(rules, TracksOf(file)); len(missing) > 0 {
-				found = append(found, WantedFile{File: file, Missing: missing})
+			if wanted, ok := pick(rules, file); ok {
+				found = append(found, wanted)
 				if len(found) == limit {
 					return found, afterID, nil
 				}
