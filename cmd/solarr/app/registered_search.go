@@ -59,7 +59,8 @@ func (p *process) tvGrab() tv.Grab {
 func (p *process) tvSearch() tv.Search {
 	blocklist, sightings, filters := library.NewBlocklistStore(p.library), library.NewSightings(p.library), library.NewReleaseFilters(p.library)
 	return tv.Search{
-		Series: library.NewSeriesReader(p.library),
+		Series:     library.NewSeriesReader(p.library),
+		Broadcasts: library.NewCrossovers(p.library).SameContentOf,
 		InFlight: func(ctx context.Context, itemID int64) (map[string]bool, error) {
 			parts, _, err := library.NewAcquisitions(p.library).InFlightParts(ctx, itemID)
 			return parts, err
@@ -122,4 +123,19 @@ func (p *process) candidateSearcher() adapters.CandidateSearch {
 		},
 		SearchesStopped: func() bool { return p.solarrMode().SearchesStopped() },
 	}
+}
+
+// tvBroadcastSeries maps each series to the others that air the same broadcasts, from the same-broadcast links.
+func (p *process) tvBroadcastSeries(ctx context.Context) (map[int64][]int64, error) {
+	pairs, err := library.NewCrossovers(p.library).Pairs(ctx, tv.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	linked := map[int64][]int64{}
+	for _, pair := range pairs {
+		if !slices.Contains(linked[pair.WorkID], pair.OtherWorkID) {
+			linked[pair.WorkID] = append(linked[pair.WorkID], pair.OtherWorkID)
+		}
+	}
+	return linked, nil
 }

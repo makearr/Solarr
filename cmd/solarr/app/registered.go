@@ -199,7 +199,7 @@ func (p *process) tvModule() tv.Module {
 		},
 		Feed: tv.Feed{
 			Grab: p.tvGrab(), Reader: library.NewSeriesReader(p.library), Indexers: p.tvIndexerConns, Logger: p.logger,
-			Libraries: p.libraryIDsOf(tv.MediaType),
+			Libraries: p.libraryIDsOf(tv.MediaType), Broadcasts: p.tvBroadcastSeries,
 		},
 		CutoffJob: tv.CutoffJob{
 			Desired: library.NewDesired(p.library), Series: library.NewSeriesReader(p.library), Settings: p.cache,

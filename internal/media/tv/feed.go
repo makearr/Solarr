@@ -3,6 +3,7 @@ package tv
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
@@ -24,7 +25,10 @@ type Feed struct {
 	Indexers func(ctx context.Context) ([]judge.Conn, error)
 	// Libraries lists the TV libraries whose series take part.
 	Libraries func() []int64
-	Logger    *slog.Logger
+	// Broadcasts, when set, answers the series each series shares broadcasts with, so a release named after one is also
+	// offered to the other's wanted seasons.
+	Broadcasts func(ctx context.Context) (map[int64][]int64, error)
+	Logger     *slog.Logger
 }
 
 func (f Feed) shared() works.Feed {
@@ -36,12 +40,18 @@ func (f Feed) shared() works.Feed {
 			if err != nil {
 				return nil, err
 			}
+			var linked map[int64][]int64
+			if f.Broadcasts != nil {
+				if linked, err = f.Broadcasts(ctx); err != nil {
+					return nil, err
+				}
+			}
 			return func(raw indexer.RawItem, at time.Time) []int64 {
 				info, ok := parsetv.Parse(raw.Title, at)
 				if !ok {
 					return nil
 				}
-				return namedSeries(series, info)
+				return withBroadcastSeries(namedSeries(series, info), linked)
 			}, nil
 		},
 		Wanted: func(ctx context.Context, workIDs []int64, _ time.Time) ([]works.WantedItem, error) {
@@ -102,4 +112,17 @@ func namedSeries(series map[string][]int64, info parsetv.Info) []int64 {
 		return works
 	}
 	return series[parsetv.CleanTitle(info.TitleWithoutYear)]
+}
+
+// withBroadcastSeries adds to the series a release names those that air the same broadcasts, once each.
+func withBroadcastSeries(named []int64, linked map[int64][]int64) []int64 {
+	all := slices.Clone(named)
+	for _, workID := range named {
+		for _, other := range linked[workID] {
+			if !slices.Contains(all, other) {
+				all = append(all, other)
+			}
+		}
+	}
+	return all
 }

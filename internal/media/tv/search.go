@@ -38,6 +38,8 @@ type Search struct {
 	Series library.SeriesReader
 	// InFlight, when set, answers the media refs of a season's episodes already being downloaded, which are not asked for again.
 	InFlight func(ctx context.Context, itemID int64) (map[string]bool, error)
+	// Broadcasts, when set, answers the parts of other series that are the same broadcast as these parts.
+	Broadcasts func(ctx context.Context, partIDs []int64) ([]library.SameContent, error)
 }
 
 // wanted is what a season item is missing: the monitored episodes that have aired and have no file.
@@ -64,6 +66,15 @@ type wanted struct {
 	names map[string]bool
 	// scene reads a release's numbers as the scene's where TheXEM maps the series.
 	scene sceneNumbers
+	// broadcasts are the other series that air what this season holds, by the title their releases carry.
+	broadcasts []broadcastNumbering
+}
+
+// broadcastNumbering is another series' own numbering of the episodes this season shares with it: a release named after
+// that series is this season's episode that its season and number translate to.
+type broadcastNumbering struct {
+	names   map[string]bool
+	numbers map[Key]int
 }
 
 func seasonNumber(mediaRef string) (int, bool) {
@@ -131,6 +142,9 @@ func (s Search) wantedFor(ctx context.Context, item librarydb.DesiredItem, only 
 		}
 	}
 	w.names = parsetv.CleanTitleSet(w.title, w.aliases)
+	if err := s.addBroadcasts(ctx, season, detail, &w); err != nil {
+		return wanted{}, err
+	}
 	switch {
 	case runtimeCount > 0:
 		w.runtimeMs = runtimeSum / runtimeCount
@@ -138,6 +152,69 @@ func (s Search) wantedFor(ctx context.Context, item librarydb.DesiredItem, only 
 		w.runtimeMs = detail.RuntimeMs
 	}
 	return w, nil
+}
+
+// addBroadcasts reads the same-broadcast links of the season's episodes, so a release numbered by the other series is
+// understood in this one's numbering.
+func (s Search) addBroadcasts(ctx context.Context, season int, detail library.SeriesDetailRow, w *wanted) error {
+	if s.Broadcasts == nil {
+		return nil
+	}
+	numberOfPart := map[int64]int{}
+	var partIDs []int64
+	for _, episode := range detail.Episodes {
+		if episode.Season == season && episode.PartID != 0 {
+			numberOfPart[episode.PartID] = episode.Number
+			partIDs = append(partIDs, episode.PartID)
+		}
+	}
+	if len(partIDs) == 0 {
+		return nil
+	}
+	links, err := s.Broadcasts(ctx, partIDs)
+	if err != nil {
+		return fmt.Errorf("series %d: same-broadcast links: %w", detail.Summary.WorkID, err)
+	}
+	byWork := map[int64]*broadcastNumbering{}
+	for _, link := range links {
+		otherSeason, otherNumber, ok := ParseMediaRef(link.OtherRef)
+		if !ok {
+			continue
+		}
+		entry := byWork[link.OtherWorkID]
+		if entry == nil {
+			entry = &broadcastNumbering{names: parsetv.CleanTitleSet(link.OtherWorkTitle, nil), numbers: map[Key]int{}}
+			byWork[link.OtherWorkID] = entry
+		}
+		entry.numbers[Key{otherSeason, otherNumber}] = numberOfPart[link.PartID]
+	}
+	for _, entry := range byWork {
+		w.broadcasts = append(w.broadcasts, *entry)
+	}
+	return nil
+}
+
+// broadcastCoverage is the wanted episodes of this season a release holds when it is named after another series that
+// airs them, read in that series' numbering; false when the release is this series' own or no such series' episode.
+func (w wanted) broadcastCoverage(info parsetv.Info) ([]int, bool) {
+	if len(w.broadcasts) == 0 || len(info.EpisodeNumbers) == 0 || info.SeasonExtra || w.titled(info) {
+		return nil, false
+	}
+	var numbers []int
+	for _, other := range w.broadcasts {
+		if !other.names[parsetv.CleanTitle(info.SeriesTitle)] && !other.names[parsetv.CleanTitle(info.TitleWithoutYear)] {
+			continue
+		}
+		for _, number := range info.EpisodeNumbers {
+			if mine, linked := other.numbers[Key{info.SeasonNumber, number}]; linked {
+				if _, missing := w.missing[mine]; missing && !slices.Contains(numbers, mine) {
+					numbers = append(numbers, mine)
+				}
+			}
+		}
+	}
+	slices.Sort(numbers)
+	return numbers, len(numbers) > 0
 }
 
 // ReleaseParts are the media refs of the wanted episodes a release holds, so a download can be told from another of the
@@ -476,12 +553,14 @@ func (seasonSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, now time.
 	}
 	// The indexer's own ids outrank the title: the same id is the series whatever the release calls it, another is not.
 	verdict := works.CompareIDs(raw.IDs, w.providerIDs())
-	if verdict == works.IDsDiffer {
-		return works.Release{}, false
-	}
-	numbers, ok := w.coverageOf(info, verdict == works.IDsSame)
+	numbers, ok := w.broadcastCoverage(info)
 	if !ok {
-		return works.Release{}, false
+		if verdict == works.IDsDiffer {
+			return works.Release{}, false
+		}
+		if numbers, ok = w.coverageOf(info, verdict == works.IDsSame); !ok {
+			return works.Release{}, false
+		}
 	}
 	facts := releasefacts.FromRelease(info.Claims, info.ReleaseGroup, raw, conn.Impl)
 	held := releaseEpisodes(info, len(numbers), w.allCount)
@@ -521,6 +600,9 @@ func (w wanted) providerIDs() map[string]string {
 
 // coverageOf is coverage; titleKnown says the indexer's ids already settled that the release is this series.
 func (w wanted) coverageOf(info parsetv.Info, titleKnown bool) ([]int, bool) {
+	if numbers, ok := w.broadcastCoverage(info); ok {
+		return numbers, true
+	}
 	if !titleKnown && !w.titled(info) {
 		return nil, false
 	}
