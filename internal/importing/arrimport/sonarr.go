@@ -128,6 +128,35 @@ func (c SonarrClient) Tags(ctx context.Context) ([]SonarrTag, error) {
 type SonarrQualityProfile struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+	// FormatItems are the score each custom format adds in the profile (Sonarr v4; absent before).
+	FormatItems []struct {
+		Format int64 `json:"format"`
+		Score  int64 `json:"score"`
+	} `json:"formatItems"`
+}
+
+// SonarrCustomFormat is a custom format: a release matches when its specifications do.
+type SonarrCustomFormat struct {
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	Specifications []struct {
+		Implementation string `json:"implementation"`
+		Negate         bool   `json:"negate"`
+		Required       bool   `json:"required"`
+		Fields         []struct {
+			Name  string `json:"name"`
+			Value any    `json:"value"`
+		} `json:"fields"`
+	} `json:"specifications"`
+}
+
+// CustomFormats answers the instance's custom formats (Sonarr v4); an instance without them answers an error.
+func (c SonarrClient) CustomFormats(ctx context.Context) ([]SonarrCustomFormat, error) {
+	var formats []SonarrCustomFormat
+	if err := c.inner.get(ctx, "/api/v3/customformat", &formats); err != nil {
+		return nil, err
+	}
+	return formats, nil
 }
 
 // QualityProfiles answers the instance's quality profiles, so a series' profile id can be read as a name.

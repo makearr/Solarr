@@ -87,12 +87,38 @@ func releaseFiltersOf(profiles []arrimport.SonarrReleaseProfile, series arrimpor
 	return filters
 }
 
+// customFormatFilters are the preferred words each quality profile's scored custom formats amount to: a format made of one
+// release-title expression, not negated, becomes a regular-expression preferred word worth its score in that profile.
+// Formats of other specifications (resolution, source, language) are Solarr's own quality dimensions and are left out.
+func customFormatFilters(formats []arrimport.SonarrCustomFormat, profiles []arrimport.SonarrQualityProfile) map[int64][]library.ReleaseFilter {
+	expressions := map[int64]string{}
+	for _, format := range formats {
+		if len(format.Specifications) != 1 || format.Specifications[0].Negate || format.Specifications[0].Implementation != "ReleaseTitleSpecification" {
+			continue
+		}
+		for _, field := range format.Specifications[0].Fields {
+			if text, ok := field.Value.(string); ok && field.Name == "value" && text != "" {
+				expressions[format.ID] = text
+			}
+		}
+	}
+	out := map[int64][]library.ReleaseFilter{}
+	for _, profile := range profiles {
+		for _, item := range profile.FormatItems {
+			if expression, found := expressions[item.Format]; found && item.Score != 0 {
+				out[profile.ID] = append(out[profile.ID], library.ReleaseFilter{Kind: "prefer", Value: expression, IsRegex: true, Score: item.Score})
+			}
+		}
+	}
+	return out
+}
+
 // carryOverReleaseProfiles gives a created series the release filters Sonarr's profiles hold for it, beside any it already has.
-func (s SonarrImport) carryOverReleaseProfiles(ctx context.Context, workID int64, series arrimport.SonarrSeries, profiles []arrimport.SonarrReleaseProfile) {
+func (s SonarrImport) carryOverReleaseProfiles(ctx context.Context, workID int64, series arrimport.SonarrSeries, profiles []arrimport.SonarrReleaseProfile, formats map[int64][]library.ReleaseFilter) {
 	if s.Filters == nil {
 		return
 	}
-	added := releaseFiltersOf(profiles, series)
+	added := append(releaseFiltersOf(profiles, series), formats[series.QualityProfileID]...)
 	if len(added) == 0 {
 		return
 	}
@@ -110,6 +136,7 @@ func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 	client := run.Client.Sonarr()
 	var profileNames, tagLabels map[int64]string
 	var releaseProfiles []arrimport.SonarrReleaseProfile
+	var formatFilters map[int64][]library.ReleaseFilter
 	return arrmap.Walk(ctx, run, arrmap.Source[arrimport.SonarrSeries]{
 		Connect: func(ctx context.Context) error {
 			if s.Adder == nil {
@@ -120,7 +147,7 @@ func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 		},
 		List: func(ctx context.Context) ([]arrimport.SonarrSeries, error) {
 			profileNames, tagLabels = sonarrProfileNames(ctx, client), s.sonarrTagLabels(ctx, client)
-			releaseProfiles = s.sonarrReleaseProfiles(ctx, client)
+			releaseProfiles, formatFilters = s.sonarrReleaseProfiles(ctx, client), s.sonarrCustomFormats(ctx, client)
 			return client.Series(ctx)
 		},
 		Prepare: func(ctx context.Context, chosen []arrimport.SonarrSeries) {
@@ -143,7 +170,7 @@ func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 			return s.monitorSeries(ctx, run, categoryID, series, client)
 		},
 		Sync: func(ctx context.Context, categoryID int64, series arrimport.SonarrSeries) (library.ArrImportCounts, error) {
-			return arrmap.Tally(s.syncSeries(ctx, run, categoryID, series, client, profileNames, tagLabels, releaseProfiles))
+			return arrmap.Tally(s.syncSeries(ctx, run, categoryID, series, client, profileNames, tagLabels, releaseProfiles, formatFilters))
 		},
 	})
 }
@@ -185,6 +212,23 @@ func (s SonarrImport) sonarrReleaseProfiles(ctx context.Context, client arrimpor
 	return profiles
 }
 
+// sonarrCustomFormats are the preferred words the instance's scored custom formats amount to, by quality profile id; none
+// for an instance without custom formats.
+func (s SonarrImport) sonarrCustomFormats(ctx context.Context, client arrimport.SonarrClient) map[int64][]library.ReleaseFilter {
+	if s.Filters == nil {
+		return nil
+	}
+	formats, err := client.CustomFormats(ctx)
+	if err != nil || len(formats) == 0 {
+		return nil
+	}
+	profiles, err := client.QualityProfiles(ctx)
+	if err != nil {
+		return nil
+	}
+	return customFormatFilters(formats, profiles)
+}
+
 // carryOverTags gives a created series the labels of the Sonarr tags it carries, beside any it already has.
 func (s SonarrImport) carryOverTags(ctx context.Context, workID int64, series arrimport.SonarrSeries, labels map[int64]string) {
 	if s.Tags == nil || len(series.Tags) == 0 {
@@ -214,7 +258,7 @@ func (s SonarrImport) carryOverTags(ctx context.Context, workID int64, series ar
 
 func (s SonarrImport) syncSeries(
 	ctx context.Context, run arrmap.Run, categoryID int64, series arrimport.SonarrSeries, client arrimport.SonarrClient, profileNames, tagLabels map[int64]string,
-	releaseProfiles []arrimport.SonarrReleaseProfile,
+	releaseProfiles []arrimport.SonarrReleaseProfile, formatFilters map[int64][]library.ReleaseFilter,
 ) (bool, error) {
 	if series.TVDBID == 0 {
 		return false, errors.New("no TVDB id")
@@ -238,7 +282,7 @@ func (s SonarrImport) syncSeries(
 		}
 		s.carryOverProfile(ctx, categoryID, result.WorkID, series, profileNames, run.Options.ProfileMap)
 		s.carryOverTags(ctx, result.WorkID, series, tagLabels)
-		s.carryOverReleaseProfiles(ctx, result.WorkID, series, releaseProfiles)
+		s.carryOverReleaseProfiles(ctx, result.WorkID, series, releaseProfiles, formatFilters)
 		if kind := SeriesType(series.SeriesType); kind == SeriesAnime || kind == SeriesDaily {
 			if err := s.Adder.SetSeriesType(ctx, result.WorkID, kind); err != nil {
 				return false, fmt.Errorf("series type: %w", err)

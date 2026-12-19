@@ -2,6 +2,7 @@ package tv
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -176,7 +177,7 @@ func TestCarryOverReleaseProfilesTurnsTheApplicableProfilesIntoFilters(t *testin
 		{Enabled: false, Ignored: []string{"disabled"}},
 	}
 	kept := &keptFilters{held: []library.ReleaseFilter{{Kind: "prefer", Value: "mine", Score: 1}}}
-	SonarrImport{Filters: kept}.carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{Tags: []int64{3}}, profiles)
+	SonarrImport{Filters: kept}.carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{Tags: []int64{3}}, profiles, nil)
 	want := []library.ReleaseFilter{
 		{Kind: "prefer", Value: "mine", Score: 1},
 		{Kind: "must_contain", Value: "proper"}, {Kind: "must_contain", Value: `\bWEB-?DL\b`, IsRegex: true},
@@ -185,5 +186,24 @@ func TestCarryOverReleaseProfilesTurnsTheApplicableProfilesIntoFilters(t *testin
 	if !reflect.DeepEqual(kept.held, want) {
 		t.Errorf("filters = %+v\nwant %+v", kept.held, want)
 	}
-	(SonarrImport{}).carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{}, profiles)
+	(SonarrImport{}).carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{}, profiles, nil)
+}
+
+func TestCustomFormatFiltersTurnScoredReleaseTitleFormatsIntoPreferredWordsPerProfile(t *testing.T) {
+	var formats []arrimport.SonarrCustomFormat
+	var profiles []arrimport.SonarrQualityProfile
+	if err := json.Unmarshal([]byte(`[
+		{"id":1,"name":"Group","specifications":[{"implementation":"ReleaseTitleSpecification","negate":false,"fields":[{"name":"value","value":"\\bGRP\\b"}]}]},
+		{"id":2,"name":"Not","specifications":[{"implementation":"ReleaseTitleSpecification","negate":true,"fields":[{"name":"value","value":"x"}]}]},
+		{"id":3,"name":"Lang","specifications":[{"implementation":"LanguageSpecification","fields":[{"name":"value","value":3}]}]}]`), &formats); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`[{"id":9,"name":"p","formatItems":[{"format":1,"score":100},{"format":2,"score":50},{"format":3,"score":10},{"format":1,"score":0}]}]`), &profiles); err != nil {
+		t.Fatal(err)
+	}
+	got := customFormatFilters(formats, profiles)
+	want := map[int64][]library.ReleaseFilter{9: {{Kind: "prefer", Value: `\bGRP\b`, IsRegex: true, Score: 100}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("filters = %+v, want %+v", got, want)
+	}
 }
