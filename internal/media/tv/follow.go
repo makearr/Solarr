@@ -192,8 +192,11 @@ func (f Following) personCandidates(ctx context.Context, follow media.Follow, si
 		return nil, err
 	}
 	if !found {
-		if external, found, err = f.linkByName(ctx, follow.SubjectID); err != nil || !found {
+		if external, found, err = f.linkByName(ctx, follow.SubjectID); err != nil {
 			return nil, err
+		}
+		if !found {
+			return f.castOnlyCandidates(ctx, follow, since)
 		}
 	}
 	id, ok := ParseID(external)
@@ -249,6 +252,26 @@ func (f Following) personCandidates(ctx context.Context, follow media.Follow, si
 	merged := works.UnionFollowCandidates(unique, more, cast)
 	slices.SortStableFunc(merged, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
 	return merged, nil
+}
+
+// ErrNoPersonID reports a person no provider can follow: no TMDB id, no TMDB person of exactly their name and no Wikidata item.
+var ErrNoPersonID = fmt.Errorf("%w: this person has no TMDB or Wikidata id to follow by", media.ErrNoFollowSource)
+
+// castOnlyCandidates follows a person TMDB does not know through their Wikidata item (the bridge also carries a
+// MusicBrainz artist's), listing the series whose cast holds it.
+func (f Following) castOnlyCandidates(ctx context.Context, follow media.Follow, since string) ([]media.FollowCandidate, error) {
+	qid, found, err := f.People.ExternalIDFor(ctx, follow.SubjectID, library.ProviderWikidata)
+	if err != nil {
+		return nil, err
+	}
+	if !found || f.Wikidata == nil {
+		return nil, ErrNoPersonID
+	}
+	var person tmdb.Person
+	person.ExternalIDs.Wikidata = qid
+	listed := f.wikidataCandidates(ctx, follow, person, since)
+	slices.SortStableFunc(listed, func(a, b media.FollowCandidate) int { return int(b.Year - a.Year) })
+	return listed, nil
 }
 
 // tvdbCandidates are the series TheTVDB lists for the person that TMDB may lack; a failure only leaves them out.

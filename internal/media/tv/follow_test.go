@@ -248,6 +248,29 @@ func TestFollowingAPersonAlsoListsTheSeriesWikidataHoldsTheirCastOf(t *testing.T
 	}
 }
 
+func TestFollowingAPersonTMDBDoesNotKnowGoesByTheirWikidataItem(t *testing.T) {
+	fixture := newFollowFixture(t, fakeFollowSource{})
+	other, err := library.NewPeople(fixture.opened).ResolvePerson(t.Context(), addNow, library.PersonLink{Provider: "wikidata", ExternalID: "Q11", Person: library.PersonIdentity{Name: "Someone Else"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.following.Wikidata = fakeCast{series: []wikidata.PersonSeries{{Title: "Third Show", Year: 2001, TMDB: 71}}}
+	followed := media.Follow{SubjectType: "person", SubjectID: other, CategoryID: 3, BackCatalogue: true, CreatedAt: addNow.Unix()}
+	candidates, err := fixture.following.FollowCandidates(t.Context(), followed)
+	if err != nil || len(candidates) != 1 || candidates[0].ExternalID != "71" {
+		t.Fatalf("candidates = %+v, %v; want the one series the item's cast lists", candidates, err)
+	}
+	// The fixture's own person has a TMDB id no source can list and no item: nothing to follow by is a refusal, not an empty follow.
+	nobody, err := library.NewPeople(fixture.opened).ResolvePerson(t.Context(), addNow, library.PersonLink{Provider: "musicbrainz:artist", ExternalID: "m9", Person: library.PersonIdentity{Name: "No Ids"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	followed.SubjectID = nobody
+	if _, err := fixture.following.FollowCandidates(t.Context(), followed); !errors.Is(err, tv.ErrNoPersonID) {
+		t.Errorf("err = %v, want tv.ErrNoPersonID", err)
+	}
+}
+
 func TestFollowingANetworkAddsWhatTMDBListsAsNew(t *testing.T) {
 	fixture := newFollowFixture(t, fakeFollowSource{hits: []tmdb.Hit{{ID: 7, Name: "Example Show", FirstAirDate: "2026-09-20"}}})
 	seed := library.SeriesWrite{
@@ -374,6 +397,12 @@ func TestFollowingAPersonWithoutATMDBIDFindsThemByName(t *testing.T) {
 			}
 			followed := media.Follow{SubjectType: "person", SubjectID: local, CategoryID: 3, Roles: []string{tv.RoleActor}, CreatedAt: addNow.Unix()}
 			candidates, err := fixture.following.FollowCandidates(t.Context(), followed)
+			if tc.want == 0 {
+				if !errors.Is(err, tv.ErrNoPersonID) {
+					t.Fatalf("candidates = %+v, %v; want the refusal for a namesake not to be guessed between", candidates, err)
+				}
+				return
+			}
 			if err != nil || len(candidates) != tc.want {
 				t.Fatalf("candidates = %+v, %v; want %d", candidates, err, tc.want)
 			}

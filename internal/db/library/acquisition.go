@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -210,7 +211,34 @@ func (a Acquisitions) Conflicts(ctx context.Context, desiredItemID int64, parts 
 			return true, nil
 		}
 	}
+	return a.linkedConflict(ctx, desiredItemID, parts)
+}
+
+// linkedConflict says whether a part the download would bring is the same broadcast as one another work's download
+// already brings: one grab satisfies both wants, so the second is not sent. A whole-item download is not judged by it.
+func (a Acquisitions) linkedConflict(ctx context.Context, desiredItemID int64, parts []string) (bool, error) {
+	if len(parts) == 0 {
+		return false, nil
+	}
+	linked, err := librarydb.New(a.store.Read()).ListLinkedActiveDownloads(ctx, desiredItemID)
+	if err != nil {
+		return false, fmt.Errorf("library: linked downloads for item %d: %w", desiredItemID, err)
+	}
+	for _, row := range linked {
+		if !slices.Contains(parts, row.PartRef) {
+			continue
+		}
+		covered := partsOf(row.PartsJson)
+		if slices.Contains(covered, row.OtherRef) || (len(covered) == 0 && itemHolds(row.OtherItemRef, row.OtherRef)) {
+			return true, nil
+		}
+	}
 	return false, nil
+}
+
+// itemHolds says a desired item's media ref (empty: the whole work, a group such as a season, or one part) holds the part.
+func itemHolds(itemRef, partRef string) bool {
+	return itemRef == "" || itemRef == partRef || strings.HasPrefix(partRef, itemRef+":")
 }
 
 // InFlightParts answers the media refs the item's downloads on their way cover, and whether one of them is the whole item.

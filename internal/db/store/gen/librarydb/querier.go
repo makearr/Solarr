@@ -960,6 +960,9 @@ type Querier interface {
 	ListLinkableCollectionIDs(ctx context.Context) ([]ListLinkableCollectionIDsRow, error)
 	// Every franchise collection of every media type with the ids it is known by, for the pass that links collections across libraries.
 	ListLinkableCollections(ctx context.Context) ([]ListLinkableCollectionsRow, error)
+	// The downloads on their way for parts that are the same broadcast as a part of this item's work: its part, the other
+	// part, and what the download and its item cover there.
+	ListLinkedActiveDownloads(ctx context.Context, id int64) ([]ListLinkedActiveDownloadsRow, error)
 	// What the collection on the other end of every link holds, once from each side, so a list can add linked works up.
 	ListLinkedCollectionCounts(ctx context.Context) ([]ListLinkedCollectionCountsRow, error)
 	// The further paths of shared files on a root, each with the one work whose naming it follows: what a rename of the shared file's other series moves.

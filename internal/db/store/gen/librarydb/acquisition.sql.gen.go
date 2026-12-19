@@ -901,6 +901,59 @@ func (q *Queries) ListImportedAcquisitions(ctx context.Context) ([]Acquisition, 
 	return items, nil
 }
 
+const listLinkedActiveDownloads = `-- name: ListLinkedActiveDownloads :many
+SELECT p.media_ref AS part_ref, op.media_ref AS other_ref, di.media_ref AS other_item_ref, a.parts_json
+FROM desired_item mine
+JOIN work_part p ON p.work_id = mine.work_id
+JOIN (SELECT from_id AS part_id, to_id AS other_part_id FROM relationship
+      WHERE kind = 'same_content' AND from_type = 'part' AND to_type = 'part'
+      UNION ALL
+      SELECT to_id, from_id FROM relationship WHERE kind = 'same_content' AND from_type = 'part' AND to_type = 'part') l
+  ON l.part_id = p.id
+JOIN work_part op ON op.id = l.other_part_id
+JOIN desired_item di ON di.work_id = op.work_id
+JOIN acquisition a ON a.desired_item_id = di.id AND a.state NOT IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED')
+WHERE mine.id = ?
+ORDER BY p.media_ref, a.id
+`
+
+type ListLinkedActiveDownloadsRow struct {
+	PartRef      string
+	OtherRef     string
+	OtherItemRef string
+	PartsJson    string
+}
+
+// The downloads on their way for parts that are the same broadcast as a part of this item's work: its part, the other
+// part, and what the download and its item cover there.
+func (q *Queries) ListLinkedActiveDownloads(ctx context.Context, id int64) ([]ListLinkedActiveDownloadsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLinkedActiveDownloads, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLinkedActiveDownloadsRow{}
+	for rows.Next() {
+		var i ListLinkedActiveDownloadsRow
+		if err := rows.Scan(
+			&i.PartRef,
+			&i.OtherRef,
+			&i.OtherItemRef,
+			&i.PartsJson,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecycledInFavourOf = `-- name: ListRecycledInFavourOf :many
 SELECT id, original_path, recycled_path, root_folder_id, media_object_id,
        acquisition_id, reason, size_bytes, recycled_at, expires_at, restored_at, replaced_by_media_object_id
