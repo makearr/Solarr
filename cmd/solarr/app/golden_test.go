@@ -461,6 +461,12 @@ func TestGolden_ReadAnswersOfBothLibrariesStayTheSame(t *testing.T) {
 		{"organisation-network", fmt.Sprintf("/organisations/%d", ids.network)},
 		{"tv-level-series", fmt.Sprintf("/libraries/%d/series", ids.tv)},
 		{"calendar", "/calendar?from=2020-01-01&to=2020-12-31"},
+		{"music-statistics", fmt.Sprintf("/categories/%d/statistics", ids.music)},
+		{"tv-statistics", fmt.Sprintf("/categories/%d/statistics", ids.tv)},
+		{"tv-quality", fmt.Sprintf("/categories/%d/quality", ids.tv)},
+		{"qualityprofiles", "/qualityprofiles"},
+		{"history", "/history"},
+		{"queue", "/queue"},
 	}
 
 	for _, request := range requests {

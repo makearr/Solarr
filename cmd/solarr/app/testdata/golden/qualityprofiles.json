@@ -1,0 +1,177 @@
+[
+  {
+    "id": 20,
+    "media_type": "adult",
+    "name": "Adult: 1080p preferred",
+    "rules": "{\"quality_profile\":\"Adult: 1080p preferred\",\"require\":{\"resolution\":{\"min\":\"720p\",\"max\":\"2160p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"resolution\",\"source\",\"video_codec\",\"bitrate_distance\",\"score\"],\"tiers\":{\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"webdl\",\"bluray\"],[\"webrip\"],[\"hdtv\"]],\"video_codec\":[[\"h264\"],[\"h265\",\"av1\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 21,
+    "media_type": "adult",
+    "name": "Adult: 720p to 1080p",
+    "rules": "{\"quality_profile\":\"Adult: 720p to 1080p\",\"require\":{\"resolution\":{\"min\":\"720p\",\"max\":\"1080p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"resolution\",\"source\",\"video_codec\",\"score\"],\"tiers\":{\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"webdl\",\"bluray\"],[\"webrip\"],[\"hdtv\"]],\"video_codec\":[[\"h265\",\"av1\"],[\"h264\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 22,
+    "media_type": "adult",
+    "name": "Adult: any quality",
+    "rules": "{\"quality_profile\":\"Adult: any quality\",\"compare\":[\"resolution\",\"score\"],\"tiers\":{\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 18,
+    "media_type": "audiobook",
+    "name": "Audiobook: M4B preferred",
+    "rules": "{\"quality_profile\":\"Audiobook: M4B preferred\",\"compare\":[\"extension\",\"audio_bitrate\",\"score\"],\"tiers\":{\"extension\":[[\"m4b\"],[\"m4a\",\"mp4\",\"aac\"],[\"mp3\"],[\"flac\"],[\"ogg\",\"opus\",\"wma\"]]},\"scoring\":[{\"name\":\"Abridged\",\"score\":-20,\"specs\":[{\"field\":\"title\",\"matches\":\"(?i)\\\\babridged\\\\b\",\"required\":true}]}]}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 19,
+    "media_type": "audiobook",
+    "name": "Audiobook: any format",
+    "rules": "{\"quality_profile\":\"Audiobook: any format\",\"compare\":[\"audio_bitrate\",\"score\"],\"tiers\":{},\"scoring\":[{\"name\":\"Abridged\",\"score\":-20,\"specs\":[{\"field\":\"title\",\"matches\":\"(?i)\\\\babridged\\\\b\",\"required\":true}]}]}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 16,
+    "media_type": "book",
+    "name": "Ebook: EPUB preferred",
+    "rules": "{\"quality_profile\":\"Ebook: EPUB preferred\",\"compare\":[\"extension\",\"score\"],\"tiers\":{\"extension\":[[\"epub\",\"epub3\",\"cbz\"],[\"azw3\",\"kfx\"],[\"mobi\",\"azw\"],[\"pdf\",\"cbr\"],[\"fb2\",\"djvu\",\"lit\",\"pdb\",\"pml\",\"rtf\",\"txt\",\"html\",\"htm\",\"docx\"]]},\"scoring\":[{\"name\":\"Retail\",\"score\":5,\"specs\":[{\"field\":\"title\",\"matches\":\"(?i)\\\\bretail\\\\b\",\"required\":true}]}]}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 17,
+    "media_type": "book",
+    "name": "Ebook: any format",
+    "rules": "{\"quality_profile\":\"Ebook: any format\",\"compare\":[\"score\"],\"tiers\":{},\"scoring\":[{\"name\":\"Retail\",\"score\":5,\"specs\":[{\"field\":\"title\",\"matches\":\"(?i)\\\\bretail\\\\b\",\"required\":true}]}]}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 23,
+    "media_type": "comic",
+    "name": "CBZ preferred",
+    "rules": "{\"quality_profile\":\"CBZ preferred\",\"compare\":[\"extension\",\"source\",\"score\"],\"tiers\":{\"extension\":[[\"cbz\"],[\"cb7\"],[\"cbr\"],[\"cbt\"],[\"epub\"],[\"pdf\"]],\"source\":[[\"digital\"],[\"webrip\"],[\"hybrid\",\"c2c\"],[\"scan\"]]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 24,
+    "media_type": "comic",
+    "name": "Any comic",
+    "rules": "{\"quality_profile\":\"Any comic\",\"compare\":[\"extension\",\"score\"],\"tiers\":{\"extension\":[[\"cbz\"],[\"cb7\"],[\"cbr\"],[\"cbt\"],[\"epub\"],[\"pdf\"]]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 25,
+    "media_type": "comic",
+    "name": "High resolution",
+    "rules": "{\"quality_profile\":\"High resolution\",\"compare\":[\"source\",\"extension\",\"score\"],\"tiers\":{\"source\":[[\"digital\"],[\"webrip\"],[\"hybrid\",\"c2c\"],[\"scan\"]],\"extension\":[[\"cbz\"],[\"cb7\"],[\"cbr\"],[\"cbt\"],[\"epub\"],[\"pdf\"]]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 15,
+    "media_type": "movie",
+    "name": "Movie Any",
+    "rules": "{\"quality_profile\":\"Movie Any\",\"compare\":[\"resolution\",\"source\",\"score\"],\"tiers\":{\"resolution\":[[\"2160p\"],[\"1080p\",\"1080i\"],[\"720p\"],[\"576p\",\"480p\"]],\"source\":[[\"remux\"],[\"bluray\"],[\"webdl\"],[\"webrip\"],[\"hdtv\"],[\"dvd\"]]},\"scoring\":[{\"name\":\"Starved (under 1 Mbps)\",\"score\":-15,\"specs\":[{\"field\":\"video_bitrate\",\"lt\":1000000,\"required\":true}]},{\"name\":\"Bloated (over 60 Mbps)\",\"score\":-15,\"specs\":[{\"field\":\"video_bitrate\",\"gt\":60000000,\"required\":true}]}]}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 11,
+    "media_type": "movie",
+    "name": "Movie HD 1080p",
+    "rules": "{\"quality_profile\":\"Movie HD 1080p\",\"require\":{\"resolution\":{\"min\":\"720p\",\"max\":\"1080p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"resolution\",\"source\",\"video_codec\",\"audio_channels\",\"audio_codec\",\"score\"],\"tiers\":{\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"bluray\",\"remux\"],[\"webdl\"],[\"webrip\"],[\"hdtv\"]],\"video_codec\":[[\"h264\"],[\"h265\",\"av1\"]],\"audio_channels\":[[\"5.1\"],[\"2.0\"]],\"audio_codec\":[[\"eac3\",\"ac3\",\"dts\"],[\"aac\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 14,
+    "media_type": "movie",
+    "name": "Movie SD",
+    "rules": "{\"quality_profile\":\"Movie SD\",\"require\":{\"resolution\":{\"min\":\"480p\",\"max\":\"576p\"}},\"compare\":[\"resolution\",\"source\",\"score\"],\"tiers\":{\"resolution\":[[\"576p\",\"480p\"],[\"360p\"],[\"720p\"],[\"1080p\",\"1080i\"],[\"2160p\"]],\"source\":[[\"dvd\"],[\"webdl\",\"webrip\"],[\"hdtv\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 12,
+    "media_type": "movie",
+    "name": "Movie UHD 2160p",
+    "rules": "{\"quality_profile\":\"Movie UHD 2160p\",\"require\":{\"resolution\":{\"min\":\"1080p\",\"max\":\"2160p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"resolution\",\"source\",\"video_codec\",\"hdr\",\"audio_channels\",\"audio_codec\",\"score\"],\"tiers\":{\"resolution\":[[\"2160p\"],[\"1080p\",\"1080i\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"remux\"],[\"bluray\"],[\"webdl\"],[\"webrip\"],[\"hdtv\"]],\"video_codec\":[[\"h265\",\"av1\"],[\"h264\"]],\"hdr\":[[\"dolby-vision\"],[\"hdr10plus\",\"hdr10\"],[\"hdr\",\"hlg\"]],\"audio_channels\":[[\"7.1\"],[\"5.1\"],[\"2.0\"]],\"audio_codec\":[[\"truehd\",\"dtshd\"],[\"eac3\",\"dts\"],[\"ac3\",\"aac\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 13,
+    "media_type": "movie",
+    "name": "Movie space conscious (x265 1080p)",
+    "rules": "{\"quality_profile\":\"Movie space conscious (x265 1080p)\",\"require\":{\"resolution\":{\"min\":\"720p\",\"max\":\"1080p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"video_codec\",\"resolution\",\"bitrate_distance\",\"source\",\"score\"],\"tiers\":{\"video_codec\":[[\"h265\",\"av1\"],[\"h264\"]],\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"webdl\",\"bluray\"],[\"webrip\"],[\"hdtv\"]]},\"targets\":{\"bitrate\":[{\"when\":{\"video_codec\":\"h265\",\"resolution\":\"1080p\"},\"min\":\"1.5Mbps\",\"ideal\":\"4Mbps\",\"max\":\"8Mbps\"},{\"when\":{\"video_codec\":\"h264\",\"resolution\":\"1080p\"},\"min\":\"3Mbps\",\"ideal\":\"7Mbps\",\"max\":\"12Mbps\"}]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 3,
+    "media_type": "music",
+    "name": "Space conscious",
+    "rules": "{\"quality_profile\":\"Space conscious\",\"compare\":[\"audio_codec\",\"bitrate_distance\",\"score\"],\"tiers\":{\"audio_codec\":[[\"opus\"],[\"aac\"],[\"ogg\"],[\"mp3\"],[\"flac\",\"alac\"]]},\"targets\":{\"bitrate\":[{\"when\":{\"audio_codec\":\"opus\"},\"min\":\"96kbps\",\"ideal\":\"128kbps\",\"max\":\"160kbps\"},{\"when\":{\"audio_codec\":\"aac\"},\"min\":\"128kbps\",\"ideal\":\"160kbps\",\"max\":\"192kbps\"},{\"when\":{\"audio_codec\":\"mp3\"},\"min\":\"160kbps\",\"ideal\":\"192kbps\",\"max\":\"224kbps\"}]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 2,
+    "media_type": "music",
+    "name": "Lossy 320",
+    "rules": "{\"quality_profile\":\"Lossy 320\",\"compare\":[\"audio_codec\",\"bitrate_distance\",\"score\"],\"tiers\":{\"audio_codec\":[[\"mp3\",\"aac\",\"opus\"],[\"ogg\"],[\"flac\",\"alac\"]]},\"targets\":{\"bitrate\":[{\"when\":{\"audio_codec\":\"mp3\"},\"min\":\"256kbps\",\"ideal\":\"320kbps\",\"max\":\"320kbps\"},{\"when\":{\"audio_codec\":\"aac\"},\"min\":\"224kbps\",\"ideal\":\"256kbps\",\"max\":\"320kbps\"},{\"when\":{\"audio_codec\":\"opus\"},\"min\":\"160kbps\",\"ideal\":\"192kbps\",\"max\":\"256kbps\"}]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 1,
+    "media_type": "music",
+    "name": "Lossless preferred",
+    "rules": "{\"quality_profile\":\"Lossless preferred\",\"compare\":[\"lossless\",\"sample_rate\",\"bit_depth\",\"bitrate_distance\",\"audio_codec\",\"score\"],\"tiers\":{\"audio_codec\":[[\"flac\",\"alac\"],[\"opus\"],[\"aac\"],[\"ogg\"],[\"mp3\"]]},\"targets\":{\"bitrate\":[{\"when\":{\"audio_codec\":\"mp3\"},\"min\":\"192kbps\",\"ideal\":\"320kbps\",\"max\":\"400kbps\"},{\"when\":{\"audio_codec\":\"aac\"},\"min\":\"160kbps\",\"ideal\":\"256kbps\",\"max\":\"320kbps\"}]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 8,
+    "media_type": "tv",
+    "name": "Anime 1080p",
+    "rules": "{\"quality_profile\":\"Anime 1080p\",\"require\":{\"resolution\":{\"min\":\"720p\",\"max\":\"1080p\"},\"audio_language\":{\"any_of\":[\"ja\",\"en\"]}},\"compare\":[\"resolution\",\"source\",\"video_codec\",\"score\"],\"tiers\":{\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"bluray\",\"remux\"],[\"webdl\"],[\"webrip\"],[\"hdtv\"]],\"video_codec\":[[\"h265\",\"av1\"],[\"h264\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 10,
+    "media_type": "tv",
+    "name": "Any",
+    "rules": "{\"quality_profile\":\"Any\",\"compare\":[\"resolution\",\"source\",\"score\"],\"tiers\":{\"resolution\":[[\"2160p\"],[\"1080p\",\"1080i\"],[\"720p\"],[\"576p\",\"480p\"]],\"source\":[[\"remux\"],[\"bluray\"],[\"webdl\"],[\"webrip\"],[\"hdtv\"],[\"dvd\"]]},\"scoring\":[{\"name\":\"Starved (under 0.4 Mbps)\",\"score\":-15,\"specs\":[{\"field\":\"video_bitrate\",\"lt\":400000,\"required\":true}]},{\"name\":\"Bloated (over 25 Mbps)\",\"score\":-15,\"specs\":[{\"field\":\"video_bitrate\",\"gt\":25000000,\"required\":true}]}]}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 5,
+    "media_type": "tv",
+    "name": "HD 720p/1080p",
+    "rules": "{\"quality_profile\":\"HD 720p/1080p\",\"require\":{\"resolution\":{\"min\":\"720p\",\"max\":\"1080p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"resolution\",\"source\",\"video_codec\",\"audio_channels\",\"score\"],\"tiers\":{\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"bluray\",\"remux\"],[\"webdl\"],[\"webrip\"],[\"hdtv\"]],\"video_codec\":[[\"h265\",\"av1\"],[\"h264\"]],\"audio_channels\":[[\"5.1\"],[\"2.0\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 9,
+    "media_type": "tv",
+    "name": "SD",
+    "rules": "{\"quality_profile\":\"SD\",\"require\":{\"resolution\":{\"min\":\"480p\",\"max\":\"576p\"}},\"compare\":[\"resolution\",\"source\",\"score\"],\"tiers\":{\"resolution\":[[\"576p\",\"480p\"],[\"360p\"],[\"720p\"],[\"1080p\",\"1080i\"],[\"2160p\"]],\"source\":[[\"dvd\"],[\"webdl\",\"webrip\"],[\"hdtv\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 7,
+    "media_type": "tv",
+    "name": "Space conscious (x265 1080p)",
+    "rules": "{\"quality_profile\":\"Space conscious (x265 1080p)\",\"require\":{\"resolution\":{\"min\":\"720p\",\"max\":\"1080p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"video_codec\",\"resolution\",\"bitrate_distance\",\"source\",\"score\"],\"tiers\":{\"video_codec\":[[\"h265\",\"av1\"],[\"h264\"]],\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"webdl\",\"bluray\"],[\"webrip\"],[\"hdtv\"]]},\"targets\":{\"bitrate\":[{\"when\":{\"video_codec\":\"h265\",\"resolution\":\"1080p\"},\"min\":\"1Mbps\",\"ideal\":\"3Mbps\",\"max\":\"6Mbps\"},{\"when\":{\"video_codec\":\"h264\",\"resolution\":\"1080p\"},\"min\":\"2Mbps\",\"ideal\":\"5Mbps\",\"max\":\"9Mbps\"}]}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 6,
+    "media_type": "tv",
+    "name": "UHD 2160p",
+    "rules": "{\"quality_profile\":\"UHD 2160p\",\"require\":{\"resolution\":{\"min\":\"1080p\",\"max\":\"2160p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"resolution\",\"source\",\"video_codec\",\"hdr\",\"audio_channels\",\"audio_codec\",\"score\"],\"tiers\":{\"resolution\":[[\"2160p\"],[\"1080p\",\"1080i\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"remux\"],[\"bluray\"],[\"webdl\"],[\"webrip\"],[\"hdtv\"]],\"video_codec\":[[\"h265\",\"av1\"],[\"h264\"]],\"hdr\":[[\"dolby-vision\"],[\"hdr10plus\",\"hdr10\"],[\"hdr\",\"hlg\"]],\"audio_channels\":[[\"7.1\"],[\"5.1\"],[\"2.0\"]],\"audio_codec\":[[\"truehd\",\"dtshd\"],[\"eac3\",\"dts\"],[\"ac3\",\"aac\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  },
+  {
+    "id": 4,
+    "media_type": "tv",
+    "name": "WEB 1080p",
+    "rules": "{\"quality_profile\":\"WEB 1080p\",\"require\":{\"resolution\":{\"min\":\"720p\",\"max\":\"1080p\"},\"reject_codecs\":[\"xvid\",\"divx\"]},\"compare\":[\"resolution\",\"source\",\"video_codec\",\"audio_channels\",\"audio_codec\",\"score\"],\"tiers\":{\"resolution\":[[\"1080p\",\"1080i\"],[\"2160p\"],[\"720p\"],[\"576p\",\"480p\",\"360p\"]],\"source\":[[\"webdl\"],[\"webrip\"],[\"bluray\",\"remux\"],[\"hdtv\"]],\"video_codec\":[[\"h264\"],[\"h265\",\"av1\"]],\"audio_channels\":[[\"5.1\"],[\"2.0\"]],\"audio_codec\":[[\"eac3\",\"ac3\"],[\"aac\"]]},\"targets\":{}}",
+    "upgrade": "{\"min_delta\":15,\"min_file_age\":\"24h\",\"max_per_window\":3,\"window\":\"168h\"}"
+  }
+]

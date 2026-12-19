@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The Sonarr import page says that tags, series type, release profiles and scored custom formats come along with each series.
+
 - A refused rename or drain names the files it refused, not only the reason.
 
 - The files of a series, film or book show the release group their name claims, as a chip beside the quality tags.

@@ -1,0 +1,102 @@
+{
+  "available": [
+    {
+      "id": 8,
+      "name": "Anime 1080p"
+    },
+    {
+      "id": 10,
+      "name": "Any"
+    },
+    {
+      "id": 5,
+      "name": "HD 720p/1080p"
+    },
+    {
+      "id": 9,
+      "name": "SD"
+    },
+    {
+      "id": 7,
+      "name": "Space conscious (x265 1080p)"
+    },
+    {
+      "id": 6,
+      "name": "UHD 2160p"
+    },
+    {
+      "id": 4,
+      "name": "WEB 1080p"
+    }
+  ],
+  "available_languages": [],
+  "available_targets": [
+    {
+      "id": 1,
+      "name": "Space conscious"
+    },
+    {
+      "id": 8,
+      "name": "1080p high quality, MKV"
+    },
+    {
+      "id": 7,
+      "name": "1080p high quality, MP4"
+    },
+    {
+      "id": 10,
+      "name": "1080p compatible"
+    },
+    {
+      "id": 5,
+      "name": "1080p small"
+    },
+    {
+      "id": 6,
+      "name": "1080p balanced, lean sound"
+    },
+    {
+      "id": 4,
+      "name": "1080p balanced"
+    },
+    {
+      "id": 3,
+      "name": "4K compact"
+    },
+    {
+      "id": 2,
+      "name": "4K archive"
+    },
+    {
+      "id": 52,
+      "name": "SD (CRT / VHS)"
+    },
+    {
+      "id": 53,
+      "name": "SD PAL"
+    },
+    {
+      "id": 11,
+      "name": "720p compatible"
+    },
+    {
+      "id": 9,
+      "name": "720p tiny"
+    }
+  ],
+  "preferred_protocol": "",
+  "profiles": [],
+  "protocol_delay_minutes": 0,
+  "suggested_profiles": [
+    {
+      "id": 4,
+      "name": "WEB 1080p"
+    },
+    {
+      "id": 5,
+      "name": "HD 720p/1080p"
+    }
+  ],
+  "upgrades_allowed": true,
+  "warnings": []
+}
