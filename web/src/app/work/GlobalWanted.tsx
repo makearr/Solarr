@@ -5,6 +5,7 @@ import { Inbox } from "lucide-react";
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 import { useLibraries } from "@/lib/resources";
+import { useLibraryLabel } from "@/lib/libraryLabel";
 import { usePreference } from "@/lib/usePreference";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { EmptyState } from "@/ui/EmptyState";
@@ -25,6 +26,7 @@ export function GlobalWanted() {
   const search = useSearch({ strict: false }) as { tab?: Tab; library?: string; grain?: Grain };
   const navigate = useNavigate();
   const libraries = useLibraries();
+  const libraryLabel = useLibraryLabel();
   const mediaTypes = useMediaTypes();
   const tab: Tab = search.tab === "recent" ? "recent" : "wanted";
   const chosen = libraries.data?.find((library) => String(library.id) === search.library);
@@ -62,7 +64,7 @@ export function GlobalWanted() {
                 >
                   <option value="">{t("globalWanted.allLibraries")}</option>
                   {(libraries.data ?? []).map((library) => (
-                    <option key={library.id} value={library.id}>{library.name}</option>
+                    <option key={library.id} value={library.id}>{libraryLabel(library)}</option>
                   ))}
                 </select>
               </label>

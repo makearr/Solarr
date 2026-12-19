@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { invalidateWorkLists, useLibraries } from "@/lib/resources";
+import { useLibraryLabel } from "@/lib/libraryLabel";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
@@ -27,6 +28,7 @@ export function LibraryMoveDialog({
   const mediaTypes = useMediaTypes();
   const video = mediaTypes.find((info) => info.key === mediaType)?.video_files ?? false;
   const adopting = new Set<string>(mediaTypes.filter((info) => info.adopts_video_works && info.key !== mediaType).map((info) => info.key));
+  const libraryLabel = useLibraryLabel();
   const targets = (useLibraries().data ?? []).filter(
     (library) => library.id !== fromLibraryId && (library.media_type === mediaType || (video && adopting.has(library.media_type))),
   );
@@ -96,7 +98,7 @@ export function LibraryMoveDialog({
               >
                 {targets.map((library) => (
                   <option key={library.id} value={library.id}>
-                    {library.name}
+                    {libraryLabel(library)}
                   </option>
                 ))}
               </select>

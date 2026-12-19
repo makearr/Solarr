@@ -21,6 +21,7 @@ import { Dialog } from "@/ui/Dialog";
 import { mediaTypeIcon } from "@/lib/mediaTypeIcon";
 import { useLibrary } from "@/lib/useLibrary";
 import { useLibraries } from "@/lib/resources";
+import { useLibraryLabel } from "@/lib/libraryLabel";
 import { subscribe } from "@/lib/eventStream";
 import { useMediaType } from "@/lib/useMediaTypes";
 import { AddToLibrary } from "./work/AddToSolarr";
@@ -652,6 +653,7 @@ function LinkedMissing({ member, categoryId, onDone }: { member: FranchiseMember
 /** Picks a collection of another library to link with. */
 function LinkDialog({ categoryId, franchise, onClose }: { categoryId: string; franchise: Franchise; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const libraryLabel = useLibraryLabel();
   const libraries = (useLibraries().data ?? []).filter((library) => library.levels.some((level) => level.entity === "franchise"));
   const [otherLibrary, setOtherLibrary] = useState("");
   const others = useQuery({
@@ -676,7 +678,7 @@ function LinkDialog({ categoryId, franchise, onClose }: { categoryId: string; fr
           .filter((library) => String(library.id) !== categoryId)
           .map((library) => (
             <option key={library.id} value={library.id}>
-              {library.name}
+              {libraryLabel(library)}
             </option>
           ))}
       </select>

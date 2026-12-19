@@ -10,6 +10,7 @@ import type { components } from "@/api/schema";
 import { vocabularyOf, t } from "@/lib/i18n";
 import { useLibrary } from "@/lib/useLibrary";
 import { useLibraries } from "@/lib/resources";
+import { useLibraryLabel } from "@/lib/libraryLabel";
 import type { MediaTypeInfo } from "@/lib/useMediaTypes";
 import { Chip } from "@/ui/Chip";
 
@@ -31,7 +32,8 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const categoryId = all ? undefined : libraryId ?? routed;
   const words = vocabularyOf(info, useLibrary(categoryId)?.kind);
   const libraries = useLibraries();
-  const libraryName = (id: number) => libraries.data?.find((library) => library.id === id)?.name ?? "";
+  const label = useLibraryLabel();
+  const libraryName = (id: number) => { const found = libraries.data?.find((library) => library.id === id); return found ? label(found) : ""; };
   const [view, setView] = useState<View>("missing");
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Part | null>(null);

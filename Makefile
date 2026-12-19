@@ -150,10 +150,10 @@ lint: cache-init
 	docker run --rm -u $(UID):$(GID) $(MOUNT) $(CACHE) -e HOME=/tmp $(LINT_IMAGE) golangci-lint run
 
 fmt: cache-init  ## Format in place
-	$(RUN_GO) gofmt -w -s .
+	$(RUN_GO) gofmt -w -s $$(find . -maxdepth 1 -type d ! -name '.*' ! -name web ! -name node_modules -printf '%f ')
 
 fmt-check: cache-init
-	@out=$$($(RUN_GO) gofmt -l -s .); \
+	@out=$$($(RUN_GO) gofmt -l -s $$(find . -maxdepth 1 -type d ! -name '.*' ! -name web ! -name node_modules -printf '%f ')); \
 	 if [ -n "$$out" ]; then echo "unformatted:"; echo "$$out"; exit 1; fi
 
 ## ---- dependencies ----
