@@ -153,6 +153,7 @@ func (Module) Descriptor() media.Descriptor {
 		Key:                   MediaType,
 		Label:                 "Music",
 		OptionalVideoSubtypes: VideoSubtypes(),
+		VideoKinds:            []string{kindConcertVideos, kindMusicVideos},
 		GenreTree:             GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Album", Many: "Albums"},
