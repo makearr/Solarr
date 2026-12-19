@@ -1,6 +1,7 @@
 package tv
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -73,6 +74,7 @@ type wanted struct {
 // broadcastNumbering is another series' own numbering of the episodes this season shares with it: a release named after
 // that series is this season's episode that its season and number translate to.
 type broadcastNumbering struct {
+	title   string
 	names   map[string]bool
 	numbers map[Key]int
 }
@@ -183,7 +185,7 @@ func (s Search) addBroadcasts(ctx context.Context, season int, detail library.Se
 		}
 		entry := byWork[link.OtherWorkID]
 		if entry == nil {
-			entry = &broadcastNumbering{names: parsetv.CleanTitleSet(link.OtherWorkTitle, nil), numbers: map[Key]int{}}
+			entry = &broadcastNumbering{title: link.OtherWorkTitle, names: parsetv.CleanTitleSet(link.OtherWorkTitle, nil), numbers: map[Key]int{}}
 			byWork[link.OtherWorkID] = entry
 		}
 		entry.numbers[Key{otherSeason, otherNumber}] = numberOfPart[link.PartID]
@@ -325,7 +327,28 @@ func (w wanted) queries() [][]judge.Query {
 		names = names[:3]
 	}
 	tiers := w.dailyQueries(names)
-	return append(tiers, w.numberedQueries(names)...)
+	tiers = append(tiers, w.numberedQueries(names)...)
+	if broadcast := w.broadcastQueries(); len(broadcast) > 0 {
+		tiers = append(tiers, broadcast)
+	}
+	return tiers
+}
+
+// broadcastQueries ask for the missing episodes by the name and numbering of the other series that airs them, last
+// because a release named so is found only by text.
+func (w wanted) broadcastQueries() []judge.Query {
+	var queries []judge.Query
+	for _, other := range w.broadcasts {
+		keys := slices.SortedFunc(maps.Keys(other.numbers), func(a, b Key) int {
+			return cmp.Or(cmp.Compare(a.Season, b.Season), cmp.Compare(a.Number, b.Number))
+		})
+		for _, key := range keys {
+			if _, missing := w.missing[other.numbers[key]]; missing && len(queries) < maxEpisodeQueries {
+				queries = append(queries, judge.Query{Function: "search", Text: fmt.Sprintf("%s S%02dE%02d", releasefacts.CleanQuery(other.title), key.Season, key.Number)})
+			}
+		}
+	}
+	return queries
 }
 
 // perEpisode says whether episodes are asked for one by one: when one is missing, or when fewer than half of the season

@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Searching for an episode of a series also asks for the series it shares a broadcast with, by that series' name and numbering, so manual and automatic searches find releases named after it just as RSS does.
+
 - A series' name and overview now follow the metadata language from TheTVDB's translations (as episode titles already did); the name it had stays as an alias, and a series with no translation keeps the original.
 
 - A release named after one series is now offered to another series' wanted episode when the two are linked as the same broadcast, read in that series' own season and episode numbers, even when the first series does not want it.
