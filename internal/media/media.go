@@ -70,11 +70,15 @@ type FollowOption struct {
 
 // Descriptor is everything about a media type that is data: sent to the web interface as it is.
 type Descriptor struct {
-	Key        Key
-	Label      string
-	Vocabulary Vocabulary
-	Levels     []model.Level
-	Roles      []Role
+	Key   Key
+	Label string
+	// Adult says every library of the type holds adult content, which the interface hides and confirms.
+	Adult bool
+	// OptionalVideoSubtypes are the video subtypes a library of the type may switch on as wanted (music videos beside albums).
+	OptionalVideoSubtypes []string
+	Vocabulary            Vocabulary
+	Levels                []model.Level
+	Roles                 []Role
 	// FollowOptions are the settings a follow of a person or organisation offers in this type's libraries.
 	FollowOptions []FollowOption
 	// Facets are the type's own fields of its entities, beyond the base ones.
@@ -206,6 +210,8 @@ type LibraryKind struct {
 	Rules []settings.LibraryRule
 	// Unsearched marks a kind whose works are never wanted, searched for or grabbed: what it holds is only ever read from disk.
 	Unsearched bool
+	// NoDefaultLanguages marks a kind whose works are translated into the reader's language, so its original language recommends nothing.
+	NoDefaultLanguages bool
 }
 
 // GenreRules suggest a library of a kind for a work filed under any of the genres.

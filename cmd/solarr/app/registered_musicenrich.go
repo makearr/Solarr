@@ -165,9 +165,6 @@ func (p *process) enrichmentRecords() []music.RecordProvider {
 	return providers
 }
 
-// musicVideoSubtypes are the video kinds a music library may list as wanted.
-func musicVideoSubtypes() []string { return music.VideoSubtypes() }
-
 // searchArtistJob queues the search of an artist's missing albums in one library.
 func (p *process) searchArtistJob(ctx context.Context, categoryID, personID int64) (jobs.EnqueueResult, error) {
 	return music.EnqueueSearchArtist(ctx, p.queue, jobs.PriorityInteractive, categoryID, personID)

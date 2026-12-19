@@ -27,10 +27,10 @@ var mangaRules = []settings.LibraryRule{
 // Kinds are what a library of the type is for, in the order the wizard offers them.
 func Kinds() []media.LibraryKind {
 	return []media.LibraryKind{
-		{Key: KindComics, Label: "Comics", Help: "Western comics: series of issues, read left to right.", QualityProfiles: comicProfiles},
+		{Key: KindComics, Label: "Comics", Help: "Western comics: series of issues, read left to right.", NoDefaultLanguages: true, QualityProfiles: comicProfiles},
 		{Key: KindManga, Label: "Manga", Help: "Series of tankobon volumes, read right to left; a chapter file counts toward its volume.", Part: media.Term{One: "Volume", Many: "Volumes"}, QualityProfiles: mangaProfiles, Rules: mangaRules},
-		{Key: KindAdultComics, Label: "Adult comics", Help: "Comics for adults, hidden and confirmed as the adult type is.", Adult: true, QualityProfiles: comicProfiles},
-		{Key: KindHentai, Label: "Hentai", Help: "Adult manga and one-shot galleries, hidden and confirmed as the adult type is.", Adult: true, Part: media.Term{One: "Volume", Many: "Volumes"}, QualityProfiles: mangaProfiles},
+		{Key: KindAdultComics, Label: "Adult comics", Help: "Comics for adults, hidden and confirmed as the adult type is.", Adult: true, NoDefaultLanguages: true, QualityProfiles: comicProfiles},
+		{Key: KindHentai, Label: "Hentai", Help: "Adult manga and one-shot galleries, hidden and confirmed as the adult type is.", Adult: true, NoDefaultLanguages: true, Part: media.Term{One: "Volume", Many: "Volumes"}, QualityProfiles: mangaProfiles},
 	}
 }
 

@@ -150,9 +150,10 @@ func (Module) PlacementKey(subject media.PlacementSubject) string {
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
-		Key:       MediaType,
-		Label:     "Music",
-		GenreTree: GenreTree,
+		Key:                   MediaType,
+		Label:                 "Music",
+		OptionalVideoSubtypes: VideoSubtypes(),
+		GenreTree:             GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Album", Many: "Albums"},
 			Part:         media.Term{One: "Track", Many: "Tracks"},

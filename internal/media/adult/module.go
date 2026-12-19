@@ -144,6 +144,7 @@ func (Module) Descriptor() media.Descriptor {
 		AdoptsVideoWorks: true,
 		StashPhash:       true,
 		Key:              MediaType,
+		Adult:            true,
 		Label:            "Adult",
 		GenreTree:        GenreTree,
 		Vocabulary: media.Vocabulary{

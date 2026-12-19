@@ -83,11 +83,21 @@ func (g searchedLibrariesOnly) Recommend(ctx context.Context, query media.Recomm
 
 // unsearchedKind says the library's kind is one nothing is searched for or downloaded into.
 func (p *process) unsearchedKind(category settings.Category) bool {
+	kind, found := p.declaredKind(category)
+	return found && kind.Unsearched
+}
+
+// declaredKind is the kind a library's type declares for it.
+func (p *process) declaredKind(category settings.Category) (media.LibraryKind, bool) {
 	module, found := p.media.Module(media.Key(category.MediaType))
 	if !found {
-		return false
+		return media.LibraryKind{}, false
 	}
-	return slices.ContainsFunc(module.Descriptor().Kinds, func(kind media.LibraryKind) bool { return kind.Key == category.Kind && kind.Unsearched })
+	index := slices.IndexFunc(module.Descriptor().Kinds, func(kind media.LibraryKind) bool { return kind.Key == category.Kind })
+	if index < 0 {
+		return media.LibraryKind{}, false
+	}
+	return module.Descriptor().Kinds[index], true
 }
 
 type discoverJudge struct {
@@ -110,7 +120,7 @@ func (j discoverJudge) RatingLimit(category settings.Category) discover.RatingLi
 // DefaultLanguages are the original languages a library recommends when none were chosen: manga is read as anime is
 // heard, and comics are translated into the reader's language, so their original one asks for nothing.
 func (j discoverJudge) DefaultLanguages(category settings.Category) []string {
-	if category.MediaType == "comic" && category.Kind != "manga" {
+	if kind, found := j.process.declaredKind(category); found && kind.NoDefaultLanguages {
 		return nil
 	}
 	return settings.LanguageProfileFor(j.process.cache.Snapshot().DefaultLanguages(), category.Kind == "anime" || category.Kind == "manga").AudioPreferred

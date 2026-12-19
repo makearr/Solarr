@@ -93,13 +93,16 @@ func (p *process) categoryAdult(category settings.Category) bool {
 		if string(descriptor.Key) != category.MediaType {
 			continue
 		}
+		if descriptor.Adult {
+			return true
+		}
 		for _, kind := range descriptor.Kinds {
 			if kind.Key == category.Kind && kind.Adult {
 				return true
 			}
 		}
 	}
-	return category.MediaType == "adult"
+	return false
 }
 
 // webhookAdmin implements apiserver.Webhooks.

@@ -29,6 +29,8 @@ type categoryCountsJob struct {
 	counters library.CategoryCounters
 	cache    *settings.Cache
 	logger   *slog.Logger
+	// videoSubtypes are the optional wanted video subtypes each media type declares.
+	videoSubtypes map[string][]string
 }
 
 func (j categoryCountsJob) Run(ctx context.Context, _ jobs.Job) error {
@@ -52,8 +54,8 @@ func (j categoryCountsJob) Run(ctx context.Context, _ jobs.Job) error {
 		scopes[index] = library.CategoryScope{
 			CategoryID: category.ID, RootFolderIDs: roots, OfflineRootFolderIDs: offline, MediaType: category.MediaType,
 		}
-		if category.MediaType == "music" && category.MusicVideos {
-			scopes[index].WantedVideoSubtypes = musicVideoSubtypes()
+		if category.MusicVideos {
+			scopes[index].WantedVideoSubtypes = j.videoSubtypes[category.MediaType]
 		}
 	}
 
@@ -81,6 +83,10 @@ func (p *process) registerCategoryCountsJob(registry *jobs.Registry, executor *j
 		counters: library.NewCategoryCounters(p.library, clock.NewSystem()),
 		cache:    p.cache,
 		logger:   p.logger,
+	}
+	job.videoSubtypes = map[string][]string{}
+	for _, descriptor := range p.media.Descriptors() {
+		job.videoSubtypes[string(descriptor.Key)] = descriptor.OptionalVideoSubtypes
 	}
 	executor.Handle(categoryCountsJobType, job)
 	return nil
