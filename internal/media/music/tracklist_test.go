@@ -341,3 +341,41 @@ func TestAlign_AFileNamedTrackZeroMatchesThePregapPart(t *testing.T) {
 		t.Fatalf("want file 5 on the pregap by position and nothing extra, got %+v extra %+v", result.Parts[0], result.Extra)
 	}
 }
+
+// A box set's discs carry no disc tag: the disc is in the file name, the folder or the "(Disc N)" album suffix.
+func TestReadTrackFile_ReadsTheDiscFromNameFolderOrAlbumSuffix(t *testing.T) {
+	for name, test := range map[string]struct {
+		relPath string
+		tags    mediatool.Tags
+		disc    int
+		from    string
+	}{
+		"name D-TT":             {"Box/Example Band - 2-01 - Opener.flac", mediatool.Tags{"TRACKNUMBER": "1"}, 2, "name"},
+		"name CD segment":       {"Box/Example Band - CD3 - Opener.flac", mediatool.Tags{"TRACKNUMBER": "1"}, 3, "name"},
+		"folder":                {"Box/Disc 2/01 - Opener.flac", mediatool.Tags{"TRACKNUMBER": "1"}, 2, "folder"},
+		"album suffix":          {"Box/01 - Opener.flac", mediatool.Tags{"TRACKNUMBER": "1", "ALBUM": "Live Set (Disc 2)"}, 2, "album"},
+		"album suffix, no path": {"", mediatool.Tags{"TRACKNUMBER": "1", "ALBUM": "Live Set [CD 4]"}, 4, "album"},
+		"plain":                 {"Box/Example Band - Opener.flac", mediatool.Tags{"TRACKNUMBER": "1", "ALBUM": "Live Set"}, 0, ""},
+		"tag wins":              {"Box/Example Band - 2-01 - Opener.flac", mediatool.Tags{"TRACKNUMBER": "1", "DISCNUMBER": "1"}, 1, "tag"},
+	} {
+		file := music.ReadTrackFile(1, test.relPath, test.tags)
+		if file.Disc != test.disc || file.DiscFrom != test.from {
+			t.Errorf("%s: disc %d from %q, want %d from %q", name, file.Disc, file.DiscFrom, test.disc, test.from)
+		}
+	}
+}
+
+func TestStripDiscSuffix(t *testing.T) {
+	for title, want := range map[string][2]any{
+		"Live Set (Disc 2)":     {"Live Set", 2},
+		"Live Set [CD 1 of 5]":  {"Live Set", 1},
+		"Live Set":              {"Live Set", 0},
+		"(Disc 1)":              {"(Disc 1)", 0},
+		"Disc Jockey (Disc 03)": {"Disc Jockey", 3},
+	} {
+		stripped, disc := music.StripDiscSuffix(title)
+		if stripped != want[0] || disc != want[1] {
+			t.Errorf("%q = %q, %d; want %v", title, stripped, disc, want)
+		}
+	}
+}

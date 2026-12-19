@@ -39,6 +39,7 @@ const (
 	fromTag    = "tag"
 	fromFolder = "folder"
 	fromName   = "name"
+	fromAlbum  = "album"
 )
 
 var (
@@ -69,6 +70,9 @@ func ReadTrackFile(mediaObjectID int64, relPath string, tags mediatool.Tags) Tra
 		file.Side, file.SideTrack, file.TrackFrom = side, sideTrack, fromTag
 	}
 	if relPath == "" {
+		if file.Disc == 0 {
+			file.Disc, file.DiscFrom = discOfPath("", tags.First("album"))
+		}
 		return file
 	}
 	if file.Disc == 0 {
@@ -102,6 +106,9 @@ func ReadTrackFile(mediaObjectID int64, relPath string, tags mediatool.Tags) Tra
 			file.Side, file.SideTrack, file.TrackFrom = int(strings.ToLower(found[1])[0]-'a')+1, firstTrackNumber(found[2]), fromName
 		}
 		rest = stem[len(found[0]):]
+	}
+	if file.Disc == 0 {
+		file.Disc, file.DiscFrom = discOfPath(relPath, tags.First("album"))
 	}
 	if file.Title == "" {
 		file.Title = strings.TrimSpace(titleLeadRe.ReplaceAllString(rest, ""))

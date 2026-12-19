@@ -1154,3 +1154,46 @@ func TestCommitUnit_AKnownAlbumKeepsToTheRootItsFilesAreOn(t *testing.T) {
 		t.Errorf("second copy on root %d, want %d where the album's files are", second, commitDestRootEmptierID)
 	}
 }
+
+// Two discs with no disc tag, the disc only in the file names and the album tag's "(Disc N)": one album, the multi-disc
+// format, and no disc marker in the folder (found in a real import: both discs' track 01 shared a folder).
+func TestCommitUnit_ReadsDiscsFromNamesAndAlbumSuffixOfAnUntaggedBoxSet(t *testing.T) {
+	committer, opened, fsys := newCommitter(t, true)
+	const folder = "Example Band/Live Set"
+	names := []string{"Example Band - 1-01 - Opener.flac", "Example Band - 2-01 - Encore.flac"}
+	albums := []string{"Live Set (Disc 1)", "Live Set (Disc 2)"}
+	var files []inspect.File
+	var probes []mediatool.Probe
+	for index, name := range names {
+		writeCommitSourceFile(t, fsys, folder+"/"+name, []byte(name))
+		files = append(files, inspect.File{RelPath: folder + "/" + name, SizeBytes: int64(len(name))})
+		probes = append(probes, mediatool.Probe{
+			Path: path.Join(commitSourceRoot, folder, name),
+			Tags: mediatool.Tags{"album": albums[index], "albumartist": "Example Band", "date": "2001", "tracknumber": "1", "title": []string{"Opener", "Encore"}[index]},
+		})
+	}
+	placed, err := committer.CommitUnit(t.Context(), commitSourceRoot, testUnit(folder, files), model.Identification{
+		Strategy: "embedded-tag", Confidence: 0.95,
+		ExternalID: &model.ExternalID{Provider: "musicbrainz:release-group", ExternalID: releaseGroupMBID, Confidence: 0.95},
+	}, music.UnitTagSourceFor(commitSourceRoot, probes), commitCategoryID)
+	if err != nil {
+		t.Fatalf("CommitUnit: %v", err)
+	}
+	var discs, paths []string
+	for _, id := range placed.MediaObjectIDs {
+		var relPath string
+		if err := opened.Read().QueryRowContext(t.Context(), "SELECT rel_path FROM library_path WHERE media_object_id = ?", id).Scan(&relPath); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, relPath)
+	}
+	for _, relPath := range paths {
+		if strings.Contains(relPath, "(Disc") {
+			t.Errorf("%q keeps the disc marker in the folder", relPath)
+		}
+		discs = append(discs, relPath)
+	}
+	if len(discs) != 2 || discs[0] == discs[1] || !strings.Contains(discs[0]+discs[1], "1-01") || !strings.Contains(discs[0]+discs[1], "2-01") {
+		t.Errorf("paths = %v, want the two discs' track 01 named apart in the multi-disc format", paths)
+	}
+}

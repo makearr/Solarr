@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A multi-disc album whose files carry no disc tag now keeps its discs: the disc is read from a `1-01` or `CD2` in the file name, the disc folder, or a `(Disc 2)` on the album tag, and that suffix no longer ends up in the album name or folder.
+
 - Series and films store their original country (from TMDB and Skyhook) and the Series and Films lists can be filtered by it.
 
 - A file you identified by hand in a film, series, scene or book library is no longer identified again by the next library scan, as music already did.

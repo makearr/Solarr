@@ -33,7 +33,7 @@ func ReadLocalTrack(tags mediatool.Tags, measured mediatool.Measured, relPath st
 		Title:         claimFrom(tags.First("title"), stemTitle),
 		Artist:        claimFrom(tags.First("albumartist", "album_artist", "artist"), stemArtist, folderArtist(relPath, folder)),
 		TrackArtist:   claimFrom(tags.First("artist")),
-		Album:         claimFrom(tags.First("album"), folder.Album),
+		Album:         claimFrom(albumWithoutDisc(tags.First("album")), folder.Album),
 		Disc:          firstTrackNumber(tags.First("discnumber", "disc")),
 		Track:         firstTrackNumber(tags.First("tracknumber", "track")),
 		Year:          yearOf(tags.First("date", "year")),
@@ -48,6 +48,9 @@ func ReadLocalTrack(tags mediatool.Tags, measured mediatool.Measured, relPath st
 	if local.Track == 0 {
 		local.Disc, local.Track = stemDisc, stemTrack
 	}
+	if local.Disc == 0 {
+		local.Disc, _ = discOfPath(relPath, tags.First("album"))
+	}
 	// With only one of the two dates tagged there is no telling which it is, so both fields take it.
 	switch {
 	case local.Year == 0:
@@ -57,6 +60,11 @@ func ReadLocalTrack(tags mediatool.Tags, measured mediatool.Measured, relPath st
 		local.OriginalYear = local.Year
 	}
 	return local
+}
+
+func albumWithoutDisc(album string) string {
+	stripped, _ := StripDiscSuffix(album)
+	return stripped
 }
 
 // barcodeDigits is a barcode tag's digits when they make a plausible code (8 to 14), else empty.
