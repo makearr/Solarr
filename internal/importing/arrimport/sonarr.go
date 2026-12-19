@@ -85,6 +85,30 @@ func (c SonarrClient) Episodes(ctx context.Context, seriesID int64) ([]SonarrEpi
 	return episodes, nil
 }
 
+// SonarrReleaseProfile is one release profile: words a release must or must not carry and words that raise its score, for
+// the series with one of Tags (every series when it has none).
+type SonarrReleaseProfile struct {
+	ID        int64    `json:"id"`
+	Name      string   `json:"name"`
+	Enabled   bool     `json:"enabled"`
+	Required  []string `json:"required"`
+	Ignored   []string `json:"ignored"`
+	Preferred []struct {
+		Key   string `json:"key"`
+		Value int64  `json:"value"`
+	} `json:"preferred"`
+	Tags []int64 `json:"tags"`
+}
+
+// ReleaseProfiles answers the instance's release profiles.
+func (c SonarrClient) ReleaseProfiles(ctx context.Context) ([]SonarrReleaseProfile, error) {
+	var profiles []SonarrReleaseProfile
+	if err := c.inner.get(ctx, "/api/v3/releaseprofile", &profiles); err != nil {
+		return nil, err
+	}
+	return profiles, nil
+}
+
 // SonarrTag is one of the instance's tags: series carry tag ids, the label is what a person reads.
 type SonarrTag struct {
 	ID    int64  `json:"id"`

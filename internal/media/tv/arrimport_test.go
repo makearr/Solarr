@@ -153,3 +153,37 @@ func TestCarryOverTagsAddsSonarrsLabelsBesideTheWorksOwnAndSkipsUnknownIDs(t *te
 	}
 	(SonarrImport{}).carryOverTags(t.Context(), 5, series, map[int64]string{1: "weekend"})
 }
+
+type keptFilters struct{ held []library.ReleaseFilter }
+
+func (k *keptFilters) List(context.Context, int64) ([]library.ReleaseFilter, error) {
+	return k.held, nil
+}
+func (k *keptFilters) Replace(_ context.Context, _ int64, filters []library.ReleaseFilter) error {
+	k.held = filters
+	return nil
+}
+
+// A release profile applies to the series that carry one of its tags, or to every series when it has none; a disabled one to none.
+func TestCarryOverReleaseProfilesTurnsTheApplicableProfilesIntoFilters(t *testing.T) {
+	profiles := []arrimport.SonarrReleaseProfile{
+		{Enabled: true, Required: []string{"proper", "/\\bWEB-?DL\\b/"}, Ignored: []string{"cam"}},
+		{Enabled: true, Tags: []int64{3}, Preferred: []struct {
+			Key   string `json:"key"`
+			Value int64  `json:"value"`
+		}{{Key: "x265", Value: 50}}},
+		{Enabled: true, Tags: []int64{4}, Ignored: []string{"other tag"}},
+		{Enabled: false, Ignored: []string{"disabled"}},
+	}
+	kept := &keptFilters{held: []library.ReleaseFilter{{Kind: "prefer", Value: "mine", Score: 1}}}
+	SonarrImport{Filters: kept}.carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{Tags: []int64{3}}, profiles)
+	want := []library.ReleaseFilter{
+		{Kind: "prefer", Value: "mine", Score: 1},
+		{Kind: "must_contain", Value: "proper"}, {Kind: "must_contain", Value: `\bWEB-?DL\b`, IsRegex: true},
+		{Kind: "must_not_contain", Value: "cam"}, {Kind: "prefer", Value: "x265", Score: 50},
+	}
+	if !reflect.DeepEqual(kept.held, want) {
+		t.Errorf("filters = %+v\nwant %+v", kept.held, want)
+	}
+	(SonarrImport{}).carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{}, profiles)
+}

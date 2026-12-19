@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -36,8 +37,10 @@ type SonarrImport struct {
 	Warm     func(ctx context.Context, ids []string)
 	Monitors arrmap.Monitors
 	// Tags keeps a work's own labels; nil carries no Sonarr tag over.
-	Tags   workTags
-	Logger *slog.Logger
+	Tags workTags
+	// Filters keeps a work's own release filters; nil carries no Sonarr release profile over.
+	Filters workFilters
+	Logger  *slog.Logger
 }
 
 // workTags is the library's own labels of a work, which a Sonarr tag becomes.
@@ -46,10 +49,67 @@ type workTags interface {
 	SetUserTags(ctx context.Context, workID int64, genreTree string, names []string) error
 }
 
+// workFilters is a work's own release filters, which a Sonarr release profile becomes.
+type workFilters interface {
+	List(ctx context.Context, workID int64) ([]library.ReleaseFilter, error)
+	Replace(ctx context.Context, workID int64, filters []library.ReleaseFilter) error
+}
+
+// releaseFiltersOf are the filters the profiles that apply to a series (no tags, or one of the series' tags) amount to:
+// required words, ignored words and preferred words with their scores; a term between slashes is a regular expression.
+func releaseFiltersOf(profiles []arrimport.SonarrReleaseProfile, series arrimport.SonarrSeries) []library.ReleaseFilter {
+	var filters []library.ReleaseFilter
+	add := func(kind, term string, points int64) {
+		term = strings.TrimSpace(term)
+		if term == "" {
+			return
+		}
+		regex := len(term) > 2 && strings.HasPrefix(term, "/") && strings.HasSuffix(term, "/")
+		if regex {
+			term = term[1 : len(term)-1]
+		}
+		filters = append(filters, library.ReleaseFilter{Kind: kind, Value: term, IsRegex: regex, Score: points})
+	}
+	for _, profile := range profiles {
+		if !profile.Enabled || (len(profile.Tags) > 0 && !slices.ContainsFunc(profile.Tags, func(tag int64) bool { return slices.Contains(series.Tags, tag) })) {
+			continue
+		}
+		for _, term := range profile.Required {
+			add("must_contain", term, 0)
+		}
+		for _, term := range profile.Ignored {
+			add("must_not_contain", term, 0)
+		}
+		for _, term := range profile.Preferred {
+			add("prefer", term.Key, term.Value)
+		}
+	}
+	return filters
+}
+
+// carryOverReleaseProfiles gives a created series the release filters Sonarr's profiles hold for it, beside any it already has.
+func (s SonarrImport) carryOverReleaseProfiles(ctx context.Context, workID int64, series arrimport.SonarrSeries, profiles []arrimport.SonarrReleaseProfile) {
+	if s.Filters == nil {
+		return
+	}
+	added := releaseFiltersOf(profiles, series)
+	if len(added) == 0 {
+		return
+	}
+	held, err := s.Filters.List(ctx, workID)
+	if err != nil {
+		return
+	}
+	if err := s.Filters.Replace(ctx, workID, append(held, added...)); err != nil && s.Logger != nil {
+		s.Logger.Warn("sonarr import: release profiles not carried over", "series", series.Title, "error", err)
+	}
+}
+
 // Import walks Sonarr's series.
 func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrImportCounts, error) {
 	client := run.Client.Sonarr()
 	var profileNames, tagLabels map[int64]string
+	var releaseProfiles []arrimport.SonarrReleaseProfile
 	return arrmap.Walk(ctx, run, arrmap.Source[arrimport.SonarrSeries]{
 		Connect: func(ctx context.Context) error {
 			if s.Adder == nil {
@@ -60,6 +120,7 @@ func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 		},
 		List: func(ctx context.Context) ([]arrimport.SonarrSeries, error) {
 			profileNames, tagLabels = sonarrProfileNames(ctx, client), s.sonarrTagLabels(ctx, client)
+			releaseProfiles = s.sonarrReleaseProfiles(ctx, client)
 			return client.Series(ctx)
 		},
 		Prepare: func(ctx context.Context, chosen []arrimport.SonarrSeries) {
@@ -82,7 +143,7 @@ func (s SonarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 			return s.monitorSeries(ctx, run, categoryID, series, client)
 		},
 		Sync: func(ctx context.Context, categoryID int64, series arrimport.SonarrSeries) (library.ArrImportCounts, error) {
-			return arrmap.Tally(s.syncSeries(ctx, run, categoryID, series, client, profileNames, tagLabels))
+			return arrmap.Tally(s.syncSeries(ctx, run, categoryID, series, client, profileNames, tagLabels, releaseProfiles))
 		},
 	})
 }
@@ -110,6 +171,18 @@ func (s SonarrImport) sonarrTagLabels(ctx context.Context, client arrimport.Sona
 		labels[tag.ID] = tag.Label
 	}
 	return labels
+}
+
+// sonarrReleaseProfiles are the instance's release profiles; none when there is no place to keep them or Sonarr will not say.
+func (s SonarrImport) sonarrReleaseProfiles(ctx context.Context, client arrimport.SonarrClient) []arrimport.SonarrReleaseProfile {
+	if s.Filters == nil {
+		return nil
+	}
+	profiles, err := client.ReleaseProfiles(ctx)
+	if err != nil && s.Logger != nil {
+		s.Logger.Warn("sonarr import: release profiles not read", "error", err)
+	}
+	return profiles
 }
 
 // carryOverTags gives a created series the labels of the Sonarr tags it carries, beside any it already has.
@@ -141,6 +214,7 @@ func (s SonarrImport) carryOverTags(ctx context.Context, workID int64, series ar
 
 func (s SonarrImport) syncSeries(
 	ctx context.Context, run arrmap.Run, categoryID int64, series arrimport.SonarrSeries, client arrimport.SonarrClient, profileNames, tagLabels map[int64]string,
+	releaseProfiles []arrimport.SonarrReleaseProfile,
 ) (bool, error) {
 	if series.TVDBID == 0 {
 		return false, errors.New("no TVDB id")
@@ -164,6 +238,7 @@ func (s SonarrImport) syncSeries(
 		}
 		s.carryOverProfile(ctx, categoryID, result.WorkID, series, profileNames, run.Options.ProfileMap)
 		s.carryOverTags(ctx, result.WorkID, series, tagLabels)
+		s.carryOverReleaseProfiles(ctx, result.WorkID, series, releaseProfiles)
 		if kind := SeriesType(series.SeriesType); kind == SeriesAnime || kind == SeriesDaily {
 			if err := s.Adder.SetSeriesType(ctx, result.WorkID, kind); err != nil {
 				return false, fmt.Errorf("series type: %w", err)
