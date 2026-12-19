@@ -5,7 +5,10 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A file you identified by hand in a film, series, scene or book library is no longer identified again by the next library scan, as music already did.
+
 - Following a person TMDB does not know now works through their Wikidata item (which also carries a MusicBrainz artist's); a person with neither says so instead of following nothing.
+
 - Music imports place through the same steps as every other type: more files of an album already in the library go to the root folder its files are on; a root folder's minimum free percentage is now respected by every import, not only music; a chown group that does not exist is reported for every type; and an extra file such as a lyrics or subtitle file follows its track or video whatever the case of its name.
 
 - Imports of every media type now decide in one shared step: a film, scene, book or comic whose files match blocked content is reported as blocked content (skipped) instead of as a failure, and a music video that no root folder can take waits for room instead of failing.

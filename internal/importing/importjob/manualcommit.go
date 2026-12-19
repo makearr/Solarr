@@ -27,6 +27,14 @@ type ManualCommitter struct {
 	importerFor func(categoryID int64) importbatch.Importer
 	// releases keeps what a grabbed release said with the files it brought; records nothing until WithReleases.
 	releases releaseNotes
+	// guessFloor is the least confidence "Commit anyway" places a library's best guess at; nil takes any.
+	guessFloor func(categoryID int64) float64
+}
+
+// WithGuessFloor makes "Commit anyway" refuse a guess below its library's type's floor, one rule for every type.
+func (m ManualCommitter) WithGuessFloor(floor func(categoryID int64) float64) ManualCommitter {
+	m.guessFloor = floor
+	return m
 }
 
 // WithReleases makes the committer keep a grabbed release's name facts with the files it places (QUAL-1).
@@ -145,6 +153,9 @@ func (m ManualCommitter) placeHeld(
 		// Commit anyway means the best guess for every type: here the top-ranked candidate's own id.
 		request.As = &importbatch.Named{Provider: request.Top.ExternalID.Provider, ExternalID: request.Top.ExternalID.ExternalID}
 		request.Guess = max(request.Top.Confidence, minimumGuess)
+	}
+	if request.Guess > 0 && m.guessFloor != nil && request.Guess < m.guessFloor(categoryID) {
+		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, importbatch.ErrGuessTooWeak)
 	}
 	placement, err := committer.CommitHeld(ctx, request)
 	if err != nil {

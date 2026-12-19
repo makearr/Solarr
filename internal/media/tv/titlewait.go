@@ -6,6 +6,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/batch"
 )
 
 // TitleWaitAfterAiring is how long after it aired an episode still titled TBA is held from import (Sonarr's 48 hours).
@@ -13,6 +14,9 @@ const TitleWaitAfterAiring = 48 * time.Hour
 
 // titleWaitError is a unit held because an episode in it has no title yet; the import retry places it once one has.
 type titleWaitError struct{ refs []string }
+
+// Unwrap says the import waits: the episode gets its title without anyone's help.
+func (e *titleWaitError) Unwrap() error { return batch.ErrWaitToPlace }
 
 func (e *titleWaitError) Error() string {
 	return "waiting for the title of " + strings.Join(e.refs, ", ") + ", still TBA; at most 48 hours after it aired"

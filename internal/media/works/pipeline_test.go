@@ -51,13 +51,13 @@ func unitsIn(directories ...string) ([]inspect.Unit, []int64) {
 
 // Every way PLACE can fail says one thing for every media type: the decision the pipeline records for it.
 func TestPipeline_EachPlacingOutcomeIsOneDecisionForEveryType(t *testing.T) {
-	directories := []string{"placed", "nothing", "blocked", "skipped", "refused", "noroot-work", "noroot-new", "broken", "unplaced"}
+	directories := []string{"placed", "nothing", "blocked", "skipped", "refused", "noroot-work", "noroot-new", "broken", "unplaced", "held", "waiting"}
 	units, ids := unitsIn(directories...)
 	identified := make([]works.Identified[string], len(units))
 	for index := range units {
 		identified[index] = committed(ids[index], 0)
 	}
-	identified[5].WorkID = 60
+	identified[5].WorkID, identified[10].WorkID = 60, 61
 	placement := &library.Placement{WorkID: 70}
 	blocked := fmt.Errorf("%w: invented reason", placer.ErrBlockedContent)
 	refused := &batch.RejectedError{MediaType: "movie", Rejections: []model.Rejection{{Rule: "size"}}}
@@ -70,6 +70,7 @@ func TestPipeline_EachPlacingOutcomeIsOneDecisionForEveryType(t *testing.T) {
 		errs: map[string]error{
 			"nothing": batch.ErrNothingToPlace, "blocked": blocked, "skipped": &batch.SkipError{Reason: library.UnitReasonBelowProfile},
 			"refused": refused, "noroot-work": noRoot, "noroot-new": noRoot, "broken": errors.New("disk on fire"),
+			"held": &batch.HoldError{Reason: "which one is it"}, "waiting": fmt.Errorf("title TBA: %w", batch.ErrWaitToPlace),
 		},
 	}
 	pipeline := works.Pipeline[string]{Type: fake, MediaType: "test", AfterPlacing: func(_ context.Context, _, workID int64) { told = append(told, workID) }}
@@ -88,6 +89,8 @@ func TestPipeline_EachPlacingOutcomeIsOneDecisionForEveryType(t *testing.T) {
 		{UnitID: 7, Decision: library.UnitCommit, Reason: noRoot.Error(), Confidence: 0.95, CandidatesJSON: "[]"},
 		{UnitID: 8, Decision: library.UnitFailed, Reason: "disk on fire", Confidence: 0.95, CandidatesJSON: "[]"},
 		{UnitID: 9, Decision: library.UnitCommit, Confidence: 0.95, CandidatesJSON: "[]"},
+		{UnitID: 10, Decision: library.UnitQueue, Reason: "which one is it", Confidence: 0.95, CandidatesJSON: "[]"},
+		batch.WaitToPlace(library.UnitDecision{UnitID: 11, Decision: library.UnitCommit, Confidence: 0.95}, 61, fmt.Errorf("title TBA: %w", batch.ErrWaitToPlace)),
 	}
 	if !reflect.DeepEqual(result.Decisions, want) {
 		t.Errorf("decisions =\n%+v\nwant\n%+v", result.Decisions, want)

@@ -132,92 +132,79 @@ func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []
 	return i.matcher.MatchUnits(ctx, request)
 }
 
-// ImportBatch implements batch.Importer.
+// ImportBatch implements batch.Importer through the one import pipeline (plan/09 section 11).
 func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
-	result := batch.Result{
-		Decisions:  make([]library.UnitDecision, len(request.Units)),
-		Placements: make([]*library.Placement, len(request.Units)),
-	}
+	return works.Pipeline[seriesPlan]{Type: seriesUnits{i}, MediaType: "tv", Logger: i.logger, AfterPlacing: i.afterPlacing}.ImportBatch(ctx, request)
+}
+
+// seriesPlan is what PLACE reads of a unit: whether it may upgrade, and the release the download was grabbed as.
+type seriesPlan struct {
+	upgrade       bool
+	releaseTitle  string
+	expectedParts []string
+}
+
+// seriesUnits is TV's part of the import pipeline: a download's series, else each unit's match, placed episode by episode.
+type seriesUnits struct {
+	importer Importer
+}
+
+var _ works.UnitType[seriesPlan] = seriesUnits{}
+
+// IdentifyBatch implements works.UnitType.
+func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (works.IdentifiedBatch[seriesPlan], error) {
+	i := u.importer
 	var seeded int64
 	var upgrade bool
 	if request.AcquisitionID != nil {
 		var err error
 		if seeded, upgrade, err = i.seedSeries(ctx, *request.AcquisitionID); err != nil {
-			return batch.Result{}, fmt.Errorf("tv import: read the download's target: %w", err)
+			return works.IdentifiedBatch[seriesPlan]{}, fmt.Errorf("tv import: read the download's target: %w", err)
 		}
 		if request.ReleaseTitle == "" {
 			if request.ReleaseTitle, request.ExpectedParts, err = i.grabbed(ctx, *request.AcquisitionID); err != nil {
-				return batch.Result{}, fmt.Errorf("tv import: read the download's release: %w", err)
+				return works.IdentifiedBatch[seriesPlan]{}, fmt.Errorf("tv import: read the download's release: %w", err)
 			}
 		}
 	}
-	type resolution struct {
-		workID     int64
-		candidates []model.Identification
-	}
-	resolved := make([]resolution, len(request.Units))
+	var matches []batch.UnitMatch
 	if seeded == 0 {
-		for index, match := range i.MatchUnits(ctx, batch.MatchRequestOf(request, false)) {
-			resolved[index].workID, resolved[index].candidates = match.WorkID, match.Candidates
-		}
+		matches = i.MatchUnits(ctx, batch.MatchRequestOf(request, false))
 	}
-	for index, unit := range request.Units {
+	units := make([]works.Identified[seriesPlan], len(request.Units))
+	for index := range request.Units {
 		decision := library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "no episode of a known series was found in it"}
 		workID, candidates := seeded, []model.Identification(nil)
-		if workID == 0 {
-			workID, candidates = resolved[index].workID, resolved[index].candidates
+		if seeded == 0 && index < len(matches) {
+			workID, candidates = matches[index].WorkID, matches[index].Candidates
 		}
 		if workID <= 0 {
 			decision.Confidence, decision.CandidatesJSON = batch.BestConfidence(candidates), library.CandidatesJSON(candidates)
-			result.Decisions[index] = decision
+			units[index] = works.Identified[seriesPlan]{Decision: decision}
 			continue
 		}
-		if seeded == 0 && request.NameOf(index).Disagrees(workID, nil) {
-			decision.Reason, decision.WorkID = batch.ReasonNameDisagrees, &workID
-			result.Decisions[index] = decision
-			continue
-		}
-		if request.Preview {
-			decision.Reason, decision.Confidence = batch.ReasonPreview, 1
-			decision.WorkID = &workID
-			result.Decisions[index] = decision
-			continue
-		}
-		placed, err := i.placeUnit(ctx, request, unit, workID, upgrade && workID == seeded)
-		var refused *batch.RejectedError
-		var untitled *titleWaitError
-		switch {
-		case errors.Is(err, errNothingToPlace):
-			decision.Decision, decision.Reason = library.UnitSkip, batch.ReasonNothingNew
-			result.Decisions[index] = decision
-		case errors.Is(err, errDuplicate):
-			decision.Decision, decision.Reason = library.UnitSkip, batch.ReasonDuplicate
-			result.Decisions[index] = decision
-		case errors.Is(err, errUnnamed):
-			// Held for a person: the files are good, only the episode cannot be told from any name.
-			decision.WorkID, decision.Confidence = &workID, 1
-			decision.Reason = "which episode this is could not be told from its name"
-			result.Decisions[index] = decision
-		case errors.As(err, &refused):
-			// Held for a person with the rule that refused it, as Sonarr leaves such a file in the download folder.
-			decision.WorkID, decision.Confidence = &workID, 1
-			decision.Reason = refused.Error()
-			result.Decisions[index] = decision
-		case errors.Is(err, placer.ErrNoRoot), errors.As(err, &untitled):
-			result.Decisions[index] = batch.WaitToPlace(decision, workID, err)
-		case err != nil:
-			i.logger.Warn("tv import: could not place unit", slog.String("unit", unit.Directory), slog.Any("error", err))
-			decision.Decision, decision.Reason = library.UnitFailed, err.Error()
-			result.Decisions[index] = decision
-		default:
-			decision.Decision, decision.Reason, decision.Confidence = library.UnitCommit, "", 1
-			decision.WorkID = &workID
-			result.Decisions[index] = decision
-			result.Placements[index] = placed
-			i.afterPlacing(ctx, request.CategoryID, workID)
-		}
+		decision.Decision, decision.Reason, decision.Confidence, decision.WorkID = library.UnitCommit, "", 1, &workID
+		units[index] = works.Identified[seriesPlan]{Decision: decision, WorkID: workID, Asserted: seeded != 0, Plan: seriesPlan{
+			upgrade: upgrade && workID == seeded, releaseTitle: request.ReleaseTitle, expectedParts: request.ExpectedParts,
+		}}
 	}
-	return result, nil
+	return works.IdentifiedBatch[seriesPlan]{Units: units}, nil
+}
+
+// PlaceUnit implements works.UnitType, saying TV's own refusals in the pipeline's words.
+func (u seriesUnits) PlaceUnit(ctx context.Context, request batch.Request, unit inspect.Unit, identified works.Identified[seriesPlan]) (*library.Placement, error) {
+	request.ReleaseTitle, request.ExpectedParts = identified.Plan.releaseTitle, identified.Plan.expectedParts
+	placed, err := u.importer.placeUnit(ctx, request, unit, identified.WorkID, identified.Plan.upgrade)
+	switch {
+	case errors.Is(err, errNothingToPlace):
+		return nil, batch.ErrNothingToPlace
+	case errors.Is(err, errDuplicate):
+		return nil, &batch.SkipError{Reason: batch.ReasonDuplicate}
+	case errors.Is(err, errUnnamed):
+		// The files are good; only the episode cannot be told from any name.
+		return nil, &batch.HoldError{Reason: "which episode this is could not be told from its name"}
+	}
+	return placed, err
 }
 
 var _ batch.HeldCommitter = Importer{}
@@ -228,9 +215,6 @@ var ErrNotASeriesID = media.ErrNotAWorkID
 // CommitHeld implements batch.HeldCommitter: the unit goes to the series named, else the one it resolved to.
 func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (library.Placement, error) {
 	workID := request.WorkID
-	if request.As != nil && request.Guess > 0 && request.Guess < GuessFloor {
-		return library.Placement{}, batch.ErrGuessTooWeak
-	}
 	if request.As != nil {
 		id, err := strconv.ParseInt(request.As.ExternalID, 10, 64)
 		if err != nil || id <= 0 {

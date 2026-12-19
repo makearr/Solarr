@@ -106,6 +106,22 @@ func (r Registration) Register(ctx context.Context, rootID int64, rootPath strin
 	return kept, files, registered, nil
 }
 
+// ScanIdentifies are the indexes of mediaObjectIDs a scan may identify: not those a person identified by hand, whose
+// identification always wins.
+func ScanIdentifies(ctx context.Context, unidentified library.Unidentified, mediaObjectIDs []int64) ([]int, error) {
+	manual, err := unidentified.ManuallyIdentified(ctx, mediaObjectIDs)
+	if err != nil {
+		return nil, err
+	}
+	kept := make([]int, 0, len(mediaObjectIDs))
+	for i, id := range mediaObjectIDs {
+		if !manual[id] {
+			kept = append(kept, i)
+		}
+	}
+	return kept, nil
+}
+
 func (r Registration) logger() *slog.Logger {
 	if r.Logger != nil {
 		return r.Logger
@@ -191,6 +207,9 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	if err != nil || len(readable) == 0 {
 		return err
 	}
+	if readable, files, registered, err = c.withoutManual(ctx, readable, files, registered); err != nil || len(readable) == 0 {
+		return err
+	}
 
 	keepMonitoring := c.config.KeepMonitoring == nil || c.config.KeepMonitoring(categoryID)
 	byWork := map[int64][]int64{}
@@ -267,6 +286,25 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	c.logger.Info(c.config.MediaType+" scan batch recorded", slog.Int64("root_folder_id", root.ID), slog.Int("files", len(readable)),
 		slog.Int(c.config.Plural+"_attached", attached), slog.Int("queued", len(queued)))
 	return nil
+}
+
+// withoutManual keeps the files a scan may identify, its three slices parallel as they came.
+func (c Consumer) withoutManual(ctx context.Context, observed []scan.Observed, files []library.PhysicalFile, registered []library.RegisteredFile) (
+	[]scan.Observed, []library.PhysicalFile, []library.RegisteredFile, error,
+) {
+	ids := make([]int64, len(registered))
+	for i, file := range registered {
+		ids[i] = file.MediaObjectID
+	}
+	kept, err := ScanIdentifies(ctx, c.config.Unidentified, ids)
+	if err != nil || len(kept) == len(ids) {
+		return observed, files, registered, err
+	}
+	keptObserved, keptFiles, keptRegistered := make([]scan.Observed, len(kept)), make([]library.PhysicalFile, len(kept)), make([]library.RegisteredFile, len(kept))
+	for k, i := range kept {
+		keptObserved[k], keptFiles[k], keptRegistered[k] = observed[i], files[i], registered[i]
+	}
+	return keptObserved, keptFiles, keptRegistered, nil
 }
 
 // indexOf is the index of the registered file with that media object, -1 for none.
