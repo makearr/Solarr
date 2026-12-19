@@ -335,10 +335,8 @@ var allowedInternalImports = map[string][]string{
 		"internal/db/settings", "internal/platform/fsx", "internal/identify/parsetv", "internal/identify/subtitlefile", "internal/platform/previewstore", "internal/identify/quality",
 	},
 	// ADR-48's import.inspect job: internal/importing/inspect for WALK/GROUP/SHAPE,
-	// internal/identify/model for the ADR-24 chain's own types (RunChainForFiles,
-	// Decide), internal/media/music for the music Identifier implementations and
-	// the inspect.Unit-to-FileRef adapters -- the same shape internal/scanning/scan's
-	// own job has for its Consumer, generalised to import's own pipeline.
+	// internal/identify/model for the ADR-24 chain's own types; every media type is reached
+	// through internal/importing/batch, as internal/scanning/scan reaches its Consumer.
 	"internal/importing/importjob": {"internal/platform/parallel", "internal/importing/batch",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/unpack", "internal/platform/archive", "internal/importing/pack",
 		"internal/jobs", "internal/db/library", "internal/identify/model", "internal/platform/events",
@@ -441,9 +439,9 @@ var allowedInternalImports = map[string][]string{
 	"internal/service/discover": {"internal/db/library", "internal/db/settings", "internal/jobs", "internal/media", "internal/platform/clock"},
 	// Import lists (ADR-38): AniList and TMDB lists read, previewed and synced through each media type's add.
 	"internal/service/importlist": {"internal/db/library", "internal/db/settings", "internal/jobs", "internal/media", "internal/metadata/anilist", "internal/metadata/hardcover", "internal/metadata/listenbrainz", "internal/metadata/mdblist", "internal/metadata/openlibrary", "internal/metadata/stashbox", "internal/metadata/tmdb", "internal/platform/clock", "internal/platform/config"},
-	"internal/media":              {"internal/acquiring/cutoff", "internal/acquiring/dispatch", "internal/acquiring/judge", "internal/acquiring/rss", "internal/moving/renamejob", "internal/acquiring/plan", "internal/db/settings", "internal/identify/model", "internal/importing/batch", "internal/jobs", "internal/moving/naming", "internal/scanning/scan"},
+	"internal/media":              {"internal/acquiring/cutoff", "internal/acquiring/dispatch", "internal/acquiring/judge", "internal/acquiring/rss", "internal/moving/renamejob", "internal/acquiring/plan", "internal/db/settings", "internal/identify/model", "internal/importing/batch", "internal/importing/placer", "internal/jobs", "internal/moving/naming", "internal/scanning/scan"},
 	"internal/moving/sidecar":     {"internal/db/settings", "internal/identify/parsetv", "internal/moving/mover", "internal/platform/fsx"},
-	"internal/importing/placer":   {"internal/identify/parsetv", "internal/importing/inspect", "internal/db/library", "internal/db/settings", "internal/moving/mover", "internal/moving/placement", "internal/platform/clock", "internal/platform/fsx"},
+	"internal/importing/placer":   {"internal/identify/model", "internal/identify/parsetv", "internal/importing/inspect", "internal/db/library", "internal/db/settings", "internal/moving/mover", "internal/moving/placement", "internal/platform/clock", "internal/platform/fsx"},
 	"internal/media/knownfor":     {"internal/db/library", "internal/identify/titlekey", "internal/media", "internal/metadata/tmdb", "internal/metadata/tvdb"},
 	// File Management a sweep applies alike for every type that wants whole works or their parts.
 	"internal/media/housekeeping": {"internal/db/library", "internal/db/settings", "internal/media", "internal/platform/fsx", "internal/scanning/scan"},

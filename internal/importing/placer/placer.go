@@ -14,6 +14,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/moving/mover"
@@ -128,11 +129,14 @@ func (p Placer) CheckBlocked(ctx context.Context, sourceRoot string, files []Fil
 			return nil, err
 		}
 		if len(blocks) > 0 {
-			return nil, fmt.Errorf("blocked content (%s): %s", blocks[0].Reason, file.RelPath)
+			return nil, fmt.Errorf("%w (%s): %s", ErrBlockedContent, blocks[0].Reason, file.RelPath)
 		}
 	}
 	return hashes, nil
 }
+
+// ErrBlockedContent is a unit whose bytes matched blocked_content (ADR-53); the message starts with model.ReasonBlockedContent.
+var ErrBlockedContent = errors.New(model.ReasonBlockedContent)
 
 // ErrNoRoot is a library that cannot take the work now: no root folder, none with room, or none online. The import
 // keeps the download for a later try instead of failing the release (user, 2026-10-24).
