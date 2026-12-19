@@ -115,7 +115,9 @@ type batchResult struct {
 
 	links      []library.WorkLink
 	trackFiles []TrackFile
-	queued     []library.QueueEntry
+	// linkIndexes is the batch index of each link.
+	linkIndexes []int
+	queued      []library.QueueEntry
 	// queuedIndexes is the batch index of each queued entry.
 	queuedIndexes []int
 	resolved      []int64
@@ -138,6 +140,7 @@ func (r *batchResult) identify(index int, link library.WorkLink, file TrackFile)
 	r.resolved = append(r.resolved, r.mediaObjectIDs[index])
 	r.links = append(r.links, link)
 	r.trackFiles = append(r.trackFiles, file)
+	r.linkIndexes = append(r.linkIndexes, index)
 	r.outcomes[index] = library.AttemptIdentified
 }
 
@@ -154,7 +157,7 @@ func (r *batchResult) addUnverified(pending []pendingFile) {
 	}
 	for _, file := range pending {
 		one := r.observed[file.index]
-		r.linkUnverified(library.WorkLink{
+		r.linkUnverified(file.index, library.WorkLink{
 			Provider: ProviderLocalAlbum, ExternalID: key, Confidence: unverifiedConfidence,
 			Work: work, RootFolderID: r.rootFolderID, MediaObjectID: r.mediaObjectIDs[file.index],
 		}, ReadTrackFile(r.mediaObjectIDs[file.index], one.File.RelPath, one.Probe.Tags))
@@ -162,8 +165,9 @@ func (r *batchResult) addUnverified(pending []pendingFile) {
 }
 
 // linkUnverified links a file to its folder's unverified album without resolving it: it stays queued (D6).
-func (r *batchResult) linkUnverified(link library.WorkLink, file TrackFile) {
+func (r *batchResult) linkUnverified(index int, link library.WorkLink, file TrackFile) {
 	r.links = append(r.links, link)
+	r.linkIndexes = append(r.linkIndexes, index)
 	r.trackFiles = append(r.trackFiles, file)
 }
 

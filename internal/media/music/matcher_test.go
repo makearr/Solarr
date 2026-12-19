@@ -73,7 +73,7 @@ func TestMatcher_InPlaceKeepsAFolderNamedAfterItsCompilationWhole(t *testing.T) 
 
 	matches := matcher.MatchUnits(t.Context(), inPlaceRequest(folder, audio))
 
-	if len(matches) != 1 || matches[0].External == nil || matches[0].External.ExternalID != collected.group() || len(matches[0].Files) != 0 {
+	if len(matches) != 1 || matches[0].External == nil || matches[0].External.ExternalID != collected.group() || unplaced(matches[0]) != 0 {
 		t.Fatalf("matches = %+v, want the folder as the compilation %s, no file left over", matches, collected.group())
 	}
 }
@@ -121,7 +121,7 @@ func TestMatcher_InPlaceFallsBackToTheTagsWhenTheNamedReleaseDoesNotFit(t *testi
 
 	matches := matcher.MatchUnits(t.Context(), inPlaceRequest(folder, audio))
 
-	if len(matches) != 1 || matches[0].External != nil || len(matches[0].Files) != 0 {
+	if len(matches) != 1 || matches[0].External != nil || unplaced(matches[0]) != 0 {
 		t.Fatalf("matches = %+v, want both albums identified, nothing waiting", matches)
 	}
 }
@@ -178,8 +178,8 @@ func TestImporter_MatchUnitsInPlaceIsTheMatchersAnswer(t *testing.T) {
 	got, want := importer.MatchUnits(t.Context(), request), matcher.MatchUnits(t.Context(), request)
 
 	untagged := folder.files[4].relPath
-	if len(got) != 1 || got[0].External != nil || !got[0].Files[untagged].Unplaced || len(got[0].Files) != 1 ||
-		len(want) != 1 || !want[0].Files[untagged].Unplaced || len(want[0].Files) != 1 {
+	if len(got) != 1 || got[0].External != nil || !got[0].Files[untagged].Unplaced || unplaced(got[0]) != 1 ||
+		len(want) != 1 || !want[0].Files[untagged].Unplaced || unplaced(want[0]) != 1 {
 		t.Fatalf("importer = %+v, matcher = %+v, want both to leave only the untagged file waiting", got, want)
 	}
 }
@@ -197,7 +197,7 @@ func TestMatcher_InPlaceNamesNoAlbumForAUnitWithFilesWaiting(t *testing.T) {
 
 	matches := matcher.MatchUnits(t.Context(), inPlaceRequest(folder, audio))
 
-	if len(matches) != 1 || matches[0].External != nil || len(matches[0].Files) != 2 {
+	if len(matches) != 1 || matches[0].External != nil || unplaced(matches[0]) != 2 {
 		t.Fatalf("matches = %+v, want no album for the unit and both strangers waiting", matches)
 	}
 	for _, file := range folder.files[1:] {
@@ -206,4 +206,15 @@ func TestMatcher_InPlaceNamesNoAlbumForAUnitWithFilesWaiting(t *testing.T) {
 			t.Errorf("candidates of %s = %+v, want the tagged track's album offered", file.relPath, candidates)
 		}
 	}
+}
+
+// unplaced counts the files of a match that wait for a person.
+func unplaced(match batch.UnitMatch) int {
+	count := 0
+	for _, file := range match.Files {
+		if file.Unplaced {
+			count++
+		}
+	}
+	return count
 }

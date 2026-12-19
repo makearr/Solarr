@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/makearr/Solarr/internal/db/library"
-
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
@@ -87,7 +85,7 @@ func (r *batchResult) followCopies(copies map[int][]pendingFile, pending []pendi
 				r.queue(extra.index, r.queued[at].Candidates)
 				continue
 			}
-			linked := slices.IndexFunc(r.links, func(link library.WorkLink) bool { return link.MediaObjectID == r.mediaObjectIDs[best] })
+			linked := slices.Index(r.linkIndexes, best)
 			if linked < 0 {
 				pending = append(pending, extra)
 				continue

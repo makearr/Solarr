@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -34,6 +35,9 @@ type outageCatalogue struct{ fixtureCatalogue }
 
 const outageArtist = "Dorrel Nask"
 
+// recordingOutageArtist's albums are searched fine; only the recordings lookup of the track pass fails for them.
+const recordingOutageArtist = "Wenna Lusk"
+
 func (c outageCatalogue) Search(ctx context.Context, p musicbrainz.Priority, artist, title string, limit int) ([]musicbrainz.ReleaseGroupMatch, error) {
 	if fold(artist) == fold(outageArtist) {
 		return nil, errOutage
@@ -42,11 +46,21 @@ func (c outageCatalogue) Search(ctx context.Context, p musicbrainz.Priority, art
 }
 
 func (c outageCatalogue) SearchRecordings(ctx context.Context, p musicbrainz.Priority, artist, title string, limit int) ([]musicbrainz.RecordingMatch, error) {
-	if fold(artist) == fold(outageArtist) {
+	if fold(artist) == fold(outageArtist) || fold(artist) == fold(recordingOutageArtist) {
 		return nil, errOutage
 	}
 	return c.fixtureCatalogue.SearchRecordings(ctx, p, artist, title, limit)
 }
+
+var (
+	kettleAlbum = fixtureAlbum{n: 14, title: "Kettle Static", artist: "Orla Venn", primary: "Album", date: "2018-02-02", discs: [][]fixtureSong{
+		songs(300, "Orla Venn", trackSpec{"Steam Letter", 201}, trackSpec{"Copper Lid", 233}, trackSpec{"Whistle Hour", 189}, trackSpec{"Cold Spout", 247}),
+	}}
+	sideAlbum = fixtureAlbum{n: 15, title: "Side Roads", artist: "Pell Dorran", primary: "Album", date: "1979-06-06", discs: [][]fixtureSong{
+		songs(310, "Pell Dorran", trackSpec{"Gravel Verse", 211}, trackSpec{"Hedge Line", 198}, trackSpec{"Toll House", 256},
+			trackSpec{"Milestone", 222}, trackSpec{"Verge Light", 239}, trackSpec{"Last Lay-by", 284}),
+	}}
+)
 
 // goldenFolders are the fixture's folders and the cases they do not cover yet.
 func goldenFolders() []fixtureFolder {
@@ -69,15 +83,31 @@ func goldenFolders() []fixtureFolder {
 			tags: mediatool.Tags{"title": title, "artist": outageArtist, "albumartist": outageArtist, "album": "Off Air", "tracknumber": fmt.Sprint(i + 1)},
 		})
 	}
+	trackOutage := []fixtureFile{{
+		relPath: recordingOutageArtist + "/Loose/Hollow Bell.flac", unheard: true,
+		tags: mediatool.Tags{"title": "Hollow Bell", "artist": recordingOutageArtist},
+	}}
 	claimed := albumFiles("Brask Elm - Quiet Engines (2011) [FLAC 24bit WEB]", enginesAlbum, "flac", false, textTags)
 	video := []fixtureFile{{
 		relPath: "Velmora Quist/Videos/Velmora Quist - Lantern Field (Live).mkv",
 		tags:    mediatool.Tags{"artist": "Velmora Quist", "title": "Lantern Field (Live)"},
 	}}
+	// An upgrade left the old format beside the new: the copies are one tracklist.
+	formats := slices.Concat(
+		albumFiles("Orla Venn/Kettle Static (2018)", kettleAlbum, "flac", false, textTags),
+		albumFiles("Orla Venn/Kettle Static (2018)", kettleAlbum, "mp3", false, textTags),
+	)
+	// A vinyl rip numbers its tracks by side.
+	vinyl := albumFiles("Pell Dorran/Side Roads (1979)", sideAlbum, "flac", false, func(album fixtureAlbum, disc, track int, song fixtureSong) mediatool.Tags {
+		tags := textTags(album, disc, track, song)
+		tags["tracknumber"] = fmt.Sprintf("%c%d", 'A'+rune((track-1)/3), (track-1)%3+1)
+		return tags
+	})
 	folders := fixtureFolders()
 	extra := []fixtureFolder{
+		{name: "two formats", files: formats}, {name: "vinyl", files: vinyl},
 		{name: "release id only", files: releaseOnly}, {name: "retired group", files: retired},
-		{name: "too few", files: tooFew}, {name: "outage", files: outage}, {name: "claimed", files: claimed},
+		{name: "too few", files: tooFew}, {name: "outage", files: outage}, {name: "track outage", files: trackOutage}, {name: "claimed", files: claimed},
 		{name: "video", files: video},
 	}
 	for i := range extra {
@@ -121,6 +151,7 @@ func TestScanGolden_TwoSweepsOfTheFixtureLibrary(t *testing.T) {
 	opened, fsys, fake := newTestLibrary(t)
 	folders := goldenFolders()
 	audio := fixtureLibrary(t, fsys, folders)
+	audio.catalogue.albums = append(slices.Clone(fixtureCatalogueAlbums), kettleAlbum, sideAlbum)
 	catalogue := outageCatalogue{audio.catalogue}
 	attempts := library.NewAttempts(opened)
 	desired := library.NewDesired(opened)
@@ -147,7 +178,7 @@ func TestScanGolden_TwoSweepsOfTheFixtureLibrary(t *testing.T) {
 	dump.WriteString(goldenDump(t, opened, fsys))
 
 	// Enrichment brings every identified album's tracklist.
-	for _, album := range fixtureCatalogueAlbums {
+	for _, album := range audio.catalogue.albums {
 		workID, found, err := library.NewIdentity(opened).WorkByExternalID(t.Context(), music.ProviderReleaseGroup, album.group())
 		if err != nil {
 			t.Fatal(err)
@@ -390,4 +421,39 @@ func tableColumns(t *testing.T, read *sql.DB, table string) []string {
 		t.Fatalf("no table %s", table)
 	}
 	return columns
+}
+
+// TestUnitMatch_CarriesEverythingTheScanRecords holds every fixture folder's in-place answer to the batch result it
+// summarises: what the shared consumer records from it is what the music scan recorded.
+func TestUnitMatch_CarriesEverythingTheScanRecords(t *testing.T) {
+	_, fsys, _ := newTestLibrary(t)
+	folders := goldenFolders()
+	audio := fixtureLibrary(t, fsys, folders)
+	audio.catalogue.albums = append(slices.Clone(fixtureCatalogueAlbums), kettleAlbum, sideAlbum)
+	catalogue := outageCatalogue{audio.catalogue}
+	matcher := music.NewMatcher(music.MatcherConfig{
+		Search: catalogue, Albums: catalogue, Tracks: catalogue, Fingerprints: audio, AcoustID: audio, Logger: slog.New(slog.DiscardHandler),
+	})
+	byDirectory := map[string][]scan.Observed{}
+	var directories []string
+	for _, folder := range folders {
+		for _, file := range folder.files {
+			if music.IsVideoFile(file.relPath) {
+				continue
+			}
+			directory := path.Dir(file.relPath)
+			if byDirectory[directory] == nil {
+				directories = append(directories, directory)
+			}
+			observed := observedFile(file.relPath, int64(len("audio of "+file.relPath)), nil)
+			observed.Probe = audio.probes[path.Join(testRoot, file.relPath)]
+			byDirectory[directory] = append(byDirectory[directory], observed)
+		}
+	}
+	root := settings.RootFolder{ID: 1, Path: testRoot, Online: true}
+	for _, directory := range directories {
+		for _, loss := range music.UnitMatchLosses(t.Context(), matcher, root, discoveryCategoryID, byDirectory[directory]) {
+			t.Errorf("%s", loss)
+		}
+	}
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/match"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
@@ -334,4 +335,21 @@ func Align(parts []Part, candidates []TrackFile) Alignment {
 
 	result.Extra = remaining
 	return result
+}
+
+// partClaim is where a track file says it sits, as the batch contract carries it.
+func partClaim(file TrackFile) *batch.PartClaim {
+	return &batch.PartClaim{
+		Group: file.Disc, Position: file.Track, GroupFrom: file.DiscFrom, PositionFrom: file.TrackFrom,
+		Side: file.Side, SidePosition: file.SideTrack, Title: file.Title, AltScheme: ProviderRecording, AltRef: file.RecordingMBID,
+	}
+}
+
+// trackFileOf is the track file a claim says.
+func trackFileOf(mediaObjectID int64, relPath string, claim batch.PartClaim) TrackFile {
+	return TrackFile{
+		MediaObjectID: mediaObjectID, RelPath: relPath, Disc: claim.Group, Track: claim.Position,
+		Side: claim.Side, SideTrack: claim.SidePosition, Title: claim.Title, RecordingMBID: claim.AltRef,
+		DiscFrom: claim.GroupFrom, TrackFrom: claim.PositionFrom,
+	}
 }
