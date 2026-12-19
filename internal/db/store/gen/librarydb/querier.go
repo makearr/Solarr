@@ -400,6 +400,8 @@ type Querier interface {
 	// What a refresh no longer names: this source's items of the list outside the new set.
 	DeleteStaleRecommendationFeedItems(ctx context.Context, arg DeleteStaleRecommendationFeedItemsParams) error
 	DeleteSubscription(ctx context.Context, id int64) error
+	// The per-language missing counters of a library are replaced as a set, so a language dropped from the profile stops showing.
+	DeleteSubtitleMissingCounters(ctx context.Context, scope string) error
 	// Subtitle tracks of a video file and the subtitles a person rejected.
 	DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64) error
 	DeleteTag(ctx context.Context, id int64) (int64, error)

@@ -5,6 +5,7 @@ package subtitles
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -94,6 +95,23 @@ func (l Lister) Upgradable(ctx context.Context, categoryID, afterID int64, limit
 		}
 		return WantedFile{File: file, Weak: weak}, len(weak) > 0
 	})
+}
+
+// CountMissing walks a whole library and counts the videos lacking each wanted language, keyed "en" or "en.forced"; a
+// library whose profile is off counts nothing.
+func (l Lister) CountMissing(ctx context.Context, categoryID int64) (map[string]int64, error) {
+	counts := map[string]int64{}
+	_, _, err := l.walk(ctx, categoryID, 0, math.MaxInt, func(rules subtitlefile.Rules, file library.VideoFile) (WantedFile, bool) {
+		for _, want := range subtitlefile.Missing(rules, TracksOf(file)) {
+			key := want.Language
+			if want.Forced {
+				key += ".forced"
+			}
+			counts[key]++
+		}
+		return WantedFile{}, false
+	})
+	return counts, err
 }
 
 func (l Lister) walk(ctx context.Context, categoryID, afterID int64, limit int, pick func(subtitlefile.Rules, library.VideoFile) (WantedFile, bool)) (found []WantedFile, next int64, err error) {

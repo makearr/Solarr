@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/metadata/subtitleprovider"
+	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // JobType fetches the subtitles the libraries' profiles want and the files lack.
@@ -40,6 +41,9 @@ type Job struct {
 	Lister   Lister
 	Fetcher  *Fetcher
 	Logger   *slog.Logger
+	// Counts, when set, keeps each library's per-language missing counters.
+	Counts MissingCounters
+	Clock  clock.Clock
 
 	mu sync.Mutex
 	// resume and upgradeResume are where the missing walk and the upgrade walk of each library stopped.
@@ -90,6 +94,9 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 		if err := j.library(ctx, profile, run, j.Lister.Upgradable, &j.upgradeResume, j.upgrade); err != nil {
 			return err
 		}
+	}
+	if err := j.Recount(ctx); err != nil {
+		return err
 	}
 	j.Logger.InfoContext(ctx, "subtitles fetched", slog.Int("searches", run.searches), slog.Int("downloads", run.downloads), slog.Int("failures", run.failures))
 	return nil
@@ -219,6 +226,33 @@ func (j *Job) upgrade(ctx context.Context, profile settings.SubtitleProfile, wan
 		run.downloads++
 		run.inARow = 0
 		tracks = append(slices.DeleteFunc(slices.Clone(tracks), func(one library.SubtitleTrack) bool { return one.Sidecar && one.FileName == old.FileName }), track)
+	}
+	return nil
+}
+
+// MissingCounters keeps how many videos of a library lack each wanted subtitle language.
+type MissingCounters interface {
+	RecordMissing(ctx context.Context, categoryID, at int64, figures map[string]int64) error
+}
+
+// Recount walks every library's videos and stores how many lack each wanted language; a library whose profile is off or
+// has none is cleared. It reads only, so safe mode runs it too.
+func (j *Job) Recount(ctx context.Context) error {
+	if j.Counts == nil {
+		return nil
+	}
+	profiles, err := j.Profiles.SubtitleProfiles(ctx)
+	if err != nil {
+		return err
+	}
+	for _, profile := range profiles {
+		counts, err := j.Lister.CountMissing(ctx, profile.CategoryID)
+		if err != nil {
+			return err
+		}
+		if err := j.Counts.RecordMissing(ctx, profile.CategoryID, j.Clock.Now().Unix(), counts); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -62,6 +62,19 @@ function LibraryCard({ library }: { library: LibraryEntry }) {
           </span>
         ))}
       </span>
+      {library.subtitles_missing && library.subtitles_missing.length > 0 && (
+        <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted">
+          <Link to="/settings/subtitles" hash={`missing-${library.id}`} className="underline-offset-2 hover:underline">
+            {t("libraries.subtitlesMissing")}
+          </Link>
+          {library.subtitles_missing.map((row) => (
+            <span key={`${row.language}${row.forced ? ".forced" : ""}`}>
+              {row.forced ? t("subtitleSettings.forcedWord", { language: row.language }) : row.language}
+              <span className="ml-1 text-ink">{row.count}</span>
+            </span>
+          ))}
+        </span>
+      )}
     </>
   );
 

@@ -6,6 +6,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/service/subtitles"
 )
 
@@ -17,12 +18,19 @@ func (p *process) registerSubtitleJob(registry *jobs.Registry, executor *jobs.Ex
 	if err := registry.Register(subtitles.Definition); err != nil {
 		return err
 	}
-	executor.Handle(subtitles.JobType, p.unlessSafe(&subtitles.Job{
-		Profiles: p.cache, Fetcher: p.subtitleFetcher(), Logger: p.logger,
+	job := &subtitles.Job{
+		Profiles: p.cache, Fetcher: p.subtitleFetcher(), Logger: p.logger, Counts: library.NewSubtitles(p.library), Clock: clock.NewSystem(),
 		Lister: subtitles.Lister{
 			Profiles: p.cache, Files: library.NewSubtitles(p.library),
 			Roots: func(categoryID int64) []int64 { return rootIDs(p.cache.Snapshot().RootFoldersForCategory(categoryID)) },
 		},
+	}
+	// Safe mode fetches nothing but still keeps the missing counters, which only read.
+	executor.Handle(subtitles.JobType, jobs.HandlerFunc(func(ctx context.Context, queued jobs.Job) error {
+		if p.config.SafeMode {
+			return job.Recount(ctx)
+		}
+		return job.Run(ctx, queued)
 	}))
 	return nil
 }

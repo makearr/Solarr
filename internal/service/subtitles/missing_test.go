@@ -55,3 +55,23 @@ func TestLister_MissingListsOnlyFilesLackingAWantedSubtitleAndPages(t *testing.T
 		t.Errorf("a profile that is off listed %+v", found)
 	}
 }
+
+// A whole-library count is kept per wanted language, forced ones apart, and counts only what lacks them.
+func TestLister_CountMissingCountsEachWantedLanguageAndForcedApart(t *testing.T) {
+	files := fakeFiles{
+		{MediaObjectID: 1, Tracks: []library.SubtitleTrack{{Language: "en"}}},
+		{MediaObjectID: 2},
+		{MediaObjectID: 3, Tracks: []library.SubtitleTrack{{Language: "de"}}},
+	}
+	profile := settings.SubtitleProfile{CategoryID: 5, Enabled: true, Languages: []string{"en", "de"}, Forced: "also", HearingImpaired: "any"}
+	lister := Lister{Profiles: fakeProfiles{profile}, Files: files, Roots: func(int64) []int64 { return []int64{9} }}
+
+	got, err := lister.CountMissing(t.Context(), 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int64{"en": 2, "de": 2, "en.forced": 3, "de.forced": 3}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("counts = %v, want %v", got, want)
+	}
+}

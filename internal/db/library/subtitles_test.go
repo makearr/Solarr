@@ -106,3 +106,20 @@ func TestSubtitles_VideoFilesPagesProbedVideosOfTheRootsWithTheirTracks(t *testi
 		t.Errorf("after the cursor = %+v, want file 32 only", after)
 	}
 }
+
+func TestSubtitles_MissingCountersAreReplacedAsASetPerLibrary(t *testing.T) {
+	opened, _ := newLibrary(t)
+	subtitles := library.NewSubtitles(opened)
+	counters := library.NewCounters(opened)
+	if err := subtitles.RecordMissing(t.Context(), 4, 10, map[string]int64{"en": 3, "de.forced": 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := subtitles.RecordMissing(t.Context(), 4, 11, map[string]int64{"en": 2}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := counters.Counters(t.Context(), "category:4")
+	want := map[string]int64{"subtitles_missing.en": 2}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("counters = %v, %v; want %v", got, err, want)
+	}
+}

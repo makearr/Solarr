@@ -13744,6 +13744,15 @@ export interface components {
             wanted?: number;
             /** @description Works on the Watched cleanup list at its default age, written by the watch-state sync; absent until a connection has synced this library. */
             watched?: number;
+            /** @description Per wanted subtitle language, how many videos still lack it (counter table, kept by the subtitle fetch job); a language nothing lacks is absent, and a library without a subtitle profile has none. */
+            subtitles_missing?: components["schemas"]["SubtitlesMissing"][];
+        };
+        SubtitlesMissing: {
+            /** @example en */
+            language: string;
+            forced: boolean;
+            /** Format: int64 */
+            count: number;
         };
         /** @description One browsable entity level a media type declares (ADR-23's NavigationLevels extension point). Core never learns what an album or a season is -- key, label and entity are entirely the media type's own vocabulary. */
         LibraryLevel: {

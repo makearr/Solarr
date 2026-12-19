@@ -8993,6 +8993,9 @@ type Library struct {
 	// RatingLimit The library's maximum rating; absent when it has none.
 	RatingLimit *RatingLimit `json:"rating_limit,omitempty"`
 
+	// SubtitlesMissing Per wanted subtitle language, how many videos still lack it (counter table, kept by the subtitle fetch job); a language nothing lacks is absent, and a library without a subtitle profile has none.
+	SubtitlesMissing *[]SubtitlesMissing `json:"subtitles_missing,omitempty"`
+
 	// Wanted Albums (works) in this library with a monitored item not yet complete: the Wanted page's total. From the counter table, never a live COUNT; absent until first counted.
 	Wanted *int `json:"wanted,omitempty"`
 
@@ -12137,6 +12140,15 @@ type SubtitleTrack struct {
 
 // SubtitleTrackSource defines model for SubtitleTrack.Source.
 type SubtitleTrackSource string
+
+// SubtitlesMissing defines model for SubtitlesMissing.
+type SubtitlesMissing struct {
+	Count  int64 `json:"count"`
+	Forced bool  `json:"forced"`
+
+	// Language Example: en
+	Language string `json:"language"`
+}
 
 // SystemMetricPoint defines model for SystemMetricPoint.
 type SystemMetricPoint struct {

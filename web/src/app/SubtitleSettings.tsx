@@ -178,14 +178,14 @@ function LibraryRowForm({ library }: { library: Library }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<LibraryRow>(library);
   const [languages, setLanguages] = useState(library.languages.join(", "));
-  const [showMissing, setShowMissing] = useState(false);
+  const [showMissing, setShowMissing] = useState(() => window.location.hash === `#missing-${library.category_id}`);
   const save = useMutation({
     meta: { handlesErrors: true },
     mutationFn: (body: LibraryRow) => ok(api.PUT("/settings/subtitles/libraries/{category_id}", { params: { path: { category_id: library.category_id } }, body })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["subtitle-settings"] }),
   });
   return (
-    <div className="flex flex-col gap-2 border-b border-border-subtle pb-3 last:border-0">
+    <div id={`missing-${library.category_id}`} className="flex flex-col gap-2 border-b border-border-subtle pb-3 last:border-0">
       <div className="flex items-center gap-4">
         <Link to="/library/$categoryId" params={{ categoryId: String(library.category_id) }} className="flex-1 text-sm font-medium hover:underline">
           {library.name}

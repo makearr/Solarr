@@ -52,3 +52,7 @@ LIMIT 1;
 SELECT media_object_id, ordinal, source, file_name, language, forced, hearing_impaired, format, sync_offset_ms, provider, score
 FROM subtitle_track WHERE media_object_id IN (SELECT value FROM json_each(sqlc.arg(object_ids)))
 ORDER BY media_object_id, ordinal;
+
+-- The per-language missing counters of a library are replaced as a set, so a language dropped from the profile stops showing.
+-- name: DeleteSubtitleMissingCounters :exec
+DELETE FROM counter WHERE scope = ? AND substr(metric, 1, 18) = 'subtitles_missing.';

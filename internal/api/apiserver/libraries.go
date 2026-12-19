@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -146,11 +147,45 @@ func (s *Server) libraryView(ctx context.Context, access authz.Access, category 
 		count := int(wanted)
 		view.Wanted = &count
 	}
+	view.SubtitlesMissing = subtitlesMissingView(values)
 	if watched, ok := values[watchedCountMetric]; ok {
 		count := int(watched)
 		view.Watched = &count
 	}
 	return view
+}
+
+// subtitlesMissingPrefix starts the missing-subtitle counters the fetch job writes (library.MissingMetricPrefix).
+const subtitlesMissingPrefix = "subtitles_missing."
+
+// subtitlesMissingView reads the per-language missing-subtitle counters, languages in order, forced after plain; nil when none.
+func subtitlesMissingView(values map[string]int64) *[]gen.SubtitlesMissing {
+	var rows []gen.SubtitlesMissing
+	for metric, count := range values {
+		key, found := strings.CutPrefix(metric, subtitlesMissingPrefix)
+		if !found || count <= 0 {
+			continue
+		}
+		language, forced := strings.CutSuffix(key, ".forced")
+		rows = append(rows, gen.SubtitlesMissing{Language: language, Forced: forced, Count: count})
+	}
+	if rows == nil {
+		return nil
+	}
+	slices.SortFunc(rows, func(a, b gen.SubtitlesMissing) int {
+		return cmp.Or(strings.Compare(a.Language, b.Language), compareBool(a.Forced, b.Forced))
+	})
+	return &rows
+}
+
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case !a:
+		return -1
+	}
+	return 1
 }
 
 // libraryLevels renders one category's declared levels with their counts.

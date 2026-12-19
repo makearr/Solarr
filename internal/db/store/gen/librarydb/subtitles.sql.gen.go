@@ -32,6 +32,16 @@ func (q *Queries) BlockSubtitle(ctx context.Context, arg BlockSubtitleParams) er
 	return err
 }
 
+const deleteSubtitleMissingCounters = `-- name: DeleteSubtitleMissingCounters :exec
+DELETE FROM counter WHERE scope = ? AND substr(metric, 1, 18) = 'subtitles_missing.'
+`
+
+// The per-language missing counters of a library are replaced as a set, so a language dropped from the profile stops showing.
+func (q *Queries) DeleteSubtitleMissingCounters(ctx context.Context, scope string) error {
+	_, err := q.db.ExecContext(ctx, deleteSubtitleMissingCounters, scope)
+	return err
+}
+
 const deleteSubtitleTracks = `-- name: DeleteSubtitleTracks :exec
 
 DELETE FROM subtitle_track WHERE media_object_id = ?

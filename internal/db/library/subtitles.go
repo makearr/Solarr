@@ -84,6 +84,27 @@ func (s Subtitles) ReplaceTracks(ctx context.Context, mediaObjectID int64, track
 	})
 }
 
+// MissingMetricPrefix starts the counters holding how many videos of a library still lack a wanted subtitle, one per language
+// ("subtitles_missing.en", and ".forced" after it for forced ones).
+const MissingMetricPrefix = "subtitles_missing."
+
+// RecordMissing replaces a library's per-language missing counters with figures, keyed "en" or "en.forced".
+func (s Subtitles) RecordMissing(ctx context.Context, categoryID, at int64, figures map[string]int64) error {
+	scope := fmt.Sprintf("category:%d", categoryID)
+	return s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		if err := queries.DeleteSubtitleMissingCounters(ctx, scope); err != nil {
+			return fmt.Errorf("library: forget missing-subtitle counters: %w", err)
+		}
+		for key, count := range figures {
+			if err := queries.SetCounter(ctx, librarydb.SetCounterParams{Scope: scope, Metric: MissingMetricPrefix + key, Value: count, UpdatedAt: at}); err != nil {
+				return fmt.Errorf("library: record missing-subtitle counter: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
 // ForWork lists the files of a work with their subtitles, files in id order; a file with none has an empty list.
 func (s Subtitles) ForWork(ctx context.Context, workID int64) ([]SubtitleFile, error) {
 	queries := librarydb.New(s.store.Read())

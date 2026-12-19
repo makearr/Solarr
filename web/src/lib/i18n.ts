@@ -324,6 +324,7 @@ const catalogue = {
   "subtitleSettings.couldNotRead": "The subtitle settings could not be read.",
   "subtitleSettings.couldNotSave": "The change was not saved.",
   "subtitleSettings.missing": "Videos missing a subtitle",
+  "libraries.subtitlesMissing": "Subtitles missing:",
   "subtitleSettings.showMissing": "Show what is missing",
   "subtitleSettings.nothingMissing": "Every video has the subtitles this profile wants.",
   "subtitleSettings.more": "More",

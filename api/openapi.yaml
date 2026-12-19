@@ -18230,6 +18230,20 @@ components:
           description: >-
             Works on the Watched cleanup list at its default age, written by the
             watch-state sync; absent until a connection has synced this library.
+        subtitles_missing:
+          type: array
+          description: >-
+            Per wanted subtitle language, how many videos still lack it (counter table, kept by the subtitle
+            fetch job); a language nothing lacks is absent, and a library without a subtitle profile has none.
+          items: { $ref: "#/components/schemas/SubtitlesMissing" }
+
+    SubtitlesMissing:
+      type: object
+      required: [language, forced, count]
+      properties:
+        language: { type: string, example: en }
+        forced: { type: boolean }
+        count: { type: integer, format: int64 }
 
     LibraryLevel:
       type: object
