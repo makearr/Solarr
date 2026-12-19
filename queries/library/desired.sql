@@ -131,7 +131,8 @@ ORDER BY f.media_ref, f.media_object_id;
 -- name: ListWholeFilesForWork :many
 SELECT f.media_object_id, o.overall_bitrate, o.audio_bitrate,
        a.audio_codec, a.video_codec, a.container, a.lossless, a.languages,
-       o.size_bytes, o.video_bitrate, o.height, o.duration_ms, a.resolution, a.hdr, a.audio_channels, a.subtitles, a.frame_rate, a.crf,
+       o.size_bytes, o.video_bitrate, o.height, o.width, o.duration_ms, a.resolution, a.hdr, a.audio_channels, a.subtitles, a.frame_rate, a.crf,
+       a.page_count, a.image_format, a.colour_depth, a.chapter_count,
        CAST(COALESCE((SELECT lp.rel_path FROM library_path lp WHERE lp.media_object_id = o.id
                       ORDER BY lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path
 FROM desired_item d

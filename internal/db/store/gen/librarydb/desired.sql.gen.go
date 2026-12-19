@@ -1667,7 +1667,8 @@ func (q *Queries) ListWantedAlbumsByArtistName(ctx context.Context, arg ListWant
 const listWholeFilesForWork = `-- name: ListWholeFilesForWork :many
 SELECT f.media_object_id, o.overall_bitrate, o.audio_bitrate,
        a.audio_codec, a.video_codec, a.container, a.lossless, a.languages,
-       o.size_bytes, o.video_bitrate, o.height, o.duration_ms, a.resolution, a.hdr, a.audio_channels, a.subtitles, a.frame_rate, a.crf,
+       o.size_bytes, o.video_bitrate, o.height, o.width, o.duration_ms, a.resolution, a.hdr, a.audio_channels, a.subtitles, a.frame_rate, a.crf,
+       a.page_count, a.image_format, a.colour_depth, a.chapter_count,
        CAST(COALESCE((SELECT lp.rel_path FROM library_path lp WHERE lp.media_object_id = o.id
                       ORDER BY lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path
 FROM desired_item d
@@ -1692,6 +1693,7 @@ type ListWholeFilesForWorkRow struct {
 	SizeBytes      int64
 	VideoBitrate   sql.NullInt64
 	Height         sql.NullInt64
+	Width          sql.NullInt64
 	DurationMs     sql.NullInt64
 	Resolution     sql.NullString
 	Hdr            sql.NullString
@@ -1699,6 +1701,10 @@ type ListWholeFilesForWorkRow struct {
 	Subtitles      sql.NullString
 	FrameRate      sql.NullFloat64
 	Crf            sql.NullFloat64
+	PageCount      sql.NullInt64
+	ImageFormat    sql.NullString
+	ColourDepth    sql.NullInt64
+	ChapterCount   sql.NullInt64
 	RelPath        string
 }
 
@@ -1724,6 +1730,7 @@ func (q *Queries) ListWholeFilesForWork(ctx context.Context, workID int64) ([]Li
 			&i.SizeBytes,
 			&i.VideoBitrate,
 			&i.Height,
+			&i.Width,
 			&i.DurationMs,
 			&i.Resolution,
 			&i.Hdr,
@@ -1731,6 +1738,10 @@ func (q *Queries) ListWholeFilesForWork(ctx context.Context, workID int64) ([]Li
 			&i.Subtitles,
 			&i.FrameRate,
 			&i.Crf,
+			&i.PageCount,
+			&i.ImageFormat,
+			&i.ColourDepth,
+			&i.ChapterCount,
 			&i.RelPath,
 		); err != nil {
 			return nil, err

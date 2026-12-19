@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
@@ -346,5 +348,55 @@ func TestWorkHeadline_IsTheWorkAndCreditsOfItsDetail(t *testing.T) {
 	}
 	if _, err := works.Headline(t.Context(), work.ID+99); !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("a missing work: err = %v, want sql.ErrNoRows", err)
+	}
+}
+
+// A film's file (a work with no parts) carries the same measured facts as a part's file: colour depth and chapter marks included,
+// and a file never probed for chapters is unknown, not zero.
+func TestWorkDetail_AWholeFileCarriesColourDepthAndChapters(t *testing.T) {
+	opened, _ := newLibrary(t)
+	work := createWork(t, opened, "movie", "Invented Film")
+	registered, err := library.NewPhysical(opened).RegisterBatch(t.Context(), 1, []library.PhysicalFile{
+		{RelPath: "Invented Film/film.mkv", SizeBytes: 5, QuickHash: "f1", FirstSeenAt: firstSeen},
+		{RelPath: "Invented Film/other.mkv", SizeBytes: 6, QuickHash: "f2", FirstSeenAt: firstSeen},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		item, err := librarydb.New(tx).CreateDesiredItem(ctx, librarydb.CreateDesiredItemParams{
+			WorkID: work.ID, CategoryID: 1, ProfileID: 1, Monitored: 1, Dirty: 1, SatisfactionKind: "SINGLE", State: "COMPLETE",
+		})
+		if err != nil {
+			return err
+		}
+		for _, statement := range []string{
+			`INSERT INTO media_attributes (id, attr_hash, video_codec, colour_depth, chapter_count) VALUES (1, 'a', 'h265', 10, 33), (2, 'b', 'h264', 8, NULL)`,
+			`UPDATE media_object SET measured_attributes_id = 1 WHERE id = ` + strconv.FormatInt(registered[0].MediaObjectID, 10),
+			`UPDATE media_object SET measured_attributes_id = 2 WHERE id = ` + strconv.FormatInt(registered[1].MediaObjectID, 10),
+			`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (` + strconv.FormatInt(work.ID, 10) + `, ` + strconv.FormatInt(registered[0].MediaObjectID, 10) + `, 1)`,
+		} {
+			if _, err := tx.ExecContext(ctx, statement); err != nil {
+				return err
+			}
+		}
+		for _, file := range registered {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at) VALUES (?, ?, 'primary', '', 1)`, item.ID, file.MediaObjectID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	detail, err := library.NewWorks(opened).Detail(t.Context(), work.ID)
+	if err != nil || len(detail.Files) != 2 {
+		t.Fatalf("files = %+v, %v", detail.Files, err)
+	}
+	if first := detail.Files[0]; first.ColourDepth != 10 || first.ChapterCount != 33 {
+		t.Errorf("first file colour depth %d, chapters %d; want 10 and 33", first.ColourDepth, first.ChapterCount)
+	}
+	if second := detail.Files[1]; second.ColourDepth != 8 || second.ChapterCount != -1 {
+		t.Errorf("second file colour depth %d, chapters %d; want 8 and unknown (-1)", second.ColourDepth, second.ChapterCount)
 	}
 }
