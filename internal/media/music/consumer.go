@@ -444,17 +444,13 @@ func newEditionLink(observed scan.Observed) *library.EditionLink {
 func (c Consumer) withoutManual(
 	ctx context.Context, observed []scan.Observed, mediaObjectIDs []int64,
 ) ([]scan.Observed, []int64, error) {
-	manual, err := c.unidentified.ManuallyIdentified(ctx, mediaObjectIDs)
-	if err != nil || len(manual) == 0 {
+	kept, err := works.ScanIdentifies(ctx, c.unidentified, mediaObjectIDs)
+	if err != nil || len(kept) == len(mediaObjectIDs) {
 		return observed, mediaObjectIDs, err
 	}
-	keptObserved := make([]scan.Observed, 0, len(observed))
-	keptIDs := make([]int64, 0, len(mediaObjectIDs))
-	for index, id := range mediaObjectIDs {
-		if !manual[id] {
-			keptObserved = append(keptObserved, observed[index])
-			keptIDs = append(keptIDs, id)
-		}
+	keptObserved, keptIDs := make([]scan.Observed, len(kept)), make([]int64, len(kept))
+	for k, i := range kept {
+		keptObserved[k], keptIDs[k] = observed[i], mediaObjectIDs[i]
 	}
 	return keptObserved, keptIDs, nil
 }

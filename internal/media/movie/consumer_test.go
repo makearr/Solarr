@@ -277,3 +277,35 @@ func TestScanRecordsEachFilesFingerprint(t *testing.T) {
 		t.Fatalf("media object by oshash = %+v, %v; want the scanned file", object, err)
 	}
 }
+
+// A file a person identified by hand is never identified again by a rescan, for movies as for music.
+func TestScanLeavesAFileAPersonIdentifiedAlone(t *testing.T) {
+	consumer, opened, fsys := newConsumer(t, byTitle{movies: []tmdb.Movie{simpleMovie(1, "Heat", "1995-12-15"), simpleMovie(2, "Heat", "2013-06-28")}}, settings.TVMonitorExisting)
+	batch := []scan.Observed{writeVideo(t, fsys, "Heat/movie.mkv")}
+	if err := consumer.Observe(t.Context(), root(), 3, batch); err != nil {
+		t.Fatal(err)
+	}
+	unidentified := library.NewUnidentified(opened)
+	queued, err := unidentified.InFolder(t.Context(), root().ID, "Heat/movie.mkv")
+	if err != nil || len(queued) != 1 {
+		t.Fatalf("queued = %v, %v; want the one file", queued, err)
+	}
+	resolved, err := library.NewIdentity(opened).ResolveWorksDetailed(t.Context(), time.Unix(1, 0), []library.WorkLink{{
+		Provider: "test", ExternalID: "heat", Work: library.WorkIdentity{MediaType: movie.MediaType, CanonicalTitle: "Heat", SortTitle: "Heat"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := unidentified.RecordManual(t.Context(), queued[0], resolved[0].WorkID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := unidentified.Clear(t.Context(), queued); err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.Observe(t.Context(), root(), 3, batch); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := unidentified.Count(t.Context()); err != nil || count != 0 {
+		t.Errorf("review queue = %d, %v; want the identified file left alone", count, err)
+	}
+}
