@@ -8,8 +8,12 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
+
+// AfterRecordOf is the hook a consumer gives the shared one.
+func AfterRecordOf(c Consumer) func(context.Context, works.Recorded) error { return c.afterRecord }
 
 // UnitMatchLosses runs one folder's files through the in-place passes and names whatever of the batch result its
 // UnitMatch does not carry: the links and their tracks, the queue, the attempts.
