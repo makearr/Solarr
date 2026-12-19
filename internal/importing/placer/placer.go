@@ -8,8 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
-	"strconv"
-	"strings"
+		"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -94,12 +93,7 @@ func (p Placer) Methods(ladder []string) []mover.PlaceMethod {
 
 // FreeName keeps an upgrade from landing on the file it replaces when both are named alike.
 func (p Placer) FreeName(rootPath, rel string) string {
-	return FreeNameOn(p.config.FS, rootPath, rel)
-}
-
-// FreeNameOn is FreeName for an importer that places without a Placer (music's Committer).
-func FreeNameOn(fsys fsx.FS, rootPath, rel string) string {
-	if _, err := fsys.Stat(path.Join(rootPath, rel)); err != nil {
+	if _, err := p.config.FS.Stat(path.Join(rootPath, rel)); err != nil {
 		return rel
 	}
 	extension := path.Ext(rel)
@@ -129,7 +123,7 @@ func (p Placer) CheckBlocked(ctx context.Context, sourceRoot string, files []Fil
 			return nil, err
 		}
 		if len(blocks) > 0 {
-			return nil, fmt.Errorf("%w (%s): %s", ErrBlockedContent, blocks[0].Reason, file.RelPath)
+			return nil, fmt.Errorf("%w: %s matched %s", ErrBlockedContent, blocks[0].Reason, file.RelPath)
 		}
 	}
 	return hashes, nil
@@ -185,10 +179,15 @@ func (p Placer) ChooseRoot(ctx context.Context, categoryID, workID int64, affini
 }
 
 func (p Placer) rootCandidates(categoryID int64) []placement.RootCandidate {
+	return RootCandidates(p.config.Roots, categoryID)
+}
+
+// RootCandidates are a library's roots in placement form, in attachment order, each reserving what its settings keep free.
+func RootCandidates(roots Roots, categoryID int64) []placement.RootCandidate {
 	acceptsNew := map[int64]bool{}
 	var order []int64
 	seen := map[int64]bool{}
-	for _, attachment := range p.config.Roots.CategoryRoots() {
+	for _, attachment := range roots.CategoryRoots() {
 		if attachment.CategoryID != categoryID {
 			continue
 		}
@@ -202,49 +201,35 @@ func (p Placer) rootCandidates(categoryID int64) []placement.RootCandidate {
 	}
 	candidates := make([]placement.RootCandidate, 0, len(order))
 	for _, id := range order {
-		root, ok := p.config.Roots.RootFolder(id)
-		if !ok {
-			continue
+		if root, ok := roots.RootFolder(id); ok {
+			candidates = append(candidates, placement.CandidateOf(root, acceptsNew[id]))
 		}
-		var free, total int64
-		if root.FreeBytes != nil {
-			free = *root.FreeBytes
-		}
-		if root.TotalBytes != nil {
-			total = *root.TotalBytes
-		}
-		candidates = append(candidates, placement.RootCandidate{
-			RootFolderID: root.ID, FSID: root.FSID, Online: root.Online, Writable: root.Writable, ReadOnly: root.ReadOnly,
-			AcceptsNew: acceptsNew[id], FreeBytes: free, TotalBytes: total, MinFreeBytes: root.MinFreeBytes,
-		})
 	}
 	return candidates
 }
 
-// Finish applies the library's Set Permissions and Change File Date to a placed file; a failure is only logged.
-// dated is the date the file's modification time becomes, zero for none.
-func (p Placer) Finish(root settings.RootFolder, fileAbs string, fileManagement settings.FileManagement, dated time.Time) {
+// Finish applies the library's Set Permissions and Change File Date to a placed file and answers what failed, which is
+// logged and never the import's failure. dated is the date the file's modification time becomes, zero for none.
+func (p Placer) Finish(root settings.RootFolder, fileAbs string, fileManagement settings.FileManagement, dated time.Time) []string {
+	var warnings []string
 	if fileManagement.ChangeFileDate == settings.FileDateReleaseDate && !root.ReadOnly && root.Writable && !dated.IsZero() {
 		if err := p.config.FS.Chtimes(fileAbs, dated); err != nil {
-			p.logger.Warn("import: file date not changed", slog.String("path", fileAbs), slog.Any("error", err))
+			warnings = append(warnings, "file date not changed: "+err.Error())
 		}
 	}
-	if !fileManagement.SetPermissions {
-		return
-	}
-	permissions := mover.Permissions{FolderMode: fileManagement.FolderMode(), FileMode: fileManagement.FileMode(), GID: -1}
-	if group := fileManagement.ChownGroup; group != "" {
-		if gid, err := strconv.Atoi(group); err == nil {
-			permissions.GID = gid
-		} else if p.config.GroupID != nil {
-			if gid, err := p.config.GroupID(group); err == nil {
-				permissions.GID = gid
-			}
+	if fileManagement.SetPermissions {
+		permissions, err := mover.PermissionsOf(fileManagement.FolderMode(), fileManagement.FileMode(), fileManagement.ChownGroup, p.config.GroupID)
+		if err == nil {
+			err = mover.ApplyPermissions(p.config.FS, root.Path, fileAbs, permissions)
+		}
+		if err != nil {
+			warnings = append(warnings, "permissions not set: "+err.Error())
 		}
 	}
-	if err := mover.ApplyPermissions(p.config.FS, root.Path, fileAbs, permissions); err != nil {
-		p.logger.Warn("import: permissions not set", slog.String("path", fileAbs), slog.Any("error", err))
+	for _, warning := range warnings {
+		p.logger.Warn("import: "+warning, slog.String("path", fileAbs))
 	}
+	return warnings
 }
 
 // Undo takes back a failed unit's files: a moved file returns to its source, anything else is removed.
@@ -268,43 +253,76 @@ func (p Placer) Undo(placed []Placed) error {
 // Owner is a placed file that other files of its unit may be named after.
 type Owner struct{ SourceRel, DestRel string }
 
-// Extras brings along the unit's other files that are named after a placed file, its subtitles above all (Sonarr's and
-// Radarr's rule): each keeps what follows the file's name (".en.srt") under the file's new name. A file already there is
-// left, and one that cannot be placed is logged, never the import's failure.
+// ExtraFiles says which of a unit's other files are brought along: those with one of Extensions named after a placed
+// file, and with Folder also the rest, into the folder of the placed files they sat beside (an album's cue sheet).
+type ExtraFiles struct {
+	Extensions []string
+	Folder     bool
+}
+
+// Extras brings along the unit's files named after a placed file under its new name, keeping what follows (".en.srt"),
+// and with Folder the rest; one already there or not placeable is skipped, never the import's failure.
 func (p Placer) Extras(
-	ctx context.Context, extensions []string, sourceRoot string, destRoot settings.RootFolder, others []inspect.File, owners []Owner, methods []mover.PlaceMethod,
-) []library.UnitExtra {
-	wanted := map[string]bool{}
-	for _, extension := range extensions {
-		wanted["."+strings.ToLower(extension)] = true
+	ctx context.Context, wanted ExtraFiles, sourceRoot string, destRoot settings.RootFolder, others []inspect.File, owners []Owner, methods []mover.PlaceMethod,
+) (extras []library.UnitExtra, skipped []string) {
+	extensions := map[string]bool{}
+	for _, extension := range wanted.Extensions {
+		extensions["."+strings.ToLower(extension)] = true
 	}
-	var extras []library.UnitExtra
+	claimed := map[string]bool{}
 	for _, other := range others {
-		if !wanted[strings.ToLower(path.Ext(other.RelPath))] {
+		if !extensions[strings.ToLower(path.Ext(other.RelPath))] || len(owners) == 0 {
 			continue
 		}
-		owner, suffix := ownerOf(owners, other.RelPath)
-		if owner == nil {
-			owner, suffix = ownerOf(owners, outOfSubsFolder(other.RelPath))
+		destRel := namedAfterOwner(owners, other.RelPath)
+		if destRel == "" && wanted.Folder {
+			destRel = path.Join(besideOwners(owners, other.RelPath), fsx.SanitiseComponent(path.Base(other.RelPath)))
 		}
-		if owner == nil && len(owners) == 1 {
-			owner, suffix = loneVideoSubtitle(owners[0], other.RelPath)
-		}
-		if owner == nil {
+		if destRel == "" {
 			continue
 		}
-		destRel := strings.TrimSuffix(owner.DestRel, path.Ext(owner.DestRel)) + parsetv.CanonicalSubtitleSuffix(suffix)
 		destAbs := path.Join(destRoot.Path, destRel)
-		if _, err := p.config.FS.Stat(destAbs); err == nil {
+		if _, err := p.config.FS.Stat(destAbs); err == nil || claimed[destRel] {
+			skipped = append(skipped, other.RelPath+": "+destRel+" already exists")
 			continue
 		}
 		if _, err := mover.PlaceOneOnDisk(ctx, p.config.FS, path.Join(sourceRoot, other.RelPath), destAbs, other.SizeBytes, methods); err != nil {
 			p.logger.Warn("import: could not bring an extra file along", slog.String("file", other.RelPath), slog.Any("error", err))
+			skipped = append(skipped, other.RelPath+": "+err.Error())
 			continue
 		}
+		claimed[destRel] = true
 		extras = append(extras, library.UnitExtra{RootFolderID: destRoot.ID, RelPath: destRel})
 	}
-	return extras
+	return extras, skipped
+}
+
+// namedAfterOwner is where a file named after a placed file goes: the placed file's new name with what followed the old
+// one, its extension lower-cased; "" for a file named after none.
+func namedAfterOwner(owners []Owner, rel string) string {
+	owner, suffix := ownerOf(owners, rel)
+	if owner == nil {
+		owner, suffix = ownerOf(owners, outOfSubsFolder(rel))
+	}
+	if owner == nil && len(owners) == 1 {
+		owner, suffix = loneVideoSubtitle(owners[0], rel)
+	}
+	if owner == nil {
+		return ""
+	}
+	extension := path.Ext(suffix)
+	suffix = strings.TrimSuffix(suffix, extension) + strings.ToLower(extension)
+	return strings.TrimSuffix(owner.DestRel, path.Ext(owner.DestRel)) + parsetv.CanonicalSubtitleSuffix(suffix)
+}
+
+// besideOwners is the new folder of the placed files that sat in rel's folder, else of the first placed file.
+func besideOwners(owners []Owner, rel string) string {
+	for _, owner := range owners {
+		if path.Dir(owner.SourceRel) == path.Dir(rel) {
+			return path.Dir(owner.DestRel)
+		}
+	}
+	return path.Dir(owners[0].DestRel)
 }
 
 // ownerOf is the owner whose name most exactly prefixes rel ("S01E01E02.en.srt" is not the subtitle of "S01E01"), and what follows it.
@@ -312,7 +330,9 @@ func ownerOf(owners []Owner, rel string) (*Owner, string) {
 	var owner *Owner
 	var suffix string
 	for index := range owners {
-		rest, named := strings.CutPrefix(rel, strings.TrimSuffix(owners[index].SourceRel, path.Ext(owners[index].SourceRel)))
+		stem := strings.TrimSuffix(owners[index].SourceRel, path.Ext(owners[index].SourceRel))
+		named := len(rel) > len(stem) && strings.EqualFold(rel[:len(stem)], stem)
+		rest := rel[min(len(stem), len(rel)):]
 		if named && strings.HasPrefix(rest, ".") && (owner == nil || len(rest) < len(suffix)) {
 			owner, suffix = &owners[index], rest
 		}

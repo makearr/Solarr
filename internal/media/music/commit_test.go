@@ -1114,3 +1114,43 @@ func TestCommitUnit_AFailedWantedDiscoveryKeepsTheCommittedAlbum(t *testing.T) {
 		t.Errorf("placed = %+v, want the work and its one file", placed)
 	}
 }
+
+// More files of an album the library holds go to the root its files are on, whatever the artist tag and free space say.
+func TestCommitUnit_AKnownAlbumKeepsToTheRootItsFilesAreOn(t *testing.T) {
+	committer, opened, fsys, roots := newCommitterTwoRoots(t)
+	physical := library.NewPhysical(opened)
+	best := model.Identification{
+		Confidence: 0.95,
+		ExternalID: &model.ExternalID{Provider: "musicbrainz:release-group", ExternalID: releaseGroupMBID, Confidence: 0.95},
+	}
+	commit := func(folder, artist string) int64 {
+		t.Helper()
+		relPath := folder + "/01 Sesoge.flac"
+		writeCommitSourceFile(t, fsys, relPath, []byte("bytes of "+folder))
+		unit := testUnit(folder, []inspect.File{{RelPath: relPath, SizeBytes: int64(len("bytes of " + folder))}})
+		tags := music.UnitTagSourceFor(commitSourceRoot, []mediatool.Probe{{
+			Path: path.Join(commitSourceRoot, relPath),
+			Tags: mediatool.Tags{"album": "KI Pecezinu", "albumartist": artist, "tracknumber": "1", "title": "Sesoge"},
+		}})
+		placed, err := committer.CommitUnit(t.Context(), commitSourceRoot, unit, best, tags, commitCategoryID)
+		if err != nil {
+			t.Fatalf("CommitUnit %s: %v", folder, err)
+		}
+		paths, err := physical.PathsForObject(t.Context(), placed.MediaObjectIDs[0])
+		if err != nil || len(paths) != 1 {
+			t.Fatalf("PathsForObject: %+v %v", paths, err)
+		}
+		return paths[0].RootFolderID
+	}
+	if first := commit("First", "Katupoken"); first != commitDestRootEmptierID {
+		t.Fatalf("first copy on root %d, want the emptier %d", first, commitDestRootEmptierID)
+	}
+	rootA, rootB := roots.roots[commitDestRootID], roots.roots[commitDestRootEmptierID]
+	rootA.FreeBytes, rootB.FreeBytes = rootB.FreeBytes, rootA.FreeBytes
+	rootA.TotalBytes, rootB.TotalBytes = rootB.TotalBytes, rootA.TotalBytes
+	roots.roots[commitDestRootID], roots.roots[commitDestRootEmptierID] = rootA, rootB
+
+	if second := commit("Second", "Katupoken Ensemble"); second != commitDestRootEmptierID {
+		t.Errorf("second copy on root %d, want %d where the album's files are", second, commitDestRootEmptierID)
+	}
+}

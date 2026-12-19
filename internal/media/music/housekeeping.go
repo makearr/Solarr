@@ -9,6 +9,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -113,7 +114,7 @@ func (h Housekeeping) createArtistFolders(ctx context.Context, root settings.Roo
 		return err
 	}
 	names := NamingFor(category.Naming)
-	candidates := rootCandidates(h.roots, category.ID)
+	candidates := placer.RootCandidates(h.roots, category.ID)
 	var failures []error
 	for _, subscription := range subscriptions {
 		if subscription.SubjectType != "person" || subscription.CategoryID != category.ID {

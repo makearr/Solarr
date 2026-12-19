@@ -37,7 +37,7 @@ func TestExtrasFollowTheirVideoOutOfASubsFolder(t *testing.T) {
 		{RelPath: "Rel/Subs/Other.srt", SizeBytes: 1},
 	}
 	owners := []placer.Owner{{SourceRel: "Rel/Show.S01E01.mkv", DestRel: "Show/Season 1/Show - S01E01.mkv"}}
-	got := p.Extras(t.Context(), []string{"srt"}, "/in", settings.RootFolder{ID: 7, Path: "/lib"}, others, owners, []mover.PlaceMethod{mover.PlaceCopy})
+	got, _ := p.Extras(t.Context(), placer.ExtraFiles{Extensions: []string{"srt"}}, "/in", settings.RootFolder{ID: 7, Path: "/lib"}, others, owners, []mover.PlaceMethod{mover.PlaceCopy})
 	want := []library.UnitExtra{
 		{RootFolderID: 7, RelPath: "Show/Season 1/Show - S01E01.en.srt"},
 		{RootFolderID: 7, RelPath: "Show/Season 1/Show - S01E01.de.forced.srt"},
@@ -72,7 +72,7 @@ func TestExtrasCarryALanguageNamedSubsFileOfASingleVideo(t *testing.T) {
 	p := placer.New(placer.Config{FS: fsys})
 	others := []inspect.File{{RelPath: "Film/Subs/English.srt", SizeBytes: 1}}
 	owners := []placer.Owner{{SourceRel: "Film/Film.mkv", DestRel: "Film (2001)/Film (2001).mkv"}}
-	got := p.Extras(t.Context(), []string{"srt"}, "/in", settings.RootFolder{ID: 7, Path: "/lib"}, others, owners, []mover.PlaceMethod{mover.PlaceCopy})
+	got, _ := p.Extras(t.Context(), placer.ExtraFiles{Extensions: []string{"srt"}}, "/in", settings.RootFolder{ID: 7, Path: "/lib"}, others, owners, []mover.PlaceMethod{mover.PlaceCopy})
 	want := []library.UnitExtra{{RootFolderID: 7, RelPath: "Film (2001)/Film (2001).en.srt"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("extras = %+v, want %+v", got, want)
@@ -81,7 +81,37 @@ func TestExtrasCarryALanguageNamedSubsFileOfASingleVideo(t *testing.T) {
 		t.Fatal(err)
 	}
 	two := append(slices.Clone(owners), placer.Owner{SourceRel: "Film/Film2.mkv", DestRel: "Film (2001)/Film2.mkv"})
-	if got := p.Extras(t.Context(), []string{"srt"}, "/in", settings.RootFolder{ID: 7, Path: "/lib"}, others, two, []mover.PlaceMethod{mover.PlaceCopy}); len(got) != 0 {
+	if got, _ := p.Extras(t.Context(), placer.ExtraFiles{Extensions: []string{"srt"}}, "/in", settings.RootFolder{ID: 7, Path: "/lib"}, others, two, []mover.PlaceMethod{mover.PlaceCopy}); len(got) != 0 {
 		t.Fatalf("with two videos the subtitle belongs to neither: %+v", got)
+	}
+}
+
+// An album's lyrics follow their track whatever the case of their name, and with Folder its cue sheet goes to the album's
+// folder; what is already there is said, not overwritten.
+func TestExtras_FolderFilesGoBesideTheirTracks(t *testing.T) {
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	for _, abs := range []string{"/in/Rel/01 Song.LRC", "/in/Rel/Album.cue", "/in/Rel/rip.log", "/lib/Artist/Album/rip.log"} {
+		if err := fsys.MkdirAll(abs[:len(abs)-len(baseOf(abs))-1], 0o755); err != nil {
+			t.Fatal(err)
+		}
+		w, err := fsys.Create(abs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte("x"))
+		_ = w.Close()
+	}
+	p := placer.New(placer.Config{FS: fsys})
+	others := []inspect.File{{RelPath: "Rel/01 Song.LRC", SizeBytes: 1}, {RelPath: "Rel/Album.cue", SizeBytes: 1}, {RelPath: "Rel/rip.log", SizeBytes: 1}}
+	owners := []placer.Owner{{SourceRel: "Rel/01 Song.flac", DestRel: "Artist/Album/01 - Song.flac"}}
+	wanted := placer.ExtraFiles{Extensions: []string{"lrc", "cue", "log"}, Folder: true}
+	got, skipped := p.Extras(t.Context(), wanted, "/in", settings.RootFolder{ID: 7, Path: "/lib"}, others, owners, []mover.PlaceMethod{mover.PlaceCopy})
+	want := []library.UnitExtra{{RootFolderID: 7, RelPath: "Artist/Album/01 - Song.lrc"}, {RootFolderID: 7, RelPath: "Artist/Album/Album.cue"}}
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(skipped, []string{"Rel/rip.log: Artist/Album/rip.log already exists"}) {
+		t.Errorf("extras = %+v skipped %q, want %+v and the existing log", got, skipped, want)
+	}
+	wanted.Folder = false
+	if got, _ := p.Extras(t.Context(), wanted, "/in", settings.RootFolder{ID: 8, Path: "/lib2"}, others, owners, []mover.PlaceMethod{mover.PlaceCopy}); len(got) != 1 {
+		t.Errorf("without Folder extras = %+v, want only the lyrics", got)
 	}
 }
