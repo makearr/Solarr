@@ -13,6 +13,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Series and films store their original country (from TMDB and Skyhook) and the Series and Films lists can be filtered by it.
 
+- Music library scans run on the scan steps every other media type shares; what a scan identifies is unchanged. A music scan now also takes out of Review a file that has since been placed on an album, as the other types' scans do, and a file identified later leaves any unverified work it was on, a music video's too.
+
 - A file you identified by hand in a film, series, scene or book library is no longer identified again by the next library scan, as music already did.
 
 - Following a person TMDB does not know now works through their Wikidata item (which also carries a MusicBrainz artist's); a person with neither says so instead of following nothing.

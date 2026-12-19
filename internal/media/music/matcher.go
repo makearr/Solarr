@@ -170,23 +170,52 @@ func (m Matcher) matchUnitsInPlace(ctx context.Context, request batch.MatchReque
 	return matches
 }
 
-// unitMatch summarises a unit's per-file outcome: identified when every file resolved to one album, each file that
-// did not waiting unplaced with what it might be (none for a file of an unverified album).
+// unitMatch is a unit's per-file outcome as the batch contract carries it: each linked file with its work and track,
+// each queued file with its candidates, every file with its passes. The unit is identified when every file resolved to
+// one album.
 func (r *batchResult) unitMatch() batch.UnitMatch {
 	match := batch.UnitMatch{Files: map[string]batch.FileMatch{}}
 	queued := make(map[int][]model.Identification, len(r.queuedIndexes))
 	for i, index := range r.queuedIndexes {
 		queued[index] = r.queued[i].Candidates
 	}
+	linked := make(map[int]int, len(r.linkIndexes))
+	// A work is created from the first link naming it, so every file names it so: the order the core links them in is free.
+	first := map[string]library.WorkLink{}
+	for k, index := range r.linkIndexes {
+		linked[index] = k
+		key := r.links[k].Provider + "\x00" + r.links[k].ExternalID
+		if _, seen := first[key]; !seen {
+			first[key] = r.links[k]
+		}
+	}
+	identified := 0
 	for index, observed := range r.observed {
-		if r.outcomes[index] != AttemptIdentified {
-			match.Files[observed.File.RelPath] = batch.FileMatch{Unplaced: true, Candidates: queued[index]}
+		outcome, decided := r.outcomes[index]
+		file := batch.FileMatch{Passes: r.passes[index], Retry: r.unanswered[index] || !decided}
+		if k, found := linked[index]; found {
+			link := r.links[k]
+			named := first[link.Provider+"\x00"+link.ExternalID]
+			// The artist is named only for a folder nothing identified, whose album is unverified.
+			file.Work = &batch.FileWork{
+				External: model.ExternalID{Provider: link.Provider, ExternalID: link.ExternalID, Confidence: named.Confidence},
+				Work:     named.Work, Edition: link.Edition, Lead: r.unverifiedArtist,
+			}
+			file.Claim = partClaim(r.trackFiles[k])
+		}
+		if candidates, waits := queued[index]; waits {
+			file.Unplaced, file.Candidates = true, candidates
+		}
+		if outcome == library.AttemptIdentified {
+			identified++
+		} else {
 			match.Candidates = append(match.Candidates, queued[index]...)
 		}
+		match.Files[observed.File.RelPath] = file
 	}
 	match.Candidates = model.MergeIdentifications(match.Candidates)
 	match.Confidence = batch.BestConfidence(match.Candidates)
-	if sole, agreed := soleSiblingIdentity(r.links); agreed && sole.Provider == ProviderReleaseGroup && len(match.Files) == 0 {
+	if sole, agreed := soleSiblingIdentity(r.links); agreed && sole.Provider == ProviderReleaseGroup && identified == len(r.observed) {
 		match.External = &model.ExternalID{Provider: sole.Provider, ExternalID: sole.ExternalID, Confidence: sole.Confidence}
 		match.Title, match.Confidence = sole.Work.CanonicalTitle, sole.Confidence
 	}

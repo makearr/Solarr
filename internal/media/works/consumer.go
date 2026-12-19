@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -22,15 +23,91 @@ import (
 // Excluded is what a media type's match answers for a work a person removed and asked not to see again.
 const Excluded = batch.Excluded
 
-// ScanMatch is the work a scanned file belongs to, or the candidates it might.
-type ScanMatch struct {
-	WorkID     int64
+// scanMatch is what the type's match says of one scanned file: the work it belongs to, the work to find or create for it,
+// or the candidates it might be.
+type scanMatch struct {
+	WorkID int64
+	// Work is the work to ensure for the file when no work of the library holds it yet.
+	Work       *batch.FileWork
 	Candidates []model.Identification
 	// Parts are the parts of the work the file is, for a work that holds its files per part (a show's episodes); empty
 	// attaches the file to the work as a whole.
 	Parts []library.PartKey
 	// Ignored is a file not worth a person's time (a sample): never sent to the Review queue.
 	Ignored bool
+	// Unplaced is a file that waits in Review with Candidates.
+	Unplaced bool
+	Claim    *batch.PartClaim
+	Passes   []library.AttemptPass
+	Retry    bool
+}
+
+// fileKind is what a round does with one file.
+type fileKind int
+
+const (
+	fileExcluded fileKind = iota
+	// fileExisting belongs to a work the library holds.
+	fileExisting
+	// fileEnsured is a work to find or create.
+	fileEnsured
+	// fileUnverified is a work of local ids to find or create, the file still waiting in Review.
+	fileUnverified
+	fileQueued
+	// fileLeft is a file a source failed on: only its attempt is recorded, the next scan asks again.
+	fileLeft
+)
+
+// kind classifies a match; ensuring needs an Identity.
+func (m scanMatch) kind(ensuring bool) fileKind {
+	switch {
+	case m.WorkID == Excluded:
+		return fileExcluded
+	case m.WorkID > 0:
+		return fileExisting
+	case m.Work != nil && ensuring && m.Work.External.Local():
+		return fileUnverified
+	case m.Work != nil && ensuring:
+		return fileEnsured
+	case m.Retry && !m.Unplaced:
+		return fileLeft
+	}
+	return fileQueued
+}
+
+// attemptOutcome is how a file's attempt record ends.
+func (m scanMatch) attemptOutcome(kind fileKind) string {
+	switch {
+	case m.Retry:
+		return library.AttemptRetry
+	case kind == fileExisting, kind == fileEnsured:
+		return library.AttemptIdentified
+	}
+	return library.AttemptQueued
+}
+
+// CategoryReader answers a library's settings, asked fresh per batch.
+type CategoryReader interface {
+	Category(id int64) (settings.Category, bool)
+}
+
+// Recorded is one round of a scan batch as recorded, for the type's own work after it.
+type Recorded struct {
+	CategoryID int64
+	Root       settings.RootFolder
+	Files      []RecordedFile
+	// Resolved are the files identified this round.
+	Resolved []int64
+}
+
+// RecordedFile is one file of a round: the work it was linked to (0 for none) and what the match said of it.
+type RecordedFile struct {
+	Observed      scan.Observed
+	MediaObjectID int64
+	WorkID        int64
+	Match         batch.FileMatch
+	// Created is a work this round created; Unverified one of local ids.
+	Created, Unverified bool
 }
 
 // ConsumerConfig is what a Consumer needs; Logger is optional.
@@ -59,6 +136,24 @@ type ConsumerConfig struct {
 	Series       library.Series
 	Clock        clock.Clock
 	Logger       *slog.Logger
+	// Identity finds or creates the works a match names by provider id (ENSURE); nil for a type whose match names only
+	// works the library holds.
+	Identity *library.Identity
+	// Attempts keeps each file's identification passes; nil keeps none.
+	Attempts *library.Attempts
+	// Desired unmonitors an unverified work's items: what nobody could identify is never wanted (D17); nil leaves them.
+	Desired *library.Desired
+	// Categories answers a library's Change File Date; nil changes no date.
+	Categories CategoryReader
+	// Claim is what a folder's name claims of the files in it (a release name's format); nil claims nothing.
+	Claim func(folder string) (library.AttributeClaim, bool)
+	// FileDate is the date a file's own data gives it, for a library that sets file dates; nil sets none.
+	FileDate func(observed scan.Observed) (time.Time, bool)
+	// RecordEvery is how many units are matched and recorded together, 0 the whole batch: when the scan's time slice
+	// ends a slow unit's lookups, the units recorded before it stay done.
+	RecordEvery int
+	// AfterRecord is the type's own work once a round is recorded (wanting, credits); nil has none.
+	AfterRecord func(ctx context.Context, recorded Recorded) error
 }
 
 // Registration is the REGISTER step every scan shares (plan/09 section 11): hash what a sweep found and record each file as
@@ -187,9 +282,9 @@ func NewConsumer(config ConsumerConfig) Consumer {
 
 var _ scan.Consumer = Consumer{}
 
-// Observe implements scan.Consumer.
+// Observe implements scan.Consumer: REGISTER, CLAIM and FILE DATE over the batch, then its units matched and recorded in
+// rounds of RecordEvery.
 func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categoryID int64, observedBatch []scan.Observed) error {
-	now := c.config.Clock.Now()
 	readable := make([]scan.Observed, 0, len(observedBatch))
 	for _, observed := range observedBatch {
 		if c.readable(observed) {
@@ -207,85 +302,342 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	if err != nil || len(readable) == 0 {
 		return err
 	}
+	if err := c.recordClaims(ctx, readable, registered); err != nil {
+		return fmt.Errorf("%s: %w", c.config.MediaType, err)
+	}
+	c.changeFileDates(root, categoryID, readable)
 	if readable, files, registered, err = c.withoutManual(ctx, readable, files, registered); err != nil || len(readable) == 0 {
 		return err
 	}
 
-	keepMonitoring := c.config.KeepMonitoring == nil || c.config.KeepMonitoring(categoryID)
-	byWork := map[int64][]int64{}
-	partLinks := map[int64][]library.SeriesFileLink{}
-	var order []int64
-	var queued []library.QueueEntry
-	matches := c.match(ctx, root, categoryID, readable, files)
-	// A slice ending mid-lookup cancels the providers: what they did not answer is not unidentified, the batch is read again.
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	for i, match := range matches {
-		switch match.WorkID {
-		case Excluded:
-			continue
-		case 0:
-			queued = append(queued, library.QueueEntry{
-				MediaObjectID: registered[i].MediaObjectID, RootFolderID: root.ID, RelPath: readable[i].File.RelPath, Candidates: match.Candidates, At: now.Unix(),
-			})
-			continue
+	var total roundCounts
+	for _, round := range c.rounds(categoryID, readable) {
+		counts, err := c.recordRound(ctx, root, categoryID, pick(readable, round), pick(files, round), pick(registered, round))
+		if err != nil {
+			return err
 		}
-		if byWork[match.WorkID] == nil && partLinks[match.WorkID] == nil {
-			order = append(order, match.WorkID)
-		}
-		if len(match.Parts) > 0 {
-			partLinks[match.WorkID] = append(partLinks[match.WorkID], library.SeriesFileLink{MediaObjectID: registered[i].MediaObjectID, Parts: match.Parts, KeepMonitoring: keepMonitoring})
-			continue
-		}
-		byWork[match.WorkID] = append(byWork[match.WorkID], registered[i].MediaObjectID)
-	}
-
-	attached := 0
-	for _, workID := range order {
-		placed := byWork[workID]
-		if len(placed) > 0 {
-			count, err := c.config.Series.AttachWholeFiles(ctx, now, workID, root.ID, placed)
-			if err != nil {
-				return fmt.Errorf("%s: %w", c.config.MediaType, err)
-			}
-			attached += count
-		}
-		if links := partLinks[workID]; len(links) > 0 {
-			result, err := c.config.Series.AttachFiles(ctx, now, workID, root.ID, links)
-			if err != nil {
-				return fmt.Errorf("%s: %w", c.config.MediaType, err)
-			}
-			attached += result.Attached
-			if result.Shared > 0 && c.config.OnShared != nil {
-				if err := c.config.OnShared(ctx); err != nil {
-					c.logger.Warn(c.config.MediaType+": shared parts pass not queued", slog.Any("error", err))
-				}
-			}
-			for _, link := range links {
-				if !slices.Contains(result.Unresolved, link.MediaObjectID) {
-					placed = append(placed, link.MediaObjectID)
-					continue
-				}
-				// A file whose parts the work does not list waits for a person with what its match offered.
-				if i := indexOf(registered, link.MediaObjectID); i >= 0 && !matches[i].Ignored {
-					queued = append(queued, library.QueueEntry{MediaObjectID: link.MediaObjectID, RootFolderID: root.ID, RelPath: readable[i].File.RelPath, Candidates: matches[i].Candidates, At: now.Unix()})
-				}
-			}
-		}
-		if err := c.config.Unidentified.Clear(ctx, placed); err != nil {
-			return fmt.Errorf("%s: %w", c.config.MediaType, err)
-		}
-	}
-	if err := c.config.Unidentified.Record(ctx, queued); err != nil {
-		return fmt.Errorf("%s: %w", c.config.MediaType, err)
+		total.attached += counts.attached
+		total.queued += counts.queued
+		total.ensured += counts.ensured
 	}
 	if err := c.config.Unidentified.ClearPlaced(ctx); err != nil {
 		return fmt.Errorf("%s: %w", c.config.MediaType, err)
 	}
 	c.logger.Info(c.config.MediaType+" scan batch recorded", slog.Int64("root_folder_id", root.ID), slog.Int("files", len(readable)),
-		slog.Int(c.config.Plural+"_attached", attached), slog.Int("queued", len(queued)))
+		slog.Int(c.config.Plural+"_attached", total.attached), slog.Int("linked", total.ensured), slog.Int("queued", total.queued))
 	return nil
+}
+
+// roundCounts is what one round recorded, for the log.
+type roundCounts struct{ attached, ensured, queued int }
+
+// rounds are the batch's indexes by unit, in batch order, RecordEvery units to a round; nil UnitOf makes each file a unit.
+func (c Consumer) rounds(categoryID int64, readable []scan.Observed) [][]int {
+	var units [][]int
+	byKey := map[string]int{}
+	for i, observed := range readable {
+		key := observed.File.RelPath
+		if c.config.UnitOf != nil {
+			key = c.config.UnitOf(categoryID, key)
+		}
+		at, seen := byKey[key]
+		if !seen {
+			at = len(units)
+			byKey[key] = at
+			units = append(units, nil)
+		}
+		units[at] = append(units[at], i)
+	}
+	every := c.config.RecordEvery
+	if every <= 0 {
+		every = len(units)
+	}
+	var rounds [][]int
+	for start := 0; start < len(units); start += every {
+		rounds = append(rounds, slices.Concat(units[start:min(start+every, len(units))]...))
+	}
+	return rounds
+}
+
+func pick[T any](values []T, indexes []int) []T {
+	picked := make([]T, len(indexes))
+	for k, i := range indexes {
+		picked[k] = values[i]
+	}
+	return picked
+}
+
+// recordRound matches a round's units and records the answer, each write one bounded batch, in the order a failure can
+// redo: attempts, works ensured, files attached, the Review queue, the type's own work, unverified works settled.
+func (c Consumer) recordRound(
+	ctx context.Context, root settings.RootFolder, categoryID int64, readable []scan.Observed, files []library.PhysicalFile, registered []library.RegisteredFile,
+) (roundCounts, error) {
+	var counts roundCounts
+	now := c.config.Clock.Now()
+	matches := c.match(ctx, root, categoryID, readable, files)
+	// A slice ending mid-lookup cancels the providers: what they did not answer is not unidentified, the round is read again.
+	if err := ctx.Err(); err != nil {
+		return counts, err
+	}
+	kinds := make([]fileKind, len(matches))
+	workOf := make([]int64, len(matches))
+	for i, match := range matches {
+		kinds[i] = match.kind(c.config.Identity != nil)
+		workOf[i] = max(match.WorkID, 0)
+	}
+	if err := c.recordAttempts(ctx, now, matches, kinds, registered); err != nil {
+		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
+	}
+	created, err := c.ensure(ctx, root, matches, kinds, registered, workOf)
+	if err != nil {
+		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
+	}
+
+	var resolved []int64
+	var queued []library.QueueEntry
+	queue := func(i int) {
+		queued = append(queued, library.QueueEntry{
+			MediaObjectID: registered[i].MediaObjectID, RootFolderID: root.ID, RelPath: readable[i].File.RelPath,
+			Candidates: matches[i].Candidates, At: now.Unix(), ProviderUnavailable: matches[i].Retry,
+		})
+	}
+	for i, kind := range kinds {
+		switch kind {
+		case fileEnsured:
+			counts.ensured++
+			resolved = append(resolved, registered[i].MediaObjectID)
+		case fileUnverified:
+			counts.ensured++
+			queue(i)
+		case fileQueued:
+			queue(i)
+		}
+	}
+	attached, placed, unresolved, err := c.attach(ctx, now, root, categoryID, matches, kinds, registered, workOf)
+	if err != nil {
+		return counts, err
+	}
+	counts.attached += attached
+	resolved = append(resolved, placed...)
+	for _, i := range unresolved {
+		// A file whose parts the work does not list waits for a person with what its match offered.
+		if !matches[i].Ignored {
+			queue(i)
+		}
+	}
+	counts.queued = len(queued)
+	if err := c.config.Unidentified.Record(ctx, queued); err != nil {
+		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
+	}
+	// A file that resolves this sweep may have been queued by an earlier one: clearing is a no-op otherwise.
+	if err := c.config.Unidentified.Clear(ctx, resolved); err != nil {
+		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
+	}
+	if c.config.AfterRecord != nil {
+		recorded := Recorded{CategoryID: categoryID, Root: root, Resolved: resolved}
+		for i, kind := range kinds {
+			if kind == fileExcluded {
+				continue
+			}
+			recorded.Files = append(recorded.Files, RecordedFile{
+				Observed: readable[i], MediaObjectID: registered[i].MediaObjectID, WorkID: workOf[i], Match: matches[i].fileMatch(),
+				Created: created[i], Unverified: kind == fileUnverified,
+			})
+		}
+		if err := c.config.AfterRecord(ctx, recorded); err != nil {
+			return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
+		}
+	}
+	if err := c.settleUnverified(ctx, kinds, workOf, resolved); err != nil {
+		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
+	}
+	return counts, nil
+}
+
+// fileMatch is the match as the type answered it.
+func (m scanMatch) fileMatch() batch.FileMatch {
+	return batch.FileMatch{
+		Parts: m.Parts, Unplaced: m.Unplaced, Candidates: m.Candidates, Ignored: m.Ignored,
+		Work: m.Work, Claim: m.Claim, Passes: m.Passes, Retry: m.Retry,
+	}
+}
+
+// recordAttempts keeps the passes of every file that went through any, before anything else is written.
+func (c Consumer) recordAttempts(ctx context.Context, now time.Time, matches []scanMatch, kinds []fileKind, registered []library.RegisteredFile) error {
+	if c.config.Attempts == nil {
+		return nil
+	}
+	var attempts []library.Attempt
+	for i, match := range matches {
+		if len(match.Passes) == 0 || kinds[i] == fileExcluded {
+			continue
+		}
+		attempts = append(attempts, library.Attempt{
+			MediaObjectID: registered[i].MediaObjectID, At: now.Unix(), Outcome: match.attemptOutcome(kinds[i]), Passes: match.Passes,
+		})
+	}
+	return c.config.Attempts.Record(ctx, attempts)
+}
+
+// ensure finds or creates the works the round's files were identified as, filling workOf; created is parallel to matches.
+func (c Consumer) ensure(
+	ctx context.Context, root settings.RootFolder, matches []scanMatch, kinds []fileKind, registered []library.RegisteredFile, workOf []int64,
+) ([]bool, error) {
+	created := make([]bool, len(matches))
+	var files []EnsureFile
+	var indexes []int
+	for i, kind := range kinds {
+		if kind == fileEnsured || kind == fileUnverified {
+			files = append(files, EnsureFile{MediaObjectID: registered[i].MediaObjectID, RootFolderID: root.ID, Work: *matches[i].Work})
+			indexes = append(indexes, i)
+		}
+	}
+	if len(files) == 0 {
+		return created, nil
+	}
+	resolutions, err := Ensure{Identity: *c.config.Identity, Clock: c.config.Clock}.Files(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	for k, i := range indexes {
+		workOf[i], created[i] = resolutions[k].WorkID, resolutions[k].WorkCreated
+	}
+	return created, nil
+}
+
+// attach records the files of works the library holds as their items hold them, work by work in the order the round
+// names them: how many were attached, the files placed, and the indexes of files whose parts the work does not list. A
+// file ENSURE linked is the type's to attach once its wanted items exist (AfterRecord: music aligns its tracks).
+func (c Consumer) attach(
+	ctx context.Context, now time.Time, root settings.RootFolder, categoryID int64, matches []scanMatch, kinds []fileKind,
+	registered []library.RegisteredFile, workOf []int64,
+) (attached int, placed []int64, unresolved []int, err error) {
+	keepMonitoring := c.config.KeepMonitoring == nil || c.config.KeepMonitoring(categoryID)
+	byWork := map[int64][]int64{}
+	partLinks := map[int64][]library.SeriesFileLink{}
+	var order []int64
+	for i, kind := range kinds {
+		if kind != fileExisting {
+			continue
+		}
+		workID := workOf[i]
+		if byWork[workID] == nil && partLinks[workID] == nil {
+			order = append(order, workID)
+		}
+		if len(matches[i].Parts) > 0 {
+			partLinks[workID] = append(partLinks[workID], library.SeriesFileLink{MediaObjectID: registered[i].MediaObjectID, Parts: matches[i].Parts, KeepMonitoring: keepMonitoring})
+			continue
+		}
+		byWork[workID] = append(byWork[workID], registered[i].MediaObjectID)
+	}
+	for _, workID := range order {
+		whole := byWork[workID]
+		if len(whole) > 0 {
+			count, err := c.config.Series.AttachWholeFiles(ctx, now, workID, root.ID, whole)
+			if err != nil {
+				return 0, nil, nil, fmt.Errorf("%s: %w", c.config.MediaType, err)
+			}
+			attached += count
+		}
+		placed = append(placed, whole...)
+		links := partLinks[workID]
+		if len(links) == 0 {
+			continue
+		}
+		result, err := c.config.Series.AttachFiles(ctx, now, workID, root.ID, links)
+		if err != nil {
+			return 0, nil, nil, fmt.Errorf("%s: %w", c.config.MediaType, err)
+		}
+		attached += result.Attached
+		if result.Shared > 0 && c.config.OnShared != nil {
+			if err := c.config.OnShared(ctx); err != nil {
+				c.logger.Warn(c.config.MediaType+": shared parts pass not queued", slog.Any("error", err))
+			}
+		}
+		for _, link := range links {
+			if slices.Contains(result.Unresolved, link.MediaObjectID) {
+				unresolved = append(unresolved, indexOf(registered, link.MediaObjectID))
+				continue
+			}
+			placed = append(placed, link.MediaObjectID)
+		}
+	}
+	return attached, placed, unresolved, nil
+}
+
+// settleUnverified keeps the round's unverified works unwanted (D17) and lets the files identified this round go from
+// any unverified work they were on, deleting one left without files nobody added.
+func (c Consumer) settleUnverified(ctx context.Context, kinds []fileKind, workOf []int64, resolved []int64) error {
+	if c.config.Desired != nil {
+		settled := map[int64]bool{}
+		for i, kind := range kinds {
+			if kind != fileUnverified || settled[workOf[i]] {
+				continue
+			}
+			settled[workOf[i]] = true
+			if err := c.config.Desired.UnmonitorWork(ctx, workOf[i]); err != nil {
+				return err
+			}
+		}
+	}
+	if c.config.Identity == nil || len(resolved) == 0 {
+		return nil
+	}
+	if present, err := c.config.Identity.AnyUnverified(ctx); err != nil || !present {
+		return err
+	}
+	deleted, err := c.config.Identity.LeaveUnverified(ctx, resolved)
+	if len(deleted) > 0 {
+		c.logger.Info("unverified works removed: their last files were identified", slog.Any("titles", deleted))
+	}
+	return err
+}
+
+// recordClaims writes what each folder's name claims of its files, the name read once per folder, the batch in one write.
+func (c Consumer) recordClaims(ctx context.Context, readable []scan.Observed, registered []library.RegisteredFile) error {
+	if c.config.Claim == nil {
+		return nil
+	}
+	type folderClaim struct {
+		claim library.AttributeClaim
+		found bool
+	}
+	byFolder := map[string]folderClaim{}
+	var claimed []library.ClaimedFile
+	for i, observed := range readable {
+		folder := path.Dir(observed.File.RelPath)
+		claim, seen := byFolder[folder]
+		if !seen {
+			claim.claim, claim.found = c.config.Claim(folder)
+			byFolder[folder] = claim
+		}
+		if claim.found {
+			claimed = append(claimed, library.ClaimedFile{MediaObjectID: registered[i].MediaObjectID, Claim: claim.claim})
+		}
+	}
+	return c.config.Physical.RecordClaimedFiles(ctx, claimed)
+}
+
+// changeFileDates is a library's "Change File Date" at rescan (Sonarr's): each file's date becomes the one its data
+// gives. Never on a root Solarr may not write to (Invariant 69); a failure is logged.
+func (c Consumer) changeFileDates(root settings.RootFolder, categoryID int64, readable []scan.Observed) {
+	if c.config.FileDate == nil || c.config.Categories == nil || root.ReadOnly || !root.Writable {
+		return
+	}
+	category, found := c.config.Categories.Category(categoryID)
+	if !found || category.FileManagement.ChangeFileDate != settings.FileDateReleaseDate {
+		return
+	}
+	for _, observed := range readable {
+		date, ok := c.config.FileDate(observed)
+		if !ok || observed.File.ModTime.Equal(date) {
+			continue
+		}
+		absolute := path.Join(root.Path, observed.File.RelPath)
+		if err := c.config.FS.Chtimes(absolute, date); err != nil {
+			c.logger.Warn("file date not changed", slog.String("path", absolute), slog.Any("error", err))
+		}
+	}
 }
 
 // withoutManual keeps the files a scan may identify, its three slices parallel as they came.
@@ -325,7 +677,7 @@ func (c Consumer) readable(observed scan.Observed) bool {
 }
 
 // match is IDENTIFY in place: the registered files as the units the type matches them in, each file answered from its unit.
-func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryID int64, readable []scan.Observed, files []library.PhysicalFile) []ScanMatch {
+func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryID int64, readable []scan.Observed, files []library.PhysicalFile) []scanMatch {
 	request := batch.MatchRequest{
 		CategoryID: categoryID, SourcePath: root.Path, RootFolderID: root.ID, InPlace: true,
 		Scanned: make(map[string]batch.ScannedFile, len(readable)),
@@ -352,23 +704,34 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 		request.Units[index].Directory = commonDirectory(request.Units[index].Media)
 	}
 	unitMatches := c.config.Matcher.MatchUnits(ctx, request)
-	matches := make([]ScanMatch, len(readable))
+	matches := make([]scanMatch, len(readable))
 	for i, observed := range readable {
 		if unitOf[i] >= len(unitMatches) {
+			matches[i].Unplaced = true
 			continue
 		}
 		unit := unitMatches[unitOf[i]]
 		file := unit.Files[observed.File.RelPath]
+		match := scanMatch{Claim: file.Claim, Passes: file.Passes, Retry: file.Retry}
 		switch {
 		case unit.WorkID < 0, file.Ignored && (file.Unplaced || unit.WorkID == 0):
-			matches[i].WorkID = Excluded
+			match.WorkID = Excluded
+		case file.Work != nil:
+			match.Work, match.Candidates, match.Unplaced = file.Work, file.Candidates, file.Unplaced
 		case file.Unplaced:
-			matches[i].Candidates = file.Candidates
+			match.Candidates, match.Unplaced = file.Candidates, true
+		case unit.WorkID == 0 && unit.External != nil && !file.Retry:
+			// The unit resolved to a work the library does not hold yet: core names the new one from the match.
+			match.Work = &batch.FileWork{External: *unit.External, Work: library.WorkIdentity{
+				MediaType: c.config.MediaType, CanonicalTitle: unit.Title, SortTitle: library.SortTitle(unit.Title),
+			}}
+			match.Candidates = unit.Candidates
 		case unit.WorkID == 0:
-			matches[i].Candidates = unit.Candidates
+			match.Candidates, match.Unplaced = unit.Candidates, !file.Retry
 		default:
-			matches[i] = ScanMatch{WorkID: unit.WorkID, Parts: file.Parts, Candidates: file.Candidates, Ignored: file.Ignored}
+			match.WorkID, match.Parts, match.Candidates, match.Ignored = unit.WorkID, file.Parts, file.Candidates, file.Ignored
 		}
+		matches[i] = match
 	}
 	return matches
 }

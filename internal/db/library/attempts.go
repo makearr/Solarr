@@ -22,6 +22,13 @@ type Attempts struct{ store *store.Store }
 // NewAttempts builds it over an open library store.
 func NewAttempts(opened *store.Store) Attempts { return Attempts{store: opened} }
 
+// What a whole run ended in.
+const (
+	AttemptIdentified = "identified"
+	AttemptQueued     = "queued"
+	AttemptRetry      = "retry"
+)
+
 // Attempt is one identification run for one file.
 type Attempt struct {
 	MediaObjectID int64

@@ -763,7 +763,7 @@ func (p Physical) DeleteLibraryPathRow(ctx context.Context, libraryPathID int64)
 }
 
 // ClaimedAttributesFor answers the claimed half of ADR-39 for one file, when
-// there is one -- found is false for a file whose release name RecordClaimed
+// there is one -- found is false for a file whose release name RecordClaimedFiles
 // (todo 4.2) has not been run against yet, or one that predates it.
 func (p Physical) ClaimedAttributesFor(ctx context.Context, mediaObjectID int64) (AttributeClaim, bool, error) {
 	queries := librarydb.New(p.store.Read())
@@ -824,19 +824,40 @@ func (p Physical) RecordMeasured(
 	})
 }
 
-// RecordClaimed writes ADR-39's claimed half (todo 4.2) by the same intern-then-point shape, with no scalars or mismatch since those need a measured side.
-func (p Physical) RecordClaimed(ctx context.Context, mediaObjectID int64, claim AttributeClaim) error {
-	return p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		queries := librarydb.New(tx)
-		attrRow, err := queries.InternAttributes(ctx, internParams(claim))
-		if err != nil {
-			return fmt.Errorf("intern claimed attributes: %w", err)
-		}
-		return queries.SetClaimedAttributes(ctx, librarydb.SetClaimedAttributesParams{
-			ClaimedAttributesID: sql.NullInt64{Int64: attrRow.ID, Valid: true},
-			ID:                  mediaObjectID,
+// ClaimedFile is a file and what its release name claims of it.
+type ClaimedFile struct {
+	MediaObjectID int64
+	Claim         AttributeClaim
+}
+
+// claimedChunk bounds the files one write records the claims of.
+const claimedChunk = 200
+
+// RecordClaimedFiles writes ADR-39's claimed half (todo 4.2) by the measured half's intern-then-point shape, with no
+// scalars or mismatch since those need a measured side; one write per chunk of files.
+func (p Physical) RecordClaimedFiles(ctx context.Context, files []ClaimedFile) error {
+	for start := 0; start < len(files); start += claimedChunk {
+		chunk := files[start:min(start+claimedChunk, len(files))]
+		err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+			queries := librarydb.New(tx)
+			for _, file := range chunk {
+				attrRow, err := queries.InternAttributes(ctx, internParams(file.Claim))
+				if err != nil {
+					return fmt.Errorf("intern claimed attributes: %w", err)
+				}
+				if err := queries.SetClaimedAttributes(ctx, librarydb.SetClaimedAttributesParams{
+					ClaimedAttributesID: sql.NullInt64{Int64: attrRow.ID, Valid: true}, ID: file.MediaObjectID,
+				}); err != nil {
+					return fmt.Errorf("claimed attributes of %d: %w", file.MediaObjectID, err)
+				}
+			}
+			return nil
 		})
-	})
+		if err != nil {
+			return fmt.Errorf("library: record claimed attributes: %w", err)
+		}
+	}
+	return nil
 }
 
 // MarkMissing marks library_path rows in a root not observed since before as missing (section 10.4); only a completed full sweep's start time is valid, as incremental sweeps skip directories.

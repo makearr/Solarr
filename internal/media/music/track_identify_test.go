@@ -283,7 +283,7 @@ func TestObserve_AFailedRecordingSearchIsRetriedNotFinal(t *testing.T) {
 		t.Fatalf("RegisterBatch: %v", err)
 	}
 	attempts, err := library.NewAttempts(opened).List(t.Context(), registered[0].MediaObjectID)
-	if err != nil || len(attempts) != 1 || attempts[0].Outcome != music.AttemptRetry {
+	if err != nil || len(attempts) != 1 || attempts[0].Outcome != library.AttemptRetry {
 		t.Errorf("attempts = %+v, %v; want one retry", attempts, err)
 	}
 }

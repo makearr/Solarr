@@ -99,16 +99,16 @@ func TestPhysical_RecordMeasuredWritesAttributesAndScalars(t *testing.T) {
 // TestPhysical_RecordMeasuredWritesAttributesAndScalars -- the same
 // intern-then-point shape, minus the scalar fields and mismatch comparison
 // that only mean something once a measured claim exists too.
-func TestPhysical_RecordClaimedWritesInternedAttributes(t *testing.T) {
+func TestPhysical_RecordClaimedFilesWritesInternedAttributes(t *testing.T) {
 	opened, queries := newLibrary(t)
 	physical := library.NewPhysical(opened)
 	object := createObject(t, opened, "quickhash-claimed-1", 1000)
 
-	err := physical.RecordClaimed(t.Context(), object.ID, library.AttributeClaim{
+	err := physical.RecordClaimedFiles(t.Context(), []library.ClaimedFile{{MediaObjectID: object.ID, Claim: library.AttributeClaim{
 		AudioCodec: "flac", Lossless: true, Container: "m4a", ReleaseGroup: "OBZEN",
-	})
+	}}})
 	if err != nil {
-		t.Fatalf("RecordClaimed: %v", err)
+		t.Fatalf("RecordClaimedFiles: %v", err)
 	}
 
 	updated, err := queries.GetMediaObject(t.Context(), object.ID)

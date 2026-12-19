@@ -115,7 +115,9 @@ type batchResult struct {
 
 	links      []library.WorkLink
 	trackFiles []TrackFile
-	queued     []library.QueueEntry
+	// linkIndexes is the batch index of each link.
+	linkIndexes []int
+	queued      []library.QueueEntry
 	// queuedIndexes is the batch index of each queued entry.
 	queuedIndexes []int
 	resolved      []int64
@@ -138,7 +140,8 @@ func (r *batchResult) identify(index int, link library.WorkLink, file TrackFile)
 	r.resolved = append(r.resolved, r.mediaObjectIDs[index])
 	r.links = append(r.links, link)
 	r.trackFiles = append(r.trackFiles, file)
-	r.outcomes[index] = AttemptIdentified
+	r.linkIndexes = append(r.linkIndexes, index)
+	r.outcomes[index] = library.AttemptIdentified
 }
 
 // addUnverified makes a folder nothing identified one unverified album named by its tags or folder (D6):
@@ -154,7 +157,7 @@ func (r *batchResult) addUnverified(pending []pendingFile) {
 	}
 	for _, file := range pending {
 		one := r.observed[file.index]
-		r.linkUnverified(library.WorkLink{
+		r.linkUnverified(file.index, library.WorkLink{
 			Provider: ProviderLocalAlbum, ExternalID: key, Confidence: unverifiedConfidence,
 			Work: work, RootFolderID: r.rootFolderID, MediaObjectID: r.mediaObjectIDs[file.index],
 		}, ReadTrackFile(r.mediaObjectIDs[file.index], one.File.RelPath, one.Probe.Tags))
@@ -162,8 +165,9 @@ func (r *batchResult) addUnverified(pending []pendingFile) {
 }
 
 // linkUnverified links a file to its folder's unverified album without resolving it: it stays queued (D6).
-func (r *batchResult) linkUnverified(link library.WorkLink, file TrackFile) {
+func (r *batchResult) linkUnverified(index int, link library.WorkLink, file TrackFile) {
 	r.links = append(r.links, link)
+	r.linkIndexes = append(r.linkIndexes, index)
 	r.trackFiles = append(r.trackFiles, file)
 }
 
@@ -173,7 +177,7 @@ func (r *batchResult) queue(index int, candidates []model.Identification) {
 		MediaObjectID: r.mediaObjectIDs[index], RootFolderID: r.rootFolderID,
 		RelPath: r.observed[index].File.RelPath, Candidates: candidates, At: r.at,
 	})
-	r.outcomes[index] = AttemptQueued
+	r.outcomes[index] = library.AttemptQueued
 }
 
 func (r *batchResult) note(index int, pass library.AttemptPass) {
@@ -190,7 +194,7 @@ func (r *batchResult) attempts() []library.Attempt {
 		}
 		outcome, decided := r.outcomes[index]
 		if !decided || r.unanswered[index] {
-			outcome = AttemptRetry
+			outcome = library.AttemptRetry
 		}
 		attempts = append(attempts, library.Attempt{
 			MediaObjectID: r.mediaObjectIDs[index], At: r.at, Outcome: outcome, Passes: passes,

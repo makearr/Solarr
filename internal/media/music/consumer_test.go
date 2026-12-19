@@ -798,7 +798,7 @@ func TestObserve_AnAmbiguousFolderRecordsEveryPassWithItsCandidates(t *testing.T
 	if err != nil {
 		t.Fatalf("List attempts: %v", err)
 	}
-	if len(attempts) != 1 || attempts[0].Outcome != music.AttemptQueued {
+	if len(attempts) != 1 || attempts[0].Outcome != library.AttemptQueued {
 		t.Fatalf("attempts = %+v, want one queued run", attempts)
 	}
 	var passes []string

@@ -78,7 +78,8 @@ type Querier interface {
 	AggregateSizePerHour(ctx context.Context) ([]AggregateSizePerHourRow, error)
 	// Files still waiting in the manual identification queue, per root folder.
 	AggregateUnidentifiedByRoot(ctx context.Context) ([]AggregateUnidentifiedByRootRow, error)
-	// Whether any unverified album exists, so a scan skips the per-file check on a library with none.
+	// Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
+	// The range is every 'local:' provider over the key, which a LIKE would scan.
 	AnyUnverifiedWork(ctx context.Context) (int64, error)
 	AssignTag(ctx context.Context, arg AssignTagParams) error
 	// A file kept as the original of a conversion beside it is never attached again: a rescan must not make it the item's file.
