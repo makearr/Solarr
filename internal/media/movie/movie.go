@@ -121,9 +121,11 @@ type Movie struct {
 	Year             int
 	RuntimeMin       int
 	OriginalLanguage string
-	Certification    string
-	Genres           []string
-	Keywords         []string
+	// OriginalCountry is the lower-case ISO 3166 code of the first producing country.
+	OriginalCountry string
+	Certification   string
+	Genres          []string
+	Keywords        []string
 	// Studio is the primary production company's name; Studios lists every one.
 	Studio  string
 	Studios []Studio

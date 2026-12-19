@@ -608,6 +608,15 @@
         "column": false,
         "entity": "work",
         "filterable": true,
+        "key": "original_country",
+        "kind": "text",
+        "label": "Original country",
+        "sortable": false
+      },
+      {
+        "column": false,
+        "entity": "work",
+        "filterable": true,
         "key": "original_language",
         "kind": "text",
         "label": "Original language",
@@ -1058,6 +1067,15 @@
         "kind": "duration",
         "label": "Runtime",
         "sortable": true
+      },
+      {
+        "column": false,
+        "entity": "work",
+        "filterable": true,
+        "key": "original_country",
+        "kind": "text",
+        "label": "Original country",
+        "sortable": false
       },
       {
         "column": false,

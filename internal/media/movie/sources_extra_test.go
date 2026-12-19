@@ -118,3 +118,15 @@ func TestFromTMDB_LeavesSvgLogosOut(t *testing.T) {
 		t.Errorf("logos = %v, want %v", logos, want)
 	}
 }
+
+// The first production country becomes the film's original country, lower case, for the list filter.
+func TestFromTMDB_TakesTheFirstProductionCountryAsOriginalCountry(t *testing.T) {
+	var in tmdb.Movie
+	in.Countries = []struct {
+		Code string `json:"iso_3166_1"`
+		Name string `json:"name"`
+	}{{Code: "NZ", Name: "Example Land"}, {Code: "US", Name: "Other Land"}}
+	if got := movie.FromTMDB(in, "US").OriginalCountry; got != "nz" {
+		t.Errorf("original country = %q, want nz", got)
+	}
+}

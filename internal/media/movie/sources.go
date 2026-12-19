@@ -49,6 +49,9 @@ func FromTMDB(in tmdb.Movie, country string) Movie {
 	if movie.InCinemas == "" && movie.Digital == "" && movie.Physical == "" {
 		movie.InCinemas = firstDay(in.ReleaseDate)
 	}
+	if len(in.Countries) > 0 {
+		movie.OriginalCountry = strings.ToLower(in.Countries[0].Code)
+	}
 	for _, genre := range in.Genres {
 		movie.Genres = append(movie.Genres, genre.Name)
 	}
@@ -237,6 +240,7 @@ func Merge(first, second Movie) Movie {
 	merged.Year = cmp.Or(first.Year, second.Year)
 	merged.RuntimeMin = cmp.Or(first.RuntimeMin, second.RuntimeMin)
 	merged.OriginalLanguage = cmp.Or(first.OriginalLanguage, second.OriginalLanguage)
+	merged.OriginalCountry = cmp.Or(first.OriginalCountry, second.OriginalCountry)
 	merged.Certification = cmp.Or(first.Certification, second.Certification)
 	merged.Studio = cmp.Or(first.Studio, second.Studio)
 	merged.Premiere, merged.InCinemas = cmp.Or(first.Premiere, second.Premiere), cmp.Or(first.InCinemas, second.InCinemas)

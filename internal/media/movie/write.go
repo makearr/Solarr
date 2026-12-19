@@ -164,6 +164,7 @@ func fieldWrites(movie Movie, source string, now time.Time) []library.SeriesFiel
 		}
 	}
 	add("status", string(movie.StatusOn(now)))
+	add("original_country", movie.OriginalCountry)
 	add("tagline", movie.Tagline)
 	add("original_title", movie.OriginalTitle)
 	add("studio", movie.Studio)

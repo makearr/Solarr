@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Series and films store their original country (from TMDB and Skyhook) and the Series and Films lists can be filtered by it.
+
 - A file you identified by hand in a film, series, scene or book library is no longer identified again by the next library scan, as music already did.
 
 - Following a person TMDB does not know now works through their Wikidata item (which also carries a MusicBrainz artist's); a person with neither says so instead of following nothing.

@@ -52,6 +52,10 @@ var facets = []media.Facet{
 		Source: media.FacetSource{Kind: media.SourceGenreTree, Name: screen.GenreTree.Key}, Sortable: true, Filterable: true,
 	},
 	{
+		Key: "original_country", Label: "Original country", Entity: model.LevelEntityWork, Kind: media.FacetText,
+		Source: media.FacetSource{Kind: media.SourceField, Name: "original_country"}, Filterable: true,
+	},
+	{
 		Key: "original_language", Label: "Original language", Entity: model.LevelEntityWork, Kind: media.FacetText,
 		Source: media.FacetSource{Kind: media.SourceColumn, Name: "original_language"}, Filterable: true,
 	},
