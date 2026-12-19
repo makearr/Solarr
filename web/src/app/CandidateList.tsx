@@ -49,7 +49,7 @@ export function CandidateList({
         >
           <div className="flex flex-wrap items-center gap-2">
             <OutcomeBadge outcome={decision.outcome} />
-            <span className="truncate font-mono text-xs" title={decision.title}>
+            <span className="min-w-0 max-w-full truncate font-mono text-xs" title={decision.title}>
               {decision.title}
             </span>
             {decision.blocklisted && (

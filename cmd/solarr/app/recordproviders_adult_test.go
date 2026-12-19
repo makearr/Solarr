@@ -10,7 +10,7 @@ import (
 func TestAdultOnlyKeepsTheKindsThatAreAdult(t *testing.T) {
 	descriptors := []media.Descriptor{
 		{Key: "comic", Kinds: []media.LibraryKind{{Key: "comic"}, {Key: "hentai", Adult: true}}},
-		{Key: "adult", Kinds: []media.LibraryKind{{Key: "scene"}, {Key: "film"}}},
+		{Key: "adult", Adult: true, Kinds: []media.LibraryKind{{Key: "scene"}, {Key: "film"}}},
 		{Key: "book", Kinds: []media.LibraryKind{{Key: "novel"}}},
 	}
 	types, kinds := adultOnly(descriptors, []string{"comic", "book"}, nil)

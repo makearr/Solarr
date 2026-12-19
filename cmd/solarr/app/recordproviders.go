@@ -120,7 +120,7 @@ func adultOnly(descriptors []media.Descriptor, types, declared []string) (kept, 
 			if string(descriptor.Key) != mediaType {
 				continue
 			}
-			whole, offered := mediaType == "adult", 0
+			whole, offered := descriptor.Adult, 0
 			for _, kind := range descriptor.Kinds {
 				if (whole || kind.Adult) && (len(declared) == 0 || slices.Contains(declared, kind.Key)) {
 					offered++
