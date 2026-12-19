@@ -374,6 +374,16 @@ func IsNotFound(err error) bool {
 	return errors.As(err, &refused) && (refused.Status == http.StatusNotFound || refused.Status == http.StatusGone)
 }
 
+// IsOutage says err is the provider being unavailable (network, timeout, an open breaker, 5xx, 429), the only failure a caller
+// may wait out; a terminal status (400, 401, 404, ...) means this request cannot be served and asking later changes nothing.
+func IsOutage(err error) bool {
+	var refused *StatusError
+	if errors.As(err, &refused) {
+		return refused.Class == ClassRetryable
+	}
+	return !IsNotFound(err)
+}
+
 // GetJSON fetches a URL and decodes its JSON body, read up to limit bytes; a 404 answers ErrNotFound.
 func (c *Client) GetJSON(ctx context.Context, address string, limit int64, into any) error {
 	response, err := c.Get(ctx, address)

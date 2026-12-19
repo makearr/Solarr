@@ -141,7 +141,7 @@ func (s Service) FetchFor(ctx context.Context, categoryID int64, ids IDs) (Movie
 		switch {
 		case reply.Err == nil:
 			answers[reply.Source] = reply.Value
-		case !errors.Is(reply.Err, errNoAnswer):
+		case metaresolve.Outage(reply.Err, errNoAnswer):
 			failed = append(failed, reply.Source)
 		}
 	}

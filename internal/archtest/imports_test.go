@@ -116,7 +116,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/subtitlesync": {},
 	// Field-level provider merge (ADR-8): no I/O, the caller fetches rows and
 	// priority order.
-	"internal/metadata/metaresolve": {"internal/platform/parallel"},
+	"internal/metadata/metaresolve": {"internal/platform/parallel", "internal/platform/httpx"},
 	"internal/db/library/fixture": {"internal/platform/filekind",
 		"internal/platform/clock", "internal/platform/fsx", "internal/db/store",
 		"internal/db/store/gen/librarydb", "migrations",

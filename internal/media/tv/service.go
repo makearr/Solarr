@@ -189,7 +189,7 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 		series, err := s.Skyhook.Series(ctx, ids.TVDB)
 		if err != nil {
 			s.warn("skyhook", ids.TVDB, err)
-			if !errors.Is(err, skyhook.ErrNotFound) {
+			if metaresolve.Outage(err, skyhook.ErrNotFound) {
 				failed = append(failed, sourceSkyhook)
 			}
 		} else {
@@ -388,7 +388,7 @@ func (s Service) askFailed(source string, id int64, err, notFound error) bool {
 		return false
 	}
 	s.warn(source, id, err)
-	return true
+	return metaresolve.Outage(err, notFound)
 }
 
 func (s Service) fetchKitsu(ctx context.Context, ids IDs) (Series, bool, bool) {
@@ -483,7 +483,7 @@ func (s Service) fetchAniList(ctx context.Context, ids IDs) (Series, bool, bool)
 		entry, err := s.AniList.Media(ctx, id)
 		if err != nil {
 			s.warn("anilist", id, err)
-			failed = failed || !errors.Is(err, anilist.ErrNotFound)
+			failed = failed || metaresolve.Outage(err, anilist.ErrNotFound)
 			continue
 		}
 		entries = append(entries, entry)
@@ -621,7 +621,7 @@ func (s Service) fetchTMDB(ctx context.Context, ids IDs, recentOnly bool) (Serie
 	series, err := s.TMDB.Series(ctx, id)
 	if err != nil {
 		s.warn("tmdb", id, err)
-		return Series{}, false, !errors.Is(err, tmdb.ErrNotFound)
+		return Series{}, false, metaresolve.Outage(err, tmdb.ErrNotFound)
 	}
 	newest := 0
 	for _, entry := range series.Seasons {
@@ -794,7 +794,7 @@ func (s Service) findShow(ctx context.Context, ids IDs) (show tvmaze.Show, found
 		return tvmaze.Show{}, false, 0, false
 	}
 	if err != nil {
-		failed = !errors.Is(err, tvmaze.ErrNotFound)
+		failed = metaresolve.Outage(err, tvmaze.ErrNotFound)
 		if failed {
 			s.warn("tvmaze", firstNonZero(ids.TVmaze, ids.TVDB), err)
 		}

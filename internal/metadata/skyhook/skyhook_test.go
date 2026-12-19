@@ -35,7 +35,7 @@ func newClient(t *testing.T, transport http.RoundTripper) skyhook.Client {
 	return skyhook.New(httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil),
 		httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
 		httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100}),
-		httpx.ClientConfig{Provider: "skyhook-test", UserAgent: "test", Transport: transport}), "")
+		httpx.ClientConfig{Provider: "skyhook-test", UserAgent: "test", Transport: transport}))
 }
 
 // Shapes as the live proxy answered them 2026-10-02, with an invented show.
@@ -79,12 +79,12 @@ func TestSearchAndNotFound(t *testing.T) {
 // One server error is asked again; a second is the answer, and a refusal is not repeated.
 func TestAPassingServerErrorIsAskedAgainOnce(t *testing.T) {
 	once := &refusing{statuses: []int{http.StatusInternalServerError}}
-	if hits, err := skyhook.New(once, "").Search(t.Context(), "alpha"); err != nil || len(hits) != 1 || once.requests != 2 {
+	if hits, err := skyhook.New(once).Search(t.Context(), "alpha"); err != nil || len(hits) != 1 || once.requests != 2 {
 		t.Errorf("hits = %+v, %v after %d requests", hits, err, once.requests)
 	}
 	for status, want := range map[int]int{http.StatusBadGateway: 2, http.StatusBadRequest: 1} {
 		always := &refusing{statuses: []int{status, status, status}}
-		if _, err := skyhook.New(always, "").Search(t.Context(), "alpha"); err == nil || always.requests != want {
+		if _, err := skyhook.New(always).Search(t.Context(), "alpha"); err == nil || always.requests != want {
 			t.Errorf("status %d: %v after %d requests, want an error after %d", status, err, always.requests, want)
 		}
 	}

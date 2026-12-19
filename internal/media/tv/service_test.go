@@ -26,6 +26,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/specprovider"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/migrations"
 )
 
@@ -721,6 +722,8 @@ func TestFetchNamesAnOMDbAndFanartOutageInFailedButNotTheirNotFound(t *testing.T
 	}{
 		"outage":    {errors.New("omdb timed out"), errors.New("fanart timed out"), []string{"omdb", "fanart"}},
 		"not found": {omdb.ErrNotFound, fanart.ErrNotFound, nil},
+		"refused":   {&httpx.StatusError{Status: 400, Class: httpx.ClassTerminal}, &httpx.StatusError{Status: 404, Class: httpx.ClassTerminal}, nil},
+		"throttled": {&httpx.StatusError{Status: 429, Class: httpx.ClassRetryable}, &httpx.StatusError{Status: 503, Class: httpx.ClassRetryable}, []string{"omdb", "fanart"}},
 	} {
 		service, _ := newService(t, fakeSkyhook{err: errors.New("proxy down")}, fakeTVmaze{show: tvmaze.Show{ID: 42, Name: "Example Show", Status: "Running"}})
 		service.OMDb = fakeOMDb{err: test.omdbErr}
@@ -744,4 +747,26 @@ type failingFanart struct{ err error }
 func (failingFanart) Configured() bool { return true }
 func (f failingFanart) Show(context.Context, int64) (fanart.Show, error) {
 	return fanart.Show{}, f.err
+}
+
+// A refusal of the one request (a language the proxy does not serve, a 400) is not an outage: the refresh goes on with the other sources.
+func TestFetchCountsSkyhookAsFailedOnlyForAnOutageNotARefusal(t *testing.T) {
+	for name, test := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"refused":  {&httpx.StatusError{Status: 400, Class: httpx.ClassTerminal}, false},
+		"down":     {&httpx.StatusError{Status: 503, Class: httpx.ClassRetryable}, true},
+		"timeout":  {errors.New("dial: i/o timeout"), true},
+		"no match": {skyhook.ErrNotFound, false},
+	} {
+		service, _ := newService(t, fakeSkyhook{err: test.err}, fakeTVmaze{show: tvmaze.Show{ID: 42, Name: "Example Show", Status: "Running"}})
+		series, err := service.Fetch(t.Context(), tv.IDs{TVDB: 1234})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Contains(series.Failed, "skyhook"); got != test.want {
+			t.Errorf("%s: skyhook failed = %v, want %v (failed %v)", name, got, test.want, series.Failed)
+		}
+	}
 }
