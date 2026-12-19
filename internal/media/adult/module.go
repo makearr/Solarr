@@ -140,6 +140,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
+		TargetFamily:     "video",
 		VideoFiles:       true,
 		AdoptsVideoWorks: true,
 		StashPhash:       true,

@@ -639,7 +639,7 @@ func withHunt(categories []Category, choices []settingsdb.CategoryHunt) []Catego
 // withMusicVideos settles each library's switch: its stored choice, else on for the kinds made of video works.
 func withMusicVideos(categories []Category, choices []settingsdb.CategoryMusicVideo) []Category {
 	for i := range categories {
-		categories[i].MusicVideos = categories[i].MediaType == "music" && (categories[i].Kind == "concert_videos" || categories[i].Kind == "music_videos")
+		categories[i].MusicVideos = slices.Contains(videoKindsOf(categories[i].MediaType), categories[i].Kind)
 		for _, choice := range choices {
 			if choice.CategoryID == categories[i].ID {
 				categories[i].MusicVideos = choice.Enabled != 0
@@ -680,4 +680,16 @@ func decodeRules(stored sql.NullString) []LibraryRule {
 		return nil
 	}
 	return rules
+}
+
+var videoKinds atomic.Pointer[map[string][]string]
+
+// SetVideoKinds registers, per media type, the library kinds made of video works; the media registry calls it at start-up.
+func SetVideoKinds(kinds map[string][]string) { videoKinds.Store(&kinds) }
+
+func videoKindsOf(mediaType string) []string {
+	if held := videoKinds.Load(); held != nil {
+		return (*held)[mediaType]
+	}
+	return nil
 }

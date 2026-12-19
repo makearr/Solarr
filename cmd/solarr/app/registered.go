@@ -72,6 +72,9 @@ func (p *process) registerMedia() error {
 		return err
 	}
 	p.media = registry
+	if err := p.registerTypeFacts(context.Background()); err != nil {
+		return err
+	}
 	if err := p.recordPlacedByPart(context.Background()); err != nil {
 		return err
 	}
@@ -1487,4 +1490,22 @@ func (p *process) recordPlacedByPart(ctx context.Context) error {
 		}
 	}
 	return library.NewUnidentified(p.library).SetPlacedByPart(ctx, types)
+}
+
+// registerTypeFacts hands the settings package what the registered types declare about their targets and video kinds,
+// and reads the libraries again so the facts apply to what was loaded before the registry existed.
+func (p *process) registerTypeFacts(ctx context.Context) error {
+	families := map[string]string{}
+	kinds := map[string][]string{}
+	for _, descriptor := range p.media.Descriptors() {
+		if descriptor.TargetFamily != "" {
+			families[string(descriptor.Key)] = descriptor.TargetFamily
+		}
+		if len(descriptor.VideoKinds) > 0 {
+			kinds[string(descriptor.Key)] = descriptor.VideoKinds
+		}
+	}
+	settings.SetTargetFamilies(families)
+	settings.SetVideoKinds(kinds)
+	return p.cache.Reload(ctx)
 }

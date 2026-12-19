@@ -3,6 +3,7 @@ package settings
 import (
 	"database/sql"
 	"strings"
+	"sync/atomic"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 )
@@ -108,15 +109,17 @@ func (e QualityTargetEntry) target() QualityTarget {
 // and a scene are all video), so one preset serves them all and each library still picks its own.
 var TargetFamilies = []string{"video", "music", "spoken", "book"}
 
-// TargetFamily is the family a media type's targets belong to; a media type of no family is its own.
+var targetFamilies atomic.Pointer[map[string]string]
+
+// SetTargetFamilies registers which family each media type's targets belong to; the media registry calls it at start-up.
+func SetTargetFamilies(families map[string]string) { targetFamilies.Store(&families) }
+
+// TargetFamily is the family a media type's targets belong to; a type with none registered is its own.
 func TargetFamily(mediaType string) string {
-	switch mediaType {
-	case "tv", "movie", "adult", "youtube", "news", "video":
-		return "video"
-	case "audiobook", "podcast", "spoken":
-		return "spoken"
-	case "book", "comic":
-		return "book"
+	if held := targetFamilies.Load(); held != nil {
+		if family := (*held)[mediaType]; family != "" {
+			return family
+		}
 	}
 	return mediaType
 }

@@ -73,6 +73,11 @@ type FollowOption struct {
 type Descriptor struct {
 	Key   Key
 	Label string
+	// VideoKinds are the library kinds made of video works, whose optional video subtypes are on from the start.
+	VideoKinds []string
+	// TargetFamily is the group of types whose files are alike and so share their quality targets ("video", "book");
+	// empty is a family of its own, named by the type.
+	TargetFamily string
 	// Adult says every library of the type holds adult content, which the interface hides and confirms.
 	Adult bool
 	// OptionalVideoSubtypes are the video subtypes a library of the type may switch on as wanted (music videos beside albums).
