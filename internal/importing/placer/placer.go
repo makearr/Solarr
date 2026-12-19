@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
-		"strings"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
