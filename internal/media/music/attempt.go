@@ -28,10 +28,3 @@ const (
 	// an absent AcoustID key cost can be found once a key is entered (D12).
 	PassOutcomeDisabled = "disabled_no_key"
 )
-
-// What a whole run ended in.
-const (
-	AttemptIdentified = "identified"
-	AttemptQueued     = "queued"
-	AttemptRetry      = "retry"
-)

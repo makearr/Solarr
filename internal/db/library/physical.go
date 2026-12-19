@@ -839,6 +839,41 @@ func (p Physical) RecordClaimed(ctx context.Context, mediaObjectID int64, claim 
 	})
 }
 
+// ClaimedFile is a file and what its release name claims of it.
+type ClaimedFile struct {
+	MediaObjectID int64
+	Claim         AttributeClaim
+}
+
+// claimedChunk bounds the files one write records the claims of.
+const claimedChunk = 200
+
+// RecordClaimedFiles is RecordClaimed for a batch, one write per chunk of files.
+func (p Physical) RecordClaimedFiles(ctx context.Context, files []ClaimedFile) error {
+	for start := 0; start < len(files); start += claimedChunk {
+		chunk := files[start:min(start+claimedChunk, len(files))]
+		err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+			queries := librarydb.New(tx)
+			for _, file := range chunk {
+				attrRow, err := queries.InternAttributes(ctx, internParams(file.Claim))
+				if err != nil {
+					return fmt.Errorf("intern claimed attributes: %w", err)
+				}
+				if err := queries.SetClaimedAttributes(ctx, librarydb.SetClaimedAttributesParams{
+					ClaimedAttributesID: sql.NullInt64{Int64: attrRow.ID, Valid: true}, ID: file.MediaObjectID,
+				}); err != nil {
+					return fmt.Errorf("claimed attributes of %d: %w", file.MediaObjectID, err)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("library: record claimed attributes: %w", err)
+		}
+	}
+	return nil
+}
+
 // MarkMissing marks library_path rows in a root not observed since before as missing (section 10.4); only a completed full sweep's start time is valid, as incremental sweeps skip directories.
 func (p Physical) MarkMissing(ctx context.Context, rootFolderID int64, before time.Time) (int, error) {
 	beforeUnix := before.Unix()

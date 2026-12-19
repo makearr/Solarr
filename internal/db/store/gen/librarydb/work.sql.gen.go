@@ -107,10 +107,11 @@ func (q *Queries) AddWorkTitle(ctx context.Context, arg AddWorkTitleParams) (Wor
 }
 
 const anyUnverifiedWork = `-- name: AnyUnverifiedWork :one
-SELECT CAST(EXISTS (SELECT 1 FROM work_external_id WHERE provider = 'local:album') AS INTEGER) AS present
+SELECT CAST(EXISTS (SELECT 1 FROM work_external_id WHERE provider >= 'local:' AND provider < 'local;') AS INTEGER) AS present
 `
 
-// Whether any unverified album exists, so a scan skips the per-file check on a library with none.
+// Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
+// The range is every 'local:' provider over the key, which a LIKE would scan.
 func (q *Queries) AnyUnverifiedWork(ctx context.Context) (int64, error) {
 	row := q.db.QueryRowContext(ctx, anyUnverifiedWork)
 	var present int64

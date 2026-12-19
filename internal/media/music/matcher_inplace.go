@@ -138,7 +138,7 @@ func (r *batchResult) identify(index int, link library.WorkLink, file TrackFile)
 	r.resolved = append(r.resolved, r.mediaObjectIDs[index])
 	r.links = append(r.links, link)
 	r.trackFiles = append(r.trackFiles, file)
-	r.outcomes[index] = AttemptIdentified
+	r.outcomes[index] = library.AttemptIdentified
 }
 
 // addUnverified makes a folder nothing identified one unverified album named by its tags or folder (D6):
@@ -173,7 +173,7 @@ func (r *batchResult) queue(index int, candidates []model.Identification) {
 		MediaObjectID: r.mediaObjectIDs[index], RootFolderID: r.rootFolderID,
 		RelPath: r.observed[index].File.RelPath, Candidates: candidates, At: r.at,
 	})
-	r.outcomes[index] = AttemptQueued
+	r.outcomes[index] = library.AttemptQueued
 }
 
 func (r *batchResult) note(index int, pass library.AttemptPass) {
@@ -190,7 +190,7 @@ func (r *batchResult) attempts() []library.Attempt {
 		}
 		outcome, decided := r.outcomes[index]
 		if !decided || r.unanswered[index] {
-			outcome = AttemptRetry
+			outcome = library.AttemptRetry
 		}
 		attempts = append(attempts, library.Attempt{
 			MediaObjectID: r.mediaObjectIDs[index], At: r.at, Outcome: outcome, Passes: passes,

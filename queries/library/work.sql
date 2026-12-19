@@ -556,9 +556,10 @@ WHERE w.id IN (SELECT value FROM json_each(sqlc.arg(work_ids)))
   AND NOT EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.added_by IS NOT NULL)
 ORDER BY w.id;
 
--- Whether any unverified album exists, so a scan skips the per-file check on a library with none.
+-- Whether any unverified work exists (only local ids, D6), so a scan skips the per-file check on a library with none.
+-- The range is every 'local:' provider over the key, which a LIKE would scan.
 -- name: AnyUnverifiedWork :one
-SELECT CAST(EXISTS (SELECT 1 FROM work_external_id WHERE provider = 'local:album') AS INTEGER) AS present;
+SELECT CAST(EXISTS (SELECT 1 FROM work_external_id WHERE provider >= 'local:' AND provider < 'local;') AS INTEGER) AS present;
 
 -- Dated parts (episodes, issues) in a window, for the calendar: monitored parts of works of the media types that list wanted parts, held by the caller's libraries.
 -- name: ListCalendarEpisodes :many

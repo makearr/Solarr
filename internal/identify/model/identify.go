@@ -1,6 +1,9 @@
 package model
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 // ExternalID is one provider's identity for a work; its Confidence is the provider's mapping confidence, distinct from an Identification's.
 type ExternalID struct {
@@ -8,6 +11,12 @@ type ExternalID struct {
 	ExternalID string
 	Confidence float64
 }
+
+// LocalProviderPrefix starts the provider of an identity a library made up itself (an unverified album), no source's.
+const LocalProviderPrefix = "local:"
+
+// Local says the id is a library's own, not a source's: the work it names is unverified.
+func (id ExternalID) Local() bool { return strings.HasPrefix(id.Provider, LocalProviderPrefix) }
 
 // FileRef is what an Identifier needs to locate bytes and look up prior identity, with no behaviour of its own. MediaObjectID and RootFolderID are optional (ADR-48) because import units are identified before either exists; RelPath is always set.
 type FileRef struct {

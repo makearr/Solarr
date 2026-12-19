@@ -183,6 +183,36 @@ type FileMatch struct {
 	Candidates []model.Identification
 	// Ignored is a file not worth a person's time (a sample): neither placed nor queued.
 	Ignored bool
+	// Work is the work the file is when no work of the library holds it yet, a folder may hold several; nil leaves the
+	// unit's. A local identity is an unverified work: the file is linked to it and still waits in Review.
+	Work *FileWork
+	// Claim is where in its work the file says it sits, for a type that aligns its files to the work's parts itself.
+	Claim *PartClaim
+	// Passes are the identification passes the file went through beyond what it carries: its attempt record.
+	Passes []library.AttemptPass
+	// Retry is a file a source failed on, no answer: unplaced it waits with no try counted, else only its attempt is kept.
+	Retry bool
+}
+
+// FileWork is a work to find or create for a file: the id it resolved to, how to name a new one, and its edition.
+type FileWork struct {
+	External model.ExternalID
+	Work     library.WorkIdentity
+	Edition  *library.EditionLink
+	// Lead names whom a work known only by its name is credited to (an unverified album's artist).
+	Lead string
+}
+
+// PartClaim is where a file says it sits in its work; its type aligns it to the work's parts.
+type PartClaim struct {
+	Group, Position int
+	// GroupFrom and PositionFrom say where each number was read ("tag", "folder", "name"); empty when unknown.
+	GroupFrom, PositionFrom string
+	// Side and SidePosition are a lettered position ("B2") that no group or position number says.
+	Side, SidePosition int
+	Title              string
+	// AltRef is a source's id of the part (a recording), AltScheme the source.
+	AltScheme, AltRef string
 }
 
 // Excluded is the work a match answers for one a person removed and asked not to see again: not a place to put the

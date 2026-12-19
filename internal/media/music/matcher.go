@@ -179,7 +179,7 @@ func (r *batchResult) unitMatch() batch.UnitMatch {
 		queued[index] = r.queued[i].Candidates
 	}
 	for index, observed := range r.observed {
-		if r.outcomes[index] != AttemptIdentified {
+		if r.outcomes[index] != library.AttemptIdentified {
 			match.Files[observed.File.RelPath] = batch.FileMatch{Unplaced: true, Candidates: queued[index]}
 			match.Candidates = append(match.Candidates, queued[index]...)
 		}
