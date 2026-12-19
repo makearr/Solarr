@@ -62,6 +62,9 @@ var (
 	}}
 )
 
+// unreadableVideo is a video file ffprobe cannot read: never registered.
+const unreadableVideo = "Velmora Quist - Broken.mkv"
+
 // goldenFolders are the fixture's folders and the cases they do not cover yet.
 func goldenFolders() []fixtureFolder {
 	releaseOnly := albumFiles("Mirelle Dask/Harbor Static (release ids)", staticAlbum, "flac", false, func(album fixtureAlbum, _, track int, song fixtureSong) mediatool.Tags {
@@ -91,11 +94,13 @@ func goldenFolders() []fixtureFolder {
 	video := []fixtureFile{{
 		relPath: "Velmora Quist/Videos/Velmora Quist - Lantern Field (Live).mkv",
 		tags:    mediatool.Tags{"artist": "Velmora Quist", "title": "Lantern Field (Live)"},
+	}, {
+		relPath: "Velmora Quist/Videos/" + unreadableVideo, tags: mediatool.Tags{"artist": "Velmora Quist", "title": "Broken"},
 	}}
 	// An upgrade left the old format beside the new: the copies are one tracklist.
 	formats := slices.Concat(
-		albumFiles("Orla Venn/Kettle Static (2018)", kettleAlbum, "flac", false, textTags),
 		albumFiles("Orla Venn/Kettle Static (2018)", kettleAlbum, "mp3", false, textTags),
+		albumFiles("Orla Venn/Kettle Static (2018)", kettleAlbum, "flac", false, textTags),
 	)
 	// A vinyl rip numbers its tracks by side.
 	vinyl := albumFiles("Pell Dorran/Side Roads (1979)", sideAlbum, "flac", false, func(album fixtureAlbum, disc, track int, song fixtureSong) mediatool.Tags {
@@ -152,6 +157,12 @@ func TestScanGolden_TwoSweepsOfTheFixtureLibrary(t *testing.T) {
 	folders := goldenFolders()
 	audio := fixtureLibrary(t, fsys, folders)
 	audio.catalogue.albums = append(slices.Clone(fixtureCatalogueAlbums), kettleAlbum, sideAlbum)
+	for absolute, probe := range audio.probes {
+		if path.Base(absolute) == unreadableVideo {
+			probe.Err = errors.New("ffprobe could not read it")
+			audio.probes[absolute] = probe
+		}
+	}
 	catalogue := outageCatalogue{audio.catalogue}
 	attempts := library.NewAttempts(opened)
 	desired := library.NewDesired(opened)
@@ -455,5 +466,55 @@ func TestUnitMatch_CarriesEverythingTheScanRecords(t *testing.T) {
 		for _, loss := range music.UnitMatchLosses(t.Context(), matcher, root, discoveryCategoryID, byDirectory[directory]) {
 			t.Errorf("%s", loss)
 		}
+	}
+}
+
+// cuttingCatalogue ends the scan's time slice when asked about one artist, as a slow lookup does.
+type cuttingCatalogue struct {
+	fixtureCatalogue
+	cut func()
+}
+
+const cutArtist = "Sabe Torrin"
+
+func (c cuttingCatalogue) Search(ctx context.Context, p musicbrainz.Priority, artist, title string, limit int) ([]musicbrainz.ReleaseGroupMatch, error) {
+	if fold(artist) == fold(cutArtist) {
+		c.cut()
+		return nil, ctx.Err()
+	}
+	return c.fixtureCatalogue.Search(ctx, p, artist, title, limit)
+}
+
+// A slice ending in one folder's lookups keeps the folders recorded before it: the next slice starts at that folder.
+func TestObserve_ASliceEndingMidBatchKeepsTheFoldersBeforeIt(t *testing.T) {
+	opened, fsys, fake := newTestLibrary(t)
+	cut := []fixtureFile{{relPath: cutArtist + "/Slow/01 Late.flac", tags: mediatool.Tags{"title": "Late", "artist": cutArtist, "album": "Slow"}, unheard: true}}
+	folders := []fixtureFolder{
+		{name: "clean", files: albumFiles("Velmora Quist/Glass Orchard (2001)", orchardAlbum, "flac", false, pickedTags)},
+		{name: "cut", files: cut},
+	}
+	audio := fixtureLibrary(t, fsys, folders)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	catalogue := cuttingCatalogue{fixtureCatalogue: audio.catalogue, cut: cancel}
+	consumer := music.NewConsumer(music.ConsumerConfig{
+		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened), Unidentified: library.NewUnidentified(opened),
+		Matcher: music.NewMatcher(music.MatcherConfig{Search: catalogue, Albums: catalogue, Logger: slog.New(slog.DiscardHandler)}),
+		Clock:   fake, Logger: slog.New(slog.DiscardHandler),
+	})
+	var batch []scan.Observed
+	for _, folder := range folders {
+		for _, file := range folder.files {
+			observed := observedFile(file.relPath, int64(len("audio of "+file.relPath)), nil)
+			observed.Probe = audio.probes[path.Join(testRoot, file.relPath)]
+			batch = append(batch, observed)
+		}
+	}
+	if err := consumer.Observe(ctx, settings.RootFolder{ID: 1, Path: testRoot, Online: true}, 0, batch); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Observe = %v, want the slice's end", err)
+	}
+	outcomes := scanOutcomes(t, opened, folders)
+	if outcomes["clean"].Matched != 6 || outcomes["cut"] != (folderOutcome{Unidentified: 1}) {
+		t.Errorf("outcomes %v, want the first folder recorded and the cut one left for the next slice", outcomes)
 	}
 }

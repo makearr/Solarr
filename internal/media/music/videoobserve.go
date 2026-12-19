@@ -10,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
 
@@ -170,4 +171,50 @@ func attachVideoFile(ctx context.Context, desired *library.Desired, categories C
 		}
 	}
 	return nil
+}
+
+// register is the shared REGISTER step over a batch's video files; a file that vanished since the scan is left for the next one.
+func (c Consumer) register(ctx context.Context, root settings.RootFolder, readable []scan.Observed) ([]scan.Observed, []int64, error) {
+	registration := works.Registration{MediaType: "music", FS: c.fsys, Physical: c.physical, Clock: c.clock, Logger: c.logger}
+	kept, _, registered, err := registration.Register(ctx, root.ID, root.Path, readable)
+	if err != nil || len(kept) == 0 {
+		return nil, nil, err
+	}
+	mediaObjectIDs := make([]int64, len(registered))
+	for index, file := range registered {
+		mediaObjectIDs[index] = file.MediaObjectID
+	}
+	return kept, mediaObjectIDs, nil
+}
+
+// unmonitorWork keeps a video nobody wanted unwanted.
+func (c Consumer) unmonitorWork(ctx context.Context, workID int64) error {
+	if c.desired == nil {
+		return nil
+	}
+	items, err := c.desired.AlbumItemsForWork(ctx, workID)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if err := c.desired.SetItemMonitored(ctx, item.ID, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// withoutManual keeps the videos a scan may identify: a person's identification always wins.
+func (c Consumer) withoutManual(
+	ctx context.Context, observed []scan.Observed, mediaObjectIDs []int64,
+) ([]scan.Observed, []int64, error) {
+	kept, err := works.ScanIdentifies(ctx, c.unidentified, mediaObjectIDs)
+	if err != nil || len(kept) == len(mediaObjectIDs) {
+		return observed, mediaObjectIDs, err
+	}
+	keptObserved, keptIDs := make([]scan.Observed, len(kept)), make([]int64, len(kept))
+	for k, i := range kept {
+		keptObserved[k], keptIDs[k] = observed[i], mediaObjectIDs[i]
+	}
+	return keptObserved, keptIDs, nil
 }

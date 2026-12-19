@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"path"
 	"slices"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -35,13 +36,15 @@ type CategoryFinder interface {
 	CategoryForMediaType(mediaType string) (settings.Category, bool)
 }
 
-// Consumer records what a scan found: media_object and library_path rows, the identified work or a manual-identification queue entry (F29), and, when configured, desired items with per-track alignment (section 19.6); it implements scan.Consumer.
+// Consumer records what a scan found (plan/09 section 11): the shared consumer registers, identifies with music's
+// Matcher and records the works, the Review queue and attempts; music adds each album's wanted item with its tracks
+// aligned (section 19.6) and an unverified album's artist, and records a music library's video files itself.
 type Consumer struct {
+	shared       works.Consumer
 	fsys         fsx.FS
 	physical     library.Physical
 	identity     library.Identity
 	unidentified library.Unidentified
-	attempts     *library.Attempts
 	matcher      Matcher
 	videos       VideoLookup
 	clock        clock.Clock
@@ -88,201 +91,49 @@ func NewConsumer(config ConsumerConfig) Consumer {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return Consumer{
+	c := Consumer{
 		fsys: config.FS, physical: config.Physical, identity: config.Identity,
-		unidentified: config.Unidentified, attempts: config.Attempts, matcher: matcher, videos: config.Videos,
+		unidentified: config.Unidentified, matcher: matcher, videos: config.Videos,
 		clock: config.Clock, logger: logger,
 		desired: config.Desired, categories: config.Categories, defaultProfileID: config.DefaultProfileID,
 		people: config.People,
 	}
+	identity := config.Identity
+	shared := works.ConsumerConfig{
+		MediaType: "music", Plural: "albums", UnitOf: matcher.UnitOf, Matcher: matcher,
+		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Clock: config.Clock, Logger: logger,
+		Identity: &identity, Attempts: config.Attempts, Desired: config.Desired, Categories: config.Categories,
+		// ADR-39's claimed half, read from the release folder's name.
+		Claim: func(folder string) (library.AttributeClaim, bool) {
+			return attributeClaimFromReleaseName(path.Base(folder)), true
+		},
+		// Change File Date sets a track to its release date.
+		FileDate: func(observed scan.Observed) (time.Time, bool) {
+			return parseReleaseDate(observed.Probe.Tags.First("date", "originaldate", "year"))
+		},
+		// A folder at a time: a slow fingerprint lookup cut by the scan's time slice redoes one folder, not the batch.
+		RecordEvery: 1,
+		AfterRecord: c.afterRecord,
+	}
+	c.shared = works.NewConsumer(shared)
+	return c
 }
 
-// Observe reads each file's bytes once before any transaction (Invariant 2): hashes, one registration transaction, the pure chain, then one recording transaction; a failure resumes idempotently from the un-advanced cursor.
+// Observe records a music library's video files itself, then has the shared consumer record the rest.
 func (c Consumer) Observe(
 	ctx context.Context, root settings.RootFolder, categoryID int64, batch []scan.Observed,
 ) error {
 	// Every lookup the scan makes follows the library's own provider order.
 	ctx = musicbrainz.ForLibrary(ctx, categoryID)
-	readable := make([]scan.Observed, 0, len(batch))
-	for _, observed := range batch {
-		if observed.Probe.Err == nil {
-			readable = append(readable, observed)
-		}
-	}
-	readable, videos := splitVideos(readable)
+	sound, videos := splitVideos(batch)
+	videos = slices.DeleteFunc(videos, func(observed scan.Observed) bool { return observed.Probe.Err != nil })
 	if err := c.observeVideos(ctx, root, categoryID, videos); err != nil {
 		return err
 	}
-	if len(readable) == 0 {
+	if len(sound) == 0 {
 		return nil
 	}
-
-	readable, mediaObjectIDs, err := c.register(ctx, root, readable)
-	if err != nil || len(readable) == 0 {
-		return err
-	}
-	now := c.clock.Now()
-	if err := c.recordClaimedAttributes(ctx, readable, mediaObjectIDs); err != nil {
-		return fmt.Errorf("music: %w", err)
-	}
-	c.changeFileDates(root, categoryID, readable)
-
-	// A person's identification always wins: those files are registered, never identified again.
-	readable, mediaObjectIDs, err = c.withoutManual(ctx, readable, mediaObjectIDs)
-	if err != nil {
-		return fmt.Errorf("music: %w", err)
-	}
-	if len(readable) == 0 {
-		return nil
-	}
-
-	for _, unit := range c.units(categoryID, readable, mediaObjectIDs) {
-		unit.root, unit.categoryID, unit.at = root, categoryID, now.Unix()
-		if err := c.recordUnit(ctx, unit); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// units groups a batch's files into the units the Matcher answers, in batch order: a folder's files together.
-func (c Consumer) units(categoryID int64, observed []scan.Observed, mediaObjectIDs []int64) []inPlaceRequest {
-	var units []inPlaceRequest
-	byKey := map[string]int{}
-	for index, one := range observed {
-		key := c.matcher.UnitOf(categoryID, one.File.RelPath)
-		at, seen := byKey[key]
-		if !seen {
-			at = len(units)
-			byKey[key] = at
-			units = append(units, inPlaceRequest{})
-		}
-		units[at].observed = append(units[at].observed, one)
-		units[at].mediaObjectIDs = append(units[at].mediaObjectIDs, mediaObjectIDs[index])
-	}
-	return units
-}
-
-// recordUnit asks the Matcher what a unit's files are and records its answer: works, the queue, attempts, wanting.
-func (c Consumer) recordUnit(ctx context.Context, unit inPlaceRequest) error {
-	out := c.matcher.matchInPlace(ctx, unit)
-	links, trackFiles, queued, resolved := out.links, out.trackFiles, out.queued, out.resolved
-	for i, index := range out.queuedIndexes {
-		queued[i].ProviderUnavailable = out.unanswered[index]
-	}
-	if c.attempts != nil {
-		if err := c.attempts.Record(ctx, out.attempts()); err != nil {
-			return fmt.Errorf("music: %w", err)
-		}
-	}
-	workIDs, err := c.identity.ResolveWorks(ctx, c.clock.Now(), links)
-	if err != nil {
-		return fmt.Errorf("music: %w", err)
-	}
-	if err := c.unidentified.Record(ctx, queued); err != nil {
-		return fmt.Errorf("music: %w", err)
-	}
-	// A file that resolves this sweep may have been queued by an earlier one: clearing is a no-op otherwise.
-	if err := c.unidentified.Clear(ctx, resolved); err != nil {
-		return fmt.Errorf("music: %w", err)
-	}
-	if err := c.discoverWanted(ctx, unit.categoryID, workIDs, trackFiles); err != nil {
-		return fmt.Errorf("music: %w", err)
-	}
-	if err := c.settleUnverified(ctx, links, workIDs, out.unverifiedArtist, resolved); err != nil {
-		return fmt.Errorf("music: %w", err)
-	}
-	c.logger.Info("scan batch recorded",
-		slog.Int64("root_folder_id", unit.root.ID), slog.Int("files", len(unit.observed)),
-		slog.Int("identified", len(resolved)), slog.Int("queued", len(queued)), slog.Int("unverified", len(links)-len(resolved)))
-	return nil
-}
-
-// register is the shared REGISTER step over the readable files; a file that vanished since the scan is left for the next one.
-func (c Consumer) register(ctx context.Context, root settings.RootFolder, readable []scan.Observed) ([]scan.Observed, []int64, error) {
-	registration := works.Registration{MediaType: "music", FS: c.fsys, Physical: c.physical, Clock: c.clock, Logger: c.logger}
-	kept, _, registered, err := registration.Register(ctx, root.ID, root.Path, readable)
-	if err != nil || len(kept) == 0 {
-		return nil, nil, err
-	}
-	mediaObjectIDs := make([]int64, len(registered))
-	for index, file := range registered {
-		mediaObjectIDs[index] = file.MediaObjectID
-	}
-	return kept, mediaObjectIDs, nil
-}
-
-// settleUnverified keeps a new unverified album unmonitored with its artist credited (D6), and takes
-// files identified this sweep off any unverified album they were on.
-func (c Consumer) settleUnverified(
-	ctx context.Context, links []library.WorkLink, workIDs []int64, artist string, resolved []int64,
-) error {
-	settled := map[int64]bool{}
-	for index, link := range links {
-		workID := workIDs[index]
-		if link.Provider != ProviderLocalAlbum || settled[workID] {
-			continue
-		}
-		settled[workID] = true
-		if err := c.unmonitorWork(ctx, workID); err != nil {
-			return err
-		}
-		if artist != "" && c.people != nil {
-			personID, err := c.people.ResolveFolderArtist(ctx, c.clock.Now(), ProviderLocalArtist, artist)
-			if err != nil {
-				return err
-			}
-			if err := c.people.AddLeadCredit(ctx, workID, personID, CreditRoleArtist); err != nil {
-				return err
-			}
-		}
-	}
-	if len(resolved) == 0 {
-		return nil
-	}
-	if present, err := c.identity.AnyUnverified(ctx); err != nil || !present {
-		return err
-	}
-	deleted, err := c.identity.LeaveUnverified(ctx, resolved)
-	if len(deleted) > 0 {
-		c.logger.Info("unverified albums removed: their last files were identified", slog.Any("titles", deleted))
-	}
-	return err
-}
-
-func (c Consumer) unmonitorWork(ctx context.Context, workID int64) error {
-	if c.desired == nil {
-		return nil
-	}
-	items, err := c.desired.AlbumItemsForWork(ctx, workID)
-	if err != nil {
-		return err
-	}
-	for _, item := range items {
-		if err := c.desired.SetItemMonitored(ctx, item.ID, false); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// discoverWanted (section 19.6) ensures each resolved work's album-level SET item and aligns this batch's files; an unenriched work keeps required_count unknown. Skipped without Desired/Categories or with categoryID 0.
-func (c Consumer) discoverWanted(ctx context.Context, categoryID int64, workIDs []int64, trackFiles []TrackFile) error {
-	if c.desired == nil || c.categories == nil || categoryID == 0 {
-		return nil
-	}
-	byWork := make(map[int64][]TrackFile)
-	for index, workID := range workIDs {
-		byWork[workID] = append(byWork[workID], trackFiles[index])
-	}
-	for workID, candidates := range byWork {
-		if err := DiscoverWanted(
-			ctx, c.desired, c.categories, c.clock, c.defaultProfileID, categoryID, workID, candidates,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
+	return c.shared.Observe(ctx, root, categoryID, sound)
 }
 
 // DiscoverWanted is section 19.6's discovery shared with import commit so there is one policy, not two; an unenriched tracklist is aligned later from recorded claims. A no-op without desired/categories, category 0, or monitor_discovered=none.
@@ -438,41 +289,5 @@ func newEditionLink(observed scan.Observed) *library.EditionLink {
 	return &library.EditionLink{
 		Provider: ProviderRelease, ExternalID: release, Confidence: 1.0,
 		Edition: library.EditionIdentity{Kind: "unknown", Label: release},
-	}
-}
-
-func (c Consumer) withoutManual(
-	ctx context.Context, observed []scan.Observed, mediaObjectIDs []int64,
-) ([]scan.Observed, []int64, error) {
-	kept, err := works.ScanIdentifies(ctx, c.unidentified, mediaObjectIDs)
-	if err != nil || len(kept) == len(mediaObjectIDs) {
-		return observed, mediaObjectIDs, err
-	}
-	keptObserved, keptIDs := make([]scan.Observed, len(kept)), make([]int64, len(kept))
-	for k, i := range kept {
-		keptObserved[k], keptIDs[k] = observed[i], mediaObjectIDs[i]
-	}
-	return keptObserved, keptIDs, nil
-}
-
-// changeFileDates is a library's "Change File Date" at rescan (Sonarr's): each file's date becomes
-// its release date. Never on a root Solarr may not write to (Invariant 69); a failure is logged.
-func (c Consumer) changeFileDates(root settings.RootFolder, categoryID int64, batch []scan.Observed) {
-	if root.ReadOnly || !root.Writable || c.categories == nil {
-		return
-	}
-	category, found := c.categories.Category(categoryID)
-	if !found || category.FileManagement.ChangeFileDate != settings.FileDateReleaseDate {
-		return
-	}
-	for _, observed := range batch {
-		released, ok := parseReleaseDate(observed.Probe.Tags.First("date", "originaldate", "year"))
-		if !ok || observed.File.ModTime.Equal(released) {
-			continue
-		}
-		absolute := path.Join(root.Path, observed.File.RelPath)
-		if err := c.fsys.Chtimes(absolute, released); err != nil {
-			c.logger.Warn("file date not changed", slog.String("path", absolute), slog.Any("error", err))
-		}
 	}
 }
