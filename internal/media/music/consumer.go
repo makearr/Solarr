@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -197,33 +198,12 @@ func (c Consumer) recordUnit(ctx context.Context, unit inPlaceRequest) error {
 	return nil
 }
 
-// register hashes the readable files and records them as media objects; a file that vanished since the scan is left for the next one.
+// register is the shared REGISTER step over the readable files; a file that vanished since the scan is left for the next one.
 func (c Consumer) register(ctx context.Context, root settings.RootFolder, readable []scan.Observed) ([]scan.Observed, []int64, error) {
-	now := c.clock.Now()
-	files := make([]library.PhysicalFile, 0, len(readable))
-	kept := readable[:0:0]
-	for _, observed := range readable {
-		absolute := path.Join(root.Path, observed.File.RelPath)
-		hash, err := library.QuickHash(c.fsys, absolute, observed.File.SizeBytes)
-		if library.FileVanished(err) {
-			c.logger.Debug("file gone or shorter than scanned; left for the next scan", slog.String("path", observed.File.RelPath), slog.Any("error", err))
-			continue
-		}
-		if err != nil {
-			return nil, nil, fmt.Errorf("music: %w", err)
-		}
-		kept = append(kept, observed)
-		files = append(files, library.PhysicalFile{
-			RelPath: observed.File.RelPath, SizeBytes: observed.File.SizeBytes,
-			QuickHash: hash, FirstSeenAt: now,
-		})
-	}
-	if len(kept) == 0 {
-		return nil, nil, nil
-	}
-	registered, err := c.physical.RegisterBatch(ctx, root.ID, files)
-	if err != nil {
-		return nil, nil, fmt.Errorf("music: %w", err)
+	registration := works.Registration{MediaType: "music", FS: c.fsys, Physical: c.physical, Clock: c.clock, Logger: c.logger}
+	kept, _, registered, err := registration.Register(ctx, root.ID, root.Path, readable)
+	if err != nil || len(kept) == 0 {
+		return nil, nil, err
 	}
 	mediaObjectIDs := make([]int64, len(registered))
 	for index, file := range registered {
