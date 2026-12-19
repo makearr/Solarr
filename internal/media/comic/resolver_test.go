@@ -206,3 +206,17 @@ func TestNamesASeries_ABareNumberOrAVolumeFolderIsNoTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestEvidenceOfPath_ARealShapeFileNamedWithSeriesYearVolumeAndIssue(t *testing.T) {
+	for _, rel := range []string{"Asterisk (1961) Volume 01 Issue 001.cbz", "Volume 01 (1961)/Asterisk (1961) Volume 01 Issue 001.cbz"} {
+		ev := evidenceOfPath(rel, Facts{})
+		t.Logf("%s: series %q year %d", rel, ev.Series, ev.Year)
+	}
+	ev := evidenceOfPath("Asterisk/Volume 01 (1961)/Asterisk (1961) Volume 01 Issue 001.cbz", Facts{})
+	found := []Candidate{{Provider: "gcd", ID: "1", Title: "Astérisk (1961)", Year: 1961, Language: "en", Count: 40}}
+	ev.Files = 40
+	got := identifications(found, ev, []string{"en"})
+	if !slices.ContainsFunc(got[0].Evidence, func(e model.MatchEvidence) bool { return e.Kind == model.EvidenceExactTitleYear }) {
+		t.Errorf("series %q year %d: evidence %+v, want exact_title_year", ev.Series, ev.Year, got[0].Evidence)
+	}
+}

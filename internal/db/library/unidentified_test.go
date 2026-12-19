@@ -214,3 +214,19 @@ func TestUnidentified_ListDueSkipsFilesWhoseRetryIsNotDue(t *testing.T) {
 		t.Fatalf("forced = %+v, %v; want both", all, err)
 	}
 }
+
+// A candidate stored in the compact form keeps the evidence a review acts on (an exact title and year), not only its title.
+func TestUnitCandidates_CompactFormKeepsTheEvidenceKindsBeyondTheTitle(t *testing.T) {
+	stored := library.CandidatesJSON([]model.Identification{{
+		Strategy: "parse", ExternalID: &model.ExternalID{Provider: "gcd", ExternalID: "7"}, Confidence: 0.4,
+		Evidence: []model.MatchEvidence{{Kind: "parse", Detail: "Invented (1961)"}, {Kind: model.EvidenceExactTitleYear, Detail: "Invented (1961)"}},
+	}})
+	read, err := library.UnitCandidates(stored)
+	if err != nil || len(read) != 1 {
+		t.Fatalf("read = %+v, %v", read, err)
+	}
+	want := []model.MatchEvidence{{Kind: "parse", Detail: "Invented (1961)"}, {Kind: model.EvidenceExactTitleYear, Detail: "Invented (1961)"}}
+	if !reflect.DeepEqual(read[0].Evidence, want) {
+		t.Errorf("evidence = %+v, want %+v", read[0].Evidence, want)
+	}
+}

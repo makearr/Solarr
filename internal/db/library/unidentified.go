@@ -47,6 +47,8 @@ type Candidate struct {
 	// Date and Studio are what the candidate was released on and by, when its evidence names them (a searched scene).
 	Date   string `json:"date,omitempty"`
 	Studio string `json:"studio,omitempty"`
+	// Facts are the other evidence the candidate was ranked on (an exact title and year), which a review screen acts on.
+	Facts []model.MatchEvidence `json:"facts,omitempty"`
 }
 
 // Row is one page entry.
@@ -74,6 +76,8 @@ func encodeCandidates(candidates []model.Identification) (string, error) {
 				entry.Date = evidence.Detail
 			case evidence.Kind == "studio" && entry.Studio == "":
 				entry.Studio = evidence.Detail
+			case evidence.Kind != "parse" && evidence.Kind != "date" && evidence.Kind != "studio":
+				entry.Facts = append(entry.Facts, evidence)
 			}
 		}
 		if candidate.ExternalID != nil {
@@ -307,6 +311,11 @@ func UnitCandidates(stored string) ([]model.Identification, error) {
 		}
 		if candidate.Date != "" && !hasEvidence(whole[index].Evidence, "date") {
 			whole[index].Evidence = append(whole[index].Evidence, model.MatchEvidence{Kind: "date", Detail: candidate.Date})
+		}
+		for _, fact := range candidate.Facts {
+			if !hasEvidence(whole[index].Evidence, fact.Kind) {
+				whole[index].Evidence = append(whole[index].Evidence, fact)
+			}
 		}
 		if candidate.Studio != "" && !hasEvidence(whole[index].Evidence, "studio") {
 			whole[index].Evidence = append(whole[index].Evidence, model.MatchEvidence{Kind: "studio", Detail: candidate.Studio})
