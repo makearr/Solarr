@@ -17,6 +17,8 @@ type OrderingSource interface {
 	Episodes(ctx context.Context, id int64, order string) ([]tvdb.Episode, error)
 	// EpisodesIn is Episodes with the titles in a two-letter language; ok is false when TheTVDB has no code for it.
 	EpisodesIn(ctx context.Context, id int64, order, language string) (episodes []tvdb.Episode, ok bool, err error)
+	// SeriesIn is the series' name and overview in a two-letter language; found is false when TheTVDB has none.
+	SeriesIn(ctx context.Context, id int64, language string) (translation tvdb.Translation, found bool, err error)
 }
 
 // FieldNumberingBasis is the work field that says which list a series' episodes are numbered by.

@@ -322,6 +322,7 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, recentOnl
 	}
 	ApplyPriority(&merged, bySource, order)
 	s.fillTitlesFromTVDB(ctx, &merged, ids.TVDB)
+	s.translateSeriesFromTVDB(ctx, &merged, ids.TVDB)
 	s.translateTitlesFromTVDB(ctx, &merged, ids.TVDB)
 	// Wikidata's genres are too fine ("crime drama television series") to lead; they only fill where no one has any.
 	if len(merged.Genres) == 0 && haveFacts {
@@ -1323,6 +1324,35 @@ func (s Service) fillTitlesFromTVDB(ctx context.Context, series *Series, tvdbID 
 		} else if name, found := byKey[Key{have.Season, have.Number}]; found {
 			have.Title = name
 		}
+	}
+}
+
+// translateSeriesFromTVDB gives the series the name and overview TheTVDB holds in the metadata language when that is not
+// the series' own, keeping the name it had as an alias so releases and folders under it still match.
+func (s Service) translateSeriesFromTVDB(ctx context.Context, series *Series, tvdbID int64) {
+	if s.Orderings == nil || s.MetadataLanguage == nil || tvdbID == 0 {
+		return
+	}
+	language := s.MetadataLanguage()
+	if language == "" || tvdb.SameLanguage(language, series.OriginalLanguage) {
+		return
+	}
+	translation, found, err := s.Orderings.SeriesIn(ctx, tvdbID, language)
+	if err != nil {
+		s.warn("tvdb", tvdbID, err)
+		return
+	}
+	if !found {
+		return
+	}
+	if name := strings.TrimSpace(translation.Name); name != "" && name != series.Title {
+		if series.Title != "" && !slices.Contains(series.Aliases, series.Title) {
+			series.Aliases = append(series.Aliases, series.Title)
+		}
+		series.Title = name
+	}
+	if overview := strings.TrimSpace(translation.Overview); overview != "" {
+		series.Overview = overview
 	}
 }
 

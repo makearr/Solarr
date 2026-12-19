@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A series' name and overview now follow the metadata language from TheTVDB's translations (as episode titles already did); the name it had stays as an alias, and a series with no translation keeps the original.
+
 - A release named after one series is now offered to another series' wanted episode when the two are linked as the same broadcast, read in that series' own season and episode numbers, even when the first series does not want it.
 
 - A multi-disc album whose files carry no disc tag now keeps its discs: the disc is read from a `1-01` or `CD2` in the file name, the disc folder, or a `(Disc 2)` on the album tag, and that suffix no longer ends up in the album name or folder.

@@ -32,6 +32,10 @@ func (fakeOrderings) Episodes(_ context.Context, _ int64, order string) ([]tvdb.
 	}, nil
 }
 
+func (fakeOrderings) SeriesIn(context.Context, int64, string) (tvdb.Translation, bool, error) {
+	return tvdb.Translation{}, false, nil
+}
+
 func (fakeOrderings) EpisodesIn(context.Context, int64, string, string) ([]tvdb.Episode, bool, error) {
 	return nil, false, nil
 }

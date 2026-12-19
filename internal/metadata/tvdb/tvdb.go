@@ -203,6 +203,20 @@ func (c Client) Episodes(ctx context.Context, id int64, order string) ([]Episode
 	return c.episodesAt(ctx, "/series/"+strconv.FormatInt(id, 10)+"/episodes/"+url.PathEscape(order))
 }
 
+// SeriesIn reads a series' name and overview as TheTVDB holds them in a language (two letters, as the interface
+// offers them); found is false for a language the table does not know and for one TheTVDB has no translation in.
+func (c Client) SeriesIn(ctx context.Context, id int64, language string) (translation Translation, found bool, err error) {
+	three, known := ThreeLetter(language)
+	if !known {
+		return Translation{}, false, nil
+	}
+	err = c.get(ctx, "/series/"+strconv.FormatInt(id, 10)+"/translations/"+three, nil, &translation)
+	if errors.Is(err, ErrNotFound) {
+		return Translation{}, false, nil
+	}
+	return translation, err == nil && (translation.Name != "" || translation.Overview != ""), err
+}
+
 // EpisodesIn is Episodes with the names and overviews TheTVDB holds in a language (two letters, as the interface
 // offers them); ok is false for a language the table does not know.
 func (c Client) EpisodesIn(ctx context.Context, id int64, order, language string) (episodes []Episode, ok bool, err error) {

@@ -127,3 +127,26 @@ func TestUnknownSeriesIsNotFound(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A series' translation is read by its three-letter code; a language TheTVDB has none in is "not found", not an error.
+func TestSeriesInReadsTheTranslationAndAnswersNothingWhenThereIsNone(t *testing.T) {
+	transport := &routed{
+		answers: map[string]string{
+			"/v4/login":                      loginAnswer,
+			"/v4/series/42/translations/spa": `{"status":"success","data":{"name":"Serie de ejemplo","overview":"Una trama.","language":"spa"}}`,
+			"/v4/series/42/translations/deu": `{"status":"failure","message":"NotFoundException: error fetching translation","data":null}`,
+		},
+		statuses: map[string][]int{"/v4/series/42/translations/deu": {http.StatusNotFound}},
+	}
+	client := newClient(t, transport, "k")
+	translation, found, err := client.SeriesIn(t.Context(), 42, "es")
+	if err != nil || !found || translation.Name != "Serie de ejemplo" || translation.Overview != "Una trama." {
+		t.Errorf("es = %+v, %v, %v", translation, found, err)
+	}
+	if _, found, err := client.SeriesIn(t.Context(), 42, "de"); found || err != nil {
+		t.Errorf("de: found %v, err %v; want neither", found, err)
+	}
+	if _, found, err := client.SeriesIn(t.Context(), 42, "zz"); found || err != nil {
+		t.Errorf("unknown language: found %v, err %v", found, err)
+	}
+}

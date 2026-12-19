@@ -21,6 +21,9 @@ func (*translatedOrderings) Series(context.Context, int64) (tvdb.Series, error) 
 func (*translatedOrderings) Episodes(context.Context, int64, string) ([]tvdb.Episode, error) {
 	return nil, nil
 }
+func (*translatedOrderings) SeriesIn(context.Context, int64, string) (tvdb.Translation, bool, error) {
+	return tvdb.Translation{}, false, nil
+}
 func (o *translatedOrderings) EpisodesIn(_ context.Context, _ int64, _, language string) ([]tvdb.Episode, bool, error) {
 	o.asked = language
 	return o.listed, o.known, o.err
@@ -65,6 +68,38 @@ func TestTranslateTitlesKeepsTitlesWhenTVDBFailsOrKnowsNoCode(t *testing.T) {
 		Service{Orderings: orderings, MetadataLanguage: func() string { return "de" }}.translateTitlesFromTVDB(t.Context(), series, 5)
 		if series.Episodes[1].Title != "Second" {
 			t.Errorf("title = %q", series.Episodes[1].Title)
+		}
+	}
+}
+
+type translatedSeries struct {
+	translatedOrderings
+	translation tvdb.Translation
+	found       bool
+}
+
+func (o *translatedSeries) SeriesIn(context.Context, int64, string) (tvdb.Translation, bool, error) {
+	return o.translation, o.found, nil
+}
+
+// The series takes TheTVDB's name and overview in the metadata language and keeps its old name as an alias; with no
+// translation, or in its own language, nothing changes.
+func TestTranslateSeriesTakesTVDBsNameAndOverviewAndKeepsTheOldNameAsAnAlias(t *testing.T) {
+	orderings := &translatedSeries{translation: tvdb.Translation{Name: "Beispielserie", Overview: "Eine Handlung."}, found: true}
+	series := &Series{Title: "Example Show", Overview: "A plot.", OriginalLanguage: "eng"}
+	Service{Orderings: orderings, MetadataLanguage: func() string { return "de" }}.translateSeriesFromTVDB(t.Context(), series, 5)
+	if series.Title != "Beispielserie" || series.Overview != "Eine Handlung." || len(series.Aliases) != 1 || series.Aliases[0] != "Example Show" {
+		t.Errorf("series = %+v", series)
+	}
+
+	for name, service := range map[string]Service{
+		"own language":   {Orderings: orderings, MetadataLanguage: func() string { return "en" }},
+		"no translation": {Orderings: &translatedSeries{}, MetadataLanguage: func() string { return "de" }},
+	} {
+		kept := &Series{Title: "Example Show", Overview: "A plot.", OriginalLanguage: "eng"}
+		service.translateSeriesFromTVDB(t.Context(), kept, 5)
+		if kept.Title != "Example Show" || kept.Overview != "A plot." || len(kept.Aliases) != 0 {
+			t.Errorf("%s: series = %+v", name, kept)
 		}
 	}
 }
