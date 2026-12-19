@@ -16,6 +16,7 @@ import (
 // WantedPartRow is one part wanted at its own grain: missing, or held with the file a cutoff view judges.
 type WantedPartRow struct {
 	PartID, WorkID       int64
+	CategoryID           int64
 	WorkTitle            string
 	GroupRef, GroupLabel string
 	Number, Title, Date  string
@@ -25,20 +26,23 @@ type WantedPartRow struct {
 
 // WantedPartsReader reads Wanted at the grain of a part. Defined here, implemented by the caller.
 type WantedPartsReader interface {
-	// Missing answers up to limit missing parts of a library after the cursor (date, id), newest first.
-	Missing(ctx context.Context, categoryID int64, after paginate.TextCursor, limit int) ([]WantedPartRow, error)
+	// Missing answers up to limit missing parts of the libraries after the cursor (date, id), newest first.
+	Missing(ctx context.Context, categoryIDs []int64, after paginate.TextCursor, limit int) ([]WantedPartRow, error)
 	// Held answers every part of a library with a measured file, for the cutoff view to judge.
 	Held(ctx context.Context, categoryID int64) ([]WantedPartRow, error)
 }
 
 func (s *Server) routeListWantedParts(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	categoryID, err := strconv.ParseInt(query.Get("category_id"), 10, 64)
-	if err != nil {
-		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id is required and must be a number")
-		return
+	params := gen.ListWantedPartsParams{}
+	if raw := query.Get("category_id"); raw != "" {
+		categoryID, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id must be a number")
+			return
+		}
+		params.CategoryId = &categoryID
 	}
-	params := gen.ListWantedPartsParams{CategoryId: categoryID}
 	if raw := query.Get("cursor"); raw != "" {
 		params.Cursor = &raw
 	}
@@ -64,7 +68,7 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 		writeError(w, s.logger, err)
 		return
 	}
-	category, err := access.Category(params.CategoryId, settings.PermissionRead)
+	categories, err := s.wantedPartCategories(access, params.CategoryId)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -80,50 +84,55 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 	}
 	limit := paginate.ClampLimit(derefOr(params.Limit, 0))
 	if derefOr(params.View, gen.ListWantedPartsParamsViewMissing) == gen.ListWantedPartsParamsViewCutoff {
-		judged := category.QualityTarget != nil || category.QualityCutoffID != nil
-		page := gen.WantedPartPage{Items: []gen.WantedPart{}, Judged: &judged}
-		if !judged {
-			writeJSON(w, s.logger, http.StatusOK, page)
-			return
-		}
-		held, err := s.wantedParts.Held(r.Context(), params.CategoryId)
-		if err != nil {
-			writeError(w, s.logger, err)
-			return
-		}
+		page := gen.WantedPartPage{Items: []gen.WantedPart{}}
+		judgedAny := false
 		skipped := int64(0)
-		for _, row := range held {
-			view := wantedPartView(row)
-			if view.File == nil {
+	cutoff:
+		for _, category := range categories {
+			judged := category.QualityTarget != nil || category.QualityCutoffID != nil
+			if !judged {
 				continue
 			}
-			judgement, ok := quality.Judge(access.Snapshot(), category, partFileFacts(*view.File))
-			if !ok || judgement.MeetsCutoff {
-				continue
+			judgedAny = true
+			held, err := s.wantedParts.Held(r.Context(), category.ID)
+			if err != nil {
+				writeError(w, s.logger, err)
+				return
 			}
-			if skipped < cursor.ID {
-				skipped++
-				continue
+			for _, row := range held {
+				view := wantedPartView(row)
+				if view.File == nil {
+					continue
+				}
+				judgement, ok := quality.Judge(access.Snapshot(), category, partFileFacts(*view.File))
+				if !ok || judgement.MeetsCutoff {
+					continue
+				}
+				if skipped < cursor.ID {
+					skipped++
+					continue
+				}
+				if len(page.Items) == limit {
+					next := paginate.TextCursor{Sort: "offset", ID: cursor.ID + int64(limit)}.Encode()
+					page.NextCursor = &next
+					break cutoff
+				}
+				meetsTarget, meetsCutoff := judgement.MeetsTarget, judgement.MeetsCutoff
+				if category.QualityTarget != nil {
+					view.File.MeetsTarget = &meetsTarget
+				}
+				view.File.MeetsCutoff = &meetsCutoff
+				if category.QualityTarget != nil {
+					setTargetCloseness(view.File, *category.QualityTarget, wantedLanguages(access.Snapshot(), category), judgement)
+				}
+				page.Items = append(page.Items, view)
 			}
-			if len(page.Items) == limit {
-				next := paginate.TextCursor{Sort: "offset", ID: cursor.ID + int64(limit)}.Encode()
-				page.NextCursor = &next
-				break
-			}
-			meetsTarget, meetsCutoff := judgement.MeetsTarget, judgement.MeetsCutoff
-			if category.QualityTarget != nil {
-				view.File.MeetsTarget = &meetsTarget
-			}
-			view.File.MeetsCutoff = &meetsCutoff
-			if category.QualityTarget != nil {
-				setTargetCloseness(view.File, *category.QualityTarget, wantedLanguages(access.Snapshot(), category), judgement)
-			}
-			page.Items = append(page.Items, view)
 		}
+		page.Judged = &judgedAny
 		writeJSON(w, s.logger, http.StatusOK, page)
 		return
 	}
-	rows, err := s.wantedParts.Missing(r.Context(), params.CategoryId, cursor, limit+1)
+	rows, err := s.wantedParts.Missing(r.Context(), categoryIDsOf(categories), cursor, limit+1)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -143,7 +152,7 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 
 func wantedPartView(row WantedPartRow) gen.WantedPart {
 	view := gen.WantedPart{
-		PartId: row.PartID, WorkId: row.WorkID, WorkTitle: row.WorkTitle, GroupRef: row.GroupRef, GroupLabel: row.GroupLabel,
+		PartId: row.PartID, WorkId: row.WorkID, CategoryId: row.CategoryID, WorkTitle: row.WorkTitle, GroupRef: row.GroupRef, GroupLabel: row.GroupLabel,
 		Number: row.Number, Title: strPtr(row.Title), Date: strPtr(row.Date),
 	}
 	if !row.AvailableAt.IsZero() {
@@ -153,4 +162,30 @@ func wantedPartView(row WantedPartRow) gen.WantedPart {
 		view.File = partFileView(*row.File)
 	}
 	return view
+}
+
+// wantedPartCategories is the named library, or every readable one whose type is wanted by part.
+func (s *Server) wantedPartCategories(access authz.Access, named *int64) ([]settings.Category, error) {
+	if named != nil {
+		category, err := access.Category(*named, settings.PermissionRead)
+		if err != nil {
+			return nil, err
+		}
+		return []settings.Category{category}, nil
+	}
+	var categories []settings.Category
+	for _, category := range access.Categories(settings.PermissionRead) {
+		if info, known := s.mediaTypeInfo(category.MediaType); known && info.WantedGrain == "part" {
+			categories = append(categories, category)
+		}
+	}
+	return categories, nil
+}
+
+func categoryIDsOf(categories []settings.Category) []int64 {
+	ids := make([]int64, len(categories))
+	for i, category := range categories {
+		ids[i] = category.ID
+	}
+	return ids
 }

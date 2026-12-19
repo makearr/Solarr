@@ -13231,7 +13231,10 @@ type WantedState string
 // WantedPart defines model for WantedPart.
 type WantedPart struct {
 	AvailableAt *time.Time `json:"available_at,omitempty"`
-	Date        *string    `json:"date,omitempty"`
+
+	// CategoryId The library the part is wanted in.
+	CategoryId int64   `json:"category_id"`
+	Date       *string `json:"date,omitempty"`
 
 	// File The file covering one part, and what probing measured of it.
 	File       *PartFile `json:"file,omitempty"`
@@ -15028,7 +15031,7 @@ type CreateUserAPIKeyJSONBody struct {
 
 // ListWantedPartsParams defines parameters for ListWantedParts.
 type ListWantedPartsParams struct {
-	CategoryId int64                      `form:"category_id" json:"category_id"`
+	CategoryId *int64                     `form:"category_id,omitempty" json:"category_id,omitempty"`
 	View       *ListWantedPartsParamsView `form:"view,omitempty" json:"view,omitempty"`
 	Cursor     *string                    `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit      *int                       `form:"limit,omitempty" json:"limit,omitempty"`
@@ -17346,7 +17349,7 @@ type ServerInterface interface {
 	// DeleteUserAPIKey Revoke one key of one account. Administrator only.
 	// (DELETE /users/{id}/apikeys/{key_id})
 	DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64)
-	// ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff).
+	// ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a library it spans every library the caller can read whose type is wanted by part.
 	// (GET /wanted/parts)
 	ListWantedParts(w http.ResponseWriter, r *http.Request, params ListWantedPartsParams)
 	// ListWebhooks Every outgoing webhook with its last delivery and how many deliveries wait. Administrator only; the address and secret are never returned.
@@ -20219,7 +20222,7 @@ func (_ Unimplemented) DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff).
+// ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a library it spans every library the caller can read whose type is wanted by part.
 // (GET /wanted/parts)
 func (_ Unimplemented) ListWantedParts(w http.ResponseWriter, r *http.Request, params ListWantedPartsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -32508,9 +32511,9 @@ func (siw *ServerInterfaceWrapper) ListWantedParts(w http.ResponseWriter, r *htt
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListWantedPartsParams
 
-	// ------------- Required query parameter "category_id" -------------
+	// ------------- Optional query parameter "category_id" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

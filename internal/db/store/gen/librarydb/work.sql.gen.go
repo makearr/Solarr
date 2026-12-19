@@ -1654,10 +1654,12 @@ func (q *Queries) ListUnverifiedWorkFilePairs(ctx context.Context, mediaObjectId
 }
 
 const listWantedParts = `-- name: ListWantedParts :many
-SELECT p.id AS part_id, p.work_id, w.canonical_title AS work_title, p.media_ref, p.title, p.date, p.available_at
+SELECT p.id AS part_id, p.work_id, w.canonical_title AS work_title, p.media_ref, p.title, p.date, p.available_at,
+       CAST((SELECT MIN(d.category_id) FROM desired_item d WHERE d.work_id = w.id
+             AND d.category_id IN (SELECT value FROM json_each(?1))) AS INTEGER) AS category_id
 FROM work_part p
 JOIN work w ON w.id = p.work_id
-WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?1)
+WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1)))
   AND p.monitored = 1 AND p.optional = 0
   AND ((p.available_at IS NOT NULL
         AND p.available_at + COALESCE(p.available_grace, CASE p.available_confidence WHEN 'high' THEN 7200 WHEN 'medium' THEN 43200 ELSE 129600 END) <= ?2)
@@ -1674,12 +1676,12 @@ LIMIT ?6
 `
 
 type ListWantedPartsParams struct {
-	CategoryID int64
-	Now        sql.NullInt64
-	Today      sql.NullString
-	AfterDate  sql.NullString
-	AfterID    int64
-	PageSize   int64
+	CategoryIds interface{}
+	Now         sql.NullInt64
+	Today       sql.NullString
+	AfterDate   sql.NullString
+	AfterID     int64
+	PageSize    int64
 }
 
 type ListWantedPartsRow struct {
@@ -1690,12 +1692,13 @@ type ListWantedPartsRow struct {
 	Title       sql.NullString
 	Date        sql.NullString
 	AvailableAt sql.NullInt64
+	CategoryID  int64
 }
 
-// A library's missing parts, newest first: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
+// The missing parts of one or more libraries, newest first: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
 func (q *Queries) ListWantedParts(ctx context.Context, arg ListWantedPartsParams) ([]ListWantedPartsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listWantedParts,
-		arg.CategoryID,
+		arg.CategoryIds,
 		arg.Now,
 		arg.Today,
 		arg.AfterDate,
@@ -1717,6 +1720,7 @@ func (q *Queries) ListWantedParts(ctx context.Context, arg ListWantedPartsParams
 			&i.Title,
 			&i.Date,
 			&i.AvailableAt,
+			&i.CategoryID,
 		); err != nil {
 			return nil, err
 		}

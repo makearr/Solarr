@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Bookmark, BookmarkCheck, ChevronDown, ChevronRight, Link2, Search, Trash2, User } from "lucide-react";
+import { Columns3, Bookmark, BookmarkCheck, ChevronDown, ChevronRight, Link2, Search, Trash2, User } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -9,6 +10,7 @@ import type { MediaTypeInfo } from "@/lib/useMediaTypes";
 import { t, type Vocabulary } from "@/lib/i18n";
 import { Button } from "@/ui/Button";
 import { Chip } from "@/ui/Chip";
+import { MenuCheck } from "@/ui/MenuCheck";
 import { HeartButton } from "@/ui/HeartButton";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 
@@ -25,6 +27,54 @@ import { fileTagChips, formatDuration, formatMinutes, partState, sceneNumber, ty
 type Part = components["schemas"]["WorkPart"];
 type Group = components["schemas"]["WorkGroup"];
 type Credit = components["schemas"]["Credit"];
+
+const PART_COLUMNS = ["files", "runtime", "aired", "credits"] as const;
+export type PartColumn = (typeof PART_COLUMNS)[number];
+
+/** The columns a person hides on the parts tables, kept in the address (`hide=runtime,aired`) so a link carries the view. */
+export function usePartColumns(): { hidden: ReadonlySet<PartColumn>; toggle: (column: PartColumn) => void } {
+  const search = useSearch({ strict: false }) as { hide?: string };
+  const navigate = useNavigate();
+  const hidden = new Set(String(search.hide ?? "").split(",").filter((entry): entry is PartColumn => PART_COLUMNS.includes(entry as PartColumn)));
+  const toggle = (column: PartColumn) => {
+    const next = new Set(hidden);
+    if (!next.delete(column)) next.add(column);
+    void navigate({ to: ".", search: (held: Record<string, unknown>) => ({ ...held, hide: next.size ? [...next].join(",") : undefined }), replace: true });
+  };
+  return { hidden, toggle };
+}
+
+/** Which of the parts tables' columns show: files and quality chips, runtime and rating, air date, credits. */
+export function PartColumnsMenu() {
+  const { hidden, toggle } = usePartColumns();
+  const labels: Record<PartColumn, string> = {
+    files: t("partColumns.files"), runtime: t("partColumns.runtime"), aired: t("partColumns.aired"), credits: t("partColumns.credits"),
+  };
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger aria-label={t("partColumns.title")} title={t("partColumns.title")} className="flex items-center gap-1 self-end rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink">
+        <Columns3 aria-hidden className="size-3.5" />
+        {t("partColumns.title")}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-44 rounded-md border border-border-subtle bg-surface p-1 text-sm shadow-lg">
+          {PART_COLUMNS.map((column) => (
+            <DropdownMenu.CheckboxItem
+              key={column}
+              checked={!hidden.has(column)}
+              onSelect={(event) => event.preventDefault()}
+              onCheckedChange={() => toggle(column)}
+              className="flex cursor-default items-center gap-2 rounded px-2 py-1 outline-none data-[highlighted]:bg-canvas"
+            >
+              <MenuCheck />
+              {labels[column]}
+            </DropdownMenu.CheckboxItem>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
 
 /** Every part of a work, or of one group, a page at a time until all are here; nothing is fetched until enabled. */
 export function useAllParts(workId: number, group: string | undefined, enabled = true) {
@@ -211,6 +261,7 @@ function PartRow({
   actions: PartActions;
   focused: boolean;
 }) {
+  const { hidden } = usePartColumns();
   const rowRef = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
     if (focused) rowRef.current?.scrollIntoView({ block: "center" });
@@ -258,7 +309,7 @@ function PartRow({
                 {t("work.sceneNumber", { number: scene })}
               </span>
             )}
-            {part.file && (
+            {part.file && !hidden.has("files") && (
               <span className="mt-0.5 flex flex-wrap items-center gap-1">
                 {fileTagChips(part.file).map((chip) => (
                   <Chip key={chip.text} tone={chip.tone} title={chip.title}>{chip.text}</Chip>
@@ -266,17 +317,17 @@ function PartRow({
                 {!unsearched && <TargetChip file={part.file} />}
               </span>
             )}
-            {part.file && <ExpertFileInfo mediaObjectId={part.file.media_object_id} categoryId={categoryId} />}
-            <PartCredits credits={part.credits ?? []} categoryId={categoryId} info={info} />
+            {part.file && !hidden.has("files") && <ExpertFileInfo mediaObjectId={part.file.media_object_id} categoryId={categoryId} />}
+            {!hidden.has("credits") && <PartCredits credits={part.credits ?? []} categoryId={categoryId} info={info} />}
             {actions.badgesOf?.(part)}
           </div>
         </div>
       </td>
-      <td className="hidden whitespace-nowrap py-1.5 pr-3 text-xs text-ink-muted sm:table-cell">
+      <td className={`${hidden.has("runtime") ? "hidden" : "hidden sm:table-cell"} whitespace-nowrap py-1.5 pr-3 text-xs text-ink-muted`}>
         {part.runtime_ms ? (part.runtime_ms >= 10 * 60_000 ? formatMinutes(part.runtime_ms) : formatDuration(part.runtime_ms)) : ""}
         {part.rating ? <span className="ml-2" title={part.votes ? t("work.partVotes", { votes: part.votes }) : undefined}>★ {part.rating.toFixed(1)}</span> : null}
       </td>
-      <td className="hidden whitespace-nowrap py-1.5 pr-3 text-xs text-ink-muted md:table-cell" title={outNote(part)}>
+      <td className={`${hidden.has("aired") ? "hidden" : "hidden md:table-cell"} whitespace-nowrap py-1.5 pr-3 text-xs text-ink-muted`} title={outNote(part)}>
         {out ?? ""}
         {out && part.available_basis && part.available_confidence !== "high" && " ≈"}
       </td>

@@ -5182,11 +5182,11 @@ paths:
       tags: [library]
       summary: >-
         Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored,
-        out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff).
+        out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a
+        library it spans every library the caller can read whose type is wanted by part.
       parameters:
         - name: category_id
           in: query
-          required: true
           schema: { type: integer, format: int64 }
         - name: view
           in: query
@@ -16117,10 +16117,11 @@ components:
 
     WantedPart:
       type: object
-      required: [part_id, work_id, work_title, group_ref, group_label, number]
+      required: [part_id, work_id, category_id, work_title, group_ref, group_label, number]
       properties:
         part_id: { type: integer, format: int64 }
         work_id: { type: integer, format: int64 }
+        category_id: { type: integer, format: int64, description: The library the part is wanted in. }
         work_title: { type: string }
         group_ref: { type: string, description: The group the part is wanted through, searched as a whole. }
         group_label: { type: string }

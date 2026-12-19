@@ -166,6 +166,7 @@ const routes = [
       throw await redirectToLibrary((params as { categoryId: string }).categoryId);
     },
   }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/wanted", component: lazyRouteComponent(() => import("./work/GlobalWanted"), "GlobalWanted") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/wanted", component: lazyRouteComponent(() => import("./work/WantedPage"), "WantedPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/watched", component: lazyRouteComponent(() => import("./work/WatchedPage"), "WatchedPage") }),
   createRoute({ getParentRoute: () => rootRoute, path: "/library/$categoryId/statistics", component: lazyRouteComponent(() => import("./Statistics"), "Statistics") }),

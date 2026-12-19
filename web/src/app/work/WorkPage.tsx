@@ -44,7 +44,7 @@ import { FileThumb } from "../FileThumb";
 import { TargetChip } from "./TargetChip";
 import { ageLabel, shownAge } from "@/lib/ageBadge";
 import { externalLinks, fileTagChips, formatMinutes, isUnverified } from "./workFormat";
-import { GroupSection, MonitorToggle, PartTable, PersonLink, useAllParts, type PartActions } from "./WorkParts";
+import { GroupSection, MonitorToggle, PartColumnsMenu, PartTable, PersonLink, useAllParts, type PartActions } from "./WorkParts";
 import { useShowCollections } from "@/lib/useShowCollections";
 import { WorkCollections } from "./WorkCollections";
 import { WorkSearchTab, runInteractiveKey } from "./WorkSearchTab";
@@ -693,6 +693,7 @@ function OverviewTab({ work, info, words, categoryId }: { work: Work; info: Medi
       <AlbumVideos externalIds={work.external_ids} categoryId={categoryId} />
       {categoryId && showCollections && <WorkCollections workId={work.id} categoryId={categoryId} />}
       {crossoverPart && categoryId && <CrossoverDialog part={crossoverPart} categoryId={categoryId} onClose={() => setCrossoverPart(undefined)} />}
+      {(grouped || info?.part.one) && <PartColumnsMenu />}
       {grouped ? (
         groups.map((group) => (
           <GroupSection

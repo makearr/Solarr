@@ -322,11 +322,17 @@ func TestWantedListsAiredMonitoredEpisodesWithoutAFileNewestFirst(t *testing.T) 
 	}
 
 	works := library.NewWorks(opened)
-	got, err := works.WantedParts(t.Context(), 4, library.WantedPartsCursor{}, 10, seriesAt)
+	got, err := works.WantedParts(t.Context(), []int64{4}, library.WantedPartsCursor{}, 10, seriesAt)
 	if err != nil || len(got) != 1 || got[0].MediaRef != "s01:e02" || got[0].WorkTitle != "Example Show" {
 		t.Fatalf("wanted = %+v, %v: only e02 is monitored, aired and missing", got, err)
 	}
-	if other, _ := works.WantedParts(t.Context(), 5, library.WantedPartsCursor{}, 10, seriesAt); len(other) != 0 {
+	if got[0].CategoryID != 4 {
+		t.Errorf("category = %d, want the library the part is wanted in", got[0].CategoryID)
+	}
+	if both, _ := works.WantedParts(t.Context(), []int64{5, 4}, library.WantedPartsCursor{}, 10, seriesAt); len(both) != 1 {
+		t.Errorf("two libraries listed: %+v, want the one part once", both)
+	}
+	if other, _ := works.WantedParts(t.Context(), []int64{5}, library.WantedPartsCursor{}, 10, seriesAt); len(other) != 0 {
 		t.Errorf("another library sees %+v", other)
 	}
 }
@@ -374,10 +380,10 @@ func TestWantedWaitsOutTheGraceOfAnEpisodeAiredToday(t *testing.T) {
 	}
 	works := library.NewWorks(opened)
 	midnight := time.Date(2026, 10, 16, 0, 0, 0, 0, time.UTC)
-	if got, _ := works.WantedParts(t.Context(), 4, library.WantedPartsCursor{}, 10, midnight.Add(time.Hour)); len(got) != 0 {
+	if got, _ := works.WantedParts(t.Context(), []int64{4}, library.WantedPartsCursor{}, 10, midnight.Add(time.Hour)); len(got) != 0 {
 		t.Errorf("an hour after a date-only airing: wanted %+v, want none until the grace has passed", got)
 	}
-	if got, _ := works.WantedParts(t.Context(), 4, library.WantedPartsCursor{}, 10, midnight.Add(48*time.Hour)); len(got) != 1 {
+	if got, _ := works.WantedParts(t.Context(), []int64{4}, library.WantedPartsCursor{}, 10, midnight.Add(48*time.Hour)); len(got) != 1 {
 		t.Errorf("two days later: wanted %+v, want the episode", got)
 	}
 }
