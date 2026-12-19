@@ -318,6 +318,13 @@ function WorkHeader({
 
   return (
     <>
+      {work.pictures?.fanart && (
+        <div
+          aria-hidden
+          className="-mx-4 -mt-4 mb-2 h-28 rounded-b-lg bg-cover bg-center opacity-40 sm:h-40"
+          style={{ backgroundImage: `url(${remoteImage(work.pictures.fanart, "small")})` }}
+        />
+      )}
       <PageHeader
         breadcrumbs={breadcrumbs}
         image={
