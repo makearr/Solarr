@@ -142,6 +142,7 @@ type PartFileRow struct {
 	PageCount, PageShort, PageLong int64
 	ImageFormat                    string
 	ColourDepth, ChapterCount      int64
+	ReleaseGroup                   string
 }
 
 // CreditRow is one work-level credit, the person's own name included so a
@@ -1102,6 +1103,9 @@ func partFileView(file PartFileRow) *gen.PartFile {
 		view.Pages = &file.PageCount
 		view.PageShort, view.PageLong = &file.PageShort, &file.PageLong
 		view.ImageFormat = strPtr(file.ImageFormat)
+	}
+	if file.ReleaseGroup != "" {
+		view.ReleaseGroup = &file.ReleaseGroup
 	}
 	if file.ColourDepth > 0 {
 		view.ColourDepth = &file.ColourDepth

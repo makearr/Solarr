@@ -10352,9 +10352,12 @@ type PartFile struct {
 	Pages *int64 `json:"pages,omitempty"`
 
 	// Path Where the file is, relative to its root folder (its primary path when it has several).
-	Path       *string `json:"path,omitempty"`
-	Resolution *string `json:"resolution,omitempty"`
-	SizeBytes  *int64  `json:"size_bytes,omitempty"`
+	Path *string `json:"path,omitempty"`
+
+	// ReleaseGroup The group the file's name claims; absent when it names none.
+	ReleaseGroup *string `json:"release_group,omitempty"`
+	Resolution   *string `json:"resolution,omitempty"`
+	SizeBytes    *int64  `json:"size_bytes,omitempty"`
 
 	// Subtitles Language codes of embedded and sidecar subtitles.
 	Subtitles *[]string `json:"subtitles,omitempty"`

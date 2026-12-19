@@ -77,7 +77,7 @@ export function fileTagChips(file: PartFile): FileChip[] {
     : file.pages
       ? [plain(file.extension?.toUpperCase()), plain(`${file.pages} pages`), plain(file.page_long && file.page_short ? `${file.page_short} x ${file.page_long} px` : undefined), plain(file.image_format)]
       : [toned(file, "audio_codec", file.extension?.toUpperCase() ?? audio), plain(file.lossless ? "lossless" : file.bitrate_kbps > 0 ? `${file.bitrate_kbps} kbps` : undefined)];
-  return [...chips, plain(file.size_bytes ? formatSize(file.size_bytes) : undefined)].filter((chip): chip is FileChip => chip !== undefined && chip.text !== "");
+  return [...chips, plain(file.release_group), plain(file.size_bytes ? formatSize(file.size_bytes) : undefined)].filter((chip): chip is FileChip => chip !== undefined && chip.text !== "");
 }
 
 /** The same chips as plain text. */

@@ -372,6 +372,8 @@ func TestWorkDetail_AWholeFileCarriesColourDepthAndChapters(t *testing.T) {
 		}
 		for _, statement := range []string{
 			`INSERT INTO media_attributes (id, attr_hash, video_codec, colour_depth, chapter_count) VALUES (1, 'a', 'h265', 10, 33), (2, 'b', 'h264', 8, NULL)`,
+			`INSERT INTO media_attributes (id, attr_hash, release_group) VALUES (3, 'c', 'INVENTED')`,
+			`UPDATE media_object SET claimed_attributes_id = 3 WHERE id = ` + strconv.FormatInt(registered[0].MediaObjectID, 10),
 			`UPDATE media_object SET measured_attributes_id = 1 WHERE id = ` + strconv.FormatInt(registered[0].MediaObjectID, 10),
 			`UPDATE media_object SET measured_attributes_id = 2 WHERE id = ` + strconv.FormatInt(registered[1].MediaObjectID, 10),
 			`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (` + strconv.FormatInt(work.ID, 10) + `, ` + strconv.FormatInt(registered[0].MediaObjectID, 10) + `, 1)`,
@@ -395,6 +397,9 @@ func TestWorkDetail_AWholeFileCarriesColourDepthAndChapters(t *testing.T) {
 	}
 	if first := detail.Files[0]; first.ColourDepth != 10 || first.ChapterCount != 33 {
 		t.Errorf("first file colour depth %d, chapters %d; want 10 and 33", first.ColourDepth, first.ChapterCount)
+	}
+	if first, second := detail.Files[0].ReleaseGroup, detail.Files[1].ReleaseGroup; first != "INVENTED" || second != "" {
+		t.Errorf("release groups %q and %q; want the claimed one and none", first, second)
 	}
 	if second := detail.Files[1]; second.ColourDepth != 8 || second.ChapterCount != -1 {
 		t.Errorf("second file colour depth %d, chapters %d; want 8 and unknown (-1)", second.ColourDepth, second.ChapterCount)

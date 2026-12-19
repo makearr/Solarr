@@ -12587,6 +12587,8 @@ export interface components {
              * @description The picture's bits per colour the probe read; absent when it read none.
              */
             colour_depth?: number;
+            /** @description The group the file's name claims; absent when it names none. */
+            release_group?: string;
             /**
              * Format: int64
              * @description How many chapter marks the file carries; absent for a file never probed for them
