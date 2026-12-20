@@ -56,6 +56,9 @@ var ErrImportSessionNotFinished = errors.New("apiserver: import session has not 
 // session not yet finished, or already reverted.
 var ErrImportSessionNotRevertible = errors.New("apiserver: import session cannot be reverted from its current state")
 
+// ErrImportSessionPlacing is RevertImportSession's refusal while a placement of the session is still pending or running.
+var ErrImportSessionPlacing = errors.New("apiserver: a placement of this import session is still running")
+
 // ErrImportSessionCategoryAlreadySet is AssignImportCategory's refusal to
 // re-point an already-targeted session at a different category.
 var ErrImportSessionCategoryAlreadySet = errors.New("apiserver: import session already has a category")
@@ -478,6 +481,9 @@ func (s *Server) RevertImportSession(w http.ResponseWriter, r *http.Request, id 
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session")
+	case errors.Is(err, ErrImportSessionPlacing):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
+			"Still placing", "files of this session are still being placed; revert it when that has finished")
 	case errors.Is(err, ErrImportSessionNotRevertible):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict,
 			"Not revertible", "this session cannot be reverted from its current state")

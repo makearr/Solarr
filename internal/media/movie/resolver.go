@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -39,6 +40,8 @@ type Resolver struct {
 		ProfileFor(category settings.Category, fallback int64) int64
 	}
 	Locks *keyedlock.Locks
+	// Enrich asks a created work's slow providers afterwards; nil asks none.
+	Enrich func(ctx context.Context, workID int64)
 	// Threshold is import.auto_commit_confidence; nil takes its default.
 	Threshold func() float64
 }
@@ -298,7 +301,12 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 			monitor = MonitorNone
 		}
 	}
-	result, err := r.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
+	var result AddResult
+	_, _, err = media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {
+		var err error
+		result, err = r.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
+		return result.WorkID, result.Created, err
+	})
 	if err != nil {
 		r.warn("movie could not be added", external.ExternalID, err)
 		return 0, false, err

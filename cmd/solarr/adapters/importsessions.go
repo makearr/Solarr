@@ -40,6 +40,8 @@ type ImportSessions struct {
 	EnqueuePlacement func(ctx context.Context, payload importjob.CommitPayload) (jobs.EnqueueResult, error)
 	// CommitsHeld says whether a media type commits a held unit by hand; its committer is music's.
 	CommitsHeld func(mediaType string) bool
+	// PlacementRunning says a manual placement of the session is pending or running; nil says none is.
+	PlacementRunning func(ctx context.Context, sessionID int64) (bool, error)
 }
 
 // heldCommitBuilt refuses a unit whose library's type does not commit held units by hand, the session's library when
@@ -132,6 +134,15 @@ func (a ImportSessions) DismissFinishedImportSessions(ctx context.Context) (int6
 // apiserver.ErrImportSessionNotRevertible, the same translation
 // CancelImportSession already does for library.ErrSessionNotCancellable.
 func (a ImportSessions) RevertImportSession(ctx context.Context, id int64, retainHours int) (apiserver.ImportRevertResult, error) {
+	if a.PlacementRunning != nil {
+		running, err := a.PlacementRunning(ctx, id)
+		if err != nil {
+			return apiserver.ImportRevertResult{}, err
+		}
+		if running {
+			return apiserver.ImportRevertResult{}, apiserver.ErrImportSessionPlacing
+		}
+	}
 	session, err := a.Sessions.Get(ctx, id)
 	if err != nil {
 		return apiserver.ImportRevertResult{}, err

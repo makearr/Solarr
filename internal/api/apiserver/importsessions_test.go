@@ -850,3 +850,15 @@ func TestDismissFinishedImportSessions_IsAnAdministratorsAndAnswersTheCount(t *t
 		t.Errorf("an administrator: status %d, body %s; want 200 {\"count\":7} and one call", recorder.Code, recorder.Body)
 	}
 }
+
+func TestRevertImportSession_AnswersConflictWithAPlainReasonWhilePlacing(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.importSessions.revertErr = apiserver.ErrImportSessionPlacing
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+
+	recorder := fixture.do(authedPost(t, cookies, "/api/v1/import/sessions/7/revert", ""))
+	if recorder.Code != http.StatusConflict || !strings.Contains(recorder.Body.String(), "still being placed") {
+		t.Errorf("status = %d (%s), want 409 naming the running placement", recorder.Code, recorder.Body)
+	}
+}

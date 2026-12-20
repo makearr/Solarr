@@ -339,6 +339,9 @@ func TestCommitHeldPlacesAUnitAsTheSeriesNamedAndRefusesWhatAddsNothing(t *testi
 	if err != nil || placement.WorkID == 0 || len(placement.MediaObjectIDs) != 1 {
 		t.Fatalf("placement = %+v, %v; want the one episode placed in the series added for it", placement, err)
 	}
+	if !placement.WorkCreated {
+		t.Errorf("placement = %+v, want WorkCreated: the commit added the series", placement)
+	}
 	if _, err := fsys.Stat("/library/Example Show/Season 1/Example Show - S01E02 - Episode.mkv"); err != nil {
 		t.Errorf("the episode was not placed under the series: %v", err)
 	}

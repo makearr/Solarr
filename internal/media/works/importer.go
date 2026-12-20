@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/media"
 )
 
 // UnitPlacer is a media type's part of an import that places one work per download: which one a person named, and how
@@ -195,6 +196,7 @@ func (i Importer) seeded(ctx context.Context, acquisitionID int64) (workID int64
 
 // CommitHeld implements batch.HeldCommitter: the unit goes to the work named, else the one it resolved to.
 func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (library.Placement, error) {
+	ctx, created := media.WithCreatedWorks(ctx)
 	workID := request.WorkID
 	if request.As != nil {
 		named, handled, err := int64(0), false, error(nil)
@@ -221,9 +223,16 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 		upgrade = upgradable && workID == seeded
 	}
 	placed, err := i.config.Units.Place(ctx, batch.Request{SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath}, request.Unit, workID, upgrade)
-	if err != nil {
+	if err != nil || placed == nil {
+		if created.Created(workID) {
+			_, _ = i.config.Identity.ReleaseUnplacedWork(ctx, workID)
+		}
+		if err == nil {
+			err = batch.ErrNothingToPlace
+		}
 		return library.Placement{}, err
 	}
+	placed.WorkCreated = placed.WorkCreated || (created.Created(workID) && placed.WorkID == workID)
 	if i.config.AfterPlacing != nil {
 		i.config.AfterPlacing(ctx, request.CategoryID, workID)
 	}

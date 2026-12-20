@@ -230,6 +230,7 @@ var ErrNotASeriesID = media.ErrNotAWorkID
 
 // CommitHeld implements batch.HeldCommitter: the unit goes to the series named, else the one it resolved to.
 func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (library.Placement, error) {
+	ctx, created := media.WithCreatedWorks(ctx)
 	workID := request.WorkID
 	if request.As != nil {
 		id, err := strconv.ParseInt(request.As.ExternalID, 10, 64)
@@ -246,7 +247,7 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 			}
 		}
 		resolver := i.config.Resolver
-		workID, err = findOrAddSeries(ctx, resolver.Service, resolver.Categories, resolver.DefaultProfileID, request.CategoryID, ids)
+		workID, err = findOrAddSeries(ctx, resolver.Service, resolver.Categories, resolver.DefaultProfileID, request.CategoryID, ids, resolver.Enrich)
 		if err != nil {
 			return library.Placement{}, err
 		}
@@ -270,12 +271,16 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 		}
 	}
 	placed, err := i.placeUnit(ctx, placeRequest, request.Unit, workID, upgrade)
-	if errors.Is(err, errNothingToPlace) || errors.Is(err, errDuplicate) {
-		return library.Placement{}, batch.ErrNothingToPlace
-	}
-	if err != nil {
+	if err != nil || placed == nil {
+		if created.Created(workID) {
+			_, _ = i.config.Identity.ReleaseUnplacedWork(ctx, workID)
+		}
+		if err == nil || errors.Is(err, errNothingToPlace) || errors.Is(err, errDuplicate) {
+			return library.Placement{}, batch.ErrNothingToPlace
+		}
 		return library.Placement{}, err
 	}
+	placed.WorkCreated = placed.WorkCreated || (created.Created(workID) && placed.WorkID == workID)
 	i.afterPlacing(ctx, request.CategoryID, workID)
 	return *placed, nil
 }

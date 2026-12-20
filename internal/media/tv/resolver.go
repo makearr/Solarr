@@ -20,6 +20,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
 	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
@@ -33,6 +34,8 @@ type Resolver struct {
 	Clock            clock.Clock
 	Logger           *slog.Logger
 	DefaultProfileID int64
+	// Enrich asks a created work's slow providers afterwards; nil asks none.
+	Enrich func(ctx context.Context, workID int64)
 	// Locks serialises the folders of one name, so the season directories of a series a scan reads side by side ask
 	// the providers once between them; nil means no serialising.
 	Locks *keyedlock.Locks
@@ -441,7 +444,12 @@ func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 		profile = c.Categories.ProfileFor(category, profile)
 		monitor = scanMonitor(category.TVMonitor)
 	}
-	result, err := c.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
+	var result AddResult
+	_, _, err := media.AddFast(ctx, c.Enrich, func(ctx context.Context) (int64, bool, error) {
+		var err error
+		result, err = c.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
+		return result.WorkID, result.Created, err
+	})
 	if err != nil {
 		c.Logger.Warn("tv series could not be added", slog.String("external_id", external.ExternalID), slog.Any("error", err))
 		return 0, false, err

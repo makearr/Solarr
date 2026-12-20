@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"slices"
+	"sync"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 )
@@ -35,4 +36,45 @@ func FastAddOrder(ctx context.Context, order []string) []string {
 		return order
 	}
 	return fast
+}
+
+type createdWorksKey struct{}
+
+// CreatedWorks are the works the adds under one context stored for the first time, so a caller that was handed only an id
+// can still tell whether it created the work.
+type CreatedWorks struct {
+	mutex sync.Mutex
+	ids   map[int64]bool
+}
+
+// WithCreatedWorks makes AddFast under ctx record the works it creates.
+func WithCreatedWorks(ctx context.Context) (context.Context, *CreatedWorks) {
+	watch := &CreatedWorks{ids: map[int64]bool{}}
+	return context.WithValue(ctx, createdWorksKey{}, watch), watch
+}
+
+// Created says whether an add under the context stored the work.
+func (c *CreatedWorks) Created(workID int64) bool {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	return c.ids[workID]
+}
+
+// AddFast is the one way an import, scan or lookup adds a work: the add asks only the fast providers, and a work it
+// created is enriched afterwards by the slow ones through enrich (nil enriches nothing). add answers the work, whether it
+// stored it, and a failure.
+func AddFast(ctx context.Context, enrich func(ctx context.Context, workID int64), add func(ctx context.Context) (workID int64, created bool, err error)) (int64, bool, error) {
+	workID, created, err := add(WithFastAdd(ctx))
+	if err != nil || workID == 0 || !created {
+		return workID, created, err
+	}
+	if watch, ok := ctx.Value(createdWorksKey{}).(*CreatedWorks); ok {
+		watch.mutex.Lock()
+		watch.ids[workID] = true
+		watch.mutex.Unlock()
+	}
+	if enrich != nil {
+		enrich(ctx, workID)
+	}
+	return workID, created, nil
 }

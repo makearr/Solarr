@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A held import unit a person picks is recorded as having created its work, so reverting the session removes it; a revert while a placement of the session still runs is refused. Adds from import and scan ask only the fast providers and queue the slow ones as an enrich job.
 - A media module that panics or keeps failing (a job, a refresh) now shows on the Health page with the cause, and the entry goes away by itself after its next success.
 - The quality profiles, cutoff and language profile of a library are held as library settings that name the profile they point at, so deleting a profile still refuses while a library uses it.
 - A TV library's "monitor new seasons" and "episode title required" are now settings the TV module registers; an upgrade copies them and an export of an earlier build still sets them.

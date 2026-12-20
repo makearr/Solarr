@@ -18,6 +18,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
 	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -95,6 +96,8 @@ type Resolver struct {
 	Categories       Categories
 	DefaultProfileID int64
 	Locks            *keyedlock.Locks
+	// Enrich asks a created work's slow providers afterwards; nil asks none.
+	Enrich func(ctx context.Context, workID int64)
 	// Threshold is import.auto_commit_confidence; nil takes its default.
 	Threshold func() float64
 	// Languages are the editions the library prefers, best first (ISO 639-1); nil prefers none.
@@ -437,8 +440,11 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	if !found {
 		return 0, false, fmt.Errorf("comic: library %d is unknown", categoryID)
 	}
-	result, err := r.Service.Add(ctx, AddRequest{
-		IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: r.Categories.ProfileFor(category, r.DefaultProfileID), Monitor: MonitorNone,
+	var result AddResult
+	_, _, err := media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {
+		var err error
+		result, err = r.Service.Add(ctx, AddRequest{IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: r.Categories.ProfileFor(category, r.DefaultProfileID), Monitor: MonitorNone})
+		return result.WorkID, result.Created, err
 	})
 	if err != nil {
 		r.warn("add", named.hint.Title, err)

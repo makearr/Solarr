@@ -316,7 +316,7 @@ func (p *process) unidentifiedTV() adapters.UnidentifiedTV {
 	return adapters.UnidentifiedTV{
 		Identifier: tv.Identifier{
 			Service: p.tvService(), Unidentified: queue, Clock: clock.NewSystem(), DefaultProfileID: p.defaultQualityProfileID,
-			Categories: adapters.Categories{Cache: p.cache},
+			Categories: adapters.Categories{Cache: p.cache}, Enrich: p.enrichAfterAdd("tv"),
 		},
 		Unidentified: queue, Exclusions: adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 	}

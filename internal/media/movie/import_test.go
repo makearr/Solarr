@@ -461,3 +461,21 @@ func TestImportRecordsThatItCreatedTheFilmItAdded(t *testing.T) {
 		t.Errorf("first import placement = %+v, want WorkCreated", first)
 	}
 }
+
+// A film a person names for a held unit is the commit's to take back too, and a film nothing was placed into is released.
+func TestCommitHeldRecordsThatItCreatedTheFilmAPersonNamed(t *testing.T) {
+	importer, _, write, _ := newImporter(t)
+	folder := "Some.Folder"
+	file := write(folder + "/film.mkv")
+	request := batch.HeldRequest{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", As: &batch.Named{Provider: movie.ProviderTMDB, ExternalID: "603"},
+		Unit: inspect.Unit{Directory: folder, Media: []inspect.File{file}}}
+	placed, err := importer.CommitHeld(t.Context(), request)
+	if err != nil || !placed.WorkCreated {
+		t.Fatalf("held commit = %+v, %v; want a placement with WorkCreated", placed, err)
+	}
+	again, err := importer.CommitHeld(t.Context(), batch.HeldRequest{SessionID: 2, CategoryID: 3, SourcePath: "/downloads", WorkID: placed.WorkID,
+		Unit: inspect.Unit{Directory: folder, Media: []inspect.File{file}}})
+	if err == nil && again.WorkCreated {
+		t.Errorf("a commit into a film that was already held claims it created it: %+v", again)
+	}
+}

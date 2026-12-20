@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -21,7 +22,9 @@ var ErrEpisodeUnknown = errors.New("tv: the series has no such episode")
 // Identifier places a queued file by a person's decision: the series they chose and, when the name does not say, the
 // season and episodes.
 type Identifier struct {
-	Service          Service
+	Service Service
+	// Enrich asks a created series' slow providers afterwards; nil asks none.
+	Enrich           func(ctx context.Context, workID int64)
 	Unidentified     library.Unidentified
 	Clock            clock.Clock
 	DefaultProfileID int64
@@ -79,7 +82,7 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 
 // series finds the work the ids name, or adds it with the library's own monitoring for a series a scan finds.
 func (i Identifier) series(ctx context.Context, categoryID int64, ids IDs) (int64, error) {
-	return findOrAddSeries(ctx, i.Service, i.Categories, i.DefaultProfileID, categoryID, ids)
+	return findOrAddSeries(ctx, i.Service, i.Categories, i.DefaultProfileID, categoryID, ids, i.Enrich)
 }
 
 // findOrAddSeries is the work the ids name: the one held, else added as a series a scan would have found.
@@ -87,7 +90,7 @@ func findOrAddSeries(
 	ctx context.Context, service Service, categories interface {
 		Category(id int64) (settings.Category, bool)
 		ProfileFor(category settings.Category, fallback int64) int64
-	}, defaultProfileID, categoryID int64, ids IDs,
+	}, defaultProfileID, categoryID int64, ids IDs, enrich func(ctx context.Context, workID int64),
 ) (int64, error) {
 	provider, external := ProviderTVDB, ids.TVDB
 	if external == 0 {
@@ -104,9 +107,12 @@ func findOrAddSeries(
 		profile = categories.ProfileFor(category, profile)
 		monitor = scanMonitor(category.TVMonitor)
 	}
-	added, err := service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
+	workID, _, err := media.AddFast(ctx, enrich, func(ctx context.Context) (int64, bool, error) {
+		added, err := service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
+		return added.WorkID, added.Created, err
+	})
 	if err != nil {
 		return 0, fmt.Errorf("tv: add the chosen series: %w", err)
 	}
-	return added.WorkID, nil
+	return workID, nil
 }

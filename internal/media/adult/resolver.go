@@ -41,6 +41,8 @@ type Resolver struct {
 	DefaultProfileID int64
 	Categories       Categories
 	Locks            *keyedlock.Locks
+	// Enrich asks a created work's slow providers afterwards; nil asks none.
+	Enrich func(ctx context.Context, workID int64)
 	// Threshold is import.auto_commit_confidence; nil takes its default.
 	Threshold func() float64
 	// Listed keeps what IDENTIFY read of a scene it names for ENSURE, which then adds it without asking a provider again; nil keeps nothing.
@@ -269,7 +271,12 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 		scene = ListedScene{ids: ids}
 	}
 	profile, monitor := r.addChoices(categoryID)
-	result, err := r.Service.Add(ctx, AddRequest{IDs: scene.ids, Hint: scene.hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor, Quick: true, Seed: scene.seed})
+	var result AddResult
+	_, _, err := media.AddFast(ctx, r.Enrich, func(ctx context.Context) (int64, bool, error) {
+		var err error
+		result, err = r.Service.Add(ctx, AddRequest{IDs: scene.ids, Hint: scene.hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor, Quick: true, Seed: scene.seed})
+		return result.WorkID, result.Created, err
+	})
 	if err != nil {
 		r.warn("scene could not be added", external.ExternalID, err)
 		return 0, false, err

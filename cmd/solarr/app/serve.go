@@ -1155,7 +1155,10 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 				return importjob.EnqueueCommit(ctx, p.queue, payload)
 			},
 			CommitsHeld: adapters.MediaTypes{Registry: p.media}.CommitsHeldImports,
-			Clock:       clock.NewSystem(),
+			PlacementRunning: func(ctx context.Context, sessionID int64) (bool, error) {
+				return p.queue.HasActive(ctx, importjob.CommitActionKey(sessionID))
+			},
+			Clock: clock.NewSystem(),
 		},
 		ImportInspector:    adapters.ImportInspector{Queue: p.queue, Settings: p.cache, FS: p.fsys, Workspace: p.config.Paths.CacheDir},
 		FingerprintRetrier: fingerprintRetrier{p: p},
