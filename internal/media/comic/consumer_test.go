@@ -163,10 +163,10 @@ func TestATitleTwoSeriesShareIsOnlyPlacedWhenTheYearTellsThemApart(t *testing.T)
 	opened := comicStore(t)
 	service := serviceOn(opened, Sources{ComicVine: twoRuns{}})
 	resolver := Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}
-	if id, candidates := resolver.Resolve(t.Context(), 3, Evidence{Series: "Lantern Wardens"}); id != 0 || len(candidates) != 2 {
+	if id, external, candidates := resolver.Resolve(t.Context(), 3, Evidence{Series: "Lantern Wardens"}); id != 0 || external != nil || len(candidates) != 2 {
 		t.Fatalf("no year: id %d with %d candidates, want none placed and both offered", id, len(candidates))
 	}
-	if id, _ := resolver.Resolve(t.Context(), 3, Evidence{Series: "Lantern Wardens", Year: 2019}); id == 0 {
+	if id, external, _ := resolver.Resolve(t.Context(), 3, Evidence{Series: "Lantern Wardens", Year: 2019}); id == 0 && external == nil {
 		t.Fatal("the year 2019 names one of the two runs")
 	}
 }

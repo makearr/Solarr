@@ -584,8 +584,8 @@ func TestObserve_AWorkTheMatchNamesByIdIsAddedByTheTypesEnsure(t *testing.T) {
 	if got, want := f.linked(t), []string{"One/01.flac test:work=w1", "Two/01.flac test:work=w1"}; !slices.Equal(got, want) {
 		t.Errorf("linked %q, want %q", got, want)
 	}
-	if got := f.rows(t, `SELECT COUNT(*) FROM work`); !slices.Equal(got, []string{"1"}) || asked != 2 {
-		t.Errorf("works %v after %d asks, want one work found twice", got, asked)
+	if got := f.rows(t, `SELECT COUNT(*) FROM work`); !slices.Equal(got, []string{"1"}) || asked != 1 {
+		t.Errorf("works %v after %d asks, want one work, asked once for two folders", got, asked)
 	}
 }
 

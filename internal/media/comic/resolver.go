@@ -3,6 +3,7 @@ package comic
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/edition"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -99,7 +101,20 @@ type Resolver struct {
 	Languages func(categoryID int64) []string
 	// Searched, when set, answers a title already searched in this batch, so units of one unidentified series cost one search.
 	Searched *SearchMemo
+	// Named keeps what IDENTIFY read of a series it names for ENSURE; nil keeps nothing.
+	Named *works.PendingAdds[NamedSeries]
 }
+
+var _ batch.WorkAdder = Resolver{}
+
+// NamedSeries is what the resolver read of a series it will add: every id known and the hint that finds it.
+type NamedSeries struct {
+	ids  map[string]string
+	hint Hint
+}
+
+// NewNamedSeries is the store a Resolver keeps what it read of the series it will add in.
+func NewNamedSeries() *works.PendingAdds[NamedSeries] { return works.NewPendingAdds[NamedSeries]() }
 
 // SearchMemo keeps the answers of one match batch's provider searches.
 type SearchMemo struct {
@@ -146,28 +161,28 @@ const (
 
 // Resolve answers the series of the evidence: 0 when it could not be placed, in which case the candidates say what was
 // considered.
-func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (int64, []model.Identification) {
+func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (int64, *model.ExternalID, []model.Identification) {
 	if r.Locks != nil {
 		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|" + titleKey(ev.Series) + "|" + ev.IDs[ProviderComicVine] + ev.IDs[ProviderMetron])()
 	}
 	if id, held := r.Service.WorkByIDs(ctx, ev.IDs); held {
-		return id, nil
+		return id, nil, nil
 	}
 	if len(ev.IDs) > 0 {
-		if id := r.add(ctx, categoryID, ev.IDs, Hint{Title: ev.Series, Year: ev.Year}); id != 0 {
-			return id, nil
+		if id, external := r.seriesByIDs(ctx, ev.IDs, Hint{Title: ev.Series, Year: ev.Year}, 1); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
 	if titleKey(ev.Series) == "" {
-		return 0, nil
+		return 0, nil, nil
 	}
 	if id, held := r.inLibrary(ctx, categoryID, ev); held {
-		return id, nil
+		return id, nil, nil
 	}
 	found, err := r.search(ctx, categoryID, ev.Series)
 	if err != nil {
 		r.warn("search", ev.Series, err)
-		return 0, nil
+		return 0, nil, nil
 	}
 	var preferred []string
 	if r.Languages != nil {
@@ -175,11 +190,11 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (i
 	}
 	picked, confidence, ok := pick(found, ev, preferred)
 	if ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
-		if id := r.add(ctx, categoryID, picked.IDs, Hint{Title: picked.Title, Year: picked.Year}); id != 0 {
-			return id, nil
+		if id, external := r.seriesByIDs(ctx, picked.IDs, Hint{Title: picked.Title, Year: picked.Year}, confidence); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
-	return 0, identifications(found, ev, preferred)
+	return 0, nil, identifications(found, ev, preferred)
 }
 
 // inLibrary finds the held series whose title or alias is the evidence's, with a year that agrees; two held series of one
@@ -385,24 +400,40 @@ func identifications(found []Candidate, ev Evidence, preferred []string) []model
 	return out
 }
 
-// add stores the series the ids name in the library the file is in, unmonitored: its files, not the provider's whole
-// back catalogue, are what the person has asked to keep.
-func (r Resolver) add(ctx context.Context, categoryID int64, ids map[string]string, hint Hint) int64 {
+// seriesByIDs is Excluded for a series a person removed, else the id to add it from.
+func (r Resolver) seriesByIDs(ctx context.Context, ids map[string]string, hint Hint, confidence float64) (int64, *model.ExternalID) {
 	if r.Service.IsExcluded(ctx, ids) {
-		return works.Excluded
+		return works.Excluded, nil
+	}
+	for _, provider := range allProviders {
+		if id := ids[provider]; id != "" {
+			external := model.ExternalID{Provider: provider, ExternalID: id, Confidence: confidence}
+			r.Named.Keep(external, NamedSeries{ids: ids, hint: hint})
+			return 0, &external
+		}
+	}
+	return 0, nil
+}
+
+// EnsureWork implements batch.WorkAdder: it stores the series in the library the file is in, unmonitored: its files, not
+// the provider's whole back catalogue, are what the person has asked to keep.
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+	named, kept := r.Named.Take(external)
+	if !kept {
+		named = NamedSeries{ids: map[string]string{external.Provider: external.ExternalID}}
 	}
 	category, found := r.Categories.Category(categoryID)
 	if !found {
-		return 0
+		return 0, fmt.Errorf("comic: library %d is unknown", categoryID)
 	}
 	result, err := r.Service.Add(ctx, AddRequest{
-		IDs: ids, Hint: hint, CategoryID: categoryID, ProfileID: r.Categories.ProfileFor(category, r.DefaultProfileID), Monitor: MonitorNone,
+		IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: r.Categories.ProfileFor(category, r.DefaultProfileID), Monitor: MonitorNone,
 	})
 	if err != nil {
-		r.warn("add", hint.Title, err)
-		return 0
+		r.warn("add", named.hint.Title, err)
+		return 0, err
 	}
-	return result.WorkID
+	return result.WorkID, nil
 }
 
 func (r Resolver) warn(what, title string, err error) {

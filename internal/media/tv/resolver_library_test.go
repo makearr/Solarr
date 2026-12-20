@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/media/tv"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 )
@@ -29,7 +30,7 @@ func TestAFolderYearThatTheTVDBQualifiesInTheTitleFindsTheHeldSeries(t *testing.
 	}
 	pinProfile(t, opened, added.WorkID, 1)
 	resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, DefaultProfileID: 1, Categories: categories{}}
-	got, _ := resolver.ResolveFolder(t.Context(), 3, "Example Show (2003)", []string{"Example Show (2003)/Specials/x - S00E01.mp4"}, tv.FolderGuess{})
+	got, _ := resolveFolderAdded(t, resolver, 3, "Example Show (2003)", []string{"Example Show (2003)/Specials/x - S00E01.mp4"}, tv.FolderGuess{})
 	if got != added.WorkID {
 		t.Errorf("resolved %d, want the held series %d without asking the providers again", got, added.WorkID)
 	}
@@ -39,12 +40,12 @@ func TestADirectoryOfSpecialsIsPlacedOnTheSeriesItsFolderWasPlacedOn(t *testing.
 	first, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: errors.New("down")})
 	memory := &tv.FolderMemory{}
 	resolver := tv.Resolver{Service: first, Reader: library.NewSeriesReader(opened), Clock: first.Clock, DefaultProfileID: 1, Categories: categories{}, Resolved: memory}
-	placed, _ := resolver.ResolveFolder(t.Context(), 3, "Example Show", []string{"Example Show/Season 1/Example Show - S01E01.mp4"}, tv.FolderGuess{})
+	placed, _ := resolveFolderAdded(t, resolver, 3, "Example Show", []string{"Example Show/Season 1/Example Show - S01E01.mp4"}, tv.FolderGuess{})
 	if placed == 0 {
 		t.Fatal("the folder was not placed")
 	}
 	later := tv.Resolver{Service: first, Reader: library.NewSeriesReader(opened), Clock: first.Clock, DefaultProfileID: 1, Categories: categories{}, Resolved: memory}
-	got, _ := later.ResolveFolder(t.Context(), 3, "Example Show", []string{"Example Show/Specials/Example Show - S00E01.mp4"}, tv.FolderGuess{})
+	got, _ := resolveFolderAdded(t, later, 3, "Example Show", []string{"Example Show/Specials/Example Show - S00E01.mp4"}, tv.FolderGuess{})
 	if got != placed {
 		t.Errorf("specials resolved to %d, want the folder's series %d", got, placed)
 	}
@@ -53,12 +54,12 @@ func TestADirectoryOfSpecialsIsPlacedOnTheSeriesItsFolderWasPlacedOn(t *testing.
 	// another path is another folder.
 	elsewhere, other := newService(t, noSearchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: errors.New("down")})
 	gone := tv.Resolver{Logger: slog.Default(), Service: elsewhere, Reader: library.NewSeriesReader(other), Clock: first.Clock, DefaultProfileID: 1, Categories: categories{}, Resolved: memory}
-	if got, _ := gone.ResolveFolder(t.Context(), 3, "Example Show", []string{"Example Show/Specials/x - S00E01.mp4"}, tv.FolderGuess{}); got == placed {
+	if got, _ := resolveFolderAdded(t, gone, 3, "Example Show", []string{"Example Show/Specials/x - S00E01.mp4"}, tv.FolderGuess{}); got == placed {
 		t.Errorf("a series the library lacks was answered from memory (%d)", got)
 	}
 	other1 := tv.FolderGuess{Path: "/downloads/a/Example Show"}
-	later.ResolveFolder(t.Context(), 3, "Example Show", []string{"Example Show/Season 1/Example Show - S01E01.mp4"}, tv.FolderGuess{Path: "/downloads/b/Example Show"})
-	if got, _ := gone.ResolveFolder(t.Context(), 3, "Example Show", []string{"Example Show/Season 1/x - S01E01.mp4"}, other1); got == placed {
+	resolveFolderAdded(t, later, 3, "Example Show", []string{"Example Show/Season 1/Example Show - S01E01.mp4"}, tv.FolderGuess{Path: "/downloads/b/Example Show"})
+	if got, _ := resolveFolderAdded(t, gone, 3, "Example Show", []string{"Example Show/Season 1/x - S01E01.mp4"}, other1); got == placed {
 		t.Errorf("a folder of another path took the first folder's series (%d)", got)
 	}
 }
@@ -78,7 +79,7 @@ func TestAFolderNamedLikeAnAliasOfAHeldSeriesIsNotPlacedOnIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, Logger: slog.Default(), DefaultProfileID: 1, Categories: categories{}}
-	if got, _ := resolver.ResolveFolder(t.Context(), 3, "Example Show Classic", []string{"Example Show Classic/Season 1/x - S01E01.mp4"}, tv.FolderGuess{}); got != 0 {
+	if got, _ := resolveFolderAdded(t, resolver, 3, "Example Show Classic", []string{"Example Show Classic/Season 1/x - S01E01.mp4"}, tv.FolderGuess{}); got != 0 {
 		t.Errorf("the alias placed the folder on series %d", got)
 	}
 }
@@ -91,7 +92,7 @@ func TestAYearlessFolderIsNotPlacedOnTheYearQualifiedNamesakeTheLibraryHolds(t *
 		t.Fatal(err)
 	}
 	resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, Logger: slog.Default(), DefaultProfileID: 1, Categories: categories{}}
-	if got, _ := resolver.ResolveFolder(t.Context(), 3, "Example Show", []string{"Example Show/Season 1/x - S01E01.mp4"}, tv.FolderGuess{}); got != 0 {
+	if got, _ := resolveFolderAdded(t, resolver, 3, "Example Show", []string{"Example Show/Season 1/x - S01E01.mp4"}, tv.FolderGuess{}); got != 0 {
 		t.Errorf("the yearless folder was placed on the 2024 series %d", got)
 	}
 }
@@ -104,7 +105,7 @@ func TestAYearlessFolderIsNotPlacedOnTheNamesakeThatDiffersByAnArticle(t *testin
 		t.Fatal(err)
 	}
 	resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, Logger: slog.Default(), DefaultProfileID: 1, Categories: categories{}}
-	if got, _ := resolver.ResolveFolder(t.Context(), 3, "The Example Show", []string{"The Example Show/Season 1/x - S01E01.mp4"}, tv.FolderGuess{}); got != 0 {
+	if got, _ := resolveFolderAdded(t, resolver, 3, "The Example Show", []string{"The Example Show/Season 1/x - S01E01.mp4"}, tv.FolderGuess{}); got != 0 {
 		t.Errorf("the folder with an article was placed on the series without it, %d", got)
 	}
 }
@@ -119,13 +120,13 @@ func TestLiftingAnExclusionPlacesTheFolderAtOnce(t *testing.T) {
 	}
 	resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, DefaultProfileID: 1, Categories: categories{}, Resolved: &tv.FolderMemory{}}
 	files := []string{"Example Show/Season 1/Example Show - S01E01.mp4"}
-	if got, _ := resolver.ResolveFolder(t.Context(), 3, "Example Show", files, tv.FolderGuess{}); got != tv.ExcludedSeries {
+	if got, _ := resolveFolderAdded(t, resolver, 3, "Example Show", files, tv.FolderGuess{}); got != tv.ExcludedSeries {
 		t.Fatalf("resolved %d, want the excluded marker %d", got, tv.ExcludedSeries)
 	}
 	if err := exclusions.Unexclude(t.Context(), ids); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := resolver.ResolveFolder(t.Context(), 3, "Example Show", files, tv.FolderGuess{}); got <= 0 {
+	if got, _ := resolveFolderAdded(t, resolver, 3, "Example Show", files, tv.FolderGuess{}); got <= 0 {
 		t.Errorf("resolved %d after the exclusion was lifted, want the series", got)
 	}
 }
@@ -142,7 +143,7 @@ func TestAServersSeriesOfAnotherYearDoesNotTakeAFolder(t *testing.T) {
 	}{"a server's": {true, "1234"}, "an nfo's": {false, "900"}} {
 		service, opened := newService(t, twoShows{original: original, remake: remake}, fakeTVmaze{err: errors.New("down")})
 		resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, DefaultProfileID: 1, Categories: categories{}, Logger: slog.New(slog.DiscardHandler)}
-		got, _ := resolver.ResolveFolder(t.Context(), 3, "Example Show (2015)", []string{"Example Show (2015)/Season 1/x - S01E01.mp4"}, tv.FolderGuess{TVDBID: 900, Suggested: c.suggested})
+		got, _ := resolveFolderAdded(t, resolver, 3, "Example Show (2015)", []string{"Example Show (2015)/Season 1/x - S01E01.mp4"}, tv.FolderGuess{TVDBID: 900, Suggested: c.suggested})
 		held, found, err := service.Series.WorkByProviderID(t.Context(), tv.MediaType, tv.ProviderTVDB, c.want)
 		if err != nil || !found || held != got {
 			t.Errorf("%s id: placed on work %d, want series %s (work %d, %v, %v)", name, got, c.want, held, found, err)
@@ -164,4 +165,18 @@ func (s twoShows) Search(context.Context, string) ([]skyhook.Series, error) {
 	hit := s.remake
 	hit.Episodes = nil
 	return []skyhook.Series{hit}, nil
+}
+
+// resolveFolderAdded is ResolveFolder followed by ENSURE: the series the folder is, added when the library did not hold it.
+func resolveFolderAdded(t *testing.T, resolver tv.Resolver, categoryID int64, folder string, relPaths []string, named tv.FolderGuess) (int64, []model.Identification) {
+	t.Helper()
+	id, external, candidates := resolver.ResolveFolder(t.Context(), categoryID, folder, relPaths, named)
+	if external != nil {
+		added, err := resolver.EnsureWork(t.Context(), categoryID, *external)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id = added
+	}
+	return id, candidates
 }

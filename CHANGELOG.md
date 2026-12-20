@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- An import preview adds nothing to the library any more: a folder the names identify is held for you with the film, series, scene or book it looks like as a candidate, and the work is added only when you commit it or the import places it. Library scans add what they identify the same way for every media type.
+
 - Searching for an episode of a series also asks for the series it shares a broadcast with, by that series' name and numbering, so manual and automatic searches find releases named after it just as RSS does.
 
 - A series' name and overview now follow the metadata language from TheTVDB's translations (as episode titles already did); the name it had stays as an alias, and a series with no translation keeps the original.

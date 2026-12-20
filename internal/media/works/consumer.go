@@ -706,7 +706,7 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 	for index := range request.Units {
 		request.Units[index].Directory = commonDirectory(request.Units[index].Media)
 	}
-	unitMatches := c.ensureUnits(ctx, categoryID, c.config.Matcher.MatchUnits(ctx, request))
+	unitMatches := c.ensureUnits(ctx, request, c.config.Matcher.MatchUnits(ctx, request))
 	matches := make([]scanMatch, len(readable))
 	for i, observed := range readable {
 		if unitOf[i] >= len(unitMatches) {
@@ -739,23 +739,44 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 	return matches
 }
 
-// ensureUnits adds, through the type's Adder, each work a unit was matched to by provider id that the library does not
-// hold; a work that cannot be added leaves its unit waiting in Review with the candidates it had.
-func (c Consumer) ensureUnits(ctx context.Context, categoryID int64, matches []batch.UnitMatch) []batch.UnitMatch {
-	if c.config.Adder == nil {
+// ensureUnits is EnsureMatched with the consumer's own adder and log.
+func (c Consumer) ensureUnits(ctx context.Context, request batch.MatchRequest, matches []batch.UnitMatch) []batch.UnitMatch {
+	return EnsureMatched(ctx, c.config.Adder, c.config.Matcher, c.config.Logger, c.config.MediaType, request, matches)
+}
+
+// EnsureMatched adds, through the type's adder, each work a unit was matched to by provider id that the library does not
+// hold, once per id; then a matcher that answers per file only for an existing work is asked for them. A work that cannot
+// be added leaves its unit waiting in Review with the candidates it had. A nil adder changes nothing.
+func EnsureMatched(ctx context.Context, adder batch.WorkAdder, matcher batch.Matcher, logger *slog.Logger, mediaType string, request batch.MatchRequest, matches []batch.UnitMatch) []batch.UnitMatch {
+	if adder == nil {
 		return matches
 	}
+	added := map[model.ExternalID]int64{}
 	for index, match := range matches {
 		if match.WorkID != 0 || match.External == nil || match.External.Local() {
 			continue
 		}
-		workID, err := c.config.Adder.EnsureWork(ctx, categoryID, *match.External)
-		if err != nil || workID == 0 {
-			c.config.Logger.Warn(c.config.MediaType+" scan: could not add the work a folder is", slog.String("external_id", match.External.ExternalID), slog.Any("error", err))
+		key := model.ExternalID{Provider: match.External.Provider, ExternalID: match.External.ExternalID}
+		workID, seen := added[key]
+		if !seen {
+			var err error
+			workID, err = adder.EnsureWork(ctx, request.CategoryID, *match.External)
+			if err != nil || workID == 0 {
+				if logger != nil {
+					logger.Warn(mediaType+" scan: could not add the work a folder is", slog.String("external_id", match.External.ExternalID), slog.Any("error", err))
+				}
+				workID = 0
+			}
+			added[key] = workID
+		}
+		if workID == 0 {
 			matches[index].External = nil
 			continue
 		}
 		matches[index].WorkID, matches[index].External = workID, nil
+		if files, ok := matcher.(batch.FileMatcher); ok {
+			matches[index] = files.MatchFiles(ctx, request, index, matches[index])
+		}
 	}
 	return matches
 }

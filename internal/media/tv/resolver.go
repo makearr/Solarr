@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"path"
 	"regexp"
@@ -18,6 +19,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
@@ -106,19 +108,9 @@ func GuessFolder(name string) FolderGuess {
 // the file, and not something to queue for review either.
 const ExcludedSeries int64 = -1
 
-// Resolve finds the series a folder is, adding it from the providers when it is new and unambiguous. Zero means
-// it could not be placed; the candidates then say what was considered.
-func (c Resolver) Resolve(ctx context.Context, categoryID int64, folder, relPath string) (int64, []model.Identification) {
-	return c.ResolveFiles(ctx, categoryID, folder, []string{relPath})
-}
-
-// ResolveFiles is Resolve with every file of the folder, whose episode numbers settle a title the providers list twice.
-func (c Resolver) ResolveFiles(ctx context.Context, categoryID int64, folder string, relPaths []string) (int64, []model.Identification) {
-	return c.ResolveFolder(ctx, categoryID, folder, relPaths, FolderGuess{})
-}
-
-// ResolveFolder is ResolveFiles with the ids the folder's own tvshow.nfo names; an id in the folder's name wins over them.
-func (c Resolver) ResolveFolder(ctx context.Context, categoryID int64, folder string, relPaths []string, named FolderGuess) (int64, []model.Identification) {
+// ResolveFolder is the series a folder is: the one held, or the id of the one ENSURE adds; neither lists the candidates.
+// The files' episode numbers settle a title listed twice; named holds the ids of the folder's tvshow.nfo, which an id in its name outranks.
+func (c Resolver) ResolveFolder(ctx context.Context, categoryID int64, folder string, relPaths []string, named FolderGuess) (int64, *model.ExternalID, []model.Identification) {
 	key := strconv.FormatInt(categoryID, 10) + "|" + strings.ToLower(cmp.Or(named.Path, folder))
 	if c.Locks != nil {
 		defer c.Locks.Lock(key)()
@@ -126,15 +118,15 @@ func (c Resolver) ResolveFolder(ctx context.Context, categoryID int64, folder st
 	if folder == "" {
 		return c.resolveFolder(ctx, categoryID, folder, relPaths, named)
 	}
-	if id, known := c.recall(ctx, key); known {
-		return id, nil
+	if id, external, known := c.recall(ctx, key); known {
+		return id, external, nil
 	}
-	id, candidates := c.resolveFolder(ctx, categoryID, folder, relPaths, named)
+	id, external, candidates := c.resolveFolder(ctx, categoryID, folder, relPaths, named)
 	// An excluded series is no place to put files, and removing the exclusion must take effect at once.
-	if id > 0 {
-		c.Resolved.remember(key, id, c.now())
+	if id > 0 || external != nil {
+		c.Resolved.remember(key, id, external, c.now())
 	}
-	return id, candidates
+	return id, external, candidates
 }
 
 func (c Resolver) now() time.Time {
@@ -144,17 +136,24 @@ func (c Resolver) now() time.Time {
 	return c.Clock.Now()
 }
 
-// recall answers the series a folder was placed on, unless the memory is stale or the series is gone.
-func (c Resolver) recall(ctx context.Context, key string) (int64, bool) {
-	id, known := c.Resolved.recall(key, c.now())
+// recall answers the series a folder was placed on, or the one it is to be added as, unless the memory is stale or the series is gone.
+func (c Resolver) recall(ctx context.Context, key string) (int64, *model.ExternalID, bool) {
+	id, external, known := c.Resolved.recall(key, c.now())
 	if !known {
-		return 0, false
+		return 0, nil, false
+	}
+	if external != nil {
+		if held, found, err := c.Service.Series.WorkByProviderID(ctx, MediaType, external.Provider, external.ExternalID); err == nil && found {
+			c.Resolved.remember(key, held, nil, c.now())
+			return held, nil, true
+		}
+		return 0, external, true
 	}
 	if _, err := c.Reader.Basics(ctx, id); err != nil {
 		c.Resolved.forget(key)
-		return 0, false
+		return 0, nil, false
 	}
-	return id, true
+	return id, nil, true
 }
 
 // folderMemoryLife is how long a folder's series is remembered: one scan or import run, not the life of the process.
@@ -168,25 +167,26 @@ type FolderMemory struct {
 }
 
 type rememberedSeries struct {
-	id int64
-	at time.Time
+	id       int64
+	external *model.ExternalID
+	at       time.Time
 }
 
-func (m *FolderMemory) recall(key string, now time.Time) (int64, bool) {
+func (m *FolderMemory) recall(key string, now time.Time) (int64, *model.ExternalID, bool) {
 	if m == nil {
-		return 0, false
+		return 0, nil, false
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	found, known := m.series[key]
 	if known && now.Sub(found.at) > folderMemoryLife {
 		delete(m.series, key)
-		return 0, false
+		return 0, nil, false
 	}
-	return found.id, known
+	return found.id, found.external, known
 }
 
-func (m *FolderMemory) remember(key string, id int64, now time.Time) {
+func (m *FolderMemory) remember(key string, id int64, external *model.ExternalID, now time.Time) {
 	if m == nil {
 		return
 	}
@@ -195,7 +195,7 @@ func (m *FolderMemory) remember(key string, id int64, now time.Time) {
 	if m.series == nil {
 		m.series = map[string]rememberedSeries{}
 	}
-	m.series[key] = rememberedSeries{id: id, at: now}
+	m.series[key] = rememberedSeries{id: id, external: external, at: now}
 }
 
 func (m *FolderMemory) forget(key string) {
@@ -207,7 +207,7 @@ func (m *FolderMemory) forget(key string) {
 	delete(m.series, key)
 }
 
-func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder string, relPaths []string, named FolderGuess) (int64, []model.Identification) {
+func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder string, relPaths []string, named FolderGuess) (int64, *model.ExternalID, []model.Identification) {
 	relPath := ""
 	if len(relPaths) > 0 {
 		relPath = relPaths[0]
@@ -232,33 +232,34 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		guess.TVDBID, guess.TMDBID, guess.IMDbID = named.TVDBID, named.TMDBID, named.IMDbID
 	}
 	if guess.Title == "" && guess.TVDBID == 0 && guess.TMDBID == 0 && guess.IMDbID == "" {
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	if guess.TVDBID > 0 {
 		if id, held, err := c.Service.Series.WorkByProviderID(ctx, MediaType, ProviderTVDB, strconv.FormatInt(guess.TVDBID, 10)); err == nil && held {
-			return id, nil
+			return id, nil, nil
 		}
-		return c.add(ctx, categoryID, IDs{TVDB: guess.TVDBID}), nil
+		id, external := c.seriesByIDs(ctx, IDs{TVDB: guess.TVDBID}, 1)
+		return id, external, nil
 	}
-	if id := c.byNamedID(ctx, categoryID, guess); id != 0 { // -1 is an excluded series, kept as such
-		return id, nil
+	if id, external := c.byNamedID(ctx, guess); id != 0 || external != nil { // -1 is an excluded series, kept as such
+		return id, external, nil
 	}
 
 	if id, found := c.inLibrary(ctx, categoryID, guess); found {
-		return id, nil
+		return id, nil, nil
 	}
 	candidates, err := c.search(ctx, guess)
 	if err != nil {
 		c.Logger.Warn("tv series lookup failed", slog.String("folder", folder), slog.Any("error", err))
-		return 0, nil
+		return 0, nil, nil
 	}
 	if pick, confidence, ok := c.pick(ctx, candidates, guess, relPaths); ok && model.AcceptsFolderMatch(confidence, c.Threshold) {
-		if id := c.add(ctx, categoryID, IDs{TVDB: pick.TVDBID, TMDB: pick.TMDBID}); id != 0 {
-			return id, nil
+		if id, external := c.seriesByIDs(ctx, IDs{TVDB: pick.TVDBID, TMDB: pick.TMDBID}, confidence); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
-	return 0, identifications(candidates)
+	return 0, nil, identifications(candidates)
 }
 
 // yearsContradict says the series a media server suggests first aired years from the year the folder gives: servers file
@@ -288,22 +289,22 @@ func (c Resolver) yearsContradict(ctx context.Context, suggested FolderGuess, fo
 	return true
 }
 
-// byNamedID places a folder that names a TMDB or IMDb id: the series held under it, else the one added from it; zero
+// byNamedID places a folder that names a TMDB or IMDb id: the series held under it, else the id to add it from; neither
 // falls back to searching by title, as when TMDB is not configured to map an IMDb id.
-func (c Resolver) byNamedID(ctx context.Context, categoryID int64, guess FolderGuess) int64 {
+func (c Resolver) byNamedID(ctx context.Context, guess FolderGuess) (int64, *model.ExternalID) {
 	if guess.TMDBID > 0 {
 		if id, held, err := c.Service.Series.WorkByProviderID(ctx, MediaType, ProviderTMDB, strconv.FormatInt(guess.TMDBID, 10)); err == nil && held {
-			return id
+			return id, nil
 		}
-		return c.add(ctx, categoryID, IDs{TMDB: guess.TMDBID})
+		return c.seriesByIDs(ctx, IDs{TMDB: guess.TMDBID}, 1)
 	}
 	if guess.IMDbID != "" {
 		if id, held, err := c.Service.Series.WorkByProviderID(ctx, MediaType, ProviderIMDb, guess.IMDbID); err == nil && held {
-			return id
+			return id, nil
 		}
-		return c.add(ctx, categoryID, IDs{IMDb: guess.IMDbID})
+		return c.seriesByIDs(ctx, IDs{IMDb: guess.IMDbID}, 1)
 	}
-	return 0
+	return 0, nil
 }
 
 // searchLimit is how many hits one search keeps; a short list hides the right series behind its namesakes.
@@ -392,25 +393,56 @@ func (c Resolver) inLibrary(ctx context.Context, categoryID int64, guess FolderG
 	return 0, false
 }
 
-func (c Resolver) add(ctx context.Context, categoryID int64, ids IDs) int64 {
+// seriesByIDs is ExcludedSeries for a series a person removed, else the id to add it from: the TVDB id when there is one.
+func (c Resolver) seriesByIDs(ctx context.Context, ids IDs, confidence float64) (int64, *model.ExternalID) {
 	if c.Service.IsExcluded(ctx, ids) {
-		return ExcludedSeries
+		return ExcludedSeries, nil
+	}
+	switch {
+	case ids.TVDB > 0:
+		return 0, &model.ExternalID{Provider: ProviderTVDB, ExternalID: strconv.FormatInt(ids.TVDB, 10), Confidence: confidence}
+	case ids.TMDB > 0:
+		return 0, &model.ExternalID{Provider: ProviderTMDB, ExternalID: strconv.FormatInt(ids.TMDB, 10), Confidence: confidence}
+	case ids.IMDb != "":
+		return 0, &model.ExternalID{Provider: ProviderIMDb, ExternalID: ids.IMDb, Confidence: confidence}
+	}
+	return 0, nil
+}
+
+// EnsureWork implements batch.WorkAdder: it stores the series with its episodes, with the library's profile and monitoring.
+func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+	var ids IDs
+	switch external.Provider {
+	case ProviderTVDB, ProviderTMDB:
+		number, err := strconv.ParseInt(external.ExternalID, 10, 64)
+		if err != nil || number <= 0 {
+			return 0, fmt.Errorf("%w: %q", ErrNotASeriesID, external.ExternalID)
+		}
+		if external.Provider == ProviderTVDB {
+			ids.TVDB = number
+		} else {
+			ids.TMDB = number
+		}
+	case ProviderIMDb:
+		ids.IMDb = external.ExternalID
+	default:
+		return 0, fmt.Errorf("%w: %s %q", ErrNotASeriesID, external.Provider, external.ExternalID)
 	}
 	profile := c.DefaultProfileID
-	if category, ok := c.Categories.Category(categoryID); ok {
-		profile = c.Categories.ProfileFor(category, profile)
-	}
 	monitor := MonitorExisting
 	if category, ok := c.Categories.Category(categoryID); ok {
+		profile = c.Categories.ProfileFor(category, profile)
 		monitor = scanMonitor(category.TVMonitor)
 	}
 	result, err := c.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
 	if err != nil {
-		c.Logger.Warn("tv series could not be added", slog.Int64("tvdb", ids.TVDB), slog.Any("error", err))
-		return 0
+		c.Logger.Warn("tv series could not be added", slog.String("external_id", external.ExternalID), slog.Any("error", err))
+		return 0, err
 	}
-	return result.WorkID
+	return result.WorkID, nil
 }
+
+var _ batch.WorkAdder = Resolver{}
 
 // scanMonitor is the monitoring a scan gives a series it finds, from the library's own choice.
 func scanMonitor(policy string) MonitorOption {

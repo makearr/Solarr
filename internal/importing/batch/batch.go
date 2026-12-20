@@ -189,6 +189,13 @@ type WorkAdder interface {
 	EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error)
 }
 
+// FileMatcher is a Matcher whose answers per file need the unit's work to exist (a series' episodes): the unit is first matched
+// to the work alone, and once ENSURE has added it core asks for the files.
+type FileMatcher interface {
+	// MatchFiles completes match, whose WorkID is now the added work, with its Files; index is the unit of request.
+	MatchFiles(ctx context.Context, request MatchRequest, index int, match UnitMatch) UnitMatch
+}
+
 // FileMatch is what a match says of one file of its unit.
 type FileMatch struct {
 	// Parts are the parts of the work the file is, for a work that holds its files per part; empty attaches the file to

@@ -47,7 +47,7 @@ type placing struct {
 func NewImporter(config ImporterConfig) Importer {
 	units := placing{config: config}
 	return Importer{works.NewImporter(works.ImporterConfig{
-		MediaType: MediaType, Noun: "series", Units: units, Matcher: Matcher{Resolver: config.Resolver, FS: config.FS},
+		MediaType: MediaType, Noun: "series", Units: units, Matcher: Matcher{Resolver: config.Resolver, FS: config.FS}, Adder: config.Resolver,
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	}), units}
 }
@@ -127,7 +127,15 @@ func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids map[string]st
 	if id, held := r.Service.WorkByIDs(ctx, ids); held {
 		return id
 	}
-	return r.add(ctx, categoryID, ids, Hint{})
+	id, external := r.seriesByIDs(ctx, ids, Hint{}, 1)
+	if external == nil {
+		return id
+	}
+	added, err := r.EnsureWork(ctx, categoryID, *external)
+	if err != nil {
+		return 0
+	}
+	return added
 }
 
 // importFile is one file of a unit with what placing it needs.

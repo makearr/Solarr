@@ -6,6 +6,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/media/works"
 )
 
 // A scan has read each archive once: the match takes the embedded id from what it read and opens no file again.
@@ -22,8 +23,15 @@ func TestMatchUnits_InPlaceReadsNoArchiveTheScanRead(t *testing.T) {
 	request := batch.MatchRequest{CategoryID: 3, SourcePath: scanRoot, InPlace: true, Units: []inspect.Unit{{Media: []inspect.File{{RelPath: rel}}}}}
 
 	matches := matcher.MatchUnits(t.Context(), request)
+	if len(matches) != 1 || matches[0].WorkID != 0 || matches[0].External == nil || matches[0].External.ExternalID != "4050" {
+		t.Fatalf("matches = %+v, want the series the embedded id names, not yet added", matches)
+	}
+	if _, found := service.WorkByIDs(t.Context(), map[string]string{ProviderComicVine: "4050"}); found {
+		t.Fatal("identifying added the series")
+	}
+	matches = works.EnsureMatched(t.Context(), matcher.Resolver, matcher, nil, MediaType, request, matches)
 	held, found := service.WorkByIDs(t.Context(), map[string]string{ProviderComicVine: "4050"})
-	if !found || len(matches) != 1 || matches[0].WorkID != held {
+	if !found || matches[0].WorkID != held {
 		t.Fatalf("matches = %+v, want the series the embedded id names (%d)", matches, held)
 	}
 	if got := matches[0].Files[rel]; got.Unplaced || len(got.Parts) != 1 || got.Parts[0].MediaRef != "issue:1" {

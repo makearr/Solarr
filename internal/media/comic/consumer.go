@@ -123,7 +123,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	}
 	matcher := c.config.Matcher
 	matcher.read = read
-	matches := matcher.MatchUnits(ctx, request)
+	matches := works.EnsureMatched(ctx, matcher.Resolver, matcher, c.logger, MediaType, request, matcher.MatchUnits(ctx, request))
 
 	var queued []library.QueueEntry
 	attached := 0

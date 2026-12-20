@@ -56,7 +56,7 @@ type Consumer struct {
 // NewConsumer builds the consumer.
 func NewConsumer(config ConsumerConfig) Consumer {
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
-		MediaType: MediaType, Plural: "episodes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, UnitOf: config.Matcher.UnitOf,
+		MediaType: MediaType, Plural: "episodes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, Adder: config.Matcher.Resolver, UnitOf: config.Matcher.UnitOf,
 		KeepMonitoring: func(categoryID int64) bool { return keepsMonitoring(config.Categories, categoryID) },
 		OnShared:       config.SharedFiles,
 		FS:             config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,

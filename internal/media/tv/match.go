@@ -73,7 +73,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		if seasonFolder.MatchString(path.Base(unit.Directory)) {
 			named.Path = path.Dir(named.Path)
 		}
-		matches[index] = batch.UnitMatchOf(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named))
+		matches[index] = batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named))
 	})
 	return matches
 }
@@ -102,17 +102,34 @@ func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request ba
 		}
 	}
 	var series int64
+	var external *model.ExternalID
 	var candidates []model.Identification
 	// Files already placed under the folder name its series, which a directory of specials cannot show alone.
 	if held, found, err := m.Reader.WorkOfFolder(ctx, MediaType, request.RootFolderID, folder); folder != "" && err == nil && found {
 		series = held
 	} else {
-		series, candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
+		series, external, candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
 	}
-	match := batch.UnitMatchOf(series, candidates)
-	if series == ExcludedSeries {
+	match := batch.UnitMatchOfResolved(series, external, candidates)
+	if series == ExcludedSeries || external != nil {
+		// A series the library does not hold has no episodes to match the files to until ENSURE adds it (MatchFiles).
 		return match
 	}
+	return m.matchFiles(ctx, resolver, request, unit, match)
+}
+
+var _ batch.FileMatcher = Matcher{}
+
+// MatchFiles implements batch.FileMatcher: the files of a unit whose series ENSURE has now added.
+func (m Matcher) MatchFiles(ctx context.Context, request batch.MatchRequest, index int, match batch.UnitMatch) batch.UnitMatch {
+	resolver := m.Resolver
+	resolver.Threshold = request.Floor(resolver.Threshold)
+	return m.matchFiles(ctx, resolver, request, request.Units[index], match)
+}
+
+// matchFiles is the episodes each file of a unit covers, in the series the unit was matched to (0 for none).
+func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit, match batch.UnitMatch) batch.UnitMatch {
+	series, candidates := match.WorkID, match.Candidates
 	now := m.Clock.Now()
 	look := secondLook{reader: m.Reader, categoryID: request.CategoryID, workID: series, now: now, fs: m.FS, root: request.SourcePath}
 	match.Files = make(map[string]batch.FileMatch, len(unit.Media))

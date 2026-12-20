@@ -118,11 +118,11 @@ func TestNotInGrabbedReleaseRefusesOtherEpisodes(t *testing.T) {
 func TestFolderMemoryForgetsAnOldEntry(t *testing.T) {
 	var memory FolderMemory
 	start := time.Unix(1_000_000, 0)
-	memory.remember("3|show", 7, start)
-	if id, known := memory.recall("3|show", start.Add(time.Minute)); !known || id != 7 {
+	memory.remember("3|show", 7, nil, start)
+	if id, _, known := memory.recall("3|show", start.Add(time.Minute)); !known || id != 7 {
 		t.Errorf("a fresh entry = %d, %v, want 7", id, known)
 	}
-	if _, known := memory.recall("3|show", start.Add(time.Hour)); known {
+	if _, _, known := memory.recall("3|show", start.Add(time.Hour)); known {
 		t.Error("an hour-old entry was still remembered")
 	}
 }

@@ -146,3 +146,54 @@ func TestPipeline_DecideBeforePlace(t *testing.T) {
 		t.Errorf("without a library placed %v, decision %+v; want identified and placed nowhere", visits, unassigned.Decisions[3])
 	}
 }
+
+// ensuringType is a fakeType that names its work by provider id, which ENSURE adds.
+type ensuringType struct {
+	fakeType
+	ensured *[]string
+	added   int64
+}
+
+func (e ensuringType) EnsureUnit(_ context.Context, _ batch.Request, external model.ExternalID) (int64, error) {
+	*e.ensured = append(*e.ensured, external.ExternalID)
+	if e.added <= 0 {
+		return e.added, errors.New("provider down")
+	}
+	return e.added, nil
+}
+
+// A work the type names by provider id is added after the preview and DECIDE; a preview adds nothing and shows it as a candidate.
+func TestPipeline_AWorkNamedByIdIsAddedOnlyWhenItIsPlaced(t *testing.T) {
+	named := works.Identified[string]{
+		Decision: library.UnitDecision{UnitID: 1, Decision: library.UnitCommit, Confidence: 1}, Plan: "unit 1",
+		External: &model.ExternalID{Provider: "test", ExternalID: "x1", Confidence: 0.92},
+	}
+	units, ids := unitsIn("film")
+	for _, c := range []struct {
+		name       string
+		preview    bool
+		added      int64
+		ensured    []string
+		visited    []string
+		decision   string
+		withWorkID bool
+	}{
+		{"preview", true, 5, nil, nil, library.UnitQueue, false},
+		{"placed", false, 5, []string{"x1"}, []string{"unit 1"}, library.UnitCommit, true},
+		{"cannot be added", false, 0, []string{"x1"}, nil, library.UnitQueue, false},
+	} {
+		var visits, ensured []string
+		fake := ensuringType{
+			fakeType: fakeType{units: []works.Identified[string]{named}, visits: &visits, placed: map[string]*library.Placement{"film": {WorkID: 5}}},
+			ensured:  &ensured, added: c.added,
+		}
+		result, err := works.Pipeline[string]{Type: fake, MediaType: "test"}.ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids, Preview: c.preview})
+		if err != nil {
+			t.Fatal(err)
+		}
+		decision := result.Decisions[0]
+		if !reflect.DeepEqual(ensured, c.ensured) || !reflect.DeepEqual(visits, c.visited) || decision.Decision != c.decision || (decision.WorkID != nil) != c.withWorkID {
+			t.Errorf("%s: ensured %v, placed %v, decision %+v; want ensured %v, placed %v, %s with work id %v", c.name, ensured, visits, decision, c.ensured, c.visited, c.decision, c.withWorkID)
+		}
+	}
+}

@@ -65,7 +65,7 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 			}
 		}
 	}
-	match := batch.UnitMatchOf(resolver.Resolve(ctx, request.CategoryID, ev))
+	match := batch.UnitMatchOfResolved(resolver.Resolve(ctx, request.CategoryID, ev))
 	if !request.InPlace || match.WorkID < 0 {
 		return match
 	}
@@ -73,7 +73,7 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 	match.Files = make(map[string]batch.FileMatch, len(files))
 	for _, file := range files {
 		keys := PartKeys(claimsOfPath(file.RelPath, factsOf(file.RelPath)), manga)
-		match.Files[file.RelPath] = batch.FileMatch{Parts: keys, Unplaced: match.WorkID == 0 || len(keys) == 0, Candidates: match.Candidates}
+		match.Files[file.RelPath] = batch.FileMatch{Parts: keys, Unplaced: (match.WorkID == 0 && match.External == nil) || len(keys) == 0, Candidates: match.Candidates}
 	}
 	return match
 }

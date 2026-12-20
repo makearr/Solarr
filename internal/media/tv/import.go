@@ -149,7 +149,10 @@ type seriesUnits struct {
 	importer Importer
 }
 
-var _ works.UnitType[seriesPlan] = seriesUnits{}
+var (
+	_ works.UnitType[seriesPlan] = seriesUnits{}
+	_ works.Ensurer              = seriesUnits{}
+)
 
 // IdentifyBatch implements works.UnitType.
 func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (works.IdentifiedBatch[seriesPlan], error) {
@@ -175,8 +178,16 @@ func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (
 	for index := range request.Units {
 		decision := library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "no episode of a known series was found in it"}
 		workID, candidates := seeded, []model.Identification(nil)
+		var external *model.ExternalID
 		if seeded == 0 && index < len(matches) {
-			workID, candidates = matches[index].WorkID, matches[index].Candidates
+			workID, external, candidates = matches[index].WorkID, matches[index].External, matches[index].Candidates
+		}
+		if workID <= 0 && external != nil {
+			decision.Decision, decision.Reason, decision.Confidence = library.UnitCommit, "", 1
+			units[index] = works.Identified[seriesPlan]{Decision: decision, External: external, Plan: seriesPlan{
+				releaseTitle: request.ReleaseTitle, expectedParts: request.ExpectedParts,
+			}}
+			continue
 		}
 		if workID <= 0 {
 			decision.Confidence, decision.CandidatesJSON = batch.BestConfidence(candidates), library.CandidatesJSON(candidates)
@@ -189,6 +200,11 @@ func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (
 		}}
 	}
 	return works.IdentifiedBatch[seriesPlan]{Units: units}, nil
+}
+
+// EnsureUnit implements works.Ensurer: the series the unit resolved to is added, with its episodes, before its files are placed.
+func (u seriesUnits) EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, error) {
+	return u.importer.config.Resolver.EnsureWork(ctx, request.CategoryID, external)
 }
 
 // PlaceUnit implements works.UnitType, saying TV's own refusals in the pipeline's words.

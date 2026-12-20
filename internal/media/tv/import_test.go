@@ -253,8 +253,8 @@ func TestPreviewHoldsTheUnitForAPersonWithoutPlacingIt(t *testing.T) {
 	}
 }
 
-// A preview resolves the series and says how sure it is; asked above what any match reaches, the series is neither added
-// nor named and the decision carries the best candidate's confidence.
+// A preview names the series and says how sure it is, adding nothing; asked above what any match reaches, the series is
+// not named and the decision carries the best candidate's confidence.
 func TestImportReportsHowSureItIsAndResolvesNothingBelowTheRequestsThreshold(t *testing.T) {
 	for _, c := range []struct {
 		name      string
@@ -285,13 +285,13 @@ func TestImportReportsHowSureItIsAndResolvesNothingBelowTheRequestsThreshold(t *
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		got := result.Decisions[0]
-		resolved := got.WorkID != nil
+		resolved := got.WorkID == nil && got.Confidence == 1 && strings.Contains(got.CandidatesJSON, "1234")
 		got.WorkID, got.CandidatesJSON = nil, ""
 		if got != c.want || resolved != c.resolved || result.Placements[0] != nil {
 			t.Errorf("%s: decision = %+v, resolved %v; want %+v, resolved %v", c.name, result.Decisions[0], resolved, c.want, c.resolved)
 		}
-		if list, _ := seriesIn(t.Context(), opened, 3); len(list) != map[bool]int{true: 1}[c.resolved] {
-			t.Errorf("%s: the library holds %d series", c.name, len(list))
+		if list, _ := seriesIn(t.Context(), opened, 3); len(list) != 0 {
+			t.Errorf("%s: the preview added %d series", c.name, len(list))
 		}
 	}
 }
@@ -721,7 +721,7 @@ func TestAFilmShapedUnitNamedByAnExactSeriesTitleAndItsFirstYearIsThatSeries(t *
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		got := result.Decisions[0]
-		if resolved := got.WorkID != nil && got.Confidence > model.FolderLooseMatch; resolved != c.resolved {
+		if resolved := got.WorkID == nil && strings.Contains(got.CandidatesJSON, "1234") && got.Confidence > model.FolderLooseMatch; resolved != c.resolved {
 			t.Errorf("%s: decision = %+v, resolved %v; want %v", c.name, got, resolved, c.resolved)
 		}
 	}
