@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -88,6 +89,11 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 		for _, statement := range []string{
 			`INSERT INTO category (media_type, name, priority_rank, kind, preferred_protocol, protocol_delay_minutes, quality_upgrades, monitor_discovered, tv_monitor, search_share, max_age, allow_unrated, monitor_release_types) VALUES ('music', 'Delayed', 10, 'music', 'torrent', 45, 0, 'none', 'all', 5, 13, 1, '["Album"]')`,
 			`INSERT INTO category (media_type, name, priority_rank, kind) VALUES ('music', 'Plain', 11, 'music')`,
+			`INSERT INTO quality_profile (id, name, rules_json, upgrade_json) VALUES (501, 'First', '{}', '{}'), (502, 'Second', '{}', '{}')`,
+			`INSERT INTO language_profile (id, name, audio_preferred_json) VALUES (601, 'Languages', '["en"]')`,
+			`INSERT INTO category_quality_profile (category_id, quality_profile_id, ord) SELECT id, 502, 0 FROM category WHERE name = 'Delayed'`,
+			`INSERT INTO category_quality_profile (category_id, quality_profile_id, ord) SELECT id, 501, 1 FROM category WHERE name = 'Delayed'`,
+			`UPDATE category SET quality_profile_id = 502, quality_cutoff_profile_id = 501, language_profile_id = 601 WHERE name = 'Delayed'`,
 			`INSERT INTO category_file_management (category_id, propers_repacks, delete_empty_folders, chmod_folder, import_extra_files, extra_file_extensions, shared_file_fallback, write_ids_to_tags, embed_cover_in_tags, merge_artist_aliases) SELECT id, 'do_not_upgrade', 1, '775', 0, '["nfo"]', 'symlink', 0, 1, 1 FROM category WHERE name = 'Delayed'`,
 		} {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
@@ -128,6 +134,17 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 		!reflect.DeepEqual(files.ExtraFiles.Extensions, []string{"nfo"}) || files.SharedFileFallback != settings.SharedFileSymlink || files.RescanAfterRefresh != settings.RescanAlways ||
 		files.Tagging.WriteIDs || !files.Tagging.EmbedCover || !files.MergeArtistAliases || files.Tagging.Navidrome {
 		t.Errorf("upgraded file management = %+v, want the row's values", files)
+	}
+	if !reflect.DeepEqual(delayed.QualityProfileIDs, []int64{502, 501}) || delayed.QualityProfileID == nil || *delayed.QualityProfileID != 502 ||
+		delayed.QualityCutoffID == nil || *delayed.QualityCutoffID != 501 || delayed.LanguageProfileID == nil || *delayed.LanguageProfileID != 601 {
+		t.Errorf("upgraded profiles = %v first %v cutoff %v language %v, want [502 501], 502, 501, 601",
+			delayed.QualityProfileIDs, delayed.QualityProfileID, delayed.QualityCutoffID, delayed.LanguageProfileID)
+	}
+	if err := cache.DeleteQualityProfile(t.Context(), 502); !errors.Is(err, settings.ErrInUse) {
+		t.Errorf("deleting a profile the upgraded library lists = %v, want ErrInUse", err)
+	}
+	if err := cache.DeleteLanguageProfile(t.Context(), 601); !errors.Is(err, settings.ErrInUse) {
+		t.Errorf("deleting the language profile the upgraded library uses = %v, want ErrInUse", err)
 	}
 	if delayed.QualityUpgrades || !plain.QualityUpgrades {
 		t.Errorf("upgrades allowed: delayed %v, plain %v; want off and on", delayed.QualityUpgrades, plain.QualityUpgrades)

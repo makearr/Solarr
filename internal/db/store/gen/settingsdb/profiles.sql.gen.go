@@ -37,28 +37,6 @@ func (q *Queries) ClearCategoryTargetAuto(ctx context.Context, categoryID int64)
 	return err
 }
 
-const countCategoriesUsingLanguageProfile = `-- name: CountCategoriesUsingLanguageProfile :one
-SELECT count(*) FROM category WHERE language_profile_id = ?
-`
-
-func (q *Queries) CountCategoriesUsingLanguageProfile(ctx context.Context, languageProfileID sql.NullInt64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countCategoriesUsingLanguageProfile, languageProfileID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
-const countCategoryListsUsingQualityProfile = `-- name: CountCategoryListsUsingQualityProfile :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM category_quality_profile WHERE quality_profile_id = ?
-`
-
-func (q *Queries) CountCategoryListsUsingQualityProfile(ctx context.Context, qualityProfileID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countCategoryListsUsingQualityProfile, qualityProfileID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createLanguageProfile = `-- name: CreateLanguageProfile :one
 INSERT INTO language_profile (name, audio_preferred_json, audio_required_json,
                              subtitle_preferred_json, subtitle_required_json,
@@ -227,15 +205,6 @@ func (q *Queries) DeleteCategoryMetadataSources(ctx context.Context, categoryID 
 	return err
 }
 
-const deleteCategoryQualityProfiles = `-- name: DeleteCategoryQualityProfiles :exec
-DELETE FROM category_quality_profile WHERE category_id = ?
-`
-
-func (q *Queries) DeleteCategoryQualityProfiles(ctx context.Context, categoryID int64) error {
-	_, err := q.db.ExecContext(ctx, deleteCategoryQualityProfiles, categoryID)
-	return err
-}
-
 const deleteLanguageProfile = `-- name: DeleteLanguageProfile :exec
 DELETE FROM language_profile WHERE id = ?
 `
@@ -275,21 +244,6 @@ type InsertCategoryMetadataSourceParams struct {
 
 func (q *Queries) InsertCategoryMetadataSource(ctx context.Context, arg InsertCategoryMetadataSourceParams) error {
 	_, err := q.db.ExecContext(ctx, insertCategoryMetadataSource, arg.CategoryID, arg.Source, arg.Ord)
-	return err
-}
-
-const insertCategoryQualityProfile = `-- name: InsertCategoryQualityProfile :exec
-INSERT INTO category_quality_profile (category_id, quality_profile_id, ord) VALUES (?, ?, ?)
-`
-
-type InsertCategoryQualityProfileParams struct {
-	CategoryID       int64
-	QualityProfileID int64
-	Ord              int64
-}
-
-func (q *Queries) InsertCategoryQualityProfile(ctx context.Context, arg InsertCategoryQualityProfileParams) error {
-	_, err := q.db.ExecContext(ctx, insertCategoryQualityProfile, arg.CategoryID, arg.QualityProfileID, arg.Ord)
 	return err
 }
 
@@ -393,33 +347,6 @@ func (q *Queries) ListCategoryMusicVideos(ctx context.Context) ([]CategoryMusicV
 	for rows.Next() {
 		var i CategoryMusicVideo
 		if err := rows.Scan(&i.CategoryID, &i.Enabled); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listCategoryQualityProfiles = `-- name: ListCategoryQualityProfiles :many
-SELECT category_id, quality_profile_id, ord FROM category_quality_profile ORDER BY category_id, ord
-`
-
-func (q *Queries) ListCategoryQualityProfiles(ctx context.Context) ([]CategoryQualityProfile, error) {
-	rows, err := q.db.QueryContext(ctx, listCategoryQualityProfiles)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CategoryQualityProfile{}
-	for rows.Next() {
-		var i CategoryQualityProfile
-		if err := rows.Scan(&i.CategoryID, &i.QualityProfileID, &i.Ord); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -660,20 +587,6 @@ func (q *Queries) SetCategoryHunt(ctx context.Context, arg SetCategoryHuntParams
 	return err
 }
 
-const setCategoryLanguageProfile = `-- name: SetCategoryLanguageProfile :exec
-UPDATE category SET language_profile_id = ? WHERE id = ?
-`
-
-type SetCategoryLanguageProfileParams struct {
-	LanguageProfileID sql.NullInt64
-	ID                int64
-}
-
-func (q *Queries) SetCategoryLanguageProfile(ctx context.Context, arg SetCategoryLanguageProfileParams) error {
-	_, err := q.db.ExecContext(ctx, setCategoryLanguageProfile, arg.LanguageProfileID, arg.ID)
-	return err
-}
-
 const setCategoryMusicVideos = `-- name: SetCategoryMusicVideos :exec
 INSERT INTO category_music_videos (category_id, enabled) VALUES (?, ?)
 ON CONFLICT (category_id) DO UPDATE SET enabled = excluded.enabled
@@ -686,34 +599,6 @@ type SetCategoryMusicVideosParams struct {
 
 func (q *Queries) SetCategoryMusicVideos(ctx context.Context, arg SetCategoryMusicVideosParams) error {
 	_, err := q.db.ExecContext(ctx, setCategoryMusicVideos, arg.CategoryID, arg.Enabled)
-	return err
-}
-
-const setCategoryQualityCutoff = `-- name: SetCategoryQualityCutoff :exec
-UPDATE category SET quality_cutoff_profile_id = ? WHERE id = ?
-`
-
-type SetCategoryQualityCutoffParams struct {
-	QualityCutoffProfileID sql.NullInt64
-	ID                     int64
-}
-
-func (q *Queries) SetCategoryQualityCutoff(ctx context.Context, arg SetCategoryQualityCutoffParams) error {
-	_, err := q.db.ExecContext(ctx, setCategoryQualityCutoff, arg.QualityCutoffProfileID, arg.ID)
-	return err
-}
-
-const setCategoryQualityProfile = `-- name: SetCategoryQualityProfile :exec
-UPDATE category SET quality_profile_id = ? WHERE id = ?
-`
-
-type SetCategoryQualityProfileParams struct {
-	QualityProfileID sql.NullInt64
-	ID               int64
-}
-
-func (q *Queries) SetCategoryQualityProfile(ctx context.Context, arg SetCategoryQualityProfileParams) error {
-	_, err := q.db.ExecContext(ctx, setCategoryQualityProfile, arg.QualityProfileID, arg.ID)
 	return err
 }
 

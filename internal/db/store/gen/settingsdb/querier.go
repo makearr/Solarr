@@ -25,11 +25,9 @@ type Querier interface {
 	CopyUserBlockedTag(ctx context.Context, arg CopyUserBlockedTagParams) error
 	CountArrInstancesClashing(ctx context.Context, arg CountArrInstancesClashingParams) (int64, error)
 	CountArrInstancesForCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
-	CountCategoriesUsingLanguageProfile(ctx context.Context, languageProfileID sql.NullInt64) (int64, error)
 	// Invariant 41: deleting an entity in use is refused with a count of what
 	// references it, so the user gets a reason rather than a constraint violation.
 	CountCategoriesUsingRootFolder(ctx context.Context, rootFolderID int64) (int64, error)
-	CountCategoryListsUsingQualityProfile(ctx context.Context, qualityProfileID int64) (int64, error)
 	CountDownloadFoldersForCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
 	CountImportListsForCategory(ctx context.Context, categoryID int64) (int64, error)
 	CountImportListsUsingQualityProfile(ctx context.Context, qualityProfileID sql.NullInt64) (int64, error)
@@ -71,7 +69,6 @@ type Querier interface {
 	DeleteCategory(ctx context.Context, id int64) error
 	DeleteCategoryDiscoverTypes(ctx context.Context, categoryID int64) error
 	DeleteCategoryMetadataSources(ctx context.Context, categoryID int64) error
-	DeleteCategoryQualityProfiles(ctx context.Context, categoryID int64) error
 	DeleteDownloadFolder(ctx context.Context, id int64) error
 	DeleteDownloader(ctx context.Context, id int64) error
 	DeleteExclusionPattern(ctx context.Context, id int64) error
@@ -127,7 +124,6 @@ type Querier interface {
 	GetWebhook(ctx context.Context, id int64) (Webhook, error)
 	GetWebhookInbound(ctx context.Context, id int64) (WebhookInbound, error)
 	InsertCategoryMetadataSource(ctx context.Context, arg InsertCategoryMetadataSourceParams) error
-	InsertCategoryQualityProfile(ctx context.Context, arg InsertCategoryQualityProfileParams) error
 	InsertNamingFormat(ctx context.Context, arg InsertNamingFormatParams) error
 	InsertUserBlockedTag(ctx context.Context, arg InsertUserBlockedTagParams) error
 	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (int64, error)
@@ -146,7 +142,6 @@ type Querier interface {
 	ListCategoryHunt(ctx context.Context) ([]CategoryHunt, error)
 	ListCategoryMetadataSources(ctx context.Context) ([]CategoryMetadataSource, error)
 	ListCategoryMusicVideos(ctx context.Context) ([]CategoryMusicVideo, error)
-	ListCategoryQualityProfiles(ctx context.Context) ([]CategoryQualityProfile, error)
 	ListCategoryRootFolders(ctx context.Context) ([]CategoryRootFolder, error)
 	ListCategorySubtitle(ctx context.Context) ([]CategorySubtitle, error)
 	ListCategoryTargetAuto(ctx context.Context) ([]int64, error)
@@ -208,12 +203,9 @@ type Querier interface {
 	SetCategoryBootlegOnly(ctx context.Context, categoryID int64) error
 	SetCategoryHunt(ctx context.Context, arg SetCategoryHuntParams) error
 	SetCategoryKind(ctx context.Context, arg SetCategoryKindParams) error
-	SetCategoryLanguageProfile(ctx context.Context, arg SetCategoryLanguageProfileParams) error
 	SetCategoryLibrary(ctx context.Context, arg SetCategoryLibraryParams) error
 	SetCategoryMusicVideos(ctx context.Context, arg SetCategoryMusicVideosParams) error
 	SetCategoryNamingProfile(ctx context.Context, arg SetCategoryNamingProfileParams) error
-	SetCategoryQualityCutoff(ctx context.Context, arg SetCategoryQualityCutoffParams) error
-	SetCategoryQualityProfile(ctx context.Context, arg SetCategoryQualityProfileParams) error
 	SetCategoryRank(ctx context.Context, arg SetCategoryRankParams) error
 	SetCategoryRules(ctx context.Context, arg SetCategoryRulesParams) error
 	SetCategorySearchSplit(ctx context.Context, arg SetCategorySearchSplitParams) error

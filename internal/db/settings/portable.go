@@ -1281,7 +1281,7 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 					id := qualityIDByName[category.QualityCutoff]
 					cutoff = &id
 				}
-				if err := writeQualityList(ctx, queries, id, ids, cutoff); err != nil {
+				if err := storeQualityList(ctx, queries, id, ids, cutoff); err != nil {
 					return fmt.Errorf("category %q quality profiles: %w", key, err)
 				}
 			}
@@ -1344,10 +1344,8 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 				}
 			}
 			if category.LanguageProfile != "" {
-				if err := queries.SetCategoryLanguageProfile(ctx, settingsdb.SetCategoryLanguageProfileParams{
-					LanguageProfileID: sql.NullInt64{Int64: languageIDByName[category.LanguageProfile], Valid: true},
-					ID:                id,
-				}); err != nil {
+				languageID := languageIDByName[category.LanguageProfile]
+				if err := storeLanguageProfile(ctx, queries, id, &languageID); err != nil {
 					return fmt.Errorf("category %q language profile: %w", key, err)
 				}
 			}

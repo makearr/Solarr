@@ -92,3 +92,14 @@ INSERT INTO library_setting (category_id, key, value_json)
 SELECT category_id, 'tv.ignore_new_seasons', 'true' FROM category_file_management WHERE ignore_new_seasons = 1;
 INSERT INTO library_setting (category_id, key, value_json)
 SELECT category_id, 'tv.episode_title_required', json_quote(episode_title_required) FROM category_file_management WHERE episode_title_required <> 'always';
+
+-- Group 5: the profiles a library points at; the columns and the list table are emptied so a profile can be deleted.
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'quality.profiles', json_group_array(quality_profile_id)
+FROM (SELECT category_id, quality_profile_id FROM category_quality_profile ORDER BY category_id, ord) GROUP BY category_id;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'quality.cutoff_profile', CAST(quality_cutoff_profile_id AS TEXT) FROM category WHERE quality_cutoff_profile_id IS NOT NULL;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'quality.language_profile', CAST(language_profile_id AS TEXT) FROM category WHERE language_profile_id IS NOT NULL;
+UPDATE category SET quality_profile_id = NULL, quality_cutoff_profile_id = NULL, language_profile_id = NULL;
+DELETE FROM category_quality_profile;

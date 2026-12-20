@@ -37,27 +37,6 @@ WHERE id = ?;
 -- name: DeleteLanguageProfile :exec
 DELETE FROM language_profile WHERE id = ?;
 
--- name: CountCategoriesUsingLanguageProfile :one
-SELECT count(*) FROM category WHERE language_profile_id = ?;
-
--- name: SetCategoryQualityProfile :exec
-UPDATE category SET quality_profile_id = ? WHERE id = ?;
-
--- name: SetCategoryLanguageProfile :exec
-UPDATE category SET language_profile_id = ? WHERE id = ?;
-
--- name: ListCategoryQualityProfiles :many
-SELECT category_id, quality_profile_id, ord FROM category_quality_profile ORDER BY category_id, ord;
-
--- name: DeleteCategoryQualityProfiles :exec
-DELETE FROM category_quality_profile WHERE category_id = ?;
-
--- name: InsertCategoryQualityProfile :exec
-INSERT INTO category_quality_profile (category_id, quality_profile_id, ord) VALUES (?, ?, ?);
-
--- name: SetCategoryQualityCutoff :exec
-UPDATE category SET quality_cutoff_profile_id = ? WHERE id = ?;
-
 -- name: ListQualityTargets :many
 SELECT id, name, media_type, audio_codec, container, bitrate_kbps, tolerance_pct, resolution, video_codec, hdr,
        audio_channels, audio_languages, subtitle_languages, audio_bitrate_kbps, video_bitrate_kbps, frame_rate, crf,
@@ -93,9 +72,6 @@ ON CONFLICT (category_id) DO UPDATE SET target_id = excluded.target_id;
 
 -- name: ClearCategoryTarget :exec
 DELETE FROM category_target WHERE category_id = ?;
-
--- name: CountCategoryListsUsingQualityProfile :one
-SELECT CAST(COUNT(*) AS INTEGER) FROM category_quality_profile WHERE quality_profile_id = ?;
 
 -- name: ListCategoryMetadataSources :many
 SELECT category_id, source, ord FROM category_metadata_source ORDER BY category_id, ord;

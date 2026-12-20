@@ -196,10 +196,6 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 		return nil, fmt.Errorf("settings: list exclusion patterns: %w", err)
 	}
 
-	qualityLists, err := c.queries.ListCategoryQualityProfiles(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("settings: list category quality profiles: %w", err)
-	}
 	qualityTargets, err := c.queries.ListQualityTargets(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list quality targets: %w", err)
@@ -293,8 +289,8 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 	snapshot := newSnapshot(
 		convertUsers(users),
 		withTypeDefaults(
-			withMetadataSources(withLibrarySettings(withHunt(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)),
-				qualityLists, convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement, savedLibrarySettings), bootlegOnly), musicVideos), huntChoices), savedLibrarySettings), metadataSources),
+			withMetadataSources(withLibrarySettings(withHunt(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(withProfileRefs(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)), savedLibrarySettings),
+				convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement, savedLibrarySettings), bootlegOnly), musicVideos), huntChoices), savedLibrarySettings), metadataSources),
 			policy, convertQualityTargets(qualityTargets), convertQualityProfiles(qualityProfiles), convertedLanguageProfiles),
 		convertRootFolders(rootFolders),
 		convertAttachments(attachments),
@@ -334,17 +330,12 @@ func convertQualityTargets(rows []settingsdb.QualityTarget) []QualityTarget {
 
 // withQuality attaches each library's ordered profile list and the target it picked.
 func withQuality(
-	categories []Category, lists []settingsdb.CategoryQualityProfile, targets []QualityTarget, picks []settingsdb.CategoryTarget,
+	categories []Category, targets []QualityTarget, picks []settingsdb.CategoryTarget,
 	automatic []int64, profiles []QualityProfile,
 ) []Category {
 	index := make(map[int64]int, len(categories))
 	for i, category := range categories {
 		index[category.ID] = i
-	}
-	for _, row := range lists {
-		if i, ok := index[row.CategoryID]; ok {
-			categories[i].QualityProfileIDs = append(categories[i].QualityProfileIDs, row.QualityProfileID)
-		}
 	}
 	byID := make(map[int64]QualityTarget, len(targets))
 	for _, target := range targets {
@@ -406,15 +397,12 @@ func convertCategories(rows []settingsdb.Category, naming map[int64]*NamingProfi
 			MediaType:          row.MediaType,
 			Name:               row.Name,
 			PriorityRank:       row.PriorityRank,
-			QualityProfileID:   nullInt64Ptr(row.QualityProfileID),
-			LanguageProfileID:  nullInt64Ptr(row.LanguageProfileID),
 			Kind:               row.Kind,
 			SearchSplit:        SearchSplit{New: row.SearchSplitNew, Gap: row.SearchSplitGap, Upgrade: row.SearchSplitUpgrade},
 			SearchSplitDefault: row.SearchSplitDefault != 0,
 			LibraryID:          row.LibraryID.Int64,
 			Rules:              decodeRules(row.RulesJson),
 			Naming:             profile,
-			QualityCutoffID:    nullInt64Ptr(row.QualityCutoffProfileID),
 		})
 	}
 	return categories

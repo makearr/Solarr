@@ -24,6 +24,8 @@ const (
 	KindFloat      SettingKind = "float"
 	KindBool       SettingKind = "bool"
 	KindStringList SettingKind = "string_list"
+	// KindIDList is an ordered list of row ids, held by a library setting that points at profiles.
+	KindIDList SettingKind = "id_list"
 	// KindEntity registers a whole row-based settings surface (profiles, categories) for its tier alone: Default is empty and no unregistered-key check applies, since its write path is a compiled-in method.
 	KindEntity SettingKind = "entity"
 )

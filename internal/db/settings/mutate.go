@@ -147,13 +147,11 @@ func (c *Cache) UpdateCategory(
 		if existing.LanguageProfileInherited && languageProfileID != nil && *languageProfileID == *existing.LanguageProfileID {
 			languageProfileID = nil
 		}
-		if err := writeQualityList(ctx, queries, id, withFirst(ownQualityProfileIDs(existing), qualityProfileID),
+		if err := storeQualityList(ctx, queries, id, withFirst(ownQualityProfileIDs(existing), qualityProfileID),
 			existing.QualityCutoffID); err != nil {
 			return err
 		}
-		if err := queries.SetCategoryLanguageProfile(ctx, settingsdb.SetCategoryLanguageProfileParams{
-			LanguageProfileID: int64PtrToNull(languageProfileID), ID: id,
-		}); err != nil {
+		if err := storeLanguageProfile(ctx, queries, id, languageProfileID); err != nil {
 			return err
 		}
 		return putLibrarySetting(ctx, queries, id, MonitorDiscoveredKey.def.Key, monitorDiscovered)
@@ -596,10 +594,7 @@ func (c *Cache) DeleteQualityProfile(ctx context.Context, id int64) error {
 	if !found {
 		return fmt.Errorf("%w: quality profile %d", ErrNotFound, id)
 	}
-	categories, err := c.queries.CountCategoryListsUsingQualityProfile(ctx, id)
-	if err != nil {
-		return fmt.Errorf("settings: count categories for quality profile %d: %w", id, err)
-	}
+	categories := c.Snapshot().LibrariesUsing(RefQualityProfile, id)
 	if categories > 0 {
 		return &InUseError{Entity: "quality profile", ID: id, Name: profile.Name,
 			References: []Reference{{Kind: "categories", Count: categories}}}
@@ -633,10 +628,7 @@ func (c *Cache) ReplaceQualityProfile(ctx context.Context, id, replacementID int
 	if !found || replacementID == id || to.MediaType != from.MediaType {
 		return fmt.Errorf("%w: replacement quality profile %d must be another %s profile", ErrNotFound, replacementID, from.MediaType)
 	}
-	categories, err := c.queries.CountCategoryListsUsingQualityProfile(ctx, id)
-	if err != nil {
-		return fmt.Errorf("settings: count categories for quality profile %d: %w", id, err)
-	}
+	categories := c.Snapshot().LibrariesUsing(RefQualityProfile, id)
 	if categories > 0 {
 		return &InUseError{Entity: "quality profile", ID: id, Name: from.Name, References: []Reference{{Kind: "categories", Count: categories}}}
 	}
@@ -769,10 +761,7 @@ func (c *Cache) DeleteLanguageProfile(ctx context.Context, id int64) error {
 	if !found {
 		return fmt.Errorf("%w: language profile %d", ErrNotFound, id)
 	}
-	categories, err := c.queries.CountCategoriesUsingLanguageProfile(ctx, sql.NullInt64{Int64: id, Valid: true})
-	if err != nil {
-		return fmt.Errorf("settings: count categories for language profile %d: %w", id, err)
-	}
+	categories := c.Snapshot().LibrariesUsing(RefLanguageProfile, id)
 	if categories > 0 {
 		return &InUseError{Entity: "language profile", ID: id, Name: profile.Name,
 			References: []Reference{{Kind: "categories", Count: categories}}}
@@ -795,7 +784,7 @@ func (c *Cache) SetCategoryQualityProfile(ctx context.Context, categoryID int64,
 	}
 	category, _ := snapshot.Category(categoryID)
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return writeQualityList(ctx, queries, categoryID, withFirst(ownQualityProfileIDs(category), profileID),
+		return storeQualityList(ctx, queries, categoryID, withFirst(ownQualityProfileIDs(category), profileID),
 			category.QualityCutoffID)
 	})
 }
@@ -860,7 +849,7 @@ func (c *Cache) SetCategoryQuality(
 	}
 
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		if err := writeQualityList(ctx, queries, categoryID, profileIDs, cutoffID); err != nil {
+		if err := storeQualityList(ctx, queries, categoryID, profileIDs, cutoffID); err != nil {
 			return err
 		}
 		if err := queries.ClearCategoryTargetAuto(ctx, categoryID); err != nil {
@@ -1039,38 +1028,6 @@ func withFirst(list []int64, profileID *int64) []int64 {
 	return ordered
 }
 
-// writeQualityList replaces a library's ordered profiles, keeping category.quality_profile_id
-// equal to the first and dropping a cutoff that is no longer in the list.
-func writeQualityList(
-	ctx context.Context, queries *settingsdb.Queries, categoryID int64, profileIDs []int64, cutoffID *int64,
-) error {
-	if err := queries.DeleteCategoryQualityProfiles(ctx, categoryID); err != nil {
-		return fmt.Errorf("settings: clear quality profiles of category %d: %w", categoryID, err)
-	}
-	for ord, id := range profileIDs {
-		if err := queries.InsertCategoryQualityProfile(ctx, settingsdb.InsertCategoryQualityProfileParams{
-			CategoryID: categoryID, QualityProfileID: id, Ord: int64(ord),
-		}); err != nil {
-			return fmt.Errorf("settings: add quality profile %d to category %d: %w", id, categoryID, err)
-		}
-	}
-	var first *int64
-	if len(profileIDs) > 0 {
-		first = &profileIDs[0]
-	}
-	if err := queries.SetCategoryQualityProfile(ctx, settingsdb.SetCategoryQualityProfileParams{
-		QualityProfileID: int64PtrToNull(first), ID: categoryID,
-	}); err != nil {
-		return err
-	}
-	if cutoffID != nil && !slices.Contains(profileIDs, *cutoffID) {
-		cutoffID = nil
-	}
-	return queries.SetCategoryQualityCutoff(ctx, settingsdb.SetCategoryQualityCutoffParams{
-		QualityCutoffProfileID: int64PtrToNull(cutoffID), ID: categoryID,
-	})
-}
-
 // SetCategoryLanguageProfile sets or clears (nil) a category's default language profile.
 func (c *Cache) SetCategoryLanguageProfile(ctx context.Context, categoryID int64, profileID *int64) error {
 	snapshot := c.Snapshot()
@@ -1083,9 +1040,7 @@ func (c *Cache) SetCategoryLanguageProfile(ctx context.Context, categoryID int64
 		}
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategoryLanguageProfile(ctx, settingsdb.SetCategoryLanguageProfileParams{
-			LanguageProfileID: int64PtrToNull(profileID), ID: categoryID,
-		})
+		return storeLanguageProfile(ctx, queries, categoryID, profileID)
 	})
 }
 

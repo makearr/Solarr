@@ -58,7 +58,7 @@ func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.Lib
 	saved := s.auth.Settings.Snapshot().LibrarySettingValues(categoryID)
 	view := gen.LibrarySettings{Settings: []gen.LibrarySettingDefinition{}}
 	for _, def := range settings.LibrarySettingDefs() {
-		if !def.AppliesTo(mediaType) {
+		if !def.AppliesTo(mediaType) || def.Ref != "" {
 			continue
 		}
 		raw, isSaved := saved[def.Key]

@@ -16,7 +16,7 @@ import (
 
 // LibraryValue is what a library setting holds: a switch, a whole number or a word.
 type LibraryValue interface {
-	~bool | ~int64 | ~string | []string | *bool
+	~bool | ~int64 | ~string | []string | *bool | *int64 | []int64
 }
 
 // LibrarySettingDef is one per-library setting registered once in Go (plan/09 section 13): the single source for the
@@ -41,6 +41,8 @@ type LibrarySettingDef struct {
 	Pattern string
 	// Nullable lets the value be null, which is its default: "not set, follow the media type".
 	Nullable bool
+	// Ref names the kind of row the value points at ("quality_profile"); deleting that row is refused while a library holds its id.
+	Ref string
 	// OwnYAML keeps the key out of the export's settings: block because the export carries it in an entry of its own.
 	OwnYAML bool
 }
@@ -53,8 +55,10 @@ func NewLibraryKey[T LibraryValue](def LibrarySettingDef, defaultValue T) Librar
 	switch any(defaultValue).(type) {
 	case bool, *bool:
 		def.Kind = KindBool
-	case int64:
+	case int64, *int64:
 		def.Kind = KindInt
+	case []int64:
+		def.Kind = KindIDList
 	case []string:
 		def.Kind = KindStringList
 	default:
@@ -126,6 +130,7 @@ var libraryKeyDefs = []LibrarySettingDef{
 	PropersRepacksKey.def, RescanAfterRefreshKey.def, ChangeFileDateKey.def, DeleteEmptyFoldersKey.def,
 	CreateEmptyArtistFoldersKey.def, UnmonitorDeletedKey.def, SetPermissionsKey.def, ChmodFolderKey.def, ChownGroupKey.def,
 	ImportExtraFilesKey.def, ExtraFileExtensionsKey.def, MediaServerFilesKey.def, SharedFileFallbackKey.def,
+	QualityProfilesKey.def, CutoffProfileKey.def, LanguageProfileKey.def,
 	WriteIDsToTagsKey.def, ReplaceIDsInTagsKey.def, WriteMetadataToTagsKey.def, EmbedCoverInTagsKey.def, MergeArtistAliasesKey.def,
 	NavidromeProfileKey.def, TagCopyLinkedFilesKey.def,
 }
@@ -203,6 +208,21 @@ func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
 			return "", problem("true or false")
 		}
 		return strconv.FormatBool(value), nil
+	case KindIDList:
+		var value []int64
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return "", problem("a list of ids")
+		}
+		for _, id := range value {
+			if id < 1 {
+				return "", problem("ids of one or more")
+			}
+		}
+		if value == nil {
+			value = []int64{}
+		}
+		encoded, _ := json.Marshal(value)
+		return string(encoded), nil
 	case KindInt:
 		var value int64
 		if err := json.Unmarshal(raw, &value); err != nil {
@@ -305,6 +325,10 @@ func CheckLibrarySettings(mediaType string, changes map[string]json.RawMessage) 
 		def, found := libraryDef(key)
 		if !found {
 			problems = append(problems, config.Problem{Path: key, Value: string(raw), Expectation: "a registered library setting"})
+			continue
+		}
+		if def.Ref != "" {
+			problems = append(problems, config.Problem{Path: key, Value: string(raw), Expectation: "set through the library's profiles, not as a setting"})
 			continue
 		}
 		if !def.AppliesTo(mediaType) {
