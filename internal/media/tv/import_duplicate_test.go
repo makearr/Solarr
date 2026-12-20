@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/tv"
+	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -295,5 +296,83 @@ func TestImportOfAPackClosingSeveralSeasonsPlacesEachFileInItsSeason(t *testing.
 		if _, err := fsys.Stat(want); err != nil {
 			t.Errorf("%s: %v", want, err)
 		}
+	}
+}
+
+// An anime batch named by absolute numbers across two seasons lands each file on its season's episode, and both seasons'
+// items are filled by the one import.
+func TestImportOfAnAnimeBatchByAbsoluteNumbersFillsEverySeasonItItCovers(t *testing.T) {
+	absolute := func(n int) *int { return &n }
+	series := skyhook.Series{
+		TVDBID: 1234, Title: "Example Show", FirstAired: "2020-01-05", Status: "Ended", OriginalLanguage: "jpn", AniListIDs: []int64{9},
+		Episodes: []skyhook.Episode{
+			{TVDBID: 1, SeasonNumber: 1, EpisodeNumber: 1, AbsoluteEpisodeNumber: absolute(1), Title: "One", AirDate: "2020-01-05"},
+			{TVDBID: 2, SeasonNumber: 1, EpisodeNumber: 2, AbsoluteEpisodeNumber: absolute(2), Title: "Two", AirDate: "2020-01-12"},
+			{TVDBID: 3, SeasonNumber: 2, EpisodeNumber: 1, AbsoluteEpisodeNumber: absolute(3), Title: "Three", AirDate: "2020-07-05"},
+			{TVDBID: 4, SeasonNumber: 2, EpisodeNumber: 2, AbsoluteEpisodeNumber: absolute(4), Title: "Four", AirDate: "2020-07-12"},
+		},
+	}
+	service, opened := newService(t, searchSkyhook{series: series}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	service.Reader = library.NewSeriesReader(opened)
+	added, err := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 1234}, CategoryID: 3, ProfileID: 1, Monitor: tv.MonitorAll})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := clock.NewFakeAtEpoch()
+	fake.Set(addNow)
+	fsys := fsx.NewMem(fake)
+	const folder = "[SubGroup] Example Show (01-04) [1080p]"
+	for _, dir := range []string{"/downloads/" + folder, "/library"} {
+		if err := fsys.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var media []inspect.File
+	for _, number := range []string{"01", "02", "03", "04"} {
+		rel := "[SubGroup] Example Show - " + number + " (1080p) [ABCD1234].mkv"
+		file, err := fsys.Create(path.Join("/downloads", folder, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = file.Write([]byte("video " + number))
+		_ = file.Close()
+		media = append(media, inspect.File{RelPath: folder + "/" + rel, SizeBytes: int64(len("video " + number)), Class: inspect.ClassMedia})
+	}
+	reader := library.NewSeriesReader(opened)
+	free := int64(1 << 40)
+	imp := tv.NewImporter(tv.ImporterConfig{
+		FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &free}},
+		Affinity: memoryAffinity{}, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened),
+		Acquisitions: packAcquisition{parts: []string{tv.MediaRef(1, 1), tv.MediaRef(1, 2), tv.MediaRef(2, 1), tv.MediaRef(2, 2)}},
+		Resolver:     tv.Resolver{Service: service, Reader: reader, Clock: fake, DefaultProfileID: 1, Categories: categories{}},
+		Categories:   categories{}, Clock: fake,
+	})
+	result, err := imp.ImportBatch(t.Context(), batch.Request{
+		SessionID: 1, CategoryID: 3, SourcePath: "/downloads", UnitIDs: []int64{1}, AcquisitionID: ptr(int64(1)),
+		Units: []inspect.Unit{{Directory: folder, Media: media}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Placements[0] == nil || len(result.Placements[0].MediaObjectIDs) != 4 {
+		t.Fatalf("all four files are placed: %+v", result.Decisions[0])
+	}
+	for _, want := range []string{"S01E01", "S01E02", "S02E01", "S02E02"} {
+		season := "Season " + want[2:3]
+		if _, err := fsys.Stat("/library/Example Show/" + season + "/Example Show - " + want + " - " + map[string]string{"S01E01": "One", "S01E02": "Two", "S02E01": "Three", "S02E02": "Four"}[want] + ".mkv"); err != nil {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+	items, err := library.NewDesired(opened).AlbumItemsForWork(t.Context(), added.WorkID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seasons := map[string]string{}
+	for _, item := range items {
+		seasons[item.MediaRef] = item.State
+	}
+	if seasons["s01"] != "COMPLETE" || seasons["s02"] != "COMPLETE" {
+		t.Errorf("season items = %v, want both COMPLETE after the one import", seasons)
 	}
 }

@@ -49,10 +49,13 @@ type Resolver struct {
 // releaseMarker is what a download's folder name has and a library's series folder does not.
 var releaseMarker = regexp.MustCompile(`(?i)(?:^|[\s._-])(?:S\d{1,3}(?:E\d{1,4})?|\d{3,4}[pi]|WEB(?:-?DL|RIP)?|HDTV|BluRay|BDRip|DVDRip|x26[45]|H[. ]?26[45]|HEVC|AAC|DDP?\d|REPACK|PROPER|COMPLETE|NF|AMZN)(?:$|[\s._-])`)
 
+// fansubGroupTag is the "[Group] " a fansub batch folder starts with, which no series folder does.
+var fansubGroupTag = regexp.MustCompile(`^\s*\[[^\]]+\]\s+\S`)
+
 // looksLikeRelease says whether a folder is named like a release rather than a series: "Around the World in 80
 // Gardens" has a number in it and is not one.
 func looksLikeRelease(name string) bool {
-	return releaseMarker.MatchString(name) || (!strings.Contains(name, " ") && strings.Count(name, ".") >= 3)
+	return releaseMarker.MatchString(name) || fansubGroupTag.MatchString(name) || (!strings.Contains(name, " ") && strings.Count(name, ".") >= 3)
 }
 
 // FolderGuess is what a series folder's name says about the series.
