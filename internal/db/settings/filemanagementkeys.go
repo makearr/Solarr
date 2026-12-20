@@ -67,6 +67,38 @@ var (
 	}, string(SharedFileCopy))
 )
 
+// Tag writing and artist merging of a library, one key each; the export carries them in the file_management entry.
+var (
+	WriteIDsToTagsKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.write_ids_to_tags", Tier: TierAdvanced, Section: "tagging", Name: "Write provider ids to tags", OwnYAML: true,
+		Help: "Fills the provider ids a file lacks.",
+	}, true)
+	ReplaceIDsInTagsKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.replace_ids_in_tags", Tier: TierAdvanced, Section: "tagging", Name: "Replace ids in tags", OwnYAML: true,
+		Help: "Overwrites ids a file carries that differ from the current ones.",
+	}, false)
+	WriteMetadataToTagsKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.write_metadata_to_tags", Tier: TierAdvanced, Section: "tagging", Name: "Write metadata to tags", OwnYAML: true,
+		Help: "Writes the album, artist, title, numbering, date and genre the providers know.",
+	}, false)
+	EmbedCoverInTagsKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.embed_cover_in_tags", Tier: TierAdvanced, Section: "tagging", Name: "Embed cover in tags", OwnYAML: true,
+		Help: "Embeds the fetched cover into a file that carries no picture.",
+	}, false)
+	MergeArtistAliasesKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.merge_artist_aliases", Tier: TierAdvanced, Section: "tagging", Name: "Merge artist aliases", OwnYAML: true,
+		Help: "An artist stored under several names is merged into one after each disk scan.",
+	}, false)
+	NavidromeProfileKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.navidrome_profile", Tier: TierAdvanced, Section: "tagging", Name: "Navidrome profile", OwnYAML: true,
+		Help: "Adds what Navidrome reads: the track artist's tags and a cover in each album folder.",
+	}, false)
+	TagCopyLinkedFilesKey = NewLibraryKey(LibrarySettingDef{
+		Key: "tagging.tag_copy_linked_files", Tier: TierAdvanced, Section: "tagging", Name: "Tag a copy of linked files", OwnYAML: true,
+		Help: "Writes a separate copy of a file a download still links to; off, such a file waits.",
+	}, false)
+)
+
 // fileManagementFromLibrarySettings overlays a library's saved file keys on the rest of its file management.
 func fileManagementFromLibrarySettings(base FileManagement, snapshot *Snapshot, id int64) FileManagement {
 	base.PropersRepacks = PropersRepacks(GetLibrary(snapshot, id, PropersRepacksKey))
@@ -82,6 +114,13 @@ func fileManagementFromLibrarySettings(base FileManagement, snapshot *Snapshot, 
 	base.ExtraFiles.Extensions = GetLibrary(snapshot, id, ExtraFileExtensionsKey)
 	base.MediaServerFiles = GetLibrary(snapshot, id, MediaServerFilesKey)
 	base.SharedFileFallback = SharedFileFallback(GetLibrary(snapshot, id, SharedFileFallbackKey))
+	base.Tagging.WriteIDs = GetLibrary(snapshot, id, WriteIDsToTagsKey)
+	base.Tagging.ReplaceIDs = GetLibrary(snapshot, id, ReplaceIDsInTagsKey)
+	base.Tagging.WriteMetadata = GetLibrary(snapshot, id, WriteMetadataToTagsKey)
+	base.Tagging.EmbedCover = GetLibrary(snapshot, id, EmbedCoverInTagsKey)
+	base.MergeArtistAliases = GetLibrary(snapshot, id, MergeArtistAliasesKey)
+	base.Tagging.Navidrome = GetLibrary(snapshot, id, NavidromeProfileKey)
+	base.Tagging.CopyLinkedFiles = GetLibrary(snapshot, id, TagCopyLinkedFilesKey)
 	return base
 }
 
@@ -97,7 +136,11 @@ func storeFileKeys(ctx context.Context, queries *settingsdb.Queries, categoryID 
 		CreateEmptyArtistFoldersKey.def.Key: f.CreateEmptyArtistFolders, UnmonitorDeletedKey.def.Key: f.UnmonitorDeleted,
 		SetPermissionsKey.def.Key: f.SetPermissions, ChmodFolderKey.def.Key: f.ChmodFolder, ChownGroupKey.def.Key: f.ChownGroup,
 		ImportExtraFilesKey.def.Key: f.ExtraFiles.Import, ExtraFileExtensionsKey.def.Key: f.ExtraFiles.Extensions,
-		MediaServerFilesKey.def.Key: f.MediaServerFiles, SharedFileFallbackKey.def.Key: string(fallback),
+		WriteIDsToTagsKey.def.Key: f.Tagging.WriteIDs, ReplaceIDsInTagsKey.def.Key: f.Tagging.ReplaceIDs,
+		WriteMetadataToTagsKey.def.Key: f.Tagging.WriteMetadata, EmbedCoverInTagsKey.def.Key: f.Tagging.EmbedCover,
+		MergeArtistAliasesKey.def.Key: f.MergeArtistAliases, NavidromeProfileKey.def.Key: f.Tagging.Navidrome,
+		TagCopyLinkedFilesKey.def.Key: f.Tagging.CopyLinkedFiles,
+		MediaServerFilesKey.def.Key:   f.MediaServerFiles, SharedFileFallbackKey.def.Key: string(fallback),
 	} {
 		if err := putLibrarySetting(ctx, queries, categoryID, key, value); err != nil {
 			return err

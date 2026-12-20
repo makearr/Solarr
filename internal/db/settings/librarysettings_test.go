@@ -88,7 +88,7 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 		for _, statement := range []string{
 			`INSERT INTO category (media_type, name, priority_rank, kind, preferred_protocol, protocol_delay_minutes, quality_upgrades, monitor_discovered, tv_monitor, search_share, max_age, allow_unrated, monitor_release_types) VALUES ('music', 'Delayed', 10, 'music', 'torrent', 45, 0, 'none', 'all', 5, 13, 1, '["Album"]')`,
 			`INSERT INTO category (media_type, name, priority_rank, kind) VALUES ('music', 'Plain', 11, 'music')`,
-			`INSERT INTO category_file_management (category_id, propers_repacks, delete_empty_folders, chmod_folder, import_extra_files, extra_file_extensions, shared_file_fallback) SELECT id, 'do_not_upgrade', 1, '775', 0, '["nfo"]', 'symlink' FROM category WHERE name = 'Delayed'`,
+			`INSERT INTO category_file_management (category_id, propers_repacks, delete_empty_folders, chmod_folder, import_extra_files, extra_file_extensions, shared_file_fallback, write_ids_to_tags, embed_cover_in_tags, merge_artist_aliases) SELECT id, 'do_not_upgrade', 1, '775', 0, '["nfo"]', 'symlink', 0, 1, 1 FROM category WHERE name = 'Delayed'`,
 		} {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
 				return err
@@ -125,7 +125,8 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 	}
 	files := delayed.FileManagement
 	if files.PropersRepacks != settings.PropersDoNotUpgrade || !files.DeleteEmptyFolders || files.ChmodFolder != "775" || files.ExtraFiles.Import == nil || *files.ExtraFiles.Import ||
-		!reflect.DeepEqual(files.ExtraFiles.Extensions, []string{"nfo"}) || files.SharedFileFallback != settings.SharedFileSymlink || files.RescanAfterRefresh != settings.RescanAlways {
+		!reflect.DeepEqual(files.ExtraFiles.Extensions, []string{"nfo"}) || files.SharedFileFallback != settings.SharedFileSymlink || files.RescanAfterRefresh != settings.RescanAlways ||
+		files.Tagging.WriteIDs || !files.Tagging.EmbedCover || !files.MergeArtistAliases || files.Tagging.Navidrome {
 		t.Errorf("upgraded file management = %+v, want the row's values", files)
 	}
 	if delayed.QualityUpgrades || !plain.QualityUpgrades {
@@ -218,6 +219,11 @@ func TestLibrarySettings_FileManagementKeepsOneRowPerChangedKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{"files.chmod_folder": `"775"`, "files.import_extra_files": "true"}
+	files.Tagging.EmbedCover = true
+	want["tagging.embed_cover_in_tags"] = "true"
+	if err := cache.SetCategoryFileManagement(t.Context(), music.ID, files); err != nil {
+		t.Fatal(err)
+	}
 	if got := cache.Snapshot().LibrarySettingValues(music.ID); !reflect.DeepEqual(got, want) {
 		t.Errorf("rows = %v, want %v", got, want)
 	}

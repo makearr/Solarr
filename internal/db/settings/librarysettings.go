@@ -125,6 +125,8 @@ var libraryKeyDefs = []LibrarySettingDef{
 	PropersRepacksKey.def, RescanAfterRefreshKey.def, ChangeFileDateKey.def, DeleteEmptyFoldersKey.def,
 	CreateEmptyArtistFoldersKey.def, UnmonitorDeletedKey.def, SetPermissionsKey.def, ChmodFolderKey.def, ChownGroupKey.def,
 	ImportExtraFilesKey.def, ExtraFileExtensionsKey.def, MediaServerFilesKey.def, SharedFileFallbackKey.def,
+	WriteIDsToTagsKey.def, ReplaceIDsInTagsKey.def, WriteMetadataToTagsKey.def, EmbedCoverInTagsKey.def, MergeArtistAliasesKey.def,
+	NavidromeProfileKey.def, TagCopyLinkedFilesKey.def,
 }
 
 // LibrarySettingDefs lists the definitions, ordered by section then key.

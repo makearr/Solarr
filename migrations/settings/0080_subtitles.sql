@@ -70,3 +70,19 @@ INSERT INTO library_setting (category_id, key, value_json)
 SELECT category_id, 'files.media_server_files', 'true' FROM category_file_management WHERE media_server_files = 1;
 INSERT INTO library_setting (category_id, key, value_json)
 SELECT category_id, 'files.shared_file_fallback', json_quote(shared_file_fallback) FROM category_file_management WHERE shared_file_fallback <> 'copy';
+
+-- Group 3: tagging.
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'tagging.write_ids_to_tags', 'false' FROM category_file_management WHERE write_ids_to_tags = 0;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'tagging.replace_ids_in_tags', 'true' FROM category_file_management WHERE replace_ids_in_tags = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'tagging.write_metadata_to_tags', 'true' FROM category_file_management WHERE write_metadata_to_tags = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'tagging.embed_cover_in_tags', 'true' FROM category_file_management WHERE embed_cover_in_tags = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'tagging.merge_artist_aliases', 'true' FROM category_file_management WHERE merge_artist_aliases = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'tagging.navidrome_profile', 'true' FROM category_file_management WHERE navidrome_profile = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'tagging.tag_copy_linked_files', 'true' FROM category_file_management WHERE tag_copy_linked_files = 1;
