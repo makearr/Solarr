@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"testing"
@@ -569,5 +570,55 @@ func TestImportRevert_KeepsAWorkTheImportOnlyMatched(t *testing.T) {
 	}
 	if _, err := librarydb.New(opened.Read()).GetWork(ctx, work.ID); err != nil {
 		t.Errorf("GetWork after revert: %v, want the work that existed before the import", err)
+	}
+}
+
+func TestImportRevert_KeepsAWorkAPersonAskedForSinceItWasCreated(t *testing.T) {
+	opened, _ := newLibrary(t)
+	fake := clock.NewFakeAtEpoch()
+	fsys := fsx.NewMem(fake)
+	putTestFile(t, fsys, "/media/root/Artist/Album/track.flac", []byte("fake audio"))
+	work := createWork(t, opened, "music", "Asked For Album")
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		_, err := q.CreateDesiredItem(ctx, librarydb.CreateDesiredItemParams{
+			WorkID: work.ID, CategoryID: 1, ProfileID: 1, Monitored: 1, Dirty: 1, SatisfactionKind: "SET", State: "MISSING",
+			RequiredCount: sql.NullInt64{Int64: 1, Valid: true}, AddedBy: sql.NullInt64{Int64: 1, Valid: true},
+		})
+		return err
+	})
+	object := createObject(t, opened, "quick-asked", int64(len("fake audio")))
+	addPath(t, opened, object.ID, 1, "Artist/Album/track.flac")
+
+	sessions := library.NewImportSessions(opened)
+	ctx := t.Context()
+	categoryID := int64(7)
+	sessionID, err := sessions.Create(ctx, library.NewSession{SourcePath: "/downloads/x", Origin: library.ImportOriginManual, CategoryID: &categoryID, Threshold: 0.9, StartedAt: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unitIDs, err := sessions.AddUnits(ctx, sessionID, []library.NewUnit{{RelPath: "Artist/Album", Shape: library.UnitSet, FileCount: 1, Bytes: 10, EvidenceJSON: "{}"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sessions.SetUnitDecisions(ctx, sessionID, []library.UnitDecision{{UnitID: unitIDs[0], Decision: library.UnitCommit, Confidence: 0.95}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sessions.RecordPlacement(ctx, unitIDs[0], library.Placement{WorkID: work.ID, WorkCreated: true, MediaObjectIDs: []int64{object.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sessions.Finish(ctx, sessionID, library.ImportDone, 150, ""); err != nil {
+		t.Fatal(err)
+	}
+	revert := library.NewImportRevert(sessions, library.NewPhysical(opened), library.NewIdentity(opened),
+		library.NewRecycleBin(opened, fsys, fake), rootPathLookup(map[int64]string{1: "/media/root"}))
+	result, err := revert.Revert(ctx, sessionID, library.Recycling{Retain: 168 * time.Hour}, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.UnitsReverted != 1 || result.WorksDeleted != 0 {
+		t.Fatalf("result = %+v, want the unit reverted and the asked-for work kept", result)
+	}
+	if _, err := librarydb.New(opened.Read()).GetWork(ctx, work.ID); err != nil {
+		t.Errorf("GetWork after revert: %v, want the work a person asked for", err)
 	}
 }

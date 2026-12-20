@@ -184,9 +184,9 @@ func UnitMatchOfResolved(workID int64, external *model.ExternalID, candidates []
 }
 
 // WorkAdder is a media type's ENSURE for a work it does not hold yet: the type stores it with what it gives a new work
-// (profile, monitoring, provider data), which IDENTIFY, a pure read, never does. It answers Excluded for a work a person removed.
+// (profile, monitoring, provider data), which IDENTIFY, a pure read, never does. It answers Excluded for a work a person removed, and whether this call created the work (a revert removes only those).
 type WorkAdder interface {
-	EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error)
+	EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (workID int64, created bool, err error)
 }
 
 // FileMatcher is a Matcher whose answers per file need the unit's work to exist (a series' episodes): the unit is first matched

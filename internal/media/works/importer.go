@@ -143,7 +143,7 @@ func (u singleWorkUnits) PlaceUnit(ctx context.Context, request batch.Request, u
 }
 
 // EnsureUnit implements Ensurer: the film, scene or book the unit resolved to is added now, after the preview and the names stage.
-func (u singleWorkUnits) EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, error) {
+func (u singleWorkUnits) EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, bool, error) {
 	return u.importer.config.Adder.EnsureWork(ctx, request.CategoryID, external)
 }
 

@@ -428,23 +428,23 @@ func (r Resolver) profileOf(categoryID int64) int64 {
 
 // EnsureWork implements batch.WorkAdder: it stores the series in the library the file is in, unmonitored: its files, not
 // the provider's whole back catalogue, are what the person has asked to keep.
-func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
 	named, kept := r.Named.Take(external)
 	if !kept {
 		named = NamedSeries{ids: map[string]string{external.Provider: external.ExternalID}}
 	}
 	category, found := r.Categories.Category(categoryID)
 	if !found {
-		return 0, fmt.Errorf("comic: library %d is unknown", categoryID)
+		return 0, false, fmt.Errorf("comic: library %d is unknown", categoryID)
 	}
 	result, err := r.Service.Add(ctx, AddRequest{
 		IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: r.Categories.ProfileFor(category, r.DefaultProfileID), Monitor: MonitorNone,
 	})
 	if err != nil {
 		r.warn("add", named.hint.Title, err)
-		return 0, err
+		return 0, false, err
 	}
-	return result.WorkID, nil
+	return result.WorkID, result.Created, nil
 }
 
 func (r Resolver) warn(what, title string, err error) {

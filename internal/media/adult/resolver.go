@@ -203,7 +203,7 @@ func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids IDs, hint Hin
 	if external == nil {
 		return id
 	}
-	added, err := r.EnsureWork(ctx, categoryID, *external)
+	added, _, err := r.EnsureWork(ctx, categoryID, *external)
 	if err != nil {
 		return 0
 	}
@@ -259,12 +259,12 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseadu
 
 // EnsureWork implements batch.WorkAdder: it stores the scene with the library's profile and monitoring, from what
 // IDENTIFY read of it when that is kept.
-func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
 	scene, kept := r.Listed.Take(external)
 	if !kept {
 		ids, ok := NamedIDs(external.Provider, external.ExternalID)
 		if !ok {
-			return 0, fmt.Errorf("%w: %s %q is not a scene id", media.ErrInvalidAdd, external.Provider, external.ExternalID)
+			return 0, false, fmt.Errorf("%w: %s %q is not a scene id", media.ErrInvalidAdd, external.Provider, external.ExternalID)
 		}
 		scene = ListedScene{ids: ids}
 	}
@@ -272,10 +272,10 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	result, err := r.Service.Add(ctx, AddRequest{IDs: scene.ids, Hint: scene.hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor, Quick: true, Seed: scene.seed})
 	if err != nil {
 		r.warn("scene could not be added", external.ExternalID, err)
-		return 0, err
+		return 0, false, err
 	}
 	r.Service.Reader.ForgetTitles(MediaType, categoryID)
-	return result.WorkID, nil
+	return result.WorkID, result.Created, nil
 }
 
 // pickCandidate chooses the one of the provider's top few that is the named scene: the same title and, where both

@@ -417,13 +417,13 @@ func (c Resolver) seriesByIDs(ctx context.Context, ids IDs, confidence float64, 
 }
 
 // EnsureWork implements batch.WorkAdder: it stores the series with its episodes, with the library's profile and monitoring.
-func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
 	var ids IDs
 	switch external.Provider {
 	case ProviderTVDB, ProviderTMDB:
 		number, err := strconv.ParseInt(external.ExternalID, 10, 64)
 		if err != nil || number <= 0 {
-			return 0, fmt.Errorf("%w: %q", ErrNotASeriesID, external.ExternalID)
+			return 0, false, fmt.Errorf("%w: %q", ErrNotASeriesID, external.ExternalID)
 		}
 		if external.Provider == ProviderTVDB {
 			ids.TVDB = number
@@ -433,7 +433,7 @@ func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	case ProviderIMDb:
 		ids.IMDb = external.ExternalID
 	default:
-		return 0, fmt.Errorf("%w: %s %q", ErrNotASeriesID, external.Provider, external.ExternalID)
+		return 0, false, fmt.Errorf("%w: %s %q", ErrNotASeriesID, external.Provider, external.ExternalID)
 	}
 	profile := c.DefaultProfileID
 	monitor := MonitorExisting
@@ -444,9 +444,9 @@ func (c Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	result, err := c.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
 	if err != nil {
 		c.Logger.Warn("tv series could not be added", slog.String("external_id", external.ExternalID), slog.Any("error", err))
-		return 0, err
+		return 0, false, err
 	}
-	return result.WorkID, nil
+	return result.WorkID, result.Created, nil
 }
 
 var _ batch.WorkAdder = Resolver{}

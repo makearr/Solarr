@@ -131,7 +131,7 @@ func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids map[string]st
 	if external == nil {
 		return id
 	}
-	added, err := r.EnsureWork(ctx, categoryID, *external)
+	added, _, err := r.EnsureWork(ctx, categoryID, *external)
 	if err != nil {
 		return 0
 	}

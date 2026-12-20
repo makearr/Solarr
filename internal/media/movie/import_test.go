@@ -445,3 +445,19 @@ func TestPreviewOfAnUnknownFolderAddsNoFilm(t *testing.T) {
 		t.Errorf("held = %v, %v: the preview added the film", held, err)
 	}
 }
+
+// A film the import added is the import's to take back on revert.
+func TestImportRecordsThatItCreatedTheFilmItAdded(t *testing.T) {
+	importer, _, write, _ := newImporter(t)
+	place := func(session int64, folder string) *library.Placement {
+		result, err := importer.ImportBatch(t.Context(), batch.Request{SessionID: session, CategoryID: 3, SourcePath: "/downloads", UnitIDs: []int64{session},
+			Units: []inspect.Unit{{Directory: folder, Media: []inspect.File{write(folder + "/film.mkv")}}}})
+		if err != nil || result.Placements[0] == nil {
+			t.Fatalf("import of %s = %+v, %v; want it placed", folder, result.Decisions, err)
+		}
+		return result.Placements[0]
+	}
+	if first := place(1, "The.Example.Film.1999.1080p.BluRay.x264-GRP"); !first.WorkCreated {
+		t.Errorf("first import placement = %+v, want WorkCreated", first)
+	}
+}

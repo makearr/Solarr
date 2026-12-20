@@ -153,14 +153,16 @@ type ensuringType struct {
 	fakeType
 	ensured *[]string
 	added   int64
+	// held says the work was there already, so this call created nothing.
+	held bool
 }
 
-func (e ensuringType) EnsureUnit(_ context.Context, _ batch.Request, external model.ExternalID) (int64, error) {
+func (e ensuringType) EnsureUnit(_ context.Context, _ batch.Request, external model.ExternalID) (int64, bool, error) {
 	*e.ensured = append(*e.ensured, external.ExternalID)
 	if e.added <= 0 {
-		return e.added, errors.New("provider down")
+		return e.added, false, errors.New("provider down")
 	}
-	return e.added, nil
+	return e.added, !e.held, nil
 }
 
 // A work the type names by provider id is added after the preview and DECIDE; a preview adds nothing and shows it as a candidate.
@@ -198,6 +200,29 @@ func TestPipeline_AWorkNamedByIdIsAddedOnlyWhenItIsPlaced(t *testing.T) {
 		decision := result.Decisions[0]
 		if !reflect.DeepEqual(ensured, c.ensured) || !reflect.DeepEqual(visits, c.visited) || decision.Decision != c.decision || (decision.WorkID != nil) != c.withWorkID {
 			t.Errorf("%s: ensured %v, placed %v, decision %+v; want ensured %v, placed %v, %s with work id %v", c.name, ensured, visits, decision, c.ensured, c.visited, c.decision, c.withWorkID)
+		}
+	}
+}
+
+// A revert removes only works the import created: the placement says whether ENSURE added the work or found it held.
+func TestPipeline_APlacementRecordsWhetherTheImportCreatedItsWork(t *testing.T) {
+	named := works.Identified[string]{
+		Decision: library.UnitDecision{UnitID: 1, Decision: library.UnitCommit, Confidence: 1}, Plan: "unit 1",
+		External: &model.ExternalID{Provider: "test", ExternalID: "x1", Confidence: 0.92},
+	}
+	units, ids := unitsIn("film")
+	for _, c := range []struct {
+		name string
+		held bool
+		want bool
+	}{{"added by the import", false, true}, {"held already", true, false}} {
+		fake := ensuringType{
+			fakeType: fakeType{units: []works.Identified[string]{named}, visits: new([]string), placed: map[string]*library.Placement{"film": {WorkID: 5}}},
+			ensured:  new([]string), added: 5, held: c.held,
+		}
+		result, err := works.Pipeline[string]{Type: fake, MediaType: "test"}.ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids})
+		if err != nil || result.Placements[0] == nil || result.Placements[0].WorkCreated != c.want {
+			t.Errorf("%s: placement %+v, %v; want WorkCreated %v", c.name, result.Placements[0], err, c.want)
 		}
 	}
 }

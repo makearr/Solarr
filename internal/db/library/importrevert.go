@@ -164,13 +164,14 @@ func (r ImportRevert) closeUnit(ctx context.Context, unit Unit, placed []Unit, r
 	if unit.WorkCreated {
 		workID = unit.WorkID
 	}
-	if err := r.sessions.ReleaseAndDelete(ctx, release, editionID, workID); err != nil {
+	workDeleted, err := r.sessions.ReleaseAndDelete(ctx, release, editionID, workID)
+	if err != nil {
 		return err
 	}
 	if editionID != nil {
 		result.EditionsDeleted++
 	}
-	if workID != nil {
+	if workDeleted {
 		result.WorksDeleted++
 	}
 	result.UnitsReverted++

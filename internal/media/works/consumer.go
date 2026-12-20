@@ -843,7 +843,7 @@ func EnsureMatched(ctx context.Context, adder batch.WorkAdder, matcher batch.Mat
 		workID, seen := added[key]
 		if !seen {
 			var err error
-			workID, err = adder.EnsureWork(ctx, request.CategoryID, *match.External)
+			workID, _, err = adder.EnsureWork(ctx, request.CategoryID, *match.External)
 			if err != nil || workID == 0 {
 				if logger != nil {
 					logger.Warn(mediaType+" scan: could not add the work a folder is", slog.String("external_id", match.External.ExternalID), slog.Any("error", err))

@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -437,10 +438,11 @@ func (s ImportSessions) ClearUnitPlacement(ctx context.Context, unitID int64) er
 	return nil
 }
 
-// ReleaseAndDelete forgets the placement of the units and deletes the edition and work they made, in one transaction:
-// the units point at the rows, so neither can go first, and a stop between would lose what the unit made.
-func (s ImportSessions) ReleaseAndDelete(ctx context.Context, unitIDs []int64, editionID, workID *int64) error {
-	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+// ReleaseAndDelete forgets the placement of the units and deletes the edition and the work they made, in one transaction:
+// the units point at the rows, so neither can go first, and a stop between would lose what the unit made. A work that
+// has a file again or that a person asked for since is kept; answers whether the work was deleted.
+func (s ImportSessions) ReleaseAndDelete(ctx context.Context, unitIDs []int64, editionID, workID *int64) (workDeleted bool, err error) {
+	err = s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		for _, unitID := range unitIDs {
 			if err := queries.ClearImportUnitPlacement(ctx, unitID); err != nil {
@@ -458,6 +460,14 @@ func (s ImportSessions) ReleaseAndDelete(ctx context.Context, unitIDs []int64, e
 		if workID == nil {
 			return nil
 		}
+		encoded, err := json.Marshal([]int64{*workID})
+		if err != nil {
+			return err
+		}
+		removable, err := queries.ListFilelessUnrequestedWorks(ctx, string(encoded))
+		if err != nil || len(removable) == 0 {
+			return err
+		}
 		members, err := membersOfWork(ctx, queries, *workID)
 		if err != nil {
 			return err
@@ -465,12 +475,13 @@ func (s ImportSessions) ReleaseAndDelete(ctx context.Context, unitIDs []int64, e
 		if err := deleteWorkRow(ctx, queries, *workID); err != nil {
 			return err
 		}
+		workDeleted = true
 		return members.refresh(ctx, queries)
 	})
 	if err != nil {
-		return fmt.Errorf("library: release units %v and delete what they made: %w", unitIDs, err)
+		return false, fmt.Errorf("library: release units %v and delete what they made: %w", unitIDs, err)
 	}
-	return nil
+	return workDeleted, nil
 }
 
 // UnitFile is a media_object row a unit's commit produced with the library_path it created; LibraryPathID is nil before migration 0029 or when the object already had several paths.

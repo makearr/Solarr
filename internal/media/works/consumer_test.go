@@ -556,20 +556,20 @@ type addsInSeries struct {
 	fail    bool
 }
 
-func (a addsInSeries) EnsureWork(ctx context.Context, _ int64, external model.ExternalID) (int64, error) {
+func (a addsInSeries) EnsureWork(ctx context.Context, _ int64, external model.ExternalID) (int64, bool, error) {
 	*a.asked++
 	if a.fail {
-		return 0, fmt.Errorf("provider down")
+		return 0, false, fmt.Errorf("provider down")
 	}
 	stored, err := a.series.Upsert(ctx, time.Unix(1_700_000_000, 0).UTC(), library.SeriesWrite{
 		Work: library.WorkIdentity{MediaType: "music", CanonicalTitle: "Named", SortTitle: "named"},
 		IDs:  []library.ExternalIDWrite{{Provider: external.Provider, ExternalID: external.ExternalID}},
 	})
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	_, err = a.desired.EnsureAlbumItem(ctx, library.AlbumRequest{WorkID: stored.WorkID, CategoryID: 1, ProfileID: 1, Monitored: true, RequiredWithoutParts: 1})
-	return stored.WorkID, err
+	return stored.WorkID, true, err
 }
 
 // A unit the match names by provider id is added by the type's ENSURE after IDENTIFY, once per unit and again only when it is not held.

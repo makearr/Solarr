@@ -172,7 +172,7 @@ func resolveFolderAdded(t *testing.T, resolver tv.Resolver, categoryID int64, fo
 	t.Helper()
 	id, external, candidates := resolver.ResolveFolder(t.Context(), categoryID, folder, relPaths, named)
 	if external != nil {
-		added, err := resolver.EnsureWork(t.Context(), categoryID, *external)
+		added, _, err := resolver.EnsureWork(t.Context(), categoryID, *external)
 		if err != nil {
 			t.Fatal(err)
 		}

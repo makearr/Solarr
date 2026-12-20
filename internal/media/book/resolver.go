@@ -308,7 +308,7 @@ func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids IDs) int64 {
 	if external == nil {
 		return id
 	}
-	added, err := r.EnsureWork(ctx, categoryID, *external)
+	added, _, err := r.EnsureWork(ctx, categoryID, *external)
 	if err != nil {
 		return 0
 	}
@@ -394,12 +394,12 @@ func (r Resolver) profileOf(categoryID int64) int64 {
 }
 
 // EnsureWork implements batch.WorkAdder: it stores the book with the library's profile and monitoring.
-func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, bool, error) {
 	named, kept := r.Named.Take(external)
 	if !kept {
 		ids, ok := r.Service.Format.NamedIDs(external.Provider, external.ExternalID)
 		if !ok {
-			return 0, fmt.Errorf("%w: %s %q is not a book id", media.ErrInvalidAdd, external.Provider, external.ExternalID)
+			return 0, false, fmt.Errorf("%w: %s %q is not a book id", media.ErrInvalidAdd, external.Provider, external.ExternalID)
 		}
 		named = NamedBook{ids: ids}
 	}
@@ -414,10 +414,10 @@ func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external mod
 	result, err := r.Service.Add(ctx, AddRequest{IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
 	if err != nil {
 		r.warn("book could not be added", external.ExternalID, err)
-		return 0, err
+		return 0, false, err
 	}
 	r.Service.Reader.ForgetTitles(r.Service.Format.MediaType, categoryID)
-	return result.WorkID, nil
+	return result.WorkID, result.Created, nil
 }
 
 // pickCandidate chooses the first of the provider's top few with exactly the named title and, when an author is named,

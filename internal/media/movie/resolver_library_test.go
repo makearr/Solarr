@@ -126,7 +126,7 @@ func resolveAdded(t *testing.T, resolver movie.Resolver, categoryID int64, info 
 	t.Helper()
 	id, external, candidates := resolver.Resolve(t.Context(), categoryID, info, named)
 	if external != nil {
-		added, err := resolver.EnsureWork(t.Context(), categoryID, *external)
+		added, _, err := resolver.EnsureWork(t.Context(), categoryID, *external)
 		if err != nil {
 			t.Fatal(err)
 		}

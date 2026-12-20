@@ -358,6 +358,9 @@ func TestImportOfAnAnimeBatchByAbsoluteNumbersFillsEverySeasonItItCovers(t *test
 	if result.Placements[0] == nil || len(result.Placements[0].MediaObjectIDs) != 4 {
 		t.Fatalf("all four files are placed: %+v", result.Decisions[0])
 	}
+	if result.Placements[0].WorkCreated {
+		t.Errorf("the series was held before the import, so a revert must keep it: %+v", result.Placements[0])
+	}
 	for _, want := range []string{"S01E01", "S01E02", "S02E01", "S02E02"} {
 		season := "Season " + want[2:3]
 		if _, err := fsys.Stat("/library/Example Show/" + season + "/Example Show - " + want + " - " + map[string]string{"S01E01": "One", "S01E02": "Two", "S02E01": "Three", "S02E02": "Four"}[want] + ".mkv"); err != nil {

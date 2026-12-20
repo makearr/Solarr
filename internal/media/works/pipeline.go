@@ -44,8 +44,8 @@ type UnitType[P any] interface {
 // Ensurer is a UnitType whose IDENTIFY names a work the library does not hold yet by provider id (Identified.External):
 // EnsureUnit adds it, after DECIDE, the preview and the names stage, so IDENTIFY changes nothing.
 type Ensurer interface {
-	// EnsureUnit answers the work added, or batch.Excluded for one a person removed.
-	EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, error)
+	// EnsureUnit answers the work added, or batch.Excluded for one a person removed, and whether this call created it.
+	EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (workID int64, created bool, err error)
 }
 
 // Pipeline imports a batch through a media type's UnitType; MediaType prefixes what is logged, Logger and
@@ -99,14 +99,15 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		if request.CategoryID == 0 {
 			continue
 		}
+		workCreated := false
 		if ensurer, ensures := p.Type.(Ensurer); ensures && unit.WorkID == 0 && unit.External != nil {
-			ensured, err := ensurer.EnsureUnit(ctx, request, *unit.External)
+			ensured, created, err := ensurer.EnsureUnit(ctx, request, *unit.External)
 			if err != nil || ensured <= 0 {
 				decision.Decision, decision.Reason = library.UnitQueue, ReasonNotAdded
 				decision.CandidatesJSON = library.CandidatesJSON([]model.Identification{externalCandidate(*unit.External)})
 				continue
 			}
-			unit.WorkID, decision.WorkID = ensured, &ensured
+			unit.WorkID, decision.WorkID, workCreated = ensured, &ensured, created
 		}
 		placed, err := p.Type.PlaceUnit(ctx, request, request.Units[index], unit)
 		if err != nil {
@@ -116,6 +117,7 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		if placed == nil {
 			continue
 		}
+		placed.WorkCreated = placed.WorkCreated || (workCreated && placed.WorkID == unit.WorkID)
 		result.Placements[index] = placed
 		if workID := cmp.Or(unit.WorkID, placed.WorkID); p.AfterPlacing != nil && workID != 0 {
 			p.AfterPlacing(ctx, request.CategoryID, workID)
