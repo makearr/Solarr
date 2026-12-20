@@ -88,6 +88,7 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 		for _, statement := range []string{
 			`INSERT INTO category (media_type, name, priority_rank, kind, preferred_protocol, protocol_delay_minutes, quality_upgrades, monitor_discovered, tv_monitor, search_share, max_age, allow_unrated, monitor_release_types) VALUES ('music', 'Delayed', 10, 'music', 'torrent', 45, 0, 'none', 'all', 5, 13, 1, '["Album"]')`,
 			`INSERT INTO category (media_type, name, priority_rank, kind) VALUES ('music', 'Plain', 11, 'music')`,
+			`INSERT INTO category_file_management (category_id, propers_repacks, delete_empty_folders, chmod_folder, import_extra_files, extra_file_extensions, shared_file_fallback) SELECT id, 'do_not_upgrade', 1, '775', 0, '["nfo"]', 'symlink' FROM category WHERE name = 'Delayed'`,
 		} {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
 				return err
@@ -121,6 +122,11 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 	}
 	if plain.MonitorDiscovered != "monitored" || plain.SearchShare != 1 || plain.MaxAge != nil || !reflect.DeepEqual(plain.MonitorReleaseTypes, settings.DefaultMonitorReleaseTypes) {
 		t.Errorf("a library at the defaults reads %+v", plain)
+	}
+	files := delayed.FileManagement
+	if files.PropersRepacks != settings.PropersDoNotUpgrade || !files.DeleteEmptyFolders || files.ChmodFolder != "775" || files.ExtraFiles.Import == nil || *files.ExtraFiles.Import ||
+		!reflect.DeepEqual(files.ExtraFiles.Extensions, []string{"nfo"}) || files.SharedFileFallback != settings.SharedFileSymlink || files.RescanAfterRefresh != settings.RescanAlways {
+		t.Errorf("upgraded file management = %+v, want the row's values", files)
 	}
 	if delayed.QualityUpgrades || !plain.QualityUpgrades {
 		t.Errorf("upgrades allowed: delayed %v, plain %v; want off and on", delayed.QualityUpgrades, plain.QualityUpgrades)
@@ -197,5 +203,36 @@ categories:
 		if category.Name == "Old" && (category.MonitorDiscovered != "unmonitored" || category.TVMonitor != "none" || category.SearchShare != 4) {
 			t.Errorf("old document gave %+v, want its three values", category)
 		}
+	}
+}
+
+// A file-management value off its default is one row per key; back at the default the rows are gone.
+func TestLibrarySettings_FileManagementKeepsOneRowPerChangedKey(t *testing.T) {
+	cache, _ := newCache(t)
+	music := mustCategory(t, cache, "music", "Music", 10)
+	files := settings.DefaultFileManagement
+	files.ChmodFolder = "775"
+	on := true
+	files.ExtraFiles.Import = &on
+	if err := cache.SetCategoryFileManagement(t.Context(), music.ID, files); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"files.chmod_folder": `"775"`, "files.import_extra_files": "true"}
+	if got := cache.Snapshot().LibrarySettingValues(music.ID); !reflect.DeepEqual(got, want) {
+		t.Errorf("rows = %v, want %v", got, want)
+	}
+	if err := cache.SetLibrarySettings(t.Context(), music.ID, map[string]json.RawMessage{"files.chmod_folder": json.RawMessage(`"700"`)}); err != nil {
+		t.Fatal(err)
+	}
+	for _, category := range cache.Snapshot().Categories() {
+		if category.ID == music.ID && category.FileManagement.ChmodFolder != "700" {
+			t.Errorf("folder mode after a settings patch = %q, want 700", category.FileManagement.ChmodFolder)
+		}
+	}
+	if err := cache.SetCategoryFileManagement(t.Context(), music.ID, settings.DefaultFileManagement); err != nil {
+		t.Fatal(err)
+	}
+	if got := cache.Snapshot().LibrarySettingValues(music.ID); len(got) != 0 {
+		t.Errorf("rows after the defaults = %v, want none", got)
 	}
 }

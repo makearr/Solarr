@@ -42,3 +42,31 @@ INSERT INTO library_setting (category_id, key, value_json)
 SELECT id, 'access.max_age', CAST(max_age AS TEXT) FROM category WHERE max_age IS NOT NULL;
 INSERT INTO library_setting (category_id, key, value_json)
 SELECT id, 'access.allow_unrated', 'true' FROM category WHERE allow_unrated = 1;
+
+-- Group 2: file management; recycle_retention_days is read nowhere and stays behind.
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.propers_repacks', json_quote(propers_repacks) FROM category_file_management WHERE propers_repacks <> 'prefer_and_upgrade';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.rescan_after_refresh', json_quote(rescan_after_refresh) FROM category_file_management WHERE rescan_after_refresh <> 'always';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.change_file_date', json_quote(change_file_date) FROM category_file_management WHERE change_file_date <> 'none';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.delete_empty_folders', 'true' FROM category_file_management WHERE delete_empty_folders = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.create_empty_artist_folders', 'true' FROM category_file_management WHERE create_empty_artist_folders = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.unmonitor_deleted', 'true' FROM category_file_management WHERE unmonitor_deleted = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.set_permissions', 'true' FROM category_file_management WHERE set_permissions = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.chmod_folder', json_quote(chmod_folder) FROM category_file_management WHERE chmod_folder <> '755';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.chown_group', json_quote(chown_group) FROM category_file_management WHERE chown_group <> '';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.import_extra_files', CASE import_extra_files WHEN 1 THEN 'true' ELSE 'false' END FROM category_file_management WHERE import_extra_files IS NOT NULL;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.extra_file_extensions', extra_file_extensions FROM category_file_management WHERE extra_file_extensions IS NOT NULL;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.media_server_files', 'true' FROM category_file_management WHERE media_server_files = 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT category_id, 'files.shared_file_fallback', json_quote(shared_file_fallback) FROM category_file_management WHERE shared_file_fallback <> 'copy';

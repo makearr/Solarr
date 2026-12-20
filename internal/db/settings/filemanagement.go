@@ -217,6 +217,9 @@ func writeCategoryFileManagement(ctx context.Context, queries *settingsdb.Querie
 	if f.EpisodeTitleRequired == "" {
 		f.EpisodeTitleRequired = TitleRequiredAlways
 	}
+	if err := storeFileKeys(ctx, queries, categoryID, f); err != nil {
+		return err
+	}
 	return queries.UpsertCategoryFileManagement(ctx, settingsdb.UpsertCategoryFileManagementParams{
 		CategoryID: categoryID, PropersRepacks: string(f.PropersRepacks),
 		RescanAfterRefresh: string(f.RescanAfterRefresh), ChangeFileDate: string(f.ChangeFileDate),
@@ -235,7 +238,8 @@ func writeCategoryFileManagement(ctx context.Context, queries *settingsdb.Querie
 }
 
 // withFileManagement attaches each library's stored row; a library without one keeps the defaults.
-func withFileManagement(categories []Category, rows []settingsdb.CategoryFileManagement) []Category {
+func withFileManagement(categories []Category, rows []settingsdb.CategoryFileManagement, saved map[int64]map[string]string) []Category {
+	snapshot := &Snapshot{librarySettings: saved}
 	stored := make(map[int64]settingsdb.CategoryFileManagement, len(rows))
 	for _, row := range rows {
 		stored[row.CategoryID] = row
@@ -244,6 +248,7 @@ func withFileManagement(categories []Category, rows []settingsdb.CategoryFileMan
 		categories[i].FileManagement = DefaultFileManagement
 		row, found := stored[categories[i].ID]
 		if !found {
+			categories[i].FileManagement = fileManagementFromLibrarySettings(categories[i].FileManagement, snapshot, categories[i].ID)
 			continue
 		}
 		categories[i].FileManagement = FileManagement{
@@ -265,6 +270,7 @@ func withFileManagement(categories []Category, rows []settingsdb.CategoryFileMan
 			EpisodeTitleRequired: EpisodeTitleRequired(row.EpisodeTitleRequired),
 			ModuleOptions:        decodeModuleOptions(row.ModuleOptions),
 		}
+		categories[i].FileManagement = fileManagementFromLibrarySettings(categories[i].FileManagement, snapshot, categories[i].ID)
 	}
 	return categories
 }

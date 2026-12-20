@@ -294,7 +294,7 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 		convertUsers(users),
 		withTypeDefaults(
 			withMetadataSources(withLibrarySettings(withHunt(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)),
-				qualityLists, convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement), bootlegOnly), musicVideos), huntChoices), savedLibrarySettings), metadataSources),
+				qualityLists, convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement, savedLibrarySettings), bootlegOnly), musicVideos), huntChoices), savedLibrarySettings), metadataSources),
 			policy, convertQualityTargets(qualityTargets), convertQualityProfiles(qualityProfiles), convertedLanguageProfiles),
 		convertRootFolders(rootFolders),
 		convertAttachments(attachments),

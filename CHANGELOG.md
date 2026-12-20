@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The file-management settings of a library (propers, rescan, file date, permissions, extra files, media server files and the rest) moved into the per-library settings store; an upgrade copies them and the YAML export is unchanged.
 - The library scalars monitor-what-a-scan-finds, release types, TV monitor, search share, rating limit and allow-unrated moved into the per-library settings store (upgrade copies them; export lists them under `settings:`, old documents still import).
 - The "Upgrades allowed" switch of a library moved into the per-library settings store with the delay profile (upgrade copies it; the YAML export writes it under `settings:`).
 - A failed import no longer leaves an empty film, series, book, comic, scene or album behind: the work the import added is given back when nothing of its unit was placed (one that was held, has files or was asked for is kept). Music now adds its album before placing its files like every other type.

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 
@@ -14,7 +15,7 @@ import (
 
 // LibraryValue is what a library setting holds: a switch, a whole number or a word.
 type LibraryValue interface {
-	~bool | ~int64 | ~string | []string
+	~bool | ~int64 | ~string | []string | *bool
 }
 
 // LibrarySettingDef is one per-library setting registered once in Go (plan/09 section 13): the single source for the
@@ -35,6 +36,12 @@ type LibrarySettingDef struct {
 	Choices []string
 	// Min and Max bound a number key.
 	Min, Max int64
+	// Pattern is what a string must match.
+	Pattern string
+	// Nullable lets the value be null, which is its default: "not set, follow the media type".
+	Nullable bool
+	// OwnYAML keeps the key out of the export's settings: block because the export carries it in an entry of its own.
+	OwnYAML bool
 }
 
 // LibraryKey is a typed library setting, read as GetLibrary(snapshot, library, key): no string lookups in domain code.
@@ -43,7 +50,7 @@ type LibraryKey[T LibraryValue] struct{ def LibrarySettingDef }
 // NewLibraryKey registers nothing by itself: a key is reachable by the API once it is listed in libraryKeyDefs.
 func NewLibraryKey[T LibraryValue](def LibrarySettingDef, defaultValue T) LibraryKey[T] {
 	switch any(defaultValue).(type) {
-	case bool:
+	case bool, *bool:
 		def.Kind = KindBool
 	case int64:
 		def.Kind = KindInt
@@ -115,6 +122,9 @@ var (
 var libraryKeyDefs = []LibrarySettingDef{
 	PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def,
 	MonitorDiscoveredKey.def, MonitorReleaseTypesKey.def, TVMonitorKey.def, SearchShareKey.def, MaxAgeKey.def, AllowUnratedKey.def,
+	PropersRepacksKey.def, RescanAfterRefreshKey.def, ChangeFileDateKey.def, DeleteEmptyFoldersKey.def,
+	CreateEmptyArtistFoldersKey.def, UnmonitorDeletedKey.def, SetPermissionsKey.def, ChmodFolderKey.def, ChownGroupKey.def,
+	ImportExtraFilesKey.def, ExtraFileExtensionsKey.def, MediaServerFilesKey.def, SharedFileFallbackKey.def,
 }
 
 // LibrarySettingDefs lists the definitions, ordered by section then key.
@@ -158,6 +168,9 @@ func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
 	problem := func(expectation string) *config.Problem {
 		return &config.Problem{Path: d.Key, Value: string(bytes.TrimSpace(raw)), Expectation: expectation}
 	}
+	if d.Nullable && string(bytes.TrimSpace(raw)) == "null" {
+		return "null", nil
+	}
 	switch d.Kind {
 	case KindBool:
 		var value bool
@@ -176,7 +189,7 @@ func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
 		return strconv.FormatInt(value, 10), nil
 	case KindStringList:
 		var value []string
-		if err := json.Unmarshal(raw, &value); err != nil || len(value) == 0 {
+		if err := json.Unmarshal(raw, &value); err != nil || (len(value) == 0 && !d.Nullable) {
 			return "", problem("a list of one or more words")
 		}
 		encoded, _ := json.Marshal(value)
@@ -188,6 +201,9 @@ func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
 		}
 		if len(d.Choices) > 0 && !slices.Contains(d.Choices, value) {
 			return "", problem("one of: " + fmt.Sprintf("%q", d.Choices))
+		}
+		if d.Pattern != "" && !regexp.MustCompile(d.Pattern).MatchString(value) {
+			return "", problem("text matching " + d.Pattern)
 		}
 		encoded, _ := json.Marshal(value)
 		return string(encoded), nil
@@ -299,15 +315,18 @@ func (c *Cache) SetLibrarySettings(ctx context.Context, categoryID int64, change
 
 // exportedLibrarySettings turns a library's saved values into what the YAML export holds.
 func exportedLibrarySettings(saved map[string]string) map[string]any {
-	if len(saved) == 0 {
-		return nil
-	}
 	values := make(map[string]any, len(saved))
 	for key, raw := range saved {
+		if def, found := libraryDef(key); found && def.OwnYAML {
+			continue
+		}
 		var value any
 		if json.Unmarshal([]byte(raw), &value) == nil {
 			values[key] = value
 		}
+	}
+	if len(values) == 0 {
+		return nil
 	}
 	return values
 }
