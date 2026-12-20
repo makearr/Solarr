@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -172,5 +173,39 @@ func TestAttempts_ListSkippedPagesOnTheCursor(t *testing.T) {
 	}
 	if len(second) != 1 || second[0].MediaObjectID != ids[2] {
 		t.Errorf("page 2 = %+v, want only media object %d", second, ids[2])
+	}
+}
+
+// A rescan that queues nothing for a file keeping its work must not leave a "queued" run that says it waits in Review.
+func TestAttempts_AQueuedRunOfAFileKeepingItsWorkAndWaitingInNoQueueIsNotRecorded(t *testing.T) {
+	opened, _ := newLibrary(t)
+	attempts := library.NewAttempts(opened)
+	physical := library.NewPhysical(opened)
+	linked, waiting, loose := registerOne(t, physical, "a/1.m4a"), registerOne(t, physical, "a/2.m4a"), registerOne(t, physical, "a/3.m4a")
+	for _, statement := range []string{
+		`INSERT INTO work (id, media_type, canonical_title, sort_title, added_at, updated_at) VALUES (1, 'music', 'Album One', 'album one', 1, 1)`,
+		fmt.Sprintf(`INSERT INTO work_file (work_id, media_object_id, first_seen_at) VALUES (1, %d, 1), (1, %d, 1)`, linked, waiting),
+		fmt.Sprintf(`INSERT INTO identification_queue (media_object_id, root_folder_id, rel_path, candidates_json, first_seen_at, last_seen_at) VALUES (%d, 1, 'a/2.m4a', '[]', 1, 1)`, waiting),
+	} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	passes := []library.AttemptPass{{Pass: "embedded_tags", Outcome: "retired"}}
+	var batch []library.Attempt
+	for _, id := range []int64{linked, waiting, loose} {
+		batch = append(batch, library.Attempt{MediaObjectID: id, At: 5, Outcome: library.AttemptQueued, Passes: passes})
+	}
+	if err := attempts.Record(t.Context(), batch); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	for id, want := range map[int64]int{linked: 0, waiting: 1, loose: 1} {
+		got, err := attempts.List(t.Context(), id)
+		if err != nil {
+			t.Fatalf("List: %v", err)
+		}
+		if len(got) != want {
+			t.Errorf("media object %d: %d attempts recorded, want %d", id, len(got), want)
+		}
 	}
 }

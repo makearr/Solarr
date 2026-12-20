@@ -1,8 +1,12 @@
 -- Identification attempts (migration 0033). Column lists follow table order.
 
 -- name: InsertIdentificationAttempt :exec
+-- A "queued" run of a file that keeps its work and waits in no queue is not recorded: the file does not wait in Review.
 INSERT INTO identification_attempt (media_object_id, attempted_at, outcome, passes_json)
-VALUES (sqlc.arg(media_object_id), sqlc.arg(attempted_at), sqlc.arg(outcome), sqlc.arg(passes_json));
+SELECT sqlc.arg(media_object_id), sqlc.arg(attempted_at), sqlc.arg(outcome), sqlc.arg(passes_json)
+WHERE sqlc.arg(outcome) <> 'queued'
+   OR NOT EXISTS (SELECT 1 FROM work_file f WHERE f.media_object_id = sqlc.arg(media_object_id))
+   OR EXISTS (SELECT 1 FROM identification_queue q WHERE q.media_object_id = sqlc.arg(media_object_id));
 
 -- Keeps only the newest keep attempts for one file.
 -- name: PruneIdentificationAttempts :exec

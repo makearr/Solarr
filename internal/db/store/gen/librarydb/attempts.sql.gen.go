@@ -12,7 +12,10 @@ import (
 const insertIdentificationAttempt = `-- name: InsertIdentificationAttempt :exec
 
 INSERT INTO identification_attempt (media_object_id, attempted_at, outcome, passes_json)
-VALUES (?1, ?2, ?3, ?4)
+SELECT ?1, ?2, ?3, ?4
+WHERE ?3 <> 'queued'
+   OR NOT EXISTS (SELECT 1 FROM work_file f WHERE f.media_object_id = ?1)
+   OR EXISTS (SELECT 1 FROM identification_queue q WHERE q.media_object_id = ?1)
 `
 
 type InsertIdentificationAttemptParams struct {
@@ -23,6 +26,7 @@ type InsertIdentificationAttemptParams struct {
 }
 
 // Identification attempts (migration 0033). Column lists follow table order.
+// A "queued" run of a file that keeps its work and waits in no queue is not recorded: the file does not wait in Review.
 func (q *Queries) InsertIdentificationAttempt(ctx context.Context, arg InsertIdentificationAttemptParams) error {
 	_, err := q.db.ExecContext(ctx, insertIdentificationAttempt,
 		arg.MediaObjectID,

@@ -651,6 +651,7 @@ type Querier interface {
 	// does not count the same room twice between capacity measurements (ADR-12).
 	InFlightBytesForCategory(ctx context.Context, categoryID int64) (int64, error)
 	// Identification attempts (migration 0033). Column lists follow table order.
+	// A "queued" run of a file that keeps its work and waits in no queue is not recorded: the file does not wait in Review.
 	InsertIdentificationAttempt(ctx context.Context, arg InsertIdentificationAttemptParams) error
 	// One row per file a replacement kept or turned away, so "why did this file replace that one" can be answered (pain point 18).
 	InsertImportDecision(ctx context.Context, arg InsertImportDecisionParams) error
