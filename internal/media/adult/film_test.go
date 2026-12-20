@@ -142,7 +142,7 @@ func newFilmService(t *testing.T, server Server) Service {
 	}
 	return Service{
 		Servers: map[string]Server{ProviderStashDB: server}, Sources: []string{ProviderStashDB}, Clock: fake,
-		Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened), Desired: library.NewDesired(opened),
+		Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened), Desired: library.NewDesired(opened), Exclusions: library.NewExclusions(opened),
 	}
 }
 

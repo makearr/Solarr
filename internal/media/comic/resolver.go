@@ -407,7 +407,10 @@ func (r Resolver) seriesByIDs(ctx context.Context, ids map[string]string, hint H
 	}
 	for _, provider := range allProviders {
 		if id := ids[provider]; id != "" {
-			external := model.ExternalID{Provider: provider, ExternalID: id, Confidence: confidence}
+			external := model.ExternalID{Provider: provider, ExternalID: id, Confidence: confidence, Title: hint.Title}
+			if hint.Year > 0 {
+				external.Date = strconv.Itoa(hint.Year)
+			}
 			r.Named.Keep(external, NamedSeries{ids: ids, hint: hint})
 			return 0, &external
 		}

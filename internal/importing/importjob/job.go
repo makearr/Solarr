@@ -1169,6 +1169,9 @@ func (j *Job) nameStage(ctx context.Context, sessionID int64, payload Payload, l
 // provisionalDecision is a unit still being identified, carrying the work its names matched.
 func (j *Job) provisionalDecision(ctx context.Context, unitID int64, match importbatch.UnitMatch) library.UnitDecision {
 	title := match.Title
+	if title == "" && match.External != nil {
+		title = match.External.Title
+	}
 	if title == "" && match.WorkID != 0 && j.workTitle != nil {
 		title, _ = j.workTitle(ctx, match.WorkID)
 	}
@@ -1178,6 +1181,9 @@ func (j *Job) provisionalDecision(ctx context.Context, unitID int64, match impor
 			Strategy: "parse", ExternalID: match.External, Precedence: model.PrecedenceSearched, Confidence: match.Confidence,
 			Evidence: []model.MatchEvidence{{Kind: "parse", Detail: title}},
 		}}
+		if match.External != nil {
+			candidates[0].Evidence = match.External.Described(title, "", "").Evidence()
+		}
 	}
 	decision := library.UnitDecision{
 		UnitID: unitID, Decision: library.UnitQueue, Confidence: match.Confidence, Reason: model.ReasonIdentifying,

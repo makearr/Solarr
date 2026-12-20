@@ -239,7 +239,7 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		if id, held, err := c.Service.Series.WorkByProviderID(ctx, MediaType, ProviderTVDB, strconv.FormatInt(guess.TVDBID, 10)); err == nil && held {
 			return id, nil, nil
 		}
-		id, external := c.seriesByIDs(ctx, IDs{TVDB: guess.TVDBID}, 1)
+		id, external := c.seriesByIDs(ctx, IDs{TVDB: guess.TVDBID}, 1, guess.Title, guess.Year)
 		return id, external, nil
 	}
 	if id, external := c.byNamedID(ctx, guess); id != 0 || external != nil { // -1 is an excluded series, kept as such
@@ -255,7 +255,7 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 		return 0, nil, nil
 	}
 	if pick, confidence, ok := c.pick(ctx, candidates, guess, relPaths); ok && model.AcceptsFolderMatch(confidence, c.Threshold) {
-		if id, external := c.seriesByIDs(ctx, IDs{TVDB: pick.TVDBID, TMDB: pick.TMDBID}, confidence); id != 0 || external != nil {
+		if id, external := c.seriesByIDs(ctx, IDs{TVDB: pick.TVDBID, TMDB: pick.TMDBID}, confidence, pick.Title, pick.Year); id != 0 || external != nil {
 			return id, external, nil
 		}
 	}
@@ -296,13 +296,13 @@ func (c Resolver) byNamedID(ctx context.Context, guess FolderGuess) (int64, *mod
 		if id, held, err := c.Service.Series.WorkByProviderID(ctx, MediaType, ProviderTMDB, strconv.FormatInt(guess.TMDBID, 10)); err == nil && held {
 			return id, nil
 		}
-		return c.seriesByIDs(ctx, IDs{TMDB: guess.TMDBID}, 1)
+		return c.seriesByIDs(ctx, IDs{TMDB: guess.TMDBID}, 1, guess.Title, guess.Year)
 	}
 	if guess.IMDbID != "" {
 		if id, held, err := c.Service.Series.WorkByProviderID(ctx, MediaType, ProviderIMDb, guess.IMDbID); err == nil && held {
 			return id, nil
 		}
-		return c.seriesByIDs(ctx, IDs{IMDb: guess.IMDbID}, 1)
+		return c.seriesByIDs(ctx, IDs{IMDb: guess.IMDbID}, 1, guess.Title, guess.Year)
 	}
 	return 0, nil
 }
@@ -394,17 +394,21 @@ func (c Resolver) inLibrary(ctx context.Context, categoryID int64, guess FolderG
 }
 
 // seriesByIDs is ExcludedSeries for a series a person removed, else the id to add it from: the TVDB id when there is one.
-func (c Resolver) seriesByIDs(ctx context.Context, ids IDs, confidence float64) (int64, *model.ExternalID) {
+func (c Resolver) seriesByIDs(ctx context.Context, ids IDs, confidence float64, title string, year int) (int64, *model.ExternalID) {
 	if c.Service.IsExcluded(ctx, ids) {
 		return ExcludedSeries, nil
 	}
+	date := ""
+	if year > 0 {
+		date = strconv.Itoa(year)
+	}
 	switch {
 	case ids.TVDB > 0:
-		return 0, &model.ExternalID{Provider: ProviderTVDB, ExternalID: strconv.FormatInt(ids.TVDB, 10), Confidence: confidence}
+		return 0, &model.ExternalID{Provider: ProviderTVDB, ExternalID: strconv.FormatInt(ids.TVDB, 10), Confidence: confidence, Title: title, Date: date}
 	case ids.TMDB > 0:
-		return 0, &model.ExternalID{Provider: ProviderTMDB, ExternalID: strconv.FormatInt(ids.TMDB, 10), Confidence: confidence}
+		return 0, &model.ExternalID{Provider: ProviderTMDB, ExternalID: strconv.FormatInt(ids.TMDB, 10), Confidence: confidence, Title: title, Date: date}
 	case ids.IMDb != "":
-		return 0, &model.ExternalID{Provider: ProviderIMDb, ExternalID: ids.IMDb, Confidence: confidence}
+		return 0, &model.ExternalID{Provider: ProviderIMDb, ExternalID: ids.IMDb, Confidence: confidence, Title: title, Date: date}
 	}
 	return 0, nil
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -133,4 +134,15 @@ type failingSearch struct{ *fakeOpenLibrary }
 
 func (failingSearch) Search(context.Context, string, string, int) ([]openlibrary.Doc, error) {
 	return nil, errors.New("timeout")
+}
+
+// A book named by an id in its name is shown by the title the folder reads until the providers' answer is fetched.
+func TestABookNamedByAnIdIsShownByItsFolderTitle(t *testing.T) {
+	opened := openFollowLibrary(t)
+	service := Service{Format: Ebook, Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened), Desired: library.NewDesired(opened), Exclusions: library.NewExclusions(opened), Logger: slog.New(slog.DiscardHandler)}
+	resolver := Resolver{Service: service, Categories: ebookLibrary{}, TitleOfIDs: func(context.Context, int64, IDs) (string, bool) { return "", false }}
+	id, external, _, _ := resolver.Resolve(t.Context(), 5, parsebook.Info{Title: "The Moss Atlas", Author: "Mara Quell", ISBN: "9780000000002"})
+	if id != 0 || external == nil || external.Title != "The Moss Atlas" || external.Creator != "Mara Quell" {
+		t.Errorf("work %d, identity %+v; want the book named with its title and author", id, external)
+	}
 }

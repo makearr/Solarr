@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -166,9 +167,12 @@ func (e ensuringType) EnsureUnit(_ context.Context, _ batch.Request, external mo
 func TestPipeline_AWorkNamedByIdIsAddedOnlyWhenItIsPlaced(t *testing.T) {
 	named := works.Identified[string]{
 		Decision: library.UnitDecision{UnitID: 1, Decision: library.UnitCommit, Confidence: 1}, Plan: "unit 1",
-		External: &model.ExternalID{Provider: "test", ExternalID: "x1", Confidence: 0.92},
+		External: &model.ExternalID{Provider: "test", ExternalID: "x1", Confidence: 0.92, Title: "Harbour Lights", Date: "1999"},
 	}
 	units, ids := unitsIn("film")
+	if preview, _ := (works.Pipeline[string]{Type: ensuringType{fakeType: fakeType{units: []works.Identified[string]{named}, visits: new([]string)}, ensured: new([]string), added: 5}}).ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: []inspect.Unit{{Directory: "film"}}, UnitIDs: []int64{1}, Preview: true}); !strings.Contains(preview.Decisions[0].CandidatesJSON, `"title":"Harbour Lights"`) || !strings.Contains(preview.Decisions[0].CandidatesJSON, `"date":"1999"`) {
+		t.Errorf("a held preview shows %s, want the candidate's title and date", preview.Decisions[0].CandidatesJSON)
+	}
 	for _, c := range []struct {
 		name       string
 		preview    bool

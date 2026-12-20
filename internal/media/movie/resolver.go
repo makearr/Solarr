@@ -61,7 +61,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 		defer r.Locks.Lock(key)()
 	}
 	if ids != (IDs{}) {
-		if id, external := r.byID(ctx, ids, 1); id != 0 || external != nil {
+		if id, external := r.byID(ctx, ids, 1, info.Title, info.Year); id != 0 || external != nil {
 			return id, external, nil
 		}
 	}
@@ -87,12 +87,12 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 		}
 	}
 	if pick, confidence, ok := r.pickByLength(ctx, categoryID, candidates, info); ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
-		if id, external := r.byID(ctx, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}, confidence); id != 0 || external != nil {
+		if id, external := r.byID(ctx, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}, confidence, pick.Title, pick.Year); id != 0 || external != nil {
 			return id, external, nil
 		}
 	}
 	if pick, ok := r.byLeadingWords(ctx, info); ok && model.AcceptsFolderMatch(model.FolderLooseMatch, r.Threshold) {
-		if id, external := r.byID(ctx, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}, model.FolderLooseMatch); id != 0 || external != nil {
+		if id, external := r.byID(ctx, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}, model.FolderLooseMatch, pick.Title, pick.Year); id != 0 || external != nil {
 			return id, external, nil
 		}
 	}
@@ -199,7 +199,7 @@ func (r Resolver) warn(message, title string, err error) {
 
 // byID places a name that carries a TMDB or IMDb id: the movie held under it, else the id to add it from (0 and nil for a
 // name no id of a movie can be made of).
-func (r Resolver) byID(ctx context.Context, ids IDs, confidence float64) (int64, *model.ExternalID) {
+func (r Resolver) byID(ctx context.Context, ids IDs, confidence float64, title string, year int) (int64, *model.ExternalID) {
 	if ids.TMDB > 0 {
 		if id, held, err := r.Service.Series.WorkByProviderID(ctx, MediaType, ProviderTMDB, strconv.FormatInt(ids.TMDB, 10)); err == nil && held {
 			return id, nil
@@ -213,11 +213,15 @@ func (r Resolver) byID(ctx context.Context, ids IDs, confidence float64) (int64,
 	if r.Service.IsExcluded(ctx, ids) {
 		return ExcludedMovie, nil
 	}
+	date := ""
+	if year > 0 {
+		date = strconv.Itoa(year)
+	}
 	switch {
 	case ids.TMDB > 0:
-		return 0, &model.ExternalID{Provider: ProviderTMDB, ExternalID: strconv.FormatInt(ids.TMDB, 10), Confidence: confidence}
+		return 0, &model.ExternalID{Provider: ProviderTMDB, ExternalID: strconv.FormatInt(ids.TMDB, 10), Confidence: confidence, Title: title, Date: date}
 	case ids.IMDb != "":
-		return 0, &model.ExternalID{Provider: ProviderIMDb, ExternalID: ids.IMDb, Confidence: confidence}
+		return 0, &model.ExternalID{Provider: ProviderIMDb, ExternalID: ids.IMDb, Confidence: confidence, Title: title, Date: date}
 	}
 	return 0, nil
 }
@@ -269,7 +273,7 @@ func yearsAgree(held, named int) bool {
 
 // Named is the film a person named: the one held under the id, else the one added from it; 0 when it is excluded or cannot be added.
 func (r Resolver) Named(ctx context.Context, categoryID int64, ids IDs) int64 {
-	id, external := r.byID(ctx, ids, 1)
+	id, external := r.byID(ctx, ids, 1, "", 0)
 	if external == nil {
 		return id
 	}

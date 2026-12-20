@@ -10,6 +10,38 @@ type ExternalID struct {
 	Provider   string
 	ExternalID string
 	Confidence float64
+	// Title, Date and Creator say what the id is to a person choosing between ids: as the provider answered, else as the
+	// folder reads; empty when nothing is known. They never identify the work.
+	Title, Date, Creator string
+}
+
+// Described is the id with what a person sees of it, a blank Title falling back to fallback so a candidate is never nameless.
+func (id ExternalID) Described(fallback, date, creator string) ExternalID {
+	if id.Title == "" {
+		id.Title = fallback
+	}
+	if id.Date == "" {
+		id.Date = date
+	}
+	if id.Creator == "" {
+		id.Creator = creator
+	}
+	return id
+}
+
+// Evidence is the id's description as the evidence a candidate shows.
+func (id ExternalID) Evidence() []MatchEvidence {
+	var evidence []MatchEvidence
+	if id.Title != "" {
+		evidence = append(evidence, MatchEvidence{Kind: "parse", Detail: id.Title})
+	}
+	if id.Date != "" {
+		evidence = append(evidence, MatchEvidence{Kind: "date", Detail: id.Date})
+	}
+	if id.Creator != "" {
+		evidence = append(evidence, MatchEvidence{Kind: "creator", Detail: id.Creator})
+	}
+	return evidence
 }
 
 // LocalProviderPrefix starts the provider of an identity a library made up itself (an unverified album), no source's.

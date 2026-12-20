@@ -85,6 +85,10 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 	}
 	if !ids.Empty() {
 		if id, named := r.bookByIDs(ctx, ids, Hint{}, 1); id != 0 || named != nil {
+			if named != nil {
+				described := named.Described(info.Title, "", info.Author)
+				named = &described
+			}
 			return id, named, nil, true
 		}
 	}
@@ -324,6 +328,7 @@ func (r Resolver) bookByIDs(ctx context.Context, ids IDs, hint Hint, confidence 
 		return 0, nil
 	}
 	external.Confidence = confidence
+	external.Title, external.Creator = hint.Title, hint.Author
 	r.Named.Keep(external, NamedBook{ids: ids, hint: hint})
 	return 0, &external
 }

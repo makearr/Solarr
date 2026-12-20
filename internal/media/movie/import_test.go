@@ -438,7 +438,7 @@ func TestPreviewOfAnUnknownFolderAddsNoFilm(t *testing.T) {
 		t.Fatal(err)
 	}
 	decision := result.Decisions[0]
-	if decision.Decision != library.UnitQueue || decision.Reason != batch.ReasonPreview || decision.WorkID != nil || !strings.Contains(decision.CandidatesJSON, "603") {
+	if decision.Decision != library.UnitQueue || decision.Reason != batch.ReasonPreview || decision.WorkID != nil || !strings.Contains(decision.CandidatesJSON, "603") || !strings.Contains(decision.CandidatesJSON, `"title":"The Example Film"`) {
 		t.Errorf("decision = %+v, want held with the film as a candidate and no work", decision)
 	}
 	if _, held, err := library.NewSeries(opened).WorkByProviderID(t.Context(), movie.MediaType, movie.ProviderTMDB, "603"); err != nil || held {

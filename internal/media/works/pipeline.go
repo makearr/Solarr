@@ -129,7 +129,7 @@ const ReasonNotAdded = "the work it is could not be added"
 
 // externalCandidate is the candidate a held unit shows for a work that is identified and not yet added.
 func externalCandidate(external model.ExternalID) model.Identification {
-	return model.Identification{Strategy: "parse", ExternalID: &external, Precedence: model.PrecedenceSearched, Confidence: external.Confidence}
+	return model.Identification{Strategy: "parse", ExternalID: &external, Precedence: model.PrecedenceSearched, Confidence: external.Confidence, Evidence: external.Evidence()}
 }
 
 // unplaced is the decision for a unit decided to commit that PLACE did not place.

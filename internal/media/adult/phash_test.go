@@ -181,3 +181,13 @@ func TestASceneNoProviderKnowsHasNoIdentityToKeep(t *testing.T) {
 		t.Errorf("work %d, identity %+v; want neither", id, external)
 	}
 }
+
+// A scene a server knows and the library does not hold is named for ENSURE with its title, day and studio, so a held preview shows a person what it is.
+func TestAnUnheldSceneIsNamedWithItsTitleDayAndStudio(t *testing.T) {
+	resolver := Resolver{Service: newFilmService(t, &fakeServer{})}
+	scene := Scene{IDs: IDs{StashDB: "sb-9"}, Title: "Class Nine", Studio: "Invented Studio", Date: "2020-05-06"}
+	id, external, _ := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "os", map[string][]Scene{"os": {scene}}, nil)
+	if id != 0 || external == nil || external.Title != "Class Nine" || external.Creator != "Invented Studio" || external.Date != "2020-05-06" {
+		t.Errorf("work %d, identity %+v; want the scene named with its title, studio and day", id, external)
+	}
+}

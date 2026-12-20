@@ -285,7 +285,7 @@ func TestImportReportsHowSureItIsAndResolvesNothingBelowTheRequestsThreshold(t *
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		got := result.Decisions[0]
-		resolved := got.WorkID == nil && got.Confidence == 1 && strings.Contains(got.CandidatesJSON, "1234")
+		resolved := got.WorkID == nil && got.Confidence == 1 && strings.Contains(got.CandidatesJSON, "1234") && strings.Contains(got.CandidatesJSON, `"title":"Example Show"`)
 		got.WorkID, got.CandidatesJSON = nil, ""
 		if got != c.want || resolved != c.resolved || result.Placements[0] != nil {
 			t.Errorf("%s: decision = %+v, resolved %v; want %+v, resolved %v", c.name, result.Decisions[0], resolved, c.want, c.resolved)

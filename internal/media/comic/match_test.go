@@ -26,6 +26,9 @@ func TestMatchUnits_InPlaceReadsNoArchiveTheScanRead(t *testing.T) {
 	if len(matches) != 1 || matches[0].WorkID != 0 || matches[0].External == nil || matches[0].External.ExternalID != "4050" {
 		t.Fatalf("matches = %+v, want the series the embedded id names, not yet added", matches)
 	}
+	if matches[0].External.Title == "" {
+		t.Errorf("the held candidate has no title: %+v", matches[0].External)
+	}
 	if _, found := service.WorkByIDs(t.Context(), map[string]string{ProviderComicVine: "4050"}); found {
 		t.Fatal("identifying added the series")
 	}

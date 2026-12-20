@@ -223,6 +223,7 @@ func (r Resolver) sceneByIDs(ctx context.Context, ids IDs, hint Hint, seed *Scen
 		return 0, nil
 	}
 	external.Confidence = confidence
+	external.Title, external.Date, external.Creator = hint.Title, hint.Date, hint.Studio
 	r.Listed.Keep(external, ListedScene{ids: ids, hint: hint, seed: seed})
 	return 0, &external
 }
