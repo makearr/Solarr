@@ -4,10 +4,10 @@ import "github.com/makearr/Solarr/internal/db/settings"
 
 // The TV module's per-library settings, registered through media.LibrarySettings and read with settings.GetCategory.
 var (
-	IgnoreNewSeasonsKey = settings.NewLibraryKey(settings.LibrarySettingDef{
-		Key: settings.IgnoreNewSeasonsKeyID, Tier: settings.TierAdvanced, Section: "files", Name: "Monitor new seasons", MediaTypes: []string{MediaType},
-		Help: "On, a season that appears on refresh is left unmonitored (Sonarr's Monitor New Seasons: None).",
-	}, false)
+	MonitorNewSeasonsKey = settings.NewLibraryKey(settings.LibrarySettingDef{
+		Key: settings.MonitorNewSeasonsKeyID, Tier: settings.TierAdvanced, Section: "files", Name: "Monitor new seasons", MediaTypes: []string{MediaType},
+		Help: "Off, a season that appears on refresh is left unmonitored (Sonarr's Monitor New Seasons: None).",
+	}, true)
 	EpisodeTitleRequiredKey = settings.NewLibraryKey(settings.LibrarySettingDef{
 		Key: settings.EpisodeTitleRequiredKeyID, Tier: settings.TierAdvanced, Section: "files", Name: "Episode title required", MediaTypes: []string{MediaType},
 		Help:    "Holds an episode whose title is still TBA from import, at most 48 hours after it aired.",
@@ -17,5 +17,5 @@ var (
 
 // LibrarySettings implements media.LibrarySettings: the keys of a TV library that core knows nothing of.
 func (Module) LibrarySettings() []settings.LibrarySettingDef {
-	return []settings.LibrarySettingDef{IgnoreNewSeasonsKey.Def(), EpisodeTitleRequiredKey.Def()}
+	return []settings.LibrarySettingDef{MonitorNewSeasonsKey.Def(), EpisodeTitleRequiredKey.Def()}
 }

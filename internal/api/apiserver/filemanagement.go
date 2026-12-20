@@ -58,7 +58,7 @@ func (s *Server) SetLibraryFileManagement(w http.ResponseWriter, r *http.Request
 	}
 	moduleKeys := map[string]json.RawMessage{}
 	if body.MonitorNewSeasons != nil && *body.MonitorNewSeasons != monitorsNewSeasons(category) {
-		moduleKeys[settings.IgnoreNewSeasonsKeyID] = json.RawMessage(strconv.FormatBool(!*body.MonitorNewSeasons))
+		moduleKeys[settings.MonitorNewSeasonsKeyID] = json.RawMessage(strconv.FormatBool(*body.MonitorNewSeasons))
 	}
 	wanted.SharedFileFallback = category.FileManagement.SharedFileFallback
 	if body.SharedFileFallback != nil {
@@ -229,8 +229,8 @@ func (s *Server) moduleOptions(mediaType string, given map[string]string) (map[s
 
 // monitorsNewSeasons and titleRequiredOf read the TV module's two keys from the library's saved values by their ids.
 func monitorsNewSeasons(category settings.Category) bool {
-	raw, saved := category.SavedLibraryValue(settings.IgnoreNewSeasonsKeyID)
-	return !saved || raw != "true"
+	raw, saved := category.SavedLibraryValue(settings.MonitorNewSeasonsKeyID)
+	return !saved || raw != "false"
 }
 
 func titleRequiredOf(category settings.Category) string {

@@ -398,7 +398,7 @@ func exportedLibrarySettings(saved map[string]string) map[string]any {
 
 // The ids of the TV module's two file keys, which an export of an earlier build wrote as fields of file_management.
 const (
-	IgnoreNewSeasonsKeyID     = "tv.ignore_new_seasons"
+	MonitorNewSeasonsKeyID    = "tv.monitor_new_seasons"
 	EpisodeTitleRequiredKeyID = "tv.episode_title_required"
 )
 
@@ -424,7 +424,7 @@ func (e CategoryEntry) librarySettingChanges() map[string]json.RawMessage {
 		changes[QualityUpgradesKey.def.Key] = json.RawMessage("false")
 	}
 	if old := e.FileManagement; old != nil && old.IgnoreNewSeasons {
-		changes[IgnoreNewSeasonsKeyID] = json.RawMessage("true")
+		changes[MonitorNewSeasonsKeyID] = json.RawMessage("false")
 	}
 	if old := e.FileManagement; old != nil && old.EpisodeTitleRequired != "" {
 		changes[EpisodeTitleRequiredKeyID], _ = json.Marshal(old.EpisodeTitleRequired)

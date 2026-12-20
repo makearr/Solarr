@@ -51,7 +51,7 @@ func TestLibrarySettings_ReadWithDefinitionsThenChangedByKeyAndRefusedWhenWrong(
 // The TV module's two file keys travel through the file management form and land in the library's settings.
 func TestFileManagement_TheModulesKeysAreSavedAsLibrarySettingsAndReadBack(t *testing.T) {
 	settings.RegisterLibrarySettings(
-		settings.LibrarySettingDef{Key: settings.IgnoreNewSeasonsKeyID, Kind: settings.KindBool, Section: "files", Default: "false", MediaTypes: []string{"tv"}},
+		settings.LibrarySettingDef{Key: settings.MonitorNewSeasonsKeyID, Kind: settings.KindBool, Section: "files", Default: "true", MediaTypes: []string{"tv"}},
 		settings.LibrarySettingDef{Key: settings.EpisodeTitleRequiredKeyID, Kind: settings.KindString, Section: "files", Default: `"always"`, Choices: []string{"always", "bulk_season", "never"}, MediaTypes: []string{"tv"}},
 	)
 	fixture := newWorksFixture(t)
@@ -75,8 +75,8 @@ func TestFileManagement_TheModulesKeysAreSavedAsLibrarySettingsAndReadBack(t *te
 		t.Fatalf("PUT status = %d (%s)", recorder.Code, recorder.Body)
 	}
 	category, _ := fixture.cache.Snapshot().Category(series.ID)
-	if saved, _ := category.SavedLibraryValue(settings.IgnoreNewSeasonsKeyID); saved != "true" {
-		t.Errorf("ignore_new_seasons saved = %q, want true", saved)
+	if saved, _ := category.SavedLibraryValue(settings.MonitorNewSeasonsKeyID); saved != "false" {
+		t.Errorf("monitor_new_seasons saved = %q, want false", saved)
 	}
 	if saved, _ := category.SavedLibraryValue(settings.EpisodeTitleRequiredKeyID); saved != `"never"` {
 		t.Errorf("episode_title_required saved = %q, want \"never\"", saved)

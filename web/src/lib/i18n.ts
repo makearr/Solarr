@@ -3288,6 +3288,7 @@ const catalogue = {
   "importSessions.signal.discStructure": "Disc structure",
   "importSessions.signal.namedRelease": "Named release",
   "importSessions.fileCount": "{count} {count?file|files}",
+  "importSessions.thisFolder": "(this folder)",
   "importSessions.fileCountConfidence": "{count} {count?file|files}, {percent}% confidence",
   "peopleIndex.noMatch": "No one matches this filter.",
   "importSessions.identifyAs": "Identify as…",

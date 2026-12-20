@@ -13635,6 +13635,8 @@ export interface components {
             session_id: number;
             /** @description The unit's own root, relative to the session's source_path. */
             rel_path: string;
+            /** @description The file of a one-file unit that sits in a folder shared with other units, so that rel_path alone does not tell it apart. */
+            file_name?: string;
             /** @enum {string} */
             shape: "SINGLE" | "SET" | "PACK" | "MULTI_DISC";
             /** Format: int64 */

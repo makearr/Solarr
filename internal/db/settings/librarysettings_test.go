@@ -263,13 +263,13 @@ func TestLibrarySettings_FileManagementKeepsOneRowPerChangedKey(t *testing.T) {
 // A media module's keys are registered at start; an export of the last build that held them in file_management still sets them.
 func TestLibrarySettings_AModulesKeysRoundTripAndAnOldDocumentStillSetsThem(t *testing.T) {
 	settings.RegisterLibrarySettings(
-		settings.LibrarySettingDef{Key: settings.IgnoreNewSeasonsKeyID, Kind: settings.KindBool, Section: "files", Default: "false", MediaTypes: []string{"tv"}},
+		settings.LibrarySettingDef{Key: settings.MonitorNewSeasonsKeyID, Kind: settings.KindBool, Section: "files", Default: "true", MediaTypes: []string{"tv"}},
 		settings.LibrarySettingDef{Key: settings.EpisodeTitleRequiredKeyID, Kind: settings.KindString, Section: "files", Default: `"always"`, Choices: []string{"always", "bulk_season", "never"}, MediaTypes: []string{"tv"}},
 	)
 	cache, clk := newCache(t)
 	series := mustCategory(t, cache, "tv", "Series", 10)
 	if err := cache.SetLibrarySettings(t.Context(), series.ID, map[string]json.RawMessage{
-		settings.IgnoreNewSeasonsKeyID: json.RawMessage("true"), settings.EpisodeTitleRequiredKeyID: json.RawMessage(`"never"`),
+		settings.MonitorNewSeasonsKeyID: json.RawMessage("false"), settings.EpisodeTitleRequiredKeyID: json.RawMessage(`"never"`),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -287,8 +287,8 @@ func TestLibrarySettings_AModulesKeysRoundTripAndAnOldDocumentStillSetsThem(t *t
 		t.Fatal(err)
 	}
 	got := fresh.Snapshot().Categories()[0]
-	if saved, _ := got.SavedLibraryValue(settings.IgnoreNewSeasonsKeyID); saved != "true" {
-		t.Errorf("ignore new seasons after a round trip = %q, want true", saved)
+	if saved, _ := got.SavedLibraryValue(settings.MonitorNewSeasonsKeyID); saved != "false" {
+		t.Errorf("monitor new seasons after a round trip = %q, want false", saved)
 	}
 	if saved, _ := got.SavedLibraryValue(settings.EpisodeTitleRequiredKeyID); saved != `"never"` {
 		t.Errorf("episode title required after a round trip = %q, want \"never\"", saved)
@@ -316,8 +316,8 @@ categories:
 		t.Fatal(err)
 	}
 	read := again.Snapshot().Categories()[0]
-	if saved, _ := read.SavedLibraryValue(settings.IgnoreNewSeasonsKeyID); saved != "true" {
-		t.Errorf("an old export's ignore_new_seasons = %q, want true", saved)
+	if saved, _ := read.SavedLibraryValue(settings.MonitorNewSeasonsKeyID); saved != "false" {
+		t.Errorf("an old export's ignore_new_seasons became monitor_new_seasons = %q, want false", saved)
 	}
 	if saved, _ := read.SavedLibraryValue(settings.EpisodeTitleRequiredKeyID); saved != `"bulk_season"` {
 		t.Errorf("an old export's episode_title_required = %q, want bulk_season", saved)

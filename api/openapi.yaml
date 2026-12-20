@@ -18101,6 +18101,9 @@ components:
         rel_path:
           type: string
           description: The unit's own root, relative to the session's source_path.
+        file_name:
+          type: string
+          description: The file of a one-file unit that sits in a folder shared with other units, so that rel_path alone does not tell it apart.
         shape:
           type: string
           enum: [SINGLE, SET, PACK, MULTI_DISC]

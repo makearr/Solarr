@@ -289,10 +289,10 @@ func TestRefreshMonitorsNewEpisodesByTheirSeasonAndNewSeasonsWhenTheSeriesIsWant
 	}
 }
 
-func TestRefreshLeavesANewSeasonUnmonitoredWhenTheLibraryIgnoresNewSeasons(t *testing.T) {
+func TestRefreshLeavesANewSeasonUnmonitoredWhenTheLibraryDoesNotMonitorNewSeasons(t *testing.T) {
 	service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
 	service.Reader = library.NewSeriesReader(opened)
-	service.IgnoreNewSeasons = func(categoryID int64) bool { return categoryID == 3 }
+	service.MonitorNewSeasons = func(categoryID int64) bool { return categoryID != 3 }
 	added, err := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 1234}, CategoryID: 3, ProfileID: 1, Monitor: tv.MonitorFirstSeason})
 	if err != nil {
 		t.Fatal(err)

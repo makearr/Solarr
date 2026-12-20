@@ -577,7 +577,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
           ) : (
             <ChevronRight aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           )}
-          <span className="font-mono text-sm text-ink">{unit.rel_path || "(this folder)"}</span>
+          <span className="font-mono text-sm text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>
           {matchedAlbum(unit) && <span className="text-ink">→ {matchedAlbum(unit)}</span>}
           <ShapeBadge shape={unit.shape} />
           <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} waiting={unit.decision === "COMMIT" && unit.work_id == null} />

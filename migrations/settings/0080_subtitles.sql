@@ -89,7 +89,7 @@ SELECT category_id, 'tagging.tag_copy_linked_files', 'true' FROM category_file_m
 
 -- Group 4: the TV module's two keys.
 INSERT INTO library_setting (category_id, key, value_json)
-SELECT category_id, 'tv.ignore_new_seasons', 'true' FROM category_file_management WHERE ignore_new_seasons = 1;
+SELECT category_id, 'tv.monitor_new_seasons', 'false' FROM category_file_management WHERE ignore_new_seasons = 1;
 INSERT INTO library_setting (category_id, key, value_json)
 SELECT category_id, 'tv.episode_title_required', json_quote(episode_title_required) FROM category_file_management WHERE episode_title_required <> 'always';
 

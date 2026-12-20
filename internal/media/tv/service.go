@@ -127,8 +127,8 @@ type Service struct {
 	PriorityFor func(categoryID int64) []string
 	// Grace is the configured wait after an episode's time, read per write; nil leaves each part its default.
 	Grace func() library.AvailabilityGrace
-	// IgnoreNewSeasons says a library leaves the seasons a refresh finds unmonitored; nil follows the series.
-	IgnoreNewSeasons func(categoryID int64) bool
+	// MonitorNewSeasons says whether a library monitors the seasons a refresh finds; nil follows the series.
+	MonitorNewSeasons func(categoryID int64) bool
 	// AltTitleLanguages are the languages a library's language profile asks for, whose episode titles are stored beside the
 	// primary ones; nil stores none.
 	AltTitleLanguages func(categoryID int64) []string
@@ -1046,7 +1046,7 @@ func (s Service) Refresh(ctx context.Context, request RefreshRequest) (AddResult
 		if on, held := monitored[episode.Season]; held {
 			return on
 		}
-		return seriesWanted && (s.IgnoreNewSeasons == nil || !s.IgnoreNewSeasons(request.CategoryID))
+		return seriesWanted && (s.MonitorNewSeasons == nil || s.MonitorNewSeasons(request.CategoryID))
 	}
 	now := s.Clock.Now()
 	write := ToWrite(series, WriteOptions{NewPart: wants, Now: now, Grace: s.grace()})

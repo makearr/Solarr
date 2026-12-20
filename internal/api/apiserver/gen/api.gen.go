@@ -8686,7 +8686,10 @@ type ImportUnit struct {
 	// Evidence Every GROUP signal that shaped this unit's boundary (ADR-10 shape).
 	Evidence  *ImportEvidence `json:"evidence,omitempty"`
 	FileCount int64           `json:"file_count"`
-	Id        int64           `json:"id"`
+
+	// FileName The file of a one-file unit that sits in a folder shared with other units, so that rel_path alone does not tell it apart.
+	FileName *string `json:"file_name,omitempty"`
+	Id       int64   `json:"id"`
 
 	// PackId Non-null once todo 4.11's own detection finds this unit belongs to a pack.
 	PackId *int64  `json:"pack_id,omitempty"`

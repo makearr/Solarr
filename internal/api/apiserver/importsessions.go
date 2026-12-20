@@ -164,8 +164,10 @@ type ImportCandidate struct {
 
 // ImportUnitRow is one import_unit row.
 type ImportUnitRow struct {
-	ID, SessionID     int64
-	RelPath, Shape    string
+	ID, SessionID  int64
+	RelPath, Shape string
+	// FileName is the file of a one-file unit in a shared folder; empty otherwise.
+	FileName          string
 	FileCount, Bytes  int64
 	Confidence        float64
 	Decision          string
@@ -745,6 +747,9 @@ func importUnitView(row ImportUnitRow) gen.ImportUnit {
 		Confidence: float32(row.Confidence), Decision: gen.ImportUnitDecision(row.Decision),
 		Evidence:   &gen.ImportEvidence{Signals: &signals, Ambiguous: &row.Evidence.Ambiguous},
 		Candidates: &candidates,
+	}
+	if row.FileName != "" {
+		view.FileName = &row.FileName
 	}
 	if row.WorkID != nil {
 		view.WorkId = row.WorkID

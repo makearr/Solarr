@@ -113,9 +113,9 @@ func (p *process) tvService() tv.Service {
 			},
 			Grace:     p.availabilityGrace,
 			Orderings: p.tvdbShared, MetadataLanguage: p.metadataLanguage,
-			IgnoreNewSeasons: func(categoryID int64) bool {
+			MonitorNewSeasons: func(categoryID int64) bool {
 				category, _ := p.cache.Snapshot().Category(categoryID)
-				return settings.GetCategory(category, tv.IgnoreNewSeasonsKey)
+				return settings.GetCategory(category, tv.MonitorNewSeasonsKey)
 			},
 			KindOf: func(categoryID int64) string {
 				category, _ := p.cache.Snapshot().Category(categoryID)

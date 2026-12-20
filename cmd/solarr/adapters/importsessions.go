@@ -348,6 +348,15 @@ func (a ImportSessions) ListImportUnits(
 	rows := make([]apiserver.ImportUnitRow, len(units))
 	for i, u := range units {
 		rows[i] = importUnitRow(u)
+		if u.RelPath == "" && u.FileCount == 1 {
+			media, err := a.Sessions.ListUnitMedia(ctx, u.ID)
+			if err != nil {
+				return nil, err
+			}
+			if len(media) == 1 {
+				rows[i].FileName = media[0].RelPath
+			}
+		}
 		for _, m := range methods[u.ID] {
 			rows[i].TransferMethods = append(rows[i].TransferMethods,
 				apiserver.TransferMethodCount{Method: m.Method, Files: m.Files})
