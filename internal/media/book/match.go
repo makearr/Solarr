@@ -71,15 +71,15 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		return matches
 	}
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		matches[index] = batch.UnitMatchOf(m.matchBook(ctx, resolver, request, request.Units[index]))
+		matches[index] = batch.UnitMatchOfResolved(m.matchBook(ctx, resolver, request, request.Units[index]))
 	})
 	return matches
 }
 
-func (m Matcher) matchBook(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) (int64, []model.Identification) {
+func (m Matcher) matchBook(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) (int64, *model.ExternalID, []model.Identification) {
 	files := bookFilesOf(m.format(), unit)
 	if len(files) == 0 {
-		return 0, nil
+		return 0, nil, nil
 	}
 	var candidates []model.Identification
 	if info, ok := m.format().Parse(files[0].RelPath); ok {
@@ -94,21 +94,21 @@ func (m Matcher) matchBook(ctx context.Context, resolver Resolver, request batch
 				info.ISBN, info.ASIN = resolver.Service.IDsByPath(ctx, request.CategoryID, absolute)
 			}
 		}
-		workID, found := resolver.Resolve(ctx, request.CategoryID, info)
-		if workID != 0 {
-			return workID, nil
+		workID, external, found := resolver.Resolve(ctx, request.CategoryID, info)
+		if workID != 0 || external != nil {
+			return workID, external, nil
 		}
 		candidates = found
 	}
 	// A download's own name is the weakest evidence an import has; a library folder is the book's own, read above.
 	if !request.InPlace {
 		if info, ok := parsebook.Parse(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
-			if workID, found := resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || len(candidates) == 0 {
-				return workID, found
+			if workID, external, found := resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || external != nil || len(candidates) == 0 {
+				return workID, external, found
 			}
 		}
 	}
-	return 0, candidates
+	return 0, nil, candidates
 }
 
 // tagsOf is an audiobook file's tags: what a scan read, else read now; an ebook's are never read.

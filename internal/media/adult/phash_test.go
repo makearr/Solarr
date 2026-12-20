@@ -87,15 +87,15 @@ func TestAnExactPhashPlacesTheFile(t *testing.T) {
 	}
 	resolver := Resolver{Service: service}
 	near := []PhashHit{{Scene: Scene{IDs: IDs{StashDB: "sb-1"}, Title: "Class Two"}, Distance: 0}}
-	if id, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near); id != added.WorkID || candidates != nil {
+	if id, _, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near); id != added.WorkID || candidates != nil {
 		t.Errorf("placed on %d with %+v, want the held scene %d", id, candidates, added.WorkID)
 	}
 	near[0].Distance = PhashLinks
-	if id, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near); id != added.WorkID || candidates != nil {
+	if id, _, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near); id != added.WorkID || candidates != nil {
 		t.Errorf("at %d bits placed %d with %+v, want the held scene %d", PhashLinks, id, candidates, added.WorkID)
 	}
 	near[0].Distance = PhashLinks + 1
-	id, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near)
+	id, _, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "", nil, near)
 	confidence := 0.8 - 0.05*float64(PhashLinks+1)
 	want := []model.Identification{{
 		Strategy: EvidencePhash, ExternalID: &model.ExternalID{Provider: ProviderStashDB, ExternalID: "sb-1", Confidence: confidence},
@@ -112,7 +112,7 @@ func TestAPhashContradictingTheOshashGoesToReview(t *testing.T) {
 	byOSHash := Scene{IDs: IDs{StashDB: "sb-os"}, Title: "Class Two"}
 	other := Scene{IDs: IDs{StashDB: "sb-ph"}, Title: "Class Three"}
 	resolver := Resolver{}
-	id, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "os", map[string][]Scene{"os": {byOSHash}}, []PhashHit{{Scene: other}})
+	id, _, candidates := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{}, "os", map[string][]Scene{"os": {byOSHash}}, []PhashHit{{Scene: other}})
 	var offered []string
 	for _, candidate := range candidates {
 		offered = append(offered, candidate.Strategy+":"+candidate.ExternalID.ExternalID)

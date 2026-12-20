@@ -64,6 +64,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		info, parsed := parseadult.ParsePath(file.RelPath)
 		phash, hashed := phashes[file.RelPath]
 		var workID int64
+		var external *model.ExternalID
 		var candidates []model.Identification
 		if parsed || hashes[index] != "" || hashed {
 			info.DurationSec = int(request.Scanned[file.RelPath].Probe.Measured.Duration.Seconds())
@@ -71,17 +72,17 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			if hashed {
 				near = nearPhash[phash]
 			}
-			workID, candidates = resolver.ResolveKnown(ctx, request.CategoryID, info, hashes[index], known, near)
+			workID, external, candidates = resolver.ResolveKnown(ctx, request.CategoryID, info, hashes[index], known, near)
 		}
 		// A download's own name is the weakest evidence an import has; a library folder names no scene.
-		if workID == 0 && !request.InPlace {
+		if workID == 0 && external == nil && !request.InPlace {
 			if release, ok := parseadult.ParseName(path.Base(path.Join(request.SourcePath, request.Units[index].Directory))); ok {
-				if found, more := resolver.Resolve(ctx, request.CategoryID, release, ""); found != 0 || len(candidates) == 0 {
-					workID, candidates = found, more
+				if found, foundExternal, more := resolver.Resolve(ctx, request.CategoryID, release, ""); found != 0 || foundExternal != nil || len(candidates) == 0 {
+					workID, external, candidates = found, foundExternal, more
 				}
 			}
 		}
-		matches[index] = batch.UnitMatchOf(workID, candidates)
+		matches[index] = batch.UnitMatchOfResolved(workID, external, candidates)
 		return nil
 	})
 	return matches

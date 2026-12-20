@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -42,9 +43,12 @@ type Resolver struct {
 	Threshold func() float64
 }
 
-// Resolve answers the work a parsed name (and the ids its nfo names) is: 0 when it could not be placed, in which case the
-// candidates say what was considered, or ExcludedMovie.
-func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie.Info, named IDs) (int64, []model.Identification) {
+var _ batch.WorkAdder = Resolver{}
+
+// Resolve answers the work a parsed name (and the ids its nfo names) is: the film the library holds, or the provider id of
+// the one to add (ENSURE adds it, IDENTIFY changes nothing); neither when it could not be placed, in which case the
+// candidates say what was considered. ExcludedMovie is a film a person removed.
+func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie.Info, named IDs) (int64, *model.ExternalID, []model.Identification) {
 	ids := IDs{TMDB: info.TMDB, IMDb: info.IMDb}
 	if ids == (IDs{}) {
 		ids = named
@@ -57,20 +61,20 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 		defer r.Locks.Lock(key)()
 	}
 	if ids != (IDs{}) {
-		if id := r.byID(ctx, categoryID, ids); id != 0 {
-			return id, nil
+		if id, external := r.byID(ctx, ids, 1); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
 	if strings.TrimSpace(info.Title) == "" {
-		return 0, nil
+		return 0, nil, nil
 	}
 	if id, found := r.inLibrary(ctx, categoryID, info); found {
-		return id, nil
+		return id, nil, nil
 	}
 	candidates, err := r.Service.Search(ctx, info.Title, info.Year, searchLimit)
 	if err != nil && len(info.AllTitles) < 2 {
 		r.warn("movie lookup failed", info.Title, err)
-		return 0, nil
+		return 0, nil, nil
 	}
 	if len(candidates) == 0 && err == nil && info.Year > 0 {
 		// The provider filters by exact year; a film dated a year off by one is only found without it.
@@ -83,16 +87,16 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 		}
 	}
 	if pick, confidence, ok := r.pickByLength(ctx, categoryID, candidates, info); ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
-		if id := r.add(ctx, categoryID, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}); id != 0 {
-			return id, nil
+		if id, external := r.byID(ctx, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}, confidence); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
 	if pick, ok := r.byLeadingWords(ctx, info); ok && model.AcceptsFolderMatch(model.FolderLooseMatch, r.Threshold) {
-		if id := r.add(ctx, categoryID, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}); id != 0 {
-			return id, nil
+		if id, external := r.byID(ctx, IDs{TMDB: pick.TMDBID, IMDb: pick.IMDbID}, model.FolderLooseMatch); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
-	return 0, identifications(candidates)
+	return 0, nil, identifications(candidates)
 }
 
 // maxLengthChecks bounds the namesakes asked for their runtime.
@@ -193,19 +197,29 @@ func (r Resolver) warn(message, title string, err error) {
 	}
 }
 
-// byID places a name that carries a TMDB or IMDb id: the movie held under it, else the one added from it.
-func (r Resolver) byID(ctx context.Context, categoryID int64, ids IDs) int64 {
+// byID places a name that carries a TMDB or IMDb id: the movie held under it, else the id to add it from (0 and nil for a
+// name no id of a movie can be made of).
+func (r Resolver) byID(ctx context.Context, ids IDs, confidence float64) (int64, *model.ExternalID) {
 	if ids.TMDB > 0 {
 		if id, held, err := r.Service.Series.WorkByProviderID(ctx, MediaType, ProviderTMDB, strconv.FormatInt(ids.TMDB, 10)); err == nil && held {
-			return id
+			return id, nil
 		}
 	}
 	if ids.IMDb != "" {
 		if id, held, err := r.Service.Series.WorkByProviderID(ctx, MediaType, ProviderIMDb, ids.IMDb); err == nil && held {
-			return id
+			return id, nil
 		}
 	}
-	return r.add(ctx, categoryID, ids)
+	if r.Service.IsExcluded(ctx, ids) {
+		return ExcludedMovie, nil
+	}
+	switch {
+	case ids.TMDB > 0:
+		return 0, &model.ExternalID{Provider: ProviderTMDB, ExternalID: strconv.FormatInt(ids.TMDB, 10), Confidence: confidence}
+	case ids.IMDb != "":
+		return 0, &model.ExternalID{Provider: ProviderIMDb, ExternalID: ids.IMDb, Confidence: confidence}
+	}
+	return 0, nil
 }
 
 // inLibrary finds a movie the category holds under this title (or an alias of it) in this year, give or take one: a
@@ -253,9 +267,24 @@ func yearsAgree(held, named int) bool {
 	return diff >= -1 && diff <= 1
 }
 
-func (r Resolver) add(ctx context.Context, categoryID int64, ids IDs) int64 {
-	if r.Service.IsExcluded(ctx, ids) {
-		return ExcludedMovie
+// Named is the film a person named: the one held under the id, else the one added from it; 0 when it is excluded or cannot be added.
+func (r Resolver) Named(ctx context.Context, categoryID int64, ids IDs) int64 {
+	id, external := r.byID(ctx, ids, 1)
+	if external == nil {
+		return id
+	}
+	added, err := r.EnsureWork(ctx, categoryID, *external)
+	if err != nil {
+		return 0
+	}
+	return added
+}
+
+// EnsureWork implements batch.WorkAdder, ENSURE for a film the library does not hold: it fetches and stores it with the category's profile and monitoring.
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+	ids, err := namedIDs(external.Provider, external.ExternalID)
+	if err != nil {
+		return 0, err
 	}
 	profile := r.DefaultProfileID
 	monitor := MonitorMovieOnly
@@ -267,11 +296,11 @@ func (r Resolver) add(ctx context.Context, categoryID int64, ids IDs) int64 {
 	}
 	result, err := r.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
 	if err != nil {
-		r.warn("movie could not be added", strconv.FormatInt(ids.TMDB, 10)+ids.IMDb, err)
-		return 0
+		r.warn("movie could not be added", external.ExternalID, err)
+		return 0, err
 	}
 	r.Reader.ForgetTitles(MediaType, categoryID)
-	return result.WorkID
+	return result.WorkID, nil
 }
 
 // rankedWell is how far down a provider's own ranking a hit whose year is off by one may sit and still be taken; of two

@@ -2,6 +2,7 @@ package book
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"maps"
 	"regexp"
@@ -14,6 +15,8 @@ import (
 	"github.com/makearr/Solarr/internal/identify/edition"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -48,11 +51,24 @@ type Resolver struct {
 	Languages func(categoryID int64) []string
 	// TitleOfIDs answers the title the providers give an id; nil asks the service. It exists so a test needs no provider.
 	TitleOfIDs func(ctx context.Context, categoryID int64, ids IDs) (title string, ok bool)
+	// Named keeps what IDENTIFY read of a book it names for ENSURE; nil keeps nothing.
+	Named *works.PendingAdds[NamedBook]
 }
+
+var _ batch.WorkAdder = Resolver{}
+
+// NamedBook is what the resolver read of a book it will add: every id known and the hint that finds it.
+type NamedBook struct {
+	ids  IDs
+	hint Hint
+}
+
+// NewNamedBooks is the store a Resolver keeps what it read of the books it will add in.
+func NewNamedBooks() *works.PendingAdds[NamedBook] { return works.NewPendingAdds[NamedBook]() }
 
 // Resolve answers the work a parsed name is: 0 when it could not be placed, in which case the candidates say what was
 // considered, or Excluded.
-func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.Info) (int64, []model.Identification) {
+func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.Info) (int64, *model.ExternalID, []model.Identification) {
 	ids := IDs{ISBN: info.ISBN, ASIN: info.ASIN}
 	if !r.Service.Format.ByFolder {
 		ids.ASIN = ""
@@ -68,26 +84,26 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 		defer r.Locks.Lock(key)()
 	}
 	if !ids.Empty() {
-		if id := r.ByIDs(ctx, categoryID, ids); id != 0 {
-			return id, nil
+		if id, external := r.bookByIDs(ctx, ids, Hint{}, 1); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
 	if strings.TrimSpace(info.Title) == "" {
-		return 0, nil
+		return 0, nil, nil
 	}
 	if id, found := r.inLibrary(ctx, categoryID, info); found {
-		return id, nil
+		return id, nil, nil
 	}
 	found := r.find(ctx, categoryID, info)
 	if found.failed {
-		return 0, nil
+		return 0, nil, nil
 	}
-	if found.ok && model.AcceptsFolderMatch(r.confidenceOf(found, info, ids), r.Threshold) {
-		if id := r.add(ctx, categoryID, found.picked.IDs, Hint{Title: found.picked.Title, Author: found.picked.Author}); id != 0 {
-			return id, nil
+	if confidence := r.confidenceOf(found, info, ids); found.ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
+		if id, external := r.bookByIDs(ctx, found.picked.IDs, Hint{Title: found.picked.Title, Author: found.picked.Author}, confidence); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
-	return 0, r.identifications(found.candidates, found.reading)
+	return 0, nil, r.identifications(found.candidates, found.reading)
 }
 
 // embeddedISBNAgrees is false when the book a file's own ISBN names has nothing in common with what its name reads as:
@@ -282,12 +298,48 @@ func (r Resolver) warn(message, title string, err error) {
 	}
 }
 
-// ByIDs places a book named by its ids: the one held under any of them, else the one added from them.
+// ByIDs places a book a person named by its ids: the one held under any of them, else the one added from them.
 func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids IDs) int64 {
-	if id, held := r.Service.WorkByIDs(ctx, ids); held {
+	id, external := r.bookByIDs(ctx, ids, Hint{}, 1)
+	if external == nil {
 		return id
 	}
-	return r.add(ctx, categoryID, ids, Hint{})
+	added, err := r.EnsureWork(ctx, categoryID, *external)
+	if err != nil {
+		return 0
+	}
+	return added
+}
+
+// bookByIDs is the book held under any of the ids, Excluded for one a person removed, else the id to add it from.
+func (r Resolver) bookByIDs(ctx context.Context, ids IDs, hint Hint, confidence float64) (int64, *model.ExternalID) {
+	if id, held := r.Service.WorkByIDs(ctx, ids); held {
+		return id, nil
+	}
+	if r.Service.IsExcluded(ctx, ids) {
+		return Excluded, nil
+	}
+	external, ok := r.Service.Format.primaryID(ids)
+	if !ok {
+		return 0, nil
+	}
+	external.Confidence = confidence
+	r.Named.Keep(external, NamedBook{ids: ids, hint: hint})
+	return 0, &external
+}
+
+// primaryID is the id a book is named by when it has several.
+func (f Format) primaryID(ids IDs) (model.ExternalID, bool) {
+	for _, id := range []struct{ provider, value string }{
+		{ProviderOpenLibrary, ids.OpenLibrary}, {ProviderHardcover, ids.Hardcover}, {ProviderGoogleBooks, ids.GoogleBooks},
+		{ProviderGoodreads, ids.Goodreads}, {ProviderAudible, ids.ASIN}, {ProviderITunes, ids.ITunes}, {ProviderFantLab, ids.FantLab},
+		{ProviderBookBrainz, ids.BookBrainz}, {ProviderMusicBrainz, ids.MusicBrainz}, {ProviderISBN, ids.ISBN},
+	} {
+		if id.value != "" {
+			return model.ExternalID{Provider: id.provider, ExternalID: id.value}, true
+		}
+	}
+	return model.ExternalID{}, false
 }
 
 // inLibrary finds the one book the library holds under this title or an alias of it, in a year that agrees when both
@@ -328,9 +380,15 @@ func yearsAgree(wanted, held int, audiobook bool) bool {
 	return wanted-held <= 1 && held-wanted <= 1
 }
 
-func (r Resolver) add(ctx context.Context, categoryID int64, ids IDs, hint Hint) int64 {
-	if r.Service.IsExcluded(ctx, ids) {
-		return Excluded
+// EnsureWork implements batch.WorkAdder: it stores the book with the library's profile and monitoring.
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+	named, kept := r.Named.Take(external)
+	if !kept {
+		ids, ok := r.Service.Format.NamedIDs(external.Provider, external.ExternalID)
+		if !ok {
+			return 0, fmt.Errorf("%w: %s %q is not a book id", media.ErrInvalidAdd, external.Provider, external.ExternalID)
+		}
+		named = NamedBook{ids: ids}
 	}
 	profile := r.DefaultProfileID
 	monitor := MonitorBook
@@ -340,13 +398,13 @@ func (r Resolver) add(ctx context.Context, categoryID int64, ids IDs, hint Hint)
 			monitor = MonitorNone
 		}
 	}
-	result, err := r.Service.Add(ctx, AddRequest{IDs: ids, Hint: hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
+	result, err := r.Service.Add(ctx, AddRequest{IDs: named.ids, Hint: named.hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor})
 	if err != nil {
-		r.warn("book could not be added", ids.OpenLibrary+ids.ASIN+ids.ISBN, err)
-		return 0
+		r.warn("book could not be added", external.ExternalID, err)
+		return 0, err
 	}
 	r.Service.Reader.ForgetTitles(r.Service.Format.MediaType, categoryID)
-	return result.WorkID
+	return result.WorkID, nil
 }
 
 // pickCandidate chooses the first of the provider's top few with exactly the named title and, when an author is named,

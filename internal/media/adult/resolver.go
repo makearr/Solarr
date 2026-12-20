@@ -2,6 +2,7 @@ package adult
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -13,6 +14,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
+	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -40,11 +43,37 @@ type Resolver struct {
 	Locks            *keyedlock.Locks
 	// Threshold is import.auto_commit_confidence; nil takes its default.
 	Threshold func() float64
+	// Listed keeps what IDENTIFY read of a scene it names for ENSURE, which then adds it without asking a provider again; nil keeps nothing.
+	Listed *works.PendingAdds[ListedScene]
+}
+
+var _ batch.WorkAdder = Resolver{}
+
+// ListedScene is what the resolver read of a scene it will add.
+type ListedScene struct {
+	ids  IDs
+	hint Hint
+	seed *Scene
+}
+
+// NewListedScenes is the store a Resolver keeps what it read of the scenes it will add in.
+func NewListedScenes() *works.PendingAdds[ListedScene] { return works.NewPendingAdds[ListedScene]() }
+
+func idKey(ids IDs) (model.ExternalID, bool) {
+	switch {
+	case ids.StashDB != "":
+		return model.ExternalID{Provider: ProviderStashDB, ExternalID: ids.StashDB}, true
+	case ids.ThePornDB != "":
+		return model.ExternalID{Provider: ProviderThePornDB, ExternalID: ids.ThePornDB}, true
+	case ids.FansDB != "":
+		return model.ExternalID{Provider: ProviderFansDB, ExternalID: ids.FansDB}, true
+	}
+	return model.ExternalID{}, false
 }
 
 // Resolve answers the work a parsed name (and the file's oshash, when it has one) is: 0 when it could not be placed,
 // in which case the candidates say what was considered, or Excluded.
-func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parseadult.Info, oshash string) (int64, []model.Identification) {
+func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parseadult.Info, oshash string) (int64, *model.ExternalID, []model.Identification) {
 	var known map[string][]Scene
 	if oshash != "" {
 		known = r.Service.ByFingerprints(ctx, categoryID, []string{oshash})
@@ -55,29 +84,29 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parseadult
 // ResolveKnown is Resolve with the fingerprints already asked: known holds what the servers said of a batch's oshashes,
 // phash the scenes listed near the file's phash. An exact phash places the file as an oshash does, unless it names
 // another scene than the oshash; nearer ones are offered for review.
-func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parseadult.Info, oshash string, known map[string][]Scene, phash []PhashHit) (int64, []model.Identification) {
+func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parseadult.Info, oshash string, known map[string][]Scene, phash []PhashHit) (int64, *model.ExternalID, []model.Identification) {
 	if r.Locks != nil {
 		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|" + NameKey(info.Studio) + "|" + NameKey(info.Title) + "|" + info.Date + "|" + oshash)()
 	}
 	exact := exactPhash(phash)
 	if scene, found := sceneOfHash(known[oshash], info, r.Threshold); found {
 		if phashContradicts(scene, exact) {
-			return 0, append(r.identifications([]Candidate{candidateOf(scene)}), phashIdentifications(phash)...)
+			return 0, nil, append(r.identifications([]Candidate{candidateOf(scene)}), phashIdentifications(phash)...)
 		}
-		if id := r.ByIDs(ctx, categoryID, scene.IDs, Hint{Title: scene.Title, Studio: scene.Studio, Date: scene.Date}); id != 0 {
-			return id, nil
+		if id, external := r.sceneByIDs(ctx, scene.IDs, Hint{Title: scene.Title, Studio: scene.Studio, Date: scene.Date}, nil, 1); id != 0 || external != nil {
+			return id, external, nil
 		}
 	} else if scene, found := sceneOfHash(exact, info, r.Threshold); found {
-		if id := r.ByIDs(ctx, categoryID, scene.IDs, Hint{Title: scene.Title, Studio: scene.Studio, Date: scene.Date}); id != 0 {
-			return id, nil
+		if id, external := r.sceneByIDs(ctx, scene.IDs, Hint{Title: scene.Title, Studio: scene.Studio, Date: scene.Date}, nil, 1); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
 	byPhash := phashIdentifications(phash)
 	if strings.TrimSpace(info.Title) == "" {
-		return 0, byPhash
+		return 0, nil, byPhash
 	}
 	if id, found := r.inLibrary(ctx, categoryID, info); found {
-		return id, nil
+		return id, nil, nil
 	}
 	// Stops at the first provider that settles it; a film may need the numbered scenes of a later one, so a movies library asks all.
 	settled := func(found []Candidate) bool {
@@ -99,21 +128,21 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 	}
 	if err != nil {
 		r.warn("scene lookup failed", info.Title, err)
-		return 0, byPhash
+		return 0, nil, byPhash
 	}
 	// A whole film beside its numbered scenes is a person's call, however well one scene's title fits.
 	film, isFilm := filmOf(candidates, info)
 	if pick, confidence, ok := pickCandidate(candidates, info); !isFilm && ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
-		if id := r.add(ctx, categoryID, pick.IDs, Hint{Title: pick.Title, Studio: pick.Studio, Date: pick.Date}, &pick.Listed); id != 0 {
-			return id, nil
+		if id, external := r.sceneByIDs(ctx, pick.IDs, Hint{Title: pick.Title, Studio: pick.Studio, Date: pick.Date}, &pick.Listed, confidence); id != 0 || external != nil {
+			return id, external, nil
 		}
 	}
 	if isFilm {
 		r.logPick(info, candidates, "film_offer")
-		return 0, slices.Concat(byPhash, []model.Identification{film.identification()}, r.identifications(candidates))
+		return 0, nil, slices.Concat(byPhash, []model.Identification{film.identification()}, r.identifications(candidates))
 	}
 	r.logPick(info, candidates, "")
-	return 0, append(byPhash, r.identifications(candidates)...)
+	return 0, nil, append(byPhash, r.identifications(candidates)...)
 }
 
 // sceneOfHash is the scene a hash stands for: the only one a server holds under it, else the one the file's name agrees with.
@@ -168,12 +197,34 @@ func (r Resolver) warn(message, title string, err error) {
 	}
 }
 
-// ByIDs places a scene named by its ids: the one held under any of them, else the one added from them.
+// ByIDs places a scene a person named by its ids: the one held under any of them, else the one added from them.
 func (r Resolver) ByIDs(ctx context.Context, categoryID int64, ids IDs, hint Hint) int64 {
-	if id, held := r.Service.WorkByIDs(ctx, ids); held {
+	id, external := r.sceneByIDs(ctx, ids, hint, nil, 1)
+	if external == nil {
 		return id
 	}
-	return r.add(ctx, categoryID, ids, hint, nil)
+	added, err := r.EnsureWork(ctx, categoryID, *external)
+	if err != nil {
+		return 0
+	}
+	return added
+}
+
+// sceneByIDs is the scene held under any of the ids, Excluded for one a person removed, else the id to add it from.
+func (r Resolver) sceneByIDs(ctx context.Context, ids IDs, hint Hint, seed *Scene, confidence float64) (int64, *model.ExternalID) {
+	if id, held := r.Service.WorkByIDs(ctx, ids); held {
+		return id, nil
+	}
+	if r.Service.IsExcluded(ctx, ids) {
+		return Excluded, nil
+	}
+	external, ok := idKey(ids)
+	if !ok {
+		return 0, nil
+	}
+	external.Confidence = confidence
+	r.Listed.Keep(external, ListedScene{ids: ids, hint: hint, seed: seed})
+	return 0, &external
 }
 
 // inLibrary finds the one scene the library holds under this title, in a year that agrees when both are known. A file
@@ -205,18 +256,25 @@ func (r Resolver) inLibrary(ctx context.Context, categoryID int64, info parseadu
 	return 0, false
 }
 
-func (r Resolver) add(ctx context.Context, categoryID int64, ids IDs, hint Hint, seed *Scene) int64 {
-	if r.Service.IsExcluded(ctx, ids) {
-		return Excluded
+// EnsureWork implements batch.WorkAdder: it stores the scene with the library's profile and monitoring, from what
+// IDENTIFY read of it when that is kept.
+func (r Resolver) EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error) {
+	scene, kept := r.Listed.Take(external)
+	if !kept {
+		ids, ok := NamedIDs(external.Provider, external.ExternalID)
+		if !ok {
+			return 0, fmt.Errorf("%w: %s %q is not a scene id", media.ErrInvalidAdd, external.Provider, external.ExternalID)
+		}
+		scene = ListedScene{ids: ids}
 	}
 	profile, monitor := r.addChoices(categoryID)
-	result, err := r.Service.Add(ctx, AddRequest{IDs: ids, Hint: hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor, Quick: true, Seed: seed})
+	result, err := r.Service.Add(ctx, AddRequest{IDs: scene.ids, Hint: scene.hint, CategoryID: categoryID, ProfileID: profile, Monitor: monitor, Quick: true, Seed: scene.seed})
 	if err != nil {
-		r.warn("scene could not be added", ids.StashDB+ids.ThePornDB+ids.FansDB, err)
-		return 0
+		r.warn("scene could not be added", external.ExternalID, err)
+		return 0, err
 	}
 	r.Service.Reader.ForgetTitles(MediaType, categoryID)
-	return result.WorkID
+	return result.WorkID, nil
 }
 
 // pickCandidate chooses the one of the provider's top few that is the named scene: the same title and, where both

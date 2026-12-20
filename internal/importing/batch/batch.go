@@ -173,6 +173,22 @@ func UnitMatchOf(workID int64, candidates []model.Identification) UnitMatch {
 	return match
 }
 
+// UnitMatchOfResolved is the match of a unit a type resolved to a work the library holds (workID), to one it does not hold
+// yet (external, which ENSURE adds), or to neither with the candidates it might be.
+func UnitMatchOfResolved(workID int64, external *model.ExternalID, candidates []model.Identification) UnitMatch {
+	match := UnitMatchOf(workID, candidates)
+	if workID == 0 && external != nil {
+		match.External, match.Confidence = external, external.Confidence
+	}
+	return match
+}
+
+// WorkAdder is a media type's ENSURE for a work it does not hold yet: the type stores it with what it gives a new work
+// (profile, monitoring, provider data), which IDENTIFY, a pure read, never does. It answers Excluded for a work a person removed.
+type WorkAdder interface {
+	EnsureWork(ctx context.Context, categoryID int64, external model.ExternalID) (int64, error)
+}
+
 // FileMatch is what a match says of one file of its unit.
 type FileMatch struct {
 	// Parts are the parts of the work the file is, for a work that holds its files per part; empty attaches the file to

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"path"
+	"strings"
 	"testing"
 	"time"
 
@@ -424,5 +425,23 @@ func TestImportChangesTheFileDateToTheReleaseDateWhenTheLibraryAsks(t *testing.T
 		if got := info.ModTime; !got.Equal(check.want) {
 			t.Errorf("change file date %q: modified %v, want %v", check.setting, got, check.want)
 		}
+	}
+}
+
+// A preview changes nothing: the unit waits for a person with the film it names as a candidate, and no work is added until
+// the person commits it.
+func TestPreviewOfAnUnknownFolderAddsNoFilm(t *testing.T) {
+	importer, _, write, _, opened := newImporterOver(t, 1<<40, nil)
+	unit := inspect.Unit{Directory: "The.Example.Film.1999.1080p", Media: []inspect.File{write("The.Example.Film.1999.1080p/film.mkv")}}
+	result, err := importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{5}, Preview: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision := result.Decisions[0]
+	if decision.Decision != library.UnitQueue || decision.Reason != batch.ReasonPreview || decision.WorkID != nil || !strings.Contains(decision.CandidatesJSON, "603") {
+		t.Errorf("decision = %+v, want held with the film as a candidate and no work", decision)
+	}
+	if _, held, err := library.NewSeries(opened).WorkByProviderID(t.Context(), movie.MediaType, movie.ProviderTMDB, "603"); err != nil || held {
+		t.Errorf("held = %v, %v: the preview added the film", held, err)
 	}
 }

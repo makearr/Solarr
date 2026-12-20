@@ -37,7 +37,7 @@ func NewConsumer(config ConsumerConfig) Consumer {
 	}
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
 		MediaType: config.Service.Format.MediaType, Plural: "books",
-		Matcher: config.Matcher, Readable: config.Matcher.Readable, UnitOf: config.Matcher.UnitOf,
+		Matcher: config.Matcher, Adder: config.Matcher.Resolver, Readable: config.Matcher.Readable, UnitOf: config.Matcher.UnitOf,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
 		Clock: config.Clock, Logger: logger,
 	})}

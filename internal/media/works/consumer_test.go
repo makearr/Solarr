@@ -536,3 +536,71 @@ func TestObserve_AUnitResolvedToANewWorkEnsuresItButNotForAFileASourceFailedOn(t
 		t.Errorf("queue %v, want nothing waiting", got)
 	}
 }
+
+// namesWork is a matcher that names every unit's work by provider id, as a type does that adds works itself.
+type namesWork struct{ external model.ExternalID }
+
+func (n namesWork) MatchUnits(_ context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	matches := make([]batch.UnitMatch, len(request.Units))
+	for index := range matches {
+		matches[index] = batch.UnitMatchOfResolved(0, &n.external, nil)
+	}
+	return matches
+}
+
+// addsInSeries is a type's ENSURE: it stores the work and counts the times it was asked.
+type addsInSeries struct {
+	series  library.Series
+	desired library.Desired
+	asked   *int
+	fail    bool
+}
+
+func (a addsInSeries) EnsureWork(ctx context.Context, _ int64, external model.ExternalID) (int64, error) {
+	*a.asked++
+	if a.fail {
+		return 0, fmt.Errorf("provider down")
+	}
+	stored, err := a.series.Upsert(ctx, time.Unix(1_700_000_000, 0).UTC(), library.SeriesWrite{
+		Work: library.WorkIdentity{MediaType: "music", CanonicalTitle: "Named", SortTitle: "named"},
+		IDs:  []library.ExternalIDWrite{{Provider: external.Provider, ExternalID: external.ExternalID}},
+	})
+	if err != nil {
+		return 0, err
+	}
+	_, err = a.desired.EnsureAlbumItem(ctx, library.AlbumRequest{WorkID: stored.WorkID, CategoryID: 1, ProfileID: 1, Monitored: true, RequiredWithoutParts: 1})
+	return stored.WorkID, err
+}
+
+// A unit the match names by provider id is added by the type's ENSURE after IDENTIFY, once per unit and again only when it is not held.
+func TestObserve_AWorkTheMatchNamesByIdIsAddedByTheTypesEnsure(t *testing.T) {
+	f := newScanFixture(t)
+	var asked int
+	adder := addsInSeries{series: library.NewSeries(f.opened), desired: library.NewDesired(f.opened), asked: &asked}
+	consumer := f.consumer(namesWork{external: model.ExternalID{Provider: "test:work", ExternalID: "w1", Confidence: 0.95}}, func(config *works.ConsumerConfig) {
+		config.Adder = adder
+	})
+	f.observe(t, consumer, f.files(t, "One/01.flac", "Two/01.flac"))
+	if got, want := f.linked(t), []string{"One/01.flac test:work=w1", "Two/01.flac test:work=w1"}; !slices.Equal(got, want) {
+		t.Errorf("linked %q, want %q", got, want)
+	}
+	if got := f.rows(t, `SELECT COUNT(*) FROM work`); !slices.Equal(got, []string{"1"}) || asked != 2 {
+		t.Errorf("works %v after %d asks, want one work found twice", got, asked)
+	}
+}
+
+// A work that cannot be added leaves its files in Review, not linked and not lost.
+func TestObserve_AWorkThatCannotBeAddedLeavesItsFilesInReview(t *testing.T) {
+	f := newScanFixture(t)
+	var asked int
+	consumer := f.consumer(namesWork{external: model.ExternalID{Provider: "test:work", ExternalID: "w1", Confidence: 0.95}}, func(config *works.ConsumerConfig) {
+		config.Adder = addsInSeries{series: library.NewSeries(f.opened), asked: &asked, fail: true}
+	})
+	f.observe(t, consumer, f.files(t, "One/01.flac"))
+	if got := f.linked(t); len(got) != 0 {
+		t.Errorf("linked %q, want none", got)
+	}
+	if got := f.rows(t, `SELECT COUNT(*) FROM work`); !slices.Equal(got, []string{"0"}) {
+		t.Errorf("works %v, want none", got)
+	}
+}

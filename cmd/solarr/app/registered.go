@@ -961,7 +961,7 @@ func (p *process) bookResolver(format book.Format) book.Resolver {
 	return book.Resolver{
 		Service: p.bookService(format), Logger: p.logger, DefaultProfileID: p.defaultQualityProfileID,
 		Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("book"),
-		Languages: p.bookLanguages,
+		Languages: p.bookLanguages, Named: book.NewNamedBooks(),
 	}
 }
 
@@ -978,7 +978,7 @@ func (p *process) adultMatcher() adult.Matcher {
 func (p *process) adultResolver() adult.Resolver {
 	return adult.Resolver{
 		Service: p.adultService(), Logger: p.logger, DefaultProfileID: p.defaultQualityProfileID,
-		Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("adult"),
+		Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("adult"), Listed: adult.NewListedScenes(),
 	}
 }
 

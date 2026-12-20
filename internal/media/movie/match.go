@@ -30,20 +30,20 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 	resolver.Threshold = request.Floor(resolver.Threshold)
 	matches := make([]batch.UnitMatch, len(request.Units))
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		matches[index] = batch.UnitMatchOf(m.matchUnit(ctx, resolver, request, request.Units[index]))
+		matches[index] = batch.UnitMatchOfResolved(m.matchUnit(ctx, resolver, request, request.Units[index]))
 	})
 	return matches
 }
 
-func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) (int64, []model.Identification) {
+func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) (int64, *model.ExternalID, []model.Identification) {
 	file := works.LargestFile(unit.Media)
 	if file == nil {
-		return 0, nil
+		return 0, nil, nil
 	}
 	year := m.Clock.Now().Year()
 	info, ok := parsemovie.ParsePathAt(file.RelPath, year)
 	if !ok {
-		return 0, nil
+		return 0, nil, nil
 	}
 	var named IDs
 	if !request.NamesOnly {
@@ -55,15 +55,15 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 			named = resolver.Service.IDsByPath(ctx, request.CategoryID, absolute, info.Year)
 		}
 	}
-	workID, candidates := resolver.Resolve(ctx, request.CategoryID, info, named)
-	if folderInfo, found := parsemovie.ParseFolderAt(file.RelPath, year); workID == 0 && found && folderInfo.Title != "" && (folderInfo.Year != info.Year || folderInfo.Title != info.Title) {
+	workID, external, candidates := resolver.Resolve(ctx, request.CategoryID, info, named)
+	if folderInfo, found := parsemovie.ParseFolderAt(file.RelPath, year); workID == 0 && external == nil && found && folderInfo.Title != "" && (folderInfo.Year != info.Year || folderInfo.Title != info.Title) {
 		// A file named after another year or spelling than its folder ("The Xbsebbxog Zxkuketjaz (2025)" in "... (2018)").
 		folderInfo.DurationSec = info.DurationSec
-		if foundID, more := resolver.Resolve(ctx, request.CategoryID, folderInfo, named); foundID != 0 {
-			workID = foundID
+		if foundID, foundExternal, more := resolver.Resolve(ctx, request.CategoryID, folderInfo, named); foundID != 0 || foundExternal != nil {
+			workID, external = foundID, foundExternal
 		} else if len(candidates) == 0 {
 			candidates = more
 		}
 	}
-	return workID, candidates
+	return workID, external, candidates
 }

@@ -47,7 +47,7 @@ type placing struct {
 // NewImporter builds the importer.
 func NewImporter(config ImporterConfig) Importer {
 	return Importer{works.NewImporter(works.ImporterConfig{
-		MediaType: MediaType, Noun: "film", Matcher: config.Matcher, Units: placing{config: config},
+		MediaType: MediaType, Noun: "film", Matcher: config.Matcher, Adder: config.Matcher.Resolver, Units: placing{config: config},
 		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}
 }
@@ -72,7 +72,7 @@ func (p placing) ResolveNamed(ctx context.Context, categoryID int64, named batch
 			return 0, err
 		}
 	}
-	return p.config.Resolver.byID(ctx, categoryID, ids), nil
+	return p.config.Resolver.Named(ctx, categoryID, ids), nil
 }
 
 // ErrNotAMovieID is a named film whose id is not a TMDB or IMDb one.

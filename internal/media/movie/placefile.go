@@ -30,7 +30,7 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 			if err != nil {
 				return 0, err
 			}
-			return f.Resolver.byID(ctx, categoryID, ids), nil
+			return f.Resolver.Named(ctx, categoryID, ids), nil
 		},
 	}
 	return shared.PlaceFile(ctx, categoryID, mediaObjectID, placement, wholeFolder)

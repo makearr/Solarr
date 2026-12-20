@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
 	"github.com/makearr/Solarr/internal/media/movie"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
@@ -28,10 +29,10 @@ func TestAnAliasThatIsPartOfAnotherFilmsTitleDoesNotPlaceAFolderInTheLibrary(t *
 		t.Fatal(err)
 	}
 	resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}
-	if id, _ := resolver.Resolve(t.Context(), 5, parsemovie.Info{Title: "Saxewtvei", Year: 2022}, movie.IDs{}); id == added.WorkID {
+	if id, _ := resolveAdded(t, resolver, 5, parsemovie.Info{Title: "Saxewtvei", Year: 2022}, movie.IDs{}); id == added.WorkID {
 		t.Errorf("the folder \"Saxewtvei (2022)\" was placed on work %d through its short alias", id)
 	}
-	if id, _ := resolver.Resolve(t.Context(), 5, parsemovie.Info{Title: "Pinocho", Year: 2022}, movie.IDs{}); id != added.WorkID {
+	if id, _ := resolveAdded(t, resolver, 5, parsemovie.Info{Title: "Pinocho", Year: 2022}, movie.IDs{}); id != added.WorkID {
 		t.Errorf("a translated alias places the folder: %d, want %d", id, added.WorkID)
 	}
 }
@@ -49,7 +50,7 @@ func TestAYearOffByOneIsPlacedAtTheDefaultThresholdAndHeldAboveIt(t *testing.T) 
 		{"0.90", func() float64 { return 0.9 }, true},
 	} {
 		resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}, Threshold: c.threshold}
-		if id, _ := resolver.Resolve(t.Context(), 5, info, movie.IDs{}); (id > 0) != c.placed {
+		if id, _ := resolveAdded(t, resolver, 5, info, movie.IDs{}); (id > 0) != c.placed {
 			t.Errorf("threshold %s: work %d, placed %v; want placed %v", c.name, id, id > 0, c.placed)
 		}
 	}
@@ -60,7 +61,7 @@ func TestAFolderNameLongerThanTheProvidersTitleIsFoundByItsTrailingWords(t *test
 	example.Title, example.ReleaseDate = "Night of the Living Pharmacists", "2014-08-01"
 	service, opened := newService(t, shortQueriesOnly{fakeTMDB{configured: true, movie: example}}, nil)
 	resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}
-	if id, _ := resolver.Resolve(t.Context(), 5, parsemovie.Info{Title: "Phineas and Ferb Night of the Living Pharmacists", Year: 2014}, movie.IDs{}); id <= 0 {
+	if id, _ := resolveAdded(t, resolver, 5, parsemovie.Info{Title: "Phineas and Ferb Night of the Living Pharmacists", Year: 2014}, movie.IDs{}); id <= 0 {
 		t.Errorf("work = %d, want the film placed through the folder name's trailing words", id)
 	}
 }
@@ -89,7 +90,7 @@ func TestTheFilesLengthSettlesFilmsOfOneTitle(t *testing.T) {
 	} {
 		service, opened := newService(t, twins{fakeTMDB{configured: true, movie: theExample()}}, nil)
 		resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}
-		id, candidates := resolver.Resolve(t.Context(), 5, parsemovie.Info{Title: "Twin Theory", Year: 2007, DurationSec: c.duration}, movie.IDs{})
+		id, candidates := resolveAdded(t, resolver, 5, parsemovie.Info{Title: "Twin Theory", Year: 2007, DurationSec: c.duration}, movie.IDs{})
 		if c.want == "" {
 			if id != 0 || len(candidates) != 2 {
 				t.Errorf("%s: work %d with %d candidates, want both left to a person", c.name, id, len(candidates))
@@ -118,4 +119,18 @@ func (f twins) Movie(_ context.Context, id int64) (tmdb.Movie, error) {
 		film.ReleaseDate, film.Runtime = "2008-04-11", 87
 	}
 	return film, nil
+}
+
+// resolveAdded is Resolve followed by ENSURE: the film the folder is, added when the library did not hold it.
+func resolveAdded(t *testing.T, resolver movie.Resolver, categoryID int64, info parsemovie.Info, named movie.IDs) (int64, []model.Identification) {
+	t.Helper()
+	id, external, candidates := resolver.Resolve(t.Context(), categoryID, info, named)
+	if external != nil {
+		added, err := resolver.EnsureWork(t.Context(), categoryID, *external)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id = added
+	}
+	return id, candidates
 }

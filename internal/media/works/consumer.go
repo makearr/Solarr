@@ -126,6 +126,9 @@ type ConsumerConfig struct {
 	UnitOf func(categoryID int64, relPath string) string
 	// Matcher is the type's IDENTIFY, the one its import asks, here asked in place.
 	Matcher batch.Matcher
+	// Adder is ENSURE for a work the match names by provider id and the library does not hold; nil makes core create a
+	// stub work from the match (Identity).
+	Adder batch.WorkAdder
 	// KeepMonitoring says a library leaves the monitoring of parts it finds files of as it is; nil keeps it.
 	KeepMonitoring func(categoryID int64) bool
 	// OnShared is told after files turned out linked to parts another work shares (a broadcast two series air); nil is told nothing.
@@ -703,7 +706,7 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 	for index := range request.Units {
 		request.Units[index].Directory = commonDirectory(request.Units[index].Media)
 	}
-	unitMatches := c.config.Matcher.MatchUnits(ctx, request)
+	unitMatches := c.ensureUnits(ctx, categoryID, c.config.Matcher.MatchUnits(ctx, request))
 	matches := make([]scanMatch, len(readable))
 	for i, observed := range readable {
 		if unitOf[i] >= len(unitMatches) {
@@ -732,6 +735,27 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 			match.WorkID, match.Parts, match.Candidates, match.Ignored = unit.WorkID, file.Parts, file.Candidates, file.Ignored
 		}
 		matches[i] = match
+	}
+	return matches
+}
+
+// ensureUnits adds, through the type's Adder, each work a unit was matched to by provider id that the library does not
+// hold; a work that cannot be added leaves its unit waiting in Review with the candidates it had.
+func (c Consumer) ensureUnits(ctx context.Context, categoryID int64, matches []batch.UnitMatch) []batch.UnitMatch {
+	if c.config.Adder == nil {
+		return matches
+	}
+	for index, match := range matches {
+		if match.WorkID != 0 || match.External == nil || match.External.Local() {
+			continue
+		}
+		workID, err := c.config.Adder.EnsureWork(ctx, categoryID, *match.External)
+		if err != nil || workID == 0 {
+			c.config.Logger.Warn(c.config.MediaType+" scan: could not add the work a folder is", slog.String("external_id", match.External.ExternalID), slog.Any("error", err))
+			matches[index].External = nil
+			continue
+		}
+		matches[index].WorkID, matches[index].External = workID, nil
 	}
 	return matches
 }

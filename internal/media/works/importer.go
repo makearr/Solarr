@@ -38,7 +38,9 @@ type ImporterConfig struct {
 	// Noun is what the type calls its work in the Review queue's reason ("no film of the library was found in it").
 	Noun string
 	// Matcher is the type's IDENTIFY, the one its library scan asks in place.
-	Matcher      batch.Matcher
+	Matcher batch.Matcher
+	// Adder is ENSURE for a work the match names by provider id and the library does not hold yet.
+	Adder        batch.WorkAdder
 	Units        UnitPlacer
 	Acquisitions batch.AcquisitionSource
 	Desired      library.Desired
@@ -88,7 +90,10 @@ type singleWorkUnits struct {
 	importer Importer
 }
 
-var _ UnitType[singleWork] = singleWorkUnits{}
+var (
+	_ UnitType[singleWork] = singleWorkUnits{}
+	_ Ensurer              = singleWorkUnits{}
+)
 
 // IdentifyBatch implements UnitType: the work the download was grabbed for, else each unit's own match.
 func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Request) (IdentifiedBatch[singleWork], error) {
@@ -109,8 +114,14 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 	for index := range request.Units {
 		decision := library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitQueue, Reason: "no " + i.config.Noun + " of the library was found in it"}
 		workID, candidates := seeded, []model.Identification(nil)
+		var external *model.ExternalID
 		if seeded == 0 && index < len(matches) {
-			workID, candidates = matches[index].WorkID, matches[index].Candidates
+			workID, external, candidates = matches[index].WorkID, matches[index].External, matches[index].Candidates
+		}
+		if workID <= 0 && external != nil && i.config.Adder != nil {
+			decision.Decision, decision.Reason, decision.Confidence = library.UnitCommit, "", 1
+			units[index] = Identified[singleWork]{Decision: decision, External: external}
+			continue
 		}
 		if workID <= 0 {
 			decision.Confidence, decision.CandidatesJSON = batch.BestConfidence(candidates), library.CandidatesJSON(candidates)
@@ -129,6 +140,11 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 // PlaceUnit implements UnitType: the type's own placing of the unit as its work.
 func (u singleWorkUnits) PlaceUnit(ctx context.Context, request batch.Request, unit inspect.Unit, identified Identified[singleWork]) (*library.Placement, error) {
 	return u.importer.config.Units.Place(ctx, request, unit, identified.WorkID, identified.Plan.upgrade)
+}
+
+// EnsureUnit implements Ensurer: the film, scene or book the unit resolved to is added now, after the preview and the names stage.
+func (u singleWorkUnits) EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (int64, error) {
+	return u.importer.config.Adder.EnsureWork(ctx, request.CategoryID, external)
 }
 
 // visitOrder is the order units are tried in: request order, or with several units of one seeded work the one holding
