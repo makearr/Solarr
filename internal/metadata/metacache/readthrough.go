@@ -142,7 +142,8 @@ func (r *ReadThrough) fetch(ctx context.Context, request *http.Request, kind, id
 	if err != nil {
 		return nil, fmt.Errorf("metacache: read %s: %w", request.URL.Path, err)
 	}
-	if response.StatusCode == http.StatusOK && len(body) <= maxCachedBytes && !r.refusedInBody(request, body) {
+	// An empty 200 is a provider failing quietly, never an answer worth a week.
+	if response.StatusCode == http.StatusOK && len(body) > 0 && len(body) <= maxCachedBytes && !r.refusedInBody(request, body) {
 		r.keep(ctx, kind, id, Entry{Source: r.provider, Body: string(body), FetchedAt: r.clock.Now()})
 	}
 	if response.StatusCode == http.StatusNotFound && len(body) <= maxCachedBytes {

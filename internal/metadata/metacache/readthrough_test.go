@@ -250,3 +250,16 @@ func TestReadThrough_AnAnswerForAPersonIsKeptBehindTheResponseAndServedNext(t *t
 		t.Fatalf("%d calls, want 1: the interactive answer is kept once the write has run", provider.called())
 	}
 }
+
+func TestReadThrough_AnEmptyAnswerIsNeverKeptAsTheProvidersWord(t *testing.T) {
+	through, provider, _ := newThrough(t)
+	const address = "https://api.example/3/collection/9"
+	provider.set("", http.StatusOK, nil)
+	if status, body := read(t, through, http.MethodGet, address); status != http.StatusOK || body != "" {
+		t.Fatalf("got %d %q, want the empty answer passed through", status, body)
+	}
+	provider.set(`{"v":1}`, http.StatusOK, nil)
+	if _, body := read(t, through, http.MethodGet, address); body != `{"v":1}` || provider.called() != 2 {
+		t.Fatalf("body %q after %d calls, want the provider asked again and its real answer", body, provider.called())
+	}
+}

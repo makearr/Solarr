@@ -13,13 +13,18 @@ type Answer[S, T any] struct {
 	Err    error
 }
 
-// FallThrough asks sources in order and stops at the first answer (ADR-29: proxies first, direct last); ask false skips a source without counting a failure; answered is false when none did, and errs holds every failure in order (none means no source could be asked).
+// FallThrough asks sources in order and stops at the first answer (ADR-29: proxies first, direct last); a source that panics counts as a failure and the next is asked; ask false skips a source without counting a failure; answered is false when none did, and errs holds every failure in order (none means no source could be asked).
 func FallThrough[S, T any](
 	ctx context.Context, sources []S, ask func(ctx context.Context, source S) (value T, can bool, err error),
 ) (answer Answer[S, T], answered bool, errs []error) {
 	for _, source := range sources {
-		value, can, err := ask(ctx, source)
-		if !can {
+		var value T
+		var can bool
+		err := parallel.Protect(func() (askErr error) {
+			value, can, askErr = ask(ctx, source)
+			return askErr
+		})
+		if !can && err == nil {
 			continue
 		}
 		if err != nil {

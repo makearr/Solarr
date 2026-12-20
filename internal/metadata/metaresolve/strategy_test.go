@@ -40,6 +40,22 @@ func TestFallThrough(t *testing.T) {
 	}
 }
 
+func TestFallThroughCountsASourcePanicAsItsFailureAndAsksTheNext(t *testing.T) {
+	answer, answered, errs := metaresolve.FallThrough(t.Context(), []string{"broken", "direct"}, func(_ context.Context, source string) (string, bool, error) {
+		if source == "broken" {
+			panic("bad payload")
+		}
+		return "from " + source, true, nil
+	})
+	if !answered || answer.Source != "direct" || errs != nil {
+		t.Errorf("answer %+v, answered %v, errs %v; want direct's after the panic", answer, answered, errs)
+	}
+	_, answered, errs = metaresolve.FallThrough(t.Context(), []string{"broken"}, func(context.Context, string) (string, bool, error) { panic("bad payload") })
+	if answered || len(errs) != 1 {
+		t.Errorf("answered %v, errs %v; want the panic as the one failure", answered, errs)
+	}
+}
+
 // Every source is asked at once: three that each take a while finish in about one's time, not the sum.
 func TestAskAll(t *testing.T) {
 	var mu sync.Mutex
