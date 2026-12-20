@@ -39,6 +39,7 @@ import { CoverageDialog } from "./CoverageDialog";
 import { ReleaseFiltersDialog } from "./ReleaseFiltersDialog";
 import { grabNote } from "./grabNote";
 import { TakeBackMatch } from "./TakeBackMatch";
+import { IdentifyUnverifiedWork } from "./IdentifyUnverifiedWork";
 import { ExpertFileInfo, type ExpertFiles, useExpertFiles } from "./FileExpert";
 import { FileThumb } from "../FileThumb";
 import { TargetChip } from "./TargetChip";
@@ -524,6 +525,7 @@ function WorkHeader({
                 {t("coverage.action")}
               </Button>
             )}
+            {administrator && categoryId !== undefined && isUnverified(work.external_ids) && <IdentifyUnverifiedWork work={work} categoryId={Number(categoryId)} />}
             {administrator && <TakeBackMatch work={work} />}
             {administrator && (
               <Button variant="danger" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => setRemoving(true)}>

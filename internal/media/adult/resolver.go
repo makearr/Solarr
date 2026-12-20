@@ -617,7 +617,7 @@ func (r Resolver) identifications(candidates []Candidate) []model.Identification
 			ExternalID: &model.ExternalID{Provider: provider, ExternalID: externalID, Confidence: 1 - 0.05*float64(rank)},
 			Precedence: model.PrecedenceSearched,
 			Confidence: max(0.1, 0.6-0.05*float64(rank)),
-			Evidence:   evidence,
+			Evidence:   model.WithPicture(evidence, candidate.Cover),
 		})
 	}
 	return out

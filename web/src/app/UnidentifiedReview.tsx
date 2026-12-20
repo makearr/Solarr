@@ -11,6 +11,7 @@ import { invalidateWorkLists, useLibraries, useRootFolders } from "@/lib/resourc
 import { useMediaTypes } from "@/lib/useMediaTypes";
 
 import { IdentificationCandidates, type IdentificationCandidateView } from "./IdentificationCandidates";
+import { remoteImage } from "@/lib/remoteImage";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
 import { PageHeader } from "@/ui/PageHeader";
 
@@ -145,6 +146,7 @@ export function UnidentifiedReview() {
             <h2 className="font-medium text-ink">{t("unidentifiedReview.suggested")}</h2>
             {suggestions.map((candidate) => (
               <div key={`${candidate.provider}:${candidate.external_id}`} className="flex items-center gap-3">
+                {candidate.picture_url && <img src={remoteImage(candidate.picture_url, "thumb")} alt="" className="h-12 w-8 rounded object-cover" />}
                 <span className="min-w-0 flex-1 text-ink">
                   {candidate.title}
                   {(candidate.date || candidate.studio) && (

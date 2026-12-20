@@ -394,7 +394,7 @@ func identifications(found []Candidate, ev Evidence, preferred []string) []model
 			ExternalID: &model.ExternalID{Provider: candidate.Provider, ExternalID: candidate.ID, Confidence: score},
 			Precedence: model.PrecedenceSearched,
 			Confidence: max(0.1, 0.8*score),
-			Evidence:   evidence,
+			Evidence:   model.WithPicture(evidence, candidate.Cover),
 		})
 	}
 	return out

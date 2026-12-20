@@ -33,6 +33,7 @@ type UnidentifiedCandidate struct {
 	Title      string
 	Date       string
 	Studio     string
+	Picture    string
 }
 
 // UnidentifiedRow is one queued file.
@@ -298,6 +299,9 @@ func toCandidateViews(from []UnidentifiedCandidate) []gen.UnidentifiedCandidate 
 		}
 		if candidate.Studio != "" {
 			view.Studio = &candidate.Studio
+		}
+		if candidate.Picture != "" {
+			view.PictureUrl = &candidate.Picture
 		}
 		views[index] = view
 	}

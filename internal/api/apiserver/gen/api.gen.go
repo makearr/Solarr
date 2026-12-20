@@ -13074,6 +13074,9 @@ type UnidentifiedCandidate struct {
 	Date       *string `json:"date,omitempty"`
 	ExternalId *string `json:"external_id,omitempty"`
 
+	// PictureUrl The provider's image of the candidate (a poster or cover)
+	PictureUrl *string `json:"picture_url,omitempty"`
+
 	// Provider Example: musicbrainz:release-group
 	Provider *string `json:"provider,omitempty"`
 

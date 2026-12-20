@@ -12908,6 +12908,8 @@ export interface components {
             date?: string;
             /** @description The studio that released the candidate */
             studio?: string;
+            /** @description The provider's image of the candidate (a poster or cover) */
+            picture_url?: string;
             confidence: number;
         };
         UnidentifiedFile: {

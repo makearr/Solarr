@@ -13,6 +13,8 @@ type ExternalID struct {
 	// Title, Date and Creator say what the id is to a person choosing between ids: as the provider answered, else as the
 	// folder reads; empty when nothing is known. They never identify the work.
 	Title, Date, Creator string
+	// Picture is the provider's image of the id (a poster or cover), when it gave one.
+	Picture string
 }
 
 // Described is the id with what a person sees of it, a blank Title falling back to fallback so a candidate is never nameless.
@@ -29,6 +31,14 @@ func (id ExternalID) Described(fallback, date, creator string) ExternalID {
 	return id
 }
 
+// WithPicture adds the provider's image of a candidate to its evidence, when it gave one.
+func WithPicture(evidence []MatchEvidence, url string) []MatchEvidence {
+	if url == "" {
+		return evidence
+	}
+	return append(evidence, MatchEvidence{Kind: "picture", Detail: url})
+}
+
 // Evidence is the id's description as the evidence a candidate shows.
 func (id ExternalID) Evidence() []MatchEvidence {
 	var evidence []MatchEvidence
@@ -40,6 +50,9 @@ func (id ExternalID) Evidence() []MatchEvidence {
 	}
 	if id.Creator != "" {
 		evidence = append(evidence, MatchEvidence{Kind: "creator", Detail: id.Creator})
+	}
+	if id.Picture != "" {
+		evidence = append(evidence, MatchEvidence{Kind: "picture", Detail: id.Picture})
 	}
 	return evidence
 }

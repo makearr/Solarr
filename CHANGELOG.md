@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A work known only by its folder or tags now has an "Identify as..." button on its page, for every media type: pick the real work and its folder is placed as it. A suggested candidate in Review shows the provider's poster or cover where one was given.
 - A fansub batch folder such as "[Group] Show (01-12) [1080p]" is now read as a release name: its series is found and each absolutely numbered file lands on its season's episode instead of waiting in Review.
 - A language profile's "Reject dubbed" and "Prefer original audio" now work: with the work's original language known, a release that names its audio languages and none of them the original is refused, and one carrying the original ranks higher; unknown languages refuse nothing. Search, RSS, interactive search, upgrades and the score preview (new `original_language` field) agree.
 

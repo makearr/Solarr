@@ -133,6 +133,26 @@ func TestCandidatesJSON_KeepsASceneCandidatesDateAndStudioAsFields(t *testing.T)
 	}
 }
 
+func TestCandidatesJSON_KeepsTheProvidersPictureAsAFieldAndReadsItBack(t *testing.T) {
+	guess := model.Identification{
+		Strategy: "parse", Confidence: 0.6,
+		ExternalID: &model.ExternalID{Provider: "tvdb", ExternalID: "7", Confidence: 1},
+		Evidence:   model.WithPicture([]model.MatchEvidence{{Kind: "parse", Detail: "Harbour Show"}}, "https://img.example/poster.jpg"),
+	}
+	var stored []library.Candidate
+	if err := json.Unmarshal([]byte(library.CandidatesJSON([]model.Identification{guess})), &stored); err != nil {
+		t.Fatal(err)
+	}
+	want := []library.Candidate{{Strategy: "parse", Provider: "tvdb", ExternalID: "7", Confidence: 0.6, Title: "Harbour Show", Picture: "https://img.example/poster.jpg"}}
+	if !reflect.DeepEqual(stored, want) {
+		t.Errorf("stored = %+v, want %+v", stored, want)
+	}
+	read, err := library.UnitCandidates(library.CandidatesJSON([]model.Identification{guess}))
+	if err != nil || len(read) != 1 || !reflect.DeepEqual(read[0].Evidence, guess.Evidence) {
+		t.Errorf("read back %+v, %v; want the picture evidence restored", read, err)
+	}
+}
+
 // Seen again with the same answer for the same bytes, a file's automatic retry moves out a day, then two, four, eight; a
 // changed file or a different answer starts over.
 func TestUnidentified_ARepeatedAnswerBacksTheRetryOffAndAChangeResetsIt(t *testing.T) {

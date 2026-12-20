@@ -47,6 +47,8 @@ type Candidate struct {
 	// Date and Studio are what the candidate was released on and by, when its evidence names them (a searched scene).
 	Date   string `json:"date,omitempty"`
 	Studio string `json:"studio,omitempty"`
+	// Picture is the provider's image of the candidate, when it gave one.
+	Picture string `json:"picture,omitempty"`
 	// Facts are the other evidence the candidate was ranked on (an exact title and year), which a review screen acts on.
 	Facts []model.MatchEvidence `json:"facts,omitempty"`
 }
@@ -76,7 +78,9 @@ func encodeCandidates(candidates []model.Identification) (string, error) {
 				entry.Date = evidence.Detail
 			case evidence.Kind == "studio" && entry.Studio == "":
 				entry.Studio = evidence.Detail
-			case evidence.Kind != "parse" && evidence.Kind != "date" && evidence.Kind != "studio":
+			case evidence.Kind == "picture" && entry.Picture == "":
+				entry.Picture = evidence.Detail
+			case evidence.Kind != "parse" && evidence.Kind != "date" && evidence.Kind != "studio" && evidence.Kind != "picture":
 				entry.Facts = append(entry.Facts, evidence)
 			}
 		}
@@ -316,6 +320,9 @@ func UnitCandidates(stored string) ([]model.Identification, error) {
 			if !hasEvidence(whole[index].Evidence, fact.Kind) {
 				whole[index].Evidence = append(whole[index].Evidence, fact)
 			}
+		}
+		if candidate.Picture != "" && !hasEvidence(whole[index].Evidence, "picture") {
+			whole[index].Evidence = append(whole[index].Evidence, model.MatchEvidence{Kind: "picture", Detail: candidate.Picture})
 		}
 		if candidate.Studio != "" && !hasEvidence(whole[index].Evidence, "studio") {
 			whole[index].Evidence = append(whole[index].Evidence, model.MatchEvidence{Kind: "studio", Detail: candidate.Studio})

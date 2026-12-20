@@ -17083,6 +17083,7 @@ components:
         title: { type: string, description: What the candidate is called, when the strategy knows (a searched series' name). }
         date: { type: string, description: The date the candidate was released, when known (a searched scene). }
         studio: { type: string, description: The studio that released the candidate, when known. }
+        picture_url: { type: string, description: The provider's image of the candidate (a poster or cover), when it gave one. }
         confidence: { type: number }
 
     UnidentifiedFile:

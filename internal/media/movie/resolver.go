@@ -413,7 +413,7 @@ func identifications(candidates []Candidate) []model.Identification {
 			ExternalID: &model.ExternalID{Provider: ProviderTMDB, ExternalID: strconv.FormatInt(candidate.TMDBID, 10), Confidence: 1 - 0.05*float64(rank)},
 			Precedence: model.PrecedenceSearched,
 			Confidence: max(0.1, 0.6-0.05*float64(rank)),
-			Evidence:   []model.MatchEvidence{{Kind: "parse", Detail: candidate.Title}},
+			Evidence:   model.WithPicture([]model.MatchEvidence{{Kind: "parse", Detail: candidate.Title}}, candidate.Poster),
 		})
 	}
 	return out
