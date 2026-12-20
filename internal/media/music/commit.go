@@ -16,6 +16,7 @@ import (
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -394,15 +395,14 @@ func (c Committer) CommitMatchedUnit(
 
 	// One link per placed file, as a scan links them: a later rescan then knows every file is this
 	// work's, even before its tracklist exists (found live 2026-09-29: 13 of 14 were left unlinked).
-	links := make([]library.WorkLink, len(mediaObjectIDs))
+	ensured := make([]works.EnsureFile, len(mediaObjectIDs))
 	for index, mediaObjectID := range mediaObjectIDs {
-		links[index] = library.WorkLink{
-			Provider: best.ExternalID.Provider, ExternalID: best.ExternalID.ExternalID,
-			Confidence: best.ExternalID.Confidence, Work: work, Edition: edition,
-			RootFolderID: destRoot.ID, MediaObjectID: mediaObjectID,
+		ensured[index] = works.EnsureFile{
+			MediaObjectID: mediaObjectID, RootFolderID: destRoot.ID,
+			Work: batch.FileWork{External: *best.ExternalID, Work: work, Edition: edition},
 		}
 	}
-	resolutions, err := c.identity.ResolveWorksDetailed(ctx, now, links)
+	resolutions, err := works.Ensure{Identity: c.identity, Clock: c.clock}.Files(ctx, ensured)
 	if err != nil {
 		return undo(fmt.Errorf("music: resolve identity for unit %q: %w", unit.Directory, err))
 	}
