@@ -84,10 +84,6 @@ type FileManagement struct {
 	MediaServerFiles bool
 	// SharedFileFallback places a same-broadcast file into this library's series across filesystems; empty is copy.
 	SharedFileFallback SharedFileFallback
-	// IgnoreNewSeasons leaves a season that appears on refresh unmonitored (Sonarr's "Monitor New Seasons: None").
-	IgnoreNewSeasons bool
-	// EpisodeTitleRequired holds a TBA-titled episode from import for up to TitleWaitAfterAiring; empty is always.
-	EpisodeTitleRequired EpisodeTitleRequired
 	// ModuleOptions are the settings the library's media type declares of its own, by key; absent is the type's default.
 	ModuleOptions map[string]string
 }
@@ -113,7 +109,6 @@ type Tagging struct {
 var DefaultFileManagement = FileManagement{
 	PropersRepacks: PropersPreferAndUpgrade, RescanAfterRefresh: RescanAlways, ChangeFileDate: FileDateNone,
 	ChmodFolder: "755", Tagging: Tagging{WriteIDs: true}, SharedFileFallback: SharedFileCopy,
-	EpisodeTitleRequired: TitleRequiredAlways,
 }
 
 var (
@@ -131,7 +126,7 @@ func (f FileManagement) IsDefault() bool {
 		f.SetPermissions == d.SetPermissions && f.ChmodFolder == d.ChmodFolder && f.ChownGroup == d.ChownGroup &&
 		f.Tagging == d.Tagging && f.ExtraFiles.Import == nil && f.ExtraFiles.Extensions == nil &&
 		f.MediaServerFiles == d.MediaServerFiles && f.SharedFileFallback == d.SharedFileFallback &&
-		f.IgnoreNewSeasons == d.IgnoreNewSeasons && f.EpisodeTitleRequired == d.EpisodeTitleRequired && len(f.ModuleOptions) == 0
+		len(f.ModuleOptions) == 0
 }
 
 // FolderMode is ChmodFolder as a mode; FileMode drops the execute bits, as Sonarr does.
@@ -165,12 +160,6 @@ func validateFileManagement(f FileManagement) config.Problems {
 	if f.SharedFileFallback != "" && f.SharedFileFallback != SharedFileCopy && f.SharedFileFallback != SharedFileSymlink {
 		problems = append(problems, config.Problem{Path: "shared_file_fallback", Value: string(f.SharedFileFallback),
 			Expectation: "copy or symlink"})
-	}
-	switch f.EpisodeTitleRequired {
-	case "", TitleRequiredAlways, TitleRequiredBulkSeason, TitleRequiredNever:
-	default:
-		problems = append(problems, config.Problem{Path: "episode_title_required", Value: string(f.EpisodeTitleRequired),
-			Expectation: "always, bulk_season or never"})
 	}
 	if f.ChangeFileDate != FileDateNone && f.ChangeFileDate != FileDateReleaseDate {
 		problems = append(problems, config.Problem{Path: "change_file_date", Value: string(f.ChangeFileDate),
@@ -214,9 +203,6 @@ func writeCategoryFileManagement(ctx context.Context, queries *settingsdb.Querie
 	if f.SharedFileFallback == "" {
 		f.SharedFileFallback = SharedFileCopy
 	}
-	if f.EpisodeTitleRequired == "" {
-		f.EpisodeTitleRequired = TitleRequiredAlways
-	}
 	if err := storeFileKeys(ctx, queries, categoryID, f); err != nil {
 		return err
 	}
@@ -232,7 +218,7 @@ func writeCategoryFileManagement(ctx context.Context, queries *settingsdb.Querie
 		MergeArtistAliases: boolToInt(f.MergeArtistAliases),
 		ImportExtraFiles:   extrasOn, ExtraFileExtensions: extensions,
 		MediaServerFiles: boolToInt(f.MediaServerFiles), SharedFileFallback: string(f.SharedFileFallback),
-		IgnoreNewSeasons: boolToInt(f.IgnoreNewSeasons), EpisodeTitleRequired: string(f.EpisodeTitleRequired),
+		IgnoreNewSeasons: 0, EpisodeTitleRequired: string(TitleRequiredAlways),
 		ModuleOptions: encodeModuleOptions(f.ModuleOptions),
 	})
 }
@@ -263,12 +249,10 @@ func withFileManagement(categories []Category, rows []settingsdb.CategoryFileMan
 				WriteMetadata: row.WriteMetadataToTags != 0, EmbedCover: row.EmbedCoverInTags != 0,
 				Navidrome: row.NavidromeProfile != 0, CopyLinkedFiles: row.TagCopyLinkedFiles != 0,
 			},
-			ExtraFiles:           decodeExtraFiles(row.ImportExtraFiles, row.ExtraFileExtensions),
-			MediaServerFiles:     row.MediaServerFiles != 0,
-			SharedFileFallback:   SharedFileFallback(row.SharedFileFallback),
-			IgnoreNewSeasons:     row.IgnoreNewSeasons != 0,
-			EpisodeTitleRequired: EpisodeTitleRequired(row.EpisodeTitleRequired),
-			ModuleOptions:        decodeModuleOptions(row.ModuleOptions),
+			ExtraFiles:         decodeExtraFiles(row.ImportExtraFiles, row.ExtraFileExtensions),
+			MediaServerFiles:   row.MediaServerFiles != 0,
+			SharedFileFallback: SharedFileFallback(row.SharedFileFallback),
+			ModuleOptions:      decodeModuleOptions(row.ModuleOptions),
 		}
 		categories[i].FileManagement = fileManagementFromLibrarySettings(categories[i].FileManagement, snapshot, categories[i].ID)
 	}

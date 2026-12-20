@@ -72,6 +72,11 @@ func (p *process) registerMedia() error {
 		return err
 	}
 	p.media = registry
+	for _, descriptor := range registry.Descriptors() {
+		if declared, ok := media.Capability[media.LibrarySettings](registry, descriptor.Key); ok {
+			settings.RegisterLibrarySettings(declared.LibrarySettings()...)
+		}
+	}
 	if err := p.registerTypeFacts(context.Background()); err != nil {
 		return err
 	}

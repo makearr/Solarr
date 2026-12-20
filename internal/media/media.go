@@ -705,6 +705,11 @@ type GapCounting interface {
 	GapCounting() (mediaType, specialsPattern string)
 }
 
+// LibrarySettings is the capability of a media type with settings of its own per library; each key is registered at start.
+type LibrarySettings interface {
+	LibrarySettings() []settings.LibrarySettingDef
+}
+
 // PlacedByPart is the capability of a media type whose file, once attached to a part (an episode), is identified: the
 // unidentified queue never holds it. An album's files are attached too and still await identification, so it has none.
 type PlacedByPart interface {

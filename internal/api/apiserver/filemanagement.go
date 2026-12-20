@@ -1,8 +1,10 @@
 package apiserver
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -54,17 +56,21 @@ func (s *Server) SetLibraryFileManagement(w http.ResponseWriter, r *http.Request
 	if body.MediaServerFiles != nil {
 		wanted.MediaServerFiles = *body.MediaServerFiles
 	}
-	wanted.IgnoreNewSeasons = category.FileManagement.IgnoreNewSeasons
-	if body.MonitorNewSeasons != nil {
-		wanted.IgnoreNewSeasons = !*body.MonitorNewSeasons
+	moduleKeys := map[string]json.RawMessage{}
+	if body.MonitorNewSeasons != nil && *body.MonitorNewSeasons != monitorsNewSeasons(category) {
+		moduleKeys[settings.IgnoreNewSeasonsKeyID] = json.RawMessage(strconv.FormatBool(!*body.MonitorNewSeasons))
 	}
 	wanted.SharedFileFallback = category.FileManagement.SharedFileFallback
 	if body.SharedFileFallback != nil {
 		wanted.SharedFileFallback = settings.SharedFileFallback(*body.SharedFileFallback)
 	}
-	wanted.EpisodeTitleRequired = category.FileManagement.EpisodeTitleRequired
-	if body.EpisodeTitleRequired != nil {
-		wanted.EpisodeTitleRequired = settings.EpisodeTitleRequired(*body.EpisodeTitleRequired)
+	if body.EpisodeTitleRequired != nil && string(*body.EpisodeTitleRequired) != titleRequiredOf(category) {
+		moduleKeys[settings.EpisodeTitleRequiredKeyID], _ = json.Marshal(string(*body.EpisodeTitleRequired))
+	}
+	if _, problems := settings.CheckLibrarySettings(category.MediaType, moduleKeys); len(problems) > 0 {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest,
+			"The file management has problems", problems.Report("file management", "Nothing was changed."))
+		return
 	}
 	wanted.ModuleOptions = category.FileManagement.ModuleOptions
 	if body.ModuleOptions != nil {
@@ -86,13 +92,23 @@ func (s *Server) SetLibraryFileManagement(w http.ResponseWriter, r *http.Request
 		writeError(w, s.logger, err)
 		return
 	}
+	if len(moduleKeys) > 0 {
+		if err := s.auth.Settings.SetLibrarySettings(r.Context(), id, moduleKeys); err != nil {
+			writeError(w, s.logger, err)
+			return
+		}
+	}
 	readerFiles := func(f settings.FileManagement) string { return f.ModuleOption("reader_files", "off") }
 	if (wanted.MediaServerFiles && !category.FileManagement.MediaServerFiles || readerFiles(wanted) != "off" && readerFiles(wanted) != readerFiles(category.FileManagement)) && s.scheduler != nil {
 		if err := s.scheduler.RunNow(r.Context(), mediaServerFilesTaskKey, false); err != nil {
 			s.logger.InfoContext(r.Context(), "jellyfin/kodi files after switching them on not started", "error", err)
 		}
 	}
-	category.FileManagement = wanted
+	category, err = s.libraryFor(r, id)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
 	writeJSON(w, s.logger, http.StatusOK, s.fileManagementView(category))
 }
 
@@ -110,11 +126,8 @@ func (s *Server) fileManagementView(category settings.Category) gen.FileManageme
 		extensions = []string{}
 	}
 	fallback := gen.FileManagementSharedFileFallback(f.SharedFileFallback)
-	titleRequired := gen.FileManagementEpisodeTitleRequired(f.EpisodeTitleRequired)
-	if titleRequired == "" {
-		titleRequired = gen.FileManagementEpisodeTitleRequired(settings.TitleRequiredAlways)
-	}
-	monitorNew := !f.IgnoreNewSeasons
+	titleRequired := gen.FileManagementEpisodeTitleRequired(titleRequiredOf(category))
+	monitorNew := monitorsNewSeasons(category)
 	moduleOptions := map[string]string{}
 	for key, value := range f.ModuleOptions {
 		moduleOptions[key] = value
@@ -212,4 +225,18 @@ func (s *Server) moduleOptions(mediaType string, given map[string]string) (map[s
 		}
 	}
 	return kept, problems
+}
+
+// monitorsNewSeasons and titleRequiredOf read the TV module's two keys from the library's saved values by their ids.
+func monitorsNewSeasons(category settings.Category) bool {
+	raw, saved := category.SavedLibraryValue(settings.IgnoreNewSeasonsKeyID)
+	return !saved || raw != "true"
+}
+
+func titleRequiredOf(category settings.Category) string {
+	var value string
+	if raw, saved := category.SavedLibraryValue(settings.EpisodeTitleRequiredKeyID); saved && json.Unmarshal([]byte(raw), &value) == nil {
+		return value
+	}
+	return string(settings.TitleRequiredAlways)
 }

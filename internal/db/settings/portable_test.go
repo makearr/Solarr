@@ -721,7 +721,7 @@ func TestDocument_RoundTrips_IncludesFileManagement(t *testing.T) {
 		ChangeFileDate: settings.FileDateReleaseDate, DeleteEmptyFolders: true,
 		CreateEmptyArtistFolders: true, UnmonitorDeleted: true, SetPermissions: true, ChmodFolder: "775", ChownGroup: "media",
 		ExtraFiles:         settings.ExtraFiles{Import: &extrasOn, Extensions: []string{"srt", "ass"}},
-		SharedFileFallback: settings.SharedFileSymlink, EpisodeTitleRequired: settings.TitleRequiredBulkSeason,
+		SharedFileFallback: settings.SharedFileSymlink,
 	}
 	if err := cache.SetCategoryFileManagement(t.Context(), music.ID, wanted); err != nil {
 		t.Fatalf("SetCategoryFileManagement: %v", err)

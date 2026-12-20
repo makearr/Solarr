@@ -115,7 +115,7 @@ func (p *process) tvService() tv.Service {
 			Orderings: p.tvdbShared, MetadataLanguage: p.metadataLanguage,
 			IgnoreNewSeasons: func(categoryID int64) bool {
 				category, _ := p.cache.Snapshot().Category(categoryID)
-				return category.FileManagement.IgnoreNewSeasons
+				return settings.GetCategory(category, tv.IgnoreNewSeasonsKey)
 			},
 			KindOf: func(categoryID int64) string {
 				category, _ := p.cache.Snapshot().Category(categoryID)

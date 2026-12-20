@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 	"github.com/makearr/Solarr/internal/platform/config"
@@ -129,9 +130,31 @@ var libraryKeyDefs = []LibrarySettingDef{
 	NavidromeProfileKey.def, TagCopyLinkedFilesKey.def,
 }
 
+// moduleLibraryDefs are the keys media modules registered for their own libraries, guarded for a late registration.
+var (
+	moduleLibraryDefsMutex sync.RWMutex
+	moduleLibraryDefs      []LibrarySettingDef
+)
+
+// RegisterLibrarySettings adds the keys a media module declares for its libraries; a key registered again is replaced.
+func RegisterLibrarySettings(defs ...LibrarySettingDef) {
+	moduleLibraryDefsMutex.Lock()
+	defer moduleLibraryDefsMutex.Unlock()
+	for _, def := range defs {
+		moduleLibraryDefs = slices.DeleteFunc(moduleLibraryDefs, func(old LibrarySettingDef) bool { return old.Key == def.Key })
+		moduleLibraryDefs = append(moduleLibraryDefs, def)
+	}
+}
+
+func allLibraryDefs() []LibrarySettingDef {
+	moduleLibraryDefsMutex.RLock()
+	defer moduleLibraryDefsMutex.RUnlock()
+	return append(slices.Clone(libraryKeyDefs), moduleLibraryDefs...)
+}
+
 // LibrarySettingDefs lists the definitions, ordered by section then key.
 func LibrarySettingDefs() []LibrarySettingDef {
-	defs := slices.Clone(libraryKeyDefs)
+	defs := allLibraryDefs()
 	slices.SortFunc(defs, func(a, b LibrarySettingDef) int {
 		if a.Section != b.Section {
 			return compareStrings(a.Section, b.Section)
@@ -152,7 +175,7 @@ func compareStrings(a, b string) int {
 }
 
 func libraryDef(key string) (LibrarySettingDef, bool) {
-	for _, def := range libraryKeyDefs {
+	for _, def := range allLibraryDefs() {
 		if def.Key == key {
 			return def, true
 		}
@@ -214,8 +237,23 @@ func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
 
 // GetLibrary reads a library's value of a key: what was saved, else the key's default.
 func GetLibrary[T LibraryValue](s *Snapshot, categoryID int64, key LibraryKey[T]) T {
+	return decodeLibraryValue(s.librarySettings[categoryID], key)
+}
+
+// GetCategory reads a key from a category already in hand, for code that is handed the category and no snapshot.
+func GetCategory[T LibraryValue](category Category, key LibraryKey[T]) T {
+	return decodeLibraryValue(category.saved, key)
+}
+
+// SavedLibraryValue is the JSON a category saved under a key, and whether it saved one; no row means the default.
+func (c Category) SavedLibraryValue(key string) (string, bool) {
+	raw, saved := c.saved[key]
+	return raw, saved
+}
+
+func decodeLibraryValue[T LibraryValue](saved map[string]string, key LibraryKey[T]) T {
 	var value T
-	if raw, saved := s.librarySettings[categoryID][key.def.Key]; saved && json.Unmarshal([]byte(raw), &value) == nil {
+	if raw, found := saved[key.def.Key]; found && json.Unmarshal([]byte(raw), &value) == nil {
 		return value
 	}
 	_ = json.Unmarshal([]byte(key.def.Default), &value)
@@ -231,6 +269,7 @@ func (s *Snapshot) LibrarySettingValues(categoryID int64) map[string]string {
 func withLibrarySettings(categories []Category, saved map[int64]map[string]string) []Category {
 	snapshot := &Snapshot{librarySettings: saved}
 	for i := range categories {
+		categories[i].saved = saved[categories[i].ID]
 		categories[i].PreferredProtocol = GetLibrary(snapshot, categories[i].ID, PreferredProtocolKey)
 		categories[i].ProtocolDelayMinutes = GetLibrary(snapshot, categories[i].ID, ProtocolDelayMinutesKey)
 		categories[i].QualityUpgrades = GetLibrary(snapshot, categories[i].ID, QualityUpgradesKey)
@@ -333,6 +372,12 @@ func exportedLibrarySettings(saved map[string]string) map[string]any {
 	return values
 }
 
+// The ids of the TV module's two file keys, which an export of an earlier build wrote as fields of file_management.
+const (
+	IgnoreNewSeasonsKeyID     = "tv.ignore_new_seasons"
+	EpisodeTitleRequiredKeyID = "tv.episode_title_required"
+)
+
 // librarySettingChanges are the entry's library settings as JSON, the delay profile of an older export folded in.
 func (e CategoryEntry) librarySettingChanges() map[string]json.RawMessage {
 	changes := make(map[string]json.RawMessage, len(e.Settings)+2)
@@ -353,6 +398,12 @@ func (e CategoryEntry) librarySettingChanges() map[string]json.RawMessage {
 	}
 	if e.QualityUpgrades != nil && !*e.QualityUpgrades {
 		changes[QualityUpgradesKey.def.Key] = json.RawMessage("false")
+	}
+	if old := e.FileManagement; old != nil && old.IgnoreNewSeasons {
+		changes[IgnoreNewSeasonsKeyID] = json.RawMessage("true")
+	}
+	if old := e.FileManagement; old != nil && old.EpisodeTitleRequired != "" {
+		changes[EpisodeTitleRequiredKeyID], _ = json.Marshal(old.EpisodeTitleRequired)
 	}
 	for key, value := range e.Settings {
 		changes[key], _ = json.Marshal(value)

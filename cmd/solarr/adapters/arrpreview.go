@@ -115,7 +115,7 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 		if !found {
 			continue
 		}
-		_, changes := arrFileManagement(category.FileManagement, source.Settings, instance.App, a.extraFileDefaults(category.MediaType))
+		_, _, changes := arrFileManagement(category.FileManagement, titleRequiredOf(category), source.Settings, instance.App, a.extraFileDefaults(category.MediaType))
 		var namingChanges []apiserver.ArrSettingChange
 		if module, ok := a.namingModule(category.MediaType); ok && source.Naming != nil {
 			profile := module.DefaultNamingProfile()

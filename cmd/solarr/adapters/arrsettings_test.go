@@ -19,7 +19,7 @@ func TestArrFileManagementTakesSonarrsMediaManagement(t *testing.T) {
 		ChmodFolder: "755", EpisodeTitleRequired: "bulkSeasonReleases", UnmonitorEpisodes: true,
 	}
 	tvExtras := media.ExtraFilesDefault{Import: true, Extensions: []string{"srt"}}
-	got, changes := arrFileManagement(settings.DefaultFileManagement, sonarr, settings.ArrAppSonarr, tvExtras)
+	got, values, changes := arrFileManagement(settings.DefaultFileManagement, "always", sonarr, settings.ArrAppSonarr, tvExtras)
 
 	want := settings.DefaultFileManagement
 	want.PropersRepacks = settings.PropersDoNotUpgrade
@@ -27,7 +27,6 @@ func TestArrFileManagementTakesSonarrsMediaManagement(t *testing.T) {
 	want.ChangeFileDate = settings.FileDateReleaseDate
 	want.DeleteEmptyFolders = true
 	want.UnmonitorDeleted = true
-	want.EpisodeTitleRequired = settings.TitleRequiredBulkSeason
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("file management = %+v\nwant %+v (extras equal to the type's stay the type's)", got, want)
 	}
@@ -43,8 +42,11 @@ func TestArrFileManagementTakesSonarrsMediaManagement(t *testing.T) {
 		t.Errorf("changes = %+v\nwant %+v", changes, wantChanges)
 	}
 
+	if string(values[settings.EpisodeTitleRequiredKeyID]) != `"bulk_season"` {
+		t.Errorf("library values = %v, want the title rule as bulk_season", values)
+	}
 	// Taken over again, nothing is left to change.
-	if _, again := arrFileManagement(got, sonarr, settings.ArrAppSonarr, tvExtras); len(again) != 0 {
+	if _, _, again := arrFileManagement(got, "bulk_season", sonarr, settings.ArrAppSonarr, tvExtras); len(again) != 0 {
 		t.Errorf("a second take-over still changes %+v", again)
 	}
 }
@@ -53,7 +55,7 @@ func TestArrFileManagementTakesSonarrsMediaManagement(t *testing.T) {
 // 0 days (never), which Solarr's bin cannot hold, kept as it was.
 func TestArrFileManagementReadsEachAppsOwnWords(t *testing.T) {
 	radarr := arrimport.MediaManagement{FileDate: "cinemas", UnmonitorMovies: true, UnmonitorEpisodes: false, ImportExtraFiles: false, RecycleBinCleanupDays: 0}
-	got, _ := arrFileManagement(settings.DefaultFileManagement, radarr, settings.ArrAppRadarr, media.ExtraFilesDefault{Import: true, Extensions: []string{"srt"}})
+	got, _, _ := arrFileManagement(settings.DefaultFileManagement, "always", radarr, settings.ArrAppRadarr, media.ExtraFilesDefault{Import: true, Extensions: []string{"srt"}})
 	off := false
 	if got.ChangeFileDate != settings.FileDateReleaseDate || !got.UnmonitorDeleted ||
 		got.ExtraFiles.Import == nil || *got.ExtraFiles.Import != off {
@@ -61,9 +63,9 @@ func TestArrFileManagementReadsEachAppsOwnWords(t *testing.T) {
 	}
 
 	lidarr := arrimport.MediaManagement{FileDate: "none", UnmonitorTracks: true, CreateEmptyArtistFolders: true, ImportExtraFiles: true, ExtraFileExtensions: "lrc, .CUE"}
-	got, _ = arrFileManagement(settings.DefaultFileManagement, lidarr, settings.ArrAppLidarr, media.ExtraFilesDefault{Extensions: []string{"lrc"}})
+	got, _, _ = arrFileManagement(settings.DefaultFileManagement, "always", lidarr, settings.ArrAppLidarr, media.ExtraFilesDefault{Extensions: []string{"lrc"}})
 	if got.ChangeFileDate != settings.FileDateNone || !got.UnmonitorDeleted || !got.CreateEmptyArtistFolders ||
-		!reflect.DeepEqual(got.ExtraFiles.Extensions, []string{"lrc", "cue"}) || got.EpisodeTitleRequired != settings.TitleRequiredAlways {
+		!reflect.DeepEqual(got.ExtraFiles.Extensions, []string{"lrc", "cue"}) {
 		t.Errorf("lidarr: %+v", got)
 	}
 }

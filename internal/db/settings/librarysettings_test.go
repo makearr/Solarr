@@ -242,3 +242,67 @@ func TestLibrarySettings_FileManagementKeepsOneRowPerChangedKey(t *testing.T) {
 		t.Errorf("rows after the defaults = %v, want none", got)
 	}
 }
+
+// A media module's keys are registered at start; an export of the last build that held them in file_management still sets them.
+func TestLibrarySettings_AModulesKeysRoundTripAndAnOldDocumentStillSetsThem(t *testing.T) {
+	settings.RegisterLibrarySettings(
+		settings.LibrarySettingDef{Key: settings.IgnoreNewSeasonsKeyID, Kind: settings.KindBool, Section: "files", Default: "false", MediaTypes: []string{"tv"}},
+		settings.LibrarySettingDef{Key: settings.EpisodeTitleRequiredKeyID, Kind: settings.KindString, Section: "files", Default: `"always"`, Choices: []string{"always", "bulk_season", "never"}, MediaTypes: []string{"tv"}},
+	)
+	cache, clk := newCache(t)
+	series := mustCategory(t, cache, "tv", "Series", 10)
+	if err := cache.SetLibrarySettings(t.Context(), series.ID, map[string]json.RawMessage{
+		settings.IgnoreNewSeasonsKeyID: json.RawMessage("true"), settings.EpisodeTitleRequiredKeyID: json.RawMessage(`"never"`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exported := cache.Export()
+	encoded, err := yaml.Marshal(exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded settings.Document
+	if err := yaml.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	fresh, freshClock := newCache(t)
+	if err := fresh.Import(t.Context(), freshClock, netip.Addr{}, decoded); err != nil {
+		t.Fatal(err)
+	}
+	got := fresh.Snapshot().Categories()[0]
+	if saved, _ := got.SavedLibraryValue(settings.IgnoreNewSeasonsKeyID); saved != "true" {
+		t.Errorf("ignore new seasons after a round trip = %q, want true", saved)
+	}
+	if saved, _ := got.SavedLibraryValue(settings.EpisodeTitleRequiredKeyID); saved != `"never"` {
+		t.Errorf("episode title required after a round trip = %q, want \"never\"", saved)
+	}
+	_ = clk
+	old := `version: 1
+categories:
+  - media_type: tv
+    name: Series
+    priority_rank: 10
+    file_management:
+      propers_repacks: prefer_and_upgrade
+      rescan_after_refresh: always
+      change_file_date: none
+      chmod_folder: "755"
+      ignore_new_seasons: true
+      episode_title_required: bulk_season
+`
+	var legacy settings.Document
+	if err := yaml.Unmarshal([]byte(old), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	again, againClock := newCache(t)
+	if err := again.Import(t.Context(), againClock, netip.Addr{}, legacy); err != nil {
+		t.Fatal(err)
+	}
+	read := again.Snapshot().Categories()[0]
+	if saved, _ := read.SavedLibraryValue(settings.IgnoreNewSeasonsKeyID); saved != "true" {
+		t.Errorf("an old export's ignore_new_seasons = %q, want true", saved)
+	}
+	if saved, _ := read.SavedLibraryValue(settings.EpisodeTitleRequiredKeyID); saved != `"bulk_season"` {
+		t.Errorf("an old export's episode_title_required = %q, want bulk_season", saved)
+	}
+}

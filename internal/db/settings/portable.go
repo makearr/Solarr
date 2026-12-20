@@ -265,8 +265,8 @@ type FileManagementEntry struct {
 	MediaServerFiles    bool     `yaml:"media_server_files,omitempty"`
 	// SharedFileFallback is absent while it is the default, copy.
 	SharedFileFallback string `yaml:"shared_file_fallback,omitempty"`
-	IgnoreNewSeasons   bool   `yaml:"ignore_new_seasons,omitempty"`
-	// EpisodeTitleRequired is absent while it is the default, always.
+	// IgnoreNewSeasons and EpisodeTitleRequired are read from an older export, never written: the TV module's keys hold them now.
+	IgnoreNewSeasons     bool   `yaml:"ignore_new_seasons,omitempty"`
 	EpisodeTitleRequired string `yaml:"episode_title_required,omitempty"`
 }
 
@@ -282,14 +282,10 @@ func (e FileManagementEntry) fileManagement() FileManagement {
 			WriteMetadata: e.WriteMetadataToTags, EmbedCover: e.EmbedCoverInTags, Navidrome: e.NavidromeProfile, CopyLinkedFiles: e.TagCopyLinkedFiles,
 		},
 		ExtraFiles:       ExtraFiles{Import: e.ImportExtraFiles, Extensions: e.ExtraFileExtensions},
-		MediaServerFiles: e.MediaServerFiles, SharedFileFallback: SharedFileCopy, IgnoreNewSeasons: e.IgnoreNewSeasons,
-		EpisodeTitleRequired: TitleRequiredAlways,
+		MediaServerFiles: e.MediaServerFiles, SharedFileFallback: SharedFileCopy,
 	}
 	if e.SharedFileFallback != "" {
 		f.SharedFileFallback = SharedFileFallback(e.SharedFileFallback)
-	}
-	if e.EpisodeTitleRequired != "" {
-		f.EpisodeTitleRequired = EpisodeTitleRequired(e.EpisodeTitleRequired)
 	}
 	return f
 }
@@ -305,13 +301,10 @@ func fileManagementEntry(f FileManagement) FileManagementEntry {
 		ReplaceIDsInTags: f.Tagging.ReplaceIDs, WriteMetadataToTags: f.Tagging.WriteMetadata,
 		EmbedCoverInTags: f.Tagging.EmbedCover, NavidromeProfile: f.Tagging.Navidrome, TagCopyLinkedFiles: f.Tagging.CopyLinkedFiles,
 		ImportExtraFiles: f.ExtraFiles.Import, ExtraFileExtensions: f.ExtraFiles.Extensions,
-		MediaServerFiles: f.MediaServerFiles, IgnoreNewSeasons: f.IgnoreNewSeasons,
+		MediaServerFiles: f.MediaServerFiles,
 	}
 	if f.SharedFileFallback != SharedFileCopy {
 		entry.SharedFileFallback = string(f.SharedFileFallback)
-	}
-	if f.EpisodeTitleRequired != TitleRequiredAlways && f.EpisodeTitleRequired != "" {
-		entry.EpisodeTitleRequired = string(f.EpisodeTitleRequired)
 	}
 	return entry
 }

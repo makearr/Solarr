@@ -556,7 +556,8 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	}
 
 	names, fileManagement := i.namingFor(request.CategoryID)
-	if err := titleWait(fileManagement.EpisodeTitleRequired, files, airedAt(detail.Episodes), now); err != nil {
+	category, _ := i.config.Categories.Category(request.CategoryID)
+	if err := titleWait(settings.EpisodeTitleRequired(settings.GetCategory(category, EpisodeTitleRequiredKey)), files, airedAt(detail.Episodes), now); err != nil {
 		return nil, err
 	}
 

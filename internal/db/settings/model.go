@@ -82,6 +82,8 @@ type User struct {
 // Category is the policy boundary for storage, naming, indexers, profiles and
 // visibility (§19.1).
 type Category struct {
+	// saved is what the library keeps in library_setting, by key as JSON; read with GetCategory.
+	saved     map[string]string
 	ID        int64
 	MediaType string
 	Name      string

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A TV library's "monitor new seasons" and "episode title required" are now settings the TV module registers; an upgrade copies them and an export of an earlier build still sets them.
 - The tag-writing switches and artist-alias merging of a library moved into the per-library settings store; an upgrade copies them.
 - The file-management settings of a library (propers, rescan, file date, permissions, extra files, media server files and the rest) moved into the per-library settings store; an upgrade copies them and the YAML export is unchanged.
 - The library scalars monitor-what-a-scan-finds, release types, TV monitor, search share, rating limit and allow-unrated moved into the per-library settings store (upgrade copies them; export lists them under `settings:`, old documents still import).

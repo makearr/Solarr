@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -39,9 +40,11 @@ var settingWords = map[string]string{
 // arrFileManagement is a library's File Management with the *Arr's Media Management taken over, and each setting it
 // changes in words. What Solarr has no setting for (hardlinks, the recycle bin's path, free space) is left out.
 func arrFileManagement(
-	current settings.FileManagement, from arrimport.MediaManagement, app settings.ArrApp, extras media.ExtraFilesDefault,
-) (settings.FileManagement, []apiserver.ArrSettingChange) {
+	current settings.FileManagement, currentTitleRequired string, from arrimport.MediaManagement, app settings.ArrApp, extras media.ExtraFilesDefault,
+) (settings.FileManagement, map[string]json.RawMessage, []apiserver.ArrSettingChange) {
 	next := current
+	libraryValues := map[string]json.RawMessage{}
+	nextTitleRequired := currentTitleRequired
 	if value, known := arrPropers[from.DownloadPropersAndRepacks]; known {
 		next.PropersRepacks = value
 	}
@@ -60,7 +63,8 @@ func arrFileManagement(
 	case settings.ArrAppSonarr:
 		next.UnmonitorDeleted = from.UnmonitorEpisodes
 		if value, known := arrTitleRequired[from.EpisodeTitleRequired]; known {
-			next.EpisodeTitleRequired = value
+			nextTitleRequired = string(value)
+			libraryValues[settings.EpisodeTitleRequiredKeyID], _ = json.Marshal(nextTitleRequired)
 		}
 	case settings.ArrAppRadarr:
 		next.UnmonitorDeleted = from.UnmonitorMovies
@@ -92,7 +96,7 @@ func arrFileManagement(
 		add("create_empty_artist_folders", "Create empty artist folders", onOff(current.CreateEmptyArtistFolders), onOff(next.CreateEmptyArtistFolders))
 	}
 	if app == settings.ArrAppSonarr {
-		add("episode_title_required", "Episode title required", titleRequired(current.EpisodeTitleRequired), titleRequired(next.EpisodeTitleRequired))
+		add("episode_title_required", "Episode title required", currentTitleRequired, nextTitleRequired)
 	}
 	wasOn, wasExtensions := current.ExtraFiles.Resolve(extras.Import, extras.Extensions)
 	add("import_extra_files", "Import extra files", onOff(wasOn), onOff(importExtras))
@@ -108,7 +112,7 @@ func arrFileManagement(
 	if wasOn == importExtras && (!importExtras || slices.Equal(wasExtensions, extensions)) {
 		next.ExtraFiles = current.ExtraFiles
 	}
-	return next, changes
+	return next, libraryValues, changes
 }
 
 // splitExtensions reads "srt, .ass" as srt and ass; nothing is no extensions.
@@ -137,14 +141,6 @@ func onOff(on bool) string {
 		return "On"
 	}
 	return "Off"
-}
-
-// titleRequired reads the stored default, empty, as always.
-func titleRequired(value settings.EpisodeTitleRequired) string {
-	if value == "" {
-		return string(settings.TitleRequiredAlways)
-	}
-	return string(value)
 }
 
 // arrColonReplacements are the *Arrs' colonReplacementFormat values by number; Lidarr, Sonarr, Radarr and Readarr share them.
@@ -219,4 +215,13 @@ func arrNaming(
 		})
 	}
 	return next, changes, unsupported
+}
+
+// titleRequiredOf is the library's Episode Title Required as saved, always while none is.
+func titleRequiredOf(category settings.Category) string {
+	var value string
+	if raw, saved := category.SavedLibraryValue(settings.EpisodeTitleRequiredKeyID); saved && json.Unmarshal([]byte(raw), &value) == nil {
+		return value
+	}
+	return string(settings.TitleRequiredAlways)
 }

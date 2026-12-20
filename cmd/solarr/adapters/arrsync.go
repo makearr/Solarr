@@ -253,8 +253,11 @@ func (a ArrSync) takeSettings(ctx context.Context, app settings.ArrApp, client a
 			failures = append(failures, fmt.Errorf("library %d not found", id))
 			continue
 		}
-		next, _ := arrFileManagement(category.FileManagement, from, app, a.extraFileDefaults(category.MediaType))
+		next, libraryValues, _ := arrFileManagement(category.FileManagement, titleRequiredOf(category), from, app, a.extraFileDefaults(category.MediaType))
 		if err := a.Cache.SetCategoryFileManagement(ctx, id, next); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", category.Name, err))
+		}
+		if err := a.Cache.SetLibrarySettings(ctx, id, libraryValues); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", category.Name, err))
 		}
 	}

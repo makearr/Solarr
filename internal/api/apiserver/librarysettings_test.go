@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
+	"github.com/makearr/Solarr/internal/db/settings"
 )
 
 func TestLibrarySettings_ReadWithDefinitionsThenChangedByKeyAndRefusedWhenWrong(t *testing.T) {
@@ -44,5 +45,45 @@ func TestLibrarySettings_ReadWithDefinitionsThenChangedByKeyAndRefusedWhenWrong(
 	}
 	if read()["acquisition.protocol_delay_minutes"].Value != float64(75) {
 		t.Error("a refused change moved the value")
+	}
+}
+
+// The TV module's two file keys travel through the file management form and land in the library's settings.
+func TestFileManagement_TheModulesKeysAreSavedAsLibrarySettingsAndReadBack(t *testing.T) {
+	settings.RegisterLibrarySettings(
+		settings.LibrarySettingDef{Key: settings.IgnoreNewSeasonsKeyID, Kind: settings.KindBool, Section: "files", Default: "false", MediaTypes: []string{"tv"}},
+		settings.LibrarySettingDef{Key: settings.EpisodeTitleRequiredKeyID, Kind: settings.KindString, Section: "files", Default: `"always"`, Choices: []string{"always", "bulk_season", "never"}, MediaTypes: []string{"tv"}},
+	)
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	series, err := fixture.cache.CreateCategory(t.Context(), "tv", "Series", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/categories/" + strconv.FormatInt(series.ID, 10) + "/file-management"
+	var form map[string]any
+	if err := json.Unmarshal(fixture.do(authedGet(t, cookies, path)).Body.Bytes(), &form); err != nil {
+		t.Fatal(err)
+	}
+	if form["monitor_new_seasons"] != true || form["episode_title_required"] != "always" {
+		t.Fatalf("a new library reads monitor_new_seasons=%v, episode_title_required=%v, want true and always", form["monitor_new_seasons"], form["episode_title_required"])
+	}
+	form["monitor_new_seasons"], form["episode_title_required"] = false, "never"
+	body, _ := json.Marshal(form)
+	if recorder := fixture.do(authedPut(t, cookies, path, string(body))); recorder.Code != http.StatusOK {
+		t.Fatalf("PUT status = %d (%s)", recorder.Code, recorder.Body)
+	}
+	category, _ := fixture.cache.Snapshot().Category(series.ID)
+	if saved, _ := category.SavedLibraryValue(settings.IgnoreNewSeasonsKeyID); saved != "true" {
+		t.Errorf("ignore_new_seasons saved = %q, want true", saved)
+	}
+	if saved, _ := category.SavedLibraryValue(settings.EpisodeTitleRequiredKeyID); saved != `"never"` {
+		t.Errorf("episode_title_required saved = %q, want \"never\"", saved)
+	}
+	form["episode_title_required"] = "sometimes"
+	body, _ = json.Marshal(form)
+	if recorder := fixture.do(authedPut(t, cookies, path, string(body))); recorder.Code != http.StatusBadRequest {
+		t.Errorf("PUT of a word no rule has = %d, want 400", recorder.Code)
 	}
 }
