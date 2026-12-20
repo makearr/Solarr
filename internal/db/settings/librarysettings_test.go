@@ -4,9 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
+
+	"github.com/goccy/go-yaml"
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
@@ -82,7 +86,7 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 	}
 	if err := opened.Write(t.Context(), store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
 		for _, statement := range []string{
-			`INSERT INTO category (media_type, name, priority_rank, kind, preferred_protocol, protocol_delay_minutes, quality_upgrades) VALUES ('music', 'Delayed', 10, 'music', 'torrent', 45, 0)`,
+			`INSERT INTO category (media_type, name, priority_rank, kind, preferred_protocol, protocol_delay_minutes, quality_upgrades, monitor_discovered, tv_monitor, search_share, max_age, allow_unrated, monitor_release_types) VALUES ('music', 'Delayed', 10, 'music', 'torrent', 45, 0, 'none', 'all', 5, 13, 1, '["Album"]')`,
 			`INSERT INTO category (media_type, name, priority_rank, kind) VALUES ('music', 'Plain', 11, 'music')`,
 		} {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
@@ -112,10 +116,86 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 	if delayed.PreferredProtocol != "torrent" || delayed.ProtocolDelayMinutes != 45 {
 		t.Errorf("upgraded library = %q after %d minutes, want torrent after 45", delayed.PreferredProtocol, delayed.ProtocolDelayMinutes)
 	}
+	if delayed.MonitorDiscovered != "none" || delayed.TVMonitor != "all" || delayed.SearchShare != 5 || delayed.MaxAge == nil || *delayed.MaxAge != 13 || !delayed.AllowUnrated || !reflect.DeepEqual(delayed.MonitorReleaseTypes, []string{"Album"}) {
+		t.Errorf("upgraded group 1 = %+v, want the row's values", delayed)
+	}
+	if plain.MonitorDiscovered != "monitored" || plain.SearchShare != 1 || plain.MaxAge != nil || !reflect.DeepEqual(plain.MonitorReleaseTypes, settings.DefaultMonitorReleaseTypes) {
+		t.Errorf("a library at the defaults reads %+v", plain)
+	}
 	if delayed.QualityUpgrades || !plain.QualityUpgrades {
 		t.Errorf("upgrades allowed: delayed %v, plain %v; want off and on", delayed.QualityUpgrades, plain.QualityUpgrades)
 	}
 	if len(cache.Snapshot().LibrarySettingValues(plain.ID)) != 0 {
 		t.Errorf("a library at the defaults was given rows %v", cache.Snapshot().LibrarySettingValues(plain.ID))
+	}
+}
+
+// The scalars of a library survive an export and an import, and a document of the last release still sets them.
+func TestLibrarySettings_AllGroupsSurviveAnExportImportAndAnOldDocumentStillSetsThem(t *testing.T) {
+	cache, _ := newCache(t)
+	music := mustCategory(t, cache, "music", "Music", 10)
+	thirteen := int64(13)
+	if err := cache.SetCategoryMonitorDiscovered(t.Context(), music.ID, settings.MonitorDiscoveredNone); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SetCategoryMonitorReleaseTypes(t.Context(), music.ID, []string{"Album", "Live"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cache.SetCategoryTVMonitor(t.Context(), music.ID, settings.TVMonitorAll); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cache.SetCategoryRatingLimit(t.Context(), music.ID, &thirteen, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SetCategorySearchShare(t.Context(), music.ID, 7); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := yaml.Marshal(cache.Export())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded settings.Document
+	if err := yaml.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	fresh, freshClock := newCache(t)
+	if err := fresh.Import(t.Context(), freshClock, netip.Addr{}, decoded); err != nil {
+		t.Fatal(err)
+	}
+	again, err := yaml.Marshal(fresh.Export())
+	if err != nil || string(again) != string(encoded) {
+		t.Errorf("a second export differs (%v):\n%s\nwant\n%s", err, again, encoded)
+	}
+	var got settings.Category
+	for _, category := range fresh.Snapshot().Categories() {
+		if category.Name == "Music" {
+			got = category
+		}
+	}
+	if got.MonitorDiscovered != "none" || got.TVMonitor != "all" || got.SearchShare != 7 || got.MaxAge == nil || *got.MaxAge != 13 || !got.AllowUnrated || !reflect.DeepEqual(got.MonitorReleaseTypes, []string{"Album", "Live"}) {
+		t.Errorf("imported %+v, want every scalar back", got)
+	}
+
+	old := `version: 1
+categories:
+  - media_type: tv
+    name: Old
+    priority_rank: 10
+    monitor_discovered: unmonitored
+    tv_monitor: none
+    search_share: 4
+`
+	var document settings.Document
+	if err := yaml.Unmarshal([]byte(old), &document); err != nil {
+		t.Fatal(err)
+	}
+	oldCache, oldClock := newCache(t)
+	if err := oldCache.Import(t.Context(), oldClock, netip.Addr{}, document); err != nil {
+		t.Fatal(err)
+	}
+	for _, category := range oldCache.Snapshot().Categories() {
+		if category.Name == "Old" && (category.MonitorDiscovered != "unmonitored" || category.TVMonitor != "none" || category.SearchShare != 4) {
+			t.Errorf("old document gave %+v, want its three values", category)
+		}
 	}
 }

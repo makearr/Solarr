@@ -21,6 +21,7 @@ type Querier interface {
 	ClearCategoryTarget(ctx context.Context, categoryID int64) error
 	ClearCategoryTargetAuto(ctx context.Context, categoryID int64) error
 	ClearDefaultLanguages(ctx context.Context) error
+	CopyLibrarySharedSettingsToMembers(ctx context.Context, headID int64) error
 	CopyUserBlockedTag(ctx context.Context, arg CopyUserBlockedTagParams) error
 	CountArrInstancesClashing(ctx context.Context, arg CountArrInstancesClashingParams) (int64, error)
 	CountArrInstancesForCategory(ctx context.Context, categoryID sql.NullInt64) (int64, error)
@@ -78,6 +79,7 @@ type Querier interface {
 	DeleteImportList(ctx context.Context, id int64) error
 	DeleteIndexer(ctx context.Context, id int64) error
 	DeleteLanguageProfile(ctx context.Context, id int64) error
+	DeleteLibraryMemberSharedSettings(ctx context.Context, headID sql.NullInt64) error
 	DeleteLibrarySetting(ctx context.Context, arg DeleteLibrarySettingParams) error
 	DeleteMediaServer(ctx context.Context, id int64) error
 	DeleteMediaServerLibraries(ctx context.Context, serverID int64) error
@@ -208,17 +210,13 @@ type Querier interface {
 	SetCategoryKind(ctx context.Context, arg SetCategoryKindParams) error
 	SetCategoryLanguageProfile(ctx context.Context, arg SetCategoryLanguageProfileParams) error
 	SetCategoryLibrary(ctx context.Context, arg SetCategoryLibraryParams) error
-	SetCategoryMonitorDiscovered(ctx context.Context, arg SetCategoryMonitorDiscoveredParams) error
-	SetCategoryMonitorReleaseTypes(ctx context.Context, arg SetCategoryMonitorReleaseTypesParams) error
 	SetCategoryMusicVideos(ctx context.Context, arg SetCategoryMusicVideosParams) error
 	SetCategoryNamingProfile(ctx context.Context, arg SetCategoryNamingProfileParams) error
 	SetCategoryQualityCutoff(ctx context.Context, arg SetCategoryQualityCutoffParams) error
 	SetCategoryQualityProfile(ctx context.Context, arg SetCategoryQualityProfileParams) error
 	SetCategoryRank(ctx context.Context, arg SetCategoryRankParams) error
-	SetCategoryRatingLimit(ctx context.Context, arg SetCategoryRatingLimitParams) error
 	SetCategoryRules(ctx context.Context, arg SetCategoryRulesParams) error
-	SetCategorySearch(ctx context.Context, arg SetCategorySearchParams) error
-	SetCategoryTVMonitor(ctx context.Context, arg SetCategoryTVMonitorParams) error
+	SetCategorySearchSplit(ctx context.Context, arg SetCategorySearchSplitParams) error
 	SetCategoryTarget(ctx context.Context, arg SetCategoryTargetParams) error
 	SetCategoryTargetAuto(ctx context.Context, categoryID int64) error
 	// A separate statement from UpdateDownloader, the same reasoning indexer's own
@@ -258,7 +256,7 @@ type Querier interface {
 	SetWebhookEnabled(ctx context.Context, arg SetWebhookEnabledParams) error
 	SetWebhookInboundToken(ctx context.Context, arg SetWebhookInboundTokenParams) error
 	SetWebhookResult(ctx context.Context, arg SetWebhookResultParams) error
-	// What a library's members keep equal to it: name, priority, rating limit and search share.
+	// What a library's members keep equal to it: name, priority and search split; the rating limit and search share are library settings, copied below.
 	SyncLibraryMembers(ctx context.Context, headID int64) error
 	TouchAPIKey(ctx context.Context, arg TouchAPIKeyParams) error
 	TouchWebhookInbound(ctx context.Context, arg TouchWebhookInboundParams) error

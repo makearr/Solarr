@@ -30,3 +30,15 @@ INSERT INTO library_setting (category_id, key, value_json)
 SELECT id, 'acquisition.protocol_delay_minutes', CAST(protocol_delay_minutes AS TEXT) FROM category WHERE protocol_delay_minutes <> 0;
 INSERT INTO library_setting (category_id, key, value_json)
 SELECT id, 'acquisition.quality_upgrades', 'false' FROM category WHERE quality_upgrades = 0;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'monitoring.monitor_discovered', json_quote(monitor_discovered) FROM category WHERE monitor_discovered <> 'monitored';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'monitoring.release_types', monitor_release_types FROM category WHERE monitor_release_types <> '["Album","EP","Single"]';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'monitoring.tv_monitor', json_quote(tv_monitor) FROM category WHERE tv_monitor <> 'existing';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'search.share', CAST(search_share AS TEXT) FROM category WHERE search_share <> 1;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'access.max_age', CAST(max_age AS TEXT) FROM category WHERE max_age IS NOT NULL;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'access.allow_unrated', 'true' FROM category WHERE allow_unrated = 1;

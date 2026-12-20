@@ -156,8 +156,7 @@ func (c *Cache) UpdateCategory(
 		}); err != nil {
 			return err
 		}
-		return queries.SetCategoryMonitorDiscovered(ctx,
-			settingsdb.SetCategoryMonitorDiscoveredParams{MonitorDiscovered: monitorDiscovered, ID: id})
+		return putLibrarySetting(ctx, queries, id, MonitorDiscoveredKey.def.Key, monitorDiscovered)
 	})
 	if err != nil {
 		return Category{}, fmt.Errorf("settings: update category %d: %w", id, err)
@@ -180,8 +179,7 @@ func (c *Cache) SetCategoryMonitorDiscovered(ctx context.Context, id int64, poli
 		return problems
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategoryMonitorDiscovered(ctx,
-			settingsdb.SetCategoryMonitorDiscoveredParams{MonitorDiscovered: policy, ID: id})
+		return putLibrarySetting(ctx, queries, id, MonitorDiscoveredKey.def.Key, policy)
 	})
 }
 
@@ -217,8 +215,11 @@ func (c *Cache) SetCategorySearch(ctx context.Context, id int64, search Category
 		return problems
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategorySearch(ctx, settingsdb.SetCategorySearchParams{
-			SearchShare: search.Share, SearchSplitNew: search.Split.New, SearchSplitGap: search.Split.Gap,
+		if err := putLibrarySetting(ctx, queries, id, SearchShareKey.def.Key, search.Share); err != nil {
+			return err
+		}
+		return queries.SetCategorySearchSplit(ctx, settingsdb.SetCategorySearchSplitParams{
+			SearchSplitNew: search.Split.New, SearchSplitGap: search.Split.Gap,
 			SearchSplitUpgrade: search.Split.Upgrade, SearchSplitDefault: boolToInt(search.UseDefault), ID: id,
 		})
 	})
@@ -340,6 +341,12 @@ func syncLibraryMembers(ctx context.Context, queries *settingsdb.Queries, snapsh
 	if err := queries.SyncLibraryMembers(ctx, libraryID); err != nil {
 		return err
 	}
+	if err := queries.DeleteLibraryMemberSharedSettings(ctx, sql.NullInt64{Int64: libraryID, Valid: true}); err != nil {
+		return err
+	}
+	if err := queries.CopyLibrarySharedSettingsToMembers(ctx, libraryID); err != nil {
+		return err
+	}
 	for userID, granted := range snapshot.accessByUser {
 		permission, found := granted[libraryID]
 		if !found {
@@ -406,14 +413,15 @@ func (c *Cache) SetCategoryRatingLimit(ctx context.Context, id int64, maxAge *in
 		return Category{}, config.Problems{{Path: "rating_limit.max_age", Value: strconv.FormatInt(*maxAge, 10),
 			Expectation: "an age from 0 to " + strconv.Itoa(maxRatingAge) + ", or none"}}
 	}
-	allowed := int64(0)
-	if allowUnrated {
-		allowed = 1
+	age := int64(-1)
+	if maxAge != nil {
+		age = *maxAge
 	}
 	err := c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategoryRatingLimit(ctx, settingsdb.SetCategoryRatingLimitParams{
-			MaxAge: nullInt64(maxAge), AllowUnrated: allowed, ID: id,
-		})
+		if err := putLibrarySetting(ctx, queries, id, MaxAgeKey.def.Key, age); err != nil {
+			return err
+		}
+		return putLibrarySetting(ctx, queries, id, AllowUnratedKey.def.Key, allowUnrated)
 	})
 	if err != nil {
 		return Category{}, err
@@ -434,7 +442,7 @@ func (c *Cache) SetCategoryTVMonitor(ctx context.Context, id int64, policy strin
 		return Category{}, problems
 	}
 	err := c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategoryTVMonitor(ctx, settingsdb.SetCategoryTVMonitorParams{TvMonitor: policy, ID: id})
+		return putLibrarySetting(ctx, queries, id, TVMonitorKey.def.Key, policy)
 	})
 	if err != nil {
 		return Category{}, err
@@ -1762,13 +1770,8 @@ func (c *Cache) SetCategoryMonitorReleaseTypes(ctx context.Context, id int64, ty
 			Path: "monitor_release_types", Expectation: "at least one release type",
 		}}
 	}
-	encoded, err := json.Marshal(types)
-	if err != nil {
-		return err
-	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategoryMonitorReleaseTypes(ctx,
-			settingsdb.SetCategoryMonitorReleaseTypesParams{MonitorReleaseTypes: string(encoded), ID: id})
+		return putLibrarySetting(ctx, queries, id, MonitorReleaseTypesKey.def.Key, types)
 	})
 }
 

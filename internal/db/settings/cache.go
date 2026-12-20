@@ -402,25 +402,19 @@ func convertCategories(rows []settingsdb.Category, naming map[int64]*NamingProfi
 			profile = naming[row.NamingProfileID.Int64]
 		}
 		categories = append(categories, Category{
-			ID:                  row.ID,
-			MediaType:           row.MediaType,
-			Name:                row.Name,
-			PriorityRank:        row.PriorityRank,
-			QualityProfileID:    nullInt64Ptr(row.QualityProfileID),
-			LanguageProfileID:   nullInt64Ptr(row.LanguageProfileID),
-			MonitorDiscovered:   row.MonitorDiscovered,
-			TVMonitor:           row.TvMonitor,
-			Kind:                row.Kind,
-			SearchShare:         row.SearchShare,
-			SearchSplit:         SearchSplit{New: row.SearchSplitNew, Gap: row.SearchSplitGap, Upgrade: row.SearchSplitUpgrade},
-			SearchSplitDefault:  row.SearchSplitDefault != 0,
-			MaxAge:              nullInt64Ptr(row.MaxAge),
-			AllowUnrated:        row.AllowUnrated != 0,
-			LibraryID:           row.LibraryID.Int64,
-			Rules:               decodeRules(row.RulesJson),
-			MonitorReleaseTypes: decodeReleaseTypes(row.MonitorReleaseTypes),
-			Naming:              profile,
-			QualityCutoffID:     nullInt64Ptr(row.QualityCutoffProfileID),
+			ID:                 row.ID,
+			MediaType:          row.MediaType,
+			Name:               row.Name,
+			PriorityRank:       row.PriorityRank,
+			QualityProfileID:   nullInt64Ptr(row.QualityProfileID),
+			LanguageProfileID:  nullInt64Ptr(row.LanguageProfileID),
+			Kind:               row.Kind,
+			SearchSplit:        SearchSplit{New: row.SearchSplitNew, Gap: row.SearchSplitGap, Upgrade: row.SearchSplitUpgrade},
+			SearchSplitDefault: row.SearchSplitDefault != 0,
+			LibraryID:          row.LibraryID.Int64,
+			Rules:              decodeRules(row.RulesJson),
+			Naming:             profile,
+			QualityCutoffID:    nullInt64Ptr(row.QualityCutoffProfileID),
 		})
 	}
 	return categories

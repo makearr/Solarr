@@ -553,7 +553,8 @@ func TestSetCategoryTVMonitor_DefaultsToExistingValidatesAndExportsOnlyWhenChang
 	exported := func() string {
 		for _, entry := range cache.Export().Categories {
 			if entry.Name == "Series" {
-				return entry.TVMonitor
+				value, _ := entry.Settings["monitoring.tv_monitor"].(string)
+				return value
 			}
 		}
 		return "missing"

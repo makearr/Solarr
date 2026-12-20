@@ -13,7 +13,9 @@ import (
 )
 
 // LibraryValue is what a library setting holds: a switch, a whole number or a word.
-type LibraryValue interface{ ~bool | ~int64 | ~string }
+type LibraryValue interface {
+	~bool | ~int64 | ~string | []string
+}
 
 // LibrarySettingDef is one per-library setting registered once in Go (plan/09 section 13): the single source for the
 // API, the settings screen, export and validation. Values live in library_setting; a library without a row holds Default.
@@ -45,6 +47,8 @@ func NewLibraryKey[T LibraryValue](def LibrarySettingDef, defaultValue T) Librar
 		def.Kind = KindBool
 	case int64:
 		def.Kind = KindInt
+	case []string:
+		def.Kind = KindStringList
 	default:
 		def.Kind = KindString
 	}
@@ -78,8 +82,40 @@ var QualityUpgradesKey = NewLibraryKey(LibrarySettingDef{
 	Help: "Whether a file is replaced by a better one; off, a work with every part is complete.",
 }, true)
 
+// Group 1 of the category scalars: what a scan monitors, what a library's searches weigh, who may see it. None has a
+// registry-drawn section yet; their screens are still their own.
+var (
+	MonitorDiscoveredKey = NewLibraryKey(LibrarySettingDef{
+		Key: "monitoring.monitor_discovered", Tier: TierNormal, Section: "monitoring", Name: "Monitor what a scan finds",
+		Help: "What a scan does with an album it finds that nobody asked for.", Choices: []string{MonitorDiscoveredMonitored, MonitorDiscoveredUnmonitored, MonitorDiscoveredNone},
+	}, MonitorDiscoveredMonitored)
+	MonitorReleaseTypesKey = NewLibraryKey(LibrarySettingDef{
+		Key: "monitoring.release_types", Tier: TierNormal, Section: "monitoring", Name: "Release types of a monitored artist",
+		Help: "Which release types a monitored artist brings in; a subscription can name its own.",
+	}, []string{"Album", "EP", "Single"})
+	TVMonitorKey = NewLibraryKey(LibrarySettingDef{
+		Key: "monitoring.tv_monitor", Tier: TierNormal, Section: "monitoring", Name: "Monitor a series a scan finds",
+		Help: "Existing episodes, all, or none.", Choices: []string{TVMonitorExisting, TVMonitorAll, TVMonitorNone},
+	}, TVMonitorExisting)
+	SearchShareKey = NewLibraryKey(LibrarySettingDef{
+		Key: "search.share", Tier: TierAdvanced, Section: "search", Name: "Search share",
+		Help: "The library's weight in the automatic search budget against the other libraries'; 0 is none.", Min: 0, Max: maxSearchShare,
+	}, int64(1))
+	MaxAgeKey = NewLibraryKey(LibrarySettingDef{
+		Key: "access.max_age", Tier: TierNormal, Section: "access", Name: "Oldest youngest-viewer age",
+		Help: "The oldest rating age a work may have in this library; -1 is no limit.", Min: -1, Max: maxRatingAge,
+	}, int64(-1))
+	AllowUnratedKey = NewLibraryKey(LibrarySettingDef{
+		Key: "access.allow_unrated", Tier: TierNormal, Section: "access", Name: "Allow unrated works",
+		Help: "Whether a work with no understood rating may be in a library with an age limit.",
+	}, false)
+)
+
 // libraryKeyDefs is every per-library setting; a new key is added here and nowhere else.
-var libraryKeyDefs = []LibrarySettingDef{PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def}
+var libraryKeyDefs = []LibrarySettingDef{
+	PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def,
+	MonitorDiscoveredKey.def, MonitorReleaseTypesKey.def, TVMonitorKey.def, SearchShareKey.def, MaxAgeKey.def, AllowUnratedKey.def,
+}
 
 // LibrarySettingDefs lists the definitions, ordered by section then key.
 func LibrarySettingDefs() []LibrarySettingDef {
@@ -138,6 +174,13 @@ func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
 			return "", problem(fmt.Sprintf("%d to %d", d.Min, d.Max))
 		}
 		return strconv.FormatInt(value, 10), nil
+	case KindStringList:
+		var value []string
+		if err := json.Unmarshal(raw, &value); err != nil || len(value) == 0 {
+			return "", problem("a list of one or more words")
+		}
+		encoded, _ := json.Marshal(value)
+		return string(encoded), nil
 	default:
 		var value string
 		if err := json.Unmarshal(raw, &value); err != nil {
@@ -173,6 +216,15 @@ func withLibrarySettings(categories []Category, saved map[int64]map[string]strin
 		categories[i].PreferredProtocol = GetLibrary(snapshot, categories[i].ID, PreferredProtocolKey)
 		categories[i].ProtocolDelayMinutes = GetLibrary(snapshot, categories[i].ID, ProtocolDelayMinutesKey)
 		categories[i].QualityUpgrades = GetLibrary(snapshot, categories[i].ID, QualityUpgradesKey)
+		categories[i].MonitorDiscovered = GetLibrary(snapshot, categories[i].ID, MonitorDiscoveredKey)
+		categories[i].MonitorReleaseTypes = GetLibrary(snapshot, categories[i].ID, MonitorReleaseTypesKey)
+		categories[i].TVMonitor = GetLibrary(snapshot, categories[i].ID, TVMonitorKey)
+		categories[i].SearchShare = GetLibrary(snapshot, categories[i].ID, SearchShareKey)
+		categories[i].AllowUnrated = GetLibrary(snapshot, categories[i].ID, AllowUnratedKey)
+		categories[i].MaxAge = nil
+		if age := GetLibrary(snapshot, categories[i].ID, MaxAgeKey); age >= 0 {
+			categories[i].MaxAge = &age
+		}
 	}
 	return categories
 }
@@ -269,6 +321,15 @@ func (e CategoryEntry) librarySettingChanges() map[string]json.RawMessage {
 	if e.ProtocolDelayMinutes != 0 {
 		changes[ProtocolDelayMinutesKey.def.Key] = json.RawMessage(strconv.FormatInt(e.ProtocolDelayMinutes, 10))
 	}
+	if e.MonitorDiscovered != "" {
+		changes[MonitorDiscoveredKey.def.Key], _ = json.Marshal(e.MonitorDiscovered)
+	}
+	if e.TVMonitor != "" {
+		changes[TVMonitorKey.def.Key], _ = json.Marshal(e.TVMonitor)
+	}
+	if e.SearchShare != nil {
+		changes[SearchShareKey.def.Key] = json.RawMessage(strconv.FormatInt(*e.SearchShare, 10))
+	}
 	if e.QualityUpgrades != nil && !*e.QualityUpgrades {
 		changes[QualityUpgradesKey.def.Key] = json.RawMessage("false")
 	}
@@ -276,4 +337,21 @@ func (e CategoryEntry) librarySettingChanges() map[string]json.RawMessage {
 		changes[key], _ = json.Marshal(value)
 	}
 	return changes
+}
+
+// putLibrarySetting stores one registered key inside a write; the value is checked against the definition.
+func putLibrarySetting(ctx context.Context, queries *settingsdb.Queries, categoryID int64, key string, value any) error {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	def, found := libraryDef(key)
+	if !found {
+		return fmt.Errorf("%w: %s", ErrSettingNotRegistered, key)
+	}
+	canonical, problem := def.canonical(raw)
+	if problem != nil {
+		return config.Problems{*problem}
+	}
+	return StoreLibrarySettings(ctx, queries, categoryID, map[string]string{key: canonical})
 }

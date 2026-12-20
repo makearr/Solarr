@@ -36,6 +36,18 @@ func (q *Queries) AttachRootFolderToCategory(ctx context.Context, arg AttachRoot
 	return err
 }
 
+const copyLibrarySharedSettingsToMembers = `-- name: CopyLibrarySharedSettingsToMembers :exec
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT m.id, s.key, s.value_json FROM category m
+JOIN library_setting s ON s.category_id = ?1
+WHERE m.library_id = ?1 AND s.key IN ('access.max_age', 'access.allow_unrated', 'search.share')
+`
+
+func (q *Queries) CopyLibrarySharedSettingsToMembers(ctx context.Context, headID int64) error {
+	_, err := q.db.ExecContext(ctx, copyLibrarySharedSettingsToMembers, headID)
+	return err
+}
+
 const countCategoriesUsingRootFolder = `-- name: CountCategoriesUsingRootFolder :one
 
 SELECT count(*) FROM category_root_folder WHERE root_folder_id = ?
@@ -179,6 +191,17 @@ DELETE FROM category WHERE id = ?
 
 func (q *Queries) DeleteCategory(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteCategory, id)
+	return err
+}
+
+const deleteLibraryMemberSharedSettings = `-- name: DeleteLibraryMemberSharedSettings :exec
+DELETE FROM library_setting
+WHERE category_id IN (SELECT id FROM category WHERE library_id = ?1)
+  AND key IN ('access.max_age', 'access.allow_unrated', 'search.share')
+`
+
+func (q *Queries) DeleteLibraryMemberSharedSettings(ctx context.Context, headID sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, deleteLibraryMemberSharedSettings, headID)
 	return err
 }
 
@@ -438,34 +461,6 @@ func (q *Queries) SetCategoryLibrary(ctx context.Context, arg SetCategoryLibrary
 	return err
 }
 
-const setCategoryMonitorDiscovered = `-- name: SetCategoryMonitorDiscovered :exec
-UPDATE category SET monitor_discovered = ? WHERE id = ?
-`
-
-type SetCategoryMonitorDiscoveredParams struct {
-	MonitorDiscovered string
-	ID                int64
-}
-
-func (q *Queries) SetCategoryMonitorDiscovered(ctx context.Context, arg SetCategoryMonitorDiscoveredParams) error {
-	_, err := q.db.ExecContext(ctx, setCategoryMonitorDiscovered, arg.MonitorDiscovered, arg.ID)
-	return err
-}
-
-const setCategoryMonitorReleaseTypes = `-- name: SetCategoryMonitorReleaseTypes :exec
-UPDATE category SET monitor_release_types = ? WHERE id = ?
-`
-
-type SetCategoryMonitorReleaseTypesParams struct {
-	MonitorReleaseTypes string
-	ID                  int64
-}
-
-func (q *Queries) SetCategoryMonitorReleaseTypes(ctx context.Context, arg SetCategoryMonitorReleaseTypesParams) error {
-	_, err := q.db.ExecContext(ctx, setCategoryMonitorReleaseTypes, arg.MonitorReleaseTypes, arg.ID)
-	return err
-}
-
 const setCategoryRank = `-- name: SetCategoryRank :exec
 UPDATE category SET priority_rank = ? WHERE id = ?
 `
@@ -477,21 +472,6 @@ type SetCategoryRankParams struct {
 
 func (q *Queries) SetCategoryRank(ctx context.Context, arg SetCategoryRankParams) error {
 	_, err := q.db.ExecContext(ctx, setCategoryRank, arg.PriorityRank, arg.ID)
-	return err
-}
-
-const setCategoryRatingLimit = `-- name: SetCategoryRatingLimit :exec
-UPDATE category SET max_age = ?, allow_unrated = ? WHERE id = ?
-`
-
-type SetCategoryRatingLimitParams struct {
-	MaxAge       sql.NullInt64
-	AllowUnrated int64
-	ID           int64
-}
-
-func (q *Queries) SetCategoryRatingLimit(ctx context.Context, arg SetCategoryRatingLimitParams) error {
-	_, err := q.db.ExecContext(ctx, setCategoryRatingLimit, arg.MaxAge, arg.AllowUnrated, arg.ID)
 	return err
 }
 
@@ -509,12 +489,11 @@ func (q *Queries) SetCategoryRules(ctx context.Context, arg SetCategoryRulesPara
 	return err
 }
 
-const setCategorySearch = `-- name: SetCategorySearch :exec
-UPDATE category SET search_share = ?, search_split_new = ?, search_split_gap = ?, search_split_upgrade = ?, search_split_default = ? WHERE id = ?
+const setCategorySearchSplit = `-- name: SetCategorySearchSplit :exec
+UPDATE category SET search_split_new = ?, search_split_gap = ?, search_split_upgrade = ?, search_split_default = ? WHERE id = ?
 `
 
-type SetCategorySearchParams struct {
-	SearchShare        int64
+type SetCategorySearchSplitParams struct {
 	SearchSplitNew     int64
 	SearchSplitGap     int64
 	SearchSplitUpgrade int64
@@ -522,29 +501,14 @@ type SetCategorySearchParams struct {
 	ID                 int64
 }
 
-func (q *Queries) SetCategorySearch(ctx context.Context, arg SetCategorySearchParams) error {
-	_, err := q.db.ExecContext(ctx, setCategorySearch,
-		arg.SearchShare,
+func (q *Queries) SetCategorySearchSplit(ctx context.Context, arg SetCategorySearchSplitParams) error {
+	_, err := q.db.ExecContext(ctx, setCategorySearchSplit,
 		arg.SearchSplitNew,
 		arg.SearchSplitGap,
 		arg.SearchSplitUpgrade,
 		arg.SearchSplitDefault,
 		arg.ID,
 	)
-	return err
-}
-
-const setCategoryTVMonitor = `-- name: SetCategoryTVMonitor :exec
-UPDATE category SET tv_monitor = ? WHERE id = ?
-`
-
-type SetCategoryTVMonitorParams struct {
-	TvMonitor string
-	ID        int64
-}
-
-func (q *Queries) SetCategoryTVMonitor(ctx context.Context, arg SetCategoryTVMonitorParams) error {
-	_, err := q.db.ExecContext(ctx, setCategoryTVMonitor, arg.TvMonitor, arg.ID)
 	return err
 }
 
@@ -693,9 +657,6 @@ const syncLibraryMembers = `-- name: SyncLibraryMembers :exec
 UPDATE category SET
   name          = (SELECT p.name FROM category p WHERE p.id = ?1),
   priority_rank = (SELECT p.priority_rank FROM category p WHERE p.id = ?1),
-  max_age       = (SELECT p.max_age FROM category p WHERE p.id = ?1),
-  allow_unrated = (SELECT p.allow_unrated FROM category p WHERE p.id = ?1),
-  search_share         = (SELECT p.search_share FROM category p WHERE p.id = ?1),
   search_split_new     = (SELECT p.search_split_new FROM category p WHERE p.id = ?1),
   search_split_gap     = (SELECT p.search_split_gap FROM category p WHERE p.id = ?1),
   search_split_upgrade = (SELECT p.search_split_upgrade FROM category p WHERE p.id = ?1),
@@ -703,7 +664,7 @@ UPDATE category SET
 WHERE category.library_id = ?1
 `
 
-// What a library's members keep equal to it: name, priority, rating limit and search share.
+// What a library's members keep equal to it: name, priority and search split; the rating limit and search share are library settings, copied below.
 func (q *Queries) SyncLibraryMembers(ctx context.Context, headID int64) error {
 	_, err := q.db.ExecContext(ctx, syncLibraryMembers, headID)
 	return err

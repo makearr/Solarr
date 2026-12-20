@@ -17,14 +17,11 @@ RETURNING id, media_type, name, priority_rank, quality_profile_id, language_prof
           monitor_discovered, naming_profile_id, monitor_release_types, quality_cutoff_profile_id, quality_upgrades,
        preferred_protocol, protocol_delay_minutes, tv_monitor, kind, search_share, max_age, allow_unrated, library_id, rules_json, search_split_new, search_split_gap, search_split_upgrade, search_split_default;
 
--- name: SetCategorySearch :exec
-UPDATE category SET search_share = ?, search_split_new = ?, search_split_gap = ?, search_split_upgrade = ?, search_split_default = ? WHERE id = ?;
+-- name: SetCategorySearchSplit :exec
+UPDATE category SET search_split_new = ?, search_split_gap = ?, search_split_upgrade = ?, search_split_default = ? WHERE id = ?;
 
 -- name: UpdateCategory :exec
 UPDATE category SET name = ?, priority_rank = ? WHERE id = ?;
-
--- name: SetCategoryMonitorDiscovered :exec
-UPDATE category SET monitor_discovered = ? WHERE id = ?;
 
 -- name: SetCategoryKind :exec
 UPDATE category SET kind = ? WHERE id = ?;
@@ -35,31 +32,30 @@ UPDATE category SET rules_json = ? WHERE id = ?;
 -- name: SetCategoryLibrary :exec
 UPDATE category SET library_id = ? WHERE id = ?;
 
--- What a library's members keep equal to it: name, priority, rating limit and search share.
+-- What a library's members keep equal to it: name, priority and search split; the rating limit and search share are library settings, copied below.
 -- name: SyncLibraryMembers :exec
 UPDATE category SET
   name          = (SELECT p.name FROM category p WHERE p.id = sqlc.arg(head_id)),
   priority_rank = (SELECT p.priority_rank FROM category p WHERE p.id = sqlc.arg(head_id)),
-  max_age       = (SELECT p.max_age FROM category p WHERE p.id = sqlc.arg(head_id)),
-  allow_unrated = (SELECT p.allow_unrated FROM category p WHERE p.id = sqlc.arg(head_id)),
-  search_share         = (SELECT p.search_share FROM category p WHERE p.id = sqlc.arg(head_id)),
   search_split_new     = (SELECT p.search_split_new FROM category p WHERE p.id = sqlc.arg(head_id)),
   search_split_gap     = (SELECT p.search_split_gap FROM category p WHERE p.id = sqlc.arg(head_id)),
   search_split_upgrade = (SELECT p.search_split_upgrade FROM category p WHERE p.id = sqlc.arg(head_id)),
   search_split_default = (SELECT p.search_split_default FROM category p WHERE p.id = sqlc.arg(head_id))
 WHERE category.library_id = sqlc.arg(head_id);
 
+-- name: DeleteLibraryMemberSharedSettings :exec
+DELETE FROM library_setting
+WHERE category_id IN (SELECT id FROM category WHERE library_id = sqlc.arg(head_id))
+  AND key IN ('access.max_age', 'access.allow_unrated', 'search.share');
+
+-- name: CopyLibrarySharedSettingsToMembers :exec
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT m.id, s.key, s.value_json FROM category m
+JOIN library_setting s ON s.category_id = sqlc.arg(head_id)
+WHERE m.library_id = sqlc.arg(head_id) AND s.key IN ('access.max_age', 'access.allow_unrated', 'search.share');
+
 -- name: SetCategoryRank :exec
 UPDATE category SET priority_rank = ? WHERE id = ?;
-
--- name: SetCategoryRatingLimit :exec
-UPDATE category SET max_age = ?, allow_unrated = ? WHERE id = ?;
-
--- name: SetCategoryTVMonitor :exec
-UPDATE category SET tv_monitor = ? WHERE id = ?;
-
--- name: SetCategoryMonitorReleaseTypes :exec
-UPDATE category SET monitor_release_types = ? WHERE id = ?;
 
 -- name: DeleteCategory :exec
 DELETE FROM category WHERE id = ?;

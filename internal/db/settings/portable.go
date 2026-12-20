@@ -212,7 +212,7 @@ type CategoryEntry struct {
 	UpgradesBelowTarget *bool `yaml:"upgrades_below_target,omitempty"`
 	AutomaticSearch     *bool `yaml:"automatic_search,omitempty"`
 	HuntOldMissing      *bool `yaml:"hunt_old_missing,omitempty"`
-	// SearchShare is the library's weight in the search budget (default 1); SearchSplit is its own split, present only
+	// SearchShare is the weight as the last release exported it, read never written; SearchSplit is its own split, present only
 	// when it does not follow the general one.
 	SearchShare *int64            `yaml:"search_share,omitempty"`
 	SearchSplit *SearchSplitEntry `yaml:"search_split,omitempty"`
@@ -222,11 +222,11 @@ type CategoryEntry struct {
 	PreferredProtocol    string `yaml:"preferred_protocol,omitempty"`
 	ProtocolDelayMinutes int64  `yaml:"protocol_delay_minutes,omitempty"`
 	LanguageProfile      string `yaml:"language_profile,omitempty"`
-	// MonitorDiscovered is section 19.6's policy: what a scan does with an
+	// MonitorDiscovered (read, never written; now under settings:) is section 19.6's policy: what a scan does with an
 	// album it finds that nobody asked for. Empty on import means the
 	// column's own default (monitored) applies.
 	MonitorDiscovered string `yaml:"monitor_discovered,omitempty"`
-	// TVMonitor is what a scan monitors of a series it finds; written only when not the default (existing).
+	// TVMonitor is what a scan monitors of a series it finds, as the last release exported it; read, never written.
 	TVMonitor string `yaml:"tv_monitor,omitempty"`
 	// Kind is the library's kind within its media type; absent for none.
 	Kind string `yaml:"kind,omitempty"`
@@ -617,18 +617,14 @@ func (c *Cache) Export() Document {
 	attachments := snapshot.CategoryRoots()
 	for _, category := range snapshot.Categories() {
 		entry := CategoryEntry{
-			MediaType:         category.MediaType,
-			Name:              category.Name,
-			PriorityRank:      category.PriorityRank,
-			MonitorDiscovered: category.MonitorDiscovered,
+			MediaType:    category.MediaType,
+			Name:         category.Name,
+			PriorityRank: category.PriorityRank,
 		}
 		entry.Kind = category.Kind
 		entry.Rules = category.Rules
 		if head, found := snapshot.Category(category.LibraryID); found && category.LibraryID != 0 {
 			entry.LibraryOf = snapshot.portableCategoryKey(head)
-		}
-		if category.TVMonitor != TVMonitorExisting {
-			entry.TVMonitor = category.TVMonitor
 		}
 		for _, id := range category.QualityProfileIDs {
 			entry.QualityProfiles = append(entry.QualityProfiles, qualityNameByID[id])
@@ -650,10 +646,6 @@ func (c *Cache) Export() Document {
 			entry.AutomaticSearch = &off
 		}
 		entry.HuntOldMissing = category.HuntOldMissing
-		if category.SearchShare != 1 {
-			share := category.SearchShare
-			entry.SearchShare = &share
-		}
 		if !category.SearchSplitDefault {
 			entry.SearchSplit = &SearchSplitEntry{New: category.SearchSplit.New, Gap: category.SearchSplit.Gap, Upgrade: category.SearchSplit.Upgrade}
 		}
@@ -1340,18 +1332,11 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 					return fmt.Errorf("category %q hunting choices: %w", key, err)
 				}
 			}
-			if category.SearchShare != nil || category.SearchSplit != nil {
-				search := settingsdb.SetCategorySearchParams{
-					SearchShare: 1, SearchSplitNew: DefaultSearchSplit.New, SearchSplitGap: DefaultSearchSplit.Gap,
-					SearchSplitUpgrade: DefaultSearchSplit.Upgrade, SearchSplitDefault: 1, ID: id,
+			if split := category.SearchSplit; split != nil {
+				search := settingsdb.SetCategorySearchSplitParams{
+					SearchSplitNew: split.New, SearchSplitGap: split.Gap, SearchSplitUpgrade: split.Upgrade, SearchSplitDefault: 0, ID: id,
 				}
-				if category.SearchShare != nil {
-					search.SearchShare = *category.SearchShare
-				}
-				if split := category.SearchSplit; split != nil {
-					search.SearchSplitNew, search.SearchSplitGap, search.SearchSplitUpgrade, search.SearchSplitDefault = split.New, split.Gap, split.Upgrade, 0
-				}
-				if err := queries.SetCategorySearch(ctx, search); err != nil {
+				if err := queries.SetCategorySearchSplit(ctx, search); err != nil {
 					return fmt.Errorf("category %q search share: %w", key, err)
 				}
 			}
@@ -1360,21 +1345,9 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 					return fmt.Errorf("category %q: %w", key, err)
 				}
 			}
-			if category.MonitorDiscovered != "" {
-				if err := queries.SetCategoryMonitorDiscovered(ctx, settingsdb.SetCategoryMonitorDiscoveredParams{
-					MonitorDiscovered: category.MonitorDiscovered, ID: id,
-				}); err != nil {
-					return fmt.Errorf("category %q monitor_discovered: %w", key, err)
-				}
-			}
 			if category.Kind != "" {
 				if err := queries.SetCategoryKind(ctx, settingsdb.SetCategoryKindParams{Kind: category.Kind, ID: id}); err != nil {
 					return fmt.Errorf("category %q kind: %w", key, err)
-				}
-			}
-			if category.TVMonitor != "" {
-				if err := queries.SetCategoryTVMonitor(ctx, settingsdb.SetCategoryTVMonitorParams{TvMonitor: category.TVMonitor, ID: id}); err != nil {
-					return fmt.Errorf("category %q tv_monitor: %w", key, err)
 				}
 			}
 			if category.LanguageProfile != "" {
