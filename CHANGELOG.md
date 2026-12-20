@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Music enrichment, credits, ratings, genres and franchise expansion that run while their work is removed now end quietly instead of failing and retrying.
 - A refresh or enrich that is still running when its work is removed (for example by reverting an import) no longer stores the work again as an empty entry.
 - Import: a unit that is one file in the source folder shows its file name instead of "(this folder)". The TV library setting "Monitor new seasons" is now stored the way it reads (on = monitor).
 - A file that keeps its work no longer shows a "queued, waiting in Review" attempt after a rescan of an unchanged album.

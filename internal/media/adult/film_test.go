@@ -126,6 +126,12 @@ func TestJoinScenes_TheFilmHoldsEveryoneOnceAndTheEarliestDay(t *testing.T) {
 
 func newFilmService(t *testing.T, server Server) Service {
 	t.Helper()
+	service, _ := newFilmServiceOn(t, server)
+	return service
+}
+
+func newFilmServiceOn(t *testing.T, server Server) (Service, *store.Store) {
+	t.Helper()
 	directory := t.TempDir()
 	fake := clock.NewFakeAtEpoch()
 	opened, err := store.Open(t.Context(), fake, store.Config{Name: "library", Path: filepath.Join(directory, "library.db")})
@@ -143,7 +149,7 @@ func newFilmService(t *testing.T, server Server) Service {
 	return Service{
 		Servers: map[string]Server{ProviderStashDB: server}, Sources: []string{ProviderStashDB}, Clock: fake,
 		Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened), Desired: library.NewDesired(opened), Exclusions: library.NewExclusions(opened),
-	}
+	}, opened
 }
 
 // The film is one work under all its scenes' ids, a second file of it lands on the same work, and a refresh leaves it
@@ -252,5 +258,36 @@ func TestRefresh_AsksASourceByNameWithTheStoredStudioAndDay(t *testing.T) {
 	want := []string{"on:2020-05-14:Class Two", "search:Night Studio Class Two", "search:Class Two"}
 	if !slices.Equal(byName.asked, want) {
 		t.Errorf("asked = %v, want %v", byName.asked, want)
+	}
+}
+
+// serverRemovingTheWork removes the scene while the providers are being asked, as a revert does under a running refresh.
+type serverRemovingTheWork struct {
+	*fakeServer
+	remove func()
+}
+
+func (s serverRemovingTheWork) FindScene(ctx context.Context, id string) (stashbox.Scene, error) {
+	s.remove()
+	return s.fakeServer.FindScene(ctx, id)
+}
+
+func TestRefreshOfASceneRemovedMeanwhileStoresNothing(t *testing.T) {
+	service, opened := newFilmServiceOn(t, &fakeServer{scenes: []stashbox.Scene{stashScene()}})
+	added, err := service.Add(t.Context(), AddRequest{IDs: IDs{StashDB: "sb-1"}, CategoryID: 3, ProfileID: 1})
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	service.Servers = map[string]Server{ProviderStashDB: serverRemovingTheWork{&fakeServer{scenes: []stashbox.Scene{stashScene()}}, func() {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work WHERE id = ?`, added.WorkID); err != nil {
+			t.Error(err)
+		}
+	}}}
+	if _, err := service.Refresh(t.Context(), 3, added.WorkID); err != nil {
+		t.Fatalf("refresh of a removed scene: %v, want it to end quietly", err)
+	}
+	var works int
+	if err := opened.WriteDB().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work`).Scan(&works); err != nil || works != 0 {
+		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
 	}
 }

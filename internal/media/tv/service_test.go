@@ -770,3 +770,35 @@ func TestFetchCountsSkyhookAsFailedOnlyForAnOutageNotARefusal(t *testing.T) {
 		}
 	}
 }
+
+// skyhookRemovingTheWork removes the series while the providers are being asked, as a revert does under a running refresh.
+type skyhookRemovingTheWork struct {
+	fakeSkyhook
+	remove func()
+}
+
+func (f skyhookRemovingTheWork) Series(ctx context.Context, id int64) (skyhook.Series, error) {
+	f.remove()
+	return f.fakeSkyhook.Series(ctx, id)
+}
+
+func TestRefreshOfASeriesRemovedMeanwhileStoresNothing(t *testing.T) {
+	service, opened := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	service.Reader = library.NewSeriesReader(opened)
+	added, err := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 1234}, Monitor: tv.MonitorAll, CategoryID: 1, ProfileID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.Skyhook = skyhookRemovingTheWork{fakeSkyhook: fakeSkyhook{series: fixtureSkyhook()}, remove: func() {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work WHERE id = ?`, added.WorkID); err != nil {
+			t.Error(err)
+		}
+	}}
+	if _, err := service.Refresh(t.Context(), tv.RefreshRequest{WorkID: added.WorkID, CategoryID: 1, ProfileID: 1, Force: true}); err != nil {
+		t.Fatalf("refresh of a removed series: %v, want it to end quietly", err)
+	}
+	var works int
+	if err := opened.WriteDB().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work`).Scan(&works); err != nil || works != 0 {
+		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
+	}
+}

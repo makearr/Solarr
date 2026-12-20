@@ -31,6 +31,9 @@ func (f Franchises) Join(ctx context.Context, mediaType, provider, externalID, n
 		queries := librarydb.New(tx)
 		return joinFranchiseTx(ctx, queries, &id, f.store.Now().Unix(), mediaType, provider, externalID, name, workID)
 	})
+	if err != nil && workGone(ctx, f.store, workID) {
+		return 0, nil
+	}
 	if err != nil {
 		return 0, fmt.Errorf("library: join franchise %s:%s: %w", provider, externalID, err)
 	}
@@ -453,6 +456,9 @@ func (f Franchises) Relate(ctx context.Context, workID, otherID int64) error {
 	err := f.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return librarydb.New(tx).AddRelationship(ctx, librarydb.AddRelationshipParams{FromType: "work", FromID: workID, ToType: "work", ToID: otherID, Kind: RelatedKind})
 	})
+	if err != nil && (workGone(ctx, f.store, workID) || workGone(ctx, f.store, otherID)) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("library: relate works %d and %d: %w", workID, otherID, err)
 	}
@@ -1115,6 +1121,9 @@ func (f Franchises) LinkWorkProviderID(ctx context.Context, workID int64, provid
 			Provider: provider, ExternalID: externalID, WorkID: workID, Confidence: 1, FirstSeenAt: f.store.Now().Unix(),
 		})
 	})
+	if err != nil && workGone(ctx, f.store, workID) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("library: link %s id to work %d: %w", provider, workID, err)
 	}

@@ -218,6 +218,15 @@ func NewSeries(opened *store.Store) Series { return Series{store: opened} }
 // Upsert finds the work any of the series' ids already names, or creates one, then writes its metadata and parts. A
 // refresh never changes monitoring, never removes a part and never overwrites a manual field.
 func (s Series) Upsert(ctx context.Context, at time.Time, write SeriesWrite) (SeriesResult, error) {
+	result, err := s.upsert(ctx, at, write)
+	// A later chunk of the write failing because the work vanished under it is the same answer as finding it gone first.
+	if err != nil && write.RefreshOf != 0 && !errors.Is(err, ErrWorkGone) && workGone(ctx, s.store, write.RefreshOf) {
+		return SeriesResult{}, ErrWorkGone
+	}
+	return result, err
+}
+
+func (s Series) upsert(ctx context.Context, at time.Time, write SeriesWrite) (SeriesResult, error) {
 	var result SeriesResult
 	digest, err := write.digest()
 	if err != nil {

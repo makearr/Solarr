@@ -230,7 +230,7 @@ func (i Identity) RefineEdition(
 	ctx context.Context, at int64, editionID, workID int64, workYear *int64, workReleaseDate, workPrimaryType string,
 	refinement EditionRefinement, parts []PartIdentity,
 ) error {
-	return i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+	err := i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 
 		twin, err := queries.FindEditionTwin(ctx, librarydb.FindEditionTwinParams{EditionID: editionID, Kind: refinement.Kind})
@@ -270,6 +270,10 @@ func (i Identity) RefineEdition(
 		}
 		return nil
 	})
+	if err != nil && workGone(ctx, i.store, workID) {
+		return nil
+	}
+	return err
 }
 
 // foldEdition makes a placeholder that turned out to be twin disappear into it: its ids become twin's
@@ -305,9 +309,13 @@ func foldEdition(ctx context.Context, queries *librarydb.Queries, placeholder, t
 func (i Identity) RefineWork(
 	ctx context.Context, at, workID int64, workYear *int64, workReleaseDate, workPrimaryType string,
 ) error {
-	return i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+	err := i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return refineWork(ctx, librarydb.New(tx), at, workID, workYear, workReleaseDate, workPrimaryType)
 	})
+	if err != nil && workGone(ctx, i.store, workID) {
+		return nil
+	}
+	return err
 }
 
 func refineWork(

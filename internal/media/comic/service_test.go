@@ -368,3 +368,35 @@ func TestResolver_ABatchSearchesATitleOnce(t *testing.T) {
 		t.Errorf("without a memo the search must reach the provider, got %d searches", searches)
 	}
 }
+
+// comicVineRemovingTheWork removes the series while the providers are being asked, as a revert does under a running refresh.
+type comicVineRemovingTheWork struct {
+	fakeComicVine
+	remove func()
+}
+
+func (c comicVineRemovingTheWork) Series(ctx context.Context, id int) (comicvine.Series, error) {
+	c.remove()
+	return c.fakeComicVine.Series(ctx, id)
+}
+
+func TestRefreshOfASeriesRemovedMeanwhileStoresNothing(t *testing.T) {
+	opened := comicStore(t)
+	service := serviceOn(opened, Sources{ComicVine: fakeComicVine{issues: lanternIssues[:3]}})
+	added, err := service.Add(t.Context(), AddRequest{IDs: map[string]string{ProviderComicVine: "4050"}, CategoryID: 1, ProfileID: 1, Monitor: MonitorNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.ComicVine = comicVineRemovingTheWork{fakeComicVine{issues: lanternIssues[:3]}, func() {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work WHERE id = ?`, added.WorkID); err != nil {
+			t.Error(err)
+		}
+	}}
+	if _, err := service.Refresh(t.Context(), 1, added.WorkID); err != nil {
+		t.Fatalf("refresh of a removed series: %v, want it to end quietly", err)
+	}
+	var works int
+	if err := opened.WriteDB().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work`).Scan(&works); err != nil || works != 0 {
+		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
+	}
+}

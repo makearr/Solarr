@@ -317,6 +317,9 @@ func (p People) addCredit(ctx context.Context, workID, personID int64, role stri
 			ID:                 workID,
 		})
 	})
+	if err != nil && workGone(ctx, p.store, workID) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("library: add credit (person %d, work %d, role %s): %w", personID, workID, role, err)
 	}
@@ -330,6 +333,9 @@ func (p People) SetRating(ctx context.Context, workID int64, provider string, sc
 			WorkID: workID, Provider: provider, Score: score, Votes: sql.NullInt64{Int64: votes, Valid: votes > 0}, FetchedAt: at,
 		})
 	})
+	if err != nil && workGone(ctx, p.store, workID) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("library: set %s rating of work %d: %w", provider, workID, err)
 	}
@@ -344,6 +350,9 @@ func (p People) SetAliases(ctx context.Context, workID int64, provider string, a
 			Value: sql.NullString{String: strings.Join(aliases, "\n"), Valid: true}, FetchedAt: at,
 		})
 	})
+	if err != nil && workGone(ctx, p.store, workID) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("library: set %s aliases of work %d: %w", provider, workID, err)
 	}
@@ -369,6 +378,9 @@ func (p People) ClearGenresFrom(ctx context.Context, workID int64, source string
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return librarydb.New(tx).ClearProviderTagAssignments(ctx, librarydb.ClearProviderTagAssignmentsParams{SubjectType: "work", SubjectID: workID, Source: source})
 	})
+	if err != nil && workGone(ctx, p.store, workID) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("library: clear %s genres of work %d: %w", source, workID, err)
 	}
@@ -384,6 +396,9 @@ func (p People) AssignGenresFrom(ctx context.Context, workID int64, genreTree, s
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return assignGenres(ctx, librarydb.New(tx), workID, genreTree, source, names, false)
 	})
+	if err != nil && workGone(ctx, p.store, workID) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("library: assign genres to work %d: %w", workID, err)
 	}
