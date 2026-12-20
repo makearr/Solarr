@@ -14,6 +14,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/recovery"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -229,5 +231,31 @@ func TestDisabledClientChecks_NameASwitchedOffClientStillHoldingDownloads(t *tes
 	checks := disabledClientChecks(downloaders, active)
 	if len(checks) != 1 || checks[0].ID != "disabled_client_holding_3" || !strings.Contains(checks[0].Message, "Box is switched off but still holds 2 downloads") {
 		t.Fatalf("checks = %+v, want one warning for client 3 holding 2 downloads", checks)
+	}
+}
+
+type healthModule struct{ key media.Key }
+
+func (m healthModule) Descriptor() media.Descriptor { return media.Descriptor{Key: m.key} }
+
+// A module capability that panicked shows on the health page with its cause and goes when it runs well again.
+func TestSystemHealth_AModuleCapabilityThatPanickedShowsWithItsCauseAndClearsOnSuccess(t *testing.T) {
+	registry, err := media.NewRegistry(healthModule{key: "tv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry.TrackHealth(clock.NewFakeAtEpoch())
+	func() {
+		defer func() { _ = recover() }()
+		_ = registry.Observe("tv", "refresh", func() error { panic("bad season index") })
+	}()
+	checks := (SystemHealth{Registry: registry}).mediaChecks(nil)
+	if len(checks) != 1 || checks[0].ID != "module_unhealthy_tv_refresh" || checks[0].Severity != apiserver.HealthError ||
+		!strings.Contains(checks[0].Message, "bad season index") {
+		t.Fatalf("checks = %+v, want one error naming the cause", checks)
+	}
+	_ = registry.Observe("tv", "refresh", func() error { return nil })
+	if again := (SystemHealth{Registry: registry}).mediaChecks(nil); len(again) != 0 {
+		t.Errorf("after a success the checks are %+v, want none", again)
 	}
 }

@@ -72,6 +72,7 @@ func (p *process) registerMedia() error {
 		return err
 	}
 	p.media = registry
+	registry.TrackHealth(clock.NewSystem())
 	for _, descriptor := range registry.Descriptors() {
 		if declared, ok := media.Capability[media.LibrarySettings](registry, descriptor.Key); ok {
 			settings.RegisterLibrarySettings(declared.LibrarySettings()...)

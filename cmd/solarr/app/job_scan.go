@@ -66,9 +66,12 @@ func (p *process) enrichRefreshers() map[string]func(ctx context.Context, workID
 		if !ok {
 			continue
 		}
-		refreshers[string(descriptor.Key)] = func(ctx context.Context, workID int64) error {
-			_, err := module.RefreshWork(ctx, workID)
-			return err
+		key := descriptor.Key
+		refreshers[string(key)] = func(ctx context.Context, workID int64) error {
+			return p.media.Observe(key, "refresh", func() error {
+				_, err := module.RefreshWork(ctx, workID)
+				return err
+			})
 		}
 	}
 	return refreshers
@@ -100,7 +103,7 @@ func (p *process) registerMediaJobs(registry *jobs.Registry, executor *jobs.Exec
 		if !ok {
 			continue
 		}
-		if err := module.RegisterJobs(register); err != nil {
+		if err := module.RegisterJobs(p.media.ObservedJobs(descriptor.Key, register)); err != nil {
 			return err
 		}
 	}

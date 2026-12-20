@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A media module that panics or keeps failing (a job, a refresh) now shows on the Health page with the cause, and the entry goes away by itself after its next success.
 - The quality profiles, cutoff and language profile of a library are held as library settings that name the profile they point at, so deleting a profile still refuses while a library uses it.
 - A TV library's "monitor new seasons" and "episode title required" are now settings the TV module registers; an upgrade copies them and an export of an earlier build still sets them.
 - The tag-writing switches and artist-alias merging of a library moved into the per-library settings store; an upgrade copies them.

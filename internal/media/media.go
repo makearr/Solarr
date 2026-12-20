@@ -932,6 +932,7 @@ type AffinityKeyer interface {
 type Registry struct {
 	modules map[Key]Module
 	order   []Key
+	health  *moduleHealth
 }
 
 // NewRegistry registers every module; a missing or repeated key is a wiring fault.

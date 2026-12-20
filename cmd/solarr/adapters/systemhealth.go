@@ -327,6 +327,17 @@ func (a SystemHealth) mediaChecks(snapshot *settings.Snapshot) []apiserver.Healt
 		return nil
 	}
 	var checks []apiserver.HealthCheck
+	for _, failure := range a.Registry.Unhealthy() {
+		severity := apiserver.HealthWarning
+		if failure.Panicked {
+			severity = apiserver.HealthError
+		}
+		checks = append(checks, apiserver.HealthCheck{
+			ID: fmt.Sprintf("module_unhealthy_%s_%s", failure.Media, strings.ReplaceAll(failure.Capability, " ", "_")), Severity: severity,
+			Message: fmt.Sprintf("The %s module's %s has failed %d times in a row since %s: %s. It clears by itself after its next success.",
+				failure.Media, failure.Capability, failure.Failures, failure.Since.UTC().Format("2006-01-02 15:04 UTC"), failure.Cause),
+		})
+	}
 	for _, descriptor := range a.Registry.Descriptors() {
 		module, ok := media.Capability[media.Healthy](a.Registry, descriptor.Key)
 		if !ok {
