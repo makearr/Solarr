@@ -808,7 +808,9 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Scene, 
 		return Scene{}, fmt.Errorf("adult: refresh of work %d skipped, %s did not answer: %w", workID, source, media.ErrSourceUnavailable)
 	}
 	now := s.Clock.Now()
-	if _, err := s.Series.Upsert(ctx, now, ToWrite(scene, now)); err != nil {
+	write := ToWrite(scene, now)
+	write.RefreshOf = workID
+	if _, err := s.Series.Upsert(ctx, now, write); err != nil && !errors.Is(err, library.ErrWorkGone) {
 		return Scene{}, err
 	}
 	return scene, nil

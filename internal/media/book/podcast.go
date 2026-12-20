@@ -667,7 +667,9 @@ func (s Service) refreshShow(ctx context.Context, workID int64, stored IDs, now 
 	book := ShowBook(basics.Title, "", s.Shows.For(ctx, basics.Title), nil)
 	// The work keeps the id it was stored under, whatever the feed now calls the show.
 	book.IDs.Podcast = stored.Podcast
-	if _, err := s.Series.Upsert(ctx, now, ToWrite(s.Format, book, now)); err != nil {
+	write := ToWrite(s.Format, book, now)
+	write.RefreshOf = workID
+	if _, err := s.Series.Upsert(ctx, now, write); err != nil {
 		return Book{}, err
 	}
 	return book, nil

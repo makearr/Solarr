@@ -1051,7 +1051,11 @@ func (s Service) Refresh(ctx context.Context, request RefreshRequest) (AddResult
 	now := s.Clock.Now()
 	write := ToWrite(series, WriteOptions{NewPart: wants, Now: now, Grace: s.grace()})
 	write.Force = request.Force
+	write.RefreshOf = request.WorkID
 	stored, err := s.Series.Upsert(ctx, now, write)
+	if errors.Is(err, library.ErrWorkGone) {
+		return AddResult{}, nil
+	}
 	if err != nil {
 		return AddResult{}, err
 	}

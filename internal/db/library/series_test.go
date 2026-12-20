@@ -590,3 +590,25 @@ func TestAPartKeepsItsScoreWhenARefreshBringsNone(t *testing.T) {
 		}
 	}
 }
+
+// A refresh of a work removed meanwhile writes nothing: it never brings the work back as an empty one.
+func TestSeriesUpsertOfARefreshNeverCreatesTheWorkItReads(t *testing.T) {
+	opened, _ := newLibrary(t)
+	series := library.NewSeries(opened)
+	first, err := series.Upsert(t.Context(), seriesAt, sampleSeries())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work WHERE id = ?`, first.WorkID); err != nil {
+		t.Fatal(err)
+	}
+	refresh := sampleSeries()
+	refresh.RefreshOf = first.WorkID
+	if _, err := series.Upsert(t.Context(), seriesAt.Add(time.Hour), refresh); !errors.Is(err, library.ErrWorkGone) {
+		t.Fatalf("refresh of a removed work: err = %v, want ErrWorkGone", err)
+	}
+	var works int
+	if err := opened.WriteDB().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work`).Scan(&works); err != nil || works != 0 {
+		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
+	}
+}

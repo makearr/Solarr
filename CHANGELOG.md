@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A refresh or enrich that is still running when its work is removed (for example by reverting an import) no longer stores the work again as an empty entry.
 - Import: a unit that is one file in the source folder shows its file name instead of "(this folder)". The TV library setting "Monitor new seasons" is now stored the way it reads (on = monitor).
 - A file that keeps its work no longer shows a "queued, waiting in Review" attempt after a rescan of an unchanged album.
 - A held import unit a person picks is recorded as having created its work, so reverting the session removes it; a revert while a placement of the session still runs is refused. Adds from import and scan ask only the fast providers and queue the slow ones as an enrich job.

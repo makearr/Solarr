@@ -375,7 +375,11 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Series,
 		return Series{}, err
 	}
 	now := s.Clock.Now()
-	if _, err := s.Series.Upsert(ctx, now, ToWrite(series, WriteOptions{Now: now, CoverDate: s.coverDates(categoryID), NewPart: func(part Part) bool { return monitored && part.Kind != PartChapter }})); err != nil {
+	write := ToWrite(series, WriteOptions{Now: now, CoverDate: s.coverDates(categoryID), NewPart: func(part Part) bool { return monitored && part.Kind != PartChapter }})
+	write.RefreshOf = workID
+	if _, err := s.Series.Upsert(ctx, now, write); errors.Is(err, library.ErrWorkGone) {
+		return Series{}, nil
+	} else if err != nil {
 		return Series{}, err
 	}
 	// A kind of part the series gains (its first annual) gets an item beside the others, under the same profile.

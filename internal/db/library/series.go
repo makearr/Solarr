@@ -91,6 +91,9 @@ type SeriesNetworkWrite struct {
 	Name, Country, Provider, ExternalID, LogoURL string
 }
 
+// ErrWorkGone is a refresh of a work that was removed meanwhile; there is nothing to write.
+var ErrWorkGone = errors.New("library: the work was removed")
+
 // SeriesWrite is everything a series refresh stores. Naming and persistence only: what the values mean is the
 // TV module's business (ADR-23).
 type SeriesWrite struct {
@@ -99,6 +102,8 @@ type SeriesWrite struct {
 	OriginalLanguage string
 	RuntimeMs        *int64
 	Description      string
+	// RefreshOf is the work a refresh reads again: the write never creates, and answers ErrWorkGone when that work is removed.
+	RefreshOf int64
 	// IDs lists every provider id; the first one already in the library decides which work this is.
 	IDs         []ExternalIDWrite
 	Aliases     []string
@@ -313,6 +318,13 @@ func (s Series) existingPartRefs(ctx context.Context, workID int64) (map[string]
 }
 
 func upsertSeriesWork(ctx context.Context, queries *librarydb.Queries, at time.Time, write SeriesWrite) (workID int64, created bool, skipped int, err error) {
+	if write.RefreshOf != 0 {
+		if _, err := queries.GetWork(ctx, write.RefreshOf); errors.Is(err, sql.ErrNoRows) {
+			return 0, false, 0, ErrWorkGone
+		} else if err != nil {
+			return 0, false, 0, fmt.Errorf("library: look up work %d: %w", write.RefreshOf, err)
+		}
+	}
 	for _, id := range write.IDs {
 		found, err := queries.GetWorkOfTypeByExternalID(ctx, librarydb.GetWorkOfTypeByExternalIDParams{
 			Provider: id.Provider, ExternalID: id.ExternalID, MediaType: write.Work.MediaType,
@@ -331,6 +343,9 @@ func upsertSeriesWork(ctx context.Context, queries *librarydb.Queries, at time.T
 		if !errors.Is(err, sql.ErrNoRows) {
 			return 0, false, 0, fmt.Errorf("library: look up work %s:%s: %w", id.Provider, id.ExternalID, err)
 		}
+	}
+	if workID == 0 && write.RefreshOf != 0 {
+		workID = write.RefreshOf
 	}
 	if workID == 0 {
 		row, err := queries.CreateWork(ctx, librarydb.CreateWorkParams{

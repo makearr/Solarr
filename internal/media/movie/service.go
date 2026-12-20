@@ -547,7 +547,11 @@ func (s Service) Refresh(ctx context.Context, request RefreshRequest) (AddResult
 	availability := s.availability(request.CategoryID, Availability(manual[FieldMinimumAvailability]))
 	write := ToWrite(movie, WriteOptions{Availability: availability, Now: now, Country: s.country()})
 	write.Force = request.Force
+	write.RefreshOf = request.WorkID
 	stored, err := s.Series.Upsert(ctx, now, write)
+	if errors.Is(err, library.ErrWorkGone) {
+		return AddResult{}, nil
+	}
 	if err != nil {
 		return AddResult{}, err
 	}

@@ -814,7 +814,11 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Book, e
 	}
 	stored := s.Format.idsOf(provider)
 	if stored.Podcast != "" {
-		return s.refreshShow(ctx, workID, stored, now)
+		show, err := s.refreshShow(ctx, workID, stored, now)
+		if errors.Is(err, library.ErrWorkGone) {
+			return Book{}, nil
+		}
+		return show, err
 	}
 	book, err := s.FetchFor(ctx, categoryID, stored, hint)
 	if err != nil {
@@ -826,7 +830,9 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Book, e
 	if refreshedAnotherBook(basics.Title, book.Title, stored, book.IDs) {
 		return Book{}, fmt.Errorf("book %d: the refresh found %q for %q with other ids; nothing was stored: %w", workID, book.Title, basics.Title, ErrOtherBook)
 	}
-	if _, err := s.Series.Upsert(ctx, now, ToWrite(s.Format, book, now)); err != nil {
+	write := ToWrite(s.Format, book, now)
+	write.RefreshOf = workID
+	if _, err := s.Series.Upsert(ctx, now, write); err != nil && !errors.Is(err, library.ErrWorkGone) {
 		return Book{}, err
 	}
 	return book, nil

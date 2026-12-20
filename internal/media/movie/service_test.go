@@ -407,3 +407,34 @@ func TestRefreshIsSkippedWhileTMDBIsDown(t *testing.T) {
 		t.Fatalf("refresh with TMDB answering not-found: err = %v, want it to go ahead", err)
 	}
 }
+
+// tmdbRemovingTheWork removes the film while the providers are being asked, as a revert does under a running refresh.
+type tmdbRemovingTheWork struct {
+	fakeTMDB
+	remove func()
+}
+
+func (f tmdbRemovingTheWork) Movie(ctx context.Context, id int64) (tmdb.Movie, error) {
+	f.remove()
+	return f.fakeTMDB.Movie(ctx, id)
+}
+
+func TestRefreshOfAFilmRemovedMeanwhileStoresNothing(t *testing.T) {
+	service, opened := newService(t, fakeTMDB{configured: true, movie: theExample()}, fakeProxy{movie: radarrmeta.Movie{TMDBID: 603, Title: "The Example Film"}})
+	added, err := service.Add(t.Context(), movie.AddRequest{IDs: movie.IDs{TMDB: 603}, CategoryID: 5, ProfileID: 1, Monitor: movie.MonitorMovieOnly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.TMDB = tmdbRemovingTheWork{fakeTMDB: fakeTMDB{configured: true, movie: theExample()}, remove: func() {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), `DELETE FROM work WHERE id = ?`, added.WorkID); err != nil {
+			t.Error(err)
+		}
+	}}
+	if _, err := service.Refresh(t.Context(), movie.RefreshRequest{WorkID: added.WorkID, CategoryID: 5, Force: true}); err != nil {
+		t.Fatalf("refresh of a removed film: %v, want it to end quietly", err)
+	}
+	var works int
+	if err := opened.WriteDB().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM work`).Scan(&works); err != nil || works != 0 {
+		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
+	}
+}
