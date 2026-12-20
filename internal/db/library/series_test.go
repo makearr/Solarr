@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -334,6 +335,51 @@ func TestWantedListsAiredMonitoredEpisodesWithoutAFileNewestFirst(t *testing.T) 
 	}
 	if other, _ := works.WantedParts(t.Context(), []int64{5}, library.WantedPartsCursor{}, 10, seriesAt); len(other) != 0 {
 		t.Errorf("another library sees %+v", other)
+	}
+}
+
+func TestWantedPartsReadOldestFirstAndByTextAcrossPages(t *testing.T) {
+	opened, _ := newLibrary(t)
+	write := sampleSeries()
+	write.Parts = []library.SeriesPartWrite{
+		{MediaRef: "s01:e01", SortKey: "a", Title: "Harbour", Date: "2020-01-05", MonitoredIfNew: true},
+		{MediaRef: "s01:e02", SortKey: "b", Title: "Lighthouse", Date: "2020-01-12", MonitoredIfNew: true},
+		{MediaRef: "s01:e03", SortKey: "c", Title: "Harbour Again", Date: "2020-01-19", MonitoredIfNew: true},
+	}
+	result, err := library.NewSeries(opened).Upsert(t.Context(), seriesAt, write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.NewDesired(opened).EnsureSeasonItem(t.Context(), library.SeasonRequest{WorkID: result.WorkID, MediaRef: "s01", CategoryID: 4, ProfileID: 1, Monitored: true}); err != nil {
+		t.Fatal(err)
+	}
+	works := library.NewWorks(opened)
+	refs := func(cursor library.WantedPartsCursor, size int64) []string {
+		t.Helper()
+		got, err := works.WantedParts(t.Context(), []int64{4}, cursor, size, seriesAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, part := range got {
+			out = append(out, part.MediaRef)
+		}
+		return out
+	}
+	if got := refs(library.WantedPartsCursor{OldestFirst: true}, 10); !slices.Equal(got, []string{"s01:e01", "s01:e02", "s01:e03"}) {
+		t.Errorf("oldest first = %v", got)
+	}
+	if got := refs(library.WantedPartsCursor{OldestFirst: true, Date: "2020-01-05", ID: 0}, 1); len(got) != 1 {
+		t.Errorf("a page of one = %v", got)
+	}
+	if got := refs(library.WantedPartsCursor{Contains: "harbour"}, 10); !slices.Equal(got, []string{"s01:e03", "s01:e01"}) {
+		t.Errorf("a part title holds the text, newest first = %v", got)
+	}
+	if got := refs(library.WantedPartsCursor{Contains: "example show"}, 10); len(got) != 3 {
+		t.Errorf("the work title holds the text: %v", got)
+	}
+	if got := refs(library.WantedPartsCursor{Contains: "nothing like it"}, 10); len(got) != 0 {
+		t.Errorf("no match = %v", got)
 	}
 }
 

@@ -21416,6 +21416,10 @@ export interface operations {
             query?: {
                 category_id?: number;
                 view?: "missing" | "cutoff";
+                /** @description Only parts whose work or own title holds this text, case ignored. */
+                q?: string;
+                /** @description Missing view only; the cutoff view keeps the work-title order. */
+                sort?: "newest" | "oldest";
                 cursor?: string;
                 limit?: number;
             };

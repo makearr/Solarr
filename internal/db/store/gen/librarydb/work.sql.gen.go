@@ -1663,29 +1663,35 @@ func (q *Queries) ListUnverifiedWorkFilePairs(ctx context.Context, mediaObjectId
 const listWantedParts = `-- name: ListWantedParts :many
 SELECT p.id AS part_id, p.work_id, w.canonical_title AS work_title, p.media_ref, p.title, p.date, p.available_at,
        CAST((SELECT MIN(d.category_id) FROM desired_item d WHERE d.work_id = w.id
-             AND d.category_id IN (SELECT value FROM json_each(?1))) AS INTEGER) AS category_id
+             AND d.category_id IN (SELECT value FROM json_each(?1))) AS INTEGER) AS category_id,
+       CAST(?2 AS INTEGER) AS oldest_first
 FROM work_part p
 JOIN work w ON w.id = p.work_id
 WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(?1)))
   AND p.monitored = 1 AND p.optional = 0
   AND ((p.available_at IS NOT NULL
-        AND p.available_at + COALESCE(p.available_grace, CASE p.available_confidence WHEN 'high' THEN 7200 WHEN 'medium' THEN 43200 ELSE 129600 END) <= ?2)
+        AND p.available_at + COALESCE(p.available_grace, CASE p.available_confidence WHEN 'high' THEN 7200 WHEN 'medium' THEN 43200 ELSE 129600 END) <= ?3)
        OR (p.available_at IS NULL AND p.date IS NOT NULL
-           AND CASE WHEN strftime('%s', p.date) IS NULL THEN p.date <= ?3
+           AND CASE WHEN strftime('%s', p.date) IS NULL THEN p.date <= ?4
                     ELSE CAST(strftime('%s', p.date) AS INTEGER)
-                         + COALESCE(p.available_grace, CASE p.available_confidence WHEN 'high' THEN 7200 WHEN 'medium' THEN 43200 ELSE 129600 END) <= ?2 END))
+                         + COALESCE(p.available_grace, CASE p.available_confidence WHEN 'high' THEN 7200 WHEN 'medium' THEN 43200 ELSE 129600 END) <= ?3 END))
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item d2 ON d2.id = f.desired_item_id
                   JOIN library_path lp ON lp.media_object_id = f.media_object_id AND lp.missing_since IS NULL
                   WHERE d2.work_id = p.work_id AND f.media_ref = p.media_ref AND f.role = 'primary')
-  AND (COALESCE(p.date, '') < ?4 OR (COALESCE(p.date, '') = ?4 AND p.id < ?5))
-ORDER BY COALESCE(p.date, '') DESC, p.id DESC
-LIMIT ?6
+  AND instr(lower(w.canonical_title || ' ' || COALESCE(p.title, '')), lower(?5)) > 0
+  AND ((?2 = 0 AND (COALESCE(p.date, '') < ?6 OR (COALESCE(p.date, '') = ?6 AND p.id < ?7)))
+       OR (?2 = 1 AND (COALESCE(p.date, '') > ?6 OR (COALESCE(p.date, '') = ?6 AND p.id > ?7))))
+ORDER BY CASE WHEN oldest_first = 1 THEN COALESCE(p.date, '') END ASC, CASE WHEN oldest_first = 0 THEN COALESCE(p.date, '') END DESC,
+         CASE WHEN oldest_first = 1 THEN p.id END ASC, CASE WHEN oldest_first = 0 THEN p.id END DESC
+LIMIT ?8
 `
 
 type ListWantedPartsParams struct {
 	CategoryIds interface{}
+	OldestFirst int64
 	Now         sql.NullInt64
 	Today       sql.NullString
+	Contains    string
 	AfterDate   sql.NullString
 	AfterID     int64
 	PageSize    int64
@@ -1700,14 +1706,17 @@ type ListWantedPartsRow struct {
 	Date        sql.NullString
 	AvailableAt sql.NullInt64
 	CategoryID  int64
+	OldestFirst int64
 }
 
-// The missing parts of one or more libraries, newest first: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
+// The missing parts of one or more libraries, newest first or oldest first, whose work or own title holds a text: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
 func (q *Queries) ListWantedParts(ctx context.Context, arg ListWantedPartsParams) ([]ListWantedPartsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listWantedParts,
 		arg.CategoryIds,
+		arg.OldestFirst,
 		arg.Now,
 		arg.Today,
+		arg.Contains,
 		arg.AfterDate,
 		arg.AfterID,
 		arg.PageSize,
@@ -1728,6 +1737,7 @@ func (q *Queries) ListWantedParts(ctx context.Context, arg ListWantedPartsParams
 			&i.Date,
 			&i.AvailableAt,
 			&i.CategoryID,
+			&i.OldestFirst,
 		); err != nil {
 			return nil, err
 		}

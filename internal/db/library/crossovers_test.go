@@ -146,3 +146,51 @@ func TestConflicts_AnEpisodeTheOtherSeriesIsAlreadyDownloadingIsNotSentTwice(t *
 		t.Error("a whole-item download is judged by its own item only")
 	}
 }
+
+// A season item may have one download for each of its episodes running together; a release that brings any episode
+// already on its way is not sent, so no episode is downloaded twice, whether the running one came alone or in a pack.
+func TestConflicts_SeveralDownloadsOfOneSeasonRunTogetherButNeverTheSameEpisodeTwice(t *testing.T) {
+	opened, _ := newLibrary(t)
+	show := createWork(t, opened, "tv", "Invented Show")
+	for _, ref := range []string{"s01:e01", "s01:e02", "s01:e03", "s01:e04"} {
+		createPart(t, opened, show.ID, ref, ref, "Episode")
+	}
+	season := createDesired(t, opened, show.ID, "SET", 1)
+	acquisitions := library.NewAcquisitions(opened)
+	send := func(ref string, parts ...string) {
+		t.Helper()
+		if _, err := acquisitions.Create(t.Context(), library.NewAcquisition{
+			DesiredItemID: &season.ID, DownloaderID: 1, DownloadClientRef: ref, Protocol: "usenet", State: "DOWNLOADING", CreatedAt: 1, UpdatedAt: 1, Parts: parts,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conflicts := func(parts ...string) bool {
+		t.Helper()
+		got, err := acquisitions.Conflicts(t.Context(), season.ID, parts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	send("one", "s01:e01")
+	if conflicts("s01:e02") {
+		t.Error("a second episode may run beside the first")
+	}
+	send("two", "s01:e02")
+	for _, c := range []struct {
+		name  string
+		parts []string
+		want  bool
+	}{
+		{"an episode already running", []string{"s01:e01"}, true},
+		{"a pack covering only running episodes", []string{"s01:e01", "s01:e02"}, true},
+		{"a pack that also brings a running episode", []string{"s01:e02", "s01:e03"}, true},
+		{"an episode nothing brings", []string{"s01:e04"}, false},
+		{"the whole season", nil, true},
+	} {
+		if got := conflicts(c.parts...); got != c.want {
+			t.Errorf("%s: conflict = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

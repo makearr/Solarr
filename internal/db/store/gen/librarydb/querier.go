@@ -1253,7 +1253,7 @@ type Querier interface {
 	ListVideoWithoutOshash(ctx context.Context, arg ListVideoWithoutOshashParams) ([]ListVideoWithoutOshashRow, error)
 	// RSS sync: the monitored, incomplete albums credited to an artist of this name or alias, ignoring case.
 	ListWantedAlbumsByArtistName(ctx context.Context, arg ListWantedAlbumsByArtistNameParams) ([]int64, error)
-	// The missing parts of one or more libraries, newest first: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
+	// The missing parts of one or more libraries, newest first or oldest first, whose work or own title holds a text: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
 	ListWantedParts(ctx context.Context, arg ListWantedPartsParams) ([]ListWantedPartsRow, error)
 	// Which of several works the library has an item for, work ids given as a JSON array.
 	ListWantedWorkIDsInCategory(ctx context.Context, arg ListWantedWorkIDsInCategoryParams) ([]int64, error)

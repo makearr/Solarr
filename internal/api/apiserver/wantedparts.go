@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
@@ -26,8 +27,9 @@ type WantedPartRow struct {
 
 // WantedPartsReader reads Wanted at the grain of a part. Defined here, implemented by the caller.
 type WantedPartsReader interface {
-	// Missing answers up to limit missing parts of the libraries after the cursor (date, id), newest first.
-	Missing(ctx context.Context, categoryIDs []int64, after paginate.TextCursor, limit int) ([]WantedPartRow, error)
+	// Missing answers up to limit missing parts of the libraries after the cursor (date, id), newest first or oldest
+	// first, only those whose work or own title holds contains.
+	Missing(ctx context.Context, categoryIDs []int64, after paginate.TextCursor, contains string, oldestFirst bool, limit int) ([]WantedPartRow, error)
 	// Held answers every part of a library with a measured file, for the cutoff view to judge.
 	Held(ctx context.Context, categoryID int64) ([]WantedPartRow, error)
 }
@@ -45,6 +47,13 @@ func (s *Server) routeListWantedParts(w http.ResponseWriter, r *http.Request) {
 	}
 	if raw := query.Get("cursor"); raw != "" {
 		params.Cursor = &raw
+	}
+	if raw := query.Get("q"); raw != "" {
+		params.Q = &raw
+	}
+	if raw := query.Get("sort"); raw != "" {
+		sort := gen.ListWantedPartsParamsSort(raw)
+		params.Sort = &sort
 	}
 	if raw := query.Get("view"); raw != "" {
 		view := gen.ListWantedPartsParamsView(raw)
@@ -100,6 +109,9 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 				return
 			}
 			for _, row := range held {
+				if !strings.Contains(strings.ToLower(row.WorkTitle+" "+row.Title), strings.ToLower(derefOr(params.Q, ""))) {
+					continue
+				}
 				view := wantedPartView(row)
 				if view.File == nil {
 					continue
@@ -132,7 +144,7 @@ func (s *Server) ListWantedParts(w http.ResponseWriter, r *http.Request, params 
 		writeJSON(w, s.logger, http.StatusOK, page)
 		return
 	}
-	rows, err := s.wantedParts.Missing(r.Context(), categoryIDsOf(categories), cursor, limit+1)
+	rows, err := s.wantedParts.Missing(r.Context(), categoryIDsOf(categories), cursor, derefOr(params.Q, ""), derefOr(params.Sort, gen.ListWantedPartsParamsSortNewest) == gen.ListWantedPartsParamsSortOldest, limit+1)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return

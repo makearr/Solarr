@@ -5416,6 +5416,24 @@ func (e ListWantedPartsParamsView) Valid() bool {
 	}
 }
 
+// Defines values for ListWantedPartsParamsSort.
+const (
+	ListWantedPartsParamsSortNewest ListWantedPartsParamsSort = "newest"
+	ListWantedPartsParamsSortOldest ListWantedPartsParamsSort = "oldest"
+)
+
+// Valid indicates whether the value is a known member of the ListWantedPartsParamsSort enum.
+func (e ListWantedPartsParamsSort) Valid() bool {
+	switch e {
+	case ListWantedPartsParamsSortNewest:
+		return true
+	case ListWantedPartsParamsSortOldest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListWorksParamsDir.
 const (
 	ListWorksParamsDirAsc  ListWorksParamsDir = "asc"
@@ -15033,12 +15051,21 @@ type CreateUserAPIKeyJSONBody struct {
 type ListWantedPartsParams struct {
 	CategoryId *int64                     `form:"category_id,omitempty" json:"category_id,omitempty"`
 	View       *ListWantedPartsParamsView `form:"view,omitempty" json:"view,omitempty"`
-	Cursor     *string                    `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit      *int                       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Q Only parts whose work or own title holds this text, case ignored.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Sort Missing view only; the cutoff view keeps the work-title order.
+	Sort   *ListWantedPartsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+	Cursor *string                    `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int                       `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListWantedPartsParamsView defines parameters for ListWantedParts.
 type ListWantedPartsParamsView string
+
+// ListWantedPartsParamsSort defines parameters for ListWantedParts.
+type ListWantedPartsParamsSort string
 
 // ListWorksParams defines parameters for ListWorks.
 type ListWorksParams struct {
@@ -32533,6 +32560,32 @@ func (siw *ServerInterfaceWrapper) ListWantedParts(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
 		}
 		return
 	}

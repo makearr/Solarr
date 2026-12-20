@@ -22,8 +22,8 @@ type WantedParts struct {
 }
 
 // Missing answers a page of the given libraries' missing parts.
-func (a WantedParts) Missing(ctx context.Context, categoryIDs []int64, after paginate.TextCursor, limit int) ([]apiserver.WantedPartRow, error) {
-	parts, err := a.Works.WantedParts(ctx, categoryIDs, library.WantedPartsCursor{Date: after.Sort, ID: after.ID}, int64(limit), a.Clock.Now())
+func (a WantedParts) Missing(ctx context.Context, categoryIDs []int64, after paginate.TextCursor, contains string, oldestFirst bool, limit int) ([]apiserver.WantedPartRow, error) {
+	parts, err := a.Works.WantedParts(ctx, categoryIDs, library.WantedPartsCursor{Date: after.Sort, ID: after.ID, Contains: contains, OldestFirst: oldestFirst}, int64(limit), a.Clock.Now())
 	if err != nil {
 		return nil, err
 	}

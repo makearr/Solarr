@@ -389,3 +389,26 @@ func TestAskPagesAFullPageButNotAnEpisodeOrAShortPage(t *testing.T) {
 		}
 	}
 }
+
+func TestEvaluateInOrderRefusesAReleaseInALanguageTheLibraryDoesNotWantWithAStructuredReason(t *testing.T) {
+	ranked := profiles(t, webProfile)
+	policy := &score.LanguagePolicy{AudioRequired: []string{"en"}}
+	withLanguage := func(languages ...string) score.Facts {
+		f := facts("1080p", "webdl")
+		f.File.AudioLanguages = languages
+		return f
+	}
+	refused := judge.EvaluateInOrder(ranked, withLanguage("de"), policy)
+	if refused.Outcome != model.OutcomeReject || len(refused.Rejections) != 1 || refused.Rejections[0].Field != "audio_language" {
+		t.Fatalf("a release in another language is refused by the language gate: %+v", refused)
+	}
+	if kept := judge.EvaluateInOrder(ranked, withLanguage("en"), policy); kept.Outcome != model.OutcomeAccept {
+		t.Errorf("a release in the wanted language is kept: %+v", kept)
+	}
+	if said := judge.EvaluateInOrder(ranked, withLanguage(), policy); said.Outcome != model.OutcomeDefer {
+		t.Errorf("a release that names no language is deferred, not refused: %+v", said)
+	}
+	if free := judge.EvaluateInOrder(ranked, withLanguage("de"), nil); free.Outcome != model.OutcomeAccept {
+		t.Errorf("a library without a language profile refuses nothing for language: %+v", free)
+	}
+}

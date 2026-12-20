@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Wanted (episodes, issues and other parts) can be filtered by title and read oldest first as well as newest first.
+
 - A held import preview now names what it found: each candidate shows its title, year and creator (as the provider answered, else as the folder reads), not just an id.
 
 - A book, audiobook or comic series that no provider knows, but whose folder or file names give an author and title (or a series), now appears in the library as an unverified work: counted and browsable, never wanted or searched, its files still listed in Review, and released when a later scan or "Identify as" finds what it is.

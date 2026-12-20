@@ -599,11 +599,12 @@ WHERE work_id = sqlc.arg(work_id)
   AND (sort_key > sqlc.arg(after_sort_key) OR (sort_key = sqlc.arg(after_sort_key) AND id > sqlc.arg(after_id)))
 ORDER BY sort_key, id LIMIT sqlc.arg(page_size);
 
--- The missing parts of one or more libraries, newest first: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
+-- The missing parts of one or more libraries, newest first or oldest first, whose work or own title holds a text: monitored, out (past their time and grace, as PartOut says), and no file covers them (Sonarr's Wanted, Missing).
 -- name: ListWantedParts :many
 SELECT p.id AS part_id, p.work_id, w.canonical_title AS work_title, p.media_ref, p.title, p.date, p.available_at,
        CAST((SELECT MIN(d.category_id) FROM desired_item d WHERE d.work_id = w.id
-             AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))) AS INTEGER) AS category_id
+             AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids)))) AS INTEGER) AS category_id,
+       CAST(sqlc.arg(oldest_first) AS INTEGER) AS oldest_first
 FROM work_part p
 JOIN work w ON w.id = p.work_id
 WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id IN (SELECT value FROM json_each(sqlc.arg(category_ids))))
@@ -617,8 +618,11 @@ WHERE EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category
   AND NOT EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item d2 ON d2.id = f.desired_item_id
                   JOIN library_path lp ON lp.media_object_id = f.media_object_id AND lp.missing_since IS NULL
                   WHERE d2.work_id = p.work_id AND f.media_ref = p.media_ref AND f.role = 'primary')
-  AND (COALESCE(p.date, '') < sqlc.arg(after_date) OR (COALESCE(p.date, '') = sqlc.arg(after_date) AND p.id < sqlc.arg(after_id)))
-ORDER BY COALESCE(p.date, '') DESC, p.id DESC
+  AND instr(lower(w.canonical_title || ' ' || COALESCE(p.title, '')), lower(sqlc.arg(contains))) > 0
+  AND ((sqlc.arg(oldest_first) = 0 AND (COALESCE(p.date, '') < sqlc.arg(after_date) OR (COALESCE(p.date, '') = sqlc.arg(after_date) AND p.id < sqlc.arg(after_id))))
+       OR (sqlc.arg(oldest_first) = 1 AND (COALESCE(p.date, '') > sqlc.arg(after_date) OR (COALESCE(p.date, '') = sqlc.arg(after_date) AND p.id > sqlc.arg(after_id)))))
+ORDER BY CASE WHEN oldest_first = 1 THEN COALESCE(p.date, '') END ASC, CASE WHEN oldest_first = 0 THEN COALESCE(p.date, '') END DESC,
+         CASE WHEN oldest_first = 1 THEN p.id END ASC, CASE WHEN oldest_first = 0 THEN p.id END DESC
 LIMIT sqlc.arg(page_size);
 
 -- A work has files while one of them has a path no sweep found gone.

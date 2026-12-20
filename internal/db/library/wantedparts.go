@@ -23,23 +23,31 @@ type WantedPart struct {
 	File *PartFile
 }
 
-// WantedPartsCursor is where the next page of missing parts starts; the zero value is the first page.
+// WantedPartsCursor is where the next page of missing parts starts (the zero value is the first page) and how the
+// pages read: newest first unless OldestFirst, and only the parts whose work or own title holds Contains.
 type WantedPartsCursor struct {
-	Date string
-	ID   int64
+	Date        string
+	ID          int64
+	Contains    string
+	OldestFirst bool
 }
 
-// WantedParts lists the missing parts of the given libraries, newest first, up to pageSize after the cursor.
+// WantedParts lists the missing parts of the given libraries, newest first (or as the cursor says), up to pageSize after the cursor.
 func (w Works) WantedParts(ctx context.Context, categoryIDs []int64, after WantedPartsCursor, pageSize int64, now time.Time) ([]WantedPart, error) {
 	afterDate, afterID := after.Date, after.ID
 	// The zero cursor alone is the first page: a page may end on a part with no date, which is Date "" too.
-	if afterDate == "" && afterID == 0 {
+	if afterDate == "" && afterID == 0 && !after.OldestFirst {
 		afterDate, afterID = "9999-99-99", 1<<62-1
+	}
+	oldestFirst := int64(0)
+	if after.OldestFirst {
+		oldestFirst = 1
 	}
 	rows, err := librarydb.New(w.store.Read()).ListWantedParts(ctx, librarydb.ListWantedPartsParams{
 		CategoryIds: categoryIDsJSON(categoryIDs), Now: sql.NullInt64{Int64: now.Unix(), Valid: true},
 		Today:     sql.NullString{String: now.UTC().Format("2006-01-02"), Valid: true},
 		AfterDate: sql.NullString{String: afterDate, Valid: true}, AfterID: afterID, PageSize: pageSize,
+		Contains: after.Contains, OldestFirst: oldestFirst,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("library: wanted parts: %w", err)

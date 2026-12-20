@@ -19,6 +19,7 @@ import { grabNote } from "./grabNote";
 import { fileTagChips } from "./workFormat";
 import { PageHeader } from "@/ui/PageHeader";
 import { SearchingLink } from "./SearchingLink";
+import { useDebouncedValue } from "../useDebouncedValue";
 
 type Part = components["schemas"]["WantedPart"];
 
@@ -35,16 +36,19 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
   const label = useLibraryLabel();
   const libraryName = (id: number) => { const found = libraries.data?.find((library) => library.id === id); return found ? label(found) : ""; };
   const [view, setView] = useState<View>("missing");
+  const [text, setText] = useState("");
+  const filter = useDebouncedValue(text.trim(), 300);
+  const [oldest, setOldest] = useState(false);
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Part | null>(null);
   const keyOf = (part: Part) => `${part.work_id}:${part.group_ref}`;
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const pages = useInfiniteQuery({
-    queryKey: ["wanted", "parts", categoryId ?? "all", view],
+    queryKey: ["wanted", "parts", categoryId ?? "all", view, filter, oldest],
     initialPageParam: "",
     queryFn: ({ pageParam }) => ok(api.GET("/wanted/parts", {
-      params: { query: { category_id: categoryId ? Number(categoryId) : undefined, limit: 100, view, ...(pageParam ? { cursor: pageParam } : {}) } },
+      params: { query: { category_id: categoryId ? Number(categoryId) : undefined, limit: 100, view, ...(filter ? { q: filter } : {}), ...(oldest ? { sort: "oldest" as const } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
     })),
     getNextPageParam: (last) => last.next_cursor || undefined,
   });
@@ -110,6 +114,25 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
             {key === "missing" ? t("workIndex.status.missing") : t("partWanted.cutoffUnmet")}
           </button>
         ))}
+        <input
+          type="search"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={t("partWanted.filter")}
+          aria-label={t("partWanted.filter")}
+          className="rounded-md border border-border-subtle bg-transparent px-2 py-1 text-xs"
+        />
+        {view === "missing" ? (
+          <select
+            value={oldest ? "oldest" : "newest"}
+            onChange={(event) => setOldest(event.target.value === "oldest")}
+            aria-label={t("partWanted.newestFirst")}
+            className="rounded-md border border-border-subtle bg-transparent px-2 py-1 text-xs"
+          >
+            <option value="newest">{t("partWanted.newestFirst")}</option>
+            <option value="oldest">{t("partWanted.oldestFirst")}</option>
+          </select>
+        ) : undefined}
       </div>
         }
         actions={
