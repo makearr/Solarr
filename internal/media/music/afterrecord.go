@@ -3,6 +3,7 @@ package music
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -16,6 +17,12 @@ func (c Consumer) afterRecord(ctx context.Context, recorded works.Recorded) erro
 	byWork := map[int64][]works.RecordedFile{}
 	var order []int64
 	for _, file := range recorded.Files {
+		if file.WorkID != 0 && file.Match.Work != nil && IsVideoFile(file.Observed.File.RelPath) {
+			if err := c.afterVideo(ctx, recorded.CategoryID, file); err != nil {
+				return fmt.Errorf("music: %w", err)
+			}
+			continue
+		}
 		if file.WorkID == 0 || file.Match.Claim == nil {
 			continue
 		}
@@ -70,4 +77,35 @@ func bestCopiesFirst(files []works.RecordedFile) []works.RecordedFile {
 		return cmp.Or(cmp.Compare(first[stem(a)], first[stem(b)]), betterCopy(a.Observed, b.Observed))
 	})
 	return sorted
+}
+
+// afterVideo completes a recorded video: a library that does not want videos keeps it unwanted, its item takes the file,
+// a music video joins the album of its track, and its artist is credited.
+func (c Consumer) afterVideo(ctx context.Context, categoryID int64, file works.RecordedFile) error {
+	read, _ := c.matcher.videoReads.Take(file.Match.Work.External)
+	wantsVideos := false
+	if c.categories != nil {
+		category, found := c.categories.Category(categoryID)
+		wantsVideos = found && category.MusicVideos
+	}
+	if !wantsVideos {
+		if err := c.unmonitorWork(ctx, file.WorkID); err != nil {
+			return err
+		}
+	}
+	now := c.clock.Now()
+	if err := attachVideoFile(ctx, c.desired, c.categories, c.defaultProfileID, categoryID, file.WorkID, file.MediaObjectID, now.Unix()); err != nil {
+		return err
+	}
+	if err := linkVideoAlbum(ctx, c.identity, now, file.WorkID, read.Identity); err != nil {
+		return err
+	}
+	if read.Artist == "" || c.people == nil {
+		return nil
+	}
+	personID, err := c.people.ResolveFolderArtist(ctx, now, ProviderLocalArtist, read.Artist)
+	if err != nil {
+		return err
+	}
+	return c.people.AddLeadCredit(ctx, file.WorkID, personID, CreditRoleArtist)
 }

@@ -91,6 +91,14 @@ func NewConsumer(config ConsumerConfig) Consumer {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	matcher.videos, matcher.videoReads = config.Videos, works.NewPendingAdds[videoRead]()
+	matcher.kindOf = func(categoryID int64) string {
+		if config.Categories == nil {
+			return ""
+		}
+		category, _ := config.Categories.Category(categoryID)
+		return category.Kind
+	}
 	c := Consumer{
 		fsys: config.FS, physical: config.Physical, identity: config.Identity,
 		unidentified: config.Unidentified, matcher: matcher, videos: config.Videos,
@@ -107,6 +115,7 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		Claim: func(folder string) (library.AttributeClaim, bool) {
 			return attributeClaimFromReleaseName(path.Base(folder)), true
 		},
+		Unclaimed: func(observed scan.Observed) bool { return IsVideoFile(observed.File.RelPath) },
 		// Change File Date sets a track to its release date.
 		FileDate: func(observed scan.Observed) (time.Time, bool) {
 			return parseReleaseDate(observed.Probe.Tags.First("date", "originaldate", "year"))
@@ -125,15 +134,7 @@ func (c Consumer) Observe(
 ) error {
 	// Every lookup the scan makes follows the library's own provider order.
 	ctx = musicbrainz.ForLibrary(ctx, categoryID)
-	sound, videos := splitVideos(batch)
-	videos = slices.DeleteFunc(videos, func(observed scan.Observed) bool { return observed.Probe.Err != nil })
-	if err := c.observeVideos(ctx, root, categoryID, videos); err != nil {
-		return err
-	}
-	if len(sound) == 0 {
-		return nil
-	}
-	return c.shared.Observe(ctx, root, categoryID, sound)
+	return c.shared.Observe(ctx, root, categoryID, batch)
 }
 
 // DiscoverWanted is section 19.6's discovery shared with import commit so there is one policy, not two; an unenriched tracklist is aligned later from recorded claims. A no-op without desired/categories, category 0, or monitor_discovered=none.

@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/scan"
@@ -49,6 +50,11 @@ type Matcher struct {
 	chain        model.ChainConfig
 	threshold    func() float64
 	logger       *slog.Logger
+	// videos, kindOf and videoReads are set by the Consumer that scans video files as units: what names a video, a
+	// library's kind, and what the match read of each video for its after-record step.
+	videos     VideoLookup
+	kindOf     func(categoryID int64) string
+	videoReads *works.PendingAdds[videoRead]
 }
 
 var _ batch.Matcher = Matcher{}
@@ -69,8 +75,13 @@ func NewMatcher(config MatcherConfig) Matcher {
 	}
 }
 
-// UnitOf is the unit a library scan matches a file with: its album folder.
-func (Matcher) UnitOf(_ int64, relPath string) string { return path.Dir(relPath) }
+// UnitOf is the unit a library scan matches a file with: its album folder, and a video alone, since it is no track of it.
+func (Matcher) UnitOf(_ int64, relPath string) string {
+	if IsVideoFile(relPath) {
+		return relPath
+	}
+	return path.Dir(relPath)
+}
 
 // inPlaceRequest is one unit of a library scan: a folder's registered files, as the scan read them.
 type inPlaceRequest struct {
@@ -155,6 +166,10 @@ func (m Matcher) matchUnitsInPlace(ctx context.Context, request batch.MatchReque
 	matches := make([]batch.UnitMatch, len(request.Units))
 	root := settings.RootFolder{ID: request.RootFolderID, Path: request.SourcePath}
 	for index, unit := range request.Units {
+		if isVideoUnit(unit) {
+			matches[index] = m.matchVideoUnit(ctx, request, unit)
+			continue
+		}
 		observed := make([]scan.Observed, len(unit.Media))
 		for i, file := range unit.Media {
 			observed[i] = scan.Observed{

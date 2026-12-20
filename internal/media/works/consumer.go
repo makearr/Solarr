@@ -153,6 +153,8 @@ type ConsumerConfig struct {
 	Categories CategoryReader
 	// Claim is what a folder's name claims of the files in it (a release name's format); nil claims nothing.
 	Claim func(folder string) (library.AttributeClaim, bool)
+	// Unclaimed says a file takes no claim from its folder's name (a video in a folder named for an album); nil claims every file.
+	Unclaimed func(observed scan.Observed) bool
 	// FileDate is the date a file's own data gives it, for a library that sets file dates; nil leaves it to the part's
 	// air date or the work's release day.
 	FileDate func(observed scan.Observed) (time.Time, bool)
@@ -650,6 +652,9 @@ func (c Consumer) recordClaims(ctx context.Context, readable []scan.Observed, re
 	byFolder := map[string]folderClaim{}
 	var claimed []library.ClaimedFile
 	for i, observed := range readable {
+		if c.config.Unclaimed != nil && c.config.Unclaimed(observed) {
+			continue
+		}
 		folder := path.Dir(observed.File.RelPath)
 		claim, seen := byFolder[folder]
 		if !seen {

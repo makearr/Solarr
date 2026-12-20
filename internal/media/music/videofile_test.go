@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/media/music"
+	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/scan"
 )
@@ -82,5 +83,42 @@ func TestObserve_VideoFilesBecomeUnverifiedVideoWorksCreditedToTheirArtist(t *te
 	have := got{Type: work.MediaType, Title: work.CanonicalTitle, Subtype: work.Subtype.String, Lead: work.LeadPersonID.Valid}
 	if have != want {
 		t.Errorf("work = %+v, want %+v", have, want)
+	}
+}
+
+func TestObserve_AVideoTheLookupNamesIsItsRecordingLinkedToItsAlbumAndWaitsForNoOne(t *testing.T) {
+	opened, fsys, fake := newTestLibrary(t)
+	people := library.NewPeople(opened)
+	consumer := music.NewConsumer(music.ConsumerConfig{
+		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
+		Unidentified: library.NewUnidentified(opened), People: &people,
+		Videos: fakeVideoLookup{recordings: []musicbrainz.RecordingMatch{{
+			RecordingMBID: "rec-sesoge", Title: "Sesoge", ArtistCredit: "Katupoken",
+			ReleaseGroups: []musicbrainz.ReleaseGroup{{MBID: "rg-sesoge", Title: "Sesoge Songs", FirstReleaseDate: "2011-10-28"}},
+		}}},
+		Clock: fake, Logger: slog.New(slog.DiscardHandler),
+	})
+	content := []byte("video bytes")
+	writeMusicFile(t, fsys, "Katupoken/Katupoken - Sesoge (2019).mkv", content)
+	observed := observedFile("Katupoken/Katupoken - Sesoge (2019).mkv", int64(len(content)), nil)
+	observed.Probe.Measured.Duration = 4 * time.Minute
+
+	if err := consumer.Observe(t.Context(), settings.RootFolder{ID: 1, Path: testRoot, Online: true}, 0, []scan.Observed{observed}); err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	queries := librarydb.New(opened.Read())
+	work, err := queries.GetWorkByExternalID(t.Context(), librarydb.GetWorkByExternalIDParams{Provider: music.ProviderVideoRecording, ExternalID: "rec-sesoge"})
+	if err != nil {
+		t.Fatalf("the video is the recording the lookup named: %v", err)
+	}
+	if _, err := queries.GetWorkByExternalID(t.Context(), librarydb.GetWorkByExternalIDParams{Provider: music.ProviderVideoAlbum, ExternalID: music.VideoAlbumID("rg-sesoge", "rec-sesoge")}); err != nil {
+		t.Errorf("the video is linked to the album of its track: %v", err)
+	}
+	if !work.LeadPersonID.Valid {
+		t.Error("the video is credited to its artist")
+	}
+	var queued int
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM identification_queue`).Scan(&queued); err != nil || queued != 0 {
+		t.Errorf("queued = %d, %v; a named video waits for no one", queued, err)
 	}
 }
