@@ -1996,6 +1996,48 @@ func (e LibraryQualityWritePreferredProtocol) Valid() bool {
 	}
 }
 
+// Defines values for LibrarySettingDefinitionKind.
+const (
+	LibrarySettingDefinitionKindBool   LibrarySettingDefinitionKind = "bool"
+	LibrarySettingDefinitionKindInt    LibrarySettingDefinitionKind = "int"
+	LibrarySettingDefinitionKindString LibrarySettingDefinitionKind = "string"
+)
+
+// Valid indicates whether the value is a known member of the LibrarySettingDefinitionKind enum.
+func (e LibrarySettingDefinitionKind) Valid() bool {
+	switch e {
+	case LibrarySettingDefinitionKindBool:
+		return true
+	case LibrarySettingDefinitionKindInt:
+		return true
+	case LibrarySettingDefinitionKindString:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LibrarySettingDefinitionTier.
+const (
+	LibrarySettingDefinitionTierAdvanced LibrarySettingDefinitionTier = "advanced"
+	LibrarySettingDefinitionTierExpert   LibrarySettingDefinitionTier = "expert"
+	LibrarySettingDefinitionTierNormal   LibrarySettingDefinitionTier = "normal"
+)
+
+// Valid indicates whether the value is a known member of the LibrarySettingDefinitionTier enum.
+func (e LibrarySettingDefinitionTier) Valid() bool {
+	switch e {
+	case LibrarySettingDefinitionTierAdvanced:
+		return true
+	case LibrarySettingDefinitionTierExpert:
+		return true
+	case LibrarySettingDefinitionTierNormal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LinkPreviewLinksMethod.
 const (
 	LinkPreviewLinksMethodHardlink LinkPreviewLinksMethod = "hardlink"
@@ -9394,6 +9436,53 @@ type LibrarySearchShare struct {
 	Share int64   `json:"share"`
 }
 
+// LibrarySettingDefinition defines model for LibrarySettingDefinition.
+type LibrarySettingDefinition struct {
+	// Choices The words a string key allows; absent when any text does.
+	Choices *[]string `json:"choices,omitempty"`
+
+	// Default The value a library holds until one is saved.
+	Default any    `json:"default"`
+	Help    string `json:"help"`
+
+	// Key Example: acquisition.protocol_delay_minutes
+	Key  string                       `json:"key"`
+	Kind LibrarySettingDefinitionKind `json:"kind"`
+
+	// Max The most a number key allows; absent when unbounded.
+	Max *int64 `json:"max,omitempty"`
+
+	// Min The least a number key allows.
+	Min  *int64 `json:"min,omitempty"`
+	Name string `json:"name"`
+
+	// Section The settings page the key belongs on.
+	//
+	// Example: quality
+	Section string                       `json:"section"`
+	Tier    LibrarySettingDefinitionTier `json:"tier"`
+
+	// Value The library's value
+	Value any `json:"value"`
+}
+
+// LibrarySettingDefinitionKind defines model for LibrarySettingDefinition.Kind.
+type LibrarySettingDefinitionKind string
+
+// LibrarySettingDefinitionTier defines model for LibrarySettingDefinition.Tier.
+type LibrarySettingDefinitionTier string
+
+// LibrarySettings defines model for LibrarySettings.
+type LibrarySettings struct {
+	Settings []LibrarySettingDefinition `json:"settings"`
+}
+
+// LibrarySettingsPatch defines model for LibrarySettingsPatch.
+type LibrarySettingsPatch struct {
+	// Values The keys to change and their new values.
+	Values map[string]any `json:"values"`
+}
+
 // LibrarySuggestion The library a work belongs in by the libraries' rules (ADR-56), and why; absent when no rule says. Only libraries the caller may add to are suggested.
 type LibrarySuggestion struct {
 	CategoryId int64  `json:"category_id"`
@@ -15714,6 +15803,9 @@ type CreateImportListJSONRequestBody = ImportListWrite
 // SetLibraryLastLevelJSONRequestBody defines body for SetLibraryLastLevel for application/json ContentType.
 type SetLibraryLastLevelJSONRequestBody SetLibraryLastLevelJSONBody
 
+// PatchLibrarySettingsJSONRequestBody defines body for PatchLibrarySettings for application/json ContentType.
+type PatchLibrarySettingsJSONRequestBody = LibrarySettingsPatch
+
 // RecycleWatchedWorksJSONRequestBody defines body for RecycleWatchedWorks for application/json ContentType.
 type RecycleWatchedWorksJSONRequestBody = RecycleWatchedRequest
 
@@ -16694,6 +16786,12 @@ type ServerInterface interface {
 	// SetLibraryLastLevel Remember the level last visited in this library (ADR-54).
 	// (PUT /libraries/{id}/last-level)
 	SetLibraryLastLevel(w http.ResponseWriter, r *http.Request, id int64)
+	// GetLibrarySettings The per-library settings that apply to a library, each with its definition and value. Administrator only.
+	// (GET /libraries/{id}/settings)
+	GetLibrarySettings(w http.ResponseWriter, r *http.Request, id int64)
+	// PatchLibrarySettings Change some of a library's settings. Administrator only.
+	// (PATCH /libraries/{id}/settings)
+	PatchLibrarySettings(w http.ResponseWriter, r *http.Request, id int64)
 	// ListWatchedWorks Works every counted user has played, last played at least so many days ago, that still have files. Administrator only.
 	// (GET /libraries/{id}/watched)
 	ListWatchedWorks(w http.ResponseWriter, r *http.Request, id int64, params ListWatchedWorksParams)
@@ -18874,6 +18972,18 @@ func (_ Unimplemented) CreateImportList(w http.ResponseWriter, r *http.Request, 
 // SetLibraryLastLevel Remember the level last visited in this library (ADR-54).
 // (PUT /libraries/{id}/last-level)
 func (_ Unimplemented) SetLibraryLastLevel(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLibrarySettings The per-library settings that apply to a library, each with its definition and value. Administrator only.
+// (GET /libraries/{id}/settings)
+func (_ Unimplemented) GetLibrarySettings(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PatchLibrarySettings Change some of a library's settings. Administrator only.
+// (PATCH /libraries/{id}/settings)
+func (_ Unimplemented) PatchLibrarySettings(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26571,6 +26681,58 @@ func (siw *ServerInterfaceWrapper) SetLibraryLastLevel(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetLibraryLastLevel(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLibrarySettings operation middleware
+func (siw *ServerInterfaceWrapper) GetLibrarySettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLibrarySettings(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchLibrarySettings operation middleware
+func (siw *ServerInterfaceWrapper) PatchLibrarySettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchLibrarySettings(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35887,6 +36049,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/categories/{id}/release-types", wrapper.SetLibraryReleaseTypes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/libraries/{id}/settings", wrapper.GetLibrarySettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/libraries/{id}/settings", wrapper.PatchLibrarySettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/quality", wrapper.GetLibraryQuality)

@@ -8465,6 +8465,51 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /libraries/{id}/settings:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getLibrarySettings
+      tags: [settings]
+      summary: The per-library settings that apply to a library, each with its definition and value. Administrator only.
+      description: >-
+        Every key of the registry that applies to the library's media type, ordered by section then key. A key never
+        saved holds its default.
+      responses:
+        "200":
+          description: The library's settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LibrarySettings" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: patchLibrarySettings
+      tags: [settings]
+      summary: Change some of a library's settings. Administrator only.
+      description: >-
+        Only the keys named are changed. Every problem (an unknown key, a value of the wrong type or out of range) is
+        reported at once and nothing is written then.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LibrarySettingsPatch" }
+      responses:
+        "200":
+          description: The library's settings after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LibrarySettings" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /categories/{id}/quality:
     parameters:
       - name: id
@@ -13102,6 +13147,42 @@ components:
         also_for: { type: array, items: { type: string }, description: The libraries it serves outside their order. }
         provisional: { type: boolean, description: A media server of the person's own, asked first and ranked after every other provider. }
         custom: { type: boolean, description: A provider that is a definition file of the person's own. }
+
+    LibrarySettingDefinition:
+      type: object
+      required: [key, name, help, section, kind, tier, default, value]
+      properties:
+        key: { type: string, example: "acquisition.protocol_delay_minutes" }
+        name: { type: string }
+        help: { type: string }
+        section: { type: string, description: The settings page the key belongs on., example: quality }
+        kind: { type: string, enum: [string, int, bool] }
+        tier: { type: string, enum: [normal, advanced, expert] }
+        default: { description: The value a library holds until one is saved. }
+        value: { description: The library's value, the default when none was saved. }
+        choices:
+          type: array
+          items: { type: string }
+          description: The words a string key allows; absent when any text does.
+        min: { type: integer, format: int64, description: The least a number key allows. }
+        max: { type: integer, format: int64, description: The most a number key allows; absent when unbounded. }
+
+    LibrarySettings:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          type: array
+          items: { $ref: "#/components/schemas/LibrarySettingDefinition" }
+
+    LibrarySettingsPatch:
+      type: object
+      required: [values]
+      properties:
+        values:
+          type: object
+          description: The keys to change and their new values.
+          additionalProperties: {}
 
     LibraryQualityWrite:
       type: object

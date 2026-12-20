@@ -14,3 +14,17 @@ CREATE TABLE subtitle_provider (
   enabled     INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
   credentials BLOB
 );
+
+-- One library's value for a key the registry defines (plan/09 section 13); a key without a row holds its default.
+CREATE TABLE library_setting (
+  category_id INTEGER NOT NULL REFERENCES category(id) ON DELETE CASCADE,
+  key         TEXT    NOT NULL,
+  value_json  TEXT    NOT NULL,
+  PRIMARY KEY (category_id, key)
+) WITHOUT ROWID;
+
+-- The delay profile moves here; the category columns stay, unread.
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'acquisition.preferred_protocol', json_quote(preferred_protocol) FROM category WHERE preferred_protocol <> '';
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'acquisition.protocol_delay_minutes', CAST(protocol_delay_minutes AS TEXT) FROM category WHERE protocol_delay_minutes <> 0;

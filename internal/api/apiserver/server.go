@@ -846,6 +846,8 @@ func New(config Config) (*Server, error) {
 			secured.Put("/categories/{id}/metadata-sources", wrapped.SetLibraryMetadataSources)
 			secured.Get("/categories/{id}/release-types", wrapped.GetLibraryReleaseTypes)
 			secured.Put("/categories/{id}/release-types", wrapped.SetLibraryReleaseTypes)
+			secured.Get("/libraries/{id}/settings", wrapped.GetLibrarySettings)
+			secured.Patch("/libraries/{id}/settings", wrapped.PatchLibrarySettings)
 			secured.Get("/categories/{id}/quality", wrapped.GetLibraryQuality)
 			secured.Put("/categories/{id}/quality", wrapped.SetLibraryQuality)
 			secured.Post("/categories/{id}/quality/preview", wrapped.PreviewLibraryQuality)

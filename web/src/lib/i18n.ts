@@ -2502,6 +2502,8 @@ const catalogue = {
   "unmatch.title": "Take back this match?",
   "unmatch.consequence": "The files in {folder} stop belonging to this work and wait under Unidentified; scans leave them there until you place them. Nothing is moved or deleted on disk. A work left with no files nobody asked for is removed.",
   "unmatch.confirm": "Take back",
+  "librarySettings.couldNotBeSaved": "The settings could not be saved.",
+  "librarySettings.none": "None",
   "identifyUnverified.button": "Identify as...",
   "identifyUnverified.title": "Identify this as a known work",
   "identifyUnverified.noFolder": "The files of this work have no known folder.",

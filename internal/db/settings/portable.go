@@ -216,7 +216,9 @@ type CategoryEntry struct {
 	// when it does not follow the general one.
 	SearchShare *int64            `yaml:"search_share,omitempty"`
 	SearchSplit *SearchSplitEntry `yaml:"search_split,omitempty"`
-	// PreferredProtocol and ProtocolDelayMinutes are the delay profile; both are omitted at their defaults.
+	// Settings are the library's per-library settings (library_setting) not at their default, by key.
+	Settings map[string]any `yaml:"settings,omitempty"`
+	// PreferredProtocol and ProtocolDelayMinutes are the delay profile as the last release exported it; read, never written.
 	PreferredProtocol    string `yaml:"preferred_protocol,omitempty"`
 	ProtocolDelayMinutes int64  `yaml:"protocol_delay_minutes,omitempty"`
 	LanguageProfile      string `yaml:"language_profile,omitempty"`
@@ -659,7 +661,7 @@ func (c *Cache) Export() Document {
 		if !category.SearchSplitDefault {
 			entry.SearchSplit = &SearchSplitEntry{New: category.SearchSplit.New, Gap: category.SearchSplit.Gap, Upgrade: category.SearchSplit.Upgrade}
 		}
-		entry.PreferredProtocol, entry.ProtocolDelayMinutes = category.PreferredProtocol, category.ProtocolDelayMinutes
+		entry.Settings = exportedLibrarySettings(snapshot.LibrarySettingValues(category.ID))
 		if category.LanguageProfileID != nil {
 			entry.LanguageProfile = languageNameByID[*category.LanguageProfileID]
 		}
@@ -972,6 +974,13 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 			})
 		}
 		seenCategories[key] = true
+
+		if _, settingProblems := CheckLibrarySettings(category.MediaType, category.librarySettingChanges()); len(settingProblems) > 0 {
+			for _, problem := range settingProblems {
+				problem.Path = where + ".settings." + problem.Path
+				problems = append(problems, problem)
+			}
+		}
 
 		if category.FileManagement != nil {
 			for _, problem := range validateFileManagement(category.FileManagement.fileManagement()) {
@@ -1355,11 +1364,9 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 					return fmt.Errorf("category %q search share: %w", key, err)
 				}
 			}
-			if category.PreferredProtocol != "" || category.ProtocolDelayMinutes != 0 {
-				if err := queries.SetCategoryProtocolDelay(ctx, settingsdb.SetCategoryProtocolDelayParams{
-					PreferredProtocol: category.PreferredProtocol, ProtocolDelayMinutes: category.ProtocolDelayMinutes, ID: id,
-				}); err != nil {
-					return fmt.Errorf("category %q protocol delay: %w", key, err)
+			if checked, _ := CheckLibrarySettings(category.MediaType, category.librarySettingChanges()); len(checked) > 0 {
+				if err := StoreLibrarySettings(ctx, queries, id, checked); err != nil {
+					return fmt.Errorf("category %q: %w", key, err)
 				}
 			}
 			if category.MonitorDiscovered != "" {

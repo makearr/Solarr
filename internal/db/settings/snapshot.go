@@ -38,6 +38,8 @@ type Snapshot struct {
 	blockedTagsByUser    map[int64][]UserBlockedTag
 	// localSources are the local providers (media servers used as metadata) each library is mapped to.
 	localSources map[int64][]string
+	// librarySettings are each library's saved values of the registered per-library keys, as JSON.
+	librarySettings map[int64]map[string]string
 }
 
 // Users returns every account, ordered by username.

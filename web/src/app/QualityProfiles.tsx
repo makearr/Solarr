@@ -15,6 +15,7 @@ import { isTierVisible, useTier } from "@/lib/useTier";
 import { summariseTarget } from "./QualityTargets";
 import type { components } from "@/api/schema";
 import { SaveBar } from "./SettingsCard";
+import { LibrarySettingsSection } from "./LibrarySettingsSection";
 import { inputStyle } from "@/ui/form";
 
 /** Says a setting follows its media type's default, or offers to return an own choice to it (the choice cleared). */
@@ -122,8 +123,6 @@ function LibraryQualityEditor() {
   const [order, setOrder] = useState<number[] | undefined>();
   const [cutoff, setCutoff] = useState<number | undefined>();
   const [upgrades, setUpgrades] = useState(true);
-  const [preferred, setPreferred] = useState<"" | "usenet" | "torrent">("");
-  const [delayMinutes, setDelayMinutes] = useState(0);
   const [targetId, setTargetId] = useState<number | undefined>();
   const [targetAuto, setTargetAuto] = useState(false);
   const [languageId, setLanguageId] = useState(0);
@@ -139,8 +138,6 @@ function LibraryQualityEditor() {
     setTargetAuto(quality.data.target_auto ?? false);
     setLanguageId(quality.data.language_profile_id ?? 0);
     setUpgrades(quality.data.upgrades_allowed);
-    setPreferred(quality.data.preferred_protocol);
-    setDelayMinutes(quality.data.protocol_delay_minutes);
   });
 
   const save = useMutation({
@@ -161,8 +158,6 @@ function LibraryQualityEditor() {
           target_auto: targetUntouched ? false : targetAuto,
           language_profile_id: languageUntouched ? 0 : languageId,
           upgrades_allowed: upgrades,
-          preferred_protocol: preferred,
-          protocol_delay_minutes: delayMinutes,
         },
       }));
     },
@@ -176,7 +171,7 @@ function LibraryQualityEditor() {
   const names = new Map(quality.data.available.map((profile) => [profile.id, profile.name]));
   const unused = quality.data.available.filter((profile) => !order.includes(profile.id));
   const dirty =
-    JSON.stringify([order, cutoff ?? null, targetId ?? null, targetAuto, languageId, upgrades, preferred, delayMinutes]) !==
+    JSON.stringify([order, cutoff ?? null, targetId ?? null, targetAuto, languageId, upgrades]) !==
     JSON.stringify([
       quality.data.profiles.map((profile) => profile.id),
       quality.data.cutoff_profile_id ?? null,
@@ -184,8 +179,6 @@ function LibraryQualityEditor() {
       quality.data.target_auto ?? false,
       quality.data.language_profile_id ?? 0,
       quality.data.upgrades_allowed,
-      quality.data.preferred_protocol,
-      quality.data.protocol_delay_minutes,
     ]);
 
   const move = (index: number, by: number) => {
@@ -376,38 +369,7 @@ function LibraryQualityEditor() {
         </select>
       </section>
 
-      <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">{t("qualityProfiles.delayProfile")}</h2>
-        <p className="text-xs text-ink-muted">
-          {t("qualityProfiles.preferOneKindOfDownload", { aUnit })}
-        </p>
-        <div className="flex flex-wrap items-end gap-3 text-xs text-ink-muted">
-          <label className="flex flex-col gap-1">
-            {t("releaseFilters.kind.prefer")}
-            <select
-              value={preferred}
-              onChange={(event) => setPreferred(event.target.value as "" | "usenet" | "torrent")}
-              className={inputStyle}
-            >
-              <option value="">{t("qualityProfiles.noPreference")}</option>
-              <option value="usenet">{t("downloaders.usenet")}</option>
-              <option value="torrent">{t("qualityProfiles.torrents")}</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            {t("qualityProfiles.waitForTheOtherMinutes")}
-            <input
-              type="number"
-              min={0}
-              max={10080}
-              disabled={preferred === ""}
-              value={delayMinutes}
-              onChange={(event) => setDelayMinutes(Math.max(0, Number(event.target.value) || 0))}
-              className={`${inputStyle} w-28`}
-            />
-          </label>
-        </div>
-      </section>
+      <LibrarySettingsSection libraryId={id} section="quality" title={t("qualityProfiles.delayProfile")} />
 
 
       {quality.data.warnings.map((warning) => (
@@ -455,8 +417,6 @@ function LibraryQualityEditor() {
               setTargetAuto(quality.data.target_auto ?? false);
               setLanguageId(quality.data.language_profile_id ?? 0);
               setUpgrades(quality.data.upgrades_allowed);
-              setPreferred(quality.data.preferred_protocol);
-              setDelayMinutes(quality.data.protocol_delay_minutes);
             }}
             className="rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink"
           >{t("qualityProfiles.discardChanges")}</button>

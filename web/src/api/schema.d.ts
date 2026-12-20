@@ -5457,6 +5457,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/libraries/{id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * The per-library settings that apply to a library, each with its definition and value. Administrator only.
+         * @description Every key of the registry that applies to the library's media type, ordered by section then key. A key never saved holds its default.
+         */
+        get: operations["getLibrarySettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change some of a library's settings. Administrator only.
+         * @description Only the keys named are changed. Every problem (an unknown key, a value of the wrong type or out of range) is reported at once and nothing is written then.
+         */
+        patch: operations["patchLibrarySettings"];
+        trace?: never;
+    };
     "/categories/{id}/quality": {
         parameters: {
             query?: never;
@@ -9175,6 +9201,46 @@ export interface components {
             provisional?: boolean;
             /** @description A provider that is a definition file of the person's own. */
             custom?: boolean;
+        };
+        LibrarySettingDefinition: {
+            /** @example acquisition.protocol_delay_minutes */
+            key: string;
+            name: string;
+            help: string;
+            /**
+             * @description The settings page the key belongs on.
+             * @example quality
+             */
+            section: string;
+            /** @enum {string} */
+            kind: "string" | "int" | "bool";
+            /** @enum {string} */
+            tier: "normal" | "advanced" | "expert";
+            /** @description The value a library holds until one is saved. */
+            default: unknown;
+            /** @description The library's value */
+            value: unknown;
+            /** @description The words a string key allows; absent when any text does. */
+            choices?: string[];
+            /**
+             * Format: int64
+             * @description The least a number key allows.
+             */
+            min?: number;
+            /**
+             * Format: int64
+             * @description The most a number key allows; absent when unbounded.
+             */
+            max?: number;
+        };
+        LibrarySettings: {
+            settings: components["schemas"]["LibrarySettingDefinition"][];
+        };
+        LibrarySettingsPatch: {
+            /** @description The keys to change and their new values. */
+            values: {
+                [key: string]: unknown;
+            };
         };
         LibraryQualityWrite: {
             /** @description The profiles the library accepts, earlier preferred. */
@@ -25021,6 +25087,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryReleaseTypes"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getLibrarySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The library's settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    patchLibrarySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibrarySettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description The library's settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySettings"];
                 };
             };
             400: components["responses"]["Problem"];

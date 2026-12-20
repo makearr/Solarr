@@ -286,6 +286,12 @@ type LanguageProfile struct {
 	RejectDubbed          int64
 }
 
+type LibrarySetting struct {
+	CategoryID int64
+	Key        string
+	ValueJson  string
+}
+
 type MediaServer struct {
 	ID           int64
 	Kind         string

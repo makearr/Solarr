@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Per-library settings now live in one store with a registry: `GET/PATCH /libraries/{id}/settings` lists each setting with its definition and value, and the library's Quality page draws its delay profile from it. The delay profile moved there from the library row (upgrade copies it); the YAML export writes it under `settings:` and still reads the old keys.
 - Reverting an import now removes the film, series, book, comic or scene the import added, for every media type (before, only music did), and keeps one that was already held, that has files again, or that a person asked for since.
 - A work known only by its folder or tags now has an "Identify as..." button on its page, for every media type: pick the real work and its folder is placed as it. A suggested candidate in Review shows the provider's poster or cover where one was given.
 - A fansub batch folder such as "[Group] Show (01-12) [1080p]" is now read as a release name: its series is found and each absolutely numbered file lands on its season's episode instead of waiting in Review.

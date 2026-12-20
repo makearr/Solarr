@@ -61,9 +61,6 @@ UPDATE category SET quality_cutoff_profile_id = ? WHERE id = ?;
 -- name: SetCategoryQualityUpgrades :exec
 UPDATE category SET quality_upgrades = ? WHERE id = ?;
 
--- name: SetCategoryProtocolDelay :exec
-UPDATE category SET preferred_protocol = ?, protocol_delay_minutes = ? WHERE id = ?;
-
 -- name: ListQualityTargets :many
 SELECT id, name, media_type, audio_codec, container, bitrate_kbps, tolerance_pct, resolution, video_codec, hdr,
        audio_channels, audio_languages, subtitle_languages, audio_bitrate_kbps, video_bitrate_kbps, frame_rate, crf,

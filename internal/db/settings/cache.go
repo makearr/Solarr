@@ -254,6 +254,12 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 		return nil, fmt.Errorf("settings: list hunting choices: %w", err)
 	}
 
+	librarySettings, err := c.queries.ListLibrarySettings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("settings: list library settings: %w", err)
+	}
+	savedLibrarySettings := groupLibrarySettings(librarySettings)
+
 	stored, err := c.queries.ListInstanceSettings(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list instance settings: %w", err)
@@ -287,8 +293,8 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 	snapshot := newSnapshot(
 		convertUsers(users),
 		withTypeDefaults(
-			withMetadataSources(withHunt(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)),
-				qualityLists, convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement), bootlegOnly), musicVideos), huntChoices), metadataSources),
+			withMetadataSources(withLibrarySettings(withHunt(withMusicVideos(withBootlegOnly(withFileManagement(withQuality(convertCategories(categories, convertNamingProfiles(namingProfiles, namingFormats)),
+				qualityLists, convertQualityTargets(qualityTargets), categoryTargets, automaticTargets, convertQualityProfiles(qualityProfiles)), fileManagement), bootlegOnly), musicVideos), huntChoices), savedLibrarySettings), metadataSources),
 			policy, convertQualityTargets(qualityTargets), convertQualityProfiles(qualityProfiles), convertedLanguageProfiles),
 		convertRootFolders(rootFolders),
 		convertAttachments(attachments),
@@ -304,6 +310,7 @@ func (c *Cache) build(ctx context.Context) (*Snapshot, error) {
 	snapshot.defaultLanguages = defaultLanguages
 	snapshot.blockedTagsByUser = blockedByUser
 	snapshot.localSources = localSources
+	snapshot.librarySettings = savedLibrarySettings
 	return snapshot, nil
 }
 
@@ -415,7 +422,6 @@ func convertCategories(rows []settingsdb.Category, naming map[int64]*NamingProfi
 			Naming:              profile,
 			QualityCutoffID:     nullInt64Ptr(row.QualityCutoffProfileID),
 			QualityUpgrades:     row.QualityUpgrades != 0,
-			PreferredProtocol:   row.PreferredProtocol, ProtocolDelayMinutes: row.ProtocolDelayMinutes,
 		})
 	}
 	return categories

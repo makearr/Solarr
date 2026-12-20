@@ -1,0 +1,268 @@
+package settings
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+
+	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
+	"github.com/makearr/Solarr/internal/platform/config"
+)
+
+// LibraryValue is what a library setting holds: a switch, a whole number or a word.
+type LibraryValue interface{ ~bool | ~int64 | ~string }
+
+// LibrarySettingDef is one per-library setting registered once in Go (plan/09 section 13): the single source for the
+// API, the settings screen, export and validation. Values live in library_setting; a library without a row holds Default.
+type LibrarySettingDef struct {
+	Key  string
+	Kind SettingKind
+	Tier Tier
+	// Section is the settings page the key is shown on, by name ("quality").
+	Section string
+	// Name and Help are shown on the settings screen.
+	Name, Help string
+	// MediaTypes limits the key to libraries of these types; nil is every type.
+	MediaTypes []string
+	// Default is the JSON a library holds without a row.
+	Default string
+	// Choices are the allowed words of a string key; empty allows any.
+	Choices []string
+	// Min and Max bound a number key.
+	Min, Max int64
+}
+
+// LibraryKey is a typed library setting, read as GetLibrary(snapshot, library, key): no string lookups in domain code.
+type LibraryKey[T LibraryValue] struct{ def LibrarySettingDef }
+
+// NewLibraryKey registers nothing by itself: a key is reachable by the API once it is listed in libraryKeyDefs.
+func NewLibraryKey[T LibraryValue](def LibrarySettingDef, defaultValue T) LibraryKey[T] {
+	switch any(defaultValue).(type) {
+	case bool:
+		def.Kind = KindBool
+	case int64:
+		def.Kind = KindInt
+	default:
+		def.Kind = KindString
+	}
+	encoded, _ := json.Marshal(defaultValue)
+	def.Default = string(encoded)
+	return LibraryKey[T]{def: def}
+}
+
+// Def is the key's definition.
+func (k LibraryKey[T]) Def() LibrarySettingDef { return k.def }
+
+// maxProtocolDelayMinutes is a week: a longer wait is a filter in all but name.
+const maxProtocolDelayMinutes = 7 * 24 * 60
+
+// The delay profile (D16): the other protocol's releases wait after they were posted.
+var (
+	PreferredProtocolKey = NewLibraryKey(LibrarySettingDef{
+		Key: "acquisition.preferred_protocol", Tier: TierNormal, Section: "quality", Name: "Preferred protocol",
+		Help: "The protocol whose releases are taken first; the other waits the delay below. Empty prefers none.", Choices: []string{"", "usenet", "torrent"},
+	}, "")
+	ProtocolDelayMinutesKey = NewLibraryKey(LibrarySettingDef{
+		Key: "acquisition.protocol_delay_minutes", Tier: TierNormal, Section: "quality", Name: "Protocol delay (minutes)",
+		Help: "How long the other protocol's releases wait after they were posted. Zero is no delay.", Min: 0, Max: maxProtocolDelayMinutes,
+	}, int64(0))
+)
+
+// libraryKeyDefs is every per-library setting; a new key is added here and nowhere else.
+var libraryKeyDefs = []LibrarySettingDef{PreferredProtocolKey.def, ProtocolDelayMinutesKey.def}
+
+// LibrarySettingDefs lists the definitions, ordered by section then key.
+func LibrarySettingDefs() []LibrarySettingDef {
+	defs := slices.Clone(libraryKeyDefs)
+	slices.SortFunc(defs, func(a, b LibrarySettingDef) int {
+		if a.Section != b.Section {
+			return compareStrings(a.Section, b.Section)
+		}
+		return compareStrings(a.Key, b.Key)
+	})
+	return defs
+}
+
+func compareStrings(a, b string) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}
+
+func libraryDef(key string) (LibrarySettingDef, bool) {
+	for _, def := range libraryKeyDefs {
+		if def.Key == key {
+			return def, true
+		}
+	}
+	return LibrarySettingDef{}, false
+}
+
+// AppliesTo says whether a library of the media type has the key.
+func (d LibrarySettingDef) AppliesTo(mediaType string) bool {
+	return len(d.MediaTypes) == 0 || slices.Contains(d.MediaTypes, mediaType)
+}
+
+// canonical checks raw against the definition and answers it as the JSON stored; a problem says what is wrong.
+func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
+	problem := func(expectation string) *config.Problem {
+		return &config.Problem{Path: d.Key, Value: string(bytes.TrimSpace(raw)), Expectation: expectation}
+	}
+	switch d.Kind {
+	case KindBool:
+		var value bool
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return "", problem("true or false")
+		}
+		return strconv.FormatBool(value), nil
+	case KindInt:
+		var value int64
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return "", problem("a whole number")
+		}
+		if value < d.Min || (d.Max > d.Min && value > d.Max) {
+			return "", problem(fmt.Sprintf("%d to %d", d.Min, d.Max))
+		}
+		return strconv.FormatInt(value, 10), nil
+	default:
+		var value string
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return "", problem("text")
+		}
+		if len(d.Choices) > 0 && !slices.Contains(d.Choices, value) {
+			return "", problem("one of: " + fmt.Sprintf("%q", d.Choices))
+		}
+		encoded, _ := json.Marshal(value)
+		return string(encoded), nil
+	}
+}
+
+// GetLibrary reads a library's value of a key: what was saved, else the key's default.
+func GetLibrary[T LibraryValue](s *Snapshot, categoryID int64, key LibraryKey[T]) T {
+	var value T
+	if raw, saved := s.librarySettings[categoryID][key.def.Key]; saved && json.Unmarshal([]byte(raw), &value) == nil {
+		return value
+	}
+	_ = json.Unmarshal([]byte(key.def.Default), &value)
+	return value
+}
+
+// LibrarySettingValues are a library's saved values (the keys not at their default) as JSON, by key.
+func (s *Snapshot) LibrarySettingValues(categoryID int64) map[string]string {
+	return s.librarySettings[categoryID]
+}
+
+// withLibrarySettings fills the Category fields the library settings own.
+func withLibrarySettings(categories []Category, saved map[int64]map[string]string) []Category {
+	snapshot := &Snapshot{librarySettings: saved}
+	for i := range categories {
+		categories[i].PreferredProtocol = GetLibrary(snapshot, categories[i].ID, PreferredProtocolKey)
+		categories[i].ProtocolDelayMinutes = GetLibrary(snapshot, categories[i].ID, ProtocolDelayMinutesKey)
+	}
+	return categories
+}
+
+func groupLibrarySettings(rows []settingsdb.LibrarySetting) map[int64]map[string]string {
+	saved := make(map[int64]map[string]string)
+	for _, row := range rows {
+		if saved[row.CategoryID] == nil {
+			saved[row.CategoryID] = make(map[string]string)
+		}
+		saved[row.CategoryID][row.Key] = row.ValueJson
+	}
+	return saved
+}
+
+// CheckLibrarySettings validates a change of one library's settings against the registry, answering each value as stored.
+func CheckLibrarySettings(mediaType string, changes map[string]json.RawMessage) (map[string]string, config.Problems) {
+	var problems config.Problems
+	checked := make(map[string]string, len(changes))
+	for key, raw := range changes {
+		def, found := libraryDef(key)
+		if !found {
+			problems = append(problems, config.Problem{Path: key, Value: string(raw), Expectation: "a registered library setting"})
+			continue
+		}
+		if !def.AppliesTo(mediaType) {
+			problems = append(problems, config.Problem{Path: key, Value: string(raw), Expectation: "a setting of " + fmt.Sprintf("%v", def.MediaTypes) + " libraries"})
+			continue
+		}
+		canonical, problem := def.canonical(raw)
+		if problem != nil {
+			problems = append(problems, *problem)
+			continue
+		}
+		checked[key] = canonical
+	}
+	slices.SortFunc(problems, func(a, b config.Problem) int { return compareStrings(a.Path, b.Path) })
+	return checked, problems
+}
+
+// StoreLibrarySettings writes checked values of one library: a value at its default deletes the row.
+func StoreLibrarySettings(ctx context.Context, queries *settingsdb.Queries, categoryID int64, checked map[string]string) error {
+	for key, value := range checked {
+		def, _ := libraryDef(key)
+		if value == def.Default {
+			if err := queries.DeleteLibrarySetting(ctx, settingsdb.DeleteLibrarySettingParams{CategoryID: categoryID, Key: key}); err != nil {
+				return fmt.Errorf("settings: reset library setting %s: %w", key, err)
+			}
+			continue
+		}
+		if err := queries.UpsertLibrarySetting(ctx, settingsdb.UpsertLibrarySettingParams{CategoryID: categoryID, Key: key, ValueJson: value}); err != nil {
+			return fmt.Errorf("settings: save library setting %s: %w", key, err)
+		}
+	}
+	return nil
+}
+
+// SetLibrarySettings saves values of registered keys for one library; every problem is reported at once and nothing is written then.
+func (c *Cache) SetLibrarySettings(ctx context.Context, categoryID int64, changes map[string]json.RawMessage) error {
+	category, found := c.Snapshot().Category(categoryID)
+	if !found {
+		return fmt.Errorf("%w: category %d", ErrNotFound, categoryID)
+	}
+	checked, problems := CheckLibrarySettings(category.MediaType, changes)
+	if len(problems) > 0 {
+		return problems
+	}
+	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
+		return StoreLibrarySettings(ctx, queries, categoryID, checked)
+	})
+}
+
+// exportedLibrarySettings turns a library's saved values into what the YAML export holds.
+func exportedLibrarySettings(saved map[string]string) map[string]any {
+	if len(saved) == 0 {
+		return nil
+	}
+	values := make(map[string]any, len(saved))
+	for key, raw := range saved {
+		var value any
+		if json.Unmarshal([]byte(raw), &value) == nil {
+			values[key] = value
+		}
+	}
+	return values
+}
+
+// librarySettingChanges are the entry's library settings as JSON, the delay profile of an older export folded in.
+func (e CategoryEntry) librarySettingChanges() map[string]json.RawMessage {
+	changes := make(map[string]json.RawMessage, len(e.Settings)+2)
+	if e.PreferredProtocol != "" {
+		changes[PreferredProtocolKey.def.Key], _ = json.Marshal(e.PreferredProtocol)
+	}
+	if e.ProtocolDelayMinutes != 0 {
+		changes[ProtocolDelayMinutesKey.def.Key] = json.RawMessage(strconv.FormatInt(e.ProtocolDelayMinutes, 10))
+	}
+	for key, value := range e.Settings {
+		changes[key], _ = json.Marshal(value)
+	}
+	return changes
+}

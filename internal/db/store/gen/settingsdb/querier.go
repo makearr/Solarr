@@ -78,6 +78,7 @@ type Querier interface {
 	DeleteImportList(ctx context.Context, id int64) error
 	DeleteIndexer(ctx context.Context, id int64) error
 	DeleteLanguageProfile(ctx context.Context, id int64) error
+	DeleteLibrarySetting(ctx context.Context, arg DeleteLibrarySettingParams) error
 	DeleteMediaServer(ctx context.Context, id int64) error
 	DeleteMediaServerLibraries(ctx context.Context, serverID int64) error
 	DeleteMediaServerPaths(ctx context.Context, serverID int64) error
@@ -159,6 +160,7 @@ type Querier interface {
 	// Instance-wide policy, seeded from config.yml and changeable afterwards (ADR-21).
 	ListInstanceSettings(ctx context.Context) ([]InstanceSetting, error)
 	ListLanguageProfiles(ctx context.Context) ([]LanguageProfile, error)
+	ListLibrarySettings(ctx context.Context) ([]LibrarySetting, error)
 	ListLocalMetadataKinds(ctx context.Context) ([]ListLocalMetadataKindsRow, error)
 	ListMediaServerLibraries(ctx context.Context, serverID int64) ([]MediaServerLibrary, error)
 	ListMediaServerPaths(ctx context.Context, serverID int64) ([]MediaServerPath, error)
@@ -210,7 +212,6 @@ type Querier interface {
 	SetCategoryMonitorReleaseTypes(ctx context.Context, arg SetCategoryMonitorReleaseTypesParams) error
 	SetCategoryMusicVideos(ctx context.Context, arg SetCategoryMusicVideosParams) error
 	SetCategoryNamingProfile(ctx context.Context, arg SetCategoryNamingProfileParams) error
-	SetCategoryProtocolDelay(ctx context.Context, arg SetCategoryProtocolDelayParams) error
 	SetCategoryQualityCutoff(ctx context.Context, arg SetCategoryQualityCutoffParams) error
 	SetCategoryQualityProfile(ctx context.Context, arg SetCategoryQualityProfileParams) error
 	SetCategoryQualityUpgrades(ctx context.Context, arg SetCategoryQualityUpgradesParams) error
@@ -283,6 +284,7 @@ type Querier interface {
 	UpsertCategoryFileManagement(ctx context.Context, arg UpsertCategoryFileManagementParams) error
 	UpsertCategorySubtitle(ctx context.Context, arg UpsertCategorySubtitleParams) error
 	UpsertCategoryTranscode(ctx context.Context, arg UpsertCategoryTranscodeParams) error
+	UpsertLibrarySetting(ctx context.Context, arg UpsertLibrarySettingParams) error
 	UpsertSubtitleProvider(ctx context.Context, arg UpsertSubtitleProviderParams) error
 	UpsertTranscodeSetup(ctx context.Context, arg UpsertTranscodeSetupParams) error
 }
