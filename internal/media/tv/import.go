@@ -134,7 +134,7 @@ func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []
 
 // ImportBatch implements batch.Importer through the one import pipeline (plan/09 section 11).
 func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
-	return works.Pipeline[seriesPlan]{Type: seriesUnits{i}, MediaType: "tv", Logger: i.logger, AfterPlacing: i.afterPlacing}.ImportBatch(ctx, request)
+	return works.Pipeline[seriesPlan]{Type: seriesUnits{i}, MediaType: "tv", Logger: i.logger, AfterPlacing: i.afterPlacing, Releaser: i.config.Identity}.ImportBatch(ctx, request)
 }
 
 // seriesPlan is what PLACE reads of a unit: whether it may upgrade, and the release the download was grabbed as.

@@ -48,7 +48,7 @@ func NewImporter(config ImporterConfig) Importer {
 	units := placing{config: config}
 	return Importer{works.NewImporter(works.ImporterConfig{
 		MediaType: MediaType, Noun: "series", Units: units, Matcher: Matcher{Resolver: config.Resolver, FS: config.FS}, Adder: config.Resolver,
-		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
+		Acquisitions: config.Acquisitions, Desired: config.Desired, Identity: config.Identity, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	}), units}
 }
 

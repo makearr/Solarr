@@ -44,6 +44,7 @@ type ImporterConfig struct {
 	Units        UnitPlacer
 	Acquisitions batch.AcquisitionSource
 	Desired      library.Desired
+	Identity     library.Identity
 	Logger       *slog.Logger
 	// AfterPlacing is told of each work an import placed files of.
 	AfterPlacing func(ctx context.Context, categoryID, workID int64)
@@ -77,7 +78,7 @@ func (i Importer) MatchUnits(ctx context.Context, request batch.MatchRequest) []
 
 // ImportBatch implements batch.Importer through the one import pipeline.
 func (i Importer) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
-	return Pipeline[singleWork]{Type: singleWorkUnits{i}, MediaType: i.config.MediaType, Logger: i.logger, AfterPlacing: i.config.AfterPlacing}.ImportBatch(ctx, request)
+	return Pipeline[singleWork]{Type: singleWorkUnits{i}, MediaType: i.config.MediaType, Logger: i.logger, AfterPlacing: i.config.AfterPlacing, Releaser: i.config.Identity}.ImportBatch(ctx, request)
 }
 
 // singleWork is PLACE's plan for a unit of one work: whether it may add a better version of what is held.

@@ -302,6 +302,15 @@ func (c Committer) CommitMatchedUnit(
 	if err != nil {
 		return Placed{}, fmt.Errorf("music: place unit %q: %w", unit.Directory, err)
 	}
+	// ENSURE before PLACE, as every type does: the album and its edition exist before a file is placed, and a unit that
+	// places nothing gives back what it created.
+	ensuredWork, err := works.Ensure{Identity: c.identity, Clock: c.clock}.Files(ctx, []works.EnsureFile{{
+		Work: batch.FileWork{External: *best.ExternalID, Work: work, Edition: edition},
+	}})
+	if err != nil {
+		return Placed{}, fmt.Errorf("music: resolve identity for unit %q: %w", unit.Directory, err)
+	}
+	created := ensuredWork[0]
 	now := c.clock.Now()
 	methods := c.placer.Methods(ladder)
 
@@ -325,7 +334,8 @@ func (c Committer) CommitMatchedUnit(
 	var registered []library.RegisteredFile
 	// A unit that fails part-way takes back what it placed, rather than leaving files nothing tracks.
 	undo := func(err error) (Placed, error) {
-		return Placed{}, errors.Join(err, c.placer.Undo(placedSoFar), c.physical.Unregister(context.WithoutCancel(ctx), registered))
+		undone := errors.Join(err, c.placer.Undo(placedSoFar), c.physical.Unregister(context.WithoutCancel(ctx), registered))
+		return Placed{}, errors.Join(undone, c.releaseCreated(context.WithoutCancel(ctx), created))
 	}
 	// Unmatched, the files' own disc tags are all there is: two discs named as one would collide on their track numbers.
 	claimedDiscs := 0
@@ -407,6 +417,7 @@ func (c Committer) CommitMatchedUnit(
 		return undo(fmt.Errorf("music: resolve identity for unit %q: %w", unit.Directory, err))
 	}
 	resolution := resolutions[0]
+	resolution.WorkCreated, resolution.EditionCreated = created.WorkCreated, created.EditionCreated
 
 	if err := DiscoverWanted(
 		ctx, c.desired, c.categories, c.clock, c.defaultProfileID, categoryID, resolution.WorkID, trackFiles,
@@ -437,6 +448,19 @@ func (c Committer) CommitMatchedUnit(
 		PathWarnings: pathWarningsByObject, TransferMethods: transferMethods,
 		RootFolderID: destRoot.ID, Extras: extras, ExtrasSkipped: extrasSkipped,
 	}, nil
+}
+
+// releaseCreated gives back the album and edition a unit created and placed nothing into.
+func (c Committer) releaseCreated(ctx context.Context, created library.WorkResolution) error {
+	if created.WorkCreated {
+		_, err := c.identity.ReleaseUnplacedWork(ctx, created.WorkID)
+		return err
+	}
+	if created.EditionCreated && created.EditionID != nil {
+		_, err := c.identity.ReleaseUnplacedEdition(ctx, *created.EditionID)
+		return err
+	}
+	return nil
 }
 
 // placerFiles are the unit's media files as the blocked-content check reads them.

@@ -99,7 +99,7 @@ func NewImporter(config ImporterConfig) Importer {
 	units := placing{config: config}
 	return Importer{works.NewImporter(works.ImporterConfig{
 		MediaType: "book", Noun: "book", Matcher: config.Matcher, Adder: config.Matcher.Resolver, Units: units,
-		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
+		Acquisitions: config.Acquisitions, Desired: config.Desired, Identity: config.Identity, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	}), units}
 }
 

@@ -291,10 +291,10 @@ func TestImportTakesBackFileAndRowsWhenALaterStepFails(t *testing.T) {
 			}
 
 			_, _ = importer.ImportBatch(t.Context(), batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", Units: []inspect.Unit{unit}, UnitIDs: []int64{5}})
-			for _, table := range []string{"library_path", "media_object"} {
+			for _, table := range []string{"library_path", "media_object", "work"} {
 				var rows int
 				if err := opened.Read().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+table).Scan(&rows); err != nil || rows != 0 {
-					t.Errorf("%s rows = %d (%v), want 0 after the take-back", table, rows, err)
+					t.Errorf("%s rows = %d (%v), want 0 after the take-back, the film the import added included", table, rows, err)
 				}
 			}
 			if entries, _ := fsys.ReadDir("/library/The Example Film (1999)"); len(entries) != 0 {

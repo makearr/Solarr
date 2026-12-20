@@ -988,7 +988,7 @@ func TestCommitUnit_NamesAnUntaggedUnitByItsFolder(t *testing.T) {
 // A unit whose second file cannot be placed takes back the first, rather than leaving a file nothing
 // tracks in the library (found 2026-09-30: a stray track 1 after a failed import).
 func TestCommitUnit_AFailedUnitTakesBackWhatItPlaced(t *testing.T) {
-	committer, _, fsys := newCommitter(t, true)
+	committer, opened, fsys := newCommitter(t, true)
 	fsys.SetHardlinkSupported(false)
 	fsys.SetReflinkSupported(false)
 	fsys.SetRenameSupported(false)
@@ -1014,6 +1014,10 @@ func TestCommitUnit_AFailedUnitTakesBackWhatItPlaced(t *testing.T) {
 	}
 	if left := filesUnder(t, fsys, commitDestRoot); len(left) != 0 {
 		t.Errorf("files left in the library = %v, want none", left)
+	}
+	var works int
+	if err := opened.Read().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM work").Scan(&works); err != nil || works != 0 {
+		t.Errorf("works = %d (%v), want the album ENSURE added given back", works, err)
 	}
 	if _, err := fsys.Stat(path.Join(commitSourceRoot, "Katupoken/KI Pecezinu/01 Sesoge.flac")); err != nil {
 		t.Errorf("the source of the taken-back file: %v", err)
@@ -1062,7 +1066,7 @@ func TestCommitUnit_ALateIdentityFailureTakesBackFilesAndRows(t *testing.T) {
 		t.Fatal("CommitUnit succeeded although the identity step failed")
 	}
 
-	for _, table := range []string{"library_path", "media_object"} {
+	for _, table := range []string{"library_path", "media_object", "work"} {
 		var rows int
 		if err := opened.Read().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+table).Scan(&rows); err != nil || rows != 0 {
 			t.Errorf("%s rows = %d (%v), want 0 after the take-back", table, rows, err)

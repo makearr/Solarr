@@ -56,6 +56,23 @@ type Pipeline[P any] struct {
 	Logger    *slog.Logger
 	// AfterPlacing is told of each work an import placed files of.
 	AfterPlacing func(ctx context.Context, categoryID, workID int64)
+	// Releaser takes a work back that ENSURE created for a unit nothing of which was placed; nil keeps it.
+	Releaser Releaser
+}
+
+// Releaser deletes a work an import created and then placed nothing into, unless a file or a person holds it.
+type Releaser interface {
+	ReleaseUnplacedWork(ctx context.Context, workID int64) (bool, error)
+}
+
+// release takes back the work this unit's ENSURE created when nothing of the unit was placed.
+func (p Pipeline[P]) release(ctx context.Context, workID int64) {
+	if p.Releaser == nil {
+		return
+	}
+	if _, err := p.Releaser.ReleaseUnplacedWork(ctx, workID); err != nil && p.Logger != nil {
+		p.Logger.Warn(p.MediaType+" import: could not release a work nothing was placed into", slog.Int64("work_id", workID), slog.Any("error", err))
+	}
 }
 
 // ImportBatch implements batch.Importer's ImportBatch: IDENTIFY, DECIDE, then PLACE of every unit decided to commit.
@@ -110,11 +127,13 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 			unit.WorkID, decision.WorkID, workCreated = ensured, &ensured, created
 		}
 		placed, err := p.Type.PlaceUnit(ctx, request, request.Units[index], unit)
-		if err != nil {
-			*decision = p.unplaced(*decision, unit, request.Units[index], err)
-			continue
-		}
-		if placed == nil {
+		if err != nil || placed == nil {
+			if workCreated {
+				p.release(ctx, unit.WorkID)
+			}
+			if err != nil {
+				*decision = p.unplaced(*decision, unit, request.Units[index], err)
+			}
 			continue
 		}
 		placed.WorkCreated = placed.WorkCreated || (workCreated && placed.WorkID == unit.WorkID)

@@ -687,6 +687,51 @@ func deleteWorkRow(ctx context.Context, queries *librarydb.Queries, workID int64
 	return nil
 }
 
+// ReleaseUnplacedWork deletes a work an import created when none of its files was placed, by the rule a revert uses: no
+// file holds it and nobody asked for it. Answers whether it was deleted.
+func (i Identity) ReleaseUnplacedWork(ctx context.Context, workID int64) (deleted bool, err error) {
+	if i.store == nil {
+		return false, nil
+	}
+	encoded, err := json.Marshal([]int64{workID})
+	if err != nil {
+		return false, err
+	}
+	err = i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		removable, err := queries.ListFilelessUnrequestedWorks(ctx, string(encoded))
+		if err != nil || len(removable) == 0 {
+			return err
+		}
+		deleted = true
+		return deleteFilelessWork(ctx, queries, workID)
+	})
+	if err != nil {
+		return false, fmt.Errorf("library: release unplaced work %d: %w", workID, err)
+	}
+	return deleted, nil
+}
+
+// ReleaseUnplacedEdition deletes an edition an import created on a held work when no wanted item has a file of it.
+func (i Identity) ReleaseUnplacedEdition(ctx context.Context, editionID int64) (deleted bool, err error) {
+	if i.store == nil {
+		return false, nil
+	}
+	err = i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		files, err := queries.CountEditionFiles(ctx, sql.NullInt64{Int64: editionID, Valid: true})
+		if err != nil || files > 0 {
+			return err
+		}
+		deleted = true
+		return queries.DeleteEdition(ctx, editionID)
+	})
+	if err != nil {
+		return false, fmt.Errorf("library: release unplaced edition %d: %w", editionID, err)
+	}
+	return deleted, nil
+}
+
 // RemoveWorkResult is what removing an album actually did.
 type RemoveWorkResult struct {
 	// WorkDeleted is false when the work was kept because files remain: the

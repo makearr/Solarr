@@ -48,7 +48,7 @@ type placing struct {
 func NewImporter(config ImporterConfig) Importer {
 	return Importer{works.NewImporter(works.ImporterConfig{
 		MediaType: MediaType, Noun: "film", Matcher: config.Matcher, Adder: config.Matcher.Resolver, Units: placing{config: config},
-		Acquisitions: config.Acquisitions, Desired: config.Desired, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
+		Acquisitions: config.Acquisitions, Desired: config.Desired, Identity: config.Identity, Logger: config.Logger, AfterPlacing: config.AfterPlacing,
 	})}
 }
 

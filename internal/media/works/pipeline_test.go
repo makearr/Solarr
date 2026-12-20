@@ -226,3 +226,44 @@ func TestPipeline_APlacementRecordsWhetherTheImportCreatedItsWork(t *testing.T) 
 		}
 	}
 }
+
+// releaser records the works a failed placement gave back.
+type releaser struct{ released *[]int64 }
+
+func (r releaser) ReleaseUnplacedWork(_ context.Context, workID int64) (bool, error) {
+	*r.released = append(*r.released, workID)
+	return true, nil
+}
+
+// A work ENSURE created for a unit that placed nothing is given back; one that was held, or whose unit placed, is not.
+func TestPipeline_AWorkTheImportCreatedIsReleasedWhenNothingOfItWasPlaced(t *testing.T) {
+	named := works.Identified[string]{
+		Decision: library.UnitDecision{UnitID: 1, Decision: library.UnitCommit, Confidence: 1}, Plan: "unit 1",
+		External: &model.ExternalID{Provider: "test", ExternalID: "x1", Confidence: 0.92},
+	}
+	units, ids := unitsIn("film")
+	for _, c := range []struct {
+		name   string
+		held   bool
+		placed map[string]*library.Placement
+		errs   map[string]error
+		want   []int64
+	}{
+		{"created and the placement failed", false, nil, map[string]error{"film": errors.New("disk full")}, []int64{5}},
+		{"created and nothing was placed", false, nil, nil, []int64{5}},
+		{"held and the placement failed", true, nil, map[string]error{"film": errors.New("disk full")}, nil},
+		{"created and placed", false, map[string]*library.Placement{"film": {WorkID: 5}}, nil, nil},
+	} {
+		var released []int64
+		fake := ensuringType{
+			fakeType: fakeType{units: []works.Identified[string]{named}, visits: new([]string), placed: c.placed, errs: c.errs},
+			ensured:  new([]string), added: 5, held: c.held,
+		}
+		if _, err := (works.Pipeline[string]{Type: fake, MediaType: "test", Releaser: releaser{&released}}).ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids}); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(released, c.want) {
+			t.Errorf("%s: released %v, want %v", c.name, released, c.want)
+		}
+	}
+}

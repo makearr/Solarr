@@ -622,3 +622,28 @@ func TestImportRevert_KeepsAWorkAPersonAskedForSinceItWasCreated(t *testing.T) {
 		t.Errorf("GetWork after revert: %v, want the work a person asked for", err)
 	}
 }
+
+func TestReleaseUnplacedWork_DeletesAnEmptyWorkAndKeepsOneWithAFile(t *testing.T) {
+	opened, _ := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	empty := createWork(t, opened, "movie", "Empty Film")
+	held := createWork(t, opened, "movie", "Held Film")
+	object := createObject(t, opened, "quick-held", 10)
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		return q.LinkWorkFile(ctx, librarydb.LinkWorkFileParams{WorkID: held.ID, MediaObjectID: object.ID, FirstSeenAt: 1})
+	})
+	for _, c := range []struct {
+		name    string
+		id      int64
+		deleted bool
+	}{{"no file", empty.ID, true}, {"a file", held.ID, false}} {
+		deleted, err := identity.ReleaseUnplacedWork(t.Context(), c.id)
+		if err != nil || deleted != c.deleted {
+			t.Errorf("%s: deleted %v, %v; want %v", c.name, deleted, err, c.deleted)
+		}
+		_, err = librarydb.New(opened.Read()).GetWork(t.Context(), c.id)
+		if gone := errors.Is(err, sql.ErrNoRows); gone != c.deleted {
+			t.Errorf("%s: work gone = %v, want %v", c.name, gone, c.deleted)
+		}
+	}
+}
