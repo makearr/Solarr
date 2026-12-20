@@ -59,7 +59,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/api/apiserver": {"internal/mediaserver", "internal/platform/artwork", "internal/platform/iogate", "internal/platform/parallel",
 		"internal/platform/remoteimage", "internal/api/apiserver/gen", "internal/api/apiserver/legal", "internal/api/auth", "internal/api/authz",
 		"internal/platform/clock", "internal/platform/config", "internal/platform/events", "internal/platform/fsx",
-		"internal/jobs", "internal/identify/model", "internal/platform/paginate", "internal/identify/parse",
+		"internal/jobs", "internal/identify/model", "internal/platform/paginate", "internal/identify/parse", "internal/identify/parsetv",
 		"internal/platform/privilege", "internal/identify/score", "internal/db/settings", "internal/platform/secrets",
 		"internal/identify/quality", "internal/identify/priority", "internal/platform/listfilter", "internal/platform/httpx", "internal/platform/transcode",
 		"internal/platform/previewstore",
@@ -295,7 +295,7 @@ var allowedInternalImports = map[string][]string{
 	// but never store or librarydb directly, which stays library's alone to touch.
 	// The enrichment job adds musicbrainz (ADR-29) and jobs (its own handler,
 	// mirroring scan.Job).
-	"internal/acquiring/judge": {"internal/identify/titlekey", "internal/db/statistics", "internal/platform/parallel", "internal/acquiring/indexer", "internal/db/library", "internal/db/settings", "internal/identify/model", "internal/identify/quality", "internal/identify/score"},
+	"internal/acquiring/judge": {"internal/identify/titlekey", "internal/db/statistics", "internal/platform/parallel", "internal/acquiring/indexer", "internal/db/library", "internal/db/settings", "internal/identify/model", "internal/identify/quality", "internal/identify/score", "internal/platform/mediatool"},
 	"internal/importing/batch": {"internal/db/library", "internal/identify/model", "internal/importing/inspect", "internal/platform/mediatool", "internal/platform/parallel"},
 	// The RSS sync of every media type: feeds read once, each type judging its own.
 	"internal/acquiring/rss": {"internal/acquiring/indexer", "internal/acquiring/judge", "internal/jobs", "internal/platform/clock"},

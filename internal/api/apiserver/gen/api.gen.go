@@ -14855,7 +14855,12 @@ type RunScheduleParams struct {
 
 // SimulateScoreJSONBody defines body for SimulateScore for application/json ContentType.
 type SimulateScoreJSONBody struct {
-	LanguageProfileId      *int64    `json:"language_profile_id,omitempty"`
+	LanguageProfileId *int64 `json:"language_profile_id,omitempty"`
+
+	// OriginalLanguage The language the work was made in (two letters)
+	//
+	// Example: ja
+	OriginalLanguage       *string   `json:"original_language,omitempty"`
 	PreferredReleaseGroups *[]string `json:"preferred_release_groups,omitempty"`
 	QualityProfileId       int64     `json:"quality_profile_id"`
 

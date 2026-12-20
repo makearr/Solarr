@@ -254,10 +254,14 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 	target := targetIdentity(detail, item, artistName, aliases)
 	albumTarget := target
 	albumTarget.Title = detail.Work.CanonicalTitle
+	languagePolicy, err := judge.LanguagePolicyFor(ctx, s.Desired, snapshot, item.CategoryID, item.ID)
+	if err != nil {
+		return yardstick{}, err
+	}
 	built := yardstick{
 		work: detail.Work, aliases: aliases, artistName: artistName, wantedArtist: artistName,
 		target: target, albumTarget: albumTarget, rules: rules,
-		languagePolicy: judge.LanguagePolicyFor(snapshot, item.CategoryID), preferPropers: preferPropers, delay: delay,
+		languagePolicy: languagePolicy, preferPropers: preferPropers, delay: delay,
 	}
 	built.cutoffMet = item.State == ItemStateComplete
 	built.minUpgradeDelta = rules[0].Upgrade.MinDelta

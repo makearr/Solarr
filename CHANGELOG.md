@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A language profile's "Reject dubbed" and "Prefer original audio" now work: with the work's original language known, a release that names its audio languages and none of them the original is refused, and one carrying the original ranks higher; unknown languages refuse nothing. Search, RSS, interactive search, upgrades and the score preview (new `original_language` field) agree.
+
 - "Change File Date" now also applies when a library is rescanned, for every media type: a file takes its episode's air date or its work's release day (a music file keeps its tag date), so files already in the library are dated, not only those imported afterwards.
 
 - Wanted (episodes, issues and other parts) can be filtered by title and read oldest first as well as newest first.

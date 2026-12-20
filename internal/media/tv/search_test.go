@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
@@ -327,5 +328,62 @@ func TestSearchQueriesByTVmazeAndIMDbIDWhenThereIsNoTVDBID(t *testing.T) {
 	got := tv.OtherQueryIDs(ids)
 	if len(got) != 2 || got["tvmazeid"] != "55" || got["imdbid"] != "0123456" {
 		t.Errorf("otherQueryIDs = %v, want tvmazeid 55 and imdbid without the tt", got)
+	}
+}
+
+func TestSearchRefusesADubOfAWorkInItsOriginalLanguageWhereTheLibraryRejectsDubs(t *testing.T) {
+	cache := settingsCache(t)
+	category, err := cache.CreateCategory(t.Context(), "tv", "Anime", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	language, err := cache.CreateLanguageProfile(t.Context(), settings.LanguageProfile{Name: "Original only", RejectDubbed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SetCategoryLanguageProfile(t.Context(), category.ID, &language.ID); err != nil {
+		t.Fatal(err)
+	}
+	service, opened := newService(t, searchSkyhook{series: animeSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+	service.Reader = library.NewSeriesReader(opened)
+	added, err := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 1234}, CategoryID: category.ID, ProfileID: profileID(t, cache, "Any"), Monitor: tv.MonitorAll})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinProfile(t, opened, added.WorkID, profileID(t, cache, "Any"))
+	items, _ := library.NewDesired(opened).AlbumItemsForWork(t.Context(), added.WorkID)
+	var season1 int64
+	for _, item := range items {
+		if item.MediaRef == "s01" {
+			season1 = item.ID
+		}
+	}
+	raw := func(title, guid string) indexer.RawItem {
+		return indexer.RawItem{Title: title, GUID: guid, Link: "https://example.test/" + guid}
+	}
+	fake := &fakeIndexer{byFunction: map[string][]indexer.RawItem{"tvsearch": {
+		raw("Example.Show.S01E01.GERMAN.1080p.WEB-DL.H.264-GRP", "dub"),
+		raw("Example.Show.S01E02.JAPANESE.1080p.WEB-DL.H.264-GRP", "original"),
+		raw("Example.Show.S01E02.1080p.WEB-DL.H.264-GRP", "silent"),
+	}}}
+	search := tv.Search{
+		Series: library.NewSeriesReader(opened),
+		Deps:   works.Deps{Desired: library.NewDesired(opened), Candidates: statistics.NewCandidates(statisticstest.Open(t)), Settings: cache, Clock: clockAt(addNow)},
+	}
+	result, err := search.SearchItem(t.Context(), season1, []judge.Conn{{ID: 1, Impl: "newznab", Client: fake}}, addNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outcomes := map[string]string{}
+	for _, decision := range result.Decisions {
+		outcomes[decision.ReleaseCandidate.GUID] = decision.Decision.Outcome
+	}
+	if outcomes["dub"] != "REJECT" || outcomes["original"] != "ACCEPT" || outcomes["silent"] != "ACCEPT" {
+		t.Errorf("outcomes = %v, want the German dub of a Japanese series refused and the others kept", outcomes)
+	}
+	for _, decision := range result.Decisions {
+		if decision.ReleaseCandidate.GUID == "dub" && !strings.Contains(decision.Decision.RejectionsJSON, `"original_audio"`) {
+			t.Errorf("rejections = %s, want the structured original_audio rule", decision.Decision.RejectionsJSON)
+		}
 	}
 }

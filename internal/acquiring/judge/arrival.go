@@ -27,7 +27,10 @@ func RefuseWorse(
 		return nil, err
 	}
 	rules = ForUpgrade(rules)
-	language := LanguagePolicyFor(snapshot, categoryID)
+	language, err := LanguagePolicyFor(ctx, desired, snapshot, categoryID, itemID)
+	if err != nil {
+		return nil, err
+	}
 	arrivedDecision, ownedDecision := EvaluateInOrder(rules, arrived, language), EvaluateInOrder(rules, owned, language)
 	if UpgradeBeats(rules, arrivedDecision, ownedDecision, owned.File, -1) {
 		return nil, nil

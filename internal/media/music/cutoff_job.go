@@ -102,7 +102,10 @@ func (j CutoffJob) replaceSuperseded(ctx context.Context, snapshot *settings.Sna
 		return 0, err
 	}
 	rules = judge.ForUpgrade(rules)
-	language := judge.LanguagePolicyFor(snapshot, item.CategoryID)
+	language, err := judge.LanguagePolicyFor(ctx, j.Desired, snapshot, item.CategoryID, item.ID)
+	if err != nil {
+		return 0, err
+	}
 	byTrack := map[string][]library.MeasuredFile{}
 	for _, file := range files {
 		byTrack[file.MediaRef] = append(byTrack[file.MediaRef], file)

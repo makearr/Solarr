@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/quality"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
 // ErrNoQualityProfile reports an item whose profile no longer exists.
@@ -141,21 +142,31 @@ func LibraryProfiles(
 	return profiles, nil
 }
 
-// LanguagePolicyFor resolves the category's language profile; nil when none is assigned (language stays optional).
-func LanguagePolicyFor(snapshot *settings.Snapshot, categoryID int64) *score.LanguagePolicy {
+// LanguagePolicyFor resolves the category's language profile for one item's work, whose own language the original-audio options
+// judge by; nil when none is assigned (language stays optional).
+func LanguagePolicyFor(ctx context.Context, desired library.Desired, snapshot *settings.Snapshot, categoryID, itemID int64) (*score.LanguagePolicy, error) {
 	category, found := snapshot.Category(categoryID)
 	if !found || category.LanguageProfileID == nil {
-		return nil
+		return nil, nil
 	}
 	profile, found := snapshot.LanguageProfile(*category.LanguageProfileID)
 	if !found {
-		return nil
+		return nil, nil
+	}
+	original := ""
+	if profile.PreferOriginalAudio || profile.RejectDubbed {
+		var err error
+		if original, err = desired.OriginalLanguage(ctx, itemID); err != nil {
+			return nil, err
+		}
+		// Providers say "eng" and "en" alike; releases and probes say the two-letter code.
+		original = mediatool.LanguageCode(original)
 	}
 	return &score.LanguagePolicy{
 		AudioRequired: profile.AudioRequired, AudioPreferred: profile.AudioPreferred,
 		SubtitleRequired: profile.SubtitleRequired, SubtitlePreferred: profile.SubtitlePreferred,
-		PreferOriginalAudio: profile.PreferOriginalAudio, RejectDubbed: profile.RejectDubbed,
-	}
+		PreferOriginalAudio: profile.PreferOriginalAudio, RejectDubbed: profile.RejectDubbed, OriginalLanguage: original,
+	}, nil
 }
 
 // TargetOnly is the profile of a library that has a target and no quality profile: nothing is refused but the old

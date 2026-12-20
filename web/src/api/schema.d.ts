@@ -22863,6 +22863,11 @@ export interface operations {
                     quality_profile_id: number;
                     /** Format: int64 */
                     language_profile_id?: number;
+                    /**
+                     * @description The language the work was made in (two letters)
+                     * @example ja
+                     */
+                    original_language?: string;
                     preferred_release_groups?: string[];
                 };
             };

@@ -6445,6 +6445,7 @@ paths:
                 title: { type: string, example: "Artist - Album (2024) [FLAC]" }
                 quality_profile_id: { type: integer, format: int64 }
                 language_profile_id: { type: integer, format: int64 }
+                original_language: { type: string, description: The language the work was made in (two letters), for the profile's original-audio options; absent when unknown., example: ja }
                 preferred_release_groups:
                   type: array
                   items: { type: string }

@@ -200,8 +200,12 @@ func (s Search[W]) yardstick(ctx context.Context, item librarydb.DesiredItem, wa
 	if len(owned) > 0 {
 		rules = judge.ForUpgrade(rules)
 	}
+	languagePolicy, err := judge.LanguagePolicyFor(ctx, s.Desired, snapshot, item.CategoryID, item.ID)
+	if err != nil {
+		return yardstick[W]{}, err
+	}
 	built := yardstick[W]{
-		spec: s.Spec, wanted: wanted, rules: rules, languagePolicy: judge.LanguagePolicyFor(snapshot, item.CategoryID),
+		spec: s.Spec, wanted: wanted, rules: rules, languagePolicy: languagePolicy,
 		preferPropers: true, now: s.Clock.Now(), incumbents: map[int]model.Decision{}, ownedFiles: map[int]score.FileFacts{}, mediaRef: item.MediaRef,
 	}
 	if s.ReleaseFilters != nil {

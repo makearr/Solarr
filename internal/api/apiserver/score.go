@@ -2,10 +2,12 @@ package apiserver
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parse"
+	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/score"
 )
 
@@ -53,6 +55,7 @@ func (s *Server) SimulateScore(w http.ResponseWriter, r *http.Request) {
 			AudioRequired: languageProfile.AudioRequired, AudioPreferred: languageProfile.AudioPreferred,
 			SubtitleRequired: languageProfile.SubtitleRequired, SubtitlePreferred: languageProfile.SubtitlePreferred,
 			PreferOriginalAudio: languageProfile.PreferOriginalAudio, RejectDubbed: languageProfile.RejectDubbed,
+			OriginalLanguage: strings.ToLower(derefOr(request.OriginalLanguage, "")),
 		}
 		hasLanguage = true
 	}
@@ -64,6 +67,8 @@ func (s *Server) SimulateScore(w http.ResponseWriter, r *http.Request) {
 
 	parsed := parse.Parse(request.Title)
 	facts := factsFromParsed(parsed)
+	// A title that names the audio's language is judged by it, as a search judges a release.
+	facts.File.AudioLanguages = parsetv.ParseLanguages(request.Title)
 
 	var decision gen.Decision
 	if hasLanguage {

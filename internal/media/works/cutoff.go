@@ -146,7 +146,10 @@ func (c Cutoff) settle(ctx context.Context, snapshot *settings.Snapshot, item li
 		return 0, err
 	}
 	rules = judge.ForUpgrade(rules)
-	language := judge.LanguagePolicyFor(snapshot, item.CategoryID)
+	language, err := judge.LanguagePolicyFor(ctx, c.Desired, snapshot, item.CategoryID, item.ID)
+	if err != nil {
+		return 0, err
+	}
 	// A file holding several parts goes only once it lost every part it holds: beaten on one, it is still another's only file.
 	lost := map[int64]int{}
 	type beaten struct{ file, keeper File }

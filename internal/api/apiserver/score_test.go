@@ -146,3 +146,37 @@ func TestSimulateScore_RequiresAuthentication(t *testing.T) {
 		t.Errorf("status = %d, want 401 with no session", recorder.Code)
 	}
 }
+
+func TestSimulateScore_AProfileThatRejectsDubsRefusesADubOfTheNamedOriginalLanguage(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	cookies := fixture.signIn(t, "admin")
+	quality, err := fixture.cache.CreateQualityProfile(t.Context(), "any", `{"compare":["score"]}`, `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	language, err := fixture.cache.CreateLanguageProfile(t.Context(), settings.LanguageProfile{Name: "Original only", RejectDubbed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	simulate := func(extra string) gen.ScoreSimulation {
+		t.Helper()
+		body := `{"title":"Example.Show.S01E01.GERMAN.1080p.WEB-DL.H.264-GRP","quality_profile_id":` + strconv.FormatInt(quality.ID, 10) +
+			`,"language_profile_id":` + strconv.FormatInt(language.ID, 10) + extra + `}`
+		recorder := fixture.do(authedPost(t, cookies, "/api/v1/score/simulate", body))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("status = %d (%s)", recorder.Code, recorder.Body)
+		}
+		var got gen.ScoreSimulation
+		if err := json.Unmarshal(recorder.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := simulate(`,"original_language":"ja"`); got.Decision.Outcome != "REJECT" || len(got.Decision.Rejections) != 1 || got.Decision.Rejections[0].Field != "original_audio" {
+		t.Errorf("a German dub of a Japanese work = %+v, want REJECT by original_audio", got.Decision)
+	}
+	if got := simulate(``); got.Decision.Outcome != "ACCEPT" {
+		t.Errorf("no original language known = %+v, want ACCEPT: the option applies to nothing", got.Decision)
+	}
+}
