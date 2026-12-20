@@ -23,8 +23,10 @@ CREATE TABLE library_setting (
   PRIMARY KEY (category_id, key)
 ) WITHOUT ROWID;
 
--- The delay profile moves here; the category columns stay, unread.
+-- The delay profile and the upgrades switch move here; the category columns stay, unread.
 INSERT INTO library_setting (category_id, key, value_json)
 SELECT id, 'acquisition.preferred_protocol', json_quote(preferred_protocol) FROM category WHERE preferred_protocol <> '';
 INSERT INTO library_setting (category_id, key, value_json)
 SELECT id, 'acquisition.protocol_delay_minutes', CAST(protocol_delay_minutes AS TEXT) FROM category WHERE protocol_delay_minutes <> 0;
+INSERT INTO library_setting (category_id, key, value_json)
+SELECT id, 'acquisition.quality_upgrades', 'false' FROM category WHERE quality_upgrades = 0;

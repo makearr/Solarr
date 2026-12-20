@@ -71,8 +71,15 @@ var (
 	}, int64(0))
 )
 
+// QualityUpgradesKey is Lidarr's "Upgrades Allowed": off, an album with every track is complete. Its own switch sits on
+// the Quality page, so it is in no registry-drawn section.
+var QualityUpgradesKey = NewLibraryKey(LibrarySettingDef{
+	Key: "acquisition.quality_upgrades", Tier: TierNormal, Section: "upgrades", Name: "Upgrades allowed",
+	Help: "Whether a file is replaced by a better one; off, a work with every part is complete.",
+}, true)
+
 // libraryKeyDefs is every per-library setting; a new key is added here and nowhere else.
-var libraryKeyDefs = []LibrarySettingDef{PreferredProtocolKey.def, ProtocolDelayMinutesKey.def}
+var libraryKeyDefs = []LibrarySettingDef{PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def}
 
 // LibrarySettingDefs lists the definitions, ordered by section then key.
 func LibrarySettingDefs() []LibrarySettingDef {
@@ -165,6 +172,7 @@ func withLibrarySettings(categories []Category, saved map[int64]map[string]strin
 	for i := range categories {
 		categories[i].PreferredProtocol = GetLibrary(snapshot, categories[i].ID, PreferredProtocolKey)
 		categories[i].ProtocolDelayMinutes = GetLibrary(snapshot, categories[i].ID, ProtocolDelayMinutesKey)
+		categories[i].QualityUpgrades = GetLibrary(snapshot, categories[i].ID, QualityUpgradesKey)
 	}
 	return categories
 }
@@ -260,6 +268,9 @@ func (e CategoryEntry) librarySettingChanges() map[string]json.RawMessage {
 	}
 	if e.ProtocolDelayMinutes != 0 {
 		changes[ProtocolDelayMinutesKey.def.Key] = json.RawMessage(strconv.FormatInt(e.ProtocolDelayMinutes, 10))
+	}
+	if e.QualityUpgrades != nil && !*e.QualityUpgrades {
+		changes[QualityUpgradesKey.def.Key] = json.RawMessage("false")
 	}
 	for key, value := range e.Settings {
 		changes[key], _ = json.Marshal(value)

@@ -717,20 +717,6 @@ func (q *Queries) SetCategoryQualityProfile(ctx context.Context, arg SetCategory
 	return err
 }
 
-const setCategoryQualityUpgrades = `-- name: SetCategoryQualityUpgrades :exec
-UPDATE category SET quality_upgrades = ? WHERE id = ?
-`
-
-type SetCategoryQualityUpgradesParams struct {
-	QualityUpgrades int64
-	ID              int64
-}
-
-func (q *Queries) SetCategoryQualityUpgrades(ctx context.Context, arg SetCategoryQualityUpgradesParams) error {
-	_, err := q.db.ExecContext(ctx, setCategoryQualityUpgrades, arg.QualityUpgrades, arg.ID)
-	return err
-}
-
 const setCategoryTarget = `-- name: SetCategoryTarget :exec
 INSERT INTO category_target (category_id, target_id) VALUES (?, ?)
 ON CONFLICT (category_id) DO UPDATE SET target_id = excluded.target_id

@@ -82,7 +82,7 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 	}
 	if err := opened.Write(t.Context(), store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
 		for _, statement := range []string{
-			`INSERT INTO category (media_type, name, priority_rank, kind, preferred_protocol, protocol_delay_minutes) VALUES ('music', 'Delayed', 10, 'music', 'torrent', 45)`,
+			`INSERT INTO category (media_type, name, priority_rank, kind, preferred_protocol, protocol_delay_minutes, quality_upgrades) VALUES ('music', 'Delayed', 10, 'music', 'torrent', 45, 0)`,
 			`INSERT INTO category (media_type, name, priority_rank, kind) VALUES ('music', 'Plain', 11, 'music')`,
 		} {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
@@ -111,6 +111,9 @@ func TestMigration_CarriesTheDelayProfileOfTheLastReleaseIntoLibrarySettings(t *
 	}
 	if delayed.PreferredProtocol != "torrent" || delayed.ProtocolDelayMinutes != 45 {
 		t.Errorf("upgraded library = %q after %d minutes, want torrent after 45", delayed.PreferredProtocol, delayed.ProtocolDelayMinutes)
+	}
+	if delayed.QualityUpgrades || !plain.QualityUpgrades {
+		t.Errorf("upgrades allowed: delayed %v, plain %v; want off and on", delayed.QualityUpgrades, plain.QualityUpgrades)
 	}
 	if len(cache.Snapshot().LibrarySettingValues(plain.ID)) != 0 {
 		t.Errorf("a library at the defaults was given rows %v", cache.Snapshot().LibrarySettingValues(plain.ID))

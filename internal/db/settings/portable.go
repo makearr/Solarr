@@ -206,7 +206,7 @@ type CategoryEntry struct {
 	QualityTarget   *QualityTargetRef `yaml:"quality_target,omitempty"`
 	// QualityTargetAuto aims for the average of the first quality profile; QualityTarget is then absent.
 	QualityTargetAuto bool `yaml:"quality_target_auto,omitempty"`
-	// QualityUpgrades is written only when off, so documents from before it read as on.
+	// QualityUpgrades is the switch as the last release exported it (only when off); read, never written.
 	QualityUpgrades *bool `yaml:"quality_upgrades,omitempty"`
 	// The hunting choices are written only when they differ from the defaults, so documents from before them read as the defaults.
 	UpgradesBelowTarget *bool `yaml:"upgrades_below_target,omitempty"`
@@ -640,10 +640,6 @@ func (c *Cache) Export() Document {
 			entry.QualityTargetAuto = true
 		} else if target := category.QualityTarget; target != nil {
 			entry.QualityTarget = &QualityTargetRef{Name: target.Name}
-		}
-		if !category.QualityUpgrades {
-			off := false
-			entry.QualityUpgrades = &off
 		}
 		if !category.UpgradesBelowTarget {
 			off := false
@@ -1327,11 +1323,6 @@ func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.
 			if category.QualityTargetAuto {
 				if err := queries.SetCategoryTargetAuto(ctx, id); err != nil {
 					return fmt.Errorf("category %q automatic quality target: %w", key, err)
-				}
-			}
-			if category.QualityUpgrades != nil && !*category.QualityUpgrades {
-				if err := queries.SetCategoryQualityUpgrades(ctx, settingsdb.SetCategoryQualityUpgradesParams{ID: id}); err != nil {
-					return fmt.Errorf("category %q quality upgrades: %w", key, err)
 				}
 			}
 			if category.UpgradesBelowTarget != nil || category.AutomaticSearch != nil || category.HuntOldMissing != nil {

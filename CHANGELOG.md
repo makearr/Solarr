@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The "Upgrades allowed" switch of a library moved into the per-library settings store with the delay profile (upgrade copies it; the YAML export writes it under `settings:`).
 - A failed import no longer leaves an empty film, series, book, comic, scene or album behind: the work the import added is given back when nothing of its unit was placed (one that was held, has files or was asked for is kept). Music now adds its album before placing its files like every other type.
 - Per-library settings now live in one store with a registry: `GET/PATCH /libraries/{id}/settings` lists each setting with its definition and value, and the library's Quality page draws its delay profile from it. The delay profile moved there from the library row (upgrade copies it); the YAML export writes it under `settings:` and still reads the old keys.
 - Reverting an import now removes the film, series, book, comic or scene the import added, for every media type (before, only music did), and keeps one that was already held, that has files again, or that a person asked for since.

@@ -58,9 +58,6 @@ INSERT INTO category_quality_profile (category_id, quality_profile_id, ord) VALU
 -- name: SetCategoryQualityCutoff :exec
 UPDATE category SET quality_cutoff_profile_id = ? WHERE id = ?;
 
--- name: SetCategoryQualityUpgrades :exec
-UPDATE category SET quality_upgrades = ? WHERE id = ?;
-
 -- name: ListQualityTargets :many
 SELECT id, name, media_type, audio_codec, container, bitrate_kbps, tolerance_pct, resolution, video_codec, hdr,
        audio_channels, audio_languages, subtitle_languages, audio_bitrate_kbps, video_bitrate_kbps, frame_rate, crf,

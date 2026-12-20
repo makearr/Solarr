@@ -797,13 +797,7 @@ func (c *Cache) SetCategoryQualityUpgrades(ctx context.Context, categoryID int64
 	if _, found := c.Snapshot().Category(categoryID); !found {
 		return fmt.Errorf("%w: category %d", ErrNotFound, categoryID)
 	}
-	value := int64(0)
-	if allowed {
-		value = 1
-	}
-	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {
-		return queries.SetCategoryQualityUpgrades(ctx, settingsdb.SetCategoryQualityUpgradesParams{QualityUpgrades: value, ID: categoryID})
-	})
+	return c.SetLibrarySettings(ctx, categoryID, map[string]json.RawMessage{QualityUpgradesKey.def.Key: json.RawMessage(strconv.FormatBool(allowed))})
 }
 
 // SetCategoryProtocolDelay saves a library's delay profile: protocol is "usenet", "torrent" or "" for none.
