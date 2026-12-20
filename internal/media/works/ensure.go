@@ -2,8 +2,11 @@ package works
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -45,4 +48,51 @@ func (e Ensure) Files(ctx context.Context, files []EnsureFile) ([]library.WorkRe
 		resolutions = append(resolutions, resolved...)
 	}
 	return resolutions, nil
+}
+
+// Promoted is an unverified work whose files moved onto the work they turned out to be.
+type Promoted struct {
+	library.WorkResolution
+	MediaObjectIDs []int64
+	RootFolderID   int64
+}
+
+// ErrNothingToPromote is an unverified work that holds no files to move.
+var ErrNothingToPromote = errors.New("works: the unverified work holds no files")
+
+// Promote is "Identify as..." on an unverified work, for every type: its files are linked to the work external names (the
+// work's own name carried over unless the library already knows the work), then the unverified work is released. The
+// files stay where they are; the type's own work after it (wanting, parts) is the caller's.
+func (e Ensure) Promote(ctx context.Context, fromWorkID int64, external model.ExternalID) (Promoted, error) {
+	work, err := e.Identity.WorkIdentityOf(ctx, fromWorkID)
+	if err != nil {
+		return Promoted{}, err
+	}
+	if known, found, err := e.Identity.KnownWork(ctx, external.Provider, external.ExternalID); err != nil {
+		return Promoted{}, fmt.Errorf("works: promote work %d: %w", fromWorkID, err)
+	} else if found {
+		work.CanonicalTitle, work.SortTitle = known.Title, library.SortTitle(known.Title)
+	}
+	locations, err := e.Identity.WorkFileRoots(ctx, fromWorkID)
+	if err != nil {
+		return Promoted{}, err
+	}
+	if len(locations) == 0 {
+		return Promoted{}, fmt.Errorf("works: promote work %d: %w", fromWorkID, ErrNothingToPromote)
+	}
+	files := make([]EnsureFile, len(locations))
+	mediaObjectIDs := make([]int64, len(locations))
+	for index, location := range locations {
+		mediaObjectIDs[index] = location.MediaObjectID
+		files[index] = EnsureFile{MediaObjectID: location.MediaObjectID, RootFolderID: location.RootFolderID, Work: batch.FileWork{External: external, Work: work}}
+	}
+	// Linked to the chosen work first, so a failure never leaves the files belonging to nothing.
+	resolutions, err := e.Files(ctx, files)
+	if err != nil {
+		return Promoted{}, fmt.Errorf("works: promote work %d: %w", fromWorkID, err)
+	}
+	if _, err := e.Identity.ReleaseWork(ctx, fromWorkID); err != nil {
+		return Promoted{}, err
+	}
+	return Promoted{WorkResolution: resolutions[0], MediaObjectIDs: mediaObjectIDs, RootFolderID: locations[0].RootFolderID}, nil
 }

@@ -171,3 +171,13 @@ func TestAScanPlacesANamelessFileByItsPhash(t *testing.T) {
 		t.Errorf("matches = %+v, want x placed on %d and y left", matches, added.WorkID)
 	}
 }
+
+// A scene no provider knows is Review-only: identifying it names no work and no local identity (only books, audiobooks,
+// comics and music keep an unverified work).
+func TestASceneNoProviderKnowsHasNoIdentityToKeep(t *testing.T) {
+	resolver := Resolver{Service: newFilmService(t, &fakeServer{})}
+	id, external, _ := resolver.ResolveKnown(t.Context(), 3, parseadult.Info{Title: "A Scene Nobody Lists"}, "", nil, nil)
+	if id != 0 || external != nil {
+		t.Errorf("work %d, identity %+v; want neither", id, external)
+	}
+}

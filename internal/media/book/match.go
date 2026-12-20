@@ -71,17 +71,31 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		return matches
 	}
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		matches[index] = batch.UnitMatchOfResolved(m.matchBook(ctx, resolver, request, request.Units[index]))
+		matches[index] = m.matchBook(ctx, resolver, request, request.Units[index])
 	})
 	return matches
 }
 
-func (m Matcher) matchBook(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) (int64, *model.ExternalID, []model.Identification) {
+func (m Matcher) matchBook(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) batch.UnitMatch {
+	workID, external, candidates, read, answered := m.identifyBook(ctx, resolver, request, unit)
+	match := batch.UnitMatchOfResolved(workID, external, candidates)
+	if workID == 0 && external == nil && request.InPlace && answered {
+		if local, title, ok := m.format().unverifiedOf(read); ok {
+			match.External, match.Title, match.Confidence = &local, title, local.Confidence
+		}
+	}
+	return match
+}
+
+// identifyBook is the book a unit is, with the name reading of its first file (the zero reading when none).
+func (m Matcher) identifyBook(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) (int64, *model.ExternalID, []model.Identification, parsebook.Info, bool) {
 	files := bookFilesOf(m.format(), unit)
 	if len(files) == 0 {
-		return 0, nil, nil
+		return 0, nil, nil, parsebook.Info{}, true
 	}
 	var candidates []model.Identification
+	var read parsebook.Info
+	var unanswered bool
 	if info, ok := m.format().Parse(files[0].RelPath); ok {
 		if !request.NamesOnly {
 			absolute := path.Join(request.SourcePath, files[0].RelPath)
@@ -94,21 +108,22 @@ func (m Matcher) matchBook(ctx context.Context, resolver Resolver, request batch
 				info.ISBN, info.ASIN = resolver.Service.IDsByPath(ctx, request.CategoryID, absolute)
 			}
 		}
-		workID, external, found := resolver.Resolve(ctx, request.CategoryID, info)
+		read = info
+		workID, external, found, answered := resolver.Resolve(ctx, request.CategoryID, info)
 		if workID != 0 || external != nil {
-			return workID, external, nil
+			return workID, external, nil, read, true
 		}
-		candidates = found
+		candidates, unanswered = found, !answered
 	}
 	// A download's own name is the weakest evidence an import has; a library folder is the book's own, read above.
 	if !request.InPlace {
 		if info, ok := parsebook.Parse(path.Base(path.Join(request.SourcePath, unit.Directory))); ok {
-			if workID, external, found := resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || external != nil || len(candidates) == 0 {
-				return workID, external, found
+			if workID, external, found, answered := resolver.Resolve(ctx, request.CategoryID, info); workID != 0 || external != nil || len(candidates) == 0 {
+				return workID, external, found, read, answered && !unanswered
 			}
 		}
 	}
-	return 0, nil, candidates
+	return 0, nil, candidates, read, !unanswered
 }
 
 // tagsOf is an audiobook file's tags: what a scan read, else read now; an ebook's are never read.

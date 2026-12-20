@@ -134,3 +134,14 @@ func resolveAdded(t *testing.T, resolver movie.Resolver, categoryID int64, info 
 	}
 	return id, candidates
 }
+
+// A film no provider knows is Review-only: identifying it names no work and no local identity (only books, audiobooks,
+// comics and music keep an unverified work).
+func TestAFilmNoProviderKnowsHasNoIdentityToKeep(t *testing.T) {
+	service, opened := newService(t, byTitle{}, nil)
+	resolver := movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{}}
+	id, external, _ := resolver.Resolve(t.Context(), 5, parsemovie.Info{Title: "A Film Nobody Lists", Year: 2003}, movie.IDs{})
+	if id != 0 || external != nil {
+		t.Errorf("work %d, identity %+v; want neither", id, external)
+	}
+}

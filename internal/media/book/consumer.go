@@ -20,6 +20,9 @@ type ConsumerConfig struct {
 	Service      Service
 	Clock        clock.Clock
 	Logger       *slog.Logger
+	// Identity and Desired let a book no provider matched, known by its author and title, be kept as an unverified work.
+	Identity library.Identity
+	Desired  library.Desired
 }
 
 // Consumer is the book module's scan.Consumer: it registers what a sweep found, reads each book's author and title from
@@ -39,7 +42,8 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		MediaType: config.Service.Format.MediaType, Plural: "books",
 		Matcher: config.Matcher, Adder: config.Matcher.Resolver, Readable: config.Matcher.Readable, UnitOf: config.Matcher.UnitOf,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
-		Clock: config.Clock, Logger: logger,
+		Clock: config.Clock, Logger: logger, Identity: &config.Identity, Desired: &config.Desired,
+		UnverifiedProfile: config.Matcher.Resolver.profileOf,
 	})}
 }
 

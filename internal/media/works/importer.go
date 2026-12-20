@@ -118,7 +118,7 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 		if seeded == 0 && index < len(matches) {
 			workID, external, candidates = matches[index].WorkID, matches[index].External, matches[index].Candidates
 		}
-		if workID <= 0 && external != nil && i.config.Adder != nil {
+		if workID <= 0 && external != nil && !external.Local() && i.config.Adder != nil {
 			decision.Decision, decision.Reason, decision.Confidence = library.UnitCommit, "", 1
 			units[index] = Identified[singleWork]{Decision: decision, External: external}
 			continue

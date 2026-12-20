@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -41,6 +42,9 @@ type ConsumerConfig struct {
 	Service      Service
 	Clock        clock.Clock
 	Logger       *slog.Logger
+	// Identity and Desired let a series no provider matched, known by its name, be kept as an unverified work.
+	Identity library.Identity
+	Desired  library.Desired
 }
 
 // Consumer is the comic module's scan.Consumer: it registers what a sweep found, reads each file's page facts and
@@ -133,6 +137,11 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 		if series == works.Excluded {
 			continue
 		}
+		if match.External != nil && match.External.Local() {
+			if err := c.holdUnverified(ctx, root, categoryID, now, group, match); err != nil {
+				return fmt.Errorf("comic: %w", err)
+			}
+		}
 		var links []library.SeriesFileLink
 		var leftover []observedFile
 		for _, file := range group {
@@ -159,6 +168,9 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 			if err := c.config.Unidentified.Clear(ctx, placed); err != nil {
 				return fmt.Errorf("comic: %w", err)
 			}
+			if err := c.leaveUnverified(ctx, placed); err != nil {
+				return fmt.Errorf("comic: %w", err)
+			}
 			for _, file := range group {
 				if slices.Contains(result.Unresolved, file.registered.MediaObjectID) {
 					leftover = append(leftover, file)
@@ -181,6 +193,41 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	c.logger.Info("comic scan batch recorded", slog.Int64("root_folder_id", root.ID), slog.Int("files", len(kept)),
 		slog.Int("parts_attached", attached), slog.Int("queued", len(queued)))
 	return nil
+}
+
+// holdUnverified keeps a series no provider matched as an unverified work (D6): its files are linked to it, counted, and
+// still wait in Review; it is never wanted.
+func (c Consumer) holdUnverified(ctx context.Context, root settings.RootFolder, categoryID int64, now time.Time, group []observedFile, match batch.UnitMatch) error {
+	files := make([]works.EnsureFile, len(group))
+	mediaObjectIDs := make([]int64, len(group))
+	for i, file := range group {
+		mediaObjectIDs[i] = file.registered.MediaObjectID
+		files[i] = works.EnsureFile{MediaObjectID: file.registered.MediaObjectID, RootFolderID: root.ID, Work: batch.FileWork{
+			External: *match.External,
+			Work:     library.WorkIdentity{MediaType: MediaType, CanonicalTitle: match.Title, SortTitle: library.SortTitle(match.Title)},
+		}}
+	}
+	resolutions, err := works.Ensure{Identity: c.config.Identity, Clock: c.config.Clock}.Files(ctx, files)
+	if err != nil {
+		return err
+	}
+	held := works.Unverified{Desired: c.config.Desired, Series: c.config.Service.Series, Profile: c.config.Matcher.Resolver.profileOf}
+	if err := held.Hold(ctx, now, root.ID, categoryID, resolutions[0].WorkID, mediaObjectIDs); err != nil {
+		return err
+	}
+	return c.config.Desired.UnmonitorWork(ctx, resolutions[0].WorkID)
+}
+
+// leaveUnverified lets the files that were identified go from the unverified series they were on, deleting one left without files.
+func (c Consumer) leaveUnverified(ctx context.Context, placed []int64) error {
+	if len(placed) == 0 {
+		return nil
+	}
+	if present, err := c.config.Identity.AnyUnverified(ctx); err != nil || !present {
+		return err
+	}
+	_, err := c.config.Identity.LeaveUnverified(ctx, placed)
+	return err
 }
 
 // recordFacts stores the page facts of the files that were placed: the median page edges as the file's size, the page

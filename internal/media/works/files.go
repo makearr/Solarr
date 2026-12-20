@@ -19,6 +19,8 @@ type Files struct {
 	Clock        clock.Clock
 	// WholeFolder places a file's folder with it always: an audiobook's chapters.
 	WholeFolder bool
+	// Identity lets the files leave the unverified work they were kept on; nil leaves them there.
+	Identity *library.Identity
 	// AllowAgain lifts the exclusion of a work a person names on purpose; nil lifts nothing.
 	AllowAgain func(ctx context.Context, provider, externalID string) error
 }
@@ -60,6 +62,14 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 	}
 	if err := f.Unidentified.Clear(ctx, files); err != nil {
 		return workID, 0, err
+	}
+	if f.Identity != nil {
+		if present, err := f.Identity.AnyUnverified(ctx); err != nil || !present {
+			return workID, int64(len(files)), err
+		}
+		if _, err := f.Identity.LeaveUnverified(ctx, files); err != nil {
+			return workID, 0, err
+		}
 	}
 	return workID, int64(len(files)), nil
 }

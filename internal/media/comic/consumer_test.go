@@ -94,6 +94,7 @@ func TestAScanPlacesFilesOnIssuesAddsTheSeriesAndKeepsAnIdBeforeAName(t *testing
 	categories := inLibrary{}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened),
 		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: categories, DefaultProfileID: 1}},
 	})
 	root := settings.RootFolder{ID: 1, Path: scanRoot, Online: true}
@@ -121,6 +122,18 @@ func TestAScanPlacesFilesOnIssuesAddsTheSeriesAndKeepsAnIdBeforeAName(t *testing
 	queue, err := library.NewUnidentified(opened).Count(t.Context())
 	if err != nil || queue != 1 {
 		t.Fatalf("unidentified = %d, %v, want the one file no series was found for", queue, err)
+	}
+	// That file's series is kept as an unverified work: counted, never wanted, one work however often it is scanned.
+	if err := consumer.Observe(t.Context(), root, 3, batch); err != nil {
+		t.Fatal(err)
+	}
+	var unverified, wanted int
+	if err := opened.Read().QueryRowContext(t.Context(), `SELECT CAST(COUNT(*) AS INTEGER), CAST(COALESCE(SUM((SELECT COUNT(*) FROM desired_item i WHERE i.work_id = w.id AND i.monitored = 1)), 0) AS INTEGER)
+		FROM work w JOIN work_external_id x ON x.work_id = w.id WHERE x.provider = 'local:comic'`).Scan(&unverified, &wanted); err != nil {
+		t.Fatal(err)
+	}
+	if unverified != 1 || wanted != 0 {
+		t.Errorf("unverified series = %d, wanted items = %d; want one, none wanted", unverified, wanted)
 	}
 }
 
@@ -163,10 +176,10 @@ func TestATitleTwoSeriesShareIsOnlyPlacedWhenTheYearTellsThemApart(t *testing.T)
 	opened := comicStore(t)
 	service := serviceOn(opened, Sources{ComicVine: twoRuns{}})
 	resolver := Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}
-	if id, external, candidates := resolver.Resolve(t.Context(), 3, Evidence{Series: "Lantern Wardens"}); id != 0 || external != nil || len(candidates) != 2 {
+	if id, external, candidates, _ := resolver.Resolve(t.Context(), 3, Evidence{Series: "Lantern Wardens"}); id != 0 || external != nil || len(candidates) != 2 {
 		t.Fatalf("no year: id %d with %d candidates, want none placed and both offered", id, len(candidates))
 	}
-	if id, external, _ := resolver.Resolve(t.Context(), 3, Evidence{Series: "Lantern Wardens", Year: 2019}); id == 0 && external == nil {
+	if id, external, _, _ := resolver.Resolve(t.Context(), 3, Evidence{Series: "Lantern Wardens", Year: 2019}); id == 0 && external == nil {
 		t.Fatal("the year 2019 names one of the two runs")
 	}
 }
@@ -201,6 +214,7 @@ func TestAChapterFileLinksToTheVolumeThatHoldsItAndAnUnlistedChapterStandsAlone(
 	}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened),
 		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}},
 	})
 	batch := []scan.Observed{
@@ -246,6 +260,7 @@ func TestAMangaWhoseVolumeCountNoProviderStatesGainsTheVolumesItsFilesName(t *te
 	}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened),
 		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}},
 	})
 	batch := []scan.Observed{scanned(t, fsys, "Moon Orchard/Moon Orchard v01.cbz", ""), scanned(t, fsys, "Moon Orchard/Moon Orchard c050.cbz", "")}
@@ -278,6 +293,7 @@ func TestAScannedVolumeAlsoSatisfiesTheItemWantingThatVolumeOnItsOwn(t *testing.
 	}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened),
 		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}},
 	})
 	root := settings.RootFolder{ID: 1, Path: scanRoot, Online: true}
@@ -327,6 +343,7 @@ func TestAScanDoesNotAddBackASeriesAPersonRemoved(t *testing.T) {
 	}
 	consumer := NewConsumer(ConsumerConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service, Clock: fake,
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened),
 		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: inLibrary{}, DefaultProfileID: 1}},
 	})
 	root := settings.RootFolder{ID: 1, Path: scanRoot, Online: true}

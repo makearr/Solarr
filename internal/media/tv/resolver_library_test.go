@@ -180,3 +180,14 @@ func resolveFolderAdded(t *testing.T, resolver tv.Resolver, categoryID int64, fo
 	}
 	return id, candidates
 }
+
+// A series no provider knows is Review-only: identifying it names no work and no local identity (only books, audiobooks,
+// comics and music keep an unverified work).
+func TestASeriesNoProviderKnowsHasNoIdentityToKeep(t *testing.T) {
+	service, opened := newService(t, noSearchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: errors.New("down")})
+	resolver := tv.Resolver{Service: service, Reader: library.NewSeriesReader(opened), Clock: service.Clock, DefaultProfileID: 1, Categories: categories{}, Logger: slog.Default()}
+	id, external, _ := resolver.ResolveFolder(t.Context(), 3, "A Show Nobody Lists", []string{"A Show Nobody Lists/Season 1/x - S01E01.mp4"}, tv.FolderGuess{})
+	if id != 0 || external != nil {
+		t.Errorf("work %d, identity %+v; want neither", id, external)
+	}
+}

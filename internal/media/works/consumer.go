@@ -146,6 +146,9 @@ type ConsumerConfig struct {
 	Attempts *library.Attempts
 	// Desired unmonitors an unverified work's items: what nobody could identify is never wanted (D17); nil leaves them.
 	Desired *library.Desired
+	// UnverifiedProfile is the quality profile an unverified work's item takes; set, core gives such a work an item that is
+	// never wanted and attaches its files whole, nil leaves both to the type's AfterRecord.
+	UnverifiedProfile func(categoryID int64) int64
 	// Categories answers a library's Change File Date; nil changes no date.
 	Categories CategoryReader
 	// Claim is what a folder's name claims of the files in it (a release name's format); nil claims nothing.
@@ -396,6 +399,9 @@ func (c Consumer) recordRound(
 		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
 	}
 
+	if err := c.holdUnverified(ctx, now, root, categoryID, kinds, registered, workOf); err != nil {
+		return counts, err
+	}
 	var resolved []int64
 	var queued []library.QueueEntry
 	queue := func(i int) {
@@ -455,6 +461,34 @@ func (c Consumer) recordRound(
 		return counts, fmt.Errorf("%s: %w", c.config.MediaType, err)
 	}
 	return counts, nil
+}
+
+// holdUnverified gives each unverified work of the round an item that is never wanted and attaches its files whole, so the
+// work is browsable and counted; the files still wait in Review.
+func (c Consumer) holdUnverified(
+	ctx context.Context, now time.Time, root settings.RootFolder, categoryID int64, kinds []fileKind, registered []library.RegisteredFile, workOf []int64,
+) error {
+	if c.config.UnverifiedProfile == nil || c.config.Desired == nil {
+		return nil
+	}
+	byWork := map[int64][]int64{}
+	var order []int64
+	for i, kind := range kinds {
+		if kind != fileUnverified {
+			continue
+		}
+		if byWork[workOf[i]] == nil {
+			order = append(order, workOf[i])
+		}
+		byWork[workOf[i]] = append(byWork[workOf[i]], registered[i].MediaObjectID)
+	}
+	held := Unverified{Desired: *c.config.Desired, Series: c.config.Series, Profile: c.config.UnverifiedProfile}
+	for _, workID := range order {
+		if err := held.Hold(ctx, now, root.ID, categoryID, workID, byWork[workID]); err != nil {
+			return fmt.Errorf("%s: %w", c.config.MediaType, err)
+		}
+	}
+	return nil
 }
 
 // fileMatch is the match as the type answered it.

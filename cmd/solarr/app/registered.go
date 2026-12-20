@@ -666,6 +666,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 			Consumer: book.NewConsumer(book.ConsumerConfig{
 				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
 				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.bookMatcher(format),
+				Identity: library.NewIdentity(p.library), Desired: library.NewDesired(p.library),
 			}),
 			Include: format.Includes, Probe: format.Probes,
 			Housekeeping: housekeeping.Sweep{
@@ -674,7 +675,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 			},
 			OnSwept: p.afterSweep,
 		},
-		Files:   book.NewFiles(resolver, library.NewUnidentified(p.library), clock.NewSystem(), catalog.AllowAgain),
+		Files:   book.NewFiles(resolver, library.NewUnidentified(p.library), clock.NewSystem(), p.libraryIdentity(), catalog.AllowAgain),
 		Rename:  &book.RenameConfig{Format: format, Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem()},
 		Authors: &authors,
 		Follow:  &book.Following{Authors: authors, Catalog: catalog, Hardcover: hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover)), Audible: audible.New(p.providerClient(providerAudible, nil, httpx.ClientConfig{}), p.providerClient(providerAudible, nil, httpx.ClientConfig{}), nil)},
@@ -1152,7 +1153,7 @@ func (p *process) comicModule() comic.Module {
 		Searching: comic.NewSearching(grab, conns, clock.NewSystem()),
 		Files: comic.Files{
 			Resolver: resolver, FS: p.fsys, Unidentified: library.NewUnidentified(p.library), Physical: library.NewPhysical(p.library), Clock: clock.NewSystem(),
-			AllowAgain: catalog.AllowAgain, RootPath: func(id int64) (string, bool) {
+			Identity: p.libraryIdentity(), AllowAgain: catalog.AllowAgain, RootPath: func(id int64) (string, bool) {
 				root, found := p.cache.Snapshot().RootFolder(id)
 				return root.Path, found
 			},
@@ -1161,6 +1162,7 @@ func (p *process) comicModule() comic.Module {
 			Consumer: comic.NewConsumer(comic.ConsumerConfig{
 				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
 				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.comicMatcher(),
+				Identity: library.NewIdentity(p.library), Desired: library.NewDesired(p.library),
 			}),
 			Include: comic.Includes, Probe: func(string) bool { return false },
 			Housekeeping: housekeeping.Sweep{
@@ -1508,4 +1510,9 @@ func (p *process) registerTypeFacts(ctx context.Context) error {
 	settings.SetTargetFamilies(families)
 	settings.SetVideoKinds(kinds)
 	return p.cache.Reload(ctx)
+}
+
+func (p *process) libraryIdentity() *library.Identity {
+	identity := library.NewIdentity(p.library)
+	return &identity
 }

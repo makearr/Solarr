@@ -147,10 +147,10 @@ func (c Catalog) Refresh(ctx context.Context, categoryID, workID int64) error {
 
 // NewFiles is the format's media.PlacingFiles, the shared one with the book a person names; an audiobook's queued
 // chapters go with the one named.
-func NewFiles(resolver Resolver, unidentified library.Unidentified, clock clock.Clock, allowAgain func(ctx context.Context, provider, externalID string) error) works.Files {
+func NewFiles(resolver Resolver, unidentified library.Unidentified, clock clock.Clock, identity *library.Identity, allowAgain func(ctx context.Context, provider, externalID string) error) works.Files {
 	format := resolver.Service.Format
 	return works.Files{
-		Series: resolver.Service.Series, Unidentified: unidentified, Clock: clock, AllowAgain: allowAgain, WholeFolder: format.ByFolder,
+		Series: resolver.Service.Series, Unidentified: unidentified, Clock: clock, Identity: identity, AllowAgain: allowAgain, WholeFolder: format.ByFolder,
 		Resolve: func(ctx context.Context, categoryID int64, placement media.Placement) (int64, error) {
 			ids, ok := format.NamedIDs(placement.Provider, placement.ExternalID)
 			if !ok {

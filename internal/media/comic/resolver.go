@@ -160,29 +160,29 @@ const (
 )
 
 // Resolve answers the series of the evidence: 0 when it could not be placed, in which case the candidates say what was
-// considered.
-func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (int64, *model.ExternalID, []model.Identification) {
+// considered; answered is false when a provider failed, so nothing is known of the series.
+func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (workID int64, external *model.ExternalID, candidates []model.Identification, answered bool) {
 	if r.Locks != nil {
 		defer r.Locks.Lock(strconv.FormatInt(categoryID, 10) + "|" + titleKey(ev.Series) + "|" + ev.IDs[ProviderComicVine] + ev.IDs[ProviderMetron])()
 	}
 	if id, held := r.Service.WorkByIDs(ctx, ev.IDs); held {
-		return id, nil, nil
+		return id, nil, nil, true
 	}
 	if len(ev.IDs) > 0 {
-		if id, external := r.seriesByIDs(ctx, ev.IDs, Hint{Title: ev.Series, Year: ev.Year}, 1); id != 0 || external != nil {
-			return id, external, nil
+		if id, named := r.seriesByIDs(ctx, ev.IDs, Hint{Title: ev.Series, Year: ev.Year}, 1); id != 0 || named != nil {
+			return id, named, nil, true
 		}
 	}
 	if titleKey(ev.Series) == "" {
-		return 0, nil, nil
+		return 0, nil, nil, true
 	}
 	if id, held := r.inLibrary(ctx, categoryID, ev); held {
-		return id, nil, nil
+		return id, nil, nil, true
 	}
 	found, err := r.search(ctx, categoryID, ev.Series)
 	if err != nil {
 		r.warn("search", ev.Series, err)
-		return 0, nil, nil
+		return 0, nil, nil, false
 	}
 	var preferred []string
 	if r.Languages != nil {
@@ -190,11 +190,11 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (i
 	}
 	picked, confidence, ok := pick(found, ev, preferred)
 	if ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
-		if id, external := r.seriesByIDs(ctx, picked.IDs, Hint{Title: picked.Title, Year: picked.Year}, confidence); id != 0 || external != nil {
-			return id, external, nil
+		if id, named := r.seriesByIDs(ctx, picked.IDs, Hint{Title: picked.Title, Year: picked.Year}, confidence); id != 0 || named != nil {
+			return id, named, nil, true
 		}
 	}
-	return 0, nil, identifications(found, ev, preferred)
+	return 0, nil, identifications(found, ev, preferred), true
 }
 
 // inLibrary finds the held series whose title or alias is the evidence's, with a year that agrees; two held series of one
@@ -413,6 +413,14 @@ func (r Resolver) seriesByIDs(ctx context.Context, ids map[string]string, hint H
 		}
 	}
 	return 0, nil
+}
+
+// profileOf is the quality profile a library gives what it adds by itself.
+func (r Resolver) profileOf(categoryID int64) int64 {
+	if category, ok := r.Categories.Category(categoryID); ok {
+		return r.Categories.ProfileFor(category, r.DefaultProfileID)
+	}
+	return r.DefaultProfileID
 }
 
 // EnsureWork implements batch.WorkAdder: it stores the series in the library the file is in, unmonitored: its files, not

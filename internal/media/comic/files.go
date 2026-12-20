@@ -20,6 +20,8 @@ type Files struct {
 	Unidentified library.Unidentified
 	Physical     library.Physical
 	Clock        clock.Clock
+	// Identity lets the files leave the unverified series they were kept on; nil leaves them there.
+	Identity *library.Identity
 	// RootPath is the path of a root folder; false when it is unknown.
 	RootPath func(rootFolderID int64) (string, bool)
 	// AllowAgain lifts the exclusion of a series a person names on purpose; nil lifts nothing.
@@ -81,6 +83,15 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 			return workID, placed, err
 		}
 		placed++
+		if f.Identity != nil {
+			if present, err := f.Identity.AnyUnverified(ctx); err != nil {
+				return workID, placed, err
+			} else if present {
+				if _, err := f.Identity.LeaveUnverified(ctx, []int64{id}); err != nil {
+					return workID, placed, err
+				}
+			}
+		}
 	}
 	if placed == 0 {
 		return workID, 0, fmt.Errorf("%w: no issue, volume or chapter number could be read from the file", media.ErrInvalidAdd)

@@ -85,6 +85,7 @@ func newEpisodeLibrary(t *testing.T) (Consumer, fsx.FS, *store.Store, Service) {
 	consumer := NewConsumer(ConsumerConfig{
 		Matcher: Matcher{Resolver: Resolver{Service: service, Categories: newsCategories{kind: "news"}}, FS: fsys}, FS: fsys, Physical: library.NewPhysical(opened),
 		Unidentified: library.NewUnidentified(opened), Service: service, Clock: cl, Logger: slog.New(slog.DiscardHandler),
+		Identity: library.NewIdentity(opened), Desired: library.NewDesired(opened),
 	})
 	return consumer, fsys, opened, service
 }

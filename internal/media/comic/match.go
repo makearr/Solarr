@@ -4,6 +4,7 @@ import (
 	"context"
 	"path"
 
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -65,7 +66,12 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 			}
 		}
 	}
-	match := batch.UnitMatchOfResolved(resolver.Resolve(ctx, request.CategoryID, ev))
+	workID, external, candidates, answered := resolver.Resolve(ctx, request.CategoryID, ev)
+	match := batch.UnitMatchOfResolved(workID, external, candidates)
+	if workID == 0 && external == nil && request.InPlace && answered && namesASeries(ev.Series) {
+		local := model.ExternalID{Provider: ProviderLocalSeries, ExternalID: titleKey(ev.Series), Confidence: unverifiedConfidence}
+		match.External, match.Title, match.Confidence = &local, ev.Series, local.Confidence
+	}
 	if !request.InPlace || match.WorkID < 0 {
 		return match
 	}

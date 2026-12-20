@@ -6,9 +6,9 @@ import (
 	"path"
 	"strings"
 
-	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parse"
+	"github.com/makearr/Solarr/internal/media/works"
 )
 
 // Providers of an unverified album's identity (D6): its own tags or folder, never a metadata source.
@@ -47,46 +47,16 @@ func (c Committer) IdentifyUnverified(
 	if best.ExternalID == nil {
 		return Placed{}, fmt.Errorf("music: identify unverified work %d: %w", fromWorkID, errNoExternalID)
 	}
-	work, err := c.identity.WorkIdentityOf(ctx, fromWorkID)
-	if err != nil {
-		return Placed{}, err
-	}
-	if known, found, err := c.identity.KnownWork(ctx, best.ExternalID.Provider, best.ExternalID.ExternalID); err != nil {
-		return Placed{}, fmt.Errorf("music: identify unverified work %d: %w", fromWorkID, err)
-	} else if found {
-		work.CanonicalTitle, work.SortTitle = known.Title, library.SortTitle(known.Title)
-	}
-	locations, err := c.identity.WorkFileRoots(ctx, fromWorkID)
-	if err != nil {
-		return Placed{}, err
-	}
-	if len(locations) == 0 {
-		return Placed{}, fmt.Errorf("music: identify unverified work %d: it holds no files", fromWorkID)
-	}
-	links := make([]library.WorkLink, len(locations))
-	mediaObjectIDs := make([]int64, len(locations))
-	for index, location := range locations {
-		mediaObjectIDs[index] = location.MediaObjectID
-		links[index] = library.WorkLink{
-			Provider: best.ExternalID.Provider, ExternalID: best.ExternalID.ExternalID,
-			Confidence: best.ExternalID.Confidence, Work: work,
-			RootFolderID: location.RootFolderID, MediaObjectID: location.MediaObjectID,
-		}
-	}
-	// Linked to the chosen album first, so a failure never leaves the files belonging to nothing.
-	resolutions, err := c.identity.ResolveWorksDetailed(ctx, c.clock.Now(), links)
+	promoted, err := works.Ensure{Identity: c.identity, Clock: c.clock}.Promote(ctx, fromWorkID, *best.ExternalID)
 	if err != nil {
 		return Placed{}, fmt.Errorf("music: identify unverified work %d: %w", fromWorkID, err)
 	}
-	if _, err := c.identity.ReleaseWork(ctx, fromWorkID); err != nil {
-		return Placed{}, err
-	}
-	target := resolutions[0]
+	target := promoted.WorkResolution
 	if err := DiscoverWanted(ctx, c.desired, c.categories, c.clock, c.defaultProfileID, categoryID, target.WorkID, nil); err != nil {
 		return Placed{}, fmt.Errorf("music: identify unverified work %d: %w", fromWorkID, err)
 	}
 	return Placed{
 		WorkID: target.WorkID, WorkCreated: target.WorkCreated, EditionID: target.EditionID,
-		EditionCreated: target.EditionCreated, MediaObjectIDs: mediaObjectIDs, RootFolderID: locations[0].RootFolderID,
+		EditionCreated: target.EditionCreated, MediaObjectIDs: promoted.MediaObjectIDs, RootFolderID: promoted.RootFolderID,
 	}, nil
 }

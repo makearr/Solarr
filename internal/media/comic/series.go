@@ -8,6 +8,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
 )
 
 // Provider keys under which a series' ids are stored; AniList and MyAnimeList are kept apart from their anime ids.
@@ -292,6 +293,12 @@ func ToWrite(series Series, options WriteOptions) library.SeriesWrite {
 
 // ProviderPerson keys a credit by the person's name: the providers' own person ids differ and are not carried.
 const ProviderPerson = "comic:person"
+
+// ProviderLocalSeries is the identity of a series known only by its folder or file names, no provider's.
+const ProviderLocalSeries = model.LocalProviderPrefix + MediaType
+
+// unverifiedConfidence is how sure a name alone is of being that series: far below any threshold.
+const unverifiedConfidence = 0.1
 
 func personKey(name string) string { return strings.ToLower(strings.Join(strings.Fields(name), " ")) }
 

@@ -67,8 +67,8 @@ type NamedBook struct {
 func NewNamedBooks() *works.PendingAdds[NamedBook] { return works.NewPendingAdds[NamedBook]() }
 
 // Resolve answers the work a parsed name is: 0 when it could not be placed, in which case the candidates say what was
-// considered, or Excluded.
-func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.Info) (int64, *model.ExternalID, []model.Identification) {
+// considered, or Excluded; answered is false when a provider failed, so nothing is known of the name.
+func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.Info) (workID int64, external *model.ExternalID, candidates []model.Identification, answered bool) {
 	ids := IDs{ISBN: info.ISBN, ASIN: info.ASIN}
 	if !r.Service.Format.ByFolder {
 		ids.ASIN = ""
@@ -84,26 +84,26 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 		defer r.Locks.Lock(key)()
 	}
 	if !ids.Empty() {
-		if id, external := r.bookByIDs(ctx, ids, Hint{}, 1); id != 0 || external != nil {
-			return id, external, nil
+		if id, named := r.bookByIDs(ctx, ids, Hint{}, 1); id != 0 || named != nil {
+			return id, named, nil, true
 		}
 	}
 	if strings.TrimSpace(info.Title) == "" {
-		return 0, nil, nil
+		return 0, nil, nil, true
 	}
 	if id, found := r.inLibrary(ctx, categoryID, info); found {
-		return id, nil, nil
+		return id, nil, nil, true
 	}
 	found := r.find(ctx, categoryID, info)
 	if found.failed {
-		return 0, nil, nil
+		return 0, nil, nil, false
 	}
 	if confidence := r.confidenceOf(found, info, ids); found.ok && model.AcceptsFolderMatch(confidence, r.Threshold) {
-		if id, external := r.bookByIDs(ctx, found.picked.IDs, Hint{Title: found.picked.Title, Author: found.picked.Author}, confidence); id != 0 || external != nil {
-			return id, external, nil
+		if id, named := r.bookByIDs(ctx, found.picked.IDs, Hint{Title: found.picked.Title, Author: found.picked.Author}, confidence); id != 0 || named != nil {
+			return id, named, nil, true
 		}
 	}
-	return 0, nil, r.identifications(found.candidates, found.reading)
+	return 0, nil, r.identifications(found.candidates, found.reading), true
 }
 
 // embeddedISBNAgrees is false when the book a file's own ISBN names has nothing in common with what its name reads as:
@@ -378,6 +378,14 @@ func yearsAgree(wanted, held int, audiobook bool) bool {
 		return true
 	}
 	return wanted-held <= 1 && held-wanted <= 1
+}
+
+// profileOf is the quality profile a library gives what it adds by itself.
+func (r Resolver) profileOf(categoryID int64) int64 {
+	if category, ok := r.Categories.Category(categoryID); ok {
+		return r.Categories.ProfileFor(category, r.DefaultProfileID)
+	}
+	return r.DefaultProfileID
 }
 
 // EnsureWork implements batch.WorkAdder: it stores the book with the library's profile and monitoring.
