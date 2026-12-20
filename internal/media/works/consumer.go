@@ -153,8 +153,12 @@ type ConsumerConfig struct {
 	Categories CategoryReader
 	// Claim is what a folder's name claims of the files in it (a release name's format); nil claims nothing.
 	Claim func(folder string) (library.AttributeClaim, bool)
-	// FileDate is the date a file's own data gives it, for a library that sets file dates; nil sets none.
+	// FileDate is the date a file's own data gives it, for a library that sets file dates; nil leaves it to the part's
+	// air date or the work's release day.
 	FileDate func(observed scan.Observed) (time.Time, bool)
+	// Basics and ReleaseDay give a file of a work without a dated part the work's release day (ReleasedOn when ReleaseDay is nil); nil Basics sets none.
+	Basics     func(ctx context.Context, workID int64) (library.WorkBasics, error)
+	ReleaseDay func(basics library.WorkBasics) string
 	// RecordEvery is how many units are matched and recorded together, 0 the whole batch: when the scan's time slice
 	// ends a slow unit's lookups, the units recorded before it stay done.
 	RecordEvery int
@@ -311,8 +315,11 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	if err := c.recordClaims(ctx, readable, registered); err != nil {
 		return fmt.Errorf("%s: %w", c.config.MediaType, err)
 	}
-	c.changeFileDates(root, categoryID, readable)
+	registeredAll, readableAll := registered, readable
 	if readable, files, registered, err = c.withoutManual(ctx, readable, files, registered); err != nil || len(readable) == 0 {
+		if err == nil {
+			c.changeFileDates(ctx, root, categoryID, readableAll, registeredAll)
+		}
 		return err
 	}
 
@@ -329,6 +336,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	if err := c.config.Unidentified.ClearPlaced(ctx); err != nil {
 		return fmt.Errorf("%s: %w", c.config.MediaType, err)
 	}
+	c.changeFileDates(ctx, root, categoryID, readableAll, registeredAll)
 	c.logger.Info(c.config.MediaType+" scan batch recorded", slog.Int64("root_folder_id", root.ID), slog.Int("files", len(readable)),
 		slog.Int(c.config.Plural+"_attached", total.attached), slog.Int("linked", total.ensured), slog.Int("queued", total.queued))
 	return nil
@@ -655,18 +663,34 @@ func (c Consumer) recordClaims(ctx context.Context, readable []scan.Observed, re
 	return c.config.Physical.RecordClaimedFiles(ctx, claimed)
 }
 
-// changeFileDates is a library's "Change File Date" at rescan (Sonarr's): each file's date becomes the one its data
-// gives. Never on a root Solarr may not write to (Invariant 69); a failure is logged.
-func (c Consumer) changeFileDates(root settings.RootFolder, categoryID int64, readable []scan.Observed) {
-	if c.config.FileDate == nil || c.config.Categories == nil || root.ReadOnly || !root.Writable {
+// changeFileDates is a library's "Change File Date" at rescan (Sonarr's), once the files are linked: each file's date
+// becomes the one its own data gives (a music tag), else the day its episode aired or its work came out. Never on a
+// root Solarr may not write to (Invariant 69); a failure is logged.
+func (c Consumer) changeFileDates(ctx context.Context, root settings.RootFolder, categoryID int64, readable []scan.Observed, registered []library.RegisteredFile) {
+	if c.config.Categories == nil || root.ReadOnly || !root.Writable {
 		return
 	}
 	category, found := c.config.Categories.Category(categoryID)
 	if !found || category.FileManagement.ChangeFileDate != settings.FileDateReleaseDate {
 		return
 	}
-	for _, observed := range readable {
-		date, ok := c.config.FileDate(observed)
+	ids := make([]int64, len(registered))
+	for i, file := range registered {
+		ids[i] = file.MediaObjectID
+	}
+	days, err := c.config.Physical.FileDays(ctx, ids)
+	if err != nil {
+		c.logger.Warn("file dates not read", slog.Any("error", err))
+		return
+	}
+	for i, observed := range readable {
+		date, ok := time.Time{}, false
+		if c.config.FileDate != nil {
+			date, ok = c.config.FileDate(observed)
+		}
+		if !ok {
+			date, ok = c.releaseInstant(ctx, days[registered[i].MediaObjectID])
+		}
 		if !ok || observed.File.ModTime.Equal(date) {
 			continue
 		}
@@ -675,6 +699,26 @@ func (c Consumer) changeFileDates(root settings.RootFolder, categoryID int64, re
 			c.logger.Warn("file date not changed", slog.String("path", absolute), slog.Any("error", err))
 		}
 	}
+}
+
+// releaseInstant is the moment a file's content came out: its earliest part's day, else its work's release day.
+func (c Consumer) releaseInstant(ctx context.Context, file library.FileDay) (time.Time, bool) {
+	day := file.PartDay
+	if day == "" && file.WorkID != 0 && c.config.Basics != nil {
+		basics, err := c.config.Basics(ctx, file.WorkID)
+		if err != nil {
+			return time.Time{}, false
+		}
+		day = basics.ReleasedOn
+		if c.config.ReleaseDay != nil {
+			day = c.config.ReleaseDay(basics)
+		}
+	}
+	if len(day) < 10 {
+		return time.Time{}, false
+	}
+	parsed, err := time.Parse(time.DateOnly, day[:10])
+	return parsed, err == nil
 }
 
 // withoutManual keeps the files a scan may identify, its three slices parallel as they came.

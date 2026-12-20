@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -22,6 +23,10 @@ type ConsumerConfig struct {
 	Service       Service
 	Clock         clock.Clock
 	Logger        *slog.Logger
+	// Categories answers a library's Change File Date.
+	Categories interface {
+		Category(id int64) (settings.Category, bool)
+	}
 }
 
 // Consumer is the adult module's scan.Consumer: it registers what a sweep found with its oshash, reads each file's
@@ -40,7 +45,8 @@ func NewConsumer(config ConsumerConfig) Consumer {
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
 		MediaType: MediaType, Plural: "scenes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, Adder: config.Matcher.Resolver,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
-		Clock: config.Clock, Logger: logger,
+		Clock: config.Clock, Logger: logger, Categories: config.Categories,
+		Basics: config.Service.Reader.Basics,
 	})}
 }
 

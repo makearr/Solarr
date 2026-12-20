@@ -488,6 +488,7 @@ func (p *process) movieModule() movie.Module {
 		ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
 		FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
 		Service: p.movieService(), Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.movieMatcher(),
+		Categories: adapters.Categories{Cache: p.cache},
 	})
 	catalog := p.movieCatalog()
 	return movie.Module{
@@ -665,7 +666,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 		Sweep: scan.Sweep{
 			Consumer: book.NewConsumer(book.ConsumerConfig{
 				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
-				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.bookMatcher(format),
+				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.bookMatcher(format), Categories: adapters.Categories{Cache: p.cache},
 				Identity: library.NewIdentity(p.library), Desired: library.NewDesired(p.library),
 			}),
 			Include: format.Includes, Probe: format.Probes,
@@ -787,7 +788,7 @@ func (p *process) adultModule() adult.Module {
 			Consumer: adult.NewConsumer(adult.ConsumerConfig{
 				ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
 				FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
-				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.adultMatcher(),
+				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.adultMatcher(), Categories: adapters.Categories{Cache: p.cache},
 			}),
 			Include:     adult.IsScene,
 			GatherFiles: adult.ScanGather,

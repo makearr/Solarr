@@ -635,3 +635,15 @@ SELECT CAST(EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_
 SELECT wf.work_id, wf.media_object_id FROM work_file wf
 WHERE wf.media_object_id IN (SELECT value FROM json_each(sqlc.arg(media_object_ids)))
 ORDER BY wf.work_id, wf.media_object_id;
+
+-- The work a file belongs to and the day its earliest part came out (an episode's air date), empty for a file of a work without parts.
+-- name: ListFileReleaseDays :many
+SELECT wf.media_object_id, CAST(MIN(wf.work_id) AS INTEGER) AS work_id,
+       CAST(COALESCE((SELECT MIN(p.date) FROM desired_item_file f
+                      JOIN desired_item d ON d.id = f.desired_item_id
+                      JOIN work_part p ON p.work_id = d.work_id AND p.media_ref = f.media_ref
+                      WHERE f.media_object_id = wf.media_object_id AND LENGTH(COALESCE(p.date, '')) = 10), '') AS TEXT) AS part_day
+FROM work_file wf
+WHERE wf.media_object_id IN (SELECT value FROM json_each(sqlc.arg(media_object_ids)))
+GROUP BY wf.media_object_id
+ORDER BY wf.media_object_id;

@@ -60,7 +60,8 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		KeepMonitoring: func(categoryID int64) bool { return keepsMonitoring(config.Categories, categoryID) },
 		OnShared:       config.SharedFiles,
 		FS:             config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
-		Clock: config.Clock, Logger: config.Logger,
+		Clock: config.Clock, Logger: config.Logger, Categories: config.Categories,
+		Basics: config.Service.Reader.Basics,
 	})}
 }
 

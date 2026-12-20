@@ -553,3 +553,39 @@ func TestScanPlacesATwiceListedTitleWhoseOtherListingIsGone(t *testing.T) {
 		t.Fatalf("list = %+v, want the listing that still exists", list)
 	}
 }
+
+// dating is a library that sets file dates, as a TV library does by default.
+type dating struct{}
+
+func (dating) Category(int64) (settings.Category, bool) {
+	return settings.Category{TVMonitor: settings.TVMonitorExisting, FileManagement: settings.FileManagement{ChangeFileDate: settings.FileDateReleaseDate}}, true
+}
+func (dating) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }
+
+func TestScanSetsAnEpisodesFileDateToItsAirDateWhereTheLibraryAsks(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		category scanCategories
+		root     settings.RootFolder
+		dated    bool
+	}{
+		{"asked", dating{}, settings.RootFolder{ID: 1, Path: scanRoot, Online: true, Writable: true}, true},
+		{"not asked", choosing{policy: settings.TVMonitorExisting}, settings.RootFolder{ID: 1, Path: scanRoot, Online: true, Writable: true}, false},
+		{"read-only root", dating{}, settings.RootFolder{ID: 1, Path: scanRoot, Online: true, Writable: true, ReadOnly: true}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			consumer, _, fsys := newConsumerIn(t, searchSkyhook{series: fixtureSkyhook()}, tc.category)
+			rel := "Example Show/Season 1/Example Show - S01E01 - Episode.mkv"
+			if err := consumer.Observe(t.Context(), tc.root, 3, []scan.Observed{writeVideo(t, fsys, rel)}); err != nil {
+				t.Fatal(err)
+			}
+			info, err := fsys.Stat(path.Join(scanRoot, rel))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if dated := info.ModTime.Equal(time.Date(2025, 1, 5, 0, 0, 0, 0, time.UTC)); dated != tc.dated {
+				t.Errorf("modified %v, dated to the air day = %v, want %v", info.ModTime, dated, tc.dated)
+			}
+		})
+	}
+}

@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- "Change File Date" now also applies when a library is rescanned, for every media type: a file takes its episode's air date or its work's release day (a music file keeps its tag date), so files already in the library are dated, not only those imported afterwards.
+
 - Wanted (episodes, issues and other parts) can be filtered by title and read oldest first as well as newest first.
 
 - A held import preview now names what it found: each candidate shows its title, year and creator (as the provider answered, else as the folder reads), not just an id.

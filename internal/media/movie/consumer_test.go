@@ -64,6 +64,11 @@ func simpleMovie(id int64, title, date string) tmdb.Movie {
 
 func newConsumer(t *testing.T, source movie.TMDBSource, policy string) (movie.Consumer, *store.Store, *fsx.Mem) {
 	t.Helper()
+	return newDatedConsumer(t, source, policy, settings.FileDateNone)
+}
+
+func newDatedConsumer(t *testing.T, source movie.TMDBSource, policy string, fileDate settings.ChangeFileDate) (movie.Consumer, *store.Store, *fsx.Mem) {
+	t.Helper()
 	opened := newLibrary(t)
 	fake := clock.NewFakeAtEpoch()
 	fake.Set(addNow)
@@ -78,7 +83,7 @@ func newConsumer(t *testing.T, source movie.TMDBSource, policy string) (movie.Co
 	consumer := movie.NewConsumer(movie.ConsumerConfig{
 		ParallelFiles: func() int { return 3 },
 		FS:            fsys, Physical: library.NewPhysical(opened), Unidentified: library.NewUnidentified(opened), Service: service,
-		Clock: fake,
+		Clock: fake, Categories: categories{policy: policy, fileDate: fileDate},
 		Matcher: movie.Matcher{
 			Resolver: movie.Resolver{Service: service, Reader: library.NewSeriesReader(opened), DefaultProfileID: 1, Categories: categories{policy: policy}},
 			FS:       fsys, Clock: fake,
@@ -307,5 +312,35 @@ func TestScanLeavesAFileAPersonIdentifiedAlone(t *testing.T) {
 	}
 	if count, err := unidentified.Count(t.Context()); err != nil || count != 0 {
 		t.Errorf("review queue = %d, %v; want the identified file left alone", count, err)
+	}
+}
+
+func TestScanSetsTheFileDateToTheMoviesReleaseDateWhereTheLibraryAsks(t *testing.T) {
+	released := time.Date(1999, 3, 30, 0, 0, 0, 0, time.UTC)
+	writable := settings.RootFolder{ID: 1, Path: scanRoot, Online: true, Writable: true}
+	for _, tc := range []struct {
+		name  string
+		asked settings.ChangeFileDate
+		root  settings.RootFolder
+		dated bool
+	}{
+		{"asked", settings.FileDateReleaseDate, writable, true},
+		{"not asked", settings.FileDateNone, writable, false},
+		{"read-only root", settings.FileDateReleaseDate, settings.RootFolder{ID: 1, Path: scanRoot, Online: true, Writable: true, ReadOnly: true}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			consumer, _, fsys := newDatedConsumer(t, byTitle{movies: []tmdb.Movie{simpleMovie(603, "The Example Film", "1999-03-30")}}, settings.TVMonitorExisting, tc.asked)
+			rel := "The Example Film (1999)/The Example Film (1999).mkv"
+			if err := consumer.Observe(t.Context(), tc.root, 3, []scan.Observed{writeVideo(t, fsys, rel)}); err != nil {
+				t.Fatal(err)
+			}
+			info, err := fsys.Stat(path.Join(scanRoot, rel))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if dated := info.ModTime.Equal(released); dated != tc.dated {
+				t.Errorf("modified %v, dated to the release day = %v, want %v", info.ModTime, dated, tc.dated)
+			}
+		})
 	}
 }

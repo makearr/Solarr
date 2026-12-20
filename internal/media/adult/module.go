@@ -125,7 +125,7 @@ func fileSettings() []media.FileSetting {
 		{Key: media.FileImportExtraFiles, Label: "Import Extra Files", Help: "Bring files found beside the scene along with it, such as its poster, subtitles or nfo."},
 		{Key: media.FileExtraFileExtensions, Label: "Extra File Extensions", Help: "Comma separated, such as srt,nfo,jpg."},
 		{Key: media.FileMediaServerFiles, Label: "Jellyfin and Kodi files", Help: "Write what Jellyfin and Kodi read beside each scene: an nfo named after the file with its performers, studio and ids, and the scene's poster. Only where none exists, never on a read-only root; daily, and at once when switched on."},
-		{Key: media.FileChangeFileDate, Label: "Change File Date", Help: "Change the file date on import.", Options: []media.Choice{{Key: "none", Label: "None"}, {Key: "release_date", Label: "Scene Release Date"}}},
+		{Key: media.FileChangeFileDate, Label: "Change File Date", Help: "Change the file date on import and rescan.", Options: []media.Choice{{Key: "none", Label: "None"}, {Key: "release_date", Label: "Scene Release Date"}}},
 	}
 }
 

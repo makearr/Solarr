@@ -1394,7 +1394,7 @@
         "label": "Jellyfin and Kodi files"
       },
       {
-        "help": "Change the file date on import.",
+        "help": "Change the file date on import and rescan.",
         "key": "change_file_date",
         "label": "Change File Date",
         "options": [
@@ -1962,7 +1962,7 @@
         "label": "Extra File Extensions"
       },
       {
-        "help": "Change the file date on import.",
+        "help": "Change the file date on import and rescan.",
         "key": "change_file_date",
         "label": "Change File Date",
         "options": [
@@ -2221,7 +2221,7 @@
         "label": "Extra File Extensions"
       },
       {
-        "help": "Change the file date on import.",
+        "help": "Change the file date on import and rescan.",
         "key": "change_file_date",
         "label": "Change File Date",
         "options": [

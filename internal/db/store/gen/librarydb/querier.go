@@ -865,6 +865,8 @@ type Querier interface {
 	// The defective files on the given roots, the primary path of each and the work it belongs to; keyset on the media object id.
 	ListFileDefects(ctx context.Context, arg ListFileDefectsParams) ([]ListFileDefectsRow, error)
 	ListFilePathsOfWorksOnRoots(ctx context.Context, arg ListFilePathsOfWorksOnRootsParams) ([]ListFilePathsOfWorksOnRootsRow, error)
+	// The work a file belongs to and the day its earliest part came out (an episode's air date), empty for a file of a work without parts.
+	ListFileReleaseDays(ctx context.Context, mediaObjectIds interface{}) ([]ListFileReleaseDaysRow, error)
 	// A work's files with where each claims to sit, for aligning them once its tracklist exists.
 	ListFileTrackClaimsForWork(ctx context.Context, workID int64) ([]FileTrackClaim, error)
 	// Of these works, the ones no file holds and no person asked for.

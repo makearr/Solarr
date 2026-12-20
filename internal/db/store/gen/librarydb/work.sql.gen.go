@@ -1540,6 +1540,48 @@ func (q *Queries) ListEditions(ctx context.Context, workID int64) ([]Edition, er
 	return items, nil
 }
 
+const listFileReleaseDays = `-- name: ListFileReleaseDays :many
+SELECT wf.media_object_id, CAST(MIN(wf.work_id) AS INTEGER) AS work_id,
+       CAST(COALESCE((SELECT MIN(p.date) FROM desired_item_file f
+                      JOIN desired_item d ON d.id = f.desired_item_id
+                      JOIN work_part p ON p.work_id = d.work_id AND p.media_ref = f.media_ref
+                      WHERE f.media_object_id = wf.media_object_id AND LENGTH(COALESCE(p.date, '')) = 10), '') AS TEXT) AS part_day
+FROM work_file wf
+WHERE wf.media_object_id IN (SELECT value FROM json_each(?1))
+GROUP BY wf.media_object_id
+ORDER BY wf.media_object_id
+`
+
+type ListFileReleaseDaysRow struct {
+	MediaObjectID int64
+	WorkID        int64
+	PartDay       string
+}
+
+// The work a file belongs to and the day its earliest part came out (an episode's air date), empty for a file of a work without parts.
+func (q *Queries) ListFileReleaseDays(ctx context.Context, mediaObjectIds interface{}) ([]ListFileReleaseDaysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFileReleaseDays, mediaObjectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFileReleaseDaysRow{}
+	for rows.Next() {
+		var i ListFileReleaseDaysRow
+		if err := rows.Scan(&i.MediaObjectID, &i.WorkID, &i.PartDay); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFilelessUnrequestedWorks = `-- name: ListFilelessUnrequestedWorks :many
 SELECT w.id, w.canonical_title FROM work w
 WHERE w.id IN (SELECT value FROM json_each(?1))
