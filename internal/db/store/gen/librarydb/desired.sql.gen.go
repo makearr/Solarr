@@ -385,29 +385,6 @@ func (q *Queries) DetachFile(ctx context.Context, arg DetachFileParams) error {
 	return err
 }
 
-const detachFilePart = `-- name: DetachFilePart :exec
-DELETE FROM desired_item_file
-WHERE desired_item_id = ? AND media_object_id = ? AND role = ? AND media_ref = ?
-`
-
-type DetachFilePartParams struct {
-	DesiredItemID int64
-	MediaObjectID int64
-	Role          string
-	MediaRef      string
-}
-
-// Removes one part's coverage, for a file that turned out to cover less than claimed.
-func (q *Queries) DetachFilePart(ctx context.Context, arg DetachFilePartParams) error {
-	_, err := q.db.ExecContext(ctx, detachFilePart,
-		arg.DesiredItemID,
-		arg.MediaObjectID,
-		arg.Role,
-		arg.MediaRef,
-	)
-	return err
-}
-
 const detachImportUnitsFromWork = `-- name: DetachImportUnitsFromWork :exec
 UPDATE import_unit SET work_id = NULL, edition_id = NULL
 WHERE import_unit.work_id = ?1

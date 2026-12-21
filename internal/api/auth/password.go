@@ -59,18 +59,6 @@ func VerifyPassword(password, encoded string) error {
 	return nil
 }
 
-// NeedsRehash reports whether a stored hash used weaker parameters than the
-// current ones, so a successful login can quietly upgrade it.
-func NeedsRehash(encoded string) bool {
-	parsed, err := parseHash(encoded)
-	if err != nil {
-		return true
-	}
-	return parsed.memoryKiB < hashMemoryKiB ||
-		parsed.iterations < hashIterations ||
-		parsed.threads < hashThreads
-}
-
 type parsedHash struct {
 	memoryKiB  uint32
 	iterations uint32

@@ -14,18 +14,6 @@ ON CONFLICT (collection_id, work_id, part_id) DO UPDATE SET ord = excluded.ord;
 SELECT collection_id, work_id, part_id, ord
 FROM collection_member WHERE collection_id = ? ORDER BY ord, work_id, part_id;
 
--- "You have 4 of 6 Ihaol films" is the first thing library-derived discovery
--- looks for, so held and stated counts come back together (ADR-38).
--- name: CollectionCoverage :one
-SELECT c.id, c.name, c.complete_at,
-       CAST(COUNT(DISTINCT m.work_id) AS INTEGER) AS members,
-       CAST(COUNT(DISTINCT CASE WHEN d.state IN ('COMPLETE', 'UPGRADABLE') THEN m.work_id END) AS INTEGER) AS held
-FROM collection c
-LEFT JOIN collection_member m ON m.collection_id = c.id
-LEFT JOIN desired_item d ON d.work_id = m.work_id
-WHERE c.id = ?
-GROUP BY c.id;
-
 -- name: ListCollectionsForWork :many
 SELECT c.id, c.media_type, c.name, c.kind, c.source, c.monitored, c.complete_at, c.added_at, c.poster_url, c.category_id, c.name_locked, c.facts_checked_at
 FROM collection c

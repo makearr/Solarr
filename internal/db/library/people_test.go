@@ -24,20 +24,6 @@ func createPerson(t *testing.T, opened *store.Store, name string) librarydb.Pers
 	return person
 }
 
-func createOrg(t *testing.T, opened *store.Store, name string, parent int64) librarydb.Organisation {
-	t.Helper()
-	var org librarydb.Organisation
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		row, err := q.CreateOrganisation(ctx, librarydb.CreateOrganisationParams{
-			Name: name, SortName: name, Kind: "label",
-			ParentID: sql.NullInt64{Int64: parent, Valid: parent > 0},
-		})
-		org = row
-		return err
-	})
-	return org
-}
-
 func createTag(t *testing.T, opened *store.Store, slug string, parent int64) librarydb.Tag {
 	t.Helper()
 	var tag librarydb.Tag
@@ -230,63 +216,6 @@ func TestAliasesResolveToThePerson(t *testing.T) {
 	}
 	if len(found) != 1 || found[0].ID != person.ID {
 		t.Errorf("the alias resolved to %d people, want person %d", len(found), person.ID)
-	}
-}
-
-// "Monitor this label and everything beneath it" is the point of the hierarchy:
-// sub-labels and imprints are real in every domain (ADR-32).
-func TestOrganisationSubtreeIncludesDescendants(t *testing.T) {
-	opened, queries := newLibrary(t)
-	parent := createOrg(t, opened, "Warp Records", 0)
-	child := createOrg(t, opened, "Arcola", parent.ID)
-	grandchild := createOrg(t, opened, "Arcola Sub", child.ID)
-	unrelated := createOrg(t, opened, "Ninja Tune", 0)
-
-	subtree, err := queries.ListOrganisationSubtree(t.Context(), parent.ID)
-	if err != nil {
-		t.Fatalf("ListOrganisationSubtree: %v", err)
-	}
-	if len(subtree) != 3 {
-		t.Fatalf("subtree has %d organisations, want 3", len(subtree))
-	}
-	for _, org := range subtree {
-		if org.ID == unrelated.ID {
-			t.Error("an unrelated label was included in the subtree")
-		}
-	}
-	found := map[int64]bool{}
-	for _, org := range subtree {
-		found[org.ID] = true
-	}
-	if !found[grandchild.ID] {
-		t.Error("the subtree stopped before the grandchild")
-	}
-}
-
-// ADR-33: "this tag or any descendant" must be a join, not a recursive query per
-// call, which is why the closure is materialised.
-func TestTagClosureMatchesDescendants(t *testing.T) {
-	opened, queries := newLibrary(t)
-	electronic := createTag(t, opened, "electronic", 0)
-	ambient := createTag(t, opened, "ambient", electronic.ID)
-	work := createWork(t, opened, "music", "Selected Ambient Works")
-
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		return q.AssignTag(ctx, librarydb.AssignTagParams{
-			TagID: ambient.ID, SubjectType: "work", SubjectID: work.ID, Source: "user",
-		})
-	})
-
-	// Tagged ambient, found by searching the parent.
-	subjects, err := queries.ListSubjectsForTagTree(t.Context(),
-		librarydb.ListSubjectsForTagTreeParams{
-			TagID: electronic.ID, SubjectType: "work", PageSize: 10,
-		})
-	if err != nil {
-		t.Fatalf("ListSubjectsForTagTree: %v", err)
-	}
-	if len(subjects) != 1 || subjects[0].SubjectID != work.ID {
-		t.Errorf("the parent tag matched %d subjects, want the work tagged with its child", len(subjects))
 	}
 }
 

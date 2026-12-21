@@ -43,59 +43,6 @@ func TestParse_ProperAndRepackAreClaimed(t *testing.T) {
 	}
 }
 
-func TestCleanAlbumTitle(t *testing.T) {
-	got := parse.CleanAlbumTitle("Vupuh of Vesetekepi (Deluxe Edition)")
-	if got != "Vupuh of Vesetekepi" {
-		t.Errorf("CleanAlbumTitle = %q, want \"Vupuh of Vesetekepi\"", got)
-	}
-}
-
-func TestCleanTrackTitle(t *testing.T) {
-	got := parse.CleanTrackTitle("Without Me (Produced By Birino & Jeff Bass)")
-	if got != "Without Me" {
-		t.Errorf("CleanTrackTitle = %q, want \"Without Me\"", got)
-	}
-}
-
-func TestRemoveBracketsAndContents(t *testing.T) {
-	got := parse.RemoveBracketsAndContents("Dagu Vo Hivu [EAC-FLAC]")
-	if got != "Dagu Vo Hivu" {
-		t.Errorf("RemoveBracketsAndContents = %q, want \"Dagu Vo Hivu\"", got)
-	}
-}
-
-func TestRemoveAfterDash(t *testing.T) {
-	got := parse.RemoveAfterDash("DAMN - Deluxe")
-	if got != "DAMN" {
-		t.Errorf("RemoveAfterDash = %q, want \"DAMN\"", got)
-	}
-}
-
-func TestNormalizeTitle(t *testing.T) {
-	got := parse.NormalizeTitle("The Very Best Of, The Cimuhon Tozali!")
-	if got != "very best cimuhon tozali" {
-		t.Errorf("NormalizeTitle = %q, want \"very best cimuhon tozali\"", got)
-	}
-}
-
-// TestCleanArtistName pins the two-pass rewrite of NormalizeRegex's lookaround
-// (ATTRIBUTION.md): a filler word in the middle drops, but one that is the
-// entire name does not -- the original's (?<!^)/(?!$) guard.
-func TestCleanArtistName(t *testing.T) {
-	// "the" leading the whole name sits at the string's own edge, which the
-	// original's (?<!^)/(?!$) guard excludes from stripping -- only a filler
-	// word strictly inside the name is dropped.
-	if got := parse.CleanArtistName("The Cimuhon Tozali"); got != "thecimuhontozali" {
-		t.Errorf("CleanArtistName(%q) = %q, want %q", "The Cimuhon Tozali", got, "thecimuhontozali")
-	}
-	if got := parse.CleanArtistName("Rarul the Vamofu"); got != "rarulvamofu" {
-		t.Errorf("CleanArtistName(%q) = %q, want %q -- a filler word in the middle is stripped", "Rarul the Vamofu", got, "rarulvamofu")
-	}
-	if got := parse.CleanArtistName("The The"); got != "thethe" {
-		t.Errorf("CleanArtistName(%q) = %q, want %q -- a filler word at either edge is never stripped", "The The", got, "thethe")
-	}
-}
-
 // TestParse_SampleRateIsClaimed ports todo 4.2: a bare sample-rate token
 // ("96KHZ", "44.1KHZ") is now recorded on model.Attributes.SampleRate in Hz,
 // not just stripped from the album title.

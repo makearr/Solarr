@@ -20,15 +20,6 @@ const (
 	FavoriteTag          = "tag"
 )
 
-// IsFavoriteSubject reports whether a heart can be on this kind of thing.
-func IsFavoriteSubject(subjectType string) bool {
-	switch subjectType {
-	case FavoriteWork, FavoriteWorkPart, FavoritePerson, FavoriteOrganisation, FavoriteCollection, FavoriteTag:
-		return true
-	}
-	return false
-}
-
 // Favorites keeps each user's hearts, which are not follows: they acquire nothing.
 type Favorites struct {
 	store *store.Store

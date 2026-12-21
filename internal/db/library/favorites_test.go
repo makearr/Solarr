@@ -50,9 +50,6 @@ func TestFavorites_AnUnknownKindIsRefusedByTheTable(t *testing.T) {
 	if err := library.NewFavorites(opened, clock.NewFakeAtEpoch()).Set(t.Context(), 1, "genre", 1, true); err == nil {
 		t.Fatal("hearting a kind the table does not know succeeded")
 	}
-	if library.IsFavoriteSubject("genre") || !library.IsFavoriteSubject(library.FavoriteOrganisation) {
-		t.Error("IsFavoriteSubject disagrees with the table")
-	}
 }
 
 func TestListWorks_FavoriteNarrowsToTheViewersHearts(t *testing.T) {

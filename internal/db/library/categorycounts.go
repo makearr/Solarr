@@ -13,6 +13,21 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
+// ReconcileScope names a counter scope to keep true ("library" or "category:7"); CategoryID drives the truth query, zero meaning all.
+type ReconcileScope struct {
+	Scope      string
+	CategoryID int64
+}
+
+// Correction is one counter whose stored value did not match the truth, before it was corrected.
+type Correction struct {
+	Scope  string
+	Metric string
+	Was    int64
+	WasSet bool // false when the counter had never been written at all
+	Now    int64
+}
+
 // CategoryScope names one category and the root folders it spans -- settings.db
 // policy (ADR-25), so the caller supplies it, the same shape as ReconcileScope.
 type CategoryScope struct {

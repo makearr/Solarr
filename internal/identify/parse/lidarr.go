@@ -51,22 +51,6 @@ var (
 
 	fileExtensionRe = regexp.MustCompile(`(?i)\.[a-z0-9]{2,4}$`)
 
-	// commonTagCreditRe strips a featuring/production credit, bracket-bounded or
-	// not. Ported from CommonTagRegex[0].
-	commonTagCreditRe = regexp.MustCompile(`(?i)(\[|\()*\b(?:featuring|feat\.|feat|ft|ft\.|produced by)\s.*(\]|\))*`)
-	// commonTagEditionRe strips a bracketed edition marker. Ported from
-	// CommonTagRegex[1] -- CleanAlbumTitle's own regex.
-	commonTagEditionRe = regexp.MustCompile(`(?i)(?:\(|\[)(?:[^(\[]*)(?:version|limited|deluxe|single|clean|album|special|bonus|promo|remaster(?:ed)?)(?:[^)\]]*)(?:\)|\])`)
-
-	bracketParenRe  = regexp.MustCompile(`\(.*\)`)
-	bracketSquareRe = regexp.MustCompile(`\[.*\]`)
-	afterDashRe     = regexp.MustCompile(`[-:].*`)
-
-	wordDelimiterRe  = regexp.MustCompile(`(\s|\.|,|_|-|=|\|)+`)
-	punctuationRe    = regexp.MustCompile(`[^\w\s]`)
-	commonWordRe     = regexp.MustCompile(`(?i)\b(a|an|the|and|or|of)\b\s?`)
-	duplicateSpaceRe = regexp.MustCompile(`\s{2,}`)
-
 	// cleanReleaseGroupSuffixRe strips known junk suffixes before group extraction; the leading-artist alternative is not carried (documentation/music-identification.md#release-name-parser).
 	cleanReleaseGroupSuffixRe = regexp.MustCompile(`(?i)(?:-(?:RP|1|NZBGeek|Obfuscated|Scrambled|sample|Pre|postbot|xpost|Rakuv[a-z0-9]*|WhiteRev|BUYMORE|AsRequested|AlternativeToRequested|GEROV|Z0iDS3N|Chamele0n|4P|4Planet|AlteZachen|RePACKPOST))+$`)
 
@@ -219,78 +203,6 @@ func removeFileExtension(title string) string {
 		return title[:loc[0]]
 	}
 	return title
-}
-
-// percentRe two-passes PercentRegex (`(?<=\b\d+)%`, lookbehind): the lookbehind
-// only asserted digits precede the `%`, which the capturing group already
-// requires, so replacing the whole `digits%` match is exactly equivalent.
-var percentRe = regexp.MustCompile(`\b(\d+)%`)
-
-// fillerWordRe and nonWordRe two-pass NormalizeRegex: a filler word that is the whole leading or trailing token is skipped, not removed.
-var (
-	fillerWordRe = regexp.MustCompile(`(?i)\b(a|à|an|the|and|or|of)\b`)
-	nonWordRe    = regexp.MustCompile(`[^\w]`)
-)
-
-// CleanArtistName is a lowercase punctuation-free lookup key without filler words; a purely numeric name is returned unchanged.
-func CleanArtistName(name string) string {
-	if _, err := strconv.Atoi(name); err == nil {
-		return name
-	}
-	normalized := strings.ReplaceAll(name, "_", " ")
-	normalized = replacePercent(normalized)
-
-	var b strings.Builder
-	last := 0
-	for _, m := range fillerWordRe.FindAllStringIndex(normalized, -1) {
-		if m[0] == 0 || m[1] == len(normalized) {
-			continue
-		}
-		b.WriteString(normalized[last:m[0]])
-		last = m[1]
-	}
-	b.WriteString(normalized[last:])
-
-	return strings.ToLower(nonWordRe.ReplaceAllString(b.String(), ""))
-}
-
-func replacePercent(s string) string {
-	return percentRe.ReplaceAllString(s, "${1}percent")
-}
-
-// NormalizeTitle collapses delimiters, drops punctuation and filler words for loose title keys, unlike this package's Normalize.
-func NormalizeTitle(title string) string {
-	title = wordDelimiterRe.ReplaceAllString(title, " ")
-	title = punctuationRe.ReplaceAllString(title, "")
-	title = commonWordRe.ReplaceAllString(title, "")
-	title = duplicateSpaceRe.ReplaceAllString(title, " ")
-	return strings.ToLower(strings.TrimSpace(title))
-}
-
-// CleanAlbumTitle ports Parser.CleanAlbumTitle: strips a bracketed edition
-// marker CommonTagRegex[1] recognises ("(Deluxe Edition)", "[Remastered]").
-func CleanAlbumTitle(album string) string {
-	return strings.TrimSpace(commonTagEditionRe.ReplaceAllString(album, ""))
-}
-
-// CleanTrackTitle ports Parser.CleanTrackTitle: strips a featuring/production
-// credit, then the same bracketed edition marker CleanAlbumTitle strips.
-func CleanTrackTitle(title string) string {
-	title = commonTagCreditRe.ReplaceAllString(title, "")
-	title = commonTagEditionRe.ReplaceAllString(title, "")
-	return strings.TrimSpace(title)
-}
-
-// RemoveBracketsAndContents ports Parser.RemoveBracketsAndContents.
-func RemoveBracketsAndContents(s string) string {
-	s = bracketParenRe.ReplaceAllString(s, "")
-	s = bracketSquareRe.ReplaceAllString(s, "")
-	return strings.TrimSpace(s)
-}
-
-// RemoveAfterDash ports Parser.RemoveAfterDash.
-func RemoveAfterDash(s string) string {
-	return strings.TrimSpace(afterDashRe.ReplaceAllString(s, ""))
 }
 
 // airDateRe and sixDigitAirDateRe check the bytes around the date in place of the original's lookaround, so a longer digit run is not a date.

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"math/bits"
 	"slices"
 	"strconv"
 	"strings"
@@ -299,9 +298,6 @@ func dctHash(image *[phashSide][phashSide]float64) uint64 {
 	}
 	return hash
 }
-
-// PerceptualDistance is the number of bits two perceptual hashes differ in; under about 10 of 64 is the same video.
-func PerceptualDistance(a, b uint64) int { return bits.OnesCount64(a ^ b) }
 
 // PerceptualHash reads a short window at phashSamples stable fractions of the video's duration, so another frame rate,
 // codec, size or aspect ratio gives the same pictures, and hashes them (ADR-35, documentation/duplicate-videos.md).

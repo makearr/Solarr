@@ -3,6 +3,8 @@ package archive
 import (
 	"archive/tar"
 	"archive/zip"
+	"compress/bzip2"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/bodgit/sevenzip"
 	"github.com/nwaples/rardecode/v2"
+	"github.com/ulikunitz/xz"
 
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
@@ -208,5 +211,25 @@ func peekTar(ctx context.Context, r io.Reader, format Format, want func(Entry) i
 			}
 		}
 		out = append(out, p)
+	}
+}
+
+// zipEncryptedFlag is bit 0 of a ZIP local file header's general-purpose
+// flag field -- the PKWARE spec's own encryption bit. archive/zip exposes
+// the raw Flags field but no IsEncrypted method in this Go version.
+const zipEncryptedFlag = 0x1
+
+// tarReaderFor wraps r in whatever decompressor format needs, or returns it
+// unwrapped for a plain, uncompressed .tar.
+func tarReaderFor(r io.Reader, format Format) (io.Reader, error) {
+	switch format {
+	case FormatTarGz:
+		return gzip.NewReader(r)
+	case FormatTarBz2:
+		return bzip2.NewReader(r), nil
+	case FormatTarXz:
+		return xz.NewReader(r)
+	default:
+		return r, nil
 	}
 }

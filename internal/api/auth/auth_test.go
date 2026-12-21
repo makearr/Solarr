@@ -66,19 +66,6 @@ func TestPassword_VerifiesAgainstWeakerStoredParameters(t *testing.T) {
 	if err := auth.VerifyPassword(password, weaker); err != nil {
 		t.Errorf("VerifyPassword against older parameters = %v, want nil", err)
 	}
-	if !auth.NeedsRehash(weaker) {
-		t.Error("NeedsRehash = false for weaker parameters; the upgrade would never happen")
-	}
-}
-
-func TestPassword_CurrentParametersDoNotNeedRehashing(t *testing.T) {
-	encoded, err := auth.HashPassword(password)
-	if err != nil {
-		t.Fatalf("HashPassword: %v", err)
-	}
-	if auth.NeedsRehash(encoded) {
-		t.Error("NeedsRehash = true for a freshly made hash")
-	}
 }
 
 func TestPassword_RejectsMalformedHashes(t *testing.T) {

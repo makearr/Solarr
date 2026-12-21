@@ -25,7 +25,7 @@ func TestRadarrClient_AddMovieAsksRadarrToSearchAndAnswersItsId(t *testing.T) {
 	transport := &fakeTransport{responses: map[string]fakeResponse{
 		"http://radarr.local/api/v3/movie": {status: 201, body: `{"id":42,"title":"Lonavi"}`},
 	}}
-	radarr := arrimport.NewRadarrClient(newTestClient(t, transport), "http://radarr.local", "key")
+	radarr := arrimport.NewLidarrClient(newTestClient(t, transport), "http://radarr.local", "key").Radarr()
 
 	id, err := radarr.AddMovie(t.Context(), arrimport.RadarrAdd{Title: "Lonavi", TMDBID: 603, QualityProfileID: 4, RootFolderPath: "/movies", Monitored: true, Search: true})
 	if err != nil || id != 42 {
@@ -44,7 +44,7 @@ func TestRadarrClient_SearchMovieSendsTheCommand(t *testing.T) {
 	transport := &fakeTransport{responses: map[string]fakeResponse{
 		"http://radarr.local/api/v3/command": {status: 201, body: `{"id":1}`},
 	}}
-	radarr := arrimport.NewRadarrClient(newTestClient(t, transport), "http://radarr.local", "key")
+	radarr := arrimport.NewLidarrClient(newTestClient(t, transport), "http://radarr.local", "key").Radarr()
 	if err := radarr.SearchMovie(t.Context(), 42); err != nil {
 		t.Fatalf("SearchMovie: %v", err)
 	}

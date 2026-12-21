@@ -36,18 +36,6 @@ func TestHiddenFile(t *testing.T) {
 	}
 }
 
-func TestArchiveFoundNamesDangerFirst(t *testing.T) {
-	if got := rules.ArchiveFound([]string{"a.rar", "b.exe"}); got == nil || got.Rule != rules.RuleExecutableFile {
-		t.Errorf("exe beside a rar: %+v", got)
-	}
-	if got := rules.ArchiveFound([]string{"a.RAR", "a.nfo"}); got == nil || got.Rule != rules.RuleArchiveFound {
-		t.Errorf("a rar: %+v", got)
-	}
-	if got := rules.ArchiveFound([]string{"a.mkv", "a.nfo"}); got != nil {
-		t.Errorf("nothing wrong: %+v", got)
-	}
-}
-
 func TestSampleByRuntimeTiers(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -108,7 +96,7 @@ func TestMultiPart(t *testing.T) {
 	}
 }
 
-func TestUnpackingAndFolderName(t *testing.T) {
+func TestUnpacking(t *testing.T) {
 	if got := rules.Unpacking("/dl/_UNPACK_Movie.2001/Movie.2001.mkv", false); got == nil || got.Rule != rules.RuleUnpacking {
 		t.Errorf("a file inside an unpacking folder: %+v", got)
 	}
@@ -118,62 +106,11 @@ func TestUnpackingAndFolderName(t *testing.T) {
 	if rules.Unpacking("/dl/Movie.2001/Movie.2001.mkv", false) != nil || rules.Unpacking("/dl/_UNPACK_x/y.mkv", true) != nil {
 		t.Error("a finished folder, or a library file, is fine")
 	}
-	if got := rules.CleanFolderName("_UNPACK_Movie (2001)"); got != "Movie (2001)" {
-		t.Errorf("clean name = %q", got)
-	}
-}
-
-func TestFolderRemovable(t *testing.T) {
-	if !rules.FolderRemovable([]rules.SourceFile{{Parsed: true, Sample: true}}, []int64{1 << 20}) {
-		t.Error("only samples and a small stray archive left: removable")
-	}
-	if rules.FolderRemovable([]rules.SourceFile{{Parsed: true, Sample: false}}, nil) {
-		t.Error("a real video left: keep")
-	}
-	if rules.FolderRemovable([]rules.SourceFile{{Parsed: false, Sample: true}}, nil) {
-		t.Error("a video that cannot be read: keep")
-	}
-	if rules.FolderRemovable(nil, []int64{50 << 20}) {
-		t.Error("a big archive left: keep")
-	}
-	if !rules.FolderRemovable(nil, nil) {
-		t.Error("nothing left: removable")
-	}
 }
 
 func TestEpisodeRules(t *testing.T) {
 	if rules.FullSeason(true) == nil || rules.FullSeason(false) != nil || rules.SplitEpisode(true) == nil || rules.SplitEpisode(false) != nil {
 		t.Error("full-season and split-episode names are refused")
-	}
-	now := time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)
-	recent := []rules.EpisodeFacts{{AirDate: now.Add(-3 * time.Hour)}}
-	old := []rules.EpisodeFacts{{AirDate: now.AddDate(0, 0, -10)}}
-	if rules.MissingAbsolute(true, true, recent, now) == nil {
-		t.Error("a just-aired anime episode with no absolute number waits")
-	}
-	if rules.MissingAbsolute(true, true, old, now) != nil || rules.MissingAbsolute(false, true, recent, now) != nil || rules.MissingAbsolute(true, false, recent, now) != nil {
-		t.Error("an old episode, a non-anime series or a naming without the number is let through")
-	}
-	untitled := []rules.EpisodeFacts{{AirDate: now.Add(-3 * time.Hour), Title: " "}}
-	tba := []rules.EpisodeFacts{{AirDate: now.Add(-3 * time.Hour), Title: "TBA"}}
-	if got := rules.EpisodeTitle(rules.TitleAlways, true, false, untitled, 1, now); got == nil || got.Rule != rules.RuleTitleMissing {
-		t.Errorf("untitled: %+v", got)
-	}
-	if got := rules.EpisodeTitle(rules.TitleAlways, true, false, tba, 1, now); got == nil || got.Rule != rules.RuleTitleTBA {
-		t.Errorf("tba: %+v", got)
-	}
-	if rules.EpisodeTitle(rules.TitleNever, true, false, tba, 1, now) != nil || rules.EpisodeTitle(rules.TitleAlways, false, false, tba, 1, now) != nil ||
-		rules.EpisodeTitle(rules.TitleAlways, true, true, tba, 1, now) != nil {
-		t.Error("never, a naming without the title, or a library file: let through")
-	}
-	if rules.EpisodeTitle(rules.TitleAlways, true, false, []rules.EpisodeFacts{{AirDate: now.AddDate(0, 0, -5), Title: "TBA"}}, 1, now) != nil {
-		t.Error("an episode that aired five days ago is let through")
-	}
-	if rules.EpisodeTitle(rules.TitleBulkSeasons, true, false, tba, 2, now) != nil {
-		t.Error("bulk mode lets a few-episode day through")
-	}
-	if rules.EpisodeTitle(rules.TitleBulkSeasons, true, false, tba, 8, now) == nil {
-		t.Error("bulk mode still waits for a bulk day's TBA")
 	}
 }
 
@@ -186,11 +123,5 @@ func TestEpisodeSets(t *testing.T) {
 	}
 	if rules.NotInRelease([]int{1}, []int{2}, false) == nil || rules.NotInRelease([]int{1}, []int{2}, true) != nil || rules.NotInRelease(nil, []int{2}, false) != nil {
 		t.Error("an episode outside the grab is refused, unless it is a library file or there was no grab")
-	}
-	if rules.ExistingHasMore([]int{1}, [][]int{{1, 2}}) == nil {
-		t.Error("replacing a two-episode file with a one-episode file is refused")
-	}
-	if rules.ExistingHasMore([]int{1, 2}, [][]int{{1, 2}}) != nil || rules.ExistingHasMore([]int{1}, nil) != nil {
-		t.Error("the same episodes, or nothing on disk, is fine")
 	}
 }

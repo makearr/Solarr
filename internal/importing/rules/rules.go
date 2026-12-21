@@ -16,7 +16,6 @@ const (
 	RuleDangerousFile    = "dangerous-file"
 	RuleExecutableFile   = "executable-file"
 	RuleUserRejected     = "user-rejected-extension"
-	RuleArchiveFound     = "archive-found"
 	RuleSample           = "sample"
 	RuleSampleIndefinite = "sample-indeterminate"
 	RuleNoAudio          = "no-audio"
@@ -24,10 +23,6 @@ const (
 	RuleUnpacking        = "unpacking"
 	RuleFullSeason       = "full-season-in-one-file"
 	RuleSplitEpisode     = "split-episode"
-	RuleMissingAbsolute  = "missing-absolute-number"
-	RuleTitleMissing     = "episode-title-missing"
-	RuleTitleTBA         = "episode-title-tba"
-	RuleExistingHasMore  = "existing-file-has-more-episodes"
 	RuleNotInRelease     = "not-in-grabbed-release"
 )
 
@@ -35,14 +30,10 @@ func reject(rule, field, wanted, got string) *model.Rejection {
 	return &model.Rejection{Rule: rule, Field: field, Wanted: wanted, Got: got}
 }
 
-// dangerous and executable are the extensions Sonarr and Radarr refuse outright; archive ones are reported when a
-// download held nothing else to import.
+// dangerous and executable are the extensions Sonarr and Radarr refuse outright.
 var (
 	dangerous  = map[string]bool{".arj": true, ".lnk": true, ".lzh": true, ".ps1": true, ".scr": true, ".vbs": true, ".zipx": true}
 	executable = map[string]bool{".bat": true, ".cmd": true, ".exe": true, ".sh": true}
-	archives   = map[string]bool{
-		".7z": true, ".bz2": true, ".gz": true, ".r00": true, ".rar": true, ".tar": true, ".tb2": true, ".tbz2": true, ".tgz": true, ".zip": true,
-	}
 )
 
 // Extension says no to a dangerous or executable file, or one the user listed as rejected (extensions with or without
@@ -67,26 +58,6 @@ func Extension(file string, userRejected []string) *model.Rejection {
 func HiddenFile(file string) *model.Rejection {
 	if strings.HasPrefix(path.Base(file), "._") {
 		return reject(RuleHiddenFile, "name", "not ._*", path.Base(file))
-	}
-	return nil
-}
-
-// ArchiveFound says what an import that placed nothing may be missing: an archive that needs extracting, a dangerous or
-// an executable file. Sonarr and Radarr report it so the person knows why nothing came of the folder.
-func ArchiveFound(files []string) *model.Rejection {
-	for _, file := range files {
-		extension := strings.ToLower(path.Ext(file))
-		switch {
-		case dangerous[extension]:
-			return reject(RuleDangerousFile, "extension", "not "+extension, extension)
-		case executable[extension]:
-			return reject(RuleExecutableFile, "extension", "not "+extension, extension)
-		}
-	}
-	for _, file := range files {
-		if archives[strings.ToLower(path.Ext(file))] {
-			return reject(RuleArchiveFound, "extension", "extracted", strings.ToLower(path.Ext(file)))
-		}
 	}
 	return nil
 }
@@ -225,41 +196,6 @@ func Unpacking(file string, existingFile bool) *model.Rejection {
 	return nil
 }
 
-// CleanFolderName takes a client's working-folder markers out of a download folder's name, so "_UNPACK_Movie (2001)"
-// is read as "Movie (2001)".
-func CleanFolderName(name string) string {
-	for _, working := range WorkingFolders {
-		name = strings.ReplaceAll(name, working, "")
-	}
-	return name
-}
-
-// SourceFile is one video file left in a download folder, for deciding whether the folder can go.
-type SourceFile struct {
-	// Parsed says the name reads as a release of something; an unreadable one is kept.
-	Parsed bool
-	Sample bool
-}
-
-// bigArchive is the size from which a leftover rar is real content, not a stray part.
-const bigArchive = 10 << 20
-
-// FolderRemovable says a download folder may be removed after an import: every video file left is a sample, every one
-// reads as a release, and no archive of a size to matter is left in it.
-func FolderRemovable(videos []SourceFile, archiveSizes []int64) bool {
-	for _, video := range videos {
-		if !video.Parsed || !video.Sample {
-			return false
-		}
-	}
-	for _, size := range archiveSizes {
-		if size > bigArchive {
-			return false
-		}
-	}
-	return true
-}
-
 // FullSeason says no to a single file whose name says it holds a whole season.
 func FullSeason(nameSaysFullSeason bool) *model.Rejection {
 	if nameSaysFullSeason {
@@ -272,71 +208,6 @@ func FullSeason(nameSaysFullSeason bool) *model.Rejection {
 func SplitEpisode(nameSaysSplit bool) *model.Rejection {
 	if nameSaysSplit {
 		return reject(RuleSplitEpisode, "episodes", "a whole episode", "a piece of one")
-	}
-	return nil
-}
-
-// EpisodeFacts are what the TV rules read of one episode a file covers.
-type EpisodeFacts struct {
-	AirDate     time.Time
-	Title       string
-	HasAbsolute bool
-}
-
-// MissingAbsolute says no, for an anime library that names files by absolute number, to a recently aired episode that has
-// none yet (the provider has not caught up). An episode that aired more than a day ago is let through.
-func MissingAbsolute(anime, namesNeedAbsolute bool, episodes []EpisodeFacts, now time.Time) *model.Rejection {
-	if !anime || !namesNeedAbsolute {
-		return nil
-	}
-	for _, episode := range episodes {
-		if !episode.AirDate.IsZero() && episode.AirDate.Before(now.AddDate(0, 0, -1)) {
-			continue
-		}
-		if !episode.HasAbsolute {
-			return reject(RuleMissingAbsolute, "absolute number", "an absolute number", "none, and it aired lately")
-		}
-	}
-	return nil
-}
-
-// TitleMode is Sonarr's "Episode Title Required".
-type TitleMode string
-
-// The three modes.
-const (
-	TitleNever TitleMode = "never"
-	// TitleBulkSeasons requires a title except for a bulk release (four or more episodes of the season on one day).
-	TitleBulkSeasons TitleMode = "bulk_seasons"
-	TitleAlways      TitleMode = "always"
-)
-
-// EpisodeTitle says no, when the naming uses the episode title, to a recently aired episode (48 hours) whose title is
-// missing or "TBA", under the mode. sameDay is how many episodes of the season aired on the first episode's day.
-func EpisodeTitle(mode TitleMode, namesUseTitle, existingFile bool, episodes []EpisodeFacts, sameDay int, now time.Time) *model.Rejection {
-	if existingFile || mode == TitleNever || mode == "" || !namesUseTitle || len(episodes) == 0 {
-		return nil
-	}
-	first := episodes[0]
-	allSameDay := !first.AirDate.IsZero()
-	for _, episode := range episodes {
-		if !episode.AirDate.IsZero() && !episode.AirDate.Equal(first.AirDate) {
-			allSameDay = false
-		}
-	}
-	if mode == TitleBulkSeasons && allSameDay && sameDay < 4 {
-		return nil
-	}
-	for _, episode := range episodes {
-		if !episode.AirDate.IsZero() && episode.AirDate.Before(now.Add(-48*time.Hour)) {
-			continue
-		}
-		switch strings.TrimSpace(episode.Title) {
-		case "":
-			return reject(RuleTitleMissing, "title", "a title", "none, and it aired lately")
-		case "TBA":
-			return reject(RuleTitleTBA, "title", "a title", "TBA, and it aired lately")
-		}
 	}
 	return nil
 }
@@ -367,23 +238,6 @@ func NotInRelease(grabbed, found []int, existingFile bool) *model.Rejection {
 	}
 	if extra := Unexpected(grabbed, found); len(extra) > 0 {
 		return reject(RuleNotInRelease, "episodes", "those of the grabbed release", "others")
-	}
-	return nil
-}
-
-// ExistingHasMore says no to a file that would replace one covering more episodes than it does: each existing file of the
-// episodes it covers must lie wholly within them.
-func ExistingHasMore(incoming []int, existingFiles [][]int) *model.Rejection {
-	covered := make(map[int]bool, len(incoming))
-	for _, number := range incoming {
-		covered[number] = true
-	}
-	for _, file := range existingFiles {
-		for _, number := range file {
-			if !covered[number] {
-				return reject(RuleExistingHasMore, "episodes", "the same episodes", "fewer than the file on disk")
-			}
-		}
 	}
 	return nil
 }

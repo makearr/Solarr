@@ -146,58 +146,6 @@ func (q *Queries) GetRequest(ctx context.Context, id int64) (Request, error) {
 	return i, err
 }
 
-const listPendingRequests = `-- name: ListPendingRequests :many
-SELECT id, user_id, work_id, external_ref, media_type, category_id, scope_json,
-       state, decided_by, decided_at, decline_reason, created_at
-FROM request
-WHERE state = 'PENDING' AND id > ?1
-ORDER BY id
-LIMIT ?2
-`
-
-type ListPendingRequestsParams struct {
-	AfterID  int64
-	PageSize int64
-}
-
-// Oldest first: an approval queue works through its backlog in order. Cursor on id,
-// never OFFSET (Invariant 32); created_at is not unique, so id is the tie-break.
-func (q *Queries) ListPendingRequests(ctx context.Context, arg ListPendingRequestsParams) ([]Request, error) {
-	rows, err := q.db.QueryContext(ctx, listPendingRequests, arg.AfterID, arg.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Request{}
-	for rows.Next() {
-		var i Request
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.WorkID,
-			&i.ExternalRef,
-			&i.MediaType,
-			&i.CategoryID,
-			&i.ScopeJson,
-			&i.State,
-			&i.DecidedBy,
-			&i.DecidedAt,
-			&i.DeclineReason,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listRequests = `-- name: ListRequests :many
 SELECT id, user_id, work_id, external_ref, media_type, category_id, scope_json,
        state, decided_by, decided_at, decline_reason, created_at
@@ -256,16 +204,4 @@ func (q *Queries) ListRequests(ctx context.Context, arg ListRequestsParams) ([]R
 		return nil, err
 	}
 	return items, nil
-}
-
-const markRequestFulfilled = `-- name: MarkRequestFulfilled :execrows
-UPDATE request SET state = 'FULFILLED' WHERE id = ? AND state = 'APPROVED'
-`
-
-func (q *Queries) MarkRequestFulfilled(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.ExecContext(ctx, markRequestFulfilled, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }

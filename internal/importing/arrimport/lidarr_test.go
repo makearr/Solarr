@@ -199,7 +199,7 @@ func TestSonarrAndRadarrClients_DownloadClientsReadTheirCategoryField(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	radarr, err := arrimport.NewRadarrClient(newTestClient(t, transport), "http://radarr.local", "key").DownloadClients(t.Context())
+	radarr, err := arrimport.NewLidarrClient(newTestClient(t, transport), "http://radarr.local", "key").Radarr().DownloadClients(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

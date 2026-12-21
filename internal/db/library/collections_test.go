@@ -9,54 +9,6 @@ import (
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
-// "You have 4 of 6 Ihaol films" is the first thing library-derived discovery
-// looks for (ADR-38), so held and stated counts have to come back together.
-func TestCollectionCoverageReportsHeldAgainstStated(t *testing.T) {
-	opened, queries := newLibrary(t)
-
-	var collection librarydb.Collection
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		row, err := q.CreateCollection(ctx, librarydb.CreateCollectionParams{
-			MediaType: "movie", Name: "Ihaol", Kind: "franchise",
-			Source: "provider:tmdb", Monitored: 1,
-			CompleteAt: sql.NullInt64{Int64: 6, Valid: true}, AddedAt: 1,
-		})
-		collection = row
-		return err
-	})
-
-	for index, state := range []string{"COMPLETE", "COMPLETE", "MISSING"} {
-		work := createWork(t, opened, "movie", "Ihaol "+string(rune('A'+index)))
-		item := createDesired(t, opened, work.ID, "SINGLE", 1)
-		write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-			if err := q.SetDesiredItemState(ctx, librarydb.SetDesiredItemStateParams{
-				ID: item.ID, State: state, PresentCount: 0,
-			}); err != nil {
-				return err
-			}
-			return q.AddCollectionMember(ctx, librarydb.AddCollectionMemberParams{
-				CollectionID: collection.ID, WorkID: work.ID,
-				Ord: sql.NullInt64{Int64: int64(index), Valid: true},
-			})
-		})
-	}
-
-	coverage, err := queries.CollectionCoverage(t.Context(), collection.ID)
-	if err != nil {
-		t.Fatalf("CollectionCoverage: %v", err)
-	}
-	if coverage.Members != 3 {
-		t.Errorf("members = %d, want 3", coverage.Members)
-	}
-	if coverage.Held != 2 {
-		t.Errorf("held = %d, want 2", coverage.Held)
-	}
-	// Unknown must stay distinguishable from zero, or "4 of 0" is displayable.
-	if !coverage.CompleteAt.Valid || coverage.CompleteAt.Int64 != 6 {
-		t.Errorf("stated total = %+v, want 6", coverage.CompleteAt)
-	}
-}
-
 // Section 10.5: an entry that waited too long is revalidated, never dispatched.
 func TestReadyQueueSkipsExpiredEntries(t *testing.T) {
 	opened, queries := newLibrary(t)

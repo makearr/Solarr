@@ -243,52 +243,6 @@ func TestRestoringReleasesTheHeldBytes(t *testing.T) {
 	}
 }
 
-// F4: which search caused this file, and which download produced it. The
-// acquisition denormalises the candidate because candidates expire.
-func TestProvenanceKeepsTheReleaseDetailOfTheAcquisition(t *testing.T) {
-	opened, queries := newLibrary(t)
-	work := createWork(t, opened, "movie", "Cige")
-	item := createDesired(t, opened, work.ID, "SINGLE", 1)
-	object := createObject(t, opened, "quick-1", 4096)
-
-	var acquisition librarydb.Acquisition
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		row, err := q.CreateAcquisition(ctx, librarydb.CreateAcquisitionParams{
-			DesiredItemID:  sql.NullInt64{Int64: item.ID, Valid: true},
-			CandidateID:    sql.NullInt64{Int64: 1, Valid: true},
-			IndexerID:      sql.NullInt64{Int64: 1, Valid: true},
-			CandidateGuid:  sql.NullString{String: "guid-a", Valid: true},
-			CandidateTitle: sql.NullString{String: "Cige.2021.2160p.REMUX-GROUP", Valid: true},
-			SearchTerms:    sql.NullString{String: "dune 2021", Valid: true},
-			DownloaderID:   1, DownloadClientRef: "nzo-1", Protocol: "usenet",
-			State: "IMPORTED", CreatedAt: 2, UpdatedAt: 2,
-		})
-		acquisition = row
-		return err
-	})
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		_, err := q.RecordAcquiredFile(ctx, librarydb.RecordAcquiredFileParams{
-			AcquisitionID: acquisition.ID, SourcePath: "/downloads/dune.mkv",
-			MediaObjectID: sql.NullInt64{Int64: object.ID, Valid: true},
-			ImportedAt:    sql.NullInt64{Int64: 3, Valid: true},
-		})
-		return err
-	})
-
-	chain, err := queries.ProvenanceForObject(t.Context(),
-		sql.NullInt64{Int64: object.ID, Valid: true})
-	if err != nil {
-		t.Fatalf("ProvenanceForObject: %v", err)
-	}
-	if len(chain) != 1 {
-		t.Fatalf("%d provenance rows, want 1", len(chain))
-	}
-	if chain[0].SearchTerms.String != "dune 2021" ||
-		chain[0].CandidateTitle.String != "Cige.2021.2160p.REMUX-GROUP" {
-		t.Errorf("provenance lost the detail the acquisition denormalised: %+v", chain[0])
-	}
-}
-
 // Acquisitions is the ADR-57 acquire.send wrapper's own repository -- the
 // raw-query tests above (createAcquisition and friends) predate it and stay
 // as they are; these exercise the Go-level type stage 5's dispatch actually

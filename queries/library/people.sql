@@ -161,18 +161,6 @@ RETURNING id, name, sort_name, kind, parent_id, country, fields_json, monitored;
 SELECT id, name, sort_name, kind, parent_id, country, fields_json, monitored
 FROM organisation WHERE id = ?;
 
--- "Monitor this studio and everything beneath it" needs the whole subtree, and
--- imprints and sub-labels are real in every domain (ADR-32).
--- name: ListOrganisationSubtree :many
-WITH RECURSIVE subtree(org_id) AS (
-  SELECT organisation.id FROM organisation WHERE organisation.id = ?
-  UNION
-  SELECT o.id FROM organisation o JOIN subtree ON o.parent_id = subtree.org_id
-)
-SELECT o.id, o.name, o.sort_name, o.kind, o.parent_id, o.country, o.fields_json, o.monitored
-FROM organisation o JOIN subtree ON subtree.org_id = o.id
-ORDER BY o.sort_name COLLATE NOCASE, o.id;
-
 -- name: LinkWorkOrganisation :exec
 INSERT INTO work_organisation (work_id, organisation_id, role)
 VALUES (?, ?, ?)
@@ -243,16 +231,6 @@ JOIN tag t ON t.id = a.tag_id
 JOIN credit c ON c.work_id = a.subject_id
 WHERE a.subject_type = 'work' AND c.person_id = sqlc.arg(person_id)
 ORDER BY t.name;
-
--- "This tag or any descendant" is one join because the closure is materialised.
--- name: ListSubjectsForTagTree :many
-SELECT DISTINCT a.subject_type, a.subject_id
-FROM tag_assignment a
-JOIN tag_closure c ON c.descendant_id = a.tag_id
-WHERE c.ancestor_id = sqlc.arg(tag_id)
-  AND (sqlc.arg(subject_type) = '' OR a.subject_type = sqlc.arg(subject_type))
-ORDER BY a.subject_type, a.subject_id
-LIMIT sqlc.arg(page_size);
 
 -- name: CreateSubscription :one
 INSERT INTO subscription (subject_type, subject_id, media_types_json, roles_json,

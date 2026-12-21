@@ -120,9 +120,6 @@ type Querier interface {
 	ClearVanished(ctx context.Context, rootFolderID int64) error
 	ClearWorkOrganisationRole(ctx context.Context, arg ClearWorkOrganisationRoleParams) error
 	ClearWorkPartLocal(ctx context.Context, partID int64) error
-	// "You have 4 of 6 Ihaol films" is the first thing library-derived discovery
-	// looks for, so held and stated counts come back together (ADR-38).
-	CollectionCoverage(ctx context.Context, id int64) (CollectionCoverageRow, error)
 	// A conversion that could not replace a file on a read-only root lands beside it on a writable one: the converted file
 	// takes the original's place in every item, and the original stays as a file nobody judges, plays or counts.
 	CopyPrimaryRolesToObject(ctx context.Context, arg CopyPrimaryRolesToObjectParams) error
@@ -185,9 +182,6 @@ type Querier interface {
 	// answers for the denominator (library.CategoryCounters' own precedent) --
 	// "probed" is the numerator a coverage counter reconciles against it.
 	CountMeasuredByRootFolder(ctx context.Context) ([]CountMeasuredByRootFolderRow, error)
-	// What a SET requires follows the monitored parts, so unmonitoring an episode
-	// shrinks the season rather than leaving it permanently incomplete (Appendix E, D3).
-	CountMonitoredParts(ctx context.Context, workID int64) (int64, error)
 	CountOpenFromIndexer(ctx context.Context, indexerID sql.NullInt64) (int64, error)
 	// Everything not finished through one client: a delete or a change of address would orphan these (DEL-1).
 	CountOpenOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
@@ -445,8 +439,6 @@ type Querier interface {
 	DetachDesiredFilesForWork(ctx context.Context, workID int64) error
 	// Removes the file from the item entirely, every part it covered with it.
 	DetachFile(ctx context.Context, arg DetachFileParams) error
-	// Removes one part's coverage, for a file that turned out to cover less than claimed.
-	DetachFilePart(ctx context.Context, arg DetachFilePartParams) error
 	// Import sessions and packs are history too: they keep their rows, no longer pointing at the album.
 	DetachImportUnitsFromWork(ctx context.Context, workID sql.NullInt64) error
 	DetachPackItemsFromWork(ctx context.Context, workID sql.NullInt64) error
@@ -510,10 +502,6 @@ type Querier interface {
 	FindPeopleByAlias(ctx context.Context, normalized string) ([]FindPeopleByAliasRow, error)
 	FindWorkByTitleAndLead(ctx context.Context, arg FindWorkByTitleAndLeadParams) (int64, error)
 	FindWorkPart(ctx context.Context, arg FindWorkPartParams) (WorkPart, error)
-	// Monitoring on an album type is the point: "studio albums, not live".
-	FindWorksByClassification(ctx context.Context, arg FindWorksByClassificationParams) ([]Work, error)
-	// Every stored variant is matched during import, not just the canonical one (ADR-41).
-	FindWorksByNormalizedTitle(ctx context.Context, arg FindWorksByNormalizedTitleParams) ([]Work, error)
 	FinishArrImport(ctx context.Context, arg FinishArrImportParams) error
 	FinishImportSession(ctx context.Context, arg FinishImportSessionParams) error
 	// A finished job's plan is dropped: its items and counts say what happened, and nothing can resume it.
@@ -1012,9 +1000,6 @@ type Querier interface {
 	ListOldestTranscodeOriginals(ctx context.Context, limit int64) ([]ListOldestTranscodeOriginalsRow, error)
 	ListOrganisationExternalIDs(ctx context.Context, organisationID int64) ([]ListOrganisationExternalIDsRow, error)
 	ListOrganisationLinksOfType(ctx context.Context, mediaType string) ([]ListOrganisationLinksOfTypeRow, error)
-	// "Monitor this studio and everything beneath it" needs the whole subtree, and
-	// imprints and sub-labels are real in every domain (ADR-32).
-	ListOrganisationSubtree(ctx context.Context, id int64) ([]Organisation, error)
 	ListOrganisationsForWork(ctx context.Context, workID int64) ([]WorkOrganisation, error)
 	// Organisations of a kind with an id at a provider whose logo was never asked for.
 	ListOrganisationsLogoUnasked(ctx context.Context, arg ListOrganisationsLogoUnaskedParams) ([]ListOrganisationsLogoUnaskedRow, error)
@@ -1055,9 +1040,6 @@ type Querier interface {
 	// A vanished path is MISSING, not deleted, until the root is confirmed online
 	// (section 10.4), so the scan lists a root rather than removing from it.
 	ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams) ([]LibraryPath, error)
-	// Oldest first: an approval queue works through its backlog in order. Cursor on id,
-	// never OFFSET (Invariant 32); created_at is not unique, so id is the tie-break.
-	ListPendingRequests(ctx context.Context, arg ListPendingRequestsParams) ([]Request, error)
 	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
 	// give them the missing id. Never asked first, then the stalest.
 	ListPeopleLackingProviderID(ctx context.Context, arg ListPeopleLackingProviderIDParams) ([]int64, error)
@@ -1155,8 +1137,6 @@ type Querier interface {
 	ListStaleVideoProbes(ctx context.Context, arg ListStaleVideoProbesParams) ([]ListStaleVideoProbesRow, error)
 	// The phashes of a root's files at these paths, taken of the bytes they hold now.
 	ListStashPhashesAt(ctx context.Context, arg ListStashPhashesAtParams) ([]ListStashPhashesAtRow, error)
-	// "This tag or any descendant" is one join because the closure is materialised.
-	ListSubjectsForTagTree(ctx context.Context, arg ListSubjectsForTagTreeParams) ([]ListSubjectsForTagTreeRow, error)
 	ListSubscriptionsForSubject(ctx context.Context, arg ListSubscriptionsForSubjectParams) ([]Subscription, error)
 	// What Solarr recorded of its own sidecars (offset, provider, score), so a probe that re-reads the sidecars does not forget it.
 	ListSubtitleKept(ctx context.Context, mediaObjectID int64) ([]ListSubtitleKeptRow, error)
@@ -1398,7 +1378,6 @@ type Querier interface {
 	// just now" (1 row) without a separate read first -- nothing calls this yet,
 	// so tightening it here does not touch a working caller.
 	MarkRecycleBinRestored(ctx context.Context, arg MarkRecycleBinRestoredParams) (int64, error)
-	MarkRequestFulfilled(ctx context.Context, id int64) (int64, error)
 	// A hashed file is asked about again at the next retry of its library, not a day or a month later.
 	MarkUnidentifiedDue(ctx context.Context, mediaObjectID int64) error
 	MarkWorkCollectionChecked(ctx context.Context, arg MarkWorkCollectionCheckedParams) error
@@ -1504,8 +1483,6 @@ type Querier interface {
 	// prefix_end is "dir0" ('0' is the byte after '/').
 	PresentPathsInDirectory(ctx context.Context, arg PresentPathsInDirectoryParams) ([]PresentPathsInDirectoryRow, error)
 	PromoteOriginalRoles(ctx context.Context, mediaObjectID int64) error
-	// Which search caused this file, and which download produced it (F4, section 12).
-	ProvenanceForObject(ctx context.Context, mediaObjectID sql.NullInt64) ([]ProvenanceForObjectRow, error)
 	// Keeps only the newest keep attempts for one file.
 	PruneIdentificationAttempts(ctx context.Context, arg PruneIdentificationAttemptsParams) error
 	// Manual blocks never expire (section 10.8); auto entries may, matching
