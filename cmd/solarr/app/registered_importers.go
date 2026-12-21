@@ -147,7 +147,8 @@ func (p *process) musicImporter() music.Importer {
 	return music.NewImporter(music.ImporterConfig{
 		Tool: p.mediaTool(), Search: p.musicBrainzProvider(), Albums: p.musicBrainzProvider(), AcoustID: p.acoustIDLookup(), Videos: p.musicBrainzProvider(), WantedVideo: p.acquisitionVideo, Kinds: p.libraryKind,
 		Committer: pushingCommitter{inner: p.importCommitter(), push: p.afterPlacing}, Provenance: p.acquisitionReleaseGroups, Profile: p.musicProfileGate(), Logger: p.logger,
-		Spoken: music.BrainzSpoken{Provider: p.musicBrainzProvider()},
+		Spoken:    music.BrainzSpoken{Provider: p.musicBrainzProvider()},
+		Threshold: p.acceptThreshold, Categories: adapters.Categories{Cache: p.cache},
 	})
 }
 

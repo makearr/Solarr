@@ -16,6 +16,8 @@ type ChainConfig struct {
 	// chain finishes, or identification is not resolved automatically -- it goes to
 	// the manual identification queue (F29) instead.
 	AmbiguityThreshold float64
+	// Lead places a candidate below the threshold that is clearly ahead; the zero value places none.
+	Lead LeadRule
 }
 
 // ChainResult is what running the chain decided.
@@ -65,6 +67,13 @@ func RunChainForFiles(ctx context.Context, identifiers []Identifier, files []Fil
 	result := ChainResult{Candidates: merged}
 	if len(merged) > 0 && merged[0].Confidence >= cfg.AmbiguityThreshold && strictlyBest(merged) {
 		result.Best = &merged[0]
+	} else if pick, ok := cfg.Lead.Pick(merged); ok {
+		for index := range merged {
+			if sameAnswer(merged[index], pick) {
+				merged[index], result.Best = pick, &merged[index]
+				break
+			}
+		}
 	}
 	return result, nil
 }

@@ -1,6 +1,9 @@
 package model
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // A unit no rule of its type settled is still placed when one candidate is clearly ahead of every other (plan/09 section 11).
 const (
@@ -43,7 +46,7 @@ func (r LeadRule) Pick(candidates []Identification) (Identification, bool) {
 	}
 	top := candidates[best]
 	score := top.fit()
-	if score < ClearLeadFloor || score >= r.Threshold || (top.Fit != nil && top.Fit.Contradiction != "") {
+	if score < ClearLeadFloor || score >= r.Threshold || top.contradicted() {
 		return Identification{}, false
 	}
 	next, others := 0.0, false
@@ -51,7 +54,8 @@ func (r LeadRule) Pick(candidates []Identification) (Identification, bool) {
 		if index == best || sameAnswer(top, candidates[index]) {
 			continue
 		}
-		if work := candidates[index].Fit; top.Fit != nil && work != nil && work.Work == top.Fit.Work {
+		// A guess never outranks an assertion, however well it fits, and one work under two ids is merged before it is placed.
+		if candidates[index].Precedence > top.Precedence || top.work() != "" && candidates[index].work() == top.work() {
 			return Identification{}, false
 		}
 		next, others = max(next, candidates[index].fit()), true
@@ -64,6 +68,35 @@ func (r LeadRule) Pick(candidates []Identification) (Identification, bool) {
 	top.Evidence = append(append([]MatchEvidence(nil), top.Evidence...),
 		MatchEvidence{Kind: EvidenceClearLead, Detail: fitText(score) + " " + fitText(next)})
 	return top, true
+}
+
+// contradicted says a hard fact speaks against the candidate, as its fit or its own evidence has it.
+func (i Identification) contradicted() bool {
+	if i.Fit != nil && i.Fit.Contradiction != "" {
+		return true
+	}
+	return i.fact("contradicted") == "true" || i.fact("accepted") == "false"
+}
+
+// work names the work whatever id lists it; "" when nothing says.
+func (i Identification) work() string {
+	if i.Fit != nil {
+		return i.Fit.Work
+	}
+	title := i.fact("title")
+	if title == "" {
+		return ""
+	}
+	return strings.ToLower(title + "|" + i.fact("artist"))
+}
+
+func (i Identification) fact(kind string) string {
+	for _, evidence := range i.Evidence {
+		if evidence.Kind == kind {
+			return evidence.Detail
+		}
+	}
+	return ""
 }
 
 func (i Identification) fit() float64 {

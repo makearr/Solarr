@@ -107,7 +107,7 @@ func (p *process) musicModule() music.Module {
 			Search: provider, Servers: musicServerAsker{asker: p.localMetadata()}, Albums: provider,
 			Fingerprints: p.tool, AcoustID: p.acoustIDLookup(), Tracks: provider, Logger: p.logger,
 			// One identification threshold for scan and import (2026-09-24).
-			Threshold: p.acceptThreshold,
+			Threshold: p.acceptThreshold, Categories: adapters.Categories{Cache: p.cache},
 		}),
 		Videos:     provider,
 		Clock:      clock.NewSystem(),

@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/acoustid"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/scanning/scan"
@@ -29,7 +30,7 @@ type passIdentifiers struct {
 func (m Matcher) identifyBatch(ctx context.Context, request inPlaceRequest, passes passIdentifiers) *batchResult {
 	observed, mediaObjectIDs, rootFolderID := request.observed, request.mediaObjectIDs, request.root.ID
 	out := &batchResult{
-		rootFolderID: rootFolderID, rootPath: request.root.Path, observed: observed, mediaObjectIDs: mediaObjectIDs,
+		categoryID: request.categoryID, rootFolderID: rootFolderID, rootPath: request.root.Path, observed: observed, mediaObjectIDs: mediaObjectIDs,
 		at:     request.at,
 		passes: make(map[int][]library.AttemptPass), outcomes: make(map[int]string), unanswered: make(map[int]bool),
 		releaseGroups: make(map[string]string), groupOfRelease: make(map[string]resolvedRelease),
@@ -102,6 +103,7 @@ func (m Matcher) identifyBatch(ctx context.Context, request inPlaceRequest, pass
 
 // batchResult accumulates what identifyBatch's passes decide for one batch.
 type batchResult struct {
+	categoryID     int64
 	rootFolderID   int64
 	rootPath       string
 	observed       []scan.Observed
@@ -460,7 +462,9 @@ func (m Matcher) runChain(
 		one := out.observed[file.index]
 		mediaObjectID := out.mediaObjectIDs[file.index]
 		fileRef := model.FileRef{MediaObjectID: &mediaObjectID, RootFolderID: &out.rootFolderID, RelPath: one.File.RelPath}
-		result, err := model.RunChain(ctx, identifiers, fileRef, m.chainConfig())
+		config := m.chainConfig()
+		config.Lead = works.LeadRule(m.categories, out.categoryID, m.threshold, 0)
+		result, err := model.RunChain(ctx, identifiers, fileRef, config)
 		if err != nil {
 			m.logger.Warn("identify failed", slog.String("path", one.File.RelPath), slog.Any("error", err))
 			out.note(file.index, library.AttemptPass{Pass: pass, Outcome: PassOutcomeFailed})

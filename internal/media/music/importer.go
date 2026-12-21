@@ -40,10 +40,13 @@ type UnverifiedCommitter interface {
 // ImporterConfig is what an Importer needs; Tool is required. Without a Committer units are identified and placed
 // nowhere; Search, Albums, AcoustID and Provenance each add a rung of identification when set.
 type ImporterConfig struct {
-	Tool     mediatool.Tool
-	Search   Searcher
-	Albums   AlbumLookup
-	AcoustID AcoustIDLookup
+	// Threshold and Categories are the configured commit line and the libraries' clear-lead switch; nil keeps the defaults.
+	Threshold  func() float64
+	Categories works.CategoryReader
+	Tool       mediatool.Tool
+	Search     Searcher
+	Albums     AlbumLookup
+	AcoustID   AcoustIDLookup
 	// Videos names the videos of a download from MusicBrainz; nil leaves them unverified.
 	Videos VideoLookup
 	// WantedVideo answers the video work a download was grabbed for, nil when it was grabbed for none.
@@ -93,6 +96,7 @@ func NewImporter(config ImporterConfig) Importer {
 	}
 	matcher := NewMatcher(MatcherConfig{
 		Search: config.Search, Albums: config.Albums, Fingerprints: config.Tool, AcoustID: config.AcoustID, Logger: logger,
+		Threshold: config.Threshold, Categories: config.Categories,
 	})
 	return Importer{config: config, matcher: matcher, logger: logger, inspected: &probeMemo{}}
 }
@@ -241,7 +245,10 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 	}
 	tags := UnitTagSourceFor(request.SourcePath, probes)
 	// A second opinion raises request.Threshold; the chain must not stop early on a candidate it would then refuse.
-	cfg := model.ChainConfig{AcceptThreshold: max(DefaultAcceptThreshold, request.Threshold), AmbiguityThreshold: request.Threshold}
+	cfg := model.ChainConfig{
+		AcceptThreshold: max(DefaultAcceptThreshold, request.Threshold), AmbiguityThreshold: request.Threshold,
+		Lead: works.LeadRule(i.matcher.categories, request.CategoryID, i.matcher.threshold, request.Threshold),
+	}
 	refine := i.matcher.albumRefiner(request.SourcePath, relPaths, probes, request.Threshold, i.provenanceSeeds(ctx, request.AcquisitionID))
 
 	decisions := make([]library.UnitDecision, len(request.Units))
