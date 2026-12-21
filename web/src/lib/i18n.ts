@@ -3274,6 +3274,7 @@ const catalogue = {
   "importSessions.shape.set": "Set",
   "importSessions.shape.multiDisc": "Several discs",
   "importSessions.shape.pack": "Pack",
+  "identificationCandidates.otherType": "read as another media type ({type})",
   "importSessions.clearLead": "clearly ahead: {best} against {next}",
   "importSessions.signal.embeddedReleaseId": "Release id in the tags",
   "importSessions.signal.tagAgreement": "Tags agree",
@@ -4784,6 +4785,10 @@ const catalogue = {
   "metadataSettings.notSet": "not set",
   "metadataSettings.theBuiltInKeyIsUsed": "the built-in key is used",
   "metadataSettings.theFreePublicKeyIsUsed": "the free public key is used",
+  "identificationEvidence.alsoReadAsAnotherMediaType": "Also read as another media type",
+  "identificationEvidence.musicbrainzIdsInTheFile": "MusicBrainz IDs in the file",
+  "identificationEvidence.identified": "Identified",
+  "identificationEvidence.interruptedWillBeRetried": "Interrupted -- will be retried",
 } as const;
 
 export type MessageKey = keyof typeof catalogue;

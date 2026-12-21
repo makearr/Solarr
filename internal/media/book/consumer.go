@@ -5,6 +5,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -28,6 +29,8 @@ type ConsumerConfig struct {
 	Categories interface {
 		Category(id int64) (settings.Category, bool)
 	}
+	// OtherTypes reads a unit as other media types would, to weigh a doubtful match against; nil weighs none.
+	OtherTypes batch.Readings
 }
 
 // Consumer is the book module's scan.Consumer: it registers what a sweep found, reads each book's author and title from
@@ -44,7 +47,8 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		logger = slog.Default()
 	}
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
-		MediaType: config.Service.Format.MediaType, Plural: "books",
+		OtherTypes: config.OtherTypes,
+		MediaType:  config.Service.Format.MediaType, Plural: "books",
 		Matcher: config.Matcher, Adder: config.Matcher.Resolver, Readable: config.Matcher.Readable, UnitOf: config.Matcher.UnitOf,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
 		Clock: config.Clock, Logger: logger, Identity: &config.Identity, Desired: &config.Desired, Categories: config.Categories, Profiles: config.Matcher.Resolver.Categories,

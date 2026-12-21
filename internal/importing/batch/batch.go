@@ -67,6 +67,8 @@ type Request struct {
 	// Threshold is the confidence a unit must reach to be placed without a person: the session's, or higher for another
 	// type's second opinion. An importer neither adds nor places a work it is less sure of (Floor).
 	Threshold float64
+	// Rivals are other media types' readings of the one unit asked (MatchRequest.Rivals).
+	Rivals []model.Identification
 	// Names is what the name stage matched each unit to before any file was read, parallel to Units; nil when it ran for none.
 	Names []UnitMatch
 }
@@ -122,6 +124,8 @@ type MatchRequest struct {
 	NamesOnly bool
 	// Threshold raises the confidence a match needs, as for another type's second opinion; 0 keeps the configured one.
 	Threshold float64
+	// Rivals are other media types' readings of the one unit asked: they compete for the clear lead, raised floor or not.
+	Rivals []model.Identification
 }
 
 // Floor is the confidence a matcher of this request needs before it adds or places a work: the configured one (nil
@@ -146,7 +150,7 @@ type Matcher interface {
 func MatchRequestOf(request Request, namesOnly bool) MatchRequest {
 	return MatchRequest{
 		CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID,
-		Units: request.Units, NamesOnly: namesOnly, Threshold: request.Threshold,
+		Units: request.Units, NamesOnly: namesOnly, Threshold: request.Threshold, Rivals: request.Rivals,
 	}
 }
 
@@ -163,6 +167,8 @@ type UnitMatch struct {
 	Candidates []model.Identification
 	// ClearLead says the unit was placed because its first candidate is clearly ahead, not by a rule of its type.
 	ClearLead bool
+	// Rivals are the other media types' readings a library scan weighed the unit against.
+	Rivals []model.Identification
 	// Files are the unit's media files the match says more of, by path: the parts each is, or why it is left out.
 	Files map[string]FileMatch
 }
@@ -199,9 +205,10 @@ func (m UnitMatch) Lead(rule model.LeadRule) UnitMatch {
 	}
 	m.Confidence, m.ClearLead = pick.Confidence, true
 	// The pick goes first, carrying the fits it was placed on.
-	m.Candidates = append([]model.Identification{pick}, slices.DeleteFunc(slices.Clone(m.Candidates), func(other model.Identification) bool {
+	rest := slices.DeleteFunc(slices.Clone(m.Candidates), func(other model.Identification) bool {
 		return other.ExternalID != nil && pick.ExternalID != nil && *other.ExternalID == *pick.ExternalID
-	})...)
+	})
+	m.Candidates = append([]model.Identification{pick}, model.RankReadings(rest, rule.Rivals)...)
 	return m
 }
 

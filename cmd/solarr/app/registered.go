@@ -176,6 +176,7 @@ func (p *process) musicModule() music.Module {
 // tvModule wires TV's sweep; its waiting files are identified again by the shared identify-retry task.
 func (p *process) tvModule() tv.Module {
 	consumer := tv.NewConsumer(tv.ConsumerConfig{
+		OtherTypes:    p.otherTypeReadings,
 		ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
 		FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
 		Service: p.tvService(), Clock: clock.NewSystem(), Logger: p.logger,
@@ -491,6 +492,7 @@ func (p *process) tvTitleRenameTask() jobs.Task {
 // jobs that keep the metadata and pictures current.
 func (p *process) movieModule() movie.Module {
 	consumer := movie.NewConsumer(movie.ConsumerConfig{
+		OtherTypes:    p.otherTypeReadings,
 		ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
 		FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
 		Service: p.movieService(), Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.movieMatcher(),
@@ -671,7 +673,8 @@ func (p *process) bookModule(format book.Format) book.Module {
 		}, p.bookSeriesKeysJob(format)...),
 		Sweep: scan.Sweep{
 			Consumer: book.NewConsumer(book.ConsumerConfig{
-				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
+				OtherTypes: p.otherTypeReadings,
+				FS:         p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
 				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.bookMatcher(format), Categories: adapters.Categories{Cache: p.cache},
 				Identity: library.NewIdentity(p.library), Desired: library.NewDesired(p.library),
 			}),
@@ -792,6 +795,7 @@ func (p *process) adultModule() adult.Module {
 		},
 		Sweep: scan.Sweep{
 			Consumer: adult.NewConsumer(adult.ConsumerConfig{
+				OtherTypes:    p.otherTypeReadings,
 				ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
 				FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
 				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.adultMatcher(), Categories: adapters.Categories{Cache: p.cache},
@@ -1167,7 +1171,8 @@ func (p *process) comicModule() comic.Module {
 		},
 		Sweep: scan.Sweep{
 			Consumer: comic.NewConsumer(comic.ConsumerConfig{
-				FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
+				OtherTypes: p.otherTypeReadings,
+				FS:         p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
 				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.comicMatcher(),
 				Identity: library.NewIdentity(p.library), Desired: library.NewDesired(p.library),
 			}),

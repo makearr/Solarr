@@ -69,7 +69,7 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 	}
 	workID, external, candidates, answered := resolver.Resolve(ctx, request.CategoryID, ev)
 	match := batch.UnitMatchOfResolved(workID, external, candidates).Lead(
-		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold))
+		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold, request.Rivals))
 	if match.WorkID == 0 && match.External == nil && request.InPlace && answered && namesASeries(ev.Series) {
 		local := model.ExternalID{Provider: ProviderLocalSeries, ExternalID: titleKey(ev.Series), Confidence: unverifiedConfidence}
 		match.External, match.Title, match.Confidence = &local, ev.Series, local.Confidence

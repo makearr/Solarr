@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/filekind"
@@ -45,6 +46,8 @@ type ConsumerConfig struct {
 	}
 	// SharedFiles asks for the shared-broadcast pass after files of a linked episode were found; nil never asks.
 	SharedFiles func(ctx context.Context) error
+	// OtherTypes reads a unit as other media types would, to weigh a doubtful match against; nil weighs none.
+	OtherTypes batch.Readings
 }
 
 // Consumer is the TV module's scan.Consumer: it registers what a sweep found, has the Matcher find the series each
@@ -56,7 +59,8 @@ type Consumer struct {
 // NewConsumer builds the consumer.
 func NewConsumer(config ConsumerConfig) Consumer {
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
-		MediaType: MediaType, Plural: "episodes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, Adder: config.Matcher.Resolver, UnitOf: config.Matcher.UnitOf,
+		OtherTypes: config.OtherTypes,
+		MediaType:  MediaType, Plural: "episodes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, Adder: config.Matcher.Resolver, UnitOf: config.Matcher.UnitOf,
 		KeepMonitoring: func(categoryID int64) bool { return keepsMonitoring(config.Categories, categoryID) },
 		OnShared:       config.SharedFiles,
 		FS:             config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,

@@ -216,7 +216,7 @@ const (
 
 // fallbacks are the other types that could take a unit its first type held weakly, best fit first, then the libraries' order;
 // a type claiming it only loosely (a series for any video) is asked too, since no loose match clears secondOpinionFloor.
-func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string, hadCandidates bool) []routed {
+func fallbacks(importers map[string]importbatch.Importer, libraries []Library, unit inspect.Unit, tried string, hadCandidates bool) []routed {
 	type option struct {
 		route routed
 		fit   float64
@@ -228,7 +228,7 @@ func (j *Job) fallbacks(libraries []Library, unit inspect.Unit, tried string, ha
 			continue
 		}
 		seen = append(seen, library.MediaType)
-		importer := j.importers[library.MediaType]
+		importer := importers[library.MediaType]
 		if importer == nil {
 			continue
 		}

@@ -24,7 +24,7 @@ func TestLeadRuleFollowsTheThresholdAndASecondOpinion(t *testing.T) {
 		"configured":                  {raised, 0.95, model.LeadRule{On: true}},
 		"raised for a second opinion": {nil, 0.95, model.LeadRule{}},
 	} {
-		if got := works.LeadRule(nil, 3, test.configured, test.asked); got != test.want {
+		if got := works.LeadRule(nil, 3, test.configured, test.asked, nil); got.On != test.want.On {
 			t.Errorf("%s: rule = %+v, want %+v", name, got, test.want)
 		}
 	}
@@ -58,13 +58,21 @@ func TestLeadRuleIsOffWhereTheLibrarySwitchedItOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0); got != (model.LeadRule{On: true}) {
+	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0, nil); !got.On {
 		t.Errorf("rule = %+v, want it on by default", got)
 	}
 	if err := cache.SetLibrarySettings(t.Context(), category.ID, map[string]json.RawMessage{settings.ClearLeadKey.Def().Key: json.RawMessage("false")}); err != nil {
 		t.Fatal(err)
 	}
-	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0); got != (model.LeadRule{}) {
+	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0, nil); got.On {
 		t.Errorf("rule = %+v, want it off", got)
+	}
+}
+
+// Another type's readings keep the rule on though the request raised the floor, so the pool can be decided.
+func TestLeadRuleIsOnWithReadingsToWeigh(t *testing.T) {
+	rivals := []model.Identification{{Strategy: model.EvidenceOtherType}}
+	if got := works.LeadRule(nil, 3, nil, 0.95, rivals); !got.On || len(got.Rivals) != 1 {
+		t.Errorf("rule = %+v, want it on with the reading", got)
 	}
 }

@@ -11,8 +11,10 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/importjob"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
@@ -69,6 +71,15 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 	}
 	executor.Handle(importjob.CommitJobType, importjob.NewCommitJob(library.NewImportSessions(p.library), p.manualCommitter(), p.bus, p.logger))
 	return nil
+}
+
+// otherTypeReadings is what a library scan weighs a doubtful match against (batch.Readings).
+func (p *process) otherTypeReadings(ctx context.Context, categoryID int64, sourcePath string, unit inspect.Unit) []model.Identification {
+	category, found := p.cache.Snapshot().Category(categoryID)
+	if !found {
+		return nil
+	}
+	return importjob.Readings(ctx, p.batchImporters(), p.suggester().ImportLibraries(), category.MediaType, sourcePath, unit)
 }
 
 // importRunningFor says a download's import job is waiting or running.

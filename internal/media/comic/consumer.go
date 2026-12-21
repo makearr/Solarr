@@ -45,6 +45,8 @@ type ConsumerConfig struct {
 	// Identity and Desired let a series no provider matched, known by its name, be kept as an unverified work.
 	Identity library.Identity
 	Desired  library.Desired
+	// OtherTypes reads a unit as other media types would, to weigh a doubtful match against; nil weighs none.
+	OtherTypes batch.Readings
 }
 
 // Consumer is the comic module's scan.Consumer: it registers what a sweep found, reads each file's page facts and
@@ -127,7 +129,9 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	}
 	matcher := c.config.Matcher
 	matcher.read = read
-	matches := works.EnsureMatched(ctx, matcher.Resolver, matcher, c.logger, MediaType, request, matcher.MatchUnits(ctx, request))
+	lead := works.LeadRule(matcher.Resolver.Categories, categoryID, nil, 0, nil)
+	matched := batch.WeighOtherTypes(ctx, c.config.OtherTypes, lead.On, request, matcher.MatchUnits(ctx, request))
+	matches := works.EnsureMatched(ctx, matcher.Resolver, matcher, c.logger, MediaType, request, matched)
 
 	var queued []library.QueueEntry
 	attached := 0

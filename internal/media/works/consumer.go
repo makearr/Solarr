@@ -149,6 +149,8 @@ type ConsumerConfig struct {
 	// UnverifiedProfile is the quality profile an unverified work's item takes; set, core gives such a work an item that is
 	// never wanted and attaches its files whole, nil leaves both to the type's AfterRecord.
 	UnverifiedProfile func(categoryID int64) int64
+	// OtherTypes reads a unit as other media types would, to weigh a doubtful match against; nil weighs none.
+	OtherTypes batch.Readings
 	// Profiles is the quality profile of the item a scanned file's work gets when it has none.
 	Profiles Categories
 	// Categories answers a library's Change File Date; nil changes no date.
@@ -791,7 +793,8 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 	for index := range request.Units {
 		request.Units[index].Directory = commonDirectory(request.Units[index].Media)
 	}
-	unitMatches := c.ensureUnits(ctx, request, c.config.Matcher.MatchUnits(ctx, request))
+	lead := LeadRule(c.config.Profiles, categoryID, nil, 0, nil)
+	unitMatches := c.ensureUnits(ctx, request, batch.WeighOtherTypes(ctx, c.config.OtherTypes, lead.On, request, c.config.Matcher.MatchUnits(ctx, request)))
 	matches := make([]scanMatch, len(readable))
 	for i, observed := range readable {
 		if unitOf[i] >= len(unitMatches) {
@@ -804,6 +807,11 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 		if unit.ClearLead {
 			match.Passes = append(slices.Clone(match.Passes), library.AttemptPass{
 				Pass: model.EvidenceClearLead, Outcome: library.AttemptIdentified, Candidates: library.AttemptCandidatesFrom(unit.Candidates),
+			})
+		}
+		if len(unit.Rivals) > 0 {
+			match.Passes = append(slices.Clone(match.Passes), library.AttemptPass{
+				Pass: model.EvidenceOtherType, Outcome: library.AttemptQueued, Candidates: library.AttemptCandidatesFrom(unit.Rivals),
 			})
 		}
 		switch {

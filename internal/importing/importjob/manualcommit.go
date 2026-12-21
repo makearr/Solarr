@@ -312,6 +312,10 @@ func topCandidate(unit library.Unit) (model.Identification, error) {
 	if len(candidates) == 0 {
 		return model.Identification{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrNoCandidate)
 	}
+	// The best reading is another type's: nothing this library holds is the unit's to confirm.
+	if candidates[0].OtherType() != "" {
+		return model.Identification{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrNoCandidate)
+	}
 	return candidates[0], nil
 }
 
