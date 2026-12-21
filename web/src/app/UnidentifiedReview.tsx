@@ -97,7 +97,7 @@ export function UnidentifiedReview() {
             <span key="file" aria-current="page" className="break-all font-mono">{review.data.file.rel_path}</span>,
           ]}
           title={<span className="break-all font-mono text-sm">{review.data.file.rel_path}</span>}
-          subtitle={`Pick the ${words.work} this file belongs to. Each pass below shows what it looked at and why it did not decide on its own.`}
+          subtitle={t("unidentifiedReview.pickTheThisFileBelongsTo", { work: words.work ?? "" })}
         />
 
         <div className="flex flex-wrap items-center gap-3 text-xs">

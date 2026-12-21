@@ -54,7 +54,7 @@ export function MetadataTypeTab({ entry }: { entry: TypeDefaults }) {
       <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold">{t("typeDefaults.orderForTolowercaseLibraries", { toLowerCase: name.toLowerCase() })}</h2>
-          <Chip>{entry.metadata_custom ? "changed here" : "the shipped order"}</Chip>
+          <Chip>{entry.metadata_custom ? t("typeDefaults.changedHere") : t("typeDefaults.theShippedOrder")}</Chip>
           {entry.metadata_custom && (
             <Button className="ml-auto" busy={save.isPending} onClick={() => set([])}>
               {t("typeDefaults.useTheShippedOrder")}
@@ -68,10 +68,10 @@ export function MetadataTypeTab({ entry }: { entry: TypeDefaults }) {
               <span className="font-medium">{info(key)?.label ?? key}</span>
               {!info(key)?.enabled && <ProviderOffChip />}
               <span className="min-w-0 flex-1 text-xs text-ink-muted">{info(key)?.carries.join(", ")}</span>
-              <Button variant="icon" aria-label={`Move ${info(key)?.label ?? key} up`} disabled={index === 0 || save.isPending} onClick={() => set(moveItem(sources, index, -1))}>
+              <Button variant="icon" aria-label={t("typeDefaults.moveUp", { label: info(key)?.label ?? key })} disabled={index === 0 || save.isPending} onClick={() => set(moveItem(sources, index, -1))}>
                 <ArrowUp aria-hidden className="size-4" />
               </Button>
-              <Button variant="icon" aria-label={`Move ${info(key)?.label ?? key} down`} disabled={index === sources.length - 1 || save.isPending} onClick={() => set(moveItem(sources, index, 1))}>
+              <Button variant="icon" aria-label={t("typeDefaults.moveDown", { label: info(key)?.label ?? key })} disabled={index === sources.length - 1 || save.isPending} onClick={() => set(moveItem(sources, index, 1))}>
                 <ArrowDown aria-hidden className="size-4" />
               </Button>
               <Button disabled={sources.length === 1 || save.isPending} onClick={() => set(sources.filter((one) => one !== key))}>{t("typeDefaults.turnOff")}</Button>
@@ -127,7 +127,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
   if (entry.available_targets.length === 0 && entry.available_profiles.length === 0 && entry.available_languages.length === 0) return null;
   const targetValue = entry.target_auto ? "auto" : String(entry.target_id ?? "");
   return (
-    <Card title={name} help={`What a ${name.toLowerCase()} library follows until it has a choice of its own.`}>
+    <Card title={name} help={t("typeDefaults.whatALibraryFollowsUntilIt", { name: name.toLowerCase() })}>
       <div className="grid gap-3 sm:grid-cols-2">
         {entry.available_targets.length > 0 && (
           <label className={labelStyle}>
@@ -179,10 +179,10 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
             <div key={id} className="flex items-center gap-2">
               <span className="w-5 text-right tabular-nums text-ink-muted">{index + 1}.</span>
               <span className="flex-1">{nameOf(id)}</span>
-              <Button variant="icon" aria-label={`Move ${nameOf(id)} up`} disabled={index === 0 || save.isPending} onClick={() => save.mutate({ quality_profile_ids: moveItem(ids, index, -1) })}>
+              <Button variant="icon" aria-label={t("typeDefaults.moveUp2", { id: nameOf(id) })} disabled={index === 0 || save.isPending} onClick={() => save.mutate({ quality_profile_ids: moveItem(ids, index, -1) })}>
                 <ArrowUp aria-hidden className="size-4" />
               </Button>
-              <Button variant="icon" aria-label={`Move ${nameOf(id)} down`} disabled={index === ids.length - 1 || save.isPending} onClick={() => save.mutate({ quality_profile_ids: moveItem(ids, index, 1) })}>
+              <Button variant="icon" aria-label={t("typeDefaults.moveDown2", { id: nameOf(id) })} disabled={index === ids.length - 1 || save.isPending} onClick={() => save.mutate({ quality_profile_ids: moveItem(ids, index, 1) })}>
                 <ArrowDown aria-hidden className="size-4" />
               </Button>
               <Button disabled={save.isPending} onClick={() => save.mutate({ quality_profile_ids: ids.filter((one) => one !== id) })}>{t("mediaServers.removePair")}</Button>
@@ -190,7 +190,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
           ))}
           {addable.length > 0 && (
             <select
-              aria-label={`Add a quality profile to the ${name.toLowerCase()} default`}
+              aria-label={t("typeDefaults.addAQualityProfileToThe", { name: name.toLowerCase() })}
               className={`${inputStyle} max-w-64`}
               value=""
               disabled={save.isPending}

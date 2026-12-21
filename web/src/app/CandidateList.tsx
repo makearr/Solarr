@@ -54,7 +54,7 @@ export function CandidateList({
             </span>
             {decision.blocklisted && (
               <span className="rounded-full border border-danger px-1.5 py-px text-[0.6875rem] text-danger">
-                blocklisted
+                {t("candidateList.blocklisted")}
               </span>
             )}
             <QualityVerdict decision={decision} />
@@ -72,9 +72,9 @@ export function CandidateList({
             {decision.no_client && (
               <span
                 className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted"
-                title={`No enabled download client takes ${decision.protocol} releases`}
+                title={t("candidateList.noEnabledDownloadClientTakesReleases", { protocol: decision.protocol })}
               >
-                no {decision.protocol} client
+                {t("candidateList.noClient", { protocol: decision.protocol })}
               </span>
             )}
             {decision.outcome === "ACCEPT" && !decision.blocklisted && !decision.no_client && (
@@ -108,9 +108,9 @@ export function CandidateList({
             {decision.indexer_name && <span className="text-ink">{decision.indexer_name}</span>}
             <span>{decision.protocol}</span>
             {decision.size_bytes != null && <span>{formatBytes(decision.size_bytes)}</span>}
-            {decision.seeders != null && <span>{decision.seeders} seeders</span>}
+            {decision.seeders != null && <span>{t("candidateList.seeders", { seeders: decision.seeders })}</span>}
             {decision.match_confidence != null && (
-              <span>{Math.round(decision.match_confidence * 100)}% match</span>
+              <span>{t("candidateList.match", { match_confidence: Math.round(decision.match_confidence * 100) })}</span>
             )}
             <span>{new Date(decision.decided_at).toLocaleString()}</span>
           </div>
@@ -118,7 +118,7 @@ export function CandidateList({
             <ul className="text-xs text-danger">
               {decision.rejections.map((rejection, index) => (
                 <li key={index}>
-                  {rejection.field}: wanted {rejection.wanted}, got {rejection.got}
+                  {t("candidateList.wantedGot", { field: rejection.field, wanted: rejection.wanted, got: rejection.got })}
                 </li>
               ))}
             </ul>
@@ -145,7 +145,7 @@ function QualityVerdict({ decision }: { decision: CandidateDecision }) {
   return (
     <span className={`ml-auto shrink-0 text-xs ${fits ? "text-ok" : "text-ink-muted"}`}>
       {fit?.label}
-      {decision.score !== 0 && ` · score ${decision.score.toFixed(1)}`}
+      {decision.score !== 0 && t("candidateList.score", { score: decision.score.toFixed(1) })}
     </span>
   );
 }

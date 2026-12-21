@@ -137,7 +137,7 @@ export function Num({
         min={0}
         step={step}
         value={value ?? ""}
-        placeholder="any"
+        placeholder={t("qualityTargets.any")}
         onChange={(event) => onChange(event.target.value === "" ? undefined : Number(event.target.value))}
         className={`${inputStyle} ${width}`}
       />
@@ -163,7 +163,7 @@ function PageFields({ target, set }: { target: QualityTarget; set: (change: Part
         {t("qualityTargets.pageSize")}
         <input
           value={text}
-          placeholder="any"
+          placeholder={t("qualityTargets.any")}
           className="w-40 rounded border border-line bg-surface px-2 py-1 text-ink"
           onChange={(event) => {
             setText(event.target.value);
@@ -276,7 +276,7 @@ function TargetFields({ target, onChange }: { target: QualityTarget; onChange: (
           <Num label={t("qualityTargets.bitrateKbitS")} value={target.bitrate_kbps} onChange={(bitrate_kbps) => set({ bitrate_kbps })} />
         )}
         <Num
-          label="Tolerance (±%)"
+          label={t("qualityTargets.tolerance")}
           value={target.tolerance_pct || undefined}
           width="w-20"
           onChange={(tolerance_pct) => set({ tolerance_pct: tolerance_pct ?? 0 })}
@@ -339,7 +339,7 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: QualityTarget; on
         </label>
         <label className="flex flex-col gap-1 text-ink-muted">
           {t("qualityTargets.shortNameTheTitleIn")}
-          <input value={target.label ?? ""} placeholder="e.g. Space conscious" onChange={(event) => setTarget({ ...target, label: event.target.value })} className={`${inputStyle} w-44`} />
+          <input value={target.label ?? ""} placeholder={t("qualityTargets.eGSpaceConscious")} onChange={(event) => setTarget({ ...target, label: event.target.value })} className={`${inputStyle} w-44`} />
         </label>
         <button type="button" onClick={() => setTarget({ ...target, name: nameFromSpecs(target) })} className={smallButton} title={t("qualityTargets.nameItAfterWhat")}>
           {t("qualityTargets.nameFromSpecs")}
@@ -444,7 +444,7 @@ export function QualityTargetsSection() {
   return (
     <Card
       title={t("qualityTargets.targetQualities")}
-      help="The goal of a library, and the one setting it needs: the quality you would pick if you could choose freely, and what a later transcode aims for. Pick one per library under Settings > Libraries or its own Quality page. Shipped presets are here to use or change; a file or release is judged by how near it is."
+      help={t("qualityTargets.theGoalOfALibraryAnd")}
       toggle={
         <button type="button" onClick={() => setEditing("new")} className="flex shrink-0 items-center gap-1 rounded-md border border-border-subtle px-3 py-1.5 text-sm text-ink-muted hover:text-ink">
           <Plus aria-hidden className="size-4" />{t("qualityTargets.newTarget")}</button>
@@ -486,8 +486,8 @@ export function QualityTargetsSection() {
                   </span>
                   <button type="button" onClick={() => setEditing(target.id ?? null)} className={smallButton}>{t("mediaServers.edit")}</button>
                   <RemoveButton
-                    aria-label={`Remove target ${targetTitle(target)}`}
-                    confirm={{ title: t("qualityTargets.removeThisQualityTarget"), body: `Removes ${targetTitle(target)}. Libraries that use it fall back to their quality profile.` }}
+                    aria-label={t("qualityTargets.removeTarget", { target: targetTitle(target) })}
+                    confirm={{ title: t("qualityTargets.removeThisQualityTarget"), body: t("qualityTargets.removesLibrariesThatUseItFall", { target: targetTitle(target) }) }}
                     disabled={remove.isPending}
                     onClick={() => target.id && remove.mutate({ id: target.id })}
                   />

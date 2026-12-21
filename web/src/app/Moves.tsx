@@ -112,9 +112,9 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
   const ready = plan !== undefined && refusal === undefined && plan.moves.length > 0;
   return (
     <ConfirmDialog
-      title={`Drain ${root.label || root.path}?`}
+      title={t("moves.drain3", { label: root.label || root.path })}
       consequence="Every file on it moves to the library's other root folders, copied and verified first; nothing new is placed here while it drains. Stop draining halts it."
-      confirmLabel={ready ? `Drain ${plan.files_total.toLocaleString()} ${plan.files_total === 1 ? "file" : "files"}` : t("moves.drain2")}
+      confirmLabel={ready ? t("moves.drain4", { files_total: plan.files_total.toLocaleString() }) : t("moves.drain2")}
       danger
       busy={drain.isPending}
       disabled={!ready}
@@ -129,14 +129,13 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
         {ready && (
           <>
             <p>
-              {plan.files_total.toLocaleString()} files, {formatBytes(plan.bytes_total)}, to{" "}
-              {plan.root_deltas.filter((delta) => delta.bytes_in > 0).length} other root folders.
+              {t("moves.filesToOtherRootFolders", { files_total: plan.files_total.toLocaleString(), bytes_total: formatBytes(plan.bytes_total), count: plan.root_deltas.filter((delta) => delta.bytes_in > 0).length })}
             </p>
             {plan.root_deltas
               .filter((delta) => delta.bytes_in > 0)
               .map((delta) => (
                 <p key={delta.root_folder_id} className="text-ink-muted">
-                  {rootName(delta.root_folder_id)}: {formatBytes(delta.bytes_in)} in, {formatBytes(delta.resulting_free_bytes)} free after
+                  {t("moves.inFreeAfter", { root_folder_id: rootName(delta.root_folder_id), bytes_in: formatBytes(delta.bytes_in), resulting_free_bytes: formatBytes(delta.resulting_free_bytes) })}
                 </p>
               ))}
           </>
@@ -182,10 +181,10 @@ function PlanPreview({
       <div className="flex items-center gap-2 rounded-md border border-border-subtle bg-canvas p-2 text-xs text-ink-muted">
         {leftOut[0] ? (
           <span>
-            {t("moves.everyOtherFileAlreadyHas", { leftOut: leftOut.length, stay: leftOut.length === 1 ? "stays" : "stay", are: leftOut.length === 1 ? "it is" : "they are", reason: leftOut[0].reason })}
+            {t("moves.everyOtherFileAlreadyHas", { leftOut: leftOut.length, reason: leftOut[0].reason })}
           </span>
         ) : (
-          "Every file already has its name."
+          t("moves.everyFileAlreadyHasItsName")
         )}
         <Button variant="ghost" className="ml-auto" onClick={onClose}>
           {t("action.close")}
@@ -209,21 +208,19 @@ function PlanPreview({
     <div className="flex flex-col gap-2 rounded-md border border-border-subtle bg-canvas p-2 text-xs">
       {leftOut.length > 0 && (
         <p className="text-ink-muted">
-          {leftOut.length} more {leftOut.length === 1 ? "file stays" : "files stay"} where {leftOut.length === 1 ? "it is" : "they are"}:{" "}
-          {leftOut[0]!.reason}
-          {refusedNames(leftOut)}
+          {t("moves.moreWhere", { count: leftOut.length, reason: leftOut[0]!.reason, leftOut: refusedNames(leftOut) })}
         </p>
       )}
       {firstRefusal && (
         <p className="text-warn">
-          {runnable.length === 0 ? t("moves.shownButNothingCan") : `${plan.moves.length - runnable.length} of these cannot be renamed`}: {firstRefusal.reason}{refusedNames(plan.refused)}
+          {runnable.length === 0 ? t("moves.shownButNothingCan") : t("moves.ofTheseCannotBeRenamed", { count: plan.moves.length - runnable.length })}: {firstRefusal.reason}{refusedNames(plan.refused)}
         </p>
       )}
       <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
         {[...byGroup.entries()].map(([key, group]) => (
           <li key={key} className="flex flex-col gap-0.5">
             <span className="text-ink-muted">
-              {group.moves.length} file{group.moves.length === 1 ? "" : "s"}, {formatBytes(group.bytes)}
+              {t("moves.file", { count: group.moves.length, bytes: formatBytes(group.bytes) })}
             </span>
             <ul className="flex flex-col gap-0.5 pl-2 text-[0.6875rem] text-ink-muted">
               {group.moves.map((move) => (
@@ -244,7 +241,7 @@ function PlanPreview({
       </ul>
       <div className="flex items-center gap-2 text-ink-muted">
         <span>
-          {plan.moves.length} files, {formatBytes(plan.moves.reduce((sum, move) => sum + move.size_bytes, 0))}
+          {t("moves.files", { count: plan.moves.length, value: formatBytes(plan.moves.reduce((sum, move) => sum + move.size_bytes, 0)) })}
         </span>
         <span className="flex-1" />
         <Button variant="ghost" onClick={onClose}>
@@ -252,7 +249,7 @@ function PlanPreview({
         </Button>
         {runnable.length > 0 && (
           <Button variant="primary" busy={committing} busyLabel="Starting…" onClick={onCommit}>
-            {actionLabel} {runnable.length} {runnable.length === 1 ? "file" : "files"}
+            {actionLabel} {runnable.length} {runnable.length === 1 ? t("moves.file2") : t("moves.files2")}
           </Button>
         )}
       </div>
@@ -342,11 +339,11 @@ function MoveJobRow({ job }: { job: MoveJob }) {
         </span>
         <MoveJobStateBadge state={job.state} />
         {job.source_root_id !== undefined && (
-          <span className="text-ink-muted">from root {job.source_root_id}</span>
+          <span className="text-ink-muted">{t("moves.fromRoot", { source_root_id: job.source_root_id })}</span>
         )}
         <span className="flex-1" />
         <span className="text-ink-muted">
-          {job.files_done}/{job.files_total} files
+          {t("moves.files3", { files_done: job.files_done, files_total: job.files_total })}
         </span>
         <MoveJobControls job={job} />
         <MoveBackControl job={job} />

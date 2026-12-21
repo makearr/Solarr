@@ -74,12 +74,12 @@ export function LanguageProfiles() {
                 <span className="text-sm font-medium">{profile.name}</span>
                 {profile.audio_required.length > 0 && (
                   <span className="text-xs text-ink-muted">
-                    requires {profile.audio_required.join(", ")}
+                    {t("languageProfiles.requires", { audio_required: profile.audio_required.join(", ") })}
                   </span>
                 )}
                 {profile.reject_dubbed && (
                   <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-                    rejects dubbed
+                    {t("languageProfiles.rejectsDubbed")}
                   </span>
                 )}
                 <button
@@ -90,8 +90,8 @@ export function LanguageProfiles() {
                              focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >{t("mediaServers.edit")}</button>
                 <RemoveButton
-                  aria-label={`Remove language profile ${profile.name}`}
-                  confirm={{ title: t("languageProfiles.removeThisLanguageProfile"), body: `Removes ${profile.name}.` }}
+                  aria-label={t("languageProfiles.removeLanguageProfile", { name: profile.name })}
+                  confirm={{ title: t("languageProfiles.removeThisLanguageProfile"), body: t("languageProfiles.removes", { name: profile.name }) }}
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(profile.id)}
                 />

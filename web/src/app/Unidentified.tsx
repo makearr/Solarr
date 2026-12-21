@@ -136,7 +136,7 @@ export function Unidentified() {
           title={t("unidentified.askTheProvidersAbout")}
           className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50"
         >
-          {retry.isSuccess ? `${retry.data.folders} folders queued: it runs in the background` : t("unidentified.identifyAgain")}
+          {retry.isSuccess ? t("unidentified.foldersQueuedItRunsInThe", { folders: retry.data.folders }) : t("unidentified.identifyAgain")}
         </button>
         ) : undefined
           }
@@ -180,7 +180,7 @@ function HeldImports({ categoryId }: { categoryId?: number }) {
             <span className="min-w-0 flex-1 truncate font-mono text-ink-muted" title={session.source_path}>
               {session.source_path}
             </span>
-            <span>{session.units_queued} held</span>
+            <span>{t("unidentified.held", { units_queued: session.units_queued })}</span>
             <Link
               to="/files"
               search={{ page: "import", session: session.id }}

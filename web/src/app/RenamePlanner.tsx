@@ -66,7 +66,7 @@ export function RenamePlanner({
 
       {plan && started && (
         <p className="text-sm">
-          {t("renamePlanner.renamingMovesFilesProgressIs", { moves: moves.length, files: moves.length === 1 ? "file" : "files" })}
+          {t("renamePlanner.renamingMovesFilesProgressIs", { moves: moves.length })}
           <Link to="/storage/folders" className="text-accent hover:underline">
             {t("renamePlanner.storageFolders")}
           </Link>
@@ -79,7 +79,7 @@ export function RenamePlanner({
       {plan && !started && moves.length > 0 && (
         <>
           <p className="text-sm">
-            {moves.length} {moves.length === 1 ? "file" : "files"} would be renamed.
+            {t("renamePlanner.wouldBeRenamed", { count: moves.length })}
           </p>
           <ul className="max-h-80 overflow-y-auto rounded-md border border-border-subtle text-xs">
             {moves.map((move) => (
@@ -97,14 +97,14 @@ export function RenamePlanner({
               disabled={run.isPending || runnable.length === 0}
               onClick={() => run.mutate(false)}
             >
-              {run.isPending && !run.variables ? t("renamePlanner.starting") : `Rename ${runnable.length} ${runnable.length === 1 ? "file" : "files"}`}
+              {run.isPending && !run.variables ? t("renamePlanner.starting") : t("renamePlanner.rename", { count: runnable.length })}
             </Button>
           </div>
         </>
       )}
       {plan && refused.length > 0 && (
         <p className="text-xs text-warn">
-          {refused.length} {refused.length === 1 ? "file is" : "files are"} left alone: {refused[0]?.reason}
+          {t("renamePlanner.leftAlone", { count: refused.length, reason: refused[0]?.reason ?? "" })}
         </p>
       )}
     </div>
