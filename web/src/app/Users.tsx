@@ -137,9 +137,9 @@ function MyTierSection({ tier, tierMax }: { tier: Tier; tierMax: Tier }) {
  *  can actually reach it. */
 /** The lifetimes a new key is offered; custom opens a date. */
 const KEY_LIFETIMES = [
-  { id: "30", label: "30 days", days: 30 },
-  { id: "90", label: "90 days", days: 90 },
-  { id: "365", label: "365 days", days: 365 },
+  { id: "30", label: t("users.30Days"), days: 30 },
+  { id: "90", label: t("users.90Days"), days: 90 },
+  { id: "365", label: t("users.365Days"), days: 365 },
   { id: "custom", label: t("users.untilADate"), days: 0 },
   { id: "never", label: t("users.unlimited"), days: 0 },
 ] as const;
@@ -200,7 +200,7 @@ function APIKeysPanel({ userId }: { userId?: number }) {
       {justCreated && (
         <div className="flex flex-col gap-1.5 rounded-md border border-accent bg-accent/10 p-2.5">
           <span className="text-xs text-ink-muted">
-            "{justCreated.name}" -- paste this into the app that uses it:
+            {t("users.pasteThisIntoTheAppThat", { name: justCreated.name })}
           </span>
           <div className="flex items-center gap-1.5">
             <code className="min-w-0 flex-1 truncate rounded bg-canvas px-2 py-1 font-mono text-xs">
@@ -290,7 +290,7 @@ function APIKeysSection() {
   return (
     <Card
       title={t("users.apiKeys")}
-      help="For an upstream app that authenticates as you (an *Arr-style X-Api-Key or Bearer header) rather than a person signing in. Show a key again with the eye beside it."
+      help={t("users.forAnUpstreamAppThatAuthenticates")}
     >
       <APIKeysPanel />
     </Card>
@@ -325,13 +325,13 @@ function APIKeyRow({
           <span className="text-xs text-ink-muted">
             {t("users.created", { date: new Date(apiKey.created_at).toLocaleDateString() })}
             {apiKey.last_used_at
-              ? ` · last used ${new Date(apiKey.last_used_at).toLocaleString()}`
-              : " · never used"}
+              ? t("users.lastUsed", { value: new Date(apiKey.last_used_at).toLocaleString() })
+              : t("users.neverUsed")}
             {" · "}
             <span className={expired ? "text-danger" : undefined}>
               {apiKey.expires_at
                 ? `${expired ? "expired" : "expires"} ${new Date(apiKey.expires_at).toLocaleDateString()}`
-                : "never expires"}
+                : t("users.neverExpires")}
             </span>
           </span>
         </div>
@@ -351,8 +351,8 @@ function APIKeyRow({
           </button>
         )}
         <RemoveButton
-          aria-label={`Revoke ${apiKey.name}`}
-          confirm={{ title: t("users.revokeThisApiKey"), body: `Anything using "${apiKey.name}" will stop working immediately.` }}
+          aria-label={t("users.revoke", { name: apiKey.name })}
+          confirm={{ title: t("users.revokeThisApiKey"), body: t("users.anythingUsingWillStopWorkingImmediately", { name: apiKey.name }) }}
           onClick={onRevoke}
           disabled={busy}
           className="shrink-0"
@@ -427,7 +427,7 @@ function AccessSection() {
           </span>
           <span className="text-xs text-ink-muted">
             {required
-              ? `Callers authenticate by ${policy.data.configured_mode}, set in config.yml.`
+              ? t("users.callersAuthenticateBySetInConfig", { configured_mode: policy.data.configured_mode })
               : "Every request is served as the administrator. Only appropriate where " +
                 "something else already controls who can reach the port."}
           </span>
@@ -672,13 +672,13 @@ function BlockedTagsField({
         {tags.map((tag) => (
           <span key={tag.tag_id} className="flex items-center gap-1 rounded-full border border-border-subtle px-2 py-0.5 text-ink">
             {tag.name}
-            <button type="button" aria-label={`Stop hiding ${tag.name} from ${who}`} disabled={disabled} onClick={() => onChange(tags.filter((entry) => entry.tag_id !== tag.tag_id))}>
+            <button type="button" aria-label={t("users.stopHidingFrom", { name: tag.name, who })} disabled={disabled} onClick={() => onChange(tags.filter((entry) => entry.tag_id !== tag.tag_id))}>
               ×
             </button>
           </span>
         ))}
         <select
-          aria-label={`Hide a tag from ${who}`}
+          aria-label={t("users.hideATagFrom", { who })}
           value=""
           disabled={disabled}
           onChange={(event) => {
@@ -751,7 +751,7 @@ function LimitsFields({
       <span className="flex items-center gap-1.5">
         {t("users.startsAt")}
         <TierSelect
-          label={`Starting interface level for ${who}`}
+          label={t("users.startingInterfaceLevelFor", { who })}
           value={limits.tier_default}
           max={limits.tier_max}
           disabled={disabled}
@@ -759,9 +759,9 @@ function LimitsFields({
         />
       </span>
       <span className="flex items-center gap-1.5">
-        at most
+        {t("users.atMost")}
         <TierSelect
-          label={`Highest interface level for ${who}`}
+          label={t("users.highestInterfaceLevelFor", { who })}
           value={limits.tier_max}
           disabled={disabled}
           onChange={(tier) =>
@@ -776,10 +776,10 @@ function LimitsFields({
       <span className="flex items-center gap-1.5">
         {t("users.newLibraries")}
         {isAdmin ? (
-          <span className="text-ink">managed</span>
+          <span className="text-ink">{t("users.managed")}</span>
         ) : (
           <PermissionSelect
-            label={`Access for ${who} to new libraries`}
+            label={t("users.accessForToNewLibraries", { who })}
             value={limits.new_library_permission}
             disabled={disabled}
             onChange={(permission) => onChange({ ...limits, new_library_permission: permission })}
@@ -900,10 +900,10 @@ function Row({
     <li className="flex flex-col gap-2 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">{user.username}</span>
-        {isSelf && <span className="text-[0.6875rem] text-ink-muted">(you)</span>}
+        {isSelf && <span className="text-[0.6875rem] text-ink-muted">{t("users.you")}</span>}
         {!user.has_password && (
           <span className="rounded-full border border-warn px-1.5 py-px text-[0.6875rem] text-warn">
-            no password
+            {t("users.noPassword")}
           </span>
         )}
 
@@ -920,15 +920,15 @@ function Row({
         >{t("mediaServers.edit")}</button>
 
         <RemoveButton
-          aria-label={`Remove ${user.username}`}
-          confirm={{ title: t("users.removeThisAccount"), body: `Removes ${user.username} with their API keys, favourites, preferences and access grants.` }}
+          aria-label={t("users.remove", { username: user.username })}
+          confirm={{ title: t("users.removeThisAccount"), body: t("users.removesWithTheirApiKeysFavourites", { username: user.username }) }}
           onClick={onRemove}
           disabled={busy}
         />
       </div>
 
       <p className="text-xs text-ink-muted">
-        {isAdmin
+        {t("users.interface", { value: isAdmin
           ? t("users.managesEveryLibrary")
           : granted.length === 0
             ? t("users.noLibrariesThisAccountSees")
@@ -937,11 +937,9 @@ function Row({
                   const permission = user.access.find((entry) => entry.category_id === library.id)?.permission;
                   return `${library.name} (${PERMISSIONS.find((entry) => entry.id === permission)?.label.toLowerCase()})`;
                 })
-                .join(" · ")}
-        {" · "}
-        {TIERS.find((tier) => tier.id === user.tier)?.label} interface
+                .join(" · "), label: TIERS.find((tier) => tier.id === user.tier)?.label ?? "" })}
         {user.limits.tier_max !== "expert" &&
-          `, at most ${TIERS.find((tier) => tier.id === user.limits.tier_max)?.label}`}
+          t("users.atMost2", { label: TIERS.find((tier) => tier.id === user.limits.tier_max)?.label ?? "" })}
       </p>
 
       {open && (
@@ -949,7 +947,7 @@ function Row({
           <label className="flex items-center gap-2 text-xs text-ink-muted">
             {t("users.role")}
             <select
-              aria-label={`Role for ${user.username}`}
+              aria-label={t("users.roleFor", { username: user.username })}
               value={user.role}
               disabled={busy}
               onChange={(event) => {
@@ -1044,7 +1042,7 @@ function Row({
             className="rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted
                        hover:text-ink disabled:opacity-50"
           >
-            Set
+            {t("users.set")}
           </button>
         </form>
       )}

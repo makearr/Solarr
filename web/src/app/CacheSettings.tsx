@@ -105,14 +105,14 @@ export function CacheSettings() {
         </p>
         <p className="text-xs text-ink-muted">
           {report.data.measured_at
-            ? `Measured ${new Date(report.data.measured_at).toLocaleString()}.`
+            ? t("cacheSettings.measured", { value: new Date(report.data.measured_at).toLocaleString() })
             : t("cacheSettings.notMeasuredYetTheCache")}
         </p>
         {report.data.disk_total_bytes != null && report.data.disk_free_bytes != null && (
           <p className="text-xs text-ink-muted">
             {t("cacheSettings.diskUnderCache", { free: formatBytes(report.data.disk_free_bytes), total: formatBytes(report.data.disk_total_bytes) })}
             {report.data.max_bytes > report.data.disk_total_bytes && (
-              <span className="text-warn">; the size limit is larger than the whole disk</span>
+              <span className="text-warn">{t("cacheSettings.theSizeLimitIsLargerThan")}</span>
             )}
             .
           </p>
@@ -222,10 +222,9 @@ function MemoryCopiesCard() {
         </p>
       )}
       <p className="text-xs text-ink-muted">
-        {data.limit_bytes > 0
-          ? `This container may use ${formatBytes(data.limit_bytes)} and has ${formatBytes(data.available_bytes)} left`
-          : `The container has no memory limit; the machine has ${formatBytes(data.available_bytes)} left`}
-        ; {data.tmpfs_dir} has room for {formatBytes(data.tmpfs_free_bytes)} (raise shm_size to give it more).
+        {t("cacheSettings.hasRoomForRaiseShmSize", { value: data.limit_bytes > 0
+          ? t("cacheSettings.thisContainerMayUseAndHas", { limit_bytes: formatBytes(data.limit_bytes), available_bytes: formatBytes(data.available_bytes) })
+          : t("cacheSettings.theContainerHasNoMemoryLimit", { available_bytes: formatBytes(data.available_bytes) }), tmpfs_dir: data.tmpfs_dir, tmpfs_free_bytes: formatBytes(data.tmpfs_free_bytes) })}
       </p>
       <MemoryCopyRow
         label={t("cacheSettings.cachePicturesAndProviderResponses")}
@@ -251,8 +250,7 @@ function MemoryCopiesCard() {
       />
       {current.database_enabled && (
         <p className="rounded-md border border-danger p-3 text-sm font-semibold text-danger">
-          DATA LOSS RISK: the databases hold everything Solarr knows. A crash, a power cut or an out-of-memory kill loses all changes since the last copy to disk.
-          A normal stop copies them once more; give the container a stop_grace_period of at least 60s (compose: stop_grace_period: 60s) so that copy is not cut off.
+          {t("cacheSettings.dataLossRiskTheDatabasesHold")}
         </p>
       )}
       {(current.cache_enabled || current.database_enabled) && (
@@ -301,9 +299,9 @@ function MemoryCopyRow({
         <input type="checkbox" checked={enabled} disabled={disabled} onChange={(event) => onEnabled(event.target.checked)} />
         {label}
       </label>
-      <span className="text-xs text-ink-muted">would take {formatBytes(needed)}</span>
+      <span className="text-xs text-ink-muted">{t("cacheSettings.wouldTake", { needed: formatBytes(needed) })}</span>
       <label className="flex items-center gap-1 text-xs text-ink-muted">
-        copy to disk every
+        {t("cacheSettings.copyToDiskEvery")}
         <input
           type="number"
           min={1}
@@ -312,10 +310,10 @@ function MemoryCopyRow({
           onChange={(event) => onMinutes(Math.max(1, Number(event.target.value) || 1))}
           className={`${inputStyle} w-16`}
         />
-        min
+        {t("cacheSettings.min")}
       </label>
       <span className="text-xs text-ink-muted">
-        {running ? `running from RAM${lastSync ? `, last copy ${new Date(lastSync).toLocaleTimeString()}` : ""}` : "from disk"}
+        {running ? t("cacheSettings.runningFromRam", { value: lastSync ? `, last copy ${new Date(lastSync).toLocaleTimeString()}` : "" }) : t("cacheSettings.fromDisk")}
       </span>
     </div>
   );
@@ -360,7 +358,7 @@ function DatabaseMemoryCard() {
         help={t("cacheSettings.oneCeilingForThe")}
       >
         <div className="flex flex-wrap items-end gap-4">
-          <Field label={t("cacheSettings.totalDatabaseCacheCeilingMb")} help={`Default ${Math.round(data.default_kb / 1024)} MB.`} className="w-56">
+          <Field label={t("cacheSettings.totalDatabaseCacheCeilingMb")} help={t("cacheSettings.defaultMb", { default_kb: Math.round(data.default_kb / 1024) })} className="w-56">
             <input
               type="number"
               min={128}
@@ -393,8 +391,7 @@ function DatabaseMemoryCard() {
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium capitalize">{row.name}</span>
                 <span className="text-ink-muted">
-                  file {formatBytes(row.file_bytes)}
-                  {row.wal_bytes > 0 ? ` + log ${formatBytes(row.wal_bytes)}` : ""}
+                  {t("cacheSettings.file", { file_bytes: formatBytes(row.file_bytes), value: row.wal_bytes > 0 ? t("cacheSettings.log", { wal_bytes: formatBytes(row.wal_bytes) }) : "" })}
                 </span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-canvas">
@@ -405,8 +402,8 @@ function DatabaseMemoryCard() {
               </div>
               <span className="text-xs text-ink-muted">
                 {row.connections === 0
-                  ? "cache figures not available"
-                  : `cache ${formatBytes(row.used_bytes)} of ${formatBytes(row.limit_bytes)} (${row.connections} connections) · hit ratio ${hitRatio(row.hits, row.misses)}`}
+                  ? t("cacheSettings.cacheFiguresNotAvailable")
+                  : t("cacheSettings.cacheOfConnectionsHitRatio", { used_bytes: formatBytes(row.used_bytes), limit_bytes: formatBytes(row.limit_bytes), connections: row.connections, hits: hitRatio(row.hits, row.misses) })}
               </span>
             </li>
           ))}
@@ -431,7 +428,7 @@ function NamespaceBar({ label, bytes, budgetBytes }: { label: string; bytes?: nu
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium">{label}</span>
         <span className="text-ink-muted">
-          {bytes === undefined ? "not measured" : `${formatBytes(used)} / ${formatBytes(budgetBytes)}`}
+          {bytes === undefined ? t("cacheSettings.notMeasured") : `${formatBytes(used)} / ${formatBytes(budgetBytes)}`}
         </span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-canvas">
@@ -500,10 +497,10 @@ function BudgetForm({
           <Field label={t("cacheSettings.maxAgeDays")} className="w-36">
             {number(maxAgeDays, setMaxAgeDays, 1)}
           </Field>
-          <Field label={t("cacheSettings.imagesShare")} help={`Metadata gets ${100 - imagesShare}%.`} className="w-36">
+          <Field label={t("cacheSettings.imagesShare")} help={t("cacheSettings.metadataGets", { value: 100 - imagesShare })} className="w-36">
             {number(imagesShare, setImagesShare, 0, 100)}
           </Field>
-          <Field label={t("cacheSettings.keepDiskFree")} help="0 turns it off." className="w-36">
+          <Field label={t("cacheSettings.keepDiskFree")} help={t("cacheSettings.0TurnsItOff")} className="w-36">
             {number(minFree, setMinFree, 0, 90)}
           </Field>
         </div>

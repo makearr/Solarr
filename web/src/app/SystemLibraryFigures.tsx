@@ -11,11 +11,11 @@ import { formatBytes } from "./Queue";
 type Bin = components["schemas"]["TargetSizeBin"]["key"];
 
 const SIZE_BUCKETS: { key: string; label: string }[] = [
-  { key: "under_10_mb", label: "under 10 MB" },
-  { key: "10_to_100_mb", label: "10-100 MB" },
-  { key: "100_mb_to_1_gb", label: "100 MB-1 GB" },
-  { key: "1_to_5_gb", label: "1-5 GB" },
-  { key: "over_5_gb", label: "over 5 GB" },
+  { key: "under_10_mb", label: t("systemLibraryFigures.under10Mb") },
+  { key: "10_to_100_mb", label: t("systemLibraryFigures.10100Mb") },
+  { key: "100_mb_to_1_gb", label: t("systemLibraryFigures.100Mb1Gb") },
+  { key: "1_to_5_gb", label: t("systemLibraryFigures.15Gb") },
+  { key: "over_5_gb", label: t("systemLibraryFigures.over5Gb") },
 ];
 
 const BIN_LABELS: Record<Bin, string> = {

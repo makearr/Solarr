@@ -42,7 +42,7 @@ function Breakdown({ title, note, rows }: { title: string; note: string; rows: F
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-medium">{title}</h2>
       <p className="text-xs text-ink-muted">
-        {files} files, {formatBytes(total)}. {note}
+        {t("statistics.files", { files, total: formatBytes(total), note })}
       </p>
       <ul className="flex flex-col gap-1.5">
         {[...rows]
@@ -56,7 +56,7 @@ function Breakdown({ title, note, rows }: { title: string; note: string; rows: F
                 <span className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${total > 0 ? Math.max(1, Math.round((row.bytes / total) * 100)) : 0}%` }} />
               </span>
               <span className="shrink-0 text-right text-xs tabular-nums text-ink-muted sm:w-44">
-                {row.files} files · {formatBytes(row.bytes)}
+                {t("statistics.files2", { files: row.files, bytes: formatBytes(row.bytes) })}
               </span>
             </li>
           ))}
@@ -88,8 +88,8 @@ function WorkList({ title, note, rows, categoryId, gaps }: { title: string; note
               </span>
               <span className="shrink-0 text-right text-xs tabular-nums text-ink-muted sm:w-52">
                 {gaps
-                  ? `${row.missing ?? 0} missing${(row.unaired ?? 0) > 0 ? ` · ${row.unaired} to come` : ""}`
-                  : `${row.files ?? 0} files · ${formatBytes(row.bytes ?? 0)}`}
+                  ? t("statistics.missing", { missing: row.missing ?? 0, value: (row.unaired ?? 0) > 0 ? ` · ${row.unaired} to come` : "" })
+                  : t("statistics.files2", { files: row.files ?? 0, bytes: formatBytes(row.bytes ?? 0) })}
               </span>
             </li>
           );
@@ -144,7 +144,7 @@ function FilesSection({ totalFiles, unidentified, states, items, categoryId, wor
         <StatTile value={String(totalFiles)} label={t("statistics.filesInTheLibrary")} to={`/library/${categoryId}/${worksLevel}`} />
         <StatTile value={String(identified)} label={t("workIndex.identified")} note={share(identified, totalFiles)} />
         <StatTile value={String(unidentified)} label={t("statistics.notIdentified")} note={share(unidentified, totalFiles)} to="/unidentified" />
-        <StatTile value={String(missing)} label={`Wanted but missing ${items}`} note={`${share(missing, wanted)} of ${wanted} wanted`} to={`/library/${categoryId}/wanted`} />
+        <StatTile value={String(missing)} label={t("statistics.wantedButMissing", { items })} note={`${share(missing, wanted)} of ${wanted} wanted`} to={`/library/${categoryId}/wanted`} />
       </ul>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {states.filter((row) => row.key !== "MISSING").map((row) => {
@@ -212,8 +212,8 @@ export function Statistics() {
         <PageHeader title={t("nav.statistics")} />
         <p className="text-sm text-ink-muted">
           {data?.computed_at
-            ? `As of ${new Date(data.computed_at).toLocaleString()}. Computed once a day in the background; nothing here is counted live.`
-            : "Not computed yet. It runs once a day in the background, and under Settings → Scheduler → Statistics on demand."}
+            ? t("statistics.asOfComputedOnceADay", { value: new Date(data.computed_at).toLocaleString() })
+            : t("statistics.notComputedYetItRunsOnce")}
         </p>
       </header>
       {stats.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
@@ -237,7 +237,7 @@ export function Statistics() {
                   <li key={row.name} className="flex items-center gap-3 px-3 py-2 text-sm">
                     <span className="min-w-0 flex-1 truncate">{row.name}</span>
                     <span className="shrink-0 text-xs text-ink-muted tabular-nums">
-                      {row.grabbed} grabbed · {row.imported} imported · {row.failed} failed
+                      {t("statistics.grabbedImportedFailed", { grabbed: row.grabbed, imported: row.imported, failed: row.failed })}
                     </span>
                   </li>
                 ))}
@@ -280,7 +280,7 @@ export function Statistics() {
                   <li key={row.key} className="flex items-center gap-3 text-sm">
                     <span className="w-28 shrink-0 capitalize">{row.key}</span>
                     <span className="flex-1 text-xs tabular-nums text-ink-muted">
-                      {row.judged - row.below_target} of {row.judged} meet the target · {row.below_target} below it, {row.below_cutoff} below the cutoff
+                      {t("statistics.ofMeetTheTargetBelowIt", { judged: row.judged - row.below_target, judged2: row.judged, below_target: row.below_target, below_cutoff: row.below_cutoff })}
                     </span>
                   </li>
                 ))}
@@ -295,7 +295,7 @@ export function Statistics() {
                           {file.title}
                           {file.media_ref ? <span className="text-ink-muted"> · {file.media_ref}</span> : null}
                         </Link>
-                        <Chip tone={file.percent < 50 ? "danger" : "warn"}>{file.percent}% of the target</Chip>
+                        <Chip tone={file.percent < 50 ? "danger" : "warn"}>{t("statistics.ofTheTarget", { percent: file.percent })}</Chip>
                       </li>
                     ))}
                   </ul>
@@ -312,7 +312,7 @@ export function Statistics() {
               <Breakdown title={t("transcode.lane.audio")} note="Codec and channel layout of the first audio track." rows={data.files_by_audio} />
             </>
           )}
-          <WorkList title={`Biggest ${words.works}`} note={`The 6 ${words.works} taking most space, each file counted once.`} rows={data.series_by_size} categoryId={categoryId ?? ""} />
+          <WorkList title={t("statistics.biggest", { works: words.works ?? "" })} note={`The 6 ${words.works} taking most space, each file counted once.`} rows={data.series_by_size} categoryId={categoryId ?? ""} />
           <WorkList
             title={t("searching.split.gap")}
             note={`Monitored ${words.parts} without a file: the ones already out are missing, the others are still to come.`}
@@ -323,8 +323,7 @@ export function Statistics() {
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">{video ? t("statistics.audioCodecsByFile") : t("statistics.composition")}</h2>
             <p className="text-xs text-ink-muted">
-              {totalFiles} files, {formatBytes(totalBytes)}, by audio codec. Files the probe has not measured yet are
-              unknown.
+              {t("statistics.filesByAudioCodecFilesThe", { totalFiles, totalBytes: formatBytes(totalBytes) })}
             </p>
             <ul className="flex flex-col gap-1.5">
               {[...data.files_by_codec].sort((a, b) => b.bytes - a.bytes).map((row) => (
@@ -337,7 +336,7 @@ export function Statistics() {
                     />
                   </span>
                   <span className="shrink-0 text-right text-xs tabular-nums text-ink-muted sm:w-44">
-                    {row.files} files · {formatBytes(row.bytes)}
+                    {t("statistics.files2", { files: row.files, bytes: formatBytes(row.bytes) })}
                   </span>
                 </li>
               ))}
@@ -361,7 +360,7 @@ export function Statistics() {
                     />
                   </span>
                   <span className="shrink-0 text-right text-xs tabular-nums text-ink-muted sm:w-44">
-                    {row.files} files · {formatBytes(row.bytes)}
+                    {t("statistics.files2", { files: row.files, bytes: formatBytes(row.bytes) })}
                   </span>
                 </li>
               ))}
@@ -372,7 +371,7 @@ export function Statistics() {
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">{t("statistics.decisionsWindow", { days: data.window_days })}</h2>
             <p className="text-xs text-ink-muted">
-              {decisions} releases judged against your profiles, whichever of them was then downloaded.
+              {t("statistics.releasesJudgedAgainstYourProfilesWhichever", { decisions })}
             </p>
             <ul className="grid gap-2 sm:grid-cols-3">
               {data.decisions_by_outcome.map((row) => (
@@ -444,7 +443,7 @@ function Searching({
                 {item.media_ref ? <span className="text-ink-muted"> · {groupLabel(item.media_ref, group)}</span> : null}
               </Link>
               <span className="shrink-0 text-xs text-ink-muted tabular-nums">
-                {item.searches} searches · last {new Date(item.last_searched_at).toLocaleDateString()}
+                {t("statistics.searchesLast", { searches: item.searches, value: new Date(item.last_searched_at).toLocaleDateString() })}
               </span>
             </li>
           ))}

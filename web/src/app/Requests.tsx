@@ -64,7 +64,7 @@ export function Requests() {
         <EmptyState icon={<Inbox aria-hidden className="size-6" />} title={t("requests.empty")} hint={t("requests.emptyHint")} action={<Link to="/add" className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-ink">{t("addAnywhere.addToLibrary")}</Link>} />
       )}
       {administrator && waiting.length > 0 && (
-        <p className="text-xs text-ink-muted">{waiting.length} waiting for a decision.</p>
+        <p className="text-xs text-ink-muted">{t("requests.waitingForADecision", { count: waiting.length })}</p>
       )}
       <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
         {items.map((entry) => (

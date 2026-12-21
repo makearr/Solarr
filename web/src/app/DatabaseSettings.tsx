@@ -114,21 +114,21 @@ function PicturesCard() {
             onChange={(event) => change({ format: event.target.value as ImageSettings["format"] })}
             className={numberStyle}
           >
-            <option value="webp">WebP</option>
-            <option value="jpg">JPEG</option>
+            <option value="webp">{t("databaseSettings.webp")}</option>
+            <option value="jpg">{t("databaseSettings.jpeg")}</option>
             <option value="png">{t("databaseSettings.pngLossless")}</option>
           </select>
         </Field>
         <Field label={t("databaseSettings.coverSizePx")} help={t("databaseSettings.largestSide400To4000")} className="w-40">
           {number(current.cover_max_edge, (cover_max_edge) => change({ cover_max_edge }), 400, 4000)}
         </Field>
-        <Field label={t("databaseSettings.coverQuality")} help="30 to 95." className="w-32">
+        <Field label={t("databaseSettings.coverQuality")} help={t("databaseSettings.30To95")} className="w-32">
           {number(current.cover_quality, (cover_quality) => change({ cover_quality }), 30, 95)}
         </Field>
         <Field label={t("databaseSettings.previewSizePx")} help={t("databaseSettings.framesAreRead1280Wide")} className="w-40">
           {number(current.preview_max_edge, (preview_max_edge) => change({ preview_max_edge }), 320, 4000)}
         </Field>
-        <Field label={t("databaseSettings.previewQuality")} help="30 to 95." className="w-32">
+        <Field label={t("databaseSettings.previewQuality")} help={t("databaseSettings.30To95")} className="w-32">
           {number(current.preview_quality, (preview_quality) => change({ preview_quality }), 30, 95)}
         </Field>
       </div>
@@ -141,8 +141,7 @@ function PicturesCard() {
       </div>
       {run && (
         <p className="text-xs text-ink-muted">
-          {run.running ? `${run.done} of ${run.total} pictures` : `Last run: ${run.done} pictures`}; {formatBytes(run.saved_bytes)} saved
-          {run.failed > 0 ? `, ${run.failed} could not be read` : ""}.
+          {t("databaseSettings.saved", { value: run.running ? t("databaseSettings.ofPictures", { done: run.done, total: run.total }) : t("databaseSettings.lastRunPictures", { done: run.done }), saved_bytes: formatBytes(run.saved_bytes), value2: run.failed > 0 ? t("databaseSettings.couldNotBeRead", { failed: run.failed }) : "" })}
         </p>
       )}
       {(save.isError || recompress.isError) && <p className="text-xs text-danger">{t("databaseSettings.thatWasRefusedCheckThe")}</p>}
@@ -170,8 +169,8 @@ function BackupsCard() {
     >
       <BackupRetentionEditor />
       <p className="text-xs text-ink-muted">
-        {usage.data ? `${usage.data.backup_count} on disk` : ""}
-        {latest ? `, the newest from ${new Date(latest).toLocaleString()}.` : "."}
+        {usage.data ? t("databaseSettings.onDisk", { backup_count: usage.data.backup_count }) : ""}
+        {latest ? t("databaseSettings.theNewestFrom", { value: new Date(latest).toLocaleString() }) : "."}
       </p>
       {!confirming ? (
         <Button variant="secondary" onClick={() => setConfirming(true)} disabled={!usage.data || usage.data.backup_count < 2}>

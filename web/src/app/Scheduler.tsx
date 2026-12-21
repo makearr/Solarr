@@ -251,7 +251,7 @@ function Heatmap() {
           className="h-3 w-24 rounded-sm border border-border-subtle"
           style={{ background: "linear-gradient(to right, hsl(120 75% 50%), hsl(120 75% 50%) 20%, hsl(60 75% 50%) 60%, hsl(0 75% 50%))" }}
         />
-        <span>{formatRuntime(busiest)} (busiest hour); green up to {formatRuntime(green)}</span>
+        <span>{t("scheduler.busiestHourGreenUpTo", { busiest: formatRuntime(busiest), green: formatRuntime(green) })}</span>
       </div>
     </section>
   );
@@ -330,15 +330,15 @@ function RunningJobRow({ job, now }: { job: RunningJob; now: number }) {
         <span className="text-sm font-medium text-ink">{job.name}</span>
         {job.subject && <span className="min-w-0 max-w-full truncate text-ink" title={job.subject}>{job.subject}</span>}
         <span>{progress}</span>
-        <span>running for {formatSpan(runningFor)}</span>
-        <span>{job.eta_seconds != null ? `${formatSpan(job.eta_seconds)} left` : "time left unknown"}</span>
-        <span>since {started.toLocaleString([], { hour: "2-digit", minute: "2-digit", ...(runningFor > 12 * 3600 ? { month: "short", day: "numeric" } : {}) })}</span>
+        <span>{t("scheduler.runningFor", { runningFor: formatSpan(runningFor) })}</span>
+        <span>{job.eta_seconds != null ? t("scheduler.left", { eta_seconds: formatSpan(job.eta_seconds) }) : t("scheduler.timeLeftUnknown")}</span>
+        <span>{t("scheduler.since", { started: started.toLocaleString([], { hour: "2-digit", minute: "2-digit", ...(runningFor > 12 * 3600 ? { month: "short", day: "numeric" } : {}) }) })}</span>
         <span>
-          CPU {LOAD_WORDS[poolLoad(job.pool, "cpu")]}, IO {LOAD_WORDS[poolLoad(job.pool, "io")]}
+          {t("scheduler.cpuIo", { value: LOAD_WORDS[poolLoad(job.pool, "cpu")] ?? "", value2: LOAD_WORDS[poolLoad(job.pool, "io")] ?? "" })}
         </span>
       </div>
       {percent !== null && (
-        <div role="progressbar" aria-label={`${job.name} progress`} aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-border-subtle">
+        <div role="progressbar" aria-label={t("scheduler.progress", { name: job.name })} aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-border-subtle">
           <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
         </div>
       )}
@@ -446,7 +446,7 @@ export function Scheduler() {
       <section className="flex flex-col gap-3">
         {pauseBar}
         <p className="text-xs text-ink-muted">
-          A task can run at several times; Run now fires at once and is refused, not queued twice, while it is already running.
+          {t("scheduler.aTaskCanRunAtSeveral")}
         </p>
         <SortBar sort={sort} direction={direction} />
         <ul className="flex flex-col gap-2">
@@ -534,7 +534,7 @@ function ScheduleRow({
 
         {schedule.paused && (
           <span className="rounded-full border border-warn px-1.5 py-px text-[0.6875rem] text-warn">
-            paused{schedule.held_jobs > 0 ? ` · ${schedule.held_jobs} waiting` : ""}
+            {t("scheduler.paused", { value: schedule.held_jobs > 0 ? t("scheduler.waiting", { held_jobs: schedule.held_jobs }) : "" })}
           </span>
         )}
         <button
@@ -560,8 +560,7 @@ function ScheduleRow({
             type="button"
             onClick={onRunFull}
             disabled={busy || schedule.paused}
-            title="Re-reads every directory regardless of when it last changed, rather than only
-                   what the incremental sweep would have picked up on its own."
+            title={t("scheduler.reReadsEveryDirectoryRegardlessOf")}
             className="flex shrink-0 items-center gap-1 rounded-md border border-border-subtle
                        px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -592,15 +591,15 @@ function ScheduleRow({
             onChange={onToggleEnabled}
             className="size-3.5"
           />
-          enabled
+          {t("scheduler.enabled")}
         </label>
 
         <span className="ml-auto">
           {schedule.last_run_at
             ? `last ran ${new Date(schedule.last_run_at).toLocaleString()}` +
               (schedule.last_duration_ms !== undefined ? ` (${schedule.last_duration_ms}ms)` : "")
-            : "never run"}
-          {schedule.next_run_at && ` · next ${new Date(schedule.next_run_at).toLocaleString()}`}
+            : t("scheduler.neverRun")}
+          {schedule.next_run_at && t("scheduler.next", { value: new Date(schedule.next_run_at).toLocaleString() })}
         </span>
       </div>
 
@@ -629,7 +628,7 @@ function ScheduleRow({
             {triggers.length > 1 && (
               <button
                 type="button"
-                aria-label={`Remove schedule ${describeTrigger(trigger)}`}
+                aria-label={t("scheduler.removeSchedule", { trigger: describeTrigger(trigger) })}
                 disabled={busy}
                 onClick={() => setTriggers(triggers.filter((_, at) => at !== index))}
                 className="rounded p-0.5 text-ink-muted hover:text-danger disabled:opacity-50"
@@ -780,7 +779,7 @@ function TriggerEditor({
             onChange={(event) => onChange({ ...trigger, hours: Number(event.target.value) || 1 })}
             className={`${triggerInputStyle} w-16`}
           />
-          at minute
+          {t("scheduler.atMinute")}
           <input
             type="number"
             min={0}
@@ -884,8 +883,8 @@ export function BackupRetentionEditor() {
         onChange={(event) => setDraft({ ...current, mode: event.target.value as BackupRetention["mode"] })}
         className={triggerInputStyle}
       >
-        <option value="count">the last</option>
-        <option value="days">the backups of the last</option>
+        <option value="count">{t("scheduler.theLast")}</option>
+        <option value="days">{t("scheduler.theBackupsOfTheLast")}</option>
       </select>
       {current.mode === "count" ? (
         <>
@@ -899,7 +898,7 @@ export function BackupRetentionEditor() {
             onChange={(event) => setDraft({ ...current, keep_count: Number(event.target.value) || 3 })}
             className={`${triggerInputStyle} w-16`}
           />
-          backups
+          {t("scheduler.backups")}
         </>
       ) : (
         <>
@@ -913,7 +912,7 @@ export function BackupRetentionEditor() {
             onChange={(event) => setDraft({ ...current, keep_days: Number(event.target.value) || 1 })}
             className={`${triggerInputStyle} w-16`}
           />
-          days, and always the newest 3
+          {t("scheduler.daysAndAlwaysTheNewest3")}
         </>
       )}
       {dirty && (

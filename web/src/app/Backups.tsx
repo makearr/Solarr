@@ -122,14 +122,14 @@ function BackupGroup({ group }: { group: { database: string; files: BackupFile[]
       <div className="flex items-baseline gap-2">
         <h3 className="text-sm font-medium">{group.database}</h3>
         <span className="text-xs text-ink-muted">
-          {group.files.length} {group.files.length === 1 ? "backup" : "backups"}, newest {new Date(group.files[0]!.taken_at).toLocaleString()}
+          {t("backups.newest", { count: group.files.length, value2: new Date(group.files[0]!.taken_at).toLocaleString() })}
         </span>
       </div>
       <ul className="flex flex-col gap-1">
         {shown.map((file) => (
           <li key={file.name} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md border border-border-subtle px-3 py-1.5 text-xs sm:flex-nowrap">
             <span className="w-full min-w-0 truncate font-mono sm:w-auto sm:flex-1">{file.name}</span>
-            {file.pre_migration === true && <span className="shrink-0 text-ink-muted">before a migration</span>}
+            {file.pre_migration === true && <span className="shrink-0 text-ink-muted">{t("backups.beforeAMigration")}</span>}
             <span className="shrink-0 text-ink-muted">{formatSize(file.size_bytes)}</span>
             <span className="shrink-0 text-ink-muted">{new Date(file.taken_at).toLocaleString()}</span>
           </li>
@@ -137,7 +137,7 @@ function BackupGroup({ group }: { group: { database: string; files: BackupFile[]
       </ul>
       {group.files.length > newestShown && (
         <button type="button" onClick={() => setAll(!all)} className="self-start text-xs text-accent hover:underline">
-          {all ? t("backups.showFewer") : `Show all ${group.files.length}`}
+          {all ? t("backups.showFewer") : t("backups.showAll", { count: group.files.length })}
         </button>
       )}
     </div>
@@ -224,13 +224,13 @@ function SettingsDocument() {
       )}
       {restore.isSuccess && (
         <div className="flex flex-col gap-1">
-          <p className="text-ink">Restored.</p>
+          <p className="text-ink">{t("backups.restored")}</p>
           {restore.data.length > 0 && (
             <ul className="flex flex-col gap-0.5 text-warn">
               {restore.data.map((warning) => (
                 <li key={warning.path}>
                   <span className="font-mono">{warning.path}</span>: {warning.message}
-                  {warning.suggestion && ` (did you mean ${warning.suggestion}?)`}
+                  {warning.suggestion && t("backups.didYouMean", { suggestion: warning.suggestion })}
                 </li>
               ))}
             </ul>
