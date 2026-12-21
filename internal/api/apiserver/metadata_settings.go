@@ -111,47 +111,6 @@ type FingerprintRetrier interface {
 	RetryFingerprintSkipped(ctx context.Context) (directories int, err error)
 }
 
-// SetAcoustIDAPIKey replaces or clears the AcoustID application key, administrator
-// only. An empty key clears it, disabling the fingerprint rung rather than failing it (D12).
-func (s *Server) SetAcoustIDAPIKey(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAdministrator(w, r) {
-		return
-	}
-
-	var body gen.SetAcoustIDAPIKeyJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object") {
-		return
-	}
-	if err := s.auth.Registry.LookupAll(settings.KeyAcoustIDAPIKey); err != nil {
-		writeError(w, s.logger, err)
-		return
-	}
-
-	key := secrets.Secret(strings.TrimSpace(derefOr(body.ApiKey, "")))
-	hadKey := s.auth.Settings.Snapshot().AcoustIDConfigured()
-	if err := s.auth.Settings.SetAcoustIDAPIKey(r.Context(), s.auth.Clock, key); err != nil {
-		if errors.Is(err, settings.ErrSecretsUnavailable) {
-			writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
-				"Unavailable", "no encryption key is configured; an api key cannot be stored")
-			return
-		}
-		writeError(w, s.logger, err)
-		return
-	}
-
-	// D12: the files an absent key made the fingerprint pass skip are recorded as
-	// such, and a key arriving is what re-runs them. Reported, never fatal -- the
-	// key is stored either way, and a full rescan still recovers them.
-	if key != "" && !hadKey && s.fingerprintRetrier != nil {
-		if directories, err := s.fingerprintRetrier.RetryFingerprintSkipped(r.Context()); err != nil {
-			s.logger.Warn("could not re-run what a missing AcoustID key skipped", "error", err)
-		} else if directories > 0 {
-			s.logger.Info("re-running what a missing AcoustID key skipped", "directories", directories)
-		}
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
 func (s *Server) metadataSettingsView() gen.MetadataSettings {
 	stored := s.auth.Settings.Snapshot().MetadataSettings()
 	order := make([]gen.MetadataSource, 0, len(stored.SourceOrder))
@@ -191,21 +150,6 @@ func (s *Server) metadataSettingsView() gen.MetadataSettings {
 
 // comingOutTaskKey is the registered re-count of what has come out.
 const comingOutTaskKey = "coming_out"
-
-// SetTheAudioDBAPIKey replaces or clears an own TheAudioDB key. Administrator only.
-func (s *Server) SetTheAudioDBAPIKey(w http.ResponseWriter, r *http.Request) {
-	s.setProviderKey(w, r, settings.KeyTheAudioDBAPIKey, s.auth.Settings.SetTheAudioDBAPIKey)
-}
-
-// SetTMDBAPIKey replaces or clears the user's own TMDB credential. Administrator only.
-func (s *Server) SetTMDBAPIKey(w http.ResponseWriter, r *http.Request) {
-	s.setProviderKey(w, r, settings.KeyTMDBAPIKey, s.auth.Settings.SetTMDBAPIKey)
-}
-
-// SetTVDBAPIKey replaces or clears an own TheTVDB key. Administrator only.
-func (s *Server) SetTVDBAPIKey(w http.ResponseWriter, r *http.Request) {
-	s.setProviderKey(w, r, settings.KeyTVDBAPIKey, s.auth.Settings.SetTVDBAPIKey)
-}
 
 func (s *Server) setProviderKey(
 	w http.ResponseWriter, r *http.Request, settingKey string,

@@ -1,9 +1,6 @@
 package settings
 
 import (
-	"context"
-
-	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
@@ -25,13 +22,3 @@ func (c *Cache) TMDBAPIKey() (secrets.Secret, error) { return c.openSealedPolicy
 
 // TVDBAPIKey opens the own key; empty means the built-in project key is used.
 func (c *Cache) TVDBAPIKey() (secrets.Secret, error) { return c.openSealedPolicy(KeyTVDBAPIKey) }
-
-// SetTMDBAPIKey stores the credential sealed, or clears it.
-func (c *Cache) SetTMDBAPIKey(ctx context.Context, cl clock.Clock, key secrets.Secret) error {
-	return c.setSealedPolicy(ctx, cl, KeyTMDBAPIKey, key)
-}
-
-// SetTVDBAPIKey stores the own key sealed, or clears it, going back to the built-in project key.
-func (c *Cache) SetTVDBAPIKey(ctx context.Context, cl clock.Clock, key secrets.Secret) error {
-	return c.setSealedPolicy(ctx, cl, KeyTVDBAPIKey, key)
-}

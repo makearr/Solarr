@@ -7,7 +7,7 @@ const sources = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.{ts
 /** JSX attributes and object properties whose string a person reads. */
 const shown = new Set([
   "label", "help", "description", "hint", "placeholder", "title", "aria-label", "alt", "body", "emptyText", "emptyTitle", "emptyBody", "message", "heading",
-  "tooltip", "confirmLabel", "saveLabel", "submitLabel", "subtitle", "summary", "caption", "empty", "header", "text", "tip", "holds",
+  "tooltip", "confirmLabel", "saveLabel", "submitLabel", "subtitle", "summary", "caption", "empty", "header", "text", "tip", "holds", "unset",
 ]);
 
 // Names, units and example values that read the same in every language.

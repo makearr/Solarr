@@ -271,7 +271,7 @@ It needs an **application** API key, free from https://acoustid.org/new-applicat
 under Settings → Metadata. The key an AcoustID account shows on its own page is a different
 one, for submitting fingerprints, and a lookup refuses it. Stored sealed in `settings.db`
 (`metadata.acoustid.api_key`), never returned by the API — `GET /metadata/settings` says only
-whether one exists, `POST /metadata/acoustid/apikey` replaces it and an empty key clears it.
+whether one exists, `PUT /metadata/providers/acoustid/apikey` replaces it and an empty key clears it.
 With no key the pass reports itself disabled and does not fingerprint at all, so identification
 keeps working with one fewer pass. Switching `metadata.acoustid` off does the same with a key
 stored; switching it back on re-runs every file it skipped.
