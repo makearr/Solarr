@@ -18,7 +18,7 @@ import (
 )
 
 // ErrFollowNotWired reports a music module built without what following an artist needs.
-var ErrFollowNotWired = errors.New("music: following is not wired")
+var ErrFollowNotWired = media.Refusal("music: following is not wired")
 
 // ErrNoArtistID reports an artist with no MusicBrainz id yet: there is no discography to browse until one exists.
 var ErrNoArtistID = fmt.Errorf("%w: the artist has no MusicBrainz id yet", media.ErrNoFollowSource)

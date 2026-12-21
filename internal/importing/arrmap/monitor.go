@@ -87,8 +87,8 @@ func (m Monitors) Work(ctx context.Context, categoryID int64, mediaType, provide
 		}
 	}
 	if m.Registry != nil {
-		if module, ok := m.Registry.Module(media.Key(mediaType)); ok {
-			if monitoring, ok := module.(media.Monitoring); ok {
+		if monitoring, ok := media.Capability[media.Monitoring](m.Registry, media.Key(mediaType)); ok {
+			if module, found := m.Registry.Module(media.Key(mediaType)); found {
 				if option, known := MonitorChoice(module.Descriptor(), monitored); known {
 					return workID, true, monitoring.ApplyMonitorOption(ctx, items[0].CategoryID, workID, option, false)
 				}

@@ -3,7 +3,6 @@ package tv
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -18,11 +17,12 @@ import (
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 )
 
 // ErrNotSearchable reports a desired item the TV search does not handle on its own (a single episode item).
-var ErrNotSearchable = errors.New("tv: search: only season items are searched on their own")
+var ErrNotSearchable = media.Refusal("tv: search: only season items are searched on their own")
 
 // idParamNames are the structured id parameters tried after tvdbid, in order, for the providers a series is known by.
 var idParamNames = []struct{ provider, param string }{{ProviderTVmaze, "tvmazeid"}, {ProviderIMDb, "imdbid"}}

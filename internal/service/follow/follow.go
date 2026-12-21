@@ -319,7 +319,7 @@ func (s Service) expand(ctx context.Context, subscription library.Subscription, 
 		added++
 	}
 	if search {
-		if searching, ok := module.(media.FollowSearching); ok {
+		if searching, ok := media.Capability[media.FollowSearching](s.Media, s.typeOf(subscription)); ok {
 			if err := searching.SearchFollowed(ctx, follow); err != nil {
 				return added, fmt.Errorf("search what was added: %w", err)
 			}
@@ -328,15 +328,20 @@ func (s Service) expand(ctx context.Context, subscription library.Subscription, 
 	return added, nil
 }
 
-// moduleOf answers the following module of a follow: its library's media type, else the one it was made for.
+// moduleOf answers the following module of a follow.
 func (s Service) moduleOf(subscription library.Subscription) (media.Following, bool) {
-	mediaType := ""
+	return media.Capability[media.Following](s.Media, s.typeOf(subscription))
+}
+
+// typeOf is a follow's media type: its library's, else the one it was made for.
+func (s Service) typeOf(subscription library.Subscription) media.Key {
 	if category, ok := s.Libraries.Category(subscription.CategoryID); ok {
-		mediaType = category.MediaType
-	} else if len(subscription.MediaTypes) > 0 {
-		mediaType = subscription.MediaTypes[0]
+		return media.Key(category.MediaType)
 	}
-	return media.Capability[media.Following](s.Media, media.Key(mediaType))
+	if len(subscription.MediaTypes) > 0 {
+		return media.Key(subscription.MediaTypes[0])
+	}
+	return ""
 }
 
 // Enqueue submits the sweep, or one follow's own run when subscriptionID is set.

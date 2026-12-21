@@ -11,7 +11,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Import: a unit that is one file in the source folder shows its file name instead of "(this folder)". The TV library setting "Monitor new seasons" is now stored the way it reads (on = monitor).
 - A file that keeps its work no longer shows a "queued, waiting in Review" attempt after a rescan of an unchanged album.
 - A held import unit a person picks is recorded as having created its work, so reverting the session removes it; a revert while a placement of the session still runs is refused. Adds from import and scan ask only the fast providers and queue the slow ones as an enrich job.
-- A media module that panics or keeps failing (a job, a refresh) now shows on the Health page with the cause, and the entry goes away by itself after its next success.
+- A media module that panics or keeps failing (a job, a refresh, a search, hunt, scan, add or any other call into it; refused requests do not count) now shows on the Health page with the cause, and the entry goes away by itself after its next success.
 - The quality profiles, cutoff and language profile of a library are held as library settings that name the profile they point at, so deleting a profile still refuses while a library uses it.
 - A TV library's "monitor new seasons" and "episode title required" are now settings the TV module registers; an upgrade copies them and an export of an earlier build still sets them.
 - The tag-writing switches and artist-alias merging of a library moved into the per-library settings store; an upgrade copies them.

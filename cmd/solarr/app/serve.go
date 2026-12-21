@@ -1011,10 +1011,11 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		WorkAdder: webhookWorkAdder{p: p, WorkAdder: adapters.WorkAdding{
 			Categories: adapters.Categories{Cache: p.cache},
 			Adding:     adapters.MediaTypes{Registry: p.media}.AddingOf, AddKinds: adapters.MediaTypes{Registry: p.media}.AddKinds,
-			AfterAdd:  func(ctx context.Context) { p.requestCategoryCounts(ctx) },
-			Suggest:   p.suggester().ForCandidate,
-			Placement: p.addPlacement(),
-			Forget:    library.NewRecommendations(p.library).ForgetExternalID,
+			Describing: adapters.MediaTypes{Registry: p.media}.DescribingOf,
+			AfterAdd:   func(ctx context.Context) { p.requestCategoryCounts(ctx) },
+			Suggest:    p.suggester().ForCandidate,
+			Placement:  p.addPlacement(),
+			Forget:     library.NewRecommendations(p.library).ForgetExternalID,
 		}},
 		ImportLists: adapters.ImportLists{
 			Service: p.importListService(), Forgetter: library.NewImportLists(p.library), Queue: p.queue,

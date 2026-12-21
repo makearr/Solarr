@@ -2,7 +2,6 @@ package comic
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -10,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/archive"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
@@ -18,7 +18,7 @@ import (
 const maxReadPage = 64 << 20
 
 // ErrNoSuchPage is a page name the issue does not hold.
-var ErrNoSuchPage = errors.New("comic: no such page")
+var ErrNoSuchPage = media.Refusal("comic: no such page")
 
 // PageReader lists and reads the pages of issue files (cbz, cbr, cb7, cbt) for the in-browser reader. It keeps the page
 // list of the few issues read last, since listing a RAR or 7z walks the whole archive.

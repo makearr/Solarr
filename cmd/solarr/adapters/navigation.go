@@ -139,6 +139,11 @@ func (m MediaTypes) AddingOf(mediaType string) (media.Adding, bool) {
 	return media.Capability[media.Adding](m.Registry, media.Key(mediaType))
 }
 
+// DescribingOf answers a media type's preview of a lookup result.
+func (m MediaTypes) DescribingOf(mediaType string) (media.Describing, bool) {
+	return media.Capability[media.Describing](m.Registry, media.Key(mediaType))
+}
+
 // AddKinds answers what a media type adds, the first being its default.
 func (m MediaTypes) AddKinds(mediaType string) []media.Choice {
 	for _, descriptor := range m.Registry.Descriptors() {

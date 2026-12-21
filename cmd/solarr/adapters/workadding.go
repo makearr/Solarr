@@ -15,6 +15,8 @@ import (
 type WorkAdding struct {
 	Categories Categories
 	Adding     func(mediaType string) (media.Adding, bool)
+	// Describing answers a media type's preview of one lookup result; nil or false leaves it not wired.
+	Describing func(mediaType string) (media.Describing, bool)
 	// AddKinds answers a media type's declared add kinds, the first being its default.
 	AddKinds func(mediaType string) []media.Choice
 	// AfterAdd runs once something was added, so the library's counts follow at once; nil does nothing.
@@ -135,11 +137,16 @@ func (a WorkAdding) audiobookLibraryFor(ctx context.Context, traits media.Traits
 
 // Describe asks the library's type to describe one lookup result; a type that cannot is not wired for it.
 func (a WorkAdding) Describe(ctx context.Context, categoryID int64, kind, provider, externalID string) (apiserver.WorkPreviewRow, error) {
-	adding, kind, err := a.adder(categoryID, kind)
+	_, kind, err := a.adder(categoryID, kind)
 	if err != nil {
 		return apiserver.WorkPreviewRow{}, err
 	}
-	describing, ok := adding.(media.Describing)
+	mediaType, _ := a.Categories.MediaTypeOf(categoryID)
+	var describing media.Describing
+	ok := false
+	if a.Describing != nil {
+		describing, ok = a.Describing(mediaType)
+	}
 	if !ok {
 		return apiserver.WorkPreviewRow{}, apiserver.ErrDiscoverUnsupportedMediaType
 	}

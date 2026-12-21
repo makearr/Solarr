@@ -2,12 +2,12 @@ package works
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/importing/batch"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
@@ -58,7 +58,7 @@ type Promoted struct {
 }
 
 // ErrNothingToPromote is an unverified work that holds no files to move.
-var ErrNothingToPromote = errors.New("works: the unverified work holds no files")
+var ErrNothingToPromote = media.Refusal("works: the unverified work holds no files")
 
 // Promote is "Identify as..." on an unverified work, for every type: its files are linked to the work external names (the
 // work's own name carried over unless the library already knows the work), then the unverified work is released. The

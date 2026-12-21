@@ -68,10 +68,8 @@ func (p *process) enrichRefreshers() map[string]func(ctx context.Context, workID
 		}
 		key := descriptor.Key
 		refreshers[string(key)] = func(ctx context.Context, workID int64) error {
-			return p.media.Observe(key, "refresh", func() error {
-				_, err := module.RefreshWork(ctx, workID)
-				return err
-			})
+			_, err := module.RefreshWork(ctx, workID)
+			return err
 		}
 	}
 	return refreshers
