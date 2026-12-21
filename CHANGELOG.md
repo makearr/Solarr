@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Films a Radarr import adds that no metadata source knows are now marked "Unconfirmed" until a provider confirms them.
+- Fixed: adding a work now suggests libraries whose kind rests on a genre outside the built-in genre list (the adult kinds, light novels, adult fiction, reference).
 - A read-only root folder is left alone by two more things: no subtitle file is written beside its videos, and empty folders on it are no longer deleted after a scan.
 - API change: the four per-provider key endpoints (/metadata/tmdb, tvdb, theaudiodb and acoustid /apikey) are gone; every provider key is stored with PUT /metadata/providers/{key}/apikey.
 - Lidarr import: the preview now also counts the albums it would add per root folder, new and already here, as the chosen options would take them.
