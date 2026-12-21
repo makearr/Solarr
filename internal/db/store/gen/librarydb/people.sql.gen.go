@@ -1338,51 +1338,6 @@ func (q *Queries) ListOrganisationExternalIDs(ctx context.Context, organisationI
 	return items, nil
 }
 
-const listOrganisationSubtree = `-- name: ListOrganisationSubtree :many
-WITH RECURSIVE subtree(org_id) AS (
-  SELECT organisation.id FROM organisation WHERE organisation.id = ?
-  UNION
-  SELECT o.id FROM organisation o JOIN subtree ON o.parent_id = subtree.org_id
-)
-SELECT o.id, o.name, o.sort_name, o.kind, o.parent_id, o.country, o.fields_json, o.monitored
-FROM organisation o JOIN subtree ON subtree.org_id = o.id
-ORDER BY o.sort_name COLLATE NOCASE, o.id
-`
-
-// "Monitor this studio and everything beneath it" needs the whole subtree, and
-// imprints and sub-labels are real in every domain (ADR-32).
-func (q *Queries) ListOrganisationSubtree(ctx context.Context, id int64) ([]Organisation, error) {
-	rows, err := q.db.QueryContext(ctx, listOrganisationSubtree, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Organisation{}
-	for rows.Next() {
-		var i Organisation
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.SortName,
-			&i.Kind,
-			&i.ParentID,
-			&i.Country,
-			&i.FieldsJson,
-			&i.Monitored,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listOrganisationsForWork = `-- name: ListOrganisationsForWork :many
 SELECT work_id, organisation_id, role
 FROM work_organisation WHERE work_id = ? ORDER BY role, organisation_id
@@ -1515,51 +1470,6 @@ func (q *Queries) ListPersonIDsByExternalIDs(ctx context.Context, arg ListPerson
 	for rows.Next() {
 		var i ListPersonIDsByExternalIDsRow
 		if err := rows.Scan(&i.ExternalID, &i.PersonID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSubjectsForTagTree = `-- name: ListSubjectsForTagTree :many
-SELECT DISTINCT a.subject_type, a.subject_id
-FROM tag_assignment a
-JOIN tag_closure c ON c.descendant_id = a.tag_id
-WHERE c.ancestor_id = ?1
-  AND (?2 = '' OR a.subject_type = ?2)
-ORDER BY a.subject_type, a.subject_id
-LIMIT ?3
-`
-
-type ListSubjectsForTagTreeParams struct {
-	TagID       int64
-	SubjectType interface{}
-	PageSize    int64
-}
-
-type ListSubjectsForTagTreeRow struct {
-	SubjectType string
-	SubjectID   int64
-}
-
-// "This tag or any descendant" is one join because the closure is materialised.
-func (q *Queries) ListSubjectsForTagTree(ctx context.Context, arg ListSubjectsForTagTreeParams) ([]ListSubjectsForTagTreeRow, error) {
-	rows, err := q.db.QueryContext(ctx, listSubjectsForTagTree, arg.TagID, arg.SubjectType, arg.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListSubjectsForTagTreeRow{}
-	for rows.Next() {
-		var i ListSubjectsForTagTreeRow
-		if err := rows.Scan(&i.SubjectType, &i.SubjectID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

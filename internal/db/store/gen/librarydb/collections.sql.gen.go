@@ -143,40 +143,6 @@ func (q *Queries) AddCollectionRefusal(ctx context.Context, arg AddCollectionRef
 	return err
 }
 
-const collectionCoverage = `-- name: CollectionCoverage :one
-SELECT c.id, c.name, c.complete_at,
-       CAST(COUNT(DISTINCT m.work_id) AS INTEGER) AS members,
-       CAST(COUNT(DISTINCT CASE WHEN d.state IN ('COMPLETE', 'UPGRADABLE') THEN m.work_id END) AS INTEGER) AS held
-FROM collection c
-LEFT JOIN collection_member m ON m.collection_id = c.id
-LEFT JOIN desired_item d ON d.work_id = m.work_id
-WHERE c.id = ?
-GROUP BY c.id
-`
-
-type CollectionCoverageRow struct {
-	ID         int64
-	Name       string
-	CompleteAt sql.NullInt64
-	Members    int64
-	Held       int64
-}
-
-// "You have 4 of 6 Ihaol films" is the first thing library-derived discovery
-// looks for, so held and stated counts come back together (ADR-38).
-func (q *Queries) CollectionCoverage(ctx context.Context, id int64) (CollectionCoverageRow, error) {
-	row := q.db.QueryRowContext(ctx, collectionCoverage, id)
-	var i CollectionCoverageRow
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.CompleteAt,
-		&i.Members,
-		&i.Held,
-	)
-	return i, err
-}
-
 const countCollectionRefusals = `-- name: CountCollectionRefusals :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM collection_refusal
 WHERE provider = ? AND external_id = ? AND (work_id = 0 OR work_id = ?)

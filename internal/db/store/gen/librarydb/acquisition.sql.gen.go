@@ -1033,58 +1033,6 @@ func (q *Queries) MarkRecycleBinRestored(ctx context.Context, arg MarkRecycleBin
 	return result.RowsAffected()
 }
 
-const provenanceForObject = `-- name: ProvenanceForObject :many
-SELECT a.id, a.desired_item_id, a.candidate_guid, a.candidate_title, a.search_terms,
-       a.indexer_id, a.protocol, a.created_at
-FROM acquisition a
-JOIN acquisition_file f ON f.acquisition_id = a.id
-WHERE f.media_object_id = ? ORDER BY a.created_at DESC
-`
-
-type ProvenanceForObjectRow struct {
-	ID             int64
-	DesiredItemID  sql.NullInt64
-	CandidateGuid  sql.NullString
-	CandidateTitle sql.NullString
-	SearchTerms    sql.NullString
-	IndexerID      sql.NullInt64
-	Protocol       string
-	CreatedAt      int64
-}
-
-// Which search caused this file, and which download produced it (F4, section 12).
-func (q *Queries) ProvenanceForObject(ctx context.Context, mediaObjectID sql.NullInt64) ([]ProvenanceForObjectRow, error) {
-	rows, err := q.db.QueryContext(ctx, provenanceForObject, mediaObjectID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ProvenanceForObjectRow{}
-	for rows.Next() {
-		var i ProvenanceForObjectRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.DesiredItemID,
-			&i.CandidateGuid,
-			&i.CandidateTitle,
-			&i.SearchTerms,
-			&i.IndexerID,
-			&i.Protocol,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const purgeExpiredBlocklist = `-- name: PurgeExpiredBlocklist :exec
 DELETE FROM blocklisted_release WHERE expires_at IS NOT NULL AND expires_at <= ?
 `

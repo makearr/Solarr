@@ -179,34 +179,6 @@ func TestOneFileCoversEveryChapterOfAnAudiobook(t *testing.T) {
 	}
 }
 
-// Detaching one part leaves the rest of the file's coverage alone, which is what
-// a file that turned out to carry less than it claimed needs.
-func TestDetachingOnePartLeavesTheRestOfTheCoverage(t *testing.T) {
-	opened, queries := newLibrary(t)
-	work := createWork(t, opened, "comic", "Saga")
-	item := createDesired(t, opened, work.ID, "SET", 6)
-	object := createObject(t, opened, "quick-trade", 64<<20)
-
-	for issue := 1; issue <= 6; issue++ {
-		attach(t, opened, item.ID, object.ID, "primary", fmt.Sprintf("#%03d", issue))
-	}
-
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		return q.DetachFilePart(ctx, librarydb.DetachFilePartParams{
-			DesiredItemID: item.ID, MediaObjectID: object.ID,
-			Role: "primary", MediaRef: "#004",
-		})
-	})
-
-	covered, err := queries.CountPrimaryFiles(t.Context(), item.ID)
-	if err != nil {
-		t.Fatalf("CountPrimaryFiles: %v", err)
-	}
-	if covered != 5 {
-		t.Errorf("the trade covers %d issues after detaching one, want 5", covered)
-	}
-}
-
 // Appendix E, D2. A soloist credited on one track has not performed on every
 // track, and a work-level listing that returned them would say so.
 func TestAPartCreditIsNotAWorkCredit(t *testing.T) {
@@ -331,50 +303,6 @@ func TestTheSameRoleSurvivesAtTwoScopes(t *testing.T) {
 	if len(everything) != 2 {
 		t.Fatalf("the work carries %d credits, want 2: the scoped credit overwrote the "+
 			"unscoped one", len(everything))
-	}
-}
-
-// Appendix E, D3. Without per-part monitoring a season pack forces a season-level
-// set, and "the season, but not the recap episode" cannot be said at all.
-func TestUnmonitoringAPartShrinksWhatTheSetRequires(t *testing.T) {
-	opened, queries := newLibrary(t)
-	work := createWork(t, opened, "tv", "The Wire")
-
-	var parts []librarydb.WorkPart
-	for episode := 1; episode <= 10; episode++ {
-		parts = append(parts, createPart(t, opened, work.ID,
-			fmt.Sprintf("s03e%02d", episode), fmt.Sprintf("0003-%04d", episode), ""))
-	}
-
-	before, err := queries.CountMonitoredParts(t.Context(), work.ID)
-	if err != nil {
-		t.Fatalf("CountMonitoredParts: %v", err)
-	}
-	if before != 10 {
-		t.Fatalf("the season starts at %d monitored parts, want 10", before)
-	}
-
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		return q.SetWorkPartMonitored(ctx, librarydb.SetWorkPartMonitoredParams{
-			Monitored: 0, ID: parts[4].ID,
-		})
-	})
-
-	after, err := queries.CountMonitoredParts(t.Context(), work.ID)
-	if err != nil {
-		t.Fatalf("CountMonitoredParts: %v", err)
-	}
-	if after != 9 {
-		t.Errorf("the season requires %d parts after unmonitoring one, want 9", after)
-	}
-
-	// The part is still there with its air date; only the intent changed.
-	still, err := queries.GetWorkPart(t.Context(), parts[4].ID)
-	if err != nil {
-		t.Fatalf("GetWorkPart: %v", err)
-	}
-	if still.MediaRef != "s03e05" || still.Monitored != 0 {
-		t.Errorf("the unmonitored part reads %+v, want s03e05 still present and unmonitored", still)
 	}
 }
 

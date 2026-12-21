@@ -14,16 +14,6 @@ SELECT id, user_id, work_id, external_ref, media_type, category_id, scope_json,
        state, decided_by, decided_at, decline_reason, created_at
 FROM request WHERE id = ?;
 
--- Oldest first: an approval queue works through its backlog in order. Cursor on id,
--- never OFFSET (Invariant 32); created_at is not unique, so id is the tie-break.
--- name: ListPendingRequests :many
-SELECT id, user_id, work_id, external_ref, media_type, category_id, scope_json,
-       state, decided_by, decided_at, decline_reason, created_at
-FROM request
-WHERE state = 'PENDING' AND id > sqlc.arg(after_id)
-ORDER BY id
-LIMIT sqlc.arg(page_size);
-
 -- Guarded on the current state so approving (or declining) twice -- a race between
 -- two admins, or a retried request -- reports that nothing changed rather than
 -- silently overwriting who decided it and when.
@@ -31,9 +21,6 @@ LIMIT sqlc.arg(page_size);
 UPDATE request
 SET state = ?, decided_by = ?, decided_at = ?, decline_reason = ?
 WHERE id = ? AND state = 'PENDING';
-
--- name: MarkRequestFulfilled :execrows
-UPDATE request SET state = 'FULFILLED' WHERE id = ? AND state = 'APPROVED';
 
 -- A request approved and carried out in one step: the work it created is recorded with the decision.
 -- name: FulfillRequest :execrows

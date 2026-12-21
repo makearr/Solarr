@@ -184,16 +184,6 @@ DELETE FROM job WHERE id IN (
 INSERT INTO event_log (at, kind, subject_type, subject_id, user_id, correlation_id, data_json)
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
--- What happened to this album, in the order it happened. Cursor on id, never OFFSET
--- (Invariant 32); at is not unique, so it cannot page on its own.
--- name: ListEventsForSubject :many
-SELECT id, at, kind, subject_type, subject_id, user_id, correlation_id, data_json
-FROM event_log
-WHERE subject_type = sqlc.arg(subject_type) AND subject_id = sqlc.arg(subject_id)
-  AND (sqlc.arg(before_id) = 0 OR id < sqlc.arg(before_id))
-ORDER BY id DESC
-LIMIT sqlc.arg(page_size);
-
 -- name: ListEventsByKind :many
 SELECT id, at, kind, subject_type, subject_id, user_id, correlation_id, data_json
 FROM event_log
@@ -201,20 +191,6 @@ WHERE kind = sqlc.arg(kind)
   AND (sqlc.arg(before_id) = 0 OR id < sqlc.arg(before_id))
 ORDER BY id DESC
 LIMIT sqlc.arg(page_size);
-
--- name: PruneEventsBefore :execrows
-DELETE FROM event_log
-WHERE id IN (
-  SELECT e.id FROM event_log e WHERE e.at < sqlc.arg(before) ORDER BY e.at LIMIT sqlc.arg(batch_size)
-);
-
--- name: GetRetentionState :one
-SELECT stream, pruned_through FROM retention_state WHERE stream = ?;
-
--- name: SetRetentionState :exec
-INSERT INTO retention_state (stream, pruned_through)
-VALUES (?, ?)
-ON CONFLICT (stream) DO UPDATE SET pruned_through = excluded.pruned_through;
 
 -- A restore leaves jobs referencing library rows that no longer exist, so unfinished
 -- work is failed with the reason rather than retried into the same absence (ADR-15).

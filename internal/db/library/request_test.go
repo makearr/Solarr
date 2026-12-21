@@ -38,48 +38,6 @@ func TestRequest_CreateAndGet(t *testing.T) {
 	}
 }
 
-// An approval queue works through its backlog in order, oldest first, and a page
-// boundary inside two requests sharing a moment must not drop one.
-func TestRequest_ListsPendingOldestFirst(t *testing.T) {
-	opened, queries := newLibrary(t)
-	first := createRequest(t, opened, 1, "movie")
-	second := createRequest(t, opened, 2, "tv")
-
-	rows, err := queries.ListPendingRequests(t.Context(), librarydb.ListPendingRequestsParams{
-		AfterID: 0, PageSize: 10,
-	})
-	if err != nil {
-		t.Fatalf("ListPendingRequests: %v", err)
-	}
-	if len(rows) != 2 || rows[0].ID != first.ID || rows[1].ID != second.ID {
-		t.Errorf("got %+v, want [%d %d]", rows, first.ID, second.ID)
-	}
-}
-
-// A decided request must not still show up in the pending queue.
-func TestRequest_DecidedRequestLeavesThePendingQueue(t *testing.T) {
-	opened, queries := newLibrary(t)
-	req := createRequest(t, opened, 1, "movie")
-
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		_, err := q.DecideRequest(ctx, librarydb.DecideRequestParams{
-			State: "APPROVED", DecidedBy: sql.NullInt64{Int64: 9, Valid: true},
-			DecidedAt: sql.NullInt64{Int64: 2, Valid: true}, ID: req.ID,
-		})
-		return err
-	})
-
-	rows, err := queries.ListPendingRequests(t.Context(), librarydb.ListPendingRequestsParams{
-		AfterID: 0, PageSize: 10,
-	})
-	if err != nil {
-		t.Fatalf("ListPendingRequests: %v", err)
-	}
-	if len(rows) != 0 {
-		t.Errorf("got %d still-pending requests, want 0", len(rows))
-	}
-}
-
 // A race between two admins, or a retried decision, must not silently overwrite
 // who decided a request and when -- the second attempt has to report that nothing
 // changed.
@@ -114,31 +72,6 @@ func TestRequest_CannotBeDecidedTwice(t *testing.T) {
 	}
 	if found.DecidedBy.Int64 != 9 {
 		t.Errorf("decided_by = %d, want 9: the second, no-op decision must not have overwritten it", found.DecidedBy.Int64)
-	}
-}
-
-// Fulfilling only makes sense from APPROVED -- a still-pending request has nothing
-// to fulfil yet.
-func TestRequest_CannotBeFulfilledWithoutApproval(t *testing.T) {
-	opened, queries := newLibrary(t)
-	req := createRequest(t, opened, 1, "movie")
-
-	var rows int64
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		count, err := q.MarkRequestFulfilled(ctx, req.ID)
-		rows = count
-		return err
-	})
-	if rows != 0 {
-		t.Fatalf("fulfilled a still-PENDING request, affected %d rows, want 0", rows)
-	}
-
-	found, err := queries.GetRequest(t.Context(), req.ID)
-	if err != nil {
-		t.Fatalf("GetRequest: %v", err)
-	}
-	if found.State != "PENDING" {
-		t.Errorf("state = %q, want PENDING unchanged", found.State)
 	}
 }
 

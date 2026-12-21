@@ -220,14 +220,6 @@ INSERT INTO acquisition_file (acquisition_id, source_path, media_object_id,
 VALUES (?, ?, ?, ?, ?)
 RETURNING id, acquisition_id, source_path, media_object_id, library_path_id, imported_at;
 
--- Which search caused this file, and which download produced it (F4, section 12).
--- name: ProvenanceForObject :many
-SELECT a.id, a.desired_item_id, a.candidate_guid, a.candidate_title, a.search_terms,
-       a.indexer_id, a.protocol, a.created_at
-FROM acquisition a
-JOIN acquisition_file f ON f.acquisition_id = a.id
-WHERE f.media_object_id = ? ORDER BY a.created_at DESC;
-
 -- The client's own name and size, recorded when first seen (section 10.9's fingerprint).
 -- name: SetAcquisitionFingerprint :exec
 UPDATE acquisition SET client_fingerprint = ?, updated_at = ? WHERE id = ?;

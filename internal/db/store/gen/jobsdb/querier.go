@@ -37,13 +37,9 @@ type Querier interface {
 	FindActiveJobByActionKey(ctx context.Context, actionKey sql.NullString) (Job, error)
 	GetJob(ctx context.Context, id int64) (Job, error)
 	GetJobTask(ctx context.Context, jobID int64) (string, error)
-	GetRetentionState(ctx context.Context, stream string) (RetentionState, error)
 	GetScheduleState(ctx context.Context, taskKey string) (ScheduleState, error)
 	ListAttempts(ctx context.Context, jobID int64) ([]JobAttempt, error)
 	ListEventsByKind(ctx context.Context, arg ListEventsByKindParams) ([]EventLog, error)
-	// What happened to this album, in the order it happened. Cursor on id, never OFFSET
-	// (Invariant 32); at is not unique, so it cannot page on its own.
-	ListEventsForSubject(ctx context.Context, arg ListEventsForSubjectParams) ([]EventLog, error)
 	// Cursor pagination, never OFFSET (Invariant 32). The id tie-break is not optional:
 	// updated_at is not unique. The first page passes Cursor.Bounds, so the range bound is a plain
 	// comparison the index can seek on.
@@ -58,7 +54,6 @@ type Querier interface {
 	// Per-item retry times of the sweeps (migration 0012): one day after the first failure, a week after the second, a month after the rest.
 	ListWaitingItems(ctx context.Context, arg ListWaitingItemsParams) ([]string, error)
 	PauseTask(ctx context.Context, arg PauseTaskParams) error
-	PruneEventsBefore(ctx context.Context, arg PruneEventsBeforeParams) (int64, error)
 	// A duplicate request more urgent than the job it joins raises that job, while it still waits.
 	RaiseWaitingJobPriority(ctx context.Context, arg RaiseWaitingJobPriorityParams) error
 	// The reaper returns abandoned work to the queue. A crashed process therefore
@@ -77,7 +72,6 @@ type Querier interface {
 	RenewLease(ctx context.Context, arg RenewLeaseParams) (int64, error)
 	ResumeTask(ctx context.Context, scope string) error
 	RetryJob(ctx context.Context, arg RetryJobParams) (int64, error)
-	SetRetentionState(ctx context.Context, arg SetRetentionStateParams) error
 	StartJob(ctx context.Context, arg StartJobParams) (int64, error)
 	// Called every tick, whether or not a fire actually happens (enabled=false
 	// still has a next-fire time to show), so it must never disturb last_run_at/

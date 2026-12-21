@@ -122,19 +122,6 @@ RETURNING id, work_id, title, normalized, language, kind, source;
 SELECT id, work_id, title, normalized, language, kind, source
 FROM work_title WHERE work_id = ? ORDER BY kind, title;
 
--- Every stored variant is matched during import, not just the canonical one (ADR-41).
--- name: FindWorksByNormalizedTitle :many
-SELECT w.id, w.media_type, w.canonical_title, w.sort_title, w.original_language,
-       w.year, w.runtime_ms, w.added_at, w.updated_at, w.added_by, w.description,
-       w.lead_person_id, w.lead_person_sort_name, w.subtype
-FROM work w
-JOIN work_title t ON t.work_id = w.id
-WHERE t.normalized = sqlc.arg(normalized)
-  AND (sqlc.arg(media_type) = '' OR w.media_type = sqlc.arg(media_type))
-GROUP BY w.id
-ORDER BY w.sort_title, w.id
-LIMIT sqlc.arg(page_size);
-
 -- name: CreateEdition :one
 INSERT INTO edition (work_id, kind, label, year, format, catalogue_number,
                      barcode, runtime_ms, is_default)
@@ -264,18 +251,6 @@ ON CONFLICT (work_id, kind, value) DO UPDATE SET source = excluded.source;
 SELECT work_id, kind, value, source
 FROM work_classification WHERE work_id = ? ORDER BY kind, value;
 
--- Monitoring on an album type is the point: "studio albums, not live".
--- name: FindWorksByClassification :many
-SELECT w.id, w.media_type, w.canonical_title, w.sort_title, w.original_language,
-       w.year, w.runtime_ms, w.added_at, w.updated_at, w.added_by, w.description,
-       w.lead_person_id, w.lead_person_sort_name, w.subtype
-FROM work w
-JOIN work_classification c ON c.work_id = w.id
-WHERE c.kind = sqlc.arg(kind) AND c.value = sqlc.arg(value)
-  AND (sqlc.arg(media_type) = '' OR w.media_type = sqlc.arg(media_type))
-ORDER BY w.sort_title, w.id
-LIMIT sqlc.arg(page_size);
-
 -- name: CreateWorkPart :one
 INSERT INTO work_part (work_id, media_ref, sort_key, title, runtime_ms, date, monitored, optional)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -293,12 +268,6 @@ FROM work_part WHERE work_id = ? AND media_ref = ?;
 -- name: ListWorkParts :many
 SELECT id, work_id, media_ref, sort_key, title, runtime_ms, date, monitored, available_at, available_confidence, available_basis, available_grace, optional, rating, votes
 FROM work_part WHERE work_id = ? ORDER BY sort_key, id;
-
--- What a SET requires follows the monitored parts, so unmonitoring an episode
--- shrinks the season rather than leaving it permanently incomplete (Appendix E, D3).
--- name: CountMonitoredParts :one
-SELECT CAST(COUNT(*) AS INTEGER) AS monitored_parts
-FROM work_part WHERE work_id = ? AND monitored = 1;
 
 -- name: SetWorkPartMonitored :exec
 UPDATE work_part SET monitored = ? WHERE id = ?;

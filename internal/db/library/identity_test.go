@@ -182,35 +182,6 @@ func TestEditionAndWorkResolveIndependently(t *testing.T) {
 	}
 }
 
-// Invariant 32, and the trap that has already cost a session: a cursor without
-// an id tie-break silently skips rows when several share a sort value.
-func TestAliasesResolveToTheSameWork(t *testing.T) {
-	opened, queries := newLibrary(t)
-	work := createWork(t, opened, "tv", "Nathan for You")
-
-	for _, alias := range []string{"nathan for you", "nathan fur dich"} {
-		write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-			_, err := q.AddWorkTitle(ctx, librarydb.AddWorkTitleParams{
-				WorkID: work.ID, Title: alias, Normalized: alias, Kind: "alias",
-			})
-			return err
-		})
-	}
-
-	for _, alias := range []string{"nathan for you", "nathan fur dich"} {
-		found, err := queries.FindWorksByNormalizedTitle(t.Context(),
-			librarydb.FindWorksByNormalizedTitleParams{
-				Normalized: alias, MediaType: "", PageSize: 10,
-			})
-		if err != nil {
-			t.Fatalf("FindWorksByNormalizedTitle(%q): %v", alias, err)
-		}
-		if len(found) != 1 || found[0].ID != work.ID {
-			t.Errorf("%q resolved to %d works, want just %d", alias, len(found), work.ID)
-		}
-	}
-}
-
 // Deleting a work must take its provider data with it, or the next work to
 // reuse an id inherits somebody else's titles.
 func TestDeletingAWorkCascades(t *testing.T) {
@@ -350,55 +321,6 @@ func TestForeignKeysAreEnforced(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "FOREIGN KEY") {
 		t.Errorf("rejected for the wrong reason: %v", err)
-	}
-}
-
-// Monitoring on an album type is what Lidarr users actually do ("studio albums,
-// not live"), so the classification has to be a value to filter on.
-func TestClassificationSelectsWorks(t *testing.T) {
-	opened, queries := newLibrary(t)
-	studio := createWork(t, opened, "music", "Quiet Harbour")
-	live := createWork(t, opened, "music", "Live Seeds")
-
-	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
-		for _, entry := range []struct {
-			work  int64
-			kind  string
-			value string
-		}{
-			{studio.ID, "primary", "album"},
-			{live.ID, "primary", "album"},
-			{live.ID, "secondary", "live"},
-		} {
-			if err := q.SetWorkClassification(ctx, librarydb.SetWorkClassificationParams{
-				WorkID: entry.work, Kind: entry.kind, Value: entry.value, Source: "musicbrainz",
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-
-	albums, err := queries.FindWorksByClassification(t.Context(),
-		librarydb.FindWorksByClassificationParams{
-			Kind: "primary", Value: "album", MediaType: "music", PageSize: 10,
-		})
-	if err != nil {
-		t.Fatalf("FindWorksByClassification: %v", err)
-	}
-	if len(albums) != 2 {
-		t.Errorf("%d albums, want 2", len(albums))
-	}
-
-	lives, err := queries.FindWorksByClassification(t.Context(),
-		librarydb.FindWorksByClassificationParams{
-			Kind: "secondary", Value: "live", MediaType: "", PageSize: 10,
-		})
-	if err != nil {
-		t.Fatalf("FindWorksByClassification: %v", err)
-	}
-	if len(lives) != 1 || lives[0].ID != live.ID {
-		t.Errorf("live selection returned %d works, want just %d", len(lives), live.ID)
 	}
 }
 
