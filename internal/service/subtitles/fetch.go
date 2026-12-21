@@ -47,6 +47,8 @@ type Fetcher struct {
 	Clock     clock.Clock
 	// AbsolutePath is where a library file lives on disk.
 	AbsolutePath func(rootFolderID int64, relPath string) (string, bool)
+	// ReadOnly, when set, says a root nothing may be written to.
+	ReadOnly func(rootFolderID int64) bool
 	// Sync, when set, moves a downloaded subtitle to meet the video's speech and records the shift.
 	Sync Syncer
 	// Reporter, when set, hears of every subtitle written.
@@ -193,6 +195,9 @@ var ErrDownload = errors.New("subtitles: the download failed")
 // ErrExists means the sidecar's name is taken by a file that may not be replaced: a person's own, or one at least as good.
 var ErrExists = errors.New("subtitles: a subtitle file of that name exists")
 
+// ErrReadOnly means the video lies on a root nothing may be written to (Invariant 69).
+var ErrReadOnly = errors.New("subtitles: the video's root folder is read-only")
+
 // SidecarName is the subtitle's file name beside a video: "<video name>.<language>[.forced][.hi].<extension>".
 func SidecarName(videoRelPath, language string, forced, hearingImpaired bool, extension string) string {
 	name := stem(videoRelPath) + "." + language
@@ -224,6 +229,9 @@ func (f *Fetcher) place(ctx context.Context, file library.VideoFile, candidate C
 	absolute, ok := f.AbsolutePath(file.RootFolderID, file.RelPath)
 	if !ok {
 		return library.SubtitleTrack{}, errors.New("subtitles: the video's folder is not available")
+	}
+	if f.ReadOnly != nil && f.ReadOnly(file.RootFolderID) {
+		return library.SubtitleTrack{}, ErrReadOnly
 	}
 	downloaded, err := f.downloadFrom(ctx, candidate)
 	if err != nil {

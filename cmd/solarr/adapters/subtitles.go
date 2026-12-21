@@ -118,6 +118,8 @@ func (s Subtitles) DownloadSubtitle(ctx context.Context, workID int64, choice ap
 	switch {
 	case errors.Is(err, subtitles.ErrExists):
 		return apiserver.SubtitleTrackRow{}, apiserver.ErrSubtitleTaken
+	case errors.Is(err, subtitles.ErrReadOnly):
+		return apiserver.SubtitleTrackRow{}, apiserver.ErrSubtitleReadOnly
 	case errors.Is(err, subtitles.ErrDownload):
 		return apiserver.SubtitleTrackRow{}, errors.Join(apiserver.ErrSubtitleProviderFailed, err)
 	case err != nil:

@@ -50,6 +50,10 @@ func TestSweepDeletesFoldersEmptiedOutsideSolarrOnlyWhenTheLibraryAsks(t *testin
 	}
 
 	on := housekeeping.Sweep{Categories: deleteEmpty(true), FS: fsys}
+	_ = on.AfterSweep(t.Context(), settings.RootFolder{ID: 1, Path: "/movies", ReadOnly: true}, 5, movies)
+	if got := present(all...); !slices.Equal(got, all) {
+		t.Fatalf("on a read-only root, present = %v, want %v", got, all)
+	}
 	if err := on.AfterSweep(t.Context(), settings.RootFolder{ID: 1, Path: "/movies"}, 5, movies); err != nil {
 		t.Fatal(err)
 	}

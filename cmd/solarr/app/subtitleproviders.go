@@ -92,6 +92,10 @@ func (p *process) subtitleFetcher() *subtitles.Fetcher {
 	if p.subtitles == nil {
 		p.subtitles = &subtitles.Fetcher{
 			Providers: &subtitleProviders{p: p}, Tracks: library.NewSubtitles(p.library), FS: p.fsys, Clock: clock.NewSystem(), Reporter: subtitleReporter{p: p}, Recycle: p.recycleSubtitle, Sync: subtitles.AudioSyncer{Runner: mediatool.ExecRunner{IONice: mediatool.IONice{Class: 3}}},
+			ReadOnly: func(rootFolderID int64) bool {
+				root, found := p.cache.Snapshot().RootFolder(rootFolderID)
+				return found && root.ReadOnly
+			},
 			AbsolutePath: func(rootFolderID int64, relPath string) (string, bool) {
 				for _, folder := range p.cache.Snapshot().RootFolders() {
 					if folder.ID == rootFolderID {
