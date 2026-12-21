@@ -2,18 +2,46 @@ package media
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 
+	"github.com/makearr/Solarr/internal/acquiring/dispatch"
+	"github.com/makearr/Solarr/internal/acquiring/judge"
+	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // FailuresBeforeUnhealthy is how many calls of a capability in a row must fail before it shows as unhealthy; a panic counts at once.
 const FailuresBeforeUnhealthy = 3
+
+// ErrRefused marks errors that answer a request rather than report a fault; they never count against a module.
+var ErrRefused = errors.New("media: the request was refused")
+
+type refusal struct{ error }
+
+// Is makes a refusal match ErrRefused.
+func (refusal) Is(target error) bool { return target == ErrRefused }
+
+// Refusal is a sentinel error that says a request was refused.
+func Refusal(text string) error { return &refusal{errors.New(text)} }
+
+// foreignRefusals are refusals declared outside the modules, which cannot mark themselves.
+var foreignRefusals = []error{
+	context.Canceled, context.DeadlineExceeded, sql.ErrNoRows, library.ErrNoWantedItem, library.ErrMergeRefused, library.ErrWorkGone,
+	placer.ErrNoRoot, placer.ErrBlockedContent, judge.ErrNoQualityProfile, dispatch.ErrDecisionNotFound, dispatch.ErrDecisionNotAccepted,
+	dispatch.ErrContentBlocklisted, dispatch.ErrDownloadsPaused, dispatch.ErrNoDownloaderForProtocol, dispatch.ErrInOtherCategory,
+}
+
+func refused(err error) bool {
+	return errors.Is(err, ErrRefused) || slices.ContainsFunc(foreignRefusals, func(target error) bool { return errors.Is(err, target) })
+}
 
 // CapabilityFailure is a module capability that panics or keeps failing, until its next success.
 type CapabilityFailure struct {
@@ -70,7 +98,7 @@ func (r *Registry) record(key Key, capability string, err error, panicked bool) 
 		delete(health.failures, id)
 		return
 	}
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if refused(err) {
 		return
 	}
 	failure, known := health.failures[id]

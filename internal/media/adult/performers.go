@@ -13,6 +13,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/metadata/stashbox"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -96,7 +97,7 @@ func (p Performers) Run(ctx context.Context, _ jobs.Job) error {
 }
 
 // ErrNoServerKnows is a performer no configured server holds an id for, or none answers for.
-var ErrNoServerKnows = errors.New("no server knows the performer")
+var ErrNoServerKnows = media.Refusal("no server knows the performer")
 
 // Read fills one performer's page now; ErrNoServerKnows when there is nothing to read it from.
 func (p Performers) Read(ctx context.Context, personID int64) error { return p.read(ctx, personID) }

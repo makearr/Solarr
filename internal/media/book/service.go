@@ -854,7 +854,7 @@ func failedSupplier(stored IDs, failed []string) (string, bool) {
 }
 
 // ErrOtherBook says a refresh found a different book than the one stored; the person can still identify it by hand.
-var ErrOtherBook = errors.New("book: refresh found another book")
+var ErrOtherBook = media.Refusal("book: refresh found another book")
 
 // refreshedAnotherBook is true when the fetched book is titled differently and shares no provider id with the stored one.
 func refreshedAnotherBook(storedTitle, fetchedTitle string, stored, fetched IDs) bool {

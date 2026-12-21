@@ -2,7 +2,6 @@ package tv
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 
@@ -14,10 +13,10 @@ import (
 )
 
 // ErrNoEpisodes means a queued file's name does not say which episode it is and the person did not either.
-var ErrNoEpisodes = errors.New("tv: the file's name does not say which episode it is; give the season and episode")
+var ErrNoEpisodes = media.Refusal("tv: the file's name does not say which episode it is; give the season and episode")
 
 // ErrEpisodeUnknown means the series has no episode the file was said to be.
-var ErrEpisodeUnknown = errors.New("tv: the series has no such episode")
+var ErrEpisodeUnknown = media.Refusal("tv: the series has no such episode")
 
 // Identifier places a queued file by a person's decision: the series they chose and, when the name does not say, the
 // season and episodes.

@@ -23,11 +23,12 @@ import (
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parse"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // ErrTrackSearchNotSupported is this pass searches only SET (album-level) items; a track search needs its own identity and terms.
-var ErrTrackSearchNotSupported = errors.New("music: search: only album-level (SET) desired items are supported")
+var ErrTrackSearchNotSupported = media.Refusal("music: search: only album-level (SET) desired items are supported")
 
 // ErrNoQualityProfile reports a desired item whose profile no longer exists; the shared error, under music's name.
 var ErrNoQualityProfile = judge.ErrNoQualityProfile
@@ -213,7 +214,7 @@ type yardstick struct {
 
 // ErrArtistUnknown reports an album with no credited artist yet (its metadata is still being fetched): a search could not
 // tell its releases from another artist's of the same title.
-var ErrArtistUnknown = errors.New("music: the album has no artist yet")
+var ErrArtistUnknown = media.Refusal("music: the album has no artist yet")
 
 // yardstickFor builds item's yardstick from its work and its library's settings.
 func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (yardstick, error) {

@@ -3,7 +3,6 @@ package media
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -476,12 +475,12 @@ type FranchiseMember struct {
 }
 
 // ErrNoFranchise is an id that names no franchise.
-var ErrNoFranchise = errors.New("media: no such franchise")
+var ErrNoFranchise = Refusal("media: no such franchise")
 
 // ErrNoNumbering is a work whose sources offer no other list; ErrUnknownNumbering a basis the work does not have.
 var (
-	ErrNoNumbering      = errors.New("media: the work has no other numbering")
-	ErrUnknownNumbering = errors.New("media: the work has no such numbering")
+	ErrNoNumbering      = Refusal("media: the work has no other numbering")
+	ErrUnknownNumbering = Refusal("media: the work has no such numbering")
 )
 
 // NumberingPlan is what a renumbering moves.
@@ -507,7 +506,7 @@ type ImageOption struct {
 }
 
 // ErrImageNotOffered is a pick of an address no provider listed.
-var ErrImageNotOffered = errors.New("media: that image is not one the providers offer")
+var ErrImageNotOffered = Refusal("media: that image is not one the providers offer")
 
 // Picturing is the capability of a media type whose work picture is chosen from what its providers hold.
 type Picturing interface {
@@ -566,7 +565,7 @@ func (p Passes) StartPass(ctx context.Context, pass Pass, manual bool) (started,
 }
 
 // ErrSourceUnavailable reports an add or lookup whose metadata providers could not answer.
-var ErrSourceUnavailable = errors.New("media: the metadata sources are not available")
+var ErrSourceUnavailable = Refusal("media: the metadata sources are not available")
 
 // ErrNoPlacement is no root folder in the category qualifies, so an import unit stays decided but unplaced for a retry.
 var ErrNoPlacement = placer.ErrNoRoot
@@ -575,13 +574,13 @@ var ErrNoPlacement = placer.ErrNoRoot
 var ErrBlockedContent = placer.ErrBlockedContent
 
 // ErrUnsupportedProvider is a manual resolve naming a provider the media type cannot read.
-var ErrUnsupportedProvider = errors.New("media: unsupported provider for manual resolve")
+var ErrUnsupportedProvider = Refusal("media: unsupported provider for manual resolve")
 
 // ErrNotAWorkID is a named work whose id is not one of the media type's sources.
-var ErrNotAWorkID = errors.New("media: that is not a work id")
+var ErrNotAWorkID = Refusal("media: that is not a work id")
 
 // ErrInvalidAdd reports an add or lookup the type cannot take: an id it does not know, a monitor option it lacks.
-var ErrInvalidAdd = errors.New("media: that cannot be added")
+var ErrInvalidAdd = Refusal("media: that cannot be added")
 
 // RefusalSpokenWord marks a candidate that is an audio drama or audiobook.
 const RefusalSpokenWord = "spoken_word"
@@ -590,13 +589,13 @@ const RefusalSpokenWord = "spoken_word"
 var ErrSpokenWord = fmt.Errorf("%w: it is spoken word, not music", ErrInvalidAdd)
 
 // ErrUnknownCandidate reports an id to add that no metadata source knows, or one not shaped like the source's ids.
-var ErrUnknownCandidate = errors.New("media: no metadata source knows that id")
+var ErrUnknownCandidate = Refusal("media: no metadata source knows that id")
 
 // ErrQueryTooShort reports a lookup with too little to search by.
-var ErrQueryTooShort = errors.New("media: the search is too short")
+var ErrQueryTooShort = Refusal("media: the search is too short")
 
 // ErrNotWired reports a capability whose module was built without what it needs.
-var ErrNotWired = errors.New("media: not wired in this build")
+var ErrNotWired = Refusal("media: not wired in this build")
 
 // ReleaseFiltering is the capability of a media type whose works carry their own release filters (required, denied and
 // preferred words, allowed and denied groups) that its search and RSS judge hold every release against.
@@ -766,7 +765,7 @@ type Monitoring interface {
 }
 
 // ErrUnknownMonitorOption reports a monitor option the work's media type does not have.
-var ErrUnknownMonitorOption = errors.New("media: unknown monitor option")
+var ErrUnknownMonitorOption = Refusal("media: unknown monitor option")
 
 // Searching is the capability of a media type whose wanted items a person searches for and grabs by hand.
 type Searching interface {
@@ -786,7 +785,7 @@ type WantedSearch struct {
 }
 
 // ErrNoIndexers reports a search with no enabled indexer to ask.
-var ErrNoIndexers = errors.New("media: no indexer is enabled")
+var ErrNoIndexers = Refusal("media: no indexer is enabled")
 
 // SearchConns answers the indexers a search a person asked for may ask; ErrNoIndexers when none is enabled.
 func SearchConns(ctx context.Context, name string, conns func(context.Context) ([]judge.Conn, error)) ([]judge.Conn, error) {
@@ -801,10 +800,10 @@ func SearchConns(ctx context.Context, name string, conns func(context.Context) (
 }
 
 // ErrInvalidTerms reports search terms the type cannot search with.
-var ErrInvalidTerms = errors.New("media: invalid search terms")
+var ErrInvalidTerms = Refusal("media: invalid search terms")
 
 // ErrWholeItemOnly reports a part search of a type that searches whole items, as Lidarr searches whole albums.
-var ErrWholeItemOnly = errors.New("media: only a whole item is searched")
+var ErrWholeItemOnly = Refusal("media: only a whole item is searched")
 
 // Grouping is the capability of a media type whose works hold their parts in groups (a series' seasons).
 type Grouping interface {
@@ -813,7 +812,7 @@ type Grouping interface {
 }
 
 // ErrNoFollowSource reports a follow whose provider is not set up yet: no key stored, or no id to follow by.
-var ErrNoFollowSource = errors.New("media: the provider a follow needs is not available")
+var ErrNoFollowSource = Refusal("media: the provider a follow needs is not available")
 
 // FollowSearching is the capability of a following media type that can search for what a follow just added.
 type FollowSearching interface {
@@ -957,11 +956,20 @@ func NewRegistry(modules ...Module) (*Registry, error) {
 	return registry, nil
 }
 
-// Module answers the media type registered under key.
+// Module answers the media type registered under key as its descriptor only: a capability comes from Capability, which counts its calls.
 func (r *Registry) Module(key Key) (Module, bool) {
 	module, ok := r.modules[key]
-	return module, ok
+	if !ok {
+		return nil, false
+	}
+	return described{module.Descriptor()}, true
 }
+
+// described is a Module that offers nothing but its descriptor.
+type described struct{ descriptor Descriptor }
+
+// Descriptor implements Module.
+func (d described) Descriptor() Descriptor { return d.descriptor }
 
 // Known reports whether a media type has a module, so a library of it can do something.
 func (r *Registry) Known(key Key) bool {
@@ -986,7 +994,10 @@ func Capability[T any](r *Registry, key Key) (T, bool) {
 		return none, false
 	}
 	capability, ok := module.(T)
-	return capability, ok
+	if !ok {
+		return none, false
+	}
+	return observed(observer{r, key}, capability), true
 }
 
 // IdentifyRetryKey is the one schedule that asks again about the files of every type but TV that waited for review.

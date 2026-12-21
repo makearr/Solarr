@@ -2,7 +2,6 @@ package works
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -16,11 +15,12 @@ import (
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // ErrNotSearchable reports an item a media type does not search: not the one wanted item of a work it knows.
-var ErrNotSearchable = errors.New("works: search: the item is not one the media type searches")
+var ErrNotSearchable = media.Refusal("works: search: the item is not one the media type searches")
 
 // UpgradeMinFileAge keeps a file that has just arrived from being replaced at once.
 const UpgradeMinFileAge = 24 * time.Hour

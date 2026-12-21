@@ -1,10 +1,10 @@
 package music
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/naming"
 )
 
@@ -22,7 +22,7 @@ type RenameTarget struct {
 // ErrNoIdentity means the file has no work_part identity to name it by, or
 // the identity it does have does not resolve against detail (a caller
 // passed a mismatched WorkDetail).
-var ErrNoIdentity = errors.New("music: file has no work_part identity")
+var ErrNoIdentity = media.Refusal("music: file has no work_part identity")
 
 // RenameTargetFor computes one file's proposed path under its library's naming. An absent
 // identity.EditionID renders with a zero EditionDetail: the work's year, no medium format.
