@@ -801,6 +801,11 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 		unit := unitMatches[unitOf[i]]
 		file := unit.Files[observed.File.RelPath]
 		match := scanMatch{Claim: file.Claim, Passes: file.Passes, Retry: file.Retry}
+		if unit.ClearLead {
+			match.Passes = append(slices.Clone(match.Passes), library.AttemptPass{
+				Pass: model.EvidenceClearLead, Outcome: library.AttemptIdentified, Candidates: library.AttemptCandidatesFrom(unit.Candidates),
+			})
+		}
 		switch {
 		case unit.WorkID < 0, file.Ignored && (file.Unplaced || unit.WorkID == 0):
 			match.WorkID = Excluded

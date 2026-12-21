@@ -184,6 +184,7 @@ func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (
 		}
 		if workID <= 0 && external != nil {
 			decision.Decision, decision.Reason, decision.Confidence = library.UnitCommit, "", 1
+			works.RecordLead(&decision, matches[index])
 			units[index] = works.Identified[seriesPlan]{Decision: decision, External: external, Plan: seriesPlan{
 				releaseTitle: request.ReleaseTitle, expectedParts: request.ExpectedParts,
 			}}
@@ -195,6 +196,9 @@ func (u seriesUnits) IdentifyBatch(ctx context.Context, request batch.Request) (
 			continue
 		}
 		decision.Decision, decision.Reason, decision.Confidence, decision.WorkID = library.UnitCommit, "", 1, &workID
+		if seeded == 0 && index < len(matches) {
+			works.RecordLead(&decision, matches[index])
+		}
 		units[index] = works.Identified[seriesPlan]{Decision: decision, WorkID: workID, Asserted: seeded != 0, Plan: seriesPlan{
 			upgrade: upgrade && workID == seeded, releaseTitle: request.ReleaseTitle, expectedParts: request.ExpectedParts,
 		}}

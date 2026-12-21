@@ -30,7 +30,8 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 	resolver.Threshold = request.Floor(resolver.Threshold)
 	matches := make([]batch.UnitMatch, len(request.Units))
 	batch.ResolveAll(ctx, len(request.Units), func(ctx context.Context, index int) {
-		matches[index] = batch.UnitMatchOfResolved(m.matchUnit(ctx, resolver, request, request.Units[index]))
+		matches[index] = batch.UnitMatchOfResolved(m.matchUnit(ctx, resolver, request, request.Units[index])).Lead(
+			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold))
 	})
 	return matches
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
@@ -99,7 +100,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 			return id, external, nil
 		}
 	}
-	return 0, nil, identifications(candidates)
+	return 0, nil, r.fitted(ctx, categoryID, candidates, info, named)
 }
 
 // maxLengthChecks bounds the namesakes asked for their runtime.
@@ -411,6 +412,34 @@ func wordsBound(long, short string) bool {
 		return false
 	}
 	return slices.Equal(longWords[:len(shortWords)], shortWords) || slices.Equal(longWords[len(longWords)-len(shortWords):], shortWords)
+}
+
+// fitted are the hits a person picks from, each scored for the clear-lead rule. A file's ids that named nothing speak
+// against every hit, and a length the best one cannot have against it.
+func (r Resolver) fitted(ctx context.Context, categoryID int64, candidates []Candidate, info parsemovie.Info, named IDs) []model.Identification {
+	out := identifications(candidates)
+	claim := match.Facts{Titles: append([]string{info.Title}, info.AllTitles...)}
+	if info.Year > 0 {
+		claim.Date = strconv.Itoa(info.Year)
+	}
+	best := 0
+	for index, candidate := range candidates {
+		listing := match.Facts{Titles: []string{candidate.Title, candidate.OriginalTitle}}
+		if candidate.Year > 0 {
+			listing.Date = strconv.Itoa(candidate.Year)
+		}
+		out[index].Fit = match.Fit(claim, listing)
+		if named != (IDs{}) {
+			out[index].Fit.Contradiction = "id"
+		}
+		if out[index].Fit.Score > out[best].Fit.Score {
+			best = index
+		}
+	}
+	if len(out) > 0 && info.DurationSec >= 60 && out[best].Fit.Score >= model.ClearLeadFloor && !r.runtimeFits(ctx, categoryID, candidates[best], info.DurationSec, true) {
+		out[best].Fit.Contradiction = "length"
+	}
+	return out
 }
 
 func identifications(candidates []Candidate) []model.Identification {

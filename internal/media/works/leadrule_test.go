@@ -1,0 +1,70 @@
+package works_test
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"testing"
+
+	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/media/works"
+	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/migrations"
+)
+
+func TestLeadRuleFollowsTheThresholdAndASecondOpinion(t *testing.T) {
+	raised := func() float64 { return 0.95 }
+	for name, test := range map[string]struct {
+		configured func() float64
+		asked      float64
+		want       model.LeadRule
+	}{
+		"default":                     {nil, 0, model.LeadRule{Threshold: 0.9}},
+		"configured":                  {raised, 0.95, model.LeadRule{Threshold: 0.95}},
+		"raised for a second opinion": {nil, 0.95, model.LeadRule{}},
+	} {
+		if got := works.LeadRule(nil, 3, test.configured, test.asked); got != test.want {
+			t.Errorf("%s: rule = %+v, want %+v", name, got, test.want)
+		}
+	}
+}
+
+type cachedCategories struct{ cache *settings.Cache }
+
+func (c cachedCategories) Category(id int64) (settings.Category, bool) {
+	return c.cache.Snapshot().Category(id)
+}
+
+func TestLeadRuleIsOffWhereTheLibrarySwitchedItOff(t *testing.T) {
+	directory := t.TempDir()
+	opened, err := store.Open(t.Context(), clock.NewSystem(), store.Config{Name: "settings", Path: filepath.Join(directory, "settings.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = opened.Close() })
+	owner, err := migrations.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(t.Context(), opened, directory, owner); err != nil {
+		t.Fatal(err)
+	}
+	cache, err := settings.NewCache(t.Context(), opened)
+	if err != nil {
+		t.Fatal(err)
+	}
+	category, err := cache.CreateCategory(t.Context(), "movie", "Films", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0); got != (model.LeadRule{Threshold: 0.9}) {
+		t.Errorf("rule = %+v, want it on by default", got)
+	}
+	if err := cache.SetLibrarySettings(t.Context(), category.ID, map[string]json.RawMessage{settings.ClearLeadKey.Def().Key: json.RawMessage("false")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0); got != (model.LeadRule{}) {
+		t.Errorf("rule = %+v, want it off", got)
+	}
+}

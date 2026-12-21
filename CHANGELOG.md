@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Identification: a match below the commit threshold is now placed when it is clearly ahead of every other candidate (at least 0.75, 0.15 ahead, and nothing contradicting it). The evidence shows both scores; each library can switch it off (Quality page, "Identification").
 - Music enrichment, credits, ratings, genres and franchise expansion that run while their work is removed now end quietly instead of failing and retrying.
 - A refresh or enrich that is still running when its work is removed (for example by reverting an import) no longer stores the work again as an empty entry.
 - Import: a unit that is one file in the source folder shows its file name instead of "(this folder)". The TV library setting "Monitor new seasons" is now stored the way it reads (on = monitor).

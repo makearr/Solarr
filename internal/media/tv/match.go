@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
@@ -73,7 +74,8 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 		if seasonFolder.MatchString(path.Base(unit.Directory)) {
 			named.Path = path.Dir(named.Path)
 		}
-		matches[index] = batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named))
+		matches[index] = batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)).Lead(
+			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold))
 	})
 	return matches
 }
@@ -110,8 +112,9 @@ func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request ba
 	} else {
 		series, external, candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
 	}
-	match := batch.UnitMatchOfResolved(series, external, candidates)
-	if series == ExcludedSeries || external != nil {
+	match := batch.UnitMatchOfResolved(series, external, candidates).Lead(
+		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold))
+	if match.WorkID == ExcludedSeries || match.External != nil {
 		// A series the library does not hold has no episodes to match the files to until ENSURE adds it (MatchFiles).
 		return match
 	}

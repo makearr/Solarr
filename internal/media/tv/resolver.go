@@ -16,6 +16,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/titlekey"
@@ -265,7 +266,7 @@ func (c Resolver) resolveFolder(ctx context.Context, categoryID int64, folder st
 			return id, external, nil
 		}
 	}
-	return 0, nil, identifications(candidates)
+	return 0, nil, fitted(candidates, guess)
 }
 
 // yearsContradict says the series a media server suggests first aired years from the year the folder gives: servers file
@@ -763,6 +764,32 @@ func seasonCountsMatch(folder, listed map[int]int) bool {
 		}
 	}
 	return true
+}
+
+// fitted are the hits a person picks from, each scored for the clear-lead rule; an id the folder gives that named no
+// series speaks against every hit.
+func fitted(candidates []Candidate, guess FolderGuess) []model.Identification {
+	out := identifications(candidates)
+	claim := match.Facts{Titles: []string{guess.Title}}
+	if guess.Year > 0 {
+		claim.Date = strconv.Itoa(guess.Year)
+	}
+	next := 0
+	for _, candidate := range candidates {
+		if candidate.TVDBID == 0 && candidate.TMDBID == 0 {
+			continue
+		}
+		listing := match.Facts{Titles: append([]string{candidate.Title}, candidate.AltTitles...)}
+		if candidate.Year > 0 {
+			listing.Date = strconv.Itoa(candidate.Year)
+		}
+		out[next].Fit = match.Fit(claim, listing)
+		if guess.TVDBID > 0 || guess.TMDBID > 0 || guess.IMDbID != "" {
+			out[next].Fit.Contradiction = "id"
+		}
+		next++
+	}
+	return out
 }
 
 func identifications(candidates []Candidate) []model.Identification {

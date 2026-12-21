@@ -122,6 +122,7 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 		}
 		if workID <= 0 && external != nil && !external.Local() && i.config.Adder != nil {
 			decision.Decision, decision.Reason, decision.Confidence = library.UnitCommit, "", 1
+			RecordLead(&decision, matches[index])
 			units[index] = Identified[singleWork]{Decision: decision, External: external}
 			continue
 		}
@@ -131,6 +132,9 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 			continue
 		}
 		decision.Decision, decision.Reason, decision.Confidence, decision.WorkID = library.UnitCommit, "", 1, &workID
+		if seeded == 0 && index < len(matches) {
+			RecordLead(&decision, matches[index])
+		}
 		units[index] = Identified[singleWork]{
 			Decision: decision, WorkID: workID, Asserted: seeded != 0, Plan: singleWork{upgrade: upgrade && workID == seeded},
 		}

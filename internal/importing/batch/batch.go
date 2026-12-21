@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -160,6 +161,8 @@ type UnitMatch struct {
 	Title      string
 	Confidence float64
 	Candidates []model.Identification
+	// ClearLead says the unit was placed because its first candidate is clearly ahead, not by a rule of its type.
+	ClearLead bool
 	// Files are the unit's media files the match says more of, by path: the parts each is, or why it is left out.
 	Files map[string]FileMatch
 }
@@ -171,6 +174,35 @@ func UnitMatchOf(workID int64, candidates []model.Identification) UnitMatch {
 		match.Confidence = 1
 	}
 	return match
+}
+
+// Lead places an unresolved unit as the candidate clearly ahead under rule; a resolved one and one with no clear leader stay.
+func (m UnitMatch) Lead(rule model.LeadRule) UnitMatch {
+	if m.WorkID != 0 || m.External != nil {
+		return m
+	}
+	pick, ok := rule.Pick(m.Candidates)
+	switch {
+	case !ok:
+		return m
+	case pick.WorkID != nil:
+		m.WorkID = *pick.WorkID
+	case pick.ExternalID != nil && !pick.ExternalID.Local():
+		external := *pick.ExternalID
+		external.Confidence = pick.Confidence
+		if pick.Fit != nil && external.Title == "" {
+			external.Title = pick.Fit.Title
+		}
+		m.External = &external
+	default:
+		return m
+	}
+	m.Confidence, m.ClearLead = pick.Confidence, true
+	// The pick goes first, carrying the fits it was placed on.
+	m.Candidates = append([]model.Identification{pick}, slices.DeleteFunc(slices.Clone(m.Candidates), func(other model.Identification) bool {
+		return other.ExternalID != nil && pick.ExternalID != nil && *other.ExternalID == *pick.ExternalID
+	})...)
+	return m
 }
 
 // UnitMatchOfResolved is the match of a unit a type resolved to a work the library holds (workID), to one it does not hold
