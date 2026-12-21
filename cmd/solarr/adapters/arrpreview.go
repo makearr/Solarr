@@ -35,7 +35,7 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 
 	snapshot := a.Cache.Snapshot()
 	roots := snapshot.RootFolders()
-	preview := apiserver.ArrImportPreview{ItemKind: source.ItemKind, Setup: a.previewSetup(ctx, instance, client, options)}
+	preview := apiserver.ArrImportPreview{ItemKind: source.ItemKind, PartKind: source.PartKind, Setup: a.previewSetup(ctx, instance, client, options)}
 	byPath := map[string]int{}
 	rootFor := func(path string) *apiserver.ArrPreviewRoot {
 		if index, seen := byPath[path]; seen {
@@ -62,7 +62,7 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 
 	profileItems, followItems := map[int64]int64{}, map[int64]int64{}
 	for _, item := range source.Items {
-		if (item.Monitored && !options.Monitored) || (!item.Monitored && !options.Unmonitored) {
+		if !chosenByOptions(options, item.Monitored, item.HasFiles) {
 			continue
 		}
 		root := rootFor(item.RootFolder)
@@ -80,6 +80,19 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 			root.InLibrary++
 		default:
 			root.New++
+		}
+		for _, part := range chosenParts(options, item.Parts) {
+			held, err := a.held(ctx, arrmap.PreviewItem{Provider: part.Provider, ExternalID: part.ExternalID})
+			if err != nil {
+				return apiserver.ArrImportPreview{}, err
+			}
+			root.Parts++
+			switch {
+			case held:
+				root.PartsInLibrary++
+			case part.ExternalID != "":
+				root.PartsNew++
+			}
 		}
 	}
 
@@ -127,6 +140,23 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 		preview.Settings = append(preview.Settings, apiserver.ArrPreviewSettings{LibraryID: id, Changes: changes, NamingChanges: namingChanges})
 	}
 	return preview, nil
+}
+
+// chosenByOptions is the walk's own choice of what to import, so a preview counts what a run would take.
+func chosenByOptions(options apiserver.ArrSyncOptions, monitored, hasFiles bool) bool {
+	return monitored && options.Monitored || !monitored && options.Unmonitored || hasFiles && options.Present
+}
+
+// chosenParts are an item's parts the options bring in.
+func chosenParts(options apiserver.ArrSyncOptions, parts []arrmap.PreviewPart) []arrmap.PreviewPart {
+	var chosen []arrmap.PreviewPart
+	for _, part := range parts {
+		if !chosenByOptions(options, part.Monitored, part.HasFiles) || options.Albums == "missing" && part.Complete || options.Albums == "complete" && !part.Complete {
+			continue
+		}
+		chosen = append(chosen, part)
+	}
+	return chosen
 }
 
 // held reports an item Solarr already holds by its id; the import matches it and leaves it as it is.

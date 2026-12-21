@@ -14864,8 +14864,9 @@ components:
 
     ArrImportPreview:
       type: object
-      required: [item_kind, roots, profiles, settings]
+      required: [item_kind, roots, profiles, settings, part_kind]
       properties:
+        part_kind: { type: string, description: 'What an item brings with it ("albums"); empty for none.' }
         item_kind: { type: string, enum: [artists, series, movies, scenes], description: What the counts count. }
         roots:
           type: array
@@ -14933,7 +14934,7 @@ components:
 
     ArrPreviewRoot:
       type: object
-      required: [path, local_path, chosen, new, in_library, without_id]
+      required: [path, local_path, chosen, new, in_library, without_id, parts, parts_new, parts_in_library]
       properties:
         path: { type: string, description: The root folder as the *Arr names it. }
         local_path: { type: string, description: The same after the path rewrites. }
@@ -14943,6 +14944,9 @@ components:
         new: { type: integer, format: int64, description: Of those, not in Solarr yet. }
         in_library: { type: integer, format: int64, description: Of those, already in Solarr; matched and left as they are. }
         without_id: { type: integer, format: int64, description: Of those, without the id an import matches by; skipped. }
+        parts: { type: integer, format: int64, description: "What the chosen items bring with them (an artist's albums), as the options choose." }
+        parts_new: { type: integer, format: int64, description: Of those, not in Solarr yet. }
+        parts_in_library: { type: integer, format: int64, description: Of those, already in Solarr. }
 
     ArrPreviewProfile:
       type: object

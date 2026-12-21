@@ -10767,6 +10767,8 @@ export interface components {
             new_folders_library_id?: number;
         };
         ArrImportPreview: {
+            /** @description What an item brings with it ("albums"); empty for none. */
+            part_kind: string;
             /**
              * @description What the counts count.
              * @enum {string}
@@ -10881,6 +10883,21 @@ export interface components {
              * @description Of those
              */
             without_id: number;
+            /**
+             * Format: int64
+             * @description What the chosen items bring with them (an artist's albums), as the options choose.
+             */
+            parts: number;
+            /**
+             * Format: int64
+             * @description Of those
+             */
+            parts_new: number;
+            /**
+             * Format: int64
+             * @description Of those
+             */
+            parts_in_library: number;
         };
         ArrPreviewProfile: {
             /** Format: int64 */

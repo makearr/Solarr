@@ -165,6 +165,15 @@ func (c LidarrClient) Albums(ctx context.Context, artistID int64) ([]LidarrAlbum
 	return albums, nil
 }
 
+// AllAlbums answers every album of every artist in one read.
+func (c LidarrClient) AllAlbums(ctx context.Context) ([]LidarrAlbum, error) {
+	var albums []LidarrAlbum
+	if err := c.get(ctx, "/api/v1/album", &albums); err != nil {
+		return nil, err
+	}
+	return albums, nil
+}
+
 // QualityProfiles answers every quality profile configured on the instance
 // -- a report only (this type's own doc comment).
 func (c LidarrClient) QualityProfiles(ctx context.Context) ([]LidarrQualityProfile, error) {

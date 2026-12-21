@@ -74,6 +74,12 @@ export function ArrImportPreviewPanel({
           { key: "new", header: t("arrImportPreview.new"), align: "right", sortValue: (root) => root.new, render: (root) => root.new },
           { key: "in", header: t("arrImportPreview.inSolarr"), align: "right", sortValue: (root) => root.in_library, render: (root) => root.in_library },
           { key: "noid", header: t("arrImportPreview.noId"), align: "right", sortValue: (root) => root.without_id, render: (root) => root.without_id },
+          ...(preview.part_kind
+            ? [
+                { key: "partsNew", header: t("arrImportPreview.partsNew", { part_kind: preview.part_kind }), align: "right" as const, sortValue: (root: (typeof preview.roots)[number]) => root.parts_new, render: (root: (typeof preview.roots)[number]) => root.parts_new },
+                { key: "partsIn", header: t("arrImportPreview.partsInSolarr", { part_kind: preview.part_kind }), align: "right" as const, sortValue: (root: (typeof preview.roots)[number]) => root.parts_in_library, render: (root: (typeof preview.roots)[number]) => root.parts_in_library },
+              ]
+            : []),
         ]}
         rows={preview.roots}
         rowKey={(root) => root.path}
