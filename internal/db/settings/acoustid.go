@@ -24,13 +24,6 @@ func (c *Cache) AcoustIDAPIKey() (secrets.Secret, error) {
 	return c.openSealedPolicy(KeyAcoustIDAPIKey)
 }
 
-// SetAcoustIDAPIKey stores the key sealed, or clears it when given an empty
-// one. Base64 because instance_setting holds text; the bytes themselves are
-// the cipher's, never the key.
-func (c *Cache) SetAcoustIDAPIKey(ctx context.Context, cl clock.Clock, key secrets.Secret) error {
-	return c.setSealedPolicy(ctx, cl, KeyAcoustIDAPIKey, key)
-}
-
 // openSealedPolicy opens a key stored sealed; empty when none is set.
 func (c *Cache) openSealedPolicy(policyKey string) (secrets.Secret, error) {
 	sealed := c.Snapshot().policy[policyKey]

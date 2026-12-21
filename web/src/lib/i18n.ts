@@ -4785,6 +4785,12 @@ const catalogue = {
   "tags.aProvidersGenreComesBackWith": " A provider's genre comes back with the next refresh; merge it instead to keep it away.",
   "workSearchTab.aDownloadForItIsOn": "A download for it is on its way; it is not searched meanwhile.",
   "workFormat.aLittleOffTheTarget": "A little off the target.",
+  "metadataSettings.notSet": "not set",
+  "metadataSettings.theBuiltInKeyIsUsed": "the built-in key is used",
+  "metadataSettings.theFreePublicKeyIsUsed": "the free public key is used",
+  "identificationEvidence.musicbrainzIdsInTheFile": "MusicBrainz IDs in the file",
+  "identificationEvidence.identified": "Identified",
+  "identificationEvidence.interruptedWillBeRetried": "Interrupted -- will be retried",
 } as const;
 
 export type MessageKey = keyof typeof catalogue;

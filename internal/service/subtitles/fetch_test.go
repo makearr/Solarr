@@ -95,6 +95,11 @@ func TestFetcher_ChoosesTheBestAllowedWritesItAndSkipsWhatWasRejected(t *testing
 	if _, ok := Best(candidates, 70); ok {
 		t.Error("nothing reaches 70")
 	}
+	fetcher.ReadOnly = func(int64) bool { return true }
+	if _, err := fetcher.Fetch(t.Context(), film, best, nil); !errors.Is(err, ErrReadOnly) {
+		t.Fatalf("on a read-only root: err = %v, want ErrReadOnly", err)
+	}
+	fetcher.ReadOnly = nil
 	track, err := fetcher.Fetch(t.Context(), film, best, nil)
 	if err != nil {
 		t.Fatal(err)

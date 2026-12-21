@@ -58,6 +58,8 @@ var (
 	ErrNoSuchSubtitleFile = errors.New("apiserver: no such video file in the work")
 	// ErrSubtitleTaken means a subtitle of that name already lies beside the video.
 	ErrSubtitleTaken = errors.New("apiserver: the subtitle file already exists")
+	// ErrSubtitleReadOnly means the video lies on a read-only root folder.
+	ErrSubtitleReadOnly = errors.New("apiserver: the root folder is read-only")
 	// ErrSubtitleProviderFailed means the provider could not deliver the subtitle.
 	ErrSubtitleProviderFailed = errors.New("apiserver: the subtitle provider failed")
 )
@@ -384,6 +386,8 @@ func (s *Server) writeSubtitleServiceError(w http.ResponseWriter, err error) {
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such video file in this work")
 	case errors.Is(err, ErrSubtitleTaken):
 		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Already there", "a subtitle file of that name already lies beside the video")
+	case errors.Is(err, ErrSubtitleReadOnly):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Read-only", "the video is in a read-only root folder")
 	case errors.Is(err, ErrSubtitleProviderFailed):
 		writeProblem(w, s.logger, http.StatusBadGateway, TypeUnavailable, "Provider failed", "the subtitle provider could not deliver it")
 	default:

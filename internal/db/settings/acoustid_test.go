@@ -25,8 +25,8 @@ func TestAcoustIDAPIKey_IsStoredSealed(t *testing.T) {
 	cache, fake := cacheWithSecrets(t)
 	const key = "a-real-acoustid-key"
 
-	if err := cache.SetAcoustIDAPIKey(t.Context(), fake, secrets.Secret(key)); err != nil {
-		t.Fatalf("SetAcoustIDAPIKey: %v", err)
+	if err := cache.SetProviderKey(t.Context(), fake, settings.SourceAcoustID, secrets.Secret(key)); err != nil {
+		t.Fatalf("SetProviderKey: %v", err)
 	}
 	opened, err := cache.AcoustIDAPIKey()
 	if err != nil {
@@ -59,13 +59,13 @@ func TestAcoustIDAPIKey_AbsentIsEmptyNotAnError(t *testing.T) {
 
 func TestAcoustIDAPIKey_CanBeCleared(t *testing.T) {
 	cache, fake := cacheWithSecrets(t)
-	if err := cache.SetAcoustIDAPIKey(t.Context(), fake, "some-key"); err != nil {
-		t.Fatalf("SetAcoustIDAPIKey: %v", err)
+	if err := cache.SetProviderKey(t.Context(), fake, settings.SourceAcoustID, "some-key"); err != nil {
+		t.Fatalf("SetProviderKey: %v", err)
 	}
 	if !cache.Snapshot().AcoustIDConfigured() {
 		t.Fatal("AcoustIDConfigured() = false after storing one")
 	}
-	if err := cache.SetAcoustIDAPIKey(t.Context(), fake, ""); err != nil {
+	if err := cache.SetProviderKey(t.Context(), fake, settings.SourceAcoustID, ""); err != nil {
 		t.Fatalf("clear: %v", err)
 	}
 	if cache.Snapshot().AcoustIDConfigured() {
@@ -78,7 +78,7 @@ func TestAcoustIDAPIKey_CanBeCleared(t *testing.T) {
 func TestAcoustIDAPIKey_RefusedWithoutACipher(t *testing.T) {
 	cache, fake := newCache(t) // EnableSecrets deliberately not called.
 
-	if err := cache.SetAcoustIDAPIKey(t.Context(), fake, "a-key"); err == nil {
+	if err := cache.SetProviderKey(t.Context(), fake, settings.SourceAcoustID, "a-key"); err == nil {
 		t.Error("storing a key without a cipher succeeded, want a refusal")
 	}
 }

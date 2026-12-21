@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A read-only root folder is left alone by two more things: no subtitle file is written beside its videos, and empty folders on it are no longer deleted after a scan.
+- API change: the four per-provider key endpoints (/metadata/tmdb, tvdb, theaudiodb and acoustid /apikey) are gone; every provider key is stored with PUT /metadata/providers/{key}/apikey.
 - Lidarr import: the preview now also counts the albums it would add per root folder, new and already here, as the chosen options would take them.
 - Library settings: File Management is drawn from the same settings list as the other library pages, and its settings can be read and changed through the library settings API. API change: the library settings and media types answers carry catalogue keys instead of English names and help.
 - Identification: a file or folder that says "The Movie", "The Series" or "The Animated Series" now finds the title that leaves it out, and the other way round.

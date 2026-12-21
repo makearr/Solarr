@@ -70,7 +70,7 @@ func (h Housekeeping) AfterSweep(
 			failures = append(failures, err)
 		}
 	}
-	if fileManagement.DeleteEmptyFolders {
+	if fileManagement.DeleteEmptyFolders && !root.ReadOnly {
 		h.deleteEmptyFolders(root.Path, outcome.EmptyDirectories, !fileManagement.CreateEmptyArtistFolders)
 	}
 	if fileManagement.CreateEmptyArtistFolders {

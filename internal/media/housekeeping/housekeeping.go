@@ -35,7 +35,7 @@ func (h Sweep) AfterSweep(ctx context.Context, root settings.RootFolder, categor
 	if !found {
 		return nil
 	}
-	if category.FileManagement.DeleteEmptyFolders && h.FS != nil {
+	if category.FileManagement.DeleteEmptyFolders && h.FS != nil && !root.ReadOnly {
 		h.deleteEmptyFolders(root.Path, outcome.EmptyDirectories)
 	}
 	if !category.FileManagement.UnmonitorDeleted || outcome.MissingSince.IsZero() {

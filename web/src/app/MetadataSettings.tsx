@@ -165,14 +165,16 @@ export function usePatchMetadataSettings(stored: Settings | undefined) {
   });
 }
 
-function useKeySaver(path: "/metadata/tmdb/apikey" | "/metadata/tvdb/apikey" | "/metadata/theaudiodb/apikey" | "/metadata/acoustid/apikey") {
+function useKeySaver(provider: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { handlesErrors: true },
     mutationFn: async (key: string) => {
-      await ok(api.POST(path, { body: { api_key: key } }));
+      await ok(api.PUT("/metadata/providers/{key}/apikey", { params: { path: { key: provider } }, body: { api_key: key } }));
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["metadata-settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["metadata-providers"] });
       void queryClient.invalidateQueries({ queryKey: ["tv-providers"] });
     },
   });
@@ -358,10 +360,10 @@ function ProviderDetails({
   onPatch: (change: Partial<Settings>) => void;
   patching: boolean;
 }) {
-  const tmdb = useKeySaver("/metadata/tmdb/apikey");
-  const tvdb = useKeySaver("/metadata/tvdb/apikey");
-  const audiodb = useKeySaver("/metadata/theaudiodb/apikey");
-  const acoustid = useKeySaver("/metadata/acoustid/apikey");
+  const tmdb = useKeySaver("tmdb");
+  const tvdb = useKeySaver("tvdb");
+  const audiodb = useKeySaver("theaudiodb");
+  const acoustid = useKeySaver("acoustid");
   const failed = <p className="text-xs text-danger">{t("metadataSettings.thatKeyCouldNot")}</p>;
   switch (providerKey) {
     case "brainzmash":
@@ -378,7 +380,7 @@ function ProviderDetails({
     case "tmdb":
       return (
         <>
-          <ApiKeyForm key={`tmdb-${String(settings.tmdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.tmdbKey")} unset="not set" stored={settings.tmdb_api_key?.has_value ?? false} onSave={(key) => tmdb.mutate(key)} busy={tmdb.isPending} maxLength={512}>
+          <ApiKeyForm key={`tmdb-${String(settings.tmdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.tmdbKey")} unset={t("metadataSettings.notSet")} stored={settings.tmdb_api_key?.has_value ?? false} onSave={(key) => tmdb.mutate(key)} busy={tmdb.isPending} maxLength={512}>
             {t("metadataSettings.freeCreateAnAccountAt")}{" "}
             <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
               {t("metadataSettings.themoviedbOrgSettingsApi")}
@@ -391,7 +393,7 @@ function ProviderDetails({
     case "tvdb":
       return (
         <>
-          <ApiKeyForm key={`tvdb-${String(settings.tvdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.thetvdbKey")} unset="the built-in key is used" stored={settings.tvdb_api_key?.has_value ?? false} onSave={(key) => tvdb.mutate(key)} busy={tvdb.isPending}>
+          <ApiKeyForm key={`tvdb-${String(settings.tvdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.thetvdbKey")} unset={t("metadataSettings.theBuiltInKeyIsUsed")} stored={settings.tvdb_api_key?.has_value ?? false} onSave={(key) => tvdb.mutate(key)} busy={tvdb.isPending}>
             {t("metadataSettings.tvdbKeyOptional")}
           </ApiKeyForm>
           {tvdb.isError && failed}
@@ -400,7 +402,7 @@ function ProviderDetails({
     case "theaudiodb":
       return (
         <>
-          <ApiKeyForm key={`theaudiodb-${String(settings.theaudiodb_api_key?.has_value ?? false)}`} label={t("metadataSettings.theaudiodbApiKey")} unset="the free public key is used" stored={settings.theaudiodb_api_key?.has_value ?? false} onSave={(key) => audiodb.mutate(key)} busy={audiodb.isPending}>
+          <ApiKeyForm key={`theaudiodb-${String(settings.theaudiodb_api_key?.has_value ?? false)}`} label={t("metadataSettings.theaudiodbApiKey")} unset={t("metadataSettings.theFreePublicKeyIsUsed")} stored={settings.theaudiodb_api_key?.has_value ?? false} onSave={(key) => audiodb.mutate(key)} busy={audiodb.isPending}>
             {t("metadataSettings.optionalASupporterKey")}
           </ApiKeyForm>
           {audiodb.isError && failed}
@@ -409,7 +411,7 @@ function ProviderDetails({
     case "acoustid":
       return (
         <>
-          <ApiKeyForm key={`acoustid-${String(settings.acoustid_api_key?.has_value ?? false)}`} label={t("metadataSettings.acoustidApiKey")} unset="not set" stored={settings.acoustid_api_key?.has_value ?? false} onSave={(key) => acoustid.mutate(key)} busy={acoustid.isPending}>
+          <ApiKeyForm key={`acoustid-${String(settings.acoustid_api_key?.has_value ?? false)}`} label={t("metadataSettings.acoustidApiKey")} unset={t("metadataSettings.notSet")} stored={settings.acoustid_api_key?.has_value ?? false} onSave={(key) => acoustid.mutate(key)} busy={acoustid.isPending}>
             {tr("metadataSettings.acoustidHelp", { link: <a href="https://acoustid.org/new-application" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
               {t("metadataSettings.acoustidOrgNewApplication")}
             </a> })}
@@ -427,18 +429,11 @@ function ProviderDetails({
 
 /** The key of a provider stored through the one key endpoint every newer provider shares. */
 function GenericKeyForm({ provider }: { provider: Provider }) {
-  const queryClient = useQueryClient();
-  const save = useMutation({
-    meta: { handlesErrors: true },
-    mutationFn: async (key: string) => {
-      await ok(api.PUT("/metadata/providers/{key}/apikey", { params: { path: { key: provider.key } }, body: { api_key: key } }));
-    },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["metadata-providers"] }),
-  });
+  const save = useKeySaver(provider.key);
   const signup = KEY_SIGNUP[provider.key];
   return (
     <>
-      <ApiKeyForm key={`${provider.key}-${String(provider.key_stored)}`} label={t("metadataSettings.key", { label: provider.label })} unset="not set" stored={provider.key_stored} onSave={(key) => save.mutate(key)} busy={save.isPending}>
+      <ApiKeyForm key={`${provider.key}-${String(provider.key_stored)}`} label={t("metadataSettings.key", { label: provider.label })} unset={t("metadataSettings.notSet")} stored={provider.key_stored} onSave={(key) => save.mutate(key)} busy={save.isPending}>
         {t("metadataSettings.freeGetOneAt")}{" "}
         <a href={signup?.url} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
           {signup?.label}

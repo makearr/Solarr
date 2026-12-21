@@ -19,7 +19,7 @@ export function factsOf(evidence: readonly EvidenceFact[] | undefined): Record<s
 }
 
 const PASS_LABELS: Record<string, string> = {
-  embedded_tags: "MusicBrainz IDs in the file",
+  embedded_tags: t("identificationEvidence.musicbrainzIdsInTheFile"),
   album_match: t("identificationEvidence.wholeAlbumAgainstMusicbrainzTracklists"),
   media_server: t("identificationEvidence.idsYourMediaServerHoldsFor"),
   text_search: t("identificationEvidence.titleSearchPerFile"),
@@ -35,7 +35,7 @@ export function passLabel(pass: string): string {
 }
 
 const OUTCOME_LABELS: Record<string, string> = {
-  identified: "Identified",
+  identified: t("identificationEvidence.identified"),
   none: t("identificationEvidence.nothingFound"),
   failed: t("identificationEvidence.lookupFailedRetriedOnTheNext"),
   no_candidate: t("identificationEvidence.noAlbumFoundOnMusicbrainz"),
@@ -55,9 +55,9 @@ export function outcomeLabel(outcome: string): string {
 }
 
 const ATTEMPT_LABELS: Record<string, string> = {
-  identified: "Identified",
+  identified: t("identificationEvidence.identified"),
   queued: t("identificationEvidence.needsYourDecision"),
-  retry: "Interrupted -- will be retried",
+  retry: t("identificationEvidence.interruptedWillBeRetried"),
 };
 
 export function attemptLabel(outcome: string): string {

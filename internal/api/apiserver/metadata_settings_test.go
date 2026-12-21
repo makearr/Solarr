@@ -100,7 +100,7 @@ func TestSetAcoustIDAPIKey_StoresItSealedAndReportsOnlyThatItExists(t *testing.T
 		t.Error("acoustid_api_key.has_value = true before any key was set")
 	}
 
-	recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/acoustid/apikey",
+	recorder := fixture.do(authedPut(t, cookies, "/api/v1/metadata/providers/acoustid/apikey",
 		`{"api_key":"the-real-key"}`))
 	if recorder.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
@@ -134,8 +134,8 @@ func TestSetAcoustIDAPIKey_AnEmptyKeyClearsIt(t *testing.T) {
 	fixture.createUser(t, "admin", settings.RoleAdmin)
 	cookies := fixture.signIn(t, "admin")
 
-	fixture.do(authedPost(t, cookies, "/api/v1/metadata/acoustid/apikey", `{"api_key":"a-key"}`))
-	recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/acoustid/apikey", `{"api_key":"  "}`))
+	fixture.do(authedPut(t, cookies, "/api/v1/metadata/providers/acoustid/apikey", `{"api_key":"a-key"}`))
+	recorder := fixture.do(authedPut(t, cookies, "/api/v1/metadata/providers/acoustid/apikey", `{"api_key":"  "}`))
 	if recorder.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
 	}
@@ -151,7 +151,7 @@ func TestSetAcoustIDAPIKey_RequiresAdministrator(t *testing.T) {
 	fixture.createUser(t, "listener", settings.RoleReadonly)
 	cookies := fixture.signIn(t, "listener")
 
-	recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/acoustid/apikey", `{"api_key":"a-key"}`))
+	recorder := fixture.do(authedPut(t, cookies, "/api/v1/metadata/providers/acoustid/apikey", `{"api_key":"a-key"}`))
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", recorder.Code)
 	}
@@ -165,7 +165,7 @@ func TestSetAcoustIDAPIKey_RefusesWithoutSecretsConfigured(t *testing.T) {
 	fixture.createUser(t, "admin", settings.RoleAdmin)
 	cookies := fixture.signIn(t, "admin")
 
-	recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/acoustid/apikey", `{"api_key":"a-key"}`))
+	recorder := fixture.do(authedPut(t, cookies, "/api/v1/metadata/providers/acoustid/apikey", `{"api_key":"a-key"}`))
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503 with no cipher configured", recorder.Code)
 	}
@@ -214,8 +214,8 @@ func TestSetAcoustIDAPIKey_RetriesWhatAMissingKeySkipped(t *testing.T) {
 
 	post := func(body string) {
 		t.Helper()
-		if recorder := fixture.do(authedPost(t, cookies,
-			"/api/v1/metadata/acoustid/apikey", body)); recorder.Code != http.StatusNoContent {
+		if recorder := fixture.do(authedPut(t, cookies,
+			"/api/v1/metadata/providers/acoustid/apikey", body)); recorder.Code != http.StatusNoContent {
 			t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
 		}
 	}
@@ -251,7 +251,7 @@ func TestSetAcoustIDAPIKey_StoresTheKeyEvenIfTheRetryFails(t *testing.T) {
 	cookies := fixture.signIn(t, "admin")
 	fixture.fingerprintRetrier.err = errors.New("the queue is unreachable")
 
-	recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/acoustid/apikey", `{"api_key":"a-key"}`))
+	recorder := fixture.do(authedPut(t, cookies, "/api/v1/metadata/providers/acoustid/apikey", `{"api_key":"a-key"}`))
 	if recorder.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
 	}
@@ -272,8 +272,8 @@ func TestSetTMDBAndTVDBKeys_AreSealedAndReportedAsPresenceOnly(t *testing.T) {
 	fixture.createUser(t, "admin", settings.RoleAdmin)
 	cookies := fixture.signIn(t, "admin")
 
-	for path, secret := range map[string]string{"/api/v1/metadata/tmdb/apikey": "tmdb-secret", "/api/v1/metadata/tvdb/apikey": "tvdb-secret"} {
-		if recorder := fixture.do(authedPost(t, cookies, path, `{"api_key":"`+secret+`"}`)); recorder.Code != http.StatusNoContent {
+	for path, secret := range map[string]string{"/api/v1/metadata/providers/tmdb/apikey": "tmdb-secret", "/api/v1/metadata/providers/tvdb/apikey": "tvdb-secret"} {
+		if recorder := fixture.do(authedPut(t, cookies, path, `{"api_key":"`+secret+`"}`)); recorder.Code != http.StatusNoContent {
 			t.Fatalf("%s: status = %d, body = %s", path, recorder.Code, recorder.Body)
 		}
 	}
@@ -296,7 +296,7 @@ func TestSetTMDBAndTVDBKeys_AreSealedAndReportedAsPresenceOnly(t *testing.T) {
 		t.Errorf("stored TMDB key = %q, err = %v", stored, err)
 	}
 
-	fixture.do(authedPost(t, cookies, "/api/v1/metadata/tmdb/apikey", `{"api_key":""}`))
+	fixture.do(authedPut(t, cookies, "/api/v1/metadata/providers/tmdb/apikey", `{"api_key":""}`))
 	if stored, err := fixture.cache.TMDBAPIKey(); err != nil || stored != "" {
 		t.Errorf("TMDB key after clearing = %q, err = %v", stored, err)
 	}
@@ -306,9 +306,12 @@ func TestTVProviderKeysAndTestsRequireAnAdministrator(t *testing.T) {
 	fixture := newWorksFixture(t)
 	fixture.createUser(t, "listener", settings.RoleReadonly)
 	cookies := fixture.signIn(t, "listener")
-	for _, path := range []string{"/api/v1/metadata/tmdb/apikey", "/api/v1/metadata/tvdb/apikey", "/api/v1/metadata/tv/providers/test"} {
-		if recorder := fixture.do(authedPost(t, cookies, path, `{"api_key":"k"}`)); recorder.Code != http.StatusForbidden {
+	for _, path := range []string{"/api/v1/metadata/providers/tmdb/apikey", "/api/v1/metadata/providers/acoustid/apikey"} {
+		if recorder := fixture.do(authedPut(t, cookies, path, `{"api_key":"k"}`)); recorder.Code != http.StatusForbidden {
 			t.Errorf("%s: status = %d, want 403", path, recorder.Code)
 		}
+	}
+	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/tv/providers/test", "")); recorder.Code != http.StatusForbidden {
+		t.Errorf("test: status = %d, want 403", recorder.Code)
 	}
 }

@@ -14682,11 +14682,6 @@ type SetMediaServerPathsJSONBody = []MediaServerPathPair
 // SetMediaServerUsersJSONBody defines body for SetMediaServerUsers for application/json ContentType.
 type SetMediaServerUsersJSONBody = []MediaServerUserMap
 
-// SetAcoustIDAPIKeyJSONBody defines body for SetAcoustIDAPIKey for application/json ContentType.
-type SetAcoustIDAPIKeyJSONBody struct {
-	ApiKey *string `json:"api_key,omitempty"`
-}
-
 // SetMetadataProviderEnabledJSONBody defines body for SetMetadataProviderEnabled for application/json ContentType.
 type SetMetadataProviderEnabledJSONBody struct {
 	Enabled bool `json:"enabled"`
@@ -14701,21 +14696,6 @@ type SetMetadataProviderKeyJSONBody struct {
 // SetMetadataProviderPaceJSONBody defines body for SetMetadataProviderPace for application/json ContentType.
 type SetMetadataProviderPaceJSONBody struct {
 	PerMinute int64 `json:"per_minute"`
-}
-
-// SetTheAudioDBAPIKeyJSONBody defines body for SetTheAudioDBAPIKey for application/json ContentType.
-type SetTheAudioDBAPIKeyJSONBody struct {
-	ApiKey *string `json:"api_key,omitempty"`
-}
-
-// SetTMDBAPIKeyJSONBody defines body for SetTMDBAPIKey for application/json ContentType.
-type SetTMDBAPIKeyJSONBody struct {
-	ApiKey *string `json:"api_key,omitempty"`
-}
-
-// SetTVDBAPIKeyJSONBody defines body for SetTVDBAPIKey for application/json ContentType.
-type SetTVDBAPIKeyJSONBody struct {
-	ApiKey *string `json:"api_key,omitempty"`
 }
 
 // ListMoveJobsParams defines parameters for ListMoveJobs.
@@ -15876,9 +15856,6 @@ type SetMediaServerPathsJSONRequestBody = SetMediaServerPathsJSONBody
 // SetMediaServerUsersJSONRequestBody defines body for SetMediaServerUsers for application/json ContentType.
 type SetMediaServerUsersJSONRequestBody = SetMediaServerUsersJSONBody
 
-// SetAcoustIDAPIKeyJSONRequestBody defines body for SetAcoustIDAPIKey for application/json ContentType.
-type SetAcoustIDAPIKeyJSONRequestBody SetAcoustIDAPIKeyJSONBody
-
 // SetMetadataProviderEnabledJSONRequestBody defines body for SetMetadataProviderEnabled for application/json ContentType.
 type SetMetadataProviderEnabledJSONRequestBody SetMetadataProviderEnabledJSONBody
 
@@ -15890,15 +15867,6 @@ type SetMetadataProviderPaceJSONRequestBody SetMetadataProviderPaceJSONBody
 
 // UpdateMetadataSettingsJSONRequestBody defines body for UpdateMetadataSettings for application/json ContentType.
 type UpdateMetadataSettingsJSONRequestBody = MetadataSettings
-
-// SetTheAudioDBAPIKeyJSONRequestBody defines body for SetTheAudioDBAPIKey for application/json ContentType.
-type SetTheAudioDBAPIKeyJSONRequestBody SetTheAudioDBAPIKeyJSONBody
-
-// SetTMDBAPIKeyJSONRequestBody defines body for SetTMDBAPIKey for application/json ContentType.
-type SetTMDBAPIKeyJSONRequestBody SetTMDBAPIKeyJSONBody
-
-// SetTVDBAPIKeyJSONRequestBody defines body for SetTVDBAPIKey for application/json ContentType.
-type SetTVDBAPIKeyJSONRequestBody SetTVDBAPIKeyJSONBody
 
 // UpdateNetworkSettingsJSONRequestBody defines body for UpdateNetworkSettings for application/json ContentType.
 type UpdateNetworkSettingsJSONRequestBody = NetworkSettingsUpdate
@@ -16934,9 +16902,6 @@ type ServerInterface interface {
 	// ListMediaTypes The media types this build can manage, with what each calls its entities.
 	// (GET /mediatypes)
 	ListMediaTypes(w http.ResponseWriter, r *http.Request)
-	// SetAcoustIDAPIKey Replace or clear the AcoustID application key. Administrator only. A separate endpoint from PATCH /metadata/settings, the same shape an indexer's own key uses: resealing the credential on every unrelated edit would be silent, pointless churn. An empty api_key clears it, which disables the fingerprint rung rather than failing it.
-	// (POST /metadata/acoustid/apikey)
-	SetAcoustIDAPIKey(w http.ResponseWriter, r *http.Request)
 	// ListMetadataProviders Every metadata provider, what it is for and whether it is switched on.
 	// (GET /metadata/providers)
 	ListMetadataProviders(w http.ResponseWriter, r *http.Request)
@@ -16955,21 +16920,12 @@ type ServerInterface interface {
 	// UpdateMetadataSettings Change the metadata providers' settings. Administrator only.
 	// (PATCH /metadata/settings)
 	UpdateMetadataSettings(w http.ResponseWriter, r *http.Request)
-	// SetTheAudioDBAPIKey Replace or clear an own TheAudioDB key; clearing it goes back to the public key. Administrator only.
-	// (POST /metadata/theaudiodb/apikey)
-	SetTheAudioDBAPIKey(w http.ResponseWriter, r *http.Request)
-	// SetTMDBAPIKey Replace or clear the user's own TMDB credential, a v4 read access token or a v3 API key. Administrator only.
-	// (POST /metadata/tmdb/apikey)
-	SetTMDBAPIKey(w http.ResponseWriter, r *http.Request)
 	// ListTVProviders The TV metadata providers, what each adds and whether it has the key it needs. Asks nothing of the providers.
 	// (GET /metadata/tv/providers)
 	ListTVProviders(w http.ResponseWriter, r *http.Request)
 	// TestTVProviders Ask each TV metadata provider one cheap question and report what came back. Administrator only.
 	// (POST /metadata/tv/providers/test)
 	TestTVProviders(w http.ResponseWriter, r *http.Request)
-	// SetTVDBAPIKey Replace or clear an own TheTVDB v4 project key; clearing it goes back to the built-in key. Administrator only.
-	// (POST /metadata/tvdb/apikey)
-	SetTVDBAPIKey(w http.ResponseWriter, r *http.Request)
 	// ListMoveJobs Every move job (ADR-51), newest first.
 	// (GET /moves)
 	ListMoveJobs(w http.ResponseWriter, r *http.Request, params ListMoveJobsParams)
@@ -19240,12 +19196,6 @@ func (_ Unimplemented) ListMediaTypes(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SetAcoustIDAPIKey Replace or clear the AcoustID application key. Administrator only. A separate endpoint from PATCH /metadata/settings, the same shape an indexer's own key uses: resealing the credential on every unrelated edit would be silent, pointless churn. An empty api_key clears it, which disables the fingerprint rung rather than failing it.
-// (POST /metadata/acoustid/apikey)
-func (_ Unimplemented) SetAcoustIDAPIKey(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // ListMetadataProviders Every metadata provider, what it is for and whether it is switched on.
 // (GET /metadata/providers)
 func (_ Unimplemented) ListMetadataProviders(w http.ResponseWriter, r *http.Request) {
@@ -19282,18 +19232,6 @@ func (_ Unimplemented) UpdateMetadataSettings(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SetTheAudioDBAPIKey Replace or clear an own TheAudioDB key; clearing it goes back to the public key. Administrator only.
-// (POST /metadata/theaudiodb/apikey)
-func (_ Unimplemented) SetTheAudioDBAPIKey(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// SetTMDBAPIKey Replace or clear the user's own TMDB credential, a v4 read access token or a v3 API key. Administrator only.
-// (POST /metadata/tmdb/apikey)
-func (_ Unimplemented) SetTMDBAPIKey(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // ListTVProviders The TV metadata providers, what each adds and whether it has the key it needs. Asks nothing of the providers.
 // (GET /metadata/tv/providers)
 func (_ Unimplemented) ListTVProviders(w http.ResponseWriter, r *http.Request) {
@@ -19303,12 +19241,6 @@ func (_ Unimplemented) ListTVProviders(w http.ResponseWriter, r *http.Request) {
 // TestTVProviders Ask each TV metadata provider one cheap question and report what came back. Administrator only.
 // (POST /metadata/tv/providers/test)
 func (_ Unimplemented) TestTVProviders(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// SetTVDBAPIKey Replace or clear an own TheTVDB v4 project key; clearing it goes back to the built-in key. Administrator only.
-// (POST /metadata/tvdb/apikey)
-func (_ Unimplemented) SetTVDBAPIKey(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27800,20 +27732,6 @@ func (siw *ServerInterfaceWrapper) ListMediaTypes(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// SetAcoustIDAPIKey operation middleware
-func (siw *ServerInterfaceWrapper) SetAcoustIDAPIKey(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetAcoustIDAPIKey(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListMetadataProviders operation middleware
 func (siw *ServerInterfaceWrapper) ListMetadataProviders(w http.ResponseWriter, r *http.Request) {
 
@@ -27934,34 +27852,6 @@ func (siw *ServerInterfaceWrapper) UpdateMetadataSettings(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
-// SetTheAudioDBAPIKey operation middleware
-func (siw *ServerInterfaceWrapper) SetTheAudioDBAPIKey(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetTheAudioDBAPIKey(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetTMDBAPIKey operation middleware
-func (siw *ServerInterfaceWrapper) SetTMDBAPIKey(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetTMDBAPIKey(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListTVProviders operation middleware
 func (siw *ServerInterfaceWrapper) ListTVProviders(w http.ResponseWriter, r *http.Request) {
 
@@ -27981,20 +27871,6 @@ func (siw *ServerInterfaceWrapper) TestTVProviders(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestTVProviders(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetTVDBAPIKey operation middleware
-func (siw *ServerInterfaceWrapper) SetTVDBAPIKey(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetTVDBAPIKey(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35330,18 +35206,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/metadata/settings", wrapper.UpdateMetadataSettings)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/metadata/acoustid/apikey", wrapper.SetAcoustIDAPIKey)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/metadata/theaudiodb/apikey", wrapper.SetTheAudioDBAPIKey)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/metadata/tmdb/apikey", wrapper.SetTMDBAPIKey)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/metadata/tvdb/apikey", wrapper.SetTVDBAPIKey)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/metadata/tv/providers", wrapper.ListTVProviders)

@@ -111,9 +111,28 @@ func (s *Server) SetMetadataProviderKey(w http.ResponseWriter, r *http.Request, 
 		writeError(w, s.logger, err)
 		return
 	}
+	hadKey := s.auth.Settings.Snapshot().ProviderKeyStored(key)
 	s.setProviderKey(w, r, setting, func(ctx context.Context, cl clock.Clock, secret secrets.Secret) error {
-		return s.auth.Settings.SetProviderKey(ctx, cl, key, secret)
+		if err := s.auth.Settings.SetProviderKey(ctx, cl, key, secret); err != nil {
+			return err
+		}
+		if key == settings.SourceAcoustID && !hadKey && !secret.IsZero() {
+			s.retryFingerprintSkipped(ctx)
+		}
+		return nil
 	})
+}
+
+// The files an absent AcoustID key made the fingerprint pass skip run again once one arrives (D12); never fatal.
+func (s *Server) retryFingerprintSkipped(ctx context.Context) {
+	if s.fingerprintRetrier == nil {
+		return
+	}
+	if directories, err := s.fingerprintRetrier.RetryFingerprintSkipped(ctx); err != nil {
+		s.logger.Warn("could not re-run what a missing AcoustID key skipped", "error", err)
+	} else if directories > 0 {
+		s.logger.Info("re-running what a missing AcoustID key skipped", "directories", directories)
+	}
 }
 
 func orEmpty(values []string) []string {
