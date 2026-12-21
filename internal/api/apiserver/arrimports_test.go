@@ -57,7 +57,7 @@ func (f *fakeArrSync) ListImports(_ context.Context, instanceID int64) ([]apiser
 	return f.runs, nil
 }
 
-func (f *fakeArrSync) GetImport(_ context.Context, id int64) (apiserver.ArrImportDetail, error) {
+func (f *fakeArrSync) GetImport(_ context.Context, id, _ int64, _ int) (apiserver.ArrImportDetail, error) {
 	f.lastGetImportID = id
 	if f.err != nil {
 		return apiserver.ArrImportDetail{}, f.err

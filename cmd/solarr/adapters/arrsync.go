@@ -384,13 +384,13 @@ func (a ArrSync) Forget(ctx context.Context, instanceID int64) error {
 	return a.Links.Forget(ctx, instanceID)
 }
 
-// GetImport answers one run's own detail, including every item it touched.
-func (a ArrSync) GetImport(ctx context.Context, id int64) (apiserver.ArrImportDetail, error) {
+// GetImport answers one run's own detail, with one page of the items it touched.
+func (a ArrSync) GetImport(ctx context.Context, id, afterItemID int64, limit int) (apiserver.ArrImportDetail, error) {
 	run, err := a.Imports.Get(ctx, id)
 	if err != nil {
 		return apiserver.ArrImportDetail{}, err
 	}
-	items, err := a.Imports.ListItems(ctx, id)
+	items, err := a.Imports.PageItems(ctx, id, afterItemID, limit)
 	if err != nil {
 		return apiserver.ArrImportDetail{}, err
 	}

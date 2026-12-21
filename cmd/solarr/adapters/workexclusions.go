@@ -5,6 +5,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // WorkExclusions satisfies apiserver.WorkExclusions over library.Exclusions: a work is excluded by every id it had, so
@@ -12,24 +13,21 @@ import (
 type WorkExclusions struct{ Exclusions library.Exclusions }
 
 // List answers one entry per removed work of a media type.
-func (a WorkExclusions) List(ctx context.Context, mediaType string) ([]apiserver.ExclusionRow, error) {
-	rows, err := a.Exclusions.List(ctx, mediaType)
+func (a WorkExclusions) List(ctx context.Context, mediaType string, after paginate.TextCursor, limit int) ([]apiserver.ExclusionRow, error) {
+	rows, err := a.Exclusions.Removals(ctx, mediaType, after, limit)
 	if err != nil {
 		return nil, err
 	}
-	type removal struct {
-		title string
-		at    int64
-	}
-	seen := map[removal]bool{}
-	entries := make([]apiserver.ExclusionRow, 0, len(rows))
-	for _, row := range rows {
-		if key := (removal{row.Title, row.CreatedAt}); !seen[key] {
-			seen[key] = true
-			entries = append(entries, apiserver.ExclusionRow{Title: row.Title, Provider: row.Provider, ExternalID: row.ExternalID, CreatedAt: row.CreatedAt})
-		}
+	entries := make([]apiserver.ExclusionRow, len(rows))
+	for i, row := range rows {
+		entries[i] = apiserver.ExclusionRow{Title: row.Title, Provider: row.Provider, ExternalID: row.ExternalID, CreatedAt: row.CreatedAt}
 	}
 	return entries, nil
+}
+
+// Count implements apiserver.WorkExclusions.
+func (a WorkExclusions) Count(ctx context.Context, mediaType string) (int64, error) {
+	return a.Exclusions.CountRemovals(ctx, mediaType)
 }
 
 // Allow lifts the removal the id belongs to, by every id of that removal.

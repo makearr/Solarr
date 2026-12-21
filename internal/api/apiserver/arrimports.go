@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/platform/httpx"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // ArrSyncOptions is what one import brings in (asked 2026-09-30): monitored and unmonitored items,
@@ -151,7 +152,7 @@ type ArrImportItem struct {
 	CreatedAt             int64
 }
 
-// ArrImportDetail is one run plus every item it touched.
+// ArrImportDetail is one run plus one page of the items it touched.
 type ArrImportDetail struct {
 	Run   ArrImportRun
 	Items []ArrImportItem
@@ -169,7 +170,7 @@ type ArrSync interface {
 	// Preview reads what Sync would do with options and changes nothing.
 	Preview(ctx context.Context, instanceID int64, options ArrSyncOptions) (ArrImportPreview, error)
 	ListImports(ctx context.Context, instanceID int64) ([]ArrImportRun, error)
-	GetImport(ctx context.Context, id int64) (ArrImportDetail, error)
+	GetImport(ctx context.Context, id, afterItemID int64, limit int) (ArrImportDetail, error)
 	Revert(ctx context.Context, id int64) (ArrImportRevertResult, error)
 	// RootFolders answers this instance's own configured root folders, read
 	// live -- the setup wizard's "import the root folder(s)" step.
@@ -461,7 +462,7 @@ func (s *Server) ListArrImports(w http.ResponseWriter, r *http.Request, params g
 }
 
 // GetArrImport answers one run's own detail, including every item it touched.
-func (s *Server) GetArrImport(w http.ResponseWriter, r *http.Request, id int64) {
+func (s *Server) GetArrImport(w http.ResponseWriter, r *http.Request, id int64, params gen.GetArrImportParams) {
 	if !s.requireAdministrator(w, r) {
 		return
 	}
@@ -470,16 +471,21 @@ func (s *Server) GetArrImport(w http.ResponseWriter, r *http.Request, id int64) 
 		return
 	}
 
-	detail, err := s.arrSync.GetImport(r.Context(), id)
+	after, limit, ok := s.pageRequest(w, params.Cursor, params.Limit)
+	if !ok {
+		return
+	}
+	detail, err := s.arrSync.GetImport(r.Context(), id, after.ID, limit+1)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
-	items := make([]gen.ArrImportItem, len(detail.Items))
-	for index, item := range detail.Items {
+	page, next := cutPage(detail.Items, limit, func(item ArrImportItem) paginate.TextCursor { return paginate.TextCursor{ID: item.ID} })
+	items := make([]gen.ArrImportItem, len(page))
+	for index, item := range page {
 		items[index] = arrImportItemView(item)
 	}
-	writeJSON(w, s.logger, http.StatusOK, gen.ArrImportDetail{Run: arrImportRunView(detail.Run), Items: items})
+	writeJSON(w, s.logger, http.StatusOK, gen.ArrImportDetail{Run: arrImportRunView(detail.Run), Items: items, NextCursor: next})
 }
 
 // RevertArrImport undoes one run. Administrator only.

@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // Crossovers implements apiserver.Crossovers over library.Crossovers.
@@ -75,14 +76,17 @@ func crossoverViews(events []library.Crossover) []gen.Crossover {
 }
 
 // List implements apiserver.Crossovers.
-func (a Crossovers) List(ctx context.Context, mediaType string, categoryID int64) ([]gen.Crossover, []gen.SameContentSuggestion, error) {
-	events, err := a.Crossovers.ListInCategory(ctx, mediaType, categoryID)
+func (a Crossovers) List(ctx context.Context, mediaType string, categoryID int64, after paginate.TextCursor, limit int) ([]gen.Crossover, []gen.SameContentSuggestion, error) {
+	events, err := a.Crossovers.PageInCategory(ctx, mediaType, categoryID, after, limit)
 	if err != nil {
 		return nil, nil, err
 	}
-	suggestions, err := a.Crossovers.Suggestions(ctx, mediaType, categoryID, suggestionsShown)
-	if err != nil {
-		return nil, nil, err
+	// The suggestions are capped, so they come once, with the first page.
+	var suggestions []library.SameContentSuggestion
+	if after.Zero() {
+		if suggestions, err = a.Crossovers.Suggestions(ctx, mediaType, categoryID, suggestionsShown); err != nil {
+			return nil, nil, err
+		}
 	}
 	views := make([]gen.SameContentSuggestion, len(suggestions))
 	for i, s := range suggestions {

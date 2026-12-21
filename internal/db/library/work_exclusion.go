@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // Exclusions are the works the user removed and asked not to see again, of any media type.
@@ -117,4 +119,29 @@ func (e Exclusions) List(ctx context.Context, mediaType string) ([]WorkExclusion
 		out[i] = WorkExclusion{MediaType: row.MediaType, Provider: row.Provider, ExternalID: row.ExternalID, Title: row.Title, CreatedAt: row.CreatedAt}
 	}
 	return out, nil
+}
+
+// Removals answers one entry per removed work of a media type, by title, after the cursor (its title and moment).
+func (e Exclusions) Removals(ctx context.Context, mediaType string, after paginate.TextCursor, limit int) ([]WorkExclusion, error) {
+	rows, err := librarydb.New(e.store.Read()).ListWorkExclusionRemovals(ctx, librarydb.ListWorkExclusionRemovalsParams{
+		MediaType: mediaType, AfterTitle: after.Sort, AfterAt: after.ID, RowLimit: int64(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: list removals: %w", err)
+	}
+	out := make([]WorkExclusion, len(rows))
+	for i, row := range rows {
+		provider, externalID, _ := strings.Cut(row.FirstID, "\x1f")
+		out[i] = WorkExclusion{MediaType: mediaType, Provider: provider, ExternalID: externalID, Title: row.Title, CreatedAt: row.CreatedAt}
+	}
+	return out, nil
+}
+
+// CountRemovals counts a media type's removed works, up to 10000.
+func (e Exclusions) CountRemovals(ctx context.Context, mediaType string) (int64, error) {
+	count, err := librarydb.New(e.store.Read()).CountWorkExclusionRemovals(ctx, mediaType)
+	if err != nil {
+		return 0, fmt.Errorf("library: count removals: %w", err)
+	}
+	return count, nil
 }

@@ -9,6 +9,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
 import { useLibraries } from "@/lib/resources";
+import { useCrossovers } from "@/lib/useCollections";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
 import { IgnoreButton, IgnoreHeldButton } from "@/ui/IgnoreButton";
@@ -23,6 +24,7 @@ import { inputStyle } from "@/ui/form";
 import { useLibrary } from "@/lib/useLibrary";
 
 import { ReadingListImport } from "./ReadingListImport";
+import { VirtualWall } from "./VirtualWall";
 import { AddToLibrary } from "./work/AddToSolarr";
 
 type Crossover = components["schemas"]["Crossover"];
@@ -67,10 +69,7 @@ export function CrossoverIndex() {
   const queryClient = useQueryClient();
   const [importing, setImporting] = useState(false);
   const importable = useLibrary(categoryId)?.media_type === "comic";
-  const list = useQuery({
-    queryKey: ["crossovers", categoryId],
-    queryFn: () => ok(api.GET("/crossovers", { params: { query: { category_id: Number(categoryId) } } })),
-  });
+  const list = useCrossovers(categoryId);
   const link = useMutation({
     mutationFn: async (suggestion: Suggestion) => {
       await ok(api.POST("/parts/{id}/same-content", { params: { path: { id: suggestion.part_id } }, body: { part_id: suggestion.other_part_id } }));
@@ -90,7 +89,7 @@ export function CrossoverIndex() {
     },
   });
   if (list.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("work.loading")}</p>;
-  if (!list.data) return <p className="p-6 text-sm text-danger">{t("crossover.failed")}</p>;
+  if (!list.events) return <p className="p-6 text-sm text-danger">{t("crossover.failed")}</p>;
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-4xl flex-col gap-5 p-4">
@@ -101,22 +100,30 @@ export function CrossoverIndex() {
           </div>
         )}
         {importing && <ReadingListImport categoryId={categoryId} onClose={() => setImporting(false)} />}
-        {list.data.events.length === 0 && <EmptyState title={t(importable ? "crossover.none.comic" : "crossover.none")} />}
-        {list.data.events.map((event) => (
-          <section key={event.id} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
+        {list.events.length === 0 && <EmptyState title={t(importable ? "crossover.none.comic" : "crossover.none")} />}
+        {list.events.length > 0 && (
+          <VirtualWall
+            items={list.events}
+            itemKey={(event) => String(event.id)}
+            estimate={200}
+            gap={20}
+            render={(event) => (
+          <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
             <Link to="/crossovers/$id" params={{ id: String(event.id) }} className="font-medium hover:underline">
               {event.name}
             </Link>
             <p className="text-xs text-ink-muted">{t("crossover.parts", { count: event.members.length, of: event.total_parts })}</p>
             <MemberList event={event} categoryId={categoryId} />
           </section>
-        ))}
-        {list.data.suggestions.length > 0 && (
+            )}
+          />
+        )}
+        {list.suggestions.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-semibold">{t("crossover.suggestions")}</h2>
             <p className="text-xs text-ink-muted">{t("crossover.suggestionsHelp")}</p>
             <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface text-sm">
-              {list.data.suggestions.map((suggestion) => (
+              {list.suggestions.map((suggestion) => (
                 <li key={`${suggestion.part_id}-${suggestion.other_part_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                   <span className="font-medium">{suggestion.title}</span>
                   <span className="text-xs text-ink-muted">{suggestion.date}</span>
@@ -401,10 +408,7 @@ export function CrossoverDialog({ part, categoryId, onClose }: { part: { id: num
   const [query, setQuery] = useState("");
   const [seriesId, setSeriesId] = useState<number>();
   const [otherPart, setOtherPart] = useState<number>();
-  const events = useQuery({
-    queryKey: ["crossovers", categoryId],
-    queryFn: () => ok(api.GET("/crossovers", { params: { query: { category_id: Number(categoryId) } } })),
-  });
+  const events = useCrossovers(categoryId);
   const series = useQuery({
     queryKey: ["crossover-series", categoryId, query],
     enabled: query.trim().length >= 2,
@@ -431,7 +435,7 @@ export function CrossoverDialog({ part, categoryId, onClose }: { part: { id: num
         await ok(api.POST("/crossovers", { body: { category_id: Number(categoryId), name: name.trim(), part_ids: [part.id] } }));
         return;
       }
-      const event = events.data?.events.find((entry) => String(entry.id) === eventChoice);
+      const event = events.events?.find((entry) => String(entry.id) === eventChoice);
       if (!event) return;
       await ok(api.PUT("/crossovers/{id}", {
         params: { path: { id: event.id } },
@@ -455,7 +459,7 @@ export function CrossoverDialog({ part, categoryId, onClose }: { part: { id: num
           <div className="flex flex-wrap items-end gap-2">
             <select className={inputStyle} value={eventChoice} onChange={(changeEvent) => setEventChoice(changeEvent.target.value)} aria-label={t("crossover.joinEvent")}>
               <option value="new">{t("crossover.newEvent")}</option>
-              {events.data?.events.map((event) => (
+              {(events.events ?? []).map((event) => (
                 <option key={event.id} value={String(event.id)}>
                   {event.name}
                 </option>

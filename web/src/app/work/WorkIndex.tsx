@@ -1,7 +1,7 @@
 import { useDensityScale } from "@/lib/density";
 import { useMemo, useRef, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 
 import { showToast } from "@/lib/toast";
 import { api, ok } from "@/api/client";
@@ -45,6 +45,7 @@ import { PersonFilter } from "../PersonFilter";
 import { BulkEditWork } from "./EditWork";
 import { LibraryMoveDialog } from "./LibraryMoveDialog";
 import { formatMinutes } from "./workFormat";
+import { VirtualWall } from "../VirtualWall";
 
 type Work = components["schemas"]["Work"];
 
@@ -644,11 +645,13 @@ function BulkBar({
 function Exclusions({ mediaType, words }: { mediaType: string | undefined; words: ReturnType<typeof vocabularyOf> }) {
   const queryClient = useQueryClient();
   const administrator = useIsAdministrator();
-  const excluded = useQuery({
+  const excluded = useInfiniteQuery({
     queryKey: ["work-exclusions", mediaType],
     enabled: administrator && mediaType !== undefined,
     retry: false,
-    queryFn: () => ok(api.GET("/works/exclusions", { params: { query: { media_type: mediaType ?? "" } } })),
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => ok(api.GET("/works/exclusions", { params: { query: { media_type: mediaType ?? "", cursor: pageParam || undefined, limit: 100 } } })),
+    getNextPageParam: (page) => page.next_cursor,
   });
   const allow = useMutation({
     mutationFn: async (entry: { provider: string; external_id: string }) => {
@@ -656,22 +659,33 @@ function Exclusions({ mediaType, words }: { mediaType: string | undefined; words
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["work-exclusions", mediaType] }),
   });
-  if (!excluded.data || excluded.data.length === 0) return null;
+  const entries = excluded.data?.pages.flatMap((page) => page.items) ?? [];
+  if (entries.length === 0) return null;
   return (
     <details className="border-b border-border-subtle px-4 py-1.5 text-xs text-ink-muted">
       <summary className="cursor-pointer">
-        {t("workIndex.removedWorksThatAreNot", { works: words.works ?? "", data: excluded.data.length })}
+        {t("workIndex.removedWorksThatAreNot", { works: words.works ?? "", data: excluded.data?.pages[0]?.total ?? entries.length })}
       </summary>
-      <ul className="mt-1 flex flex-col gap-1">
-        {excluded.data.map((entry) => (
-          <li key={`${entry.provider}:${entry.external_id}`} className="flex items-center gap-2">
-            <span className="text-ink">{entry.title}</span>
-            <Button variant="ghost" busy={allow.isPending} onClick={() => allow.mutate(entry)}>
-              {t("blocklist.allowAgain")}
-            </Button>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-1">
+        <VirtualWall
+          items={entries}
+          itemKey={(entry) => `${entry.provider}:${entry.external_id}`}
+          estimate={26}
+          gap={4}
+          maxHeight="12rem"
+          onNearEnd={() => {
+            if (excluded.hasNextPage && !excluded.isFetchingNextPage) void excluded.fetchNextPage();
+          }}
+          render={(entry) => (
+            <div className="flex items-center gap-2">
+              <span className="text-ink">{entry.title}</span>
+              <Button variant="ghost" busy={allow.isPending} onClick={() => allow.mutate(entry)}>
+                {t("blocklist.allowAgain")}
+              </Button>
+            </div>
+          )}
+        />
+      </div>
     </details>
   );
 }

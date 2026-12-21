@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // recommendationChunk bounds one transaction (200 rows).
@@ -417,23 +420,44 @@ type IgnoredState struct {
 }
 
 // IgnoredState answers the ignores that apply to the person in one media type.
-func (r Recommendations) IgnoredState(ctx context.Context, userID int64, mediaType string) (IgnoredState, error) {
+func (r Recommendations) IgnoredState(ctx context.Context, userID int64, mediaType string, after paginate.TextCursor, limit int) (IgnoredState, *paginate.TextCursor, error) {
 	queries := librarydb.New(r.store.Read())
-	items, err := queries.ListIgnoredItems(ctx, librarydb.ListIgnoredItemsParams{UserID: userID, MediaType: mediaType})
-	if err != nil {
-		return IgnoredState{}, fmt.Errorf("library: ignored items: %w", err)
+	params := librarydb.ListIgnoredItemsParams{UserID: userID, MediaType: mediaType, AfterUser: math.MaxInt64, RowLimit: int64(limit) + 1}
+	if !after.Zero() {
+		key := strings.SplitN(after.Sort, "\x1f", 3)
+		if len(key) != 3 {
+			return IgnoredState{}, nil, paginate.ErrBadCursor
+		}
+		params.AfterUser, params.AfterProvider, params.AfterExternalID, params.AfterKind = after.ID, key[0], key[1], key[2]
 	}
-	works, err := queries.ListIgnoredWorkIDs(ctx, librarydb.ListIgnoredWorkIDsParams{UserID: userID, MediaType: mediaType})
+	items, err := queries.ListIgnoredItems(ctx, params)
 	if err != nil {
-		return IgnoredState{}, fmt.Errorf("library: ignored works: %w", err)
+		return IgnoredState{}, nil, fmt.Errorf("library: ignored items: %w", err)
 	}
-	persons, err := queries.ListIgnoredPersonIDs(ctx, librarydb.ListIgnoredPersonIDsParams{UserID: userID, MediaType: mediaType})
-	if err != nil {
-		return IgnoredState{}, fmt.Errorf("library: ignored persons: %w", err)
+	var next *paginate.TextCursor
+	if len(items) > limit {
+		items = items[:limit]
+		last := items[limit-1]
+		next = &paginate.TextCursor{ID: last.UserID, Sort: last.Provider + "\x1f" + last.ExternalID + "\x1f" + last.Kind}
 	}
 	state := IgnoredState{Items: []IgnoredItem{}, Works: []IgnoredHeld{}, Persons: []IgnoredHeld{}}
-	for _, row := range items {
+	ids := make([]string, len(items))
+	for index, row := range items {
+		ids[index] = row.ExternalID
 		state.Items = append(state.Items, IgnoredItem{Kind: row.Kind, Provider: row.Provider, ExternalID: row.ExternalID, Everyone: row.UserID == 0})
+	}
+	// The held works and people are those this page's ids name, so no part of the answer outgrows the page.
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return IgnoredState{}, nil, fmt.Errorf("library: ignored ids: %w", err)
+	}
+	works, err := queries.ListIgnoredWorkIDs(ctx, librarydb.ListIgnoredWorkIDsParams{UserID: userID, MediaType: mediaType, ExternalIds: string(raw)})
+	if err != nil {
+		return IgnoredState{}, nil, fmt.Errorf("library: ignored works: %w", err)
+	}
+	persons, err := queries.ListIgnoredPersonIDs(ctx, librarydb.ListIgnoredPersonIDsParams{UserID: userID, MediaType: mediaType, ExternalIds: string(raw)})
+	if err != nil {
+		return IgnoredState{}, nil, fmt.Errorf("library: ignored persons: %w", err)
 	}
 	for _, row := range works {
 		state.Works = append(state.Works, IgnoredHeld{ID: row.WorkID, Everyone: row.Everyone == 1})
@@ -441,7 +465,7 @@ func (r Recommendations) IgnoredState(ctx context.Context, userID int64, mediaTy
 	for _, row := range persons {
 		state.Persons = append(state.Persons, IgnoredHeld{ID: row.PersonID, Everyone: row.Everyone == 1})
 	}
-	return state, nil
+	return state, next, nil
 }
 
 // Restore shows a dismissed recommendation to the person again.

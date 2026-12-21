@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // IgnoreStore keeps what people ignore: an item a library lacks that is never to be offered as missing again.
@@ -18,8 +19,8 @@ type IgnoreStore interface {
 	// IgnoreHeld ignores (or, ignored false, stops ignoring) a work or person the library holds under every id it has.
 	// Stopping a work's ignore reports whether the work was monitored when it was ignored.
 	IgnoreHeld(ctx context.Context, userID int64, person bool, id int64, mediaType string, ignored bool, at time.Time) (wasMonitored bool, err error)
-	// IgnoredState is every ignore that applies to the person in a media type.
-	IgnoredState(ctx context.Context, userID int64, mediaType string) (gen.IgnoreState, error)
+	// IgnoredState is one page of the ignores that apply to the person in a media type.
+	IgnoredState(ctx context.Context, userID int64, mediaType string, after paginate.TextCursor, limit int) (gen.IgnoreState, error)
 	// IgnoredKeys are "provider:external id" of what the person ignores of a media type, and an administrator for everyone.
 	IgnoredKeys(ctx context.Context, userID int64, mediaType string) (map[string]bool, error)
 }
@@ -73,11 +74,15 @@ func (s *Server) ListIgnores(w http.ResponseWriter, r *http.Request, params gen.
 		writeError(w, s.logger, err)
 		return
 	}
+	after, limit, ok := s.pageRequest(w, params.Cursor, params.Limit)
+	if !ok {
+		return
+	}
 	if s.ignores == nil {
 		writeJSON(w, s.logger, http.StatusOK, gen.IgnoreState{Items: []gen.IgnoredItem{}, Works: []gen.IgnoredHeld{}, Persons: []gen.IgnoredHeld{}})
 		return
 	}
-	state, err := s.ignores.IgnoredState(r.Context(), access.UserID(), category.MediaType)
+	state, err := s.ignores.IgnoredState(r.Context(), access.UserID(), category.MediaType, after, limit)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return

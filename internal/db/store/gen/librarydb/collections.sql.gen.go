@@ -1343,13 +1343,17 @@ WHERE c.kind IN ('franchise', 'custom') AND c.media_type = ?1
   AND (c.category_id = ?3
        OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = ?3
                   WHERE m.collection_id = c.id))
-ORDER BY c.name, c.id
+  AND (c.name > ?4 OR (c.name = ?4 AND c.id > ?5))
+ORDER BY c.name, c.id LIMIT ?6
 `
 
 type ListCollectionsInCategoryParams struct {
 	MediaType  string
 	OnlyIds    interface{}
 	CategoryID int64
+	AfterName  string
+	AfterID    int64
+	RowLimit   int64
 }
 
 type ListCollectionsInCategoryRow struct {
@@ -1365,7 +1369,14 @@ type ListCollectionsInCategoryRow struct {
 
 // A library's collections: the provider's franchises with a work of the library, and the hand-made ones of the library.
 func (q *Queries) ListCollectionsInCategory(ctx context.Context, arg ListCollectionsInCategoryParams) ([]ListCollectionsInCategoryRow, error) {
-	rows, err := q.db.QueryContext(ctx, listCollectionsInCategory, arg.MediaType, arg.OnlyIds, arg.CategoryID)
+	rows, err := q.db.QueryContext(ctx, listCollectionsInCategory,
+		arg.MediaType,
+		arg.OnlyIds,
+		arg.CategoryID,
+		arg.AfterName,
+		arg.AfterID,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1448,18 +1459,29 @@ FROM collection c
 WHERE c.kind = ?1 AND c.media_type = ?2
   AND EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = ?3
               WHERE m.collection_id = c.id)
-ORDER BY c.name, c.id
+  AND (c.name > ?4 OR (c.name = ?4 AND c.id > ?5))
+ORDER BY c.name, c.id LIMIT ?6
 `
 
 type ListCollectionsOfKindInCategoryParams struct {
 	Kind       string
 	MediaType  string
 	CategoryID int64
+	AfterName  string
+	AfterID    int64
+	RowLimit   int64
 }
 
 // A library's events of a kind: only those with a part of a work this library holds.
 func (q *Queries) ListCollectionsOfKindInCategory(ctx context.Context, arg ListCollectionsOfKindInCategoryParams) ([]Collection, error) {
-	rows, err := q.db.QueryContext(ctx, listCollectionsOfKindInCategory, arg.Kind, arg.MediaType, arg.CategoryID)
+	rows, err := q.db.QueryContext(ctx, listCollectionsOfKindInCategory,
+		arg.Kind,
+		arg.MediaType,
+		arg.CategoryID,
+		arg.AfterName,
+		arg.AfterID,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

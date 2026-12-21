@@ -157,7 +157,10 @@ SELECT provider, external_id FROM recommendation_dismissal WHERE user_id IN (sql
 -- The ignores of one media type with the owner; the person's own rows come before the everyone ones.
 -- name: ListIgnoredItems :many
 SELECT user_id, kind, provider, external_id FROM recommendation_dismissal
-WHERE user_id IN (sqlc.arg(user_id), 0) AND media_type = sqlc.arg(media_type) ORDER BY user_id DESC, provider, external_id, kind;
+WHERE user_id IN (sqlc.arg(user_id), 0) AND media_type = sqlc.arg(media_type)   AND (user_id < sqlc.arg(after_user) OR (user_id = sqlc.arg(after_user) AND (provider > sqlc.arg(after_provider)
+       OR (provider = sqlc.arg(after_provider) AND (external_id > sqlc.arg(after_external_id)
+           OR (external_id = sqlc.arg(after_external_id) AND kind > sqlc.arg(after_kind)))))))
+ORDER BY user_id DESC, provider, external_id, kind LIMIT sqlc.arg(row_limit);
 
 -- Held works named by any ignore of the person or of everyone; everyone is 1 when an ignore for everyone names it.
 -- name: ListIgnoredWorkIDs :many
@@ -166,6 +169,7 @@ FROM recommendation_dismissal d
 JOIN work_external_id e ON e.provider = d.provider AND e.external_id = d.external_id
 JOIN work w ON w.id = e.work_id AND w.media_type = d.media_type
 WHERE d.user_id IN (sqlc.arg(user_id), 0) AND d.media_type = sqlc.arg(media_type)
+  AND d.external_id IN (SELECT value FROM json_each(sqlc.arg(external_ids)))
 GROUP BY e.work_id ORDER BY e.work_id;
 
 -- name: ListIgnoredPersonIDs :many
@@ -173,6 +177,7 @@ SELECT e.person_id, CAST(MAX(CASE WHEN d.user_id = 0 THEN 1 ELSE 0 END) AS INTEG
 FROM recommendation_dismissal d
 JOIN person_external_id e ON e.provider = d.provider AND e.external_id = d.external_id
 WHERE d.user_id IN (sqlc.arg(user_id), 0) AND d.media_type = sqlc.arg(media_type)
+  AND d.external_id IN (SELECT value FROM json_each(sqlc.arg(external_ids)))
 GROUP BY e.person_id ORDER BY e.person_id;
 
 -- name: RestoreRecommendation :exec

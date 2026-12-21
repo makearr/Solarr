@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutGrid, List, Trash2, X } from "lucide-react";
@@ -21,10 +21,12 @@ import { Dialog } from "@/ui/Dialog";
 import { mediaTypeIcon } from "@/lib/mediaTypeIcon";
 import { useLibrary } from "@/lib/useLibrary";
 import { useLibraries } from "@/lib/resources";
+import { useFranchises } from "@/lib/useCollections";
 import { useLibraryLabel } from "@/lib/libraryLabel";
 import { subscribe } from "@/lib/eventStream";
 import { useMediaType } from "@/lib/useMediaTypes";
 import { AddToLibrary } from "./work/AddToSolarr";
+import { VirtualWall } from "./VirtualWall";
 import { ExternalTitle } from "./ExternalItem";
 import { CoverArt } from "./CoverArt";
 import { DEFAULT_POSTER_OPTIONS, IndexPoster, type IndexEntry } from "./IndexViews";
@@ -130,15 +132,12 @@ export function FranchiseIndex() {
   const favorites = useFavoriteIds("collection");
   const navigate = useNavigate();
   const [jump, setJump] = useState("");
-  const frame = useRef<HTMLDivElement>(null);
+  const [jumpTarget, setJumpTarget] = useState<{ index: number }>();
   const TypeIcon = mediaTypeIcon(useLibrary(categoryId)?.media_type ?? "");
   const [creating, setCreating] = useState(false);
   const [merging, setMerging] = useState(false);
   const [views, setViews] = usePreference<SavedView[]>(`franchises.views.${categoryId}`, []);
-  const list = useQuery({
-    queryKey: ["franchises", categoryId],
-    queryFn: () => ok(api.GET("/franchises", { params: { query: { category_id: Number(categoryId) } } })),
-  });
+  const list = useFranchises(categoryId);
   // The facts pass fills in pictures and counts in the background; the page refreshes when it has.
   useEffect(
     () =>
@@ -162,21 +161,20 @@ export function FranchiseIndex() {
   });
   const shown = useMemo(() => {
     const needle = filter.trim().toLowerCase();
-    const all = (list.data?.franchises ?? []).filter((franchise) => !onlyFavorites || favorites.has(franchise.id));
+    const all = (list.franchises ?? []).filter((franchise) => !onlyFavorites || favorites.has(franchise.id));
     return sortOf(needle ? all.filter((franchise) => franchise.name.toLowerCase().includes(needle)) : all, sort);
-  }, [list.data, filter, sort, onlyFavorites, favorites]);
+  }, [list.franchises, filter, sort, onlyFavorites, favorites]);
   if (list.isLoading) return <p className="p-6 text-sm text-ink-muted">{t("work.loading")}</p>;
-  if (!list.data) return <p className="p-6 text-sm text-danger">{t("franchise.failed")}</p>;
+  if (!list.franchises) return <p className="p-6 text-sm text-danger">{t("franchise.failed")}</p>;
   const jumpTo = (letter: string) => {
     setJump(letter);
-    const target = letter ? frame.current?.querySelector(`[data-initial="${letter}"]`) : undefined;
-    if (target) target.scrollIntoView({ block: "start", behavior: "smooth" });
-    else frame.current?.scrollTo({ top: 0, behavior: "smooth" });
+    const index = letter ? shown.findIndex((franchise) => initialOf(franchise.name) === letter) : 0;
+    if (index >= 0) setJumpTarget({ index });
   };
   return (
     <div className="relative h-full">
       {sort === "name" && <LetterRail value={jump} onChange={jumpTo} />}
-      <div ref={frame} className="h-full overflow-y-auto pr-6">
+      <div className="h-full overflow-y-auto pr-6">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
         <PageHeader title={t("franchise.title")} subtitle={t("franchise.help")} />
         <div className="flex flex-wrap items-center gap-2">
@@ -246,12 +244,16 @@ export function FranchiseIndex() {
         {creating && <NewCollection categoryId={categoryId} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); void navigate({ to: "/library/$categoryId/collections/$franchiseId", params: { categoryId, franchiseId: String(id) } }); }} />}
         {merging && <DuplicatesDialog categoryId={categoryId} onClose={() => setMerging(false)} />}
         {shown.length === 0 && <EmptyState title={t("franchise.none")} />}
-        {view === "poster" ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
-            {shown.map((franchise) => (
+        {shown.length > 0 && (view === "poster" ? (
+          <VirtualWall
+            items={shown}
+            itemKey={(franchise) => String(franchise.id)}
+            estimate={280}
+            columnWidth={144}
+            maxHeight="calc(100dvh - 14rem)"
+            jumpTo={jumpTarget}
+            render={(franchise) => (
               <Link
-                key={franchise.id}
-                data-initial={initialOf(franchise.name)}
                 to="/library/$categoryId/collections/$franchiseId"
                 params={{ categoryId, franchiseId: String(franchise.id) }}
                 className="group flex flex-col gap-1 text-left focus-visible:outline-2 focus-visible:outline-accent"
@@ -267,12 +269,19 @@ export function FranchiseIndex() {
                 <span className="truncate text-xs text-ink-muted">{heldLabel(franchise)}</span>
                 {franchise.monitored && <Chip tone="ok">{t("franchise.monitored")}</Chip>}
               </Link>
-            ))}
-          </div>
+            )}
+          />
         ) : (
-          <ul className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
-            {shown.map((franchise) => (
-              <li key={franchise.id} data-initial={initialOf(franchise.name)} className="flex flex-wrap items-center gap-3 px-3 py-2">
+          <div className="rounded-lg border border-border-subtle bg-surface">
+            <VirtualWall
+              items={shown}
+              itemKey={(franchise) => String(franchise.id)}
+              estimate={65}
+              gap={0}
+              maxHeight="calc(100dvh - 14rem)"
+              jumpTo={jumpTarget}
+              render={(franchise) => (
+              <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle px-3 py-2">
                 <span className="block h-12 w-8 shrink-0 overflow-hidden rounded border border-border-subtle bg-canvas">
                   <CollectionPicture franchise={franchise} size="thumb" fallback={<TypeIcon aria-hidden className="size-4" />} />
                 </span>
@@ -287,10 +296,11 @@ export function FranchiseIndex() {
                     {franchise.monitored ? t("franchise.monitored") : t("franchise.monitor")}
                   </Button>
                 )}
-              </li>
-            ))}
-          </ul>
-        )}
+              </div>
+              )}
+            />
+          </div>
+        ))}
       </div>
       </div>
     </div>
@@ -656,11 +666,7 @@ function LinkDialog({ categoryId, franchise, onClose }: { categoryId: string; fr
   const libraryLabel = useLibraryLabel();
   const libraries = (useLibraries().data ?? []).filter((library) => library.levels.some((level) => level.entity === "franchise"));
   const [otherLibrary, setOtherLibrary] = useState("");
-  const others = useQuery({
-    queryKey: ["franchises", otherLibrary],
-    enabled: otherLibrary !== "",
-    queryFn: () => ok(api.GET("/franchises", { params: { query: { category_id: Number(otherLibrary) } } })),
-  });
+  const others = useFranchises(otherLibrary).franchises ?? [];
   const link = useMutation({
     mutationFn: (otherId: number) =>
       ok(api.POST("/franchises/{id}/links", { params: { path: { id: franchise.id } }, body: { category_id: Number(categoryId), other_id: otherId, other_category_id: Number(otherLibrary) } })),
@@ -682,15 +688,20 @@ function LinkDialog({ categoryId, franchise, onClose }: { categoryId: string; fr
             </option>
           ))}
       </select>
-      <ul className="mt-2 flex max-h-72 flex-col overflow-y-auto text-sm">
-        {(others.data?.franchises ?? []).map((one) => (
-          <li key={one.id}>
+      <div className="mt-2 text-sm">
+        <VirtualWall
+          items={others}
+          itemKey={(one) => String(one.id)}
+          estimate={28}
+          gap={0}
+          maxHeight="18rem"
+          render={(one) => (
             <button type="button" className="w-full truncate rounded px-2 py-1 text-left hover:bg-canvas" disabled={link.isPending} onClick={() => link.mutate(one.id)}>
               {one.name} <span className="text-xs text-ink-muted">{heldLabel(one)}</span>
             </button>
-          </li>
-        ))}
-      </ul>
+          )}
+        />
+      </div>
     </Dialog>
   );
 }

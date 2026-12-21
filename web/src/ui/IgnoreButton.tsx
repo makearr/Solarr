@@ -3,6 +3,7 @@ import { EyeOff } from "lucide-react";
 
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
+import { allPages } from "@/lib/pages";
 import { invalidateWorkLists } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 
@@ -12,12 +13,27 @@ import { Chip } from "./Chip";
 /** An ignore from a list names no kind: it holds for every kind the provider id could be of. */
 const IGNORE_ANY_KIND = "any";
 
+/** One entry per held item: two pages can each name it, and an ignore for everyone on either wins. */
+function heldOnce(entries: readonly { id: number; everyone: boolean }[]) {
+  const found = new Map<number, { id: number; everyone: boolean }>();
+  for (const entry of entries) found.set(entry.id, { id: entry.id, everyone: entry.everyone || (found.get(entry.id)?.everyone ?? false) });
+  return [...found.values()];
+}
+
 /** What the person (and everyone) ignores in a library's media type; every Ignore button reads its state from here, so it survives a reload. */
 export function useIgnoreState(categoryId: number) {
   return useQuery({
     queryKey: ["ignores", categoryId],
     staleTime: 60 * 1000,
-    queryFn: () => ok(api.GET("/ignores", { params: { query: { category_id: categoryId } } })),
+    // Every page: a button asks about one item, wherever it sorts.
+    queryFn: async () => {
+      const pages = await allPages((cursor) => ok(api.GET("/ignores", { params: { query: { category_id: categoryId, cursor, limit: 200 } } })));
+      return {
+        items: pages.flatMap((page) => page.items),
+        works: heldOnce(pages.flatMap((page) => page.works)),
+        persons: heldOnce(pages.flatMap((page) => page.persons)),
+      };
+    },
   });
 }
 

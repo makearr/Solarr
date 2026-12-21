@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // LibraryFranchises implements apiserver.Franchises: collections are one table for every media type, the provider's
@@ -40,12 +41,12 @@ func (a LibraryFranchises) capability(category settings.Category) (media.Franchi
 }
 
 // List implements apiserver.Franchises.
-func (a LibraryFranchises) List(ctx context.Context, categoryID int64) ([]gen.Franchise, error) {
+func (a LibraryFranchises) List(ctx context.Context, categoryID int64, after paginate.TextCursor, limit int) ([]gen.Franchise, error) {
 	category, err := a.category(categoryID)
 	if errors.Is(err, apiserver.ErrNoFranchise) {
 		return []gen.Franchise{}, nil
 	}
-	rows, err := a.Store.InCategory(ctx, category.MediaType, categoryID)
+	rows, err := a.Store.Page(ctx, category.MediaType, categoryID, after, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -47,3 +47,9 @@ SELECT id, import_id, kind, source_id, title, person_id, person_created,
        subscription_id, work_id, work_created, desired_item_id, desired_item_created,
        payload_json, created_at
 FROM arr_import_item WHERE import_id = ? ORDER BY id;
+
+-- name: ListArrImportItemsPage :many
+SELECT id, import_id, kind, source_id, title, person_id, person_created,
+       subscription_id, work_id, work_created, desired_item_id, desired_item_created,
+       payload_json, created_at
+FROM arr_import_item WHERE import_id = sqlc.arg(import_id) AND id > sqlc.arg(after_id) ORDER BY id LIMIT sqlc.arg(row_limit);

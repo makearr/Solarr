@@ -49,6 +49,18 @@ func (q *Queries) CountWorkExclusion(ctx context.Context, arg CountWorkExclusion
 	return excluded, err
 }
 
+const countWorkExclusionRemovals = `-- name: CountWorkExclusionRemovals :one
+SELECT CAST(COUNT(*) AS INTEGER) AS removals
+FROM (SELECT 1 FROM work_exclusion WHERE media_type = ? GROUP BY title, created_at LIMIT 10000)
+`
+
+func (q *Queries) CountWorkExclusionRemovals(ctx context.Context, mediaType string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countWorkExclusionRemovals, mediaType)
+	var removals int64
+	err := row.Scan(&removals)
+	return removals, err
+}
+
 const deleteWorkExclusion = `-- name: DeleteWorkExclusion :exec
 DELETE FROM work_exclusion WHERE provider = ? AND external_id = ?
 `
@@ -61,6 +73,59 @@ type DeleteWorkExclusionParams struct {
 func (q *Queries) DeleteWorkExclusion(ctx context.Context, arg DeleteWorkExclusionParams) error {
 	_, err := q.db.ExecContext(ctx, deleteWorkExclusion, arg.Provider, arg.ExternalID)
 	return err
+}
+
+const listWorkExclusionRemovals = `-- name: ListWorkExclusionRemovals :many
+SELECT title, created_at, CAST(MIN(provider || char(31) || external_id) AS TEXT) AS first_id
+FROM work_exclusion
+WHERE media_type = ?1
+  AND (title COLLATE NOCASE > ?2 OR (title COLLATE NOCASE = ?2
+       AND (title > ?2 OR (title = ?2 AND created_at > ?3))))
+GROUP BY title, created_at
+ORDER BY title COLLATE NOCASE, title, created_at
+LIMIT ?4
+`
+
+type ListWorkExclusionRemovalsParams struct {
+	MediaType  string
+	AfterTitle string
+	AfterAt    int64
+	RowLimit   int64
+}
+
+type ListWorkExclusionRemovalsRow struct {
+	Title     string
+	CreatedAt int64
+	FirstID   string
+}
+
+// One row per removal (the ids of one removed work share title and moment), read in pages.
+func (q *Queries) ListWorkExclusionRemovals(ctx context.Context, arg ListWorkExclusionRemovalsParams) ([]ListWorkExclusionRemovalsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkExclusionRemovals,
+		arg.MediaType,
+		arg.AfterTitle,
+		arg.AfterAt,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkExclusionRemovalsRow{}
+	for rows.Next() {
+		var i ListWorkExclusionRemovalsRow
+		if err := rows.Scan(&i.Title, &i.CreatedAt, &i.FirstID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listWorkExclusions = `-- name: ListWorkExclusions :many

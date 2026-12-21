@@ -12,12 +12,13 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // Franchises are a library's collections: the groups a provider puts works in (a movie's collection, a series with its
 // spin-offs) and the ones people make by hand.
 type Franchises interface {
-	List(ctx context.Context, categoryID int64) ([]gen.Franchise, error)
+	List(ctx context.Context, categoryID int64, after paginate.TextCursor, limit int) ([]gen.Franchise, error)
 	// OfWork lists the collections of the library a work is part of.
 	OfWork(ctx context.Context, categoryID, workID int64) ([]gen.Franchise, error)
 	// Get answers one collection with every work of it, those the library lacks included.
@@ -95,13 +96,20 @@ func (s *Server) ListFranchises(w http.ResponseWriter, r *http.Request, params g
 		writeError(w, s.logger, err)
 		return
 	}
+	after, limit, ok := s.pageRequest(w, params.Cursor, params.Limit)
+	if !ok {
+		return
+	}
 	franchises := []gen.Franchise{}
 	if s.franchises != nil {
-		if franchises, err = s.franchises.List(r.Context(), category.ID); err != nil {
+		if franchises, err = s.franchises.List(r.Context(), category.ID, after, limit+1); err != nil {
 			s.writeFranchiseError(w, err)
 			return
 		}
 	}
+	franchises, next := cutPage(franchises, limit, func(franchise gen.Franchise) paginate.TextCursor {
+		return paginate.TextCursor{Sort: franchise.Name, ID: franchise.Id}
+	})
 	ignored, err := s.ignoredIn(r.Context(), category.MediaType)
 	if err != nil {
 		writeError(w, s.logger, err)
@@ -112,7 +120,8 @@ func (s *Server) ListFranchises(w http.ResponseWriter, r *http.Request, params g
 	}
 	writeJSON(w, s.logger, http.StatusOK, struct {
 		Franchises []gen.Franchise `json:"franchises"`
-	}{franchises})
+		NextCursor *string         `json:"next_cursor,omitempty"`
+	}{franchises, next})
 }
 
 // withoutIgnoredMembers leaves out the works the library lacks that the caller ignores; a held work stays.
@@ -342,7 +351,8 @@ func (s *Server) routeListFranchises(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id must be a number")
 		return
 	}
-	s.ListFranchises(w, r, gen.ListFranchisesParams{CategoryId: id})
+	cursor, limit := pageParams(r)
+	s.ListFranchises(w, r, gen.ListFranchisesParams{CategoryId: id, Cursor: cursor, Limit: limit})
 }
 
 func (s *Server) routeGetFranchise(w http.ResponseWriter, r *http.Request) {

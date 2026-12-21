@@ -220,6 +220,19 @@ func (a ArrImports) ListItems(ctx context.Context, importID int64) ([]ArrImportI
 	return out, nil
 }
 
+// PageItems is ListItems after the given id, at most limit rows.
+func (a ArrImports) PageItems(ctx context.Context, importID, afterID int64, limit int) ([]ArrImportItem, error) {
+	rows, err := librarydb.New(a.store.Read()).ListArrImportItemsPage(ctx, librarydb.ListArrImportItemsPageParams{ImportID: importID, AfterID: afterID, RowLimit: int64(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("library: page arr import items for run %d: %w", importID, err)
+	}
+	out := make([]ArrImportItem, len(rows))
+	for index, row := range rows {
+		out[index] = arrImportItemFrom(row)
+	}
+	return out, nil
+}
+
 func arrImportRunFrom(row librarydb.ArrImport) ArrImportRun {
 	return ArrImportRun{
 		ID: row.ID, InstanceID: row.InstanceID, App: row.App, State: row.State,

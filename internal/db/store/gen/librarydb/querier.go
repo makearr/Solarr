@@ -233,6 +233,7 @@ type Querier interface {
 	CountWantedWorksVisibleToCategory(ctx context.Context, arg CountWantedWorksVisibleToCategoryParams) (int64, error)
 	CountWebhookPending(ctx context.Context, webhookID int64) (CountWebhookPendingRow, error)
 	CountWorkExclusion(ctx context.Context, arg CountWorkExclusionParams) (int64, error)
+	CountWorkExclusionRemovals(ctx context.Context, mediaType string) (int64, error)
 	CountWorkFieldManual(ctx context.Context, arg CountWorkFieldManualParams) (int64, error)
 	CountWorkFiles(ctx context.Context, workID int64) (int64, error)
 	// One work folded into another of its type: everything that pointed at the dropped work points at the kept one.
@@ -722,6 +723,7 @@ type Querier interface {
 	// One entry per series: the crawl follows sequels and prequels from it to the rest of the franchise.
 	ListAnimeWithoutRelationCheck(ctx context.Context, arg ListAnimeWithoutRelationCheckParams) ([]ListAnimeWithoutRelationCheckRow, error)
 	ListArrImportItems(ctx context.Context, importID int64) ([]ArrImportItem, error)
+	ListArrImportItemsPage(ctx context.Context, arg ListArrImportItemsPageParams) ([]ArrImportItem, error)
 	ListArrImportsForInstance(ctx context.Context, instanceID int64) ([]ArrImport, error)
 	ListArrLinksForInstance(ctx context.Context, instanceID int64) ([]ListArrLinksForInstanceRow, error)
 	// The monitored artists to refresh next: never refreshed first, then the stalest. One without a MusicBrainz id has
@@ -1247,6 +1249,8 @@ type Querier interface {
 	ListWholeFilesForWork(ctx context.Context, workID int64) ([]ListWholeFilesForWorkRow, error)
 	ListWorkClassifications(ctx context.Context, workID int64) ([]WorkClassification, error)
 	ListWorkDates(ctx context.Context, workID int64) ([]WorkDate, error)
+	// One row per removal (the ids of one removed work share title and moment), read in pages.
+	ListWorkExclusionRemovals(ctx context.Context, arg ListWorkExclusionRemovalsParams) ([]ListWorkExclusionRemovalsRow, error)
 	ListWorkExclusions(ctx context.Context, mediaType string) ([]WorkExclusion, error)
 	// Which of several external ids carry an exclusion, for ids given as a JSON array; the caller matches the provider.
 	ListWorkExclusionsOfIDs(ctx context.Context, ids interface{}) ([]ListWorkExclusionsOfIDsRow, error)

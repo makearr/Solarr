@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // FranchiseKind is the collection kind of a movie franchise a provider names (TMDB's collections).
@@ -142,13 +143,18 @@ const CustomKind = "custom"
 // InCategory lists a library's collections with the works of each it holds, by name: the provider's franchises that
 // have a work of the library, and the library's own hand-made ones, empty or not.
 func (f Franchises) InCategory(ctx context.Context, mediaType string, categoryID int64) ([]FranchiseRow, error) {
-	return f.collections(ctx, mediaType, categoryID, nil)
+	return f.collections(ctx, mediaType, categoryID, nil, paginate.TextCursor{}, -1)
+}
+
+// Page is InCategory from after on, at most limit collections.
+func (f Franchises) Page(ctx context.Context, mediaType string, categoryID int64, after paginate.TextCursor, limit int) ([]FranchiseRow, error) {
+	return f.collections(ctx, mediaType, categoryID, nil, after, limit)
 }
 
 // One answers one collection of the library as InCategory lists it, found false when the library does not list it; the
 // read is of that collection alone, whatever the library holds.
 func (f Franchises) One(ctx context.Context, mediaType string, categoryID, id int64) (FranchiseRow, bool, error) {
-	rows, err := f.collections(ctx, mediaType, categoryID, []int64{id})
+	rows, err := f.collections(ctx, mediaType, categoryID, []int64{id}, paginate.TextCursor{}, -1)
 	if err != nil || len(rows) == 0 {
 		return FranchiseRow{}, false, err
 	}
@@ -164,11 +170,11 @@ func (f Franchises) OfWork(ctx context.Context, mediaType string, categoryID, wo
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	return f.collections(ctx, mediaType, categoryID, ids)
+	return f.collections(ctx, mediaType, categoryID, ids, paginate.TextCursor{}, -1)
 }
 
-// collections lists a library's collections with their members; only, when not nil, names the ones wanted.
-func (f Franchises) collections(ctx context.Context, mediaType string, categoryID int64, only []int64) ([]FranchiseRow, error) {
+// collections lists a library's collections with their members; only, when not nil, names the ones wanted; limit -1 is all.
+func (f Franchises) collections(ctx context.Context, mediaType string, categoryID int64, only []int64, after paginate.TextCursor, limit int) ([]FranchiseRow, error) {
 	queries := librarydb.New(f.store.Read())
 	onlyIDs := ""
 	if only != nil {
@@ -178,7 +184,7 @@ func (f Franchises) collections(ctx context.Context, mediaType string, categoryI
 		}
 		onlyIDs = string(raw)
 	}
-	collections, err := queries.ListCollectionsInCategory(ctx, librarydb.ListCollectionsInCategoryParams{MediaType: mediaType, CategoryID: categoryID, OnlyIds: onlyIDs})
+	collections, err := queries.ListCollectionsInCategory(ctx, librarydb.ListCollectionsInCategoryParams{MediaType: mediaType, CategoryID: categoryID, OnlyIds: onlyIDs, AfterName: after.Sort, AfterID: after.ID, RowLimit: int64(limit)})
 	if err != nil {
 		return nil, fmt.Errorf("library: collections of category %d: %w", categoryID, err)
 	}

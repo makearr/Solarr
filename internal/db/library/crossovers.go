@@ -14,6 +14,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // Crossovers are events across works (Stage 8 T23): a collection of kind crossover whose members are parts, in watch
@@ -270,7 +271,14 @@ func (c Crossovers) List(ctx context.Context, mediaType string) ([]Crossover, er
 
 // ListInCategory answers the events with a part of a work the library holds, so a library never shows another library's event.
 func (c Crossovers) ListInCategory(ctx context.Context, mediaType string, categoryID int64) ([]Crossover, error) {
-	rows, err := librarydb.New(c.store.Read()).ListCollectionsOfKindInCategory(ctx, librarydb.ListCollectionsOfKindInCategoryParams{Kind: CrossoverKind, MediaType: mediaType, CategoryID: categoryID})
+	return c.PageInCategory(ctx, mediaType, categoryID, paginate.TextCursor{}, -1)
+}
+
+// PageInCategory is ListInCategory from after on, at most limit events; limit -1 is all.
+func (c Crossovers) PageInCategory(ctx context.Context, mediaType string, categoryID int64, after paginate.TextCursor, limit int) ([]Crossover, error) {
+	rows, err := librarydb.New(c.store.Read()).ListCollectionsOfKindInCategory(ctx, librarydb.ListCollectionsOfKindInCategoryParams{
+		Kind: CrossoverKind, MediaType: mediaType, CategoryID: categoryID, AfterName: after.Sort, AfterID: after.ID, RowLimit: int64(limit),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("library: crossovers of library %d: %w", categoryID, err)
 	}
