@@ -20,8 +20,8 @@ func TestLeadRuleFollowsTheThresholdAndASecondOpinion(t *testing.T) {
 		asked      float64
 		want       model.LeadRule
 	}{
-		"default":                     {nil, 0, model.LeadRule{Threshold: 0.9}},
-		"configured":                  {raised, 0.95, model.LeadRule{Threshold: 0.95}},
+		"default":                     {nil, 0, model.LeadRule{On: true}},
+		"configured":                  {raised, 0.95, model.LeadRule{On: true}},
 		"raised for a second opinion": {nil, 0.95, model.LeadRule{}},
 	} {
 		if got := works.LeadRule(nil, 3, test.configured, test.asked); got != test.want {
@@ -58,7 +58,7 @@ func TestLeadRuleIsOffWhereTheLibrarySwitchedItOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0); got != (model.LeadRule{Threshold: 0.9}) {
+	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0); got != (model.LeadRule{On: true}) {
 		t.Errorf("rule = %+v, want it on by default", got)
 	}
 	if err := cache.SetLibrarySettings(t.Context(), category.ID, map[string]json.RawMessage{settings.ClearLeadKey.Def().Key: json.RawMessage("false")}); err != nil {

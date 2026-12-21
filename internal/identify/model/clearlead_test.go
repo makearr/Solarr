@@ -15,7 +15,7 @@ func candidate(id string, score float64, contradiction, work string) model.Ident
 }
 
 func TestLeadRulePick(t *testing.T) {
-	rule := model.LeadRule{Threshold: 0.9}
+	rule := model.LeadRule{On: true}
 	far := candidate("2", 0.4, "", "other")
 	for name, test := range map[string]struct {
 		rule       model.LeadRule
@@ -27,7 +27,7 @@ func TestLeadRulePick(t *testing.T) {
 		"under the margin":              {rule, []model.Identification{candidate("1", 0.85, "", "a"), candidate("2", 0.71, "", "b")}, ""},
 		"under the floor":               {rule, []model.Identification{candidate("1", 0.74, "", "a"), far}, ""},
 		"on the floor":                  {rule, []model.Identification{candidate("1", 0.75, "", "a"), far}, "1"},
-		"reaching the threshold":        {rule, []model.Identification{candidate("1", 0.9, "", "a"), far}, ""},
+		"above the commit threshold":    {rule, []model.Identification{candidate("1", 0.95, "", "a"), far}, "1"},
 		"alone":                         {rule, []model.Identification{candidate("1", 0.8, "", "a")}, ""},
 		"alone though listed twice":     {rule, []model.Identification{candidate("1", 0.8, "", "a"), candidate("1", 0.8, "", "a")}, ""},
 		"listed twice beside another":   {rule, []model.Identification{candidate("1", 0.8, "", "a"), candidate("1", 0.8, "", "a"), far}, "1"},
@@ -74,7 +74,7 @@ func TestLeadRulePickByEvidence(t *testing.T) {
 		"not accepted":           {[]model.Identification{heard("1", 0.85, searched, "accepted", "false"), far}, false},
 		"the same release twice": {[]model.Identification{heard("1", 0.85, searched, "title", "Tide", "artist", "Vale"), heard("2", 0.5, searched, "title", "tide", "artist", "vale")}, false},
 	} {
-		if _, placed := (model.LeadRule{Threshold: 0.9}).Pick(test.candidates); placed != test.placed {
+		if _, placed := (model.LeadRule{On: true}).Pick(test.candidates); placed != test.placed {
 			t.Errorf("%s: placed = %t, want %t", name, placed, test.placed)
 		}
 	}
@@ -87,14 +87,14 @@ func TestRunChainPlacesTheClearLeader(t *testing.T) {
 		{ExternalID: &model.ExternalID{Provider: "p", ExternalID: "2"}, Confidence: 0.6, Precedence: model.PrecedenceSearched},
 	}
 	config := model.ChainConfig{AcceptThreshold: 0.9, AmbiguityThreshold: 0.9}
-	for _, rule := range []model.LeadRule{{}, {Threshold: 0.9}} {
+	for _, rule := range []model.LeadRule{{}, {On: true}} {
 		config.Lead = rule
 		result, err := model.RunChain(t.Context(), []model.Identifier{answering(found)}, model.FileRef{RelPath: "a"}, config)
 		if err != nil {
 			t.Fatal(err)
 		}
 		placed := result.Best != nil && result.Best.ExternalID.ExternalID == "1" && len(result.Best.Evidence) == 1
-		if placed != (rule.Threshold != 0) {
+		if placed != rule.On {
 			t.Errorf("rule %+v: best = %+v", rule, result.Best)
 		}
 	}

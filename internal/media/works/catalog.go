@@ -43,7 +43,7 @@ func LeadRule(categories CategoryReader, categoryID int64, configured func() flo
 	if raised > threshold || !settings.GetCategory(category, settings.ClearLeadKey) {
 		return model.LeadRule{}
 	}
-	return model.LeadRule{Threshold: threshold}
+	return model.LeadRule{On: true}
 }
 
 // RecordLead puts the fits a clear-lead placement stood on onto its import decision.

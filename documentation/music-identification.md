@@ -205,7 +205,7 @@ identity for all ~1,100 files before and after.
 
 ## Placed by a clear lead
 
-A candidate below the threshold is still placed when it is **clearly ahead** (`model.LeadRule`, every media type): it
+A candidate no rule of its type placed is still placed when it is **clearly ahead** (`model.LeadRule`, every media type): it
 scores at least 0.75 and at least 0.15 more than every other candidate. Never alone, never when a hard fact speaks against
 it (another year, maker or sequel number, a length it cannot have, an id of the file's own that names nothing), never when
 the next one is the same title and year under another id. The per-library setting `identification.clear_lead` (on) turns it
