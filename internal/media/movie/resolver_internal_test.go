@@ -124,3 +124,19 @@ func TestPickCandidateTakesAFilmByItsOriginalTitleWhenTheReleaseIsNamedInThatLan
 		t.Error("a title that is only part of the original is not the whole of it")
 	}
 }
+
+func TestPickCandidateTakesTheOneFilmOfTheYearThatDiffersOnlyInSayingTheMovie(t *testing.T) {
+	hits := []Candidate{{TMDBID: 1, Title: "Quarry Lane Returns", Year: 2003}, {TMDBID: 2, Title: "Quarry Lane", Year: 2003}}
+	info := parsemovie.Info{Title: "Quarry Lane The Movie", Year: 2003}
+	if pick, confidence, ok := pickCandidate(hits, info); !ok || pick.TMDBID != 2 || confidence != model.FolderLooseMatch {
+		t.Errorf("pick = %+v at %v (%t), want the film without the suffix", pick, confidence, ok)
+	}
+	for name, others := range map[string][]Candidate{
+		"another year": {{TMDBID: 2, Title: "Quarry Lane", Year: 2004}},
+		"two of them":  {{TMDBID: 3, Title: "Quarry Lane: The Series", Year: 2003}, {TMDBID: 2, Title: "Quarry Lane", Year: 2003}},
+	} {
+		if pick, _, ok := pickCandidate(others, info); ok {
+			t.Errorf("%s: picked %+v, want none", name, pick)
+		}
+	}
+}

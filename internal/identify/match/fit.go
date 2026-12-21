@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/identify/titlekey"
 )
 
 // Facts is what a file says, or what a provider lists, of one work. A blank field says nothing.
@@ -20,6 +21,8 @@ type Facts struct {
 
 const (
 	exactTitleFit = 0.8
+	// formlessSimilarity is a title exact but for "The Movie" or "The Series".
+	formlessSimilarity = 0.99
 	// madeThatDayFit is what the same maker on the same day is worth before the title says anything.
 	madeThatDayFit = 0.85
 	// A length outside these shares of the listed one is another cut or another work.
@@ -39,6 +42,10 @@ func Fit(claim, listing Facts) *model.Fit {
 				continue
 			}
 			similarity = max(similarity, TitleSimilarity(claimed, listed))
+			if titlekey.SameButForForm(claimed, listed) {
+				// A little under the exact title, so a work named exactly still leads.
+				similarity = max(similarity, formlessSimilarity)
+			}
 			numbersDiffer = numbersDiffer && differentNumbers(normalizeTitle(claimed), normalizeTitle(listed))
 		}
 		if name == "" {
