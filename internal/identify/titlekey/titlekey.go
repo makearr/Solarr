@@ -2,6 +2,7 @@
 package titlekey
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -71,3 +72,20 @@ func Fold(title string, o Options) string {
 
 // isApostrophe says r joins its word ("Shep's" is "sheps"), whichever of the look-alikes a tagger typed.
 func isApostrophe(r rune) bool { return r == '\'' || r == '’' || r == '‘' || r == '`' }
+
+// formSuffix is a trailing word saying what form a work is, which names and providers give or leave out freely.
+var formSuffix = regexp.MustCompile(`(?i)[\s:._\-–]+(?:the\s+movie|(?:the\s+)?(?:animated|tv)\s+series|the\s+series)\s*$`)
+
+// WithoutForm is title without its trailing "The Movie", "The Series" or "The Animated Series".
+func WithoutForm(title string) string {
+	if cut := formSuffix.ReplaceAllString(title, ""); strings.TrimSpace(cut) != "" {
+		return cut
+	}
+	return title
+}
+
+// SameButForForm says two titles differ only in what form they say the work is.
+func SameButForForm(a, b string) bool {
+	left, right := Fold(WithoutForm(a), WordsNoArticle), Fold(WithoutForm(b), WordsNoArticle)
+	return left != "" && left == right
+}

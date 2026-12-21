@@ -27,3 +27,22 @@ func TestFold(t *testing.T) {
 		}
 	}
 }
+
+func TestSameButForForm(t *testing.T) {
+	for name, test := range map[string]struct {
+		a, b string
+		same bool
+	}{
+		"the movie":           {"Quarry Lane The Movie", "Quarry Lane", true},
+		"a colon":             {"Quarry Lane: The Animated Series", "quarry lane", true},
+		"both suffixed":       {"Quarry Lane: The Series", "Quarry Lane The Movie", true},
+		"a plain difference":  {"Quarry Lane", "Quarry Lane Two", false},
+		"movie as the name":   {"The Movie", "Quarry Lane", false},
+		"not at the end":      {"The Series of Quarry", "Quarry", false},
+		"movie without a the": {"Scary Movie", "Scary", false},
+	} {
+		if got := SameButForForm(test.a, test.b); got != test.same {
+			t.Errorf("%s: same = %t, want %t", name, got, test.same)
+		}
+	}
+}

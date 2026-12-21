@@ -486,6 +486,13 @@ func (c Resolver) pick(ctx context.Context, candidates []Candidate, guess Folder
 		picked, ok := c.bySeasonCounts(ctx, matches, relPaths, c.Clock.Now())
 		return picked, model.FolderSettledMatch, ok
 	}
+	// A folder may name the form ("The Series") the provider's title leaves out, or the other way round.
+	if formless := formlessMatches(candidates, guess); len(formless) == 1 {
+		if guess.Year != 0 && formless[0].Year == guess.Year {
+			return formless[0], model.FolderSettledMatch, true
+		}
+		return formless[0], model.FolderLooseMatch, true
+	}
 	matches = nearTitles(candidates, guess)
 	if len(matches) == 0 && countNumbered(relPaths, c.Clock.Now()) >= episodesToTrustTheNumbers {
 		// A folder named in another language still has its episode numbers: the top hits are judged by those alone.
@@ -527,6 +534,22 @@ func titleMatches(candidates []Candidate, guess FolderGuess) []Candidate {
 		}
 	}
 	return exact
+}
+
+// formlessMatches are the candidates named like the folder but for what form either says the work is.
+func formlessMatches(candidates []Candidate, guess FolderGuess) []Candidate {
+	var found []Candidate
+	for _, candidate := range candidates {
+		if guess.Year != 0 && !yearsAgree(candidate, guess.Year) {
+			continue
+		}
+		if slices.ContainsFunc(append([]string{candidate.Title}, candidate.AltTitles...), func(title string) bool {
+			return titlekey.SameButForForm(trailingBrackets.ReplaceAllString(title, ""), guess.Title)
+		}) {
+			found = append(found, candidate)
+		}
+	}
+	return found
 }
 
 // plainTitleKey is a title's letters and digits alone, lower case and without accents, articles kept.

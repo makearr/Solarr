@@ -364,6 +364,16 @@ func pickCandidate(candidates []Candidate, info parsemovie.Info) (Candidate, flo
 			}
 		}
 	}
+	// The one hit of the year whose title differs only in saying "The Movie".
+	var formless []Candidate
+	for _, candidate := range candidates {
+		if candidate.Year == info.Year && titlekey.SameButForForm(candidate.Title, info.Title) {
+			formless = append(formless, candidate)
+		}
+	}
+	if len(formless) == 1 {
+		return formless[0], model.FolderLooseMatch, true
+	}
 	if len(candidates) > 0 && candidates[0].Year == info.Year && (wordsBound(info.Title, candidates[0].Title) || wordsBound(candidates[0].Title, info.Title)) {
 		return candidates[0], model.FolderLooseMatch, true
 	}
