@@ -69,8 +69,8 @@ export function IdentificationCandidates({
         const facts = factsOf(candidate.evidence);
         return (
           <>
-            {facts.files_matched ?? `${Math.round(candidate.confidence * 100)}% confidence`}
-            {facts.files_supported && <div className="text-ink-muted">{facts.files_supported} by title or recording</div>}
+            {facts.files_matched ?? t("identificationCandidates.confidence", { confidence: Math.round(candidate.confidence * 100) })}
+            {facts.files_supported && <div className="text-ink-muted">{t("identificationCandidates.byTitleOrRecording", { files_supported: facts.files_supported })}</div>}
           </>
         );
       },
@@ -83,7 +83,7 @@ export function IdentificationCandidates({
         return (
           <>
             {verdictOf(facts)}
-            {facts.distance && <div className="text-ink-muted">distance {facts.distance}</div>}
+            {facts.distance && <div className="text-ink-muted">{t("identificationCandidates.distance", { distance: facts.distance })}</div>}
           </>
         );
       },

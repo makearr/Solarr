@@ -73,14 +73,13 @@ function ClientList({ clients, items }: { clients: readonly QueueClient[]; items
           <span className="font-medium text-ink">{client.name}</span>
           {client.error ? (
             <span className="text-danger" title={client.error}>
-              not reachable
+              {t("queue.notReachable")}
             </span>
           ) : client.paused ? (
-            <span className="text-warn">paused -- nothing downloads until it is resumed in the client</span>
+            <span className="text-warn">{t("queue.pausedNothingDownloadsUntilItIs")}</span>
           ) : (
             <span className="text-ink-muted">
-              {ownSpeed(mine) > 0 ? `${formatBytes(ownSpeed(mine))}/s` : "idle"} ·{" "}
-              {mine.length} of Solarr's · {formatBytes(mine.reduce((sum, item) => sum + (item.size_left_bytes ?? 0), 0))} left
+              {t("queue.ofSolarrsLeft", { value: ownSpeed(mine) > 0 ? `${formatBytes(ownSpeed(mine))}/s` : t("queue.idle"), count: mine.length, value2: formatBytes(mine.reduce((sum, item) => sum + (item.size_left_bytes ?? 0), 0)) })}
             </span>
           )}
           <PauseMine client={client} items={mine} />
@@ -182,7 +181,7 @@ const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
   },
   {
     key: "route",
-    header: "From → to",
+    header: t("queue.fromTo"),
     sortValue: (item) => [item.indexer, item.client].filter(Boolean).join(" → "),
     render: (item) => <span className="text-ink-muted">{[item.indexer, item.client].filter(Boolean).join(" → ")}</span>,
   },

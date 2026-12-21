@@ -98,7 +98,7 @@ export function InspectForm() {
           value={sourcePath}
           onChange={setSourcePath}
           recent={recentPaths}
-          placeholder="/downloads/incoming/Artist - Album"
+          placeholder={t("importInspectForm.downloadsIncomingArtistAlbum")}
         />
         <label
           className={labelStyle}

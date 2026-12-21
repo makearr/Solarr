@@ -42,7 +42,7 @@ function ProfileForm({ initial, onDone, onCancel }: { initial?: TargetProfile; o
           <input value={profile.name} onChange={(event) => set({ name: event.target.value })} className={`${inputStyle} w-48`} />
         </label>
         <fieldset className="flex flex-wrap gap-3 text-ink-muted">
-          <legend className="mb-1">For</legend>
+          <legend className="mb-1">{t("targetProfiles.for")}</legend>
           {TARGET_FAMILIES.map((type) => (
             <label key={type.key} className="flex items-center gap-1">
               <input
@@ -148,7 +148,7 @@ export function TargetProfilesSection() {
                 {profile.recommended_target && <span className="block truncate text-xs text-ink-muted">{t("targetProfiles.recommends", { target: profile.recommended_target })}</span>}
               </span>
               <button type="button" onClick={() => setEditing(profile.id ?? null)} className={smallButton}>{t("mediaServers.edit")}</button>
-              <RemoveButton aria-label={`Remove content profile ${profile.name}`} confirm={{ title: t("targetProfiles.removeThisContentProfile"), body: `Removes ${profile.name}.` }} disabled={remove.isPending} onClick={() => profile.id && remove.mutate(profile.id)} />
+              <RemoveButton aria-label={t("targetProfiles.removeContentProfile", { name: profile.name })} confirm={{ title: t("targetProfiles.removeThisContentProfile"), body: t("targetProfiles.removes", { name: profile.name }) }} disabled={remove.isPending} onClick={() => profile.id && remove.mutate(profile.id)} />
             </li>
           ),
         )}

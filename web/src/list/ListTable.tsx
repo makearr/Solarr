@@ -109,7 +109,7 @@ export function ListTable<T>({
               <span
                 role="separator"
                 aria-orientation="vertical"
-                aria-label={`Resize ${column.header}`}
+                aria-label={t("listTable.resize", { header: column.header })}
                 onPointerDown={(event) => startResize(column.key, event)}
                 className="absolute -right-2 inset-y-0 w-3 cursor-col-resize touch-none hover:bg-accent/30"
               />
@@ -146,7 +146,7 @@ export function ListTable<T>({
                 <input
                   type="checkbox"
                   checked={selected}
-                  aria-label={`Select row ${id}`}
+                  aria-label={t("listTable.selectRow", { id })}
                   onChange={() => list.toggle(id)}
                   onClick={(event) => event.stopPropagation()}
                 />

@@ -19,7 +19,7 @@ type Job = components["schemas"]["Job"];
 const CARD_HEIGHT = 132;
 
 const COLUMNS: readonly Column<Job>[] = [
-  { key: "id", header: "ID", width: "5rem", render: (job) => job.id },
+  { key: "id", header: t("activity.id"), width: "5rem", render: (job) => job.id },
   { key: "type", header: t("importLists.form.type"), width: "12rem", render: (job) => job.name },
   { key: "pool", header: t("activity.pool"), width: "8rem", render: (job) => job.pool },
   { key: "state", header: t("providerDefs.filter.state"), width: "9rem", render: (job) => <State job={job} /> },
@@ -81,7 +81,7 @@ export function Activity() {
           {!list.selectionIsEmpty && (
             <>
               <span className="text-ink-muted">
-                {list.selectionCount === null ? t("transcode.files.allMatching") : `${list.selectionCount} selected`}
+                {list.selectionCount === null ? t("transcode.files.allMatching") : t("activity.selected", { selectionCount: list.selectionCount })}
               </span>
               <button type="button" onClick={list.clearSelection} className={quietButton}>
                 {t("transcode.files.clear")}

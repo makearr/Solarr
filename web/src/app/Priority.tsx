@@ -143,7 +143,7 @@ function PriorityForm({ priority, onSave, busy }: { priority: PrioritySettings; 
                   min={1}
                   max={1000}
                   value={lanes[key]}
-                  aria-label={`${label} request share`}
+                  aria-label={t("priority.requestShare", { label })}
                  
                   onChange={(event) => setLanes({ ...lanes, [key]: Number(event.target.value) })}
                   className={`${inputStyle} w-24`}

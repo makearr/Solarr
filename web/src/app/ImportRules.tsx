@@ -167,7 +167,7 @@ function HistoryKeepControl() {
 // What clears each level on the calibrated scale (documentation/music-identification.md).
 const THRESHOLD_LEVELS: readonly { value: number; label: string; description: string }[] = [
   { value: 0.97, label: t("importRules.onlyWhatTheFilesSay"), description: t("importRules.releaseAndReleaseGroupIds") },
-  { value: 0.95, label: "Near-certain", description: t("importRules.theAbovePlusAnAlmost") },
+  { value: 0.95, label: t("importRules.nearCertain"), description: t("importRules.theAbovePlusAnAlmost") },
   { value: 0.9, label: t("importRules.confident"), description: t("importRules.theAbovePlusCloseTracklist") },
   { value: 0.85, label: t("setup.quality.balanced"), description: t("importRules.everyAcceptedTracklistMatchAnd") },
   { value: 0.8, label: t("importRules.trusting"), description: t("importRules.theAbovePlusFilesTagged") },
@@ -362,7 +362,7 @@ export function TransferLadderEditor({
             type="checkbox"
             checked
             disabled={busy || ladder.length === 1}
-            aria-label={`Use ${label(id)}`}
+            aria-label={t("importRules.use", { id: label(id) })}
             onChange={() => onChange(ladder.filter((entry) => entry !== id))}
           />
           <span className="w-4 text-ink-muted">{index + 1}.</span>
@@ -371,7 +371,7 @@ export function TransferLadderEditor({
             type="button"
             className="rounded p-0.5 text-ink-muted hover:text-ink disabled:opacity-30"
             disabled={index === 0 || busy}
-            aria-label={`Move ${label(id)} up`}
+            aria-label={t("importRules.moveUp", { id: label(id) })}
             onClick={() => move(index, -1)}
           >
             <ArrowUp size={12} />
@@ -380,7 +380,7 @@ export function TransferLadderEditor({
             type="button"
             className="rounded p-0.5 text-ink-muted hover:text-ink disabled:opacity-30"
             disabled={index === ladder.length - 1 || busy}
-            aria-label={`Move ${label(id)} down`}
+            aria-label={t("importRules.moveDown", { id: label(id) })}
             onClick={() => move(index, 1)}
           >
             <ArrowDown size={12} />
@@ -396,7 +396,7 @@ export function TransferLadderEditor({
                 type="checkbox"
                 checked={false}
                 disabled={busy}
-                aria-label={`Use ${method.label}`}
+                aria-label={t("importRules.use2", { label: method.label })}
                 onChange={() => onChange([...ladder, method.id])}
               />
               <span className="w-4" />

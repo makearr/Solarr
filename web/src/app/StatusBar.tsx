@@ -130,7 +130,7 @@ export function StatusBar() {
     queue: queue.data && queue.data.clients.length > 0 && (
       <Link to="/activity/queue" title={t("statusBar.downloadQueue")} className="flex shrink-0 items-center gap-1.5 text-ink-muted hover:text-ink hover:underline">
         <Download aria-hidden className="size-3" />
-        {queueItems === 0 ? t("statusBar.queueIdle") : `${queueItems} downloading${speed > 0 ? ` · ${formatBytes(speed)}/s` : ""}`}
+        {queueItems === 0 ? t("statusBar.queueIdle") : t("statusBar.downloading", { queueItems, value: speed > 0 ? ` · ${formatBytes(speed)}/s` : "" })}
       </Link>
     ),
     transcode: conversions.length > 0 && (
@@ -149,14 +149,14 @@ export function StatusBar() {
       >
         <Globe aria-hidden className="size-3" />
         {egress.data.public_ip}
-        {egress.data.error && <span className="text-warn">stale</span>}
+        {egress.data.error && <span className="text-warn">{t("statusBar.stale")}</span>}
       </span>
     ),
     time: clock.time && (
       <span className="flex shrink-0 items-center gap-3 font-mono tabular-nums text-ink-muted">
         {clock.skewMs !== null && Math.abs(clock.skewMs) > SKEW_TOLERANCE_MS && (
           <span className="font-sans text-warn" title={t("statusBar.thisBrowserSClock")}>
-            clock skew {Math.round(clock.skewMs / 1000)}s
+            {t("statusBar.clockSkewS", { skewMs: Math.round(clock.skewMs / 1000) })}
           </span>
         )}
         <span>
@@ -234,7 +234,7 @@ function Light({ connection }: { connection: Connection }) {
         : t("statusBar.connecting");
   return (
     <span
-      title={`Event stream: ${label.toLowerCase()}`}
+      title={t("statusBar.eventStream", { label: label.toLowerCase() })}
       className={`size-1.5 shrink-0 rounded-full ${tone}`}
     />
   );

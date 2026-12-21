@@ -133,7 +133,7 @@ function PatternRow({
       {pattern.builtin && (
         <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem]
                          text-ink-muted">
-          shipped default
+          {t("unwantedFiles.shippedDefault")}
         </span>
       )}
       {pattern.note && <span className="text-xs text-ink-muted">{pattern.note}</span>}
@@ -146,11 +146,11 @@ function PatternRow({
           onChange={onToggle}
           className="size-3.5"
         />
-        enabled
+        {t("unwantedFiles.enabled")}
       </label>
       <RemoveButton
-        aria-label={`Remove pattern ${pattern.pattern}`}
-        confirm={{ title: t("unwantedFiles.removeThisPattern"), body: `Files matching ${pattern.pattern} are no longer flagged as unwanted.` }}
+        aria-label={t("unwantedFiles.removePattern", { pattern: pattern.pattern })}
+        confirm={{ title: t("unwantedFiles.removeThisPattern"), body: t("unwantedFiles.filesMatchingAreNoLongerFlagged", { pattern: pattern.pattern }) }}
         onClick={onRemove}
         disabled={busy}
       />
@@ -188,7 +188,7 @@ function AddPattern({ onAdded }: { onAdded: () => void }) {
         <input
           className={inputStyle}
           value={pattern}
-          placeholder="*.exe"
+          placeholder={t("unwantedFiles.exe")}
           autoComplete="off"
           onChange={(event) => setPattern(event.target.value)}
         />
@@ -253,7 +253,7 @@ function BlockedContent() {
   return (
     <Card
       title={t("unwantedFiles.blockedContent")}
-      help={'Bytes that never enter the library again, keyed on content hashes, never on a filename. Made by "Remove and block" on a file.'}
+      help={t("unwantedFiles.bytesThatNeverEnterTheLibrary")}
     >
       {blocked.data && blocked.data.length > 0 ? (
         <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
@@ -289,7 +289,7 @@ function BlockedRow({
   const hash = entry.oshash ?? entry.quick_hash ?? entry.chromaprint ?? entry.phash ?? "";
   return (
     <li className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-      <span className="text-sm font-medium">{entry.title || "(untitled)"}</span>
+      <span className="text-sm font-medium">{entry.title || t("unwantedFiles.untitled")}</span>
       <span className="rounded-full border border-danger px-1.5 py-px text-[0.6875rem] text-danger">
         {entry.reason}
       </span>
@@ -299,12 +299,12 @@ function BlockedRow({
       </span>
       {entry.hit_count !== undefined && entry.hit_count > 0 && (
         <span className="text-xs text-ink-muted">
-          fired {entry.hit_count}×
+          {t("unwantedFiles.fired", { hit_count: entry.hit_count })}
         </span>
       )}
       <RemoveButton
-        aria-label={`Remove block ${entry.title ?? entry.id}`}
-        confirm={{ title: t("unwantedFiles.removeThisBlock"), body: `${entry.title ?? entry.id} can be grabbed again.` }}
+        aria-label={t("unwantedFiles.removeBlock", { title: (entry.title ?? entry.id) ?? "" })}
+        confirm={{ title: t("unwantedFiles.removeThisBlock"), body: t("unwantedFiles.canBeGrabbedAgain", { title: (entry.title ?? entry.id) ?? "" }) }}
         onClick={onRemove}
         disabled={busy}
         className="ml-auto shrink-0"

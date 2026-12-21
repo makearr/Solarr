@@ -26,7 +26,7 @@ export function LanguagePicker({
             {languageName(code)}
             <button
               type="button"
-              aria-label={`Remove ${languageName(code)} from ${label}`}
+              aria-label={t("languagePicker.removeFrom", { code: languageName(code), label })}
               onClick={() => onChange(value.filter((other) => other !== code))}
               className="text-ink-muted hover:text-ink"
             >
@@ -35,7 +35,7 @@ export function LanguagePicker({
           </span>
         ))}
         <select
-          aria-label={`Add a language to ${label}`}
+          aria-label={t("languagePicker.addALanguageTo", { label })}
           value=""
           onChange={(event) => event.target.value && onChange([...value, event.target.value])}
           className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-xs text-ink"

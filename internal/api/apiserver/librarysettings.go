@@ -74,19 +74,13 @@ func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.Lib
 		if !def.AppliesTo(mediaType) || def.Ref != "" {
 			continue
 		}
-		name, help, labels := def.Name, def.Help, def.ChoiceLabels
+		var text *string
 		if def.Declared != "" {
-			worded, offered := fileSetting(info, def.Declared)
+			declared, offered := fileSetting(info, def.Declared)
 			if !offered {
 				continue
 			}
-			name, help = worded.Label, worded.Help
-			if len(worded.Options) > 0 {
-				labels = map[string]string{}
-				for _, option := range worded.Options {
-					labels[option.Key] = option.Label
-				}
-			}
+			text = &declared.Text
 		}
 		raw, isSaved := saved[def.Key]
 		if !isSaved {
@@ -96,7 +90,7 @@ func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.Lib
 		_ = json.Unmarshal([]byte(raw), &value)
 		_ = json.Unmarshal([]byte(def.Default), &defaultValue)
 		entry := gen.LibrarySettingDefinition{
-			Key: def.Key, Name: name, Help: help, Section: def.Section, Kind: gen.LibrarySettingDefinitionKind(def.Kind),
+			Key: def.Key, Text: text, Section: def.Section, Kind: gen.LibrarySettingDefinitionKind(def.Kind),
 			Tier: gen.LibrarySettingDefinitionTier(def.Tier), Default: defaultValue, Value: value,
 		}
 		if def.Card != "" {
@@ -104,9 +98,6 @@ func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.Lib
 		}
 		if def.ShowWhen != "" {
 			entry.ShowWhen = &def.ShowWhen
-		}
-		if len(labels) > 0 {
-			entry.ChoiceLabels = &labels
 		}
 		if len(def.Choices) > 0 {
 			entry.Choices = &def.Choices

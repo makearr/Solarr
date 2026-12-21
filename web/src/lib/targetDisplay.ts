@@ -1,13 +1,14 @@
 import type { components } from "@/api/schema";
+import { t } from "@/lib/i18n";
 
 type QualityTarget = components["schemas"]["QualityTarget"];
 
 /** The families of media types that share their target qualities, in the order they are shown. */
 export const TARGET_FAMILIES: readonly { key: string; label: string; holds: string }[] = [
-  { key: "video", label: "Video", holds: "movies, series, adult" },
-  { key: "music", label: "Music", holds: "music" },
-  { key: "spoken", label: "Spoken", holds: "audiobooks, podcasts" },
-  { key: "book", label: "Books", holds: "books, comics" },
+  { key: "video", label: t("targetDisplay.video"), holds: t("targetDisplay.holdsVideo") },
+  { key: "music", label: t("targetDisplay.music"), holds: t("targetDisplay.holdsMusic") },
+  { key: "spoken", label: t("targetDisplay.spoken"), holds: t("targetDisplay.holdsSpoken") },
+  { key: "book", label: t("targetDisplay.books"), holds: t("targetDisplay.holdsBook") },
 ];
 
 /** The family a media type's targets belong to, as the server groups them. */

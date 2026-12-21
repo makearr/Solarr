@@ -278,18 +278,17 @@ function SessionRow({
             <span className="text-ink-muted">{session.origin}</span>
           </span>
           <span className="text-ink-muted">
-            {session.units_committed} committed /{" "}
+            {t("importSessions.committed", { units_committed: session.units_committed })}{" "}
             {session.units_waiting > 0 && (
               <>
                 <span title={t("import.unitsWaitingTitle")}>{t("import.unitsWaiting", { count: session.units_waiting })}</span> /{" "}
               </>
             )}
-            {session.units_queued} queued / {session.units_skipped} skipped / {session.units_failed} failed /{" "}
-            {session.units_total} total
+            {t("importSessions.queuedSkippedFailedTotal", { units_queued: session.units_queued, units_skipped: session.units_skipped, units_failed: session.units_failed, units_total: session.units_total })}
           </span>
           {RUNNING_STATES.has(session.state) && progress?.current_unit && (
             <span className="truncate text-ink-muted" title={progress.current_unit}>
-              now: {progress.current_unit}
+              {t("importSessions.now", { current_unit: progress.current_unit })}
             </span>
           )}
           {RUNNING_STATES.has(session.state) && describeProgress(session) && (
@@ -353,7 +352,7 @@ function SessionRow({
             type="button"
             onClick={() =>
               ask({
-                title: `Commit all ${session.units_queued} held units?`,
+                title: t("importSessions.commitAllHeldUnits", { units_queued: session.units_queued }),
                 consequence: t("importSessions.eachIsPlacedUsingIts"),
                 confirmLabel: t("importSessions.commitAll"),
                 danger: false,
@@ -365,7 +364,7 @@ function SessionRow({
                        disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2
                        focus-visible:outline-accent"
           >
-            {placing ? t("identifyAs.placing") : `Commit all ${session.units_queued} held`}
+            {placing ? t("identifyAs.placing") : t("importSessions.commitAllHeld", { units_queued: session.units_queued })}
           </button>
           {commitHeld.data?.already_queued && (
             <span className="text-ink-muted">{t("importSessions.aPlacementOfThisImport")}</span>
@@ -476,10 +475,10 @@ export function UnitList({ sessionId }: { sessionId: number }) {
             type="button"
             disabled={identified.length === 0 || placeAll.isPending}
             onClick={() => placeAll.mutate(identified.map((unit) => unit.id))}
-            title={`Places every waiting unit identified at ${Math.round(threshold * 100)}% confidence or more; the rest stay for review`}
+            title={t("importSessions.placesEveryWaitingUnitIdentifiedAt", { threshold: Math.round(threshold * 100) })}
             className="rounded-md bg-accent px-2.5 py-1 text-accent-ink disabled:opacity-50"
           >
-            {placeAll.isPending ? t("identifyAs.placing") : `Place all identified (${identified.length})`}
+            {placeAll.isPending ? t("identifyAs.placing") : t("importSessions.placeAllIdentified", { count: identified.length })}
           </button>
         </div>
       )}
@@ -582,7 +581,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
           {clearLeadOf(unit) && <span className="text-ink-muted">{t("importSessions.clearLead", clearLeadOf(unit)!)}</span>}
           <ShapeBadge shape={unit.shape} />
           <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} waiting={unit.decision === "COMMIT" && unit.work_id == null} />
-          {unit.category_id != null && library && <span className="text-ink-muted">in {library.name}</span>}
+          {unit.category_id != null && library && <span className="text-ink-muted">{t("importSessions.in", { name: library.name })}</span>}
           <span className="text-ink-muted">
             {unit.decision === "SKIP" || unit.confidence === 0
               ? t("importSessions.fileCount", { count: unit.file_count })
@@ -659,7 +658,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
               <IdentificationCandidates candidates={unit.candidates} />
             </div>
           )}
-          {unit.reason && unit.reason !== "IDENTIFYING" && <span>Reason: {unit.reason}</span>}
+          {unit.reason && unit.reason !== "IDENTIFYING" && <span>{t("importSessions.reason", { reason: unit.reason })}</span>}
         </div>
       )}
     </li>

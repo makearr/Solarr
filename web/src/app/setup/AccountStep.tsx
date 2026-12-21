@@ -48,7 +48,7 @@ export function AccountStep() {
         />
         {codeRequired && (
           <Field label={t("setup.account.code")} hint={t("setup.account.codeHint")}>
-            <input className={inputStyle} value={setupCode} autoComplete="off" placeholder="xxxx-xxxx-xxxx" onChange={(event) => setSetupCode(event.target.value)} />
+            <input className={inputStyle} value={setupCode} autoComplete="off" placeholder={t("accountStep.xxxxXxxxXxxx")} onChange={(event) => setSetupCode(event.target.value)} />
           </Field>
         )}
         {create.isError && <Problem error={create.error} />}

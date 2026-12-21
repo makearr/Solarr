@@ -3,7 +3,8 @@ import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { t, type MessageKey } from "@/lib/i18n";
+import { t, tOr, type MessageKey } from "@/lib/i18n";
+import { choiceLabel, settingHelp, settingName } from "@/lib/settingWords";
 
 import { api, ok } from "@/api/client";
 import { useLibrary } from "@/lib/useLibrary";
@@ -100,19 +101,19 @@ export function LibraryFileManagement() {
         <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
           <h2 className="text-sm font-medium">{t("libraryFiles.typeOptions")}</h2>
           {moduleSettings.map((entry) => {
-            const value = options[entry.key] ?? entry.options?.[0]?.key ?? "";
+            const value = options[entry.key] ?? entry.options?.[0] ?? "";
             return (
               <div key={entry.key} className="flex flex-col gap-1">
-                <SettingRow label={entry.label} help={entry.help}>
+                <SettingRow label={tOr(`${entry.text}.name`, entry.key)} help={tOr(`${entry.text}.help`, "")}>
                   <select value={value} onChange={(event) => setOptions({ ...options, [entry.key]: event.target.value })} className={inputStyle}>
                     {(entry.options ?? []).map((option) => (
-                      <option key={option.key} value={option.key}>
-                        {option.label}
+                      <option key={option} value={option}>
+                        {tOr(`${entry.text}.option.${option}`, option)}
                       </option>
                     ))}
                   </select>
                 </SettingRow>
-                {previewable.includes(entry.key) && value !== (entry.options?.[0]?.key ?? "") && <FilePreview categoryId={id} settingKey={entry.key} option={value} />}
+                {previewable.includes(entry.key) && value !== (entry.options?.[0] ?? "") && <FilePreview categoryId={id} settingKey={entry.key} option={value} />}
               </div>
             );
           })}
@@ -148,26 +149,26 @@ function RegistryCard({ title, definitions, draft, set }: { title: string; defin
 }
 
 function RegistryControl({ definition, value, onChange }: { definition: Definition; value: unknown; onChange: (value: unknown) => void }) {
-  if (definition.kind === "bool") return <Toggle label={definition.name} help={definition.help} checked={value === true} onChange={onChange} />;
+  if (definition.kind === "bool") return <Toggle label={settingName(definition)} help={settingHelp(definition)} checked={value === true} onChange={onChange} />;
   return (
-    <SettingRow label={definition.name} help={definition.help}>
+    <SettingRow label={settingName(definition)} help={settingHelp(definition)}>
       {definition.choices ? (
         <select value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={inputStyle}>
           {definition.choices.map((choice) => (
             <option key={choice} value={choice}>
-              {definition.choice_labels?.[choice] ?? choice}
+              {choiceLabel(definition, choice)}
             </option>
           ))}
         </select>
       ) : definition.kind === "string_list" ? (
         <input
-          aria-label={definition.name}
+          aria-label={settingName(definition)}
           value={Array.isArray(value) ? value.join(",") : ""}
           onChange={(event) => onChange(event.target.value.split(","))}
           className={`${inputStyle} w-44 font-mono`}
         />
       ) : (
-        <input aria-label={definition.name} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={`${inputStyle} w-32 font-mono`} />
+        <input aria-label={settingName(definition)} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={`${inputStyle} w-32 font-mono`} />
       )}
     </SettingRow>
   );

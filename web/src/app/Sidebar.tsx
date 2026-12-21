@@ -30,7 +30,7 @@ import type { components } from "@/api/schema";
 import { Logo } from "./Logo";
 import { queueQuery } from "./Queue";
 import {
-  ACTIVITY, CONNECTIONS, entryTab, isAt, librarySections, SETTINGS, SETTINGS_GROUPS, visibleTabs, type Place, type SectionTab, type Viewer,
+  ACTIVITY, CONNECTIONS, entryTab, isAt, librarySections, GROUP_LABELS, SETTINGS, SETTINGS_GROUPS, visibleTabs, type Place, type SectionTab, type Viewer,
 } from "./sections";
 
 type LibraryEntry = components["schemas"]["Library"];
@@ -210,7 +210,7 @@ export function Sidebar({ expanded = false }: { expanded?: boolean }) {
                                    text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
                         {sections.isOpen(key) ? <ChevronDown aria-hidden className="size-3" /> : <ChevronRight aria-hidden className="size-3" />}
-                        {group}
+                        {GROUP_LABELS[group]}
                       </button>
                       {sections.isOpen(key) && (
                         <ul className="flex flex-col gap-0.5">

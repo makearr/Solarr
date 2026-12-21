@@ -118,7 +118,7 @@ type Descriptor struct {
 	// Kinds are what a library of the type can be (TV: series, anime), picked when one is added; none for a type of one
 	// kind. The first is the default.
 	Kinds []LibraryKind
-	// FileSettings are the File Management settings that mean something for the type, in its own words; the rest of
+	// FileSettings are the File Management settings that mean something for the type; the rest of
 	// File Management is the same for every type.
 	FileSettings []FileSetting
 	// ScanMonitor is what a scan monitors of a work it finds, as the library's settings offer it.
@@ -173,12 +173,12 @@ const (
 	FileLyrics                 FileSettingKey = "lyrics"
 )
 
-// FileSetting is one File Management setting as a type words it; Options relabel a choice's values in its words.
+// FileSetting is one File Management setting a type offers; the web interface's catalogue words it.
 type FileSetting struct {
-	Key     FileSettingKey
-	Label   string
-	Help    string
-	Options []Choice
+	Key FileSettingKey
+	// Text is the catalogue key prefix of the setting's words: <Text>.name, <Text>.help and <Text>.option.<option>.
+	Text    string
+	Options []string
 	// NewLibraryDefault is the value a library created from now on starts with ("on" for a switch, a choice's key otherwise); empty keeps the setting's own default.
 	NewLibraryDefault string
 }
@@ -192,11 +192,12 @@ const (
 	ScanMonitorParts      ScanSetting = "tv_monitor"
 )
 
-// ScanMonitor is the setting a type's scan reads and its values in the type's words.
+// ScanMonitor is the setting a type's scan reads and the values the type offers of it.
 type ScanMonitor struct {
 	Setting ScanSetting
-	Label   string
-	Options []Choice
+	// Text is the catalogue key prefix of its words: <Text>.name and <Text>.option.<option>.
+	Text    string
+	Options []string
 }
 
 // LibraryKind is one kind of library of a media type, with the defaults a library of it starts with. The type itself

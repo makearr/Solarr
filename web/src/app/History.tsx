@@ -36,7 +36,7 @@ const COLUMNS: readonly Column<HistoryEntry>[] = [
       </span>
     ),
   },
-  { key: "source", header: "From → to", width: "14rem", render: historySource },
+  { key: "source", header: t("history.fromTo"), width: "14rem", render: historySource },
 ];
 
 // Module scope, so the identity is stable across renders.

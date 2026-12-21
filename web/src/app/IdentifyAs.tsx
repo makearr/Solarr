@@ -97,7 +97,7 @@ export function IdentifyAs({
           autoFocus
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          aria-label={`Search for the ${words.work}`}
+          aria-label={t("identifyAs.searchForThe", { work: words.work ?? "" })}
           className={`${input} w-full pl-7`}
         />
       </label>
@@ -119,7 +119,7 @@ export function IdentifyAs({
                   {candidate.title}
                   <span className="ml-2 text-xs text-ink-muted">
                     {[candidate.subtitle, candidate.year].filter(Boolean).join(" · ")}
-                    {candidate.library_id != null ? " · already in the library" : ""}
+                    {candidate.library_id != null ? t("identifyAs.alreadyInTheLibrary") : ""}
                   </span>
                 </span>
               </button>
@@ -131,11 +131,11 @@ export function IdentifyAs({
         <div className="flex flex-wrap items-end gap-3 text-xs text-ink-muted">
           <label className="flex flex-col gap-1">
             {words.Group}
-            <input value={group} onChange={(event) => setGroup(event.target.value.replace(/\D/g, ""))} placeholder="from the name" className={`${input} w-32`} />
+            <input value={group} onChange={(event) => setGroup(event.target.value.replace(/\D/g, ""))} placeholder={t("identifyAs.fromTheName")} className={`${input} w-32`} />
           </label>
           <label className="flex flex-col gap-1">
             {words.Parts}
-            <input value={parts} onChange={(event) => setParts(event.target.value)} placeholder="from the name, or 3 or 3-4" className={`${input} w-48`} />
+            <input value={parts} onChange={(event) => setParts(event.target.value)} placeholder={t("identifyAs.fromTheNameOr3Or")} className={`${input} w-48`} />
           </label>
           <span className="max-w-md">
             {t("identifyAs.leaveEmpty", { part: words.part ?? "" })}
@@ -156,7 +156,7 @@ export function IdentifyAs({
           }
           className="rounded-md bg-accent px-3 py-1.5 text-accent-ink disabled:opacity-50"
         >
-          {busy ? t("identifyAs.placing") : chosen ? `Place it as ${chosen.title}` : `Choose a ${words.work}`}
+          {busy ? t("identifyAs.placing") : chosen ? t("identifyAs.placeItAs", { title: chosen.title }) : t("identifyAs.chooseA", { work: words.work ?? "" })}
         </button>
         {failed && <span className="text-xs text-danger">{failed}</span>}
       </div>

@@ -1,4 +1,5 @@
 import { isTierVisible, type Tier } from "@/lib/useTier";
+import { t } from "@/lib/i18n";
 
 /** One page of a section, shown as a tab above the page. */
 export interface SectionTab {
@@ -23,13 +24,13 @@ export interface Section {
 
 export const ACTIVITY: Section = {
   key: "activity",
-  label: "Activity",
+  label: t("sections.activity"),
   tabs: [
-    { label: "Queue", path: "/activity/queue", tier: "normal" },
-    { label: "History", path: "/activity/history", tier: "normal" },
-    { label: "Requests", path: "/activity/requests", tier: "normal" },
-    { label: "Notifications", path: "/activity/notifications", tier: "normal" },
-    { label: "Jobs", path: "/activity/jobs", tier: "advanced" },
+    { label: t("sections.queue"), path: "/activity/queue", tier: "normal" },
+    { label: t("sections.history"), path: "/activity/history", tier: "normal" },
+    { label: t("sections.requests"), path: "/activity/requests", tier: "normal" },
+    { label: t("sections.notifications"), path: "/activity/notifications", tier: "normal" },
+    { label: t("sections.jobs"), path: "/activity/jobs", tier: "advanced" },
   ],
 };
 
@@ -37,52 +38,54 @@ export const ACTIVITY: Section = {
 /** Everything Solarr talks to, one sidebar entry of its own: where downloads come from and where the library is shown. */
 export const CONNECTIONS: Section = {
   key: "connections",
-  label: "Connections",
+  label: t("sections.connections"),
   tabs: [
-    { label: "Download clients", path: "/connections/downloaders", tier: "normal", administrator: true },
-    { label: "Indexers", path: "/connections/indexers", tier: "normal", administrator: true },
-    { label: "Arr apps", path: "/connections/arr", tier: "normal", administrator: true },
-    { label: "Media servers", path: "/connections/media-servers", tier: "normal", administrator: true },
-    { label: "Import lists", path: "/connections/import-lists", tier: "advanced", administrator: true },
-    { label: "Webhooks", path: "/connections/webhooks", tier: "advanced", administrator: true },
+    { label: t("sections.downloadClients"), path: "/connections/downloaders", tier: "normal", administrator: true },
+    { label: t("sections.indexers"), path: "/connections/indexers", tier: "normal", administrator: true },
+    { label: t("sections.arrApps"), path: "/connections/arr", tier: "normal", administrator: true },
+    { label: t("sections.mediaServers"), path: "/connections/media-servers", tier: "normal", administrator: true },
+    { label: t("sections.importLists"), path: "/connections/import-lists", tier: "advanced", administrator: true },
+    { label: t("sections.webhooks"), path: "/connections/webhooks", tier: "advanced", administrator: true },
   ],
 };
 
 export const SETTINGS_GROUPS = ["Media", "Storage", "System"] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
+/** The heading a group is shown under; the group itself is an id that open sections are remembered by. */
+export const GROUP_LABELS: Record<SettingsGroup, string> = { Media: t("sections.mediaGroup"), Storage: t("sections.storageGroup"), System: t("sections.systemGroup") };
 
 export const SETTINGS: Section = {
   key: "settings",
-  label: "Settings",
+  label: t("sections.settings"),
   tabs: [
-    { group: "Media", label: "Libraries", path: "/settings/libraries", tier: "normal", administrator: true },
-    { group: "Media", label: "Quality", path: "/quality-profiles", tier: "expert", administrator: true },
-    { group: "Media", label: "Metadata", path: "/settings/metadata", tier: "expert", administrator: true },
-    { group: "Media", label: "Subtitles", path: "/settings/subtitles", tier: "normal", administrator: true },
-    { group: "Media", label: "Discover", path: "/settings/discover", tier: "normal", administrator: true },
-    { group: "Media", label: "Searching", path: "/settings/searching", tier: "normal", administrator: true },
-    { group: "Media", label: "Player", path: "/settings/player", tier: "normal", administrator: true },
-    { group: "Media", label: "Tags", path: "/settings/tags", tier: "normal", administrator: true },
-    { group: "Media", label: "Blocklists", path: "/settings/blocklists", tier: "expert", administrator: true },
-    { group: "Storage", label: "Folders", path: "/storage/folders", tier: "advanced", administrator: true },
-    { group: "Storage", label: "Files", path: "/files", tier: "normal", administrator: true },
-    { group: "Storage", label: "Transcode", path: "/transcode", tier: "advanced", administrator: true },
-    { group: "Storage", label: "Duplicates", path: "/storage/duplicates", tier: "advanced", administrator: true },
-    { group: "Storage", label: "Belongs elsewhere", path: "/storage/belongs-elsewhere", tier: "advanced", administrator: true },
-    { group: "Storage", label: "Rename", path: "/storage/rename", tier: "advanced", administrator: true },
+    { group: "Media", label: t("sections.libraries"), path: "/settings/libraries", tier: "normal", administrator: true },
+    { group: "Media", label: t("sections.quality"), path: "/quality-profiles", tier: "expert", administrator: true },
+    { group: "Media", label: t("sections.metadata"), path: "/settings/metadata", tier: "expert", administrator: true },
+    { group: "Media", label: t("sections.subtitles"), path: "/settings/subtitles", tier: "normal", administrator: true },
+    { group: "Media", label: t("sections.discover"), path: "/settings/discover", tier: "normal", administrator: true },
+    { group: "Media", label: t("sections.searching"), path: "/settings/searching", tier: "normal", administrator: true },
+    { group: "Media", label: t("sections.player"), path: "/settings/player", tier: "normal", administrator: true },
+    { group: "Media", label: t("sections.tags"), path: "/settings/tags", tier: "normal", administrator: true },
+    { group: "Media", label: t("sections.blocklists"), path: "/settings/blocklists", tier: "expert", administrator: true },
+    { group: "Storage", label: t("sections.folders"), path: "/storage/folders", tier: "advanced", administrator: true },
+    { group: "Storage", label: t("sections.files"), path: "/files", tier: "normal", administrator: true },
+    { group: "Storage", label: t("sections.transcode"), path: "/transcode", tier: "advanced", administrator: true },
+    { group: "Storage", label: t("sections.duplicates"), path: "/storage/duplicates", tier: "advanced", administrator: true },
+    { group: "Storage", label: t("sections.belongsElsewhere"), path: "/storage/belongs-elsewhere", tier: "advanced", administrator: true },
+    { group: "Storage", label: t("sections.rename"), path: "/storage/rename", tier: "advanced", administrator: true },
     // Every library's waiting files at once; one library's are under its own Files.
-    { group: "Storage", label: "Unidentified", path: "/unidentified", tier: "advanced" },
-    { group: "System", label: "Users", path: "/users", tier: "normal", administrator: true },
-    { group: "System", label: "Statistics", path: "/statistics", tier: "normal", administrator: true },
-    { group: "System", label: "General", path: "/settings/general", tier: "normal", administrator: true },
-    { group: "System", label: "Network", path: "/settings/network", tier: "advanced", administrator: true },
-    { group: "System", label: "Scheduler", path: "/settings/scheduler", tier: "normal", administrator: true },
-    { group: "System", label: "Backups", path: "/settings/backups", tier: "normal", administrator: true },
-    { group: "System", label: "Cache", path: "/settings/cache", tier: "expert", administrator: true },
-    { group: "System", label: "Disk", path: "/settings/disk", tier: "expert", administrator: true },
-    { group: "System", label: "Database", path: "/settings/database", tier: "expert", administrator: true },
-    { group: "System", label: "Logs", path: "/settings/logs", tier: "advanced", administrator: true },
-    { group: "System", label: "Providers", path: "/settings/providers", tier: "advanced", administrator: true },
+    { group: "Storage", label: t("sections.unidentified"), path: "/unidentified", tier: "advanced" },
+    { group: "System", label: t("sections.users"), path: "/users", tier: "normal", administrator: true },
+    { group: "System", label: t("sections.statistics"), path: "/statistics", tier: "normal", administrator: true },
+    { group: "System", label: t("sections.general"), path: "/settings/general", tier: "normal", administrator: true },
+    { group: "System", label: t("sections.network"), path: "/settings/network", tier: "advanced", administrator: true },
+    { group: "System", label: t("sections.scheduler"), path: "/settings/scheduler", tier: "normal", administrator: true },
+    { group: "System", label: t("sections.backups"), path: "/settings/backups", tier: "normal", administrator: true },
+    { group: "System", label: t("sections.cache"), path: "/settings/cache", tier: "expert", administrator: true },
+    { group: "System", label: t("sections.disk"), path: "/settings/disk", tier: "expert", administrator: true },
+    { group: "System", label: t("sections.database"), path: "/settings/database", tier: "expert", administrator: true },
+    { group: "System", label: t("sections.logs"), path: "/settings/logs", tier: "advanced", administrator: true },
+    { group: "System", label: t("sections.providers"), path: "/settings/providers", tier: "advanced", administrator: true },
   ],
 };
 
@@ -112,45 +115,45 @@ function ownSections(categoryId: string): readonly Section[] {
   return [
     {
       key: `library:${categoryId}:wanted`,
-      label: "Wanted",
-      tabs: [{ label: "Wanted", path: `${base}/wanted`, tier: "normal" }],
+      label: t("sections.wanted"),
+      tabs: [{ label: t("sections.wanted"), path: `${base}/wanted`, tier: "normal" }],
     },
     {
       key: `library:${categoryId}:insights`,
-      label: "Insights",
+      label: t("sections.insights"),
       tabs: [
-        { label: "Statistics", path: `${base}/statistics`, tier: "normal" },
-        { label: "Activity", path: `${base}/activity`, tier: "advanced" },
+        { label: t("sections.statistics"), path: `${base}/statistics`, tier: "normal" },
+        { label: t("sections.activity"), path: `${base}/activity`, tier: "advanced" },
       ],
     },
     {
       key: `library:${categoryId}:files`,
-      label: "Files",
+      label: t("sections.files"),
       tabs: [
-        { label: "Unidentified", path: "/unidentified", search: { category_id: categoryId }, tier: "normal" },
-        { label: "Import", path: `${base}/import`, tier: "advanced", administrator: true },
-        { label: "Duplicates", path: `${base}/duplicates`, tier: "advanced" },
-        { label: "Defective", path: `${base}/defects`, tier: "normal" },
-        { label: "Packs", path: `${base}/packs`, tier: "expert", administrator: true },
-        { label: "Belongs elsewhere", path: `${base}/check`, tier: "normal" },
+        { label: t("sections.unidentified"), path: "/unidentified", search: { category_id: categoryId }, tier: "normal" },
+        { label: t("sections.import"), path: `${base}/import`, tier: "advanced", administrator: true },
+        { label: t("sections.duplicates"), path: `${base}/duplicates`, tier: "advanced" },
+        { label: t("sections.defective"), path: `${base}/defects`, tier: "normal" },
+        { label: t("sections.packs"), path: `${base}/packs`, tier: "expert", administrator: true },
+        { label: t("sections.belongsElsewhere"), path: `${base}/check`, tier: "normal" },
       ],
     },
     {
       key: `library:${categoryId}:settings`,
-      label: "Settings",
+      label: t("sections.settings"),
       tabs: [
-        { label: "Quality", path: `${base}/config/quality`, tier: "expert", administrator: true },
-        { label: "Naming", path: `${base}/config/naming`, tier: "advanced", administrator: true },
-        { label: "Metadata", path: `${base}/config/metadata`, tier: "expert", administrator: true },
-        { label: "File management", path: `${base}/config/file-management`, tier: "expert", administrator: true },
-        { label: "Import lists", path: `${base}/config/import-lists`, tier: "advanced", administrator: true },
-        { label: "Suggested for", path: `${base}/config/rules`, tier: "advanced", administrator: true },
+        { label: t("sections.quality"), path: `${base}/config/quality`, tier: "expert", administrator: true },
+        { label: t("sections.naming"), path: `${base}/config/naming`, tier: "advanced", administrator: true },
+        { label: t("sections.metadata"), path: `${base}/config/metadata`, tier: "expert", administrator: true },
+        { label: t("sections.fileManagement"), path: `${base}/config/file-management`, tier: "expert", administrator: true },
+        { label: t("sections.importLists"), path: `${base}/config/import-lists`, tier: "advanced", administrator: true },
+        { label: t("sections.suggestedFor"), path: `${base}/config/rules`, tier: "advanced", administrator: true },
       ],
     },
     {
       key: `library:${categoryId}:watched`,
-      label: "Watched",
-      tabs: [{ label: "Watched", path: `${base}/watched`, tier: "advanced", administrator: true }],
+      label: t("sections.watched"),
+      tabs: [{ label: t("sections.watched"), path: `${base}/watched`, tier: "advanced", administrator: true }],
     },
   ];
 }

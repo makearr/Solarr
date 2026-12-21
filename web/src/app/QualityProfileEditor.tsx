@@ -108,7 +108,7 @@ export function QualityProfilesPage() {
   const profileCard = (
       <Card
         title={t("qualityProfileEditor.qualityProfiles")}
-        help="For experts and people coming from the *Arrs: what each kind of file is worth, as rules, tiers and ranges. A library does not need one; its target quality is enough. A library lists the profiles it accepts, in order, under its own Quality page; the same profile can serve several libraries."
+        help={t("qualityProfileEditor.forExpertsAndPeopleComingFrom")}
         toggle={
           <button
             type="button"
@@ -153,8 +153,8 @@ export function QualityProfilesPage() {
                   </span>
                   <button type="button" onClick={() => setEditing(profile.id)} className={smallButton}>{t("mediaServers.edit")}</button>
                   <RemoveButton
-                    aria-label={`Remove quality profile ${profile.name}`}
-                    confirm={{ title: t("qualityProfileEditor.removeThisQualityProfile"), body: `Removes ${profile.name}. Libraries and items that use it must be moved to another profile first.` }}
+                    aria-label={t("qualityProfileEditor.removeQualityProfile", { name: profile.name })}
+                    confirm={{ title: t("qualityProfileEditor.removeThisQualityProfile"), body: t("qualityProfileEditor.removesLibrariesAndItemsThatUse", { name: profile.name }) }}
                     disabled={remove.isPending}
                     onClick={() => remove.mutate({ id: profile.id })}
                   />
@@ -172,8 +172,7 @@ export function QualityProfilesPage() {
       <PageHeader title={t("player.quality")} />
       <p className="text-sm text-ink-muted">
         {t("qualityProfileEditor.aLibrarySGoalIs")}
-        <strong className="font-medium text-ink">target quality</strong>: pick one per library and that is all it needs.
-        Quality profiles, further down, are an expert tool for fine rules and for people coming from the *Arrs.
+        <strong className="font-medium text-ink">{t("qualityProfileEditor.targetQuality")}</strong>{t("qualityProfileEditor.pickOnePerLibraryAndThat")}
       </p>
       <SubTabs
         tabs={[
@@ -279,7 +278,7 @@ export function ProfileForm({
       {hasForm && !asJSON && isVideo && <VideoRulesForm rules={video} onChange={setVideo} />}
       {(!hasForm || asJSON) && (
         <label className={labelStyle}>
-          {hasForm ? t("qualityProfileEditor.rulesJson") : `${mediaTypeName(mediaType)} is not built yet, so its rules are written as JSON.`}
+          {hasForm ? t("qualityProfileEditor.rulesJson") : t("qualityProfileEditor.isNotBuiltYetSoIts", { mediaType: mediaTypeName(mediaType) })}
           <textarea value={json} onChange={(event) => { setJson(event.target.value); setJsonError(undefined); }} className={`${input} h-40 font-mono`} />
           {jsonError && <span role="alert" className="text-xs text-danger">{jsonError}</span>}
         </label>
@@ -405,7 +404,7 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
       <RankedList label={t("qualityProfileEditor.sourceBestFirst")} options={SOURCES} value={rules.sources} onChange={(sources) => set({ sources })} />
       <RankedList label={t("qualityProfileEditor.videoCodecBestFirst")} options={VIDEO_CODECS} value={rules.videoCodecs} onChange={(videoCodecs) => set({ videoCodecs })} />
       <Chips label={t("qualityProfileEditor.neverAcceptTheseVideoCodecs")} options={VIDEO_CODECS} value={rules.rejectCodecs} onChange={(rejectCodecs) => set({ rejectCodecs })} />
-      <RankedList label="HDR, best first" options={HDR_KINDS} value={rules.hdr} onChange={(hdr) => set({ hdr })} />
+      <RankedList label={t("qualityProfileEditor.hdrBestFirst")} options={HDR_KINDS} value={rules.hdr} onChange={(hdr) => set({ hdr })} />
       <RankedList label={t("qualityProfileEditor.audioCodecBestFirst")} options={VIDEO_AUDIO_CODECS} value={rules.audioCodecs} onChange={(audioCodecs) => set({ audioCodecs })} />
       <RankedList label={t("qualityProfileEditor.audioChannelsBestFirst")} options={VIDEO_CHANNELS} value={rules.audioChannels} onChange={(audioChannels) => set({ audioChannels })} />
       <RankedList
@@ -421,7 +420,7 @@ function VideoRulesForm({ rules, onChange }: { rules: VideoRules; onChange: (rul
         <OptionalRange label={t("qualityProfileEditor.audioBitrateKbitS")} value={rules.audioBitrate} fallback={{ min: "128", ideal: "384", max: "640" }} onChange={(audioBitrate) => set({ audioBitrate })} />
         <OptionalRange label={t("qualityProfileEditor.frameRateFramesASecond")} value={rules.frameRate} fallback={{ min: "", ideal: "24", max: "" }} onChange={(frameRate) => set({ frameRate })} />
         <p className="text-xs text-ink-muted">
-          A release shows no bitrate before download, so its size over the episode's length stands in for it; the probe measures the real one afterwards.
+          {t("qualityProfileEditor.aReleaseShowsNoBitrateBefore")}
         </p>
       </fieldset>
       <SizeRanges rules={rules} onChange={(patch) => set(patch)} />
@@ -550,8 +549,7 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
       <fieldset className="flex flex-col gap-2">
         <legend className="text-xs font-medium">{t("qualityProfileEditor.preferredLanguages")}</legend>
         <p className="text-xs text-ink-muted">
-          A preference only breaks a tie between files of equal quality; a file that
-          states no language is never refused. The language is read from the file's tags when it is probed.
+          {t("qualityProfileEditor.aPreferenceOnlyBreaksATie")}
         </p>
         {(
           [
@@ -600,11 +598,11 @@ function SizeRanges({ rules, onChange }: { rules: VideoRules; onChange: (patch: 
                 <td className="pr-2">{RESOLUTIONS[size.resolution] ?? size.resolution}</td>
                 {(["min", "preferred", "max"] as const).map((field) => (
                   <td key={field} className="pr-2 pb-1">
-                    <input aria-label={`${size.resolution} ${field}`} type="number" min={0} value={size[field]} placeholder="none" onChange={(event) => change(index, { [field]: event.target.value })} className={cell} />
+                    <input aria-label={`${size.resolution} ${field}`} type="number" min={0} value={size[field]} placeholder={t("qualityProfileEditor.none")} onChange={(event) => change(index, { [field]: event.target.value })} className={cell} />
                   </td>
                 ))}
                 <td>
-                  <RemoveButton aria-label={`Remove the ${size.resolution} size limits`} confirm={null} onClick={() => onChange({ sizes: rules.sizes.filter((_, at) => at !== index) })} />
+                  <RemoveButton aria-label={t("qualityProfileEditor.removeTheSizeLimits", { resolution: size.resolution })} confirm={null} onClick={() => onChange({ sizes: rules.sizes.filter((_, at) => at !== index) })} />
                 </td>
               </tr>
             ))}
@@ -662,7 +660,7 @@ function PreferredGroups({ value, onChange }: { value: string[]; onChange: (grou
             {group}
             <button
               type="button"
-              aria-label={`Remove ${group}`}
+              aria-label={t("qualityProfileEditor.remove", { group })}
               onClick={() => onChange(value.filter((other) => other !== group))}
               className="text-ink-muted hover:text-ink"
             >
@@ -737,7 +735,7 @@ function RankedList({
                   checked={entry.tied}
                   onChange={(event) => rebuild(flat.map((old, i) => (i === index ? { ...old, tied: event.target.checked } : old)))}
                 />
-                as good as the one above
+                {t("qualityProfileEditor.asGoodAsTheOneAbove")}
               </label>
             )}
             <span className="ml-auto flex gap-1">
@@ -753,7 +751,7 @@ function RankedList({
           value=""
           onChange={(event) => rebuild([...flat, { item: event.target.value, tied: false }])}
           className={`${input} w-fit text-xs`}
-          aria-label={`Add to ${label}`}
+          aria-label={t("qualityProfileEditor.addTo", { label })}
         >
           <option value="">{t("languagePicker.add")}</option>
           {unused.map((option) => (

@@ -108,14 +108,13 @@ func TestLibrarySettings_FileKeysAreOfferedInTheTypesWords(t *testing.T) {
 		return byKey
 	}
 	music := read(id)
-	date := music["files.change_file_date"]
-	if date.Name != "Change File Date" || date.Help != "On import." || date.ChoiceLabels == nil || (*date.ChoiceLabels)["release_date"] != "Album Release Date" {
+	if date := music["files.change_file_date"]; date.Text == nil || *date.Text != "fileSetting.music.change_file_date" {
 		t.Errorf("change_file_date = %+v, want the music type's words", date)
 	}
 	if _, offered := music["files.unmonitor_deleted"]; offered {
 		t.Error("a key the type does not declare is offered")
 	}
-	if propers := music["files.propers_repacks"]; propers.Name != "Propers and Repacks" || propers.Card == nil || *propers.Card != "file_management" {
+	if propers := music["files.propers_repacks"]; propers.Text != nil || propers.Card == nil || *propers.Card != "file_management" {
 		t.Errorf("propers = %+v, want the registry's own words on its card", propers)
 	}
 	television := read(series.ID)

@@ -143,11 +143,11 @@ func (m Module) ApplyMonitorOption(ctx context.Context, _, workID int64, option 
 // fileSettings are Readarr's Media Management settings as a book library has them.
 func (f Format) fileSettings() []media.FileSetting {
 	return []media.FileSetting{
-		{Key: media.FileDeleteEmptyFolders, Label: "Delete Empty Folders", Help: "Delete an author or book folder left empty when its files are deleted.", NewLibraryDefault: "on"},
-		{Key: media.FileUnmonitorDeleted, Label: "Unmonitor Deleted " + f.Many, Help: "A " + lower(f.One) + " whose files are deleted from disk is unmonitored instead of being fetched again."},
-		{Key: media.FileImportExtraFiles, Label: "Import Extra Files", Help: "Bring files found beside the " + lower(f.One) + " along with it, such as its cover or an OPF file."},
-		{Key: media.FileExtraFileExtensions, Label: "Extra File Extensions", Help: "Comma separated, such as jpg,opf,cue."},
-		{Key: media.FileChangeFileDate, Label: "Change File Date", Help: "Change the file date on import and rescan.", Options: []media.Choice{{Key: "none", Label: "None"}, {Key: "release_date", Label: "Publication Date"}}},
+		{Key: media.FileDeleteEmptyFolders, Text: "fileSetting." + f.MediaType + ".delete_empty_folders", NewLibraryDefault: "on"},
+		{Key: media.FileUnmonitorDeleted, Text: "fileSetting." + f.MediaType + ".unmonitor_deleted"},
+		{Key: media.FileImportExtraFiles, Text: "fileSetting." + f.MediaType + ".import_extra_files"},
+		{Key: media.FileExtraFileExtensions, Text: "fileSetting." + f.MediaType + ".extra_file_extensions"},
+		{Key: media.FileChangeFileDate, Text: "fileSetting." + f.MediaType + ".change_file_date", Options: []string{"none", "release_date"}},
 	}
 }
 
@@ -206,9 +206,7 @@ func (m Module) Descriptor() media.Descriptor {
 		ExtraFiles:            media.ExtraFilesDefault{Import: true, Extensions: []string{"opf", "jpg", "cue"}},
 		GuessFloor:            GuessFloor,
 		FileSettings:          format.fileSettings(),
-		ScanMonitor: media.ScanMonitor{Setting: media.ScanMonitorParts, Label: "Monitor " + lower(format.Many) + " found by a scan", Options: []media.Choice{
-			{Key: "existing", Label: "Monitored"}, {Key: "none", Label: "Not monitored"},
-		}},
+		ScanMonitor:           media.ScanMonitor{Setting: media.ScanMonitorParts, Text: "scanMonitor." + format.MediaType, Options: []string{"existing", "none"}},
 	}
 }
 

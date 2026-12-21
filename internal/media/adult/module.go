@@ -120,12 +120,12 @@ func (m Module) ApplyMonitorOption(ctx context.Context, _, workID int64, option 
 // fileSettings are the Media Management settings a library of scenes has.
 func fileSettings() []media.FileSetting {
 	return []media.FileSetting{
-		{Key: media.FileDeleteEmptyFolders, Label: "Delete Empty Folders", Help: "Delete a studio or scene folder left empty when its files are deleted.", NewLibraryDefault: "on"},
-		{Key: media.FileUnmonitorDeleted, Label: "Unmonitor Deleted Scenes", Help: "A scene whose file is deleted from disk is unmonitored instead of being fetched again."},
-		{Key: media.FileImportExtraFiles, Label: "Import Extra Files", Help: "Bring files found beside the scene along with it, such as its poster, subtitles or nfo."},
-		{Key: media.FileExtraFileExtensions, Label: "Extra File Extensions", Help: "Comma separated, such as srt,nfo,jpg."},
-		{Key: media.FileMediaServerFiles, Label: "Jellyfin and Kodi files", Help: "Write what Jellyfin and Kodi read beside each scene: an nfo named after the file with its performers, studio and ids, and the scene's poster. Only where none exists, never on a read-only root; daily, and at once when switched on."},
-		{Key: media.FileChangeFileDate, Label: "Change File Date", Help: "Change the file date on import and rescan.", Options: []media.Choice{{Key: "none", Label: "None"}, {Key: "release_date", Label: "Scene Release Date"}}},
+		{Key: media.FileDeleteEmptyFolders, Text: "fileSetting.adult.delete_empty_folders", NewLibraryDefault: "on"},
+		{Key: media.FileUnmonitorDeleted, Text: "fileSetting.adult.unmonitor_deleted"},
+		{Key: media.FileImportExtraFiles, Text: "fileSetting.adult.import_extra_files"},
+		{Key: media.FileExtraFileExtensions, Text: "fileSetting.adult.extra_file_extensions"},
+		{Key: media.FileMediaServerFiles, Text: "fileSetting.adult.media_server_files"},
+		{Key: media.FileChangeFileDate, Text: "fileSetting.adult.change_file_date", Options: []string{"none", "release_date"}},
 	}
 }
 
@@ -173,9 +173,7 @@ func (Module) Descriptor() media.Descriptor {
 		ExtraFiles:            media.ExtraFilesDefault{Import: true, Extensions: []string{"srt", "nfo", "jpg"}},
 		GuessFloor:            GuessFloor,
 		FileSettings:          fileSettings(),
-		ScanMonitor: media.ScanMonitor{Setting: media.ScanMonitorParts, Label: "Monitor scenes found by a scan", Options: []media.Choice{
-			{Key: "existing", Label: "Monitored"}, {Key: "none", Label: "Not monitored"},
-		}},
+		ScanMonitor:           media.ScanMonitor{Setting: media.ScanMonitorParts, Text: "scanMonitor.adult", Options: []string{"existing", "none"}},
 	}
 }
 

@@ -104,7 +104,7 @@ export function About() {
           />
 
           <LegalSection
-            title="Third-party attributions"
+            title={t("about.thirdPartyAttributions")}
             text={attribution.data?.text}
             loading={attribution.isLoading}
             error={attribution.error !== null}

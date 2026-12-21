@@ -82,12 +82,12 @@ export function RecycleBin() {
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="w-56 shrink-0">{t("recycleBin.perRootBytes")}</span>
           <input type="number" min={0} value={maxGB} onChange={(event) => setMaxGB(Math.max(0, Number(event.target.value)))} className={`${inputStyle} w-24`} />
-          <span className="text-xs text-ink-muted">GB; 0 is no limit.</span>
+          <span className="text-xs text-ink-muted">{t("recycleBin.gb0IsNoLimit")}</span>
         </label>
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="w-56 shrink-0">{t("recycleBin.oneRootFolderAposS")}</span>
           <input type="number" min={0} max={100} value={percent} onChange={(event) => setPercent(Number(event.target.value))} className={`${inputStyle} w-24`} />
-          <span className="text-xs text-ink-muted">% of the root folder; 0 is no limit.</span>
+          <span className="text-xs text-ink-muted">{t("recycleBin.ofTheRootFolder0Is")}</span>
         </label>
         <p className="text-xs text-ink-muted">{t("recycleBin.orByWhatTheRoot")}</p>
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -95,7 +95,7 @@ export function RecycleBin() {
           <input type="number" min={0} value={minFreeGB} onChange={(event) => setMinFreeGB(Math.max(0, Number(event.target.value)))} className={`${inputStyle} w-24`} />
           <span className="text-xs text-ink-muted">GB</span>
           <input type="number" min={0} max={100} value={minFreePercent} onChange={(event) => setMinFreePercent(Number(event.target.value))} className={`${inputStyle} w-24`} />
-          <span className="text-xs text-ink-muted">% of the root folder</span>
+          <span className="text-xs text-ink-muted">{t("recycleBin.ofTheRootFolder")}</span>
         </label>
       </section>
       <SaveBar dirty={dirty} busy={save.isPending} onSave={() => save.mutate()} sticky={false} error={save.isError ? t("recycleBin.thatWasNotSaved") : null} />
@@ -124,7 +124,7 @@ export function RecycleBin() {
         {empty.data && (
           <p className="text-xs text-ink-muted">
             {t("recycleBin.removedFiles", { count: empty.data.removed, size: formatBytes(empty.data.freed_bytes) })}
-            {empty.data.failed > 0 ? `; ${empty.data.failed} could not be removed` : ""}.
+            {empty.data.failed > 0 ? t("recycleBin.couldNotBeRemoved", { failed: empty.data.failed }) : ""}.
           </p>
         )}
         {contents.data && contents.data.entries.length === 0 && <p className="text-xs text-ink-muted">{t("recycleBin.theRecycleBinIs")}</p>}
@@ -136,7 +136,7 @@ export function RecycleBin() {
                 <span className="text-ink-muted">{entry.reason.replace("_", " ")}</span>
                 <span className="w-20 text-right tabular-nums">{formatBytes(entry.size_bytes)}</span>
                 <span className="w-44 text-right text-ink-muted">
-                  removed for good {new Date(entry.expires_at * 1000).toLocaleDateString()}
+                  {t("recycleBin.removedForGood", { value: new Date(entry.expires_at * 1000).toLocaleDateString() })}
                 </span>
               </li>
             ))}

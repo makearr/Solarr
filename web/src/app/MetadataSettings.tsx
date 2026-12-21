@@ -185,7 +185,7 @@ function useKeySaver(path: "/metadata/tmdb/apikey" | "/metadata/tvdb/apikey" | "
 /** The providers in the order the page lists them: the id hub, the *Arrs' own services, then each media type. */
 const PROVIDER_GROUPS: readonly { group: string; keys: readonly string[] }[] = [
   { group: t("metadataSettings.wikidata"), keys: ["wikidata"] },
-  { group: "*Arr metadata", keys: ["musicbrainz-proxy", "skyhook", "radarr", "whisparr"] },
+  { group: t("metadataSettings.arrMetadata"), keys: ["musicbrainz-proxy", "skyhook", "radarr", "whisparr"] },
   { group: t("indexerCatalog.music"), keys: ["brainzmash", "musicbrainz", "theaudiodb", "coverartarchive", "acoustid"] },
   { group: t("discover.kind.movies"), keys: ["tmdb", "mdblist", "omdb", "fanart"] },
   { group: t("coverage.series"), keys: ["tvdb", "tvmaze", "anilist", "thexem"] },

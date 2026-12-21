@@ -62,7 +62,7 @@ export function Blocklist() {
                   {REASON_LABELS[entry.reason] ?? entry.reason}
                   {" · "}
                   {entry.source}
-                  {entry.expires_at == null ? " · permanent" : ` · until ${formatDate(entry.expires_at)}`}
+                  {entry.expires_at == null ? t("blocklist.permanent") : t("blocklist.until", { expires_at: formatDate(entry.expires_at) })}
                 </div>
               </div>
               <button

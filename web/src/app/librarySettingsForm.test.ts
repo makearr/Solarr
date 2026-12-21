@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cardsOf, changedValues, shownSettings, type Definition } from "./librarySettingsForm";
 
 const definition = (key: string, extra: Partial<Definition>): Definition => ({
-  key, name: key, help: "", section: "files", kind: "bool", tier: "normal", default: false, value: false, ...extra,
+  key, section: "files", kind: "bool", tier: "normal", default: false, value: false, ...extra,
 });
 
 describe("shownSettings", () => {

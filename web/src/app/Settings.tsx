@@ -61,10 +61,10 @@ type SolarrMode = NonNullable<components["schemas"]["GeneralSettings"]["solarr_m
 
 const SOLARR_MODES: readonly { value: SolarrMode; label: string; help: string }[] = [
   { value: "normal", label: t("settings.normal"), help: t("settings.everythingSolarrIsSetUp") },
-  { value: "read_only", label: "Read-only libraries", help: t("settings.nothingIsWrittenIntoA") },
+  { value: "read_only", label: t("settings.readOnlyLibraries"), help: t("settings.nothingIsWrittenIntoA") },
   { value: "pause_downloads", label: t("settings.pauseDownloads"), help: t("settings.nothingIsSentToA") },
   { value: "observe", label: t("settings.observeOnly"), help: t("settings.librariesAreReadOnlyNo") },
-  { value: "arr_companion", label: "*Arr companion", help: "Observe only, and the monitoring of what an *Arr import matched is sent back to its *Arr." },
+  { value: "arr_companion", label: t("settings.arrCompanion"), help: t("settings.observeOnlyAndTheMonitoringOf") },
 ];
 
 /** Switches that belong to no one page. */
@@ -99,7 +99,7 @@ export function GeneralSettings() {
   });
   return (
     <SettingsPage title={t("settings.general")}>
-      <Card title={t("settings.mode")} help="How much of the outside world Solarr touches. SOLARR_MODE in the environment sets this at every start.">
+      <Card title={t("settings.mode")} help={t("settings.howMuchOfTheOutsideWorld")}>
         <fieldset className="flex flex-col gap-2" disabled={!general.data || change.isPending}>
           <legend className="sr-only">{t("settings.solarrMode")}</legend>
           {SOLARR_MODES.map((choice) => (
@@ -387,10 +387,10 @@ function DashboardWidgets() {
               />
               {t(`dashboard.widget.${entry.widget}`)}
             </label>
-            <button type="button" aria-label={`Move ${t(`dashboard.widget.${entry.widget}`)} up`} disabled={at === 0} onClick={() => swap(at, at - 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
+            <button type="button" aria-label={t("settings.moveUp", { value: t(`dashboard.widget.${entry.widget}`) })} disabled={at === 0} onClick={() => swap(at, at - 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
               <ArrowUp aria-hidden className="size-3.5" />
             </button>
-            <button type="button" aria-label={`Move ${t(`dashboard.widget.${entry.widget}`)} down`} disabled={at === items.length - 1} onClick={() => swap(at, at + 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
+            <button type="button" aria-label={t("settings.moveDown", { value: t(`dashboard.widget.${entry.widget}`) })} disabled={at === items.length - 1} onClick={() => swap(at, at + 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
               <ArrowDown aria-hidden className="size-3.5" />
             </button>
           </li>
@@ -431,10 +431,10 @@ function FooterItems() {
               />
               {FOOTER_LABELS[entry.item]}
             </label>
-            <button type="button" aria-label={`Move ${FOOTER_LABELS[entry.item]} left`} disabled={at === 0} onClick={() => swap(at, at - 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
+            <button type="button" aria-label={t("settings.moveLeft", { value: FOOTER_LABELS[entry.item] })} disabled={at === 0} onClick={() => swap(at, at - 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
               <ArrowUp aria-hidden className="size-3.5" />
             </button>
-            <button type="button" aria-label={`Move ${FOOTER_LABELS[entry.item]} right`} disabled={at === items.length - 1} onClick={() => swap(at, at + 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
+            <button type="button" aria-label={t("settings.moveRight", { value: FOOTER_LABELS[entry.item] })} disabled={at === items.length - 1} onClick={() => swap(at, at + 1)} className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30">
               <ArrowDown aria-hidden className="size-3.5" />
             </button>
           </li>

@@ -11,7 +11,7 @@ export function HeartButton({ subject, id, name, className = "" }: { subject: Fa
     <button
       type="button"
       aria-pressed={favorite}
-      aria-label={favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
+      aria-label={favorite ? t("heartButton.removeFromFavorites", { name }) : t("heartButton.addToFavorites2", { name })}
       title={favorite ? t("libraryLevelList.favorite") : t("heartButton.addToFavorites")}
       onClick={(event) => {
         event.preventDefault();

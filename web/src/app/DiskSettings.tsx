@@ -128,13 +128,13 @@ function DiskSettings() {
                 render: (row) => (
                   <>
                     <input
-                      aria-label={`Disk group of ${row.path}`}
+                      aria-label={t("diskSettings.diskGroupOf", { path: row.path })}
                       className="w-40 rounded border border-border-subtle bg-surface px-2 py-1 font-mono"
                       value={groups[row.path] ?? row.group}
                       placeholder={row.detected_group}
                       onChange={(event) => setGroups({ ...groups, [row.path]: event.target.value })}
                     />
-                    {row.overridden && <span className="ml-2 text-warn">corrected</span>}
+                    {row.overridden && <span className="ml-2 text-warn">{t("diskSettings.corrected")}</span>}
                   </>
                 ),
               },
@@ -229,7 +229,7 @@ function DiskSettings() {
               <option key={choice.hours} value={choice.hours}>{choice.label}</option>
             ))}
             {!SCAN_CHOICES.some((choice) => choice.hours === data.scan.interval_hours) && (
-              <option value={-1} disabled>{data.scan.interval_hours} hours</option>
+              <option value={-1} disabled>{t("diskSettings.hours", { interval_hours: data.scan.interval_hours })}</option>
             )}
           </select>
         </label>
@@ -252,7 +252,7 @@ function DiskSettings() {
               sortValue: (row) => (row.due ? 0 : 1),
               render: (row) => (
                 <>
-                  {row.due ? "due" : "up to date"} <span className="text-ink-muted">({WHY[row.why] ?? row.why})</span>
+                  {row.due ? t("diskSettings.due") : t("diskSettings.upToDate")} <span className="text-ink-muted">({WHY[row.why] ?? row.why})</span>
                 </>
               ),
             },
@@ -263,16 +263,16 @@ function DiskSettings() {
       <Card title={t("diskSettings.inotifyWatches")} help={t("diskSettings.solarrWatchesFoldersFor")}>
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-xs">
           <dt className="text-ink-muted">{t("diskSettings.hostLimit")}</dt>
-          <dd title={RAISE_WATCHES_HELP}>{data.inotify.max_user_watches > 0 ? data.inotify.max_user_watches.toLocaleString() : "unreadable"}</dd>
-          <dt className="text-ink-muted">Solarr's budget (50%)</dt>
+          <dd title={RAISE_WATCHES_HELP}>{data.inotify.max_user_watches > 0 ? data.inotify.max_user_watches.toLocaleString() : t("diskSettings.unreadable")}</dd>
+          <dt className="text-ink-muted">{t("diskSettings.solarrsBudget50")}</dt>
           <dd>{data.inotify.budget_watches.toLocaleString()}</dd>
           <dt className="text-ink-muted">{t("diskSettings.heldBySolarr")}</dt>
-          <dd>{data.inotify.used_by_us.toLocaleString()} of {data.inotify.directories.toLocaleString()} folders with files</dd>
+          <dd>{t("diskSettings.ofFoldersWithFiles", { used_by_us: data.inotify.used_by_us.toLocaleString(), directories: data.inotify.directories.toLocaleString() })}</dd>
           <dt className="text-ink-muted">{t("diskSettings.recommendedHostLimit")}</dt>
           <dd title={RAISE_WATCHES_HELP}>
             {data.inotify.recommended_watches.toLocaleString()}
             {data.inotify.max_user_watches > 0 && data.inotify.max_user_watches < data.inotify.recommended_watches && (
-              <span className="ml-2 text-warn">higher than the host allows: the deepest folders are not all watched</span>
+              <span className="ml-2 text-warn">{t("diskSettings.higherThanTheHostAllowsThe")}</span>
             )}
           </dd>
         </dl>

@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+
 /** Named themes, not just light and dark. The tokens live in index.css; this
  *  file only decides which set is active and remembers the choice.
  *  See documentation/web-interface.md. */
@@ -11,18 +13,18 @@ export interface ThemeDefinition {
 }
 
 export const THEMES = [
-  { id: "light", label: "Light", base: "light" },
-  { id: "dark", label: "Dark", base: "dark" },
+  { id: "light", label: t("theme.light"), base: "light" },
+  { id: "dark", label: t("theme.dark"), base: "dark" },
   { id: "jellyfin", label: "Jellyfin", base: "dark" },
-  { id: "arr", label: "Arr", base: "dark" },
-  { id: "nord", label: "Nord", base: "dark" },
-  { id: "paper", label: "Paper", base: "light" },
-  { id: "lidarr", label: "Lidarr", base: "light" },
-  { id: "lidarr-dark", label: "Lidarr dark", base: "dark" },
-  { id: "sonarr", label: "Sonarr", base: "light" },
-  { id: "sonarr-dark", label: "Sonarr dark", base: "dark" },
-  { id: "radarr", label: "Radarr", base: "light" },
-  { id: "radarr-dark", label: "Radarr dark", base: "dark" },
+  { id: "arr", label: t("theme.arr"), base: "dark" },
+  { id: "nord", label: t("theme.nord"), base: "dark" },
+  { id: "paper", label: t("theme.paper"), base: "light" },
+  { id: "lidarr", label: t("theme.lidarr"), base: "light" },
+  { id: "lidarr-dark", label: t("theme.lidarrDark"), base: "dark" },
+  { id: "sonarr", label: t("theme.sonarr"), base: "light" },
+  { id: "sonarr-dark", label: t("theme.sonarrDark"), base: "dark" },
+  { id: "radarr", label: t("theme.radarr"), base: "light" },
+  { id: "radarr-dark", label: t("theme.radarrDark"), base: "dark" },
 ] as const satisfies readonly ThemeDefinition[];
 
 /** A colour scheme names its light and dark variant; a scheme with only one ignores the mode.
@@ -35,27 +37,27 @@ export interface SchemeDefinition {
 }
 
 export const SCHEMES = [
-  { id: "solarr", label: "Solarr", light: "light", dark: "dark" },
-  { id: "lidarr", label: "Lidarr", light: "lidarr", dark: "lidarr-dark" },
-  { id: "sonarr", label: "Sonarr", light: "sonarr", dark: "sonarr-dark" },
-  { id: "radarr", label: "Radarr", light: "radarr", dark: "radarr-dark" },
+  { id: "solarr", label: t("theme.solarr"), light: "light", dark: "dark" },
+  { id: "lidarr", label: t("theme.lidarr"), light: "lidarr", dark: "lidarr-dark" },
+  { id: "sonarr", label: t("theme.sonarr"), light: "sonarr", dark: "sonarr-dark" },
+  { id: "radarr", label: t("theme.radarr"), light: "radarr", dark: "radarr-dark" },
   { id: "jellyfin", label: "Jellyfin", dark: "jellyfin" },
-  { id: "arr", label: "Arr", dark: "arr" },
-  { id: "nord", label: "Nord", dark: "nord" },
-  { id: "paper", label: "Paper", light: "paper" },
+  { id: "arr", label: t("theme.arr"), dark: "arr" },
+  { id: "nord", label: t("theme.nord"), dark: "nord" },
+  { id: "paper", label: t("theme.paper"), light: "paper" },
 ] as const satisfies readonly SchemeDefinition[] as readonly SchemeDefinition[];
 
 export type Mode = "system" | "light" | "dark";
 export const MODES: readonly { id: Mode; label: string }[] = [
-  { id: "system", label: "System" },
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
+  { id: "system", label: t("theme.system") },
+  { id: "light", label: t("theme.light") },
+  { id: "dark", label: t("theme.dark") },
 ];
 
 // index.html's pre-paint script reads the same two keys.
 const MODE_KEY = "solarr.mode";
 const SCHEME_KEY = "solarr.scheme";
-const DEFAULT_BASE: ThemeDefinition = { id: "light", label: "Light", base: "light" };
+const DEFAULT_BASE: ThemeDefinition = { id: "light", label: t("theme.light"), base: "light" };
 
 export function definition(id: string): ThemeDefinition {
   return THEMES.find((theme) => theme.id === id) ?? DEFAULT_BASE;

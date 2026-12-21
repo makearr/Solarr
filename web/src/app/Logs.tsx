@@ -52,7 +52,7 @@ export function Logs() {
                   : "border-border-subtle text-ink-muted hover:text-ink"
               }`}
             >
-              {option || "all"}
+              {option || t("logs.all")}
             </button>
           ))}
         </div>

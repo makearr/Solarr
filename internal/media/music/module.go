@@ -95,22 +95,19 @@ func (m Module) ScanSweep() scan.Sweep { return m.Sweep }
 // Descriptor implements media.Module.
 // fileSettings are Lidarr's Media Management settings as a music library has them.
 var fileSettings = []media.FileSetting{
-	{Key: media.FileCreateEmptyLeadFolders, Label: "Create Empty Artist Folders", Help: "Create missing artist folders for monitored artists during disk scan."},
-	{Key: media.FileDeleteEmptyFolders, Label: "Delete Empty Folders", Help: "Delete empty artist and album folders during disk scan and when track files are deleted.", NewLibraryDefault: "on"},
-	{Key: media.FileUnmonitorDeleted, Label: "Unmonitor Deleted Tracks", Help: "An album with a track deleted from disk is automatically unmonitored."},
-	{Key: media.FileMergeLeadAliases, Label: "Merge Artists Stored Under Several Names", Help: "After each disk scan, an artist found under several folder names or aliases becomes one artist: the identified artist wins, otherwise the name with the most albums. Files stay where they are."},
-	{Key: media.FileRescanAfterRefresh, Label: "Rescan Artist Folder after Refresh", Help: "Rescan the artist's folders after refreshing its metadata; otherwise changes to files on disk are not noticed until the next scan. An automatic refresh reads only the folders of files that met no track."},
-	{Key: media.FileChangeFileDate, Label: "Change File Date", Help: "Change the file date on import and rescan.", Options: []media.Choice{{Key: "none", Label: "None"}, {Key: "release_date", Label: "Album Release Date"}}, NewLibraryDefault: "release_date"},
-	{Key: media.FileImportExtraFiles, Label: "Import Extra Files", Help: "Bring matching files along with the tracks: lyrics, cue sheets, rip logs."},
-	{Key: media.FileExtraFileExtensions, Label: "Extra File Extensions", Help: "Comma separated, such as lrc,cue,log,nfo. A file named like a track takes the track's new name; others keep theirs."},
-	{Key: media.FileLyrics, Label: "Lyrics", Help: "Ask LRCLIB for the lyrics of identified tracks and write them beside each track as an .lrc file (synced) or .txt (plain). A lyrics file already there is never replaced, and nothing is written on a read-only folder.", Options: []media.Choice{
-		{Key: LyricsOff, Label: "Off"}, {Key: LyricsOn, Label: "On"}}},
+	{Key: media.FileCreateEmptyLeadFolders, Text: "fileSetting.music.create_empty_artist_folders"},
+	{Key: media.FileDeleteEmptyFolders, Text: "fileSetting.music.delete_empty_folders", NewLibraryDefault: "on"},
+	{Key: media.FileUnmonitorDeleted, Text: "fileSetting.music.unmonitor_deleted"},
+	{Key: media.FileMergeLeadAliases, Text: "fileSetting.music.merge_artist_aliases"},
+	{Key: media.FileRescanAfterRefresh, Text: "fileSetting.music.rescan_after_refresh"},
+	{Key: media.FileChangeFileDate, Text: "fileSetting.music.change_file_date", Options: []string{"none", "release_date"}, NewLibraryDefault: "release_date"},
+	{Key: media.FileImportExtraFiles, Text: "fileSetting.music.import_extra_files"},
+	{Key: media.FileExtraFileExtensions, Text: "fileSetting.music.extra_file_extensions"},
+	{Key: media.FileLyrics, Text: "fileSetting.music.lyrics", Options: []string{LyricsOff, LyricsOn}},
 }
 
 // scanMonitoring is what a scan does with an album it finds that nothing wanted yet.
-var scanMonitoring = media.ScanMonitor{Setting: media.ScanMonitorDiscovered, Label: "Monitor discovered", Options: []media.Choice{
-	{Key: "monitored", Label: "Monitored"}, {Key: "unmonitored", Label: "Unmonitored"}, {Key: "none", Label: "None"},
-}}
+var scanMonitoring = media.ScanMonitor{Setting: media.ScanMonitorDiscovered, Text: "scanMonitor.music", Options: []string{"monitored", "unmonitored", "none"}}
 
 // RecogniseRelease implements media.RecognisingReleases: the format and bitrate a name states, MP3 for a bare bitrate as the search does.
 func (Module) RecogniseRelease(title string) []media.ReleaseClaim {

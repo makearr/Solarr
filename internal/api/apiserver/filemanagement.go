@@ -212,7 +212,7 @@ func (s *Server) moduleOptions(mediaType string, given map[string]string) (map[s
 			}
 			declared = true
 			for _, option := range setting.Options {
-				allowed = allowed || option.Key == value
+				allowed = allowed || option == value
 			}
 		}
 		switch {

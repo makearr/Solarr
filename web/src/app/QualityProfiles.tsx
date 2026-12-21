@@ -257,8 +257,7 @@ function LibraryQualityEditor() {
       <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-4">
         <h2 className="text-sm font-medium">{t("qualityProfiles.qualityProfilesExpert")}</h2>
         <p className="text-xs text-ink-muted">
-          Optional, for experts and anyone coming from the *Arrs. With none the target alone decides. A release the first
-          profile wants is preferred; later ones are fallbacks when nothing better is found; a profile not listed is never taken.
+          {t("qualityProfiles.optionalForExpertsAndAnyoneComing")}
         </p>
         {order.length === 0 ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -276,13 +275,13 @@ function LibraryQualityEditor() {
             {order.map((profileId, index) => (
               <li key={profileId} className="flex items-center gap-2 px-3 py-2 text-sm">
                 <span className="w-5 text-right font-mono text-xs text-ink-muted">{index + 1}</span>
-                <span className="min-w-0 flex-1 truncate">{names.get(profileId) ?? `Profile ${profileId}`}</span>
+                <span className="min-w-0 flex-1 truncate">{names.get(profileId) ?? t("qualityProfiles.profile", { profileId })}</span>
                 {cutoff === profileId && (
-                  <span className="rounded-full bg-accent/15 px-2 py-px text-[0.6875rem] text-accent">cutoff</span>
+                  <span className="rounded-full bg-accent/15 px-2 py-px text-[0.6875rem] text-accent">{t("qualityProfiles.cutoff")}</span>
                 )}
                 <button
                   type="button"
-                  aria-label={`Move ${names.get(profileId)} up`}
+                  aria-label={t("qualityProfiles.moveUp", { profileId: names.get(profileId) ?? "" })}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
                   className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30"
@@ -291,7 +290,7 @@ function LibraryQualityEditor() {
                 </button>
                 <button
                   type="button"
-                  aria-label={`Move ${names.get(profileId)} down`}
+                  aria-label={t("qualityProfiles.moveDown", { profileId: names.get(profileId) ?? "" })}
                   disabled={index === order.length - 1}
                   onClick={() => move(index, 1)}
                   className="rounded p-1 text-ink-muted hover:text-ink disabled:opacity-30"
@@ -300,7 +299,7 @@ function LibraryQualityEditor() {
                 </button>
                 <button
                   type="button"
-                  aria-label={`Remove ${names.get(profileId)} from this library`}
+                  aria-label={t("qualityProfiles.removeFromThisLibrary", { profileId: names.get(profileId) ?? "" })}
                   onClick={() => removeAt(index)}
                   className="rounded p-1 text-ink-muted hover:text-danger"
                 >
@@ -318,7 +317,7 @@ function LibraryQualityEditor() {
               .filter((profile) => !order.includes(profile.id))
               .map((profile) => (
                 <button key={profile.id} type="button" onClick={() => setOrder([...order, profile.id])} className="rounded-md border border-border-subtle px-2 py-1 hover:border-accent">
-                  Add {profile.name}
+                  {t("qualityProfiles.add", { name: profile.name })}
                 </button>
               ))}
           </div>
@@ -329,7 +328,7 @@ function LibraryQualityEditor() {
             onChange={(event) => setOrder([...order, Number(event.target.value)])}
             className={`${inputStyle} max-w-full self-start`}
           >
-            <option value="">+ Add a profile</option>
+            <option value="">{t("qualityProfiles.addAProfile")}</option>
             {unused.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profile.name}

@@ -25,7 +25,7 @@ export async function ok<T>(call: Promise<{ data?: T; error?: unknown; response?
   const { data, error, response } = await call;
   // The status decides, not the body: a proxy's empty 502 parses to an error of "", which is falsy.
   if (error !== undefined || (response !== undefined && !response.ok)) {
-    throw error || { status: response?.status, title: response?.statusText || "The request failed" };
+    throw error || { status: response?.status, title: response?.statusText || t("client.theRequestFailed") };
   }
   return data as T;
 }
@@ -56,7 +56,7 @@ const SECRET_FIELD = /"(password|api_key|credentials|[a-z]+_api_key)"\s*:\s*"(?:
 api.use({
   async onResponse({ response }) {
     if (response.ok || (await response.clone().text()) !== "") return undefined;
-    return new Response(JSON.stringify({ status: response.status, title: response.statusText || "The request failed" }), {
+    return new Response(JSON.stringify({ status: response.status, title: response.statusText || t("client.theRequestFailed") }), {
       status: response.status, statusText: response.statusText, headers: { "Content-Type": "application/problem+json" },
     });
   },
