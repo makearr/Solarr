@@ -80,7 +80,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 func (m Matcher) matchBook(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) batch.UnitMatch {
 	workID, external, candidates, read, answered := m.identifyBook(ctx, resolver, request, unit)
 	match := batch.UnitMatchOfResolved(workID, external, candidates).Lead(
-		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold))
+		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold, request.Rivals))
 	if match.WorkID == 0 && match.External == nil && request.InPlace && answered {
 		if local, title, ok := m.format().unverifiedOf(read); ok {
 			match.External, match.Title, match.Confidence = &local, title, local.Confidence

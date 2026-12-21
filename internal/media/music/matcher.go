@@ -65,7 +65,7 @@ var _ batch.Matcher = Matcher{}
 // NewMatcher builds one.
 func NewMatcher(config MatcherConfig) Matcher {
 	chain := config.Chain
-	if chain == (model.ChainConfig{}) {
+	if chain.AcceptThreshold == 0 && chain.AmbiguityThreshold == 0 {
 		chain = model.ChainConfig{AcceptThreshold: DefaultAcceptThreshold, AmbiguityThreshold: DefaultAmbiguityThreshold}
 	}
 	logger := config.Logger
@@ -139,7 +139,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 	threshold := max(m.chainConfig().AmbiguityThreshold, request.Threshold)
 	cfg := model.ChainConfig{
 		AcceptThreshold: max(DefaultAcceptThreshold, threshold), AmbiguityThreshold: threshold,
-		Lead: works.LeadRule(m.categories, request.CategoryID, m.threshold, request.Threshold),
+		Lead: works.LeadRule(m.categories, request.CategoryID, m.threshold, request.Threshold, request.Rivals),
 	}
 	identifiers := m.identifiers(request.SourcePath, tags)
 	refine := m.albumRefiner(request.SourcePath, relPaths, probes, cfg.AmbiguityThreshold, nil)

@@ -3274,6 +3274,7 @@ const catalogue = {
   "importSessions.shape.set": "Set",
   "importSessions.shape.multiDisc": "Several discs",
   "importSessions.shape.pack": "Pack",
+  "identificationCandidates.otherType": "read as another media type ({type})",
   "importSessions.clearLead": "clearly ahead: {best} against {next}",
   "importSessions.signal.embeddedReleaseId": "Release id in the tags",
   "importSessions.signal.tagAgreement": "Tags agree",

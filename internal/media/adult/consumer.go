@@ -5,6 +5,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -27,6 +28,8 @@ type ConsumerConfig struct {
 	Categories interface {
 		Category(id int64) (settings.Category, bool)
 	}
+	// OtherTypes reads a unit as other media types would, to weigh a doubtful match against; nil weighs none.
+	OtherTypes batch.Readings
 }
 
 // Consumer is the adult module's scan.Consumer: it registers what a sweep found with its oshash, reads each file's
@@ -43,7 +46,8 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		logger = slog.Default()
 	}
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
-		MediaType: MediaType, Plural: "scenes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, Adder: config.Matcher.Resolver,
+		OtherTypes: config.OtherTypes,
+		MediaType:  MediaType, Plural: "scenes", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, Adder: config.Matcher.Resolver,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
 		Clock: config.Clock, Logger: logger, Categories: config.Categories, Profiles: config.Matcher.Resolver.Categories,
 		Basics: config.Service.Reader.Basics,

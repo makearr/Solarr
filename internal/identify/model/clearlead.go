@@ -1,6 +1,8 @@
 package model
 
 import (
+	"cmp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -15,6 +17,9 @@ const (
 
 // EvidenceClearLead records a clear-lead placement: "<best> <next>", both fits.
 const EvidenceClearLead = "clear_lead"
+
+// EvidenceOtherType marks a reading of the files as another media type, which its own library never places by id.
+const EvidenceOtherType = "other_type"
 
 // Fit is how well a candidate matches what the files say, on the one scale every media type shares.
 type Fit struct {
@@ -31,7 +36,30 @@ type Fit struct {
 type LeadRule struct {
 	// On is the library's switch; the lead and the exclusions decide, whatever the fit is against the commit threshold.
 	On bool
+	// Rivals are what other media types read in the same files; they compete for the lead and are never the pick.
+	Rivals []Identification
 }
+
+// RankReadings is one type's candidates and other types' readings in one list by fit, its own first on a tie.
+func RankReadings(own, rivals []Identification) []Identification {
+	if len(rivals) == 0 {
+		return own
+	}
+	out := make([]Identification, 0, len(own)+len(rivals))
+	for _, candidate := range own {
+		if candidate.Fit != nil {
+			candidate.Confidence = candidate.Fit.Score
+		}
+		candidate.Evidence = slices.DeleteFunc(slices.Clone(candidate.Evidence), func(e MatchEvidence) bool { return e.Kind == EvidenceClearLead })
+		out = append(out, candidate)
+	}
+	out = append(out, rivals...)
+	slices.SortStableFunc(out, func(a, b Identification) int { return cmp.Compare(b.fit(), a.fit()) })
+	return out
+}
+
+// OtherType is the media type a reading of another type belongs to; "" for a candidate of the library's own.
+func (i Identification) OtherType() string { return i.fact(EvidenceOtherType) }
 
 // Pick is the candidate to place although no rule of its type did, with the fits recorded in its evidence.
 func (r LeadRule) Pick(candidates []Identification) (Identification, bool) {
@@ -59,6 +87,12 @@ func (r LeadRule) Pick(candidates []Identification) (Identification, bool) {
 			return Identification{}, false
 		}
 		next, others = max(next, candidates[index].fit()), true
+	}
+	for _, rival := range r.Rivals {
+		if rival.Precedence > top.Precedence {
+			return Identification{}, false
+		}
+		next, others = max(next, rival.fit()), true
 	}
 	// The slack keeps a lead of exactly the margin from being lost to rounding.
 	if !others || score-next < ClearLeadMargin-1e-9 {

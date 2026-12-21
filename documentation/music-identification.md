@@ -209,7 +209,9 @@ A candidate no rule of its type placed is still placed when it is **clearly ahea
 scores at least 0.75 and at least 0.15 more than every other candidate. Never alone, never when a hard fact speaks against
 it (another year, maker or sequel number, a length it cannot have, an id of the file's own that names nothing), never when
 the next one is the same title and year under another id. The per-library setting `identification.clear_lead` (on) turns it
-off; a request that raised the threshold (a second opinion of another media type) does not use it. The evidence is
+off. Where another media type also offers a reading, its candidates join the pool (`LeadRule.Rivals`): a second opinion
+raises the threshold and so uses the rule only with those readings to weigh. A library scan never places a file another
+type reads about as well; it waits in Review with both (`batch.WeighOtherTypes`). The evidence is
 `clear_lead: "<best> <next>"`.
 
 For films, series, scenes, books and comics the score is `match.Fit`: 0.8 × title similarity cubed, plus 0.15 for the same

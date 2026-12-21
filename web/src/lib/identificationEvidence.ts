@@ -25,6 +25,7 @@ const PASS_LABELS: Record<string, string> = {
   track_match: "The track on its own, then the album it comes from",
   folder_siblings: "Other files in the same folder",
   clear_lead: "Placed as the match clearly ahead of the others",
+  other_type: "Also read as another media type",
 };
 
 export function passLabel(pass: string): string {

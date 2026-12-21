@@ -83,7 +83,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			}
 		}
 		matches[index] = batch.UnitMatchOfResolved(workID, external, candidates).Lead(
-			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold))
+			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold, request.Rivals))
 		return nil
 	})
 	return matches

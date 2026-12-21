@@ -247,7 +247,7 @@ func (i Importer) identify(ctx context.Context, request batch.Request) (identifi
 	// A second opinion raises request.Threshold; the chain must not stop early on a candidate it would then refuse.
 	cfg := model.ChainConfig{
 		AcceptThreshold: max(DefaultAcceptThreshold, request.Threshold), AmbiguityThreshold: request.Threshold,
-		Lead: works.LeadRule(i.matcher.categories, request.CategoryID, i.matcher.threshold, request.Threshold),
+		Lead: works.LeadRule(i.matcher.categories, request.CategoryID, i.matcher.threshold, request.Threshold, request.Rivals),
 	}
 	refine := i.matcher.albumRefiner(request.SourcePath, relPaths, probes, request.Threshold, i.provenanceSeeds(ctx, request.AcquisitionID))
 
