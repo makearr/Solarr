@@ -24,7 +24,7 @@ var _ media.PlacingFiles = Files{}
 // PlaceFile implements media.PlacingFiles; with wholeFolder every other queued file beside it joins the same movie.
 func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, placement media.Placement, wholeFolder bool) (int64, int64, error) {
 	shared := works.Files{
-		Series: f.Series, Unidentified: f.Unidentified, Clock: f.Clock, AllowAgain: f.AllowAgain,
+		Series: f.Series, Categories: f.Resolver.Categories, Unidentified: f.Unidentified, Clock: f.Clock, AllowAgain: f.AllowAgain,
 		Resolve: func(ctx context.Context, categoryID int64, placement media.Placement) (int64, error) {
 			ids, err := namedIDs(placement.Provider, placement.ExternalID)
 			if err != nil {

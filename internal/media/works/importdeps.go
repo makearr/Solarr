@@ -23,9 +23,7 @@ type ImportDeps struct {
 	Identity     library.Identity
 	Desired      library.Desired
 	Acquisitions batch.AcquisitionSource
-	Categories   interface {
-		Category(id int64) (settings.Category, bool)
-	}
+	Categories   Categories
 	// Exclusions lifts a work's exclusion when a person names it for a held unit.
 	Exclusions interface {
 		Allow(ctx context.Context, mediaType, provider, externalID string) error

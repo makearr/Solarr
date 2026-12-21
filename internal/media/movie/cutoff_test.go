@@ -67,7 +67,7 @@ func cutoffFilm(t *testing.T, files ...versionFile) (movie.CutoffJob, library.Cu
 			t.Fatal(err)
 		}
 	}
-	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), addNow.Add(-72*time.Hour), added.WorkID, 1, ids); err != nil {
+	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), addNow.Add(-72*time.Hour), added.WorkID, 1, ids, library.NewItem{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(brought) > 0 {

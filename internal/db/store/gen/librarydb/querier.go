@@ -412,6 +412,8 @@ type Querier interface {
 	// A file that resolves on a later sweep leaves the queue entirely -- there is no
 	// "resolved" state to keep around.
 	DeleteUnidentified(ctx context.Context, mediaObjectID int64) error
+	// An item an import created goes with its revert, unless it holds a file again or a person wants it.
+	DeleteUnwantedEmptyItem(ctx context.Context, arg DeleteUnwantedEmptyItemParams) error
 	// What ties an album to a provider, leaving the local name an unverified album goes by.
 	DeleteVerifiedWorkExternalIDs(ctx context.Context, workID int64) error
 	DeleteWebhookPending(ctx context.Context, id int64) error

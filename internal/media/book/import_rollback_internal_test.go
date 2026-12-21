@@ -138,3 +138,5 @@ func TestPlaceTakesBackFilesAndRowsWhenALaterStepFails(t *testing.T) {
 		}
 	}
 }
+
+func (rollbackCategories) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }

@@ -382,6 +382,12 @@ UPDATE pack_item SET work_id = NULL, edition_id = NULL
 WHERE pack_item.work_id = sqlc.arg(work_id)
    OR pack_item.edition_id IN (SELECT e.id FROM edition e WHERE e.work_id = sqlc.arg(work_id));
 
+-- An item an import created goes with its revert, unless it holds a file again or a person wants it.
+-- name: DeleteUnwantedEmptyItem :exec
+DELETE FROM desired_item
+WHERE desired_item.id = sqlc.arg(id) AND desired_item.work_id = sqlc.arg(work_id) AND desired_item.monitored = 0
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = desired_item.id);
+
 -- name: DeleteDesiredItemsForWork :exec
 DELETE FROM desired_item WHERE work_id = ?;
 

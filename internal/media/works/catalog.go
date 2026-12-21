@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
 )
@@ -12,6 +13,18 @@ import (
 type Categories interface {
 	Category(id int64) (settings.Category, bool)
 	ProfileFor(category settings.Category, fallback int64) int64
+}
+
+// NewItem is the wanted item the library gives a work that reaches it without one.
+func NewItem(categories Categories, categoryID int64) library.NewItem {
+	if categories == nil {
+		return library.NewItem{}
+	}
+	category, found := categories.Category(categoryID)
+	if !found {
+		return library.NewItem{}
+	}
+	return library.NewItem{CategoryID: categoryID, ProfileID: categories.ProfileFor(category, 0)}
 }
 
 // Source is a media type's part of an add: looking its works up at the providers, knowing which it holds, and storing

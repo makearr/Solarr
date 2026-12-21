@@ -294,3 +294,5 @@ func TestObserve_NeverReidentifiesAManuallyIdentifiedFile(t *testing.T) {
 		t.Error("the rescan identified a manually identified file as another album")
 	}
 }
+
+func (fakeCategories) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }

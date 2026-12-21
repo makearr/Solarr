@@ -30,7 +30,12 @@ type categories struct {
 func (c categories) Category(int64) (settings.Category, bool) {
 	return settings.Category{TVMonitor: c.policy, FileManagement: settings.FileManagement{ChangeFileDate: c.fileDate}}, true
 }
-func (categories) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }
+func (categories) ProfileFor(_ settings.Category, fallback int64) int64 {
+	if fallback == 0 {
+		return 4
+	}
+	return fallback
+}
 
 // byTitle is a TMDB whose search answers the movies it is given and whose Movie answers the one asked for.
 type byTitle struct{ movies []tmdb.Movie }

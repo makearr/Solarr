@@ -142,6 +142,11 @@ func (r ImportRevert) closeUnit(ctx context.Context, unit Unit, placed []Unit, r
 			return err
 		}
 	}
+	if unit.CreatedItemID != 0 && !unit.WorkCreated {
+		if err := r.sessions.DeleteCreatedItem(ctx, *unit.WorkID, unit.CreatedItemID); err != nil {
+			return err
+		}
+	}
 	if !unit.EditionCreated && !unit.WorkCreated {
 		if err := r.sessions.ClearUnitPlacement(ctx, unit.ID); err != nil {
 			return fmt.Errorf("clear placement: %w", err)

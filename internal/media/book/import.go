@@ -246,8 +246,12 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		if err != nil || len(result.Unresolved) > 0 {
 			return undo(errors.Join(err, fmt.Errorf("show %d: %d files matched no episode", workID, len(result.Unresolved))))
 		}
-	} else if _, err := p.config.Series.AttachWholeFiles(ctx, now, workID, destRoot.ID, placement.MediaObjectIDs); err != nil {
-		return undo(err)
+	} else {
+		attached, err := p.config.Series.AttachWholeFiles(ctx, now, workID, destRoot.ID, placement.MediaObjectIDs, works.NewItem(p.config.Categories, request.CategoryID))
+		if err != nil {
+			return undo(err)
+		}
+		placement.ItemID = attached.ItemID
 	}
 	if p.config.ExtraFiles != nil {
 		placement.Extras, _ = p.config.Placer.Extras(ctx, placer.ExtraFiles{Extensions: p.config.ExtraFiles(request.CategoryID)}, request.SourcePath, destRoot, unit.Other, owners[:1], methods)
