@@ -306,16 +306,16 @@ export function Statistics() {
           <TargetSize categoryId={categoryId ?? ""} />
           {video && (
             <>
-              <Breakdown title={t("release.claim.resolution")} note="As the probe measured each file." rows={data.files_by_resolution} />
-              <Breakdown title={t("release.claim.video_codec")} note="As the probe measured each file." rows={data.files_by_video_codec} />
-              <Breakdown title={t("release.claim.hdr")} note="Files without an HDR format count as sdr." rows={data.files_by_hdr} />
-              <Breakdown title={t("transcode.lane.audio")} note="Codec and channel layout of the first audio track." rows={data.files_by_audio} />
+              <Breakdown title={t("release.claim.resolution")} note={t("statistics.asTheProbeMeasuredEachFile")} rows={data.files_by_resolution} />
+              <Breakdown title={t("release.claim.video_codec")} note={t("statistics.asTheProbeMeasuredEachFile")} rows={data.files_by_video_codec} />
+              <Breakdown title={t("release.claim.hdr")} note={t("statistics.filesWithoutAnHdrFormatCount")} rows={data.files_by_hdr} />
+              <Breakdown title={t("transcode.lane.audio")} note={t("statistics.codecAndChannelLayoutOfThe")} rows={data.files_by_audio} />
             </>
           )}
           <WorkList title={t("statistics.biggest", { works: words.works ?? "" })} note={`The 6 ${words.works} taking most space, each file counted once.`} rows={data.series_by_size} categoryId={categoryId ?? ""} />
           <WorkList
             title={t("searching.split.gap")}
-            note={`Monitored ${words.parts} without a file: the ones already out are missing, the others are still to come.`}
+            note={t("statistics.monitoredWithoutAFileTheOnes", { parts: words.parts ?? "" })}
             rows={data.series_gaps}
             categoryId={categoryId ?? ""}
             gaps
@@ -408,9 +408,9 @@ function Searching({
   const found = searches?.found ?? 0;
   const tiles: [string, string][] = [
     [String(searched), "Searches"],
-    [String(found), "Found something"],
-    [searched > 0 ? `${Math.round((found / searched) * 100)}%` : "–", "Found rate"],
-    [found > 0 ? (searched / found).toFixed(1) : "–", "Searches per find"],
+    [String(found), t("statistics.foundSomething")],
+    [searched > 0 ? `${Math.round((found / searched) * 100)}%` : "–", t("statistics.foundRate")],
+    [found > 0 ? (searched / found).toFixed(1) : "–", t("statistics.searchesPerFind")],
   ];
   return (
     <section className="flex flex-col gap-2">

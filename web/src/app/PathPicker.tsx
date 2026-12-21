@@ -35,7 +35,7 @@ export function PathPicker({
   onChange,
   recent,
   placeholder,
-  label = "Source path",
+  label = t("pathPicker.sourcePath"),
 }: {
   value: string;
   onChange: (path: string) => void;

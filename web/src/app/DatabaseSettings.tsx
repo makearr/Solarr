@@ -46,8 +46,8 @@ function UsageCard() {
   const usage = useQuery({ queryKey: ["database"], queryFn: () => ok(api.GET("/database")) });
   if (usage.error !== null || !usage.data) return null;
   const rows = [
-    ["Pictures of library items (mediacover)", usage.data.media_cover_bytes],
-    ["Video previews", usage.data.previews_bytes],
+    [t("databaseSettings.picturesOfLibraryItemsMediacover"), usage.data.media_cover_bytes],
+    [t("databaseSettings.videoPreviews"), usage.data.previews_bytes],
     ["Cache", usage.data.cache_bytes],
     ["Backups", usage.data.backups_bytes],
   ] as const;

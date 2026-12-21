@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { t } from "@/lib/i18n";
 
 type PersonWork = components["schemas"]["PersonWork"];
 export type AlbumStatus = PersonWork["status"];
@@ -26,7 +27,7 @@ const LABEL: Record<AlbumStatus, string> = {
   complete: "Complete",
   incomplete: "Missing",
   downloading: "Downloading",
-  unreleased: "Not released yet",
+  unreleased: t("albumStatus.notReleasedYet"),
   unverified: "Unverified",
 };
 

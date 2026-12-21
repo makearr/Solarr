@@ -519,9 +519,9 @@ function describeSessionTransfers(units: ImportUnit[]): string {
       files.set(entry.method, (files.get(entry.method) ?? 0) + entry.files);
     }
   }
-  if (files.size === 0) return "Nothing placed yet, so no import method to report.";
+  if (files.size === 0) return t("importSessions.nothingPlacedYetSoNoImport");
   const parts = [...files].map(([method, count]) => `${count} ${TRANSFER_PAST[method]}`);
-  return `Imported by: ${parts.join(", ")}`;
+  return t("importSessions.importedBy", { parts: parts.join(", ") });
 }
 
 function describeTransfer(methods: { method: TransferMethod; files: number }[]): string {

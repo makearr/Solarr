@@ -40,11 +40,11 @@ function huntCadence(minutes: number): string {
 }
 
 const HUNT_MODES: readonly (readonly [HuntMode, string])[] = [
-  ["oldest_searched", "Oldest searched first"],
-  ["newest_searched", "Newest searched first"],
-  ["oldest_release", "Oldest release first"],
-  ["newest_release", "Newest release first"],
-  ["random_oldest_searched", "Random among the oldest searched"],
+  ["oldest_searched", t("searching.oldestSearchedFirst")],
+  ["newest_searched", t("searching.newestSearchedFirst")],
+  ["oldest_release", t("searching.oldestReleaseFirst")],
+  ["newest_release", t("searching.newestReleaseFirst")],
+  ["random_oldest_searched", t("searching.randomAmongTheOldestSearched")],
 ];
 
 /** Settings > Searching: how much and in what order Solarr searches by itself, and each library's own part in it. */

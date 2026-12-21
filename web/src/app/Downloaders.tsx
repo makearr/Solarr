@@ -350,7 +350,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
         const added = await api.POST("/downloadfolders", { body: { path: localFolder, label: shownName, watch: false } });
         if (added.error) {
           throw new Error(
-            `Solarr cannot see the download folder: ${(added.error as { detail?: string }).detail ?? ""}. Mount it into Solarr's container (read-only is enough) or change where Solarr sees it. Nothing was added.`,
+            t("downloaders.solarrCannotSeeTheDownloadFolder", { detail: (added.error as { detail?: string }).detail ?? "" }),
           );
         }
         folderId = added.data?.id;
@@ -364,7 +364,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
       }
       if (searcher && addSearcher && data) {
         const companion = await api.POST("/downloaders/{id}/companion", { params: { path: { id: data.id } } });
-        if (companion.error) throw new Error(`The client was added; the ${searcher.name} indexer was not.`);
+        if (companion.error) throw new Error(t("downloaders.theClientWasAddedTheIndexer", { name: searcher.name }));
       }
     },
     onSuccess: () => {
@@ -852,10 +852,10 @@ function StallFields({ stall, onChange }: { stall: StallCleanup; onChange: (stal
         </span>
       </label>
       <div className="flex flex-wrap gap-3">
-        {number("strikes", "Strikes", "Checks in a row that find no progress")}
-        {number("check_minutes", "Check every (min)", "How often progress is compared")}
-        {number("no_progress_hours", "Or after (hours)", "Removed after this long without progress, whatever the strikes")}
-        {number("ignore_above_gb", "Ignore above (GB)", "Bigger downloads are left alone; 0 is no limit")}
+        {number("strikes", "Strikes", t("downloaders.checksInARowThatFind"))}
+        {number("check_minutes", t("downloaders.checkEveryMin"), t("downloaders.howOftenProgressIsCompared"))}
+        {number("no_progress_hours", t("downloaders.orAfterHours"), t("downloaders.removedAfterThisLongWithoutProgress"))}
+        {number("ignore_above_gb", t("downloaders.ignoreAboveGb"), t("downloaders.biggerDownloadsAreLeftAlone0"))}
       </div>
     </fieldset>
   );

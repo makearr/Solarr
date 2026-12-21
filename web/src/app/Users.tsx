@@ -38,10 +38,10 @@ const PERMISSIONS: readonly { id: Permission; label: string }[] = [
 ];
 
 /** Add is a request that is approved at once; the old view-only grant is listed only where an account still has one. */
-const PERMISSION_HELP = "No access: the library is not there. Request: browse and ask, an administrator approves. Add: like Request, approved at once. Manage: add, edit and delete.";
+const PERMISSION_HELP = t("users.noAccessTheLibraryIsNot");
 
 const TIERS: readonly { id: Tier; label: string; blurb: string }[] = [
-  { id: "normal", label: t("settings.normal"), blurb: "Browsing, wanting and adding. Everything a working library needs." },
+  { id: "normal", label: t("settings.normal"), blurb: t("users.browsingWantingAndAddingEverythingA") },
   { id: "advanced", label: t("priority.advanced"), blurb: t("users.addsImportActivityUnidentifiedPacks") },
   { id: "expert", label: t("qualityProfileEditor.expert"), blurb: t("users.addsQualityAndLanguageProfiles") },
 ];
@@ -428,8 +428,7 @@ function AccessSection() {
           <span className="text-xs text-ink-muted">
             {required
               ? t("users.callersAuthenticateBySetInConfig", { configured_mode: policy.data.configured_mode })
-              : "Every request is served as the administrator. Only appropriate where " +
-                "something else already controls who can reach the port."}
+              : t("users.everyRequestIsServedAsThe")}
           </span>
         </div>
       </div>
@@ -440,7 +439,7 @@ function AccessSection() {
           repeat={repeat}
           onPassword={setPassword}
           onRepeat={setRepeat}
-          passwordLabel={`Password for ${policy.data.administrator ?? "the administrator"}`}
+          passwordLabel={t("users.passwordFor", { administrator: policy.data.administrator ?? "the administrator" })}
           inputClassName="rounded-md border border-border-subtle bg-canvas px-2 py-1.5 text-sm text-ink"
         />
       )}
@@ -488,7 +487,7 @@ function AccessSection() {
       {confirmingOff && (
         <ConfirmDialog
           title={t("users.stopRequiringALogin")}
-          consequence="Anyone who can reach this port will be the administrator: every setting, key and library is open to them."
+          consequence={t("users.anyoneWhoCanReachThisPort")}
           confirmLabel={t("users.stopRequiringALogin2")}
           danger
           disabled={typed !== NO_LOGIN_PHRASE}
@@ -510,8 +509,8 @@ function AccessSection() {
 
 const ROLES: readonly { id: Role; label: string; blurb: string }[] = [
   { id: "admin", label: t("users.administrator"), blurb: t("users.changesSettingsIndexersAndDownloaders") },
-  { id: "user", label: t("users.user"), blurb: "Works the queue; libraries are granted per category." },
-  { id: "readonly", label: t("users.readOnly"), blurb: "Looks, and requests where allowed." },
+  { id: "user", label: t("users.user"), blurb: t("users.worksTheQueueLibrariesAreGranted") },
+  { id: "readonly", label: t("users.readOnly"), blurb: t("users.looksAndRequestsWhereAllowed") },
 ];
 
 /** Accounts and what they may do: role, the libraries each may use, and the interface levels an

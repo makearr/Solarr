@@ -41,7 +41,7 @@ export function relativeTime(at: number, now = Date.now()): string {
 export type FileChip = { text: string; tone?: ChipTone; title?: string };
 
 const FIT_TONE = { ok: "ok", near: "caution", off: "danger" } as const;
-const FIT_SAYS = { ok: "On the target.", near: "A little off the target.", off: "Far off the target." } as const;
+const FIT_SAYS = { ok: t("workFormat.onTheTarget"), near: t("workFormat.aLittleOffTheTarget"), off: t("workFormat.farOffTheTarget") } as const;
 type FitTag = "resolution" | "video_codec" | "audio_codec" | "audio_language" | "subtitle_language";
 
 /** The hover text of a toned chip: how it stands and, for each difference, what was wanted and what the file has. */

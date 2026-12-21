@@ -61,7 +61,7 @@ export function RootMoveControls({ root, children }: { root: RootFolder; childre
         )}
         {children}
       </div>
-      {previewRename.isError && <p className="text-xs text-danger">{problemDetail(previewRename.error, "The rename could not be planned.")}</p>}
+      {previewRename.isError && <p className="text-xs text-danger">{problemDetail(previewRename.error, t("moves.theRenameCouldNotBePlanned"))}</p>}
       {renamePlan && (
         <PlanPreview
           plan={renamePlan}
@@ -71,7 +71,7 @@ export function RootMoveControls({ root, children }: { root: RootFolder; childre
           onClose={() => setRenamePlan(null)}
         />
       )}
-      {commitRename.isError && <p className="text-xs text-danger">{problemDetail(commitRename.error, "The rename was refused.")}</p>}
+      {commitRename.isError && <p className="text-xs text-danger">{problemDetail(commitRename.error, t("moves.theRenameWasRefused"))}</p>}
       {draining && <DrainDialog root={root} onClose={() => setDraining(false)} />}
     </div>
   );
@@ -113,7 +113,7 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
   return (
     <ConfirmDialog
       title={t("moves.drain3", { label: root.label || root.path })}
-      consequence="Every file on it moves to the library's other root folders, copied and verified first; nothing new is placed here while it drains. Stop draining halts it."
+      consequence={t("moves.everyFileOnItMovesTo")}
       confirmLabel={ready ? t("moves.drain4", { files_total: plan.files_total.toLocaleString() }) : t("moves.drain2")}
       danger
       busy={drain.isPending}
@@ -123,7 +123,7 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
     >
       <div className="flex flex-col gap-1 text-xs">
         {preview.isLoading && <p className="text-ink-muted">{t("moves.workingOutWhatWouldMove")}</p>}
-        {preview.isError && <p className="text-danger">{problemDetail(preview.error, "The drain could not be planned.")}</p>}
+        {preview.isError && <p className="text-danger">{problemDetail(preview.error, t("moves.theDrainCouldNotBePlanned"))}</p>}
         {plan && refusal && <p className="text-danger">{t("moves.itCannotDrainRefusal", { refusal })}{refusedNames(plan.refused)}</p>}
         {plan && !refusal && plan.moves.length === 0 && <p className="text-ink-muted">{t("moves.nothingOnItTo")}</p>}
         {ready && (
@@ -140,7 +140,7 @@ function DrainDialog({ root, onClose }: { root: RootFolder; onClose: () => void 
               ))}
           </>
         )}
-        {drain.isError && <p className="text-danger">{problemDetail(drain.error, "The drain was refused.")}</p>}
+        {drain.isError && <p className="text-danger">{problemDetail(drain.error, t("moves.theDrainWasRefused"))}</p>}
       </div>
     </ConfirmDialog>
   );
@@ -324,7 +324,7 @@ function MoveJobControls({ job }: { job: MoveJob }) {
       <Button variant="ghost" busy={control.isPending} title={t("moves.filesAlreadyMovedStay")} onClick={() => control.mutate("cancel")}>
         {t("mediaServers.cancel")}
       </Button>
-      {control.isError && <span className="text-danger">{problemDetail(control.error, "That was refused.")}</span>}
+      {control.isError && <span className="text-danger">{problemDetail(control.error, t("moves.thatWasRefused"))}</span>}
     </>
   );
 }

@@ -171,19 +171,19 @@ function DifferentTerms({
 /** F2: when the work was and will be searched on its own, or why it will not be. */
 function AutomaticSearchLine({ wanted }: { wanted: Wanted }) {
   const now = useNow();
-  const last = wanted.last_searched_at ? `Last searched ${relativeTime(wanted.last_searched_at)}. ` : "Not searched yet. ";
+  const last = wanted.last_searched_at ? t("workSearchTab.lastSearched", { last_searched_at: relativeTime(wanted.last_searched_at) }) : t("workSearchTab.notSearchedYet");
   const next = wanted.next_search_at;
   const why: Record<string, string> = {
     not_wanted: "",
-    downloading: "A download for it is on its way; it is not searched meanwhile.",
+    downloading: t("workSearchTab.aDownloadForItIsOn"),
     held: t("workSearchTab.aReleaseWasFoundAnd"),
     no_indexer: t("workSearchTab.nothingIsSearchedAutomaticallyNo"),
-    off: "Automatic searching is off (Settings → Priority, searches per hour).",
+    off: t("workSearchTab.automaticSearchingIsOffSettingsPriority"),
     no_room: t("workSearchTab.automaticDownloadsForThisLibrary"),
     not_planned: t("workSearchTab.itWillBeScheduledFor"),
-    waiting_for_release: next != null ? `Searched automatically from ${new Date(next * 1000).toLocaleString()}, after its release.` : "",
+    waiting_for_release: next != null ? t("workSearchTab.searchedAutomaticallyFromAfterItsRelease", { value: new Date(next * 1000).toLocaleString() }) : "",
     scheduled:
-      next != null && next * 1000 > now ? `Next automatic search ${relativeTime(next)}.` : t("workSearchTab.nextAutomaticSearchWithin15"),
+      next != null && next * 1000 > now ? t("workSearchTab.nextAutomaticSearch", { next: relativeTime(next) }) : t("workSearchTab.nextAutomaticSearchWithin15"),
   };
   const reason = why[wanted.automatic_search ?? "not_wanted"];
   if (!reason && wanted.automatic_search === "not_wanted") return null;

@@ -31,8 +31,8 @@ export interface Notification {
 const DOWNLOAD_VERBS: Record<string, string> = {
   "download.grabbed": "Grabbed",
   "download.imported": "Imported",
-  "download.failed": "Download failed",
-  "download.removed": "Removed from the queue",
+  "download.failed": t("useNotifications.downloadFailed"),
+  "download.removed": t("useNotifications.removedFromTheQueue"),
   "download.transcoded": "Converted",
 };
 
@@ -67,7 +67,7 @@ export function problemText(error: unknown): string {
   if (known) return t(known);
   if (problem?.type === "transcode-held") return t("transcode.now.held", { reason: typeof problem.detail === "string" ? problem.detail : "" });
   for (const text of [problem?.detail, problem?.title]) if (typeof text === "string" && text !== "") return text;
-  return error instanceof Error && error.message !== "" ? error.message : "The request failed";
+  return error instanceof Error && error.message !== "" ? error.message : t("useNotifications.theRequestFailed");
 }
 
 interface Stream {
@@ -121,7 +121,7 @@ export function useNotifications(): Stream {
 
 /** Plain language for the bar: downloads and imports read as sentences, anything else as "job:42 updated". */
 export function describe(event: Notification): string {
-  if (event.kind === CLIENT_ERROR) return event.data?.detail ?? "The request failed";
+  if (event.kind === CLIENT_ERROR) return event.data?.detail ?? t("useNotifications.theRequestFailed");
   const verb = DOWNLOAD_VERBS[event.kind];
   if (verb !== undefined && event.data) {
     const album = [event.data.artist, event.data.album].filter(Boolean).join(" — ");
@@ -131,7 +131,7 @@ export function describe(event: Notification): string {
   if (event.entity.startsWith("import_session:") && event.kind === "progress" && event.data) {
     return describeImport(event.data);
   }
-  if (event.entity.startsWith("transcode:") && event.kind === "converted") return "A file was converted";
+  if (event.entity.startsWith("transcode:") && event.kind === "converted") return t("useNotifications.aFileWasConverted");
   return `${event.entity} ${event.kind}`;
 }
 
@@ -139,13 +139,13 @@ export function describe(event: Notification): string {
 function describeImport(data: NonNullable<Notification["data"]>): string {
   const total = data.units_total ?? 0;
   const committed = data.units_committed ?? 0;
-  if (data.phase === "cancelled") return "Import cancelled";
+  if (data.phase === "cancelled") return t("useNotifications.importCancelled");
   if (data.phase === "done") {
     const parts = [`${committed} of ${total} added`];
     if (data.units_waiting) parts.push(`${data.units_waiting} waiting for a place`);
     if (data.units_queued) parts.push(`${data.units_queued} waiting for review`);
     if (data.units_failed) parts.push(`${data.units_failed} failed`);
-    return `Import finished: ${parts.join(", ")}`;
+    return t("useNotifications.importFinished", { parts: parts.join(", ") });
   }
   const where = data.current_unit ? ` ${data.current_unit}` : "";
   return total > 0 ? `Importing${where} (${committed} of ${total} added)` : `Importing${where}…`;

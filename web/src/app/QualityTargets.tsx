@@ -28,7 +28,7 @@ const AUDIO_MEDIA = new Set(["music", "spoken"]);
 export const AUDIO_CODECS = ["aac", "mp3", "opus", "vorbis", "flac", "alac"] as const;
 const LOSSLESS = new Set(["flac", "alac"]);
 const AUDIO_FILE_TYPES: [string, string][] = [["m4a", ".m4a"], ["m4b", ".m4b"], ["mp3", ".mp3"], ["opus", ".opus"], ["ogg", ".ogg"], ["flac", ".flac"]];
-const DOCUMENT_FILE_TYPES: [string, string][] = [["epub", "EPUB (.epub)"], ["pdf", "PDF (.pdf)"], ["azw3", "Kindle (.azw3)"], ["mobi", "Mobi (.mobi)"], ["cbz", "Comic archive (.cbz)"], ["cbr", "Comic archive (.cbr)"], ["cb7", "Comic archive (.cb7)"], ["cbt", "Comic archive (.cbt)"]];
+const DOCUMENT_FILE_TYPES: [string, string][] = [["epub", "EPUB (.epub)"], ["pdf", "PDF (.pdf)"], ["azw3", "Kindle (.azw3)"], ["mobi", "Mobi (.mobi)"], ["cbz", t("qualityTargets.comicArchiveCbz")], ["cbr", t("qualityTargets.comicArchiveCbr")], ["cb7", t("qualityTargets.comicArchiveCb7")], ["cbt", t("qualityTargets.comicArchiveCbt")]];
 const COMIC_CONTAINERS = new Set(["cbz", "cbr", "cb7", "cbt"]);
 const PAGE_FORMATS = ["jpg", "png", "webp", "avif"];
 
@@ -74,7 +74,7 @@ export function nameFromSpecs(target: QualityTarget): string {
 }
 const VIDEO_FILE_TYPES: [string, string][] = [
   ["mkv", "Matroska (.mkv)"], ["mp4", "MP4 (.mp4, .m4v)"], ["avi", "AVI (.avi)"], ["wmv", "Windows Media (.wmv)"], ["mpeg", "MPEG (.mpg, .mpeg)"],
-  ["mov", "QuickTime (.mov)"], ["ts", "Transport stream (.ts, .m2ts)"], ["webm", "WebM (.webm)"], ["flv", "Flash video (.flv)"], ["ogm", "Ogg media (.ogm)"],
+  ["mov", "QuickTime (.mov)"], ["ts", t("qualityTargets.transportStreamTsM2ts")], ["webm", "WebM (.webm)"], ["flv", t("qualityTargets.flashVideoFlv")], ["ogm", t("qualityTargets.oggMediaOgm")],
 ];
 export const RESOLUTIONS = ["2160p", "1080p", "720p", "576p", "480p"] as const;
 export const VIDEO_CODECS = ["h265", "h264", "av1", "vp9", "mpeg2"] as const;

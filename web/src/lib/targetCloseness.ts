@@ -1,5 +1,6 @@
 import type { components } from "@/api/schema";
 import type { ChipTone } from "@/ui/Chip";
+import { t } from "@/lib/i18n";
 
 type PartFile = components["schemas"]["PartFile"];
 
@@ -33,12 +34,12 @@ export function targetClosenessChip(file: PartFile): { text: string; title: stri
   const lines: string[] = [];
   if (file.target_expected_kbps) {
     const perMinute = megabytes(file.target_expected_kbps, 1);
-    lines.push(`A file on the target is about ${perMinute.toFixed(1)} MB/min (${Math.round(perMinute * 60)} MB/h, ${file.target_expected_kbps} kbit/s)`);
+    lines.push(t("targetCloseness.aFileOnTheTargetIs", { perMinute: perMinute.toFixed(1), perMinute2: Math.round(perMinute * 60), target_expected_kbps: file.target_expected_kbps }));
   }
   if (file.size_bytes && file.duration_ms && file.duration_ms > 0) {
-    lines.push(`This file averages ${Math.round((file.size_bytes * 8) / file.duration_ms)} kbit/s overall (video, audio and container)`);
+    lines.push(t("targetCloseness.thisFileAveragesKbitSOverall", { size_bytes: Math.round((file.size_bytes * 8) / file.duration_ms) }));
   }
   const gaps = (file.target_gaps ?? []).map((gap) => `${gap.dimension}: ${gap.have} (wanted ${gap.want})`);
-  if (gaps.length > 0) lines.push("Differs from the target in", ...gaps);
+  if (gaps.length > 0) lines.push(t("targetCloseness.differsFromTheTargetIn"), ...gaps);
   return { text: sizeText(file.target_size_pct), title: lines.join("\n"), tone: sizeTone(file.target_size_pct) };
 }

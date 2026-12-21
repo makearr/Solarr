@@ -49,7 +49,7 @@ const TYPE_ORDER = ["Album", "EP", "Single", "Broadcast", "Other"];
 const TYPE_LABELS: Record<string, string> = {
   Album: t("releaseTypes.Album"), EP: t("releaseTypes.EP"), Single: t("releaseTypes.Single"), Broadcast: t("releaseTypes.Broadcast"), Other: t("releaseTypes.Other"),
 };
-const UNCLASSIFIED_LABEL = "Not yet classified";
+const UNCLASSIFIED_LABEL = t("personPage.notYetClassified");
 
 interface DiscographyGroup {
   label: string;
@@ -199,7 +199,7 @@ export function PersonPage() {
                   onClick={() =>
                     ask({
                       title: t("personPage.remove", { name: person.name }),
-                      consequence: "Stops following them and removes them from the library. Their works and any files stay exactly where they are; only the person goes.",
+                      consequence: t("personPage.stopsFollowingThemAndRemovesThem"),
                       confirmLabel: t("mediaServers.removePair"),
                       run: () => remove.mutate(),
                     })
@@ -471,7 +471,7 @@ function EditPerson({ person, onClose }: { person: PersonDetail; onClose: () => 
         {field("Height (cm)", "height")}
         {field("Weight (kg)", "weight")}
         {field("Measurements", "measurements", "86-61-89")}
-        {field("Hair colour", "hair")}
+        {field(t("personPage.hairColour"), "hair")}
         {field("Tattoos", "tattoos")}
         {field("Piercings", "piercings")}
         {save.isError && <p className="col-span-2 text-xs text-danger">{t("common.saveFailed")}</p>}

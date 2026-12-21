@@ -246,7 +246,7 @@ function ResolveAction({ file, onConfirm }: { file: UnidentifiedFile; onConfirm:
 // that depth belongs to the full item page (§21.3), not this row.
 function describeBest(file: UnidentifiedFile): string {
   const best = file.candidates[0];
-  if (best === undefined) return "No match found";
+  if (best === undefined) return t("unidentified.noMatchFound");
   const confidence = Math.round(best.confidence * 100);
   if (best.title) {
     const facts = [best.date && t("identify.dated", { date: best.date }), best.studio].filter(Boolean).join(", ");

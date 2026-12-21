@@ -94,8 +94,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <GlobalShortcuts />
       <CommandPalette />
       <ShortcutsHelp />
-      <ErrorBoundary name="The player"><PlayerDock /></ErrorBoundary>
-      {showFooter && <ErrorBoundary name="The status bar"><StatusBar /></ErrorBoundary>}
+      <ErrorBoundary name={t("shell.thePlayer")}><PlayerDock /></ErrorBoundary>
+      {showFooter && <ErrorBoundary name={t("shell.theStatusBar")}><StatusBar /></ErrorBoundary>}
     </div>
     </PlayerProvider>
   );

@@ -88,7 +88,7 @@ export function App() {
   }
 
   return (
-    <ErrorBoundary name="The application">
+    <ErrorBoundary name={t("app.theApplication")}>
       <RouterProvider router={router} />
     </ErrorBoundary>
   );

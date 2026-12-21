@@ -232,51 +232,35 @@ const TRANSFER_METHODS: readonly {
     label: t("importRules.reflink"),
     summary: t("importRules.cloneSharingDiskBlocks"),
     detail:
-      "Copy-on-write clone. Costs almost no extra disk space, because both files share the " +
-      "same blocks until one is changed, and the two are fully independent afterwards. " +
-      "Needs a filesystem that supports it (XFS with reflink, Btrfs, ZFS 2.2+). Be aware " +
-      "that a reflink looks exactly like an ordinary copy: it has its own inode, a link " +
-      "count of 1, and du reports its full size.",
+      t("importRules.needsAFilesystemThatSupportsIt"),
   },
   {
     id: "hardlink",
     label: t("importRules.hardlink"),
     summary: t("importRules.aSecondNameForThe"),
     detail:
-      "Adds a second directory entry pointing at the same bytes, so it costs no extra disk " +
-      "space at all. Both names are equal: deleting one leaves the other working. Only " +
-      "possible within a single filesystem. This is the usual choice when the download " +
-      "folder and the library sit on the same disk and the source must stay put, such as " +
-      "a torrent that is still seeding.",
+      t("importRules.addsASecondDirectoryEntryPointing"),
   },
   {
     id: "move",
     label: t("libraryMoveDialog.move"),
     summary: t("importRules.relocateTheFileThe"),
     detail:
-      "Renames the file into the library, or copies it and deletes the source when a rename " +
-      "is not possible across filesystems. The source no longer exists afterwards, so never " +
-      "choose this for files something else still needs, such as a seeding torrent. A move " +
-      "almost always succeeds, so any method listed below it is only reached if you remove " +
-      "or reorder it.",
+      t("importRules.renamesTheFileIntoTheLibrary"),
   },
   {
     id: "copy",
     label: t("webhooks.copy"),
     summary: t("importRules.independentBytesFullDiskCost"),
     detail:
-      "Writes a completely independent second copy and verifies it against the source. " +
-      "Uses as much extra disk space as the file itself, and works everywhere. The copy is " +
-      "checked byte for byte before the import is accepted.",
+      t("importRules.writesACompletelyIndependentSecondCopy"),
   },
   {
     id: "symlink",
     label: t("importRules.symlink"),
     summary: t("importRules.aPointerToTheSource"),
     detail:
-      "Leaves the library holding a pointer to the original file rather than any bytes of " +
-      "its own. Costs no space, but the library entry breaks the moment the source is " +
-      "moved or deleted, so it is a poor fit for anything under a download-cleanup policy.",
+      t("importRules.leavesTheLibraryHoldingAPointer"),
   },
 ];
 
