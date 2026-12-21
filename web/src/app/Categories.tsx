@@ -109,7 +109,7 @@ export function Categories() {
   return (
     <>
     <Card title={t("categories.defaultLanguages")} help={t("categories.whatALibraryYou")}><DefaultLanguagesEditor /></Card>
-    <Card title={t("categories.everyLibrary")} help="A library holds one or more kinds of media (Anime: series and movies), each kind in its own root folders with its own quality, naming and searching; name, priority, maximum rating and access are the library's.">
+    <Card title={t("categories.everyLibrary")} help={t("categories.aLibraryHoldsOneOrMore")}>
       {categories.data && categories.data.length > 0 ? (
         <>
           <div className="flex justify-end gap-2">
@@ -288,14 +288,14 @@ function Row({
       {dialog}
       <div className="flex w-56 shrink-0 items-center gap-2">
         {further ? (
-          <span className="text-sm text-ink-muted">also holds</span>
+          <span className="text-sm text-ink-muted">{t("categories.alsoHolds2")}</span>
         ) : (
           <>
             <span className="flex">
-              <button type="button" aria-label={`Move ${category.name} up`} disabled={busy} onClick={() => onMove(-1)} className="rounded p-0.5 text-ink-muted hover:text-ink disabled:opacity-30">
+              <button type="button" aria-label={t("categories.moveUp", { name: category.name })} disabled={busy} onClick={() => onMove(-1)} className="rounded p-0.5 text-ink-muted hover:text-ink disabled:opacity-30">
                 <ArrowUp aria-hidden className="size-3.5" />
               </button>
-              <button type="button" aria-label={`Move ${category.name} down`} disabled={busy} onClick={() => onMove(1)} className="rounded p-0.5 text-ink-muted hover:text-ink disabled:opacity-30">
+              <button type="button" aria-label={t("categories.moveDown", { name: category.name })} disabled={busy} onClick={() => onMove(1)} className="rounded p-0.5 text-ink-muted hover:text-ink disabled:opacity-30">
                 <ArrowDown aria-hidden className="size-3.5" />
               </button>
             </span>
@@ -342,7 +342,7 @@ function Row({
         )}
         <div className={slot}>
           <select
-            aria-label={`Merge ${category.name} into another library`}
+            aria-label={t("categories.mergeIntoAnotherLibrary", { name: category.name })}
             value=""
             disabled={busy || further || mergeTargets.length === 0}
             onChange={(event) => {
@@ -350,7 +350,7 @@ function Row({
               const target = mergeTargets.find((other) => other.id === into);
               if (target) {
                 ask({
-                  title: `Merge ${category.name} into ${target.name}?`,
+                  title: t("categories.mergeInto2", { name: category.name, name2: target.name }),
                   consequence: `Its works, folders and follows become ${target.name}'s and ${category.name} is removed. Files stay where they are.`,
                   confirmLabel: t("work.merge.confirm"),
                   run: () => onMerge(into),
@@ -516,7 +516,7 @@ function EditCategoryFields({
             value={qualityProfileId}
             onChange={(event) => setQualityProfileId(Number(event.target.value))}
           >
-            <option value={0}>{initial.quality_profile_inherited ? `Type default: ${qualityProfiles.find((profile) => profile.id === initial.quality_profile_id)?.name ?? "set"}` : t("categories.noneOrTheType")}</option>
+            <option value={0}>{initial.quality_profile_inherited ? t("categories.typeDefault", { name: qualityProfiles.find((profile) => profile.id === initial.quality_profile_id)?.name ?? "set" }) : t("categories.noneOrTheType")}</option>
             {qualityProfiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profile.name}
@@ -531,7 +531,7 @@ function EditCategoryFields({
             value={languageProfileId}
             onChange={(event) => setLanguageProfileId(Number(event.target.value))}
           >
-            <option value={0}>{initial.language_profile_inherited ? `Type default: ${languageProfiles.find((profile) => profile.id === initial.language_profile_id)?.name ?? "set"}` : t("categories.noneOrTheType2")}</option>
+            <option value={0}>{initial.language_profile_inherited ? t("categories.typeDefault", { name: languageProfiles.find((profile) => profile.id === initial.language_profile_id)?.name ?? "set" }) : t("categories.noneOrTheType2")}</option>
             {languageProfiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profile.name}

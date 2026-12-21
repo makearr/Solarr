@@ -62,11 +62,11 @@ function PackRow({ pack, expanded, onToggle }: { pack: Pack; expanded: boolean; 
         <span className="font-mono text-sm text-ink">{pack.title}</span>
         <KindBadge kind={pack.kind} />
         <span className="text-ink-muted">
-          {pack.resolved_count} of {pack.member_count} resolved
+          {t("packs.ofResolved", { resolved_count: pack.resolved_count, member_count: pack.member_count })}
         </span>
-        <span className="text-ink-muted">{Math.round(pack.confidence * 100)}% confidence</span>
+        <span className="text-ink-muted">{t("packs.confidence", { confidence: Math.round(pack.confidence * 100) })}</span>
         <span className="text-ink-muted">
-          {pack.detected_from === "structure_and_name" ? "structure + name" : "structure"}
+          {pack.detected_from === "structure_and_name" ? t("packs.structureName") : t("packs.structure")}
         </span>
       </button>
       {expanded && <PackItems packId={pack.id} />}
@@ -105,7 +105,7 @@ function PackItemRow({ item }: { item: PackItem }) {
           params={{ id: String(item.work_id) }}
           className="text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          Work #{item.work_id}
+          {t("packs.work", { work_id: item.work_id })}
         </Link>
       ) : (
         <span className="text-ink-muted">{t("packs.notYetResolved")}</span>

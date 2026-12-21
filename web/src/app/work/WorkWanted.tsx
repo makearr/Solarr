@@ -150,7 +150,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
             ? t("workWanted.monitoredAndNotYetComplete")
             : t("workWanted.completeButAFile")}
         facts={
-        <div className="flex gap-1" role="group" aria-label={`Which wanted ${words.works}`}>
+        <div className="flex gap-1" role="group" aria-label={t("workWanted.whichWanted", { works: words.works ?? "" })}>
           {(["missing", "cutoff"] as const).map((option) => (
             <button
               key={option}
@@ -261,7 +261,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
               <button
                 type="button"
                 title={t("workWanted.searchSendTheBest")}
-                aria-label={`Search for ${work.title}`}
+                aria-label={t("workWanted.searchFor", { title: work.title })}
                 disabled={grab.isPending && grab.variables === work.id}
                 onClick={() => grab.mutate(work.id)}
                 className="rounded-md border border-border-subtle p-1 hover:text-ink disabled:opacity-50"
@@ -272,7 +272,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
               <button
                 type="button"
                 title={t("workWanted.interactiveSearchChooseTheRelease")}
-                aria-label={`Interactive search for ${work.title}`}
+                aria-label={t("workWanted.interactiveSearchFor", { title: work.title })}
                 onClick={() => setInteractive(work)}
                 className="rounded-md border border-border-subtle p-1 hover:text-ink"
               >
@@ -297,7 +297,7 @@ export function WorkWanted({ info, libraryId, all = false }: { info: MediaTypeIn
         </button>
         <span>
           {t("workWanted.page", { page: page + 1 })}
-          {pages !== undefined && ` of ${pages}`}
+          {pages !== undefined && t("workWanted.of", { pages })}
           {total !== undefined && ` · ${total.toLocaleString()} ${total === 1 ? words.work : words.works}`}
         </span>
         <button

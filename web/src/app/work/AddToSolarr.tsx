@@ -216,7 +216,7 @@ export function AddToSolarr({
             </select>
             {suggested && (
               <span className="text-xs text-ink-muted">
-                {String(suggested.category_id) === categoryId ? t("unidentifiedReview.suggested") : `${suggested.name} suggested`}: {suggested.reason}
+                {String(suggested.category_id) === categoryId ? t("unidentifiedReview.suggested") : t("addToSolarr.suggested", { name: suggested.name })}: {suggested.reason}
               </span>
             )}
           </label>
@@ -251,7 +251,7 @@ export function AddToSolarr({
         )}
         <label className="flex items-center gap-2 text-xs text-ink-muted">
           <input type="checkbox" checked={monitored} onChange={(event) => setMonitored(event.target.checked)} />
-          {person ? `Monitor: add their ${words.works} and follow new ones` : t("action.monitor")}
+          {person ? t("addToSolarr.monitorAddTheirAndFollowNew", { works: words.works ?? "" }) : t("action.monitor")}
         </label>
         {!person && (
           <details className="text-xs">
@@ -269,7 +269,7 @@ export function AddToSolarr({
                   </select>
                   {info.key === "tv" && (
                     <label className="flex items-center gap-1 text-ink-muted">
-                      <input type="checkbox" checked={specials} onChange={(event) => setSpecials(event.target.checked)} /> also the specials
+                      <input type="checkbox" checked={specials} onChange={(event) => setSpecials(event.target.checked)} />{" "}{t("addToSolarr.alsoTheSpecials")}
                     </label>
                   )}
                 </label>

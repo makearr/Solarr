@@ -62,13 +62,13 @@ const NOTES: Record<string, string> = {
 
 /** Where the owner gets the key of a provider that takes one through the generic key endpoint. */
 const KEY_SIGNUP: Record<string, { url: string; label: string }> = {
-  mdblist: { url: "https://mdblist.com/preferences/", label: "mdblist.com/preferences" },
-  omdb: { url: "https://www.omdbapi.com/apikey.aspx", label: "omdbapi.com/apikey.aspx" },
-  fanart: { url: "https://fanart.tv/get-an-api-key/", label: "fanart.tv/get-an-api-key" },
-  hardcover: { url: "https://hardcover.app/account/api", label: "hardcover.app/account/api" },
-  stashdb: { url: "https://stashdb.org/users/me", label: "stashdb.org (your account)" },
-  theporndb: { url: "https://theporndb.net/user/api-tokens", label: "theporndb.net/user/api-tokens" },
-  fansdb: { url: "https://fansdb.cc/users/me", label: "fansdb.cc (your account)" },
+  mdblist: { url: "https://mdblist.com/preferences/", label: t("metadataSettings.mdblistComPreferences") },
+  omdb: { url: "https://www.omdbapi.com/apikey.aspx", label: t("metadataSettings.omdbapiComApikeyAspx") },
+  fanart: { url: "https://fanart.tv/get-an-api-key/", label: t("metadataSettings.fanartTvGetAnApiKey") },
+  hardcover: { url: "https://hardcover.app/account/api", label: t("metadataSettings.hardcoverAppAccountApi") },
+  stashdb: { url: "https://stashdb.org/users/me", label: t("metadataSettings.stashdbOrgYourAccount") },
+  theporndb: { url: "https://theporndb.net/user/api-tokens", label: t("metadataSettings.theporndbNetUserApiTokens") },
+  fansdb: { url: "https://fansdb.cc/users/me", label: t("metadataSettings.fansdbCcYourAccount") },
   googlebooks: { url: "https://console.cloud.google.com/apis/library/books.googleapis.com", label: "console.cloud.google.com" },
 };
 
@@ -206,16 +206,16 @@ function groupProviders(providers: readonly Provider[]): { group: string; member
 
 /** Whether a provider has what it needs, in a word: its key, or none needed. */
 function keyState(provider: Provider, settings: Settings): { label: string; tone?: "warn" } | undefined {
-  if (KEY_SIGNUP[provider.key]) return provider.key_stored ? { label: "your key" } : { label: "needs your key", tone: "warn" };
+  if (KEY_SIGNUP[provider.key]) return provider.key_stored ? { label: t("metadataSettings.yourKey") } : { label: t("metadataSettings.needsYourKey"), tone: "warn" };
   switch (provider.key) {
     case "tmdb":
-      return settings.tmdb_api_key?.has_value ? { label: "your key" } : { label: "needs your key", tone: "warn" };
+      return settings.tmdb_api_key?.has_value ? { label: t("metadataSettings.yourKey") } : { label: t("metadataSettings.needsYourKey"), tone: "warn" };
     case "tvdb":
-      return { label: settings.tvdb_api_key?.has_value ? "your key" : "built-in key" };
+      return { label: settings.tvdb_api_key?.has_value ? t("metadataSettings.yourKey") : t("metadataSettings.builtInKey") };
     case "theaudiodb":
-      return { label: settings.theaudiodb_api_key?.has_value ? "your key" : "public key" };
+      return { label: settings.theaudiodb_api_key?.has_value ? t("metadataSettings.yourKey") : t("metadataSettings.publicKey") };
     case "acoustid":
-      return settings.acoustid_api_key?.has_value ? { label: "your key" } : { label: "needs your key", tone: "warn" };
+      return settings.acoustid_api_key?.has_value ? { label: t("metadataSettings.yourKey") } : { label: t("metadataSettings.needsYourKey"), tone: "warn" };
   }
   return undefined;
 }
@@ -258,16 +258,16 @@ function ProviderRow({
         </span>
         <ProviderStatus provider={provider} />
         {provider.per_minute > 0 && (
-          <span className="text-xs tabular-nums text-ink-muted" title={`Published: ${provider.published}`}>
+          <span className="text-xs tabular-nums text-ink-muted" title={t("metadataSettings.published", { published: provider.published })}>
             {formatPace(provider.per_minute)}
-            {provider.per_minute !== provider.default_per_minute && " (yours)"}
+            {provider.per_minute !== provider.default_per_minute && t("metadataSettings.yours")}
           </span>
         )}
         {provider.can_disable ? (
-          <Toggle label={provider.enabled ? "On" : t("player.subtitles.off")} checked={provider.enabled} disabled={busy} onChange={onSwitch} />
+          <Toggle label={provider.enabled ? t("metadataSettings.on") : t("player.subtitles.off")} checked={provider.enabled} disabled={busy} onChange={onSwitch} />
         ) : (
           <span className="text-xs text-ink-muted" title={t("metadataSettings.everyMusicLookupAsks")}>
-            last music source on
+            {t("metadataSettings.lastMusicSourceOn")}
           </span>
         )}
       </div>
@@ -309,8 +309,8 @@ function PaceForm({ provider }: { provider: Provider }) {
     <div className="flex flex-col gap-1.5 text-xs">
       <span className="text-ink-muted">
         {t("metadataSettings.itCanTake", { published: provider.published })}{" "}
-        {provider.default_per_minute > 0 ? formatPace(provider.default_per_minute) : "no limit"}
-        {provider.max_per_minute < 6000 && `, and allows at most ${formatPace(provider.max_per_minute)}`}.
+        {provider.default_per_minute > 0 ? formatPace(provider.default_per_minute) : t("metadataSettings.noLimit")}
+        {provider.max_per_minute < 6000 && t("metadataSettings.andAllowsAtMost", { max_per_minute: formatPace(provider.max_per_minute) })}.
       </span>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5 text-ink-muted">
@@ -334,8 +334,8 @@ function PaceForm({ provider }: { provider: Provider }) {
           }}
           className={inputStyle}
         >
-          <option value="second">a second</option>
-          <option value="minute">a minute</option>
+          <option value="second">{t("metadataSettings.aSecond")}</option>
+          <option value="minute">{t("metadataSettings.aMinute")}</option>
         </select>
         <Button busy={save.isPending} disabled={!valid || perMinute === provider.per_minute} onClick={() => save.mutate(perMinute)}>{t("mediaServers.save")}</Button>
         {provider.per_minute !== provider.default_per_minute && (
@@ -385,9 +385,8 @@ function ProviderDetails({
           <ApiKeyForm key={`tmdb-${String(settings.tmdb_api_key?.has_value ?? false)}`} label={t("metadataSettings.tmdbKey")} unset="not set" stored={settings.tmdb_api_key?.has_value ?? false} onSave={(key) => tmdb.mutate(key)} busy={tmdb.isPending} maxLength={512}>
             {t("metadataSettings.freeCreateAnAccountAt")}{" "}
             <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
-              themoviedb.org/settings/api
-            </a>{" "}
-            and paste either the API Read Access Token (the long one) or the API key.
+              {t("metadataSettings.themoviedbOrgSettingsApi")}
+            </a>{" "}{t("metadataSettings.andPasteEitherTheApiRead")}
           </ApiKeyForm>
           {tmdb.isError && failed}
           <ProviderTest />
@@ -416,7 +415,7 @@ function ProviderDetails({
         <>
           <ApiKeyForm key={`acoustid-${String(settings.acoustid_api_key?.has_value ?? false)}`} label={t("metadataSettings.acoustidApiKey")} unset="not set" stored={settings.acoustid_api_key?.has_value ?? false} onSave={(key) => acoustid.mutate(key)} busy={acoustid.isPending}>
             {tr("metadataSettings.acoustidHelp", { link: <a href="https://acoustid.org/new-application" target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
-              acoustid.org/new-application
+              {t("metadataSettings.acoustidOrgNewApplication")}
             </a> })}
           </ApiKeyForm>
           {acoustid.isError && failed}
@@ -443,12 +442,12 @@ function GenericKeyForm({ provider }: { provider: Provider }) {
   const signup = KEY_SIGNUP[provider.key];
   return (
     <>
-      <ApiKeyForm key={`${provider.key}-${String(provider.key_stored)}`} label={`${provider.label} key`} unset="not set" stored={provider.key_stored} onSave={(key) => save.mutate(key)} busy={save.isPending}>
+      <ApiKeyForm key={`${provider.key}-${String(provider.key_stored)}`} label={t("metadataSettings.key", { label: provider.label })} unset="not set" stored={provider.key_stored} onSave={(key) => save.mutate(key)} busy={save.isPending}>
         {t("metadataSettings.freeGetOneAt")}{" "}
         <a href={signup?.url} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
           {signup?.label}
         </a>
-        . Without a key the provider is simply not asked.
+        {t("metadataSettings.withoutAKeyTheProviderIs")}
       </ApiKeyForm>
       {save.isError && <p className="text-xs text-danger">{t("metadataSettings.thatKeyCouldNot")}</p>}
     </>
@@ -475,7 +474,7 @@ function ProviderTest() {
         className="w-fit rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-50
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        {test.isPending ? "Testing..." : t("metadataSettings.testTheSeriesProviders")}
+        {test.isPending ? t("metadataSettings.testing") : t("metadataSettings.testTheSeriesProviders")}
       </button>
       {test.isError && <span className="text-danger">{t("indexerCatalog.theTestCouldNot")}</span>}
       {(providers.data ?? []).map((provider) => {
@@ -525,7 +524,7 @@ function ApiKeyForm({
         <span className="flex items-center gap-2">
           {label}
           <span className={stored ? "text-ok" : "text-ink-muted"}>
-            {stored ? "stored" : unset}
+            {stored ? t("metadataSettings.stored") : unset}
           </span>
         </span>
         <input
@@ -618,7 +617,7 @@ export function OrderedSources<T extends string>({
               type="checkbox"
               checked
               disabled={busy || !removable}
-              aria-label={`Use ${source.label}`}
+              aria-label={t("metadataSettings.use", { label: source.label })}
               title={removable ? undefined : requiredNote}
               onChange={() => onChange(listed.filter((entry) => entry !== id))}
             />
@@ -629,7 +628,7 @@ export function OrderedSources<T extends string>({
               type="button"
               className="rounded p-0.5 text-ink-muted hover:text-ink disabled:opacity-30"
               disabled={index === 0 || busy}
-              aria-label={`Move ${source.label} up`}
+              aria-label={t("metadataSettings.moveUp", { label: source.label })}
               onClick={() => move(index, -1)}
             >
               <ArrowUp size={12} />
@@ -638,7 +637,7 @@ export function OrderedSources<T extends string>({
               type="button"
               className="rounded p-0.5 text-ink-muted hover:text-ink disabled:opacity-30"
               disabled={index === listed.length - 1 || busy}
-              aria-label={`Move ${source.label} down`}
+              aria-label={t("metadataSettings.moveDown", { label: source.label })}
               onClick={() => move(index, 1)}
             >
               <ArrowDown size={12} />
@@ -655,7 +654,7 @@ export function OrderedSources<T extends string>({
                 type="checkbox"
                 checked={false}
                 disabled={busy}
-                aria-label={`Use ${source.label}`}
+                aria-label={t("metadataSettings.use", { label: source.label })}
                 onChange={() => onChange([...listed, source.id])}
               />
               <span className="w-4" />
@@ -681,7 +680,7 @@ function SourceInfo({ source }: { source: SourceEntry<string> }) {
       <button
         type="button"
         title={source.note}
-        aria-label={`What is ${source.label}?`}
+        aria-label={t("metadataSettings.whatIs", { label: source.label })}
         aria-expanded={open}
         className="rounded p-0.5 text-ink-muted hover:text-ink"
         onMouseEnter={() => setOpen(true)}
@@ -736,8 +735,7 @@ function UserAgentForm({
           className={`${inputStyle} max-w-md font-mono`}
         />
         <span className="text-[0.6875rem]">
-          BrainzMash refuses requests whose User-Agent does not start with "Lidarr/". Default
-          Lidarr/2.9.6.4552. Applies to the next request.
+          {t("metadataSettings.brainzmashRefusesRequestsWhoseUserAgent")}
         </span>
       </label>
 
@@ -783,7 +781,7 @@ function GraceForm({ stored, onSave, busy }: { stored: Grace; onSave: (grace: Gr
               onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
               className={`${inputStyle} w-20`}
             />
-            hours
+            {t("metadataSettings.hours")}
           </span>
           <span className="text-[0.6875rem]">{field.help}</span>
         </label>
@@ -870,7 +868,7 @@ function ProviderStatus({ provider }: { provider: Provider }) {
   const until = provider.status_until
     ? new Date(provider.status_until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : null;
-  return <span className="rounded-md border border-danger px-1.5 text-xs text-danger">{until ? `${label} until ${until}` : label}</span>;
+  return <span className="rounded-md border border-danger px-1.5 text-xs text-danger">{until ? t("metadataSettings.until", { label, until }) : label}</span>;
 }
 
 /** The media servers used as a source of metadata: what they are, which libraries they answer for, and where to switch them. */

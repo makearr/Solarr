@@ -46,13 +46,13 @@ function ScanLine({ scan }: { scan: components["schemas"]["ScanRun"] }) {
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 truncate" title={scan.path}>{scan.library || scan.path}</span>
         <span className="shrink-0 text-xs tabular-nums text-ink-muted">
-          {share !== null ? `${seen} of about ${expected.toLocaleString()} files` : `${seen} ${scan.full ? "" : "changed "}files so far`}
+          {share !== null ? t("dashboard.ofAboutFiles", { seen, expected: expected.toLocaleString() }) : t("dashboard.filesSoFar", { seen, value: scan.full ? "" : "changed " })}
         </span>
       </div>
       {share !== null && (
         <div
           role="progressbar"
-          aria-label={`Scan of ${scan.library || scan.path}`}
+          aria-label={t("dashboard.scanOf", { library: scan.library || scan.path })}
           aria-valuenow={Math.round(share * 100)}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -132,7 +132,7 @@ export function Dashboard() {
                       className="shrink-0 text-xs text-ink-muted underline hover:text-ink
                                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
-                      Fix
+                      {t("dashboard.fix")}
                     </Link>
                   )}
                 </li>

@@ -55,7 +55,7 @@ export function ExpertFileInfo({ mediaObjectId, expert, categoryId }: { mediaObj
           <Chip tone={place.link_kind === "copy" ? "neutral" : "accent"} title={t("fileExpert.howThisPathWas")}>
             {place.link_kind}
           </Chip>
-          {place.primary && detail.paths.length > 1 && <Chip>primary</Chip>}
+          {place.primary && detail.paths.length > 1 && <Chip>{t("fileExpert.primary")}</Chip>}
         </span>
       ))}
       {expert?.renames !== undefined &&
@@ -68,8 +68,8 @@ export function ExpertFileInfo({ mediaObjectId, expert, categoryId }: { mediaObj
           <span className="text-ink-muted">{t("fileExpert.aRenameWouldLeaveIts")}</span>
         ))}
       <span className="flex flex-wrap items-center gap-1.5">
-        {detail.same_bytes > 0 && <Chip tone="warn">{detail.same_bytes} other {detail.same_bytes === 1 ? "file" : "files"} with the same bytes</Chip>}
-        {detail.same_picture > 0 && <Chip tone="warn">{detail.same_picture} other {detail.same_picture === 1 ? "video" : "videos"} with the same picture</Chip>}
+        {detail.same_bytes > 0 && <Chip tone="warn">{t("fileExpert.otherWithTheSameBytes", { same_bytes: detail.same_bytes })}</Chip>}
+        {detail.same_picture > 0 && <Chip tone="warn">{t("fileExpert.otherWithTheSamePicture", { same_picture: detail.same_picture })}</Chip>}
         {detail.same_bytes === 0 && detail.same_picture === 0 && <span className="text-ink-muted">{t("fileExpert.noDuplicateCandidates")}</span>}
       </span>
       <TranscodedLine mediaObjectId={mediaObjectId} />

@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { t } from "@/lib/i18n";
 
 type IndexerSearchError = components["schemas"]["IndexerSearchError"];
 
@@ -9,8 +10,8 @@ export function IndexerProblems({ problems }: { problems: IndexerSearchError[] |
       {(problems ?? []).map((problem) => (
         <p key={problem.indexer_id} className="text-xs text-warn">
           {problem.too_slow
-            ? `${problem.indexer_name} did not answer within 20 seconds; its releases are missing.`
-            : `${problem.indexer_name} failed: ${shortReason(problem.error)}`}
+            ? t("indexerProblems.didNotAnswerWithin20Seconds", { indexer_name: problem.indexer_name })
+            : t("indexerProblems.failed", { indexer_name: problem.indexer_name, error: shortReason(problem.error) })}
         </p>
       ))}
     </>

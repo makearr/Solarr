@@ -176,7 +176,7 @@ export function GroupSection({
         )}
         {note && <span className="text-xs text-ink-muted">{note}</span>}
         {onGroupGrab && (
-          <Button variant="icon" title={`Search ${group.label} and send the best release`} aria-label={`${t("action.search")} ${group.label}`} onClick={onGroupGrab}>
+          <Button variant="icon" title={t("workParts.searchAndSendTheBestRelease", { label: group.label })} aria-label={`${t("action.search")} ${group.label}`} onClick={onGroupGrab}>
             <Search aria-hidden className="size-4" />
           </Button>
         )}

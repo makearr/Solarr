@@ -94,7 +94,7 @@ export function PeopleIndex() {
     () => [
       { key: "name", label: t("mediaServers.name"), kind: "text" },
       { key: "role", label: t("users.role"), kind: "enum", choices: roles.map((entry) => [entry.key, entry.label] as [string, string]) },
-      { key: "works", label: `${type?.work.many ?? t("organisationIndex.works")} here`, kind: "number" },
+      { key: "works", label: t("peopleIndex.here", { many: type?.work.many ?? t("organisationIndex.works") }), kind: "number" },
       { key: "wanted", label: t("workIndex.status.wanted"), kind: "number" },
       { key: "complete", label: t("peopleIndex.complete"), kind: "number" },
       { key: "monitored", label: t("organisationIndex.followed"), kind: "bool" },
@@ -179,7 +179,7 @@ export function PeopleIndex() {
       ),
     },
     { key: "roles", header: t("peopleIndex.roles"), width: "minmax(8rem,1.5fr)", render: (person) => person.roles.map(label).join(", ") },
-    { key: "character", header: "As", width: "minmax(8rem,1.5fr)", render: (person) => person.character ?? "" },
+    { key: "character", header: t("peopleIndex.as"), width: "minmax(8rem,1.5fr)", render: (person) => person.character ?? "" },
     { key: "works", header: type?.work.many ?? t("organisationIndex.works"), sortable: true, width: "6rem", render: (person) => person.works },
     { key: "latest", header: t("organisationIndex.newest"), sortable: true, width: "6rem", render: (person) => person.latest ?? "" },
     { key: "followed", header: t("organisationIndex.followed"), width: "6rem", render: (person) => (person.monitored ? t("searching.yes") : "") },
@@ -272,12 +272,12 @@ export function PeopleIndex() {
                         <span className="truncate text-base font-medium">{person.name}</span>
                         <span className="truncate text-sm text-ink-muted">
                           {person.roles.map(label).join(", ")}
-                          {person.character ? ` · as ${person.character}` : ""}
+                          {person.character ? t("peopleIndex.as2", { character: person.character }) : ""}
                         </span>
                         <span className="text-xs text-ink-muted">
                           {count(person)}
-                          {person.wanted > 0 ? ` · ${person.complete} of ${person.wanted} complete` : ""}
-                          {person.monitored ? " · followed" : ""}
+                          {person.wanted > 0 ? t("peopleIndex.ofComplete", { complete: person.complete, wanted: person.wanted }) : ""}
+                          {person.monitored ? t("peopleIndex.followed") : ""}
                         </span>
                       </span>
                     </Link>

@@ -66,7 +66,7 @@ export function AddWork() {
   return (
     <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto p-4">
       <PageHeader
-        title={`Add to ${library.name}`}
+        title={t("addWork.addTo", { name: library.name })}
         facts={
       <div className="flex flex-wrap items-center gap-3">
         {siblings.length > 1 && (
@@ -107,8 +107,8 @@ export function AddWork() {
             setQuery(event.target.value);
             setLimit(LOOKUP_PAGE);
           }}
-          placeholder={`Search for ${kindLabel || "something to add"}…`}
-          aria-label={`Search for ${kindLabel}`}
+          placeholder={t("addWork.searchFor", { kindLabel: kindLabel || "something to add" })}
+          aria-label={t("addWork.searchFor2", { kindLabel })}
           className="w-full rounded-md border border-border-subtle bg-surface py-2 pl-9 pr-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         />
       </label>
@@ -119,7 +119,7 @@ export function AddWork() {
       {searchable && results.isError && (
         <p className="text-sm text-danger">{(results.error as { detail?: string }).detail ?? t("addAnywhere.theMetadataSourcesCouldNot")}</p>
       )}
-      {searchable && results.data?.length === 0 && !results.isFetching && <EmptyState title={`Nothing found for “${debounced}”.`} />}
+      {searchable && results.data?.length === 0 && !results.isFetching && <EmptyState title={t("addWork.nothingFoundFor", { debounced })} />}
       <ul className="flex flex-col gap-3">
         {(results.data ?? []).map((candidate) => {
           const key = `${candidate.provider}:${candidate.external_id}`;
@@ -187,7 +187,7 @@ export function CandidateCard({
               {held === undefined ? <ExternalTitle categoryId={categoryId} provider={candidate.provider} externalId={candidate.external_id} title={candidate.title} kind={candidate.kind} /> : candidate.title}
             </span>
             <span className="text-xs text-ink-muted">{[candidate.subtitle, candidate.year, candidate.status].filter(Boolean).join(" · ")}</span>
-            {candidate.provider === "tmdb" && <Chip title="TheTVDB does not list it; its episodes come from TMDB">{t("addWork.tmdbOnly")}</Chip>}
+            {candidate.provider === "tmdb" && <Chip title={t("addWork.thetvdbDoesNotListItIts")}>{t("addWork.tmdbOnly")}</Chip>}
           </div>
           {candidate.overview && <p className="line-clamp-3 text-xs text-ink-muted">{candidate.overview}</p>}
           {!libraries && held === undefined && candidate.suggestion && String(candidate.suggestion.category_id) !== categoryId && (
@@ -195,8 +195,7 @@ export function CandidateCard({
               {t("addWork.fits")}{" "}
               <Link to="/library/$categoryId/discover" params={{ categoryId: String(candidate.suggestion.category_id) }} search={{ q: candidate.title }} className="underline">
                 {candidate.suggestion.name}
-              </Link>{" "}
-              better: {candidate.suggestion.reason}
+              </Link>{" "}{t("addWork.better", { reason: candidate.suggestion.reason })}
             </p>
           )}
           <div className="mt-auto">

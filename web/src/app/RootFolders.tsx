@@ -250,17 +250,17 @@ function RootFolderCard({
         <span className="text-sm font-medium">{name}</span>
         {root.label && <span className="truncate font-mono text-ink-muted">{root.path}</span>}
         <Badge tone={root.online ? "ok" : "warn"} title={root.offline_reason}>
-          {root.online ? "online" : root.offline_auto ? "offline: unreachable" : "offline"}
+          {root.online ? t("rootFolders.online") : root.offline_auto ? t("rootFolders.offlineUnreachable") : t("rootFolders.offline")}
         </Badge>
         {root.writable !== undefined && !root.writable && (
-          <Badge tone="warn">{root.read_only_detected ? "read-only filesystem" : "not writable"}</Badge>
+          <Badge tone="warn">{root.read_only_detected ? t("rootFolders.readOnlyFilesystem") : t("rootFolders.notWritable")}</Badge>
         )}
         {root.drain_state && root.drain_state !== "NONE" && <Badge tone="warn">{root.drain_state.toLowerCase()}</Badge>}
         <span
           className="ml-auto flex items-center gap-2 text-ink-muted"
           title={
             root.capacity_checked_at
-              ? `${formatBytes(free)} free · measured ${new Date(root.capacity_checked_at).toLocaleString()}`
+              ? t("rootFolders.freeMeasured", { free: formatBytes(free), value: new Date(root.capacity_checked_at).toLocaleString() })
               : undefined
           }
         >
@@ -273,10 +273,10 @@ function RootFolderCard({
                   <span className="absolute inset-y-0 border-l-2 border-dashed border-danger/70" style={{ left: `${100 - reservePct}%` }} />
                 )}
               </span>
-              {formatBytes(free)} free of {formatBytes(total)}
+              {t("rootFolders.freeOf", { free: formatBytes(free), total: formatBytes(total) })}
             </>
           ) : (
-            "not measured yet"
+            t("rootFolders.notMeasuredYet")
           )}
         </span>
       </div>
@@ -297,7 +297,7 @@ function RootFolderCard({
             >
               <button
                 type="button"
-                title={`Edit the ${category.name} library`}
+                title={t("rootFolders.editTheLibrary", { name: category.name })}
                 aria-expanded={editingLibraryId === category.id}
                 onClick={() => setEditingLibraryId(editingLibraryId === category.id ? undefined : category.id)}
                 className="flex items-center gap-1 hover:text-accent"
@@ -307,7 +307,7 @@ function RootFolderCard({
               </button>
               <button
                 type="button"
-                aria-label={`Take this root folder out of ${category.name}`}
+                aria-label={t("rootFolders.takeThisRootFolderOutOf", { name: category.name })}
                 onClick={() => setConfirming({ detach: category })}
                 disabled={categoryBusy}
                 className="rounded-full p-0.5 text-ink-muted hover:text-danger disabled:opacity-50"
@@ -329,14 +329,14 @@ function RootFolderCard({
             onChange={(event) => setReadOnly(event.target.checked)}
             className="size-3.5"
           />
-          read only{root.read_only_detected ? " (detected)" : ""}
+          {t("rootFolders.readOnly", { value: root.read_only_detected ? t("rootFolders.detected") : "" })}
         </label>
         <label className="flex items-center gap-1 text-ink-muted">
           <input type="checkbox" checked={allowRename} disabled={busy} onChange={(event) => setAllowRename(event.target.checked)} className="size-3.5" />
-          allow rename
+          {t("rootFolders.allowRename")}
         </label>
         <label className="flex items-center gap-1 text-ink-muted">
-          reserve
+          {t("rootFolders.reserve")}
           <input
             type="number"
             min={0}
@@ -397,7 +397,7 @@ function RootFolderCard({
 
       {confirming === "remove" && (
         <ConfirmDialog
-          title={`Remove ${name}?`}
+          title={t("rootFolders.remove", { name })}
           consequence="Solarr forgets this root folder. Nothing on disk is touched."
           confirmLabel={t("mediaServers.removePair")}
           danger
@@ -410,7 +410,7 @@ function RootFolderCard({
       )}
       {confirming !== undefined && confirming !== "remove" && (
         <ConfirmDialog
-          title={`Take ${name} out of ${confirming.detach.name}?`}
+          title={t("rootFolders.takeOutOf", { name, name2: confirming.detach.name })}
           consequence="The library stops placing files here and no longer lists what is on it until it is added again. Nothing on disk is touched."
           confirmLabel={t("rootFolders.takeItOut")}
           danger
@@ -452,7 +452,7 @@ function AttachCategory({
         className="rounded-full border border-dashed border-border-subtle bg-canvas
                    px-1.5 py-px text-[0.6875rem] text-ink-muted disabled:opacity-50"
       >
-        <option value="">+ Add to library</option>
+        <option value="">{t("rootFolders.addToLibrary")}</option>
         {available.map((category) => (
           <option key={category.id} value={category.id}>
             {libraryLabel(category)}
@@ -469,7 +469,7 @@ function AttachCategory({
           }}
           className="rounded-full bg-accent px-1.5 py-px text-[0.6875rem] text-accent-ink disabled:opacity-50"
         >
-          Add
+          {t("rootFolders.add")}
         </button>
       )}
     </span>
@@ -554,7 +554,7 @@ function AddRootFolder({
         <input
           className={inputStyle}
           value={label}
-          placeholder="music-hdd-1"
+          placeholder={t("rootFolders.musicHdd1")}
           autoComplete="off"
           onChange={(event) => setLabel(event.target.value)}
         />
@@ -574,7 +574,7 @@ function AddRootFolder({
               {libraryLabel(category)} ({mediaTypeName(category.media_type)})
             </option>
           ))}
-          <option value={NEW_LIBRARY}>+ New library…</option>
+          <option value={NEW_LIBRARY}>{t("rootFolders.newLibrary")}</option>
         </select>
       </label>
       {creatingNewLibrary && <NewLibraryFields library={newLibrary} />}

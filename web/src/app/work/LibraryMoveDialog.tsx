@@ -66,7 +66,7 @@ export function LibraryMoveDialog({
 
   return (
     <Dialog
-      title={one ? `${verb} to another library` : `${verb} ${subject.count} to another library`}
+      title={one ? t("libraryMoveDialog.toAnotherLibrary", { verb }) : t("libraryMoveDialog.toAnotherLibrary2", { verb, count: subject.count })}
       description={one ? subject.title : undefined}
       width="wide"
       onClose={onClose}
@@ -90,7 +90,7 @@ export function LibraryMoveDialog({
         <div className="flex flex-col gap-3 text-sm">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2">
-              To
+              {t("libraryMoveDialog.to")}
               <select
                 value={chosen}
                 onChange={(event) => { setTarget(Number(event.target.value)); plan.reset(); }}
@@ -124,8 +124,8 @@ export function LibraryMoveDialog({
                   ? t("libraryMoveDialog.noFiles")
                   : changesType
                     ? t("libraryMoveDialog.keptNames", { files: single.plan.files_total, size: formatBytes(single.plan.bytes_total) })
-                    : `${single.plan.files_total} ${single.plan.files_total === 1 ? "file" : "files"}, ${formatBytes(single.plan.bytes_total)}, named by the other library's naming.`}
-                {single.plan.refused[0] && <span className="text-danger"> Refused: {single.plan.refused[0].reason}</span>}
+                    : t("libraryMoveDialog.namedByTheOtherLibrarysNaming", { files_total: single.plan.files_total, bytes_total: formatBytes(single.plan.bytes_total) })}
+                {single.plan.refused[0] && <span className="text-danger">{" "}{t("libraryMoveDialog.refused", { reason: single.plan.refused[0].reason })}</span>}
               </p>
               <ul className="max-h-80 overflow-y-auto rounded-md border border-border-subtle">
                 {single.plan.moves.map((move) => (
@@ -141,13 +141,13 @@ export function LibraryMoveDialog({
           {bulk && (
             <div className="flex flex-col gap-1">
               <p>
-                {bulk.works} can go: {bulk.files} {bulk.files === 1 ? "file" : "files"}, {formatBytes(bulk.bytes)}.
+                {t("libraryMoveDialog.canGo", { works: bulk.works, files: bulk.files, bytes: formatBytes(bulk.bytes) })}
               </p>
               {bulk.refused.length > 0 && (
                 <ul className="max-h-48 overflow-y-auto text-ink-muted">
                   {bulk.refused.map((refusal) => (
                     <li key={refusal.work_id}>
-                      {refusal.title || `#${refusal.work_id}`} stays: {refusal.reason}
+                      {t("libraryMoveDialog.stays", { title: refusal.title || `#${refusal.work_id}`, reason: refusal.reason })}
                     </li>
                   ))}
                 </ul>

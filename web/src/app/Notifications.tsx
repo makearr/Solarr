@@ -174,7 +174,7 @@ export function Notifications() {
               <span className="flex-1">{healthMessage(check)}</span>
               {check.link != null && (
                 <Link to={check.link} className="shrink-0 text-xs text-accent hover:underline">
-                  Fix
+                  {t("notifications.fix")}
                 </Link>
               )}
             </li>

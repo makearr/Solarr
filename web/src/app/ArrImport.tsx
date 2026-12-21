@@ -143,7 +143,7 @@ function InstanceCard({
         )}
         {!instance.enabled && (
           <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
-            disabled
+            {t("arrImport.disabled")}
           </span>
         )}
         {instance.last_sync_error && (
@@ -151,7 +151,7 @@ function InstanceCard({
             className="rounded-full border border-danger px-1.5 py-px text-[0.6875rem] text-danger"
             title={instance.last_sync_error}
           >
-            last sync failed
+            {t("arrImport.lastSyncFailed")}
           </span>
         )}
 
@@ -169,7 +169,7 @@ function InstanceCard({
         )}
         <button
           type="button"
-          aria-label={`Edit ${instance.name}`}
+          aria-label={t("arrImport.edit", { name: instance.name })}
           title={t("arrImport.changeThisConnectionS")}
           onClick={() => setEditing(!editing)}
           className={`${instance.app === "prowlarr" ? "ml-auto " : ""}flex shrink-0 items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
@@ -178,8 +178,8 @@ function InstanceCard({
           {t("mediaServers.edit")}
         </button>
         <RemoveButton
-          aria-label={`Remove ${instance.name}`}
-          confirm={{ title: t("arrImport.removeThisConnection"), body: `Removes the connection ${instance.name} and its stored API key, which cannot be shown again. What it already imported stays.` }}
+          aria-label={t("arrImport.remove", { name: instance.name })}
+          confirm={{ title: t("arrImport.removeThisConnection"), body: t("arrImport.removesTheConnectionAndItsStored", { name: instance.name }) }}
           onClick={onRemove}
           disabled={busy}
           className="shrink-0"
@@ -261,7 +261,7 @@ function EditInstance({ instance, onDone }: { instance: ArrInstance; onDone: () 
       </label>
       <label className="flex min-w-40 flex-col gap-1 text-xs text-ink-muted">
         {t("arrImport.newApiKey")}
-        <input className={inputStyle} type="password" value={apiKey} placeholder="unchanged" autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
+        <input className={inputStyle} type="password" value={apiKey} placeholder={t("arrImport.unchanged")} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />
       </label>
       <label className={labelStyle}>
         {t("addDialog.library")}
@@ -316,7 +316,7 @@ function PushMonitoring({ instance, onChanged }: { instance: ArrInstance; onChan
       <SafeModeBanner />
       <label className="flex items-center gap-1.5">
         <input type="checkbox" checked={on} disabled={toggle.isPending} onChange={(event) => toggle.mutate(event.target.checked)} />
-        <span title={`Write the monitored flag of what an import brought in back to ${instance.name}, whenever it changes here. The one thing Solarr ever writes to an *Arr.`}>{t("arrImport.sendBack")}</span>
+        <span title={t("arrImport.writeTheMonitoredFlagOfWhat", { name: instance.name })}>{t("arrImport.sendBack")}</span>
       </label>
       <span>{t("arrImport.onlyItemsAnImportBrought")}</span>
       {on && (
@@ -328,8 +328,8 @@ function PushMonitoring({ instance, onChanged }: { instance: ArrInstance; onChan
       {on && instance.last_pushed_at && <span>{t("arrImport.lastSentLastPushedAt", { last_pushed_at: new Date(instance.last_pushed_at).toLocaleString() })}</span>}
       {result && (
         <span>
-          {result.checked} compared, {result.changed} changed there
-          {result.unknown > 0 && `, ${result.unknown} left alone (Solarr holds nothing wanted of them)`}.
+          {t("arrImport.comparedChangedThere", { checked: result.checked, changed: result.changed })}
+          {result.unknown > 0 && t("arrImport.leftAloneSolarrHoldsNothingWanted", { unknown: result.unknown })}.
         </span>
       )}
       {(toggle.isError || send.isError) && <span className="text-danger">{((send.error ?? toggle.error) as { detail?: string })?.detail ?? t("setup.test.other")}</span>}
@@ -352,10 +352,9 @@ function RunSummary({ run }: { run: ArrImportRun }) {
   if (run.state === "RUNNING") {
     return (
       <p className="rounded-md bg-canvas px-2 py-1.5 text-xs text-ink-muted">
-        {run.artists_total
+        {t("arrImport.aRealLibraryTakesAWhile", { value: run.artists_total
           ? t("arrImport.walking", { what: t(`arrImport.walk.${run.app}`), done: Math.min((run.artists_done ?? 0) + 1, run.artists_total), total: run.artists_total })
-          : t("transcode.now.started")}{" "}
-        A real library takes a while (one call per artist or series, one pass over the movies); expand history below to watch it finish.
+          : t("transcode.now.started") })}
       </p>
     );
   }
@@ -364,13 +363,11 @@ function RunSummary({ run }: { run: ArrImportRun }) {
       {run.state === "DONE" && (run.app === "sonarr" || run.app === "radarr" || run.app === "readarr" || run.app === "whisparr" || run.app === "kapowarr" || run.app === "mylar3") ? (
         <>
           {t("arrImport.added", { count: run.artists_created, what: t(`arrImport.added.${run.app}`), matched: run.artists_matched })}
-          {run.items_parked > 0 ? `, ${run.items_parked} not here` : ""}
+          {run.items_parked > 0 ? t("arrImport.notHere", { items_parked: run.items_parked }) : ""}
         </>
       ) : run.state === "DONE" ? (
         <>
-          {run.artists_created} artist{run.artists_created === 1 ? "" : "s"} added,{" "}
-          {run.artists_matched} matched · {run.albums_created} album{run.albums_created === 1 ? "" : "s"} added,{" "}
-          {run.albums_matched} matched
+          {t("arrImport.artistAddedMatchedAlbumAddedMatched", { artists_created: run.artists_created, artists_matched: run.artists_matched, albums_created: run.albums_created, albums_matched: run.albums_matched })}
         </>
       ) : (
         <span className="text-danger">{run.state}</span>
@@ -413,13 +410,12 @@ function InstanceHistory({ instanceId }: { instanceId: number }) {
               <span className="w-16 shrink-0">{run.state}</span>
               <span>{new Date(run.started_at).toLocaleString()}</span>
               <span className="ml-auto">
-                {run.state === "RUNNING" && run.artists_total ? `artist ${run.artists_done ?? 0} of ${run.artists_total} · ` : ""}
-                {run.artists_created + run.albums_created} created, {run.artists_matched + run.albums_matched} matched
+                {t("arrImport.createdMatched", { value: run.state === "RUNNING" && run.artists_total ? t("arrImport.artistOf", { artists_done: run.artists_done ?? 0, artists_total: run.artists_total }) : "", artists_created: run.artists_created + run.albums_created, artists_matched: run.artists_matched + run.albums_matched })}
               </span>
               {run.state === "DONE" && (
                 <button
                   type="button"
-                  aria-label={`Revert run ${run.id}`}
+                  aria-label={t("arrImport.revertRun", { id: run.id })}
                   onClick={() => revert.mutate(run.id)}
                   disabled={revert.isPending}
                   className="shrink-0 rounded-md border border-border-subtle p-1 text-ink-muted
@@ -429,7 +425,7 @@ function InstanceHistory({ instanceId }: { instanceId: number }) {
                   <RotateCcw aria-hidden className="size-3" />
                 </button>
               )}
-              {run.state === "REVERTED" && <span className="shrink-0">reverted</span>}
+              {run.state === "REVERTED" && <span className="shrink-0">{t("arrImport.reverted")}</span>}
             </li>
           ))}
         </ul>
@@ -487,7 +483,7 @@ function AddInstance({
       }}
     >
       <label className={labelStyle}>
-        App
+        {t("arrImport.app")}
         <select className={inputStyle} value={app} onChange={(event) => setApp(event.target.value as ArrApp)}>
           {APPS.map((value) => (
             <option key={value} value={value}>

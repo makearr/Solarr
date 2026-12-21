@@ -312,8 +312,7 @@ function TestDialog({ kind, definition, onClose }: { kind: Kind; definition: Def
           <ul className="font-mono">
             {result.requests.map((request, index) => (
               <li key={index}>
-                {request.method} {request.host}
-                {request.path} - {request.status} - {request.millis} ms
+                {t("providerDefinitions.ms", { method: request.method, host: request.host, path: request.path, status: request.status, millis: request.millis })}
               </li>
             ))}
           </ul>

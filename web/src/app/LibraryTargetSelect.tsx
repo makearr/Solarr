@@ -48,7 +48,7 @@ export function LibraryTargetSelect({ categoryId, name }: { categoryId: number; 
     <label className="flex items-center gap-1 text-xs text-ink-muted">
       {t("transcode.target")}
       <select
-        aria-label={`Target quality of ${name}`}
+        aria-label={t("libraryTargetSelect.targetQualityOf", { name })}
         value={String(value)}
         disabled={save.isPending}
         onChange={(event) => {
@@ -58,7 +58,7 @@ export function LibraryTargetSelect({ categoryId, name }: { categoryId: number; 
         className={`${selectStyle} min-w-0 flex-1`}
       >
         <option value="">
-          {quality.target_inherited && quality.target ? `Type default: ${targetTitle(quality.target)}` : t("libraryTargetSelect.noneOrTheType")}
+          {quality.target_inherited && quality.target ? t("libraryTargetSelect.typeDefault", { target: targetTitle(quality.target) }) : t("libraryTargetSelect.noneOrTheType")}
         </option>
         <option value="auto" disabled={quality.profiles.length === 0}>
           {t("addDialog.autoTarget")}
@@ -83,14 +83,14 @@ export function LibraryLanguageSelect({ categoryId, name }: { categoryId: number
     <label className="flex items-center gap-1 text-xs text-ink-muted">
       {t("metadataSettings.language")}
       <select
-        aria-label={`Language of ${name}`}
+        aria-label={t("libraryTargetSelect.languageOf", { name })}
         value={quality.language_inherited ? "" : String(quality.language_profile_id ?? "")}
         disabled={save.isPending}
         onChange={(event) => save.mutate({ language_profile_id: Number(event.target.value) || 0 })}
         className={`${selectStyle} min-w-0 flex-1`}
       >
         <option value="">
-          {quality.language_inherited ? `Type default: ${languages.find((language) => language.id === quality.language_profile_id)?.name ?? "set"}` : t("libraryTargetSelect.noPreferenceOrTheType")}
+          {quality.language_inherited ? t("libraryTargetSelect.typeDefault2", { name: languages.find((language) => language.id === quality.language_profile_id)?.name ?? "set" }) : t("libraryTargetSelect.noPreferenceOrTheType")}
         </option>
         {languages.map((language) => (
           <option key={language.id} value={language.id}>

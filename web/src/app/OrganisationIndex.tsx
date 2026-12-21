@@ -118,12 +118,12 @@ export function OrganisationIndex() {
       <Toolbar title={many}>
         <StatusPresetSelect value={view.query.filters.status ?? ""} onChange={(value) => setFilter("status", value)} />
         <ToolbarSelect label={t("discover.kind")} value={view.query.filters.monitored ?? ""} onChange={(value) => setFilter("monitored", value)}>
-          <option value="">All</option>
+          <option value="">{t("organisationIndex.all")}</option>
           <option value="true">{t("organisationIndex.followed")}</option>
           <option value="false">{t("organisationIndex.notFollowed")}</option>
         </ToolbarSelect>
         <ToolbarFavorites active={view.query.filters.favorite === "only"} onChange={(active) => setFilter("favorite", active ? "only" : "")} />
-        <ToolbarSearch value={view.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("organisationIndex.nameContains")} label={`Filter ${many.toLowerCase()} by name`} />
+        <ToolbarSearch value={view.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("organisationIndex.nameContains")} label={t("organisationIndex.filterByName", { many: many.toLowerCase() })} />
         <ToolbarSort
           sort={sort}
           descending={descending}
@@ -143,7 +143,7 @@ export function OrganisationIndex() {
           <div className="p-4">
             <EmptyState
               icon={<Building2 aria-hidden className="size-6" />}
-              title={view.query.filters.favorite === "only" ? t("organisationIndex.noFavoritesHereYetPress") : view.query.filters.q || view.query.filters.monitored ? t("organisationIndex.noneMatch") : `None known yet: they arrive with the ${works}' metadata.`}
+              title={view.query.filters.favorite === "only" ? t("organisationIndex.noFavoritesHereYetPress") : view.query.filters.q || view.query.filters.monitored ? t("organisationIndex.noneMatch") : t("organisationIndex.noneKnownYetTheyArriveWith", { works })}
             />
           </div>
         )}

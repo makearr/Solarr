@@ -58,7 +58,7 @@ export function LibraryRules() {
             <li key={index} className="flex flex-col gap-1 rounded-md border border-border-subtle p-2">
               {rule.conditions.map((condition, at) => (
                 <div key={at} className="flex flex-wrap items-center gap-2">
-                  <span className="w-8 text-xs text-ink-muted">{at === 0 ? "If" : "and"}</span>
+                  <span className="w-8 text-xs text-ink-muted">{at === 0 ? t("libraryRules.if") : t("libraryRules.and")}</span>
                   <select
                     aria-label={t("libraryRules.fact")}
                     value={condition.field}
@@ -102,7 +102,7 @@ export function LibraryRules() {
                 onClick={() => setRule(index, { conditions: [...rule.conditions, { field: "genre", value: "" }] })}
                 className="self-start text-xs text-ink-muted hover:text-ink"
               >
-                + and…
+                {t("libraryRules.and2")}
               </button>
             </li>
           ))}

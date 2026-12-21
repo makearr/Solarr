@@ -49,7 +49,7 @@ export function DashboardDownloads() {
         <div className="flex flex-col">
           <span className="text-2xl font-semibold tabular-nums">{speed > 0 ? `${formatBytes(speed)}/s` : t("dashboardDownloads.idle")}</span>
           <span className="text-xs text-ink-muted">
-            {items.length === 0 ? t("dashboardDownloads.nothingOfSolarrSIs") : `${items.length} of Solarr's downloads in flight${drainSeconds !== undefined ? `, all done in ${drainSeconds < 60 ? formatDuration(drainSeconds) : `about ${formatDuration(drainSeconds)}`}` : ""}`}
+            {items.length === 0 ? t("dashboardDownloads.nothingOfSolarrSIs") : t("dashboardDownloads.ofSolarrsDownloadsInFlight", { count: items.length, value: drainSeconds !== undefined ? `, all done in ${drainSeconds < 60 ? formatDuration(drainSeconds) : `about ${formatDuration(drainSeconds)}`}` : "" })}
           </span>
         </div>
         <SpeedGraph samples={samples} />
@@ -65,8 +65,7 @@ export function DashboardDownloads() {
               <span className="text-danger">{client.error}</span>
             ) : (
               <span>
-                {client.paused ? "paused" : ownSpeed(mine) > 0 ? `${formatBytes(ownSpeed(mine))}/s` : "idle"} ·{" "}
-                {mine.length} of Solarr's · {formatBytes(mine.reduce((sum, item) => sum + (item.size_left_bytes ?? 0), 0))} left
+                {t("dashboardDownloads.ofSolarrsLeft", { value: client.paused ? t("dashboardDownloads.paused") : ownSpeed(mine) > 0 ? `${formatBytes(ownSpeed(mine))}/s` : t("dashboardDownloads.idle2"), count: mine.length, value2: formatBytes(mine.reduce((sum, item) => sum + (item.size_left_bytes ?? 0), 0)) })}
               </span>
             )}
           </li>
@@ -92,7 +91,7 @@ export function DashboardDownloads() {
         </ul>
       )}
       <Link to="/activity/queue" className="self-start text-xs text-ink-muted underline hover:text-ink">
-        {ordered.length > SHOWN ? `All ${ordered.length} downloads` : t("dashboardDownloads.openTheQueue")}
+        {ordered.length > SHOWN ? t("dashboardDownloads.allDownloads", { count: ordered.length }) : t("dashboardDownloads.openTheQueue")}
       </Link>
     </div>
   );
@@ -131,7 +130,7 @@ function SpeedGraph({ samples }: { samples: readonly SpeedSample[] }) {
         {path && <path d={path} className="fill-accent/30 stroke-accent" strokeWidth={1} />}
       </svg>
       <figcaption className="text-[10px] text-ink-muted">
-        {samples.length < 2 ? t("dashboardDownloads.speedMeasuredWhileThis") : `Last ${minutesOf(samples)} · peak ${formatBytes(peak)}/s`}
+        {samples.length < 2 ? t("dashboardDownloads.speedMeasuredWhileThis") : t("dashboardDownloads.lastPeakS", { samples: minutesOf(samples), peak: formatBytes(peak) })}
       </figcaption>
     </figure>
   );

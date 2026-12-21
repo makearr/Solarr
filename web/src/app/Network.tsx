@@ -137,13 +137,13 @@ function NetworkForm({
               onChange={(event) => setProxyURL(event.target.value)}
               className={`${inputStyle} max-w-md`}
             />
-            <span>http, https or socks5, with a port.</span>
+            <span>{t("network.httpHttpsOrSocks5WithA")}</span>
           </label>
           <label className={labelStyle}>
             {t("network.bypass")}
             <textarea
               rows={4}
-              placeholder={"10.0.0.0/8\n.lan"}
+              placeholder={t("network.100008Lan")}
               value={proxyBypass}
              
               onChange={(event) => setProxyBypass(event.target.value)}

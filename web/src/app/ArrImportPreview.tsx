@@ -49,15 +49,14 @@ export function ArrImportPreviewPanel({
   return (
     <div className="flex flex-col gap-3 rounded-md border border-border-subtle bg-surface p-3">
       <p className="text-ink">
-        {sum("new", true)} {preview.item_kind} would be added, {sum("in_library", true)} already in Solarr are matched and
-        left as they are{sum("without_id", true) > 0 && `, ${sum("without_id", true)} without an id are skipped`}
-        {unplaced > 0 && `; ${unplaced} under a folder no library uses are skipped`}.
+        {t("arrImportPreview.wouldBeAddedAlreadyInSolarr", { value: sum("new", true), item_kind: preview.item_kind, value2: sum("in_library", true) })}{sum("without_id", true) > 0 && t("arrImportPreview.withoutAnIdAreSkipped", { value: sum("without_id", true) })}
+        {unplaced > 0 && t("arrImportPreview.underAFolderNoLibraryUses", { unplaced })}.
       </p>
 
       <DataTable
         name="arr-import-roots"
         columns={[
-          { key: "path", header: `${appName}'s folder`, sortValue: (root) => root.path, render: (root) => <span className="font-mono">{root.path}</span> },
+          { key: "path", header: t("arrImportPreview.sFolder", { appName }), sortValue: (root) => root.path, render: (root) => <span className="font-mono">{root.path}</span> },
           { key: "local", header: t("arrImportPreview.here"), sortValue: (root) => root.local_path, render: (root) => <span className="font-mono">{root.local_path}</span> },
           {
             key: "library",
@@ -68,7 +67,7 @@ export function ArrImportPreviewPanel({
                 {libraryName(root.library_id) ?? (
                   <span className="text-warn">{root.chosen > 0 ? t("arrImportPreview.noLibraryUsesThisFolder") : t("indexers.none")}</span>
                 )}
-                {root.library_id != null && root.root_folder_id == null && <span className="text-ink-muted"> (not a root folder here yet)</span>}
+                {root.library_id != null && root.root_folder_id == null && <span className="text-ink-muted">{" "}{t("arrImportPreview.notARootFolderHereYet")}</span>}
               </>
             ),
           },
@@ -84,7 +83,7 @@ export function ArrImportPreviewPanel({
         <div className="flex flex-col gap-1">
           <span className="font-medium text-ink">{t("qualityProfileEditor.qualityProfiles")}</span>
           <span className="text-ink-muted">
-            {appName}'s profiles do not translate one to one: choose the Solarr profile each one's {preview.item_kind} take.
+            {t("arrImportPreview.sProfilesDoNotTranslateOne", { appName, item_kind: preview.item_kind })}
           </span>
           {preview.profiles.map((profile) => (
             <label key={profile.arr_profile_id} className="flex items-center gap-2">
@@ -93,7 +92,7 @@ export function ArrImportPreviewPanel({
               </span>
               <span className="text-ink-muted">→</span>
               <select
-                aria-label={`Solarr profile for ${profile.name}`}
+                aria-label={t("arrImportPreview.solarrProfileFor", { name: profile.name })}
                 value={profiles[profile.arr_profile_id] ?? ""}
                 onChange={(event) =>
                   onProfiles({ ...profiles, [profile.arr_profile_id]: event.target.value ? Number(event.target.value) : null })
@@ -144,7 +143,7 @@ export function ArrImportPreviewPanel({
               }
             />
             {t("arrImportPreview.take", { app: appName, library: libraryName(library.library_id) ?? t("arrImportPreview.theLibrary") })}
-            {library.changes.length === 0 && <span className="font-normal text-ink-muted"> (already the same)</span>}
+            {library.changes.length === 0 && <span className="font-normal text-ink-muted">{" "}{t("arrImportPreview.alreadyTheSame")}</span>}
           </label>
           {library.changes.length > 0 && (
             <ul className="pl-6 text-ink-muted">

@@ -395,12 +395,12 @@ function WorkHeader({
                 </Chip>
               )}
               {work.rating && (
-                <Chip tone={work.rating.above_limit ? "warn" : "neutral"} title={work.rating.age < 0 ? t("workPage.aRatingSolarrCannotRead") : `Admits ${work.rating.age} and older.`}>
+                <Chip tone={work.rating.above_limit ? "warn" : "neutral"} title={work.rating.age < 0 ? t("workPage.aRatingSolarrCannotRead") : t("workPage.admitsAndOlder", { age: work.rating.age })}>
                   {t("workPage.rated", { rating: work.rating.text || t("workPage.unrated") })}
                 </Chip>
               )}
               {work.scores?.map((score) => (
-                <Chip key={score.provider} title={score.votes > 0 ? `${score.votes.toLocaleString()} votes` : undefined}>
+                <Chip key={score.provider} title={score.votes > 0 ? t("workPage.votes", { votes: score.votes.toLocaleString() }) : undefined}>
                   ★ {score.score.toFixed(1)} {scoreSourceLabel(score.provider)}
                 </Chip>
               ))}
@@ -425,7 +425,7 @@ function WorkHeader({
                     to="/library/$categoryId/$level"
                     params={{ categoryId, level: workLevel }}
                     search={{ tags: String(tag.id) }}
-                    title={`Everything in this library tagged ${tag.name}`}
+                    title={t("workPage.everythingInThisLibraryTagged", { name: tag.name })}
                     className="inline-flex w-fit items-center rounded-full border border-border-subtle px-2 py-px text-xs text-ink-muted hover:border-accent hover:text-accent"
                   >
                     {tag.name}
@@ -819,7 +819,7 @@ function EditionCard({ edition, workTitle }: { edition: Edition; workTitle: stri
         <span className="font-medium">{labelIsID ? workTitle : edition.label}</span>
         {edition.disambiguation && <span className="text-xs text-ink-muted">({edition.disambiguation})</span>}
         <span className="text-xs text-ink-muted">{edition.kind}</span>
-        {edition.is_default && <Chip tone="accent">default</Chip>}
+        {edition.is_default && <Chip tone="accent">{t("workPage.default")}</Chip>}
       </span>
       {fields.length > 0 && <span className="text-xs text-ink-muted">{fields.join(" · ")}</span>}
     </li>
@@ -835,7 +835,7 @@ function FilesTab({ work, words, info, categoryId }: { work: Work; words: Vocabu
   const unsearched = useUnsearched(info, categoryId);
   if (!info?.part.one) return <WholeFiles work={work} categoryId={categoryId} expert={expert} unsearched={unsearched} />;
   if (loading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
-  if (present.length === 0) return <EmptyState title={`No ${words.parts} on disk yet.`} />;
+  if (present.length === 0) return <EmptyState title={t("workPage.noOnDiskYet", { parts: words.parts ?? "" })} />;
   return (
     <table className="w-full text-sm">
       <tbody>

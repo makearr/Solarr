@@ -136,10 +136,10 @@ export function Indexers() {
                 <span className="truncate font-mono text-xs text-ink-muted">{indexer.base_url}</span>
                 <span className="ml-auto flex shrink-0 items-center gap-2 text-xs">
                   {/* A public indexer that takes no key has nothing to warn about. */}
-                  {indexer.source && <Badge tone="ok">{indexer.source.awaiting_key || !indexer.source.upstream_base_url ? "via Prowlarr" : "from Prowlarr"}</Badge>}
+                  {indexer.source && <Badge tone="ok">{indexer.source.awaiting_key || !indexer.source.upstream_base_url ? t("indexers.viaProwlarr") : t("indexers.fromProwlarr")}</Badge>}
                   {!kindOf(indexer) || kindOf(indexer)?.secret_label !== undefined ? (
                     <Badge tone={indexer.api_key.has_value || kindOf(indexer)?.secret_optional ? "ok" : "warn"}>
-                      {indexer.api_key.has_value ? "key set" : "no key"}
+                      {indexer.api_key.has_value ? t("indexers.keySet") : t("indexers.noKey")}
                     </Badge>
                   ) : null}
                   <label className="flex items-center gap-1 text-ink-muted">
@@ -149,7 +149,7 @@ export function Indexers() {
                       disabled={update.isPending}
                       onChange={(event) => update.mutate({ indexer, enabled: event.target.checked, priority: indexer.priority })}
                     />
-                    {indexer.enabled ? "active" : "paused"}
+                    {indexer.enabled ? t("indexers.active") : t("indexers.paused")}
                   </label>
                   <button
                     type="button"
@@ -160,8 +160,8 @@ export function Indexers() {
                     {test.isPending && test.variables === indexer.id ? t("mediaServers.testing") : t("mediaServers.test")}
                   </button>
                   <RemoveButton
-                    aria-label={`Remove ${indexer.name}`}
-                    confirm={{ title: t("indexers.removeThisIndexer"), body: `Removes ${indexer.name} and its stored API key, which cannot be shown again. Releases already found keep their name.` }}
+                    aria-label={t("indexers.remove", { name: indexer.name })}
+                    confirm={{ title: t("indexers.removeThisIndexer"), body: t("indexers.removesAndItsStoredApiKey", { name: indexer.name }) }}
                     onClick={() => remove.mutate(indexer.id)}
                     disabled={remove.isPending}
                   />
@@ -174,8 +174,8 @@ export function Indexers() {
                   busy={update.isPending}
                   onSave={(priority) => update.mutate({ indexer, enabled: indexer.enabled, priority })}
                 />
-                {indexer.caps_fetched_at ? ` · capabilities last read ${new Date(indexer.caps_fetched_at).toLocaleString()}` : " · capabilities never read"}
-                {expert && indexer.egress_proxy_url ? ` · FlareSolverr proxy ${indexer.egress_proxy_url}` : ""}
+                {indexer.caps_fetched_at ? t("indexers.capabilitiesLastRead", { value: new Date(indexer.caps_fetched_at).toLocaleString() }) : t("indexers.capabilitiesNeverRead")}
+                {expert && indexer.egress_proxy_url ? t("indexers.flaresolverrProxy", { egress_proxy_url: indexer.egress_proxy_url }) : ""}
               </span>
               <UpstreamKey indexer={indexer} onSaved={invalidate} />
               <ProxyPicker indexer={indexer} onSaved={invalidate} />
@@ -275,8 +275,8 @@ function AddIndexer({ onAdded, expert }: { onAdded: () => void; expert: boolean 
       <label className={labelStyle}>
         {t("importLists.form.type")}
         <select className={inputStyle} value={impl} onChange={(event) => setImpl(event.target.value)}>
-          <option value="newznab">newznab</option>
-          <option value="torznab">torznab</option>
+          <option value="newznab">{t("indexers.newznab")}</option>
+          <option value="torznab">{t("indexers.torznab")}</option>
         </select>
       </label>
       <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
@@ -404,13 +404,13 @@ function MusicCategories({ indexer, onSaved }: { indexer: Indexer; onSaved: () =
         <input
           className={`${inputStyle} w-28`}
           value={text}
-          placeholder="from the indexer"
+          placeholder={t("indexers.fromTheIndexer")}
           title={t("indexers.newznabCategoryNumbersCommaSeparated")}
           onChange={(event) => setText(event.target.value)}
         />
       </label>
       <SaveBar dirty={text !== current} busy={save.isPending} sticky={false} />
-      {save.isError && <span className="text-danger">Refused.</span>}
+      {save.isError && <span className="text-danger">{t("indexers.refused")}</span>}
       <span>{listedMedia(indexer.categories_json)}</span>
     </form>
   );
@@ -442,7 +442,7 @@ function PriorityInput({ value, busy, onSave }: { value: number; busy: boolean; 
   };
   return (
     <label className="flex items-center gap-1">
-      priority
+      {t("indexers.priority")}
       <input
         type="number"
         min={1}
@@ -497,9 +497,9 @@ function Proxies() {
             <span className="text-ink">{proxy.name}</span>
             <Badge tone="ok">{proxy.kind}</Badge>
             <span className="truncate font-mono text-ink-muted">{proxy.url}</span>
-            {proxy.source_arr_id && <span className="text-ink-muted">· from Prowlarr</span>}
+            {proxy.source_arr_id && <span className="text-ink-muted">{t("indexers.fromProwlarr2")}</span>}
             <span className="ml-auto">
-              <RemoveButton aria-label={`Remove ${proxy.name}`} confirm={{ title: t("indexers.removeThisProxy"), body: `Removes ${proxy.name}. Indexers that use it connect directly.` }} onClick={() => remove.mutate(proxy.id)} disabled={remove.isPending} />
+              <RemoveButton aria-label={t("indexers.remove", { name: proxy.name })} confirm={{ title: t("indexers.removeThisProxy"), body: t("indexers.removesIndexersThatUseItConnect", { name: proxy.name }) }} onClick={() => remove.mutate(proxy.id)} disabled={remove.isPending} />
             </span>
           </li>
         ))}
@@ -516,8 +516,8 @@ function Proxies() {
         <input className={`${inputStyle} w-36`} placeholder={t("mediaServers.name")} value={name} onChange={(event) => setName(event.target.value)} />
         <select className={inputStyle} value={kind} onChange={(event) => setKind(event.target.value as ProxyEntry["kind"])}>
           <option value="flaresolverr">FlareSolverr</option>
-          <option value="http">HTTP</option>
-          <option value="socks5">SOCKS5</option>
+          <option value="http">{t("indexers.http")}</option>
+          <option value="socks5">{t("indexers.socks5")}</option>
         </select>
         <input
           className={`${inputStyle} w-64`}
@@ -551,7 +551,7 @@ function UpstreamKey({ indexer, onSaved }: { indexer: Indexer; onSaved: () => vo
       <input
         type="password"
         autoComplete="off"
-        aria-label={`API key of ${indexer.name}`}
+        aria-label={t("indexers.apiKeyOf", { name: indexer.name })}
         value={key}
         onChange={(event) => setKey(event.target.value)}
         className={inputStyle}
@@ -671,7 +671,7 @@ function QueryLimit({ indexer, onSaved }: { indexer: Indexer; onSaved: () => voi
     >
       <label className="flex items-center gap-1.5" title={t("indexers.requestsAnHourTheIndexer")}>
         {t("indexers.requestsPerHour")}
-        <input className={`${inputStyle} w-20`} inputMode="numeric" value={text} placeholder="no limit" onChange={(event) => setText(event.target.value)} />
+        <input className={`${inputStyle} w-20`} inputMode="numeric" value={text} placeholder={t("indexers.noLimit")} onChange={(event) => setText(event.target.value)} />
       </label>
       <SaveBar dirty={text !== current} busy={save.isPending} sticky={false} />
     </form>

@@ -160,7 +160,7 @@ export function MonthView({ anchor, today }: { anchor: Date; today: string }) {
               ))}
               {entries.length > 3 && (
                 <Link to="/calendar" search={{ view: "day", date: iso }} className="px-1 text-[0.6875rem] text-ink-muted hover:text-ink">
-                  +{entries.length - 3} more
+                  {t("calendarViews.more", { count: entries.length - 3 })}
                 </Link>
               )}
             </div>

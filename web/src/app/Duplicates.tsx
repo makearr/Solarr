@@ -55,7 +55,7 @@ function IdenticalCopies({ categoryId }: { categoryId: number }) {
       </p>
       {data.total > 0 ? (
         <p className="text-sm">
-          {data.total} {data.total === 1 ? "file" : "files"} can share bytes, freeing{" "}
+          {t("duplicates.canShareBytesFreeing", { total: data.total })}{" "}
           <span className="font-medium">{formatBytes(data.reclaimable_bytes)}</span>.
         </p>
       ) : (
@@ -65,7 +65,7 @@ function IdenticalCopies({ categoryId }: { categoryId: number }) {
         <ul className="text-xs text-ink-muted">
           {data.skipped.map((skip) => (
             <li key={skip.reason}>
-              {skip.count} left alone: {skipReasons[skip.reason] ?? skip.reason}
+              {t("duplicates.leftAlone", { count: skip.count, value: skipReasons[skip.reason] ?? skip.reason })}
             </li>
           ))}
         </ul>
@@ -141,7 +141,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <span className="text-sm font-medium">{group.title}</span>
         <span className="text-xs text-ink-muted">{group.artist}</span>
-        <span className="ml-auto text-xs text-ink-muted">frees up to {formatBytes(freed)}</span>
+        <span className="ml-auto text-xs text-ink-muted">{t("duplicates.freesUpTo", { freed: formatBytes(freed) })}</span>
       </div>
       <ul className="flex flex-col gap-1.5">
         {group.copies.map((copy, index) => (
@@ -155,10 +155,10 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
                 <span className="font-medium">{index === keepIndex ? t("duplicates.keepThisOne") : t("duplicates.keep")}</span>
               </label>
               <span className="rounded-full border border-border-subtle px-1.5 uppercase">{copy.audio_codec || "?"}</span>
-              <span>{copy.lossless ? "lossless" : copy.bitrate_kbps > 0 ? `${copy.bitrate_kbps} kbit` : "bitrate unknown"}</span>
+              <span>{copy.lossless ? t("duplicates.lossless") : copy.bitrate_kbps > 0 ? t("duplicates.kbit", { bitrate_kbps: copy.bitrate_kbps }) : t("duplicates.bitrateUnknown")}</span>
               <span className="text-ink-muted">{formatBytes(copy.size_bytes)}</span>
               <span className="text-ink-muted">{formatDuration(copy.duration_ms)}</span>
-              <span className="text-ink-muted">on {copy.album}</span>
+              <span className="text-ink-muted">{t("duplicates.on", { album: copy.album })}</span>
               {index !== keepIndex && (
                 <label className="ml-auto flex items-center gap-1.5 text-ink-muted">
                   {t("duplicates.instead")}
@@ -182,7 +182,7 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
       <p className="text-xs text-ink-muted">{t("duplicates.librarySChoiceKeepReason", { keep_reason: group.keep_reason })}</p>
       {done ? (
         <p className="text-xs text-ok">
-          Done: {done.linked} linked, {done.recycled} recycled.
+          {t("duplicates.doneLinkedRecycled", { linked: done.linked, recycled: done.recycled })}
           {done.problems.map((problem) => (
             <span key={problem} className="block text-warn">
               {problem}
@@ -205,14 +205,14 @@ function GroupCard({ group, categoryId, words, onDone }: { group: Group; categor
               {t("duplicates.keepOneCopy", { title: group.title })}
             </Dialog.Title>
             <Dialog.Description className="text-xs text-ink-muted">
-              Kept: {keep.paths[0]}
+              {t("duplicates.kept", { value: keep.paths[0] ?? "" })}
             </Dialog.Description>
             <ul className="flex flex-col gap-1 text-xs">
               {others.map((copy) => (
                 <li key={copy.media_object_id} className="flex flex-col">
                   <span className={actionFor(copy) === "recycle" ? "font-medium text-warn" : "font-medium"}>
                     {actionFor(copy) === "recycle"
-                      ? `Moved to the recycle bin (restorable for 7 days). The ${words.work} it is on will miss this ${words.part}.`
+                      ? t("duplicates.movedToTheRecycleBinRestorable", { work: words.work ?? "", part: words.part ?? "" })
                       : t("duplicates.linkExplain")}
                   </span>
                   <span className="break-all font-mono text-ink-muted">{copy.paths.join("\n")}</span>
@@ -317,13 +317,13 @@ export function DuplicatesBody({ categoryId, embedded = false }: { categoryId?: 
       {data && data.files_pending > 0 && (
         <p className="text-xs text-ink-muted">{t("duplicates.fingerprintPending", { pending: data.files_pending, total: data.files_total })}</p>
       )}
-      {data && !(data.checking && data.checked_at === undefined) && data.groups.length === 0 && <EmptyState icon={<Copy aria-hidden className="size-6" />} title={`No duplicate ${words.parts} found.`} />}
+      {data && !(data.checking && data.checked_at === undefined) && data.groups.length === 0 && <EmptyState icon={<Copy aria-hidden className="size-6" />} title={t("duplicates.noDuplicateFound", { parts: words.parts ?? "" })} />}
       {data && data.groups.length > 0 && (
         <>
           <p className="text-sm">
             {data.limited
-              ? `More than ${data.groups.length} ${words.parts} are held more than once; these ${data.groups.length} have the most to free, and the rest show once some are dealt with.`
-              : `${data.groups.length} ${data.groups.length === 1 ? words.part : words.parts} held more than once.`}{" "}
+              ? t("duplicates.moreThanAreHeldMoreThan", { count: data.groups.length, parts: words.parts ?? "", count2: data.groups.length })
+              : t("duplicates.heldMoreThanOnce", { count: data.groups.length, value: (data.groups.length === 1 ? words.part : words.parts) ?? "" })}{" "}
             {tr("duplicates.reclaimable", { size: <span className="font-medium">{formatBytes(data.reclaimable_bytes)}</span> })}
           </p>
           <GroupList

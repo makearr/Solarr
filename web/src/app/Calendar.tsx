@@ -16,8 +16,8 @@ type CalendarEntry = components["schemas"]["CalendarEntry"];
 
 const WINDOWS = [
   { label: t("calendar.thisMonth"), back: 0, forward: 31 },
-  { label: "±30 days", back: 30, forward: 30 },
-  { label: "±90 days", back: 90, forward: 90 },
+  { label: t("calendar.30Days"), back: 30, forward: 30 },
+  { label: t("calendar.90Days"), back: 90, forward: 90 },
 ] as const;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
@@ -129,9 +129,9 @@ export function Calendar() {
           {t("calendar.whatYouFollowOrHave")}
         </span>
         <span className="flex items-center gap-2">
-          <Key className="border-l-ok" label="have it" />
-          <Key className="border-l-accent" label="wanted, not out yet" />
-          <Key className="border-l-danger" label="wanted, out" />
+          <Key className="border-l-ok" label={t("calendar.haveIt")} />
+          <Key className="border-l-accent" label={t("calendar.wantedNotOutYet")} />
+          <Key className="border-l-danger" label={t("calendar.wantedOut")} />
         </span>
       </p>
       <FeedPanel />
@@ -295,10 +295,10 @@ function YearView({ year }: { year: number }) {
         {yearOnly > 0 && (
           <button
             type="button"
-            onClick={() => setPicked({ label: `Dated only ${year}`, from: String(year), to: String(year) })}
+            onClick={() => setPicked({ label: t("calendar.datedOnly", { year }), from: String(year), to: String(year) })}
             className="text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline"
           >
-            {yearOnly} {yearOnly === 1 ? "release" : "releases"} dated only {year}
+            {t("calendar.datedOnly2", { yearOnly, year })}
           </button>
         )}
         {dates.isLoading && <span className="text-xs text-ink-muted">{t("mediaServers.loading")}</span>}
@@ -396,10 +396,10 @@ function MonthSquare({
       {monthOnly > 0 && (
         <button
           type="button"
-          onClick={() => onPick({ label: `Dated only ${name} ${year}`, from: prefix, to: prefix })}
+          onClick={() => onPick({ label: t("calendar.datedOnly3", { name, year }), from: prefix, to: prefix })}
           className="self-start text-[0.6875rem] text-ink-muted hover:text-ink"
         >
-          + {monthOnly} dated only {name}
+          {t("calendar.datedOnly4", { monthOnly, name })}
         </button>
       )}
     </section>
@@ -502,7 +502,7 @@ function ReleaseList({ entries }: { entries: readonly CalendarEntry[] }) {
                   <span className="shrink-0 text-xs text-ink-muted">{release.primary_type}</span>
                 )}
                 <span className={`shrink-0 text-xs ${release.on_disk ? "text-ink-muted" : "text-accent"}`}>
-                  {release.on_disk ? "have it" : "wanted"}
+                  {release.on_disk ? t("calendar.haveIt") : t("calendar.wanted")}
                 </span>
               </li>
             ))}

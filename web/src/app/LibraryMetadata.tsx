@@ -61,7 +61,7 @@ export function LibraryMetadata() {
         <section className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold">{t("searching.order")}</h2>
-            <Chip>{custom ? "this library's own" : "following the default of its type"}</Chip>
+            <Chip>{custom ? t("libraryMetadata.thisLibrarysOwn") : t("libraryMetadata.followingTheDefaultOfItsType")}</Chip>
             {custom && (
               <Button className="ml-auto" busy={save.isPending} onClick={() => save.mutate({ sources: [] })}>
                 {t("libraryMetadata.defaultOrder")}
@@ -75,15 +75,15 @@ export function LibraryMetadata() {
                 <li key={provider} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="w-5 text-right tabular-nums text-ink-muted">{index + 1}.</span>
                   <span className="font-medium">{info?.label ?? provider}</span>
-                  {info?.needs_key && <Chip tone="warn">needs your key</Chip>}
+                  {info?.needs_key && <Chip tone="warn">{t("libraryMetadata.needsYourKey")}</Chip>}
                   {info?.custom && <Chip title={t("libraryMetadata.customHelp")}>{t("libraryMetadata.customChip")}</Chip>}
                   {!info && <Chip tone="warn" title={t("libraryMetadata.goneHelp")}>{t("libraryMetadata.goneChip")}</Chip>}
                   {info?.provisional && <Chip title={t("libraryMetadata.provisional")}>{t("libraryMetadata.provisionalChip")}</Chip>}
                   <span className="min-w-0 flex-1 text-xs text-ink-muted">{info?.carries.join(", ")}</span>
-                  <Button variant="icon" aria-label={`Move ${info?.label ?? provider} up`} disabled={index === 0 || save.isPending} onClick={() => move(index, -1)}>
+                  <Button variant="icon" aria-label={t("libraryMetadata.moveUp", { label: info?.label ?? provider })} disabled={index === 0 || save.isPending} onClick={() => move(index, -1)}>
                     <ArrowUp aria-hidden className="size-4" />
                   </Button>
-                  <Button variant="icon" aria-label={`Move ${info?.label ?? provider} down`} disabled={index === sources.length - 1 || save.isPending} onClick={() => move(index, 1)}>
+                  <Button variant="icon" aria-label={t("libraryMetadata.moveDown", { label: info?.label ?? provider })} disabled={index === sources.length - 1 || save.isPending} onClick={() => move(index, 1)}>
                     <ArrowDown aria-hidden className="size-4" />
                   </Button>
                   <Button disabled={sources.length === 1 || save.isPending} onClick={() => save.mutate({ sources: sources.filter((entry) => entry !== provider) })}>
@@ -144,9 +144,7 @@ export function LibraryMetadata() {
         {mediaType?.cover_sources && <ReleaseTypes id={id} />}
         {mediaType?.cover_sources && <CoverOrder />}
         <p className="text-xs text-ink-muted">
-          A library follows the default of its library type, set under Settings, Metadata, until it keeps an order of its own here; the shipped one asks Wikidata first, since the ids its item records steer the others to the right
-          entry. Providers are switched on and off, and their keys given, under Settings, Metadata. Each library is looked up in its own
-          order; an album or artist two music libraries hold follows the first one&apos;s.
+          {t("libraryMetadata.aLibraryFollowsTheDefaultOf")}
         </p>
       </div>
     </div>
