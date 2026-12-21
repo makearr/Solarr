@@ -443,3 +443,23 @@ func TestRefreshOfAFilmRemovedMeanwhileStoresNothing(t *testing.T) {
 		t.Errorf("works after the refresh = %d (%v), want 0", works, err)
 	}
 }
+
+// A film's actor whose name differs from a music artist's only in punctuation is asked about by the Wikidata bridge, as
+// a series' actor is.
+func TestAFilmCreditReachesTheBridge(t *testing.T) {
+	service, opened := newService(t, fakeTMDB{configured: true, movie: theExample()}, nil)
+	people := library.NewPeople(opened)
+	if _, err := people.ResolvePerson(t.Context(), addNow, library.PersonLink{Provider: "musicbrainz:artist", ExternalID: "m1", Person: library.PersonIdentity{Name: "Jane-Actor"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Add(t.Context(), movie.AddRequest{IDs: movie.IDs{TMDB: 603}, CategoryID: 5, ProfileID: 1, Monitor: movie.MonitorMovieOnly}); err != nil {
+		t.Fatal(err)
+	}
+	candidates, err := people.BridgeCandidates(t.Context(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(candidates) != 1 || candidates[0].TMDBID != "6384" {
+		t.Errorf("candidates = %+v, want the actor 6384 alone", candidates)
+	}
+}
