@@ -153,18 +153,18 @@ func kindViews(kinds []LibraryKind) *[]struct {
 // MediaChoice is one key a media type offers, with its label.
 type MediaChoice struct{ Key, Label string }
 
-// FileSetting is one File Management setting as a media type words it.
+// FileSetting is one File Management setting a media type offers, with the catalogue key prefix of its words.
 type FileSetting struct {
-	Key, Label, Help string
-	Options          []MediaChoice
+	Key, Text string
+	Options   []string
 	// NewLibraryDefault is the value a new library of the type starts with; empty keeps the core default.
 	NewLibraryDefault string
 }
 
-// ScanMonitor is the library setting a type's scan monitors by, with its values in the type's words.
+// ScanMonitor is the library setting a type's scan monitors by, with the values the type offers.
 type ScanMonitor struct {
-	Setting, Label string
-	Options        []MediaChoice
+	Setting, Text string
+	Options       []string
 }
 
 // MediaTypeCatalog answers which media types have a module, so a handler never names one.
@@ -219,37 +219,34 @@ func choiceViews(options []MediaChoice) []struct {
 }
 
 func fileSettingViews(settings []FileSetting) []struct {
-	Help    string                           `json:"help"`
 	Key     gen.MediaTypeInfoFileSettingsKey `json:"key"`
-	Label   string                           `json:"label"`
-	Options *[]gen.MediaChoice               `json:"options,omitempty"`
+	Options *[]string                        `json:"options,omitempty"`
+	Text    string                           `json:"text"`
 } {
 	views := make([]struct {
-		Help    string                           `json:"help"`
 		Key     gen.MediaTypeInfoFileSettingsKey `json:"key"`
-		Label   string                           `json:"label"`
-		Options *[]gen.MediaChoice               `json:"options,omitempty"`
+		Options *[]string                        `json:"options,omitempty"`
+		Text    string                           `json:"text"`
 	}, len(settings))
 	for i, setting := range settings {
-		views[i].Key, views[i].Label, views[i].Help = gen.MediaTypeInfoFileSettingsKey(setting.Key), setting.Label, setting.Help
+		views[i].Key, views[i].Text = gen.MediaTypeInfoFileSettingsKey(setting.Key), setting.Text
 		if len(setting.Options) > 0 {
-			options := mediaChoices(setting.Options)
-			views[i].Options = &options
+			views[i].Options = &setting.Options
 		}
 	}
 	return views
 }
 
 func scanMonitorView(monitor ScanMonitor) struct {
-	Label   string                              `json:"label"`
-	Options []gen.MediaChoice                   `json:"options"`
+	Options []string                            `json:"options"`
 	Setting gen.MediaTypeInfoScanMonitorSetting `json:"setting"`
+	Text    string                              `json:"text"`
 } {
 	return struct {
-		Label   string                              `json:"label"`
-		Options []gen.MediaChoice                   `json:"options"`
+		Options []string                            `json:"options"`
 		Setting gen.MediaTypeInfoScanMonitorSetting `json:"setting"`
-	}{Label: monitor.Label, Options: mediaChoices(monitor.Options), Setting: gen.MediaTypeInfoScanMonitorSetting(monitor.Setting)}
+		Text    string                              `json:"text"`
+	}{Text: monitor.Text, Options: nonNilStrings(monitor.Options), Setting: gen.MediaTypeInfoScanMonitorSetting(monitor.Setting)}
 }
 
 func mediaChoices(options []MediaChoice) []gen.MediaChoice {

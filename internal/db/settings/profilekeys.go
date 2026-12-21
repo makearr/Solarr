@@ -12,16 +12,13 @@ import (
 // They are set through the library's quality and language pages and the YAML export's own names, never by the settings API.
 var (
 	QualityProfilesKey = NewLibraryKey(LibrarySettingDef{
-		Key: "quality.profiles", Tier: TierNormal, Section: "profiles", Name: "Quality profiles", OwnYAML: true, Ref: RefQualityProfile,
-		Help: "The library's own quality profiles in order; none follows the media type's.",
+		Key: "quality.profiles", Tier: TierNormal, Section: "profiles", OwnYAML: true, Ref: RefQualityProfile,
 	}, []int64{})
 	CutoffProfileKey = NewLibraryKey(LibrarySettingDef{
-		Key: "quality.cutoff_profile", Tier: TierNormal, Section: "profiles", Name: "Cutoff profile", OwnYAML: true, Ref: RefQualityProfile, Nullable: true, Min: 1,
-		Help: "The profile of the library's list that counts as good enough.",
+		Key: "quality.cutoff_profile", Tier: TierNormal, Section: "profiles", OwnYAML: true, Ref: RefQualityProfile, Nullable: true, Min: 1,
 	}, (*int64)(nil))
 	LanguageProfileKey = NewLibraryKey(LibrarySettingDef{
-		Key: "quality.language_profile", Tier: TierNormal, Section: "profiles", Name: "Language profile", OwnYAML: true, Ref: RefLanguageProfile, Nullable: true, Min: 1,
-		Help: "The library's own language profile; none follows the media type's.",
+		Key: "quality.language_profile", Tier: TierNormal, Section: "profiles", OwnYAML: true, Ref: RefLanguageProfile, Nullable: true, Min: 1,
 	}, (*int64)(nil))
 )
 

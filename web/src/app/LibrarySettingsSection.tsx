@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { t } from "@/lib/i18n";
+import { choiceLabel, settingHelp, settingName } from "@/lib/settingWords";
 import { isTierVisible, useTier } from "@/lib/useTier";
 import { useWhenChanged } from "@/lib/useWhenChanged";
 import { inputStyle } from "@/ui/form";
@@ -41,7 +42,7 @@ export function LibrarySettingsSection({ libraryId, section, title }: { libraryI
     <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
       <h2 className="text-sm font-medium">{title}</h2>
       {definitions.map((one) => (
-        <SettingRow key={one.key} label={one.name} help={one.help}>
+        <SettingRow key={one.key} label={settingName(one)} help={settingHelp(one)}>
           <Control definition={one} value={draft[one.key]} onChange={(value) => setDraft({ ...draft, [one.key]: value })} />
         </SettingRow>
       ))}
@@ -58,12 +59,12 @@ export function LibrarySettingsSection({ libraryId, section, title }: { libraryI
 }
 
 function Control({ definition, value, onChange }: { definition: Definition; value: unknown; onChange: (value: unknown) => void }) {
-  if (definition.kind === "bool") return <Switch label={definition.name} checked={value === true} onChange={onChange} />;
+  if (definition.kind === "bool") return <Switch label={settingName(definition)} checked={value === true} onChange={onChange} />;
   if (definition.kind === "int") {
     return (
       <input
         type="number"
-        aria-label={definition.name}
+        aria-label={settingName(definition)}
         min={definition.min}
         max={definition.max}
         value={typeof value === "number" ? value : 0}
@@ -74,14 +75,14 @@ function Control({ definition, value, onChange }: { definition: Definition; valu
   }
   if (definition.choices && definition.choices.length > 0) {
     return (
-      <select aria-label={definition.name} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={inputStyle}>
+      <select aria-label={settingName(definition)} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={inputStyle}>
         {definition.choices.map((choice) => (
           <option key={choice} value={choice}>
-            {definition.choice_labels?.[choice] ?? (choice === "" ? t("librarySettings.none") : choice)}
+            {choiceLabel(definition, choice)}
           </option>
         ))}
       </select>
     );
   }
-  return <input aria-label={definition.name} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={`${inputStyle} w-64`} />;
+  return <input aria-label={settingName(definition)} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={`${inputStyle} w-64`} />;
 }

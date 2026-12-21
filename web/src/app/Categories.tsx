@@ -1,4 +1,4 @@
-import { t, vocabularyOf } from "@/lib/i18n";
+import { t, tOr, vocabularyOf } from "@/lib/i18n";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -542,7 +542,7 @@ function EditCategoryFields({
         <KindSelect mediaType={initial.media_type} value={kind} onChange={setKind} />
         {scanMonitor && (
           <label className={labelStyle}>
-            {scanMonitor.label}
+            {tOr(`${scanMonitor.text}.name`, "")}
             <select
               className={inputStyle}
               value={monitorsParts ? tvMonitor : monitorDiscovered}
@@ -553,8 +553,8 @@ function EditCategoryFields({
               }
             >
               {scanMonitor.options.map((option) => (
-                <option key={option.key} value={option.key}>
-                  {option.label}
+                <option key={option} value={option}>
+                  {tOr(`${scanMonitor.text}.option.${option}`, option)}
                 </option>
               ))}
             </select>

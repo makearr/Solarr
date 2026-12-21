@@ -7,7 +7,8 @@ Sonarr's *Media Management → Folders, File Management, Permissions*, per libra
 Change file date and Permissions from advanced),
 `GET/PUT /categories/{id}/file-management`, table `category_file_management` in `settings.db`. The page draws
 its controls from the settings registry (`GET/PATCH /libraries/{id}/settings`): a key names its card, a switch it
-hangs on and the media type's File Management setting that offers and words it (`LibrarySettingDef.Declared`);
+hangs on and the media type's File Management setting that offers it (`LibrarySettingDef.Declared`). The server holds no words:
+the web catalogue has `librarySetting.<key>.*`, and a type's own under the prefix its declaration names (`Text`);
 the type's own choices stay in the `PUT` form. A
 library that never saved keeps Sonarr's defaults. Exported with the library in the settings
 document (`categories[].file_management`).

@@ -20,15 +20,13 @@ type LibraryValue interface {
 }
 
 // LibrarySettingDef is one per-library setting registered once in Go (plan/09 section 13): the single source for the
-// API, the settings screen, export and validation. Values live in library_setting; a library without a row holds Default.
+// API, the settings screen, export and validation. The web catalogue holds its words (librarySetting.<Key>.name). Values live in library_setting; a library without a row holds Default.
 type LibrarySettingDef struct {
 	Key  string
 	Kind SettingKind
 	Tier Tier
 	// Section is the settings page the key is shown on, by name ("quality").
 	Section string
-	// Name and Help are shown on the settings screen.
-	Name, Help string
 	// MediaTypes limits the key to libraries of these types; nil is every type.
 	MediaTypes []string
 	// Default is the JSON a library holds without a row.
@@ -48,9 +46,7 @@ type LibrarySettingDef struct {
 	Rank int
 	// ShowWhen is a switch key that must be on for this one to be drawn.
 	ShowWhen string
-	// ChoiceLabels words the choices; one without a label shows as itself.
-	ChoiceLabels map[string]string
-	// Declared names the media type's File Management setting that offers this key and words it; a type that declares none has no such control.
+	// Declared names the media type's File Management setting that offers this key; a type that declares none has no such control.
 	Declared string
 	// Tidy cleans a list of words and says what is wrong with it.
 	Tidy func([]string) ([]string, *config.Problem)
@@ -89,54 +85,44 @@ const maxProtocolDelayMinutes = 7 * 24 * 60
 // The delay profile (D16): the other protocol's releases wait after they were posted.
 var (
 	PreferredProtocolKey = NewLibraryKey(LibrarySettingDef{
-		Key: "acquisition.preferred_protocol", Tier: TierNormal, Section: "quality", Name: "Preferred protocol",
-		Help: "The protocol whose releases are taken first; the other waits the delay below. Empty prefers none.", Choices: []string{"", "usenet", "torrent"},
+		Key: "acquisition.preferred_protocol", Tier: TierNormal, Section: "quality", Choices: []string{"", "usenet", "torrent"},
 	}, "")
 	ProtocolDelayMinutesKey = NewLibraryKey(LibrarySettingDef{
-		Key: "acquisition.protocol_delay_minutes", Tier: TierNormal, Section: "quality", Name: "Protocol delay (minutes)",
-		Help: "How long the other protocol's releases wait after they were posted. Zero is no delay.", Min: 0, Max: maxProtocolDelayMinutes,
+		Key: "acquisition.protocol_delay_minutes", Tier: TierNormal, Section: "quality", Min: 0, Max: maxProtocolDelayMinutes,
 	}, int64(0))
 )
 
 // QualityUpgradesKey is Lidarr's "Upgrades Allowed": off, an album with every track is complete. Its own switch sits on
 // the Quality page, so it is in no registry-drawn section.
 var QualityUpgradesKey = NewLibraryKey(LibrarySettingDef{
-	Key: "acquisition.quality_upgrades", Tier: TierNormal, Section: "upgrades", Name: "Upgrades allowed",
-	Help: "Whether a file is replaced by a better one; off, a work with every part is complete.",
+	Key: "acquisition.quality_upgrades", Tier: TierNormal, Section: "upgrades",
 }, true)
 
 // ClearLeadKey lets a match that is clearly ahead be placed below the commit threshold.
 var ClearLeadKey = NewLibraryKey(LibrarySettingDef{
-	Key: "identification.clear_lead", Tier: TierNormal, Section: "identification", Name: "Place a clearly leading match",
-	Help: "A file whose best match is below the commit threshold is placed when it fits well and is far ahead of the next one.",
+	Key: "identification.clear_lead", Tier: TierNormal, Section: "identification",
 }, true)
 
 // Group 1 of the category scalars: what a scan monitors, what a library's searches weigh, who may see it. None has a
 // registry-drawn section yet; their screens are still their own.
 var (
 	MonitorDiscoveredKey = NewLibraryKey(LibrarySettingDef{
-		Key: "monitoring.monitor_discovered", Tier: TierNormal, Section: "monitoring", Name: "Monitor what a scan finds",
-		Help: "What a scan does with an album it finds that nobody asked for.", Choices: []string{MonitorDiscoveredMonitored, MonitorDiscoveredUnmonitored, MonitorDiscoveredNone},
+		Key: "monitoring.monitor_discovered", Tier: TierNormal, Section: "monitoring", Choices: []string{MonitorDiscoveredMonitored, MonitorDiscoveredUnmonitored, MonitorDiscoveredNone},
 	}, MonitorDiscoveredMonitored)
 	MonitorReleaseTypesKey = NewLibraryKey(LibrarySettingDef{
-		Key: "monitoring.release_types", Tier: TierNormal, Section: "monitoring", Name: "Release types of a monitored artist",
-		Help: "Which release types a monitored artist brings in; a subscription can name its own.",
+		Key: "monitoring.release_types", Tier: TierNormal, Section: "monitoring",
 	}, []string{"Album", "EP", "Single"})
 	TVMonitorKey = NewLibraryKey(LibrarySettingDef{
-		Key: "monitoring.tv_monitor", Tier: TierNormal, Section: "monitoring", Name: "Monitor a series a scan finds",
-		Help: "Existing episodes, all, or none.", Choices: []string{TVMonitorExisting, TVMonitorAll, TVMonitorNone},
+		Key: "monitoring.tv_monitor", Tier: TierNormal, Section: "monitoring", Choices: []string{TVMonitorExisting, TVMonitorAll, TVMonitorNone},
 	}, TVMonitorExisting)
 	SearchShareKey = NewLibraryKey(LibrarySettingDef{
-		Key: "search.share", Tier: TierAdvanced, Section: "search", Name: "Search share",
-		Help: "The library's weight in the automatic search budget against the other libraries'; 0 is none.", Min: 0, Max: maxSearchShare,
+		Key: "search.share", Tier: TierAdvanced, Section: "search", Min: 0, Max: maxSearchShare,
 	}, int64(1))
 	MaxAgeKey = NewLibraryKey(LibrarySettingDef{
-		Key: "access.max_age", Tier: TierNormal, Section: "access", Name: "Oldest youngest-viewer age",
-		Help: "The oldest rating age a work may have in this library; -1 is no limit.", Min: -1, Max: maxRatingAge,
+		Key: "access.max_age", Tier: TierNormal, Section: "access", Min: -1, Max: maxRatingAge,
 	}, int64(-1))
 	AllowUnratedKey = NewLibraryKey(LibrarySettingDef{
-		Key: "access.allow_unrated", Tier: TierNormal, Section: "access", Name: "Allow unrated works",
-		Help: "Whether a work with no understood rating may be in a library with an age limit.",
+		Key: "access.allow_unrated", Tier: TierNormal, Section: "access",
 	}, false)
 )
 

@@ -9205,8 +9205,8 @@ export interface components {
         LibrarySettingDefinition: {
             /** @example acquisition.protocol_delay_minutes */
             key: string;
-            name: string;
-            help: string;
+            /** @description Catalogue key prefix of a media type's own words for the key; absent when the key's own words apply. */
+            text?: string;
             /**
              * @description The settings page the key belongs on.
              * @example quality
@@ -9226,10 +9226,6 @@ export interface components {
             rank?: number;
             /** @description A switch key that must be on for this one to be drawn. */
             show_when?: string;
-            /** @description The words of the choices as shown; one without an entry shows as itself. */
-            choice_labels?: {
-                [key: string]: string;
-            };
             /** @description The words a string key allows; absent when any text does. */
             choices?: string[];
             /**
@@ -9773,21 +9769,22 @@ export interface components {
             video_files: boolean;
             /** @description A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back. */
             adopts_video_works: boolean;
-            /** @description The File Management settings that mean something for the type, in its words; one left out is not offered. The rest of File Management is the same for every type. */
+            /** @description The File Management settings that mean something for the type, one left out is not offered. The rest of File Management is the same for every type. */
             file_settings: {
                 /** @enum {string} */
                 key: "create_empty_artist_folders" | "delete_empty_folders" | "unmonitor_deleted" | "merge_artist_aliases" | "rescan_after_refresh" | "change_file_date" | "import_extra_files" | "extra_file_extensions" | "media_server_files" | "monitor_new_seasons" | "shared_file_fallback" | "date_type" | "edition_satisfies_issues" | "reader_files" | "lyrics" | "episode_title_required";
-                label: string;
-                help: string;
-                /** @description A choice's values in the type's words. */
-                options?: components["schemas"]["MediaChoice"][];
+                /** @description Catalogue key prefix of the setting's words (name, help, option.<value>). */
+                text: string;
+                /** @description The values of a choice the type offers. */
+                options?: string[];
             }[];
             /** @description What a scan monitors of a work it finds, and the library setting that holds it. */
             scan_monitor: {
                 /** @enum {string} */
                 setting: "monitor_discovered" | "tv_monitor";
-                label: string;
-                options: components["schemas"]["MediaChoice"][];
+                /** @description Catalogue key prefix of its words (name, option.<value>). */
+                text: string;
+                options: string[];
             };
             /** @description The schedule that tries a library's unidentified files again (POST /schedules/{key}/run); absent when the type has none. */
             unidentified_retry?: string;

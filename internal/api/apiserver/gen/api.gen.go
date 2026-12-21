@@ -9447,15 +9447,11 @@ type LibrarySettingDefinition struct {
 	// Card The card of its page the key is drawn in.
 	Card *string `json:"card,omitempty"`
 
-	// ChoiceLabels The words of the choices as shown; one without an entry shows as itself.
-	ChoiceLabels *map[string]string `json:"choice_labels,omitempty"`
-
 	// Choices The words a string key allows; absent when any text does.
 	Choices *[]string `json:"choices,omitempty"`
 
 	// Default The value a library holds until one is saved.
-	Default any    `json:"default"`
-	Help    string `json:"help"`
+	Default any `json:"default"`
 
 	// Key Example: acquisition.protocol_delay_minutes
 	Key  string                       `json:"key"`
@@ -9465,8 +9461,7 @@ type LibrarySettingDefinition struct {
 	Max *int64 `json:"max,omitempty"`
 
 	// Min The least a number key allows.
-	Min  *int64 `json:"min,omitempty"`
-	Name string `json:"name"`
+	Min *int64 `json:"min,omitempty"`
 
 	// Rank The key's order in its card.
 	Rank *int `json:"rank,omitempty"`
@@ -9477,8 +9472,11 @@ type LibrarySettingDefinition struct {
 	Section string `json:"section"`
 
 	// ShowWhen A switch key that must be on for this one to be drawn.
-	ShowWhen *string                      `json:"show_when,omitempty"`
-	Tier     LibrarySettingDefinitionTier `json:"tier"`
+	ShowWhen *string `json:"show_when,omitempty"`
+
+	// Text Catalogue key prefix of a media type's own words for the key; absent when the key's own words apply.
+	Text *string                      `json:"text,omitempty"`
+	Tier LibrarySettingDefinitionTier `json:"tier"`
 
 	// Value The library's value
 	Value any `json:"value"`
@@ -9826,14 +9824,15 @@ type MediaTypeInfo struct {
 	// Facets The type's own fields of its entities beyond the base ones, as lists and pages show them.
 	Facets []Facet `json:"facets"`
 
-	// FileSettings The File Management settings that mean something for the type, in its words; one left out is not offered. The rest of File Management is the same for every type.
+	// FileSettings The File Management settings that mean something for the type, one left out is not offered. The rest of File Management is the same for every type.
 	FileSettings []struct {
-		Help  string                       `json:"help"`
-		Key   MediaTypeInfoFileSettingsKey `json:"key"`
-		Label string                       `json:"label"`
+		Key MediaTypeInfoFileSettingsKey `json:"key"`
 
-		// Options A choice's values in the type's words.
-		Options *[]MediaChoice `json:"options,omitempty"`
+		// Options The values of a choice the type offers.
+		Options *[]string `json:"options,omitempty"`
+
+		// Text Catalogue key prefix of the setting's words (name, help, option.<value>).
+		Text string `json:"text"`
 	} `json:"file_settings"`
 
 	// FollowOptions The settings a follow of a person or organisation offers in this type's libraries.
@@ -9885,9 +9884,11 @@ type MediaTypeInfo struct {
 
 	// ScanMonitor What a scan monitors of a work it finds, and the library setting that holds it.
 	ScanMonitor struct {
-		Label   string                          `json:"label"`
-		Options []MediaChoice                   `json:"options"`
+		Options []string                        `json:"options"`
 		Setting MediaTypeInfoScanMonitorSetting `json:"setting"`
+
+		// Text Catalogue key prefix of its words (name, option.<value>).
+		Text string `json:"text"`
 	} `json:"scan_monitor"`
 
 	// SearchTerms The words a person may search with instead of a work's own, the keys of POST /works/{id}/search's body.

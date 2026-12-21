@@ -325,12 +325,9 @@ const (
 )
 
 var fileSettings = []media.FileSetting{
-	{Key: media.FileDateType, Label: "Date type", Help: "Which date an issue comes out on: the date it is in the shops (the pull list and when it is searched for), or the cover date printed on it.", Options: []media.Choice{
-		{Key: DateTypeStore, Label: "Store date"}, {Key: DateTypeCover, Label: "Cover date"}}},
-	{Key: media.FileEditionSatisfies, Label: "A collected edition satisfies its issues", Help: "A trade paperback or omnibus you hold stands for the issues it collects: they are not searched for, and the series page shows them as held in the edition.", Options: []media.Choice{
-		{Key: EditionOff, Label: "No"}, {Key: EditionOn, Label: "Yes"}}},
-	{Key: media.FileReaderFiles, Label: "Kavita and Komga files", Help: "Write what comic readers use: series.json beside the series, and ComicInfo.xml inside each cbz. Fill adds a missing file or element and never changes an existing value; Replace overwrites. A cbz is rewritten only when it would change.", Options: []media.Choice{
-		{Key: ReaderFilesOff, Label: "Off"}, {Key: ReaderFilesFill, Label: "Fill what is missing"}, {Key: ReaderFilesReplace, Label: "Replace"}}},
+	{Key: media.FileDateType, Text: "fileSetting.comic.date_type", Options: []string{DateTypeStore, DateTypeCover}},
+	{Key: media.FileEditionSatisfies, Text: "fileSetting.comic.edition_satisfies_issues", Options: []string{EditionOff, EditionOn}},
+	{Key: media.FileReaderFiles, Text: "fileSetting.comic.reader_files", Options: []string{ReaderFilesOff, ReaderFilesFill, ReaderFilesReplace}},
 }
 
 // RecommendationFeeds implements media.Recommending.

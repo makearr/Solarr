@@ -5,7 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
-- Library settings: File Management is drawn from the same settings list as the other library pages, and its settings can be read and changed through the library settings API, worded for the media type.
+- Library settings: File Management is drawn from the same settings list as the other library pages, and its settings can be read and changed through the library settings API. API change: the library settings and media types answers carry catalogue keys instead of English names and help.
 - Identification: a file or folder that says "The Movie", "The Series" or "The Animated Series" now finds the title that leaves it out, and the other way round.
 - Identification: a match below the commit threshold is now placed when it is clearly ahead of every other candidate (at least 0.75, 0.15 ahead, and nothing contradicting it). The evidence shows both scores; each library can switch it off (Quality page, "Identification").
 - Music enrichment, credits, ratings, genres and franchise expansion that run while their work is removed now end quietly instead of failing and retrying.

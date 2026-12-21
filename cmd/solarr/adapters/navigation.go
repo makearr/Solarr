@@ -259,11 +259,11 @@ func (m MediaTypes) List() []apiserver.MediaTypeInfo {
 		}
 		for _, setting := range descriptor.FileSettings {
 			info.FileSettings = append(info.FileSettings, apiserver.FileSetting{
-				Key: string(setting.Key), Label: setting.Label, Help: setting.Help, Options: mediaChoices(setting.Options), NewLibraryDefault: setting.NewLibraryDefault,
+				Key: string(setting.Key), Text: setting.Text, Options: setting.Options, NewLibraryDefault: setting.NewLibraryDefault,
 			})
 		}
 		info.ScanMonitor = apiserver.ScanMonitor{
-			Setting: string(descriptor.ScanMonitor.Setting), Label: descriptor.ScanMonitor.Label, Options: mediaChoices(descriptor.ScanMonitor.Options),
+			Setting: string(descriptor.ScanMonitor.Setting), Text: descriptor.ScanMonitor.Text, Options: descriptor.ScanMonitor.Options,
 		}
 		info.UnidentifiedRetry = descriptor.UnidentifiedRetry
 		info.SearchesLibrary, info.CoverSources = descriptor.SearchesLibrary, descriptor.CoverSources

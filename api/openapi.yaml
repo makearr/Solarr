@@ -13150,11 +13150,10 @@ components:
 
     LibrarySettingDefinition:
       type: object
-      required: [key, name, help, section, kind, tier, default, value]
+      required: [key, section, kind, tier, default, value]
       properties:
         key: { type: string, example: "acquisition.protocol_delay_minutes" }
-        name: { type: string }
-        help: { type: string }
+        text: { type: string, description: "Catalogue key prefix of a media type's own words for the key; absent when the key's own words apply." }
         section: { type: string, description: The settings page the key belongs on., example: quality }
         kind: { type: string, enum: [string, int, bool, string_list] }
         tier: { type: string, enum: [normal, advanced, expert] }
@@ -13163,10 +13162,6 @@ components:
         card: { type: string, description: The card of its page the key is drawn in. }
         rank: { type: integer, description: The key's order in its card. }
         show_when: { type: string, description: A switch key that must be on for this one to be drawn. }
-        choice_labels:
-          type: object
-          additionalProperties: { type: string }
-          description: The words of the choices as shown; one without an entry shows as itself.
         choices:
           type: array
           items: { type: string }
@@ -13788,30 +13783,29 @@ components:
         adopts_video_works: { type: boolean, description: "A library of the type takes a work of another video type moved into it: the work leaves its type, its files are identified again there, and the move job can move it back." }
         file_settings:
           type: array
-          description: The File Management settings that mean something for the type, in its words; one left out is not offered. The rest of File Management is the same for every type.
+          description: The File Management settings that mean something for the type, one left out is not offered. The rest of File Management is the same for every type.
           items:
             type: object
-            required: [key, label, help]
+            required: [key, text]
             properties:
               key:
                 type: string
                 enum: [create_empty_artist_folders, delete_empty_folders, unmonitor_deleted, merge_artist_aliases, rescan_after_refresh, change_file_date, import_extra_files, extra_file_extensions, media_server_files, monitor_new_seasons, shared_file_fallback, date_type, edition_satisfies_issues, reader_files, lyrics, episode_title_required]
-              label: { type: string }
-              help: { type: string }
+              text: { type: string, description: "Catalogue key prefix of the setting's words (name, help, option.<value>)." }
               options:
                 type: array
-                description: A choice's values in the type's words.
-                items: { $ref: "#/components/schemas/MediaChoice" }
+                description: The values of a choice the type offers.
+                items: { type: string }
         scan_monitor:
           type: object
           description: What a scan monitors of a work it finds, and the library setting that holds it.
-          required: [setting, label, options]
+          required: [setting, text, options]
           properties:
             setting: { type: string, enum: [monitor_discovered, tv_monitor] }
-            label: { type: string }
+            text: { type: string, description: "Catalogue key prefix of its words (name, option.<value>)." }
             options:
               type: array
-              items: { $ref: "#/components/schemas/MediaChoice" }
+              items: { type: string }
         unidentified_retry: { type: string, description: "The schedule that tries a library's unidentified files again (POST /schedules/{key}/run); absent when the type has none." }
         searches_library: { type: boolean, description: "Every wanted work of a library can be searched at once (POST /categories/{id}/search)." }
         cover_sources: { type: boolean, description: "The type's covers follow cover_sources of the metadata settings." }
