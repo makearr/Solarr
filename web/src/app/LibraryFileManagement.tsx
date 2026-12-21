@@ -3,68 +3,85 @@ import { useWhenChanged } from "@/lib/useWhenChanged";
 import { PageHeader } from "@/ui/PageHeader";
 import { useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 
 import { api, ok } from "@/api/client";
 import { useLibrary } from "@/lib/useLibrary";
 import { useMediaType } from "@/lib/useMediaTypes";
-import type { components } from "@/api/schema";
 
-import { isTierVisible, useTier } from "@/lib/useTier";
+import { useTier } from "@/lib/useTier";
 import { Button } from "@/ui/Button";
 import { inputStyle } from "@/ui/form";
 
 import { Message, Toggle } from "./LibraryNaming";
 import { SaveBar, SettingRow } from "./SettingsCard";
+import { cardsOf, changedValues, shownSettings, type Definition, type Values } from "./librarySettingsForm";
 
-type FileManagement = components["schemas"]["FileManagement"];
-type FileSettingKey = components["schemas"]["MediaTypeInfo"]["file_settings"][number]["key"];
+/** The cards of the page in order; a card with nothing to show is left out. */
+const CARDS: readonly (readonly [string, MessageKey])[] = [
+  ["folders", "libraryFolders.folders"],
+  ["file_management", "libraryFileManagement.fileManagement"],
+  ["importing", "libraryFileManagement.importing"],
+  ["media_server", "mediaServers.title"],
+  ["permissions", "libraryFileManagement.permissions"],
+];
 
-/** Sonarr's Folders, File Management and Permissions sections, for one library (2026-09-19). */
+/** Sonarr's Folders, File Management and Permissions sections for one library, drawn from the settings registry; the type's own choices are a card of their own. */
 export function LibraryFileManagement() {
   const { categoryId } = useParams({ strict: false }) as { categoryId?: string };
   const id = categoryId ? Number(categoryId) : undefined;
   const queryClient = useQueryClient();
-  // Sonarr's basic view: folders and deleted tracks; the recycle bin and the rest are advanced (2026-09-30).
-  const advanced = isTierVisible(useTier(), "advanced");
-  // The settings whose meaning depends on the type are offered only when it declares them, in its words.
-  const declared = useMediaType(useLibrary(categoryId ?? "")?.media_type)?.file_settings ?? [];
-  const setting = (key: FileSettingKey) => declared.find((entry) => entry.key === key);
+  const tier = useTier();
+  const info = useMediaType(useLibrary(categoryId ?? "")?.media_type);
   // The choices a type declares of its own are kept in the library's module options.
-  const moduleSettings = declared.filter((entry) => ["date_type", "edition_satisfies_issues", "reader_files", "lyrics"].includes(entry.key) && (entry.options?.length ?? 0) > 0);
-  const previewable = useMediaType(useLibrary(categoryId ?? "")?.media_type)?.previewable_settings ?? [];
-  const options = (entry: { options?: { key: string; label: string }[] }) =>
-    (entry.options ?? []).map((option) => [option.key, option.label] as const);
+  const moduleSettings = (info?.file_settings ?? []).filter((entry) => ["date_type", "edition_satisfies_issues", "reader_files", "lyrics"].includes(entry.key) && (entry.options?.length ?? 0) > 0);
+  const previewable = info?.previewable_settings ?? [];
 
-  const saved = useQuery({
+  const settings = useQuery({
+    queryKey: ["librarySettings", id],
+    enabled: id !== undefined,
+    queryFn: () => ok(api.GET("/libraries/{id}/settings", { params: { path: { id: id! } } })),
+  });
+  const files = useQuery({
     queryKey: ["libraryFileManagement", id],
     enabled: id !== undefined,
     queryFn: () => ok(api.GET("/categories/{id}/file-management", { params: { path: { id: id! } } })),
   });
-  const [draft, setDraft] = useState<FileManagement | undefined>();
-  useWhenChanged([saved.data], () => {
-    if (saved.data) setDraft(saved.data);
-  });
+  const definitions = (settings.data?.settings ?? []).filter((one) => one.section === "files");
+  const saved: Values = Object.fromEntries(definitions.map((one) => [one.key, one.value]));
+  const savedOptions = files.data?.module_options ?? {};
+  const [draft, setDraft] = useState<Values>({});
+  const [options, setOptions] = useState<Record<string, string>>({});
+  useWhenChanged([settings.data], () => setDraft(saved));
+  useWhenChanged([files.data], () => setOptions(savedOptions));
+
+  const changed = changedValues(definitions, draft);
+  const optionsDirty = JSON.stringify(options) !== JSON.stringify(savedOptions);
 
   const save = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: async (body: FileManagement) => {
-      const { data, error } = await api.PUT("/categories/{id}/file-management", {
-        params: { path: { id: id! } },
-        body,
-      });
-      if (error) throw new Error(error.detail ?? "refused");
-      return data;
+    mutationFn: async () => {
+      if (Object.keys(changed).length > 0) {
+        await ok(api.PATCH("/libraries/{id}/settings", { params: { path: { id: id! } }, body: { values: changed } }));
+      }
+      if (optionsDirty) {
+        const current = await ok(api.GET("/categories/{id}/file-management", { params: { path: { id: id! } } }));
+        const { error } = await api.PUT("/categories/{id}/file-management", { params: { path: { id: id! } }, body: { ...current, module_options: options } });
+        if (error) throw new Error(error.detail ?? "refused");
+      }
     },
-    onSuccess: (data) => queryClient.setQueryData(["libraryFileManagement", id], data),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["librarySettings", id] });
+      void queryClient.invalidateQueries({ queryKey: ["libraryFileManagement", id] });
+    },
   });
 
   if (id === undefined) return <Message>{t("libraryFiles.noLibrary")}</Message>;
-  if (saved.isLoading || !draft) return <Message>{t("mediaServers.loading")}</Message>;
-  if (saved.error !== null || !saved.data) return <Message>{t("libraryFileManagement.thisLibraryAposSFile")}</Message>;
+  if (settings.isLoading || files.isLoading) return <Message>{t("mediaServers.loading")}</Message>;
+  if (settings.error !== null || !settings.data || files.error !== null || !files.data) return <Message>{t("libraryFileManagement.thisLibraryAposSFile")}</Message>;
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved.data);
-  const set = (patch: Partial<FileManagement>) => setDraft({ ...draft, ...patch });
+  const cards = cardsOf(shownSettings(definitions, draft, tier));
+  const set = (key: string, value: unknown) => setDraft({ ...draft, [key]: value });
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5 p-6">
@@ -75,111 +92,26 @@ export function LibraryFileManagement() {
         </p>
       </header>
 
-      <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">{t("libraryFolders.folders")}</h2>
-        <DeclaredToggle entry={setting("create_empty_artist_folders")} checked={draft.create_empty_artist_folders} onChange={(checked) => set({ create_empty_artist_folders: checked })} />
-        <DeclaredToggle entry={setting("delete_empty_folders")} checked={draft.delete_empty_folders} onChange={(checked) => set({ delete_empty_folders: checked })} />
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">{t("libraryFileManagement.fileManagement")}</h2>
-        <DeclaredToggle entry={setting("unmonitor_deleted")} checked={draft.unmonitor_deleted} onChange={(checked) => set({ unmonitor_deleted: checked })} />
-        <DeclaredToggle entry={setting("merge_artist_aliases")} checked={draft.merge_artist_aliases} onChange={(checked) => set({ merge_artist_aliases: checked })} />
-        {advanced && (
-        <>
-        <Choice
-          label={t("libraryFileManagement.propersAndRepacks")}
-          help={t("libraryFileManagement.whetherToAutomaticallyUpgradeTo")}
-          value={draft.propers_repacks}
-          options={[
-            ["prefer_and_upgrade", "Prefer and Upgrade"],
-            ["do_not_upgrade", "Do not Upgrade Automatically"],
-            ["do_not_prefer", "Do not Prefer"],
-          ]}
-          onChange={(value) => set({ propers_repacks: value as FileManagement["propers_repacks"] })}
-        />
-        {setting("rescan_after_refresh") && (
-        <Choice
-          label={setting("rescan_after_refresh")!.label}
-          help={setting("rescan_after_refresh")!.help}
-          value={draft.rescan_after_refresh}
-          options={[
-            ["always", "Always"],
-            ["after_manual", "Only After Manual Refresh"],
-            ["never", "Never"],
-          ]}
-          onChange={(value) => set({ rescan_after_refresh: value as FileManagement["rescan_after_refresh"] })}
-        />
-        )}
-        {setting("change_file_date") && (
-        <Choice
-          label={setting("change_file_date")!.label}
-          help={setting("change_file_date")!.help}
-          value={draft.change_file_date}
-          options={options(setting("change_file_date")!)}
-          onChange={(value) => set({ change_file_date: value as FileManagement["change_file_date"] })}
-        />
-        )}
-        </>
-        )}
-      </section>
-
-      {(setting("import_extra_files") || setting("episode_title_required")) && (
-      <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">{t("libraryFileManagement.importing")}</h2>
-        {setting("episode_title_required") && (
-          <Choice
-            label={setting("episode_title_required")!.label}
-            help={setting("episode_title_required")!.help}
-            value={draft.episode_title_required ?? "always"}
-            options={options(setting("episode_title_required")!)}
-            onChange={(value) => set({ episode_title_required: value as FileManagement["episode_title_required"] })}
-          />
-        )}
-        <DeclaredToggle entry={setting("import_extra_files")} checked={draft.import_extra_files ?? false} onChange={(checked) => set({ import_extra_files: checked })} />
-        {draft.import_extra_files && setting("extra_file_extensions") && (
-          <SettingRow label={setting("extra_file_extensions")!.label} help={setting("extra_file_extensions")!.help}>
-            <input
-              value={(draft.extra_file_extensions ?? []).join(",")}
-              onChange={(event) => set({ extra_file_extensions: event.target.value.split(",") })}
-              className={`${inputStyle} w-44 font-mono`}
-            />
-          </SettingRow>
-        )}
-      </section>
-      )}
-
-      {(setting("media_server_files") || setting("monitor_new_seasons") || setting("shared_file_fallback")) && (
-        <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-          <h2 className="text-sm font-medium">{t("mediaServers.title")}</h2>
-          <DeclaredToggle entry={setting("media_server_files")} checked={draft.media_server_files ?? false} onChange={(checked) => set({ media_server_files: checked })} />
-          <DeclaredToggle entry={setting("monitor_new_seasons")} checked={draft.monitor_new_seasons ?? true} onChange={(checked) => set({ monitor_new_seasons: checked })} />
-          {setting("shared_file_fallback") && (
-            <Choice
-              label={setting("shared_file_fallback")!.label}
-              help={setting("shared_file_fallback")!.help}
-              value={draft.shared_file_fallback ?? "copy"}
-              options={options(setting("shared_file_fallback")!)}
-              onChange={(value) => set({ shared_file_fallback: value as FileManagement["shared_file_fallback"] })}
-            />
-          )}
-        </section>
-      )}
+      {CARDS.filter(([card]) => card !== "permissions").map(([card, title]) => (
+        <RegistryCard key={card} title={t(title)} definitions={cards.get(card)} draft={draft} set={set} />
+      ))}
 
       {moduleSettings.length > 0 && (
         <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
           <h2 className="text-sm font-medium">{t("libraryFiles.typeOptions")}</h2>
           {moduleSettings.map((entry) => {
-            const value = draft.module_options?.[entry.key] ?? entry.options?.[0]?.key ?? "";
+            const value = options[entry.key] ?? entry.options?.[0]?.key ?? "";
             return (
               <div key={entry.key} className="flex flex-col gap-1">
-                <Choice
-                  label={entry.label}
-                  help={entry.help}
-                  value={value}
-                  options={options(entry)}
-                  onChange={(next) => set({ module_options: { ...draft.module_options, [entry.key]: next } })}
-                />
+                <SettingRow label={entry.label} help={entry.help}>
+                  <select value={value} onChange={(event) => setOptions({ ...options, [entry.key]: event.target.value })} className={inputStyle}>
+                    {(entry.options ?? []).map((option) => (
+                      <option key={option.key} value={option.key}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </SettingRow>
                 {previewable.includes(entry.key) && value !== (entry.options?.[0]?.key ?? "") && <FilePreview categoryId={id} settingKey={entry.key} option={value} />}
               </div>
             );
@@ -187,77 +119,56 @@ export function LibraryFileManagement() {
         </section>
       )}
 
-      {advanced && (
-      <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
-        <h2 className="text-sm font-medium">{t("libraryFileManagement.permissions")}</h2>
-        <Toggle
-          label={t("libraryFileManagement.setPermissions")}
-          help={t("libraryFileManagement.setPermissionsOnFilesAnd")}
-          checked={draft.set_permissions}
-          onChange={(checked) => set({ set_permissions: checked })}
-        />
-        {draft.set_permissions && (
-          <>
-            <SettingRow label="chmod Folder" help={t("libraryFileManagement.octalFilesGetThe")}>
-              <input
-                value={draft.chmod_folder}
-                onChange={(event) => set({ chmod_folder: event.target.value })}
-                className={`${inputStyle} w-20 font-mono`}
-              />
-            </SettingRow>
-            <SettingRow label="chown Group" help={t("libraryFileManagement.groupNameOrGidUse")}>
-              <input
-                value={draft.chown_group}
-                placeholder="unchanged"
-                onChange={(event) => set({ chown_group: event.target.value })}
-                className={`${inputStyle} w-32 font-mono`}
-              />
-            </SettingRow>
-          </>
-        )}
-      </section>
-      )}
+      <RegistryCard title={t("libraryFileManagement.permissions")} definitions={cards.get("permissions")} draft={draft} set={set} />
 
-      <SaveBar dirty={dirty} busy={save.isPending} onSave={() => save.mutate(draft)} onUndo={() => setDraft(saved.data)} error={save.isError ? save.error.message : null} />
+      <SaveBar
+        dirty={Object.keys(changed).length > 0 || optionsDirty}
+        busy={save.isPending}
+        onSave={() => save.mutate()}
+        onUndo={() => {
+          setDraft(saved);
+          setOptions(savedOptions);
+        }}
+        error={save.isError ? ((save.error as { detail?: string }).detail ?? save.error.message) : null}
+      />
     </div>
   );
 }
 
-/** A switch for a setting the media type declares; nothing when it does not. */
-function DeclaredToggle({
-  entry,
-  checked,
-  onChange,
-}: {
-  entry: { label: string; help: string } | undefined;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return entry ? <Toggle label={entry.label} help={entry.help} checked={checked} onChange={onChange} /> : null;
+function RegistryCard({ title, definitions, draft, set }: { title: string; definitions: Definition[] | undefined; draft: Values; set: (key: string, value: unknown) => void }) {
+  if (!definitions) return null;
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4">
+      <h2 className="text-sm font-medium">{title}</h2>
+      {definitions.map((one) => (
+        <RegistryControl key={one.key} definition={one} value={draft[one.key]} onChange={(value) => set(one.key, value)} />
+      ))}
+    </section>
+  );
 }
 
-function Choice({
-  label,
-  help,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  help: string;
-  value: string;
-  options: readonly (readonly [string, string])[];
-  onChange: (value: string) => void;
-}) {
+function RegistryControl({ definition, value, onChange }: { definition: Definition; value: unknown; onChange: (value: unknown) => void }) {
+  if (definition.kind === "bool") return <Toggle label={definition.name} help={definition.help} checked={value === true} onChange={onChange} />;
   return (
-    <SettingRow label={label} help={help}>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className={inputStyle}>
-        {options.map(([optionValue, optionLabel]) => (
-          <option key={optionValue} value={optionValue}>
-            {optionLabel}
-          </option>
-        ))}
-      </select>
+    <SettingRow label={definition.name} help={definition.help}>
+      {definition.choices ? (
+        <select value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={inputStyle}>
+          {definition.choices.map((choice) => (
+            <option key={choice} value={choice}>
+              {definition.choice_labels?.[choice] ?? choice}
+            </option>
+          ))}
+        </select>
+      ) : definition.kind === "string_list" ? (
+        <input
+          aria-label={definition.name}
+          value={Array.isArray(value) ? value.join(",") : ""}
+          onChange={(event) => onChange(event.target.value.split(","))}
+          className={`${inputStyle} w-44 font-mono`}
+        />
+      ) : (
+        <input aria-label={definition.name} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={`${inputStyle} w-32 font-mono`} />
+      )}
     </SettingRow>
   );
 }

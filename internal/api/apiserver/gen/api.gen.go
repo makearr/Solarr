@@ -1998,9 +1998,10 @@ func (e LibraryQualityWritePreferredProtocol) Valid() bool {
 
 // Defines values for LibrarySettingDefinitionKind.
 const (
-	LibrarySettingDefinitionKindBool   LibrarySettingDefinitionKind = "bool"
-	LibrarySettingDefinitionKindInt    LibrarySettingDefinitionKind = "int"
-	LibrarySettingDefinitionKindString LibrarySettingDefinitionKind = "string"
+	LibrarySettingDefinitionKindBool       LibrarySettingDefinitionKind = "bool"
+	LibrarySettingDefinitionKindInt        LibrarySettingDefinitionKind = "int"
+	LibrarySettingDefinitionKindString     LibrarySettingDefinitionKind = "string"
+	LibrarySettingDefinitionKindStringList LibrarySettingDefinitionKind = "string_list"
 )
 
 // Valid indicates whether the value is a known member of the LibrarySettingDefinitionKind enum.
@@ -2011,6 +2012,8 @@ func (e LibrarySettingDefinitionKind) Valid() bool {
 	case LibrarySettingDefinitionKindInt:
 		return true
 	case LibrarySettingDefinitionKindString:
+		return true
+	case LibrarySettingDefinitionKindStringList:
 		return true
 	default:
 		return false
@@ -9441,6 +9444,12 @@ type LibrarySearchShare struct {
 
 // LibrarySettingDefinition defines model for LibrarySettingDefinition.
 type LibrarySettingDefinition struct {
+	// Card The card of its page the key is drawn in.
+	Card *string `json:"card,omitempty"`
+
+	// ChoiceLabels The words of the choices as shown; one without an entry shows as itself.
+	ChoiceLabels *map[string]string `json:"choice_labels,omitempty"`
+
 	// Choices The words a string key allows; absent when any text does.
 	Choices *[]string `json:"choices,omitempty"`
 
@@ -9459,11 +9468,17 @@ type LibrarySettingDefinition struct {
 	Min  *int64 `json:"min,omitempty"`
 	Name string `json:"name"`
 
+	// Rank The key's order in its card.
+	Rank *int `json:"rank,omitempty"`
+
 	// Section The settings page the key belongs on.
 	//
 	// Example: quality
-	Section string                       `json:"section"`
-	Tier    LibrarySettingDefinitionTier `json:"tier"`
+	Section string `json:"section"`
+
+	// ShowWhen A switch key that must be on for this one to be drawn.
+	ShowWhen *string                      `json:"show_when,omitempty"`
+	Tier     LibrarySettingDefinitionTier `json:"tier"`
 
 	// Value The library's value
 	Value any `json:"value"`

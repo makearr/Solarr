@@ -51,26 +51,62 @@ func (s *Server) PatchLibrarySettings(w http.ResponseWriter, r *http.Request, id
 		writeError(w, s.logger, err)
 		return
 	}
+	s.afterLibrarySettings(r, category, id)
 	writeJSON(w, s.logger, http.StatusOK, s.librarySettingsView(category.ID, category.MediaType))
+}
+
+// afterLibrarySettings starts what a changed key asks for: switching the Jellyfin and Kodi files on writes them now.
+func (s *Server) afterLibrarySettings(r *http.Request, before settings.Category, id int64) {
+	now, err := s.libraryFor(r, id)
+	if err != nil || before.FileManagement.MediaServerFiles || !now.FileManagement.MediaServerFiles || s.scheduler == nil {
+		return
+	}
+	if err := s.scheduler.RunNow(r.Context(), mediaServerFilesTaskKey, false); err != nil {
+		s.logger.InfoContext(r.Context(), "jellyfin/kodi files after switching them on not started", "error", err)
+	}
 }
 
 func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.LibrarySettings {
 	saved := s.auth.Settings.Snapshot().LibrarySettingValues(categoryID)
 	view := gen.LibrarySettings{Settings: []gen.LibrarySettingDefinition{}}
+	info, _ := s.mediaTypeInfo(mediaType)
 	for _, def := range settings.LibrarySettingDefs() {
 		if !def.AppliesTo(mediaType) || def.Ref != "" {
 			continue
 		}
+		name, help, labels := def.Name, def.Help, def.ChoiceLabels
+		if def.Declared != "" {
+			worded, offered := fileSetting(info, def.Declared)
+			if !offered {
+				continue
+			}
+			name, help = worded.Label, worded.Help
+			if len(worded.Options) > 0 {
+				labels = map[string]string{}
+				for _, option := range worded.Options {
+					labels[option.Key] = option.Label
+				}
+			}
+		}
 		raw, isSaved := saved[def.Key]
 		if !isSaved {
-			raw = def.Default
+			raw = inheritedValue(def, info)
 		}
 		var value, defaultValue any
 		_ = json.Unmarshal([]byte(raw), &value)
 		_ = json.Unmarshal([]byte(def.Default), &defaultValue)
 		entry := gen.LibrarySettingDefinition{
-			Key: def.Key, Name: def.Name, Help: def.Help, Section: def.Section, Kind: gen.LibrarySettingDefinitionKind(def.Kind),
+			Key: def.Key, Name: name, Help: help, Section: def.Section, Kind: gen.LibrarySettingDefinitionKind(def.Kind),
 			Tier: gen.LibrarySettingDefinitionTier(def.Tier), Default: defaultValue, Value: value,
+		}
+		if def.Card != "" {
+			entry.Card, entry.Rank = &def.Card, &def.Rank
+		}
+		if def.ShowWhen != "" {
+			entry.ShowWhen = &def.ShowWhen
+		}
+		if len(labels) > 0 {
+			entry.ChoiceLabels = &labels
 		}
 		if len(def.Choices) > 0 {
 			entry.Choices = &def.Choices
@@ -84,4 +120,28 @@ func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.Lib
 		view.Settings = append(view.Settings, entry)
 	}
 	return view
+}
+
+func fileSetting(info MediaTypeInfo, key string) (FileSetting, bool) {
+	for _, setting := range info.FileSettings {
+		if setting.Key == key {
+			return setting, true
+		}
+	}
+	return FileSetting{}, false
+}
+
+// inheritedValue is what a library without a saved value uses: the key's default, or for a key it leaves unset the media type's.
+func inheritedValue(def settings.LibrarySettingDef, info MediaTypeInfo) string {
+	var value any
+	switch def.Key {
+	case settings.ImportExtraFilesKey.Def().Key:
+		value = info.ExtraFiles.Import != nil && *info.ExtraFiles.Import
+	case settings.ExtraFileExtensionsKey.Def().Key:
+		value = append([]string{}, info.ExtraFiles.Extensions...)
+	default:
+		return def.Default
+	}
+	encoded, _ := json.Marshal(value)
+	return string(encoded)
 }

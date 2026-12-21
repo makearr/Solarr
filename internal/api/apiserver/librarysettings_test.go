@@ -87,3 +87,56 @@ func TestFileManagement_TheModulesKeysAreSavedAsLibrarySettingsAndReadBack(t *te
 		t.Errorf("PUT of a word no rule has = %d, want 400", recorder.Code)
 	}
 }
+
+// The files page is drawn from the registry: only the keys the type declares, in its words, with what a library inherits.
+func TestLibrarySettings_FileKeysAreOfferedInTheTypesWords(t *testing.T) {
+	fixture, cookies, id := adminWithLibrary(t)
+	series, err := fixture.cache.CreateCategory(t.Context(), "tv", "Series", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(category int64) map[string]gen.LibrarySettingDefinition {
+		recorder := fixture.do(authedGet(t, cookies, "/api/v1/libraries/"+strconv.FormatInt(category, 10)+"/settings"))
+		var view gen.LibrarySettings
+		if err := json.Unmarshal(recorder.Body.Bytes(), &view); err != nil {
+			t.Fatal(err)
+		}
+		byKey := map[string]gen.LibrarySettingDefinition{}
+		for _, entry := range view.Settings {
+			byKey[entry.Key] = entry
+		}
+		return byKey
+	}
+	music := read(id)
+	date := music["files.change_file_date"]
+	if date.Name != "Change File Date" || date.Help != "On import." || date.ChoiceLabels == nil || (*date.ChoiceLabels)["release_date"] != "Album Release Date" {
+		t.Errorf("change_file_date = %+v, want the music type's words", date)
+	}
+	if _, offered := music["files.unmonitor_deleted"]; offered {
+		t.Error("a key the type does not declare is offered")
+	}
+	if propers := music["files.propers_repacks"]; propers.Name != "Propers and Repacks" || propers.Card == nil || *propers.Card != "file_management" {
+		t.Errorf("propers = %+v, want the registry's own words on its card", propers)
+	}
+	television := read(series.ID)
+	if got := television["files.import_extra_files"].Value; got != true {
+		t.Errorf("import_extra_files = %v, want the type's default true", got)
+	}
+	extensions := television["files.extra_file_extensions"]
+	if list, ok := extensions.Value.([]any); !ok || len(list) != 1 || list[0] != "srt" || extensions.ShowWhen == nil || *extensions.ShowWhen != "files.import_extra_files" {
+		t.Errorf("extensions = %+v, want the type's list shown with the import switch", extensions)
+	}
+
+	path := "/api/v1/libraries/" + strconv.FormatInt(series.ID, 10) + "/settings"
+	if recorder := fixture.do(authedPatch(t, cookies, path, `{"values":{"files.extra_file_extensions":[" .NFO","nfo",""]}}`)); recorder.Code != http.StatusOK {
+		t.Fatalf("PATCH = %d (%s)", recorder.Code, recorder.Body)
+	}
+	if list, ok := read(series.ID)["files.extra_file_extensions"].Value.([]any); !ok || len(list) != 1 || list[0] != "nfo" {
+		t.Errorf("tidied extensions = %v, want [nfo]", list)
+	}
+	for _, refused := range []string{`{"values":{"files.chmod_folder":"055"}}`, `{"values":{"files.extra_file_extensions":["n/o"]}}`} {
+		if recorder := fixture.do(authedPatch(t, cookies, path, refused)); recorder.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", refused, recorder.Code)
+		}
+	}
+}

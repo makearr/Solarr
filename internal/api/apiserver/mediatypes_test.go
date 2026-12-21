@@ -30,11 +30,16 @@ func (fakeMediaTypes) List() []apiserver.MediaTypeInfo {
 				Options: []apiserver.MediaChoice{{Key: "none", Label: "None"}}},
 			SearchesLibrary: true, CoverSources: true,
 		},
-		{Key: "tv", Label: "TV", Work: apiserver.MediaTerm{One: "Series", Many: "Series"}, UnidentifiedRetry: "tv_retry", ReleaseFilters: true, Kinds: []apiserver.LibraryKind{
-			{Key: "series", Label: "Series", QualityProfiles: []string{"WEB 1080p"}},
-			{Key: "anime", Label: "Anime", Help: "Anime.", Work: apiserver.MediaTerm{One: "Show", Many: "Shows"}, QualityProfiles: []string{"Anime 1080p", "WEB 1080p", "No such profile"},
-				Language: &settings.LanguageProfile{Name: "Japanese first", AudioPreferred: []string{"ja", "en"}}},
-		}},
+		{Key: "tv", Label: "TV", Work: apiserver.MediaTerm{One: "Series", Many: "Series"}, UnidentifiedRetry: "tv_retry", ReleaseFilters: true,
+			ExtraFiles: settings.ExtraFiles{Import: ptrTrue(), Extensions: []string{"srt"}},
+			FileSettings: []apiserver.FileSetting{
+				{Key: "import_extra_files", Label: "Import Extra Files", Help: "With the episode."},
+				{Key: "extra_file_extensions", Label: "Extra File Extensions", Help: "Which."},
+			}, Kinds: []apiserver.LibraryKind{
+				{Key: "series", Label: "Series", QualityProfiles: []string{"WEB 1080p"}},
+				{Key: "anime", Label: "Anime", Help: "Anime.", Work: apiserver.MediaTerm{One: "Show", Many: "Shows"}, QualityProfiles: []string{"Anime 1080p", "WEB 1080p", "No such profile"},
+					Language: &settings.LanguageProfile{Name: "Japanese first", AudioPreferred: []string{"ja", "en"}}},
+			}},
 	}
 }
 
@@ -73,7 +78,7 @@ func TestListMediaTypes_AnswersOnlyTheRegisteredTypesInOrder(t *testing.T) {
 			"key": "tv", "label": "TV", "work": term("Series", "Series"), "part": term("", ""), "group": term("", ""),
 			"lead_people": term("", ""), "organisation": term("", ""), "roles": []any{}, "follow_options": []any{}, "facets": []any{}, "monitor_options": []any{}, "search_terms": []any{}, "work_image": "", "wanted_grain": "", "add_kinds": []any{}, "commits_held_imports": false, "commit_guess_floor": float64(0), "duplicates_by_name": false, "video_files": false, "adopts_video_works": false,
 			"kinds":         []any{map[string]any{"key": "series", "label": "Series"}, map[string]any{"key": "anime", "label": "Anime", "help": "Anime.", "work": map[string]any{"one": "Show", "many": "Shows"}}},
-			"file_settings": []any{}, "scan_monitor": map[string]any{"setting": "", "label": "", "options": []any{}},
+			"file_settings": []any{map[string]any{"key": "import_extra_files", "label": "Import Extra Files", "help": "With the episode."}, map[string]any{"key": "extra_file_extensions", "label": "Extra File Extensions", "help": "Which."}}, "scan_monitor": map[string]any{"setting": "", "label": "", "options": []any{}},
 			"unidentified_retry": "tv_retry", "searches_library": false, "cover_sources": false, "release_filters": true, "part_coverage": false, "previewable_settings": []any{},
 			"genre_tree": map[string]any{"key": "", "label": ""}, "ratings": false,
 		},
@@ -108,3 +113,5 @@ func TestCreateCategory_RefusesAMediaTypeWithoutAModule(t *testing.T) {
 		t.Errorf("categories after a refused create = %+v, want none", categories)
 	}
 }
+
+func ptrTrue() *bool { on := true; return &on }

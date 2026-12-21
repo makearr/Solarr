@@ -91,3 +91,12 @@ func decodeExtraFiles(onColumn sql.NullInt64, extensionsColumn sql.NullString) E
 	}
 	return extras
 }
+
+// tidyExtraFileExtensions normalises a library's extension list and refuses a word that is not an extension.
+func tidyExtraFileExtensions(extensions []string) ([]string, *config.Problem) {
+	normalised := NormaliseExtraFileExtensions(extensions)
+	if problems := validateExtraFileExtensions(normalised); len(problems) > 0 {
+		return nil, &problems[0]
+	}
+	return normalised, nil
+}

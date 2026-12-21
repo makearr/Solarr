@@ -77,7 +77,7 @@ function Control({ definition, value, onChange }: { definition: Definition; valu
       <select aria-label={definition.name} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} className={inputStyle}>
         {definition.choices.map((choice) => (
           <option key={choice} value={choice}>
-            {choice === "" ? t("librarySettings.none") : choice}
+            {definition.choice_labels?.[choice] ?? (choice === "" ? t("librarySettings.none") : choice)}
           </option>
         ))}
       </select>
