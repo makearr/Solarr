@@ -34,7 +34,9 @@ type MatcherConfig struct {
 	Chain model.ChainConfig
 	// Threshold is the configured identification threshold, read per batch; nil keeps Chain's AmbiguityThreshold.
 	Threshold func() float64
-	Logger    *slog.Logger
+	// Categories gives a library's clear-lead switch; nil leaves it on.
+	Categories works.CategoryReader
+	Logger     *slog.Logger
 }
 
 // Matcher is music's IDENTIFY, the one the import and the library scan both ask (plan/09 section 11): the import's
@@ -49,6 +51,7 @@ type Matcher struct {
 	tracks       TrackLookup
 	chain        model.ChainConfig
 	threshold    func() float64
+	categories   works.CategoryReader
 	logger       *slog.Logger
 	// videos, kindOf and videoReads are set by the Consumer that scans video files as units: what names a video, a
 	// library's kind, and what the match read of each video for its after-record step.
@@ -71,7 +74,7 @@ func NewMatcher(config MatcherConfig) Matcher {
 	}
 	return Matcher{
 		search: config.Search, servers: config.Servers, albums: config.Albums, fingerprints: config.Fingerprints,
-		acoustID: config.AcoustID, tracks: config.Tracks, chain: chain, threshold: config.Threshold, logger: logger,
+		acoustID: config.AcoustID, tracks: config.Tracks, chain: chain, threshold: config.Threshold, categories: config.Categories, logger: logger,
 	}
 }
 
@@ -134,7 +137,10 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 	}
 	tags := UnitTagSourceFor(request.SourcePath, probes)
 	threshold := max(m.chainConfig().AmbiguityThreshold, request.Threshold)
-	cfg := model.ChainConfig{AcceptThreshold: max(DefaultAcceptThreshold, threshold), AmbiguityThreshold: threshold}
+	cfg := model.ChainConfig{
+		AcceptThreshold: max(DefaultAcceptThreshold, threshold), AmbiguityThreshold: threshold,
+		Lead: works.LeadRule(m.categories, request.CategoryID, m.threshold, request.Threshold),
+	}
 	identifiers := m.identifiers(request.SourcePath, tags)
 	refine := m.albumRefiner(request.SourcePath, relPaths, probes, cfg.AmbiguityThreshold, nil)
 	matches := make([]batch.UnitMatch, len(request.Units))
@@ -157,6 +163,7 @@ func unitMatchOf(decision library.UnitDecision, result model.ChainResult) batch.
 	match := batch.UnitMatch{Confidence: decision.Confidence, Candidates: result.Candidates}
 	if best := result.Best; best != nil && best.ExternalID != nil {
 		match.External, match.Title = best.ExternalID, nameMatchTitle(*best)
+		match.ClearLead = slices.ContainsFunc(best.Evidence, func(fact model.MatchEvidence) bool { return fact.Kind == model.EvidenceClearLead })
 	}
 	return match
 }
