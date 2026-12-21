@@ -46,9 +46,6 @@ func TestRenameTargetFor_RendersUnderTheDefaultTemplate(t *testing.T) {
 	if target.MediaObjectID != 42 || target.CurrentRelPath != "Old Path/track.flac" {
 		t.Errorf("target = %+v, unexpected MediaObjectID/CurrentRelPath", target)
 	}
-	if !target.Changed() {
-		t.Error("Changed() = false, want true: the current path does not match the proposed one")
-	}
 }
 
 // A track with no MediaRef in identity.EditionID (an "any pressing" SET)
@@ -83,7 +80,7 @@ func TestRenameTargetFor_PrefersThePinnedEditionYear(t *testing.T) {
 	}
 }
 
-// A path already at its proposed location reports Changed() == false, so a
+// A path already at its proposed location is proposed unchanged, so a
 // preview does not list it as a rename.
 func TestRenameTargetFor_ReportsUnchangedWhenAlreadyCorrect(t *testing.T) {
 	detail := workDetailFixture()
@@ -94,8 +91,8 @@ func TestRenameTargetFor_ReportsUnchangedWhenAlreadyCorrect(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenameTargetFor: %v", err)
 	}
-	if target.Changed() {
-		t.Error("Changed() = true, want false: the file is already at its proposed path")
+	if target.ProposedRelPath != current {
+		t.Errorf("ProposedRelPath = %q, want the current path %q", target.ProposedRelPath, current)
 	}
 }
 

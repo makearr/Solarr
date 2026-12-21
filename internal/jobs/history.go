@@ -3,9 +3,7 @@ package jobs
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
-	"math"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -70,46 +68,6 @@ type StoredEvent struct {
 	SubjectType string
 	SubjectID   int64
 	Data        string
-}
-
-// HistoryQuery selects entries of some kinds, newest first; a zero SubjectID means any subject.
-type HistoryQuery struct {
-	Kinds       []string
-	SubjectType string
-	SubjectID   int64
-	BeforeID    int64
-	Limit       int
-}
-
-// beforeOrNewest turns the first page's zero into a bound the id index can seek to.
-func beforeOrNewest(id int64) int64 {
-	if id == 0 {
-		return math.MaxInt64
-	}
-	return id
-}
-
-// List reads one page of history, newest first, cursored by id (Invariant 32).
-func (h History) List(ctx context.Context, query HistoryQuery) ([]StoredEvent, error) {
-	kinds, err := json.Marshal(query.Kinds)
-	if err != nil {
-		return nil, fmt.Errorf("jobs: list history: %w", err)
-	}
-	rows, err := jobsdb.New(h.store.Read()).ListEventsOfKinds(ctx, jobsdb.ListEventsOfKindsParams{
-		Kinds: string(kinds), SubjectID: query.SubjectID, SubjectType: nullableText(query.SubjectType),
-		BeforeID: beforeOrNewest(query.BeforeID), PageSize: int64(query.Limit),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("jobs: list history: %w", err)
-	}
-	events := make([]StoredEvent, len(rows))
-	for i, row := range rows {
-		events[i] = StoredEvent{
-			ID: row.ID, At: row.At, Kind: row.Kind, SubjectType: row.SubjectType.String,
-			SubjectID: row.SubjectID.Int64, Data: row.DataJson,
-		}
-	}
-	return events, nil
 }
 
 // FailUnfinished fails every job that has not reached a terminal state, in batches.

@@ -64,14 +64,7 @@ func isArchivePart(name string) bool {
 	return strings.Contains(lower, ".part") && strings.HasSuffix(lower, ".rar")
 }
 
-// Classify assigns one class to a file by name and size. sizeBytes below floor
-// demotes an otherwise-media extension to Junk -- ADR-48's "sample.mp3" case: a
-// file that looks like a track but is too small to be one.
-func Classify(relPath string, sizeBytes, floor int64) Class {
-	return classify(relPath, sizeBytes, floor, false)
-}
-
-// classify is Classify with ebooks counted as media too, for a book library's import; otherwise they are unknown.
+// classify assigns one class to a file by name and size; below floor a media extension is Junk (ADR-48's "sample.mp3"). Ebooks count as media only for a book library's import.
 func classify(relPath string, sizeBytes, floor int64, books bool) Class {
 	name := path.Base(relPath)
 	// macOS resource forks, and the files Sonarr and Radarr refuse outright (scripts, shortcuts, programs), are debris.

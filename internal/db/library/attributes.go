@@ -1,16 +1,13 @@
 package library
 
 import (
-	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"strconv"
 	"strings"
 
-	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
@@ -64,31 +61,6 @@ func (c AttributeClaim) Hash() string {
 		sum.Write([]byte{0})
 	}
 	return hex.EncodeToString(sum.Sum(nil))
-}
-
-// Attributes interns media_attributes rows for both halves of ADR-39.
-type Attributes struct{ store *store.Store }
-
-// NewAttributes builds it over an open library store.
-func NewAttributes(opened *store.Store) Attributes { return Attributes{store: opened} }
-
-// Intern finds or creates the media_attributes row for claim, returning its
-// id. This must be the only path that ever writes one, or two equivalent
-// claims could land in different rows and defeat interning.
-func (a Attributes) Intern(ctx context.Context, claim AttributeClaim) (int64, error) {
-	var id int64
-	err := a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		row, err := librarydb.New(tx).InternAttributes(ctx, internParams(claim))
-		if err != nil {
-			return err
-		}
-		id = row.ID
-		return nil
-	})
-	if err != nil {
-		return 0, fmt.Errorf("library: intern attributes: %w", err)
-	}
-	return id, nil
 }
 
 func internParams(c AttributeClaim) librarydb.InternAttributesParams {

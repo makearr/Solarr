@@ -122,28 +122,6 @@ func (m MultipartSet) Has(name string) bool {
 	return strings.HasPrefix(strings.ToLower(name), strings.ToLower(m.Base)+".")
 }
 
-// MissingVolumes reports which volume numbers, from 1 up to the highest one
-// actually present, are absent -- "part 3 of 8 missing", never just
-// "corrupt" (ADR-49's own wording).
-func (m MultipartSet) MissingVolumes() []int {
-	highest := 0
-	for n := range m.Present {
-		if n > highest {
-			highest = n
-		}
-	}
-	var missing []int
-	for n := 1; n <= highest; n++ {
-		if !m.Present[n] {
-			missing = append(missing, n)
-		}
-		if n == highest {
-			break
-		}
-	}
-	return missing
-}
-
 // DetectMultipart groups sibling names into multipart sets keyed by base name; a name matching none of the three schemes is its own single-volume archive.
 func DetectMultipart(names []string) map[string]*MultipartSet {
 	sets := make(map[string]*MultipartSet)
@@ -160,8 +138,7 @@ func DetectMultipart(names []string) map[string]*MultipartSet {
 		set.Present[volume] = true
 		if set.primaryVolume == 0 || volume < set.primaryVolume || volume == set.primaryVolume && name < set.Primary {
 			// A set missing its own first volume still needs a primary to
-			// report MissingVolumes against; the lowest present volume
-			// stands in until MissingVolumes names what is actually gone.
+			// name; the lowest present volume stands in.
 			set.primaryVolume = volume
 			set.Primary = name
 		}

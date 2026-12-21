@@ -2,8 +2,6 @@ package arrimport
 
 import (
 	"context"
-
-	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // RadarrMovie is GET /api/v3/movie trimmed to what an import maps: the TMDB id is the identity.
@@ -26,11 +24,6 @@ type RadarrClient struct{ inner LidarrClient }
 
 // Radarr reads the same instance as a Radarr: the transport and key are shared, only the API version differs.
 func (c LidarrClient) Radarr() RadarrClient { return RadarrClient{inner: c} }
-
-// NewRadarrClient builds one over an already-configured httpx.Client.
-func NewRadarrClient(client *httpx.Client, baseURL, apiKey string) RadarrClient {
-	return RadarrClient{inner: NewLidarrClient(client, baseURL, apiKey)}
-}
 
 // SystemStatus is the connection test.
 func (c RadarrClient) SystemStatus(ctx context.Context) (LidarrStatus, error) {

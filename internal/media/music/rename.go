@@ -19,10 +19,6 @@ type RenameTarget struct {
 	Warnings []naming.Warning
 }
 
-// Changed reports whether the proposed path differs from the current one --
-// a rename preview only lists targets where this is true.
-func (t RenameTarget) Changed() bool { return t.ProposedRelPath != t.CurrentRelPath }
-
 // ErrNoIdentity means the file has no work_part identity to name it by, or
 // the identity it does have does not resolve against detail (a caller
 // passed a mismatched WorkDetail).

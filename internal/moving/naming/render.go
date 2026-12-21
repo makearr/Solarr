@@ -65,12 +65,6 @@ type Warning struct {
 	Message string
 }
 
-// Render turns one compiled template line into text; a folder line's literal "/" stays path structure (RenderPath splits it), and separator replaces only a "/" inside a resolved token value.
-func Render(segments []Segment, ctx Context, opts Options) (string, []Warning) {
-	var warnings []Warning
-	return renderSegments(segments, ctx, opts, &warnings), warnings
-}
-
 func renderSegments(segments []Segment, ctx Context, opts Options, warnings *[]Warning) string {
 	var b strings.Builder
 	for _, seg := range segments {

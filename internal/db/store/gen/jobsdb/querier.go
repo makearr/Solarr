@@ -44,9 +44,6 @@ type Querier interface {
 	// What happened to this album, in the order it happened. Cursor on id, never OFFSET
 	// (Invariant 32); at is not unique, so it cannot page on its own.
 	ListEventsForSubject(ctx context.Context, arg ListEventsForSubjectParams) ([]EventLog, error)
-	// History and an album's page: several kinds, optionally one subject. json_each keeps the kind
-	// list one parameter.
-	ListEventsOfKinds(ctx context.Context, arg ListEventsOfKindsParams) ([]EventLog, error)
 	// Cursor pagination, never OFFSET (Invariant 32). The id tie-break is not optional:
 	// updated_at is not unique. The first page passes Cursor.Bounds, so the range bound is a plain
 	// comparison the index can seek on.
@@ -61,8 +58,6 @@ type Querier interface {
 	// Per-item retry times of the sweeps (migration 0012): one day after the first failure, a week after the second, a month after the rest.
 	ListWaitingItems(ctx context.Context, arg ListWaitingItemsParams) ([]string, error)
 	PauseTask(ctx context.Context, arg PauseTaskParams) error
-	// Pruning is bounded per pass and resumable, so retention never becomes one enormous
-	// transaction (Invariant 2).
 	PruneEventsBefore(ctx context.Context, arg PruneEventsBeforeParams) (int64, error)
 	// A duplicate request more urgent than the job it joins raises that job, while it still waits.
 	RaiseWaitingJobPriority(ctx context.Context, arg RaiseWaitingJobPriorityParams) error

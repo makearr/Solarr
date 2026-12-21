@@ -98,11 +98,3 @@ func ParseReleaseDate(raw string) (parsed time.Time, ok bool) {
 	parsed, err := time.Parse(time.DateOnly, raw)
 	return parsed, err == nil
 }
-
-// IsFresh is ADR-55's release-date window alone, the one definition the trigger, Fresh filter and dashboard read; unlike ClassifyTrigger a nil date is never fresh, since showing an item as freshly released needs a real date.
-func IsFresh(releasedAt *time.Time, now time.Time, newReleaseDays int) bool {
-	if releasedAt == nil {
-		return false
-	}
-	return ClassifyTrigger(releasedAt, now, newReleaseDays) == TriggerNewRelease
-}

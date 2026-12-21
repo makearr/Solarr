@@ -59,55 +59,6 @@ func writeZip(t *testing.T, path string, entries map[string]string) {
 	}
 }
 
-func TestList_ZipReturnsEveryEntry(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "album.zip")
-	writeZip(t, path, map[string]string{
-		"01.flac": "one", "02.flac": "two-two",
-	})
-
-	entries, format, err := archive.List(t.Context(), fsx.NewOS(), path)
-	if err != nil {
-		t.Fatalf("List: %v", err)
-	}
-	if format != archive.FormatZip {
-		t.Errorf("format = %q, want zip", format)
-	}
-	if len(entries) != 2 {
-		t.Fatalf("entries = %+v, want 2", entries)
-	}
-	byName := map[string]archive.Entry{}
-	for _, e := range entries {
-		byName[e.Name] = e
-	}
-	if byName["01.flac"].SizeBytes != 3 || byName["02.flac"].SizeBytes != 7 {
-		t.Errorf("entries = %+v, want the real uncompressed sizes", byName)
-	}
-	if !byName["01.flac"].HasCRC32 {
-		t.Error("want zip entries to carry a CRC32")
-	}
-}
-
-func TestList_NeverWrites(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "album.zip")
-	writeZip(t, path, map[string]string{"01.flac": "one"})
-
-	before, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("ReadDir: %v", err)
-	}
-	if _, _, err := archive.List(t.Context(), fsx.NewOS(), path); err != nil {
-		t.Fatalf("List: %v", err)
-	}
-	after, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("ReadDir: %v", err)
-	}
-	if len(before) != len(after) {
-		t.Errorf("directory contents changed after List: before=%d after=%d", len(before), len(after))
-	}
-}
-
 // newExtractFixture is the round-trip fixture: real fsx.OS over a real
 // temp directory, matching how Extract is actually used (source and
 // destination are always the same real filesystem in production).
@@ -326,22 +277,6 @@ func writeTarGz(t *testing.T, path string, entries map[string]string) {
 	}
 	if err := gz.Close(); err != nil {
 		t.Fatalf("gzip close: %v", err)
-	}
-}
-
-func TestList_TarGzReturnsEveryEntry(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "album.tar.gz")
-	writeTarGz(t, path, map[string]string{"01.flac": "one"})
-
-	entries, format, err := archive.List(t.Context(), fsx.NewOS(), path)
-	if err != nil {
-		t.Fatalf("List: %v", err)
-	}
-	if format != archive.FormatTarGz {
-		t.Errorf("format = %q, want tar.gz", format)
-	}
-	if len(entries) != 1 || entries[0].Name != "01.flac" || entries[0].SizeBytes != 3 {
-		t.Errorf("entries = %+v, want one 01.flac of size 3", entries)
 	}
 }
 

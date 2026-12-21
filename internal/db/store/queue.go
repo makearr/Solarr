@@ -90,12 +90,6 @@ func newWriteOp(ctx context.Context, priority Priority, now time.Time, execute f
 	}
 }
 
-// effectivePriority is what virtualStart encodes, kept for logs and for the test
-// that proves the two orderings agree.
-func (o *writeOp) effectivePriority(now time.Time) float64 {
-	return float64(o.priority) + float64(now.Sub(o.enqueued))/float64(agingInterval)
-}
-
 type opHeap []*writeOp
 
 func (h opHeap) Len() int { return len(h) }

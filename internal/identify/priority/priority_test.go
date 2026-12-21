@@ -200,30 +200,3 @@ func TestParseReleaseDate_OnlyAFullDateParses(t *testing.T) {
 		}
 	}
 }
-
-// The one behaviour that must differ from ClassifyTrigger: a nil date is
-// never fresh, even though ClassifyTrigger itself calls the same case
-// new_release (for a different reason -- see IsFresh's own doc comment).
-func TestIsFresh_NilDateIsNeverFreshUnlikeClassifyTrigger(t *testing.T) {
-	if priority.IsFresh(nil, epoch, priority.DefaultNewReleaseDays) {
-		t.Error("IsFresh(nil) = true, want false")
-	}
-	if got := priority.ClassifyTrigger(nil, epoch, priority.DefaultNewReleaseDays); got != priority.TriggerNewRelease {
-		t.Fatalf("test premise broken: ClassifyTrigger(nil) = %q, want new_release", got)
-	}
-}
-
-func TestIsFresh_AgreesWithClassifyTriggerForARealDate(t *testing.T) {
-	recent := epoch.Add(-3 * 24 * time.Hour)
-	if !priority.IsFresh(&recent, epoch, priority.DefaultNewReleaseDays) {
-		t.Error("IsFresh(3 days ago) = false, want true")
-	}
-	old := epoch.Add(-365 * 24 * time.Hour)
-	if priority.IsFresh(&old, epoch, priority.DefaultNewReleaseDays) {
-		t.Error("IsFresh(1 year ago) = true, want false")
-	}
-	future := epoch.Add(30 * 24 * time.Hour)
-	if !priority.IsFresh(&future, epoch, priority.DefaultNewReleaseDays) {
-		t.Error("IsFresh(future) = false, want true -- not yet released is still fresh")
-	}
-}
