@@ -139,7 +139,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 	threshold := max(m.chainConfig().AmbiguityThreshold, request.Threshold)
 	cfg := model.ChainConfig{
 		AcceptThreshold: max(DefaultAcceptThreshold, threshold), AmbiguityThreshold: threshold,
-		Lead: works.LeadRule(m.categories, request.CategoryID, m.threshold, request.Threshold, request.Rivals),
+		Lead: works.LeadRule(m.categories, request.CategoryID, m.threshold, batch.MatchRequest{Threshold: request.Threshold}),
 	}
 	identifiers := m.identifiers(request.SourcePath, tags)
 	refine := m.albumRefiner(request.SourcePath, relPaths, probes, cfg.AmbiguityThreshold, nil)

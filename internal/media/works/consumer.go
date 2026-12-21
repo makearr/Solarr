@@ -793,7 +793,7 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 	for index := range request.Units {
 		request.Units[index].Directory = commonDirectory(request.Units[index].Media)
 	}
-	lead := LeadRule(c.config.Profiles, categoryID, nil, 0, nil)
+	lead := LeadRule(c.config.Profiles, categoryID, nil, batch.MatchRequest{})
 	unitMatches := c.ensureUnits(ctx, request, batch.WeighOtherTypes(ctx, c.config.OtherTypes, lead.On, request, c.config.Matcher.MatchUnits(ctx, request)))
 	matches := make([]scanMatch, len(readable))
 	for i, observed := range readable {

@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/migrations"
@@ -24,7 +25,7 @@ func TestLeadRuleFollowsTheThresholdAndASecondOpinion(t *testing.T) {
 		"configured":                  {raised, 0.95, model.LeadRule{On: true}},
 		"raised for a second opinion": {nil, 0.95, model.LeadRule{}},
 	} {
-		if got := works.LeadRule(nil, 3, test.configured, test.asked, nil); got.On != test.want.On {
+		if got := works.LeadRule(nil, 3, test.configured, batch.MatchRequest{Threshold: test.asked, Rivals: nil}); got.On != test.want.On {
 			t.Errorf("%s: rule = %+v, want %+v", name, got, test.want)
 		}
 	}
@@ -58,13 +59,13 @@ func TestLeadRuleIsOffWhereTheLibrarySwitchedItOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0, nil); !got.On {
+	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, batch.MatchRequest{Threshold: 0, Rivals: nil}); !got.On {
 		t.Errorf("rule = %+v, want it on by default", got)
 	}
 	if err := cache.SetLibrarySettings(t.Context(), category.ID, map[string]json.RawMessage{settings.ClearLeadKey.Def().Key: json.RawMessage("false")}); err != nil {
 		t.Fatal(err)
 	}
-	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, 0, nil); got.On {
+	if got := works.LeadRule(cachedCategories{cache}, category.ID, nil, batch.MatchRequest{Threshold: 0, Rivals: nil}); got.On {
 		t.Errorf("rule = %+v, want it off", got)
 	}
 }
@@ -72,7 +73,14 @@ func TestLeadRuleIsOffWhereTheLibrarySwitchedItOff(t *testing.T) {
 // Another type's readings keep the rule on though the request raised the floor, so the pool can be decided.
 func TestLeadRuleIsOnWithReadingsToWeigh(t *testing.T) {
 	rivals := []model.Identification{{Strategy: model.EvidenceOtherType}}
-	if got := works.LeadRule(nil, 3, nil, 0.95, rivals); !got.On || len(got.Rivals) != 1 {
+	if got := works.LeadRule(nil, 3, nil, batch.MatchRequest{Threshold: 0.95, Rivals: rivals}); !got.On || len(got.Rivals) != 1 {
 		t.Errorf("rule = %+v, want it on with the reading", got)
+	}
+}
+
+// A caller that asks the other types first keeps the rule from placing.
+func TestLeadRuleIsOffWhileDeferred(t *testing.T) {
+	if got := works.LeadRule(nil, 3, nil, batch.MatchRequest{DeferLead: true}); got.On {
+		t.Errorf("rule = %+v, want it off", got)
 	}
 }

@@ -3,6 +3,7 @@ package importjob
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -13,21 +14,33 @@ import (
 // maxReadings bounds what one other type adds to a unit's pool.
 const maxReadings = 3
 
-// offerToOtherTypes asks the next best types, in turn and at secondOpinionFloor, for each unit its own type held below the
-// threshold with no work; the first that resolves it takes the unit and its row (documentation/guide/importing.md).
-func (j *Job) offerToOtherTypes(ctx context.Context, request importbatch.Request, group importGroup, ids []int64, result *importbatch.Result) {
+// settleHeld settles the units a group's own type held with no work. With move (Best match), another type sure of one at
+// secondOpinionFloor takes it (documentation/guide/importing.md). Otherwise the other types' readings are pooled with the
+// own type's candidates before the clear-lead rule places anything.
+func (j *Job) settleHeld(ctx context.Context, request importbatch.Request, group importGroup, ids []int64, result *importbatch.Result, move bool) {
+	if !move && !request.DeferLead {
+		return
+	}
 	libraries := j.routableLibraries()
 	for k, i := range group.members {
 		decision := result.Decisions[k]
-		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil || decision.Confidence >= request.Threshold ||
-			namesItsType(group.importer, request.Units[k]) {
+		if decision.Decision != library.UnitQueue || decision.WorkID != nil || result.Placements[k] != nil || decision.Confidence >= request.Threshold {
 			continue
 		}
 		floor := secondOpinionFloor(request.Threshold)
-		others := fallbacks(j.importers, libraries, request.Units[k], group.mediaType, decision.Confidence > 0)
-		if !j.takenBySureType(ctx, request, others, ids[i], floor, result, k) {
-			j.weighReadings(ctx, request, group, others, ids[i], k, floor, result)
+		var others []routed
+		// A unit naming its own type outright is read by no other: a namesake is not a reading.
+		if !namesItsType(group.importer, request.Units[k]) {
+			limit := maxFallbackTypes
+			if decision.Confidence > 0 {
+				limit = maxSecondOpinions
+			}
+			if move && j.takenBySureType(ctx, request, fallbacks(j.importers, libraries, request.Units[k], group.mediaType, limit), ids[i], floor, result, k) {
+				continue
+			}
+			others = fallbacks(j.importers, libraries, request.Units[k], group.mediaType, everyType)
 		}
+		j.weighReadings(ctx, request, group, others, ids[i], k, floor, result, move)
 	}
 }
 
@@ -62,10 +75,11 @@ func (j *Job) take(ctx context.Context, asked importbatch.Request, other routed,
 	return true
 }
 
-// weighReadings pools what every asked type reads in a unit none was sure of, and places it as the type clearly ahead;
-// else it stays held with all the readings, ranked.
+// weighReadings pools what every other type reads in a held unit with the own type's candidates and places it as the
+// type clearly ahead (another type only with move); else it stays held with all the readings, ranked.
 func (j *Job) weighReadings(
-	ctx context.Context, request importbatch.Request, group importGroup, others []routed, id int64, k int, floor float64, result *importbatch.Result,
+	ctx context.Context, request importbatch.Request, group importGroup, others []routed, id int64, k int, floor float64,
+	result *importbatch.Result, move bool,
 ) {
 	own := request
 	own.Units, own.UnitIDs, own.Names = []inspect.Unit{request.Units[k]}, []int64{id}, nil
@@ -73,11 +87,18 @@ func (j *Job) weighReadings(
 	if len(ownMatch) != 1 || ownMatch[0].WorkID != 0 || ownMatch[0].External != nil {
 		return
 	}
+	own.DeferLead = false
+	// Held where it is, only an own candidate fit to lead can still be placed, so nothing else is looked up.
+	if !move && !slices.ContainsFunc(ownMatch[0].Candidates, func(c model.Identification) bool { return c.Fit != nil && c.Fit.Score >= model.ClearLeadFloor }) {
+		others = nil
+	}
 	// sides[0] is the library's own type, the rest parallel to others.
 	sides := [][]model.Identification{ownMatch[0].Candidates}
 	read := [][]model.Identification{nil}
 	for _, other := range others {
-		matches := other.importer.MatchUnits(ctx, importbatch.MatchRequestOf(askedOf(request, other, id, floor), false))
+		asked := askedOf(request, other, id, floor)
+		asked.DeferLead = false
+		matches := other.importer.MatchUnits(ctx, importbatch.MatchRequestOf(asked, false))
 		var candidates, readings []model.Identification
 		if len(matches) == 1 {
 			candidates, readings = matches[0].Candidates, readingsOf(other.mediaType, matches[0])
@@ -99,24 +120,29 @@ func (j *Job) weighReadings(
 	}
 	all := rivalsOf(0)
 	if len(all) == 0 {
+		// Nothing else reads it: the own type's lead stands as it was.
+		if request.DeferLead {
+			j.placeAsOwn(ctx, own, group, result, k)
+		}
 		return
 	}
 	for side := range sides {
+		if side > 0 && !move {
+			break
+		}
 		rivals := rivalsOf(side)
 		if _, ahead := (model.LeadRule{On: true, Rivals: rivals}).Pick(sides[side]); !ahead {
 			continue
 		}
 		if side == 0 {
 			own.Rivals = rivals
-			found, err := group.importer.ImportBatch(ctx, own)
-			if err == nil && len(found.Decisions) == 1 && found.Decisions[0].Decision != library.UnitQueue {
-				result.Decisions[k], result.Placements[k] = found.Decisions[0], found.Placements[0]
+			if j.placeAsOwn(ctx, own, group, result, k) {
 				return
 			}
 			continue
 		}
 		asked := askedOf(request, others[side-1], id, floor)
-		asked.Rivals = rivals
+		asked.Rivals, asked.DeferLead = rivals, false
 		if j.take(ctx, asked, others[side-1], floor, result, k) {
 			return
 		}
@@ -124,6 +150,16 @@ func (j *Job) weighReadings(
 	if len(sides[0]) > 0 {
 		result.Decisions[k].CandidatesJSON = library.CandidatesJSON(model.RankReadings(sides[0], all))
 	}
+}
+
+// placeAsOwn asks the own type again, now that the pool is known, and keeps its answer where it settles the unit.
+func (j *Job) placeAsOwn(ctx context.Context, own importbatch.Request, group importGroup, result *importbatch.Result, k int) bool {
+	found, err := group.importer.ImportBatch(ctx, own)
+	if err != nil || len(found.Decisions) != 1 || found.Decisions[0].Decision == library.UnitQueue {
+		return false
+	}
+	result.Decisions[k], result.Placements[k] = found.Decisions[0], found.Placements[0]
+	return true
 }
 
 // readingsOf is a type's answer as readings for another type's pool: what it is sure of, else its best candidates. A
@@ -168,7 +204,7 @@ func Readings(
 		return nil
 	}
 	var out []model.Identification
-	for _, other := range fallbacks(importers, libraries, unit, own, true) {
+	for _, other := range fallbacks(importers, libraries, unit, own, everyType) {
 		matches := other.importer.MatchUnits(ctx, importbatch.MatchRequest{
 			CategoryID: *other.category, SourcePath: sourcePath, Units: []inspect.Unit{other.unit}, Threshold: secondOpinionFloor(0),
 		})

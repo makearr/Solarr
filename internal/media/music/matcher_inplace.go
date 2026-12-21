@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/acoustid"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -463,7 +464,7 @@ func (m Matcher) runChain(
 		mediaObjectID := out.mediaObjectIDs[file.index]
 		fileRef := model.FileRef{MediaObjectID: &mediaObjectID, RootFolderID: &out.rootFolderID, RelPath: one.File.RelPath}
 		config := m.chainConfig()
-		config.Lead = works.LeadRule(m.categories, out.categoryID, m.threshold, 0, nil)
+		config.Lead = works.LeadRule(m.categories, out.categoryID, m.threshold, batch.MatchRequest{})
 		result, err := model.RunChain(ctx, identifiers, fileRef, config)
 		if err != nil {
 			m.logger.Warn("identify failed", slog.String("path", one.File.RelPath), slog.Any("error", err))

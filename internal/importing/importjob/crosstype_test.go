@@ -26,7 +26,7 @@ func (l *leadingImporter) Fit(unit inspect.Unit) float64 { return l.fitting.Fit(
 func (l *leadingImporter) MediaSizeFloorBytes() int64 { return l.fitting.floor }
 
 func (l *leadingImporter) MatchUnits(_ context.Context, request batch.MatchRequest) []batch.UnitMatch {
-	rule := model.LeadRule{On: !l.off && len(request.Rivals) > 0, Rivals: request.Rivals}
+	rule := model.LeadRule{On: !l.off && !request.DeferLead, Rivals: request.Rivals}
 	return []batch.UnitMatch{batch.UnitMatch{Candidates: l.candidates}.Lead(rule)}
 }
 
@@ -61,6 +61,8 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 		showType         string
 		filmContra       string
 		filmOff, showOff bool
+		filmNext         float64
+		chosen           bool
 		want             outcome
 	}{
 		"film clearly ahead of the series":   {film: 0.95, show: 0.5, want: outcome{category: 1, placed: true}},
@@ -70,7 +72,14 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 		"both close, the other type on top":  {film: 0.8, show: 0.88, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
 		"the rule switched off":              {film: 0.95, show: 0.5, filmOff: true, want: outcome{category: 1, readAsTV: true}},
 		"the rule switched off in the other": {film: 0.5, show: 0.95, showOff: true, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
-		"a hard fact against the best":       {film: 0.95, show: 0.5, filmContra: "year", want: outcome{category: 1, readAsTV: true}},
+		// The own type's lead (0.80 against 0.50) is final only after the other type, at 0.95, was asked.
+		"own lead, the other type ahead":  {film: 0.80, filmNext: 0.50, show: 0.95, want: outcome{category: 2, placed: true}},
+		"own lead, the other type close":  {film: 0.80, filmNext: 0.50, show: 0.90, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
+		"own lead, nothing else reads it": {film: 0.80, filmNext: 0.50, want: outcome{category: 1, placed: true}},
+		"own lead, the other type far":    {film: 0.80, filmNext: 0.50, show: 0.40, want: outcome{category: 1, placed: true}},
+		"chosen library, the other ahead": {film: 0.80, filmNext: 0.50, show: 0.95, chosen: true, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
+		"chosen library, own lead stands": {film: 0.80, filmNext: 0.50, show: 0.40, chosen: true, want: outcome{category: 1, placed: true}},
+		"a hard fact against the best":    {film: 0.95, show: 0.5, filmContra: "year", want: outcome{category: 1, readAsTV: true}},
 	} {
 		showType := "tv"
 		if tc.showType != "" {
@@ -83,7 +92,13 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 			return fittingImporter{fits: map[string]float64{".mkv": fit}, floor: 300 * 1024, workID: workID}
 		}
 		films := &leadingImporter{fitting: fits(0.6), candidates: []model.Identification{candidate("1", tc.film, tc.filmContra)}, off: tc.filmOff}
+		if tc.filmNext > 0 {
+			films.candidates = append(films.candidates, candidate("3", tc.filmNext, ""))
+		}
 		shows := &leadingImporter{fitting: fits(0.3), candidates: []model.Identification{candidate("2", tc.show, "")}, off: tc.showOff}
+		if tc.show == 0 {
+			shows.candidates = nil
+		}
 		job := importjob.NewJob(importjob.Config{
 			FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
 			Importers: map[string]batch.Importer{"movie": films, showType: shows}, Unassigned: "movie",
@@ -92,7 +107,12 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 			},
 			Clock: fx.clock, Logger: slog.New(slog.DiscardHandler),
 		})
-		if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, BestMatch: true}); err != nil {
+		payload := importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, BestMatch: !tc.chosen}
+		if tc.chosen {
+			category := int64(1)
+			payload.CategoryID = &category
+		}
+		if err := fx.run(t, job, payload); err != nil {
 			t.Fatalf("%s: Run: %v", name, err)
 		}
 		done, err := fx.sessions().List(t.Context(), library.ImportDone, false)
@@ -160,4 +180,20 @@ func (r *judgingReader) MatchUnits(_ context.Context, request batch.MatchRequest
 
 func (r *judgingReader) ImportBatch(context.Context, batch.Request) (batch.Result, error) {
 	return batch.Result{}, nil
+}
+
+// A scan asks every type that could read the unit, not only the best fitting one.
+func TestReadings_AsksEveryType(t *testing.T) {
+	sure := func(title string) *judgingReader {
+		return &judgingReader{match: batch.UnitMatch{Confidence: 0.97, Title: title, WorkID: 3}}
+	}
+	got := importjob.Readings(t.Context(), map[string]batch.Importer{
+		"movie": &leadingImporter{}, "tv": sure("a"), "adult": sure("b"), "book": sure("c"), "comic": sure("d"),
+	}, []importjob.Library{
+		{CategoryID: 1, MediaType: "movie"}, {CategoryID: 2, MediaType: "tv"}, {CategoryID: 3, MediaType: "adult"},
+		{CategoryID: 4, MediaType: "book"}, {CategoryID: 5, MediaType: "comic"},
+	}, "movie", "/library", inspect.Unit{Media: []inspect.File{{RelPath: "Film.2001.mkv", SizeBytes: 1 << 30, Class: inspect.ClassMedia}}})
+	if len(got) != 4 {
+		t.Errorf("readings = %+v, want one of every other type", got)
+	}
 }
