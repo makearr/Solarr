@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/comicinfo"
 	"github.com/makearr/Solarr/internal/identify/edition"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsecomic"
 	"github.com/makearr/Solarr/internal/importing/batch"
@@ -197,7 +198,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, ev Evidence) (w
 			return id, named, nil, true
 		}
 	}
-	return 0, nil, identifications(found, ev, preferred), true
+	return 0, nil, fitted(found, ev, preferred), true
 }
 
 // inLibrary finds the held series whose title or alias is the evidence's, with a year that agrees; two held series of one
@@ -399,6 +400,31 @@ func identifications(found []Candidate, ev Evidence, preferred []string) []model
 			Confidence: max(0.1, 0.8*score),
 			Evidence:   model.WithPicture(evidence, candidate.Cover),
 		})
+	}
+	return out
+}
+
+// fitted are the hits a person picks from, each scored for the clear-lead rule.
+func fitted(found []Candidate, ev Evidence, preferred []string) []model.Identification {
+	out := identifications(found, ev, preferred)
+	claim := match.Facts{Titles: []string{ev.Series}}
+	if ev.Year > 0 {
+		claim.Date = strconv.Itoa(ev.Year)
+	}
+	for index := range out {
+		for _, candidate := range found {
+			if out[index].ExternalID == nil || out[index].ExternalID.Provider != candidate.Provider || out[index].ExternalID.ExternalID != candidate.ID {
+				continue
+			}
+			listing := match.Facts{Titles: []string{candidate.Title, yearSuffix.ReplaceAllString(candidate.Title, "")}}
+			if candidate.Year > 0 {
+				listing.Date = strconv.Itoa(candidate.Year)
+			}
+			out[index].Fit = match.Fit(claim, listing)
+			if len(ev.IDs) > 0 {
+				out[index].Fit.Contradiction = "id"
+			}
+		}
 	}
 	return out
 }

@@ -552,6 +552,7 @@ type ImportUnit struct {
 	EditionCreated int64
 	PackID         sql.NullInt64
 	CategoryID     sql.NullInt64
+	CreatedItemID  int64
 }
 
 type ImportUnitExtra struct {

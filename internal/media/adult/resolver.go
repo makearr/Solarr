@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parseadult"
 	"github.com/makearr/Solarr/internal/importing/batch"
@@ -144,7 +145,7 @@ func (r Resolver) ResolveKnown(ctx context.Context, categoryID int64, info parse
 		return 0, nil, slices.Concat(byPhash, []model.Identification{film.identification()}, r.identifications(candidates))
 	}
 	r.logPick(info, candidates, "")
-	return 0, nil, append(byPhash, r.identifications(candidates)...)
+	return 0, nil, append(byPhash, r.fitted(candidates, info)...)
 }
 
 // sceneOfHash is the scene a hash stands for: the only one a server holds under it, else the one the file's name agrees with.
@@ -626,6 +627,28 @@ func (r Resolver) identifications(candidates []Candidate) []model.Identification
 			Confidence: max(0.1, 0.6-0.05*float64(rank)),
 			Evidence:   model.WithPicture(evidence, candidate.Cover),
 		})
+	}
+	return out
+}
+
+// fitted are the hits a person picks from, each scored for the clear-lead rule.
+func (r Resolver) fitted(candidates []Candidate, info parseadult.Info) []model.Identification {
+	claim := match.Facts{Titles: []string{info.Title}, Date: info.Date, Maker: info.Studio, Seconds: info.DurationSec}
+	if claim.Date == "" && info.Year > 0 {
+		claim.Date = strconv.Itoa(info.Year)
+	}
+	out := r.identifications(candidates)
+	next := 0
+	for _, candidate := range candidates {
+		if _, externalID := CandidateID(candidate.IDs); externalID == "" {
+			continue
+		}
+		listing := match.Facts{Titles: []string{candidate.Title}, Date: candidate.Date, Maker: candidate.Studio, Seconds: candidate.DurationSec}
+		if listing.Date == "" && candidate.Year > 0 {
+			listing.Date = strconv.Itoa(candidate.Year)
+		}
+		out[next].Fit = match.Fit(claim, listing)
+		next++
 	}
 	return out
 }

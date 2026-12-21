@@ -149,6 +149,8 @@ type ConsumerConfig struct {
 	// UnverifiedProfile is the quality profile an unverified work's item takes; set, core gives such a work an item that is
 	// never wanted and attaches its files whole, nil leaves both to the type's AfterRecord.
 	UnverifiedProfile func(categoryID int64) int64
+	// Profiles is the quality profile of the item a scanned file's work gets when it has none.
+	Profiles Categories
 	// Categories answers a library's Change File Date; nil changes no date.
 	Categories CategoryReader
 	// Claim is what a folder's name claims of the files in it (a release name's format); nil claims nothing.
@@ -580,11 +582,11 @@ func (c Consumer) attach(
 	for _, workID := range order {
 		whole := byWork[workID]
 		if len(whole) > 0 {
-			count, err := c.config.Series.AttachWholeFiles(ctx, now, workID, root.ID, whole)
+			result, err := c.config.Series.AttachWholeFiles(ctx, now, workID, root.ID, whole, NewItem(c.config.Profiles, categoryID))
 			if err != nil {
 				return 0, nil, nil, fmt.Errorf("%s: %w", c.config.MediaType, err)
 			}
-			attached += count
+			attached += result.Files
 		}
 		placed = append(placed, whole...)
 		links := partLinks[workID]
@@ -799,6 +801,11 @@ func (c Consumer) match(ctx context.Context, root settings.RootFolder, categoryI
 		unit := unitMatches[unitOf[i]]
 		file := unit.Files[observed.File.RelPath]
 		match := scanMatch{Claim: file.Claim, Passes: file.Passes, Retry: file.Retry}
+		if unit.ClearLead {
+			match.Passes = append(slices.Clone(match.Passes), library.AttemptPass{
+				Pass: model.EvidenceClearLead, Outcome: library.AttemptIdentified, Candidates: library.AttemptCandidatesFrom(unit.Candidates),
+			})
+		}
 		switch {
 		case unit.WorkID < 0, file.Ignored && (file.Unplaced || unit.WorkID == 0):
 			match.WorkID = Excluded

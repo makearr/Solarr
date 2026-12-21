@@ -10,6 +10,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 	"github.com/makearr/Solarr/internal/scanning/scan"
@@ -78,8 +79,9 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 
 func (m Matcher) matchBook(ctx context.Context, resolver Resolver, request batch.MatchRequest, unit inspect.Unit) batch.UnitMatch {
 	workID, external, candidates, read, answered := m.identifyBook(ctx, resolver, request, unit)
-	match := batch.UnitMatchOfResolved(workID, external, candidates)
-	if workID == 0 && external == nil && request.InPlace && answered {
+	match := batch.UnitMatchOfResolved(workID, external, candidates).Lead(
+		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold))
+	if match.WorkID == 0 && match.External == nil && request.InPlace && answered {
 		if local, title, ok := m.format().unverifiedOf(read); ok {
 			match.External, match.Title, match.Confidence = &local, title, local.Confidence
 		}

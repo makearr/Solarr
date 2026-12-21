@@ -112,12 +112,12 @@ VALUES (sqlc.arg(session_id), sqlc.arg(rel_path), sqlc.arg(shape), sqlc.arg(file
         sqlc.arg(reason), sqlc.arg(category_id))
 RETURNING id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
           work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-          edition_created, pack_id, category_id;
+          edition_created, pack_id, category_id, created_item_id;
 
 -- name: ListImportUnits :many
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-       edition_created, pack_id, category_id
+       edition_created, pack_id, category_id, created_item_id
 FROM import_unit WHERE session_id = ? ORDER BY id;
 
 -- Cursor-paginated, unlike ListImportUnits above: a session's own unit count
@@ -129,7 +129,7 @@ FROM import_unit WHERE session_id = ? ORDER BY id;
 -- name: ListImportUnitsPage :many
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-       edition_created, pack_id, category_id
+       edition_created, pack_id, category_id, created_item_id
 FROM import_unit
 WHERE session_id = sqlc.arg(session_id) AND id > sqlc.arg(after_id)
   AND (sqlc.arg(filter_by_decision) = 0 OR decision = sqlc.arg(decision))
@@ -139,7 +139,7 @@ LIMIT sqlc.arg(page_size);
 -- name: GetImportUnit :one
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-       edition_created, pack_id, category_id
+       edition_created, pack_id, category_id, created_item_id
 FROM import_unit WHERE id = ?;
 
 -- The only mutation IDENTIFY needs once it exists: a unit starts QUEUE with no
@@ -163,7 +163,7 @@ UPDATE import_unit SET category_id = sqlc.arg(category_id) WHERE id = sqlc.arg(i
 -- name: ListUnplacedCommitUnits :many
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-       edition_created, pack_id, category_id
+       edition_created, pack_id, category_id, created_item_id
 FROM import_unit
 WHERE session_id = ? AND decision = 'COMMIT' AND work_id IS NULL
 ORDER BY id;
@@ -185,7 +185,8 @@ LIMIT sqlc.arg(page_size);
 -- name: SetImportUnitPlacement :exec
 UPDATE import_unit SET work_id = sqlc.arg(work_id), edition_id = sqlc.arg(edition_id),
                         work_created = sqlc.arg(work_created),
-                        edition_created = sqlc.arg(edition_created)
+                        edition_created = sqlc.arg(edition_created),
+                        created_item_id = sqlc.arg(created_item_id)
 WHERE id = sqlc.arg(id);
 
 -- library_path_id is nullable: 0029's own migration comment explains why
@@ -220,7 +221,7 @@ ORDER BY iuf.id;
 -- must be cleared before that work can be deleted, not only the unit that
 -- created it).
 -- name: ClearImportUnitPlacement :exec
-UPDATE import_unit SET work_id = NULL, edition_id = NULL, work_created = 0, edition_created = 0
+UPDATE import_unit SET work_id = NULL, edition_id = NULL, work_created = 0, edition_created = 0, created_item_id = 0
 WHERE id = ?;
 
 -- One row per (unit, method) for a whole session, so the import screen can

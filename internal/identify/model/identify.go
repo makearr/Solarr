@@ -87,6 +87,8 @@ type Identification struct {
 	Precedence Precedence
 	Confidence float64
 	Evidence   []MatchEvidence
+	// Fit is the shared evidence score of a searched candidate; nil judges it by Confidence.
+	Fit *Fit
 }
 
 // Precedence ranks kinds of evidence, strongest last so the zero value is the weakest.

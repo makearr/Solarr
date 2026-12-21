@@ -370,6 +370,7 @@ function LibraryQualityEditor() {
       </section>
 
       <LibrarySettingsSection libraryId={id} section="quality" title={t("qualityProfiles.delayProfile")} />
+      <LibrarySettingsSection libraryId={id} section="identification" title={t("librarySettings.identification")} />
 
 
       {quality.data.warnings.map((warning) => (

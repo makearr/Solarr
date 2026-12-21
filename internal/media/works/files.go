@@ -13,8 +13,10 @@ import (
 // and with it, when asked or when the type's work is a folder, every other queued file beside it.
 type Files struct {
 	// Resolve finds or adds the work a placement names; 0 when it could not.
-	Resolve      func(ctx context.Context, categoryID int64, placement media.Placement) (int64, error)
-	Series       library.Series
+	Resolve func(ctx context.Context, categoryID int64, placement media.Placement) (int64, error)
+	Series  library.Series
+	// Categories gives a work without a wanted item the library's.
+	Categories   Categories
 	Unidentified library.Unidentified
 	Clock        clock.Clock
 	// WholeFolder places a file's folder with it always: an audiobook's chapters.
@@ -52,7 +54,7 @@ func (f Files) PlaceFile(ctx context.Context, categoryID, mediaObjectID int64, p
 		}
 	}
 	now := f.Clock.Now()
-	if _, err := f.Series.AttachWholeFiles(ctx, now, workID, entry.RootFolderID, files); err != nil {
+	if _, err := f.Series.AttachWholeFiles(ctx, now, workID, entry.RootFolderID, files, NewItem(f.Categories, categoryID)); err != nil {
 		return workID, 0, err
 	}
 	for _, id := range files {

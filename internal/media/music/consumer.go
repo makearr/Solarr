@@ -28,6 +28,7 @@ const (
 // Categories answers what a scan does with an album nobody asked for (section 19.6); asked fresh per batch, never cached.
 type Categories interface {
 	Category(id int64) (settings.Category, bool)
+	ProfileFor(category settings.Category, fallback int64) int64
 }
 
 // CategoryFinder resolves the category for discovery when nothing is configured (a subscription has no root to inherit from), including a by-id lookup preferred when recorded.
@@ -110,7 +111,7 @@ func NewConsumer(config ConsumerConfig) Consumer {
 	shared := works.ConsumerConfig{
 		MediaType: "music", Plural: "albums", UnitOf: matcher.UnitOf, Matcher: matcher,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Clock: config.Clock, Logger: logger,
-		Identity: &identity, Attempts: config.Attempts, Desired: config.Desired, Categories: config.Categories,
+		Identity: &identity, Attempts: config.Attempts, Desired: config.Desired, Categories: config.Categories, Profiles: config.Categories,
 		// ADR-39's claimed half, read from the release folder's name.
 		Claim: func(folder string) (library.AttributeClaim, bool) {
 			return attributeClaimFromReleaseName(path.Base(folder)), true

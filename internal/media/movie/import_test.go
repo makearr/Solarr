@@ -479,3 +479,38 @@ func TestCommitHeldRecordsThatItCreatedTheFilmAPersonNamed(t *testing.T) {
 		t.Errorf("a commit into a film that was already held claims it created it: %+v", again)
 	}
 }
+
+// A film the library holds without a wanted item gets one with the file, unwanted and under the library's profile.
+func TestCommitHeldGivesAFilmWithoutAWantedItemOne(t *testing.T) {
+	importer, fsys, write, _, opened := newImporterOver(t, 1<<30, nil)
+	folder := "Some.Folder"
+	request := batch.HeldRequest{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", As: &batch.Named{Provider: movie.ProviderTMDB, ExternalID: "603"},
+		Unit: inspect.Unit{Directory: folder, Media: []inspect.File{write(folder + "/film.mkv")}}}
+	placed, err := importer.CommitHeld(t.Context(), request)
+	if err != nil || placed.ItemID != 0 {
+		t.Fatalf("first commit = %+v, %v; a film with its item gets no second one", placed, err)
+	}
+	for _, statement := range []string{"DELETE FROM desired_item", "DELETE FROM work_file", "DELETE FROM library_path"} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := fsys.Remove("/library/The Example Film (1999)/The Example Film (1999).mkv"); err != nil {
+		t.Fatal(err)
+	}
+	other := "Other.Folder"
+	again, err := importer.CommitHeld(t.Context(), batch.HeldRequest{SessionID: 2, CategoryID: 3, SourcePath: "/downloads", WorkID: placed.WorkID,
+		Unit: inspect.Unit{Directory: other, Media: []inspect.File{write(other + "/film.mkv")}}})
+	if err != nil {
+		t.Fatalf("commit into a film without an item: %v", err)
+	}
+	var id, category, profile, monitored, files int64
+	row := opened.Read().QueryRowContext(t.Context(), `SELECT d.id, d.category_id, d.profile_id, d.monitored,
+		(SELECT COUNT(*) FROM desired_item_file f WHERE f.desired_item_id = d.id) FROM desired_item d WHERE d.work_id = ?`, placed.WorkID)
+	if err := row.Scan(&id, &category, &profile, &monitored, &files); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := [5]int64{again.ItemID, category, profile, monitored, files}, [5]int64{id, 3, 4, 0, 1}; got != want {
+		t.Errorf("item created, category, profile, monitored, files = %v, want %v", got, want)
+	}
+}

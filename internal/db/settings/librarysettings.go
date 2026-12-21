@@ -94,6 +94,12 @@ var QualityUpgradesKey = NewLibraryKey(LibrarySettingDef{
 	Help: "Whether a file is replaced by a better one; off, a work with every part is complete.",
 }, true)
 
+// ClearLeadKey lets a match that is clearly ahead be placed below the commit threshold.
+var ClearLeadKey = NewLibraryKey(LibrarySettingDef{
+	Key: "identification.clear_lead", Tier: TierNormal, Section: "identification", Name: "Place a clearly leading match",
+	Help: "A file whose best match is below the commit threshold is placed when it fits well and is far ahead of the next one.",
+}, true)
+
 // Group 1 of the category scalars: what a scan monitors, what a library's searches weigh, who may see it. None has a
 // registry-drawn section yet; their screens are still their own.
 var (
@@ -125,7 +131,7 @@ var (
 
 // libraryKeyDefs is every per-library setting; a new key is added here and nowhere else.
 var libraryKeyDefs = []LibrarySettingDef{
-	PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def,
+	PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def, ClearLeadKey.def,
 	MonitorDiscoveredKey.def, MonitorReleaseTypesKey.def, TVMonitorKey.def, SearchShareKey.def, MaxAgeKey.def, AllowUnratedKey.def,
 	PropersRepacksKey.def, RescanAfterRefreshKey.def, ChangeFileDateKey.def, DeleteEmptyFoldersKey.def,
 	CreateEmptyArtistFoldersKey.def, UnmonitorDeletedKey.def, SetPermissionsKey.def, ChmodFolderKey.def, ChownGroupKey.def,

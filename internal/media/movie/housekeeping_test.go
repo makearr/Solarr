@@ -37,7 +37,7 @@ func TestHousekeepingUnmonitorsOnlyTheMovieWhoseFileIsGone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), addNow, added.WorkID, 9, []int64{registered[index].MediaObjectID}); err != nil {
+		if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), addNow, added.WorkID, 9, []int64{registered[index].MediaObjectID}, library.NewItem{}); err != nil {
 			t.Fatal(err)
 		}
 		items = append(items, added.ItemID)

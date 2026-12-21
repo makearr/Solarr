@@ -174,7 +174,7 @@ func (c Catalog) Refresh(ctx context.Context, categoryID, workID int64) error {
 // NewFiles is the media.PlacingFiles: the shared one with the scene a person names.
 func NewFiles(resolver Resolver, unidentified library.Unidentified, clock clock.Clock, allowAgain func(ctx context.Context, provider, externalID string) error) works.Files {
 	return works.Files{
-		Series: resolver.Service.Series, Unidentified: unidentified, Clock: clock, AllowAgain: allowAgain,
+		Series: resolver.Service.Series, Categories: resolver.Categories, Unidentified: unidentified, Clock: clock, AllowAgain: allowAgain,
 		Resolve: func(ctx context.Context, categoryID int64, placement media.Placement) (int64, error) {
 			if placement.Provider == ProviderFilm {
 				return resolver.AddFilm(ctx, categoryID, placement.ExternalID)

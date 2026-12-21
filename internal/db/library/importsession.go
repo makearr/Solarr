@@ -125,6 +125,8 @@ type Unit struct {
 	// WorkCreated/EditionCreated record whether CommitUnit created the row or matched one, false until RecordPlacement; a revert deletes only created rows (ADR-48).
 	WorkCreated    bool
 	EditionCreated bool
+	// CreatedItemID is the wanted item the placement created, 0 for none.
+	CreatedItemID int64
 	// PackID is non-nil once todo 4.11's own detection (run once, after WALK
 	// finishes) finds this unit belongs to a pack -- nil is the overwhelming
 	// common case (a single-release import).
@@ -301,6 +303,8 @@ type Placement struct {
 	WorkCreated    bool
 	EditionID      *int64
 	EditionCreated bool
+	// ItemID is the wanted item the import created for a work that had none, 0 otherwise.
+	ItemID         int64
 	MediaObjectIDs []int64
 	// LibraryPathIDs is parallel to MediaObjectIDs -- see Placed's own doc
 	// comment (internal/media/music). Left nil by a caller that cannot supply
@@ -339,6 +343,7 @@ func (s ImportSessions) RecordPlacement(ctx context.Context, unitID int64, place
 			EditionID:      nullInt64(placement.EditionID),
 			WorkCreated:    boolToInt(placement.WorkCreated),
 			EditionCreated: boolToInt(placement.EditionCreated),
+			CreatedItemID:  placement.ItemID,
 		}); err != nil {
 			return fmt.Errorf("set unit %d placement: %w", unitID, err)
 		}
@@ -902,7 +907,7 @@ func unitFromRow(row librarydb.ImportUnit) Unit {
 		Decision: row.Decision, WorkID: int64Ptr(row.WorkID), EditionID: int64Ptr(row.EditionID),
 		EvidenceJSON: row.EvidenceJson, CandidatesJSON: row.CandidatesJson.String, Reason: row.Reason.String,
 		WorkCreated: row.WorkCreated != 0, EditionCreated: row.EditionCreated != 0,
-		PackID: int64Ptr(row.PackID), CategoryID: int64Ptr(row.CategoryID),
+		PackID: int64Ptr(row.PackID), CategoryID: int64Ptr(row.CategoryID), CreatedItemID: row.CreatedItemID,
 	}
 }
 
@@ -911,4 +916,15 @@ func int64Ptr(v sql.NullInt64) *int64 {
 		return nil
 	}
 	return &v.Int64
+}
+
+// DeleteCreatedItem removes the wanted item an import created, while it is still empty and unmonitored.
+func (s ImportSessions) DeleteCreatedItem(ctx context.Context, workID, itemID int64) error {
+	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).DeleteUnwantedEmptyItem(ctx, librarydb.DeleteUnwantedEmptyItemParams{ID: itemID, WorkID: workID})
+	})
+	if err != nil {
+		return fmt.Errorf("library: delete created item %d: %w", itemID, err)
+	}
+	return nil
 }

@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media"
 )
 
@@ -12,6 +15,42 @@ import (
 type Categories interface {
 	Category(id int64) (settings.Category, bool)
 	ProfileFor(category settings.Category, fallback int64) int64
+}
+
+// NewItem is the wanted item the library gives a work that reaches it without one.
+func NewItem(categories Categories, categoryID int64) library.NewItem {
+	if categories == nil {
+		return library.NewItem{}
+	}
+	category, found := categories.Category(categoryID)
+	if !found {
+		return library.NewItem{}
+	}
+	return library.NewItem{CategoryID: categoryID, ProfileID: categories.ProfileFor(category, 0)}
+}
+
+// LeadRule is the library's clear-lead rule for one match. It is off where the library switched it off and where the
+// request raised the threshold (another type's second opinion).
+func LeadRule(categories CategoryReader, categoryID int64, configured func() float64, raised float64) model.LeadRule {
+	threshold := model.FolderLooseMatch
+	if configured != nil {
+		threshold = configured()
+	}
+	var category settings.Category
+	if categories != nil {
+		category, _ = categories.Category(categoryID)
+	}
+	if raised > threshold || !settings.GetCategory(category, settings.ClearLeadKey) {
+		return model.LeadRule{}
+	}
+	return model.LeadRule{Threshold: threshold}
+}
+
+// RecordLead puts the fits a clear-lead placement stood on onto its import decision.
+func RecordLead(decision *library.UnitDecision, match batch.UnitMatch) {
+	if match.ClearLead {
+		decision.Confidence, decision.CandidatesJSON = match.Confidence, library.CandidatesJSON(match.Candidates)
+	}
 }
 
 // Source is a media type's part of an add: looking its works up at the providers, knowing which it holds, and storing

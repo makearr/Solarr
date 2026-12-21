@@ -65,3 +65,6 @@ CREATE TABLE subtitle_block (
   blocked_at      INTEGER NOT NULL,
   PRIMARY KEY (media_object_id, provider, subtitle_id)
 ) WITHOUT ROWID;
+
+-- The wanted item an import created for a work that had none, which a revert removes; 0 for none.
+ALTER TABLE import_unit ADD COLUMN created_item_id INTEGER NOT NULL DEFAULT 0;

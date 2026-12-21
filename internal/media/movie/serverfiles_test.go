@@ -30,7 +30,7 @@ func TestServerFilesWritesTheNFOAndPicturesOnceAndOnlyOnWritableRoots(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), addNow, added.WorkID, 9, []int64{registered[0].MediaObjectID}); err != nil {
+	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), addNow, added.WorkID, 9, []int64{registered[0].MediaObjectID}, library.NewItem{}); err != nil {
 		t.Fatal(err)
 	}
 	writable := settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true}

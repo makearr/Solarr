@@ -12,7 +12,7 @@ import (
 )
 
 const clearImportUnitPlacement = `-- name: ClearImportUnitPlacement :exec
-UPDATE import_unit SET work_id = NULL, edition_id = NULL, work_created = 0, edition_created = 0
+UPDATE import_unit SET work_id = NULL, edition_id = NULL, work_created = 0, edition_created = 0, created_item_id = 0
 WHERE id = ?
 `
 
@@ -359,7 +359,7 @@ func (q *Queries) GetImportSession(ctx context.Context, id int64) (ImportSession
 const getImportUnit = `-- name: GetImportUnit :one
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-       edition_created, pack_id, category_id
+       edition_created, pack_id, category_id, created_item_id
 FROM import_unit WHERE id = ?
 `
 
@@ -384,6 +384,7 @@ func (q *Queries) GetImportUnit(ctx context.Context, id int64) (ImportUnit, erro
 		&i.EditionCreated,
 		&i.PackID,
 		&i.CategoryID,
+		&i.CreatedItemID,
 	)
 	return i, err
 }
@@ -435,7 +436,7 @@ VALUES (?1, ?2, ?3, ?4,
         ?12, ?13)
 RETURNING id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
           work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-          edition_created, pack_id, category_id
+          edition_created, pack_id, category_id, created_item_id
 `
 
 type InsertImportUnitParams struct {
@@ -489,6 +490,7 @@ func (q *Queries) InsertImportUnit(ctx context.Context, arg InsertImportUnitPara
 		&i.EditionCreated,
 		&i.PackID,
 		&i.CategoryID,
+		&i.CreatedItemID,
 	)
 	return i, err
 }
@@ -919,7 +921,7 @@ func (q *Queries) ListImportUnitMedia(ctx context.Context, unitID int64) ([]Impo
 const listImportUnits = `-- name: ListImportUnits :many
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-       edition_created, pack_id, category_id
+       edition_created, pack_id, category_id, created_item_id
 FROM import_unit WHERE session_id = ? ORDER BY id
 `
 
@@ -950,6 +952,7 @@ func (q *Queries) ListImportUnits(ctx context.Context, sessionID int64) ([]Impor
 			&i.EditionCreated,
 			&i.PackID,
 			&i.CategoryID,
+			&i.CreatedItemID,
 		); err != nil {
 			return nil, err
 		}
@@ -967,7 +970,7 @@ func (q *Queries) ListImportUnits(ctx context.Context, sessionID int64) ([]Impor
 const listImportUnitsPage = `-- name: ListImportUnitsPage :many
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-       edition_created, pack_id, category_id
+       edition_created, pack_id, category_id, created_item_id
 FROM import_unit
 WHERE session_id = ?1 AND id > ?2
   AND (?3 = 0 OR decision = ?4)
@@ -1022,6 +1025,7 @@ func (q *Queries) ListImportUnitsPage(ctx context.Context, arg ListImportUnitsPa
 			&i.EditionCreated,
 			&i.PackID,
 			&i.CategoryID,
+			&i.CreatedItemID,
 		); err != nil {
 			return nil, err
 		}
@@ -1111,7 +1115,7 @@ func (q *Queries) ListSessionsWithUnplacedCommits(ctx context.Context, arg ListS
 const listUnplacedCommitUnits = `-- name: ListUnplacedCommitUnits :many
 SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        work_id, edition_id, evidence_json, candidates_json, reason, work_created,
-       edition_created, pack_id, category_id
+       edition_created, pack_id, category_id, created_item_id
 FROM import_unit
 WHERE session_id = ? AND decision = 'COMMIT' AND work_id IS NULL
 ORDER BY id
@@ -1149,6 +1153,7 @@ func (q *Queries) ListUnplacedCommitUnits(ctx context.Context, sessionID int64) 
 			&i.EditionCreated,
 			&i.PackID,
 			&i.CategoryID,
+			&i.CreatedItemID,
 		); err != nil {
 			return nil, err
 		}
@@ -1311,8 +1316,9 @@ func (q *Queries) SetImportUnitDecision(ctx context.Context, arg SetImportUnitDe
 const setImportUnitPlacement = `-- name: SetImportUnitPlacement :exec
 UPDATE import_unit SET work_id = ?1, edition_id = ?2,
                         work_created = ?3,
-                        edition_created = ?4
-WHERE id = ?5
+                        edition_created = ?4,
+                        created_item_id = ?5
+WHERE id = ?6
 `
 
 type SetImportUnitPlacementParams struct {
@@ -1320,6 +1326,7 @@ type SetImportUnitPlacementParams struct {
 	EditionID      sql.NullInt64
 	WorkCreated    int64
 	EditionCreated int64
+	CreatedItemID  int64
 	ID             int64
 }
 
@@ -1332,6 +1339,7 @@ func (q *Queries) SetImportUnitPlacement(ctx context.Context, arg SetImportUnitP
 		arg.EditionID,
 		arg.WorkCreated,
 		arg.EditionCreated,
+		arg.CreatedItemID,
 		arg.ID,
 	)
 	return err

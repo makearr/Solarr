@@ -108,3 +108,5 @@ func matchUnit(t *testing.T, importing placing, request batch.Request, unit insp
 	match := importing.config.Matcher.MatchUnits(t.Context(), batch.MatchRequestOf(request, false))[0]
 	return match.WorkID, match.Candidates
 }
+
+func (newsImportCategories) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }

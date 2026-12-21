@@ -203,6 +203,19 @@ album matches were squeezed under 0.68 to rank below tags and then bypassed the 
 entirely, so the setting did nothing for most imports. Scanning the test library gives the same
 identity for all ~1,100 files before and after.
 
+## Placed by a clear lead
+
+A candidate below the threshold is still placed when it is **clearly ahead** (`model.LeadRule`, every media type): it
+scores at least 0.75 and at least 0.15 more than every other candidate. Never alone, never when a hard fact speaks against
+it (another year, maker or sequel number, a length it cannot have, an id of the file's own that names nothing), never when
+the next one is the same title and year under another id. The per-library setting `identification.clear_lead` (on) turns it
+off; a request that raised the threshold (a second opinion of another media type) does not use it. The evidence is
+`clear_lead: "<best> <next>"`.
+
+For films, series, scenes, books and comics the score is `match.Fit`: 0.8 × title similarity cubed, plus 0.15 for the same
+day, 0.08 for the same month or bare year, 0.05 for a year off by one, 0.1 for the same maker; the same maker on the same
+day scores at least 0.85. Music uses its own confidence.
+
 ## The record, and the manual decision
 
 Every run for a file its embedded MBIDs did not settle is stored (`identification_attempt`,

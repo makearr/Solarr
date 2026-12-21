@@ -57,7 +57,7 @@ func NewConsumer(config ConsumerConfig) Consumer {
 	return Consumer{works.NewConsumer(works.ConsumerConfig{
 		MediaType: MediaType, Plural: "movies", OSHash: true, ParallelFiles: config.ParallelFiles, Matcher: config.Matcher, Adder: config.Matcher.Resolver,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
-		Clock: config.Clock, Logger: logger, Categories: config.Categories,
+		Clock: config.Clock, Logger: logger, Categories: config.Categories, Profiles: config.Matcher.Resolver.Categories,
 		Basics: config.Service.Reader.Basics, ReleaseDay: releaseDay,
 	})}
 }

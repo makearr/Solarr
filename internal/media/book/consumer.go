@@ -47,7 +47,7 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		MediaType: config.Service.Format.MediaType, Plural: "books",
 		Matcher: config.Matcher, Adder: config.Matcher.Resolver, Readable: config.Matcher.Readable, UnitOf: config.Matcher.UnitOf,
 		FS: config.FS, Physical: config.Physical, Unidentified: config.Unidentified, Series: config.Service.Series,
-		Clock: config.Clock, Logger: logger, Identity: &config.Identity, Desired: &config.Desired, Categories: config.Categories,
+		Clock: config.Clock, Logger: logger, Identity: &config.Identity, Desired: &config.Desired, Categories: config.Categories, Profiles: config.Matcher.Resolver.Categories,
 		Basics:            config.Service.Reader.Basics,
 		UnverifiedProfile: config.Matcher.Resolver.profileOf,
 	})}

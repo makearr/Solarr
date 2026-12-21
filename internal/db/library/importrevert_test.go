@@ -647,3 +647,69 @@ func TestReleaseUnplacedWork_DeletesAnEmptyWorkAndKeepsOneWithAFile(t *testing.T
 		}
 	}
 }
+
+// A revert removes the wanted item its import created for a held work, and no other: not one that was there, and not one
+// a person has come to want.
+func TestImportRevert_RemovesOnlyTheItemItsImportCreated(t *testing.T) {
+	for name, test := range map[string]struct {
+		existing, wantedSince bool
+		items                 int
+	}{
+		"created by the import": {items: 0},
+		"there before":          {existing: true, items: 1},
+		"wanted since":          {wantedSince: true, items: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			opened, _ := newLibrary(t)
+			fake := clock.NewFakeAtEpoch()
+			fsys := fsx.NewMem(fake)
+			putTestFile(t, fsys, "/media/root/Film/film.mkv", []byte("fake video"))
+			work := createWork(t, opened, "movie", "Held Film")
+			object := createObject(t, opened, "quick-item", int64(len("fake video")))
+			addPath(t, opened, object.ID, 1, "Film/film.mkv")
+			ctx := t.Context()
+			if test.existing {
+				if _, err := library.NewDesired(opened).EnsureAlbumItem(ctx, library.AlbumRequest{WorkID: work.ID, CategoryID: 7, ProfileID: 2, RequiredWithoutParts: 1}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			attached, err := library.NewSeries(opened).AttachWholeFiles(ctx, fake.Now(), work.ID, 1, []int64{object.ID}, library.NewItem{CategoryID: 7, ProfileID: 2})
+			if err != nil || attached.Files != 1 || (attached.ItemID == 0) != test.existing {
+				t.Fatalf("AttachWholeFiles = %+v, %v", attached, err)
+			}
+			sessions := library.NewImportSessions(opened)
+			categoryID := int64(7)
+			sessionID, err := sessions.Create(ctx, library.NewSession{SourcePath: "/downloads/x", Origin: library.ImportOriginManual, CategoryID: &categoryID, Threshold: 0.9, StartedAt: 100})
+			if err != nil {
+				t.Fatal(err)
+			}
+			unitIDs, err := sessions.AddUnits(ctx, sessionID, []library.NewUnit{{RelPath: "Film", Shape: library.UnitSet, FileCount: 1, Bytes: 10, EvidenceJSON: "{}"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := sessions.SetUnitDecisions(ctx, sessionID, []library.UnitDecision{{UnitID: unitIDs[0], Decision: library.UnitCommit, Confidence: 0.95}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := sessions.RecordPlacement(ctx, unitIDs[0], library.Placement{WorkID: work.ID, ItemID: attached.ItemID, MediaObjectIDs: []int64{object.ID}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := sessions.Finish(ctx, sessionID, library.ImportDone, 150, ""); err != nil {
+				t.Fatal(err)
+			}
+			if test.wantedSince {
+				if _, err := opened.WriteDB().ExecContext(ctx, "UPDATE desired_item SET monitored = 1"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			revert := library.NewImportRevert(sessions, library.NewPhysical(opened), library.NewIdentity(opened),
+				library.NewRecycleBin(opened, fsys, fake), rootPathLookup(map[int64]string{1: "/media/root"}))
+			if _, err := revert.Revert(ctx, sessionID, library.Recycling{Retain: 168 * time.Hour}, 200); err != nil {
+				t.Fatal(err)
+			}
+			var items int
+			if err := opened.Read().QueryRowContext(ctx, "SELECT COUNT(*) FROM desired_item WHERE work_id = ?", work.ID).Scan(&items); err != nil || items != test.items {
+				t.Errorf("items after revert = %d (%v), want %d", items, err, test.items)
+			}
+		})
+	}
+}

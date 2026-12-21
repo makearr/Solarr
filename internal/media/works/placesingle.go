@@ -117,11 +117,12 @@ func PlaceSingleFile(
 	if err != nil {
 		return undo(fmt.Errorf("register placed file: %w", err))
 	}
-	if _, err := deps.Series.AttachWholeFiles(ctx, now, workID, destRoot.ID, []int64{registered[0].MediaObjectID}); err != nil {
+	attached, err := deps.Series.AttachWholeFiles(ctx, now, workID, destRoot.ID, []int64{registered[0].MediaObjectID}, NewItem(deps.Categories, request.CategoryID))
+	if err != nil {
 		return undo(err)
 	}
 	placement := &library.Placement{
-		WorkID: workID, MediaObjectIDs: []int64{registered[0].MediaObjectID}, LibraryPathIDs: []int64{registered[0].LibraryPathID},
+		WorkID: workID, ItemID: attached.ItemID, MediaObjectIDs: []int64{registered[0].MediaObjectID}, LibraryPathIDs: []int64{registered[0].LibraryPathID},
 		TransferMethods: []string{string(method)},
 	}
 	if deps.ExtraFiles != nil {

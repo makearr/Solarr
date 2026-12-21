@@ -385,3 +385,7 @@ func TestFollowing_AnAlbumLidarrListsIsAdmittedWhateverTheFilterSays(t *testing.
 		t.Errorf("year of the Lidarr-only album = %d, want 2004", candidates[0].Year)
 	}
 }
+
+func (twoCategories) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }
+
+func (fixedCategory) ProfileFor(_ settings.Category, fallback int64) int64 { return fallback }

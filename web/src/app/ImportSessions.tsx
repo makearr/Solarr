@@ -579,6 +579,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
           )}
           <span className="font-mono text-sm text-ink">{unit.rel_path || unit.file_name || t("importSessions.thisFolder")}</span>
           {matchedAlbum(unit) && <span className="text-ink">→ {matchedAlbum(unit)}</span>}
+          {clearLeadOf(unit) && <span className="text-ink-muted">{t("importSessions.clearLead", clearLeadOf(unit)!)}</span>}
           <ShapeBadge shape={unit.shape} />
           <DecisionBadge decision={unit.decision} identifying={unit.reason === "IDENTIFYING"} waiting={unit.decision === "COMMIT" && unit.work_id == null} />
           {unit.category_id != null && library && <span className="text-ink-muted">in {library.name}</span>}
@@ -663,6 +664,12 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
       )}
     </li>
   );
+}
+
+// The two fits of a unit placed because its match was clearly ahead.
+function clearLeadOf(unit: ImportUnit): { best: string; next: string } | undefined {
+  const [best, next] = factsOf(unit.candidates?.[0]?.evidence).clear_lead?.split(" ") ?? [];
+  return best && next ? { best, next } : undefined;
 }
 
 // What the unit was matched to, visible without expanding: a preview that hides the album is no preview (2026-09-29).

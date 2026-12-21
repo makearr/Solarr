@@ -13,6 +13,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/edition"
+	"github.com/makearr/Solarr/internal/identify/match"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/importing/batch"
@@ -109,7 +110,7 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsebook.
 			return id, named, nil, true
 		}
 	}
-	return 0, nil, r.identifications(found.candidates, found.reading), true
+	return 0, nil, r.fitted(found, info, ids), true
 }
 
 // embeddedISBNAgrees is false when the book a file's own ISBN names has nothing in common with what its name reads as:
@@ -540,6 +541,29 @@ func (r Resolver) identifications(candidates []Candidate, reading string) []mode
 			Confidence: max(0.1, 0.6-0.05*float64(rank)),
 			Evidence:   model.WithPicture([]model.MatchEvidence{{Kind: "parse", Detail: detail}}, candidate.Cover),
 		})
+	}
+	return out
+}
+
+// fitted are the hits a person picks from, each scored for the clear-lead rule. A title only the file's own metadata
+// gave, and an id of the file's own that named nothing, speak against every hit. A book's year is the edition's, so none
+// is compared.
+func (r Resolver) fitted(f found, info parsebook.Info, ids IDs) []model.Identification {
+	out := r.identifications(f.candidates, f.reading)
+	claim := match.Facts{Titles: nameReadings(info), Maker: info.Author}
+	next := 0
+	for _, candidate := range f.candidates {
+		if _, externalID := r.Service.Format.CandidateID(candidate.IDs); externalID == "" {
+			continue
+		}
+		out[next].Fit = match.Fit(claim, match.Facts{Titles: []string{candidate.Title, trailingEdition.ReplaceAllString(candidate.Title, "")}, Maker: candidate.Author})
+		switch {
+		case f.unbacked:
+			out[next].Fit.Contradiction = "embedded"
+		case !ids.Empty():
+			out[next].Fit.Contradiction = "id"
+		}
+		next++
 	}
 	return out
 }

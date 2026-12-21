@@ -338,6 +338,23 @@ func (q *Queries) DeleteDesiredItemsForWork(ctx context.Context, workID int64) e
 	return err
 }
 
+const deleteUnwantedEmptyItem = `-- name: DeleteUnwantedEmptyItem :exec
+DELETE FROM desired_item
+WHERE desired_item.id = ?1 AND desired_item.work_id = ?2 AND desired_item.monitored = 0
+  AND NOT EXISTS (SELECT 1 FROM desired_item_file f WHERE f.desired_item_id = desired_item.id)
+`
+
+type DeleteUnwantedEmptyItemParams struct {
+	ID     int64
+	WorkID int64
+}
+
+// An item an import created goes with its revert, unless it holds a file again or a person wants it.
+func (q *Queries) DeleteUnwantedEmptyItem(ctx context.Context, arg DeleteUnwantedEmptyItemParams) error {
+	_, err := q.db.ExecContext(ctx, deleteUnwantedEmptyItem, arg.ID, arg.WorkID)
+	return err
+}
+
 const detachAcquisitionsForWork = `-- name: DetachAcquisitionsForWork :exec
 UPDATE acquisition SET desired_item_id = NULL
 WHERE desired_item_id IN (SELECT id FROM desired_item WHERE work_id = ?)

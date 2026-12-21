@@ -718,7 +718,7 @@ func TestTranscodeItems_TheWritableCopyIsWhatPlayerJudgeAndRenameSeeAndARescanLe
 			t.Fatalf("rescan of %s: %+v (%v), want the same object %d", scan.rel, registered, err, scan.object)
 		}
 	}
-	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), time.Unix(5, 0), work.ID, 7, []int64{1}); err != nil {
+	if _, err := library.NewSeries(opened).AttachWholeFiles(t.Context(), time.Unix(5, 0), work.ID, 7, []int64{1}, library.NewItem{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := library.NewDesired(opened).RecordAlignment(t.Context(), item.ID, work.ID, []library.AlignedFile{{MediaObjectID: 1, MediaRef: ""}}, 5); err != nil {

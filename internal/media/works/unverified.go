@@ -23,6 +23,6 @@ func (u Unverified) Hold(ctx context.Context, now time.Time, rootFolderID, categ
 	}); err != nil {
 		return err
 	}
-	_, err := u.Series.AttachWholeFiles(ctx, now, workID, rootFolderID, mediaObjectIDs)
+	_, err := u.Series.AttachWholeFiles(ctx, now, workID, rootFolderID, mediaObjectIDs, library.NewItem{})
 	return err
 }
