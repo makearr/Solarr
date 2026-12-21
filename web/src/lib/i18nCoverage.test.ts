@@ -32,6 +32,12 @@ function branches(node: ts.Expression): string[] {
   return [];
 }
 
+// A sentence wherever it is written: a capitalised word, then a lower-case one. Returned notes and messages have no attribute to go by.
+const SENTENCE = /^(A|[A-Z][a-z]+)[,:]? [a-z*]/;
+
+// Data that reads like English: the shipped profile names and gender values the server stores, and a programming error nobody reads.
+const DATA = /^(Ebook|Audiobook|Adult): |^Trans (woman|man)$|^usePlayer needs a PlayerProvider$/;
+
 // Counts the English the screens write into JSX, props and labelled properties instead of lib/i18n.
 function hardcodedStrings(path: string, text: string): string[] {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.ES2022, true, path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -44,6 +50,11 @@ function hardcodedStrings(path: string, text: string): string[] {
       if (ts.isStringLiteral(node.initializer)) report([node.initializer.text]);
       else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) report(branches(node.initializer.expression));
     } else if (ts.isPropertyAssignment(node) && shown.has(node.name.getText(file).replace(/["']/g, ""))) report(branches(node.initializer));
+    if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
+      const value = (branches(node)[0] ?? "").replace(/\s+/g, " ").trim();
+      const compared = ts.isBinaryExpression(node.parent) && node.parent.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken;
+      if (!compared && SENTENCE.test(value) && !DATA.test(value) && !found.includes(value)) found.push(value);
+    }
     ts.forEachChild(node, visit);
   };
   visit(file);
@@ -54,6 +65,10 @@ describe("i18n coverage", () => {
   it("finds English written as text, as a branch, in a template and in a labelled property", () => {
     const written = 'const a = <p title={x ? "one more" : t("a.b")}>left out {n}{`of ${n}`}</p>; const b = { label: "Name" };';
     expect(hardcodedStrings("x.tsx", written)).toEqual(["one more", "left out", "of", "Name"]);
+  });
+
+  it("finds a sentence returned or passed on", () => {
+    expect(hardcodedStrings("x.ts", 'const f = () => { setNote("Refresh failed"); return `Imported by: ${x}`; };')).toEqual(["Refresh failed", "Imported by:"]);
   });
 
   it("leaves names, addresses, units and catalogue keys alone", () => {

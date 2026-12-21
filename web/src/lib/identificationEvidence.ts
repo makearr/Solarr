@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+
 /** Plain-language reading of an identification run's structured evidence
  *  (documentation/music-identification.md), shared by every screen that asks
  *  the user to decide. */
@@ -18,13 +20,13 @@ export function factsOf(evidence: readonly EvidenceFact[] | undefined): Record<s
 
 const PASS_LABELS: Record<string, string> = {
   embedded_tags: "MusicBrainz IDs in the file",
-  album_match: "Whole album against MusicBrainz tracklists",
-  media_server: "Ids your media server holds for the album folder",
-  text_search: "Title search per file",
-  fingerprint: "Audio fingerprint (AcoustID)",
-  track_match: "The track on its own, then the album it comes from",
-  folder_siblings: "Other files in the same folder",
-  clear_lead: "Placed as the match clearly ahead of the others",
+  album_match: t("identificationEvidence.wholeAlbumAgainstMusicbrainzTracklists"),
+  media_server: t("identificationEvidence.idsYourMediaServerHoldsFor"),
+  text_search: t("identificationEvidence.titleSearchPerFile"),
+  fingerprint: t("identificationEvidence.audioFingerprintAcoustid"),
+  track_match: t("identificationEvidence.theTrackOnItsOwnThen"),
+  folder_siblings: t("identificationEvidence.otherFilesInTheSameFolder"),
+  clear_lead: t("identificationEvidence.placedAsTheMatchClearlyAhead"),
 };
 
 export function passLabel(pass: string): string {
@@ -33,18 +35,18 @@ export function passLabel(pass: string): string {
 
 const OUTCOME_LABELS: Record<string, string> = {
   identified: "Identified",
-  none: "Nothing found",
-  failed: "Lookup failed -- retried on the next scan",
-  no_candidate: "No album found on MusicBrainz",
-  insufficient_evidence: "Albums found, none fits the files well enough",
-  ambiguous: "Several albums fit about equally well -- your choice",
-  contradictory: "Track lengths contradict the album the tags name",
-  joined: "Joined the album the other files agreed on",
-  siblings_disagree: "The other files point at different albums",
-  no_identified_sibling: "No other file in the folder was identified",
-  retired: "The album ID in the tags no longer exists at MusicBrainz",
-  unplaced: "The album fits the folder, but has no track for this file",
-  disabled_no_key: "Skipped: no AcoustID key is set (Settings -> Metadata)",
+  none: t("identificationEvidence.nothingFound"),
+  failed: t("identificationEvidence.lookupFailedRetriedOnTheNext"),
+  no_candidate: t("identificationEvidence.noAlbumFoundOnMusicbrainz"),
+  insufficient_evidence: t("identificationEvidence.albumsFoundNoneFitsTheFiles"),
+  ambiguous: t("identificationEvidence.severalAlbumsFitAboutEquallyWell"),
+  contradictory: t("identificationEvidence.trackLengthsContradictTheAlbumThe"),
+  joined: t("identificationEvidence.joinedTheAlbumTheOtherFiles"),
+  siblings_disagree: t("identificationEvidence.theOtherFilesPointAtDifferent"),
+  no_identified_sibling: t("identificationEvidence.noOtherFileInTheFolder"),
+  retired: t("identificationEvidence.theAlbumIdInTheTags"),
+  unplaced: t("identificationEvidence.theAlbumFitsTheFolderBut"),
+  disabled_no_key: t("identificationEvidence.skippedNoAcoustidKeyIsSet"),
 };
 
 export function outcomeLabel(outcome: string): string {
@@ -53,7 +55,7 @@ export function outcomeLabel(outcome: string): string {
 
 const ATTEMPT_LABELS: Record<string, string> = {
   identified: "Identified",
-  queued: "Needs your decision",
+  queued: t("identificationEvidence.needsYourDecision"),
   retry: "Interrupted -- will be retried",
 };
 
@@ -63,9 +65,9 @@ export function attemptLabel(outcome: string): string {
 
 /** How one album candidate fared, from its accepted/contradicted facts. */
 export function verdictOf(facts: Record<string, string>): string {
-  if (facts.contradicted === "true") return "Track lengths or recordings differ";
+  if (facts.contradicted === "true") return t("identificationEvidence.trackLengthsOrRecordingsDiffer");
   if (facts.accepted === "true") return "Fits";
-  if (facts.accepted === "false") return "Does not fit well enough";
+  if (facts.accepted === "false") return t("identificationEvidence.doesNotFitWellEnough");
   return "";
 }
 
@@ -77,10 +79,10 @@ export function editionSummary(facts: Record<string, string>): string {
 }
 
 const RECALL_LABELS: Record<string, string> = {
-  sibling: "Other files' album",
-  album_tags: "Album tag search",
-  recording_search: "Track title search",
-  barcode: "Barcode search",
+  sibling: t("identificationEvidence.otherFilesAlbum"),
+  album_tags: t("identificationEvidence.albumTagSearch"),
+  recording_search: t("identificationEvidence.trackTitleSearch"),
+  barcode: t("identificationEvidence.barcodeSearch"),
 };
 
 export function recallLabel(recall: string | undefined): string {

@@ -103,10 +103,10 @@ export function Login() {
 export function signInFailure(error: unknown): string {
   const problem = error as { status?: unknown; type?: unknown } | null;
   const status = typeof problem?.status === "number" ? problem.status : 0;
-  if (status === 401) return "The username or password is incorrect.";
+  if (status === 401) return t("login.theUsernameOrPasswordIsIncorrect");
   if (status === 429 || problem?.type === "too-many-requests") {
-    return "Too many failed sign-ins from this address. Wait a minute, then try again.";
+    return t("login.tooManyFailedSignInsFrom");
   }
-  if (status === 400) return "The page and the server disagree about how to send the password; reload and try again.";
-  return "The server could not be reached or had an error; the password was not checked.";
+  if (status === 400) return t("login.thePageAndTheServerDisagree");
+  return t("login.theServerCouldNotBeReached");
 }

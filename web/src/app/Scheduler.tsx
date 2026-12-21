@@ -86,17 +86,17 @@ const clock = (hour: number, minute: number) =>
 function describeTrigger(trigger: Trigger): string {
   switch (trigger.mode) {
     case "minutes":
-      return trigger.minutes === 1 ? t("scheduler.everyMinute") : `Every ${trigger.minutes} minutes`;
+      return trigger.minutes === 1 ? t("scheduler.everyMinute") : t("scheduler.everyMinutes2", { minutes: trigger.minutes });
     case "hours": {
       const past = trigger.minute === 0 ? "on the hour" : `at :${String(trigger.minute).padStart(2, "0")}`;
-      return trigger.hours === 1 ? `Every hour, ${past}` : `Every ${trigger.hours} hours, ${past}`;
+      return trigger.hours === 1 ? t("scheduler.everyHour", { past }) : t("scheduler.everyHours2", { hours: trigger.hours, past });
     }
     case "daily":
-      return `Daily at ${clock(trigger.hour, trigger.minute)}`;
+      return t("scheduler.dailyAt2", { hour: clock(trigger.hour, trigger.minute) });
     case "weekly":
       return `${WEEKDAYS[trigger.weekday]}s at ${clock(trigger.hour, trigger.minute)}`;
     case "monthly":
-      return `Day ${trigger.day} of each month at ${clock(trigger.hour, trigger.minute)}`;
+      return t("scheduler.dayOfEachMonthAt", { day: trigger.day, hour: clock(trigger.hour, trigger.minute) });
     case "advanced":
       return trigger.cadence;
   }
@@ -348,9 +348,9 @@ function RunningJobRow({ job, now }: { job: RunningJob; now: number }) {
 
 const SORT_CHOICES: readonly (readonly [SortKey, string])[] = [
   ["name", "Name"],
-  ["next", "Next run"],
-  ["last", "Last run"],
-  ["duration", "Last duration"],
+  ["next", t("scheduler.nextRun")],
+  ["last", t("scheduler.lastRun")],
+  ["duration", t("scheduler.lastDuration")],
 ];
 
 /** Sort control for a task list, as the libraries have it; the choice lives in the address (`?sort=&dir=`). */

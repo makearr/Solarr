@@ -27,7 +27,7 @@ const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 const VIEWS = [
   ["month", "Month"],
   ["week", "Week"],
-  ["pull", "Pull list"],
+  ["pull", t("calendar.pullList")],
   ["forecast", "Forecast"],
   ["day", "Day"],
   ["agenda", "Agenda"],

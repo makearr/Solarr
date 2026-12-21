@@ -363,7 +363,7 @@ function PartRow({
         {removing && actions.onRemove && (
           <ConfirmDialog
             title={t("work.remove.title", { title })}
-            consequence="It is no longer wanted. Its file stays unless you also delete it."
+            consequence={t("workParts.itIsNoLongerWantedIts")}
             confirmLabel={t("action.remove")}
             danger
             onCancel={() => setRemoving(false)}

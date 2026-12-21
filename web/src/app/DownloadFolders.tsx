@@ -220,7 +220,7 @@ function DownloadFolderCard({
       {confirmingRemove && (
         <ConfirmDialog
           title={t("downloadFolders.stopWatching2", { label: folder.label || folder.path })}
-          consequence="Solarr forgets this download folder and imports nothing more from it. Nothing on disk is touched."
+          consequence={t("downloadFolders.solarrForgetsThisDownloadFolderAnd")}
           confirmLabel={t("mediaServers.removePair")}
           danger
           onConfirm={() => {

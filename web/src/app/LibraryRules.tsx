@@ -15,9 +15,9 @@ type Field = components["schemas"]["RuleCondition"]["field"];
 
 const FIELDS: readonly [Field, string, string][] = [
   ["genre", "Genre", "Science Fiction"],
-  ["language", "Original language", "ja"],
-  ["country", "From country", "JP"],
-  ["anilist", "Known to AniList", ""],
+  ["language", t("libraryRules.originalLanguage"), "ja"],
+  ["country", t("libraryRules.fromCountry"), "JP"],
+  ["anilist", t("libraryRules.knownToAnilist"), ""],
 ];
 
 const field = "rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm";

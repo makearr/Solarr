@@ -398,7 +398,7 @@ function RootFolderCard({
       {confirming === "remove" && (
         <ConfirmDialog
           title={t("rootFolders.remove", { name })}
-          consequence="Solarr forgets this root folder. Nothing on disk is touched."
+          consequence={t("rootFolders.solarrForgetsThisRootFolderNothing")}
           confirmLabel={t("mediaServers.removePair")}
           danger
           onConfirm={() => {
@@ -411,7 +411,7 @@ function RootFolderCard({
       {confirming !== undefined && confirming !== "remove" && (
         <ConfirmDialog
           title={t("rootFolders.takeOutOf", { name, name2: confirming.detach.name })}
-          consequence="The library stops placing files here and no longer lists what is on it until it is added again. Nothing on disk is touched."
+          consequence={t("rootFolders.theLibraryStopsPlacingFilesHere")}
           confirmLabel={t("rootFolders.takeItOut")}
           danger
           onConfirm={() => {

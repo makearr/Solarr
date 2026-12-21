@@ -24,21 +24,17 @@ const LIBRARY_LABEL: Record<string, string> = { music: t("indexerCatalog.music")
 /** What a provider is beyond what it carries. BrainzMash's is a privacy disclosure: a third party sees the searches. */
 const NOTES: Record<string, string> = {
   wikidata:
-    "Comes first in every library by default: the ids its item records (TheTVDB, TMDB, IMDb, TVmaze, AniList) steer the other " +
-    "providers to the right entry. It also finds franchises and spin-offs for collections, matches people across libraries " +
-    "and gives artists photos and biographies. No key.",
+    t("metadataSettings.comesFirstInEveryLibraryBy"),
   brainzmash:
-    "A third-party service, not run by this project and not by MusicBrainz. Artist and album searches from your library are " +
-    "sent to it, and its operator can see them. It is fast and answers more than direct MusicBrainz.",
+    t("metadataSettings.aThirdPartyServiceNotRun"),
   "musicbrainz-proxy": t("metadataSettings.theServarrProjectSOwn"),
   musicbrainz:
-    "The upstream database the others proxy: one request a second. While on, it answers after the library's own order; switched off, " +
-    "only BrainzMash or Lidarr's service is asked, and one of the three stays on.",
+    t("metadataSettings.theUpstreamDatabaseTheOthersProxy"),
   skyhook: "Sonarr's own service: series, seasons, episodes and their numbering, as Sonarr has them. No key.",
-  tmdb: "Cast, crew, guest stars, artwork, certifications, studios and collections, for series and films. Free, needs your own key.",
+  tmdb: t("metadataSettings.castCrewGuestStarsArtworkCertifications"),
   tvdb: t("metadataSettings.episodesInThetvdbSOther"),
   tvmaze: t("metadataSettings.airTimesWithTheirTime"),
-  anilist: "Anime: titles in every language, cours, sequels and spin-offs. No key.",
+  anilist: t("metadataSettings.animeTitlesInEveryLanguageCours"),
   radarr: "Radarr's own service: TMDB's films with IMDb, Rotten Tomatoes and Metacritic ratings and release dates. No key.",
   theaudiodb: t("metadataSettings.artistPhotosAndBiographiesWhere"),
   coverartarchive: "MusicBrainz's cover archive, by release and then by release group.",
@@ -48,15 +44,15 @@ const NOTES: Record<string, string> = {
   fanart: t("metadataSettings.clearLogosClearArtDisc"),
   openlibrary: t("metadataSettings.theInternetArchiveSOpen"),
   googlebooks:
-    "Descriptions, publishers, page counts and covers. Answers without a key on a small quota everyone shares; your own free key raises it.",
+    t("metadataSettings.descriptionsPublishersPageCountsAndCovers"),
   hardcover: t("metadataSettings.theReadersCatalogueDescriptionsRatings"),
   itunes: "Apple's audiobook catalogue: titles, authors, descriptions and large covers. No key.",
-  bookbrainz: "The open book database in MusicBrainz style: works with their authors, language and a description a contributor wrote. Coverage is thin; it fills what other sources lack. No key.",
+  bookbrainz: t("metadataSettings.theOpenBookDatabaseInMusicbrainz"),
   fantlab: t("metadataSettings.theRussianFantasyAndScience"),
   audible: "Audible's catalogue, read through Audnexus as Audiobookshelf does: narrators, length, series and covers of audiobooks. No key.",
   whisparr: "Whisparr's own metadata server, backed by ThePornDB: scenes with their performers, sites and genres. No key.",
   stashdb: t("metadataSettings.theCommunityDatabaseStashAnd"),
-  theporndb: "Scenes, performers, sites and movies, with fingerprints. Needs your own key.",
+  theporndb: t("metadataSettings.scenesPerformersSitesAndMoviesWith"),
   fansdb: "StashDB's sister database for fan-platform creators and their scenes. Needs your own key.",
 };
 

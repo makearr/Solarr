@@ -33,7 +33,7 @@ export function useItemActions(level: string | undefined, id: number, monitored:
       if (error) throw error;
     },
     onSuccess: () => setNote("Refreshing"),
-    onError: () => setNote("Refresh failed"),
+    onError: () => setNote(t("levelItemActions.refreshFailed")),
   });
   const search = useMutation({
     mutationFn: async () => {
@@ -43,18 +43,18 @@ export function useItemActions(level: string | undefined, id: number, monitored:
         return grabNote(data);
       }
       await ok(api.POST("/people/{id}/search", { params: { path: { id } } }));
-      return "Searching missing albums";
+      return t("levelItemActions.searchingMissingAlbums");
     },
     onMutate: () => setNote("Searching…"),
     onSuccess: (message) => setNote(message),
-    onError: () => setNote("Search failed"),
+    onError: () => setNote(t("levelItemActions.searchFailed")),
   });
   const monitor = useMutation({
     mutationFn: async (next: boolean) => {
       await ok(api.POST("/works/{id}/monitor", { params: { path: { id } }, body: { monitored: next } }));
     },
     onSuccess: () => invalidateWorkLists(queryClient, id),
-    onError: () => setNote("Monitoring could not be changed"),
+    onError: () => setNote(t("levelItemActions.monitoringCouldNotBeChanged")),
   });
   // Ignoring a held item: no list offers it as missing again, and an album is left unmonitored.
   const ignore = useMutation({

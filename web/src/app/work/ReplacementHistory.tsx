@@ -53,7 +53,7 @@ export function ReplacementHistory({ workId }: { workId: number }) {
 /** One sentence: the outcome and what decided it; a tie on every tier keeps the owned file. */
 export function headline(decision: Pick<Decision, "outcome" | "decided_by">): string {
   const by = decision.decided_by === "score" ? "the tiers tied and the score decided" : `decided by ${decision.decided_by}`;
-  return decision.outcome === "IMPORT" ? `The download replaced the owned file: ${by}.` : `The owned file was kept: ${by}; a tie keeps what is owned.`;
+  return decision.outcome === "IMPORT" ? t("replacementHistory.theDownloadReplacedTheOwnedFile", { by }) : t("replacementHistory.theOwnedFileWasKeptA", { by });
 }
 
 /** The two files' tiers aligned by dimension, in the profile's order. */

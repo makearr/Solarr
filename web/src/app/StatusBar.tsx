@@ -143,8 +143,8 @@ export function StatusBar() {
       <span
         className="hidden shrink-0 items-center gap-1.5 font-mono text-ink-muted sm:flex"
         title={
-          `Address this host connects out from, via ${egress.data.source ?? "the configured check"}.` +
-          (egress.data.error ? ` Last check failed: ${egress.data.error}` : "")
+          t("statusBar.addressThisHostConnectsOutFrom", { source: egress.data.source ?? "the configured check" }) +
+          (egress.data.error ? t("statusBar.lastCheckFailed", { error: egress.data.error }) : "")
         }
       >
         <Globe aria-hidden className="size-3" />

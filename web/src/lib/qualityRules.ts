@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+
 /** The parts of a quality profile's rules document the profile form edits, and the round trip
  *  between them. Everything the form does not show is kept as it was (ADR-40's full shape stays
  *  editable as JSON at the expert level). */
@@ -80,13 +82,13 @@ function canonicalTiers(tiers: string[][]): string[][] {
 
 /** A preferred language is one scoring rule named by its kind and code, which is how it is told from the profile's own rules. */
 const LANGUAGE_FIELDS: readonly [keyof LanguagePreferences, string, string][] = [
-  ["audio", "audio_languages", "Preferred audio language: "],
-  ["lyrics", "lyrics_languages", "Preferred lyrics language: "],
-  ["subtitle", "subtitle_languages", "Preferred subtitle language: "],
+  ["audio", "audio_languages", t("qualityRules.preferredAudioLanguage")],
+  ["lyrics", "lyrics_languages", t("qualityRules.preferredLyricsLanguage")],
+  ["subtitle", "subtitle_languages", t("qualityRules.preferredSubtitleLanguage")],
 ];
 const LANGUAGE_SCORE = 2;
 
-const GROUP_PREFIX = "Preferred release group: ";
+const GROUP_PREFIX = t("qualityRules.preferredReleaseGroup");
 /** Heard as a tie-breaker between releases of equal quality, as the language preferences are. */
 const GROUP_SCORE = 5;
 

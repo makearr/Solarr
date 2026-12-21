@@ -201,13 +201,13 @@ function MemoryCopiesCard() {
       <dl className="grid max-w-xl grid-cols-[1fr_auto] gap-x-6 gap-y-0.5 text-xs">
         {(
           [
-            [`Shared memory (${data.tmpfs_dir}), size`, formatBytes(data.tmpfs_total_bytes)],
+            [t("cacheSettings.sharedMemorySize", { tmpfs_dir: data.tmpfs_dir }), formatBytes(data.tmpfs_total_bytes)],
             ["  free", formatBytes(data.tmpfs_free_bytes)],
-            ["Cache on disk now", formatBytes(data.cache_disk_bytes)],
-            ["Databases on disk now", formatBytes(data.database_disk_bytes)],
-            ["Shared memory needed to turn the cache on (+20%)", formatBytes(data.cache_disk_bytes * 1.2)],
-            ["Shared memory needed to turn the databases on (+20%)", formatBytes(data.database_disk_bytes * 1.2)],
-            ["Shared memory needed to turn both on (+20%)", formatBytes((data.cache_disk_bytes + data.database_disk_bytes) * 1.2)],
+            [t("cacheSettings.cacheOnDiskNow"), formatBytes(data.cache_disk_bytes)],
+            [t("cacheSettings.databasesOnDiskNow"), formatBytes(data.database_disk_bytes)],
+            [t("cacheSettings.sharedMemoryNeededToTurnThe"), formatBytes(data.cache_disk_bytes * 1.2)],
+            [t("cacheSettings.sharedMemoryNeededToTurnThe2"), formatBytes(data.database_disk_bytes * 1.2)],
+            [t("cacheSettings.sharedMemoryNeededToTurnBoth"), formatBytes((data.cache_disk_bytes + data.database_disk_bytes) * 1.2)],
           ] as const
         ).map(([label, value]) => (
           <div key={label} className="contents">
@@ -255,7 +255,7 @@ function MemoryCopiesCard() {
       )}
       {(current.cache_enabled || current.database_enabled) && (
         <p className={`text-xs ${short ? "text-danger" : "text-ink-muted"}`}>
-          {t("cacheSettings.needsNeedOfRamTheir", { need: formatBytes(need), on: shmTooSmall ? " The shared memory is not 20% larger than that, so it cannot be turned on." : short ? " That is more than is free, so it cannot be turned on." : "" })}
+          {t("cacheSettings.needsNeedOfRamTheir", { need: formatBytes(need), on: shmTooSmall ? t("cacheSettings.theSharedMemoryIsNot20") : short ? t("cacheSettings.thatIsMoreThanIsFree") : "" })}
         </p>
       )}
       {turnsOn && (

@@ -18,7 +18,7 @@ import { Card } from "./SettingsCard";
 type DiskReport = components["schemas"]["DiskReport"];
 
 const RAISE_WATCHES_HELP =
-  "On the host (not in the container): sudo sysctl fs.inotify.max_user_watches=<number>, and the same line without sudo in /etc/sysctl.d/99-inotify.conf to keep it after a reboot.";
+  t("diskSettings.onTheHostNotInThe");
 
 const SCAN_CHOICES = [
   { hours: 0, label: t("diskSettings.automatic") },

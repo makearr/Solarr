@@ -303,7 +303,7 @@ export function ProfileForm({
                       if (isVideo) setVideo(parseVideoRules(json));
                       else setRules(parseAudioRules(json));
                     } catch (error) {
-                      setJsonError(`These rules are not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+                      setJsonError(t("qualityProfileEditor.theseRulesAreNotValidJson", { value: error instanceof Error ? error.message : String(error) }));
                       return;
                     }
                     setJsonError(undefined);
@@ -553,9 +553,9 @@ function AudioRulesForm({ rules, onChange }: { rules: AudioRules; onChange: (rul
         </p>
         {(
           [
-            ["audio", "Audio language"],
-            ["lyrics", "Lyrics language"],
-            ["subtitle", "Subtitle language"],
+            ["audio", t("qualityProfileEditor.audioLanguage")],
+            ["lyrics", t("qualityProfileEditor.lyricsLanguage")],
+            ["subtitle", t("qualityProfileEditor.subtitleLanguage")],
           ] as const
         ).map(([key, label]) => (
           <LanguagePicker

@@ -174,7 +174,7 @@ export function Tags() {
       help={t("tags.genresAreTagsIn")}
     >
       <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("tags.genreTree")}>
-        {[...genreTrees, ["", "Your tags"] as [string, string]].map(([key, label]) => (
+        {[...genreTrees, ["", t("tags.yourTags2")] as [string, string]].map(([key, label]) => (
           <button
             key={key || "free"}
             type="button"
@@ -244,10 +244,10 @@ export function Tags() {
                       type="button"
                       disabled={remove.isPending}
                       onClick={() => {
-                        const back = tag.source === "user" || tag.source === "shipped" ? "" : " A provider's genre comes back with the next refresh; merge it instead to keep it away.";
+                        const back = tag.source === "user" || tag.source === "shipped" ? "" : t("tags.aProvidersGenreComesBackWith");
                         ask({
                           title: t("tags.deleteTheTag", { name: tag.name }),
-                          consequence: `It comes off ${tag.works} ${tag.works === 1 ? "item" : "items"}; tags below it move up.${back}`,
+                          consequence: t("tags.itComesOffTagsBelowIt", { works: tag.works, back }),
                           confirmLabel: t("tags.delete"),
                           run: () => remove.mutate(tag.id),
                         });
@@ -261,7 +261,7 @@ export function Tags() {
                       onClick={() =>
                         ask({
                           title: t("tags.blockTheTag", { name: tag.name }),
-                          consequence: `It comes off ${tag.works} ${tag.works === 1 ? "item" : "items"} and is not created again until you unblock it below.`,
+                          consequence: t("tags.itComesOffAndIsNot", { works: tag.works }),
                           confirmLabel: t("tags.block"),
                           run: () => block.mutate(tag.id),
                         })

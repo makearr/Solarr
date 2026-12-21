@@ -15,9 +15,9 @@ type RequestShares = components["schemas"]["RequestShares"];
 
 const DEFAULT_LANES: RequestShares = { user: 70, fresh: 20, background: 10 };
 const LANES: readonly (readonly [keyof RequestShares, string, string])[] = [
-  ["user", "What I am doing", "Whatever you asked for or are looking at in the interface."],
-  ["fresh", "New content", "Aired in the last 48 hours or due within a week, RSS and new releases."],
-  ["background", "Background fill", "Scans, enrichment and refreshing the rest of the library."],
+  ["user", "What I am doing", t("priority.whateverYouAskedForOrAre")],
+  ["fresh", t("priority.newContent"), t("priority.airedInTheLast48Hours")],
+  ["background", t("priority.backgroundFill"), t("priority.scansEnrichmentAndRefreshingTheRest")],
 ];
 
 /** ADR-36/ADR-55's trigger weights and freshness window, and the automatic search budget (section 9.4). */

@@ -58,7 +58,7 @@ export function Backups() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
       <PageHeader title={t("backups.backups")} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" busy={runNow.isPending} busyLabel="Backing up…" onClick={() => runNow.mutate()}>
+        <Button variant="primary" busy={runNow.isPending} busyLabel={t("backups.backingUp")} onClick={() => runNow.mutate()}>
           {t("backups.backupNow")}
         </Button>
         <Button variant="secondary" busy={download.isPending} busyLabel="Preparing…" disabled={(files.data?.length ?? 0) === 0} onClick={() => download.mutate()}>

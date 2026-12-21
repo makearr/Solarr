@@ -28,8 +28,8 @@ type TVMonitor = NonNullable<components["schemas"]["CategorySettings"]["tv_monit
 
 // The limits a library may set, as the youngest viewer age a work admits and the ratings that are that age.
 const RATING_CHOICES: readonly [number | null, string][] = [
-  [null, "No limit"],
-  [0, "All ages (G, TV-Y, TV-G, FSK 0)"],
+  [null, t("categories.noLimit")],
+  [0, t("categories.allAgesGTvYTv")],
   [7, "7 (PG, TV-Y7)"],
   [10, "10 (TV-PG)"],
   [12, "12 (12A, FSK 12)"],
@@ -351,7 +351,7 @@ function Row({
               if (target) {
                 ask({
                   title: t("categories.mergeInto2", { name: category.name, name2: target.name }),
-                  consequence: `Its works, folders and follows become ${target.name}'s and ${category.name} is removed. Files stay where they are.`,
+                  consequence: t("categories.itsWorksFoldersAndFollowsBecome", { name: target.name, name2: category.name }),
                   confirmLabel: t("work.merge.confirm"),
                   run: () => onMerge(into),
                 });

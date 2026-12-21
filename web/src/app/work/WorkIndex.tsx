@@ -92,8 +92,8 @@ export function sortChoicesOf(info: MediaTypeInfo | undefined): [string, string]
     ["title", "Title"],
     ["year", "Year"],
     ["added", "Added"],
-    ["size", "Size on disk"],
-    ["profile", "Quality profile"],
+    ["size", t("workIndex.sizeOnDisk")],
+    ["profile", t("workIndex.qualityProfile")],
     ["status", "Availability"],
     ["tag", "Tags"],
   ];
@@ -613,7 +613,7 @@ function BulkBar({
           title={confirm.kind === "remove" ? `${t("action.remove")} ${explicitIds.length} ${words.works}` : t("workIndex.changeTheSelection")}
           consequence={
             confirm.kind === "option"
-              ? `Monitor ${optionLabel.toLowerCase()} of ${confirm.count} ${confirm.count === 1 ? words.work : words.works}. ${words.Parts} already chosen by hand are decided again.`
+              ? t("workIndex.monitorOfAlreadyChosenByHand", { optionLabel: optionLabel.toLowerCase(), count: confirm.count, value: (confirm.count === 1 ? words.work : words.works) ?? "", Parts: words.Parts ?? "" })
               : t("work.remove.consequence", words)
           }
           confirmLabel={confirm.kind === "remove" ? t("action.remove") : t("numbering.apply")}

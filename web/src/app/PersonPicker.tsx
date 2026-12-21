@@ -6,7 +6,7 @@ import { api, ok } from "@/api/client";
 import { inputStyle } from "@/ui/form";
 
 /** Type-ahead over people: the names that contain what is typed, scoped to one library when given. */
-export function PersonPicker({ categoryId, exclude, autoFocus = false, label = "Find a person", onPick }: {
+export function PersonPicker({ categoryId, exclude, autoFocus = false, label = t("personPicker.findAPerson"), onPick }: {
   categoryId?: number;
   /** A person the list leaves out (the one being merged away). */
   exclude?: number;
