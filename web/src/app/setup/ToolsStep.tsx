@@ -184,7 +184,7 @@ function ClientForm({ category }: { category: string }) {
         </Field>
       </div>
       <Field label={t("setup.connect.address")}>
-        <input className={inputStyle} value={baseUrl} placeholder={`http://${impl}:${CLIENT_PORT[impl]}`} autoComplete="off" onChange={(event) => setTypedUrl(event.target.value)} />
+        <input className={inputStyle} value={baseUrl} placeholder={t("toolsStep.http", { impl, value: CLIENT_PORT[impl] ?? "" })} autoComplete="off" onChange={(event) => setTypedUrl(event.target.value)} />
       </Field>
       {kind?.user_name && (
         <Field label={t("setup.clients.username")}>

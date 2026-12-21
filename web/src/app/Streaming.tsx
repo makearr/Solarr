@@ -81,7 +81,7 @@ function StreamingForm({
         title={t("streaming.converting")}
         help={t("streaming.filesTheBrowserCannotPlay")}
       >
-        <SettingRow label={t("streaming.convertOnTheServer")} help={report.ffmpeg_available ? undefined : "ffmpeg is not installed, so nothing can be converted."}>
+        <SettingRow label={t("streaming.convertOnTheServer")} help={report.ffmpeg_available ? undefined : t("streaming.ffmpegIsNotInstalledSoNothing")}>
           <Switch label={t("streaming.convertOnTheServer")} checked={draft.transcode_enabled} onChange={(value) => set({ transcode_enabled: value })} />
         </SettingRow>
         <SettingRow label={t("streaming.conversionsAtOnce")} help={t("streaming.aFurtherOneIsRefused")}>
@@ -117,20 +117,20 @@ function StreamingForm({
         <div className="flex flex-col gap-1 border-t border-border-subtle pt-3 text-sm" aria-live="polite">
           <p>
             {t("streaming.inUse")}
-            <strong>{effective.accel === "software" ? "the processor" : `${effective.accel.toUpperCase()}${effective.device ? ` on ${effective.device}` : ""}`}</strong>
-            {report.active_sessions > 0 && ` · ${report.active_sessions} converting now`}
+            <strong>{effective.accel === "software" ? t("streaming.theProcessor") : `${effective.accel.toUpperCase()}${effective.device ? ` on ${effective.device}` : ""}`}</strong>
+            {report.active_sessions > 0 && t("streaming.convertingNow", { active_sessions: report.active_sessions })}
           </p>
           {effective.note && <p className="text-xs text-warn">{effective.note}</p>}
           {report.detected.length === 0 ? (
             <p className="text-xs text-ink-muted">
               {t("streaming.noGraphicsEncoderWasFound")}
-              <code>--device /dev/dri</code>).</p>
+              <code>{t("streaming.deviceDevDri")}</code>).</p>
           ) : (
             <ul className="text-xs text-ink-muted">
               {report.detected.map((found) => (
                 <li key={`${found.accel}-${found.device ?? ""}`}>
                   {found.name ?? t("systemStatistics.gaugeGpu")} · {found.accel.toUpperCase()}{found.device ? ` · ${found.device}` : ""} ·{" "}
-                  <span className={found.working ? "text-ok" : "text-danger"}>{found.working ? "works" : `does not work${found.detail ? `: ${found.detail}` : ""}`}</span>
+                  <span className={found.working ? "text-ok" : "text-danger"}>{found.working ? t("streaming.works") : t("streaming.doesNotWork", { value: found.detail ? `: ${found.detail}` : "" })}</span>
                 </li>
               ))}
             </ul>

@@ -83,19 +83,19 @@ function UseIndexers({ instanceId }: { instanceId: number }) {
           />
           <span className="text-ink">{entry.name}</span>
           <span className="text-ink-muted">
-            {entry.impl === "torznab" ? "torrent: no torrent client yet" : "usenet"}
-            {!entry.enabled && " · disabled in Prowlarr"}
-            {!entry.music && " · no music categories"}
-            {entry.already_added && " · already used"}
+            {entry.impl === "torznab" ? t("arrConnectionTools.torrentNoTorrentClientYet") : t("arrConnectionTools.usenet")}
+            {!entry.enabled && t("arrConnectionTools.disabledInProwlarr")}
+            {!entry.music && t("arrConnectionTools.noMusicCategories")}
+            {entry.already_added && t("arrConnectionTools.alreadyUsed")}
           </span>
         </label>
       ))}
       {found.data && (
         <button type="button" disabled={selected.size === 0 || use.isPending} onClick={() => use.mutate()} className={button}>
-          {use.isPending ? t("addDialog.adding") : `Use ${selected.size} indexer${selected.size === 1 ? "" : "s"}`}
+          {use.isPending ? t("addDialog.adding") : t("arrConnectionTools.useIndexer", { size: selected.size })}
         </button>
       )}
-      {use.isSuccess && <p className="text-xs text-ink-muted">{use.data.added} added under Connections → Indexers.</p>}
+      {use.isSuccess && <p className="text-xs text-ink-muted">{t("arrConnectionTools.addedUnderConnectionsIndexers", { added: use.data.added })}</p>}
       {use.isError && <p className="text-xs text-danger">{t("arrConnectionTools.notEveryIndexerCould")}</p>}
     </section>
   );
@@ -138,7 +138,7 @@ function ExistingClient({ baseURL }: { baseURL: string }) {
   const here = downloaders.data?.find((one) => one.base_url.replace(/\/+$/, "") === trimmed);
   return (
     <>
-      <span className="text-ink-muted">already added</span>
+      <span className="text-ink-muted">{t("arrConnectionTools.alreadyAdded")}</span>
       {here && (
         <button type="button" onClick={() => setEditing(!editing)} className={button}>
           {editing ? t("action.close") : t("mediaServers.edit")}
@@ -197,15 +197,15 @@ function DownloadClientRow({ client, instanceId, keepCategory }: { client: ArrDo
       {client.already_added ? (
         <ExistingClient baseURL={client.base_url} />
       ) : !client.supported || !kind ? (
-        <span className="text-warn">not supported yet</span>
+        <span className="text-warn">{t("arrConnectionTools.notSupportedYet")}</span>
       ) : !kind.has_address ? (
-        <span className="text-ink-muted">add it under Download clients, with its folders</span>
+        <span className="text-ink-muted">{t("arrConnectionTools.addItUnderDownloadClientsWith")}</span>
       ) : (
         <>
           {withUser && (
             <input
               autoComplete="off"
-              aria-label={`${client.name} user name`}
+              aria-label={t("arrConnectionTools.userName2", { name: client.name })}
               placeholder={t("arrConnectionTools.userName")}
               value={username}
               onChange={(event) => setUsername(event.target.value)}
@@ -217,7 +217,7 @@ function DownloadClientRow({ client, instanceId, keepCategory }: { client: ArrDo
               type="password"
               autoComplete="off"
               aria-label={`${client.name} ${kind.secret_label}`}
-              placeholder={`${kind.secret_label} (the *Arr hides it; leave empty to add it switched off)`}
+              placeholder={t("arrConnectionTools.theArrHidesItLeaveEmpty", { secret_label: kind.secret_label })}
               value={key}
               onChange={(event) => setKey(event.target.value)}
               className={`${input} w-64`}
@@ -316,11 +316,10 @@ function ProwlarrSync({ instanceId }: { instanceId: number }) {
       </button>
       {sync.isSuccess && (
         <p className="text-xs text-ink-muted">
-          {sync.data.added} added, {sync.data.updated} updated, {sync.data.paused} paused, {sync.data.resumed} resumed,
-          {" "}{sync.data.skipped} left out. They are under Connections → Indexers.
-          {(sync.data.gone ?? 0) > 0 && ` ${sync.data.gone} no longer in Prowlarr, paused here.`}
-          {(sync.data.clients_added ?? 0) > 0 && ` ${sync.data.clients_added} download client(s) added.`}
-          {(sync.data.clients_waiting ?? 0) > 0 && ` ${sync.data.clients_waiting} more need a password or key: use "Use its download clients…".`}
+          {t("arrConnectionTools.addedUpdatedPausedResumedLeftOut", { added: sync.data.added, updated: sync.data.updated, paused: sync.data.paused, resumed: sync.data.resumed, skipped: sync.data.skipped })}
+          {(sync.data.gone ?? 0) > 0 && t("arrConnectionTools.noLongerInProwlarrPausedHere", { gone: sync.data.gone ?? "" })}
+          {(sync.data.clients_added ?? 0) > 0 && t("arrConnectionTools.downloadClientSAdded", { clients_added: sync.data.clients_added ?? "" })}
+          {(sync.data.clients_waiting ?? 0) > 0 && t("arrConnectionTools.moreNeedAPasswordOrKey", { clients_waiting: sync.data.clients_waiting ?? "" })}
         </p>
       )}
       {sync.isError && <p className="text-xs text-danger">{(sync.error as { detail?: string }).detail ?? t("arrConnectionTools.theSyncFailed")}</p>}
@@ -332,12 +331,12 @@ type PullOptions = components["schemas"]["ArrPullOptions"];
 type PullKey = "present" | "monitored" | "unmonitored" | "indexers" | "download_clients" | "root_folders" | "import_lists" | "automatic";
 
 const PULL_CONTENT: { key: PullKey; label: string; hint: string }[] = [
-  { key: "present", label: t("arrConnectionTools.present"), hint: "Items the *Arr holds files for, monitored or not." },
-  { key: "monitored", label: t("franchise.monitored"), hint: "Items the *Arr monitors." },
-  { key: "unmonitored", label: t("workIndex.status.unmonitored"), hint: "Items the *Arr does not monitor; they stay unmonitored here." },
+  { key: "present", label: t("arrConnectionTools.present"), hint: t("arrConnectionTools.itemsTheArrHoldsFilesFor") },
+  { key: "monitored", label: t("franchise.monitored"), hint: t("arrConnectionTools.itemsTheArrMonitors") },
+  { key: "unmonitored", label: t("workIndex.status.unmonitored"), hint: t("arrConnectionTools.itemsTheArrDoesNotMonitor") },
 ];
 const PULL_SETTINGS: { key: PullKey; label: string; hint: string }[] = [
-  { key: "download_clients", label: t("providerDefs.tab.download"), hint: "Added switched off, because the *Arr hides their passwords." },
+  { key: "download_clients", label: t("providerDefs.tab.download"), hint: t("arrConnectionTools.addedSwitchedOffBecauseTheArr") },
   { key: "indexers", label: t("providerDefs.tab.indexer"), hint: t("arrConnectionTools.itsNewznabAndTorznabIndexers") },
   { key: "root_folders", label: t("rootFolders.rootFolders"), hint: t("arrConnectionTools.addedToTheLibraryBelow") },
   { key: "import_lists", label: t("importLists.title"), hint: t("arrConnectionTools.itsTmdbAndMdblist") },
@@ -397,7 +396,7 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
               disabled={!current || save.isPending}
               onChange={(event) => change({ albums: event.target.value as PullOptions["albums"] })}
             >
-              <option value="all">All</option>
+              <option value="all">{t("arrConnectionTools.all")}</option>
               <option value="missing">{t("arrConnectionTools.missingTracksInLidarr")}</option>
               <option value="complete">{t("arrConnectionTools.completeInLidarr")}</option>
             </select>
@@ -428,7 +427,7 @@ function ArrPull({ instanceId, app }: { instanceId: number; app: ArrApp }) {
         <span className="text-ink-muted">{t("arrConnectionTools.itsPathsReadHereAs")}</span>
         {rewrites.map((entry, index) => (
           <div key={`${index}-${entry.from}-${entry.to}`} className="flex items-center gap-1">
-            <input className={input} defaultValue={entry.from} aria-label="Path in the *Arr"
+            <input className={input} defaultValue={entry.from} aria-label={t("arrConnectionTools.pathInTheArr")}
               onBlur={(event) => change({ path_rewrites: rewrites.map((old, i) => (i === index ? { ...old, from: event.target.value } : old)) })} />
             <span className="text-ink-muted">→</span>
             <input className={input} defaultValue={entry.to} aria-label={t("arrConnectionTools.pathHere")}

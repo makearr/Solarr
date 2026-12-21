@@ -142,11 +142,11 @@ function DownloadFolderCard({
             className="rounded-full border border-warn px-1.5 py-px text-[0.6875rem] text-warn"
             title={folder.readable_reason}
           >
-            unreachable
+            {t("downloadFolders.unreachable")}
           </span>
         )}
         <RemoveButton
-          aria-label={`Stop watching ${folder.path}`}
+          aria-label={t("downloadFolders.stopWatching", { path: folder.path })}
           confirm={null}
           onClick={() => setConfirmingRemove(true)}
           disabled={busy}
@@ -204,7 +204,7 @@ function DownloadFolderCard({
             }
           />
           {t("downloadFolders.customMethod")}
-          {!ownLadder && <span className="text-ink-muted">(unticked: the default import order)</span>}
+          {!ownLadder && <span className="text-ink-muted">{t("downloadFolders.untickedTheDefaultImportOrder")}</span>}
         </label>
       </div>
       {ownLadder && (
@@ -219,7 +219,7 @@ function DownloadFolderCard({
 
       {confirmingRemove && (
         <ConfirmDialog
-          title={`Stop watching ${folder.label || folder.path}?`}
+          title={t("downloadFolders.stopWatching2", { label: folder.label || folder.path })}
           consequence="Solarr forgets this download folder and imports nothing more from it. Nothing on disk is touched."
           confirmLabel={t("mediaServers.removePair")}
           danger
@@ -236,7 +236,7 @@ function DownloadFolderCard({
           {contents.isLoading && <p className="text-xs text-ink-muted">{t("downloadFolders.reading")}</p>}
           {contents.error !== null && <p className="text-xs text-danger">{t("downloadFolders.contentsCouldNotBe")}</p>}
           {contents.data && contents.data.length === 0 && (
-            <p className="text-xs text-ink-muted">Empty.</p>
+            <p className="text-xs text-ink-muted">{t("downloadFolders.empty")}</p>
           )}
           {contents.data && contents.data.length > 0 && (
             <ul className="flex flex-col gap-1">
@@ -303,7 +303,7 @@ function AddDownloadFolder({
         <input
           className={inputStyle}
           value={label}
-          placeholder="sabnzbd"
+          placeholder={t("downloadFolders.sabnzbd")}
           autoComplete="off"
           onChange={(event) => setLabel(event.target.value)}
         />

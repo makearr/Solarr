@@ -110,7 +110,7 @@ export function Downloaders() {
                         downloader.credentials.has_value ? "border-border-subtle text-ink-muted" : "border-warn text-warn"
                       }`}
                     >
-                      {downloader.credentials.has_value ? "credentials set" : "no credentials"}
+                      {downloader.credentials.has_value ? t("downloaders.credentialsSet") : t("downloaders.noCredentials")}
                     </span>
                   )}
                   <label className="flex items-center gap-1 text-ink-muted">
@@ -120,7 +120,7 @@ export function Downloaders() {
                       disabled={setEnabled.isPending}
                       onChange={(event) => setEnabled.mutate({ downloader, enabled: event.target.checked })}
                     />
-                    enabled
+                    {t("downloaders.enabled")}
                   </label>
                   <button
                     type="button"
@@ -131,8 +131,8 @@ export function Downloaders() {
                     {test.isPending && test.variables === downloader.id ? t("mediaServers.testing") : t("mediaServers.test")}
                   </button>
                   <RemoveButton
-                    aria-label={`Remove ${downloader.name}`}
-                    confirm={{ title: t("downloaders.removeThisDownloadClient"), body: `Removes ${downloader.name} and its stored credentials, which cannot be shown again. Downloads already in the client are left alone.` }}
+                    aria-label={t("downloaders.remove", { name: downloader.name })}
+                    confirm={{ title: t("downloaders.removeThisDownloadClient"), body: t("downloaders.removesAndItsStoredCredentialsWhich", { name: downloader.name }) }}
                     onClick={() => remove.mutate(downloader.id)}
                     disabled={remove.isPending}
                   />
@@ -142,7 +142,7 @@ export function Downloaders() {
                 {describeOptions(downloader.options, kindOf(downloader.impl))}
                 {speedOf(downloader.id) && (
                   <span title={t("downloaders.averageOverTheLast")}>
-                    {formatSpeed(speedOf(downloader.id)?.bytes_per_second ?? 0)} over {speedOf(downloader.id)?.downloads} downloads
+                    {t("downloaders.overDownloads", { bytes_per_second: formatSpeed(speedOf(downloader.id)?.bytes_per_second ?? 0), downloads: speedOf(downloader.id)?.downloads ?? "" })}
                   </span>
                 )}
                 <button
@@ -267,7 +267,7 @@ function ReadyQueueLimitEditor() {
           onChange={(event) => setDraft(Math.max(1, Math.min(10000, Number(event.target.value) || 1)))}
           className={`${inputStyle} w-24`}
         />
-        releases while the clients are full
+        {t("downloaders.releasesWhileTheClientsAreFull")}
       </label>
       {dirty && (
         <Button type="button" disabled={save.isPending} onClick={() => save.mutate(current)}>{t("mediaServers.save")}</Button>
@@ -387,7 +387,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
       }}
     >
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium">Add</h2>
+        <h2 className="text-sm font-medium">{t("downloaders.add")}</h2>
         <select
           aria-label={t("downloaders.downloadClient")}
           value={impl}
@@ -429,7 +429,7 @@ function AddDownloader({ kinds, onAdded }: { kinds: DownloaderKind[]; onAdded: (
         {kind?.user_name && (
           <label className="flex min-w-32 flex-col gap-1 text-xs text-ink-muted">
             {t("mediaServers.username")}
-            <input className={inputStyle} value={username} autoComplete="off" placeholder="empty if it lets this host in" onChange={(event) => setUsername(event.target.value)} />
+            <input className={inputStyle} value={username} autoComplete="off" placeholder={t("downloaders.emptyIfItLetsThisHost")} onChange={(event) => setUsername(event.target.value)} />
           </label>
         )}
         {kind?.secret_label && (
@@ -595,7 +595,7 @@ function OptionFields({
           title={t("downloaders.emptySendsEachLibraryS")}
         >
           {t("setup.clients.category")}
-          <input className={inputStyle} value={category} placeholder="solarr-music" onChange={(event) => onCategory(event.target.value)} />
+          <input className={inputStyle} value={category} placeholder={t("downloaders.solarrMusic")} onChange={(event) => onCategory(event.target.value)} />
         </label>
       )}
       <label className="flex items-center gap-2 pb-2 text-ink-muted">
@@ -618,7 +618,7 @@ function OptionFields({
       </label>
       <label
         className="flex w-28 flex-col gap-1 text-ink-muted"
-        title="1 to 50. Of the clients that take a release, the lowest number is sent to first; an indexer can be bound to one client instead"
+        title={t("downloaders.1To50OfTheClients")}
       >
         {t("transcode.priority")}
         <input
@@ -767,7 +767,7 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
               type="password"
               value={signInSecret}
               autoComplete="off"
-              placeholder={downloader.credentials.has_value ? "leave empty to keep the one set" : ""}
+              placeholder={downloader.credentials.has_value ? t("downloaders.leaveEmptyToKeepTheOne") : ""}
               onChange={(event) => setSignInSecret(event.target.value)}
             />
           </label>
@@ -791,10 +791,10 @@ export function ClientOptionsForm({ downloader, kind, onDone }: { downloader: Do
       {folderPath !== "" && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           {hasFolder ? (
-            <span>{folderPath} is a download folder.</span>
+            <span>{t("downloaders.isADownloadFolder", { folderPath })}</span>
           ) : (
             <>
-              <span>{folderPath} is not a download folder yet, so its downloads cannot be imported.</span>
+              <span>{t("downloaders.isNotADownloadFolderYet", { folderPath })}</span>
               <button
                 type="button"
                 disabled={addFolder.isPending}
@@ -847,9 +847,7 @@ function StallFields({ stall, onChange }: { stall: StallCleanup; onChange: (stal
         <span>
           <span className="text-ink">{t("downloaders.removeStalledDownloads")}</span>
           <span className="block text-ink-muted">
-            A download of Solarr's that stops moving gets a strike at each check; after the strikes, or the hours without
-            progress, the tracks or episodes it did finish are imported first (qBittorrent), then it is removed with its
-            files, blocklisted and searched for again for the rest. Queued and paused downloads are left alone.
+            {t("downloaders.aDownloadOfSolarrsThatStops")}
           </span>
         </span>
       </label>

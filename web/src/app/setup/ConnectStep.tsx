@@ -30,7 +30,7 @@ export const CONNECT_APPS: readonly { app: ArrApp; title: string; port: number; 
   { app: "readarr", title: t("connectStep.readarr"), port: 8787, mediaType: "book", library: t("transcode.lane.books") },
   { app: "whisparr", title: t("connectStep.whisparr"), port: 6969, mediaType: "adult", library: t("indexerCatalog.adult") },
   { app: "kapowarr", title: t("connectStep.kapowarr"), port: 5656, mediaType: "comic", library: t("webhooks.comics") },
-  { app: "mylar3", title: "Mylar3", port: 8090, mediaType: "comic", library: t("webhooks.comics") },
+  { app: "mylar3", title: t("connectStep.mylar3"), port: 8090, mediaType: "comic", library: t("webhooks.comics") },
   { app: "prowlarr", title: t("connectStep.prowlarr"), port: 9696 },
 ];
 
@@ -236,7 +236,7 @@ export function ConnectionForm({ initial, state, onAdded, onCancel, only }: {
         </Field>
       </div>
       <Field label={t("setup.connect.address")} hint={t("setup.connect.addressHint", { app: entry.title })}>
-        <input className={inputStyle} value={baseUrl} placeholder={`http://${app}:${entry.port}`} autoComplete="off" onChange={(event) => setBaseUrl(event.target.value)} />
+        <input className={inputStyle} value={baseUrl} placeholder={t("connectStep.http", { app, port: entry.port })} autoComplete="off" onChange={(event) => setBaseUrl(event.target.value)} />
       </Field>
       <Field label={t("setup.connect.key")} hint={SIX.includes(app) ? t("setup.connect.keyHint", { app: entry.title }) : t("setup.connect.keyHintOther", { app: entry.title })}>
         <input className={inputStyle} type="password" value={apiKey} autoComplete="off" onChange={(event) => setApiKey(event.target.value)} />

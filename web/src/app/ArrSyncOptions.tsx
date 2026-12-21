@@ -162,11 +162,11 @@ export function ArrSyncOptions({
         <legend className="mb-1 text-ink-muted">{t("arrSyncOptions.whatToBringIn")}</legend>
         <label className="flex items-center gap-1.5">
           <input type="radio" name={`arr-mode-${instance.id}`} checked={!monitoringOnly} onChange={() => setMonitoringOnly(false)} />
-          <span title="Bring in what the *Arr holds, as chosen below: its root folders, its items and how its paths read here.">{t("arrSyncOptions.itemsAndSettings")}</span>
+          <span title={t("arrSyncOptions.bringInWhatTheArrHolds")}>{t("arrSyncOptions.itemsAndSettings")}</span>
         </label>
         <label className="flex items-center gap-1.5">
           <input type="radio" name={`arr-mode-${instance.id}`} checked={monitoringOnly} onChange={() => setMonitoringOnly(true)} />
-          <span title="Add nothing. Items already here are monitored when the *Arr monitors them.">{t("arrSyncOptions.monitoringOnly")}</span>
+          <span title={t("arrSyncOptions.addNothingItemsAlreadyHereAre")}>{t("arrSyncOptions.monitoringOnly")}</span>
         </label>
         {!comicManager && (<>
         <label className="flex items-center gap-1.5">
@@ -175,7 +175,7 @@ export function ArrSyncOptions({
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={downloadClients} onChange={(event) => setDownloadClients(event.target.checked)} />
-          <span title="Copy its download clients. They arrive switched off, because the *Arr hides their passwords.">{t("providerDefs.tab.download")}</span>
+          <span title={t("arrSyncOptions.copyItsDownloadClientsTheyArrive")}>{t("providerDefs.tab.download")}</span>
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={importLists} onChange={(event) => setImportLists(event.target.checked)} />
@@ -187,7 +187,7 @@ export function ArrSyncOptions({
         <>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={importFolders} onChange={(event) => setImportFolders(event.target.checked)} />
-        <span title="Add the *Arr's root folders to the library chosen here and scan them.">{t("mediaServers.librariesTitle")}</span>
+        <span title={t("arrSyncOptions.addTheArrsRootFoldersTo")}>{t("mediaServers.librariesTitle")}</span>
         <select
           aria-label={t("arrSyncOptions.intoWhichLibrary")}
           value={libraryId ?? ""}
@@ -202,14 +202,14 @@ export function ArrSyncOptions({
             </option>
           ))}
         </select>
-        and scan them
+        {t("arrSyncOptions.andScanThem")}
       </label>
       {importFolders && (folders.data ?? []).length > 0 && (
         <p className="pl-6 font-mono text-ink-muted">{(folders.data ?? []).map((folder) => rewrite(folder.path)).join(" · ")}</p>
       )}
       <label className="flex items-center gap-2">
         {t("arrSyncOptions.tryFirst")}
-        <input type="number" min={0} aria-label={t("arrSyncOptions.howManyItemsTo")} placeholder="all" value={limit}
+        <input type="number" min={0} aria-label={t("arrSyncOptions.howManyItemsTo")} placeholder={t("arrSyncOptions.all")} value={limit}
           onChange={(event) => setLimit(event.target.value)} className={`${input} w-16`} />
         {t("arrSyncOptions.itemsOnly")}
       </label>
@@ -240,13 +240,13 @@ export function ArrSyncOptions({
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={unmonitored} onChange={(event) => setUnmonitored(event.target.checked)} />
-          <span title="Also bring in what the *Arr does not monitor. These stay unmonitored here.">{t("workIndex.status.unmonitored")}</span>
+          <span title={t("arrSyncOptions.alsoBringInWhatTheArr")}>{t("workIndex.status.unmonitored")}</span>
         </label>
         {instance.app === "lidarr" && (
         <label className="flex items-center gap-1.5">
           {t("releaseTypes.Album")}
           <select value={albums} onChange={(event) => setAlbums(event.target.value as typeof albums)} className={input}>
-            <option value="all">All</option>
+            <option value="all">{t("arrSyncOptions.all2")}</option>
             <option value="missing">{t("arrConnectionTools.missingTracksInLidarr")}</option>
             <option value="complete">{t("arrConnectionTools.completeInLidarr")}</option>
           </select>
@@ -285,7 +285,7 @@ export function ArrSyncOptions({
             onClick={() => previewing.mutate()}
             className="rounded-md bg-accent px-3 py-1 text-xs text-accent-ink disabled:opacity-50"
           >
-            {previewing.isPending ? `Reading ${instance.name}…` : t("libraryFiles.preview")}
+            {previewing.isPending ? t("arrSyncOptions.reading", { name: instance.name }) : t("libraryFiles.preview")}
           </button>
         )}
         <button type="button" onClick={onCancel} className={button}>
@@ -293,7 +293,7 @@ export function ArrSyncOptions({
         </button>
         {start.isError && <span className="text-danger">{(start.error as { detail?: string }).detail ?? t("setup.task.importRefused")}</span>}
         {previewing.isError && (
-          <span className="text-danger">{(previewing.error as { detail?: string }).detail ?? `${instance.name} could not be read.`}</span>
+          <span className="text-danger">{(previewing.error as { detail?: string }).detail ?? t("arrSyncOptions.couldNotBeRead", { name: instance.name })}</span>
         )}
       </div>
       {notes.map((note) => (

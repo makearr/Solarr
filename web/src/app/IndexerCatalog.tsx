@@ -66,7 +66,7 @@ export function IndexerCatalog() {
         <label className="flex flex-col gap-1 text-ink-muted">
           {t("metadataSettings.language")}
           <select className={inputStyle} value={filter.language} onChange={(event) => setFilter({ ...filter, language: event.target.value })}>
-            <option value="">Any</option>
+            <option value="">{t("indexerCatalog.any")}</option>
             {[...new Set((kinds.data ?? []).map((kind) => kind.language))].sort().map((language) => (
               <option key={language} value={language}>{language}</option>
             ))}
@@ -80,7 +80,7 @@ export function IndexerCatalog() {
       {kinds.isError && <p className="text-sm text-danger">{t("indexerCatalog.theIndexerListCould")}</p>}
       {kinds.data && (
         <p className="text-xs text-ink-muted">
-          {shown.length} of {kinds.data.length} indexers
+          {t("indexerCatalog.ofIndexers", { count: shown.length, count2: kinds.data.length })}
         </p>
       )}
       <ul ref={list} className="relative shrink-0 rounded-lg border border-border-subtle bg-surface" style={{ height: rows.getTotalSize() }}>
@@ -100,7 +100,7 @@ export function IndexerCatalog() {
                 <input
                   type="checkbox"
                   className="mt-1"
-                  aria-label={`Add ${kind.name}`}
+                  aria-label={t("indexerCatalog.add", { name: kind.name })}
                   checked={chosen.includes(kind.id)}
                   disabled={kind.searchable === false}
                   onChange={(event) => toggle(kind.id, event.target.checked)}
@@ -113,8 +113,8 @@ export function IndexerCatalog() {
                     <span className="text-xs text-ink-muted">{kind.media_types.map((media) => MEDIA[media]).join(", ")}</span>
                     <span className="text-xs text-ink-muted">{kind.language}</span>
                     {kind.origin && <Chip>{t(kind.origin === "custom" ? "indexerCatalog.customFile" : "indexerCatalog.replacedByFile")}</Chip>}
-                    {added && <span className="text-xs text-ink-muted">already added</span>}
-                    {kind.searchable === false && <span className="text-xs text-warn">not yet: {(kind.unsupported ?? []).join("; ")}</span>}
+                    {added && <span className="text-xs text-ink-muted">{t("indexerCatalog.alreadyAdded")}</span>}
+                    {kind.searchable === false && <span className="text-xs text-warn">{t("indexerCatalog.notYet", { unsupported: (kind.unsupported ?? []).join("; ") })}</span>}
                   </span>
                   <span className="line-clamp-2 text-xs text-ink-muted">{kind.description}</span>
                 </span>
@@ -125,7 +125,7 @@ export function IndexerCatalog() {
       </ul>
 
       <div className="sticky bottom-0 flex items-center gap-3 border-t border-border-subtle bg-canvas py-3">
-        <span className="text-sm text-ink-muted">{chosen.length} chosen</span>
+        <span className="text-sm text-ink-muted">{t("indexerCatalog.chosen", { count: chosen.length })}</span>
         <Button
           variant="primary"
           disabled={chosen.length === 0}
@@ -146,7 +146,7 @@ function FilterSelect<T extends string>({
     <label className="flex flex-col gap-1 text-ink-muted">
       {label}
       <select className={inputStyle} value={value} onChange={(event) => onChange(event.target.value as "" | T)}>
-        <option value="">Any</option>
+        <option value="">{t("indexerCatalog.any")}</option>
         {(Object.keys(options) as T[]).map((key) => (
           <option key={key} value={key}>{options[key]}</option>
         ))}
@@ -217,7 +217,7 @@ export function IndexerSetup() {
         if (draft.companion) {
           const companion = await api.POST("/indexers/{id}/companion", { params: { path: { id: data.id } } });
           if (companion.error) {
-            results[kind.id] = { state: "failed", message: `Added; its download client was not: ${(companion.error as { detail?: string }).detail ?? ""}` };
+            results[kind.id] = { state: "failed", message: t("indexerCatalog.addedItsDownloadClientWasNot", { detail: (companion.error as { detail?: string }).detail ?? "" }) };
             continue;
           }
         }
@@ -241,7 +241,7 @@ export function IndexerSetup() {
           <Link key="choose" to="/connections/indexers/add" className="hover:text-ink hover:underline">{t("pageTitle.addIndexers")}</Link>,
           <span key="set-up" aria-current="page">{t("indexerCatalog.setUp")}</span>,
         ]}
-        title={`Set up ${chosen.length} indexer${chosen.length === 1 ? "" : "s"}`}
+        title={t("indexerCatalog.setUpIndexer", { count: chosen.length })}
         subtitle={t("indexerCatalog.eachNeedsItsAddress")}
       />
       {kinds.isLoading && <p className="text-sm text-ink-muted">{t("mediaServers.loading")}</p>}
@@ -263,7 +263,7 @@ export function IndexerSetup() {
       {chosen.length > 0 && (
         <div className="flex items-center gap-3">
           <Button variant="primary" disabled={!ready || addAll.isPending} onClick={() => addAll.mutate()}>
-            {addAll.isPending ? t("addDialog.adding") : `Add ${chosen.length} indexer${chosen.length === 1 ? "" : "s"}`}
+            {addAll.isPending ? t("addDialog.adding") : t("indexerCatalog.addIndexer", { count: chosen.length })}
           </Button>
           {!ready && <span className="text-xs text-ink-muted">{t("indexerCatalog.fillInWhatEach")}</span>}
         </div>
@@ -290,7 +290,7 @@ function SetupCard({
         <h2 className="font-medium">{kind.name}</h2>
         <Chip>{PROTOCOLS[kind.protocol]}</Chip>
         <Chip tone={kind.privacy === "public" ? "ok" : undefined}>{PRIVACY[kind.privacy]}</Chip>
-        {outcome?.state === "added" && <span className="text-xs text-ok">added</span>}
+        {outcome?.state === "added" && <span className="text-xs text-ok">{t("indexerCatalog.added")}</span>}
       </div>
       <div className="flex flex-wrap items-end gap-2 text-xs">
         {presets.length > 1 && (
@@ -327,7 +327,7 @@ function SetupCard({
         {kind.secret_label && (
           <label className="flex min-w-48 flex-col gap-1 text-ink-muted">
             {kind.secret_label}
-            {kind.secret_optional ? " (optional)" : ""}
+            {kind.secret_optional ? t("indexerCatalog.optional") : ""}
             <input
               className={inputStyle}
               type="password"
