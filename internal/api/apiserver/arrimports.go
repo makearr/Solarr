@@ -44,6 +44,8 @@ type ArrSyncOptions struct {
 type ArrImportPreview struct {
 	// ItemKind is what the counts count: "artists", "series" or "movies".
 	ItemKind string
+	// PartKind is what an item brings with it ("albums"), "" for none.
+	PartKind string
 	Roots    []ArrPreviewRoot
 	Profiles []ArrPreviewProfile
 	// Follows says which release types the followed items take, one entry per *Arr follow profile in use.
@@ -75,6 +77,8 @@ type ArrPreviewRoot struct {
 	Path, LocalPath                   string
 	RootFolderID, LibraryID           *int64
 	Chosen, New, InLibrary, WithoutID int64
+	// Parts counts what the chosen items bring with them.
+	Parts, PartsNew, PartsInLibrary int64
 }
 
 // ArrPreviewProfile is one *Arr quality profile in use and the Solarr profile proposed for it, nil for the library's.
@@ -331,14 +335,15 @@ func (s *Server) PreviewArrImport(w http.ResponseWriter, r *http.Request, id int
 
 func arrImportPreviewView(preview ArrImportPreview) gen.ArrImportPreview {
 	view := gen.ArrImportPreview{
-		ItemKind: gen.ArrImportPreviewItemKind(preview.ItemKind),
-		Roots:    make([]gen.ArrPreviewRoot, len(preview.Roots)), Profiles: make([]gen.ArrPreviewProfile, len(preview.Profiles)),
+		ItemKind: gen.ArrImportPreviewItemKind(preview.ItemKind), PartKind: preview.PartKind,
+		Roots: make([]gen.ArrPreviewRoot, len(preview.Roots)), Profiles: make([]gen.ArrPreviewProfile, len(preview.Profiles)),
 		Settings: make([]gen.ArrPreviewSettings, len(preview.Settings)),
 	}
 	for i, root := range preview.Roots {
 		view.Roots[i] = gen.ArrPreviewRoot{
 			Path: root.Path, LocalPath: root.LocalPath, RootFolderId: root.RootFolderID, LibraryId: root.LibraryID,
 			Chosen: root.Chosen, New: root.New, InLibrary: root.InLibrary, WithoutId: root.WithoutID,
+			Parts: root.Parts, PartsNew: root.PartsNew, PartsInLibrary: root.PartsInLibrary,
 		}
 	}
 	for i, profile := range preview.Profiles {

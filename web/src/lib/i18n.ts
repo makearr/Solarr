@@ -3431,6 +3431,8 @@ const catalogue = {
   "arrImportPreview.new": "New",
   "arrImportPreview.inSolarr": "In Solarr",
   "arrImportPreview.noId": "No id",
+  "arrImportPreview.partsNew": "New {part_kind}",
+  "arrImportPreview.partsInSolarr": "{part_kind} in Solarr",
   "arrImportPreview.noLibraryUsesThisFolder": "No library uses this folder: add it above",
   "customFilterMenu.optional": "Optional",
   "customFilterMenu.field": "Field",

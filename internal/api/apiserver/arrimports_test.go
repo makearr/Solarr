@@ -185,9 +185,10 @@ func TestPreviewArrImport_ReadsTheMappingAndRendersThePreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantBody := map[string]any{
-		"item_kind": "series",
+		"item_kind": "series", "part_kind": "",
 		"roots": []any{map[string]any{"path": "/tv", "local_path": "/mnt/tv", "root_folder_id": nil, "library_id": float64(4), "chosen": float64(3),
-			"new": float64(1), "in_library": float64(1), "without_id": float64(1)}},
+			"new": float64(1), "in_library": float64(1), "without_id": float64(1),
+			"parts": float64(0), "parts_new": float64(0), "parts_in_library": float64(0)}},
 		"profiles": []any{map[string]any{"arr_profile_id": float64(6), "name": "Any", "items": float64(3), "proposed_profile_id": float64(9)}},
 		"follows":  []any{map[string]any{"name": "Standard", "items": float64(2), "primary_types": []any{"Album"}, "excluded_secondary_types": []any{"live"}}},
 		"settings": []any{map[string]any{"library_id": float64(4), "changes": []any{map[string]any{

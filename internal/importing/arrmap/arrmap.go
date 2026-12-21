@@ -72,6 +72,16 @@ type PreviewItem struct {
 	Provider, ExternalID string
 	// Person says the id is a person's (a Lidarr artist), not a work's.
 	Person bool
+	// HasFiles says the *Arr holds a file of the item.
+	HasFiles bool
+	// Parts are the works the item's import adds with it (an artist's albums); none for an item that is one work.
+	Parts []PreviewPart
+}
+
+// PreviewPart is one work an item brings, as the options choose it.
+type PreviewPart struct {
+	Monitored, HasFiles, Complete bool
+	Provider, ExternalID          string
 }
 
 // PreviewFollow is what an *Arr follow profile brings in: the primary types allowed and the secondary ones left out.
@@ -83,7 +93,9 @@ type PreviewFollow struct {
 
 // PreviewSource is what one app gives a preview.
 type PreviewSource struct {
-	ItemKind  string
+	ItemKind string
+	// PartKind is what the items' parts are called ("albums"), "" where they have none.
+	PartKind  string
 	MediaType string
 	Items     []PreviewItem
 	Roots     []string

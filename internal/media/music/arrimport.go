@@ -259,16 +259,22 @@ func (l LidarrImport) monitorArtist(ctx context.Context, run arrmap.Run, categor
 	return counts, nil
 }
 
-// Preview reads Lidarr's artists; an album is not previewed on its own.
+// Preview reads Lidarr's artists, each with the albums the import would add with it.
 func (l LidarrImport) Preview(ctx context.Context, client arrimport.LidarrClient) (arrmap.PreviewSource, error) {
-	source := arrmap.PreviewSource{ItemKind: "artists", MediaType: string(MediaType)}
+	source := arrmap.PreviewSource{ItemKind: "artists", PartKind: "albums", MediaType: string(MediaType)}
 	artists, err := client.Artists(ctx)
 	if err != nil {
 		return arrmap.PreviewSource{}, err
 	}
+	albums, err := client.AllAlbums(ctx)
+	if err != nil {
+		return arrmap.PreviewSource{}, fmt.Errorf("list albums: %w", err)
+	}
+	parts := previewAlbums(albums)
 	for _, artist := range artists {
-		source.Items = append(source.Items, arrmap.PreviewItem{RootFolder: artist.RootFolderPath, Monitored: artist.Monitored,
-			ProfileID: artist.QualityProfileID, FollowProfileID: artist.MetadataProfileID, Provider: ProviderArtist, ExternalID: artist.ForeignArtistID, Person: true})
+		source.Items = append(source.Items, arrmap.PreviewItem{RootFolder: artist.RootFolderPath, Monitored: artist.Monitored, HasFiles: artist.HasFiles(),
+			ProfileID: artist.QualityProfileID, FollowProfileID: artist.MetadataProfileID, Provider: ProviderArtist, ExternalID: artist.ForeignArtistID, Person: true,
+			Parts: parts[artist.ID]})
 	}
 	names := arrmap.ProfileNames(ctx, client.QualityProfiles, func(profile arrimport.LidarrQualityProfile) (int64, string) {
 		return profile.ID, profile.Name
@@ -285,6 +291,27 @@ func (l LidarrImport) Preview(ctx context.Context, client arrimport.LidarrClient
 		return arrmap.PreviewSource{}, err
 	}
 	return read, nil
+}
+
+// previewAlbums is each artist's albums the import would take as music: spoken word is left out, as Import leaves it.
+func previewAlbums(albums []arrimport.LidarrAlbum) map[int64][]arrmap.PreviewPart {
+	siblings := map[int64][]string{}
+	for _, album := range albums {
+		siblings[album.ArtistID] = append(siblings[album.ArtistID], album.Title)
+	}
+	parts := map[int64][]arrmap.PreviewPart{}
+	for _, album := range albums {
+		if spokenword.Classify(spokenword.Signals{
+			SecondaryTypes: album.SecondaryTypes, Genres: album.Genres, Title: album.Title, SiblingTitles: siblings[album.ArtistID],
+		}).Spoken {
+			continue
+		}
+		parts[album.ArtistID] = append(parts[album.ArtistID], arrmap.PreviewPart{
+			Monitored: album.Monitored, HasFiles: album.Statistics.TrackFileCount > 0, Complete: album.Complete(),
+			Provider: ProviderReleaseGroup, ExternalID: album.ForeignAlbumID,
+		})
+	}
+	return parts
 }
 
 // albumWanted is the albums option: every album, those the *Arr lacks a track of, or those it holds whole.

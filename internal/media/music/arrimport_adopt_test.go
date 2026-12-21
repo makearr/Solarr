@@ -218,3 +218,37 @@ func TestLidarrImport_PreviewNamesTheReleaseTypesOfEachMetadataProfile(t *testin
 		t.Errorf("follows = %+v, item profile %d; want %+v on profile 3", source.Follows, source.Items[0].FollowProfileID, want)
 	}
 }
+
+// The preview lists each artist's albums, spoken word left out as the import leaves it.
+func TestLidarrImport_PreviewListsTheAlbumsOfEachArtist(t *testing.T) {
+	wall := clock.NewFakeAtEpoch()
+	client := httpx.NewClient(wall, httpx.NewGuard(nil, nil, nil),
+		httpx.NewLimiter(wall, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
+		httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}),
+		httpx.ClientConfig{Provider: "lidarr-test", UserAgent: "test", Transport: lidarrWithAlbums{}})
+	source, err := music.LidarrImport{}.Preview(t.Context(), arrimport.NewLidarrClient(client, "http://lidarr.local", "key"))
+	if err != nil {
+		t.Fatalf("Preview: %v", err)
+	}
+	want := []arrmap.PreviewPart{{Monitored: true, HasFiles: true, Provider: music.ProviderReleaseGroup, ExternalID: "half"}}
+	if source.PartKind != "albums" || len(source.Items) != 1 || !source.Items[0].HasFiles || !reflect.DeepEqual(source.Items[0].Parts, want) {
+		t.Errorf("preview = %q %+v, want the one music album", source.PartKind, source.Items)
+	}
+}
+
+type lidarrWithAlbums struct{}
+
+func (lidarrWithAlbums) RoundTrip(request *http.Request) (*http.Response, error) {
+	body := map[string]string{
+		"/api/v1/artist": `[{"id":5,"artistName":"Orla Fenwick","foreignArtistId":"a","monitored":true,"statistics":{"trackFileCount":1}}]`,
+		"/api/v1/album": `[{"id":8,"artistId":5,"title":"Velvet Quarry","foreignAlbumId":"half","monitored":true,"statistics":{"trackFileCount":1,"totalTrackCount":9}},
+			{"id":9,"artistId":5,"title":"Told Aloud","foreignAlbumId":"spoken","monitored":true,"secondaryTypes":["Audiobook"]}]`,
+	}[request.URL.Path]
+	if body == "" {
+		body = "[]"
+		if strings.HasPrefix(request.URL.Path, "/api/v1/config") {
+			body = "{}"
+		}
+	}
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
+}

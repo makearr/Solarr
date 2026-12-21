@@ -5922,10 +5922,13 @@ type ArrImportPreview struct {
 	ItemKind ArrImportPreviewItemKind `json:"item_kind"`
 
 	// NamingChanges What taking the *Arr's naming would change against a new library of the app's media type, for a library that is not made yet; empty when the app has no naming to take.
-	NamingChanges *[]ArrSettingChange  `json:"naming_changes,omitempty"`
-	Profiles      []ArrPreviewProfile  `json:"profiles"`
-	Roots         []ArrPreviewRoot     `json:"roots"`
-	Settings      []ArrPreviewSettings `json:"settings"`
+	NamingChanges *[]ArrSettingChange `json:"naming_changes,omitempty"`
+
+	// PartKind What an item brings with it ("albums"); empty for none.
+	PartKind string               `json:"part_kind"`
+	Profiles []ArrPreviewProfile  `json:"profiles"`
+	Roots    []ArrPreviewRoot     `json:"roots"`
+	Settings []ArrPreviewSettings `json:"settings"`
 
 	// Setup What the *Arr's indexers, download clients and import lists would add here; absent when the options ask for none.
 	Setup *ArrPreviewSetup `json:"setup,omitempty"`
@@ -6037,6 +6040,15 @@ type ArrPreviewRoot struct {
 
 	// New Of those
 	New int64 `json:"new"`
+
+	// Parts What the chosen items bring with them (an artist's albums), as the options choose.
+	Parts int64 `json:"parts"`
+
+	// PartsInLibrary Of those
+	PartsInLibrary int64 `json:"parts_in_library"`
+
+	// PartsNew Of those
+	PartsNew int64 `json:"parts_new"`
 
 	// Path The root folder as the *Arr names it.
 	Path string `json:"path"`
