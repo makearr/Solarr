@@ -1,6 +1,7 @@
 import type { components } from "@/api/schema";
 import { targetClosenessChip } from "@/lib/targetCloseness";
 import { Chip } from "@/ui/Chip";
+import { t } from "@/lib/i18n";
 
 type PartFile = components["schemas"]["PartFile"];
 
@@ -15,8 +16,8 @@ export function TargetChip({ file, short = false }: { file: PartFile; short?: bo
     );
   }
   if (file.meets_target != null) {
-    return <Chip tone={file.meets_target ? "ok" : "warn"}>{short ? "target" : file.meets_target ? "meets the target" : "below the target"}</Chip>;
+    return <Chip tone={file.meets_target ? "ok" : "warn"}>{short ? t("targetChip.target") : file.meets_target ? t("targetChip.meetsTheTarget") : t("targetChip.belowTheTarget")}</Chip>;
   }
-  if (file.meets_cutoff != null) return <Chip tone={file.meets_cutoff ? "ok" : "warn"}>{short ? "cutoff" : file.meets_cutoff ? "meets the cutoff" : "below the cutoff"}</Chip>;
+  if (file.meets_cutoff != null) return <Chip tone={file.meets_cutoff ? "ok" : "warn"}>{short ? t("targetChip.cutoff") : file.meets_cutoff ? t("targetChip.meetsTheCutoff") : t("targetChip.belowTheCutoff")}</Chip>;
   return null;
 }

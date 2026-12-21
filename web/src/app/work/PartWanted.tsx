@@ -146,7 +146,7 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
             className="flex items-center gap-1 rounded-md border border-border-subtle px-2 py-1 text-xs text-ink-muted hover:text-ink disabled:opacity-50"
           >
             <Search aria-hidden className="size-3.5" />
-            {sweep ? `Searching ${sweep.done + 1} of ${sweep.total}` : `Search listed ${words.groups}`}
+            {sweep ? t("partWanted.searchingOf", { done: sweep.done + 1, total: sweep.total }) : t("partWanted.searchListed", { groups: words.groups ?? "" })}
           </button>
         ) : undefined}
         </>
@@ -154,8 +154,8 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
       />
       <p className="text-xs text-ink-muted">
         {view === "missing"
-          ? `Monitored ${words.parts} that are out and not on disk. Search looks for the whole ${words.group}, so a pack can fill several rows at once.`
-          : `${words.Parts} on disk whose file is below the library's target or cutoff (Quality page). Search looks for a strictly better release of the whole ${words.group}; Interactive picks one for one ${words.part}. The hunt also does this on its own, a few a day.`}
+          ? t("partWanted.monitoredThatAreOutAndNot", { parts: words.parts ?? "", group: words.group ?? "" })
+          : t("partWanted.onDiskWhoseFileIsBelow", { Parts: words.Parts ?? "", group: words.group ?? "", part: words.part ?? "" })}
       </p>
       {view === "cutoff" && !judged && categoryId && (
         <p className="text-sm text-ink-muted">
@@ -193,8 +193,8 @@ export function PartWanted({ info, libraryId, all = false }: { info: MediaTypeIn
               {note && <span className="text-xs text-ink-muted">{note}</span>}
               <button
                 type="button"
-                title={view === "missing" ? `Search this ${words.group} and send the best release` : `Search this ${words.group} for a strictly better release`}
-                aria-label={`Search ${part.work_title} ${part.group_label}`}
+                title={view === "missing" ? t("partWanted.searchThisAndSendTheBest", { group: words.group ?? "" }) : t("partWanted.searchThisForAStrictlyBetter", { group: words.group ?? "" })}
+                aria-label={t("partWanted.search", { work_title: part.work_title, group_label: part.group_label })}
                 onClick={() => grab.mutate(part)}
                 className="text-ink-muted hover:text-ink"
               >

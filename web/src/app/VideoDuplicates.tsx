@@ -94,8 +94,7 @@ function ImportSwitches() {
         <span className="flex flex-col gap-0.5">
           <span className="font-medium">{t("videoDuplicates.checkImportsForDuplicates")}</span>
           <span className="text-ink-muted">
-            A downloaded episode is compared by its picture with the series&apos; files. A copy counts as the episode it shows, whatever the
-            release called it, and replaces that file only when it is better.
+            {t("videoDuplicates.aDownloadedEpisodeIsComparedBy")}
           </span>
         </span>
       </label>

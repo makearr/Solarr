@@ -143,7 +143,7 @@ export function LibraryCheckBody({ id }: { id: number }) {
                   {row.kind === "group" && (
                     <div className="flex flex-wrap items-center gap-2 pb-1 pt-3">
                       <h2 className="text-sm font-semibold">
-                        {row.works.length} {row.works.length === 1 ? "belongs" : "belong"} in {row.works[0]?.suggestion.name}
+                        {t("libraryCheck.in", { count: row.works.length, name: row.works[0]?.suggestion.name ?? "" })}
                       </h2>
                       {administrator && (
                         <Button

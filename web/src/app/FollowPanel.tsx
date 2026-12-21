@@ -151,9 +151,7 @@ function FollowRow({
         <BellRing aria-hidden className={`size-4 ${follow ? "text-accent" : "text-ink-muted"}`} />
         {follow ? (
           <span>
-            {t("followPanel.following")}{where}
-            {follow.roles.length > 0 ? ` as ${follow.roles.map((role) => labelOf(mediaType, role)).join(", ")}` : ""}: new {works} are added
-            automatically.
+            {t("followPanel.newAreAddedAutomatically", { value: t("followPanel.following"), where, value2: follow.roles.length > 0 ? t("followPanel.as", { value: follow.roles.map((role) => labelOf(mediaType, role)).join(", ") }) : "", works })}
           </span>
         ) : (
           <span className="text-ink-muted">

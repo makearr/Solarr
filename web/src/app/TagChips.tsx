@@ -101,7 +101,7 @@ export function TagChips({ categoryId, wholeLibrary = false, value, onChange }: 
                   className="flex w-full items-center gap-2 rounded px-2 py-0.5 text-left hover:bg-canvas"
                 >
                   <span className="min-w-0 flex-1 truncate">{tag.name}</span>
-                  {tag.genre_tree === "" && <span className="text-xs text-ink-muted">label</span>}
+                  {tag.genre_tree === "" && <span className="text-xs text-ink-muted">{t("tagChips.label")}</span>}
                   <span className="text-xs tabular-nums text-ink-muted">{tag.works}</span>
                 </button>
               </li>
@@ -127,10 +127,10 @@ export function TagChips({ categoryId, wholeLibrary = false, value, onChange }: 
               onClick={() => set(chips.map((other) => (other === chip ? -other : other)))}
               className={without ? "line-through" : ""}
             >
-              {without ? "not " : ""}
+              {without ? t("tagChips.not") : ""}
               {tag?.name ?? `#${Math.abs(chip)}`}
             </button>
-            <button type="button" aria-label={`Remove the tag filter ${tag?.name ?? ""}`} onClick={() => set(chips.filter((other) => other !== chip))}>
+            <button type="button" aria-label={t("tagChips.removeTheTagFilter", { name: tag?.name ?? "" })} onClick={() => set(chips.filter((other) => other !== chip))}>
               ×
             </button>
           </span>
@@ -163,7 +163,7 @@ export function TagPicker({ genreTree, names, onChange, label }: { genreTree: st
         {names.map((name) => (
           <span key={name} className="inline-flex items-center gap-1 rounded-full border border-border-subtle px-2 py-px text-xs">
             {name}
-            <button type="button" aria-label={`Remove ${name}`} onClick={() => onChange(names.filter((other) => other !== name))}>
+            <button type="button" aria-label={t("tagChips.remove", { name })} onClick={() => onChange(names.filter((other) => other !== name))}>
               ×
             </button>
           </span>

@@ -50,7 +50,7 @@ export function IncompleteDiscographies({ categoryId }: { categoryId: number }) 
               {artist.name}
             </Link>
             <span className="shrink-0 text-xs tabular-nums text-ink-muted">
-              {artist.held} of {artist.total} albums · {artist.total - artist.held} missing
+              {t("incompleteDiscographies.ofAlbumsMissing", { held: artist.held, total: artist.total, total2: artist.total - artist.held })}
             </span>
             {artist.monitored ? (
               <span className="shrink-0 text-xs text-ink-muted">{t("organisationIndex.followed")}</span>

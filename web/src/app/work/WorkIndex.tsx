@@ -275,7 +275,7 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
             </option>
           ))}
         </select>
-        <ToolbarSearch value={routeView.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("workIndex.titleContains")} label={`Filter ${words.works} by title`} />
+        <ToolbarSearch value={routeView.query.filters.q ?? ""} onChange={(value) => setFilter("q", value)} placeholder={t("workIndex.titleContains")} label={t("workIndex.filterByTitle", { works: words.works ?? "" })} />
         {library?.rating_limit?.max_age != null && (
           <Button
             variant={String(routeView.query.filters.above_rating) === "1" ? "primary" : "secondary"}
@@ -366,8 +366,8 @@ export function WorkIndex({ wholeLibrary = false }: { wholeLibrary?: boolean }) 
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <div className="p-6">
             <EmptyState
-              title={routeView.query.filters.where || routeView.query.filters.fresh || routeView.query.filters.q || routeView.query.filters.tags || routeView.query.filters.person || routeView.query.filters.above_rating || routeView.query.filters.own_profile || routeView.query.filters.favorite || routeView.query.filters.watched || routeView.query.filters.status ? `No ${words.works} match these filters.` : `No ${words.works} in this library yet.`}
-              hint={`Identified files appear here once a scan finds them; Add new looks ${words.works} up.`}
+              title={routeView.query.filters.where || routeView.query.filters.fresh || routeView.query.filters.q || routeView.query.filters.tags || routeView.query.filters.person || routeView.query.filters.above_rating || routeView.query.filters.own_profile || routeView.query.filters.favorite || routeView.query.filters.watched || routeView.query.filters.status ? t("workIndex.noMatchTheseFilters", { works: words.works ?? "" }) : t("workIndex.noInThisLibraryYet", { works: words.works ?? "" })}
+              hint={t("workIndex.identifiedFilesAppearHereOnceA", { works: words.works ?? "" })}
             />
           </div>
         )}
@@ -412,7 +412,7 @@ function buildColumns(info: MediaTypeInfo | undefined, categoryId: string, hidde
       render: (work) => (
         <Link to="/library/$categoryId/works/$workId" params={{ categoryId, workId: String(work.id) }} onClick={(event) => event.stopPropagation()} className="hover:underline">
           {work.title}
-          {work.unverified && <span className="ml-2 text-xs text-ink-muted">unverified</span>}
+          {work.unverified && <span className="ml-2 text-xs text-ink-muted">{t("workIndex.unverified")}</span>}
         </Link>
       ),
     },

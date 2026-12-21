@@ -33,7 +33,7 @@ type RenameExisting = NonNullable<NamingSettings["rename_existing"]>;
 const RENAME_EXISTING: readonly { value: RenameExisting; label: string; help: string }[] = [
   { value: "never", label: t("transcode.setup.vf.deinterlaceOff"), help: t("libraryNaming.filesAlreadyInTheLibrary") },
   { value: "on_request", label: t("libraryNaming.onRequest"), help: t("libraryNaming.youPreviewTheRenamesAnd") },
-  { value: "automatic", label: t("libraryNaming.automatically"), help: "Every night the files whose name differs are renamed; Storage → Folders shows each run." },
+  { value: "automatic", label: t("libraryNaming.automatically"), help: t("libraryNaming.everyNightTheFilesWhoseName") },
 ];
 
 const MULTI_EPISODE_STYLE = "multi_episode_style";
@@ -145,7 +145,7 @@ export function LibraryNaming() {
         <PageHeader title={t("libraryNaming.naming")} />
         <p className="text-sm leading-relaxed text-ink-muted">
           {t("libraryNaming.intro")}
-          {naming.data.is_default && " This library uses the default until you save."}
+          {naming.data.is_default && t("libraryNaming.thisLibraryUsesTheDefaultUntil")}
         </p>
       </header>
 
@@ -231,7 +231,7 @@ export function LibraryNaming() {
 
         {isTV && (
           <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="w-48 shrink-0">Multi-Episode Style</span>
+            <span className="w-48 shrink-0">{t("libraryNaming.multiEpisodeStyle")}</span>
             <select
               value={draft.formats[MULTI_EPISODE_STYLE] ?? "prefixed_range"}
               onChange={(event) => setFormat(MULTI_EPISODE_STYLE, event.target.value)}
@@ -266,7 +266,7 @@ export function LibraryNaming() {
               />
               <button
                 type="button"
-                aria-label={`Tokens for ${slot.label}`}
+                aria-label={t("libraryNaming.tokensFor", { label: slot.label })}
                 title={t("libraryNaming.everyTokenExplained")}
                 onClick={() => setBuilderSlot(slot.key)}
                 className="shrink-0 rounded-md border border-border-subtle px-2 text-ink-muted hover:text-ink"
@@ -325,7 +325,7 @@ export function LibraryNaming() {
           />
           <Toggle
             label={t("libraryNaming.tagFilesADownloadStill")}
-            help="A file hardlinked to a download (a torrent being seeded) is never changed in place. Off, it waits until the download is removed; on, a tagged copy replaces it in the library and the file costs its size twice while the download exists. Permission and date changes on import still reach the download's copy."
+            help={t("libraryNaming.aFileHardlinkedToADownload")}
             checked={taggingDraft.copy_linked_files}
             onChange={(checked) => setTaggingDraft({ ...taggingDraft, copy_linked_files: checked })}
           />
@@ -482,7 +482,7 @@ function TokenBuilder({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`${slotLabel} tokens`}
+        aria-label={t("libraryNaming.tokens", { slotLabel })}
         onClick={(event) => event.stopPropagation()}
         className="flex w-full max-w-2xl flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-4 shadow-lg"
       >

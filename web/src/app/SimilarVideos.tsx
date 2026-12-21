@@ -27,11 +27,11 @@ type Action = "link" | "recycle";
 export type SimilarScope = { categoryId: number } | "everywhere";
 
 const LEVELS: readonly { id: Level; label: string; help: string }[] = [
-  { id: "exact", label: t("similarVideos.exact"), help: "identical picture hashes" },
-  { id: "high", label: t("transcode.setup.strength.strong"), help: "up to 4 of 64 bits apart" },
-  { id: "medium", label: t("transcode.setup.strength.medium"), help: "up to 8 bits apart" },
-  { id: "low", label: t("transcode.setup.strength.low"), help: "up to 10 bits apart; finds more, and wrong ones too" },
-  { id: "lowest", label: t("qualityProfileEditor.lowest"), help: "up to 14 bits apart; finds the most, check the groups" },
+  { id: "exact", label: t("similarVideos.exact"), help: t("similarVideos.identicalPictureHashes") },
+  { id: "high", label: t("transcode.setup.strength.strong"), help: t("similarVideos.upTo4Of64Bits") },
+  { id: "medium", label: t("transcode.setup.strength.medium"), help: t("similarVideos.upTo8BitsApart") },
+  { id: "low", label: t("transcode.setup.strength.low"), help: t("similarVideos.upTo10BitsApartFinds") },
+  { id: "lowest", label: t("qualityProfileEditor.lowest"), help: t("similarVideos.upTo14BitsApartFinds") },
 ];
 
 const extensionOf = (path: string) => (path.match(/\.[^./\\]+$/)?.[0] ?? "").toLowerCase();
@@ -121,8 +121,8 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3 text-xs">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-medium">{group.videos.length} files, at most {group.max_distance} of 64 bits apart</span>
-        <span className="ml-auto text-ink-muted">frees up to {formatBytes(freed)}</span>
+        <span className="font-medium">{t("similarVideos.filesAtMostOf64Bits", { count: group.videos.length, max_distance: group.max_distance })}</span>
+        <span className="ml-auto text-ink-muted">{t("similarVideos.freesUpTo", { freed: formatBytes(freed) })}</span>
       </div>
       {group.videos.map((video) => {
         const isKept = kept.has(video.media_object_id);
@@ -134,7 +134,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
             <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <label className="flex items-center gap-1.5">
-                <input type="checkbox" checked={isKept} onChange={() => toggle(video)} aria-label={`Keep ${video.work_title || nameOf(video.path)}`} />
+                <input type="checkbox" checked={isKept} onChange={() => toggle(video)} aria-label={t("similarVideos.keep", { work_title: video.work_title || nameOf(video.path) })} />
                 <span className="font-medium">{isKept ? t("duplicates.keep") : t("similarVideos.notKept")}</span>
               </label>
               {video.work_id > 0 ? (
@@ -151,7 +151,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
               )}
               <PlayButton extension={video.file.extension} item={{ mediaObjectId: video.media_object_id, title: video.work_title || nameOf(video.path), durationMs: video.duration_ms || undefined, file: video.file }} />
               {scope === "everywhere" && <Chip>{libraryName(video.category_id)}</Chip>}
-              {bits !== undefined && <Chip title={t("similarVideos.bitsOfThe64")}>{bits} {bits === 1 ? "bit" : "bits"} apart</Chip>}
+              {bits !== undefined && <Chip title={t("similarVideos.bitsOfThe64")}>{t("similarVideos.apart", { bits })}</Chip>}
               {video.duration_ms > 0 && <span className="text-ink-muted">{formatDuration(video.duration_ms)}</span>}
             </div>
             <div className="flex flex-wrap items-center gap-1">
@@ -184,7 +184,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
       {primary === undefined && !done && <p className="text-ink-muted">{t("similarVideos.tickAFileTo")}</p>}
       {done ? (
         <p className="text-ok">
-          Done: {done.linked} merged, {done.recycled} deleted.
+          {t("similarVideos.doneMergedDeleted", { linked: done.linked, recycled: done.recycled })}
           {done.problems.map((problem) => (
             <span key={problem} className="block text-warn">{problem}</span>
           ))}
@@ -193,9 +193,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
         <div className="flex flex-col gap-2 rounded-md border border-warn p-2">
           {linking.length > 0 && (
             <p>
-              <span className="font-medium">Merge:</span> {nameOf((primary as Video).path)} is kept. {linking.length === 1 ? t("similarVideos.thisFileS") : t("similarVideos.theseFiles")} location{linking.length === 1 ? "" : "s"} become a hardlink
-              (a reflink where the filesystem offers it) to the kept file, so every path keeps working and the bytes are stored once. The old copy waits in the
-              recycle bin for 7 days.
+              <span className="font-medium">{t("similarVideos.merge")}</span>{" "}{t("similarVideos.isKeptLocationBecomeAHardlink", { path: nameOf((primary as Video).path), valueCount: linking.length })}
               {linking.map((video) => (
                 <span key={video.media_object_id} className="block break-all font-mono text-ink-muted">{video.path}</span>
               ))}
@@ -203,8 +201,7 @@ function GroupCard({ group, scope, libraryName }: { group: Group; scope: Similar
           )}
           {deleting.length > 0 && (
             <p>
-              <span className="font-medium text-warn">Delete:</span> moved to the recycle bin (restorable for 7 days); the {deleting.length === 1 ? "work it is on" : "works they are on"} will miss{" "}
-              {deleting.length === 1 ? "it" : "them"}.
+              <span className="font-medium text-warn">{t("similarVideos.delete")}</span>{" "}{t("similarVideos.movedToTheRecycleBinRestorable", { valueCount: deleting.length })}
               {deleting.map((video) => (
                 <span key={video.media_object_id} className="block break-all font-mono text-ink-muted">{video.path}</span>
               ))}
@@ -276,7 +273,7 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
               value={chosenLibrary ?? ""}
               onChange={(event) => void navigate({ to: ".", search: (previous: object) => ({ ...previous, library: event.target.value || undefined }), replace: true })}
             >
-              <option value="">All</option>
+              <option value="">{t("similarVideos.all")}</option>
               {[...groupsByLibrary].map(([id, count]) => (
                 <option key={id} value={id}>{libraryName(id)} ({count})</option>
               ))}
@@ -305,7 +302,7 @@ export function SimilarVideos({ scope }: { scope: SimilarScope }) {
       </p>
       {data && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-          {data.computed_at === 0 ? t("similarVideos.comparingTheVideosForThe") : `Compared ${relativeTime(data.computed_at)}; the comparison runs every night.`}
+          {data.computed_at === 0 ? t("similarVideos.comparingTheVideosForThe") : t("similarVideos.comparedTheComparisonRunsEveryNight", { computed_at: relativeTime(data.computed_at) })}
           {scope === "everywhere" && (
             <Button busy={refresh.isPending} disabled={refresh.isSuccess} onClick={() => refresh.mutate()}>
               {refresh.isSuccess ? t("similarVideos.queuedReloadInA") : t("similarVideos.compareAgainNow")}

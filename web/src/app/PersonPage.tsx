@@ -198,7 +198,7 @@ export function PersonPage() {
                   disabled={remove.isPending}
                   onClick={() =>
                     ask({
-                      title: `Remove ${person.name}?`,
+                      title: t("personPage.remove", { name: person.name }),
                       consequence: "Stops following them and removes them from the library. Their works and any files stay exactly where they are; only the person goes.",
                       confirmLabel: t("mediaServers.removePair"),
                       run: () => remove.mutate(),
@@ -280,7 +280,7 @@ export function PersonPage() {
             )}
             {searchMissing.isSuccess && <span>{t("personPage.searchingInTheBackground")}</span>}
             {refresh.isSuccess && <span>{t("personPage.refreshingInTheBackground")}</span>}
-            {monitorAll.isSuccess && <span>Monitored.</span>}
+            {monitorAll.isSuccess && <span>{t("personPage.monitored")}</span>}
             {(searchMissing.isError || refresh.isError || monitorAll.isError) && <span className="text-danger">{t("incompleteDiscographies.thatCouldNotBe")}</span>}
           </div>
         )}
@@ -331,7 +331,7 @@ function GenreChips({ genres, tags, categoryId, level }: { genres: readonly stri
             to="/library/$categoryId/$level"
             params={{ categoryId, level }}
             search={{ tags: String(tag.id) }}
-            title={`Everything in this library tagged ${genre}`}
+            title={t("personPage.everythingInThisLibraryTagged", { genre })}
             className={`${chip} hover:border-accent hover:text-accent`}
           >
             {genre}
@@ -344,7 +344,7 @@ function GenreChips({ genres, tags, categoryId, level }: { genres: readonly stri
       })}
       {genres.length > VISIBLE_GENRES && (
         <button type="button" onClick={() => setAll(!all)} className="text-xs text-accent hover:underline">
-          {all ? t("backups.showFewer") : `Show all ${genres.length}`}
+          {all ? t("backups.showFewer") : t("personPage.showAll", { count: genres.length })}
         </button>
       )}
     </div>
@@ -431,7 +431,7 @@ function EditPerson({ person, onClose }: { person: PersonDetail; onClose: () => 
   );
   return (
     <Dialog
-      title={`Edit ${person.name}`}
+      title={t("personPage.edit", { name: person.name })}
       description={t("personPage.whatYouSetHereStays")}
       onClose={onClose}
       actions={
@@ -498,14 +498,14 @@ function MergePerson({ person, onClose }: { person: PersonDetail; onClose: () =>
   });
   return (
     <Dialog
-      title={`Merge ${person.name} into another person`}
+      title={t("personPage.mergeIntoAnotherPerson", { name: person.name })}
       description={t("personPage.theirWorksIdsTagsAnd")}
       onClose={onClose}
       actions={
         <>
           <Button onClick={onClose}>{t("mediaServers.cancel")}</Button>
           <Button variant="primary" busy={merge.isPending} disabled={!target} onClick={() => merge.mutate()}>
-            {target ? `Merge into ${target.name}` : t("work.merge.confirm")}
+            {target ? t("personPage.mergeInto2", { name: target.name }) : t("work.merge.confirm")}
           </Button>
         </>
       }
@@ -707,7 +707,7 @@ export function CreditTile({ credit, label }: { credit: Credit; label: string })
       <span className="truncate text-xs text-ink-muted">{[label, credit.character].filter(Boolean).join(" · ")}</span>
       {parts.length > 0 && (
         <span className="truncate text-xs text-ink-muted" title={parts.join(", ")}>
-          {parts.length <= 3 ? parts.join(", ") : `${parts.length} episodes`}
+          {parts.length <= 3 ? parts.join(", ") : t("personPage.episodes", { count: parts.length })}
         </span>
       )}
     </Link>

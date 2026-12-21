@@ -37,8 +37,7 @@ export function LibraryHealth() {
         <header className="flex flex-col gap-1">
           <PageHeader title={t("pageTitle.libraryHealth")} />
           <p className="text-xs text-ink-muted">
-            A blocked hash found here was never touched -- remove it from the Unwanted files
-            screen if it should go.
+            {t("libraryHealth.aBlockedHashFoundHereWas")}
           </p>
         </header>
 
@@ -127,7 +126,7 @@ function IncompleteWorkList({ works }: { works: IncompleteWork[] }) {
             {work.title}
           </Link>
           <span className="ml-auto shrink-0 font-mono text-ink-muted">
-            {work.present_count} of {work.required_count ?? "?"}
+            {t("libraryHealth.of", { present_count: work.present_count, required_count: work.required_count ?? "?" })}
           </span>
         </li>
       ))}
@@ -142,7 +141,7 @@ function RootList({ roots }: { roots: RootNearReserve[] }) {
         <li key={root.root_folder_id} className="flex items-center gap-2 px-3 py-2">
           <span className="truncate font-mono">{root.path}</span>
           <span className="ml-auto shrink-0 text-warn">
-            {formatBytes(root.free_bytes)} free (reserve {formatBytes(root.min_free_bytes)})
+            {t("libraryHealth.freeReserve", { free_bytes: formatBytes(root.free_bytes), min_free_bytes: formatBytes(root.min_free_bytes) })}
           </span>
         </li>
       ))}
@@ -157,8 +156,7 @@ function CategoryOfflineList({ categories }: { categories: CategoryOfflineFiles[
         <li key={category.category_id} className="flex items-center gap-2 px-3 py-2">
           <span className="truncate font-medium">{category.name}</span>
           <span className="ml-auto shrink-0 text-warn">
-            {category.offline_files.toLocaleString()} of {category.total_files.toLocaleString()} files unreachable
-            -- root offline
+            {t("libraryHealth.ofFilesUnreachableRootOffline", { offline_files: category.offline_files.toLocaleString(), total_files: category.total_files.toLocaleString() })}
           </span>
         </li>
       ))}
@@ -172,7 +170,7 @@ function BlockedList({ entries }: { entries: BlockedPresent[] }) {
       {entries.map((entry) => (
         <li key={`${entry.blocked_content_id}:${entry.media_object_id}`} className="flex flex-col gap-0.5 px-3 py-2">
           <span className="flex items-center gap-2">
-            <span className="font-medium">{entry.title || "(untitled)"}</span>
+            <span className="font-medium">{entry.title || t("libraryHealth.untitled")}</span>
             <span className="ml-auto shrink-0 text-danger">{entry.reason}</span>
           </span>
           <span className="truncate font-mono text-ink-muted">{entry.rel_path}</span>

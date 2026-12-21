@@ -121,7 +121,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
           {moving ? (
             <>
               <span className="mr-auto text-sm">
-                {t("editWork.moveFilesFiles2ToRootpath", { files: moving.files, files2: moving.files === 1 ? "file" : "files", rootPath: moving.rootPath })}
+                {t("editWork.moveFilesFiles2ToRootpath", { files: moving.files, rootPath: moving.rootPath })}
               </span>
               <Button variant="ghost" onClick={() => setMoving(null)}>
                 {t("setup.back")}
@@ -160,7 +160,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
                 </select>
                 {form.option && info?.key === "tv" && (
                   <label className="flex items-center gap-1 text-xs text-ink-muted">
-                    <input type="checkbox" checked={form.specials} onChange={(event) => change({ specials: event.target.checked })} /> also the specials
+                    <input type="checkbox" checked={form.specials} onChange={(event) => change({ specials: event.target.checked })} />{" "}{t("editWork.alsoTheSpecials")}
                   </label>
                 )}
               </span>
@@ -200,7 +200,7 @@ export function EditWork({ work, info, onClose }: { work: Work; info: MediaTypeI
             <label key={facet.key} className="flex flex-col gap-1">
               <span className="text-xs text-ink-muted">{facet.label}</span>
               <select value={form.fields[facet.key] ?? ""} onChange={(event) => change({ fields: { ...form.fields, [facet.key]: event.target.value } })} className={field}>
-                <option value="">{t("editWork.automatic")}{work.facets?.[facet.key]?.[0] ? ` (now ${work.facets[facet.key]?.[0]})` : ""}</option>
+                <option value="">{t("editWork.automatic")}{work.facets?.[facet.key]?.[0] ? t("editWork.now", { value: work.facets[facet.key]?.[0] ?? "" }) : ""}</option>
                 {(facet.choices ?? []).map((choice) => (
                   <option key={choice.key} value={choice.key}>
                     {choice.label}
@@ -333,8 +333,8 @@ export function BulkEditWork({
     Object.keys(fields).length === 0;
   return (
     <Dialog
-      title={`${t("action.edit")}: the selected ${words.works}`}
-      description={`Only what you change is applied; the rest of each ${words.work} stays as it is.`}
+      title={t("editWork.theSelected", { value: t("action.edit"), works: words.works ?? "" })}
+      description={t("editWork.onlyWhatYouChangeIsApplied", { work: words.work ?? "" })}
       onClose={onClose}
       actions={
         <>
@@ -381,7 +381,7 @@ export function BulkEditWork({
               </select>
               {option && info?.key === "tv" && (
                 <label className="flex items-center gap-1 text-xs text-ink-muted">
-                  <input type="checkbox" checked={specials} onChange={(event) => setSpecials(event.target.checked)} /> also the specials
+                  <input type="checkbox" checked={specials} onChange={(event) => setSpecials(event.target.checked)} />{" "}{t("editWork.alsoTheSpecials")}
                 </label>
               )}
             </span>

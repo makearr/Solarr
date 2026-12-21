@@ -107,7 +107,7 @@ export function LibraryFolders({ category }: { category: Category }) {
               <code className="min-w-0 flex-1 truncate font-mono">{root.path}</code>
               {root.read_only && <span className="text-ink-muted">{t("libraryFolders.readOnly")}</span>}
               <RemoveButton
-                aria-label={`Take ${root.path} out of ${category.name}`}
+                aria-label={t("libraryFolders.takeOutOf", { path: root.path, name: category.name })}
                 confirm={{ title: t("libraryFolders.takeOut"), body: t("libraryFolders.takeOutBody", { path: root.path }) }}
                 onClick={() => detach.mutate(root.id)}
                 disabled={detach.isPending}
