@@ -29,11 +29,11 @@ type Fit struct {
 
 // LeadRule is a library's clear-lead rule. The zero value places nothing.
 type LeadRule struct {
-	// Threshold is the commit threshold: a fit reaching it is the type's own rules' to place, which refused it.
-	Threshold float64
+	// On is the library's switch; the lead and the exclusions decide, whatever the fit is against the commit threshold.
+	On bool
 }
 
-// Pick is the candidate to place although it is below the threshold, with the fits recorded in its evidence.
+// Pick is the candidate to place although no rule of its type did, with the fits recorded in its evidence.
 func (r LeadRule) Pick(candidates []Identification) (Identification, bool) {
 	best := -1
 	for index := range candidates {
@@ -46,7 +46,7 @@ func (r LeadRule) Pick(candidates []Identification) (Identification, bool) {
 	}
 	top := candidates[best]
 	score := top.fit()
-	if score < ClearLeadFloor || score >= r.Threshold || top.contradicted() {
+	if !r.On || score < ClearLeadFloor || top.contradicted() {
 		return Identification{}, false
 	}
 	next, others := 0.0, false
