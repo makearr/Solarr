@@ -61,7 +61,7 @@ export class ErrorBoundary extends Component<Props, { error?: { value: unknown }
     if (this.state.error === undefined) return this.props.children;
     return (
       <Failure
-        title={`${this.props.name} failed`}
+        title={t("errorBoundary.failed", { name: this.props.name })}
         error={this.state.error.value}
         where={`${this.props.name} at ${window.location.pathname}`}
         onRetry={() => this.setState({ error: undefined })}

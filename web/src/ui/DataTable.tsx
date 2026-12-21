@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { usePreference } from "@/lib/usePreference";
+import { t } from "@/lib/i18n";
 
 export interface DataColumn<T> {
   readonly key: string;
@@ -132,7 +133,7 @@ export function DataTable<T>({
                   <span
                     role="separator"
                     aria-orientation="vertical"
-                    aria-label={`Resize ${column.header}`}
+                    aria-label={t("dataTable.resize", { header: column.header })}
                     onPointerDown={(event) => startResize(column.key, event)}
                     className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize touch-none hover:bg-accent/30"
                   />

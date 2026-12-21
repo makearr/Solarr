@@ -11,7 +11,7 @@ export function LetterRail({ value, onChange }: { value: string; onChange: (lett
           <button
             key={letter}
             type="button"
-            aria-label={letter === "#" ? t("letterRail.fromTheStart") : `From ${letter.toUpperCase()}`}
+            aria-label={letter === "#" ? t("letterRail.fromTheStart") : t("letterRail.from", { letter: letter.toUpperCase() })}
             aria-current={current ? "true" : undefined}
             onClick={() => onChange(letter === "#" ? "" : letter)}
             className={`w-full rounded px-0.5 py-px hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${current ? "font-bold text-accent" : ""}`}

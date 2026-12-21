@@ -10,9 +10,9 @@ export function ShortcutsHelp() {
     <Dialog title={t("shortcuts.title")} onClose={() => setOverlay(null)} closeLabel={t("shortcuts.close")}>
       <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
         {SHORTCUTS.map((shortcut) => (
-          <div key={shortcut.label} className="contents">
+          <div key={shortcut.id} className="contents">
             <dt><kbd className="rounded border border-border-subtle px-1.5 py-0.5 font-mono text-xs">{shortcut.keys}</kbd></dt>
-            <dd>{t(`shortcuts.${shortcut.label}` as MessageKey)}</dd>
+            <dd>{t(`shortcuts.${shortcut.id}` as MessageKey)}</dd>
           </div>
         ))}
       </dl>

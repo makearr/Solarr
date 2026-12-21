@@ -2,36 +2,48 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const sources = import.meta.glob<string>(["../app/**/*.tsx", "../ui/**/*.tsx", "../list/**/*.tsx", "!**/*.test.tsx"], { query: "?raw", import: "default", eager: true });
+const sources = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}", "!../api/schema.d.ts", "!./i18n.ts"], { query: "?raw", import: "default", eager: true });
 
-// A phrase: capitalised, two or more words. A lone word is a name, a unit or a key, and is left to review.
-const phrase = /^[A-Z][a-z]+[.,:;!?]?(?: [A-Za-z0-9,'’.:;"“”/()%&+!?—–…-]+)+$/;
-const word = /^[A-Z][a-z]{3,}…?$/;
+/** JSX attributes and object properties whose string a person reads. */
 const shown = new Set([
-  "label", "help", "description", "hint", "placeholder", "title", "aria-label", "alt", "emptyText", "message", "heading", "tooltip",
-  "confirmLabel", "saveLabel", "submitLabel", "subtitle", "summary", "caption", "empty", "header", "text", "tip",
+  "label", "help", "description", "hint", "placeholder", "title", "aria-label", "alt", "body", "emptyText", "emptyTitle", "emptyBody", "message", "heading",
+  "tooltip", "confirmLabel", "saveLabel", "submitLabel", "subtitle", "summary", "caption", "empty", "header", "text", "tip", "holds",
 ]);
 
-// Counts the English the screens write into JSX, props, labelled properties and conditional branches instead of lib/i18n.
+// Names, units and example values that read the same in every language.
+const UNTRANSLATED = /^(KB|MB|GB|TB|KiB|MiB|GiB|TiB|kbps|Mbps|kHz|Hz|px|ms|FlareSolverr|TheTVDB|TMDB|MusicBrainz|IMDb|Jellyfin|Navidrome|Plex|Prowlarr|SABnzbd|qBittorrent|X-Api-Key)$/;
+
+/** Whether a source string holds words: not an address, a path, a catalogue key or a name. */
+function says(value: string): boolean {
+  const v = value.replace(/\s+/g, " ").trim();
+  if (!/\p{L}{2,}/u.test(v)) return false;
+  if (/^(https?|socks5?|ftp):\/\/\S*$/.test(v) || /^\/[\w./{}-]*$/.test(v)) return false;
+  if (/^[a-z]+(\.\w+)+$/.test(v)) return false;
+  return !UNTRANSLATED.test(v);
+}
+
+/** The strings an expression can show: itself, or a branch of a ternary, &&, || or ??. */
+function branches(node: ts.Expression): string[] {
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  if (ts.isTemplateExpression(node)) return [[node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(" ")];
+  if (ts.isParenthesizedExpression(node)) return branches(node.expression);
+  if (ts.isConditionalExpression(node)) return [...branches(node.whenTrue), ...branches(node.whenFalse)];
+  if (ts.isBinaryExpression(node) && [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(node.operatorToken.kind)) return branches(node.right);
+  return [];
+}
+
+// Counts the English the screens write into JSX, props and labelled properties instead of lib/i18n.
 function hardcodedStrings(path: string, text: string): string[] {
-  const file = ts.createSourceFile(path, text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX);
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.ES2022, true, path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const found: string[] = [];
+  const report = (values: string[]) => found.push(...values.filter(says).map((value) => value.replace(/\s+/g, " ").trim()));
   const visit = (node: ts.Node) => {
-    if (ts.isJsxText(node)) {
-      const value = node.text.trim().replace(/\s+/g, " ");
-      if (phrase.test(value) || word.test(value)) found.push(value);
-    }
-    if (ts.isJsxAttribute(node) && shown.has(node.name.getText(file)) && node.initializer && ts.isStringLiteral(node.initializer) && (phrase.test(node.initializer.text) || word.test(node.initializer.text))) {
-      found.push(node.initializer.text);
-    }
-    if (ts.isPropertyAssignment(node) && shown.has(node.name.getText(file)) && ts.isStringLiteral(node.initializer) && (phrase.test(node.initializer.text) || word.test(node.initializer.text))) {
-      found.push(node.initializer.text);
-    }
-    if (ts.isConditionalExpression(node)) {
-      for (const branch of [node.whenTrue, node.whenFalse]) {
-        if (ts.isStringLiteral(branch) && phrase.test(branch.text)) found.push(branch.text);
-      }
-    }
+    if (ts.isJsxText(node)) report([node.text]);
+    else if (ts.isJsxExpression(node) && node.expression && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) report(branches(node.expression));
+    else if (ts.isJsxAttribute(node) && shown.has(node.name.getText(file)) && node.initializer) {
+      if (ts.isStringLiteral(node.initializer)) report([node.initializer.text]);
+      else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) report(branches(node.initializer.expression));
+    } else if (ts.isPropertyAssignment(node) && shown.has(node.name.getText(file).replace(/["']/g, ""))) report(branches(node.initializer));
     ts.forEachChild(node, visit);
   };
   visit(file);
@@ -39,12 +51,22 @@ function hardcodedStrings(path: string, text: string): string[] {
 }
 
 describe("i18n coverage", () => {
-  it("leaves no English phrase written into a screen: it comes from lib/i18n", () => {
+  it("finds English written as text, as a branch, in a template and in a labelled property", () => {
+    const written = 'const a = <p title={x ? "one more" : t("a.b")}>left out {n}{`of ${n}`}</p>; const b = { label: "Name" };';
+    expect(hardcodedStrings("x.tsx", written)).toEqual(["one more", "left out", "of", "Name"]);
+  });
+
+  it("leaves names, addresses, units and catalogue keys alone", () => {
+    expect(hardcodedStrings("x.tsx", 'const a = <p title="setup.downloader">GB <span placeholder="https://example.com" />{"/data/music"}</p>;')).toEqual([]);
+  });
+
+  it("leaves no English written into a screen: it comes from lib/i18n", () => {
     const actual: Record<string, string[]> = {};
     for (const [path, text] of Object.entries(sources)) {
       const found = hardcodedStrings(path, text);
       if (found.length > 0) actual[path.replace("../", "")] = found;
     }
+    expect(Object.keys(sources).length).toBeGreaterThan(200);
     expect(actual).toEqual({});
   });
 });

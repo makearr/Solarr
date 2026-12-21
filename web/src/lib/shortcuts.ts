@@ -1,18 +1,18 @@
 /** One global shortcut as the help overlay lists it. */
 export interface ShortcutInfo {
   readonly keys: string;
-  readonly label: "palette" | "dashboard" | "library" | "settings" | "next" | "previous" | "open" | "help";
+  readonly id: "palette" | "dashboard" | "library" | "settings" | "next" | "previous" | "open" | "help";
 }
 
 export const SHORTCUTS: readonly ShortcutInfo[] = [
-  { keys: "Ctrl K  /  /", label: "palette" },
-  { keys: "g d", label: "dashboard" },
-  { keys: "g l", label: "library" },
-  { keys: "g s", label: "settings" },
-  { keys: "j", label: "next" },
-  { keys: "k", label: "previous" },
-  { keys: "Enter", label: "open" },
-  { keys: "?", label: "help" },
+  { keys: "Ctrl K  /  /", id: "palette" },
+  { keys: "g d", id: "dashboard" },
+  { keys: "g l", id: "library" },
+  { keys: "g s", id: "settings" },
+  { keys: "j", id: "next" },
+  { keys: "k", id: "previous" },
+  { keys: "Enter", id: "open" },
+  { keys: "?", id: "help" },
 ];
 
 /** Whether a key press happened while typing, when single-letter shortcuts must stay out of the way. */

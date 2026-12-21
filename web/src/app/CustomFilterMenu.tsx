@@ -215,8 +215,8 @@ function FilterBuilder({
                   </select>
                   {field.kind === "bool" ? (
                     <select value={condition.value} onChange={(event) => set(index, { value: event.target.value })} aria-label={t("libraryRules.value")} className={control}>
-                      <option value="true">yes</option>
-                      <option value="false">no</option>
+                      <option value="true">{t("customFilterMenu.yes")}</option>
+                      <option value="false">{t("customFilterMenu.no")}</option>
                     </select>
                   ) : field.kind === "enum" ? (
                     <select value={condition.value} onChange={(event) => set(index, { value: event.target.value })} aria-label={t("libraryRules.value")} className={control}>

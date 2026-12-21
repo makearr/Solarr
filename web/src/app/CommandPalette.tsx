@@ -15,7 +15,7 @@ import { useTheme } from "@/lib/useTheme";
 import { useTier } from "@/lib/useTier";
 
 import { useDebouncedValue } from "./useDebouncedValue";
-import { ACTIVITY, entryTab, librarySections, SETTINGS, visibleTabs } from "./sections";
+import { ACTIVITY, entryTab, librarySections, SETTINGS, visibleTabs, GROUP_LABELS } from "./sections";
 
 interface Entry {
   readonly id: string;
@@ -95,7 +95,7 @@ function Palette() {
     { id: "p:prefs", group: "pages", label: t("nav.preferences"), run: go("/settings/webui") },
     ...visibleTabs(ACTIVITY, viewer).map((tab) => ({ id: `p:${tab.path}`, group: "pages" as const, label: `${ACTIVITY.label}: ${tab.label}`, run: go(tab.path) })),
     ...visibleTabs(SETTINGS, viewer).map((tab) => ({
-      id: `p:${tab.path}`, group: "pages" as const, label: t("palette.settingsPage", { page: tab.label }), hint: tab.group, run: go(tab.path),
+      id: `p:${tab.path}`, group: "pages" as const, label: t("palette.settingsPage", { page: tab.label }), hint: tab.group && GROUP_LABELS[tab.group], run: go(tab.path),
     })),
     ...(libraries.data ?? []).flatMap((library) => {
       const members = [library, ...(library.members ?? [])];
