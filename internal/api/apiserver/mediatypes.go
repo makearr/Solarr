@@ -249,14 +249,6 @@ func scanMonitorView(monitor ScanMonitor) struct {
 	}{Text: monitor.Text, Options: nonNilStrings(monitor.Options), Setting: gen.MediaTypeInfoScanMonitorSetting(monitor.Setting)}
 }
 
-func mediaChoices(options []MediaChoice) []gen.MediaChoice {
-	views := make([]gen.MediaChoice, len(options))
-	for i, option := range options {
-		views[i] = gen.MediaChoice{Key: option.Key, Label: option.Label}
-	}
-	return views
-}
-
 func nonNilFacets(facets []gen.Facet) []gen.Facet {
 	if facets == nil {
 		return []gen.Facet{}

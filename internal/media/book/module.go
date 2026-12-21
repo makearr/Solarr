@@ -143,11 +143,11 @@ func (m Module) ApplyMonitorOption(ctx context.Context, _, workID int64, option 
 // fileSettings are Readarr's Media Management settings as a book library has them.
 func (f Format) fileSettings() []media.FileSetting {
 	return []media.FileSetting{
-		{Key: media.FileDeleteEmptyFolders, Text: "fileSetting." + string(f.MediaType) + ".delete_empty_folders", NewLibraryDefault: "on"},
-		{Key: media.FileUnmonitorDeleted, Text: "fileSetting." + string(f.MediaType) + ".unmonitor_deleted"},
-		{Key: media.FileImportExtraFiles, Text: "fileSetting." + string(f.MediaType) + ".import_extra_files"},
-		{Key: media.FileExtraFileExtensions, Text: "fileSetting." + string(f.MediaType) + ".extra_file_extensions"},
-		{Key: media.FileChangeFileDate, Text: "fileSetting." + string(f.MediaType) + ".change_file_date", Options: []string{"none", "release_date"}},
+		{Key: media.FileDeleteEmptyFolders, Text: "fileSetting." + f.MediaType + ".delete_empty_folders", NewLibraryDefault: "on"},
+		{Key: media.FileUnmonitorDeleted, Text: "fileSetting." + f.MediaType + ".unmonitor_deleted"},
+		{Key: media.FileImportExtraFiles, Text: "fileSetting." + f.MediaType + ".import_extra_files"},
+		{Key: media.FileExtraFileExtensions, Text: "fileSetting." + f.MediaType + ".extra_file_extensions"},
+		{Key: media.FileChangeFileDate, Text: "fileSetting." + f.MediaType + ".change_file_date", Options: []string{"none", "release_date"}},
 	}
 }
 
@@ -206,7 +206,7 @@ func (m Module) Descriptor() media.Descriptor {
 		ExtraFiles:            media.ExtraFilesDefault{Import: true, Extensions: []string{"opf", "jpg", "cue"}},
 		GuessFloor:            GuessFloor,
 		FileSettings:          format.fileSettings(),
-		ScanMonitor:           media.ScanMonitor{Setting: media.ScanMonitorParts, Text: "scanMonitor." + string(format.MediaType), Options: []string{"existing", "none"}},
+		ScanMonitor:           media.ScanMonitor{Setting: media.ScanMonitorParts, Text: "scanMonitor." + format.MediaType, Options: []string{"existing", "none"}},
 	}
 }
 
