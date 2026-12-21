@@ -9213,13 +9213,23 @@ export interface components {
              */
             section: string;
             /** @enum {string} */
-            kind: "string" | "int" | "bool";
+            kind: "string" | "int" | "bool" | "string_list";
             /** @enum {string} */
             tier: "normal" | "advanced" | "expert";
             /** @description The value a library holds until one is saved. */
             default: unknown;
             /** @description The library's value */
             value: unknown;
+            /** @description The card of its page the key is drawn in. */
+            card?: string;
+            /** @description The key's order in its card. */
+            rank?: number;
+            /** @description A switch key that must be on for this one to be drawn. */
+            show_when?: string;
+            /** @description The words of the choices as shown; one without an entry shows as itself. */
+            choice_labels?: {
+                [key: string]: string;
+            };
             /** @description The words a string key allows; absent when any text does. */
             choices?: string[];
             /**

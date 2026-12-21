@@ -10,60 +10,60 @@ import (
 // them in the library's file_management entry, so they are not repeated under settings:.
 var (
 	PropersRepacksKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.propers_repacks", Tier: TierAdvanced, Section: "files", Name: "Propers and repacks", OwnYAML: true,
-		Help:    "Whether a proper or repack replaces a file of the same quality.",
-		Choices: []string{string(PropersPreferAndUpgrade), string(PropersDoNotUpgrade), string(PropersDoNotPrefer)},
+		Key: "files.propers_repacks", Tier: TierAdvanced, Section: "files", Name: "Propers and Repacks", OwnYAML: true,
+		Help:    "Whether to automatically upgrade to a proper or repack of the same quality.",
+		Choices: []string{string(PropersPreferAndUpgrade), string(PropersDoNotUpgrade), string(PropersDoNotPrefer)}, Card: "file_management", Rank: 3, ChoiceLabels: map[string]string{string(PropersPreferAndUpgrade): "Prefer and Upgrade", string(PropersDoNotUpgrade): "Do not Upgrade Automatically", string(PropersDoNotPrefer): "Do not Prefer"},
 	}, string(PropersPreferAndUpgrade))
 	RescanAfterRefreshKey = NewLibraryKey(LibrarySettingDef{
 		Key: "files.rescan_after_refresh", Tier: TierAdvanced, Section: "files", Name: "Rescan folder after refresh", OwnYAML: true,
 		Help:    "When a refresh of a work also rescans its folder.",
-		Choices: []string{string(RescanAlways), string(RescanAfterManual), string(RescanNever)},
+		Choices: []string{string(RescanAlways), string(RescanAfterManual), string(RescanNever)}, Card: "file_management", Rank: 4, Declared: "rescan_after_refresh", ChoiceLabels: map[string]string{string(RescanAlways): "Always", string(RescanAfterManual): "Only After Manual Refresh", string(RescanNever): "Never"},
 	}, string(RescanAlways))
 	ChangeFileDateKey = NewLibraryKey(LibrarySettingDef{
 		Key: "files.change_file_date", Tier: TierAdvanced, Section: "files", Name: "Change file date", OwnYAML: true,
 		Help:    "Sets a file's modified date to its release date.",
-		Choices: []string{string(FileDateNone), string(FileDateReleaseDate)},
+		Choices: []string{string(FileDateNone), string(FileDateReleaseDate)}, Card: "file_management", Rank: 5, Declared: "change_file_date",
 	}, string(FileDateNone))
 	DeleteEmptyFoldersKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.delete_empty_folders", Tier: TierAdvanced, Section: "files", Name: "Delete empty folders", OwnYAML: true,
-		Help: "Removes a folder a delete or move leaves empty.",
+		Key: "files.delete_empty_folders", Tier: TierNormal, Section: "files", Name: "Delete empty folders", OwnYAML: true,
+		Help: "Removes a folder a delete or move leaves empty.", Card: "folders", Rank: 2, Declared: "delete_empty_folders",
 	}, false)
 	CreateEmptyArtistFoldersKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.create_empty_artist_folders", Tier: TierAdvanced, Section: "files", Name: "Create empty artist folders", OwnYAML: true,
-		Help: "Makes a monitored artist's folder before any file is there.",
+		Key: "files.create_empty_artist_folders", Tier: TierNormal, Section: "files", Name: "Create empty artist folders", OwnYAML: true,
+		Help: "Makes a monitored artist's folder before any file is there.", Card: "folders", Rank: 1, Declared: "create_empty_artist_folders",
 	}, false)
 	UnmonitorDeletedKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.unmonitor_deleted", Tier: TierAdvanced, Section: "files", Name: "Ignore deleted tracks", OwnYAML: true,
-		Help: "A work that loses a file is unmonitored.",
+		Key: "files.unmonitor_deleted", Tier: TierNormal, Section: "files", Name: "Ignore deleted tracks", OwnYAML: true,
+		Help: "A work that loses a file is unmonitored.", Card: "file_management", Rank: 1, Declared: "unmonitor_deleted",
 	}, false)
 	SetPermissionsKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.set_permissions", Tier: TierExpert, Section: "files", Name: "Set permissions", OwnYAML: true,
-		Help: "Applies the mode and group below to what Solarr places.",
+		Key: "files.set_permissions", Tier: TierAdvanced, Section: "files", Name: "Set Permissions", OwnYAML: true,
+		Help: "Set permissions on files and folders when they are imported or renamed.", Card: "permissions", Rank: 1,
 	}, false)
 	ChmodFolderKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.chmod_folder", Tier: TierExpert, Section: "files", Name: "Folder mode", OwnYAML: true,
-		Help: "Three octal digits; files get the same mode without execute bits.", Pattern: `^0?[0-7]{3}$`,
+		Key: "files.chmod_folder", Tier: TierAdvanced, Section: "files", Name: "chmod Folder", OwnYAML: true,
+		Help: "Octal. Files get the same without the execute bits.", Pattern: `^0?7[0-7]{2}$`, Card: "permissions", Rank: 2, ShowWhen: "files.set_permissions",
 	}, "755")
 	ChownGroupKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.chown_group", Tier: TierExpert, Section: "files", Name: "Group", OwnYAML: true,
-		Help: "A group name or number; empty leaves the group alone.", Pattern: `^$|^([0-9]+|[a-z_][a-z0-9_.-]{0,31})$`,
+		Key: "files.chown_group", Tier: TierAdvanced, Section: "files", Name: "chown Group", OwnYAML: true,
+		Help: "Group name or gid. Use the gid for network filesystems.", Pattern: `^$|^([0-9]+|[a-z_][a-z0-9_.-]{0,31})$`, Card: "permissions", Rank: 3, ShowWhen: "files.set_permissions",
 	}, "")
 	ImportExtraFilesKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.import_extra_files", Tier: TierAdvanced, Section: "files", Name: "Import extra files", OwnYAML: true, Nullable: true,
-		Help: "Brings along the extra files of a release; not set follows the media type.",
+		Key: "files.import_extra_files", Tier: TierNormal, Section: "files", Name: "Import extra files", OwnYAML: true, Nullable: true,
+		Help: "Brings along the extra files of a release; not set follows the media type.", Card: "importing", Rank: 2, Declared: "import_extra_files",
 	}, (*bool)(nil))
 	ExtraFileExtensionsKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.extra_file_extensions", Tier: TierAdvanced, Section: "files", Name: "Extra file extensions", OwnYAML: true, Nullable: true,
-		Help: "Which extra files to bring along; not set follows the media type.",
+		Key: "files.extra_file_extensions", Tier: TierNormal, Section: "files", Name: "Extra file extensions", OwnYAML: true, Nullable: true,
+		Help: "Which extra files to bring along; not set follows the media type.", Card: "importing", Rank: 3, Declared: "extra_file_extensions", ShowWhen: "files.import_extra_files", Tidy: tidyExtraFileExtensions,
 	}, []string(nil))
 	MediaServerFilesKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.media_server_files", Tier: TierAdvanced, Section: "files", Name: "Write media server files", OwnYAML: true,
-		Help: "Writes what Jellyfin and Kodi read beside the files, never over one.",
+		Key: "files.media_server_files", Tier: TierNormal, Section: "files", Name: "Write media server files", OwnYAML: true,
+		Help: "Writes what Jellyfin and Kodi read beside the files, never over one.", Card: "media_server", Rank: 1, Declared: "media_server_files",
 	}, false)
 	SharedFileFallbackKey = NewLibraryKey(LibrarySettingDef{
-		Key: "files.shared_file_fallback", Tier: TierExpert, Section: "files", Name: "Shared file fallback", OwnYAML: true,
+		Key: "files.shared_file_fallback", Tier: TierNormal, Section: "files", Name: "Shared file fallback", OwnYAML: true,
 		Help:    "How a file shared by two series reaches the second when no link can cross the filesystems.",
-		Choices: []string{string(SharedFileCopy), string(SharedFileSymlink)},
+		Choices: []string{string(SharedFileCopy), string(SharedFileSymlink)}, Card: "media_server", Rank: 3, Declared: "shared_file_fallback",
 	}, string(SharedFileCopy))
 )
 
@@ -86,8 +86,8 @@ var (
 		Help: "Embeds the fetched cover into a file that carries no picture.",
 	}, false)
 	MergeArtistAliasesKey = NewLibraryKey(LibrarySettingDef{
-		Key: "tagging.merge_artist_aliases", Tier: TierAdvanced, Section: "tagging", Name: "Merge artist aliases", OwnYAML: true,
-		Help: "An artist stored under several names is merged into one after each disk scan.",
+		Key: "tagging.merge_artist_aliases", Tier: TierNormal, Section: "files", Name: "Merge artist aliases", OwnYAML: true,
+		Help: "An artist stored under several names is merged into one after each disk scan.", Card: "file_management", Rank: 2, Declared: "merge_artist_aliases",
 	}, false)
 	NavidromeProfileKey = NewLibraryKey(LibrarySettingDef{
 		Key: "tagging.navidrome_profile", Tier: TierAdvanced, Section: "tagging", Name: "Navidrome profile", OwnYAML: true,

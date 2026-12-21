@@ -43,6 +43,17 @@ type LibrarySettingDef struct {
 	Nullable bool
 	// Ref names the kind of row the value points at ("quality_profile"); deleting that row is refused while a library holds its id.
 	Ref string
+	// Card and Rank place the key on its page: the card it is drawn in and its order there.
+	Card string
+	Rank int
+	// ShowWhen is a switch key that must be on for this one to be drawn.
+	ShowWhen string
+	// ChoiceLabels words the choices; one without a label shows as itself.
+	ChoiceLabels map[string]string
+	// Declared names the media type's File Management setting that offers this key and words it; a type that declares none has no such control.
+	Declared string
+	// Tidy cleans a list of words and says what is wrong with it.
+	Tidy func([]string) ([]string, *config.Problem)
 	// OwnYAML keeps the key out of the export's settings: block because the export carries it in an entry of its own.
 	OwnYAML bool
 }
@@ -242,6 +253,13 @@ func (d LibrarySettingDef) canonical(raw []byte) (string, *config.Problem) {
 		var value []string
 		if err := json.Unmarshal(raw, &value); err != nil || (len(value) == 0 && !d.Nullable) {
 			return "", problem("a list of one or more words")
+		}
+		if d.Tidy != nil && value != nil {
+			tidied, found := d.Tidy(value)
+			if found != nil {
+				return "", found
+			}
+			value = tidied
 		}
 		encoded, _ := json.Marshal(value)
 		return string(encoded), nil

@@ -13156,10 +13156,17 @@ components:
         name: { type: string }
         help: { type: string }
         section: { type: string, description: The settings page the key belongs on., example: quality }
-        kind: { type: string, enum: [string, int, bool] }
+        kind: { type: string, enum: [string, int, bool, string_list] }
         tier: { type: string, enum: [normal, advanced, expert] }
         default: { description: The value a library holds until one is saved. }
         value: { description: The library's value, the default when none was saved. }
+        card: { type: string, description: The card of its page the key is drawn in. }
+        rank: { type: integer, description: The key's order in its card. }
+        show_when: { type: string, description: A switch key that must be on for this one to be drawn. }
+        choice_labels:
+          type: object
+          additionalProperties: { type: string }
+          description: The words of the choices as shown; one without an entry shows as itself.
         choices:
           type: array
           items: { type: string }
