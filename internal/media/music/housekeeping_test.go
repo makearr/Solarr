@@ -70,6 +70,23 @@ func TestHousekeeping_DeletesEmptyFolders(t *testing.T) {
 	}
 }
 
+func TestHousekeeping_LeavesEmptyFoldersOnAReadOnlyRoot(t *testing.T) {
+	fileManagement := settings.DefaultFileManagement
+	fileManagement.DeleteEmptyFolders = true
+	housekeeping, fsys, _ := newHousekeeping(t, fileManagement)
+	if err := fsys.MkdirAll(path.Join(commitDestRoot, "Solo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	err := housekeeping.AfterSweep(t.Context(), settings.RootFolder{ID: commitDestRootID, Path: commitDestRoot, ReadOnly: true},
+		commitCategoryID, scan.SweepOutcome{EmptyDirectories: []string{"Solo"}})
+	if err != nil {
+		t.Fatalf("AfterSweep: %v", err)
+	}
+	if _, err := fsys.Stat(path.Join(commitDestRoot, "Solo")); err != nil {
+		t.Errorf("the folder on a read-only root was removed: %v", err)
+	}
+}
+
 // A monitored artist's folder is created once, on the root an import would choose.
 func TestHousekeeping_CreatesAMonitoredArtistsFolderOnTheChosenRoot(t *testing.T) {
 	fileManagement := settings.DefaultFileManagement
