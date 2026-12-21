@@ -2,6 +2,7 @@ package importjob
 
 import (
 	"context"
+	"math"
 	"slices"
 	"strings"
 
@@ -207,6 +208,9 @@ func namesItsType(importer importbatch.Importer, unit inspect.Unit) bool {
 	return ok && fitter.Fit(unit) >= importbatch.FitDecisive
 }
 
+// everyType asks fallbacks for all the types that could take a unit.
+const everyType = math.MaxInt
+
 // maxFallbackTypes bounds the other media types a unit nothing was found for is offered to; one its own type found
 // candidates for is offered to the best fitting other type only, each a provider lookup more.
 const (
@@ -216,7 +220,7 @@ const (
 
 // fallbacks are the other types that could take a unit its first type held weakly, best fit first, then the libraries' order;
 // a type claiming it only loosely (a series for any video) is asked too, since no loose match clears secondOpinionFloor.
-func fallbacks(importers map[string]importbatch.Importer, libraries []Library, unit inspect.Unit, tried string, hadCandidates bool) []routed {
+func fallbacks(importers map[string]importbatch.Importer, libraries []Library, unit inspect.Unit, tried string, limit int) []routed {
 	type option struct {
 		route routed
 		fit   float64
@@ -256,10 +260,6 @@ func fallbacks(importers map[string]importbatch.Importer, libraries []Library, u
 		}
 		return 0
 	})
-	limit := maxFallbackTypes
-	if hadCandidates {
-		limit = maxSecondOpinions
-	}
 	routes := make([]routed, 0, min(len(options), limit))
 	for _, found := range options[:min(len(options), limit)] {
 		routes = append(routes, found.route)

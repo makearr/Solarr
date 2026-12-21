@@ -36,14 +36,19 @@ func TestWeighOtherTypes(t *testing.T) {
 		wantFirst  string
 		wantAsked  int
 	}{
-		"a placement still clearly ahead":        {match: placed, rivals: []model.Identification{rival(0.5)}, wantPlaced: true, wantAsked: 1},
-		"a placement another type reads better":  {match: placed, rivals: []model.Identification{rival(0.99)}, wantFirst: "tv", wantAsked: 1},
-		"a placement another type reads as well": {match: placed, rivals: []model.Identification{rival(0.88)}, wantAsked: 1},
-		"a held unit ahead of the pool":          {match: held, rivals: []model.Identification{rival(0.5)}, wantPlaced: true, wantAsked: 1},
-		"a held unit, the rule off":              {match: held, rivals: []model.Identification{rival(0.5)}, off: true, wantAsked: 1},
-		"nothing else reads it":                  {match: held, wantAsked: 1},
-		"a unit its rules settled":               {match: batch.UnitMatch{WorkID: 4}, rivals: []model.Identification{rival(0.99)}},
-		"a unit waiting for its provider":        {match: batch.UnitMatch{Candidates: lone, Files: map[string]batch.FileMatch{"a": {Retry: true}}}, rivals: []model.Identification{rival(0.5)}},
+		"own lead over its own next, the other type ahead": {
+			match:  batch.UnitMatch{External: lone[0].ExternalID, ClearLead: true, Candidates: []model.Identification{scored("1", 0.80), scored("2", 0.50)}},
+			rivals: []model.Identification{rival(0.95)}, wantFirst: "tv", wantAsked: 1,
+		},
+		"nothing found, another type has a reading": {rivals: []model.Identification{rival(0.9)}, wantFirst: "tv", wantAsked: 1},
+		"a placement still clearly ahead":           {match: placed, rivals: []model.Identification{rival(0.5)}, wantPlaced: true, wantAsked: 1},
+		"a placement another type reads better":     {match: placed, rivals: []model.Identification{rival(0.99)}, wantFirst: "tv", wantAsked: 1},
+		"a placement another type reads as well":    {match: placed, rivals: []model.Identification{rival(0.88)}, wantAsked: 1},
+		"a held unit ahead of the pool":             {match: held, rivals: []model.Identification{rival(0.5)}, wantPlaced: true, wantAsked: 1},
+		"a held unit, the rule off":                 {match: held, rivals: []model.Identification{rival(0.5)}, off: true, wantAsked: 1},
+		"nothing else reads it":                     {match: held, wantAsked: 1},
+		"a unit its rules settled":                  {match: batch.UnitMatch{WorkID: 4}, rivals: []model.Identification{rival(0.99)}},
+		"a unit waiting for its provider":           {match: batch.UnitMatch{Candidates: lone, Files: map[string]batch.FileMatch{"a": {Retry: true}}}, rivals: []model.Identification{rival(0.5)}},
 	} {
 		asked := 0
 		readings := func(context.Context, int64, string, inspect.Unit) []model.Identification {

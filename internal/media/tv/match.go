@@ -75,7 +75,7 @@ func (m Matcher) MatchUnits(ctx context.Context, request batch.MatchRequest) []b
 			named.Path = path.Dir(named.Path)
 		}
 		matches[index] = batch.UnitMatchOfResolved(resolver.ResolveFolder(ctx, request.CategoryID, folder, []string{firstMedia(unit)}, named)).Lead(
-			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold, request.Rivals))
+			works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request))
 	})
 	return matches
 }
@@ -113,7 +113,7 @@ func (m Matcher) matchInPlace(ctx context.Context, resolver Resolver, request ba
 		series, external, candidates = resolver.ResolveFolder(ctx, request.CategoryID, folder, relPaths, named)
 	}
 	match := batch.UnitMatchOfResolved(series, external, candidates).Lead(
-		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request.Threshold, request.Rivals))
+		works.LeadRule(resolver.Categories, request.CategoryID, m.Resolver.Threshold, request))
 	if match.WorkID == ExcludedSeries || match.External != nil {
 		// A series the library does not hold has no episodes to match the files to until ENSURE adds it (MatchFiles).
 		return match

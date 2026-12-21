@@ -210,7 +210,8 @@ scores at least 0.75 and at least 0.15 more than every other candidate. Never al
 it (another year, maker or sequel number, a length it cannot have, an id of the file's own that names nothing), never when
 the next one is the same title and year under another id. The per-library setting `identification.clear_lead` (on) turns it
 off. Where another media type also offers a reading, its candidates join the pool (`LeadRule.Rivals`): a second opinion
-raises the threshold and so uses the rule only with those readings to weigh. A library scan never places a file another
+raises the threshold and so uses the rule only with those readings to weigh. An import defers the rule (`MatchRequest.DeferLead`) until
+the other types were asked; a library scan asks every type for a file none of its own rules placed. It never places a file another
 type reads about as well; it waits in Review with both (`batch.WeighOtherTypes`). The evidence is
 `clear_lead: "<best> <next>"`.
 

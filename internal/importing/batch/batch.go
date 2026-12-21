@@ -69,6 +69,8 @@ type Request struct {
 	Threshold float64
 	// Rivals are other media types' readings of the one unit asked (MatchRequest.Rivals).
 	Rivals []model.Identification
+	// DeferLead is MatchRequest.DeferLead.
+	DeferLead bool
 	// Names is what the name stage matched each unit to before any file was read, parallel to Units; nil when it ran for none.
 	Names []UnitMatch
 }
@@ -126,6 +128,8 @@ type MatchRequest struct {
 	Threshold float64
 	// Rivals are other media types' readings of the one unit asked: they compete for the clear lead, raised floor or not.
 	Rivals []model.Identification
+	// DeferLead keeps the clear-lead rule from placing: the caller asks the other media types first.
+	DeferLead bool
 }
 
 // Floor is the confidence a matcher of this request needs before it adds or places a work: the configured one (nil
@@ -150,7 +154,7 @@ type Matcher interface {
 func MatchRequestOf(request Request, namesOnly bool) MatchRequest {
 	return MatchRequest{
 		CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID,
-		Units: request.Units, NamesOnly: namesOnly, Threshold: request.Threshold, Rivals: request.Rivals,
+		Units: request.Units, NamesOnly: namesOnly, Threshold: request.Threshold, Rivals: request.Rivals, DeferLead: request.DeferLead,
 	}
 }
 

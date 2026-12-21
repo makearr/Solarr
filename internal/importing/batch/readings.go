@@ -18,7 +18,7 @@ func WeighOtherTypes(ctx context.Context, readings Readings, on bool, request Ma
 	}
 	for i := range matches {
 		match := matches[i]
-		held := match.WorkID == 0 && match.External == nil && len(match.Candidates) > 0 && !retries(match)
+		held := match.WorkID == 0 && match.External == nil && !retries(match)
 		if i >= len(request.Units) || !held && !match.ClearLead {
 			continue
 		}

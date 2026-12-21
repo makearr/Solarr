@@ -29,9 +29,9 @@ func NewItem(categories Categories, categoryID int64) library.NewItem {
 	return library.NewItem{CategoryID: categoryID, ProfileID: categories.ProfileFor(category, 0)}
 }
 
-// LeadRule is the library's clear-lead rule for one match. It is off where the library switched it off and where the
-// request raised the threshold (another type's second opinion) without the readings to weigh it against (rivals).
-func LeadRule(categories CategoryReader, categoryID int64, configured func() float64, raised float64, rivals []model.Identification) model.LeadRule {
+// LeadRule is the library's clear-lead rule for one match. It is off where the library switched it off, where the
+// caller asks the other media types first, and where the request raised the threshold without readings to weigh.
+func LeadRule(categories CategoryReader, categoryID int64, configured func() float64, request batch.MatchRequest) model.LeadRule {
 	threshold := model.FolderLooseMatch
 	if configured != nil {
 		threshold = configured()
@@ -40,10 +40,10 @@ func LeadRule(categories CategoryReader, categoryID int64, configured func() flo
 	if categories != nil {
 		category, _ = categories.Category(categoryID)
 	}
-	if len(rivals) == 0 && raised > threshold || !settings.GetCategory(category, settings.ClearLeadKey) {
+	if request.DeferLead || len(request.Rivals) == 0 && request.Threshold > threshold || !settings.GetCategory(category, settings.ClearLeadKey) {
 		return model.LeadRule{}
 	}
-	return model.LeadRule{On: true, Rivals: rivals}
+	return model.LeadRule{On: true, Rivals: request.Rivals}
 }
 
 // RecordLead puts the fits a clear-lead placement stood on onto its import decision.

@@ -129,7 +129,7 @@ func (c Consumer) Observe(ctx context.Context, root settings.RootFolder, categor
 	}
 	matcher := c.config.Matcher
 	matcher.read = read
-	lead := works.LeadRule(matcher.Resolver.Categories, categoryID, nil, 0, nil)
+	lead := works.LeadRule(matcher.Resolver.Categories, categoryID, nil, batch.MatchRequest{})
 	matched := batch.WeighOtherTypes(ctx, c.config.OtherTypes, lead.On, request, matcher.MatchUnits(ctx, request))
 	matches := works.EnsureMatched(ctx, matcher.Resolver, matcher, c.logger, MediaType, request, matched)
 

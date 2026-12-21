@@ -786,14 +786,14 @@ func (j *Job) commitCluster(
 			request.UnitIDs = append(request.UnitIDs, ids[i])
 		}
 		request.Names = j.namesOf(sessionID, request.Units)
+		// A clear lead is final only after the other types were asked (settleHeld).
+		request.DeferLead = slices.ContainsFunc(j.routableLibraries(), func(library Library) bool { return library.MediaType != group.mediaType })
 		result, err := group.importer.ImportBatch(ctx, request)
 		if err != nil {
 			j.abandonUnrecorded(ctx, sessionID, ids, groups[position:], recordedAny, err)
 			return fmt.Errorf("importjob: import batch: %w", err)
 		}
-		if bestMatch && session.CategoryID == nil {
-			j.offerToOtherTypes(ctx, request, group, ids, &result)
-		}
+		j.settleHeld(ctx, request, group, ids, &result, bestMatch && session.CategoryID == nil)
 		groupDecisions := make([]library.UnitDecision, len(group.members))
 		for k := range group.members {
 			groupDecisions[k] = result.Decisions[k]
