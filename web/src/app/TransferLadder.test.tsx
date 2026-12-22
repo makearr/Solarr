@@ -93,3 +93,13 @@ test("reordering writes the new order", async () => {
   const body = patch.mock.calls[0]![1].body;
   expect(body.transfer_ladder).toEqual(["hardlink", "reflink", "move", "copy", "symlink"]);
 });
+
+test("symlink says it breaks when the source is moved or deleted", async () => {
+  mount();
+  await screen.findByText("Symlink");
+
+  fireEvent.click(screen.getByLabelText(/What do the import methods do/));
+  await screen.findByRole("dialog");
+
+  expect(screen.getByText(/breaks the moment the source is moved or deleted/)).toBeTruthy();
+});
