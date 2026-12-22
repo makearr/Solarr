@@ -831,7 +831,7 @@ func identifications(candidates []Candidate) []model.Identification {
 			ExternalID: &model.ExternalID{Provider: provider, ExternalID: strconv.FormatInt(externalID, 10), Confidence: 1 - 0.05*float64(rank)},
 			Precedence: model.PrecedenceSearched,
 			Confidence: max(0.1, 0.6-0.05*float64(rank)),
-			Evidence:   model.WithPicture([]model.MatchEvidence{{Kind: "parse", Detail: candidate.Title}}, candidate.Poster),
+			Evidence:   model.ExternalID{Title: candidate.Title, Date: model.YearDate(candidate.Year), Picture: candidate.Poster}.Evidence(),
 		})
 	}
 	return out

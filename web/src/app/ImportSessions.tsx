@@ -6,7 +6,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { api, ok } from "@/api/client";
 import { t, type MessageKey } from "@/lib/i18n";
 import type { components } from "@/api/schema";
-import { factsOf } from "@/lib/identificationEvidence";
+import { factsOf, guessName } from "@/lib/identificationEvidence";
 import { useLibraryLabel } from "@/lib/libraryLabel";
 import { invalidateWorkLists, useCategories, useImportSettings } from "@/lib/resources";
 import { useLibrary } from "@/lib/useLibrary";
@@ -703,9 +703,7 @@ function clearLeadOf(unit: ImportUnit): { best: string; next: string } | undefin
 
 // What the unit was matched to, visible without expanding: a preview that hides the album is no preview (2026-09-29).
 function matchedAlbum(unit: ImportUnit): string | undefined {
-  const facts = factsOf(unit.candidates?.[0]?.evidence);
-  // A series guess is named by the title its search read (kind "parse").
-  return [facts.artist, facts.title].filter(Boolean).join(" — ") || facts.parse || undefined;
+  return guessName(unit.candidates?.[0]?.evidence);
 }
 
 function StateBadge({ state }: { state: ImportSession["state"] }) {

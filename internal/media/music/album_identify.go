@@ -484,7 +484,7 @@ func albumEvidence(outcome AlbumOutcome, score ReleaseScore) []model.MatchEviden
 	for _, secondary := range group.SecondaryTypes {
 		releaseType += " + " + secondary
 	}
-	return []model.MatchEvidence{
+	return append([]model.MatchEvidence{
 		{Kind: EvidenceOutcome, Detail: string(outcome)},
 		{Kind: EvidenceTitle, Detail: group.Title},
 		{Kind: EvidenceArtist, Detail: score.Candidate.ArtistCredit},
@@ -501,5 +501,5 @@ func albumEvidence(outcome AlbumOutcome, score ReleaseScore) []model.MatchEviden
 		{Kind: EvidenceAccepted, Detail: strconv.FormatBool(score.Accepted)},
 		{Kind: EvidenceContradicted, Detail: strconv.FormatBool(score.Contradicted)},
 		{Kind: EvidenceRecall, Detail: score.Candidate.Recall},
-	}
+	}, model.ExternalID{Date: group.FirstReleaseDate}.Evidence()...)
 }

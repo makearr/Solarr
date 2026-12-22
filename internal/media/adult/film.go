@@ -111,6 +111,7 @@ func (f foundFilm) identification() model.Identification {
 		evidence = append(evidence, model.MatchEvidence{Kind: "studio", Detail: f.Studio})
 	}
 	if year := f.year(); year != 0 {
+		evidence = append(evidence, model.ExternalID{Date: model.YearDate(year)}.Evidence()...)
 		evidence = append(evidence, model.MatchEvidence{Kind: "year", Detail: strconv.Itoa(year)})
 	}
 	return model.Identification{

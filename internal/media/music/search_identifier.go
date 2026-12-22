@@ -130,6 +130,7 @@ func (s SearchIdentifier) Identify(ctx context.Context, file model.FileRef) ([]m
 					model.MatchEvidence{Kind: EvidenceTitle, Detail: one.Title},
 					model.MatchEvidence{Kind: EvidenceArtist, Detail: one.ArtistCredit},
 					model.MatchEvidence{Kind: EvidenceReleaseType, Detail: one.PrimaryType})
+				identifications[i].Evidence = append(identifications[i].Evidence, model.ExternalID{Date: one.FirstReleaseDate}.Evidence()...)
 				break
 			}
 		}

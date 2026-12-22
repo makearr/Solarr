@@ -61,6 +61,9 @@ func RankReadings(own, rivals []Identification) []Identification {
 // Parsed is the title the candidate was read by, "" when its evidence names none.
 func (i Identification) Parsed() string { return i.fact("parse") }
 
+// Dated is when the candidate's work was released, "" when its evidence says nothing.
+func (i Identification) Dated() string { return i.fact("date") }
+
 // OtherType is the media type a reading of another type belongs to; "" for a candidate of the library's own.
 func (i Identification) OtherType() string { return i.fact(EvidenceOtherType) }
 

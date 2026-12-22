@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -84,6 +85,9 @@ func encodeCandidates(candidates []model.Identification) (string, error) {
 				entry.Facts = append(entry.Facts, evidence)
 			}
 		}
+		// An album names itself by "title", a film offered whole only by its "year".
+		entry.Title = cmp.Or(entry.Title, firstDetail(candidate.Evidence, "title"))
+		entry.Date = cmp.Or(entry.Date, firstDetail(candidate.Evidence, "year"))
 		if candidate.ExternalID != nil {
 			entry.Provider = candidate.ExternalID.Provider
 			entry.ExternalID = candidate.ExternalID.ExternalID
@@ -95,6 +99,15 @@ func encodeCandidates(candidates []model.Identification) (string, error) {
 		return "", fmt.Errorf("library: encode candidates: %w", err)
 	}
 	return string(raw), nil
+}
+
+func firstDetail(evidence []model.MatchEvidence, kind string) string {
+	for _, one := range evidence {
+		if one.Kind == kind {
+			return one.Detail
+		}
+	}
+	return ""
 }
 
 // Record upserts a batch of unresolved files in one transaction -- the same bound

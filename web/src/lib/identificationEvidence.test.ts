@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { editionSummary, factsOf, outcomeLabel, verdictOf } from "./identificationEvidence";
+import { editionSummary, factsOf, guessName, outcomeLabel, verdictOf } from "./identificationEvidence";
 
 describe("factsOf", () => {
   it("keys facts by kind, keeping the first of a repeated kind", () => {
@@ -39,5 +39,17 @@ describe("outcomeLabel", () => {
   it("explains an album outcome and passes an unknown one through", () => {
     expect(outcomeLabel("ambiguous")).toBe("Several albums fit about equally well -- your choice");
     expect(outcomeLabel("something_new")).toBe("something_new");
+  });
+});
+
+describe("guessName", () => {
+  it("adds the year that tells works of one name apart", () => {
+    expect(guessName([{ kind: "parse", detail: "Invented" }, { kind: "date", detail: "1984" }])).toBe("Invented (1984)");
+    expect(guessName([{ kind: "artist", detail: "Heka" }, { kind: "title", detail: "Invented" }, { kind: "date", detail: "2011-02-03" }])).toBe("Heka — Invented (2011)");
+  });
+  it("does not repeat a year the name already says, and says nothing for nothing", () => {
+    expect(guessName([{ kind: "parse", detail: "Invented (1984)" }, { kind: "date", detail: "1984" }])).toBe("Invented (1984)");
+    expect(guessName([{ kind: "parse", detail: "Invented" }])).toBe("Invented");
+    expect(guessName(undefined)).toBeUndefined();
   });
 });

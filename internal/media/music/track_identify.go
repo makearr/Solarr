@@ -82,6 +82,7 @@ func (m Matcher) trackPass(ctx context.Context, out *batchResult, files []pendin
 				{Kind: EvidenceRecording, Detail: recording.RecordingMBID},
 			},
 		}
+		candidate.Evidence = append(candidate.Evidence, model.ExternalID{Date: home.FirstReleaseDate}.Evidence()...)
 		out.note(file.index, library.AttemptPass{
 			Pass: PassTrack, Outcome: PassOutcomeIdentified,
 			Candidates: library.AttemptCandidatesFrom([]model.Identification{candidate}),

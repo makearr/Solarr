@@ -193,7 +193,7 @@ func readingsOf(mediaType string, match importbatch.UnitMatch) []model.Identific
 		if candidate.Fit == nil || len(out) == maxReadings {
 			continue
 		}
-		out = append(out, reading(candidate.Fit.Title, "", candidate.Precedence, *candidate.Fit))
+		out = append(out, reading(candidate.Fit.Title, candidate.Dated(), candidate.Precedence, *candidate.Fit))
 	}
 	return out
 }

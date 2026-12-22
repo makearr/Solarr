@@ -18,6 +18,15 @@ export function factsOf(evidence: readonly EvidenceFact[] | undefined): Record<s
   return facts;
 }
 
+/** What a candidate is called, with its year: works of one name are told apart by it. */
+export function guessName(evidence: readonly EvidenceFact[] | undefined): string | undefined {
+  const facts = factsOf(evidence);
+  // A film or series guess is named by the title its search read (kind "parse").
+  const name = [facts.artist, facts.title].filter(Boolean).join(" — ") || facts.parse;
+  const year = facts.date?.slice(0, 4);
+  return name && year && !name.includes(year) ? `${name} (${year})` : name || undefined;
+}
+
 const PASS_LABELS: Record<string, string> = {
   embedded_tags: t("identificationEvidence.musicbrainzIdsInTheFile"),
   album_match: t("identificationEvidence.wholeAlbumAgainstMusicbrainzTracklists"),

@@ -389,7 +389,7 @@ func identifications(found []Candidate, ev Evidence, preferred []string) []model
 			detail += ", " + candidate.Publisher
 		}
 		score := scoreOf(candidate, ev, preferred)
-		evidence := []model.MatchEvidence{{Kind: "parse", Detail: detail}}
+		evidence := model.ExternalID{Title: detail, Date: model.YearDate(candidate.Year)}.Evidence()
 		if ev.Year > 0 && candidate.Year == ev.Year && sameSeriesTitle(candidate.Title, ev.Series) {
 			evidence = append(evidence, model.MatchEvidence{Kind: model.EvidenceExactTitleYear, Detail: detail})
 		}

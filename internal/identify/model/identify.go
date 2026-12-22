@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"strconv"
 	"strings"
 )
 
@@ -37,6 +38,14 @@ func WithPicture(evidence []MatchEvidence, url string) []MatchEvidence {
 		return evidence
 	}
 	return append(evidence, MatchEvidence{Kind: "picture", Detail: url})
+}
+
+// YearDate is a year as a candidate's date, "" when unknown.
+func YearDate(year int) string {
+	if year <= 0 {
+		return ""
+	}
+	return strconv.Itoa(year)
 }
 
 // Evidence is the id's description as the evidence a candidate shows.

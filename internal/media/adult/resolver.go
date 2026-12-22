@@ -1,6 +1,7 @@
 package adult
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -611,9 +612,7 @@ func (r Resolver) identifications(candidates []Candidate) []model.Identification
 			detail += " (" + candidate.Studio + ")"
 		}
 		evidence := []model.MatchEvidence{{Kind: "parse", Detail: detail}}
-		if candidate.Date != "" {
-			evidence = append(evidence, model.MatchEvidence{Kind: "date", Detail: candidate.Date})
-		}
+		evidence = append(evidence, model.ExternalID{Date: cmp.Or(candidate.Date, model.YearDate(candidate.Year))}.Evidence()...)
 		if candidate.Studio != "" {
 			evidence = append(evidence, model.MatchEvidence{Kind: "studio", Detail: candidate.Studio})
 		}
