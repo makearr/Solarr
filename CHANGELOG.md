@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: with "remove completed downloads" on, a download was removed with its files although one of its items could not be placed or fitted no library; it now stays in the download client.
 - Collections, crossover events and the removed-works list load in pages and draw only what is on screen, so large libraries stay quick.
 - API change: `/ignores`, `/works/exclusions`, `/franchises`, `/crossovers` and `/arr/imports/{id}` answer one page at a time (`cursor`, `limit`, `next_cursor`); `/works/exclusions` answers an object with `items` and `total` instead of a bare list.
 - Films a Radarr import adds that no metadata source knows are now marked "Unconfirmed" until a provider confirms them.

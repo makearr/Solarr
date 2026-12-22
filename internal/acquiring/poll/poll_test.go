@@ -590,6 +590,23 @@ func TestPoll_AnImportedTorrentSeedsUntilItsGoalIsMet(t *testing.T) {
 	}
 }
 
+// A unit that failed to place was never identified into the library, so the client keeps the files (Invariant 74).
+func TestPoll_ADownloadWithAFailedUnitKeepsItsFiles(t *testing.T) {
+	for name, seed := range map[string]float64{"no seed goal": 0, "seed goal met": 1} {
+		e := newEnv(t)
+		e.seedRatio = seed
+		sent := e.send(t, "nzo-1")
+		e.finishImport(t, sent, false, library.UnitFailed)
+		e.finishImport(t, sent, true, library.UnitCommit)
+		e.run(t)
+		e.client.downloads = []download.Download{{ClientRef: "nzo-1", Name: "Heka-Zanuvode", State: download.StateCompleted, Ratio: 2}}
+		e.run(t)
+		if got := e.state(t, sent.ID); got.State != poll.StateImported || len(e.client.removed) != 0 {
+			t.Errorf("%s: %s, removed %v; want IMPORTED with nothing removed", name, got.State, e.client.removed)
+		}
+	}
+}
+
 func TestPoll_AnImportWaitingForAPersonWaits(t *testing.T) {
 	e := newEnv(t)
 	sent := e.send(t, "nzo-1")
@@ -932,6 +949,27 @@ func TestPoll_AStalledDownloadBringsInWhatFinished(t *testing.T) {
 	}
 	if want := []string{"download.imported nzo-1 the finished files of a download that stalled"}; !slices.Equal(e.history, want) {
 		t.Errorf("history = %q, want %q", e.history, want)
+	}
+}
+
+// A finished file the import could not place keeps the stalled download in the client (Invariant 74).
+func TestPoll_AStalledDownloadWithAFailedUnitIsKept(t *testing.T) {
+	e := newEnv(t)
+	e.stall = poll.StallRules{Enabled: true, Strikes: 1, Check: 15 * time.Minute, NoProgress: 24 * time.Hour}
+	e.client.finishedFolder = "/downloads/complete/Heka-Zanuvode"
+	e.client.finished = []string{"01 - Kelo.flac"}
+	sent := e.send(t, "nzo-1")
+	e.downloading("nzo-1", 500)
+	e.run(t)
+	e.clock.Advance(15 * time.Minute)
+	e.downloading("nzo-1", 500)
+	e.run(t)
+	got := e.state(t, sent.ID)
+	e.finishImport(t, got, false, library.UnitFailed)
+	e.finishImport(t, got, true, library.UnitCommit)
+	e.run(t)
+	if got := e.state(t, sent.ID); got.State != poll.StateImported || len(e.client.removed) != 0 || len(e.searched) != 1 {
+		t.Errorf("= %s, removed %v, searched %v; want IMPORTED, kept, the rest searched", got.State, e.client.removed, e.searched)
 	}
 }
 
