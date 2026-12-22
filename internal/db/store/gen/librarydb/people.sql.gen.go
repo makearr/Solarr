@@ -720,6 +720,18 @@ func (q *Queries) GetSubscriptionForSubject(ctx context.Context, arg GetSubscrip
 	return i, err
 }
 
+const getSweepCursor = `-- name: GetSweepCursor :one
+SELECT value FROM id_high_water WHERE name = ?
+`
+
+// Where a bounded sweep over people stopped, kept beside the id marks: the next run continues behind it and wraps.
+func (q *Queries) GetSweepCursor(ctx context.Context, name string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getSweepCursor, name)
+	var value int64
+	err := row.Scan(&value)
+	return value, err
+}
+
 const getTagBySlug = `-- name: GetTagBySlug :one
 SELECT id, name, slug, parent_id, description, source, genre_tree FROM tag WHERE slug = ?
 `
@@ -1710,6 +1722,20 @@ type SetPersonMonitoredParams struct {
 
 func (q *Queries) SetPersonMonitored(ctx context.Context, arg SetPersonMonitoredParams) error {
 	_, err := q.db.ExecContext(ctx, setPersonMonitored, arg.Monitored, arg.ID)
+	return err
+}
+
+const setSweepCursor = `-- name: SetSweepCursor :exec
+INSERT INTO id_high_water (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value
+`
+
+type SetSweepCursorParams struct {
+	Name  string
+	Value int64
+}
+
+func (q *Queries) SetSweepCursor(ctx context.Context, arg SetSweepCursorParams) error {
+	_, err := q.db.ExecContext(ctx, setSweepCursor, arg.Name, arg.Value)
 	return err
 }
 

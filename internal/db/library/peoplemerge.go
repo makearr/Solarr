@@ -330,46 +330,82 @@ ORDER BY t.id`, ProviderWikidata, providerWikidataNone, musicbrainzArtistProvide
 	return candidates, rows.Err()
 }
 
+// The bounded sweeps that remember where they stopped.
+const (
+	bridgeArtistsCursor = "people_bridge_artists"
+	bridgeLinkedCursor  = "people_bridge_linked"
+)
+
+func (p People) sweepCursor(ctx context.Context, name string) (int64, error) {
+	cursor, err := librarydb.New(p.store.Read()).GetSweepCursor(ctx, name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("library: sweep cursor %s: %w", name, err)
+	}
+	return cursor, nil
+}
+
+func (p People) setSweepCursor(ctx context.Context, name string, cursor int64) error {
+	return p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).SetSweepCursor(ctx, librarydb.SetSweepCursorParams{Name: name, Value: cursor})
+	})
+}
+
 // BridgeArtists lists up to limit MusicBrainz ids of artists without a Wikidata item who share a name with a TMDB
-// person still standing apart, so the artist's item can be asked for that person.
-func (p People) BridgeArtists(ctx context.Context, limit int) ([]string, error) {
+// person still standing apart, continuing behind the last MarkArtistsAsked and wrapping round; next is what to mark.
+func (p People) BridgeArtists(ctx context.Context, limit int) (ids []string, next int64, err error) {
 	rows, err := p.store.Read().QueryContext(ctx,
 		`SELECT t.name FROM person t JOIN person_external_id x ON x.person_id = t.id AND x.provider = 'tmdb'
 WHERE NOT EXISTS (SELECT 1 FROM person_external_id me WHERE me.person_id = t.id AND me.provider = ?)`, musicbrainzArtistProvider)
 	if err != nil {
-		return nil, fmt.Errorf("library: bridge artists: %w", err)
+		return nil, 0, fmt.Errorf("library: bridge artists: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	apart := map[string]bool{}
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {
-			return nil, fmt.Errorf("library: scan bridge artists: %w", err)
+			return nil, 0, fmt.Errorf("library: scan bridge artists: %w", err)
 		}
 		apart[bridgeName(name)] = true
 	}
 	if err := rows.Err(); err != nil || len(apart) == 0 {
-		return nil, err
+		return nil, 0, err
+	}
+	cursor, err := p.sweepCursor(ctx, bridgeArtistsCursor)
+	if err != nil {
+		return nil, 0, err
 	}
 	artists, err := p.store.Read().QueryContext(ctx,
-		`SELECT m.name, x.external_id FROM person m JOIN person_external_id x ON x.person_id = m.id AND x.provider = ?
+		`SELECT m.id, m.name, x.external_id FROM person m JOIN person_external_id x ON x.person_id = m.id AND x.provider = ?
 WHERE NOT EXISTS (SELECT 1 FROM person_external_id w WHERE w.person_id = m.id AND w.provider = ?)
-ORDER BY m.id`, musicbrainzArtistProvider, ProviderWikidata)
+ORDER BY m.id <= ?, m.id`, musicbrainzArtistProvider, ProviderWikidata, cursor)
 	if err != nil {
-		return nil, fmt.Errorf("library: bridge artists: %w", err)
+		return nil, 0, fmt.Errorf("library: bridge artists: %w", err)
 	}
 	defer func() { _ = artists.Close() }()
-	var ids []string
-	for artists.Next() && len(ids) < limit {
+	for artists.Next() {
+		var person int64
 		var name, id string
-		if err := artists.Scan(&name, &id); err != nil {
-			return nil, fmt.Errorf("library: scan bridge artist: %w", err)
+		if err := artists.Scan(&person, &name, &id); err != nil {
+			return nil, 0, fmt.Errorf("library: scan bridge artist: %w", err)
+		}
+		// A person's ids are never split between two runs, or the second half would be skipped.
+		if len(ids) >= limit && person != next {
+			break
 		}
 		if apart[bridgeName(name)] {
-			ids = append(ids, id)
+			ids, next = append(ids, id), person
 		}
 	}
-	return ids, artists.Err()
+	return ids, next, artists.Err()
+}
+
+// MarkArtistsAsked records that the artists up to next were answered for.
+func (p People) MarkArtistsAsked(ctx context.Context, next int64) error {
+	return p.setSweepCursor(ctx, bridgeArtistsCursor, next)
 }
 
 // RuleOutWikidata records that no Wikidata item is known for the person.
@@ -382,35 +418,45 @@ func (p People) RuleOutWikidata(ctx context.Context, personID int64, tmdbID stri
 }
 
 // BridgeLinked lists TV people whose Wikidata item is known but who still stand apart from the music artist of their
-// name: the ones a Wikidata look-up of the item may yet join. Answers person id to item, up to limit.
-func (p People) BridgeLinked(ctx context.Context, limit int) (map[int64]string, error) {
+// name: the ones a Wikidata look-up of the item may yet join. Answers person id to item, up to limit, continuing
+// behind the last MarkLinkedAsked and wrapping round; next is what to mark.
+func (p People) BridgeLinked(ctx context.Context, limit int) (linked map[int64]string, next int64, err error) {
 	artists, err := p.artistNames(ctx)
 	if err != nil || len(artists) == 0 {
-		return nil, err
+		return nil, 0, err
+	}
+	cursor, err := p.sweepCursor(ctx, bridgeLinkedCursor)
+	if err != nil {
+		return nil, 0, err
 	}
 	rows, err := p.store.Read().QueryContext(ctx,
 		`SELECT t.id, t.name, w.external_id
 FROM person t JOIN person_external_id x ON x.person_id = t.id AND x.provider = 'tmdb'
 JOIN person_external_id w ON w.person_id = t.id AND w.provider = ?
 WHERE NOT EXISTS (SELECT 1 FROM person_external_id me WHERE me.person_id = t.id AND me.provider = ?)
-ORDER BY t.id`, ProviderWikidata, musicbrainzArtistProvider)
+ORDER BY t.id <= ?, t.id`, ProviderWikidata, musicbrainzArtistProvider, cursor)
 	if err != nil {
-		return nil, fmt.Errorf("library: bridge linked: %w", err)
+		return nil, 0, fmt.Errorf("library: bridge linked: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	linked := map[int64]string{}
+	linked = map[int64]string{}
 	for rows.Next() && len(linked) < limit {
 		var id int64
 		var name, qid string
 		if err := rows.Scan(&id, &name, &qid); err != nil {
-			return nil, fmt.Errorf("library: scan bridge linked: %w", err)
+			return nil, 0, fmt.Errorf("library: scan bridge linked: %w", err)
 		}
 		// An artist that already has an item is merged by it, not by a name.
 		if hasWikidata, isArtistName := artists[bridgeName(name)]; isArtistName && !hasWikidata {
-			linked[id] = qid
+			linked[id], next = qid, id
 		}
 	}
-	return linked, rows.Err()
+	return linked, next, rows.Err()
+}
+
+// MarkLinkedAsked records that the people up to next were answered for.
+func (p People) MarkLinkedAsked(ctx context.Context, next int64) error {
+	return p.setSweepCursor(ctx, bridgeLinkedCursor, next)
 }
 
 // duplicate is one identified person as the convergence pass sees them.

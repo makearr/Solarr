@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -412,6 +414,69 @@ func TestBridgeSweepAsksFromTheArtistForAPersonWhoseTMDBPageNamesNoItem(t *testi
 	}
 	if id, _, _ := people.FindByExternalID(t.Context(), "tmdb", "12"); id == artist {
 		t.Error("a person Wikidata did not name was folded in")
+	}
+}
+
+type failingArtistIDs struct{}
+
+func (failingArtistIDs) ArtistPeople(context.Context, []string) (map[string]wikidata.ArtistItem, error) {
+	return nil, errors.New("down")
+}
+
+func (failingArtistIDs) MusicBrainzArtists(context.Context, []string) (map[string]string, error) {
+	return nil, errors.New("down")
+}
+
+func TestBridgeSweepCountsOnlyAnAnsweredLookupAsAsked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		source tv.ArtistIDSource
+		asked  bool
+	}{"down": {failingArtistIDs{}, false}, "answered": {fakeArtistIDs{}, true}} {
+		t.Run(name, func(t *testing.T) {
+			opened := newLibrary(t)
+			people := library.NewPeople(opened)
+			add := func(n int, performer string) (person int64) {
+				id := strconv.Itoa(n)
+				if _, err := people.ResolvePerson(t.Context(), addNow, library.PersonLink{Provider: "musicbrainz:artist", ExternalID: "m" + id, Person: library.PersonIdentity{Name: performer}}); err != nil {
+					t.Fatal(err)
+				}
+				// Spelled apart, or the two are one person at write time.
+				person, err := people.ResolvePerson(t.Context(), addNow, library.PersonLink{Provider: "tmdb", ExternalID: id, Person: library.PersonIdentity{Name: strings.ReplaceAll(performer, " ", "-")}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return person
+			}
+			add(1, "Vutu Doci")
+			add(2, "Kelo Vosa")
+			job := tv.NewBridgeJob(tv.BridgeConfig{People: people, Source: fakeBridgeSource{wikidata: map[int64]string{1: "Q1", 2: "Q2"}}, Wikidata: tc.source})
+			if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+				t.Fatal(err)
+			}
+			// Someone added since: next in line only where the two before it were recorded as asked.
+			third := add(3, "Mira Tal")
+			if _, err := people.LinkWikidata(t.Context(), third, "Q3"); err != nil {
+				t.Fatal(err)
+			}
+			linked, _, err := people.BridgeLinked(t.Context(), 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, isThird := linked[third]; isThird != tc.asked {
+				t.Errorf("linked next = %v, third first = %v, want %v", linked, isThird, tc.asked)
+			}
+			artists, _, err := people.BridgeArtists(t.Context(), 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "m1"
+			if tc.asked {
+				want = "m3"
+			}
+			if !slices.Equal(artists, []string{want}) {
+				t.Errorf("artists next = %v, want %s", artists, want)
+			}
+		})
 	}
 }
 

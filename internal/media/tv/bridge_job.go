@@ -110,22 +110,30 @@ func (j *BridgeJob) Run(ctx context.Context, _ jobs.Job) error {
 			learned[strings.ToUpper(person.ExternalIDs.Wikidata)] = candidate.PersonID
 		}
 	}
-	if already, err := j.config.People.BridgeLinked(ctx, bridgePerRun); err == nil {
-		for id, qid := range already {
-			learned[qid] = id
+	already, next, err := j.config.People.BridgeLinked(ctx, bridgePerRun)
+	if err != nil {
+		j.logger.WarnContext(ctx, "bridge: linked people not listed", slog.Any("error", err))
+	}
+	for id, qid := range already {
+		learned[qid] = id
+	}
+	joined, answered := j.mergeIntoArtists(ctx, learned)
+	merged += joined
+	if answered && len(already) > 0 {
+		if err := j.config.People.MarkLinkedAsked(ctx, next); err != nil {
+			return err
 		}
 	}
-	merged += j.mergeIntoArtists(ctx, learned)
 	merged += j.askArtists(ctx)
 	j.logger.Info("people bridge sweep finished", slog.Int("asked", len(candidates)), slog.Int("linked", linked), slog.Int("merged", merged))
 	return nil
 }
 
 // mergeIntoArtists asks Wikidata which of the items just learned are music artists the library already holds, and
-// links the item to that artist, which merges the two (the artist survives).
-func (j *BridgeJob) mergeIntoArtists(ctx context.Context, learned map[string]int64) int {
+// links the item to that artist, which merges the two (the artist survives). answered: Wikidata was asked and replied.
+func (j *BridgeJob) mergeIntoArtists(ctx context.Context, learned map[string]int64) (merged int, answered bool) {
 	if j.config.Wikidata == nil || len(learned) == 0 {
-		return 0
+		return 0, false
 	}
 	qids := make([]string, 0, len(learned))
 	for qid := range learned {
@@ -134,9 +142,8 @@ func (j *BridgeJob) mergeIntoArtists(ctx context.Context, learned map[string]int
 	artists, err := j.config.Wikidata.MusicBrainzArtists(ctx, qids)
 	if err != nil {
 		j.logger.WarnContext(ctx, "bridge: wikidata artist ids not read", slog.Any("error", err))
-		return 0
+		return 0, false
 	}
-	merged := 0
 	for qid, mbid := range artists {
 		artist, found, err := j.config.People.FindByExternalID(ctx, "musicbrainz:artist", mbid)
 		if err != nil || !found || artist == learned[qid] {
@@ -146,7 +153,7 @@ func (j *BridgeJob) mergeIntoArtists(ctx context.Context, learned map[string]int
 			merged++
 		}
 	}
-	return merged
+	return merged, true
 }
 
 // askArtists asks from the artist's side, for a person whose TMDB page names no item: Wikidata's item of the artist
@@ -155,7 +162,7 @@ func (j *BridgeJob) askArtists(ctx context.Context) int {
 	if j.config.Wikidata == nil {
 		return 0
 	}
-	ids, err := j.config.People.BridgeArtists(ctx, bridgeArtistsPerRun)
+	ids, next, err := j.config.People.BridgeArtists(ctx, bridgeArtistsPerRun)
 	if err != nil || len(ids) == 0 {
 		if err != nil {
 			j.logger.WarnContext(ctx, "bridge: artists not listed", slog.Any("error", err))
@@ -165,6 +172,8 @@ func (j *BridgeJob) askArtists(ctx context.Context) int {
 	items, err := j.config.Wikidata.ArtistPeople(ctx, ids)
 	if err != nil {
 		j.logger.WarnContext(ctx, "bridge: wikidata artist people not read", slog.Any("error", err))
+	} else if err := j.config.People.MarkArtistsAsked(ctx, next); err != nil {
+		j.logger.WarnContext(ctx, "bridge: asked artists not recorded", slog.Any("error", err))
 	}
 	merged := 0
 	for mbid, item := range items {
