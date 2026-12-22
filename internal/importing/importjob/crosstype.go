@@ -3,7 +3,6 @@ package importjob
 import (
 	"context"
 	"log/slog"
-	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -88,10 +87,6 @@ func (j *Job) weighReadings(
 		return
 	}
 	own.DeferLead = false
-	// Held where it is, only an own candidate fit to lead can still be placed, so nothing else is looked up.
-	if !move && !slices.ContainsFunc(ownMatch[0].Candidates, func(c model.Identification) bool { return c.Fit != nil && c.Fit.Score >= model.ClearLeadFloor }) {
-		others = nil
-	}
 	// sides[0] is the library's own type, the rest parallel to others.
 	sides := [][]model.Identification{ownMatch[0].Candidates}
 	read := [][]model.Identification{nil}
@@ -101,7 +96,7 @@ func (j *Job) weighReadings(
 		matches := other.importer.MatchUnits(ctx, importbatch.MatchRequestOf(asked, false))
 		var candidates, readings []model.Identification
 		if len(matches) == 1 {
-			candidates, readings = matches[0].Candidates, readingsOf(other.mediaType, matches[0])
+			candidates, readings = matches[0].Candidates, readingsOf(other.mediaType, j.titled(ctx, matches[0]))
 		}
 		sides, read = append(sides, candidates), append(read, readings)
 	}
@@ -147,9 +142,16 @@ func (j *Job) weighReadings(
 			return
 		}
 	}
-	if len(sides[0]) > 0 {
-		result.Decisions[k].CandidatesJSON = library.CandidatesJSON(model.RankReadings(sides[0], all))
+	// With nothing of its own type either, Review still shows what the others read and offers to send it there.
+	result.Decisions[k].CandidatesJSON = library.CandidatesJSON(model.RankReadings(sides[0], all))
+}
+
+// titled is a match of a held work with the title the library holds it by.
+func (j *Job) titled(ctx context.Context, match importbatch.UnitMatch) importbatch.UnitMatch {
+	if match.Title == "" && match.External == nil && match.WorkID > 0 && j.workTitle != nil {
+		match.Title, _ = j.workTitle(ctx, match.WorkID)
 	}
+	return match
 }
 
 // placeAsOwn asks the own type again, now that the pool is known, and keeps its answer where it settles the unit.

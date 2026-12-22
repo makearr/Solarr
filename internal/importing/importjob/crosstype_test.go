@@ -63,6 +63,7 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 		filmOff, showOff bool
 		filmNext         float64
 		chosen           bool
+		noOwn            bool
 		want             outcome
 	}{
 		"film clearly ahead of the series":   {film: 0.95, show: 0.5, want: outcome{category: 1, placed: true}},
@@ -79,7 +80,9 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 		"own lead, the other type far":    {film: 0.80, filmNext: 0.50, show: 0.40, want: outcome{category: 1, placed: true}},
 		"chosen library, the other ahead": {film: 0.80, filmNext: 0.50, show: 0.95, chosen: true, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
 		"chosen library, own lead stands": {film: 0.80, filmNext: 0.50, show: 0.40, chosen: true, want: outcome{category: 1, placed: true}},
-		"a hard fact against the best":    {film: 0.95, show: 0.5, filmContra: "year", want: outcome{category: 1, readAsTV: true}},
+		// A held series imported into the film library: nothing of the library's own, never placed, shown with the reading.
+		"chosen library, nothing of its own": {noOwn: true, show: 0.95, chosen: true, want: outcome{category: 1, readAsTV: true, firstRead: "tv"}},
+		"a hard fact against the best":       {film: 0.95, show: 0.5, filmContra: "year", want: outcome{category: 1, readAsTV: true}},
 	} {
 		showType := "tv"
 		if tc.showType != "" {
@@ -92,6 +95,9 @@ func TestJob_BestMatchPoolsTheReadingsOfOtherTypes(t *testing.T) {
 			return fittingImporter{fits: map[string]float64{".mkv": fit}, floor: 300 * 1024, workID: workID}
 		}
 		films := &leadingImporter{fitting: fits(0.6), candidates: []model.Identification{candidate("1", tc.film, tc.filmContra)}, off: tc.filmOff}
+		if tc.noOwn {
+			films.candidates = nil
+		}
 		if tc.filmNext > 0 {
 			films.candidates = append(films.candidates, candidate("3", tc.filmNext, ""))
 		}
@@ -195,5 +201,39 @@ func TestReadings_AsksEveryType(t *testing.T) {
 	}, "movie", "/library", inspect.Unit{Media: []inspect.File{{RelPath: "Film.2001.mkv", SizeBytes: 1 << 30, Class: inspect.ClassMedia}}})
 	if len(got) != 4 {
 		t.Errorf("readings = %+v, want one of every other type", got)
+	}
+}
+
+// A reading that is a work already held is named by that work's title.
+func TestJob_AChosenLibraryIsToldTheHeldSeriesByName(t *testing.T) {
+	fx := newFixture(t, "Film.2001.mkv")
+	writeFile(t, fx.fsys, filepath.Join(root, "Film.2001.mkv"), 400*1024)
+	fits := fittingImporter{fits: map[string]float64{".mkv": 0.6}, floor: 300 * 1024}
+	films := &leadingImporter{fitting: fits}
+	shows := &judgingReader{match: batch.UnitMatch{Confidence: 0.97, WorkID: 7}}
+	job := importjob.NewJob(importjob.Config{
+		FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
+		Importers: map[string]batch.Importer{"movie": films, "tv": shows}, Unassigned: "movie",
+		Libraries: func() []importjob.Library {
+			return []importjob.Library{{CategoryID: 1, MediaType: "movie", General: true}, {CategoryID: 2, MediaType: "tv", General: true}}
+		},
+		WorkTitle: func(context.Context, int64) (string, error) { return "Invented Show", nil },
+		Clock:     fx.clock, Logger: slog.New(slog.DiscardHandler),
+	})
+	category := int64(1)
+	if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, CategoryID: &category}); err != nil {
+		t.Fatal(err)
+	}
+	done, err := fx.sessions().List(t.Context(), library.ImportDone, false)
+	if err != nil || len(done) != 1 {
+		t.Fatalf("sessions = %+v, %v", done, err)
+	}
+	units, err := fx.sessions().ListUnits(t.Context(), done[0].ID)
+	if err != nil || len(units) != 1 {
+		t.Fatalf("units = %+v, %v", units, err)
+	}
+	candidates, err := library.UnitCandidates(units[0].CandidatesJSON)
+	if err != nil || len(candidates) != 1 || candidates[0].OtherType() != "tv" || candidates[0].Parsed() != "Invented Show" || units[0].Decision != library.UnitQueue {
+		t.Errorf("unit = %+v, candidates %+v (%v); want it held, read as the series by name", units[0], candidates, err)
 	}
 }
