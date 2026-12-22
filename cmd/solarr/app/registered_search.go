@@ -82,10 +82,11 @@ func (p *process) dispatchOf(mediaType string) dispatch.Dispatch {
 // musicSearch builds internal/media/music.Search over the real stores.
 func (p *process) musicSearch() music.Search {
 	blocklist, sightings := library.NewBlocklistStore(p.library), library.NewSightings(p.library)
+	filters := library.NewReleaseFilters(p.library)
 	return music.Search{
 		Works: library.NewWorks(p.library), Desired: library.NewDesired(p.library),
 		Candidates: statistics.NewCandidates(p.statistics), Settings: p.cache, Clock: clock.NewSystem(),
-		Blocklist: &blocklist, Sightings: &sightings, VideoReader: library.NewSeriesReader(p.library),
+		Blocklist: &blocklist, Sightings: &sightings, VideoReader: library.NewSeriesReader(p.library), ReleaseFilters: &filters,
 	}
 }
 

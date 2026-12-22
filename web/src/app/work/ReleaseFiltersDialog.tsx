@@ -12,13 +12,19 @@ type Rule = components["schemas"]["ReleaseFilter"];
 
 const KINDS: Rule["kind"][] = ["must_contain", "must_not_contain", "prefer", "group_allow", "group_deny"];
 
-/** Sonarr's release profiles and Medusa's per-show require and ignore words, kept on the series itself. */
-export function ReleaseFiltersDialog({ workId, title, onClose }: { workId: number; title: string; onClose: () => void }) {
+/** What the rules are kept on: one work, or a person or organisation whose works inherit them. */
+export type FilterOwner = { kind: "work" | "person" | "organisation"; id: number };
+
+const PATHS = { work: "/works/{id}/release-filters", person: "/people/{id}/release-filters", organisation: "/organisations/{id}/release-filters" } as const;
+
+/** Sonarr's release profiles and Medusa's per-show require and ignore words, kept on the work or on who it comes from. */
+export function ReleaseFiltersDialog({ owner, title, onClose }: { owner: FilterOwner; title?: string; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const key = ["release-filters", owner.kind, owner.id];
   const stored = useQuery({
-    queryKey: ["work-release-filters", workId],
+    queryKey: key,
     queryFn: async () => {
-      const { data, error } = await api.GET("/works/{id}/release-filters", { params: { path: { id: workId } } });
+      const { data, error } = await api.GET(PATHS[owner.kind], { params: { path: { id: owner.id } } });
       if (error) throw error;
       return data ?? [];
     },
@@ -30,17 +36,17 @@ export function ReleaseFiltersDialog({ workId, title, onClose }: { workId: numbe
     meta: { handlesErrors: true },
     mutationFn: async () => {
       const body = rules.filter((rule) => rule.value.trim() !== "");
-      return ok(api.PUT("/works/{id}/release-filters", { params: { path: { id: workId } }, body }));
+      return ok(api.PUT(PATHS[owner.kind], { params: { path: { id: owner.id } }, body }));
     },
     onSuccess: (saved) => {
       setEdited(undefined);
-      queryClient.setQueryData(["work-release-filters", workId], saved);
+      queryClient.setQueryData(key, saved);
     },
   });
   return (
     <Dialog title={t("releaseFilters.title")} description={title} width="wide" onClose={onClose}>
       <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-ink-muted">{t("releaseFilters.help")}</p>
+        <p className="text-xs text-ink-muted">{t(owner.kind === "work" ? "releaseFilters.help" : "releaseFilters.helpFollowed")}</p>
         {rules.length === 0 && !stored.isLoading && <p className="text-ink-muted">{t("releaseFilters.none")}</p>}
         {rules.map((rule, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2">
@@ -71,13 +77,15 @@ export function ReleaseFiltersDialog({ workId, title, onClose }: { workId: numbe
                 onChange={(event) => change(index, { score: Number(event.target.value) })}
               />
             )}
-            <input
-              aria-label={t("releaseFilters.season")}
-              placeholder={t("releaseFilters.seasonHint")}
-              className="w-24 rounded-md border border-border-subtle bg-canvas px-2 py-1.5 text-sm text-ink"
-              value={rule.season_prefix ?? ""}
-              onChange={(event) => change(index, { season_prefix: event.target.value })}
-            />
+            {owner.kind === "work" && (
+              <input
+                aria-label={t("releaseFilters.season")}
+                placeholder={t("releaseFilters.seasonHint")}
+                className="w-24 rounded-md border border-border-subtle bg-canvas px-2 py-1.5 text-sm text-ink"
+                value={rule.season_prefix ?? ""}
+                onChange={(event) => change(index, { season_prefix: event.target.value })}
+              />
+            )}
             <label className="flex items-center gap-1 text-xs text-ink-muted">
               <input type="checkbox" checked={rule.is_regex ?? false} onChange={(event) => change(index, { is_regex: event.target.checked })} />
               {t("releaseFilters.pattern")}

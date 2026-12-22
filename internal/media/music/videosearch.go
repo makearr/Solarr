@@ -43,6 +43,7 @@ func (s Search) videoSearch() works.Search[videoWanted] {
 	deps := works.Deps{
 		Desired: s.Desired, Candidates: s.Candidates, Settings: s.Settings, Clock: s.Clock,
 		Blocklist: s.Blocklist, Sightings: s.Sightings, IndexerDeadline: s.IndexerDeadline,
+		ReleaseFilters: s.ReleaseFilters,
 	}
 	return works.Search[videoWanted]{Name: "music video", Spec: videoSpec{reader: s.VideoReader, works: s.Works, search: s}, Deps: deps}
 }

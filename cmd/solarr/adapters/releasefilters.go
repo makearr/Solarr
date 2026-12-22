@@ -43,19 +43,59 @@ func (a WorkReleaseFilters) List(ctx context.Context, workID int64) ([]gen.Relea
 	if err != nil {
 		return nil, err
 	}
+	return filterViews(stored), nil
+}
+
+// ListOfSubject implements apiserver.WorkReleaseFilters.
+func (a WorkReleaseFilters) ListOfSubject(ctx context.Context, subject string, id int64) ([]gen.ReleaseFilter, error) {
+	of := library.Subject{Type: subject, ID: id}
+	if err := a.requireSubject(ctx, of); err != nil {
+		return nil, err
+	}
+	stored, err := a.Filters.ListOfSubject(ctx, of)
+	if err != nil {
+		return nil, err
+	}
+	return filterViews(stored), nil
+}
+
+// ReplaceOfSubject implements apiserver.WorkReleaseFilters.
+func (a WorkReleaseFilters) ReplaceOfSubject(ctx context.Context, subject string, id int64, filters []gen.ReleaseFilter) error {
+	of := library.Subject{Type: subject, ID: id}
+	if err := a.requireSubject(ctx, of); err != nil {
+		return err
+	}
+	stored, err := storedFilters(filters)
+	if err != nil {
+		return err
+	}
+	return a.Filters.ReplaceOfSubject(ctx, of, stored)
+}
+
+func (a WorkReleaseFilters) requireSubject(ctx context.Context, subject library.Subject) error {
+	known, err := a.Filters.SubjectExists(ctx, subject)
+	switch {
+	case err != nil:
+		return err
+	case known:
+		return nil
+	case subject.Type == apiserver.SubjectOrganisation:
+		return apiserver.ErrOrganisationNotFound
+	default:
+		return apiserver.ErrPersonNotFound
+	}
+}
+
+func filterViews(stored []library.ReleaseFilter) []gen.ReleaseFilter {
 	views := make([]gen.ReleaseFilter, len(stored))
 	for i, filter := range stored {
 		regex, score, prefix := filter.IsRegex, int(filter.Score), filter.Prefix
 		views[i] = gen.ReleaseFilter{Kind: gen.ReleaseFilterKind(filter.Kind), Value: filter.Value, IsRegex: &regex, Score: &score, SeasonPrefix: &prefix}
 	}
-	return views, nil
+	return views
 }
 
-// Replace implements apiserver.WorkReleaseFilters.
-func (a WorkReleaseFilters) Replace(ctx context.Context, workID int64, filters []gen.ReleaseFilter) error {
-	if err := a.requireSeries(ctx, workID); err != nil {
-		return err
-	}
+func storedFilters(filters []gen.ReleaseFilter) ([]library.ReleaseFilter, error) {
 	stored := make([]library.ReleaseFilter, len(filters))
 	for i, filter := range filters {
 		stored[i] = library.ReleaseFilter{Kind: string(filter.Kind), Value: filter.Value}
@@ -69,8 +109,20 @@ func (a WorkReleaseFilters) Replace(ctx context.Context, workID int64, filters [
 			stored[i].Score = int64(*filter.Score)
 		}
 		if problem := judge.ValidFilter(judge.ReleaseFilter{Kind: stored[i].Kind, Value: stored[i].Value, IsRegex: stored[i].IsRegex}); problem != "" {
-			return fmt.Errorf("%w: rule %d: %s", apiserver.ErrInvalidChoice, i+1, problem)
+			return nil, fmt.Errorf("%w: rule %d: %s", apiserver.ErrInvalidChoice, i+1, problem)
 		}
+	}
+	return stored, nil
+}
+
+// Replace implements apiserver.WorkReleaseFilters.
+func (a WorkReleaseFilters) Replace(ctx context.Context, workID int64, filters []gen.ReleaseFilter) error {
+	if err := a.requireSeries(ctx, workID); err != nil {
+		return err
+	}
+	stored, err := storedFilters(filters)
+	if err != nil {
+		return err
 	}
 	return a.Filters.Replace(ctx, workID, stored)
 }

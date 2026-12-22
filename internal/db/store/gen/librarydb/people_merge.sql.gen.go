@@ -191,6 +191,20 @@ func (q *Queries) MergeExternalIDsInto(ctx context.Context, arg MergeExternalIDs
 	return err
 }
 
+const mergeFollowReleaseFiltersInto = `-- name: MergeFollowReleaseFiltersInto :exec
+UPDATE OR IGNORE follow_release_filter SET person_id = ?1 WHERE person_id = ?2
+`
+
+type MergeFollowReleaseFiltersIntoParams struct {
+	WinnerID sql.NullInt64
+	LoserID  sql.NullInt64
+}
+
+func (q *Queries) MergeFollowReleaseFiltersInto(ctx context.Context, arg MergeFollowReleaseFiltersIntoParams) error {
+	_, err := q.db.ExecContext(ctx, mergeFollowReleaseFiltersInto, arg.WinnerID, arg.LoserID)
+	return err
+}
+
 const mergeLeadPersonInto = `-- name: MergeLeadPersonInto :exec
 UPDATE work SET lead_person_id = ?1,
   lead_person_sort_name = (SELECT sort_name FROM person WHERE id = ?1)

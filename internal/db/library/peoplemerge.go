@@ -159,6 +159,11 @@ func mergeArtist(ctx context.Context, queries *librarydb.Queries, merge ArtistMe
 			return queries.MergeAliasesInto(ctx, librarydb.MergeAliasesIntoParams{WinnerID: winner, LoserID: loser})
 		},
 		func() error {
+			return queries.MergeFollowReleaseFiltersInto(ctx, librarydb.MergeFollowReleaseFiltersIntoParams{
+				WinnerID: sql.NullInt64{Int64: winner, Valid: true}, LoserID: sql.NullInt64{Int64: loser, Valid: true},
+			})
+		},
+		func() error {
 			return queries.MergeLeadPersonInto(ctx, librarydb.MergeLeadPersonIntoParams{
 				WinnerID: sql.NullInt64{Int64: winner, Valid: true}, LoserID: sql.NullInt64{Int64: loser, Valid: true},
 			})

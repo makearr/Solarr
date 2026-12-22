@@ -81,7 +81,7 @@ type Deps struct {
 	Blocklist  *library.BlocklistStore
 	// Sightings, when set, remember what RSS showed for "fresh" (ADR-55).
 	Sightings *library.Sightings
-	// ReleaseFilters, when set, hold every release against the work's own required, denied and preferred words and groups.
+	// ReleaseFilters, when set, hold every release against the required, denied and preferred words and groups of the work.
 	ReleaseFilters *library.ReleaseFilters
 	// IndexerDeadline bounds each tier's fan-out; zero is judge.GroupDeadline.
 	IndexerDeadline time.Duration
@@ -209,14 +209,8 @@ func (s Search[W]) yardstick(ctx context.Context, item librarydb.DesiredItem, wa
 		preferPropers: true, now: s.Clock.Now(), incumbents: map[int]model.Decision{}, ownedFiles: map[int]score.FileFacts{}, mediaRef: item.MediaRef,
 	}
 	if s.ReleaseFilters != nil {
-		stored, err := s.ReleaseFilters.List(ctx, item.WorkID)
-		if err != nil {
+		if built.filters, err = judge.WorkFilters(ctx, *s.ReleaseFilters, item.WorkID); err != nil {
 			return yardstick[W]{}, err
-		}
-		for _, filter := range stored {
-			built.filters = append(built.filters, judge.ReleaseFilter{
-				Prefix: filter.Prefix, Kind: filter.Kind, Value: filter.Value, IsRegex: filter.IsRegex, Score: int(filter.Score),
-			})
 		}
 	}
 	for part, facts := range owned {

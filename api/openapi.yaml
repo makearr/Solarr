@@ -11454,6 +11454,100 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /people/{id}/release-filters:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getPersonReleaseFilters
+      tags: [people]
+      summary: The release rules kept on this person. Administrator only.
+      responses:
+        "200":
+          description: The rules, in the order they were made.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ReleaseFilter" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setPersonReleaseFilters
+      tags: [people]
+      summary: Replace the release rules kept on this person. Administrator only.
+      description: >-
+        They hold every release found for a work of theirs that has no rules of its own, works added later included.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "#/components/schemas/ReleaseFilter" }
+      responses:
+        "200":
+          description: The rules now held.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ReleaseFilter" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /organisations/{id}/release-filters:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getOrganisationReleaseFilters
+      tags: [people]
+      summary: The release rules kept on this organisation. Administrator only.
+      responses:
+        "200":
+          description: The rules, in the order they were made.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ReleaseFilter" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setOrganisationReleaseFilters
+      tags: [people]
+      summary: Replace the release rules kept on this organisation. Administrator only.
+      description: >-
+        They hold every release found for a work of theirs that has no rules of its own, works added later included.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "#/components/schemas/ReleaseFilter" }
+      responses:
+        "200":
+          description: The rules now held.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ReleaseFilter" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /works/{id}/release-filters:
     parameters:
       - name: id

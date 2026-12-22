@@ -140,6 +140,9 @@ func (Module) RecogniseRelease(title string) []media.ReleaseClaim {
 	return out
 }
 
+// FiltersReleases implements media.ReleaseFiltering: the music search applies an album's release filters.
+func (Module) FiltersReleases() {}
+
 // PlacementKey implements media.AffinityKeyer: an album places under its artist.
 func (Module) PlacementKey(subject media.PlacementSubject) string {
 	return artistAffinityKey(subject.Lead)
@@ -214,6 +217,8 @@ func (Module) NamingExamples(profile settings.NamingProfile) []media.NamingExamp
 }
 
 var _ media.AffinityKeyer = Module{}
+
+var _ media.ReleaseFiltering = Module{}
 
 // RecommendationFeeds implements media.Recommending.
 func (m Module) RecommendationFeeds(ctx context.Context, categoryID int64) ([]media.RecommendationFeed, map[media.RecommendationFeed]string) {

@@ -1099,6 +1099,7 @@ func New(config Config) (*Server, error) {
 			secured.Delete("/categories/{id}/rootfolders/{rootFolderId}", wrapped.DetachRootFolderFromCategory)
 			secured.Get("/people", server.routeListPeople)
 			server.mountFollows(secured)
+			server.mountReleaseFilters(secured)
 			secured.Get("/people/{id}/known-for", server.routeListPersonKnownFor)
 			secured.Get("/organisations/{id}/known-for", server.routeListOrganisationKnownFor)
 			secured.Get("/organisations", server.routeListOrganisations)

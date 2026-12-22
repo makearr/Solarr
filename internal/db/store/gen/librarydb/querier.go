@@ -270,6 +270,7 @@ type Querier interface {
 	// Desired state. Column lists follow table order, or sqlc stops reusing models.
 	CreateDesiredItem(ctx context.Context, arg CreateDesiredItemParams) (DesiredItem, error)
 	CreateEdition(ctx context.Context, arg CreateEditionParams) (Edition, error)
+	CreateFollowReleaseFilter(ctx context.Context, arg CreateFollowReleaseFilterParams) error
 	// ADR-48 (migration 0018). Column lists follow table order, or sqlc stops
 	// reusing models.
 	CreateImportSession(ctx context.Context, arg CreateImportSessionParams) (ImportSession, error)
@@ -343,6 +344,7 @@ type Querier interface {
 	DeleteEmptyCategoryTagCounts(ctx context.Context, limitRows int64) (int64, error)
 	DeleteFileDefect(ctx context.Context, mediaObjectID int64) error
 	DeleteFileRoles(ctx context.Context, mediaObjectID int64) error
+	DeleteFollowReleaseFilters(ctx context.Context, arg DeleteFollowReleaseFiltersParams) error
 	DeleteImageCrop(ctx context.Context, address string) error
 	DeleteImportListEntries(ctx context.Context, listID int64) error
 	DeleteImportListState(ctx context.Context, listID int64) error
@@ -873,6 +875,8 @@ type Querier interface {
 	ListFilesWithoutRelease(ctx context.Context, arg ListFilesWithoutReleaseParams) ([]ListFilesWithoutReleaseRow, error)
 	// The episode titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
 	ListFolderFileTitles(ctx context.Context, arg ListFolderFileTitlesParams) ([]ListFolderFileTitlesRow, error)
+	// The rules of one followed person or organisation; exactly one of the two ids is given.
+	ListFollowReleaseFilters(ctx context.Context, arg ListFollowReleaseFiltersParams) ([]FollowReleaseFilter, error)
 	// Episodes of the series in a franchise of two or more series of a library, to find the events that run across them.
 	ListFranchiseEpisodes(ctx context.Context, arg ListFranchiseEpisodesParams) ([]ListFranchiseEpisodesRow, error)
 	ListFranchiseExternalIDsOfType(ctx context.Context, mediaType string) ([]ListFranchiseExternalIDsOfTypeRow, error)
@@ -947,6 +951,8 @@ type Querier interface {
 	// that item already has everything it needs, just not at the quality
 	// wanted, a different report from "missing" entirely.
 	ListIncompleteDesiredItems(ctx context.Context, arg ListIncompleteDesiredItemsParams) ([]ListIncompleteDesiredItemsRow, error)
+	// The rules a work inherits: of everyone credited in its lead person's role, and of its organisations.
+	ListInheritedReleaseFilters(ctx context.Context, workID int64) ([]FollowReleaseFilter, error)
 	// The SET items of works without timed parts whose release-day stamp is missing or has passed, for a re-count.
 	ListItemsAwaitingRelease(ctx context.Context, arg ListItemsAwaitingReleaseParams) ([]ListItemsAwaitingReleaseRow, error)
 	// The SET items of works with a monitored part whose time or day is recent or still ahead: what a
@@ -1404,6 +1410,7 @@ type Querier interface {
 	// A file keeps covering a part only where the kept work has that part; the media type places the rest again.
 	MergeDesiredItemFiles(ctx context.Context, arg MergeDesiredItemFilesParams) error
 	MergeExternalIDsInto(ctx context.Context, arg MergeExternalIDsIntoParams) error
+	MergeFollowReleaseFiltersInto(ctx context.Context, arg MergeFollowReleaseFiltersIntoParams) error
 	MergeLeadPersonInto(ctx context.Context, arg MergeLeadPersonIntoParams) error
 	MergeMonitoredInto(ctx context.Context, arg MergeMonitoredIntoParams) error
 	MergeSubscriptionsInto(ctx context.Context, arg MergeSubscriptionsIntoParams) error

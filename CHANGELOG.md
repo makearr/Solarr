@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Release filters (must contain, must not contain, preferred words, release groups) can be set on an artist, author or label: they apply to every work of theirs, later ones too, unless the work has its own. Music albums can carry their own as well.
 - The activity history is now cleaned daily: entries older than a year are removed (Settings -> General, 7 to 3650 days). A password stored with older hashing settings is renewed at the next sign-in.
 - Scheduler: "At startup" is one schedule of a task like the others, so a task can also run at startup only. In the API it is the cadence "startup"; the separate run_at_startup field is gone.
 - A download that is only worse than the file you have is no longer left waiting in Review: it is skipped, blocklisted, tidied away and the next release is searched for.

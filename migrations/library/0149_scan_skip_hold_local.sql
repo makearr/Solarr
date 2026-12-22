@@ -76,3 +76,18 @@ ALTER TABLE media_object_release ADD COLUMN from_name INTEGER NOT NULL DEFAULT 0
 CREATE TABLE acquisition_seeding (
   acquisition_id INTEGER PRIMARY KEY REFERENCES acquisition(id) ON DELETE CASCADE
 );
+
+-- Release filters of a followed person or organisation, for every work of theirs without rules of its own.
+CREATE TABLE follow_release_filter (
+  id              INTEGER PRIMARY KEY,
+  person_id       INTEGER REFERENCES person(id) ON DELETE CASCADE,
+  organisation_id INTEGER REFERENCES organisation(id) ON DELETE CASCADE,
+  kind            TEXT    NOT NULL CHECK (kind IN ('must_contain', 'must_not_contain', 'prefer', 'group_allow', 'group_deny')),
+  value           TEXT    NOT NULL,
+  is_regex        INTEGER NOT NULL DEFAULT 0 CHECK (is_regex IN (0, 1)),
+  score           INTEGER NOT NULL DEFAULT 0,
+  created_at      INTEGER NOT NULL,
+  CHECK ((person_id IS NULL) <> (organisation_id IS NULL))
+);
+CREATE UNIQUE INDEX follow_release_filter_person ON follow_release_filter(person_id, kind, value) WHERE person_id IS NOT NULL;
+CREATE UNIQUE INDEX follow_release_filter_organisation ON follow_release_filter(organisation_id, kind, value) WHERE organisation_id IS NOT NULL;

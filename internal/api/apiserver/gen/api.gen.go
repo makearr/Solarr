@@ -14870,6 +14870,9 @@ type ListOrganisationKnownForParams struct {
 	Category int64 `form:"category" json:"category"`
 }
 
+// SetOrganisationReleaseFiltersJSONBody defines body for SetOrganisationReleaseFilters for application/json ContentType.
+type SetOrganisationReleaseFiltersJSONBody = []ReleaseFilter
+
 // ListPacksParams defines parameters for ListPacks.
 type ListPacksParams struct {
 	AfterId *int64 `form:"after_id,omitempty" json:"after_id,omitempty"`
@@ -14959,6 +14962,9 @@ type ListPersonKnownForParams struct {
 type MergePersonJSONBody struct {
 	IntoId int64 `json:"into_id"`
 }
+
+// SetPersonReleaseFiltersJSONBody defines body for SetPersonReleaseFilters for application/json ContentType.
+type SetPersonReleaseFiltersJSONBody = []ReleaseFilter
 
 // GetRequestPriorityParams defines parameters for GetRequestPriority.
 type GetRequestPriorityParams struct {
@@ -15999,6 +16005,9 @@ type FollowOrganisationJSONRequestBody = FollowRequest
 // PreviewOrganisationFollowJSONRequestBody defines body for PreviewOrganisationFollow for application/json ContentType.
 type PreviewOrganisationFollowJSONRequestBody = FollowRequest
 
+// SetOrganisationReleaseFiltersJSONRequestBody defines body for SetOrganisationReleaseFilters for application/json ContentType.
+type SetOrganisationReleaseFiltersJSONRequestBody = SetOrganisationReleaseFiltersJSONBody
+
 // MarkNotSameContentJSONRequestBody defines body for MarkNotSameContent for application/json ContentType.
 type MarkNotSameContentJSONRequestBody MarkNotSameContentJSONBody
 
@@ -16019,6 +16028,9 @@ type PreviewPersonFollowJSONRequestBody = FollowRequest
 
 // MergePersonJSONRequestBody defines body for MergePerson for application/json ContentType.
 type MergePersonJSONRequestBody MergePersonJSONBody
+
+// SetPersonReleaseFiltersJSONRequestBody defines body for SetPersonReleaseFilters for application/json ContentType.
+type SetPersonReleaseFiltersJSONRequestBody = SetPersonReleaseFiltersJSONBody
 
 // UpdatePrioritySettingsJSONRequestBody defines body for UpdatePrioritySettings for application/json ContentType.
 type UpdatePrioritySettingsJSONRequestBody = PrioritySettings
@@ -17102,6 +17114,12 @@ type ServerInterface interface {
 	// ListOrganisationKnownFor What the providers list for a studio, label or publisher, newest first, each marked with the library's work when it holds it.
 	// (GET /organisations/{id}/known-for)
 	ListOrganisationKnownFor(w http.ResponseWriter, r *http.Request, id int64, params ListOrganisationKnownForParams)
+	// GetOrganisationReleaseFilters The release rules kept on this organisation. Administrator only.
+	// (GET /organisations/{id}/release-filters)
+	GetOrganisationReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
+	// SetOrganisationReleaseFilters Replace the release rules kept on this organisation. Administrator only.
+	// (PUT /organisations/{id}/release-filters)
+	SetOrganisationReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
 	// ListPacks Every detected pack (ADR-50, todo 4.11), newest first.
 	// (GET /packs)
 	ListPacks(w http.ResponseWriter, r *http.Request, params ListPacksParams)
@@ -17162,6 +17180,12 @@ type ServerInterface interface {
 	// RefreshPerson Fetch the artist's details, image and albums again, past the metadata cache, then rescan their folders as each library's "Rescan after refresh" says. Background; a second request while one runs is folded in.
 	// (POST /people/{id}/refresh)
 	RefreshPerson(w http.ResponseWriter, r *http.Request, id int64)
+	// GetPersonReleaseFilters The release rules kept on this person. Administrator only.
+	// (GET /people/{id}/release-filters)
+	GetPersonReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
+	// SetPersonReleaseFilters Replace the release rules kept on this person. Administrator only.
+	// (PUT /people/{id}/release-filters)
+	SetPersonReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
 	// RemovePerson Stop following an artist and forget them. Administrator only.
 	// (POST /people/{id}/remove)
 	RemovePerson(w http.ResponseWriter, r *http.Request, id int64)
@@ -19486,6 +19510,18 @@ func (_ Unimplemented) ListOrganisationKnownFor(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetOrganisationReleaseFilters The release rules kept on this organisation. Administrator only.
+// (GET /organisations/{id}/release-filters)
+func (_ Unimplemented) GetOrganisationReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetOrganisationReleaseFilters Replace the release rules kept on this organisation. Administrator only.
+// (PUT /organisations/{id}/release-filters)
+func (_ Unimplemented) SetOrganisationReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListPacks Every detected pack (ADR-50, todo 4.11), newest first.
 // (GET /packs)
 func (_ Unimplemented) ListPacks(w http.ResponseWriter, r *http.Request, params ListPacksParams) {
@@ -19603,6 +19639,18 @@ func (_ Unimplemented) MonitorPersonAll(w http.ResponseWriter, r *http.Request, 
 // RefreshPerson Fetch the artist's details, image and albums again, past the metadata cache, then rescan their folders as each library's "Rescan after refresh" says. Background; a second request while one runs is folded in.
 // (POST /people/{id}/refresh)
 func (_ Unimplemented) RefreshPerson(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPersonReleaseFilters The release rules kept on this person. Administrator only.
+// (GET /people/{id}/release-filters)
+func (_ Unimplemented) GetPersonReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPersonReleaseFilters Replace the release rules kept on this person. Administrator only.
+// (PUT /people/{id}/release-filters)
+func (_ Unimplemented) SetPersonReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28868,6 +28916,58 @@ func (siw *ServerInterfaceWrapper) ListOrganisationKnownFor(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetOrganisationReleaseFilters operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganisationReleaseFilters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganisationReleaseFilters(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetOrganisationReleaseFilters operation middleware
+func (siw *ServerInterfaceWrapper) SetOrganisationReleaseFilters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetOrganisationReleaseFilters(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPacks operation middleware
 func (siw *ServerInterfaceWrapper) ListPacks(w http.ResponseWriter, r *http.Request) {
 
@@ -29642,6 +29742,58 @@ func (siw *ServerInterfaceWrapper) RefreshPerson(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RefreshPerson(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPersonReleaseFilters operation middleware
+func (siw *ServerInterfaceWrapper) GetPersonReleaseFilters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPersonReleaseFilters(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPersonReleaseFilters operation middleware
+func (siw *ServerInterfaceWrapper) SetPersonReleaseFilters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPersonReleaseFilters(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36777,6 +36929,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/works/{id}/coverage", wrapper.SetWorkCoverage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/people/{id}/release-filters", wrapper.GetPersonReleaseFilters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/people/{id}/release-filters", wrapper.SetPersonReleaseFilters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organisations/{id}/release-filters", wrapper.GetOrganisationReleaseFilters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/organisations/{id}/release-filters", wrapper.SetOrganisationReleaseFilters)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/release-filters", wrapper.GetWorkReleaseFilters)

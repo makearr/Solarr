@@ -71,6 +71,8 @@ type Search struct {
 	Blocklist *library.BlocklistStore
 	// Sightings, when set, remember what RSS showed for "fresh" (ADR-55).
 	Sightings *library.Sightings
+	// ReleaseFilters, when set, hold every release against the album's own rules, else its artist's or label's.
+	ReleaseFilters *library.ReleaseFilters
 	// IndexerDeadline bounds each tier's fan-out; zero is judge.GroupDeadline.
 	IndexerDeadline time.Duration
 	// VideoReader, when set, lets the search handle video works (music videos, concert films) by their own spec.
@@ -210,6 +212,8 @@ type yardstick struct {
 	cutoffMet bool
 	// delay is the library's delay profile: the other protocol's releases wait (D16); zero is none.
 	delay judge.ProtocolDelay
+	// filters are the release rules this album is held against.
+	filters []judge.ReleaseFilter
 }
 
 // ErrArtistUnknown reports an album with no credited artist yet (its metadata is still being fetched): a search could not
@@ -264,6 +268,11 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 		target: target, albumTarget: albumTarget, rules: rules,
 		languagePolicy: languagePolicy, preferPropers: preferPropers, delay: delay,
 	}
+	if s.ReleaseFilters != nil {
+		if built.filters, err = judge.WorkFilters(ctx, *s.ReleaseFilters, item.WorkID); err != nil {
+			return yardstick{}, err
+		}
+	}
 	built.cutoffMet = item.State == ItemStateComplete
 	built.minUpgradeDelta = rules[0].Upgrade.MinDelta
 	if item.State == ItemStateUpgradable {
@@ -297,6 +306,16 @@ func (s Search) incumbentFor(ctx context.Context, workID int64, j yardstick) (*m
 }
 
 func (j yardstick) evaluate(raws []indexer.RawItem, conn IndexerConn) []judge.Find {
+	finds := j.judged(raws, conn)
+	// After the upgrade check: a preferred word ranks releases, and no owned file could match it.
+	for index := range finds {
+		find := &finds[index]
+		find.Decision = judge.ApplyFilters(find.Decision, j.filters, find.Raw.Title, parse.Parse(find.Raw.Title).Attributes.ReleaseGroup, "")
+	}
+	return finds
+}
+
+func (j yardstick) judged(raws []indexer.RawItem, conn IndexerConn) []judge.Find {
 	finds := evaluateRawItems(raws, conn, j.target, j.albumTarget, j.wantedArtist, j.rules, j.languagePolicy, j.preferPropers)
 	j.delay.Apply(finds)
 	if j.cutoffMet {

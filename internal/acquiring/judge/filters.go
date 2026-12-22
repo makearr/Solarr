@@ -1,9 +1,11 @@
 package judge
 
 import (
+	"context"
 	"regexp"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/score"
 )
@@ -24,6 +26,19 @@ type ReleaseFilter struct {
 	Value   string
 	IsRegex bool
 	Score   int
+}
+
+// WorkFilters reads the rules a work's releases are held against.
+func WorkFilters(ctx context.Context, stored library.ReleaseFilters, workID int64) ([]ReleaseFilter, error) {
+	rows, err := stored.ForWork(ctx, workID)
+	if err != nil {
+		return nil, err
+	}
+	filters := make([]ReleaseFilter, len(rows))
+	for i, row := range rows {
+		filters[i] = ReleaseFilter{Prefix: row.Prefix, Kind: row.Kind, Value: row.Value, IsRegex: row.IsRegex, Score: int(row.Score)}
+	}
+	return filters, nil
 }
 
 // ValidFilterKind reports whether kind is one the judge knows.

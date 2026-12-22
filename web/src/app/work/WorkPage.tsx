@@ -541,7 +541,7 @@ function WorkHeader({
       )}
       {editing && <EditWork work={work} info={info} onClose={() => setEditing(false)} />}
       {covering && <CoverageDialog workId={work.id} title={work.title} onClose={() => setCovering(false)} />}
-      {filtering && <ReleaseFiltersDialog workId={work.id} title={work.title} onClose={() => setFiltering(false)} />}
+      {filtering && <ReleaseFiltersDialog owner={{ kind: "work", id: work.id }} title={work.title} onClose={() => setFiltering(false)} />}
       {numbering && <NumberingDialog workId={work.id} title={work.title} onClose={() => setNumbering(false)} />}
       {renaming && categoryId !== undefined && (
         <Dialog title={t("action.renamePreview")} description={work.title} width="wide" onClose={() => setRenaming(false)}>

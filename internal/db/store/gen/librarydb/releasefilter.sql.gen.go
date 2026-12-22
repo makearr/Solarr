@@ -7,7 +7,36 @@ package librarydb
 
 import (
 	"context"
+	"database/sql"
 )
+
+const createFollowReleaseFilter = `-- name: CreateFollowReleaseFilter :exec
+INSERT OR REPLACE INTO follow_release_filter (person_id, organisation_id, kind, value, is_regex, score, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateFollowReleaseFilterParams struct {
+	PersonID       sql.NullInt64
+	OrganisationID sql.NullInt64
+	Kind           string
+	Value          string
+	IsRegex        int64
+	Score          int64
+	CreatedAt      int64
+}
+
+func (q *Queries) CreateFollowReleaseFilter(ctx context.Context, arg CreateFollowReleaseFilterParams) error {
+	_, err := q.db.ExecContext(ctx, createFollowReleaseFilter,
+		arg.PersonID,
+		arg.OrganisationID,
+		arg.Kind,
+		arg.Value,
+		arg.IsRegex,
+		arg.Score,
+		arg.CreatedAt,
+	)
+	return err
+}
 
 const createWorkReleaseFilter = `-- name: CreateWorkReleaseFilter :exec
 INSERT INTO work_release_filter (work_id, media_ref_prefix, kind, value, is_regex, score, created_at)
@@ -38,6 +67,20 @@ func (q *Queries) CreateWorkReleaseFilter(ctx context.Context, arg CreateWorkRel
 	return err
 }
 
+const deleteFollowReleaseFilters = `-- name: DeleteFollowReleaseFilters :exec
+DELETE FROM follow_release_filter WHERE person_id IS ?1 AND organisation_id IS ?2
+`
+
+type DeleteFollowReleaseFiltersParams struct {
+	PersonID       sql.NullInt64
+	OrganisationID sql.NullInt64
+}
+
+func (q *Queries) DeleteFollowReleaseFilters(ctx context.Context, arg DeleteFollowReleaseFiltersParams) error {
+	_, err := q.db.ExecContext(ctx, deleteFollowReleaseFilters, arg.PersonID, arg.OrganisationID)
+	return err
+}
+
 const deleteWorkReleaseFilters = `-- name: DeleteWorkReleaseFilters :exec
 DELETE FROM work_release_filter WHERE work_id = ?
 `
@@ -45,6 +88,95 @@ DELETE FROM work_release_filter WHERE work_id = ?
 func (q *Queries) DeleteWorkReleaseFilters(ctx context.Context, workID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteWorkReleaseFilters, workID)
 	return err
+}
+
+const listFollowReleaseFilters = `-- name: ListFollowReleaseFilters :many
+SELECT id, person_id, organisation_id, kind, value, is_regex, score, created_at
+FROM follow_release_filter WHERE person_id IS ?1 AND organisation_id IS ?2 ORDER BY id
+`
+
+type ListFollowReleaseFiltersParams struct {
+	PersonID       sql.NullInt64
+	OrganisationID sql.NullInt64
+}
+
+// The rules of one followed person or organisation; exactly one of the two ids is given.
+func (q *Queries) ListFollowReleaseFilters(ctx context.Context, arg ListFollowReleaseFiltersParams) ([]FollowReleaseFilter, error) {
+	rows, err := q.db.QueryContext(ctx, listFollowReleaseFilters, arg.PersonID, arg.OrganisationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FollowReleaseFilter{}
+	for rows.Next() {
+		var i FollowReleaseFilter
+		if err := rows.Scan(
+			&i.ID,
+			&i.PersonID,
+			&i.OrganisationID,
+			&i.Kind,
+			&i.Value,
+			&i.IsRegex,
+			&i.Score,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInheritedReleaseFilters = `-- name: ListInheritedReleaseFilters :many
+SELECT id, person_id, organisation_id, kind, value, is_regex, score, created_at
+FROM follow_release_filter f
+WHERE f.person_id IN (
+    SELECT c.person_id FROM work w
+    JOIN credit c ON c.work_id = w.id AND c.edition_id = 0 AND c.part_id = 0
+    WHERE w.id = ?1
+      AND c.role IN (SELECT l.role FROM credit l WHERE l.work_id = w.id AND l.person_id = w.lead_person_id))
+  OR f.person_id = (SELECT lead_person_id FROM work WHERE work.id = ?1)
+  OR f.organisation_id IN (SELECT organisation_id FROM work_organisation WHERE work_id = ?1)
+ORDER BY f.id
+`
+
+// The rules a work inherits: of everyone credited in its lead person's role, and of its organisations.
+func (q *Queries) ListInheritedReleaseFilters(ctx context.Context, workID int64) ([]FollowReleaseFilter, error) {
+	rows, err := q.db.QueryContext(ctx, listInheritedReleaseFilters, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FollowReleaseFilter{}
+	for rows.Next() {
+		var i FollowReleaseFilter
+		if err := rows.Scan(
+			&i.ID,
+			&i.PersonID,
+			&i.OrganisationID,
+			&i.Kind,
+			&i.Value,
+			&i.IsRegex,
+			&i.Score,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listWorkReleaseFilters = `-- name: ListWorkReleaseFilters :many

@@ -293,7 +293,7 @@
     "part_coverage": false,
     "previewable_settings": [],
     "ratings": false,
-    "release_filters": false,
+    "release_filters": true,
     "roles": [
       {
         "character": false,

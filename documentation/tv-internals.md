@@ -286,7 +286,7 @@ offer and applies them after the quality profile: a missing **must contain** wor
 contain** word, a **never** group, or a group outside an **only** list turns the decision into a rejection with a gate per
 failed rule; a **prefer** word adds its score. Words match anywhere in the release name without regard to case, or as a
 pattern. A season prefix (`s02`) limits a rule to that season's searches; the prefix is compared with the searched item's
-`media_ref`. Music does not use them.
+`media_ref`.
 
 Server files also include a `seasonNN-poster` per season folder (from the `season_images` field) and a `<episode>-thumb` beside each
 episode file (from the `episode_images` field, `season:episode` to the provider's still); both are written only where missing, from the
@@ -295,6 +295,11 @@ next refresh on.
 An import queues a pass for just the series it placed episodes of (`EnqueueServerFilesFor`, deduplicated per series), so new files get their nfo and thumb at once; the daily pass still covers everything.
 
 A scan names a series folder by, in order: an id in the folder name (`{tvdb-N}`, `[tmdbid-N]`, `{imdb-ttN}`), the ids in the folder's `tvshow.nfo` (`ShowNFOIDs`), a series the library holds under that title, then a provider search.
+
+Every type that declares `media.ReleaseFiltering` (music albums included) reads them through `library.ReleaseFilters.ForWork`:
+the work's own rules, or without any, those on the people credited in its lead person's role and on its organisations
+(`follow_release_filter`, `/people/{id}/release-filters`, `/organisations/{id}/release-filters`). The music judge applies
+them after the upgrade check, since a preferred word ranks releases and no owned file could match it.
 
 ## The title outranks the number (`titleOutranksNumber`)
 

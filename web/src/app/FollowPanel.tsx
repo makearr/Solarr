@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing } from "lucide-react";
+import { BellRing, Filter } from "lucide-react";
 import { t } from "@/lib/i18n";
 
 import { api } from "@/api/client";
@@ -8,6 +8,9 @@ import type { components } from "@/api/schema";
 import { useMediaTypes, type MediaTypeInfo } from "@/lib/useMediaTypes";
 import { remoteImage } from "@/lib/remoteImage";
 import { invalidatePeopleLists, invalidateWorkLists, useLibraries } from "@/lib/resources";
+import { useIsAdministrator } from "@/lib/useAdministrator";
+import { Button } from "@/ui/Button";
+import { ReleaseFiltersDialog } from "./work/ReleaseFiltersDialog";
 
 type Follow = components["schemas"]["Follow"];
 type FollowRequest = components["schemas"]["FollowRequest"];
@@ -17,6 +20,8 @@ type Subject = "person" | "organisation";
 /** "Add their new works for me": a follow of a person or organisation into each library it can go to. */
 export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subject; subjectId: number; libraryIds: readonly number[] }) {
   const libraries = useLibraries();
+  const administrator = useIsAdministrator();
+  const [filtering, setFiltering] = useState(false);
   const follows = useQuery({
     queryKey: ["follows", subject, subjectId],
     queryFn: async () => {
@@ -52,6 +57,14 @@ export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subje
           many={shown.length > 1}
         />
       ))}
+      {administrator && (
+        <div>
+          <Button icon={<Filter aria-hidden className="size-4" />} onClick={() => setFiltering(true)}>
+            {t("releaseFilters.title")}
+          </Button>
+        </div>
+      )}
+      {filtering && <ReleaseFiltersDialog owner={{ kind: subject, id: subjectId }} onClose={() => setFiltering(false)} />}
     </div>
   );
 }
