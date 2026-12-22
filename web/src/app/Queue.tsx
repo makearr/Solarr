@@ -124,14 +124,14 @@ const QUEUE_COLUMNS: readonly DataColumn<QueueItem>[] = [
   {
     key: "title",
     header: t("watched.columnTitle"),
-    sortValue: (item) => [item.artist, item.album].filter(Boolean).join(" — "),
+    sortValue: (item) => [item.artist, item.work_title].filter(Boolean).join(" — "),
     render: (item) =>
       item.work_id != null ? (
         <Link to="/works/$id" params={{ id: String(item.work_id) }} className="text-ink hover:underline">
-          {[item.artist, item.album].filter(Boolean).join(" — ") || t("history.untitled")}
+          {[item.artist, item.work_title].filter(Boolean).join(" — ") || t("history.untitled")}
         </Link>
       ) : (
-        (item.album ?? "")
+        (item.work_title ?? "")
       ),
   },
   {
@@ -246,14 +246,14 @@ const HELD_COLUMNS: readonly DataColumn<HeldRow>[] = [
   {
     key: "title",
     header: t("watched.columnTitle"),
-    sortValue: (row) => [row.release.artist, row.release.album].filter(Boolean).join(" — "),
+    sortValue: (row) => [row.release.artist, row.release.work_title].filter(Boolean).join(" — "),
     render: ({ release }) =>
       release.work_id != null ? (
         <Link to="/works/$id" params={{ id: String(release.work_id) }} className="text-ink hover:underline">
-          {[release.artist, release.album].filter(Boolean).join(" — ") || t("history.untitled")}
+          {[release.artist, release.work_title].filter(Boolean).join(" — ") || t("history.untitled")}
         </Link>
       ) : (
-        (release.album ?? "")
+        (release.work_title ?? "")
       ),
   },
   { key: "release", header: t("history.release"), width: 320, sortValue: (row) => row.release.release_title, render: ({ release }) => <span className="text-ink-muted" title={release.release_title}>{release.release_title}</span> },

@@ -20,7 +20,7 @@ type HistoryRow struct {
 	Kind         string
 	WorkID       *int64
 	CategoryID   int64
-	Album        string
+	WorkTitle    string
 	Artist       string
 	ReleaseTitle string
 	Indexer      string
@@ -90,7 +90,7 @@ func (s *Server) ListHistory(w http.ResponseWriter, r *http.Request, params gen.
 		}
 		items = append(items, gen.HistoryEntry{
 			Id: row.ID, At: row.At, Kind: gen.HistoryEntryKind(row.Kind), ReleaseTitle: row.ReleaseTitle, WorkId: row.WorkID,
-			Album: strPtr(row.Album), Artist: strPtr(row.Artist), Indexer: strPtr(row.Indexer),
+			WorkTitle: strPtr(row.WorkTitle), Artist: strPtr(row.Artist), Indexer: strPtr(row.Indexer),
 			Client: strPtr(row.Client), Detail: strPtr(row.Detail),
 		})
 	}

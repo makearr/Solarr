@@ -36,7 +36,7 @@ test("a stored history entry reads as its live event did", () => {
   expect(
     describeEvent(historyNotification({
       id: 3, at: "2026-09-25T10:00:00Z", kind: "grabbed", work_id: 1,
-      release_title: "Heka-Detisisu.Binip.1992.[FLAC]", album: "Detisisu Binip", artist: "Heka",
+      release_title: "Heka-Detisisu.Binip.1992.[FLAC]", work_title: "Detisisu Binip", artist: "Heka",
     })),
   ).toBe("Grabbed: Heka — Detisisu Binip");
 });

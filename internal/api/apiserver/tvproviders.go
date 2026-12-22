@@ -25,7 +25,8 @@ type TVProviderResult struct {
 // TVProviders reports the TV metadata providers and tests them live.
 type TVProviders interface {
 	List() []TVProviderInfo
-	Test(ctx context.Context) []TVProviderResult
+	// Test asks one provider; false means there is none by that id.
+	Test(ctx context.Context, id string) (TVProviderResult, bool)
 }
 
 // ListTVProviders answers each provider and whether it has the key it needs, asking nothing of the providers.
@@ -48,8 +49,8 @@ func (s *Server) ListTVProviders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.logger, http.StatusOK, view)
 }
 
-// TestTVProviders asks each provider one cheap question. Administrator only.
-func (s *Server) TestTVProviders(w http.ResponseWriter, r *http.Request) {
+// TestTVProvider asks one provider one cheap question. Administrator only.
+func (s *Server) TestTVProvider(w http.ResponseWriter, r *http.Request, id string) {
 	if !s.requireAdministrator(w, r) {
 		return
 	}
@@ -57,11 +58,12 @@ func (s *Server) TestTVProviders(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "TV metadata is not wired")
 		return
 	}
-	results := s.tvProviders.Test(r.Context())
-	now := s.auth.Clock.Now().UTC()
-	view := make([]gen.TVProviderTest, 0, len(results))
-	for _, result := range results {
-		view = append(view, gen.TVProviderTest{Id: gen.TVProviderTestId(result.ID), Ok: result.OK, Message: result.Message, TestedAt: now})
+	result, found := s.tvProviders.Test(r.Context(), id)
+	if !found {
+		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "there is no such series provider")
+		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, view)
+	writeJSON(w, s.logger, http.StatusOK, gen.TVProviderTest{
+		Id: gen.TVProviderTestId(result.ID), Ok: result.OK, Message: result.Message, TestedAt: s.auth.Clock.Now().UTC(),
+	})
 }

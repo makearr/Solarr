@@ -2273,21 +2273,25 @@ paths:
                 items: { $ref: "#/components/schemas/TVProvider" }
         "401": { $ref: "#/components/responses/Problem" }
 
-  /metadata/tv/providers/test:
+  /metadata/tv/providers/{id}/test:
     post:
-      operationId: testTVProviders
+      operationId: testTVProvider
       tags: [settings]
-      summary: Ask each TV metadata provider one cheap question and report what came back. Administrator only.
+      summary: Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
       responses:
         "200":
-          description: One result per provider.
+          description: What the provider answered.
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/TVProviderTest" }
+              schema: { $ref: "#/components/schemas/TVProviderTest" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 
   /import/settings:
     get:
@@ -14558,7 +14562,7 @@ components:
       required: [release_title, held_at, origin]
       properties:
         work_id: { type: integer, format: int64 }
-        album: { type: string }
+        work_title: { type: string }
         artist: { type: string }
         release_title: { type: string }
         indexer: { type: string }
@@ -14590,7 +14594,7 @@ components:
       properties:
         id: { type: integer, format: int64, description: The acquisition id. }
         work_id: { type: integer, format: int64 }
-        album: { type: string }
+        work_title: { type: string }
         artist: { type: string }
         release_title: { type: string }
         indexer: { type: string }
@@ -14624,7 +14628,7 @@ components:
           type: string
           enum: [grabbed, imported, failed, removed, transcoded, subtitled]
         work_id: { type: integer, format: int64 }
-        album: { type: string }
+        work_title: { type: string }
         artist: { type: string }
         release_title: { type: string }
         indexer: { type: string }

@@ -2694,7 +2694,7 @@ const catalogue = {
   "metadataSettings.wikidata": "Wikidata",
   "metadataSettings.booksAndAudiobooks": "Books and audiobooks",
   "metadataSettings.thatPaceWasRefused": "That pace was refused.",
-  "metadataSettings.testTheSeriesProviders": "Test the series providers",
+  "metadataSettings.testThisSource": "Test this source",
   "metadataSettings.aKeyIsStoredType": "A key is stored. Type a new one to replace it.",
   "metadataSettings.pasteTheKey": "Paste the key",
   "metadataSettings.failing": "Failing",

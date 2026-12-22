@@ -8148,7 +8148,6 @@ type HealthStatusStatus string
 
 // HeldRelease A release found and held for room in its client's queue (ADR-57), in the order held releases are sent: a user's own grabs, then RSS, then new albums, then backfill.
 type HeldRelease struct {
-	Album   *string   `json:"album,omitempty"`
 	Artist  *string   `json:"artist,omitempty"`
 	HeldAt  time.Time `json:"held_at"`
 	Indexer *string   `json:"indexer,omitempty"`
@@ -8158,6 +8157,7 @@ type HeldRelease struct {
 	ReleaseTitle string            `json:"release_title"`
 	SizeBytes    *int64            `json:"size_bytes,omitempty"`
 	WorkId       *int64            `json:"work_id,omitempty"`
+	WorkTitle    *string           `json:"work_title,omitempty"`
 }
 
 // HeldReleaseOrigin Who asked for it.
@@ -8165,7 +8165,6 @@ type HeldReleaseOrigin string
 
 // HistoryEntry One thing that happened to a download, as it was known then.
 type HistoryEntry struct {
-	Album  *string   `json:"album,omitempty"`
 	Artist *string   `json:"artist,omitempty"`
 	At     time.Time `json:"at"`
 
@@ -8179,6 +8178,7 @@ type HistoryEntry struct {
 	Kind         HistoryEntryKind `json:"kind"`
 	ReleaseTitle string           `json:"release_title"`
 	WorkId       *int64           `json:"work_id,omitempty"`
+	WorkTitle    *string          `json:"work_title,omitempty"`
 }
 
 // HistoryEntryKind defines model for HistoryEntry.Kind.
@@ -11201,7 +11201,6 @@ type QueueClient struct {
 // QueueItem One download in flight.
 type QueueItem struct {
 	AddedAt time.Time `json:"added_at"`
-	Album   *string   `json:"album,omitempty"`
 	Artist  *string   `json:"artist,omitempty"`
 	Client  string    `json:"client"`
 
@@ -11226,6 +11225,7 @@ type QueueItem struct {
 	SpeedBytesPerSec *int64         `json:"speed_bytes_per_sec,omitempty"`
 	State            QueueItemState `json:"state"`
 	WorkId           *int64         `json:"work_id,omitempty"`
+	WorkTitle        *string        `json:"work_title,omitempty"`
 }
 
 // QueueItemClientState The client's own view; absent while the client does not list it.
@@ -16963,9 +16963,9 @@ type ServerInterface interface {
 	// ListTVProviders The TV metadata providers, what each adds and whether it has the key it needs. Asks nothing of the providers.
 	// (GET /metadata/tv/providers)
 	ListTVProviders(w http.ResponseWriter, r *http.Request)
-	// TestTVProviders Ask each TV metadata provider one cheap question and report what came back. Administrator only.
-	// (POST /metadata/tv/providers/test)
-	TestTVProviders(w http.ResponseWriter, r *http.Request)
+	// TestTVProvider Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+	// (POST /metadata/tv/providers/{id}/test)
+	TestTVProvider(w http.ResponseWriter, r *http.Request, id string)
 	// ListMoveJobs Every move job (ADR-51), newest first.
 	// (GET /moves)
 	ListMoveJobs(w http.ResponseWriter, r *http.Request, params ListMoveJobsParams)
@@ -19278,9 +19278,9 @@ func (_ Unimplemented) ListTVProviders(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// TestTVProviders Ask each TV metadata provider one cheap question and report what came back. Administrator only.
-// (POST /metadata/tv/providers/test)
-func (_ Unimplemented) TestTVProviders(w http.ResponseWriter, r *http.Request) {
+// TestTVProvider Ask one TV metadata provider one cheap question and report what came back. Administrator only.
+// (POST /metadata/tv/providers/{id}/test)
+func (_ Unimplemented) TestTVProvider(w http.ResponseWriter, r *http.Request, id string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28013,11 +28013,23 @@ func (siw *ServerInterfaceWrapper) ListTVProviders(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// TestTVProviders operation middleware
-func (siw *ServerInterfaceWrapper) TestTVProviders(w http.ResponseWriter, r *http.Request) {
+// TestTVProvider operation middleware
+func (siw *ServerInterfaceWrapper) TestTVProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TestTVProviders(w, r)
+		siw.Handler.TestTVProvider(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35384,7 +35396,7 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/metadata/tv/providers", wrapper.ListTVProviders)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/metadata/tv/providers/test", wrapper.TestTVProviders)
+		r.Post(options.BaseURL+"/metadata/tv/providers/{id}/test", wrapper.TestTVProvider)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/import/settings", wrapper.GetImportSettings)

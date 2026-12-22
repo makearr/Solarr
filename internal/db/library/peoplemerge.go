@@ -330,6 +330,48 @@ ORDER BY t.id`, ProviderWikidata, providerWikidataNone, musicbrainzArtistProvide
 	return candidates, rows.Err()
 }
 
+// BridgeArtists lists up to limit MusicBrainz ids of artists without a Wikidata item who share a name with a TMDB
+// person still standing apart, so the artist's item can be asked for that person.
+func (p People) BridgeArtists(ctx context.Context, limit int) ([]string, error) {
+	rows, err := p.store.Read().QueryContext(ctx,
+		`SELECT t.name FROM person t JOIN person_external_id x ON x.person_id = t.id AND x.provider = 'tmdb'
+WHERE NOT EXISTS (SELECT 1 FROM person_external_id me WHERE me.person_id = t.id AND me.provider = ?)`, musicbrainzArtistProvider)
+	if err != nil {
+		return nil, fmt.Errorf("library: bridge artists: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	apart := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("library: scan bridge artists: %w", err)
+		}
+		apart[bridgeName(name)] = true
+	}
+	if err := rows.Err(); err != nil || len(apart) == 0 {
+		return nil, err
+	}
+	artists, err := p.store.Read().QueryContext(ctx,
+		`SELECT m.name, x.external_id FROM person m JOIN person_external_id x ON x.person_id = m.id AND x.provider = ?
+WHERE NOT EXISTS (SELECT 1 FROM person_external_id w WHERE w.person_id = m.id AND w.provider = ?)
+ORDER BY m.id`, musicbrainzArtistProvider, ProviderWikidata)
+	if err != nil {
+		return nil, fmt.Errorf("library: bridge artists: %w", err)
+	}
+	defer func() { _ = artists.Close() }()
+	var ids []string
+	for artists.Next() && len(ids) < limit {
+		var name, id string
+		if err := artists.Scan(&name, &id); err != nil {
+			return nil, fmt.Errorf("library: scan bridge artist: %w", err)
+		}
+		if apart[bridgeName(name)] {
+			ids = append(ids, id)
+		}
+	}
+	return ids, artists.Err()
+}
+
 // RuleOutWikidata records that no Wikidata item is known for the person.
 func (p People) RuleOutWikidata(ctx context.Context, personID int64, tmdbID string) error {
 	return p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {

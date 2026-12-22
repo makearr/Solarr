@@ -66,7 +66,7 @@ func newQueueFixture(t *testing.T) queueFixture {
 	}
 	workID := int64(7)
 	fixture.queue.rows = []apiserver.QueueRow{
-		{ID: 1, WorkID: &workID, CategoryID: visible.ID, Album: "Zanuvode", Artist: "Heka", ReleaseTitle: "Heka-Zanuvode",
+		{ID: 1, WorkID: &workID, CategoryID: visible.ID, WorkTitle: "Zanuvode", Artist: "Heka", ReleaseTitle: "Heka-Zanuvode",
 			Client: "Home SABnzbd", ClientDisabled: true, State: "DOWNLOADING", ClientState: "downloading", SizeBytes: 1000, SizeLeftBytes: 400,
 			AddedAt: time.Unix(1, 0).UTC()},
 		{ID: 2, CategoryID: hidden.ID, ReleaseTitle: "Hidden-Album", Client: "Home SABnzbd", State: "QUEUED",
@@ -74,7 +74,7 @@ func newQueueFixture(t *testing.T) queueFixture {
 	}
 	fixture.queue.clients = []apiserver.QueueClientRow{{ID: 1, Name: "Home SABnzbd", Paused: true, Disabled: true, Items: 2}}
 	fixture.queue.held = []apiserver.HeldRow{
-		{WorkID: &workID, CategoryID: visible.ID, Album: "Zanuvode", ReleaseTitle: "Heka-Zanuvode-FLAC", Origin: "rss",
+		{WorkID: &workID, CategoryID: visible.ID, WorkTitle: "Zanuvode", ReleaseTitle: "Heka-Zanuvode-FLAC", Origin: "rss",
 			HeldAt: time.Unix(3, 0).UTC()},
 		{CategoryID: hidden.ID, ReleaseTitle: "Hidden-Held", HeldAt: time.Unix(4, 0).UTC()},
 	}
@@ -99,13 +99,13 @@ func TestQueue_ScopedToTheCallersLibraries(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantHeld := []map[string]any{{
-		"work_id": 7.0, "album": "Zanuvode", "release_title": "Heka-Zanuvode-FLAC", "held_at": "1970-01-01T00:00:03Z", "origin": "rss",
+		"work_id": 7.0, "work_title": "Zanuvode", "release_title": "Heka-Zanuvode-FLAC", "held_at": "1970-01-01T00:00:03Z", "origin": "rss",
 	}}
 	if !reflect.DeepEqual(body.Held, wantHeld) {
 		t.Errorf("held = %v\nwant %v", body.Held, wantHeld)
 	}
 	wantItems := []map[string]any{{
-		"id": 1.0, "work_id": 7.0, "album": "Zanuvode", "artist": "Heka", "release_title": "Heka-Zanuvode",
+		"id": 1.0, "work_id": 7.0, "work_title": "Zanuvode", "artist": "Heka", "release_title": "Heka-Zanuvode",
 		"client": "Home SABnzbd", "client_disabled": true, "state": "DOWNLOADING", "client_state": "downloading",
 		"size_bytes": 1000.0, "size_left_bytes": 400.0, "added_at": "1970-01-01T00:00:01Z",
 	}}

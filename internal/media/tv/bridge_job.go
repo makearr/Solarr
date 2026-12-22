@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
+	"github.com/makearr/Solarr/internal/metadata/wikidata"
 )
 
 // BridgeJobType is the registered type of the sweep that recognises one human across libraries.
@@ -23,6 +24,9 @@ var BridgeDefinition = jobs.Definition{
 	Type: BridgeJobType, Pool: jobs.PoolMetadata, Mutating: true, MaxAttempts: 3,
 }
 
+// bridgeArtistsPerRun bounds the artist side; Wikidata takes a hundred ids a query.
+const bridgeArtistsPerRun = 1000
+
 // bridgePerRun bounds one sweep; the shared TMDB bucket paces it, so a larger batch takes longer, never bursts.
 const bridgePerRun = 300
 
@@ -32,9 +36,11 @@ type BridgeSource interface {
 	Person(ctx context.Context, id int64) (tmdb.Person, error)
 }
 
-// ArtistIDSource is Wikidata as the bridge asks it: the MusicBrainz artist each item is, where it says.
+// ArtistIDSource is Wikidata as the bridge asks it: the MusicBrainz artist each item is, and the TMDB person each
+// artist is, where it says.
 type ArtistIDSource interface {
 	MusicBrainzArtists(ctx context.Context, qids []string) (map[string]string, error)
+	ArtistPeople(ctx context.Context, artistIDs []string) (map[string]wikidata.ArtistItem, error)
 }
 
 // BridgeConfig is what a BridgeJob needs; Logger and Wikidata are optional (without it only people whose music side
@@ -110,6 +116,7 @@ func (j *BridgeJob) Run(ctx context.Context, _ jobs.Job) error {
 		}
 	}
 	merged += j.mergeIntoArtists(ctx, learned)
+	merged += j.askArtists(ctx)
 	j.logger.Info("people bridge sweep finished", slog.Int("asked", len(candidates)), slog.Int("linked", linked), slog.Int("merged", merged))
 	return nil
 }
@@ -136,6 +143,44 @@ func (j *BridgeJob) mergeIntoArtists(ctx context.Context, learned map[string]int
 			continue
 		}
 		if survivor, err := j.config.People.LinkWikidata(ctx, artist, qid); err == nil && survivor == artist {
+			merged++
+		}
+	}
+	return merged
+}
+
+// askArtists asks from the artist's side, for a person whose TMDB page names no item: Wikidata's item of the artist
+// may name the person.
+func (j *BridgeJob) askArtists(ctx context.Context) int {
+	if j.config.Wikidata == nil {
+		return 0
+	}
+	ids, err := j.config.People.BridgeArtists(ctx, bridgeArtistsPerRun)
+	if err != nil || len(ids) == 0 {
+		if err != nil {
+			j.logger.WarnContext(ctx, "bridge: artists not listed", slog.Any("error", err))
+		}
+		return 0
+	}
+	items, err := j.config.Wikidata.ArtistPeople(ctx, ids)
+	if err != nil {
+		j.logger.WarnContext(ctx, "bridge: wikidata artist people not read", slog.Any("error", err))
+	}
+	merged := 0
+	for mbid, item := range items {
+		artist, held, err := j.config.People.FindByExternalID(ctx, "musicbrainz:artist", mbid)
+		if err != nil || !held {
+			continue
+		}
+		person, held, err := j.config.People.FindByExternalID(ctx, "tmdb", item.TMDBPerson)
+		if err != nil || !held || person == artist {
+			continue
+		}
+		// The artist takes the item first, so linking it to the person folds the person into the artist.
+		if survivor, err := j.config.People.LinkWikidata(ctx, artist, item.QID); err != nil || survivor != artist {
+			continue
+		}
+		if survivor, err := j.config.People.LinkWikidata(ctx, person, item.QID); err == nil && survivor == artist {
 			merged++
 		}
 	}

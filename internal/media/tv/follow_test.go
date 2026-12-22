@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -343,6 +344,18 @@ func TestBridgeSweepLinksTheActorWhoSharesAMusicArtistsNameAndMergesOnTheSameIte
 
 type fakeArtistIDs map[string]string
 
+// ArtistPeople reads an entry keyed by artist id as "item tmdb-person".
+func (f fakeArtistIDs) ArtistPeople(_ context.Context, ids []string) (map[string]wikidata.ArtistItem, error) {
+	answers := map[string]wikidata.ArtistItem{}
+	for _, id := range ids {
+		if value, found := f[id]; found {
+			qid, person, _ := strings.Cut(value, " ")
+			answers[id] = wikidata.ArtistItem{QID: qid, TMDBPerson: person}
+		}
+	}
+	return answers, nil
+}
+
 func (f fakeArtistIDs) MusicBrainzArtists(_ context.Context, qids []string) (map[string]string, error) {
 	answers := map[string]string{}
 	for _, qid := range qids {
@@ -372,6 +385,33 @@ func TestBridgeSweepMergesAnActorIntoTheArtistWikidataSaysTheyAre(t *testing.T) 
 	}
 	if id, found, _ := people.FindByExternalID(t.Context(), "tmdb", "11"); !found || id != artist {
 		t.Errorf("tmdb 11 -> %d, found %v; want it folded into the artist %d although the artist carried no item", id, found, artist)
+	}
+}
+
+func TestBridgeSweepAsksFromTheArtistForAPersonWhoseTMDBPageNamesNoItem(t *testing.T) {
+	opened := newLibrary(t)
+	people := library.NewPeople(opened)
+	artist, err := people.ResolvePerson(t.Context(), addNow, library.PersonLink{Provider: "musicbrainz:artist", ExternalID: "m1", Person: library.PersonIdentity{Name: "Vutu Doci"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"11", "12"} {
+		name := map[string]string{"11": "Vutu-Doci", "12": "Other Name"}[id]
+		if _, err := people.ResolvePerson(t.Context(), addNow, library.PersonLink{Provider: "tmdb", ExternalID: id, Person: library.PersonIdentity{Name: name}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	job := tv.NewBridgeJob(tv.BridgeConfig{
+		People: people, Source: fakeBridgeSource{}, Wikidata: fakeArtistIDs{"m1": "Q5 11"},
+	})
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if id, found, _ := people.FindByExternalID(t.Context(), "tmdb", "11"); !found || id != artist {
+		t.Errorf("tmdb 11 -> %d, found %v; want it folded into the artist %d", id, found, artist)
+	}
+	if id, _, _ := people.FindByExternalID(t.Context(), "tmdb", "12"); id == artist {
+		t.Error("a person Wikidata did not name was folded in")
 	}
 }
 

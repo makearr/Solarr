@@ -118,7 +118,7 @@ export function NotificationBell() {
                   ? <XCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
                   : <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-ok" />}
                 <span className="min-w-0 flex-1 truncate">
-                  {item.kind === "failed" ? t("blocklist.downloadFailed") : item.kind === "imported" ? t("notifications.imported") : item.kind}: {item.album ?? item.release_title}
+                  {item.kind === "failed" ? t("blocklist.downloadFailed") : item.kind === "imported" ? t("notifications.imported") : item.kind}: {item.work_title ?? item.release_title}
                 </span>
               </Link>
             </DropdownMenu.Item>
@@ -203,10 +203,10 @@ export function Notifications() {
                   {item.kind === "failed" ? t("blocklist.downloadFailed") : item.kind === "imported" ? t("notifications.imported") : item.kind}:{" "}
                   {item.work_id != null ? (
                     <Link to="/works/$id" params={{ id: String(item.work_id) }} className="hover:underline">
-                      {item.album ?? item.release_title}
+                      {item.work_title ?? item.release_title}
                     </Link>
                   ) : (
-                    (item.album ?? item.release_title)
+                    (item.work_title ?? item.release_title)
                   )}
                   {item.artist ? ` - ${item.artist}` : ""}
                 </span>

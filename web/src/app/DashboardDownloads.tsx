@@ -78,7 +78,7 @@ export function DashboardDownloads() {
           {ordered.slice(0, SHOWN).map((item) => (
             <li key={item.id} className="grid grid-cols-[1fr_9rem] items-center gap-x-4 gap-y-1 py-2 text-xs sm:grid-cols-[1fr_7rem_9rem]">
               <div className="min-w-0">
-                <div className="truncate text-sm text-ink">{item.album ?? item.release_title}</div>
+                <div className="truncate text-sm text-ink">{item.work_title ?? item.release_title}</div>
                 <div className="truncate text-ink-muted">{item.artist ?? item.release_title}</div>
               </div>
               <span className="hidden text-ink-muted sm:block">

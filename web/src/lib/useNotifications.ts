@@ -155,6 +155,6 @@ function describeImport(data: NonNullable<Notification["data"]>): string {
 export function historyNotification(entry: components["schemas"]["HistoryEntry"]): Notification {
   return {
     id: entry.id, topic: "acquisition", entity: `work:${entry.work_id ?? 0}`, kind: `download.${entry.kind}`, at: entry.at,
-    data: { release_title: entry.release_title, album: entry.album, artist: entry.artist, detail: entry.detail },
+    data: { release_title: entry.release_title, album: entry.work_title, artist: entry.artist, detail: entry.detail },
   };
 }

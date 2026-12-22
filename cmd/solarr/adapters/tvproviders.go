@@ -31,22 +31,21 @@ func (p TVProviders) List() []apiserver.TVProviderInfo {
 	return listed
 }
 
-// Test asks each provider its one question; a provider that needs a key it lacks is reported, not asked.
-func (p TVProviders) Test(ctx context.Context) []apiserver.TVProviderResult {
-	results := make([]apiserver.TVProviderResult, 0, len(p.Probes))
+// Test asks one provider its one question; a provider that needs a key it lacks is reported, not asked.
+func (p TVProviders) Test(ctx context.Context, id string) (apiserver.TVProviderResult, bool) {
 	for _, probe := range p.Probes {
-		result := apiserver.TVProviderResult{ID: probe.Info.ID}
-		if probe.Keyed != nil && probe.Keyed() == "missing" {
-			result.Message = "No key stored: add yours to use this provider."
-			results = append(results, result)
+		if probe.Info.ID != id {
 			continue
 		}
-		if err := probe.Ping(ctx); err != nil {
+		result := apiserver.TVProviderResult{ID: id}
+		if probe.Keyed != nil && probe.Keyed() == "missing" {
+			result.Message = "No key stored: add yours to use this provider."
+		} else if err := probe.Ping(ctx); err != nil {
 			result.Message = httpx.Explain(err)
 		} else {
 			result.OK, result.Message = true, "Answered."
 		}
-		results = append(results, result)
+		return result, true
 	}
-	return results
+	return apiserver.TVProviderResult{}, false
 }

@@ -107,10 +107,11 @@ func newAuthFixtureInSafeMode(t *testing.T, mode apiserver.AuthMode, safe bool, 
 	bus := events.NewBus(fake)
 	server, err := apiserver.New(apiserver.Config{
 		Bind: "127.0.0.1", Port: 0, BaseURL: "/",
-		Checker: fakeChecker{},
-		Events:  bus,
-		Clock:   fake,
-		Logger:  slog.New(slog.DiscardHandler),
+		Checker:     fakeChecker{},
+		TVProviders: fakeTVProviders{},
+		Events:      bus,
+		Clock:       fake,
+		Logger:      slog.New(slog.DiscardHandler),
 		Auth: apiserver.AuthConfig{
 			Mode:          mode,
 			Sessions:      auth.NewSessions([]byte("0123456789abcdef0123456789abcdef"), fake, time.Hour),

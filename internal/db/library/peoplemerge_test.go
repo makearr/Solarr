@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -164,5 +165,26 @@ func TestBridgeCandidates_NamesThatDifferOnlyInPunctuationMeet(t *testing.T) {
 	candidates, err := people.BridgeCandidates(t.Context(), 10)
 	if err != nil || len(candidates) != 1 || candidates[0].PersonID != actor || candidates[0].TMDBID != "7" {
 		t.Fatalf("candidates = %+v, err = %v, want only the actor", candidates, err)
+	}
+}
+
+// Only artists that could still be somebody else are asked about: named like a person apart, and without an item.
+func TestBridgeArtists_ListsTheNamesakesWithoutAnItem(t *testing.T) {
+	opened, _ := newLibrary(t)
+	people := library.NewPeople(opened)
+	resolvePersonNamed(t, people, "artist-1", "Vutu Doci")
+	resolvePersonNamed(t, people, "artist-2", "Nobody's Namesake")
+	linked := resolvePersonNamed(t, people, "artist-3", "Kelo Vosa")
+	if _, err := people.LinkWikidata(t.Context(), linked, "Q4"); err != nil {
+		t.Fatal(err)
+	}
+	for id, name := range map[string]string{"7": "Vutu-Doci", "8": "Kelo-Vosa"} {
+		if _, err := people.ResolvePerson(t.Context(), firstSeen, library.PersonLink{Provider: "tmdb", ExternalID: id, Person: library.PersonIdentity{Name: name}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := people.BridgeArtists(t.Context(), 10)
+	if err != nil || !slices.Equal(got, []string{"artist-1"}) {
+		t.Fatalf("artists = %v, %v; want artist-1 alone", got, err)
 	}
 }
