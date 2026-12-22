@@ -400,6 +400,14 @@ func (j *Job) advance(
 		if err != nil || !gone {
 			return err
 		}
+		// Its finished files may still be there: that is the person's to import or to remove, never ours to fail.
+		if acquisition.State == StateCompleted && acquisition.DownloadDir != "" && j.checkPath(ctx, acquisition.DownloadDir) == "" {
+			note := "removed from the download client; its files are still in " + acquisition.DownloadDir
+			if acquisition.LastError == note {
+				return nil
+			}
+			return j.transition(ctx, acquisition, StateCompleted, note, now)
+		}
 		// A person removed it: record that, never send it again on our own (section 10.9).
 		return j.setFailed(ctx, acquisition, "removed from the download client")
 	}

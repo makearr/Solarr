@@ -256,7 +256,6 @@ type Querier interface {
 	CoverPartLikeAnother(ctx context.Context, arg CoverPartLikeAnotherParams) error
 	// Which parts of a work have a file still there, by any item.
 	CoveredPartRefs(ctx context.Context, workID int64) ([]string, error)
-	// Candidates, decisions and provenance. Column lists follow table order.
 	CreateAcquisition(ctx context.Context, arg CreateAcquisitionParams) (Acquisition, error)
 	// *Arr import runs (todo 4.13, ADR-52). Column lists follow table order.
 	CreateArrImport(ctx context.Context, arg CreateArrImportParams) (ArrImport, error)
@@ -1577,6 +1576,10 @@ type Querier interface {
 	ResolvePlaybackWorkByExternalID(ctx context.Context, arg ResolvePlaybackWorkByExternalIDParams) (int64, error)
 	RestoreRecommendation(ctx context.Context, arg RestoreRecommendationParams) error
 	ResumeMoveJob(ctx context.Context, id int64) (int64, error)
+	// Candidates, decisions and provenance. Column lists follow table order.
+	// A client that is given the same download again answers the same reference (a torrent's info hash), which one row per
+	// reference holds: a row that is no longer in flight gives it up.
+	RetireAcquisitionClientRef(ctx context.Context, arg RetireAcquisitionClientRefParams) error
 	RetryWebhookPending(ctx context.Context, arg RetryWebhookPendingParams) error
 	// Whether the library still has a file on a root that is not missing: an empty root then is an unmounted disk.
 	RootHoldsFiles(ctx context.Context, rootFolderID int64) (int64, error)

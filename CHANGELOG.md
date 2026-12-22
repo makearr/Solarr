@@ -9,6 +9,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - The review page of an unidentified file lets you pick which of its folder's libraries places it, and offers the library of the type the file reads best as.
 - An import unit that reads best as another media type can be sent to a library of that type and confirmed there; the refusal to commit it now says so. Music scans also list what an audiobook library would read in a file they hold.
 - A library's duplicates report shows every group, not only the 300 with the most to free, and loads in pages. API change: `GET /categories/{id}/duplicates` takes `cursor` and `limit`, answers `total` and `next_cursor`, and no longer has `limited`.
+- Fixed: sending a torrent again after an earlier download of it had failed, been removed or finished ended in an error.
+- A finished download removed from the client while its files are still there now waits in the queue, naming the folder, instead of being marked failed.
 - The Health page warns when a download client is paused while downloads are waiting in it.
 - Series searches also ask indexers by TVRage id and TMDB id where the indexer supports them (a TVRage id is picked up at the series' next refresh).
 - People across libraries: an actor whose TMDB page names no Wikidata item is now also recognised as a music artist when Wikidata's entry for the artist names that TMDB person.

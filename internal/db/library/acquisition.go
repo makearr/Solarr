@@ -113,6 +113,11 @@ func (a Acquisitions) Create(ctx context.Context, req NewAcquisition) (Acquisiti
 			return fmt.Errorf("encode parts: %w", err)
 		}
 
+		if err := queries.RetireAcquisitionClientRef(ctx, librarydb.RetireAcquisitionClientRefParams{
+			DownloaderID: req.DownloaderID, DownloadClientRef: req.DownloadClientRef,
+		}); err != nil {
+			return fmt.Errorf("retire client reference: %w", err)
+		}
 		created, err := queries.CreateAcquisition(ctx, librarydb.CreateAcquisitionParams{
 			DesiredItemID: nullInt64(req.DesiredItemID), CandidateID: nullInt64(req.CandidateID),
 			IndexerID: nullInt64(req.IndexerID), CandidateGuid: nullString(req.CandidateGUID),

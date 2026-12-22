@@ -1201,3 +1201,33 @@ func TestPoll_ADownloadLaidDownAsSeveralFoldersIsGatheredBeforeTheImport(t *test
 		t.Errorf("imported %v, want %v", e.imported, want)
 	}
 }
+
+// A finished download the client no longer lists, whose files are still there, waits for a person rather than failing.
+func TestPoll_AVanishedDownloadWithItsFilesStillThereWaits(t *testing.T) {
+	for _, stillThere := range []bool{true, false} {
+		e := newEnv(t)
+		sent := e.send(t, "nzo-1")
+		e.client.downloads = []download.Download{{ClientRef: "nzo-1", Name: "x", State: download.StateCompleted, Path: "/downloads/complete/Later"}}
+		e.run(t)
+		if got := e.state(t, sent.ID); got.State != poll.StateCompleted {
+			t.Fatalf("unreadable folder: %s, want COMPLETED", got.State)
+		}
+		if stillThere {
+			if err := e.fsys.MkdirAll("/downloads/complete/Later", 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.client.downloads = nil
+		e.run(t)
+		e.clock.Advance(11 * time.Minute)
+		e.run(t)
+		e.run(t)
+		got := e.state(t, sent.ID)
+		if stillThere && (got.State != poll.StateCompleted || !strings.Contains(got.LastError, "still in /downloads/complete/Later") || len(e.imported) != 0 || len(e.history) != 0) {
+			t.Errorf("files there: %s %q, imported %v, history %v; want it waiting with the folder named", got.State, got.LastError, e.imported, e.history)
+		}
+		if !stillThere && got.State != poll.StateFailed {
+			t.Errorf("files gone: %s, want FAILED", got.State)
+		}
+	}
+}
