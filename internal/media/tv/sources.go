@@ -98,7 +98,7 @@ func FromFanart(in fanart.Show) Series {
 func FromSkyhook(in skyhook.Series) Series {
 	series := Series{
 		IDs: IDs{
-			TVDB: in.TVDBID, TVmaze: in.TVMazeID, TMDB: in.TMDBID, IMDb: in.IMDbID,
+			TVDB: in.TVDBID, TVmaze: in.TVMazeID, TMDB: in.TMDBID, IMDb: in.IMDbID, TVRage: in.TVRageID,
 			AniDB: in.AniDBIDs, MAL: in.MALIDs, AniList: in.AniListIDs,
 		},
 		Title: in.Title, Overview: in.Overview, FirstAired: in.FirstAired, LastAired: in.LastAired,
@@ -170,6 +170,9 @@ func FromTVmaze(show tvmaze.Show, episodes []tvmaze.Episode, aliases []string, c
 	}
 	if show.Externals.TheTVDB != nil {
 		series.IDs.TVDB = *show.Externals.TheTVDB
+	}
+	if show.Externals.TVRage != nil {
+		series.IDs.TVRage = *show.Externals.TVRage
 	}
 	channel := show.Network
 	if channel == nil {
@@ -517,6 +520,9 @@ func mergeIDs(into *IDs, other IDs) {
 	}
 	if into.TMDB == 0 {
 		into.TMDB = other.TMDB
+	}
+	if into.TVRage == 0 {
+		into.TVRage = other.TVRage
 	}
 	fillString(&into.IMDb, other.IMDb)
 	fillString(&into.Wikidata, other.Wikidata)

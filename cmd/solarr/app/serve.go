@@ -20,6 +20,7 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/internal/acquiring/indexer/spec"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
+	"github.com/makearr/Solarr/internal/acquiring/poll"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/auth"
 	"github.com/makearr/Solarr/internal/api/health"
@@ -1431,7 +1432,10 @@ func (p *process) partListingTypes() []string {
 // systemHealth is the health check set the System page and the health webhooks read.
 func (p *process) systemHealth() adapters.SystemHealth {
 	return adapters.SystemHealth{
-		Cache: p.cache, Acquisitions: library.NewAcquisitions(p.library), Vanished: p.vanishedFiles(), Registry: p.media,
+		Cache: p.cache, Acquisitions: library.NewAcquisitions(p.library), Vanished: p.vanishedFiles(), ClientQueues: func(ctx context.Context) ([]poll.ClientStatus, error) {
+			_, statuses, err := p.pollJob().Queue(ctx)
+			return statuses, err
+		}, Registry: p.media,
 		AboveRating: library.NewWorks(p.library).CountAboveRating, Paused: p.outbound().breaker.Paused,
 		Media: p.tool, ProbeFailures: library.NewPhysical(p.library).CountProbeFailures, Dangling: p.dangling, FollowsWithoutLibrary: library.NewSubscriptions(p.library).CountWithoutLibrary,
 		Folders: p.cache.DownloadFolders, ReadDir: func(path string) error { _, err := p.fsys.ReadDir(path); return err }, Tasks: p.taskRegistry.All, TaskRuns: p.scheduleStates,

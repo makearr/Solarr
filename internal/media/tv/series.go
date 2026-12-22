@@ -20,6 +20,7 @@ const (
 	ProviderTVmaze = "tvmaze"
 	ProviderTMDB   = "tmdb"
 	ProviderIMDb   = "imdb"
+	ProviderTVRage = "tvrage"
 	ProviderAniDB  = "anidb"
 	ProviderMAL    = "mal"
 	// ProviderAniList is the AniList media id.
@@ -31,7 +32,9 @@ const (
 // IDs are the identifiers one series carries at the providers; zero or empty means unknown.
 type IDs struct {
 	TVDB, TVmaze, TMDB int64
-	IMDb               string
+	// TVRage is the id of the closed site some indexers still tag releases with.
+	TVRage int64
+	IMDb   string
 	// Wikidata is the item (Q...) Wikidata records for the series, whose English article the work links to.
 	Wikidata   string
 	AniDB, MAL []int64

@@ -299,6 +299,7 @@ func idWrites(ids IDs) []library.ExternalIDWrite {
 	add(ProviderTVDB, ids.TVDB)
 	add(ProviderTVmaze, ids.TVmaze)
 	add(ProviderTMDB, ids.TMDB)
+	add(ProviderTVRage, ids.TVRage)
 	if ids.IMDb != "" {
 		writes = append(writes, library.ExternalIDWrite{Provider: ProviderIMDb, ExternalID: ids.IMDb})
 	}

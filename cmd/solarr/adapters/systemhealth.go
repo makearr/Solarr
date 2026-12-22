@@ -27,6 +27,8 @@ type SystemHealth struct {
 	Acquisitions interface {
 		ListActive(ctx context.Context) ([]library.Acquisition, error)
 	}
+	// ClientQueues reads every download client's own queue; nil skips the paused-client check.
+	ClientQueues func(ctx context.Context) ([]poll.ClientStatus, error)
 	// Vanished finds full scans that held a mass vanish back; nil skips that check.
 	Vanished apiserver.VanishedFiles
 	// Registry lets each media type add its own checks; nil adds none.
@@ -96,6 +98,7 @@ func (a SystemHealth) Checks(ctx context.Context) []apiserver.HealthCheck {
 	}
 	checks = append(checks, a.waitingForReview(ctx)...)
 	checks = append(checks, a.disabledClientsHolding(ctx)...)
+	checks = append(checks, a.pausedClients(ctx)...)
 	snapshot := a.Cache.Snapshot()
 	checks = append(checks, a.vanishedHeld(ctx, snapshot)...)
 	checks = append(checks, a.mediaChecks(snapshot)...)
@@ -497,6 +500,49 @@ func disabledClientChecks(downloaders []settings.Downloader, active []library.Ac
 			Message: fmt.Sprintf("Download client %s is switched off but still holds %d %s: they are followed to their end, and nothing new is sent to it.",
 				downloader.Name, count, plural(count, "download", "downloads")),
 			Link: "/connections/downloaders",
+		})
+	}
+	return checks
+}
+
+// clientAskWait bounds how long the health answer waits on the download clients.
+const clientAskWait = 5 * time.Second
+
+// pausedClients names each download client paused as a whole while it holds running downloads; the clients are only
+// asked when something is running.
+func (a SystemHealth) pausedClients(ctx context.Context) []apiserver.HealthCheck {
+	if a.Acquisitions == nil || a.ClientQueues == nil {
+		return nil
+	}
+	active, err := a.Acquisitions.ListActive(ctx)
+	if err != nil || len(active) == 0 {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, clientAskWait)
+	defer cancel()
+	statuses, err := a.ClientQueues(ctx)
+	if err != nil {
+		return nil
+	}
+	return pausedClientChecks(statuses, active)
+}
+
+func pausedClientChecks(statuses []poll.ClientStatus, active []library.Acquisition) []apiserver.HealthCheck {
+	held := map[int64]int{}
+	for _, acquisition := range active {
+		held[acquisition.DownloaderID]++
+	}
+	var checks []apiserver.HealthCheck
+	for _, client := range statuses {
+		count := held[client.ID]
+		if client.Disabled || client.Err != nil || !client.Status.Paused || count == 0 {
+			continue
+		}
+		checks = append(checks, apiserver.HealthCheck{
+			ID: fmt.Sprintf("paused_client_%d", client.ID), Severity: apiserver.HealthWarning,
+			Message: fmt.Sprintf("Download client %s is paused, so %d %s waiting in it: resume it there.",
+				client.Name, count, plural(count, "download is", "downloads are")),
+			Link: "/activity/queue",
 		})
 	}
 	return checks
