@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"path"
 	"slices"
@@ -39,10 +40,19 @@ type ImportSessionLister interface {
 	// ("commit what was held"), using the same top-ranked candidate IDENTIFY
 	// already found.
 	CommitImportUnit(ctx context.Context, sessionID, unitID int64, as *ImportIdentity) (ImportUnitRow, error)
+	// MoveImportUnit sends a held unit to another library, which reads it and holds it for a confirmation.
+	MoveImportUnit(ctx context.Context, sessionID, unitID, categoryID int64) (ImportUnitRow, error)
 	// CommitHeldImportUnits force-commits the units a session held for
 	// review, all of them or the named subset -- CommitImportUnit repeated,
 	// best-effort.
 	CommitHeldImportUnits(ctx context.Context, sessionID int64, unitIDs []int64) (ImportPlacementJob, error)
+}
+
+// ImportUnitOtherType is CommitImportUnit's refusal of a unit whose best reading is another media type's.
+type ImportUnitOtherType struct{ MediaType, Title string }
+
+func (e ImportUnitOtherType) Error() string {
+	return fmt.Sprintf("apiserver: the unit reads best as %s %q", e.MediaType, e.Title)
 }
 
 // ErrImportSessionNotRunning is CancelImportSession's refusal to a non-running session.
@@ -603,7 +613,47 @@ func (s *Server) CommitImportUnit(w http.ResponseWriter, r *http.Request, id, un
 	}
 
 	row, err := s.importSessions.CommitImportUnit(r.Context(), id, unitID, as)
+	s.writeImportUnit(w, row, err)
+}
+
+// MoveImportUnit implements POST /import/sessions/{id}/units/{unitId}/library.
+func (s *Server) MoveImportUnit(w http.ResponseWriter, r *http.Request, id, unitID int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if s.importSessions == nil {
+		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable,
+			"Unavailable", "import sessions are not available")
+		return
+	}
+	var body gen.MoveImportUnitJSONRequestBody
+	if !s.decodeBody(w, r, maxImportBody, &body, "category_id is required") {
+		return
+	}
+	if body.CategoryId <= 0 {
+		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id is required")
+		return
+	}
+	row, err := s.importSessions.MoveImportUnit(r.Context(), id, unitID, body.CategoryId)
+	s.writeImportUnit(w, row, err)
+}
+
+// quoted is " \"title\"", or nothing for no title.
+func quoted(title string) string {
+	if title == "" {
+		return ""
+	}
+	return fmt.Sprintf(" %q", title)
+}
+
+// writeImportUnit answers what a hand-made change to one unit came to.
+func (s *Server) writeImportUnit(w http.ResponseWriter, row ImportUnitRow, err error) {
+	var other ImportUnitOtherType
 	switch {
+	case errors.As(err, &other):
+		writeProblem(w, s.logger, http.StatusConflict, TypeConflict, "Another media type", fmt.Sprintf(
+			"this reads best as %s%s; send it to a library of that type and confirm it there, or use Identify as",
+			other.MediaType, quoted(other.Title)))
 	case errors.Is(err, sql.ErrNoRows):
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such import session or unit")
 	case errors.Is(err, ErrImportUnitNotQueued):

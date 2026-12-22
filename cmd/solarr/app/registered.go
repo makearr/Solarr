@@ -118,6 +118,7 @@ func (p *process) musicModule() music.Module {
 		// The user's own default when they haven't configured one for the
 		// category yet -- ensureDefaultQualityProfile seeded it at startup.
 		DefaultProfileID: p.defaultQualityProfileID,
+		OtherTypes:       p.otherTypeReadings,
 	})
 	rename := music.RenameConfig{Works: library.NewWorks(p.library)}
 	feed := music.Feed{

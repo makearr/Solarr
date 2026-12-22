@@ -539,6 +539,22 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
   // Only a type whose held units are committed by hand offers Commit anyway and Identify as.
   const mediaType = useMediaTypes().find((type) => type.key === library?.media_type);
   const commitsHeld = mediaType?.commits_held_imports === true;
+  // A best reading of another type cannot be confirmed here: the unit is sent to a library of that type first.
+  const otherType = factsOf(unit.candidates?.[0]?.evidence).other_type;
+  const otherLibraries = (useCategories().data ?? []).filter((entry) => entry.media_type === otherType);
+  const move = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async (target: number) => {
+      await ok(api.POST("/import/sessions/{id}/units/{unitId}/library", {
+        params: { path: { id: sessionId, unitId: unit.id } },
+        body: { category_id: target },
+      }));
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["import-units", sessionId] });
+      void queryClient.invalidateQueries({ queryKey: ["import-sessions"] });
+    },
+  });
   // Below the type's floor a guess is named by a person (Identify as), never placed as it stands.
   const topGuess = Math.max(0, ...(unit.candidates ?? []).map((candidate) => candidate.confidence));
   const guessPlaceable = unit.work_id != null || topGuess >= (mediaType?.commit_guess_floor ?? 0);
@@ -591,7 +607,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             <span className="text-ink-muted">{describeTransfer(unit.transfer_methods!)}</span>
           )}
         </button>
-        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && (
+        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && (
           <button
             type="button"
             onClick={() => commit.mutate()}
@@ -615,6 +631,19 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             {t("importSessions.confirmExact")}
           </button>
         )}
+        {unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && otherLibraries.map((target) => (
+          <button
+            key={target.id}
+            type="button"
+            onClick={() => move.mutate(target.id)}
+            disabled={move.isPending}
+            title={t("importSessions.sendToExplain")}
+            className="shrink-0 rounded-md border border-accent px-2 py-1 text-accent hover:bg-accent hover:text-accent-ink
+                       disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {t("importSessions.sendTo", { name: target.name })}
+          </button>
+        ))}
         {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && categoryId !== null && (
           <button
             type="button"
@@ -638,6 +667,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
           />
         </Dialog>
       )}
+      {move.isError && <span className="text-danger">{(move.error as { detail?: string }).detail ?? t("import.thatCouldNotBe2")}</span>}
       {commit.isError && <span className="text-danger">{(commit.error as { detail?: string }).detail ?? t("import.thatCouldNotBe2")}</span>}
       {expanded && (
         <div className="flex flex-col gap-1 rounded-md bg-canvas p-2 text-ink-muted">
