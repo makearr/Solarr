@@ -292,6 +292,15 @@ func (q *Queries) DeleteRecycleBinEntry(ctx context.Context, id int64) error {
 	return err
 }
 
+const forgetSeedingAcquisition = `-- name: ForgetSeedingAcquisition :exec
+DELETE FROM acquisition_seeding WHERE acquisition_id = ?
+`
+
+func (q *Queries) ForgetSeedingAcquisition(ctx context.Context, acquisitionID int64) error {
+	_, err := q.db.ExecContext(ctx, forgetSeedingAcquisition, acquisitionID)
+	return err
+}
+
 const getAcquisition = `-- name: GetAcquisition :one
 SELECT id, desired_item_id, candidate_id, indexer_id, candidate_guid,
        candidate_title, search_terms, downloader_id, download_client_ref,
@@ -431,6 +440,16 @@ func (q *Queries) IsBlocklisted(ctx context.Context, arg IsBlocklistedParams) (i
 	var blocked int64
 	err := row.Scan(&blocked)
 	return blocked, err
+}
+
+const keepSeedingAcquisition = `-- name: KeepSeedingAcquisition :exec
+INSERT INTO acquisition_seeding (acquisition_id) VALUES (?) ON CONFLICT (acquisition_id) DO NOTHING
+`
+
+// Imported downloads still in their client: kept there to seed until a client's goal is met.
+func (q *Queries) KeepSeedingAcquisition(ctx context.Context, acquisitionID int64) error {
+	_, err := q.db.ExecContext(ctx, keepSeedingAcquisition, acquisitionID)
+	return err
 }
 
 const largestFailedBytesForItem = `-- name: LargestFailedBytesForItem :one
@@ -851,7 +870,6 @@ WHERE state = 'IMPORTED'
 ORDER BY id
 `
 
-// Imported downloads still in their client: kept there to seed until a client's goal is met.
 func (q *Queries) ListImportedAcquisitions(ctx context.Context) ([]Acquisition, error) {
 	rows, err := q.db.QueryContext(ctx, listImportedAcquisitions)
 	if err != nil {
@@ -983,6 +1001,64 @@ func (q *Queries) ListRecycledInFavourOf(ctx context.Context, replacedByMediaObj
 			&i.ExpiresAt,
 			&i.RestoredAt,
 			&i.ReplacedByMediaObjectID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSeedingAcquisitions = `-- name: ListSeedingAcquisitions :many
+SELECT id, desired_item_id, candidate_id, indexer_id, candidate_guid,
+       candidate_title, search_terms, downloader_id, download_client_ref,
+       download_dir, client_category, client_fingerprint, protocol,
+       ddl_resolved_url, ddl_bytes_done, ddl_resumable, state, last_error,
+       created_at, updated_at, content_hash, size_bytes, parts_json
+FROM acquisition
+WHERE id IN (SELECT acquisition_id FROM acquisition_seeding)
+ORDER BY id
+`
+
+func (q *Queries) ListSeedingAcquisitions(ctx context.Context) ([]Acquisition, error) {
+	rows, err := q.db.QueryContext(ctx, listSeedingAcquisitions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Acquisition{}
+	for rows.Next() {
+		var i Acquisition
+		if err := rows.Scan(
+			&i.ID,
+			&i.DesiredItemID,
+			&i.CandidateID,
+			&i.IndexerID,
+			&i.CandidateGuid,
+			&i.CandidateTitle,
+			&i.SearchTerms,
+			&i.DownloaderID,
+			&i.DownloadClientRef,
+			&i.DownloadDir,
+			&i.ClientCategory,
+			&i.ClientFingerprint,
+			&i.Protocol,
+			&i.DdlResolvedUrl,
+			&i.DdlBytesDone,
+			&i.DdlResumable,
+			&i.State,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ContentHash,
+			&i.SizeBytes,
+			&i.PartsJson,
 		); err != nil {
 			return nil, err
 		}

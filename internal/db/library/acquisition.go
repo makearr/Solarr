@@ -333,6 +333,33 @@ func (a Acquisitions) ListImported(ctx context.Context) ([]Acquisition, error) {
 	return acquisitions, nil
 }
 
+// KeepSeeding marks a turned-away download its client still shares.
+func (a Acquisitions) KeepSeeding(ctx context.Context, id int64) error {
+	return a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).KeepSeedingAcquisition(ctx, id)
+	})
+}
+
+// ForgetSeeding drops the mark once the client no longer holds the download.
+func (a Acquisitions) ForgetSeeding(ctx context.Context, id int64) error {
+	return a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).ForgetSeedingAcquisition(ctx, id)
+	})
+}
+
+// ListSeeding returns the turned-away downloads waiting for their seeding goal.
+func (a Acquisitions) ListSeeding(ctx context.Context) ([]Acquisition, error) {
+	rows, err := librarydb.New(a.store.Read()).ListSeedingAcquisitions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: list seeding acquisitions: %w", err)
+	}
+	acquisitions := make([]Acquisition, len(rows))
+	for i, row := range rows {
+		acquisitions[i] = acquisitionFromRow(row)
+	}
+	return acquisitions, nil
+}
+
 // SetPath records where the client says a download's files are, re-read on every poll.
 func (a Acquisitions) SetPath(ctx context.Context, id int64, path string, at int64) error {
 	return a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {

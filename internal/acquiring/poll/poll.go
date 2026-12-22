@@ -19,6 +19,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -179,14 +180,18 @@ func (j *Job) poll(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if len(active) == 0 && len(imported) == 0 {
+	turnedAway, err := j.config.Acquisitions.ListSeeding(ctx)
+	if err != nil {
+		return err
+	}
+	if len(active) == 0 && len(imported) == 0 && len(turnedAway) == 0 {
 		return nil
 	}
 	clients, err := j.config.Clients(ctx)
 	if err != nil {
 		return err
 	}
-	seeding := j.sweepSeeding(ctx, clients, imported)
+	seeding := j.sweepSeeding(ctx, clients, append(imported, turnedAway...))
 	if len(active) == 0 {
 		return seeding
 	}
@@ -207,7 +212,7 @@ func (j *Job) poll(ctx context.Context) error {
 	return errors.Join(append(failures, seeding)...)
 }
 
-// sweepSeeding removes what a client with a seed goal has kept since the import, once the goal is met; a download a
+// sweepSeeding removes what a client with a seed goal has kept since the import ended, once the goal is met; a download a
 // person already removed from the client is simply done.
 func (j *Job) sweepSeeding(ctx context.Context, clients map[int64]Client, imported []library.Acquisition) error {
 	byClient := make(map[int64][]library.Acquisition)
@@ -261,12 +266,20 @@ func (j *Job) sweepSeeding(ctx context.Context, clients map[int64]Client, import
 					continue
 				}
 			}
-			if err := j.transition(ctx, acquisition, StateCleaned, "", now); err != nil && !errors.Is(err, library.ErrStateChanged) {
+			if err := j.seedingOver(ctx, acquisition, now); err != nil && !errors.Is(err, library.ErrStateChanged) {
 				failures = append(failures, err)
 			}
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// seedingOver records that the client holds the download no longer; a turned-away one stays FAILED.
+func (j *Job) seedingOver(ctx context.Context, acquisition library.Acquisition, now int64) error {
+	if acquisition.State == StateFailed {
+		return j.config.Acquisitions.ForgetSeeding(ctx, acquisition.ID)
+	}
+	return j.transition(ctx, acquisition, StateCleaned, "", now)
 }
 
 // listDownloads asks a client for the downloads of these acquisitions alone. A client that can answer by reference does;
@@ -826,26 +839,78 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 		return j.transition(ctx, acquisition, StateImporting, note, now)
 	case belowProfile > 0:
 		// What the probe found is not what the library wants, whatever the release's name did not say: blocklisted, the next one is grabbed.
-		return j.failed(ctx, client, acquisition, library.BlocklistRejectedWorse, library.UnitReasonBelowProfile)
+		return j.turnAway(ctx, client, acquisition, library.BlocklistRejectedWorse, library.UnitReasonBelowProfile, verdictOf(units))
 	case duplicates > 0:
-		return j.duplicate(ctx, client, acquisition)
+		return j.duplicate(ctx, client, acquisition, verdictOf(units))
 	default:
-		return j.failed(ctx, client, acquisition, library.BlocklistImportFailed, "the import found nothing it could use")
+		return j.turnAway(ctx, client, acquisition, library.BlocklistImportFailed, "the import found nothing it could use", verdictOf(units))
 	}
 }
 
 // duplicate ends a download whose files the library holds already: blocklisted and searched again only when the person
 // asked for that, otherwise just removed, since a search would find the same release.
-func (j *Job) duplicate(ctx context.Context, client Client, acquisition library.Acquisition) error {
+func (j *Job) duplicate(ctx context.Context, client Client, acquisition library.Acquisition, verdict verdict) error {
 	const detail = "its picture is one the library already holds, and it is no better"
 	if j.config.BlocklistDuplicates != nil && j.config.BlocklistDuplicates() {
-		return j.failed(ctx, client, acquisition, library.BlocklistRejectedWorse, detail)
+		return j.turnAway(ctx, client, acquisition, library.BlocklistRejectedWorse, detail, verdict)
+	}
+	note, err := j.drop(ctx, client, acquisition, verdict, "duplicate download could not be removed from the client")
+	if err != nil {
+		return err
+	}
+	return j.setFailed(ctx, acquisition, joinNote(detail, note))
+}
+
+// verdict is why an import took nothing from a download.
+type verdict int
+
+const (
+	// notTurnedAway has a file that still waits, failed or was not identified: its data stays with the client.
+	notTurnedAway verdict = iota
+	// unwanted is a duplicate, a worse or a below-profile release, which a torrent may go on sharing.
+	unwanted
+	// harmful holds blocked content, which is never shared on.
+	harmful
+)
+
+func verdictOf(units []library.Unit) verdict {
+	result := notTurnedAway
+	for _, unit := range units {
+		switch {
+		case unit.Decision != library.UnitSkip:
+			return notTurnedAway
+		case strings.HasPrefix(unit.Reason, model.ReasonBlockedContent), strings.HasPrefix(unit.Reason, model.ReasonBlockedPattern):
+			result = harmful
+		case unit.Reason == library.UnitReasonDuplicate, unit.Reason == library.UnitReasonBelowProfile:
+			result = max(result, unwanted)
+		default:
+			return notTurnedAway
+		}
+	}
+	return result
+}
+
+// drop takes a download the import took nothing from out of its client, and answers the note on what stays.
+func (j *Job) drop(ctx context.Context, client Client, acquisition library.Acquisition, verdict verdict, warning string) (string, error) {
+	if verdict == unwanted && client.seeds() && client.RemoveCompleted {
+		return "kept in the client until its seeding goal is met", j.config.Acquisitions.KeepSeeding(ctx, acquisition.ID)
 	}
 	if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
-		j.config.Logger.Warn("duplicate download could not be removed from the client",
-			slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
+		j.config.Logger.Warn(warning, slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
+		return "", nil
 	}
-	return j.setFailed(ctx, acquisition, detail)
+	leaves, ok := client.Client.(download.LeavesFiles)
+	if verdict == notTurnedAway || !client.RemoveCompleted || !ok || !leaves.LeavesFilesOnRemove() {
+		return "", nil
+	}
+	return j.tidyTurnedAway(ctx, acquisition), nil
+}
+
+func joinNote(detail, note string) string {
+	if note == "" {
+		return detail
+	}
+	return detail + "; " + note
 }
 
 // finishedImported ends a stalled download whose finished files are in the library: recorded as imported, blocklisted
@@ -946,13 +1011,21 @@ func (j *Job) holdsUnplaced(ctx context.Context, acquisitionID int64) (bool, err
 func (j *Job) failed(
 	ctx context.Context, client Client, acquisition library.Acquisition, reason library.BlocklistReason, detail string,
 ) error {
+	return j.turnAway(ctx, client, acquisition, reason, detail, notTurnedAway)
+}
+
+// turnAway is failed for a release the import looked at and refused.
+func (j *Job) turnAway(
+	ctx context.Context, client Client, acquisition library.Acquisition, reason library.BlocklistReason, detail string, verdict verdict,
+) error {
 	if err := j.blocklistFailed(ctx, acquisition, reason); err != nil {
 		return err
 	}
-	if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
-		j.config.Logger.Warn("failed download could not be removed from the client",
-			slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
+	note, err := j.drop(ctx, client, acquisition, verdict, "failed download could not be removed from the client")
+	if err != nil {
+		return err
 	}
+	detail = joinNote(detail, note)
 	if err := j.setFailedFor(ctx, acquisition, reason, detail); err != nil {
 		return err
 	}

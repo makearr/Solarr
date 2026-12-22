@@ -238,7 +238,7 @@ var allowedInternalImports = map[string][]string{
 	// Follows sent downloads to imported and cleaned (section 10.9); importing and searching are
 	// supplied by the caller, so no media type is imported here.
 	"internal/acquiring/poll": {
-		"internal/acquiring/download", "internal/db/library", "internal/jobs", "internal/platform/clock",
+		"internal/acquiring/download", "internal/db/library", "internal/identify/model", "internal/jobs", "internal/platform/clock",
 		"internal/platform/filekind", "internal/platform/fsx", "internal/platform/parallel",
 	},
 	"internal/acquiring/sabnzbd": {"internal/platform/httpx", "internal/acquiring/download"},

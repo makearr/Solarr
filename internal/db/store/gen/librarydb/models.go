@@ -48,6 +48,10 @@ type AcquisitionMissing struct {
 	Since         int64
 }
 
+type AcquisitionSeeding struct {
+	AcquisitionID int64
+}
+
 type AcquisitionStall struct {
 	AcquisitionID     int64
 	Strikes           int64

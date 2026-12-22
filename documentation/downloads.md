@@ -215,6 +215,11 @@ Nothing is touched, and the download says why, when the folder is not named afte
 reached through a link, overlaps a library folder or another download's folder, or a library copy is missing or has
 another size. A file whose tags were rewritten since the import no longer matches and stays too.
 
+A download turned away whole (every unit skipped as already held, worse, below the profile or blocked content) has its
+whole folder recycled under the same guards. A unit that waits, failed, was not identified or was skipped by a person
+keeps everything. A torrent refused as held or below the profile stays in a client with a seeding goal until it is met
+(`acquisition_seeding`); blocked content is never shared on.
+
 ## Categories
 
 Solarr asks an indexer in the categories its own capabilities (t=caps) list for the media type: the type's parent

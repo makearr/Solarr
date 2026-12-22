@@ -513,6 +513,7 @@ type Querier interface {
 	ForgetCategoryInImportUnits(ctx context.Context, categoryID sql.NullInt64) error
 	ForgetObjectsInAcquisitions(ctx context.Context, objectIds interface{}) error
 	ForgetPathsInAcquisitions(ctx context.Context, pathIds interface{}) error
+	ForgetSeedingAcquisition(ctx context.Context, acquisitionID int64) error
 	ForgetWorksInImports(ctx context.Context, workIds interface{}) error
 	ForgetWorksInPackItems(ctx context.Context, workIds interface{}) error
 	// A request approved and carried out in one step: the work it created is recorded with the decision.
@@ -672,6 +673,8 @@ type Querier interface {
 	JoinTagSubtree(ctx context.Context, arg JoinTagSubtreeParams) error
 	// A merged release's old id still names its edition, or files tagged with it open a second one.
 	KeepEditionAlias(ctx context.Context, arg KeepEditionAliasParams) error
+	// Imported downloads still in their client: kept there to seed until a client's goal is met.
+	KeepSeedingAcquisition(ctx context.Context, acquisitionID int64) error
 	// Works the library check was told to leave where they are.
 	KeepWork(ctx context.Context, arg KeepWorkParams) error
 	// The largest release of the item that failed since the cutoff; an automatic retry may not jump far above it.
@@ -939,7 +942,6 @@ type Querier interface {
 	// ListImportUnits itself stays as-is for the job's own small, in-process needs
 	// (resumeOrCreate's "the last unit committed so far" lookup).
 	ListImportUnitsPage(ctx context.Context, arg ListImportUnitsPageParams) ([]ImportUnit, error)
-	// Imported downloads still in their client: kept there to seed until a client's goal is met.
 	ListImportedAcquisitions(ctx context.Context) ([]Acquisition, error)
 	// Library health's own "missing tracks" list (todo 4.8): every monitored
 	// item still short of its own required_count, using desired_by_category's
@@ -1130,6 +1132,7 @@ type Querier interface {
 	// unless a person undid that very merge.
 	ListSameTitleWorkPairs(ctx context.Context, arg ListSameTitleWorkPairsParams) ([]ListSameTitleWorkPairsRow, error)
 	ListScanStates(ctx context.Context) ([]ScanState, error)
+	ListSeedingAcquisitions(ctx context.Context) ([]Acquisition, error)
 	// Every series with the ids Wikidata is asked by.
 	ListSeriesProviderIDs(ctx context.Context, mediaType string) ([]ListSeriesProviderIDsRow, error)
 	// Every title a library's series answers to, canonical and alias, for matching folder names (ADR-41).

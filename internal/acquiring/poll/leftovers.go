@@ -1,6 +1,7 @@
 package poll
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -49,6 +50,65 @@ func (j *Job) tidyLeftovers(ctx context.Context, acquisition library.Acquisition
 	return fmt.Sprintf("its files are still in %s: %s", dir, reason)
 }
 
+// tidyTurnedAway recycles the whole folder of a download the import refused, under the same guards as tidyLeftovers.
+func (j *Job) tidyTurnedAway(ctx context.Context, acquisition library.Acquisition) string {
+	if acquisition.DownloadDir == "" || j.config.Recycle == nil {
+		return ""
+	}
+	dir := path.Clean(acquisition.DownloadDir)
+	reason, err := j.tidyRefused(ctx, acquisition, dir)
+	if err != nil {
+		j.config.Logger.Warn("the files of a refused download could not be tidied",
+			slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
+		reason = err.Error()
+	}
+	if reason == "" {
+		return ""
+	}
+	return fmt.Sprintf("its files are still in %s: %s", dir, reason)
+}
+
+func (j *Job) tidyRefused(ctx context.Context, acquisition library.Acquisition, dir string) (string, error) {
+	info, err := j.config.FS.Lstat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if problem, err := j.mayTidy(ctx, acquisition, dir, info); err != nil || problem != "" {
+		return problem, err
+	}
+	sessions, err := j.config.Sessions.ListForAcquisition(ctx, acquisition.ID)
+	if err != nil {
+		return "", err
+	}
+	var categoryID *int64
+	for _, session := range sessions {
+		categoryID = cmp.Or(session.CategoryID, categoryID)
+	}
+	files, folders := []leftover{{path: dir, size: info.Size}}, []string(nil)
+	if info.IsDir {
+		if files, folders, err = j.listDownload(dir); err != nil {
+			return "", err
+		}
+	}
+	return "", j.recycleAll(ctx, categoryID, dir, files, folders)
+}
+
+func (j *Job) recycleAll(ctx context.Context, categoryID *int64, dir string, files []leftover, folders []string) error {
+	for _, file := range files {
+		if err := j.config.Recycle(ctx, categoryID, dir, file.path); err != nil {
+			return err
+		}
+	}
+	// Deepest first; a folder that still holds something refuses to go.
+	for _, folder := range slices.Backward(folders) {
+		_ = j.config.FS.Remove(folder)
+	}
+	return nil
+}
+
 // tidy answers why something of dir stays; nothing is touched unless every guard passes.
 func (j *Job) tidy(ctx context.Context, acquisition library.Acquisition, dir string) (string, error) {
 	info, err := j.config.FS.Lstat(dir)
@@ -88,14 +148,8 @@ func (j *Job) tidy(ctx context.Context, acquisition library.Acquisition, dir str
 			}
 		}
 	}
-	for _, file := range remove {
-		if err := j.config.Recycle(ctx, categoryID, dir, file.path); err != nil {
-			return "", err
-		}
-	}
-	// Deepest first; a folder that still holds something refuses to go.
-	for _, folder := range slices.Backward(folders) {
-		_ = j.config.FS.Remove(folder)
+	if err := j.recycleAll(ctx, categoryID, dir, remove, folders); err != nil {
+		return "", err
 	}
 	if len(remove) < len(files) {
 		return fmt.Sprintf("%d of its files were not imported", len(files)-len(remove)), nil

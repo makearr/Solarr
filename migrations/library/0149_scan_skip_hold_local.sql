@@ -71,3 +71,8 @@ ALTER TABLE import_unit ADD COLUMN created_item_id INTEGER NOT NULL DEFAULT 0;
 
 -- A release record read from the file's own name (never grabbed); a grab overwrites it, never the reverse.
 ALTER TABLE media_object_release ADD COLUMN from_name INTEGER NOT NULL DEFAULT 0;
+
+-- A torrent turned away by its import that stays in the client until its seeding goal is met.
+CREATE TABLE acquisition_seeding (
+  acquisition_id INTEGER PRIMARY KEY REFERENCES acquisition(id) ON DELETE CASCADE
+);

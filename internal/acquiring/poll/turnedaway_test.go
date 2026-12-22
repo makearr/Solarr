@@ -1,0 +1,128 @@
+package poll_test
+
+import (
+	"testing"
+
+	"github.com/makearr/Solarr/internal/acquiring/download"
+	"github.com/makearr/Solarr/internal/acquiring/poll"
+	"github.com/makearr/Solarr/internal/db/library"
+)
+
+const refusedFile = jobDir + "/one.mkv"
+
+// refused is a finished download whose only unit the import skipped for reason.
+func refused(t *testing.T, e *env, reason string) library.Acquisition {
+	t.Helper()
+	e.client.leaves = true
+	sent := e.send(t, "nzo-1")
+	if _, err := e.store.WriteDB().ExecContext(t.Context(), "UPDATE acquisition SET candidate_title = ? WHERE id = ?", "Heka Zanuvode GRP", sent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.acquisitions.SetPath(t.Context(), sent.ID, jobDir, 2); err != nil {
+		t.Fatal(err)
+	}
+	e.write(t, refusedFile, "picture")
+	e.write(t, jobDir+"/a.nfo", "x")
+	sessionID, unitID := e.finishImport(t, sent, false, library.UnitSkip)
+	if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{{UnitID: unitID, Decision: library.UnitSkip, Reason: reason}}); err != nil {
+		t.Fatal(err)
+	}
+	return sent
+}
+
+func TestPoll_ATurnedAwayDownloadIsTidied(t *testing.T) {
+	for _, reason := range []string{library.UnitReasonDuplicate, library.UnitReasonBelowProfile, "BLOCKED_PATTERN: matched", "BLOCKED_CONTENT: a hash"} {
+		t.Run(reason, func(t *testing.T) {
+			e := newEnv(t)
+			sent := refused(t, e, reason)
+			e.run(t)
+
+			if got := e.state(t, sent.ID); got.State != poll.StateFailed {
+				t.Errorf("state %s, want FAILED", got.State)
+			}
+			if e.exists(jobDir) || len(e.recycled) != 2 {
+				t.Errorf("folder there %t, recycled %v", e.exists(jobDir), e.recycled)
+			}
+		})
+	}
+}
+
+func TestPoll_AFileThatWaitsOrIsUnknownKeepsTheFolder(t *testing.T) {
+	for name, reason := range map[string]string{"skipped by a person": "skipped by you", "no library": library.UnitReasonNoLibraryFits} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			refused(t, e, reason)
+			e.run(t)
+
+			if !e.exists(refusedFile) || len(e.recycled) != 0 {
+				t.Errorf("file there %t, recycled %v", e.exists(refusedFile), e.recycled)
+			}
+		})
+	}
+}
+
+func TestPoll_ATurnedAwayTorrentSharesBeforeItGoes(t *testing.T) {
+	e := newEnv(t)
+	e.removeDone, e.seedRatio = true, 2
+	sent := refused(t, e, library.UnitReasonBelowProfile)
+	e.client.leaves = false
+	e.run(t)
+
+	if got := e.state(t, sent.ID); got.State != poll.StateFailed || len(e.client.removed) != 0 {
+		t.Fatalf("state %s, removed %v: want FAILED and still in the client", got.State, e.client.removed)
+	}
+	if held, err := e.acquisitions.ListSeeding(t.Context()); err != nil || len(held) != 1 {
+		t.Fatalf("seeding %v %v", held, err)
+	}
+
+	e.client.downloads = []download.Download{{ClientRef: "nzo-1", Name: "Heka-Zanuvode", State: download.StateCompleted, Ratio: 3}}
+	e.run(t)
+	held, err := e.acquisitions.ListSeeding(t.Context())
+	if got := e.state(t, sent.ID); err != nil || len(held) != 0 || len(e.client.removed) != 1 || got.State != poll.StateFailed {
+		t.Errorf("seeding %v %v, removed %v, state %s", held, err, e.client.removed, got.State)
+	}
+}
+
+func TestPoll_ATorrentWithBlockedContentIsNotShared(t *testing.T) {
+	e := newEnv(t)
+	e.removeDone, e.seedRatio = true, 2
+	refused(t, e, "BLOCKED_PATTERN: matched")
+	e.client.leaves = false
+	e.run(t)
+
+	if len(e.client.removed) != 1 {
+		t.Errorf("removed %v", e.client.removed)
+	}
+}
+
+func TestPoll_OneFileNotTurnedAwayKeepsTheFolder(t *testing.T) {
+	for name, other := range map[string]library.UnitDecision{
+		"waiting":           {Decision: library.UnitQueue},
+		"held duplicate":    {Decision: library.UnitQueue, Reason: library.UnitReasonDuplicate},
+		"failed":            {Decision: library.UnitFailed},
+		"skipped by hand":   {Decision: library.UnitSkip, Reason: "skipped by you"},
+		"no library for it": {Decision: library.UnitSkip, Reason: library.UnitReasonNoLibraryFits},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			sent := refused(t, e, library.UnitReasonDuplicate)
+			sessions, err := e.sessions.ListForAcquisition(t.Context(), sent.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			units, err := e.sessions.AddUnits(t.Context(), sessions[0].ID, []library.NewUnit{{RelPath: "other", Shape: library.UnitSet, FileCount: 1, EvidenceJSON: "{}"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			other.UnitID = units[0]
+			if err := e.sessions.SetUnitDecisions(t.Context(), sessions[0].ID, []library.UnitDecision{other}); err != nil {
+				t.Fatal(err)
+			}
+			e.run(t)
+
+			if !e.exists(refusedFile) || len(e.recycled) != 0 {
+				t.Errorf("file there %t, recycled %v", e.exists(refusedFile), e.recycled)
+			}
+		})
+	}
+}
