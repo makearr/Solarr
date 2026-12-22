@@ -33,6 +33,19 @@ func FromRelease(claims parsetv.Claims, releaseGroup string, raw indexer.RawItem
 	return facts
 }
 
+// FromName is what a file's own name says of the release it came in; false unless it still names both the source and
+// the group, so a name Solarr or a person has stripped says nothing.
+func FromName(relPath string) (library.NameRelease, bool) {
+	name := path.Base(relPath)
+	name = strings.TrimSuffix(name, path.Ext(name))
+	claims := parsetv.ParseClaims(name)
+	source, group := Source(claims), parsetv.ParseReleaseGroup(name)
+	if source == "" || group == "" {
+		return library.NameRelease{}, false
+	}
+	return library.NameRelease{Title: name, Source: source, Group: group, Revision: claims.Version}, true
+}
+
 // Source is the source a profile ranks: a remux is its own, a rip is the disc or the broadcast it came from.
 func Source(claims parsetv.Claims) string {
 	if claims.Remux {

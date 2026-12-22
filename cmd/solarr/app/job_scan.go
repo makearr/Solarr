@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
@@ -35,6 +36,7 @@ func (p *process) registerScanJob(ctx context.Context, registry *jobs.Registry, 
 		// The probe job is registered after this one, and no scan runs before both are.
 		Measurements: scanMeasurements{p},
 		Waiting:      library.NewUnidentified(p.library),
+		ReleaseName:  releasefacts.FromName,
 		Clock:        clock.NewSystem(),
 		Logger:       p.logger,
 	})

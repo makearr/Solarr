@@ -48,6 +48,32 @@ func (q *Queries) AddLibraryPath(ctx context.Context, arg AddLibraryPathParams) 
 	return result.LastInsertId()
 }
 
+const addNameRelease = `-- name: AddNameRelease :exec
+INSERT INTO media_object_release (media_object_id, release_title, source, release_group, revision, grabbed_at, from_name)
+VALUES (?, ?, ?, ?, ?, 0, 1)
+ON CONFLICT (media_object_id) DO NOTHING
+`
+
+type AddNameReleaseParams struct {
+	MediaObjectID int64
+	ReleaseTitle  string
+	Source        string
+	ReleaseGroup  string
+	Revision      int64
+}
+
+// What a file's own name says of its release; a recorded grab is never replaced.
+func (q *Queries) AddNameRelease(ctx context.Context, arg AddNameReleaseParams) error {
+	_, err := q.db.ExecContext(ctx, addNameRelease,
+		arg.MediaObjectID,
+		arg.ReleaseTitle,
+		arg.Source,
+		arg.ReleaseGroup,
+		arg.Revision,
+	)
+	return err
+}
+
 const countAudioFingerprints = `-- name: CountAudioFingerprints :one
 SELECT CAST(COUNT(*) AS INTEGER) AS total, CAST(COALESCE(SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM media_object_fingerprint fp WHERE fp.media_object_id = o.id) THEN 1 ELSE 0 END), 0) AS INTEGER) AS pending
 FROM media_object o
@@ -921,6 +947,48 @@ func (q *Queries) ListCategoryPartVideoHashes(ctx context.Context, arg ListCateg
 			&i.Phash,
 			&i.DurationMs,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFilesWithoutRelease = `-- name: ListFilesWithoutRelease :many
+SELECT p.media_object_id, p.rel_path FROM library_path p
+WHERE p.root_folder_id = ?1 AND p.media_object_id > ?2 AND p.missing_since IS NULL
+  AND NOT EXISTS (SELECT 1 FROM media_object_release r WHERE r.media_object_id = p.media_object_id)
+ORDER BY p.media_object_id LIMIT ?3
+`
+
+type ListFilesWithoutReleaseParams struct {
+	RootFolderID int64
+	AfterID      int64
+	PageSize     int64
+}
+
+type ListFilesWithoutReleaseRow struct {
+	MediaObjectID int64
+	RelPath       string
+}
+
+// Files of a root with no record of the release they came in, for reading it from their names.
+func (q *Queries) ListFilesWithoutRelease(ctx context.Context, arg ListFilesWithoutReleaseParams) ([]ListFilesWithoutReleaseRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFilesWithoutRelease, arg.RootFolderID, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFilesWithoutReleaseRow{}
+	for rows.Next() {
+		var i ListFilesWithoutReleaseRow
+		if err := rows.Scan(&i.MediaObjectID, &i.RelPath); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

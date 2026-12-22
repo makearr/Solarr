@@ -205,7 +205,8 @@ ON CONFLICT (media_object_id) DO UPDATE SET
   release_group = excluded.release_group,
   revision = excluded.revision,
   indexer_id = excluded.indexer_id,
-  grabbed_at = excluded.grabbed_at;
+  grabbed_at = excluded.grabbed_at,
+  from_name = 0;
 
 -- name: ListImportUnitFilesForSession :many
 SELECT iuf.unit_id, iuf.media_object_id, iuf.library_path_id, iuf.transfer_method

@@ -599,3 +599,16 @@ DELETE FROM media_probe_failure;
 
 -- name: CountProbeFailures :one
 SELECT CAST(count(*) AS INTEGER) AS total FROM media_probe_failure;
+
+-- Files of a root with no record of the release they came in, for reading it from their names.
+-- name: ListFilesWithoutRelease :many
+SELECT p.media_object_id, p.rel_path FROM library_path p
+WHERE p.root_folder_id = sqlc.arg(root_folder_id) AND p.media_object_id > sqlc.arg(after_id) AND p.missing_since IS NULL
+  AND NOT EXISTS (SELECT 1 FROM media_object_release r WHERE r.media_object_id = p.media_object_id)
+ORDER BY p.media_object_id LIMIT sqlc.arg(page_size);
+
+-- What a file's own name says of its release; a recorded grab is never replaced.
+-- name: AddNameRelease :exec
+INSERT INTO media_object_release (media_object_id, release_title, source, release_group, revision, grabbed_at, from_name)
+VALUES (?, ?, ?, ?, ?, 0, 1)
+ON CONFLICT (media_object_id) DO NOTHING;

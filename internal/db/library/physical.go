@@ -941,6 +941,53 @@ func (p Physical) recountMissing(ctx context.Context, rootFolderID, missingSince
 	return nil
 }
 
+// RecordNameReleases notes, for each file of a root with no release record, what its own name says; contents are not read.
+func (p Physical) RecordNameReleases(ctx context.Context, rootFolderID int64, read func(relPath string) (NameRelease, bool)) (int, error) {
+	const page = 200
+	var after int64
+	recorded := 0
+	for {
+		rows, err := librarydb.New(p.store.Read()).ListFilesWithoutRelease(ctx, librarydb.ListFilesWithoutReleaseParams{RootFolderID: rootFolderID, AfterID: after, PageSize: page})
+		if err != nil {
+			return recorded, fmt.Errorf("library: files without a release: %w", err)
+		}
+		var found []librarydb.AddNameReleaseParams
+		for _, row := range rows {
+			after = row.MediaObjectID
+			if release, ok := read(row.RelPath); ok {
+				found = append(found, librarydb.AddNameReleaseParams{
+					MediaObjectID: row.MediaObjectID, ReleaseTitle: release.Title, Source: release.Source, ReleaseGroup: release.Group,
+					Revision: int64(max(release.Revision, 1)),
+				})
+			}
+		}
+		if len(found) > 0 {
+			err = p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+				queries := librarydb.New(tx)
+				for _, one := range found {
+					if err := queries.AddNameRelease(ctx, one); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				return recorded, fmt.Errorf("library: releases read from names: %w", err)
+			}
+			recorded += len(found)
+		}
+		if len(rows) < page {
+			return recorded, nil
+		}
+	}
+}
+
+// NameRelease is what a library file's own name says of the release it came in.
+type NameRelease struct {
+	Title, Source, Group string
+	Revision             int
+}
+
 // FinishPendingRecounts recounts the works of every marking a stop interrupted; a second call finds nothing to do.
 func (p Physical) FinishPendingRecounts(ctx context.Context) error {
 	pending, err := librarydb.New(p.store.Read()).ListMissingRecounts(ctx)

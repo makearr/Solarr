@@ -34,6 +34,8 @@ type Querier interface {
 	AddLibraryPath(ctx context.Context, arg AddLibraryPathParams) (int64, error)
 	// Paths a media server has still to be told about. Column lists follow table order.
 	AddMediaServerPending(ctx context.Context, arg AddMediaServerPendingParams) error
+	// What a file's own name says of its release; a recorded grab is never replaced.
+	AddNameRelease(ctx context.Context, arg AddNameReleaseParams) error
 	AddPersonAlias(ctx context.Context, arg AddPersonAliasParams) error
 	// A further id of a person: the first person to claim it keeps it, so a key never moves between same-named people.
 	AddPersonExternalID(ctx context.Context, arg AddPersonExternalIDParams) error
@@ -866,6 +868,8 @@ type Querier interface {
 	// Of these works, the ones no file holds and no person asked for.
 	ListFilelessUnrequestedWorks(ctx context.Context, workIds interface{}) ([]ListFilelessUnrequestedWorksRow, error)
 	ListFilesForDesiredItem(ctx context.Context, desiredItemID int64) ([]DesiredItemFile, error)
+	// Files of a root with no record of the release they came in, for reading it from their names.
+	ListFilesWithoutRelease(ctx context.Context, arg ListFilesWithoutReleaseParams) ([]ListFilesWithoutReleaseRow, error)
 	// The episode titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
 	ListFolderFileTitles(ctx context.Context, arg ListFolderFileTitlesParams) ([]ListFolderFileTitlesRow, error)
 	// Episodes of the series in a franchise of two or more series of a library, to find the events that run across them.

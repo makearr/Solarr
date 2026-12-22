@@ -133,6 +133,7 @@ type Job struct {
 	sliceBudget  time.Duration
 	fsys         fsx.FS
 	waiting      Waiting
+	releaseName  func(relPath string) (library.NameRelease, bool)
 }
 
 // Config is what a Job needs. Every field is required except Logger.
@@ -151,6 +152,8 @@ type Config struct {
 	Measurements Measurements
 	// Waiting lists the files ffprobe cannot read and asks again later; nil leaves them unrecorded.
 	Waiting Waiting
+	// ReleaseName reads the release a file name still states; nil reads none.
+	ReleaseName func(relPath string) (library.NameRelease, bool)
 }
 
 // DefaultSliceBudget keeps a 200,000-file music walk from holding a scan slot for hours while small libraries wait.
@@ -169,6 +172,7 @@ func NewJob(config Config) *Job {
 	return &Job{
 		measurements: config.Measurements,
 		waiting:      config.Waiting,
+		releaseName:  config.ReleaseName,
 		fsys:         config.FS,
 		sliceBudget:  budget,
 		sweeper:      NewSweeper(config.FS, config.Clock),
@@ -318,6 +322,11 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 	outcome := SweepOutcome{EmptyDirectories: result.EmptyDirectories}
 	if wholeRun && j.markMissing(ctx, root, sweptThrough) {
 		outcome.MissingSince = sweptThrough
+	}
+	if j.releaseName != nil {
+		if _, err := j.physical.RecordNameReleases(ctx, root.ID, j.releaseName); err != nil {
+			j.logger.Warn("releases not read from file names", slog.Int64("root_folder_id", root.ID), slog.Any("error", err))
+		}
 	}
 	if sweep.Housekeeping != nil {
 		if err := sweep.Housekeeping.AfterSweep(ctx, root, payload.CategoryID, outcome); err != nil {

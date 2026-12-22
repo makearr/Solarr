@@ -680,6 +680,7 @@ type MediaObjectRelease struct {
 	Revision      int64
 	IndexerID     sql.NullInt64
 	GrabbedAt     int64
+	FromName      int64
 }
 
 type MediaObjectStashPhash struct {
