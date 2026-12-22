@@ -488,7 +488,8 @@ func (s Service) Add(ctx context.Context, request AddRequest) (AddResult, error)
 		return AddResult{}, fmt.Errorf("movie: unknown monitor option %q", monitor)
 	}
 	movie, err := s.FetchFor(ctx, request.CategoryID, request.IDs)
-	if errors.Is(err, ErrNoSource) && request.Fallback != nil {
+	recordOnly := errors.Is(err, ErrNoSource) && request.Fallback != nil
+	if recordOnly {
 		movie, err = *request.Fallback, nil
 	}
 	if err != nil {
@@ -496,7 +497,12 @@ func (s Service) Add(ctx context.Context, request AddRequest) (AddResult, error)
 	}
 	now := s.Clock.Now()
 	availability := s.availability(request.CategoryID, request.Availability)
-	stored, err := s.Series.Upsert(ctx, now, ToWrite(movie, WriteOptions{Availability: availability, Now: now, Country: s.country()}))
+	write := ToWrite(movie, WriteOptions{Availability: availability, Now: now, Country: s.country()})
+	// Another app's record alone: marked until a provider knows the film.
+	if recordOnly {
+		write.Mark = library.MarkProvisional
+	}
+	stored, err := s.Series.Upsert(ctx, now, write)
 	if err != nil {
 		return AddResult{}, err
 	}

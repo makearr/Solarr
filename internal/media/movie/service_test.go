@@ -127,6 +127,11 @@ func TestAddStoresTheFallbackWhenNoSourceKnowsTheMovie(t *testing.T) {
 			t.Errorf("work by %s = %d %v %v", provider, work, found, err)
 		}
 	}
+	// Another app's record alone is shown as unconfirmed.
+	var state string
+	if err := opened.Read().QueryRowContext(t.Context(), "SELECT value FROM work_classification WHERE work_id = ? AND kind = ?", added.WorkID, library.MetadataStateKind).Scan(&state); err != nil || state != "provisional" {
+		t.Errorf("metadata state = %q, %v; want provisional", state, err)
+	}
 	// A source that answers without a title is no answer either.
 	untitled, _ := newService(t, fakeTMDB{configured: true, movie: tmdb.Movie{ID: 779452, ReleaseDate: "2010-06-01"}}, nil)
 	request.IDs.TMDB, request.Fallback.IDs.TMDB = 779452, 779452

@@ -17,6 +17,8 @@ func (p People) GenreTree(ctx context.Context, genreTree string, names []string)
 	queries := librarydb.New(p.store.Read())
 	tree := map[string]bool{}
 	for _, name := range names {
+		// A genre no tree lists still matches a rule that names it (a kind's "Amateur" or "Light Novel").
+		tree[strings.ToLower(strings.TrimSpace(name))] = true
 		ids, err := queries.ListTagsByAlias(ctx, librarydb.ListTagsByAliasParams{Alias: slugify(name), GenreTree: genreTree})
 		if err != nil {
 			return nil, fmt.Errorf("library: genre %q: %w", name, err)
