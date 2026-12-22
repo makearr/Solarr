@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- After an import, cover art, cue sheets, logs, subtitles and other non-media files left in the download folder go to the recycle bin too; only media that was not imported (or an unknown file) keeps the folder, and the download names it.
 - A finished SABnzbd or NZBGet download that Solarr turns away (already owned, worse, below the profile or blocked content) now goes to the recycle bin with Remove completed on. A refused torrent with a seeding goal stays in the client until the goal is met.
 - A quality profile's minimum score gain now applies to films, series, books and the other types too, not only music: a release equal in every tier replaces a file when it scores at least that much more and the file's release is known.
 - A scanned file whose name still states its source and release group counts like a grabbed one in upgrades (including PROPER and REPACK); files already in the library are read at their next scan.

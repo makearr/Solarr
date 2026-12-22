@@ -135,7 +135,7 @@ func TestPoll_WhatWasNotImportedStaysWithItsFolder(t *testing.T) {
 	e := newEnv(t)
 	sent := imported(t, e, "Heka Zanuvode GRP", jobDir, jobDir+"/one.mkv")
 	kept := []string{
-		"unknown.mkv", "other.flac", "cover.jpg", "rest.r00", "a.srt",
+		"unknown.mkv", "other.flac", "booklet.pdf", "rest.r00", "data.bin",
 		// A sample no smaller than the feature is not one.
 		"big-sample.mkv",
 	}
@@ -151,7 +151,7 @@ func TestPoll_WhatWasNotImportedStaysWithItsFolder(t *testing.T) {
 	}
 	e.run(t)
 
-	e.cleaned(t, sent, "8 of its files were not imported")
+	e.cleaned(t, sent, "not imported: big-sample.mkv, booklet.pdf, data.bin and 5 more")
 	if !slices.Equal(e.recycled, []string{jobDir + "/one.mkv"}) {
 		t.Errorf("recycled %v, want the imported file alone", e.recycled)
 	}
@@ -159,6 +159,20 @@ func TestPoll_WhatWasNotImportedStaysWithItsFolder(t *testing.T) {
 		if !e.exists(jobDir + "/" + file) {
 			t.Errorf("%s is gone", file)
 		}
+	}
+}
+
+func TestPoll_WhatIsNotMediaGoesWithTheImport(t *testing.T) {
+	e := newEnv(t)
+	sent := imported(t, e, "Heka Zanuvode GRP", jobDir, jobDir+"/one.mkv")
+	for _, file := range []string{"cover.jpg", "Art/back.PNG", "a.cue", "a.m3u", "a.log", "a.nfo", "a.srt", "a.par2"} {
+		e.write(t, jobDir+"/"+file, strings.Repeat("y", 40))
+	}
+	e.run(t)
+
+	e.cleaned(t, sent, "")
+	if e.exists(jobDir) || len(e.recycled) != 9 {
+		t.Errorf("folder there %t, recycled %v", e.exists(jobDir), e.recycled)
 	}
 }
 

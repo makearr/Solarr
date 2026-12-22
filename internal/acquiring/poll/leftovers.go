@@ -17,8 +17,11 @@ import (
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
-// junkExtensions is the junk of §10.7 told by its extension; samples and screenshots are told by name.
-var junkExtensions = []string{".nfo", ".txt", ".sfv", ".srr", ".url"}
+// nonMediaExtensions are the files beside media that §10.7 tidies, told by extension; images and subtitles by their kind.
+var nonMediaExtensions = []string{
+	".accurip", ".bat", ".cmd", ".cue", ".db", ".ds_store", ".exe", ".htm", ".html", ".lnk", ".log", ".m3u", ".m3u8",
+	".md5", ".nfo", ".nzb", ".par2", ".ps1", ".scr", ".sfv", ".sh", ".srr", ".txt", ".url", ".vbs",
+}
 
 // copyIdentity tells the bytes of a library copy.
 type copyIdentity struct {
@@ -31,8 +34,8 @@ type leftover struct {
 	size int64
 }
 
-// tidyLeftovers recycles what an import left of its download: the files the library holds a verified copy of, the junk
-// beside them and the folders that empties. It answers the note for what stays, empty when nothing does.
+// tidyLeftovers recycles what an import left of its download: the files the library holds a verified copy of, the
+// non-media beside them and the folders that empties. It answers the note for what stays, empty when nothing does.
 func (j *Job) tidyLeftovers(ctx context.Context, acquisition library.Acquisition) string {
 	if acquisition.DownloadDir == "" || j.config.Recycle == nil {
 		return ""
@@ -143,7 +146,7 @@ func (j *Job) tidy(ctx context.Context, acquisition library.Acquisition, dir str
 	}
 	if info.IsDir {
 		for _, file := range files {
-			if !slices.Contains(remove, file) && isJunk(strings.TrimPrefix(file.path, dir+"/"), file.size, largest) {
+			if !slices.Contains(remove, file) && isNonMedia(strings.TrimPrefix(file.path, dir+"/"), file.size, largest) {
 				remove = append(remove, file)
 			}
 		}
@@ -152,7 +155,7 @@ func (j *Job) tidy(ctx context.Context, acquisition library.Acquisition, dir str
 		return "", err
 	}
 	if len(remove) < len(files) {
-		return fmt.Sprintf("%d of its files were not imported", len(files)-len(remove)), nil
+		return notImported(dir, files, remove), nil
 	}
 	return "", nil
 }
@@ -350,8 +353,28 @@ func (j *Job) importedAmong(files []leftover, copies map[copyIdentity]bool) ([]l
 	return found, largest, nil
 }
 
-// isJunk says relPath is debris of §10.7; a media file is junk only as a sample smaller than what was imported.
-func isJunk(relPath string, size, largestImported int64) bool {
+// namedLeftovers is how many of the files that stay a note names.
+const namedLeftovers = 3
+
+// notImported names the files that keep the folder.
+func notImported(dir string, files, removed []leftover) string {
+	var names []string
+	for _, file := range files {
+		if !slices.Contains(removed, file) {
+			names = append(names, strings.TrimPrefix(file.path, dir+"/"))
+		}
+	}
+	more := ""
+	if len(names) > namedLeftovers {
+		more = fmt.Sprintf(" and %d more", len(names)-namedLeftovers)
+		names = names[:namedLeftovers]
+	}
+	return "not imported: " + strings.Join(names, ", ") + more
+}
+
+// isNonMedia says relPath is known not to be media; an unknown file is kept, and a video goes only as a sample smaller
+// than what was imported.
+func isNonMedia(relPath string, size, largestImported int64) bool {
 	if size < 0 {
 		return false
 	}
@@ -361,8 +384,8 @@ func isJunk(relPath string, size, largestImported int64) bool {
 		return filekind.IsSample(lower) && size < largestImported
 	case filekind.Audio, filekind.Book:
 		return false
-	case filekind.Image:
-		return slices.ContainsFunc([]string{"screenshot", "screens", "proof"}, func(mark string) bool { return strings.Contains(lower, mark) })
+	case filekind.Image, filekind.Subtitle:
+		return true
 	}
-	return slices.Contains(junkExtensions, path.Ext(lower))
+	return slices.Contains(nonMediaExtensions, path.Ext(lower))
 }
