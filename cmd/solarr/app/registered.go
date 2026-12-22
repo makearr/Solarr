@@ -1506,25 +1506,31 @@ func (p *process) recordPlacedByPart(ctx context.Context) error {
 	return library.NewUnidentified(p.library).SetPlacedByPart(ctx, types)
 }
 
-// registerTypeFacts hands the settings package what the registered types declare about their targets and video kinds,
-// and reads the libraries again so the facts apply to what was loaded before the registry existed.
+// registerTypeFacts hands the settings package what the registered types declare, and reads the libraries again so the
+// facts apply to what was loaded before the registry existed.
 func (p *process) registerTypeFacts(ctx context.Context) error {
-	families := map[string]string{}
-	kinds := map[string][]string{}
+	facts := map[string]settings.TypeFacts{}
 	for _, descriptor := range p.media.Descriptors() {
-		if descriptor.TargetFamily != "" {
-			families[string(descriptor.Key)] = descriptor.TargetFamily
-		}
-		if len(descriptor.VideoKinds) > 0 {
-			kinds[string(descriptor.Key)] = descriptor.VideoKinds
-		}
+		facts[string(descriptor.Key)] = typeFactsOf(descriptor)
 	}
-	settings.SetTargetFamilies(families)
-	settings.SetVideoKinds(kinds)
+	settings.SetTypeFacts(facts)
 	return p.cache.Reload(ctx)
 }
 
 func (p *process) libraryIdentity() *library.Identity {
 	identity := library.NewIdentity(p.library)
 	return &identity
+}
+
+func typeFactsOf(descriptor media.Descriptor) settings.TypeFacts {
+	facts := settings.TypeFacts{
+		TargetFamily: descriptor.TargetFamily, VideoKinds: descriptor.VideoKinds,
+		PageArchives: descriptor.PageArchives, TargetLabel: descriptor.TargetLabel, KindTargetLabels: map[string]string{},
+	}
+	for _, kind := range descriptor.Kinds {
+		if kind.TargetLabel != "" {
+			facts.KindTargetLabels[kind.Key] = kind.TargetLabel
+		}
+	}
+	return facts
 }

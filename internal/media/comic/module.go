@@ -222,6 +222,8 @@ func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
 		Key:          media.Key(MediaType),
 		TargetFamily: "book",
+		PageArchives: true,
+		TargetLabel:  "Comic default",
 		Label:        "Comics",
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Series", Many: "Series"},

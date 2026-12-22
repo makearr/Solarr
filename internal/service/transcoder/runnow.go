@@ -114,7 +114,7 @@ func (s *Service) noTargetBecause(ctx context.Context, rootID int64) error {
 		switch {
 		case one.Target == nil:
 			return fmt.Errorf("%w: the library %q has no quality target", ErrRunNoTarget, one.Name)
-		case one.MediaType == "book":
+		case settings.TargetFamily(one.MediaType) == "book" && !settings.PageArchives(one.MediaType):
 			return fmt.Errorf("%w: the quality target of the library %q names no ebook format; set its container to epub", ErrRunNoTarget, one.Name)
 		}
 		return fmt.Errorf("%w: the library %q has a target conversion does not cover", ErrRunNoTarget, one.Name)

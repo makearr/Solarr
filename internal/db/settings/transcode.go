@@ -322,7 +322,7 @@ func (l TranscodeLibrary) Kind() string {
 	switch {
 	case l.Target == nil:
 		return "other"
-	case l.MediaType == "comic":
+	case PageArchives(l.MediaType):
 		return "comic"
 	}
 	return l.Target.TranscodeKind()
