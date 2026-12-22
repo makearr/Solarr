@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -29,7 +30,9 @@ type LidarrImport struct {
 	Clock            clock.Clock
 	// Filters, when set, keeps Lidarr's release profiles and custom formats on the artists.
 	Filters ArtistFilters
-	Logger  *slog.Logger
+	// Tags, when set, keeps Lidarr's tags on the artists.
+	Tags   ArtistTags
+	Logger *slog.Logger
 }
 
 // ArtistFilters are the release rules kept on a followed person.
@@ -38,10 +41,17 @@ type ArtistFilters interface {
 	ReplaceOfSubject(ctx context.Context, subject library.Subject, filters []library.ReleaseFilter) error
 }
 
+// ArtistTags are the tags kept on a person.
+type ArtistTags interface {
+	SubjectUserTags(ctx context.Context, subject library.Subject) ([]library.TagName, error)
+	SetSubjectUserTags(ctx context.Context, subject library.Subject, genreTree string, names []string) error
+}
+
 // Import walks Lidarr's artists; one album failing does not stop the artist's others.
 func (l LidarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrImportCounts, error) {
 	client, options := run.Client, run.Options
 	profileFilters := l.profileFilters(ctx, run)
+	tagLabels := l.lidarrTagLabels(ctx, client)
 	var rules arrmap.ReleaseRules
 	if l.Filters != nil {
 		rules = arrmap.ReadReleaseRules(ctx, client, l.Logger)
@@ -63,6 +73,7 @@ func (l LidarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 				return counts, err
 			}
 			l.carryOverFilters(ctx, personID, artist, rules)
+			l.carryOverTags(ctx, personID, artist, tagLabels)
 			if created {
 				counts.ArtistsCreated++
 			} else {
@@ -164,6 +175,52 @@ func (l LidarrImport) carryOverFilters(ctx context.Context, personID int64, arti
 	}
 	if err != nil && l.Logger != nil {
 		l.Logger.Warn("lidarr import: release rules not carried over", "artist", artist.ArtistName, "error", err)
+	}
+}
+
+// lidarrTagLabels are the instance's tag labels by id; none when there is no place to keep them or Lidarr will not say.
+func (l LidarrImport) lidarrTagLabels(ctx context.Context, client arrimport.LidarrClient) map[int64]string {
+	if l.Tags == nil {
+		return nil
+	}
+	tags, err := client.Tags(ctx)
+	if err != nil {
+		if l.Logger != nil {
+			l.Logger.Warn("lidarr import: tags not read", "error", err)
+		}
+		return nil
+	}
+	labels := make(map[int64]string, len(tags))
+	for _, tag := range tags {
+		labels[tag.ID] = tag.Label
+	}
+	return labels
+}
+
+// carryOverTags gives an artist the labels of its Lidarr tags, beside any the person already has.
+func (l LidarrImport) carryOverTags(ctx context.Context, personID int64, artist arrimport.LidarrArtist, labels map[int64]string) {
+	if l.Tags == nil || len(artist.Tags) == 0 {
+		return
+	}
+	subject := library.Subject{Type: "person", ID: personID}
+	held, err := l.Tags.SubjectUserTags(ctx, subject)
+	if err == nil {
+		names := make([]string, 0, len(held)+len(artist.Tags))
+		for _, tag := range held {
+			names = append(names, tag.Name)
+		}
+		for _, id := range artist.Tags {
+			if label := labels[id]; label != "" && !slices.Contains(names, label) {
+				names = append(names, label)
+			}
+		}
+		if len(names) == len(held) {
+			return
+		}
+		err = l.Tags.SetSubjectUserTags(ctx, subject, "", names)
+	}
+	if err != nil && l.Logger != nil {
+		l.Logger.Warn("lidarr import: tags not carried over", "artist", artist.ArtistName, "error", err)
 	}
 }
 

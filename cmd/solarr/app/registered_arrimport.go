@@ -36,7 +36,7 @@ func (p *process) arrImporters() map[settings.ArrApp]arrmap.Importer {
 		settings.ArrAppLidarr: music.LidarrImport{
 			Categories: categories, Identity: library.NewIdentity(p.library), People: library.NewPeople(p.library), Desired: library.NewDesired(p.library),
 			Monitors: monitors, DefaultProfileID: p.defaultQualityProfileID, Clock: wall,
-			Filters: library.NewReleaseFilters(p.library), Logger: p.logger,
+			Filters: library.NewReleaseFilters(p.library), Tags: library.NewPeople(p.library), Logger: p.logger,
 		},
 		settings.ArrAppSonarr: tv.SonarrImport{
 			Adder: p.tvService(), Cache: p.cache, Desired: library.NewDesired(p.library), ProfileFor: profileFor,

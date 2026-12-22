@@ -106,10 +106,15 @@ type TagName struct {
 
 // UserTags answers the tags a person assigned to a work.
 func (p People) UserTags(ctx context.Context, workID int64) ([]TagName, error) {
+	return p.SubjectUserTags(ctx, Subject{Type: subjectWork, ID: workID})
+}
+
+// SubjectUserTags answers the tags a person assigned to a work, person or organisation.
+func (p People) SubjectUserTags(ctx context.Context, subject Subject) ([]TagName, error) {
 	rows, err := librarydb.New(p.store.Read()).ListTagNamesForSubjectBySource(ctx,
-		librarydb.ListTagNamesForSubjectBySourceParams{SubjectType: "work", SubjectID: workID, Source: userTagSource})
+		librarydb.ListTagNamesForSubjectBySourceParams{SubjectType: subject.Type, SubjectID: subject.ID, Source: userTagSource})
 	if err != nil {
-		return nil, fmt.Errorf("library: user tags of work %d: %w", workID, err)
+		return nil, fmt.Errorf("library: user tags of %s %d: %w", subject.Type, subject.ID, err)
 	}
 	tags := make([]TagName, len(rows))
 	for i, row := range rows {
@@ -121,10 +126,15 @@ func (p People) UserTags(ctx context.Context, workID int64) ([]TagName, error) {
 // SetUserTags makes names the work's own tags: a name its genre tree knows is that tag, any other a free label, created
 // when new; provider-assigned tags are untouched.
 func (p People) SetUserTags(ctx context.Context, workID int64, genreTree string, names []string) error {
+	return p.SetSubjectUserTags(ctx, Subject{Type: subjectWork, ID: workID}, genreTree, names)
+}
+
+// SetSubjectUserTags is SetUserTags for a work, person or organisation.
+func (p People) SetSubjectUserTags(ctx context.Context, subject Subject, genreTree string, names []string) error {
 	err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
 		if err := queries.ClearProviderTagAssignments(ctx, librarydb.ClearProviderTagAssignmentsParams{
-			SubjectType: "work", SubjectID: workID, Source: userTagSource,
+			SubjectType: subject.Type, SubjectID: subject.ID, Source: userTagSource,
 		}); err != nil {
 			return fmt.Errorf("clear existing: %w", err)
 		}
@@ -135,7 +145,7 @@ func (p People) SetUserTags(ctx context.Context, workID int64, genreTree string,
 			}
 			for _, id := range ids {
 				if err := queries.AssignTag(ctx, librarydb.AssignTagParams{
-					TagID: id, SubjectType: "work", SubjectID: workID, Source: userTagSource,
+					TagID: id, SubjectType: subject.Type, SubjectID: subject.ID, Source: userTagSource,
 				}); err != nil {
 					return fmt.Errorf("assign tag %q: %w", name, err)
 				}
@@ -144,10 +154,13 @@ func (p People) SetUserTags(ctx context.Context, workID int64, genreTree string,
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("library: set user tags of work %d: %w", workID, err)
+		return fmt.Errorf("library: set user tags of %s %d: %w", subject.Type, subject.ID, err)
 	}
 	return nil
 }
+
+// subjectWork is a work as the subject of a tag assignment.
+const subjectWork = "work"
 
 // userTag is the tag a person's name means: the genre tree's by name or alias, else the free label, created when new.
 func userTag(ctx context.Context, queries *librarydb.Queries, genreTree, name string) ([]int64, error) {

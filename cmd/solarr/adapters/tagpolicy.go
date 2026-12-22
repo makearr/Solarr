@@ -143,3 +143,34 @@ func (a TagPolicies) Effects(ctx context.Context, workID int64) (gen.TagEffects,
 	}
 	return effects, nil
 }
+
+// SubjectTags implements apiserver.TagPolicies.
+func (a TagPolicies) SubjectTags(ctx context.Context, subject string, id int64) ([]string, error) {
+	of := library.Subject{Type: subject, ID: id}
+	if err := (WorkReleaseFilters{Filters: a.Filters}).requireSubject(ctx, of); err != nil {
+		return nil, err
+	}
+	tags, err := a.Tags.SubjectUserTags(ctx, of)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(tags))
+	for i, tag := range tags {
+		names[i] = tag.Name
+	}
+	return names, nil
+}
+
+// SetSubjectTags implements apiserver.TagPolicies.
+func (a TagPolicies) SetSubjectTags(ctx context.Context, subject string, id int64, names []string) error {
+	of := library.Subject{Type: subject, ID: id}
+	if err := (WorkReleaseFilters{Filters: a.Filters}).requireSubject(ctx, of); err != nil {
+		return err
+	}
+	// Neither belongs to a media type, so their tags are free labels.
+	err := a.Tags.SetSubjectUserTags(ctx, of, "", names)
+	if errors.Is(err, library.ErrTagName) {
+		return fmt.Errorf("%w: a tag needs a letter or a digit", apiserver.ErrInvalidChoice)
+	}
+	return err
+}

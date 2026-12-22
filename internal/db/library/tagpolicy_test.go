@@ -231,3 +231,35 @@ func TestWithheldWebhooks_OneLimitedToTagsHearsOnlyOfWorksCarryingOne(t *testing
 		t.Errorf("after the webhook went and the merge = %+v, %v", got, err)
 	}
 }
+
+func TestSetSubjectUserTags_AnArtistsTagsAreInEffectOnTheirWorks(t *testing.T) {
+	opened, _ := newLibrary(t)
+	album, _, _, _ := taggedAlbum(t, opened)
+	people := library.NewPeople(opened)
+	artist, err := people.ResolvePerson(t.Context(), firstSeen, library.PersonLink{Provider: "test", ExternalID: "ada", Person: library.PersonIdentity{Name: "Ada Vale"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	subject := library.Subject{Type: "person", ID: artist}
+	if err := people.SetSubjectUserTags(t.Context(), subject, "", []string{"Vinyl"}); err != nil {
+		t.Fatal(err)
+	}
+	held, err := people.SubjectUserTags(t.Context(), subject)
+	if err != nil || len(held) != 1 || held[0].Name != "Vinyl" {
+		t.Fatalf("the artist's tags = %+v, %v", held, err)
+	}
+	tags, err := library.TagsInEffect(t.Context(), opened, album)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inherited []string
+	for _, tag := range tags {
+		if tag.Via == "Ada Vale" {
+			inherited = append(inherited, tag.Name)
+		}
+	}
+	// "Alpha" was put there by the fixture under the same source, so the new set replaced it.
+	if !slices.Equal(inherited, []string{"Vinyl"}) {
+		t.Errorf("inherited = %v, want the artist's new tag alone", inherited)
+	}
+}

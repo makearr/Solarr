@@ -277,6 +277,8 @@ const catalogue = {
   "tagEffects.profileOverruled": "quality profile {name} (not used: decided before it)",
   "tagEffects.indexers": "may use {names}",
   "tagEffects.webhooks": "told to {names}",
+  "subjectTags.label": "Tags",
+  "subjectTags.placeholder": "Comma separated; their items have them too",
   "releaseFilters.open": "Release rules",
   "tags.policies": "What the tag {name} does",
   "releaseFilters.none": "No rules: every release is judged by the quality profile alone.",

@@ -253,7 +253,7 @@ func (lidarrWithAlbums) RoundTrip(request *http.Request) (*http.Response, error)
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
 }
 
-// lidarrWithRules is lidarrAnswers with a release profile and a scored custom format.
+// lidarrWithRules is lidarrAnswers with a release profile, a scored custom format and a tag on the artist.
 type lidarrWithRules struct{ lidarrAnswers }
 
 func (served lidarrWithRules) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -261,9 +261,16 @@ func (served lidarrWithRules) RoundTrip(request *http.Request) (*http.Response, 
 		"/api/v1/releaseprofile": `[{"id":1,"enabled":true,"required":["flac"],"ignored":[],"indexerId":0,"tags":[]}]`,
 		"/api/v1/customformat":   `[{"id":3,"name":"Group","specifications":[{"implementation":"ReleaseTitleSpecification","fields":[{"name":"value","value":"GRP"}]}]}]`,
 		"/api/v1/qualityprofile": `[{"id":2,"name":"p","formatItems":[{"format":3,"score":40}]}]`,
+		"/api/v1/tag":            `[{"id":6,"label":"vinyl"}]`,
 	}[request.URL.Path]
 	if !found {
-		return served.lidarrAnswers.RoundTrip(request)
+		response, err := served.lidarrAnswers.RoundTrip(request)
+		if err != nil || request.URL.Path != "/api/v1/artist" {
+			return response, err
+		}
+		artists, err := io.ReadAll(response.Body)
+		response.Body = io.NopCloser(strings.NewReader(strings.Replace(string(artists), `"id":5,`, `"id":5,"tags":[6],`, 1)))
+		return response, err
 	}
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
 }
@@ -275,7 +282,7 @@ func TestLidarrImport_CarriesReleaseRulesOntoTheArtist(t *testing.T) {
 	people, filters := library.NewPeople(opened), library.NewReleaseFilters(opened)
 	importer := music.LidarrImport{
 		Categories: fakeCategories{addLibraryID: settings.Category{ID: addLibraryID, MediaType: string(music.MediaType), QualityProfileID: &profileID}},
-		Identity:   identity, People: people, Desired: library.NewDesired(opened), DefaultProfileID: 1, Clock: fake, Filters: filters,
+		Identity:   identity, People: people, Desired: library.NewDesired(opened), DefaultProfileID: 1, Clock: fake, Filters: filters, Tags: people,
 	}
 	wall := clock.NewFakeAtEpoch()
 	client := httpx.NewClient(wall, httpx.NewGuard(nil, nil, nil),
@@ -305,5 +312,9 @@ func TestLidarrImport_CarriesReleaseRulesOntoTheArtist(t *testing.T) {
 	want := []library.ReleaseFilter{{Kind: "must_contain", Value: "flac"}, {Kind: "prefer", Value: "GRP", IsRegex: true, Score: 40}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("rules on the artist = %+v, %v; want %+v", got, err, want)
+	}
+	tags, err := people.SubjectUserTags(t.Context(), library.Subject{Type: "person", ID: artist})
+	if err != nil || len(tags) != 1 || tags[0].Name != "vinyl" {
+		t.Errorf("tags on the artist = %+v, %v; want Lidarr's", tags, err)
 	}
 }

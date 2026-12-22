@@ -10,6 +10,7 @@ import { remoteImage } from "@/lib/remoteImage";
 import { invalidatePeopleLists, invalidateWorkLists, useLibraries } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { Button } from "@/ui/Button";
+import { SubjectTags } from "./SubjectTags";
 import { ReleaseFiltersDialog } from "./work/ReleaseFiltersDialog";
 
 type Follow = components["schemas"]["Follow"];
@@ -42,7 +43,7 @@ export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subje
       (library.permission === "add" || library.permission === "manage") &&
       followableIn(mediaTypes.find((type) => type.key === library.media_type), subject),
   );
-  if (shown.length === 0) return null;
+  if (shown.length === 0 && !administrator) return null;
   return (
     <div className="flex flex-col gap-2 text-xs">
       {shown.map((library) => (
@@ -57,6 +58,7 @@ export function FollowPanel({ subject, subjectId, libraryIds }: { subject: Subje
           many={shown.length > 1}
         />
       ))}
+      {administrator && <SubjectTags subject={subject} subjectId={subjectId} />}
       {administrator && (
         <div>
           <Button icon={<Filter aria-hidden className="size-4" />} onClick={() => setFiltering(true)}>

@@ -14955,6 +14955,9 @@ type ListOrganisationKnownForParams struct {
 // SetOrganisationReleaseFiltersJSONBody defines body for SetOrganisationReleaseFilters for application/json ContentType.
 type SetOrganisationReleaseFiltersJSONBody = []ReleaseFilter
 
+// SetOrganisationTagsJSONBody defines body for SetOrganisationTags for application/json ContentType.
+type SetOrganisationTagsJSONBody = []string
+
 // ListPacksParams defines parameters for ListPacks.
 type ListPacksParams struct {
 	AfterId *int64 `form:"after_id,omitempty" json:"after_id,omitempty"`
@@ -15047,6 +15050,9 @@ type MergePersonJSONBody struct {
 
 // SetPersonReleaseFiltersJSONBody defines body for SetPersonReleaseFilters for application/json ContentType.
 type SetPersonReleaseFiltersJSONBody = []ReleaseFilter
+
+// SetPersonTagsJSONBody defines body for SetPersonTags for application/json ContentType.
+type SetPersonTagsJSONBody = []string
 
 // GetRequestPriorityParams defines parameters for GetRequestPriority.
 type GetRequestPriorityParams struct {
@@ -16093,6 +16099,9 @@ type PreviewOrganisationFollowJSONRequestBody = FollowRequest
 // SetOrganisationReleaseFiltersJSONRequestBody defines body for SetOrganisationReleaseFilters for application/json ContentType.
 type SetOrganisationReleaseFiltersJSONRequestBody = SetOrganisationReleaseFiltersJSONBody
 
+// SetOrganisationTagsJSONRequestBody defines body for SetOrganisationTags for application/json ContentType.
+type SetOrganisationTagsJSONRequestBody = SetOrganisationTagsJSONBody
+
 // MarkNotSameContentJSONRequestBody defines body for MarkNotSameContent for application/json ContentType.
 type MarkNotSameContentJSONRequestBody MarkNotSameContentJSONBody
 
@@ -16116,6 +16125,9 @@ type MergePersonJSONRequestBody MergePersonJSONBody
 
 // SetPersonReleaseFiltersJSONRequestBody defines body for SetPersonReleaseFilters for application/json ContentType.
 type SetPersonReleaseFiltersJSONRequestBody = SetPersonReleaseFiltersJSONBody
+
+// SetPersonTagsJSONRequestBody defines body for SetPersonTags for application/json ContentType.
+type SetPersonTagsJSONRequestBody = SetPersonTagsJSONBody
 
 // UpdatePrioritySettingsJSONRequestBody defines body for UpdatePrioritySettings for application/json ContentType.
 type UpdatePrioritySettingsJSONRequestBody = PrioritySettings
@@ -17211,6 +17223,12 @@ type ServerInterface interface {
 	// SetOrganisationReleaseFilters Replace the release rules kept on this organisation. Administrator only.
 	// (PUT /organisations/{id}/release-filters)
 	SetOrganisationReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
+	// GetOrganisationTags The tags put on this organisation. Administrator only.
+	// (GET /organisations/{id}/tags)
+	GetOrganisationTags(w http.ResponseWriter, r *http.Request, id int64)
+	// SetOrganisationTags Replace the tags put on this organisation; their works have them in effect. Administrator only.
+	// (PUT /organisations/{id}/tags)
+	SetOrganisationTags(w http.ResponseWriter, r *http.Request, id int64)
 	// ListPacks Every detected pack (ADR-50, todo 4.11), newest first.
 	// (GET /packs)
 	ListPacks(w http.ResponseWriter, r *http.Request, params ListPacksParams)
@@ -17283,6 +17301,12 @@ type ServerInterface interface {
 	// SearchPersonMissing Search every monitored, incomplete album of this artist, in the background (the artist page's "Search all missing").
 	// (POST /people/{id}/search)
 	SearchPersonMissing(w http.ResponseWriter, r *http.Request, id int64)
+	// GetPersonTags The tags put on this person. Administrator only.
+	// (GET /people/{id}/tags)
+	GetPersonTags(w http.ResponseWriter, r *http.Request, id int64)
+	// SetPersonTags Replace the tags put on this person; their works have them in effect. Administrator only.
+	// (PUT /people/{id}/tags)
+	SetPersonTags(w http.ResponseWriter, r *http.Request, id int64)
 	// GetPrioritySettings ADR-36's trigger weights and ADR-55's freshness window.
 	// (GET /priority)
 	GetPrioritySettings(w http.ResponseWriter, r *http.Request)
@@ -19628,6 +19652,18 @@ func (_ Unimplemented) SetOrganisationReleaseFilters(w http.ResponseWriter, r *h
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetOrganisationTags The tags put on this organisation. Administrator only.
+// (GET /organisations/{id}/tags)
+func (_ Unimplemented) GetOrganisationTags(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetOrganisationTags Replace the tags put on this organisation; their works have them in effect. Administrator only.
+// (PUT /organisations/{id}/tags)
+func (_ Unimplemented) SetOrganisationTags(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListPacks Every detected pack (ADR-50, todo 4.11), newest first.
 // (GET /packs)
 func (_ Unimplemented) ListPacks(w http.ResponseWriter, r *http.Request, params ListPacksParams) {
@@ -19769,6 +19805,18 @@ func (_ Unimplemented) RemovePerson(w http.ResponseWriter, r *http.Request, id i
 // SearchPersonMissing Search every monitored, incomplete album of this artist, in the background (the artist page's "Search all missing").
 // (POST /people/{id}/search)
 func (_ Unimplemented) SearchPersonMissing(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPersonTags The tags put on this person. Administrator only.
+// (GET /people/{id}/tags)
+func (_ Unimplemented) GetPersonTags(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPersonTags Replace the tags put on this person; their works have them in effect. Administrator only.
+// (PUT /people/{id}/tags)
+func (_ Unimplemented) SetPersonTags(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29104,6 +29152,58 @@ func (siw *ServerInterfaceWrapper) SetOrganisationReleaseFilters(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
+// GetOrganisationTags operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganisationTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganisationTags(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetOrganisationTags operation middleware
+func (siw *ServerInterfaceWrapper) SetOrganisationTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetOrganisationTags(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPacks operation middleware
 func (siw *ServerInterfaceWrapper) ListPacks(w http.ResponseWriter, r *http.Request) {
 
@@ -29982,6 +30082,58 @@ func (siw *ServerInterfaceWrapper) SearchPersonMissing(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SearchPersonMissing(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPersonTags operation middleware
+func (siw *ServerInterfaceWrapper) GetPersonTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPersonTags(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPersonTags operation middleware
+func (siw *ServerInterfaceWrapper) SetPersonTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPersonTags(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37210,6 +37362,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/tag-effects", wrapper.GetWorkTagEffects)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/people/{id}/tags", wrapper.GetPersonTags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/people/{id}/tags", wrapper.SetPersonTags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organisations/{id}/tags", wrapper.GetOrganisationTags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/organisations/{id}/tags", wrapper.SetOrganisationTags)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/tags/{id}/policy", wrapper.GetTagPolicy)
