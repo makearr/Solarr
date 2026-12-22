@@ -1527,6 +1527,7 @@ func typeFactsOf(descriptor media.Descriptor) settings.TypeFacts {
 		TargetFamily: descriptor.TargetFamily, VideoKinds: descriptor.VideoKinds,
 		PageArchives: descriptor.PageArchives, TargetLabel: descriptor.TargetLabel, KindTargetLabels: map[string]string{},
 		MetadataSources: descriptor.MetadataSources, KindMetadataSources: map[string][]string{},
+		NoStartingLanguages: descriptor.NoStartingLanguages, TakesSpokenRecordings: descriptor.TakesSpokenRecordings,
 	}
 	for _, kind := range descriptor.Kinds {
 		if kind.TargetLabel != "" {

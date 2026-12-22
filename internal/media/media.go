@@ -83,6 +83,12 @@ type Descriptor struct {
 	TargetLabel string
 	// MetadataSources is the provider order a library of the type starts with.
 	MetadataSources []string `json:"-"`
+	// NoStartingLanguages says a new library of the type prefers no language until a person sets one.
+	NoStartingLanguages bool `json:"-"`
+	// TakesSpokenRecordings says audiobooks and audio dramas belong in a library of the type, not where they were looked up.
+	TakesSpokenRecordings bool `json:"-"`
+	// FetchesOwnPictures says the type queues its pictures itself, so no sweep is queued after other jobs.
+	FetchesOwnPictures bool `json:"-"`
 	// Adult says every library of the type holds adult content, which the interface hides and confirms.
 	Adult bool
 	// OptionalVideoSubtypes are the video subtypes a library of the type may switch on as wanted (music videos beside albums).

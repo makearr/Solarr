@@ -39,13 +39,14 @@ func TestLookupSamples_AreTheChangeSinceTheLastMinute(t *testing.T) {
 
 func TestArtworkJobsAfter_AskForEveryHeldTypeExceptMusicAfterIdentifyingWork(t *testing.T) {
 	held := []string{"tv", "music", "movie"}
-	if got := artworkJobsAfter(jobs.PoolScan, "scan.root", held); !reflect.DeepEqual(got, []jobs.Type{"tv.artwork", "movie.artwork"}) {
+	ownsMusic := func(mediaType string) bool { return mediaType == "music" }
+	if got := artworkJobsAfter(jobs.PoolScan, "scan.root", held, ownsMusic); !reflect.DeepEqual(got, []jobs.Type{"tv.artwork", "movie.artwork"}) {
 		t.Errorf("after a scan = %v, want the tv and movie sweeps", got)
 	}
-	if got := artworkJobsAfter(jobs.PoolMetadata, "tv.artwork", held); !reflect.DeepEqual(got, []jobs.Type(nil)) {
+	if got := artworkJobsAfter(jobs.PoolMetadata, "tv.artwork", held, ownsMusic); !reflect.DeepEqual(got, []jobs.Type(nil)) {
 		t.Errorf("after a sweep = %v, want nothing, or sweeps would queue each other", got)
 	}
-	if got := artworkJobsAfter(jobs.PoolTranscode, "transcode.run", held); got != nil {
+	if got := artworkJobsAfter(jobs.PoolTranscode, "transcode.run", held, ownsMusic); got != nil {
 		t.Errorf("after a conversion = %v, want nothing", got)
 	}
 }

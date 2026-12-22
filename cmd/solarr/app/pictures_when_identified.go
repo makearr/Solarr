@@ -18,8 +18,8 @@ const pictureDelay = 30 * time.Second
 const pictureSweepGap = 30 * time.Minute
 
 // artworkJobsAfter are the picture sweeps a finished job asks for: a scan, rescan or metadata job may have identified
-// works, so each held type's sweep is queued once. Music runs its own cover job after each enrichment batch.
-func artworkJobsAfter(pool jobs.Pool, jobType jobs.Type, held []string) []jobs.Type {
+// works, so each held type's sweep is queued once, except a type that queues its pictures itself.
+func artworkJobsAfter(pool jobs.Pool, jobType jobs.Type, held []string, ownsPictures func(string) bool) []jobs.Type {
 	switch pool {
 	case jobs.PoolScan, jobs.PoolRescan, jobs.PoolMetadata, jobs.PoolImport:
 	default:
@@ -31,9 +31,8 @@ func artworkJobsAfter(pool jobs.Pool, jobType jobs.Type, held []string) []jobs.T
 	}
 	var wanted []jobs.Type
 	for _, mediaType := range held {
-		sweep := jobs.Type(mediaType + ".artwork")
-		if mediaType != "music" {
-			wanted = append(wanted, sweep)
+		if !ownsPictures(mediaType) {
+			wanted = append(wanted, jobs.Type(mediaType+".artwork"))
 		}
 	}
 	return wanted
@@ -55,7 +54,11 @@ func (p *process) fetchPicturesAfter(jobType string) {
 		}
 	}
 	runAfter := clock.NewSystem().Now().Add(pictureDelay)
-	for _, sweep := range artworkJobsAfter(definition.Pool, jobs.Type(jobType), held) {
+	owns := map[string]bool{}
+	for _, descriptor := range p.media.Descriptors() {
+		owns[string(descriptor.Key)] = descriptor.FetchesOwnPictures
+	}
+	for _, sweep := range artworkJobsAfter(definition.Pool, jobs.Type(jobType), held, func(mediaType string) bool { return owns[mediaType] }) {
 		if _, registered := p.jobRegistry.Lookup(sweep); !registered {
 			continue
 		}

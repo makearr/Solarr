@@ -183,15 +183,16 @@ func (m Module) Descriptor() media.Descriptor {
 		family, sources = "spoken", settings.DefaultAudiobookSources
 	}
 	return media.Descriptor{
-		TargetFamily:    family,
-		MetadataSources: sources,
-		Key:             media.Key(format.MediaType),
-		Label:           format.Label,
-		GenreTree:       GenreTree,
-		Vocabulary:      vocabulary,
-		Levels:          format.Levels(),
-		Roles:           roles,
-		Facets:          format.facets(),
+		TargetFamily:          family,
+		MetadataSources:       sources,
+		TakesSpokenRecordings: format.ByFolder,
+		Key:                   media.Key(format.MediaType),
+		Label:                 format.Label,
+		GenreTree:             GenreTree,
+		Vocabulary:            vocabulary,
+		Levels:                format.Levels(),
+		Roles:                 roles,
+		Facets:                format.facets(),
 		MonitorOptions: []media.Choice{
 			{Key: string(MonitorBook), Label: format.One + " only"},
 			{Key: string(MonitorBookAndSeries), Label: format.One + " and series"},

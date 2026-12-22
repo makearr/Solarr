@@ -11,7 +11,7 @@ func init() {
 	SetTypeFacts(map[string]TypeFacts{
 		"tv":    {TargetFamily: "video", MetadataSources: DefaultSeriesSources, KindMetadataSources: map[string][]string{"anime": DefaultAnimeSources}},
 		"movie": {TargetFamily: "video", MetadataSources: DefaultMovieSources},
-		"adult": {TargetFamily: "video", MetadataSources: DefaultAdultSources},
+		"adult": {TargetFamily: "video", MetadataSources: DefaultAdultSources, NoStartingLanguages: true},
 		"book":  {TargetFamily: "book", MetadataSources: DefaultBookSources},
 		"comic": {
 			TargetFamily: "book", PageArchives: true, TargetLabel: "Comic default", KindTargetLabels: map[string]string{"manga": "Manga default"},
@@ -19,7 +19,7 @@ func init() {
 		},
 		"audiobook": {TargetFamily: "spoken", MetadataSources: DefaultAudiobookSources, KindMetadataSources: map[string][]string{"audio_drama": audio}},
 		"music": {
-			VideoKinds: []string{"concert_videos", "music_videos"}, MetadataSources: append([]string{SourceWikidata}, DefaultMetadataSourceOrder...),
+			VideoKinds: []string{"concert_videos", "music_videos"}, NoStartingLanguages: true, MetadataSources: append([]string{SourceWikidata}, DefaultMetadataSourceOrder...),
 		},
 	})
 }

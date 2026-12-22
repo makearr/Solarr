@@ -6,6 +6,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/adult"
 	"github.com/makearr/Solarr/internal/media/book"
 	"github.com/makearr/Solarr/internal/media/comic"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -38,5 +39,27 @@ func TestTypeFactsCarryEachModulesProviderOrder(t *testing.T) {
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s %q = %v, want %v", c.module.Descriptor().Key, c.kind, got, c.want)
 		}
+	}
+}
+
+func TestTypeFactsCarryWhatCoreAsksOfAType(t *testing.T) {
+	modules := []media.Module{music.Module{}, tv.Module{}, comic.Module{}, book.Module{Format: book.Ebook}, book.Module{Format: book.Audiobook}, adult.Module{}}
+	var noLanguages, spoken, ownPictures []media.Key
+	for _, module := range modules {
+		descriptor := module.Descriptor()
+		facts := typeFactsOf(descriptor)
+		if facts.NoStartingLanguages {
+			noLanguages = append(noLanguages, descriptor.Key)
+		}
+		if facts.TakesSpokenRecordings {
+			spoken = append(spoken, descriptor.Key)
+		}
+		if descriptor.FetchesOwnPictures {
+			ownPictures = append(ownPictures, descriptor.Key)
+		}
+	}
+	if !slices.Equal(noLanguages, []media.Key{music.MediaType, adult.MediaType}) || !slices.Equal(spoken, []media.Key{"audiobook"}) ||
+		!slices.Equal(ownPictures, []media.Key{music.MediaType}) {
+		t.Errorf("no languages %v, spoken %v, own pictures %v", noLanguages, spoken, ownPictures)
 	}
 }

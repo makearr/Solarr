@@ -18,6 +18,10 @@ type TypeFacts struct {
 	MetadataSources []string
 	// KindMetadataSources are the library kinds that start with another order.
 	KindMetadataSources map[string][]string
+	// NoStartingLanguages says a new library prefers no language until a person sets one.
+	NoStartingLanguages bool
+	// TakesSpokenRecordings says audiobooks and audio dramas belong here.
+	TakesSpokenRecordings bool
 }
 
 var typeFacts atomic.Pointer[map[string]TypeFacts]
@@ -34,3 +38,20 @@ func factsOf(mediaType string) TypeFacts {
 
 // PageArchives says a media type's files are archives of page images.
 func PageArchives(mediaType string) bool { return factsOf(mediaType).PageArchives }
+
+// NoStartingLanguages says a new library of the type prefers no language.
+func NoStartingLanguages(mediaType string) bool { return factsOf(mediaType).NoStartingLanguages }
+
+// SpokenRecordingType is the media type spoken recordings belong in, when one is registered.
+func SpokenRecordingType() (string, bool) {
+	held := typeFacts.Load()
+	if held == nil {
+		return "", false
+	}
+	for mediaType, facts := range *held {
+		if facts.TakesSpokenRecordings {
+			return mediaType, true
+		}
+	}
+	return "", false
+}
