@@ -398,3 +398,15 @@ func TestCommitMatchedUnit_ATrackHeldSeveralTimesTakesAFileThatBeatsOneHeldCopy(
 		t.Errorf("placed %d files, want 1", len(placed.MediaObjectIDs))
 	}
 }
+
+// refusalOfHeld commits a worse copy of the held album through the real Committer, whatever unit it is asked for.
+type refusalOfHeld struct {
+	env *upgradeEnv
+	t   *testing.T
+}
+
+func (r refusalOfHeld) CommitMatchedUnit(
+	context.Context, string, inspect.Unit, model.Identification, music.Resolved, int64, *music.AlbumPlacement, []string,
+) (music.Placed, error) {
+	return r.env.commit(r.t, "worse", []arrival{{track: 1, codec: "mp3", kbps: 96}, {track: 2, codec: "mp3", kbps: 96}})
+}

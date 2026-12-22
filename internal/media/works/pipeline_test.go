@@ -75,7 +75,9 @@ func TestPipeline_EachPlacingOutcomeIsOneDecisionForEveryType(t *testing.T) {
 		},
 	}
 	pipeline := works.Pipeline[string]{Type: fake, MediaType: "test", AfterPlacing: func(_ context.Context, _, workID int64) { told = append(told, workID) }}
-	result, err := pipeline.ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids})
+	// A download: a refusal for anything but losing to the held file still waits for a person.
+	acquisitionID := int64(1)
+	result, err := pipeline.ImportBatch(t.Context(), batch.Request{CategoryID: 3, Units: units, UnitIDs: ids, AcquisitionID: &acquisitionID})
 	if err != nil {
 		t.Fatal(err)
 	}

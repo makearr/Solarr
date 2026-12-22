@@ -31,7 +31,7 @@ func refused(t *testing.T, e *env, reason string) library.Acquisition {
 }
 
 func TestPoll_ATurnedAwayDownloadIsTidied(t *testing.T) {
-	for _, reason := range []string{library.UnitReasonDuplicate, library.UnitReasonBelowProfile, "BLOCKED_PATTERN: matched", "BLOCKED_CONTENT: a hash"} {
+	for _, reason := range []string{library.UnitReasonDuplicate, library.UnitReasonBelowProfile, library.UnitReasonWorse, "BLOCKED_PATTERN: matched", "BLOCKED_CONTENT: a hash"} {
 		t.Run(reason, func(t *testing.T) {
 			e := newEnv(t)
 			sent := refused(t, e, reason)

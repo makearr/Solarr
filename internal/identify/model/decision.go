@@ -90,6 +90,9 @@ type ScoreComponent struct {
 // formats it, the API can filter on it, and it survives translation (ADR-10).
 type Rejection struct{ Rule, Field, Wanted, Got string }
 
+// RuleNotAnUpgrade turns away a file which does not strictly beat the owned one it would replace.
+const RuleNotAnUpgrade = "not_an_upgrade"
+
 // RuleAmbiguousNumbering is a release whose numbers mean different parts by different orderings: nothing is grabbed for
 // it on its own, and a person who knows which may send it.
 const RuleAmbiguousNumbering = "ambiguous_numbering"

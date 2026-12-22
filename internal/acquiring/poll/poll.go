@@ -782,13 +782,15 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 		}
 	}
 	// Placed, not merely decided: a committed unit with no work is one its library could not take (no root, no room).
-	placed, waiting, noRoom, duplicates, belowProfile := 0, 0, 0, 0, 0
+	placed, waiting, noRoom, duplicates, belowProfile, worse := 0, 0, 0, 0, 0, 0
 	for _, unit := range units {
 		switch {
 		case unit.Decision == library.UnitSkip && unit.Reason == library.UnitReasonDuplicate:
 			duplicates++
 		case unit.Decision == library.UnitSkip && unit.Reason == library.UnitReasonBelowProfile:
 			belowProfile++
+		case unit.Decision == library.UnitSkip && unit.Reason == library.UnitReasonWorse:
+			worse++
 		case unit.Decision == library.UnitCommit && unit.WorkID != nil:
 			placed++
 		case unit.Decision == library.UnitCommit:
@@ -840,6 +842,8 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 	case belowProfile > 0:
 		// What the probe found is not what the library wants, whatever the release's name did not say: blocklisted, the next one is grabbed.
 		return j.turnAway(ctx, client, acquisition, library.BlocklistRejectedWorse, library.UnitReasonBelowProfile, verdictOf(units))
+	case worse > 0:
+		return j.turnAway(ctx, client, acquisition, library.BlocklistRejectedWorse, library.UnitReasonWorse, verdictOf(units))
 	case duplicates > 0:
 		return j.duplicate(ctx, client, acquisition, verdictOf(units))
 	default:
@@ -881,7 +885,8 @@ func verdictOf(units []library.Unit) verdict {
 			return notTurnedAway
 		case strings.HasPrefix(unit.Reason, model.ReasonBlockedContent), strings.HasPrefix(unit.Reason, model.ReasonBlockedPattern):
 			result = harmful
-		case unit.Reason == library.UnitReasonDuplicate, unit.Reason == library.UnitReasonBelowProfile:
+		case unit.Reason == library.UnitReasonDuplicate, unit.Reason == library.UnitReasonBelowProfile,
+			unit.Reason == library.UnitReasonWorse:
 			result = max(result, unwanted)
 		default:
 			return notTurnedAway

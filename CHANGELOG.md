@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A download that is only worse than the file you have is no longer left waiting in Review: it is skipped, blocklisted, tidied away and the next release is searched for.
 - Review of a queued file: Move to library carries it, with its subtitles and other side files, into a library its folder does not belong to (preview first). It waits there for you to place it. One file at a time.
 - After an import, cover art, cue sheets, logs, subtitles and other non-media files left in the download folder go to the recycle bin too; only media that was not imported (or an unknown file) keeps the folder, and the download names it.
 - A finished SABnzbd or NZBGet download that Solarr turns away (already owned, worse, below the profile or blocked content) now goes to the recycle bin with Remove completed on. A refused torrent with a seeding goal stays in the client until the goal is met.

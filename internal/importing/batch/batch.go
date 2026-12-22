@@ -427,6 +427,11 @@ func (e *RejectedError) Error() string {
 	return e.MediaType + ": refused by the import rules: " + strings.Join(names, ", ")
 }
 
+// OnlyWorse says every refusal is that the file does not beat the one held: nothing is wrong with it or its match.
+func (e *RejectedError) OnlyWorse() bool {
+	return len(e.Rejections) > 0 && !slices.ContainsFunc(e.Rejections, func(r model.Rejection) bool { return r.Rule != model.RuleNotAnUpgrade })
+}
+
 // SizeFloor is an Importer whose walk leaves out media files smaller than MediaSizeFloorBytes.
 type SizeFloor interface {
 	MediaSizeFloorBytes() int64

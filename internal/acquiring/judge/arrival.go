@@ -10,8 +10,8 @@ import (
 	"github.com/makearr/Solarr/internal/identify/score"
 )
 
-// RuleNotAnUpgrade is the import rule that turns away a file which does not strictly beat the owned one it would replace.
-const RuleNotAnUpgrade = "not_an_upgrade"
+// RuleNotAnUpgrade is the rejection of an arrived file that does not win.
+const RuleNotAnUpgrade = model.RuleNotAnUpgrade
 
 // RefuseWorse judges a file about to be placed over an owned one with the library's upgrade rules, before anything is
 // placed: nil when it strictly wins (a tie keeps the owned file) or no profile judges, else the structured rejection;

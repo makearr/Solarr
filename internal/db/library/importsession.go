@@ -55,6 +55,9 @@ const UnitReasonNoLibraryFits = "no library holds what this is"
 // UnitReasonDuplicate is the reason of a skipped unit whose pictures the library already holds.
 const UnitReasonDuplicate = "its picture is one the library already holds, and it is no better"
 
+// UnitReasonWorse is the reason of a downloaded unit the upgrade rules turned away: no file of it beats what is held.
+const UnitReasonWorse = "it is no better than the file the library has"
+
 // UnitReasonBelowProfile is the reason of a skipped unit whose probed files no quality profile of its library accepts, for
 // a release that named no format; the download is blocklisted and the next release is grabbed.
 const UnitReasonBelowProfile = "its files, once probed, meet no quality profile of the library"

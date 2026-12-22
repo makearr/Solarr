@@ -498,3 +498,36 @@ func TestImporter_ImportBatch_AMusicUnitIsDecidedByTheSharedPipeline(t *testing.
 		})
 	}
 }
+
+// A download whose every track only loses to the held one is turned away; the same folder imported by hand is held.
+func TestImporter_ImportBatch_AWorseDownloadIsTurnedAway(t *testing.T) {
+	acquisitionID := int64(1)
+	for name, test := range map[string]struct {
+		acquisition      *int64
+		decision, reason string
+	}{
+		"downloaded": {&acquisitionID, library.UnitSkip, library.UnitReasonWorse},
+		"by hand":    {nil, library.UnitQueue, "music: refused by the import rules: not_an_upgrade, not_an_upgrade"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tool, relPaths := singlesTool("/in/Rel", false)
+			lookup := compilationLookup("Kafu Hits", "Ixu Band", 6)
+			lookup.groupOf = map[string]string{singleARelease: "rg-single-a", singleBRelease: "rg-single-b"}
+			unit := inspect.Unit{Directory: "Rel", Evidence: inspect.Evidence{Signals: []inspect.Signal{{Kind: inspect.SignalNamedRelease, Detail: "rg-comp"}}}}
+			for _, relPath := range relPaths {
+				unit.Media = append(unit.Media, inspect.File{RelPath: "Rel/" + relPath, Class: inspect.ClassMedia})
+			}
+			importer := music.NewImporter(music.ImporterConfig{Tool: tool, Albums: lookup, Committer: refusalOfHeld{env: newUpgradeEnv(t, 128), t: t}})
+
+			result, err := importer.ImportBatch(t.Context(), batch.Request{
+				SourcePath: "/in", CategoryID: 3, Units: []inspect.Unit{unit}, UnitIDs: []int64{9}, Threshold: 0.9, AcquisitionID: test.acquisition,
+			})
+			if err != nil {
+				t.Fatalf("ImportBatch: %v", err)
+			}
+			if got := result.Decisions[0]; got.Decision != test.decision || got.Reason != test.reason || result.Placements[0] != nil {
+				t.Errorf("decision %+v, placement %+v; want %s %q", got, result.Placements[0], test.decision, test.reason)
+			}
+		})
+	}
+}

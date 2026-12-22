@@ -199,7 +199,8 @@ unit keeps the work it resolved to in its candidates (`batch.WaitToPlace`), so t
 A TV unit waits the same way while an episode in it is still titled TBA and aired less than 48 hours ago, as the
 library's **Episode Title Required** asks (always, the default; only for whole-season releases; never), so the file is
 named with its real title (`tv.titleWait`).
-A unit held for a person (a rule refused it) waits on the Import page. A release that brought nothing usable (every
+A unit held for a person (a rule refused it) waits on the Import page. A downloaded unit refused only because it does
+not beat the file the library has is not held: it is skipped as worse, blocklisted and the next release is searched for. A release that brought nothing usable (every
 unit skipped, for example **nothing new or better** than the library holds, `batch.ReasonNothingNew`, or failed) is
 failed: blocklisted, removed and searched again. If a retry finds a unit's files gone or nothing new any more, the unit
 is closed, so its download fails instead of waiting forever (user, 2026-10-24).

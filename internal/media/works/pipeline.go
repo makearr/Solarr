@@ -140,7 +140,7 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		placed, err := p.Type.PlaceUnit(ctx, request, request.Units[index], unit)
 		if err != nil || placed == nil {
 			if err != nil {
-				*decision = p.unplaced(*decision, unit, request.Units[index], err)
+				*decision = p.unplaced(*decision, unit, request.Units[index], request.AcquisitionID != nil, err)
 			}
 			if workCreated && !keepsWork(err) && p.release(ctx, unit.WorkID) {
 				forgetReleased(decision, *unit.External)
@@ -166,7 +166,9 @@ func externalCandidate(external model.ExternalID) model.Identification {
 }
 
 // unplaced is the decision for a unit decided to commit that PLACE did not place.
-func (p Pipeline[P]) unplaced(decision library.UnitDecision, identified Identified[P], unit inspect.Unit, err error) library.UnitDecision {
+func (p Pipeline[P]) unplaced(
+	decision library.UnitDecision, identified Identified[P], unit inspect.Unit, downloaded bool, err error,
+) library.UnitDecision {
 	var refused *batch.RejectedError
 	var skipped *batch.SkipError
 	var held *batch.HoldError
@@ -183,6 +185,9 @@ func (p Pipeline[P]) unplaced(decision library.UnitDecision, identified Identifi
 		if held.Candidates != nil {
 			decision.CandidatesJSON = library.CandidatesJSON(held.Candidates)
 		}
+	case errors.As(err, &refused) && downloaded && refused.OnlyWorse():
+		// A download that only loses to the file held has nothing to ask a person; its folder is tidied.
+		return library.UnitDecision{UnitID: decision.UnitID, Decision: library.UnitSkip, Reason: library.UnitReasonWorse}
 	case errors.As(err, &refused):
 		// Held for a person with the rule that refused it, as the *Arrs leave such files in the download folder.
 		decision.Decision, decision.Reason = library.UnitQueue, refused.Error()
