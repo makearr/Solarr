@@ -25,7 +25,7 @@ type QueueRow struct {
 	ID             int64
 	WorkID         *int64
 	CategoryID     int64
-	Album          string
+	WorkTitle      string
 	Artist         string
 	ReleaseTitle   string
 	Indexer        string
@@ -58,7 +58,7 @@ type QueueClientRow struct {
 type HeldRow struct {
 	WorkID       *int64
 	CategoryID   int64
-	Album        string
+	WorkTitle    string
 	Artist       string
 	ReleaseTitle string
 	Indexer      string
@@ -124,7 +124,7 @@ func (s *Server) ListQueue(w http.ResponseWriter, r *http.Request, params gen.Li
 			continue
 		}
 		body.Held = append(body.Held, gen.HeldRelease{
-			WorkId: held.WorkID, Album: strPtr(held.Album), Artist: strPtr(held.Artist),
+			WorkId: held.WorkID, WorkTitle: strPtr(held.WorkTitle), Artist: strPtr(held.Artist),
 			ReleaseTitle: held.ReleaseTitle, Indexer: strPtr(held.Indexer), HeldAt: held.HeldAt,
 			SizeBytes: held.SizeBytes, Origin: gen.HeldReleaseOrigin(held.Origin),
 		})
@@ -143,7 +143,7 @@ func (s *Server) ListQueue(w http.ResponseWriter, r *http.Request, params gen.Li
 			continue
 		}
 		item := gen.QueueItem{
-			Id: row.ID, WorkId: row.WorkID, Album: strPtr(row.Album), Artist: strPtr(row.Artist),
+			Id: row.ID, WorkId: row.WorkID, WorkTitle: strPtr(row.WorkTitle), Artist: strPtr(row.Artist),
 			ReleaseTitle: row.ReleaseTitle, Indexer: strPtr(row.Indexer), Client: row.Client,
 			ClientDisabled: row.ClientDisabled,
 			State:          gen.QueueItemState(row.State), EtaSeconds: row.ETASeconds, Error: strPtr(row.Error), AddedAt: row.AddedAt,

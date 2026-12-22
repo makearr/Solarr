@@ -14562,7 +14562,7 @@ components:
       required: [release_title, held_at, origin]
       properties:
         work_id: { type: integer, format: int64 }
-        album: { type: string }
+        work_title: { type: string }
         artist: { type: string }
         release_title: { type: string }
         indexer: { type: string }
@@ -14594,7 +14594,7 @@ components:
       properties:
         id: { type: integer, format: int64, description: The acquisition id. }
         work_id: { type: integer, format: int64 }
-        album: { type: string }
+        work_title: { type: string }
         artist: { type: string }
         release_title: { type: string }
         indexer: { type: string }
@@ -14628,7 +14628,7 @@ components:
           type: string
           enum: [grabbed, imported, failed, removed, transcoded, subtitled]
         work_id: { type: integer, format: int64 }
-        album: { type: string }
+        work_title: { type: string }
         artist: { type: string }
         release_title: { type: string }
         indexer: { type: string }

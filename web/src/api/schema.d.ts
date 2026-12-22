@@ -10489,7 +10489,7 @@ export interface components {
         HeldRelease: {
             /** Format: int64 */
             work_id?: number;
-            album?: string;
+            work_title?: string;
             artist?: string;
             release_title: string;
             indexer?: string;
@@ -10527,7 +10527,7 @@ export interface components {
             id: number;
             /** Format: int64 */
             work_id?: number;
-            album?: string;
+            work_title?: string;
             artist?: string;
             release_title: string;
             indexer?: string;
@@ -10569,7 +10569,7 @@ export interface components {
             kind: "grabbed" | "imported" | "failed" | "removed" | "transcoded" | "subtitled";
             /** Format: int64 */
             work_id?: number;
-            album?: string;
+            work_title?: string;
             artist?: string;
             release_title: string;
             indexer?: string;

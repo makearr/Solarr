@@ -8148,7 +8148,6 @@ type HealthStatusStatus string
 
 // HeldRelease A release found and held for room in its client's queue (ADR-57), in the order held releases are sent: a user's own grabs, then RSS, then new albums, then backfill.
 type HeldRelease struct {
-	Album   *string   `json:"album,omitempty"`
 	Artist  *string   `json:"artist,omitempty"`
 	HeldAt  time.Time `json:"held_at"`
 	Indexer *string   `json:"indexer,omitempty"`
@@ -8158,6 +8157,7 @@ type HeldRelease struct {
 	ReleaseTitle string            `json:"release_title"`
 	SizeBytes    *int64            `json:"size_bytes,omitempty"`
 	WorkId       *int64            `json:"work_id,omitempty"`
+	WorkTitle    *string           `json:"work_title,omitempty"`
 }
 
 // HeldReleaseOrigin Who asked for it.
@@ -8165,7 +8165,6 @@ type HeldReleaseOrigin string
 
 // HistoryEntry One thing that happened to a download, as it was known then.
 type HistoryEntry struct {
-	Album  *string   `json:"album,omitempty"`
 	Artist *string   `json:"artist,omitempty"`
 	At     time.Time `json:"at"`
 
@@ -8179,6 +8178,7 @@ type HistoryEntry struct {
 	Kind         HistoryEntryKind `json:"kind"`
 	ReleaseTitle string           `json:"release_title"`
 	WorkId       *int64           `json:"work_id,omitempty"`
+	WorkTitle    *string          `json:"work_title,omitempty"`
 }
 
 // HistoryEntryKind defines model for HistoryEntry.Kind.
@@ -11201,7 +11201,6 @@ type QueueClient struct {
 // QueueItem One download in flight.
 type QueueItem struct {
 	AddedAt time.Time `json:"added_at"`
-	Album   *string   `json:"album,omitempty"`
 	Artist  *string   `json:"artist,omitempty"`
 	Client  string    `json:"client"`
 
@@ -11226,6 +11225,7 @@ type QueueItem struct {
 	SpeedBytesPerSec *int64         `json:"speed_bytes_per_sec,omitempty"`
 	State            QueueItemState `json:"state"`
 	WorkId           *int64         `json:"work_id,omitempty"`
+	WorkTitle        *string        `json:"work_title,omitempty"`
 }
 
 // QueueItemClientState The client's own view; absent while the client does not list it.

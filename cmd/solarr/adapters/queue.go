@@ -122,7 +122,7 @@ func (a Queue) read(ctx context.Context, workID *int64) (apiserver.QueueSnapshot
 	for i, entry := range entries {
 		data, workID := describe(entry.Acquisition)
 		row := apiserver.QueueRow{
-			ID: entry.Acquisition.ID, CategoryID: data.CategoryID, Album: data.Album, Artist: data.Artist,
+			ID: entry.Acquisition.ID, CategoryID: data.CategoryID, WorkTitle: data.Album, Artist: data.Artist,
 			ReleaseTitle: entry.Acquisition.CandidateTitle, Indexer: data.Indexer, Client: entry.ClientName, ClientDisabled: entry.ClientDisabled,
 			State: entry.Acquisition.State, Error: entry.Acquisition.LastError,
 			AddedAt: time.Unix(entry.Acquisition.CreatedAt, 0).UTC(),
@@ -208,7 +208,7 @@ func (a Queue) held(
 			DesiredItemID: &itemID, IndexerID: &indexerID, CandidateTitle: entry.Title,
 		})
 		row := apiserver.HeldRow{
-			CategoryID: data.CategoryID, Album: data.Album, Artist: data.Artist, ReleaseTitle: entry.Title,
+			CategoryID: data.CategoryID, WorkTitle: data.Album, Artist: data.Artist, ReleaseTitle: entry.Title,
 			Indexer: data.Indexer, HeldAt: time.Unix(entry.QueuedAt, 0).UTC(), Origin: entry.Origin,
 		}
 		if entry.SizeBytes > 0 {

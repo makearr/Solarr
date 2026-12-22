@@ -18,10 +18,10 @@ const COLUMNS: readonly Column<HistoryEntry>[] = [
     render: (entry) =>
       entry.work_id != null ? (
         <Link to="/works/$id" params={{ id: String(entry.work_id) }} className="hover:underline">
-          {[entry.artist, entry.album].filter(Boolean).join(" — ") || t("history.untitled")}
+          {[entry.artist, entry.work_title].filter(Boolean).join(" — ") || t("history.untitled")}
         </Link>
       ) : (
-        (entry.album ?? "")
+        (entry.work_title ?? "")
       ),
   },
   {
