@@ -7583,6 +7583,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/tag-effects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** What the tags of an item do to it, the deciding one first. Administrator only. */
+        get: operations["getWorkTagEffects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tags/{id}/policy": {
         parameters: {
             query?: never;
@@ -10235,6 +10254,27 @@ export interface components {
             /** @example S02E01 */
             to?: string;
             has_file: boolean;
+        };
+        TagEffects: {
+            /** @description The item has release filters of its own, so no tag's apply. */
+            own_release_filters: boolean;
+            /** @description Something of the item chose a quality profile, which beats a tag's. */
+            own_profile: boolean;
+            tags: components["schemas"]["TagEffect"][];
+        };
+        TagEffect: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description Who the item has the tag from, empty for its own. */
+            via: string;
+            release_filters: boolean;
+            indexers: string[];
+            /** @description The profile the tag chooses for this kind of item, empty for none. */
+            quality_profile: string;
+            /** @description The item or a tag before this one decided the profile. */
+            profile_overruled: boolean;
+            webhooks: string[];
         };
         TagPolicy: {
             /** @description Indexers limited to the tag: one limited to any tag serves only items carrying one of its tags, or a tag below it. */
@@ -29200,6 +29240,31 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getWorkTagEffects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tags that do something, own before inherited. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagEffects"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

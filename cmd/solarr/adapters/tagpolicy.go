@@ -2,6 +2,8 @@ package adapters
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -9,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/db/store"
 )
 
 // TagPolicies implements apiserver.TagPolicies.
@@ -16,6 +19,9 @@ type TagPolicies struct {
 	Policies library.TagPolicies
 	Tags     library.People
 	Settings *settings.Cache
+	Works    library.Works
+	Filters  library.ReleaseFilters
+	Store    *store.Store
 }
 
 func (a TagPolicies) requireTag(ctx context.Context, tagID int64) error {
@@ -69,4 +75,71 @@ func (a TagPolicies) Set(ctx context.Context, tagID int64, policy gen.TagPolicy)
 		}
 	}
 	return a.Policies.Replace(ctx, tagID, library.TagPolicy{IndexerIDs: policy.IndexerIds, ProfileIDs: policy.QualityProfileIds, WebhookIDs: policy.WebhookIds})
+}
+
+// Effects implements apiserver.TagPolicies.
+func (a TagPolicies) Effects(ctx context.Context, workID int64) (gen.TagEffects, error) {
+	effects := gen.TagEffects{Tags: []gen.TagEffect{}}
+	mediaType, err := a.Works.MediaTypeOf(ctx, workID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return effects, apiserver.ErrWorkUnknown
+	}
+	if err != nil {
+		return effects, err
+	}
+	own, err := a.Filters.List(ctx, workID)
+	if err != nil {
+		return effects, err
+	}
+	effects.OwnReleaseFilters = len(own) > 0
+	if effects.OwnProfile, err = a.Policies.HasProfileOverride(ctx, workID); err != nil {
+		return effects, err
+	}
+	tags, err := library.TagsInEffect(ctx, a.Store, workID)
+	if err != nil {
+		return effects, err
+	}
+	indexers, err := a.Settings.Indexers(ctx)
+	if err != nil {
+		return effects, err
+	}
+	webhooks, err := a.Settings.Webhooks(ctx)
+	if err != nil {
+		return effects, err
+	}
+	// The first tag with a profile of this media type decides, as in judge.LibraryProfiles.
+	decided := effects.OwnProfile
+	for _, tag := range tags {
+		effect := gen.TagEffect{Id: tag.ID, Name: tag.Name, Via: tag.Via, Indexers: []string{}, Webhooks: []string{}}
+		rules, err := a.Filters.ListOfSubject(ctx, library.Subject{Type: library.SubjectTag, ID: tag.ID})
+		if err != nil {
+			return effects, err
+		}
+		effect.ReleaseFilters = len(rules) > 0
+		policy, err := a.Policies.Of(ctx, tag.ID)
+		if err != nil {
+			return effects, err
+		}
+		for _, indexer := range indexers {
+			if slices.Contains(policy.IndexerIDs, indexer.ID) {
+				effect.Indexers = append(effect.Indexers, indexer.Name)
+			}
+		}
+		for _, webhook := range webhooks {
+			if slices.Contains(policy.WebhookIDs, webhook.ID) {
+				effect.Webhooks = append(effect.Webhooks, webhook.Name)
+			}
+		}
+		for _, id := range policy.ProfileIDs {
+			if profile, found := a.Settings.Snapshot().QualityProfile(id); found && profile.MediaType == mediaType {
+				effect.QualityProfile, effect.ProfileOverruled = profile.Name, decided
+				decided = true
+				break
+			}
+		}
+		if effect.ReleaseFilters || effect.QualityProfile != "" || len(effect.Indexers) > 0 || len(effect.Webhooks) > 0 {
+			effects.Tags = append(effects.Tags, effect)
+		}
+	}
+	return effects, nil
 }

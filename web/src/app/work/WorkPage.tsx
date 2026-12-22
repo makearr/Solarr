@@ -38,6 +38,7 @@ import { EditWork } from "./EditWork";
 import { NumberingDialog, useNumberingChoices } from "./NumberingDialog";
 import { CoverageDialog } from "./CoverageDialog";
 import { ReleaseFiltersDialog } from "./ReleaseFiltersDialog";
+import { TagEffects } from "./TagEffects";
 import { grabNote } from "./grabNote";
 import { TakeBackMatch } from "./TakeBackMatch";
 import { IdentifyUnverifiedWork } from "./IdentifyUnverifiedWork";
@@ -442,6 +443,7 @@ function WorkHeader({
                 </div>
               )
             )}
+            {administrator && <TagEffects workId={work.id} />}
             {links.length > 0 && (
               <p className="flex flex-wrap gap-3 text-xs">
                 {links.map((link) => (

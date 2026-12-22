@@ -19,6 +19,9 @@ var ErrOrganisationNotFound = errors.New("apiserver: organisation not found")
 // ErrTagNotFound reports an unknown tag.
 var ErrTagNotFound = errors.New("apiserver: tag not found")
 
+// ErrWorkUnknown reports an unknown item.
+var ErrWorkUnknown = errors.New("apiserver: work not found")
+
 // OrganisationsReader lists and reads the labels, networks, studios and publishers of every media type.
 type OrganisationsReader interface {
 	ListOrganisations(ctx context.Context, query PeopleQuery, after paginate.TextCursor, limit int) ([]gen.OrganisationEntry, error)

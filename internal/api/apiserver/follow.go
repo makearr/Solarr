@@ -73,7 +73,11 @@ func (s *Server) followBody(w http.ResponseWriter, r *http.Request, access authz
 // writeFollowError maps the follow errors; anything else is writeError's.
 func (s *Server) writeFollowError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, ErrPersonNotFound), errors.Is(err, ErrOrganisationNotFound), errors.Is(err, ErrTagNotFound):
+	case errors.Is(err, ErrTagNotFound):
+		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such tag")
+	case errors.Is(err, ErrWorkUnknown):
+		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such item")
+	case errors.Is(err, ErrPersonNotFound), errors.Is(err, ErrOrganisationNotFound):
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person or organisation")
 	case errors.Is(err, ErrNotFollowable), errors.Is(err, ErrInvalidChoice):
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())

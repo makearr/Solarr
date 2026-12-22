@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The page of an item shows an administrator which of its tags decide something (release rules, quality profile, indexers, webhooks), from whom it has them, and which are overruled.
 - A webhook can be limited to tags (Settings, Tags, open the tag): it then hears only of items carrying one of them, and of events that concern no single item.
 - A tag can choose the quality profile of the items carrying it, per media type (Settings, Tags, open the tag); an item's own profile still wins.
 - An indexer can be limited to tags (Settings, Tags, open the tag): it then serves only items carrying one of them.

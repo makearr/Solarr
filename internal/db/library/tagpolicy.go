@@ -206,3 +206,12 @@ func (d Desired) TagProfile(ctx context.Context, itemID int64, usable func(profi
 	}
 	return chosen[0].ProfileID, nil
 }
+
+// HasProfileOverride says whether something of the work chose a quality profile itself, which beats a tag's.
+func (p TagPolicies) HasProfileOverride(ctx context.Context, workID int64) (bool, error) {
+	count, err := librarydb.New(p.store.Read()).CountProfileOverridesOfWork(ctx, workID)
+	if err != nil {
+		return false, fmt.Errorf("library: profile overrides of work %d: %w", workID, err)
+	}
+	return count > 0, nil
+}

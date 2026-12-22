@@ -11548,6 +11548,26 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /works/{id}/tag-effects:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getWorkTagEffects
+      tags: [library]
+      summary: What the tags of an item do to it, the deciding one first. Administrator only.
+      responses:
+        "200":
+          description: The tags that do something, own before inherited.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagEffects" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /tags/{id}/policy:
     parameters:
       - name: id
@@ -14419,6 +14439,33 @@ components:
         from: { type: string, example: "S01E05" }
         to: { type: string, example: "S02E01" }
         has_file: { type: boolean }
+
+    TagEffects:
+      type: object
+      required: [own_release_filters, own_profile, tags]
+      properties:
+        own_release_filters:
+          type: boolean
+          description: The item has release filters of its own, so no tag's apply.
+        own_profile:
+          type: boolean
+          description: Something of the item chose a quality profile, which beats a tag's.
+        tags:
+          type: array
+          items: { $ref: "#/components/schemas/TagEffect" }
+
+    TagEffect:
+      type: object
+      required: [id, name, via, release_filters, indexers, quality_profile, profile_overruled, webhooks]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        via: { type: string, description: 'Who the item has the tag from, empty for its own.' }
+        release_filters: { type: boolean }
+        indexers: { type: array, items: { type: string } }
+        quality_profile: { type: string, description: 'The profile the tag chooses for this kind of item, empty for none.' }
+        profile_overruled: { type: boolean, description: 'The item or a tag before this one decided the profile.' }
+        webhooks: { type: array, items: { type: string } }
 
     TagPolicy:
       type: object

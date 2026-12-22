@@ -12433,6 +12433,34 @@ type TVProviderTest struct {
 // TVProviderTestId defines model for TVProviderTest.Id.
 type TVProviderTestId string
 
+// TagEffect defines model for TagEffect.
+type TagEffect struct {
+	Id       int64    `json:"id"`
+	Indexers []string `json:"indexers"`
+	Name     string   `json:"name"`
+
+	// ProfileOverruled The item or a tag before this one decided the profile.
+	ProfileOverruled bool `json:"profile_overruled"`
+
+	// QualityProfile The profile the tag chooses for this kind of item, empty for none.
+	QualityProfile string `json:"quality_profile"`
+	ReleaseFilters bool   `json:"release_filters"`
+
+	// Via Who the item has the tag from, empty for its own.
+	Via      string   `json:"via"`
+	Webhooks []string `json:"webhooks"`
+}
+
+// TagEffects defines model for TagEffects.
+type TagEffects struct {
+	// OwnProfile Something of the item chose a quality profile, which beats a tag's.
+	OwnProfile bool `json:"own_profile"`
+
+	// OwnReleaseFilters The item has release filters of its own, so no tag's apply.
+	OwnReleaseFilters bool        `json:"own_release_filters"`
+	Tags              []TagEffect `json:"tags"`
+}
+
 // TagNode defines model for TagNode.
 type TagNode struct {
 	Aliases []string `json:"aliases"`
@@ -17864,6 +17892,9 @@ type ServerInterface interface {
 	// SearchSubtitles Ask the subtitle providers for one subtitle of one of a work's video files, scored.
 	// (GET /works/{id}/subtitles/search)
 	SearchSubtitles(w http.ResponseWriter, r *http.Request, id int64, params SearchSubtitlesParams)
+	// GetWorkTagEffects What the tags of an item do to it, the deciding one first. Administrator only.
+	// (GET /works/{id}/tag-effects)
+	GetWorkTagEffects(w http.ResponseWriter, r *http.Request, id int64)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -20956,6 +20987,12 @@ func (_ Unimplemented) DownloadSubtitle(w http.ResponseWriter, r *http.Request, 
 // SearchSubtitles Ask the subtitle providers for one subtitle of one of a work's video files, scored.
 // (GET /works/{id}/subtitles/search)
 func (_ Unimplemented) SearchSubtitles(w http.ResponseWriter, r *http.Request, id int64, params SearchSubtitlesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWorkTagEffects What the tags of an item do to it, the deciding one first. Administrator only.
+// (GET /works/{id}/tag-effects)
+func (_ Unimplemented) GetWorkTagEffects(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35540,6 +35577,32 @@ func (siw *ServerInterfaceWrapper) SearchSubtitles(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkTagEffects operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkTagEffects(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkTagEffects(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -37144,6 +37207,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/organisations/{id}/release-filters", wrapper.SetOrganisationReleaseFilters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/tag-effects", wrapper.GetWorkTagEffects)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/tags/{id}/policy", wrapper.GetTagPolicy)

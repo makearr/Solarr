@@ -206,6 +206,7 @@ type Querier interface {
 	CountProbeFailures(ctx context.Context) (int64, error)
 	// The quality profile half of the same check: the profile an item chose for itself.
 	CountProfileOverridesByProfile(ctx context.Context) ([]CountProfileOverridesByProfileRow, error)
+	CountProfileOverridesOfWork(ctx context.Context, workID int64) (int64, error)
 	// A client's queue as Solarr fills it: sent and not finished downloading (ADR-57).
 	CountQueuedOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
 	CountRecommendationAutoAddsSince(ctx context.Context, arg CountRecommendationAutoAddsSinceParams) (int64, error)

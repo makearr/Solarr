@@ -82,3 +82,7 @@ DELETE FROM tag_webhook WHERE webhook_id = ?;
 -- name: MergeTagWebhooksInto :exec
 INSERT OR IGNORE INTO tag_webhook (tag_id, webhook_id)
 SELECT sqlc.arg(into_id), h.webhook_id FROM tag_webhook h WHERE h.tag_id = sqlc.arg(from_id);
+
+-- name: CountProfileOverridesOfWork :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM desired_profile_override p JOIN desired_item d ON d.id = p.desired_item_id
+WHERE d.work_id = ?;

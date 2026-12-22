@@ -51,6 +51,18 @@ func (q *Queries) AddTagWebhook(ctx context.Context, arg AddTagWebhookParams) er
 	return err
 }
 
+const countProfileOverridesOfWork = `-- name: CountProfileOverridesOfWork :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM desired_profile_override p JOIN desired_item d ON d.id = p.desired_item_id
+WHERE d.work_id = ?
+`
+
+func (q *Queries) CountProfileOverridesOfWork(ctx context.Context, workID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countProfileOverridesOfWork, workID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countTagsOnProfile = `-- name: CountTagsOnProfile :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM tag_profile WHERE quality_profile_id = ?
 `
