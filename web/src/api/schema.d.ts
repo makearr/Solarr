@@ -1636,7 +1636,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/metadata/tv/providers/test": {
+    "/metadata/tv/providers/{id}/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -1645,8 +1645,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask each TV metadata provider one cheap question and report what came back. Administrator only. */
-        post: operations["testTVProviders"];
+        /** Ask one TV metadata provider one cheap question and report what came back. Administrator only. */
+        post: operations["testTVProvider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18044,26 +18044,29 @@ export interface operations {
             401: components["responses"]["Problem"];
         };
     };
-    testTVProviders: {
+    testTVProvider: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description One result per provider. */
+            /** @description What the provider answered. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TVProviderTest"][];
+                    "application/json": components["schemas"]["TVProviderTest"];
                 };
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getImportSettings: {

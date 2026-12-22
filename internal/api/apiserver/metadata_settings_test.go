@@ -311,7 +311,7 @@ func TestTVProviderKeysAndTestsRequireAnAdministrator(t *testing.T) {
 			t.Errorf("%s: status = %d, want 403", path, recorder.Code)
 		}
 	}
-	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/tv/providers/test", "")); recorder.Code != http.StatusForbidden {
+	if recorder := fixture.do(authedPost(t, cookies, "/api/v1/metadata/tv/providers/tvmaze/test", "")); recorder.Code != http.StatusForbidden {
 		t.Errorf("test: status = %d, want 403", recorder.Code)
 	}
 }

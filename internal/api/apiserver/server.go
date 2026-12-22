@@ -1234,7 +1234,9 @@ func New(config Config) (*Server, error) {
 			secured.Get("/metadata/settings", server.GetMetadataSettings)
 			secured.Patch("/metadata/settings", server.UpdateMetadataSettings)
 			secured.Get("/metadata/tv/providers", server.ListTVProviders)
-			secured.Post("/metadata/tv/providers/test", server.TestTVProviders)
+			secured.Post("/metadata/tv/providers/{id}/test", func(w http.ResponseWriter, r *http.Request) {
+				server.TestTVProvider(w, r, chi.URLParam(r, "id"))
+			})
 			secured.Post("/cache/clear", server.ClearCache)
 			secured.Post("/rootfolders/{id}/drain", wrapped.DrainRootFolder)
 			secured.Post("/works/{id}/move", wrapped.MoveWork)

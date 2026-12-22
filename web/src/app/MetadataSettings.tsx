@@ -175,7 +175,6 @@ function useKeySaver(provider: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["metadata-settings"] });
       void queryClient.invalidateQueries({ queryKey: ["metadata-providers"] });
-      void queryClient.invalidateQueries({ queryKey: ["tv-providers"] });
     },
   });
 }
@@ -387,7 +386,7 @@ function ProviderDetails({
             </a>{" "}{t("metadataSettings.andPasteEitherTheApiRead")}
           </ApiKeyForm>
           {tmdb.isError && failed}
-          <ProviderTest />
+          <ProviderTest providerKey={providerKey} />
         </>
       );
     case "tvdb":
@@ -397,6 +396,7 @@ function ProviderDetails({
             {t("metadataSettings.tvdbKeyOptional")}
           </ApiKeyForm>
           {tvdb.isError && failed}
+          <ProviderTest providerKey={providerKey} />
         </>
       );
     case "theaudiodb":
@@ -422,7 +422,7 @@ function ProviderDetails({
     case "skyhook":
     case "tvmaze":
     case "anilist":
-      return <ProviderTest />;
+      return <ProviderTest providerKey={providerKey} />;
   }
   return null;
 }
@@ -445,19 +445,14 @@ function GenericKeyForm({ provider }: { provider: Provider }) {
   );
 }
 
-/** Asks every series provider once and says which answered. */
-function ProviderTest() {
-  const providers = useQuery({
-    queryKey: ["tv-providers"],
-    queryFn: () => ok(api.GET("/metadata/tv/providers")),
-  });
+/** Asks one series provider and says what came back. */
+function ProviderTest({ providerKey }: { providerKey: string }) {
   const test = useMutation({
     meta: { handlesErrors: true },
-    mutationFn: () => ok(api.POST("/metadata/tv/providers/test")),
+    mutationFn: () => ok(api.POST("/metadata/tv/providers/{id}/test", { params: { path: { id: providerKey } } })),
   });
-  const results = new Map((test.data ?? []).map((result) => [result.id, result]));
   return (
-    <div className="flex flex-col gap-1 text-xs">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
       <button
         type="button"
         disabled={test.isPending}
@@ -465,18 +460,10 @@ function ProviderTest() {
         className="w-fit rounded-md border border-border-subtle px-2 py-1 text-ink-muted hover:text-ink disabled:opacity-50
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        {test.isPending ? t("metadataSettings.testing") : t("metadataSettings.testTheSeriesProviders")}
+        {test.isPending ? t("metadataSettings.testing") : t("metadataSettings.testThisSource")}
       </button>
       {test.isError && <span className="text-danger">{t("indexerCatalog.theTestCouldNot")}</span>}
-      {(providers.data ?? []).map((provider) => {
-        const result = results.get(provider.id);
-        return result ? (
-          <span key={provider.id} className="flex gap-2">
-            <span className="text-ink">{provider.name}</span>
-            <span className={result.ok ? "text-ok" : "text-danger"}>{result.message}</span>
-          </span>
-        ) : null;
-      })}
+      {test.data && <span className={test.data.ok ? "text-ok" : "text-danger"}>{test.data.message}</span>}
     </div>
   );
 }
