@@ -219,3 +219,10 @@ comparisons must carry the same collation or pages disagree with the order.
 
 - **A `sqlc.slice` used twice in one query is expanded once** (found 2026-10-15, a UNION over both directions of a
   relationship): give each use its own name (`part_ids`, `part_ids_again`) and pass the slice twice.
+
+## Stored sort keys
+
+The work list's status, profile, genre and tag sorts read `work_sort_key`, one row per work, kept by triggers on `work`,
+`desired_item`, `tag_assignment` and `tag`; the page walks its index with `work_sort_key` as the outer table. A new write
+path into those four tables needs nothing. A new column a sort depends on needs its trigger, and
+`TestWorkSortKeys_FollowEveryWriteTheyComeFrom` compares the stored keys with the live expressions.

@@ -109,3 +109,102 @@ CREATE TABLE recording_credit_asked (
   release_id TEXT    NOT NULL,
   asked_at   INTEGER NOT NULL
 );
+
+-- The computed sorts of a work list, stored so a page walks an index instead of computing every work (ADR-28).
+CREATE TABLE work_sort_key (
+  work_id    INTEGER PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,
+  key_type   TEXT    NOT NULL,
+  status     TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,
+  profile    INTEGER NOT NULL DEFAULT 0,
+  genre      TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,
+  tag        TEXT    NOT NULL DEFAULT '' COLLATE NOCASE
+);
+INSERT INTO work_sort_key (work_id, key_type, status, profile, genre, tag)
+SELECT w.id, w.media_type,
+  COALESCE((SELECT di.state FROM desired_item di WHERE di.work_id = w.id AND di.monitored = 1
+      ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1), ''),
+  COALESCE((SELECT MIN(pd.profile_id) FROM desired_item pd WHERE pd.work_id = w.id), 0),
+  COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = w.id AND st.genre_tree <> ''), ''),
+  COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = w.id AND st.genre_tree = ''), '')
+FROM work w;
+CREATE INDEX work_sort_key_status ON work_sort_key(key_type, status, work_id);
+CREATE INDEX work_sort_key_profile ON work_sort_key(key_type, profile, work_id);
+CREATE INDEX work_sort_key_genre ON work_sort_key(key_type, genre, work_id);
+CREATE INDEX work_sort_key_tag ON work_sort_key(key_type, tag, work_id);
+
+CREATE TRIGGER work_sort_key_work_insert AFTER INSERT ON work BEGIN
+  INSERT INTO work_sort_key (work_id, key_type) VALUES (NEW.id, NEW.media_type);
+END;
+CREATE TRIGGER work_sort_key_work_type AFTER UPDATE OF media_type ON work BEGIN
+  UPDATE work_sort_key SET key_type = NEW.media_type WHERE work_id = NEW.id;
+END;
+CREATE TRIGGER work_sort_key_item_insert AFTER INSERT ON desired_item BEGIN
+  UPDATE work_sort_key SET
+    status = COALESCE((SELECT di.state FROM desired_item di WHERE di.work_id = work_sort_key.work_id AND di.monitored = 1
+      ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1), ''),
+    profile = COALESCE((SELECT MIN(pd.profile_id) FROM desired_item pd WHERE pd.work_id = work_sort_key.work_id), 0)
+  WHERE work_id = NEW.work_id;
+END;
+CREATE TRIGGER work_sort_key_item_delete AFTER DELETE ON desired_item BEGIN
+  UPDATE work_sort_key SET
+    status = COALESCE((SELECT di.state FROM desired_item di WHERE di.work_id = work_sort_key.work_id AND di.monitored = 1
+      ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1), ''),
+    profile = COALESCE((SELECT MIN(pd.profile_id) FROM desired_item pd WHERE pd.work_id = work_sort_key.work_id), 0)
+  WHERE work_id = OLD.work_id;
+END;
+CREATE TRIGGER work_sort_key_item_update AFTER UPDATE OF work_id, state, monitored, satisfaction_kind, profile_id ON desired_item
+WHEN OLD.work_id IS NOT NEW.work_id OR OLD.state IS NOT NEW.state OR OLD.monitored IS NOT NEW.monitored
+  OR OLD.satisfaction_kind IS NOT NEW.satisfaction_kind OR OLD.profile_id IS NOT NEW.profile_id BEGIN
+  UPDATE work_sort_key SET
+    status = COALESCE((SELECT di.state FROM desired_item di WHERE di.work_id = work_sort_key.work_id AND di.monitored = 1
+      ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1), ''),
+    profile = COALESCE((SELECT MIN(pd.profile_id) FROM desired_item pd WHERE pd.work_id = work_sort_key.work_id), 0)
+  WHERE work_id IN (OLD.work_id, NEW.work_id);
+END;
+CREATE TRIGGER work_sort_key_label_insert AFTER INSERT ON tag_assignment
+WHEN NEW.subject_type = 'work' BEGIN
+  UPDATE work_sort_key SET
+    genre = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree <> ''), ''),
+    tag = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree = ''), '')
+  WHERE work_id = NEW.subject_id;
+END;
+CREATE TRIGGER work_sort_key_label_delete AFTER DELETE ON tag_assignment
+WHEN OLD.subject_type = 'work' BEGIN
+  UPDATE work_sort_key SET
+    genre = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree <> ''), ''),
+    tag = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree = ''), '')
+  WHERE work_id = OLD.subject_id;
+END;
+CREATE TRIGGER work_sort_key_label_update_old AFTER UPDATE OF tag_id, subject_type, subject_id ON tag_assignment
+WHEN OLD.subject_type = 'work' BEGIN
+  UPDATE work_sort_key SET
+    genre = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree <> ''), ''),
+    tag = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree = ''), '')
+  WHERE work_id = OLD.subject_id;
+END;
+CREATE TRIGGER work_sort_key_label_update_new AFTER UPDATE OF tag_id, subject_type, subject_id ON tag_assignment
+WHEN NEW.subject_type = 'work' BEGIN
+  UPDATE work_sort_key SET
+    genre = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree <> ''), ''),
+    tag = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree = ''), '')
+  WHERE work_id = NEW.subject_id;
+END;
+CREATE TRIGGER work_sort_key_label_renamed AFTER UPDATE OF name, genre_tree ON tag
+WHEN OLD.name IS NOT NEW.name OR OLD.genre_tree IS NOT NEW.genre_tree BEGIN
+  UPDATE work_sort_key SET
+    genre = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree <> ''), ''),
+    tag = COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id
+      WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree = ''), '')
+  WHERE work_id IN (SELECT subject_id FROM tag_assignment WHERE tag_id = NEW.id AND subject_type = 'work');
+END;

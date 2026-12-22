@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Sorting a large library by status, quality profile, genre or tag is instant (about 2-3 ms a page at 250,000 albums, was 220-440 ms). The upgrade fills the stored sort keys once (a few seconds for a library that size).
 - Navidrome profile: composer, lyricist, producer, engineer, mixer and the other credits, with their MusicBrainz ids, are fetched in the background (task "Fetch recording credits") and filled into the files' tags.
 - Tag writing: files of an album with no MusicBrainz release now get artist and album artist where empty (with metadata writing or the Navidrome profile on); the Navidrome profile also fills an empty album artist.
 - The Lidarr import carries release profiles and custom formats over to the artists (by tag and quality profile), and both it and the Sonarr import list in the preview which rules cannot be carried over, and why. A format scored so low that a profile would always refuse it becomes a must-not rule.

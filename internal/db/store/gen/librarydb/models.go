@@ -1414,6 +1414,15 @@ type WorkRootFolder struct {
 	FirstSeenAt  int64
 }
 
+type WorkSortKey struct {
+	WorkID  int64
+	KeyType string
+	Status  string
+	Profile int64
+	Genre   string
+	Tag     string
+}
+
 type WorkTitle struct {
 	ID         int64
 	WorkID     int64

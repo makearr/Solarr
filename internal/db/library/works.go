@@ -290,7 +290,8 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 	// The id tie-break follows the sort direction: a row-value cursor compares the tuple one way, so a mismatched tie-break silently drops rows inside a tie group. Row values also let SQLite seek an index (notes.md 8.17), which the old OR form could not.
 	var orderBy string
 	from, join := "work", workArtistJoin
-	numberColumn, textColumn := "0", "''"
+	// numberColumn and textColumn are computed sort values; sortNumber and sortText are what the cursor reads.
+	numberColumn, textColumn, sortNumber, sortText := "0", "''", "", ""
 	switch filter.Sort {
 	case WorkSortImported:
 		// CROSS JOIN pins arrival as the outer table: without a cursor the planner otherwise scans and sorts every work.
@@ -304,12 +305,25 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 			after.SortArtist, after.SortTitle, after.ID)
 		orderBy = leadSortExpression + orderDirection + ", work.sort_title" + orderDirection +
 			", work.id" + orderDirection
-	case WorkSortSize, WorkSortProfile:
-		numberColumn = sortNumberColumn(filter.Sort)
+	case WorkSortStatus, WorkSortProfile, WorkSortGenre, WorkSortTag:
+		// CROSS JOIN pins the stored keys as the outer table, so the page walks their index.
+		from = "work_sort_key ws CROSS JOIN work ON work.id = ws.work_id"
+		predicates.AddIf(filter.MediaType != "", "ws.key_type = ?", filter.MediaType)
+		key := "ws." + string(filter.Sort)
+		cursorValue := any(after.SortText)
+		if filter.Sort == WorkSortProfile {
+			cursorValue, sortNumber = after.SortNumber, key
+		} else {
+			sortText = key
+		}
+		predicates.AddIf(after.ID != 0, "("+key+", ws.work_id) "+operator+" (?, ?)", cursorValue, after.ID)
+		orderBy = key + orderDirection + ", ws.work_id" + orderDirection
+	case WorkSortSize:
+		numberColumn = sizeSortColumn
 		predicates.AddIf(after.ID != 0, "("+numberColumn+", work.id) "+operator+" (?, ?)", after.SortNumber, after.ID)
 		orderBy = numberColumn + orderDirection + ", work.id" + orderDirection
-	case WorkSortStatus, WorkSortGenre, WorkSortTag, WorkSortFacet:
-		textColumn = sortTextColumn(filter.Sort, filter.SortFacet, filter.Now)
+	case WorkSortFacet:
+		textColumn = facetSortColumn(filter.SortFacet, filter.Now)
 		predicates.AddIf(after.ID != 0, "("+textColumn+", work.id) "+operator+" (?, ?)", after.SortText, after.ID)
 		orderBy = textColumn + orderDirection + ", work.id" + orderDirection
 	default:
@@ -319,6 +333,12 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 		orderBy = column + orderDirection + ", work.id" + orderDirection
 	}
 
+	if sortNumber == "" {
+		sortNumber = numberColumn
+	}
+	if sortText == "" {
+		sortText = textColumn
+	}
 	query := "SELECT " + workColumns + ",\n       " + workArtistColumn + ",\n       " + workStateColumn +
 		",\n       " + discographyStatusColumns +
 		",\n       EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id WHERE wf.work_id = work.id AND lp.missing_since IS NULL) AS on_disk" +
@@ -336,7 +356,7 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 		",\n       EXISTS (SELECT 1 FROM desired_item mon WHERE mon.work_id = work.id AND mon.monitored = 1" +
 		" AND mon.satisfaction_kind = 'SET') AS monitored" +
 		",\n       COALESCE(work.description, '') AS description" +
-		",\n       CAST(" + numberColumn + " AS INTEGER) AS sort_number, CAST(" + textColumn + " AS TEXT) AS sort_text" +
+		",\n       CAST(" + sortNumber + " AS INTEGER) AS sort_number, CAST(" + sortText + " AS TEXT) AS sort_text" +
 		",\n       CAST(COALESCE((SELECT SUM(mo.size_bytes) FROM work_file wf JOIN media_object mo ON mo.id = wf.media_object_id" +
 		" WHERE wf.work_id = work.id), 0) AS INTEGER) AS size_bytes" +
 		",\n       " + setTotalsColumns + ", work.lead_person_id" +
@@ -377,40 +397,13 @@ func sortColumn(sort WorkSort, after WorkCursor) (column string, cursorValue any
 	}
 }
 
-// sortNumberColumn is the integer a size or profile sort orders by. Neither is indexed: they are
-// views the user asks for, and the list stays paged.
-func sortNumberColumn(sort WorkSort) string {
-	if sort == WorkSortProfile {
-		return "COALESCE((SELECT MIN(pd.profile_id) FROM desired_item pd WHERE pd.work_id = work.id), 0)"
-	}
-	return "CAST(COALESCE((SELECT SUM(mo.size_bytes) FROM work_file wf JOIN media_object mo ON mo.id = wf.media_object_id" +
-		" WHERE wf.work_id = work.id), 0) AS INTEGER)"
-}
-
-// sortTextColumn is the text a status, genre or tag sort orders by: the album's first genre or tag by name.
-func sortTextColumn(sort WorkSort, facet WorkFacet, now int64) string {
-	switch sort {
-	case WorkSortFacet:
-		return facetSortColumn(facet, now)
-	case WorkSortGenre:
-		return tagNameColumn("<>")
-	case WorkSortTag:
-		return tagNameColumn("=")
-	default:
-		return "COALESCE((SELECT di.state FROM desired_item di WHERE di.work_id = work.id AND di.monitored = 1" +
-			" ORDER BY di.satisfaction_kind = 'SET' DESC, di.id LIMIT 1), '') COLLATE NOCASE"
-	}
-}
+// sizeSortColumn is what a size sort orders by; not stored: it is a view the user asks for, and the list stays paged.
+const sizeSortColumn = "CAST(COALESCE((SELECT SUM(mo.size_bytes) FROM work_file wf JOIN media_object mo ON mo.id = wf.media_object_id" +
+	" WHERE wf.work_id = work.id), 0) AS INTEGER)"
 
 // workTagTree is "the work carries this tag or one below it", one join over the materialised closure (ADR-33).
 const workTagTree = "(SELECT 1 FROM tag_assignment ta JOIN tag_closure tc ON tc.descendant_id = ta.tag_id" +
 	" WHERE ta.subject_type = 'work' AND ta.subject_id = work.id AND tc.ancestor_id = ?)"
-
-// tagNameColumn reads the genres (a genre tree's tags, operator <>) or the free labels (=).
-func tagNameColumn(operator string) string {
-	return "COALESCE((SELECT MIN(st.name) FROM tag_assignment sa JOIN tag st ON st.id = sa.tag_id" +
-		" WHERE sa.subject_type = 'work' AND sa.subject_id = work.id AND st.genre_tree " + operator + " ''), '') COLLATE NOCASE"
-}
 
 // setTotalsColumns sum a work's monitored SET items, what a list shows for a work of many groups.
 const setTotalsColumns = `CAST(COALESCE((SELECT SUM(st.present_count) FROM desired_item st

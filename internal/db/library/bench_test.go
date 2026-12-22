@@ -446,6 +446,10 @@ var planCases = []struct {
 	after  library.WorkCursor
 	index  string
 }{
+	{"sorted by status", library.WorkFilter{MediaType: "music", Sort: library.WorkSortStatus}, library.WorkCursor{}, "work_sort_key_status"},
+	{"sorted by profile", library.WorkFilter{MediaType: "music", Sort: library.WorkSortProfile}, library.WorkCursor{}, "work_sort_key_profile"},
+	{"sorted by genre", library.WorkFilter{MediaType: "music", Sort: library.WorkSortGenre}, library.WorkCursor{}, "work_sort_key_genre"},
+	{"sorted by tag", library.WorkFilter{MediaType: "music", Sort: library.WorkSortTag}, library.WorkCursor{}, "work_sort_key_tag"},
 	{"unfiltered", library.WorkFilter{}, library.WorkCursor{}, "work_sort"},
 	{"media type", library.WorkFilter{MediaType: "music"}, library.WorkCursor{}, "work_type_sort"},
 	{"title prefix", library.WorkFilter{TitlePrefix: "silver"}, library.WorkCursor{}, "work_sort"},
@@ -617,13 +621,9 @@ func TestADR28_AlbumSortsStayUnderTheirTarget(t *testing.T) {
 	timeAlbumSorts(t, "albums", albumSortTarget, nil)
 }
 
-// librarySortLimit guards the same sorts at a real library's size, where they are over the page target: measured
-// 2026-12-22, size p99 89ms, profile 217ms, genre 230ms, tag 267ms, status 440ms.
-const librarySortLimit = 650 * time.Millisecond
-
-func TestADR28_AlbumSortsAtLibrarySizeStayUnderTheirLimit(t *testing.T) {
+func TestADR28_AlbumSortsAtLibrarySizeStayUnderTheirTarget(t *testing.T) {
 	timed(t)
-	timeAlbumSorts(t, "albums at library size", librarySortLimit, addFollowedAlbums)
+	timeAlbumSorts(t, "albums at library size", albumSortTarget, addFollowedAlbums)
 }
 
 func timeAlbumSorts(t *testing.T, name string, limit time.Duration, grow func(context.Context, *sql.Tx) error) {
