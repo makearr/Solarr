@@ -1,6 +1,7 @@
 package music_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,6 +17,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/inspect"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/metadata/acoustid"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
@@ -1539,5 +1542,30 @@ func TestObserve_AFolderHoldingTwoFormatsOfItsTracksIsStillItsAlbum(t *testing.T
 	queue, err := library.NewUnidentified(opened).List(t.Context(), nil, paginate.Cursor{}, 50)
 	if err != nil || len(queue) != 0 {
 		t.Errorf("queue = %+v (err %v), want empty", queue, err)
+	}
+}
+
+// A file the scan holds lists what another media type reads in its folder.
+func TestObserve_AHeldFileListsOtherTypesReadings(t *testing.T) {
+	opened, fsys, fake := newTestLibrary(t)
+	consumer := music.NewConsumer(music.ConsumerConfig{
+		FS: fsys, Physical: library.NewPhysical(opened), Identity: library.NewIdentity(opened),
+		Unidentified: library.NewUnidentified(opened), Clock: fake, Logger: slog.New(slog.DiscardHandler),
+		OtherTypes: func(context.Context, int64, string, inspect.Unit) []model.Identification {
+			return []model.Identification{{
+				Strategy: model.EvidenceOtherType, Confidence: 0.9, Fit: &model.Fit{Score: 0.9},
+				Evidence: []model.MatchEvidence{{Kind: model.EvidenceOtherType, Detail: "audiobook"}},
+			}}
+		},
+	})
+	content := []byte("an unidentified file, tagged with nothing useful")
+	writeMusicFile(t, fsys, "Unsorted/track.mp3", content)
+	root := settings.RootFolder{ID: 1, Path: testRoot, Online: true}
+	if err := consumer.Observe(t.Context(), root, 0, []scan.Observed{observedFile("Unsorted/track.mp3", int64(len(content)), mediatool.Tags{})}); err != nil {
+		t.Fatalf("Observe: %v", err)
+	}
+	rows, err := library.NewUnidentified(opened).List(t.Context(), nil, paginate.Cursor{}, 50)
+	if err != nil || len(rows) != 1 || len(rows[0].Candidates) != 1 || !slices.Contains(rows[0].Candidates[0].Facts, model.MatchEvidence{Kind: model.EvidenceOtherType, Detail: "audiobook"}) {
+		t.Errorf("queue = %+v, %v; want the file with the audiobook reading", rows, err)
 	}
 }

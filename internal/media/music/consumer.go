@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
+	"github.com/makearr/Solarr/internal/importing/batch"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -80,6 +81,8 @@ type ConsumerConfig struct {
 	// People credits an unverified album's artist (D6); optional.
 	People           *library.People
 	DefaultProfileID int64
+	// OtherTypes reads a folder as other media types would, listed beside the files a scan holds; nil lists none.
+	OtherTypes batch.Readings
 }
 
 // NewConsumer builds it.
@@ -124,6 +127,7 @@ func NewConsumer(config ConsumerConfig) Consumer {
 		// A folder at a time: a slow fingerprint lookup cut by the scan's time slice redoes one folder, not the batch.
 		RecordEvery: 1,
 		AfterRecord: c.afterRecord,
+		OtherTypes:  config.OtherTypes,
 	}
 	c.shared = works.NewConsumer(shared)
 	return c

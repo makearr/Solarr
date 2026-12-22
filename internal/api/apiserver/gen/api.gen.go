@@ -14555,6 +14555,11 @@ type CommitImportUnitJSONBody struct {
 	Provider string `json:"provider"`
 }
 
+// MoveImportUnitJSONBody defines body for MoveImportUnit for application/json ContentType.
+type MoveImportUnitJSONBody struct {
+	CategoryId int64 `json:"category_id"`
+}
+
 // ListProwlarrIndexersJSONBody defines body for ListProwlarrIndexers for application/json ContentType.
 type ListProwlarrIndexersJSONBody struct {
 	ApiKey  string `json:"api_key"`
@@ -15822,6 +15827,9 @@ type RevertImportSessionJSONRequestBody = ImportRevertRequest
 // CommitImportUnitJSONRequestBody defines body for CommitImportUnit for application/json ContentType.
 type CommitImportUnitJSONRequestBody CommitImportUnitJSONBody
 
+// MoveImportUnitJSONRequestBody defines body for MoveImportUnit for application/json ContentType.
+type MoveImportUnitJSONRequestBody MoveImportUnitJSONBody
+
 // UpdateImportSettingsJSONRequestBody defines body for UpdateImportSettings for application/json ContentType.
 type UpdateImportSettingsJSONRequestBody = ImportSettings
 
@@ -16745,6 +16753,9 @@ type ServerInterface interface {
 	// CommitImportUnit Commit one unit DECIDE queued below the confidence threshold, by hand ("commit what was held", ADR-48). Administrator only.
 	// (POST /import/sessions/{id}/units/{unitId}/commit)
 	CommitImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
+	// MoveImportUnit Send one held unit to another library, which reads it again. Administrator only.
+	// (POST /import/sessions/{id}/units/{unitId}/library)
+	MoveImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64)
 	// GetImportSettings The commit line and the transfer ladder.
 	// (GET /import/settings)
 	GetImportSettings(w http.ResponseWriter, r *http.Request)
@@ -18832,6 +18843,12 @@ func (_ Unimplemented) ListImportUnits(w http.ResponseWriter, r *http.Request, i
 // CommitImportUnit Commit one unit DECIDE queued below the confidence threshold, by hand ("commit what was held", ADR-48). Administrator only.
 // (POST /import/sessions/{id}/units/{unitId}/commit)
 func (_ Unimplemented) CommitImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveImportUnit Send one held unit to another library, which reads it again. Administrator only.
+// (POST /import/sessions/{id}/units/{unitId}/library)
+func (_ Unimplemented) MoveImportUnit(w http.ResponseWriter, r *http.Request, id int64, unitId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26181,6 +26198,41 @@ func (siw *ServerInterfaceWrapper) CommitImportUnit(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CommitImportUnit(w, r, id, unitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveImportUnit operation middleware
+func (siw *ServerInterfaceWrapper) MoveImportUnit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unitId" -------------
+	var unitId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unitId", chi.URLParam(r, "unitId"), &unitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unitId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveImportUnit(w, r, id, unitId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36060,6 +36112,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/import/sessions/{id}/units", wrapper.ListImportUnits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/library", wrapper.MoveImportUnit)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/import/sessions/{id}/units/{unitId}/commit", wrapper.CommitImportUnit)

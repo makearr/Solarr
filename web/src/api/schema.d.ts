@@ -4858,6 +4858,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import/sessions/{id}/units/{unitId}/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one held unit to another library, which reads it again. Administrator only.
+         * @description For a unit whose best reading is another media type. The library's type says what it reads in the files and the unit stays held with those candidates, to be committed or identified by hand; nothing is placed.
+         */
+        post: operations["moveImportUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import/sessions/{id}/units/{unitId}/commit": {
         parameters: {
             query?: never;
@@ -24007,6 +24030,41 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    moveImportUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    category_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Held in the other library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportUnit"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     commitImportUnit: {

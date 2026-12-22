@@ -2,6 +2,7 @@ package batch_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -69,5 +70,66 @@ func TestWeighOtherTypes(t *testing.T) {
 		if len(tc.rivals) > 0 && asked > 0 && len(got.Rivals) != 1 {
 			t.Errorf("%s: rivals = %+v, want the reading kept", name, got.Rivals)
 		}
+	}
+}
+
+// A type answering per file keeps every placement, and lists the readings beside the files it holds.
+func TestWeighOtherTypes_PerFile(t *testing.T) {
+	own := model.Identification{ExternalID: &model.ExternalID{Provider: "p", ExternalID: "album"}, Confidence: 0.6}
+	waiting := batch.FileMatch{Unplaced: true, Candidates: []model.Identification{own}}
+	unverified := batch.FileMatch{Unplaced: true, Work: &batch.FileWork{External: model.ExternalID{Provider: model.LocalProviderPrefix + "music", ExternalID: "x"}}}
+	found := batch.FileMatch{Work: &batch.FileWork{External: model.ExternalID{Provider: "p", ExternalID: "album"}}}
+	for name, tc := range map[string]struct {
+		files map[string]batch.FileMatch
+		asked int
+		want  map[string][]string
+	}{
+		"held files": {
+			files: map[string]batch.FileMatch{"a": waiting, "b": unverified, "s": {Ignored: true}}, asked: 1,
+			want: map[string][]string{"a": {"", "tv"}, "b": {"tv"}, "s": nil},
+		},
+		"a resolved file beside a held one": {
+			files: map[string]batch.FileMatch{"a": waiting, "c": found},
+			want:  map[string][]string{"a": {""}, "c": nil},
+		},
+		"a file placed on a work held": {
+			files: map[string]batch.FileMatch{"a": waiting, "c": {}},
+			want:  map[string][]string{"a": {""}, "c": nil},
+		},
+		"nothing waits": {files: map[string]batch.FileMatch{"s": {Ignored: true}}, want: map[string][]string{"s": nil}},
+	} {
+		asked := 0
+		readings := func(context.Context, int64, string, inspect.Unit) []model.Identification {
+			asked++
+			return []model.Identification{rival(0.99)}
+		}
+		match := batch.UnitMatch{Files: tc.files}
+		got := batch.WeighOtherTypes(t.Context(), readings, true, batch.MatchRequest{Units: []inspect.Unit{{}}}, []batch.UnitMatch{match})[0]
+		types := map[string][]string{}
+		for path, file := range got.Files {
+			var listed []string
+			for _, candidate := range file.Candidates {
+				listed = append(listed, candidate.OtherType())
+			}
+			types[path] = listed
+		}
+		if got.WorkID != 0 || got.External != nil || asked != tc.asked || !reflect.DeepEqual(types, tc.want) {
+			t.Errorf("%s: work %d, external %v, asked %d, files %v; want asked %d, %v", name, got.WorkID, got.External, asked, types, tc.asked, tc.want)
+		}
+		if len(got.Rivals) != asked {
+			t.Errorf("%s: rivals %d after %d asks", name, len(got.Rivals), asked)
+		}
+	}
+}
+
+// Candidates on the shared fit scale are ranked with the readings.
+func TestWeighOtherTypes_PerFileRanksComparableCandidates(t *testing.T) {
+	files := map[string]batch.FileMatch{"a": {Unplaced: true, Candidates: []model.Identification{scored("1", 0.5)}}}
+	readings := func(context.Context, int64, string, inspect.Unit) []model.Identification {
+		return []model.Identification{rival(0.99)}
+	}
+	got := batch.WeighOtherTypes(t.Context(), readings, true, batch.MatchRequest{Units: []inspect.Unit{{}}}, []batch.UnitMatch{{Files: files}})[0]
+	if first := got.Files["a"].Candidates[0].OtherType(); first != "tv" {
+		t.Errorf("first = %q, want the better reading", first)
 	}
 }

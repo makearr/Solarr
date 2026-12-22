@@ -3293,6 +3293,8 @@ const catalogue = {
   "importSessions.thisFolder": "(this folder)",
   "importSessions.fileCountConfidence": "{count} {count?file|files}, {percent}% confidence",
   "peopleIndex.noMatch": "No one matches this filter.",
+  "importSessions.sendTo": "Send to {name}",
+  "importSessions.sendToExplain": "These files read best as another media type. That library reads them again and holds them for you to confirm.",
   "importSessions.identifyAs": "Identify as…",
   "importSessions.revertThisSession": "Revert this session?",
   "importSessions.revert": "Revert",

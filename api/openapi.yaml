@@ -7483,6 +7483,44 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /import/sessions/{id}/units/{unitId}/library:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+      - name: unitId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: moveImportUnit
+      tags: [library]
+      summary: Send one held unit to another library, which reads it again. Administrator only.
+      description: >-
+        For a unit whose best reading is another media type. The library's type says what it reads in the files and the
+        unit stays held with those candidates, to be committed or identified by hand; nothing is placed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category_id]
+              properties:
+                category_id: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Held in the other library.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportUnit" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
   /import/sessions/{id}/units/{unitId}/commit:
     parameters:
       - name: id

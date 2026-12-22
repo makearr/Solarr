@@ -64,6 +64,13 @@ type fakeImportSessionLister struct {
 	heldResult    apiserver.ImportPlacementJob
 	heldSessionID int64
 	heldUnitIDs   []int64
+
+	// moveErr/moveResult are what MoveImportUnit returns, with its last arguments.
+	moveErr        error
+	moveResult     apiserver.ImportUnitRow
+	movedSessionID int64
+	movedUnitID    int64
+	movedCategory  int64
 }
 
 func (f *fakeImportSessionLister) CommitHeldImportUnits(
@@ -860,5 +867,55 @@ func TestRevertImportSession_AnswersConflictWithAPlainReasonWhilePlacing(t *test
 	recorder := fixture.do(authedPost(t, cookies, "/api/v1/import/sessions/7/revert", ""))
 	if recorder.Code != http.StatusConflict || !strings.Contains(recorder.Body.String(), "still being placed") {
 		t.Errorf("status = %d (%s), want 409 naming the running placement", recorder.Code, recorder.Body)
+	}
+}
+
+func (f *fakeImportSessionLister) MoveImportUnit(
+	_ context.Context, sessionID, unitID, categoryID int64,
+) (apiserver.ImportUnitRow, error) {
+	f.movedSessionID, f.movedUnitID, f.movedCategory = sessionID, unitID, categoryID
+	return f.moveResult, f.moveErr
+}
+
+func TestMoveImportUnit_PassesTheUnitAndTheLibraryAndAdminOnly(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.importSessions.moveResult = apiserver.ImportUnitRow{ID: 5, SessionID: 42, Decision: "QUEUE"}
+	fixture.createUser(t, "listener", settings.RoleReadonly)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	path := "/api/v1/import/sessions/42/units/5/library"
+
+	if got := fixture.do(authedPost(t, fixture.signIn(t, "listener"), path, `{"category_id":9}`)); got.Code != http.StatusForbidden {
+		t.Errorf("read-only status = %d, want 403", got.Code)
+	}
+	if fixture.importSessions.movedUnitID != 0 {
+		t.Error("the unit moved for a caller who is not an administrator")
+	}
+	cookies := fixture.signIn(t, "admin")
+	if got := fixture.do(authedPost(t, cookies, path, `{}`)); got.Code != http.StatusBadRequest {
+		t.Errorf("empty body status = %d (%s)", got.Code, got.Body)
+	}
+	recorder := fixture.do(authedPost(t, cookies, path, `{"category_id":9}`))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (%s)", recorder.Code, recorder.Body)
+	}
+	got := [3]int64{fixture.importSessions.movedSessionID, fixture.importSessions.movedUnitID, fixture.importSessions.movedCategory}
+	if want := [3]int64{42, 5, 9}; got != want {
+		t.Errorf("move args = %v, want %v", got, want)
+	}
+}
+
+func TestCommitImportUnit_NamesAnotherTypesReading(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.importSessions.commitErr = apiserver.ImportUnitOtherType{MediaType: "audiobook", Title: "Quiet Harbor"}
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+
+	recorder := fixture.do(authedPost(t, fixture.signIn(t, "admin"), "/api/v1/import/sessions/42/units/5/commit", ""))
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409 (%s)", recorder.Code, recorder.Body)
+	}
+	for _, want := range []string{"Another media type", "audiobook", "Quiet Harbor"} {
+		if !strings.Contains(recorder.Body.String(), want) {
+			t.Errorf("body %s does not name %q", recorder.Body, want)
+		}
 	}
 }

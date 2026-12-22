@@ -270,6 +270,43 @@ func (a ImportSessions) enqueuePlacement(ctx context.Context, payload importjob.
 	return apiserver.ImportPlacementJob{JobID: result.Job.ID, AlreadyQueued: result.Duplicate}, nil
 }
 
+// MoveImportUnit sends a held unit of the session to a library whose type commits held units by hand.
+func (a ImportSessions) MoveImportUnit(ctx context.Context, sessionID, unitID, categoryID int64) (apiserver.ImportUnitRow, error) {
+	unit, err := a.Sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return apiserver.ImportUnitRow{}, err
+	}
+	if unit.SessionID != sessionID {
+		return apiserver.ImportUnitRow{}, sql.ErrNoRows
+	}
+	category, found := a.Libraries.Category(categoryID)
+	if !found {
+		return apiserver.ImportUnitRow{}, fmt.Errorf("%w: no such library", apiserver.ErrInvalidChoice)
+	}
+	if a.CommitsHeld != nil && !a.CommitsHeld(category.MediaType) {
+		return apiserver.ImportUnitRow{}, apiserver.ErrNotBuiltForMediaType
+	}
+	if err := a.Manual.MoveUnit(ctx, unitID, categoryID); err != nil {
+		switch {
+		case errors.Is(err, importjob.ErrUnitNotQueued):
+			return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitNotQueued
+		case errors.Is(err, importjob.ErrSessionReverted):
+			return apiserver.ImportUnitRow{}, apiserver.ErrImportSessionReverted
+		case errors.Is(err, importjob.ErrUnitChanged):
+			return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitChanged
+		case errors.Is(err, importjob.ErrHeldCommitNotBuilt):
+			return apiserver.ImportUnitRow{}, apiserver.ErrNotBuiltForMediaType
+		default:
+			return apiserver.ImportUnitRow{}, err
+		}
+	}
+	updated, err := a.Sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return apiserver.ImportUnitRow{}, err
+	}
+	return importUnitRow(updated), nil
+}
+
 // CommitImportUnit maps importjob.ManualCommitter's own sentinel errors to
 // their apiserver counterparts.
 func (a ImportSessions) CommitImportUnit(
@@ -293,7 +330,10 @@ func (a ImportSessions) CommitImportUnit(
 		_, commitErr = a.Manual.CommitHeld(ctx, unitID)
 	}
 	if err := commitErr; err != nil {
+		var other importjob.OtherTypeReading
 		switch {
+		case errors.As(err, &other):
+			return apiserver.ImportUnitRow{}, apiserver.ImportUnitOtherType{MediaType: other.MediaType, Title: other.Title}
 		case errors.Is(err, importjob.ErrUnitNotQueued):
 			return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitNotQueued
 		case errors.Is(err, importjob.ErrNoCandidate):

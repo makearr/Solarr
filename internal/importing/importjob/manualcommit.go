@@ -138,11 +138,12 @@ func (m ManualCommitter) placeHeld(
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
 		SourcePath: session.SourcePath, Unit: reconstructed, As: named,
 	}
-	if top, err := topCandidate(unit); err == nil {
+	top, topErr := topCandidate(unit)
+	if topErr == nil {
 		request.Top = &top
 	}
 	if named == nil && unit.WorkID == nil && request.Top == nil {
-		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrNoCandidate)
+		return library.Placement{}, topErr
 	}
 	switch {
 	case unit.WorkID != nil:
@@ -313,8 +314,8 @@ func topCandidate(unit library.Unit) (model.Identification, error) {
 		return model.Identification{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrNoCandidate)
 	}
 	// The best reading is another type's: nothing this library holds is the unit's to confirm.
-	if candidates[0].OtherType() != "" {
-		return model.Identification{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrNoCandidate)
+	if other := candidates[0].OtherType(); other != "" {
+		return model.Identification{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, OtherTypeReading{MediaType: other, Title: candidates[0].Parsed()})
 	}
 	return candidates[0], nil
 }
