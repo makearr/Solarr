@@ -247,6 +247,57 @@ func (q *Queries) ListArrImportItems(ctx context.Context, importID int64) ([]Arr
 	return items, nil
 }
 
+const listArrImportItemsPage = `-- name: ListArrImportItemsPage :many
+SELECT id, import_id, kind, source_id, title, person_id, person_created,
+       subscription_id, work_id, work_created, desired_item_id, desired_item_created,
+       payload_json, created_at
+FROM arr_import_item WHERE import_id = ?1 AND id > ?2 ORDER BY id LIMIT ?3
+`
+
+type ListArrImportItemsPageParams struct {
+	ImportID int64
+	AfterID  int64
+	RowLimit int64
+}
+
+func (q *Queries) ListArrImportItemsPage(ctx context.Context, arg ListArrImportItemsPageParams) ([]ArrImportItem, error) {
+	rows, err := q.db.QueryContext(ctx, listArrImportItemsPage, arg.ImportID, arg.AfterID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ArrImportItem{}
+	for rows.Next() {
+		var i ArrImportItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.ImportID,
+			&i.Kind,
+			&i.SourceID,
+			&i.Title,
+			&i.PersonID,
+			&i.PersonCreated,
+			&i.SubscriptionID,
+			&i.WorkID,
+			&i.WorkCreated,
+			&i.DesiredItemID,
+			&i.DesiredItemCreated,
+			&i.PayloadJson,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listArrImportsForInstance = `-- name: ListArrImportsForInstance :many
 SELECT id, instance_id, app, state, started_at, finished_at, error,
        artists_created, artists_matched, albums_created, albums_matched, items_parked, notes

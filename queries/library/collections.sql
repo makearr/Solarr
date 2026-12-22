@@ -253,7 +253,8 @@ FROM collection c
 WHERE c.kind = sqlc.arg(kind) AND c.media_type = sqlc.arg(media_type)
   AND EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = sqlc.arg(category_id)
               WHERE m.collection_id = c.id)
-ORDER BY c.name, c.id;
+  AND (c.name > sqlc.arg(after_name) OR (c.name = sqlc.arg(after_name) AND c.id > sqlc.arg(after_id)))
+ORDER BY c.name, c.id LIMIT sqlc.arg(row_limit);
 
 -- name: ListCollectionsOfWorkParts :many
 SELECT DISTINCT c.id, c.media_type, c.name, c.kind, c.source, c.monitored, c.complete_at, c.added_at, c.poster_url, c.category_id, c.name_locked, c.facts_checked_at
@@ -396,7 +397,8 @@ WHERE c.kind IN ('franchise', 'custom') AND c.media_type = sqlc.arg(media_type)
   AND (c.category_id = sqlc.arg(category_id)
        OR EXISTS (SELECT 1 FROM collection_member m JOIN desired_item d ON d.work_id = m.work_id AND d.category_id = sqlc.arg(category_id)
                   WHERE m.collection_id = c.id))
-ORDER BY c.name, c.id;
+  AND (c.name > sqlc.arg(after_name) OR (c.name = sqlc.arg(after_name) AND c.id > sqlc.arg(after_id)))
+ORDER BY c.name, c.id LIMIT sqlc.arg(row_limit);
 
 -- The collections a work belongs to, any library.
 -- name: ListCollectionIDsOfWork :many

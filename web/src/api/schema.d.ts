@@ -3391,7 +3391,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One run's own detail, including every item it touched. */
+        /** One run's own detail, with one page of the items it touched. */
         get: operations["getArrImport"];
         put?: never;
         post?: never;
@@ -11725,6 +11725,8 @@ export interface components {
         ArrImportDetail: {
             run: components["schemas"]["ArrImportRun"];
             items: components["schemas"]["ArrImportItem"][];
+            /** @description Present when there is another page. */
+            next_cursor?: string;
         };
         ArrImportRevertResult: {
             works_deleted: number;
@@ -11766,6 +11768,8 @@ export interface components {
             items: components["schemas"]["IgnoredItem"][];
             /** @description Held works any ignore names. */
             works: components["schemas"]["IgnoredHeld"][];
+            /** @description Present when there is another page. */
+            next_cursor?: string;
             persons: components["schemas"]["IgnoredHeld"][];
         };
         IgnoredItem: {
@@ -12068,6 +12072,16 @@ export interface components {
             /** @description For the cutoff view */
             judged?: boolean;
             items: components["schemas"]["WantedPart"][];
+            next_cursor?: string;
+        };
+        WorkExclusionPage: {
+            items: components["schemas"]["WorkExclusion"][];
+            /**
+             * Format: int64
+             * @description How many removed works there are
+             */
+            total: number;
+            /** @description Present when there is another page. */
             next_cursor?: string;
         };
         WorkExclusion: {
@@ -21280,7 +21294,11 @@ export interface operations {
     };
     getArrImport: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description From next_cursor of the previous page; absent on the first. */
+                cursor?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 id: number;
@@ -21365,6 +21383,9 @@ export interface operations {
         parameters: {
             query: {
                 category_id: number;
+                /** @description From next_cursor of the previous page; absent on the first. */
+                cursor?: string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -21552,6 +21573,9 @@ export interface operations {
         parameters: {
             query: {
                 media_type: string;
+                /** @description From next_cursor of the previous page; absent on the first. */
+                cursor?: string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -21565,7 +21589,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkExclusion"][];
+                    "application/json": components["schemas"]["WorkExclusionPage"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -27991,6 +28015,9 @@ export interface operations {
         parameters: {
             query: {
                 category_id: number;
+                /** @description From next_cursor of the previous page; absent on the first. */
+                cursor?: string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -28006,6 +28033,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         franchises: components["schemas"]["Franchise"][];
+                        /** @description Present when there is another page. */
+                        next_cursor?: string;
                     };
                 };
             };
@@ -28312,6 +28341,9 @@ export interface operations {
         parameters: {
             query: {
                 category_id: number;
+                /** @description From next_cursor of the previous page; absent on the first. */
+                cursor?: string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -28327,7 +28359,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         events: components["schemas"]["Crossover"][];
+                        /** @description Sent with the first page only. */
                         suggestions: components["schemas"]["SameContentSuggestion"][];
+                        /** @description Present when there is another page. */
+                        next_cursor?: string;
                     };
                 };
             };

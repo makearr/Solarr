@@ -12,11 +12,12 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // Crossovers are events across works and parts listed as one broadcast under two works (Stage 8 T23).
 type Crossovers interface {
-	List(ctx context.Context, mediaType string, categoryID int64) ([]gen.Crossover, []gen.SameContentSuggestion, error)
+	List(ctx context.Context, mediaType string, categoryID int64, after paginate.TextCursor, limit int) ([]gen.Crossover, []gen.SameContentSuggestion, error)
 	Create(ctx context.Context, mediaType, name string, partIDs []int64) (gen.Crossover, error)
 	// Get, Update, Delete and Monitor answer ErrNoCrossover for an id that is none.
 	Get(ctx context.Context, id int64) (gen.Crossover, error)
@@ -63,11 +64,18 @@ func (s *Server) ListCrossovers(w http.ResponseWriter, r *http.Request, params g
 	if !s.crossoversAvailable(w) {
 		return
 	}
-	events, suggestions, err := s.crossovers.List(r.Context(), category.MediaType, category.ID)
+	after, limit, ok := s.pageRequest(w, params.Cursor, params.Limit)
+	if !ok {
+		return
+	}
+	events, suggestions, err := s.crossovers.List(r.Context(), category.MediaType, category.ID, after, limit+1)
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
 	}
+	events, next := cutPage(events, limit, func(event gen.Crossover) paginate.TextCursor {
+		return paginate.TextCursor{Sort: event.Name, ID: event.Id}
+	})
 	ignored, err := s.ignoredIn(r.Context(), category.MediaType)
 	if err != nil {
 		writeError(w, s.logger, err)
@@ -79,7 +87,8 @@ func (s *Server) ListCrossovers(w http.ResponseWriter, r *http.Request, params g
 	writeJSON(w, s.logger, http.StatusOK, struct {
 		Events      []gen.Crossover             `json:"events"`
 		Suggestions []gen.SameContentSuggestion `json:"suggestions"`
-	}{events, suggestions})
+		NextCursor  *string                     `json:"next_cursor,omitempty"`
+	}{events, suggestions, next})
 }
 
 // CreateCrossover records an event. Administrator only.
@@ -308,7 +317,8 @@ func (s *Server) routeListCrossovers(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "category_id must be a number")
 		return
 	}
-	s.ListCrossovers(w, r, gen.ListCrossoversParams{CategoryId: id})
+	cursor, limit := pageParams(r)
+	s.ListCrossovers(w, r, gen.ListCrossoversParams{CategoryId: id, Cursor: cursor, Limit: limit})
 }
 
 func (s *Server) routeUnlinkSameContent(w http.ResponseWriter, r *http.Request) {

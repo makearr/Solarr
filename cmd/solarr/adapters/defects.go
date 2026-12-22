@@ -8,6 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // defectRetain is how long a recycled defective file stays restorable.
@@ -104,8 +105,8 @@ func (i Ignores) IgnoreHeld(ctx context.Context, userID int64, person bool, id i
 	return i.Store.IgnoreHeld(ctx, userID, person, id, mediaType, ignored, at.Unix())
 }
 
-func (i Ignores) IgnoredState(ctx context.Context, userID int64, mediaType string) (gen.IgnoreState, error) {
-	state, err := i.Store.IgnoredState(ctx, userID, mediaType)
+func (i Ignores) IgnoredState(ctx context.Context, userID int64, mediaType string, after paginate.TextCursor, limit int) (gen.IgnoreState, error) {
+	state, next, err := i.Store.IgnoredState(ctx, userID, mediaType, after, limit)
 	if err != nil {
 		return gen.IgnoreState{}, err
 	}
@@ -118,6 +119,10 @@ func (i Ignores) IgnoredState(ctx context.Context, userID int64, mediaType strin
 	}
 	for index, person := range state.Persons {
 		out.Persons[index] = gen.IgnoredHeld{Id: person.ID, Everyone: person.Everyone}
+	}
+	if next != nil {
+		encoded := next.Encode()
+		out.NextCursor = &encoded
 	}
 	return out, nil
 }

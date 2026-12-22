@@ -84,21 +84,25 @@ func TestWorks_SortByAFacetAndListTheExcluded(t *testing.T) {
 	if status, body := server.post(t, fmt.Sprintf("/works/%d/remove", ids.series), `{"exclude":true}`); status != http.StatusOK {
 		t.Fatalf("remove: %d %s", status, body)
 	}
-	var excluded []struct {
-		Title, Provider string
-		ExternalID      string `json:"external_id"`
+	var page struct {
+		Items []struct {
+			Title, Provider string
+			ExternalID      string `json:"external_id"`
+		}
+		Total int
 	}
-	if err := json.Unmarshal(server.get(t, "/works/exclusions?media_type=tv"), &excluded); err != nil || len(excluded) != 1 || excluded[0].Title != "The Marble Stations" {
-		t.Fatalf("excluded series = %+v, %v; want the one removed", excluded, err)
+	if err := json.Unmarshal(server.get(t, "/works/exclusions?media_type=tv"), &page); err != nil || len(page.Items) != 1 || page.Total != 1 || page.Items[0].Title != "The Marble Stations" {
+		t.Fatalf("excluded series = %+v, %v; want the one removed", page, err)
 	}
-	if got := string(server.get(t, "/works/exclusions?media_type=music")); got != "[]\n" {
+	excluded := page.Items
+	if got := string(server.get(t, "/works/exclusions?media_type=music")); got != "{\"items\":[],\"total\":0}\n" {
 		t.Errorf("excluded albums = %s, want none", got)
 	}
 	allow := fmt.Sprintf("/works/exclusions?media_type=tv&provider=%s&external_id=%s", excluded[0].Provider, excluded[0].ExternalID)
 	if status, body := server.send(t, http.MethodDelete, allow, ""); status != http.StatusNoContent {
 		t.Fatalf("allow: %d %s", status, body)
 	}
-	if got := string(server.get(t, "/works/exclusions?media_type=tv")); got != "[]\n" {
+	if got := string(server.get(t, "/works/exclusions?media_type=tv")); got != "{\"items\":[],\"total\":0}\n" {
 		t.Errorf("after allowing it again, excluded series = %s", got)
 	}
 }

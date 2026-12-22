@@ -10,6 +10,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 func poolItem(id string, popularity float64) library.PoolItem {
@@ -333,7 +334,7 @@ func TestRecommendations_StoppingAnIgnoreReportsWhetherTheWorkWasMonitoredAndSta
 			t.Fatal(err)
 		}
 	}
-	state, err := pool.IgnoredState(t.Context(), 7, "movie")
+	state, _, err := pool.IgnoredState(t.Context(), 7, "movie", paginate.TextCursor{}, 50)
 	if err != nil {
 		t.Fatal(err)
 	}

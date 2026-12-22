@@ -5056,7 +5056,10 @@ paths:
     get:
       operationId: getArrImport
       tags: [settings]
-      summary: One run's own detail, including every item it touched.
+      summary: One run's own detail, with one page of the items it touched.
+      parameters:
+        - { name: cursor, in: query, description: From next_cursor of the previous page; absent on the first., schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
           description: The run and its items.
@@ -5141,6 +5144,8 @@ paths:
       summary: What the caller (and everyone) ignores in one library's media type, so an Ignore button shows its state after a reload.
       parameters:
         - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: cursor, in: query, description: From next_cursor of the previous page; absent on the first., schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
           description: The ignored items, held works and held people.
@@ -5284,14 +5289,14 @@ paths:
           in: query
           required: true
           schema: { type: string }
+        - { name: cursor, in: query, description: From next_cursor of the previous page; absent on the first., schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
           description: One entry per removed work.
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/WorkExclusion" }
+              schema: { $ref: "#/components/schemas/WorkExclusionPage" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
     delete:
@@ -10835,6 +10840,8 @@ paths:
       summary: A library's franchises (a movie's collections) with the films of each it holds.
       parameters:
         - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: cursor, in: query, description: From next_cursor of the previous page; absent on the first., schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
           description: The franchises, by name.
@@ -10845,6 +10852,7 @@ paths:
                 required: [franchises]
                 properties:
                   franchises: { type: array, items: { $ref: "#/components/schemas/Franchise" } }
+                  next_cursor: { type: string, description: Present when there is another page. }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
     post:
@@ -11042,6 +11050,8 @@ paths:
       summary: A library's crossover events, and episodes that look like one broadcast listed under two series.
       parameters:
         - { name: category_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: cursor, in: query, description: From next_cursor of the previous page; absent on the first., schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":
           description: The events and the suggestions.
@@ -11052,7 +11062,8 @@ paths:
                 required: [events, suggestions]
                 properties:
                   events: { type: array, items: { $ref: "#/components/schemas/Crossover" } }
-                  suggestions: { type: array, items: { $ref: "#/components/schemas/SameContentSuggestion" } }
+                  suggestions: { type: array, description: Sent with the first page only., items: { $ref: "#/components/schemas/SameContentSuggestion" } }
+                  next_cursor: { type: string, description: Present when there is another page. }
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
     post:
@@ -15820,6 +15831,7 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/ArrImportItem" }
+        next_cursor: { type: string, description: Present when there is another page. }
 
     ArrImportRevertResult:
       type: object
@@ -15871,6 +15883,7 @@ components:
           type: array
           description: Held works any ignore names.
           items: { $ref: "#/components/schemas/IgnoredHeld" }
+        next_cursor: { type: string, description: Present when there is another page. }
         persons:
           type: array
           items: { $ref: "#/components/schemas/IgnoredHeld" }
@@ -16155,6 +16168,13 @@ components:
           items: { $ref: "#/components/schemas/WantedPart" }
         next_cursor: { type: string }
 
+    WorkExclusionPage:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkExclusion" } }
+        total: { type: integer, format: int64, description: How many removed works there are, counted up to 10000. }
+        next_cursor: { type: string, description: Present when there is another page. }
     WorkExclusion:
       type: object
       required: [title, provider, external_id, created_at]

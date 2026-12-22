@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
+import { useFranchises } from "@/lib/useCollections";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { inputStyle, labelStyle } from "@/ui/form";
@@ -12,11 +13,7 @@ export function AddToCollection({ categoryId, workId, title, onClose }: { catego
   const queryClient = useQueryClient();
   const [chosen, setChosen] = useState("");
   const [name, setName] = useState("");
-  const list = useQuery({
-    queryKey: ["franchises", categoryId],
-    queryFn: () => ok(api.GET("/franchises", { params: { query: { category_id: Number(categoryId) } } })),
-  });
-  const mine = list.data?.franchises ?? [];
+  const mine = useFranchises(categoryId).franchises ?? [];
   const add = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async () => {

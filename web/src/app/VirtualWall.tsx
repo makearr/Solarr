@@ -12,6 +12,7 @@ export function VirtualWall<T>({
   gap = 16,
   maxHeight = "70vh",
   onNearEnd,
+  jumpTo,
 }: {
   items: readonly T[];
   itemKey: (item: T) => string;
@@ -22,6 +23,8 @@ export function VirtualWall<T>({
   gap?: number;
   maxHeight?: string;
   onNearEnd?: () => void;
+  /** The item to bring to the top; a new object jumps again. */
+  jumpTo?: { index: number };
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
@@ -48,6 +51,13 @@ export function VirtualWall<T>({
   useEffect(() => {
     if (nearEnd) onNearEnd?.();
   }, [nearEnd, rowCount, onNearEnd]);
+  const { scrollToIndex } = virtualizer;
+  // Only a new jump scrolls: a column count that changes later must not.
+  const columnsNow = useRef(columns);
+  columnsNow.current = columns;
+  useEffect(() => {
+    if (jumpTo) scrollToIndex(Math.floor(jumpTo.index / columnsNow.current), { align: "start" });
+  }, [jumpTo, scrollToIndex]);
   return (
     <div ref={scroller} style={{ maxHeight }} className="overflow-y-auto">
       <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>

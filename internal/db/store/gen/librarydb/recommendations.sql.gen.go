@@ -396,12 +396,20 @@ func (q *Queries) ListCollectionRecommendationCandidates(ctx context.Context, ar
 
 const listIgnoredItems = `-- name: ListIgnoredItems :many
 SELECT user_id, kind, provider, external_id FROM recommendation_dismissal
-WHERE user_id IN (?1, 0) AND media_type = ?2 ORDER BY user_id DESC, provider, external_id, kind
+WHERE user_id IN (?1, 0) AND media_type = ?2   AND (user_id < ?3 OR (user_id = ?3 AND (provider > ?4
+       OR (provider = ?4 AND (external_id > ?5
+           OR (external_id = ?5 AND kind > ?6))))))
+ORDER BY user_id DESC, provider, external_id, kind LIMIT ?7
 `
 
 type ListIgnoredItemsParams struct {
-	UserID    int64
-	MediaType string
+	UserID          int64
+	MediaType       string
+	AfterUser       int64
+	AfterProvider   string
+	AfterExternalID string
+	AfterKind       string
+	RowLimit        int64
 }
 
 type ListIgnoredItemsRow struct {
@@ -413,7 +421,15 @@ type ListIgnoredItemsRow struct {
 
 // The ignores of one media type with the owner; the person's own rows come before the everyone ones.
 func (q *Queries) ListIgnoredItems(ctx context.Context, arg ListIgnoredItemsParams) ([]ListIgnoredItemsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listIgnoredItems, arg.UserID, arg.MediaType)
+	rows, err := q.db.QueryContext(ctx, listIgnoredItems,
+		arg.UserID,
+		arg.MediaType,
+		arg.AfterUser,
+		arg.AfterProvider,
+		arg.AfterExternalID,
+		arg.AfterKind,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -483,12 +499,14 @@ SELECT e.person_id, CAST(MAX(CASE WHEN d.user_id = 0 THEN 1 ELSE 0 END) AS INTEG
 FROM recommendation_dismissal d
 JOIN person_external_id e ON e.provider = d.provider AND e.external_id = d.external_id
 WHERE d.user_id IN (?1, 0) AND d.media_type = ?2
+  AND d.external_id IN (SELECT value FROM json_each(?3))
 GROUP BY e.person_id ORDER BY e.person_id
 `
 
 type ListIgnoredPersonIDsParams struct {
-	UserID    int64
-	MediaType string
+	UserID      int64
+	MediaType   string
+	ExternalIds interface{}
 }
 
 type ListIgnoredPersonIDsRow struct {
@@ -497,7 +515,7 @@ type ListIgnoredPersonIDsRow struct {
 }
 
 func (q *Queries) ListIgnoredPersonIDs(ctx context.Context, arg ListIgnoredPersonIDsParams) ([]ListIgnoredPersonIDsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listIgnoredPersonIDs, arg.UserID, arg.MediaType)
+	rows, err := q.db.QueryContext(ctx, listIgnoredPersonIDs, arg.UserID, arg.MediaType, arg.ExternalIds)
 	if err != nil {
 		return nil, err
 	}
@@ -525,12 +543,14 @@ FROM recommendation_dismissal d
 JOIN work_external_id e ON e.provider = d.provider AND e.external_id = d.external_id
 JOIN work w ON w.id = e.work_id AND w.media_type = d.media_type
 WHERE d.user_id IN (?1, 0) AND d.media_type = ?2
+  AND d.external_id IN (SELECT value FROM json_each(?3))
 GROUP BY e.work_id ORDER BY e.work_id
 `
 
 type ListIgnoredWorkIDsParams struct {
-	UserID    int64
-	MediaType string
+	UserID      int64
+	MediaType   string
+	ExternalIds interface{}
 }
 
 type ListIgnoredWorkIDsRow struct {
@@ -540,7 +560,7 @@ type ListIgnoredWorkIDsRow struct {
 
 // Held works named by any ignore of the person or of everyone; everyone is 1 when an ignore for everyone names it.
 func (q *Queries) ListIgnoredWorkIDs(ctx context.Context, arg ListIgnoredWorkIDsParams) ([]ListIgnoredWorkIDsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listIgnoredWorkIDs, arg.UserID, arg.MediaType)
+	rows, err := q.db.QueryContext(ctx, listIgnoredWorkIDs, arg.UserID, arg.MediaType, arg.ExternalIds)
 	if err != nil {
 		return nil, err
 	}

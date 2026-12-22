@@ -341,7 +341,8 @@ function PushMonitoring({ instance, onChanged }: { instance: ArrInstance; onChan
 export function ArrRunStatus({ runId }: { runId: number }) {
   const detail = useQuery({
     queryKey: ["arr-import", runId],
-    queryFn: () => ok(api.GET("/arr/imports/{id}", { params: { path: { id: runId } } })),
+    // Only the run is shown here, so one item is as few as a page holds.
+    queryFn: () => ok(api.GET("/arr/imports/{id}", { params: { path: { id: runId }, query: { limit: 1 } } })),
     refetchInterval: (query) => (query.state.data?.run.state === "RUNNING" ? 2000 : false),
   });
   if (!detail.data) return null;

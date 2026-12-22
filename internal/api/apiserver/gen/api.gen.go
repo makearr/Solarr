@@ -5888,7 +5888,10 @@ type ArrDownloadClient struct {
 // ArrImportDetail defines model for ArrImportDetail.
 type ArrImportDetail struct {
 	Items []ArrImportItem `json:"items"`
-	Run   ArrImportRun    `json:"run"`
+
+	// NextCursor Present when there is another page.
+	NextCursor *string      `json:"next_cursor,omitempty"`
+	Run        ArrImportRun `json:"run"`
 }
 
 // ArrImportItem defines model for ArrImportItem.
@@ -8279,8 +8282,11 @@ type IgnoreRequest struct {
 // IgnoreState defines model for IgnoreState.
 type IgnoreState struct {
 	// Items Ignored items as their provider knows them; the caller's own come before those ignored for everyone.
-	Items   []IgnoredItem `json:"items"`
-	Persons []IgnoredHeld `json:"persons"`
+	Items []IgnoredItem `json:"items"`
+
+	// NextCursor Present when there is another page.
+	NextCursor *string       `json:"next_cursor,omitempty"`
+	Persons    []IgnoredHeld `json:"persons"`
 
 	// Works Held works any ignore names.
 	Works []IgnoredHeld `json:"works"`
@@ -13706,6 +13712,17 @@ type WorkExclusion struct {
 	Title    string `json:"title"`
 }
 
+// WorkExclusionPage defines model for WorkExclusionPage.
+type WorkExclusionPage struct {
+	Items []WorkExclusion `json:"items"`
+
+	// NextCursor Present when there is another page.
+	NextCursor *string `json:"next_cursor,omitempty"`
+
+	// Total How many removed works there are
+	Total int64 `json:"total"`
+}
+
 // WorkFileDetail defines model for WorkFileDetail.
 type WorkFileDetail struct {
 	MediaObjectId int64          `json:"media_object_id"`
@@ -14001,6 +14018,13 @@ type ListArrImportsParams struct {
 	InstanceId int64 `form:"instance_id" json:"instance_id"`
 }
 
+// GetArrImportParams defines parameters for GetArrImport.
+type GetArrImportParams struct {
+	// Cursor From next_cursor of the previous page; absent on the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // SetArrInstanceKeyJSONBody defines body for SetArrInstanceKey for application/json ContentType.
 type SetArrInstanceKeyJSONBody struct {
 	ApiKey string `json:"api_key"`
@@ -14204,6 +14228,10 @@ type AddLibraryTypeJSONBody struct {
 // ListCrossoversParams defines parameters for ListCrossovers.
 type ListCrossoversParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
+
+	// Cursor From next_cursor of the previous page; absent on the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // MonitorCrossoverJSONBody defines body for MonitorCrossover for application/json ContentType.
@@ -14357,6 +14385,10 @@ type TranscodeFileParamsQuality string
 // ListFranchisesParams defines parameters for ListFranchises.
 type ListFranchisesParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
+
+	// Cursor From next_cursor of the previous page; absent on the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // CreateFranchiseJSONBody defines body for CreateFranchise for application/json ContentType.
@@ -14441,6 +14473,10 @@ type DeleteIgnoreParams struct {
 // ListIgnoresParams defines parameters for ListIgnores.
 type ListIgnoresParams struct {
 	CategoryId int64 `form:"category_id" json:"category_id"`
+
+	// Cursor From next_cursor of the previous page; absent on the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeleteImageCropParams defines parameters for DeleteImageCrop.
@@ -15410,6 +15446,10 @@ type RemoveWorkExclusionParams struct {
 // ListWorkExclusionsParams defines parameters for ListWorkExclusions.
 type ListWorkExclusionsParams struct {
 	MediaType string `form:"media_type" json:"media_type"`
+
+	// Cursor From next_cursor of the previous page; absent on the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // LookupWorksParams defines parameters for LookupWorks.
@@ -16140,9 +16180,9 @@ type ServerInterface interface {
 	// ListArrImports Every import run for one instance, newest first.
 	// (GET /arr/imports)
 	ListArrImports(w http.ResponseWriter, r *http.Request, params ListArrImportsParams)
-	// GetArrImport One run's own detail, including every item it touched.
+	// GetArrImport One run's own detail, with one page of the items it touched.
 	// (GET /arr/imports/{id})
-	GetArrImport(w http.ResponseWriter, r *http.Request, id int64)
+	GetArrImport(w http.ResponseWriter, r *http.Request, id int64, params GetArrImportParams)
 	// RevertArrImport Undo one run. Administrator only.
 	// (POST /arr/imports/{id}/revert)
 	RevertArrImport(w http.ResponseWriter, r *http.Request, id int64)
@@ -17672,9 +17712,9 @@ func (_ Unimplemented) ListArrImports(w http.ResponseWriter, r *http.Request, pa
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetArrImport One run's own detail, including every item it touched.
+// GetArrImport One run's own detail, with one page of the items it touched.
 // (GET /arr/imports/{id})
-func (_ Unimplemented) GetArrImport(w http.ResponseWriter, r *http.Request, id int64) {
+func (_ Unimplemented) GetArrImport(w http.ResponseWriter, r *http.Request, id int64, params GetArrImportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20779,8 +20819,37 @@ func (siw *ServerInterfaceWrapper) GetArrImport(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetArrImportParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetArrImport(w, r, id)
+		siw.Handler.GetArrImport(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23022,6 +23091,32 @@ func (siw *ServerInterfaceWrapper) ListCrossovers(w http.ResponseWriter, r *http
 		return
 	}
 
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCrossovers(w, r, params)
 	}))
@@ -24688,6 +24783,32 @@ func (siw *ServerInterfaceWrapper) ListFranchises(w http.ResponseWriter, r *http
 		return
 	}
 
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFranchises(w, r, params)
 	}))
@@ -25265,6 +25386,32 @@ func (siw *ServerInterfaceWrapper) ListIgnores(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
 		}
 		return
 	}
@@ -33361,6 +33508,32 @@ func (siw *ServerInterfaceWrapper) ListWorkExclusions(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "media_type"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "media_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
 		}
 		return
 	}
