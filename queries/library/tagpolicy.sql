@@ -20,3 +20,22 @@ WITH origin AS (
 SELECT t.id, t.name, CAST(origin.inherited AS INTEGER) AS inherited, CAST(c.depth AS INTEGER) AS depth, CAST(origin.via AS TEXT) AS via
 FROM origin JOIN tag_closure c ON c.descendant_id = origin.tag_id JOIN tag t ON t.id = c.ancestor_id
 ORDER BY origin.inherited, c.depth, t.name COLLATE NOCASE, t.id, origin.via;
+
+-- name: ListTagIndexerLinks :many
+SELECT tag_id, indexer_id FROM tag_indexer ORDER BY indexer_id, tag_id;
+
+-- name: ListIndexersOfTag :many
+SELECT indexer_id FROM tag_indexer WHERE tag_id = ? ORDER BY indexer_id;
+
+-- name: DeleteIndexersOfTag :exec
+DELETE FROM tag_indexer WHERE tag_id = ?;
+
+-- name: AddTagIndexer :exec
+INSERT OR IGNORE INTO tag_indexer (tag_id, indexer_id) VALUES (?, ?);
+
+-- name: DeleteTagsOfIndexer :exec
+DELETE FROM tag_indexer WHERE indexer_id = ?;
+
+-- name: MergeTagIndexersInto :exec
+INSERT OR IGNORE INTO tag_indexer (tag_id, indexer_id)
+SELECT sqlc.arg(into_id), i.indexer_id FROM tag_indexer i WHERE i.tag_id = sqlc.arg(from_id);

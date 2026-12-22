@@ -94,6 +94,13 @@ CREATE UNIQUE INDEX subject_release_filter_person ON subject_release_filter(pers
 CREATE UNIQUE INDEX subject_release_filter_organisation ON subject_release_filter(organisation_id, kind, value) WHERE organisation_id IS NOT NULL;
 CREATE UNIQUE INDEX subject_release_filter_tag ON subject_release_filter(tag_id, kind, value) WHERE tag_id IS NOT NULL;
 
+-- Indexers limited to tags: one with rows here serves only items carrying one of them. indexer_id is settings.db's.
+CREATE TABLE tag_indexer (
+  tag_id     INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+  indexer_id INTEGER NOT NULL,
+  PRIMARY KEY (tag_id, indexer_id)
+) WITHOUT ROWID;
+
 -- Who composed, produced and engineered a work's recordings, for the tag writer; recording '' is the whole release.
 CREATE TABLE recording_credit (
   work_id   INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,

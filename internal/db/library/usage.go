@@ -96,3 +96,14 @@ func (u Usage) repoint(ctx context.Context, what string, chunk func(context.Cont
 		}
 	}
 }
+
+// ForgetIndexer drops what tags say about a deleted indexer, whose id may be given out again.
+func (u Usage) ForgetIndexer(ctx context.Context, indexerID int64) error {
+	err := u.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).DeleteTagsOfIndexer(ctx, indexerID)
+	})
+	if err != nil {
+		return fmt.Errorf("library: forget indexer %d: %w", indexerID, err)
+	}
+	return nil
+}

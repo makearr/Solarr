@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -34,4 +35,79 @@ func TagsInEffect(ctx context.Context, opened *store.Store, workID int64) ([]Tag
 		}
 	}
 	return tags, nil
+}
+
+// TagPolicies are what an administrator put on tags.
+type TagPolicies struct{ store *store.Store }
+
+// NewTagPolicies builds it over an open library store.
+func NewTagPolicies(opened *store.Store) TagPolicies { return TagPolicies{store: opened} }
+
+// TagPolicy is what one tag does to the items carrying it, beside its release filters.
+type TagPolicy struct {
+	// IndexerIDs are the indexers limited to the tag.
+	IndexerIDs []int64
+}
+
+// Of answers a tag's policy.
+func (p TagPolicies) Of(ctx context.Context, tagID int64) (TagPolicy, error) {
+	indexers, err := librarydb.New(p.store.Read()).ListIndexersOfTag(ctx, tagID)
+	if err != nil {
+		return TagPolicy{}, fmt.Errorf("library: indexers of tag %d: %w", tagID, err)
+	}
+	return TagPolicy{IndexerIDs: indexers}, nil
+}
+
+// Replace makes policy the tag's whole policy.
+func (p TagPolicies) Replace(ctx context.Context, tagID int64, policy TagPolicy) error {
+	err := p.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		if err := queries.DeleteIndexersOfTag(ctx, tagID); err != nil {
+			return err
+		}
+		for _, indexer := range policy.IndexerIDs {
+			if err := queries.AddTagIndexer(ctx, librarydb.AddTagIndexerParams{TagID: tagID, IndexerID: indexer}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("library: replace policy of tag %d: %w", tagID, err)
+	}
+	return nil
+}
+
+// WithheldIndexers answers the indexers a work may not use: those limited to tags none of which it has in effect.
+func WithheldIndexers(ctx context.Context, opened *store.Store, workID int64) (map[int64]bool, error) {
+	links, err := librarydb.New(opened.Read()).ListTagIndexerLinks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: list tag indexers: %w", err)
+	}
+	if len(links) == 0 {
+		return nil, nil
+	}
+	tags, err := TagsInEffect(ctx, opened, workID)
+	if err != nil {
+		return nil, err
+	}
+	carried := make(map[int64]bool, len(tags))
+	for _, tag := range tags {
+		carried[tag.ID] = true
+	}
+	withheld := make(map[int64]bool, len(links))
+	for _, link := range links {
+		allowed, seen := withheld[link.IndexerID]
+		withheld[link.IndexerID] = (!seen || allowed) && !carried[link.TagID]
+	}
+	return withheld, nil
+}
+
+// WithheldIndexers is WithheldIndexers of the work an item wants.
+func (d Desired) WithheldIndexers(ctx context.Context, itemID int64) (map[int64]bool, error) {
+	item, err := d.Get(ctx, itemID)
+	if err != nil {
+		return nil, err
+	}
+	return WithheldIndexers(ctx, d.store, item.WorkID)
 }

@@ -423,6 +423,9 @@ func (c *Cache) DeleteIndexer(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("settings: delete indexer %d: %w", id, err)
 	}
+	if c.libraryUsage != nil {
+		return c.libraryUsage.ForgetIndexer(ctx, id)
+	}
 	return nil
 }
 

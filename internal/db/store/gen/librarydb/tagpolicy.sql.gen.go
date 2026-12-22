@@ -9,6 +9,92 @@ import (
 	"context"
 )
 
+const addTagIndexer = `-- name: AddTagIndexer :exec
+INSERT OR IGNORE INTO tag_indexer (tag_id, indexer_id) VALUES (?, ?)
+`
+
+type AddTagIndexerParams struct {
+	TagID     int64
+	IndexerID int64
+}
+
+func (q *Queries) AddTagIndexer(ctx context.Context, arg AddTagIndexerParams) error {
+	_, err := q.db.ExecContext(ctx, addTagIndexer, arg.TagID, arg.IndexerID)
+	return err
+}
+
+const deleteIndexersOfTag = `-- name: DeleteIndexersOfTag :exec
+DELETE FROM tag_indexer WHERE tag_id = ?
+`
+
+func (q *Queries) DeleteIndexersOfTag(ctx context.Context, tagID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteIndexersOfTag, tagID)
+	return err
+}
+
+const deleteTagsOfIndexer = `-- name: DeleteTagsOfIndexer :exec
+DELETE FROM tag_indexer WHERE indexer_id = ?
+`
+
+func (q *Queries) DeleteTagsOfIndexer(ctx context.Context, indexerID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteTagsOfIndexer, indexerID)
+	return err
+}
+
+const listIndexersOfTag = `-- name: ListIndexersOfTag :many
+SELECT indexer_id FROM tag_indexer WHERE tag_id = ? ORDER BY indexer_id
+`
+
+func (q *Queries) ListIndexersOfTag(ctx context.Context, tagID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listIndexersOfTag, tagID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var indexer_id int64
+		if err := rows.Scan(&indexer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, indexer_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTagIndexerLinks = `-- name: ListTagIndexerLinks :many
+SELECT tag_id, indexer_id FROM tag_indexer ORDER BY indexer_id, tag_id
+`
+
+func (q *Queries) ListTagIndexerLinks(ctx context.Context) ([]TagIndexer, error) {
+	rows, err := q.db.QueryContext(ctx, listTagIndexerLinks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TagIndexer{}
+	for rows.Next() {
+		var i TagIndexer
+		if err := rows.Scan(&i.TagID, &i.IndexerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTagsInEffectOnWork = `-- name: ListTagsInEffectOnWork :many
 
 WITH origin AS (
@@ -68,4 +154,19 @@ func (q *Queries) ListTagsInEffectOnWork(ctx context.Context, workID int64) ([]L
 		return nil, err
 	}
 	return items, nil
+}
+
+const mergeTagIndexersInto = `-- name: MergeTagIndexersInto :exec
+INSERT OR IGNORE INTO tag_indexer (tag_id, indexer_id)
+SELECT ?1, i.indexer_id FROM tag_indexer i WHERE i.tag_id = ?2
+`
+
+type MergeTagIndexersIntoParams struct {
+	IntoID int64
+	FromID int64
+}
+
+func (q *Queries) MergeTagIndexersInto(ctx context.Context, arg MergeTagIndexersIntoParams) error {
+	_, err := q.db.ExecContext(ctx, mergeTagIndexersInto, arg.IntoID, arg.FromID)
+	return err
 }

@@ -263,6 +263,8 @@ const catalogue = {
   "releaseFilters.help": "Every release found for this work is held against these, instead of any rules of who it comes from. A word matches anywhere in the release name, in any case; tick Pattern to use a regular expression. A season such as s02 limits a rule to that season.",
   "releaseFilters.helpFollowed": "Every release found for one of their works is held against these, works added later included. A work with rules of its own uses those instead. A word matches anywhere in the release name, in any case; tick Pattern to use a regular expression.",
   "releaseFilters.helpTag": "Every release found for an item carrying this tag, or a tag below it, is held against these, together with the rules of who it comes from. An item with rules of its own uses those instead. A word matches anywhere in the release name, in any case; tick Pattern to use a regular expression.",
+  "tags.indexersOnly": "Indexers limited to this tag: a ticked one serves only items carrying a tag it is ticked for. An indexer ticked nowhere serves everything.",
+  "tags.policyCouldNotBeRead": "What this tag does could not be read.",
   "releaseFilters.open": "Release rules",
   "tags.policies": "What the tag {name} does",
   "releaseFilters.none": "No rules: every release is judged by the quality profile alone.",

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- An indexer can be limited to tags (Settings, Tags, open the tag): it then serves only items carrying one of them.
 - Release filters can be put on a tag (Settings, Tags, open the tag): they apply to every item carrying it or a tag below it, or whose artist, author or label does, unless the item has its own rules.
 - Sorting a large library by status, quality profile, genre or tag is instant (about 2-3 ms a page at 250,000 albums, was 220-440 ms). The upgrade fills the stored sort keys once (a few seconds for a library that size).
 - Navidrome profile: composer, lyricist, producer, engineer, mixer and the other credits, with their MusicBrainz ids, are fetched in the background (task "Fetch recording credits") and filled into the files' tags.

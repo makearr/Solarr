@@ -46,3 +46,43 @@ func TestSearchItem_HoldsReleasesAgainstTheArtistsRules(t *testing.T) {
 		t.Errorf("an album with rules of its own = %q, want ACCEPT", got)
 	}
 }
+
+func TestSearchItem_AnIndexerLimitedToATagIsAskedOnlyForItemsCarryingIt(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	people := library.NewPeople(env.library)
+	tag, err := people.CreateTag(t.Context(), "Rare", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := library.NewTagPolicies(env.library).Replace(t.Context(), tag, library.TagPolicy{IndexerIDs: []int64{1}}); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
+		asked++
+		return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Discovery-2001-FLAC-GRP")}, nil
+	}}
+	search := env.search()
+	conn := []music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}
+	decisions := func() (searched, fed int) {
+		result, err := search.SearchItem(t.Context(), item.ID, conn, env.clock.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		feed, err := search.JudgeFeed(t.Context(), item.ID, conn[0], []indexer.RawItem{rawItem("guid-2", "Nosi Zada-Discovery-2001-FLAC-GRP")}, env.clock.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(result.Decisions), len(feed.Decisions)
+	}
+	if searched, fed := decisions(); searched != 0 || fed != 0 || asked != 0 {
+		t.Errorf("an untagged item = %d searched, %d fed, %d asked; want the indexer left alone", searched, fed, asked)
+	}
+	if err := people.SetUserTags(t.Context(), item.WorkID, "", []string{"Rare"}); err != nil {
+		t.Fatal(err)
+	}
+	if searched, fed := decisions(); searched != 1 || fed != 1 {
+		t.Errorf("a tagged item = %d searched, %d fed; want one each", searched, fed)
+	}
+}

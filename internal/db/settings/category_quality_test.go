@@ -475,6 +475,7 @@ func (u usageStub) RepointProfile(_ context.Context, from, to int64) error {
 	return nil
 }
 func (u usageStub) RepointTarget(context.Context, int64, int64) error { return nil }
+func (u usageStub) ForgetIndexer(context.Context, int64) error        { return nil }
 
 func (u usageStub) RootFolderRows(context.Context, int64) (int64, int64, int64, error) {
 	return u.files, u.recycled, u.queued, nil

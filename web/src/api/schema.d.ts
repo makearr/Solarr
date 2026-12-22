@@ -7583,6 +7583,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tags/{id}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** What carrying this tag does, beside its release filters. Administrator only. */
+        get: operations["getTagPolicy"];
+        /** Replace what carrying this tag does. Administrator only. */
+        put: operations["setTagPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tags/{id}/release-filters": {
         parameters: {
             query?: never;
@@ -10215,6 +10235,10 @@ export interface components {
             /** @example S02E01 */
             to?: string;
             has_file: boolean;
+        };
+        TagPolicy: {
+            /** @description Indexers limited to the tag: one limited to any tag serves only items carrying one of its tags, or a tag below it. */
+            indexer_ids: number[];
         };
         ReleaseFilter: {
             /** @enum {string} */
@@ -29169,6 +29193,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReleaseFilter"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getTagPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tag's policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagPolicy"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setTagPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagPolicy"];
+            };
+        };
+        responses: {
+            /** @description The policy now held. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagPolicy"];
                 };
             };
             400: components["responses"]["Problem"];

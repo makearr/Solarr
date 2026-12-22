@@ -57,6 +57,11 @@ type Pipeline struct {
 // Search widens each indexer through the tiers until it finds a release for the item (AskThroughTiers), then records
 // every find at once.
 func (p Pipeline) Search(ctx context.Context, itemID int64, conns []Conn, tiers [][]Query, evaluate Evaluate, at time.Time) (Result, error) {
+	withheld, err := p.Desired.WithheldIndexers(ctx, itemID)
+	if err != nil {
+		return Result{}, err
+	}
+	conns = slices.DeleteFunc(slices.Clone(conns), func(conn Conn) bool { return withheld[conn.ID] })
 	result, err := p.search(ctx, itemID, conns, tiers, evaluate, at)
 	if err != nil {
 		return result, err
@@ -176,7 +181,11 @@ func takesAny(conn Conn, queries []Query) bool {
 
 // Feed judges releases an RSS sync read from one indexer, exactly as a search's would be; nothing is asked.
 func (p Pipeline) Feed(ctx context.Context, itemID int64, conn Conn, raws []indexer.RawItem, evaluate Evaluate, at time.Time) (Result, error) {
-	raws, err := p.withoutBlocklisted(ctx, conn.ID, raws, at)
+	withheld, err := p.Desired.WithheldIndexers(ctx, itemID)
+	if err != nil || withheld[conn.ID] {
+		return Result{}, err
+	}
+	raws, err = p.withoutBlocklisted(ctx, conn.ID, raws, at)
 	if err != nil {
 		return Result{}, err
 	}

@@ -233,6 +233,8 @@ type Config struct {
 	WorkCoverage WorkCoverage
 	// WorkReleaseFilters holds a series' own rules for the releases offered for it. Optional: without it, 503.
 	WorkReleaseFilters WorkReleaseFilters
+	// TagPolicies holds what tags do beside release filters. Optional: without it, 503.
+	TagPolicies TagPolicies
 	// WorkMerger folds an album held twice into one. Optional: without it, MergeWork answers 503.
 	WorkMerger WorkMerger
 	// VanishedFiles reports and accepts a mass vanish a full scan held back. Optional: without it, roots report none
@@ -468,6 +470,7 @@ type Server struct {
 	workMerger              WorkMerger
 	workNumbering           WorkNumbering
 	workReleaseFilters      WorkReleaseFilters
+	tagPolicies             TagPolicies
 	workCoverage            WorkCoverage
 	fileSettingPreviews     FileSettingPreviews
 	crossovers              Crossovers
@@ -646,6 +649,7 @@ func New(config Config) (*Server, error) {
 		workMerger:              config.WorkMerger,
 		workNumbering:           config.WorkNumbering,
 		workReleaseFilters:      config.WorkReleaseFilters,
+		tagPolicies:             config.TagPolicies,
 		workCoverage:            config.WorkCoverage,
 		fileSettingPreviews:     config.FileSettingPreviews,
 		crossovers:              config.Crossovers,
@@ -1100,6 +1104,7 @@ func New(config Config) (*Server, error) {
 			secured.Get("/people", server.routeListPeople)
 			server.mountFollows(secured)
 			server.mountReleaseFilters(secured)
+			server.mountTagPolicies(secured)
 			secured.Get("/people/{id}/known-for", server.routeListPersonKnownFor)
 			secured.Get("/organisations/{id}/known-for", server.routeListOrganisationKnownFor)
 			secured.Get("/organisations", server.routeListOrganisations)

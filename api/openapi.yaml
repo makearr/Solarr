@@ -11548,6 +11548,45 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /tags/{id}/policy:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getTagPolicy
+      tags: [library]
+      summary: What carrying this tag does, beside its release filters. Administrator only.
+      responses:
+        "200":
+          description: The tag's policy.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagPolicy" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setTagPolicy
+      tags: [library]
+      summary: Replace what carrying this tag does. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TagPolicy" }
+      responses:
+        "200":
+          description: The policy now held.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagPolicy" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /tags/{id}/release-filters:
     parameters:
       - name: id
@@ -14380,6 +14419,16 @@ components:
         from: { type: string, example: "S01E05" }
         to: { type: string, example: "S02E01" }
         has_file: { type: boolean }
+
+    TagPolicy:
+      type: object
+      required: [indexer_ids]
+      properties:
+        indexer_ids:
+          type: array
+          description: >-
+            Indexers limited to the tag: one limited to any tag serves only items carrying one of its tags, or a tag below it.
+          items: { type: integer, format: int64 }
 
     ReleaseFilter:
       type: object

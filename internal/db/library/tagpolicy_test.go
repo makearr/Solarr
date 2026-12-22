@@ -107,3 +107,48 @@ func TestReleaseFilters_AWorkWithoutRulesTakesThoseOfItsTagsAndTheTagsAbove(t *t
 		t.Errorf("after the merge the tag keeps %+v, %v", moved, err)
 	}
 }
+
+func TestWithheldIndexers_OneLimitedToTagsServesOnlyWorksCarryingOne(t *testing.T) {
+	opened, _ := newLibrary(t)
+	album, kept, _, alpha := taggedAlbum(t, opened)
+	people := library.NewPeople(opened)
+	loose, err := people.CreateTag(t.Context(), "Loose", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policies := library.NewTagPolicies(opened)
+	set := func(tag int64, indexers ...int64) {
+		if err := policies.Replace(t.Context(), tag, library.TagPolicy{IndexerIDs: indexers}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	withheld := func() map[int64]bool {
+		got, err := library.WithheldIndexers(t.Context(), opened, album)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := withheld(); got != nil {
+		t.Fatalf("with no limits = %v, want nothing withheld", got)
+	}
+	// 1: the album's tag's parent. 2: an unrelated tag. 3: an unrelated tag and the artist's.
+	set(kept, 1)
+	set(loose, 2, 3)
+	set(alpha, 3)
+	if got, want := withheld(), map[int64]bool{1: false, 2: true, 3: false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("withheld = %v, want %v", got, want)
+	}
+	if err := library.NewUsage(opened).ForgetIndexer(t.Context(), 2); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := policies.Of(t.Context(), loose); err != nil || !slices.Equal(got.IndexerIDs, []int64{3}) {
+		t.Errorf("after the indexer is gone = %+v, %v", got, err)
+	}
+	if err := people.MergeTag(t.Context(), loose, kept); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := policies.Of(t.Context(), kept); err != nil || !slices.Equal(got.IndexerIDs, []int64{1, 3}) {
+		t.Errorf("after the merge = %+v, %v", got, err)
+	}
+}

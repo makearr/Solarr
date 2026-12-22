@@ -46,6 +46,7 @@ type Querier interface {
 	AddTagAlias(ctx context.Context, arg AddTagAliasParams) error
 	// The closure is materialised, so inserting a tag inserts its ancestry too.
 	AddTagClosure(ctx context.Context, arg AddTagClosureParams) error
+	AddTagIndexer(ctx context.Context, arg AddTagIndexerParams) error
 	// Every tag is its own ancestor at depth zero, so a root tag still matches.
 	AddTagSelfClosure(ctx context.Context, arg AddTagSelfClosureParams) error
 	// Webhook deliveries to make. Column lists follow table order.
@@ -351,6 +352,7 @@ type Querier interface {
 	DeleteImportUnitExtras(ctx context.Context, unitID int64) error
 	// Units a pass recorded but could not finish, so a resumed walk inspects them again.
 	DeleteImportUnits(ctx context.Context, arg DeleteImportUnitsParams) error
+	DeleteIndexersOfTag(ctx context.Context, tagID int64) error
 	DeleteLibraryPath(ctx context.Context, id int64) error
 	DeleteMediaObject(ctx context.Context, id int64) error
 	DeleteMediaServerPending(ctx context.Context, ids interface{}) error
@@ -404,6 +406,7 @@ type Querier interface {
 	// Subtitle tracks of a video file and the subtitles a person rejected.
 	DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64) error
 	DeleteTag(ctx context.Context, id int64) (int64, error)
+	DeleteTagsOfIndexer(ctx context.Context, indexerID int64) error
 	DeleteTranscodeCopy(ctx context.Context, originalID int64) error
 	// Links nothing explains: no recorded origin and no provider id the two collections share.
 	DeleteUnexplainedCollectionLinks(ctx context.Context) (int64, error)
@@ -951,6 +954,7 @@ type Querier interface {
 	// that item already has everything it needs, just not at the quality
 	// wanted, a different report from "missing" entirely.
 	ListIncompleteDesiredItems(ctx context.Context, arg ListIncompleteDesiredItemsParams) ([]ListIncompleteDesiredItemsRow, error)
+	ListIndexersOfTag(ctx context.Context, tagID int64) ([]int64, error)
 	// The rules a work inherits: of everyone credited in its lead person's role, of its organisations, and of its tags
 	// and the tags above them.
 	ListInheritedReleaseFilters(ctx context.Context, arg ListInheritedReleaseFiltersParams) ([]SubjectReleaseFilter, error)
@@ -1171,6 +1175,7 @@ type Querier interface {
 	ListTagCountsInCategories(ctx context.Context, arg ListTagCountsInCategoriesParams) ([]ListTagCountsInCategoriesRow, error)
 	// A library's tag filter: the kept counts, never a live count (migration 0148's category_tag_count).
 	ListTagCountsInCategory(ctx context.Context, categoryID int64) ([]ListTagCountsInCategoryRow, error)
+	ListTagIndexerLinks(ctx context.Context) ([]TagIndexer, error)
 	ListTagNamesForSubjectBySource(ctx context.Context, arg ListTagNamesForSubjectBySourceParams) ([]ListTagNamesForSubjectBySourceRow, error)
 	ListTagTree(ctx context.Context, genreTree interface{}) ([]ListTagTreeRow, error)
 	// Identified files under the given roots with everything their tags could take and the digest
@@ -1426,6 +1431,7 @@ type Querier interface {
 	MergeSubjectReleaseFiltersInto(ctx context.Context, arg MergeSubjectReleaseFiltersIntoParams) error
 	MergeSubscriptionsInto(ctx context.Context, arg MergeSubscriptionsIntoParams) error
 	MergeTagAssignmentsInto(ctx context.Context, arg MergeTagAssignmentsIntoParams) error
+	MergeTagIndexersInto(ctx context.Context, arg MergeTagIndexersIntoParams) error
 	MergeTagReleaseFiltersInto(ctx context.Context, arg MergeTagReleaseFiltersIntoParams) error
 	MergeWorkArrImportItems(ctx context.Context, arg MergeWorkArrImportItemsParams) error
 	MergeWorkCollectionMembersByHand(ctx context.Context, arg MergeWorkCollectionMembersByHandParams) error

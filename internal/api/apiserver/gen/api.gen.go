@@ -12450,6 +12450,12 @@ type TagNode struct {
 	Works  int64  `json:"works"`
 }
 
+// TagPolicy defines model for TagPolicy.
+type TagPolicy struct {
+	// IndexerIds Indexers limited to the tag: one limited to any tag serves only items carrying one of its tags, or a tag below it.
+	IndexerIds []int64 `json:"indexer_ids"`
+}
+
 // TagRef defines model for TagRef.
 type TagRef struct {
 	Id   int64  `json:"id"`
@@ -16215,6 +16221,9 @@ type EditTagJSONRequestBody EditTagJSONBody
 // MergeTagJSONRequestBody defines body for MergeTag for application/json ContentType.
 type MergeTagJSONRequestBody MergeTagJSONBody
 
+// SetTagPolicyJSONRequestBody defines body for SetTagPolicy for application/json ContentType.
+type SetTagPolicyJSONRequestBody = TagPolicy
+
 // SetTagReleaseFiltersJSONRequestBody defines body for SetTagReleaseFilters for application/json ContentType.
 type SetTagReleaseFiltersJSONRequestBody = SetTagReleaseFiltersJSONBody
 
@@ -17597,6 +17606,12 @@ type ServerInterface interface {
 	// MergeTag Fold this tag into another of its genre tree: works, aliases and children move over, its name becomes an alias. Administrator only.
 	// (POST /tags/{id}/merge)
 	MergeTag(w http.ResponseWriter, r *http.Request, id int64)
+	// GetTagPolicy What carrying this tag does, beside its release filters. Administrator only.
+	// (GET /tags/{id}/policy)
+	GetTagPolicy(w http.ResponseWriter, r *http.Request, id int64)
+	// SetTagPolicy Replace what carrying this tag does. Administrator only.
+	// (PUT /tags/{id}/policy)
+	SetTagPolicy(w http.ResponseWriter, r *http.Request, id int64)
 	// GetTagReleaseFilters The release rules kept on this tag. Administrator only.
 	// (GET /tags/{id}/release-filters)
 	GetTagReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
@@ -20431,6 +20446,18 @@ func (_ Unimplemented) BlockTag(w http.ResponseWriter, r *http.Request, id int64
 // MergeTag Fold this tag into another of its genre tree: works, aliases and children move over, its name becomes an alias. Administrator only.
 // (POST /tags/{id}/merge)
 func (_ Unimplemented) MergeTag(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTagPolicy What carrying this tag does, beside its release filters. Administrator only.
+// (GET /tags/{id}/policy)
+func (_ Unimplemented) GetTagPolicy(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetTagPolicy Replace what carrying this tag does. Administrator only.
+// (PUT /tags/{id}/policy)
+func (_ Unimplemented) SetTagPolicy(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32539,6 +32566,58 @@ func (siw *ServerInterfaceWrapper) MergeTag(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetTagPolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetTagPolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTagPolicy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetTagPolicy operation middleware
+func (siw *ServerInterfaceWrapper) SetTagPolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetTagPolicy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTagReleaseFilters operation middleware
 func (siw *ServerInterfaceWrapper) GetTagReleaseFilters(w http.ResponseWriter, r *http.Request) {
 
@@ -37059,6 +37138,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/organisations/{id}/release-filters", wrapper.SetOrganisationReleaseFilters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/tags/{id}/policy", wrapper.GetTagPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/tags/{id}/policy", wrapper.SetTagPolicy)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/tags/{id}/release-filters", wrapper.GetTagReleaseFilters)

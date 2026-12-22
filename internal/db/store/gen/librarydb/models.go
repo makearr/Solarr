@@ -1156,6 +1156,11 @@ type TagClosure struct {
 	Depth        int64
 }
 
+type TagIndexer struct {
+	TagID     int64
+	IndexerID int64
+}
+
 type TagWriteback struct {
 	MediaObjectID int64
 	AttemptedAt   int64
