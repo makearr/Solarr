@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/acquiring/poll"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
@@ -257,5 +258,38 @@ func TestSystemHealth_AModuleCapabilityThatPanickedShowsWithItsCauseAndClearsOnS
 	_ = registry.Observe("tv", "refresh", func() error { return nil })
 	if again := (SystemHealth{Registry: registry}).mediaChecks(nil); len(again) != 0 {
 		t.Errorf("after a success the checks are %+v, want none", again)
+	}
+}
+
+// A client paused as a whole is named while downloads wait in it, and not when idle, switched off, running or unreadable.
+func TestPausedClientChecks_NameAPausedClientWithWaitingDownloads(t *testing.T) {
+	paused := download.QueueStatus{Paused: true}
+	statuses := []poll.ClientStatus{
+		{ID: 1, Name: "Box", Status: paused}, {ID: 2, Name: "Idle", Status: paused}, {ID: 3, Name: "Off", Disabled: true, Status: paused},
+		{ID: 4, Name: "Live"}, {ID: 5, Name: "Gone", Status: paused, Err: errors.New("no answer")},
+	}
+	active := []library.Acquisition{{DownloaderID: 1}, {DownloaderID: 1}, {DownloaderID: 3}, {DownloaderID: 4}, {DownloaderID: 5}}
+	checks := pausedClientChecks(statuses, active)
+	if len(checks) != 1 || checks[0].ID != "paused_client_1" || !strings.Contains(checks[0].Message, "Box is paused, so 2 downloads are waiting") {
+		t.Fatalf("checks = %+v, want one warning for client 1 with 2 downloads", checks)
+	}
+}
+
+type activeDownloads []library.Acquisition
+
+func (a activeDownloads) ListActive(context.Context) ([]library.Acquisition, error) { return a, nil }
+
+func TestSystemHealth_AsksTheDownloadClientsOnlyWhileSomethingDownloads(t *testing.T) {
+	asked := 0
+	health := SystemHealth{Acquisitions: activeDownloads(nil), ClientQueues: func(context.Context) ([]poll.ClientStatus, error) {
+		asked++
+		return []poll.ClientStatus{{ID: 1, Name: "Box", Status: download.QueueStatus{Paused: true}}}, nil
+	}}
+	if got := health.pausedClients(t.Context()); len(got) != 0 || asked != 0 {
+		t.Fatalf("checks = %+v after %d asks, want none and no ask with nothing running", got, asked)
+	}
+	health.Acquisitions = activeDownloads{{DownloaderID: 1}}
+	if got := health.pausedClients(t.Context()); len(got) != 1 || asked != 1 {
+		t.Fatalf("checks = %+v after %d asks, want one", got, asked)
 	}
 }
