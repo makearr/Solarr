@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -26,12 +27,24 @@ func (s *Server) ListIndexers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, s.logger, err)
 		return
 	}
+	var use map[int64]IndexerUse
+	if s.indexerUsage != nil {
+		if use, err = s.indexerUsage(r.Context()); err != nil {
+			s.logger.Warn("indexer usage not read", slog.Any("error", err))
+		}
+	}
 	views := make([]gen.Indexer, len(indexers))
 	for index, indexer := range indexers {
 		views[index] = indexerView(indexer)
+		if counted, ok := use[indexer.ID]; ok {
+			views[index].Queries30d, views[index].Results30d = &counted.Queries, &counted.Results
+		}
 	}
 	writeJSON(w, s.logger, http.StatusOK, views)
 }
+
+// IndexerUse is what an indexer was asked and answered in the last 30 days.
+type IndexerUse struct{ Queries, Results int64 }
 
 // AddIndexer connects a new indexer. Administrator only -- it may hold a
 // credential from the moment it is created.

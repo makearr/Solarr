@@ -9,6 +9,49 @@ import (
 	"context"
 )
 
+const addStatRollup = `-- name: AddStatRollup :exec
+INSERT INTO stat_rollup (metric, dimension, period, value, count, computed_at)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (metric, dimension, period) DO UPDATE SET
+  value = value + excluded.value, count = count + excluded.count, computed_at = excluded.computed_at
+`
+
+type AddStatRollupParams struct {
+	Metric     string
+	Dimension  string
+	Period     int64
+	Value      float64
+	Count      int64
+	ComputedAt int64
+}
+
+// A running count: each call adds to its day's row.
+func (q *Queries) AddStatRollup(ctx context.Context, arg AddStatRollupParams) error {
+	_, err := q.db.ExecContext(ctx, addStatRollup,
+		arg.Metric,
+		arg.Dimension,
+		arg.Period,
+		arg.Value,
+		arg.Count,
+		arg.ComputedAt,
+	)
+	return err
+}
+
+const deleteStatRollupBefore = `-- name: DeleteStatRollupBefore :exec
+DELETE FROM stat_rollup WHERE metric = ?1 AND period > 0 AND period < ?2
+`
+
+type DeleteStatRollupBeforeParams struct {
+	Metric string
+	Before int64
+}
+
+func (q *Queries) DeleteStatRollupBefore(ctx context.Context, arg DeleteStatRollupBeforeParams) error {
+	_, err := q.db.ExecContext(ctx, deleteStatRollupBefore, arg.Metric, arg.Before)
+	return err
+}
+
 const deleteStatRollupMetric = `-- name: DeleteStatRollupMetric :exec
 DELETE FROM stat_rollup WHERE metric = ?
 `
@@ -101,4 +144,43 @@ func (q *Queries) SetStatRollup(ctx context.Context, arg SetStatRollupParams) er
 		arg.ComputedAt,
 	)
 	return err
+}
+
+const sumStatRollupSince = `-- name: SumStatRollupSince :many
+SELECT dimension, CAST(SUM(value) AS REAL) AS value, CAST(SUM(count) AS INTEGER) AS count
+FROM stat_rollup WHERE metric = ?1 AND period >= ?2 GROUP BY dimension
+`
+
+type SumStatRollupSinceParams struct {
+	Metric string
+	Since  int64
+}
+
+type SumStatRollupSinceRow struct {
+	Dimension string
+	Value     float64
+	Count     int64
+}
+
+func (q *Queries) SumStatRollupSince(ctx context.Context, arg SumStatRollupSinceParams) ([]SumStatRollupSinceRow, error) {
+	rows, err := q.db.QueryContext(ctx, sumStatRollupSince, arg.Metric, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SumStatRollupSinceRow{}
+	for rows.Next() {
+		var i SumStatRollupSinceRow
+		if err := rows.Scan(&i.Dimension, &i.Value, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -11368,6 +11368,16 @@ export interface components {
             source?: components["schemas"]["IndexerSource"];
             /** @description Newznab categories music is searched and RSS-read in when the owner overrode them (D17); absent means the categories the indexer's own capabilities list for music. */
             music_categories?: number[];
+            /**
+             * Format: int64
+             * @description Search requests made of it in the last 30 days.
+             */
+            queries_30d?: number;
+            /**
+             * Format: int64
+             * @description Releases those searches answered.
+             */
+            results_30d?: number;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */

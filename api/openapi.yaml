@@ -15470,6 +15470,8 @@ components:
           description: >-
             Newznab categories music is searched and RSS-read in when the owner overrode them (D17); absent
             means the categories the indexer's own capabilities list for music.
+        queries_30d: { type: integer, format: int64, description: Search requests made of it in the last 30 days. }
+        results_30d: { type: integer, format: int64, description: Releases those searches answered. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 

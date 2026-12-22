@@ -9,6 +9,8 @@ import (
 )
 
 type Querier interface {
+	// A running count: each call adds to its day's row.
+	AddStatRollup(ctx context.Context, arg AddStatRollupParams) error
 	// Adds to what an hour already holds.
 	AddTaskHour(ctx context.Context, arg AddTaskHourParams) error
 	// Conversion savings, added to as files finish (a restore adds the negative of what it undoes).
@@ -34,6 +36,7 @@ type Querier interface {
 	DeleteMetricPointsBetween(ctx context.Context, arg DeleteMetricPointsBetweenParams) (int64, error)
 	// The oldest page of searches before a time, removed.
 	DeleteSearchLogBefore(ctx context.Context, arg DeleteSearchLogBeforeParams) (int64, error)
+	DeleteStatRollupBefore(ctx context.Context, arg DeleteStatRollupBeforeParams) error
 	DeleteStatRollupMetric(ctx context.Context, metric string) error
 	DeleteStatRollupMetricForCategory(ctx context.Context, arg DeleteStatRollupMetricForCategoryParams) error
 	DeleteTaskHoursBefore(ctx context.Context, before int64) (int64, error)
@@ -66,6 +69,7 @@ type Querier interface {
 	// Averages the minutes of finished hours into hour rows.
 	RollUpMetricMinutes(ctx context.Context, arg RollUpMetricMinutesParams) error
 	SetStatRollup(ctx context.Context, arg SetStatRollupParams) error
+	SumStatRollupSince(ctx context.Context, arg SumStatRollupSinceParams) ([]SumStatRollupSinceRow, error)
 	// Candidates and decisions. Column lists follow table order.
 	UpsertCandidate(ctx context.Context, arg UpsertCandidateParams) (Candidate, error)
 	UpsertMetricPoint(ctx context.Context, arg UpsertMetricPointParams) error

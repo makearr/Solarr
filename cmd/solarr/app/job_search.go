@@ -56,6 +56,7 @@ func (p *process) indexerConns(ctx context.Context) ([]judge.Conn, error) {
 		if p.indexerCaps != nil {
 			p.applyCaps(ctx, &conn, found, client, "music", "music-search")
 		}
+		conn.Counted = p.countIndexerUse(found.ID)
 		conns = append(conns, conn)
 	}
 	return conns, nil
@@ -107,9 +108,24 @@ func (p *process) searchConns(ctx context.Context, root int, wanted []int, funct
 		if p.indexerCaps != nil {
 			p.applyCaps(ctx, &conn, found, client, function, capsSearch)
 		}
+		conn.Counted = p.countIndexerUse(found.ID)
 		conns = append(conns, conn)
 	}
 	return conns, nil
+}
+
+// countIndexerUse records what one search asked an indexer, for the indexer page.
+func (p *process) countIndexerUse(indexerID int64) func(queries, results int) {
+	if p.statistics == nil {
+		return nil
+	}
+	return func(queries, results int) {
+		use := statistics.IndexerUse{Queries: int64(queries), Results: int64(results)}
+		// The search's own context may be at its deadline, and the count is still true.
+		if err := statistics.NewRollup(p.statistics).AddIndexerUse(context.Background(), indexerID, use, clock.NewSystem().Now()); err != nil {
+			p.logger.Debug("indexer use not counted", slog.Int64("indexer_id", indexerID), slog.Any("error", err))
+		}
+	}
 }
 
 // applyCaps tells a connection what its indexer's caps say about one search function.
