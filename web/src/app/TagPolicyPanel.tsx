@@ -26,6 +26,7 @@ export function TagPolicyPanel({ tag }: { tag: { id: number; name: string } }) {
   });
   const profiles = useQuery({ queryKey: ["qualityProfiles"], queryFn: () => ok(api.GET("/qualityprofiles")) });
   const mediaTypes = useMediaTypes();
+  const webhooks = useQuery({ queryKey: ["webhooks"], queryFn: () => ok(api.GET("/webhooks")) });
   const policy = stored.data;
   const toggle = (ids: number[], id: number) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]);
   return (
@@ -69,6 +70,22 @@ export function TagPolicyPanel({ tag }: { tag: { id: number; name: string } }) {
           </label>
         );
       })}
+      {policy && (webhooks.data?.length ?? 0) > 0 && (
+        <fieldset className="flex flex-col gap-1 text-sm">
+          <legend className="text-xs text-ink-muted">{t("tags.webhooksOnly")}</legend>
+          {webhooks.data!.map((webhook) => (
+            <label key={webhook.id} className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={policy.webhook_ids.includes(webhook.id)}
+                disabled={save.isPending}
+                onChange={() => save.mutate({ ...policy, webhook_ids: toggle(policy.webhook_ids, webhook.id) })}
+              />
+              {webhook.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {stored.isError && <p className="text-xs text-danger">{t("tags.policyCouldNotBeRead")}</p>}
       {save.isError && <p className="text-xs text-danger">{t("common.saveFailed")}</p>}
       {filtering && <ReleaseFiltersDialog owner={{ kind: "tag", id: tag.id }} title={tag.name} onClose={() => setFiltering(false)} />}

@@ -202,3 +202,32 @@ func TestProfilesByTag_TheNearestTagDecidesAmongTheUsableOnes(t *testing.T) {
 		t.Errorf("merged into a tag with one = %+v, %v", got, err)
 	}
 }
+
+func TestWithheldWebhooks_OneLimitedToTagsHearsOnlyOfWorksCarryingOne(t *testing.T) {
+	opened, _ := newLibrary(t)
+	album, kept, _, alpha := taggedAlbum(t, opened)
+	people := library.NewPeople(opened)
+	loose, err := people.CreateTag(t.Context(), "Loose", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policies := library.NewTagPolicies(opened)
+	for tag, webhooks := range map[int64][]int64{kept: {1}, loose: {2, 3}, alpha: {3}} {
+		if err := policies.Replace(t.Context(), tag, library.TagPolicy{WebhookIDs: webhooks}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := policies.WithheldWebhooks(t.Context(), album)
+	if want := map[int64]bool{1: false, 2: true, 3: false}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("withheld = %v, %v; want %v", got, err, want)
+	}
+	if err := library.NewUsage(opened).ForgetWebhook(t.Context(), 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := people.MergeTag(t.Context(), loose, kept); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := policies.Of(t.Context(), kept); err != nil || !slices.Equal(got.WebhookIDs, []int64{1, 3}) {
+		t.Errorf("after the webhook went and the merge = %+v, %v", got, err)
+	}
+}

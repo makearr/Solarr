@@ -73,11 +73,15 @@ type webhookWorksMonitor struct {
 
 func (m webhookWorksMonitor) RemoveWork(ctx context.Context, workID int64, deleteFiles, exclude bool) (apiserver.RemoveWorkResult, error) {
 	detail, detailErr := library.NewWorks(m.p.library).Detail(ctx, workID)
+	withheld, withheldErr := library.NewTagPolicies(m.p.library).WithheldWebhooks(ctx, workID)
+	if withheldErr != nil {
+		m.p.logger.Warn("could not read the tag limits of a work being removed", "work_id", workID, "error", withheldErr)
+	}
 	result, err := m.WorksMonitor.RemoveWork(ctx, workID, deleteFiles, exclude)
 	if err == nil && result.WorkDeleted && detailErr == nil {
 		for _, categoryID := range detail.CategoryIDs {
 			m.p.recordWebhookOccurrence(ctx, categoryID, webhook.Occurrence{
-				Event: webhook.EventWorkRemoved, Work: &webhook.Work{ID: workID, Title: detail.Work.CanonicalTitle},
+				Event: webhook.EventWorkRemoved, Work: &webhook.Work{ID: workID, Title: detail.Work.CanonicalTitle}, Withheld: withheld,
 			})
 		}
 	}

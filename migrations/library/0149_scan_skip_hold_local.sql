@@ -108,6 +108,13 @@ CREATE TABLE tag_profile (
   PRIMARY KEY (tag_id, quality_profile_id)
 ) WITHOUT ROWID;
 
+-- Webhooks limited to tags: one with rows here hears of an item only if it carries one. webhook_id is settings.db's.
+CREATE TABLE tag_webhook (
+  tag_id     INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+  webhook_id INTEGER NOT NULL,
+  PRIMARY KEY (tag_id, webhook_id)
+) WITHOUT ROWID;
+
 -- Who composed, produced and engineered a work's recordings, for the tag writer; recording '' is the whole release.
 CREATE TABLE recording_credit (
   work_id   INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,

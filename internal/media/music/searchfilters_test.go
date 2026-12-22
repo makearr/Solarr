@@ -122,4 +122,14 @@ func TestSearchItem_ATagsQualityProfileReplacesTheLibrarysButNotTheItemsOwn(t *t
 	if got := outcome(); got != model.OutcomeReject {
 		t.Errorf("by the tag's profile = %q, want REJECT", got)
 	}
+	own, err := env.settings.CreateQualityProfile(t.Context(), "anything", alwaysAcceptRules, `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := env.desired.SetProfileOverride(t.Context(), item.ID, &own.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := outcome(); got != model.OutcomeAccept {
+		t.Errorf("by the item's own profile = %q, want ACCEPT", got)
+	}
 }

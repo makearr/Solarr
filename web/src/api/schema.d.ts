@@ -10241,6 +10241,8 @@ export interface components {
             indexer_ids: number[];
             /** @description The quality profiles the tag chooses, at most one of a media type. An item without a profile of its own that carries the tag is judged by it instead of the library's. */
             quality_profile_ids: number[];
+            /** @description Webhooks limited to the tag: one limited to any tag hears of an item only if it carries one of its tags. Events of no item (health, a rename run) reach it regardless. */
+            webhook_ids: number[];
         };
         ReleaseFilter: {
             /** @enum {string} */

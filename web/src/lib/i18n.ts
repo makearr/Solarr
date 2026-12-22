@@ -267,6 +267,7 @@ const catalogue = {
   "tags.policyCouldNotBeRead": "What this tag does could not be read.",
   "tags.profileFor": "Quality profile, {type}",
   "tags.profileOfLibrary": "The library's",
+  "tags.webhooksOnly": "Webhooks limited to this tag: a ticked one hears only of items carrying a tag it is ticked for. Events of no single item still reach it.",
   "releaseFilters.open": "Release rules",
   "tags.policies": "What the tag {name} does",
   "releaseFilters.none": "No rules: every release is judged by the quality profile alone.",

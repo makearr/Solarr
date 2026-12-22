@@ -35,7 +35,7 @@ func (a TagPolicies) Get(ctx context.Context, tagID int64) (gen.TagPolicy, error
 	if err != nil {
 		return gen.TagPolicy{}, err
 	}
-	return gen.TagPolicy{IndexerIds: policy.IndexerIDs, QualityProfileIds: policy.ProfileIDs}, nil
+	return gen.TagPolicy{IndexerIds: policy.IndexerIDs, QualityProfileIds: policy.ProfileIDs, WebhookIds: policy.WebhookIDs}, nil
 }
 
 // Set implements apiserver.TagPolicies.
@@ -63,5 +63,10 @@ func (a TagPolicies) Set(ctx context.Context, tagID int64, policy gen.TagPolicy)
 		}
 		chosen[profile.MediaType] = true
 	}
-	return a.Policies.Replace(ctx, tagID, library.TagPolicy{IndexerIDs: policy.IndexerIds, ProfileIDs: policy.QualityProfileIds})
+	for _, id := range policy.WebhookIds {
+		if _, err := a.Settings.WebhookByID(ctx, id); err != nil {
+			return fmt.Errorf("%w: no webhook %d", apiserver.ErrInvalidChoice, id)
+		}
+	}
+	return a.Policies.Replace(ctx, tagID, library.TagPolicy{IndexerIDs: policy.IndexerIds, ProfileIDs: policy.QualityProfileIds, WebhookIDs: policy.WebhookIds})
 }

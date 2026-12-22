@@ -48,6 +48,11 @@ type Outbox interface {
 	Retry(ctx context.Context, id, nextAt int64) error
 }
 
+// Tags says which webhooks are limited to tags a work does not carry.
+type Tags interface {
+	WithheldWebhooks(ctx context.Context, workID int64) (map[int64]bool, error)
+}
+
 // Doer sends one request; the caller's client is guarded for the address and follows no redirect to another host.
 type Doer interface {
 	Do(ctx context.Context, webhook settings.Webhook, request *http.Request) (*http.Response, error)
@@ -61,6 +66,8 @@ type Service struct {
 	Clock    clock.Clock
 	Instance Instance
 	Logger   *slog.Logger
+	// Tags, when set, keeps a tag-limited webhook from items without its tags.
+	Tags Tags
 }
 
 // subscribed says a webhook takes the occurrence: on, subscribed, its library, and the adult gate.
@@ -82,9 +89,16 @@ func (s Service) Record(ctx context.Context, occurrence Occurrence) error {
 		return err
 	}
 	now := s.Clock.Now().Unix()
+	withheld := occurrence.Withheld
+	// An event of no item (health, a rename run) has no tags to be held against.
+	if withheld == nil && occurrence.Work != nil && s.Tags != nil {
+		if withheld, err = s.Tags.WithheldWebhooks(ctx, occurrence.Work.ID); err != nil {
+			return err
+		}
+	}
 	var rows []library.WebhookDelivery
 	for _, hook := range hooks {
-		if !subscribed(hook, occurrence) {
+		if !subscribed(hook, occurrence) || withheld[hook.ID] {
 			continue
 		}
 		encoded, err := json.Marshal(payloadOf(occurrence, s.Instance, now, hook.IncludePaths))

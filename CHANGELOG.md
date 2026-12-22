@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A webhook can be limited to tags (Settings, Tags, open the tag): it then hears only of items carrying one of them, and of events that concern no single item.
 - A tag can choose the quality profile of the items carrying it, per media type (Settings, Tags, open the tag); an item's own profile still wins.
 - An indexer can be limited to tags (Settings, Tags, open the tag): it then serves only items carrying one of them.
 - Release filters can be put on a tag (Settings, Tags, open the tag): they apply to every item carrying it or a tag below it, or whose artist, author or label does, unless the item has its own rules.

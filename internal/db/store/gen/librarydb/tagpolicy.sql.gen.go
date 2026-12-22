@@ -37,6 +37,20 @@ func (q *Queries) AddTagProfile(ctx context.Context, arg AddTagProfileParams) er
 	return err
 }
 
+const addTagWebhook = `-- name: AddTagWebhook :exec
+INSERT OR IGNORE INTO tag_webhook (tag_id, webhook_id) VALUES (?, ?)
+`
+
+type AddTagWebhookParams struct {
+	TagID     int64
+	WebhookID int64
+}
+
+func (q *Queries) AddTagWebhook(ctx context.Context, arg AddTagWebhookParams) error {
+	_, err := q.db.ExecContext(ctx, addTagWebhook, arg.TagID, arg.WebhookID)
+	return err
+}
+
 const countTagsOnProfile = `-- name: CountTagsOnProfile :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM tag_profile WHERE quality_profile_id = ?
 `
@@ -72,6 +86,24 @@ DELETE FROM tag_indexer WHERE indexer_id = ?
 
 func (q *Queries) DeleteTagsOfIndexer(ctx context.Context, indexerID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteTagsOfIndexer, indexerID)
+	return err
+}
+
+const deleteTagsOfWebhook = `-- name: DeleteTagsOfWebhook :exec
+DELETE FROM tag_webhook WHERE webhook_id = ?
+`
+
+func (q *Queries) DeleteTagsOfWebhook(ctx context.Context, webhookID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteTagsOfWebhook, webhookID)
+	return err
+}
+
+const deleteWebhooksOfTag = `-- name: DeleteWebhooksOfTag :exec
+DELETE FROM tag_webhook WHERE tag_id = ?
+`
+
+func (q *Queries) DeleteWebhooksOfTag(ctx context.Context, tagID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteWebhooksOfTag, tagID)
 	return err
 }
 
@@ -183,6 +215,33 @@ func (q *Queries) ListTagProfileLinks(ctx context.Context) ([]TagProfile, error)
 	return items, nil
 }
 
+const listTagWebhookLinks = `-- name: ListTagWebhookLinks :many
+SELECT tag_id, webhook_id FROM tag_webhook ORDER BY webhook_id, tag_id
+`
+
+func (q *Queries) ListTagWebhookLinks(ctx context.Context) ([]TagWebhook, error) {
+	rows, err := q.db.QueryContext(ctx, listTagWebhookLinks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TagWebhook{}
+	for rows.Next() {
+		var i TagWebhook
+		if err := rows.Scan(&i.TagID, &i.WebhookID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTagsInEffectOnWork = `-- name: ListTagsInEffectOnWork :many
 
 WITH origin AS (
@@ -244,6 +303,33 @@ func (q *Queries) ListTagsInEffectOnWork(ctx context.Context, workID int64) ([]L
 	return items, nil
 }
 
+const listWebhooksOfTag = `-- name: ListWebhooksOfTag :many
+SELECT webhook_id FROM tag_webhook WHERE tag_id = ? ORDER BY webhook_id
+`
+
+func (q *Queries) ListWebhooksOfTag(ctx context.Context, tagID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listWebhooksOfTag, tagID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var webhook_id int64
+		if err := rows.Scan(&webhook_id); err != nil {
+			return nil, err
+		}
+		items = append(items, webhook_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mergeTagIndexersInto = `-- name: MergeTagIndexersInto :exec
 INSERT OR IGNORE INTO tag_indexer (tag_id, indexer_id)
 SELECT ?1, i.indexer_id FROM tag_indexer i WHERE i.tag_id = ?2
@@ -273,6 +359,21 @@ type MergeTagProfilesIntoParams struct {
 // A merged tag's profiles move only to a tag that chose none, so the tag that stays never ends up with two of a type.
 func (q *Queries) MergeTagProfilesInto(ctx context.Context, arg MergeTagProfilesIntoParams) error {
 	_, err := q.db.ExecContext(ctx, mergeTagProfilesInto, arg.IntoID, arg.FromID)
+	return err
+}
+
+const mergeTagWebhooksInto = `-- name: MergeTagWebhooksInto :exec
+INSERT OR IGNORE INTO tag_webhook (tag_id, webhook_id)
+SELECT ?1, h.webhook_id FROM tag_webhook h WHERE h.tag_id = ?2
+`
+
+type MergeTagWebhooksIntoParams struct {
+	IntoID int64
+	FromID int64
+}
+
+func (q *Queries) MergeTagWebhooksInto(ctx context.Context, arg MergeTagWebhooksIntoParams) error {
+	_, err := q.db.ExecContext(ctx, mergeTagWebhooksInto, arg.IntoID, arg.FromID)
 	return err
 }
 

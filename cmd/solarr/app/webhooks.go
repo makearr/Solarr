@@ -45,6 +45,7 @@ func (p *process) webhookService() webhook.Service {
 	return webhook.Service{
 		Hooks: p.cache, Outbox: library.NewWebhookPending(p.library), Doer: webhookDoer{p}, Clock: clock.NewSystem(),
 		Instance: webhook.Instance{Name: "Solarr", Version: p.build.Version}, Logger: p.logger,
+		Tags: library.NewTagPolicies(p.library),
 	}
 }
 
@@ -211,6 +212,9 @@ func (a webhookAdmin) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if err := a.p.cache.DeleteWebhook(ctx, id); err != nil {
+		return err
+	}
+	if err := library.NewUsage(a.p.library).ForgetWebhook(ctx, id); err != nil {
 		return err
 	}
 	return library.NewWebhookPending(a.p.library).Clear(ctx, id)

@@ -63,3 +63,22 @@ UPDATE OR REPLACE tag_profile SET quality_profile_id = sqlc.arg(to_id) WHERE qua
 INSERT OR IGNORE INTO tag_profile (tag_id, quality_profile_id)
 SELECT sqlc.arg(into_id), p.quality_profile_id FROM tag_profile p
 WHERE p.tag_id = sqlc.arg(from_id) AND NOT EXISTS (SELECT 1 FROM tag_profile k WHERE k.tag_id = sqlc.arg(into_id));
+
+-- name: ListTagWebhookLinks :many
+SELECT tag_id, webhook_id FROM tag_webhook ORDER BY webhook_id, tag_id;
+
+-- name: ListWebhooksOfTag :many
+SELECT webhook_id FROM tag_webhook WHERE tag_id = ? ORDER BY webhook_id;
+
+-- name: DeleteWebhooksOfTag :exec
+DELETE FROM tag_webhook WHERE tag_id = ?;
+
+-- name: AddTagWebhook :exec
+INSERT OR IGNORE INTO tag_webhook (tag_id, webhook_id) VALUES (?, ?);
+
+-- name: DeleteTagsOfWebhook :exec
+DELETE FROM tag_webhook WHERE webhook_id = ?;
+
+-- name: MergeTagWebhooksInto :exec
+INSERT OR IGNORE INTO tag_webhook (tag_id, webhook_id)
+SELECT sqlc.arg(into_id), h.webhook_id FROM tag_webhook h WHERE h.tag_id = sqlc.arg(from_id);

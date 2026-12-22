@@ -49,6 +49,8 @@ type TagPolicy struct {
 	IndexerIDs []int64
 	// ProfileIDs are the quality profiles the tag chooses, at most one per media type.
 	ProfileIDs []int64
+	// WebhookIDs are the webhooks limited to the tag.
+	WebhookIDs []int64
 }
 
 // Of answers a tag's policy.
@@ -61,7 +63,11 @@ func (p TagPolicies) Of(ctx context.Context, tagID int64) (TagPolicy, error) {
 	if err != nil {
 		return TagPolicy{}, fmt.Errorf("library: quality profiles of tag %d: %w", tagID, err)
 	}
-	return TagPolicy{IndexerIDs: indexers, ProfileIDs: profiles}, nil
+	webhooks, err := librarydb.New(p.store.Read()).ListWebhooksOfTag(ctx, tagID)
+	if err != nil {
+		return TagPolicy{}, fmt.Errorf("library: webhooks of tag %d: %w", tagID, err)
+	}
+	return TagPolicy{IndexerIDs: indexers, ProfileIDs: profiles, WebhookIDs: webhooks}, nil
 }
 
 // Replace makes policy the tag's whole policy.
@@ -84,6 +90,14 @@ func (p TagPolicies) Replace(ctx context.Context, tagID int64, policy TagPolicy)
 				return err
 			}
 		}
+		if err := queries.DeleteWebhooksOfTag(ctx, tagID); err != nil {
+			return err
+		}
+		for _, webhook := range policy.WebhookIDs {
+			if err := queries.AddTagWebhook(ctx, librarydb.AddTagWebhookParams{TagID: tagID, WebhookID: webhook}); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -94,10 +108,34 @@ func (p TagPolicies) Replace(ctx context.Context, tagID int64, policy TagPolicy)
 
 // WithheldIndexers answers the indexers a work may not use: those limited to tags none of which it has in effect.
 func WithheldIndexers(ctx context.Context, opened *store.Store, workID int64) (map[int64]bool, error) {
-	links, err := librarydb.New(opened.Read()).ListTagIndexerLinks(ctx)
+	rows, err := librarydb.New(opened.Read()).ListTagIndexerLinks(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("library: list tag indexers: %w", err)
 	}
+	links := make([]tagLink, len(rows))
+	for i, row := range rows {
+		links[i] = tagLink{tag: row.TagID, target: row.IndexerID}
+	}
+	return withheldBy(ctx, opened, workID, links)
+}
+
+// WithheldWebhooks answers the webhooks that do not hear of a work, by the same rule as WithheldIndexers.
+func (p TagPolicies) WithheldWebhooks(ctx context.Context, workID int64) (map[int64]bool, error) {
+	rows, err := librarydb.New(p.store.Read()).ListTagWebhookLinks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: list tag webhooks: %w", err)
+	}
+	links := make([]tagLink, len(rows))
+	for i, row := range rows {
+		links[i] = tagLink{tag: row.TagID, target: row.WebhookID}
+	}
+	return withheldBy(ctx, p.store, workID, links)
+}
+
+// tagLink limits something to a tag.
+type tagLink struct{ tag, target int64 }
+
+func withheldBy(ctx context.Context, opened *store.Store, workID int64, links []tagLink) (map[int64]bool, error) {
 	if len(links) == 0 {
 		return nil, nil
 	}
@@ -111,8 +149,8 @@ func WithheldIndexers(ctx context.Context, opened *store.Store, workID int64) (m
 	}
 	withheld := make(map[int64]bool, len(links))
 	for _, link := range links {
-		allowed, seen := withheld[link.IndexerID]
-		withheld[link.IndexerID] = (!seen || allowed) && !carried[link.TagID]
+		kept, seen := withheld[link.target]
+		withheld[link.target] = (!seen || kept) && !carried[link.tag]
 	}
 	return withheld, nil
 }

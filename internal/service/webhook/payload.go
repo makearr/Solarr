@@ -61,6 +61,8 @@ type Occurrence struct {
 	Files         []File
 	PreviousFiles []File
 	Message       string
+	// Withheld are the webhooks tag limits keep out, for a work whose tags are gone by the time it is told.
+	Withheld map[int64]bool
 }
 
 // Payload is the JSON body of schema 1; it never holds a secret, a user name or another service's address.

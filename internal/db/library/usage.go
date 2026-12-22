@@ -119,3 +119,14 @@ func (u Usage) TagsOnProfile(ctx context.Context, profileID int64) (int64, error
 	}
 	return count, nil
 }
+
+// ForgetWebhook drops what tags say about a deleted webhook, whose id may be given out again.
+func (u Usage) ForgetWebhook(ctx context.Context, webhookID int64) error {
+	err := u.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).DeleteTagsOfWebhook(ctx, webhookID)
+	})
+	if err != nil {
+		return fmt.Errorf("library: forget webhook %d: %w", webhookID, err)
+	}
+	return nil
+}

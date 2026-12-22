@@ -12457,6 +12457,9 @@ type TagPolicy struct {
 
 	// QualityProfileIds The quality profiles the tag chooses, at most one of a media type. An item without a profile of its own that carries the tag is judged by it instead of the library's.
 	QualityProfileIds []int64 `json:"quality_profile_ids"`
+
+	// WebhookIds Webhooks limited to the tag: one limited to any tag hears of an item only if it carries one of its tags. Events of no item (health, a rename run) reach it regardless.
+	WebhookIds []int64 `json:"webhook_ids"`
 }
 
 // TagRef defines model for TagRef.

@@ -1166,6 +1166,11 @@ type TagProfile struct {
 	QualityProfileID int64
 }
 
+type TagWebhook struct {
+	TagID     int64
+	WebhookID int64
+}
+
 type TagWriteback struct {
 	MediaObjectID int64
 	AttemptedAt   int64

@@ -50,6 +50,7 @@ type Querier interface {
 	AddTagProfile(ctx context.Context, arg AddTagProfileParams) error
 	// Every tag is its own ancestor at depth zero, so a root tag still matches.
 	AddTagSelfClosure(ctx context.Context, arg AddTagSelfClosureParams) error
+	AddTagWebhook(ctx context.Context, arg AddTagWebhookParams) error
 	// Webhook deliveries to make. Column lists follow table order.
 	AddWebhookPending(ctx context.Context, arg AddWebhookPendingParams) error
 	AddWorkExclusion(ctx context.Context, arg AddWorkExclusionParams) error
@@ -410,6 +411,7 @@ type Querier interface {
 	DeleteSubtitleTracks(ctx context.Context, mediaObjectID int64) error
 	DeleteTag(ctx context.Context, id int64) (int64, error)
 	DeleteTagsOfIndexer(ctx context.Context, indexerID int64) error
+	DeleteTagsOfWebhook(ctx context.Context, webhookID int64) error
 	DeleteTranscodeCopy(ctx context.Context, originalID int64) error
 	// Links nothing explains: no recorded origin and no provider id the two collections share.
 	DeleteUnexplainedCollectionLinks(ctx context.Context) (int64, error)
@@ -422,6 +424,7 @@ type Querier interface {
 	DeleteVerifiedWorkExternalIDs(ctx context.Context, workID int64) error
 	DeleteWebhookPending(ctx context.Context, id int64) error
 	DeleteWebhookPendingOf(ctx context.Context, webhookID int64) error
+	DeleteWebhooksOfTag(ctx context.Context, tagID int64) error
 	DeleteWork(ctx context.Context, id int64) error
 	DeleteWorkArtwork(ctx context.Context, subjectID int64) error
 	DeleteWorkArtworkMisses(ctx context.Context, subjectID int64) error
@@ -1183,6 +1186,7 @@ type Querier interface {
 	ListTagNamesForSubjectBySource(ctx context.Context, arg ListTagNamesForSubjectBySourceParams) ([]ListTagNamesForSubjectBySourceRow, error)
 	ListTagProfileLinks(ctx context.Context) ([]TagProfile, error)
 	ListTagTree(ctx context.Context, genreTree interface{}) ([]ListTagTreeRow, error)
+	ListTagWebhookLinks(ctx context.Context) ([]TagWebhook, error)
 	// Identified files under the given roots with everything their tags could take and the digest
 	// of what was last written. Providers are arguments: the query knows no media type.
 	ListTagWritebackCandidates(ctx context.Context, arg ListTagWritebackCandidatesParams) ([]ListTagWritebackCandidatesRow, error)
@@ -1276,6 +1280,7 @@ type Querier interface {
 	// Which of several works the library has an item for, work ids given as a JSON array.
 	ListWantedWorkIDsInCategory(ctx context.Context, arg ListWantedWorkIDsInCategoryParams) ([]int64, error)
 	ListWebhookPendingOf(ctx context.Context, arg ListWebhookPendingOfParams) ([]ListWebhookPendingOfRow, error)
+	ListWebhooksOfTag(ctx context.Context, tagID int64) ([]int64, error)
 	// The files of a work with no parts (a movie): the primary files of its whole-work items, a version each.
 	ListWholeFilesForWork(ctx context.Context, workID int64) ([]ListWholeFilesForWorkRow, error)
 	ListWorkClassifications(ctx context.Context, workID int64) ([]WorkClassification, error)
@@ -1440,6 +1445,7 @@ type Querier interface {
 	// A merged tag's profiles move only to a tag that chose none, so the tag that stays never ends up with two of a type.
 	MergeTagProfilesInto(ctx context.Context, arg MergeTagProfilesIntoParams) error
 	MergeTagReleaseFiltersInto(ctx context.Context, arg MergeTagReleaseFiltersIntoParams) error
+	MergeTagWebhooksInto(ctx context.Context, arg MergeTagWebhooksIntoParams) error
 	MergeWorkArrImportItems(ctx context.Context, arg MergeWorkArrImportItemsParams) error
 	MergeWorkCollectionMembersByHand(ctx context.Context, arg MergeWorkCollectionMembersByHandParams) error
 	// The dropped work's ids keep resolving, to the kept work, as aliases.

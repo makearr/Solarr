@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -224,6 +225,42 @@ func TestEveryShippedPresetRendersTheSampleAndTheJSONOnesParse(t *testing.T) {
 		}
 		if preset.ContentType == "application/json" && !json.Valid([]byte(sample)) {
 			t.Errorf("%s: sample is not JSON: %s", preset.Key, sample)
+		}
+	}
+}
+
+type fakeTags map[int64]map[int64]bool
+
+func (f fakeTags) WithheldWebhooks(_ context.Context, workID int64) (map[int64]bool, error) {
+	return f[workID], nil
+}
+
+func TestRecordKeepsATagLimitedWebhookFromItemsWithoutItsTags(t *testing.T) {
+	service, _, outbox, _ := newService(hook(1, []string{"imported"}, nil, false), hook(2, []string{"imported"}, nil, false))
+	service.Tags = fakeTags{10: {2: true}}
+	queued := func(occurrence Occurrence) []int64 {
+		outbox.rows = nil
+		occurrence.Event, occurrence.Library = EventImported, Library{ID: 7}
+		if err := service.Record(t.Context(), occurrence); err != nil {
+			t.Fatal(err)
+		}
+		var ids []int64
+		for _, row := range outbox.rows {
+			ids = append(ids, row.WebhookID)
+		}
+		return ids
+	}
+	for name, test := range map[string]struct {
+		occurrence Occurrence
+		want       []int64
+	}{
+		"an item without the tag":      {Occurrence{Work: &Work{ID: 10}}, []int64{1}},
+		"an item with it":              {Occurrence{Work: &Work{ID: 11}}, []int64{1, 2}},
+		"no item":                      {Occurrence{}, []int64{1, 2}},
+		"limits read before a removal": {Occurrence{Work: &Work{ID: 11}, Withheld: map[int64]bool{1: true}}, []int64{2}},
+	} {
+		if got := queued(test.occurrence); !slices.Equal(got, test.want) {
+			t.Errorf("%s: queued for %v, want %v", name, got, test.want)
 		}
 	}
 }

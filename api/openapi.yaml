@@ -14422,7 +14422,7 @@ components:
 
     TagPolicy:
       type: object
-      required: [indexer_ids, quality_profile_ids]
+      required: [indexer_ids, quality_profile_ids, webhook_ids]
       properties:
         indexer_ids:
           type: array
@@ -14434,6 +14434,12 @@ components:
           description: >-
             The quality profiles the tag chooses, at most one of a media type. An item without a profile of its own that
             carries the tag is judged by it instead of the library's.
+          items: { type: integer, format: int64 }
+        webhook_ids:
+          type: array
+          description: >-
+            Webhooks limited to the tag: one limited to any tag hears of an item only if it carries one of its tags.
+            Events of no item (health, a rename run) reach it regardless.
           items: { type: integer, format: int64 }
 
     ReleaseFilter:
