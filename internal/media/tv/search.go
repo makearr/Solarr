@@ -658,7 +658,7 @@ func (w wanted) coverageOf(info parsetv.Info, titleKnown bool, name string) ([]i
 	case info.FullSeason || info.MultiSeason && len(info.EpisodeNumbers) == 0:
 		// A pack holds the episodes the scene releases under its seasons, which for a mapped series need not be ours.
 		packSeasons := append([]int{info.SeasonNumber}, info.Seasons...)
-		numbers, _ := w.packCoverage(packSeasons)
+		numbers := w.packCoverage(packSeasons)
 		return numbers, len(numbers) > 0
 	case len(info.EpisodeNumbers) > 0:
 		numbers, _ := w.numberCoverage(info, name)
@@ -701,45 +701,35 @@ func (w wanted) numberCoverage(info parsetv.Info, name string) (numbers []int, r
 	return w.covered(readings)
 }
 
-// packCoverage is numberCoverage for a season pack: each ordering's season holds its own episodes.
-func (w wanted) packCoverage(seasons []int) (numbers []int, rivals [][]Key) {
-	// TheXEM's own statement of a mapped series' seasons stands alone.
-	if w.scene.mapped() || len(w.numbers.moved) == 0 {
-		for number := range w.missing {
-			if slices.Contains(seasons, w.scene.scene(Key{w.season, number}).Season) {
-				numbers = append(numbers, number)
-			}
+// packCoverage is the wanted episodes of a season pack, by the series' own order (the scene's where mapped), so a
+// series whose orders cut seasons differently still gets its packs; each file is read by both orders at import. Another
+// order is asked only for a season the series' own does not have.
+func (w wanted) packCoverage(seasons []int) []int {
+	var numbers []int
+	for number := range w.missing {
+		if slices.Contains(seasons, w.scene.scene(Key{w.season, number}).Season) {
+			numbers = append(numbers, number)
 		}
-		slices.Sort(numbers)
-		return numbers, nil
 	}
-	var readings [][]Key
-	add := func(place func(library.SeriesEpisode) int) {
+	slices.Sort(numbers)
+	// TheXEM's own statement of a mapped series' seasons stands alone.
+	if w.scene.mapped() || w.numbers.has(seasons) {
+		return numbers
+	}
+	for _, order := range slices.Sorted(maps.Keys(w.numbers.moved)) {
 		var reading []Key
 		for own, episode := range w.numbers.episodes {
-			if slices.Contains(seasons, place(episode)) {
+			ref, moved := episode.Orders[order]
+			if season, _ := splitRef(ref); moved && slices.Contains(seasons, season) {
 				reading = append(reading, own)
 			}
 		}
-		slices.SortFunc(reading, compareKeys)
-		if len(reading) > 0 && !slices.ContainsFunc(readings, func(held []Key) bool { return slices.Equal(held, reading) }) {
-			readings = append(readings, reading)
+		if len(reading) > 0 {
+			numbers, _ = w.covered([][]Key{reading})
+			return numbers
 		}
 	}
-	add(func(episode library.SeriesEpisode) int { return episode.Season })
-	for _, order := range slices.Sorted(maps.Keys(w.numbers.moved)) {
-		add(func(episode library.SeriesEpisode) int {
-			if ref, moved := episode.Orders[order]; moved {
-				season, _ := splitRef(ref)
-				return season
-			}
-			return episode.Season
-		})
-	}
-	if len(readings) == 0 {
-		return nil, nil
-	}
-	return w.covered(readings)
+	return numbers
 }
 
 // covered is the wanted episodes of this season the readings hold; they are rivals only when those differ.
@@ -772,16 +762,11 @@ func (w wanted) covered(readings [][]Key) (numbers []int, rivals [][]Key) {
 
 // ambiguousNumbering are the readings of a release nothing chooses between, nil when it means one thing.
 func (w wanted) ambiguousNumbering(info parsetv.Info, name string) [][]Key {
-	switch {
-	case info.SeasonExtra:
-	case info.FullSeason || info.MultiSeason && len(info.EpisodeNumbers) == 0:
-		_, rivals := w.packCoverage(append([]int{info.SeasonNumber}, info.Seasons...))
-		return rivals
-	case len(info.EpisodeNumbers) > 0:
-		_, rivals := w.numberCoverage(info, name)
-		return rivals
+	if info.SeasonExtra || info.FullSeason || info.MultiSeason && len(info.EpisodeNumbers) == 0 || len(info.EpisodeNumbers) == 0 {
+		return nil
 	}
-	return nil
+	_, rivals := w.numberCoverage(info, name)
+	return rivals
 }
 
 // airedOn are the missing episodes a release dated day holds: every one aired that day (a double bill), else the only

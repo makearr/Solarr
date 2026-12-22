@@ -41,6 +41,16 @@ func newNumbering(episodes []library.SeriesEpisode) numbering {
 	return n
 }
 
+// has says the series' own order holds an episode in one of the seasons.
+func (n numbering) has(seasons []int) bool {
+	for own := range n.episodes {
+		if slices.Contains(seasons, own.Season) {
+			return true
+		}
+	}
+	return false
+}
+
 // ownNumber is the series' own number of the episode an ordering places at place; false when it places none there.
 func (n numbering) ownNumber(order string, place Key) (Key, bool) {
 	if own, found := n.moved[order][place]; found {

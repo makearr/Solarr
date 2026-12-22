@@ -355,6 +355,15 @@ func (i Importer) seedSeries(ctx context.Context, acquisitionID int64) (workID i
 	return item.WorkID, item.State == ItemStateUpgradable || item.State == "PARTIAL" || (item.State == ItemStateComplete && i.config.BelowCutoff != nil), nil
 }
 
+// picked are the episodes a grab can settle a file's readings by: those of a release naming its episodes. A season pack
+// was taken by the series' own order, which says nothing about how its files are numbered.
+func (i Importer) picked(request batch.Request) []string {
+	if info, ok := parsetv.Parse(request.ReleaseTitle, i.config.Clock.Now()); ok && (info.FullSeason || info.MultiSeason) {
+		return nil
+	}
+	return request.ExpectedParts
+}
+
 // settle picks between a file's readings by what its download was grabbed for, else by the file's length.
 func (i Importer) settle(
 	ctx context.Context, numbers numbering, info parsetv.Info, sourceAbs string, rivals [][]Key, expected []string, keys []library.PartKey,
@@ -539,7 +548,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			keys, rivals = own, nil
 		}
 		if rivals != nil {
-			keys, rivals = i.settle(ctx, numbers, info, path.Join(request.SourcePath, media.RelPath), rivals, request.ExpectedParts, keys)
+			keys, rivals = i.settle(ctx, numbers, info, path.Join(request.SourcePath, media.RelPath), rivals, i.picked(request), keys)
 		}
 		if rivals != nil {
 			undecided = rivals

@@ -148,18 +148,35 @@ func TestASearchReadsReleasesByBothOrders(t *testing.T) {
 	}
 }
 
-// A pack is ambiguous only when the orders' seasons hold different wanted episodes.
-func TestASeasonPackIsReadByBothOrders(t *testing.T) {
-	name := "Example.Show.S01.1080p.WEB-DL-GRP"
-	info := parsed(t, name)
-	same := wantedSeason(dvdEpisodes(), 1, 1, 2)
-	if covered, _ := same.coverageOf(info, false, name); !reflect.DeepEqual(covered, []int{1, 2}) || same.ambiguousNumbering(info, name) != nil {
-		t.Errorf("both orders hold the wanted: covered %v ambiguous %v", covered, same.ambiguousNumbering(info, name))
+// A series whose DVD seasons are cut differently still gets its packs on their own, by its own order.
+func TestASeasonPackIsTakenByTheSeriesOwnOrder(t *testing.T) {
+	for name, want := range map[string]struct {
+		season  int
+		missing []int
+		covered []int
+	}{
+		"Example.Show.S01.1080p.WEB-DL-GRP": {season: 1, missing: []int{1, 2}, covered: []int{1, 2}},
+		// DVD season 1 also holds the aired S02E01, which the series' own season 2 is asked for.
+		"Example.Show.S02.1080p.WEB-DL-GRP": {season: 2, missing: []int{1}, covered: []int{1}},
+		"Example.Show.S01.720p.WEB-DL-GRP":  {season: 2, missing: []int{1}},
+	} {
+		w := wantedSeason(dvdEpisodes(), want.season, want.missing...)
+		info := parsed(t, name)
+		covered, _ := w.coverageOf(info, false, name)
+		if len(covered) == 0 {
+			covered = nil
+		}
+		if !reflect.DeepEqual(covered, want.covered) || w.ambiguousNumbering(info, name) != nil {
+			t.Errorf("%s for season %d: covered %v ambiguous %v, want %v and none", name, want.season, covered, w.ambiguousNumbering(info, name), want.covered)
+		}
 	}
-	// The DVD season 1 also holds the aired S02E01.
-	other := wantedSeason(dvdEpisodes(), 2, 1)
-	if covered, _ := other.coverageOf(info, false, name); !reflect.DeepEqual(covered, []int{1}) || other.ambiguousNumbering(info, name) == nil {
-		t.Errorf("only the DVD pack holds it: covered %v ambiguous %v", covered, other.ambiguousNumbering(info, name))
+	// A season only the DVD order has is read by it.
+	episodes := dvdEpisodes()
+	episodes[0].Orders = map[string]string{"tvdb:dvd": "s03:e01"}
+	w := wantedSeason(episodes, 1, 1)
+	name := "Example.Show.S03.1080p.WEB-DL-GRP"
+	if covered, _ := w.coverageOf(parsed(t, name), false, name); !reflect.DeepEqual(covered, []int{1}) {
+		t.Errorf("%s: covered %v, want [1]", name, covered)
 	}
 }
 

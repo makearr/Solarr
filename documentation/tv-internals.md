@@ -210,7 +210,8 @@ ordering TheTVDB lists (absolute apart), the places that differ from the series'
 numbers of a release or file for search, RSS, import and scan: equal or single readings are taken as they are, else the
 episode title, air date, absolute number and (for a file) length choose. When nothing does, a release is refused as
 `ambiguous_numbering` (a person may still send it) and a file waits in Review with each reading to pick from. A number
-TheXEM maps is the scene's own statement and is read one way.
+TheXEM maps is the scene's own statement and is read one way. A season pack is taken by the series' own order, so
+seasons cut differently cost no packs; each of its files is read by both at import.
 
 ## Scene numbering (TheXEM, pain point 30)
 
