@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: a background job for a film, series, book or other work that was removed meanwhile showed as failed; it now ends quietly.
 - Fixed: a finished SABnzbd download stayed in the download folder for ever. With Remove completed on, what the library holds a copy of (and junk such as .nfo files and samples) now goes to the download folder's recycle bin; anything else stays, and the download says so.
 - Clearer wording: a held item with suggestions says that none is sure enough or several fit equally, an import decided later says it waits for a library, and the metadata type pages write the type's own name.
 - Fixed: on a narrow phone screen the menu button was pushed off the header; the search box now gives way instead.

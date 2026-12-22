@@ -62,6 +62,7 @@ type Executor struct {
 	watchdog Watchdog
 	runLog   RunLog
 	pauses   *Pauses
+	gone     func(context.Context, Job) bool
 
 	mu       sync.RWMutex
 	handlers map[Type]Handler
@@ -85,6 +86,8 @@ type ExecutorConfig struct {
 	RunLog RunLog
 	// Pauses is optional: a job of a paused task is put back in the queue, and a pause interrupts a running one.
 	Pauses *Pauses
+	// Gone is optional: a failed job whose subject was removed meanwhile is done, not failed.
+	Gone func(context.Context, Job) bool
 }
 
 // RunLog keeps a record of when each kind of job ran and for how long.
@@ -115,6 +118,7 @@ func NewExecutor(queue *Queue, cl clock.Clock, config ExecutorConfig) *Executor 
 		watchdog: config.Watchdog,
 		runLog:   config.RunLog,
 		pauses:   config.Pauses,
+		gone:     config.Gone,
 		handlers: make(map[Type]Handler),
 	}
 }
@@ -229,6 +233,14 @@ func (e *Executor) record(ctx context.Context, job Job, attempt Attempt, taskKey
 	if shutdown {
 		if err := e.queue.Release(ctx, job, e.owner, attempt); err != nil {
 			logger.Warn("could not release an interrupted job", slog.Any("error", err))
+		}
+		return
+	}
+
+	if e.gone != nil && e.gone(ctx, job) {
+		logger.Debug("job subject was removed", slog.Any("error", runErr))
+		if err := e.queue.Complete(ctx, job, e.owner, attempt); err != nil {
+			logger.Warn("could not record success", slog.Any("error", err))
 		}
 		return
 	}

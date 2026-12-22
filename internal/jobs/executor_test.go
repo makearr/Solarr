@@ -615,3 +615,25 @@ func TestEnqueue_AMinGapKeepsAnEventDrivenJobAwayFromTheLastFinish(t *testing.T)
 		t.Errorf("a request without a gap waits until %s, want now", asked.RunAfter)
 	}
 }
+
+func TestExecute_AFailedJobWhoseSubjectIsGoneSucceeds(t *testing.T) {
+	queue, fake := newQueue(t)
+	executor := jobs.NewExecutor(queue, fake, jobs.ExecutorConfig{
+		Owner: "worker-1", Mode: jobs.ModeNormal, LeaseTTL: time.Minute, Logger: quietLogger(),
+		Gone: func(_ context.Context, job jobs.Job) bool { return job.ActionKey == "removed" },
+	})
+	executor.Handle(typeBackup, jobs.HandlerFunc(func(context.Context, jobs.Job) error {
+		return errors.New("no rows in result set")
+	}))
+	for key, want := range map[string]bool{"removed": true, "present": false} {
+		enqueued := mustEnqueue(t, queue, jobs.Request{Type: typeBackup, ActionKey: key})
+		executor.Execute(t.Context(), claimOne(t, queue, jobs.PoolMaintenance, "worker-1"))
+		finished, err := queue.Get(t.Context(), enqueued.ID)
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if (finished.State == jobs.StateSucceeded) != want {
+			t.Errorf("%s: State = %q, succeeded want %v", key, finished.State, want)
+		}
+	}
+}

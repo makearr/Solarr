@@ -660,6 +660,7 @@ func (p *process) startJobs(ctx context.Context) error {
 		Watchdog: p.diskTurns,
 		RunLog:   diskWorkRunLog{RunLog: p.taskHours, memory: p.memory, runs: &p.runs, afterRun: p.fetchPicturesAfter},
 		Pauses:   p.pauses,
+		Gone:     adapters.RemovedWorkJob(p.library),
 	})
 	if err := p.registerScanJob(ctx, registry, executor); err != nil {
 		return err
