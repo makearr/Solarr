@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- People across libraries: an actor whose TMDB page names no Wikidata item is now also recognised as a music artist when Wikidata's entry for the artist names that TMDB person.
 - API change: queue, held releases and history name the work `work_title` instead of `album`.
 - Metadata settings: each series metadata source has its own "Test this source" button, TheTVDB included. API change: `POST /metadata/tv/providers/test` is now `POST /metadata/tv/providers/{id}/test` and answers one result.
 - Fixed: with "remove completed downloads" on, a download was removed with its files although one of its items could not be placed or fitted no library; it now stays in the download client.
