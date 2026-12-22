@@ -30,6 +30,21 @@ for key, name in (("artists", "ARTISTS"), ("albumartists", "ALBUMARTISTS")):
     EasyID3.RegisterTXXXKey(key, name)
     EasyMP4Tags.RegisterFreeformKey(key, name)
 
+# Who made a recording, under the names Navidrome reads; ID3 has its own frames for composer, lyricist and the like.
+CREDIT_ROLES = ("composer", "lyricist", "arranger", "conductor", "producer", "engineer", "mixer", "djmixer", "remixer")
+# MP4's own composer atom, which the easy interface lacks.
+EasyMP4Tags.RegisterTextKey("composer", "\xa9wrt")
+for role in CREDIT_ROLES:
+    # The easy interface would put an arranger into TPE4, which players read as the remixer.
+    if role not in ("composer", "lyricist", "conductor"):
+        EasyID3.RegisterTXXXKey(role, role.upper())
+    name = "MusicBrainz %s Id" % role.capitalize()
+    EasyID3.RegisterTXXXKey("musicbrainz_%sid" % role, name)
+    EasyMP4Tags.RegisterFreeformKey("musicbrainz_%sid" % role, name)
+
+# A value holding this is a list.
+LIST_SEPARATOR = "\x1f"
+
 FRONT_COVER = 3
 
 # Words Picard capitalises its freeform names with, for a key that arrives lowercase with spaces ("musicbrainz album artist id").
@@ -57,6 +72,12 @@ def present(audio, key):
     return [str(value) for value in values if str(value)]
 
 
+def present_or_unknown(audio, key):
+    """present for a key the easy interface may not have met yet."""
+    know_key(audio, key)
+    return present(audio, key)
+
+
 def same(key, have, want):
     """Whether the file already says what is wanted, never losing detail the file has more of."""
     if not have:
@@ -67,7 +88,7 @@ def same(key, have, want):
         return have[0].startswith(want)
     if key == "genre":  # MusicBrainz genres are lowercase; a file's "Country" is the same genre
         return "; ".join(have).casefold() == want.casefold()
-    return have == [want]
+    return have == want.split(LIST_SEPARATOR)
 
 
 def write_text(edit):
@@ -77,15 +98,20 @@ def write_text(edit):
     if audio.tags is None:
         audio.add_tags()
     changed = []
-    for key, value in (edit.get("fill") or {}).items():
+    fill = edit.get("fill") or {}
+    # Ids must line up with names, so a file that names its own composers gets no ids for ours.
+    named = {role for role in CREDIT_ROLES if role in fill and present_or_unknown(audio, role)}
+    for key, value in fill.items():
+        if key in {"musicbrainz_%sid" % role for role in named}:
+            continue
         know_key(audio, key)
         if not present(audio, key):
-            audio[key] = value
+            audio[key] = value.split(LIST_SEPARATOR)
             changed.append(key)
     for key, value in (edit.get("set") or {}).items():
         know_key(audio, key)
         if not same(key, present(audio, key), value):
-            audio[key] = value
+            audio[key] = value.split(LIST_SEPARATOR)
             changed.append(key)
     if changed:
         audio.save()

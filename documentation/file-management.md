@@ -74,6 +74,8 @@ saved, and hourly.
 | Embed cover art | off | the fetched album cover as a JPEG front cover, only into a file that carries no picture |
 | Navidrome profile (D10) | off | also fills `musicbrainz_artistid`, `artist`, `artists`, `albumartist` and `albumartists` (fill-only: what a file has is kept) and writes a `cover.jpg` into each album folder that has no cover file (`cover`/`folder`/`front`, jpg or png); never replaces either | `music.TagWritebackJob` |
 
+The Navidrome profile also fills who made each track (`composer`, `lyricist`, `arranger`, `conductor`, `producer`, `engineer`, `mixer`, `djmixer`, `remixer`, each with `musicbrainz_<role>id`, several values where several people are credited). The credits come from MusicBrainz's relationships, one request per release, by the task **Fetch recording credits** (hourly, 500 releases, only libraries with the profile on, behind every other MusicBrainz request). A file that already names a role keeps it and gets no ids for it.
+
 An album with no matched MusicBrainz release gets only `artist`, `artists`, `albumartist` and `albumartists`, fill-only, when metadata writing or the Navidrome profile is on.
 
 - **Only the library's own root folders**, never a download folder, and never a root that is

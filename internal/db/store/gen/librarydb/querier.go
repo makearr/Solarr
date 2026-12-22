@@ -292,6 +292,7 @@ type Querier interface {
 	CreatePack(ctx context.Context, arg CreatePackParams) (Pack, error)
 	// People, organisations, tags and subscriptions. Column lists follow table order.
 	CreatePerson(ctx context.Context, arg CreatePersonParams) (Person, error)
+	CreateRecordingCredit(ctx context.Context, arg CreateRecordingCreditParams) error
 	// The request workflow's table (ADR-14, stage 12). Carried from stage 1 so approval
 	// is feature work rather than a schema backfill: nothing is monitored or searched
 	// until a request is approved and its desired_item created.
@@ -382,6 +383,7 @@ type Querier interface {
 	// A work added by any path leaves the pool at once.
 	DeleteRecommendationsByExternalID(ctx context.Context, arg DeleteRecommendationsByExternalIDParams) error
 	DeleteRecommendationsOfCategory(ctx context.Context, categoryID int64) error
+	DeleteRecordingCredits(ctx context.Context, workID int64) error
 	DeleteRecycleBinEntry(ctx context.Context, id int64) error
 	DeleteRelationship(ctx context.Context, arg DeleteRelationshipParams) error
 	// A root that is removed from configuration leaves no progress behind.
@@ -1105,6 +1107,8 @@ type Querier interface {
 	// What the person has not dismissed and is not already monitored, ranked by popularity, three times over for an item
 	// crediting someone the person favoured; keyset on (rank, id), no OFFSET.
 	ListRecommendations(ctx context.Context, arg ListRecommendationsParams) ([]ListRecommendationsRow, error)
+	// A recording's credits and the whole release's, in the provider's order.
+	ListRecordingCredits(ctx context.Context, arg ListRecordingCreditsParams) ([]ListRecordingCreditsRow, error)
 	// What an upgrade displaced in favour of this file and the bin still holds.
 	ListRecycledInFavourOf(ctx context.Context, replacedByMediaObjectID sql.NullInt64) ([]RecycleBin, error)
 	// Pairs of works a provider says are related (an anime's sequel, its spin-off).
@@ -1363,6 +1367,10 @@ type Querier interface {
 	ListWorksOfItems(ctx context.Context, arg ListWorksOfItemsParams) ([]int64, error)
 	// The works with a file on a root, a page at a time.
 	ListWorksOnRoot(ctx context.Context, arg ListWorksOnRootParams) ([]int64, error)
+	// Who made a work's recordings (recording_credit), asked of the provider once per release.
+	// The works with a file under the roots whose release has not been asked for its credits, by id. The release is
+	// the one the tag writer names: the default edition's, else the first.
+	ListWorksToAskCredits(ctx context.Context, arg ListWorksToAskCreditsParams) ([]ListWorksToAskCreditsRow, error)
 	// Works of a media type with a provider's id whose organisation in one role was never asked for: no work_field of
 	// that role from the asking provider. The edition label is the default (else first) edition's provider id.
 	ListWorksToAskOrganisation(ctx context.Context, arg ListWorksToAskOrganisationParams) ([]ListWorksToAskOrganisationRow, error)
@@ -1724,6 +1732,7 @@ type Querier interface {
 	SetPlaybackSince(ctx context.Context, arg SetPlaybackSinceParams) error
 	SetReadingPosition(ctx context.Context, arg SetReadingPositionParams) error
 	SetRecommendationFeed(ctx context.Context, arg SetRecommendationFeedParams) error
+	SetRecordingCreditAsked(ctx context.Context, arg SetRecordingCreditAskedParams) error
 	SetRecycleBinPath(ctx context.Context, arg SetRecycleBinPathParams) error
 	// Progress mid-sweep: the cursor advances, the watermark does not.
 	SetScanCursor(ctx context.Context, arg SetScanCursorParams) error

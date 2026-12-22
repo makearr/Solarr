@@ -1006,6 +1006,21 @@ type RecommendationGenre struct {
 	Genre            string
 }
 
+type RecordingCredit struct {
+	WorkID    int64
+	Recording string
+	Role      string
+	Name      string
+	ArtistID  string
+	Position  int64
+}
+
+type RecordingCreditAsked struct {
+	WorkID    int64
+	ReleaseID string
+	AskedAt   int64
+}
+
 type RecycleBin struct {
 	ID                      int64
 	OriginalPath            string

@@ -19,11 +19,22 @@ import (
 // tagWritebackJob is the tag writer: ids, metadata and covers into library files (revision D3).
 func (p *process) tagWritebackJob() media.JobRegistration {
 	return media.JobRegistration{Definition: music.TagWritebackDefinition, Handler: music.NewTagWritebackJob(music.TagWritebackConfig{
-		Files: library.NewTagWriteback(p.library), Roots: p.tagRoots, Tool: mediatool.New(nil, 0), FS: p.fsys,
+		Files: library.NewTagWriteback(p.library), Credits: library.NewRecordingCredits(p.library), Roots: p.tagRoots, Tool: mediatool.New(nil, 0), FS: p.fsys,
 		ImagesDir: p.config.Paths.MediaCoverDir,
 		CoversDir: filepath.Join(p.config.Paths.CacheDir, "tag-covers"),
 		Clock:     clock.NewSystem(), Logger: p.logger,
 	})}
+}
+
+// recordingCreditsJob fetches who made the albums of the libraries with the Navidrome profile.
+func (p *process) recordingCreditsJob() media.JobRegistration {
+	return media.JobRegistration{Definition: music.RecordingCreditsDefinition, Handler: music.RecordingCreditsJob{
+		Credits: library.NewRecordingCredits(p.library), Source: p.musicBrainzProvider(), Roots: p.tagRoots, Logger: p.logger,
+	}}
+}
+
+func (p *process) enqueueRecordingCredits(ctx context.Context) (jobs.EnqueueResult, error) {
+	return music.EnqueueRecordingCredits(ctx, p.queue)
 }
 
 // tagRoots are the roots the tag writer may touch: a music library's own roots, online, writable and

@@ -128,6 +128,9 @@ type Fingerprint struct {
 	Err     error
 }
 
+// ListSeparator joins the values of a tag that holds several.
+const ListSeparator = "\x1f"
+
 // TagEdit is one file's tag changes: Fill only where the file has no value, Set wherever the
 // file's value differs, Cover (a JPEG path) embedded only when the file carries no picture.
 type TagEdit struct {

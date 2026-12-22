@@ -82,9 +82,11 @@ type TagRoot struct {
 // TagWritebackConfig is what the job needs; every field is required.
 type TagWritebackConfig struct {
 	Files library.TagWriteback
-	Roots func(ctx context.Context) ([]TagRoot, error)
-	Tool  mediatool.Tool
-	FS    fsx.FS
+	// Credits are who made each recording, written under the Navidrome profile.
+	Credits library.RecordingCredits
+	Roots   func(ctx context.Context) ([]TagRoot, error)
+	Tool    mediatool.Tool
+	FS      fsx.FS
 	// ImagesDir holds the fetched covers (WebP); CoversDir gets the JPEG copies embedding needs.
 	ImagesDir string
 	CoversDir string
@@ -183,7 +185,13 @@ func (j *TagWritebackJob) writePage(ctx context.Context, run *tagRun, candidates
 		if root.Options.Navidrome && candidate.Released == 1 && candidate.CoverKey != "" {
 			j.folderCover(ctx, run, path.Dir(filePath), candidate.CoverKey)
 		}
-		edit, digest := tagEditFor(candidate, root.Options)
+		var credits []library.RecordingCredit
+		if root.Options.Navidrome && candidate.Released == 1 {
+			if credits, err = j.config.Credits.Of(ctx, candidate.WorkID, candidate.PartExternalID); err != nil {
+				return err
+			}
+		}
+		edit, digest := tagEditFor(candidate, root.Options, credits)
 		if digest == candidate.Digest || (len(edit.Fill) == 0 && len(edit.Set) == 0 && edit.Cover == "") {
 			continue
 		}
@@ -192,7 +200,7 @@ func (j *TagWritebackJob) writePage(ctx context.Context, run *tagRun, candidates
 				// Recorded without the cover, so a later run tries the picture again.
 				withoutCover := root.Options
 				withoutCover.EmbedCover = false
-				edit, digest = tagEditFor(candidate, withoutCover)
+				edit, digest = tagEditFor(candidate, withoutCover, credits)
 			}
 		}
 		edit.Path = filePath
@@ -342,7 +350,7 @@ func (j *TagWritebackJob) folderCover(ctx context.Context, run *tagRun, folder, 
 
 // tagEditFor is what the options ask of one file, and a digest of it that stays the same until
 // the ids, the metadata, the cover or the options change. Edit.Cover holds the cover's key.
-func tagEditFor(candidate library.TagCandidate, options TagOptions) (mediatool.TagEdit, string) {
+func tagEditFor(candidate library.TagCandidate, options TagOptions, credits []library.RecordingCredit) (mediatool.TagEdit, string) {
 	edit := mediatool.TagEdit{Fill: mediatool.Tags{}, Set: mediatool.Tags{}}
 	// Without a matched release only who made it is filled in, and only where the file says nothing.
 	if candidate.Released == 0 {
@@ -378,6 +386,7 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions) (mediatool.T
 		// Fill-only: what the file says about its track artists stays; the primary artist is all Solarr knows.
 		putTag(edit.Fill, tagArtistID, candidate.PersonExternalID)
 		fillArtist(edit.Fill, candidate.ArtistName)
+		fillCredits(edit.Fill, credits)
 		if options.WriteMetadata {
 			delete(edit.Fill, tagAlbumArtist)
 		}
@@ -395,6 +404,24 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions) (mediatool.T
 func fillArtist(fill mediatool.Tags, name string) {
 	for _, key := range []string{"artist", "artists", tagAlbumArtist, "albumartists"} {
 		putTag(fill, key, name)
+	}
+}
+
+// fillCredits fills each role's names and, in the same order, their MusicBrainz ids; the list separator is
+// mediatool.ListSeparator.
+func fillCredits(fill mediatool.Tags, credits []library.RecordingCredit) {
+	names, ids := map[string][]string{}, map[string][]string{}
+	for _, credit := range credits {
+		names[credit.Role] = append(names[credit.Role], credit.Name)
+		if credit.ArtistID != "" {
+			ids[credit.Role] = append(ids[credit.Role], credit.ArtistID)
+		}
+	}
+	for role, list := range names {
+		fill[role] = strings.Join(list, mediatool.ListSeparator)
+		if len(ids[role]) == len(list) {
+			fill["musicbrainz_"+role+"id"] = strings.Join(ids[role], mediatool.ListSeparator)
+		}
 	}
 }
 

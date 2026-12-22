@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Navidrome profile: composer, lyricist, producer, engineer, mixer and the other credits, with their MusicBrainz ids, are fetched in the background (task "Fetch recording credits") and filled into the files' tags.
 - Tag writing: files of an album with no MusicBrainz release now get artist and album artist where empty (with metadata writing or the Navidrome profile on); the Navidrome profile also fills an empty album artist.
 - The Lidarr import carries release profiles and custom formats over to the artists (by tag and quality profile), and both it and the Sonarr import list in the preview which rules cannot be carried over, and why. A format scored so low that a profile would always refuse it becomes a must-not rule.
 - Release filters (must contain, must not contain, preferred words, release groups) can be set on an artist, author or label: they apply to every work of theirs, later ones too, unless the work has its own. Music albums can carry their own as well.

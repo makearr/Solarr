@@ -34,6 +34,7 @@ const (
 	tagWritebackScheduleCron       = "45 * * * *"    // every hour, paced to 2000 files a run
 	discographyScheduleCron        = "0 4 * * 1"     // Mondays at 04:00; the provider caches, so only new artists cost requests
 	labelLogosScheduleCron         = "25 5 * * *"    // daily; asks only labels never asked, 1,000 a run
+	recordingCreditsScheduleCron   = "50 * * * *"    // hourly; 500 releases a run, only libraries with the Navidrome profile
 	lyricsScheduleCron             = "35 4 * * *"    // daily; 500 tracks a run, only libraries with lyrics on
 	statisticsScheduleCron         = "15 6 * * *"    // daily, after the counters; the statistics page reads what it wrote
 	categoryCountsScheduleCron     = "30 5 * * *"    // daily, after database maintenance; only corrects drift
@@ -186,6 +187,11 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 		Key: "tag_writeback", Name: "Write tags into files", DefaultCadence: tagWritebackScheduleCron,
 		Tier: string(settings.TierAdvanced), Category: jobs.CategoryLibrary, Startup: jobs.StartupOn,
 		Enqueue: p.enqueueTagWriteback,
+	})
+	registry.MustRegister(jobs.Task{
+		Key: "recording_credits", Name: "Fetch recording credits", DefaultCadence: recordingCreditsScheduleCron,
+		Tier: string(settings.TierAdvanced), Category: jobs.CategoryMetadata, Startup: jobs.StartupOff,
+		Enqueue: p.enqueueRecordingCredits,
 	})
 	registry.MustRegister(jobs.Task{
 		Key: "category_counts", Name: "Category counters", DefaultCadence: categoryCountsScheduleCron,

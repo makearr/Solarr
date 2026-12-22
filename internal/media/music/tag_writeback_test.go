@@ -96,7 +96,7 @@ func newTagWritebackJob(t *testing.T, roots ...music.TagRoot) *tagWritebackFixtu
 	opened, fs, fake := newTestLibrary(t)
 	fixture := &tagWritebackFixture{opened: opened, tool: &fakeTagFiles{fs: fs}, fs: fs, roots: roots, clock: fake}
 	fixture.job = music.NewTagWritebackJob(music.TagWritebackConfig{
-		Files: library.NewTagWriteback(opened),
+		Files: library.NewTagWriteback(opened), Credits: library.NewRecordingCredits(opened),
 		Roots: func(context.Context) ([]music.TagRoot, error) { return fixture.roots, nil },
 		Tool:  fixture.tool, FS: fs, ImagesDir: "/cache/images", CoversDir: "/cache/tag-covers", Clock: fake,
 	})

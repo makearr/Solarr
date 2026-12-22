@@ -91,3 +91,21 @@ CREATE TABLE follow_release_filter (
 );
 CREATE UNIQUE INDEX follow_release_filter_person ON follow_release_filter(person_id, kind, value) WHERE person_id IS NOT NULL;
 CREATE UNIQUE INDEX follow_release_filter_organisation ON follow_release_filter(organisation_id, kind, value) WHERE organisation_id IS NOT NULL;
+
+-- Who composed, produced and engineered a work's recordings, for the tag writer; recording '' is the whole release.
+CREATE TABLE recording_credit (
+  work_id   INTEGER NOT NULL REFERENCES work(id) ON DELETE CASCADE,
+  recording TEXT    NOT NULL,
+  role      TEXT    NOT NULL,
+  name      TEXT    NOT NULL,
+  artist_id TEXT    NOT NULL,
+  position  INTEGER NOT NULL,
+  PRIMARY KEY (work_id, recording, role, artist_id, name)
+) WITHOUT ROWID;
+
+-- Which release each work's credits were asked for, so the pass resumes and asks again only for another release.
+CREATE TABLE recording_credit_asked (
+  work_id    INTEGER PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE,
+  release_id TEXT    NOT NULL,
+  asked_at   INTEGER NOT NULL
+);
