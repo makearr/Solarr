@@ -11,14 +11,14 @@ const shown = new Set([
 ]);
 
 // Names, units and example values that read the same in every language.
-const UNTRANSLATED = /^(KB|MB|GB|TB|KiB|MiB|GiB|TiB|kbps|Mbps|kHz|Hz|px|ms|FlareSolverr|TheTVDB|TMDB|MusicBrainz|IMDb|Jellyfin|Navidrome|Plex|Prowlarr|SABnzbd|qBittorrent|X-Api-Key)$/;
+const UNTRANSLATED = /^(KB|MB|GB|TB|KiB|MiB|GiB|TiB|kbps|Mbps|kHz|Hz|px|ms|FlareSolverr|TheTVDB|TMDB|MusicBrainz|IMDb|Jellyfin|Navidrome|Plex|Prowlarr|SABnzbd|qBittorrent|X-Api-Key|YouTube|AC3|E-AC3|MP3|AV1|VP9|MPEG-2|QP|CQ)$/;
 
 /** Whether a source string holds words: not an address, a path, a catalogue key or a name. */
 function says(value: string): boolean {
   const v = value.replace(/\s+/g, " ").trim();
   if (!/\p{L}{2,}/u.test(v)) return false;
   if (/^(https?|socks5?|ftp):\/\/\S*$/.test(v) || /^\/[\w./{}-]*$/.test(v)) return false;
-  if (/^[a-z]+(\.\w+)+$/.test(v)) return false;
+  if (/^[a-z]\w*(\.\w+)+$/.test(v)) return false;
   return !UNTRANSLATED.test(v);
 }
 
@@ -35,6 +35,10 @@ function branches(node: ts.Expression): string[] {
 // A sentence wherever it is written: a capitalised word, then a lower-case one. Returned notes and messages have no attribute to go by.
 const SENTENCE = /^(A|[A-Z][a-z]+)[,:]? [a-z*]/;
 
+// A word as a person reads it, and the names tables of them go by.
+const WORD = /^[A-Z][a-z]+( [a-z]+)*$/;
+const LABELS = /(^|_)(LABELS?|VERBS|NAMES|PAST|WORDS?|TITLES|MESSAGES)$/;
+
 // Data that reads like English: the shipped profile names and gender values the server stores, and a programming error nobody reads.
 const DATA = /^(Ebook|Audiobook|Adult): |^Trans (woman|man)$|^usePlayer needs a PlayerProvider$/;
 
@@ -44,6 +48,11 @@ function hardcodedStrings(path: string, text: string): string[] {
   const found: string[] = [];
   const report = (values: string[]) => found.push(...values.filter(says).map((value) => value.replace(/\s+/g, " ").trim()));
   const visit = (node: ts.Node) => {
+    // A word a plain function answers, and every value of a table of labels.
+    if (ts.isReturnStatement(node) && node.expression) report(branches(node.expression).filter((value) => WORD.test(value) && !DATA.test(value)));
+    if (ts.isVariableDeclaration(node) && LABELS.test(node.name.getText(file)) && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
+      for (const property of node.initializer.properties) if (ts.isPropertyAssignment(property)) report(branches(property.initializer));
+    }
     if (ts.isJsxText(node)) report([node.text]);
     else if (ts.isJsxExpression(node) && node.expression && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) report(branches(node.expression));
     else if (ts.isJsxAttribute(node) && shown.has(node.name.getText(file)) && node.initializer) {
@@ -69,6 +78,11 @@ describe("i18n coverage", () => {
 
   it("finds a sentence returned or passed on", () => {
     expect(hardcodedStrings("x.ts", 'const f = () => { setNote("Refresh failed"); return `Imported by: ${x}`; };')).toEqual(["Refresh failed", "Imported by:"]);
+  });
+
+  it("finds a word a function answers, a table of labels and what a confirmation asks", () => {
+    const written = 'const f = () => { return "Paused"; }; const DOWNLOAD_VERBS = { a: "Grabbed" }; const TONE = { a: "text-ok" }; ask({ title: "Sure?", confirmLabel: "Delete it" });';
+    expect(hardcodedStrings("x.ts", written)).toEqual(["Paused", "Grabbed", "Sure?", "Delete it"]);
   });
 
   it("leaves names, addresses, units and catalogue keys alone", () => {

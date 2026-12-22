@@ -141,6 +141,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/activity/{jobId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a running bulk action between two items. Its starter or an administrator.
+         * @description What is done by then stays done; the action's own answer reports the count.
+         */
+        post: operations["stopActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard": {
         parameters: {
             query?: never;
@@ -8059,6 +8081,8 @@ export interface components {
             /** @description Encoded the same way the value itself is stored (a JSON array for string_list). Always empty for kind entity. */
             default: string;
             help_text?: string;
+            /** @description The web page the setting is edited on */
+            page?: string;
         };
         FilePlayback: {
             /** Format: int64 */
@@ -9193,6 +9217,8 @@ export interface components {
              * @description The most a number key allows; absent when unbounded.
              */
             max?: number;
+            /** @description The web page the key is edited on: a path under the library, or from the root. */
+            page?: string;
         };
         LibrarySettings: {
             settings: components["schemas"]["LibrarySettingDefinition"][];
@@ -10507,6 +10533,8 @@ export interface components {
              * @description Time left at that rate; absent when unknown.
              */
             eta_seconds?: number;
+            /** @description Set on a bulk action, true when the caller may stop it (POST /system/activity/{jobId}/stop). */
+            stoppable?: boolean;
         };
         /** @description A release found and held for room in its client's queue (ADR-57), in the order held releases are sent: a user's own grabs, then RSS, then new albums, then backfill. */
         HeldRelease: {
@@ -12802,6 +12830,8 @@ export interface components {
         BulkResult: {
             /** Format: int64 */
             count: number;
+            /** @description A person stopped the action; count is what was done. */
+            stopped?: boolean;
         };
         /** @description How many works a bulk monitor matched, and the ids whose monitored state actually changed, so an Undo restores exactly those. A preview changes nothing and carries no ids. When more than 5000 changed, changed_ids is empty and changed_ids_omitted is true: no faithful Undo exists. */
         BulkMonitorResult: {
@@ -12809,6 +12839,8 @@ export interface components {
             count: number;
             changed_ids: number[];
             changed_ids_omitted: boolean;
+            /** @description A person stopped the action; count is what was done. */
+            stopped?: boolean;
         };
         WorkEdit: {
             monitored: boolean;
@@ -15519,6 +15551,28 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+        };
+    };
+    stopActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asked to stop. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getDashboard: {

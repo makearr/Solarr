@@ -785,6 +785,7 @@ func New(config Config) (*Server, error) {
 			secured.Post("/queue/clients/{id}/{action}", server.routeSetQueueClientPaused)
 			secured.Get("/system/egress", server.GetEgress)
 			secured.Get("/system/activity", server.GetActivity)
+			secured.Post("/system/activity/{jobId}/stop", wrapped.StopActivity)
 			secured.Get("/jobs", server.routeListJobs)
 			secured.Get("/works", server.routeListWorks)
 			secured.Get("/works/{id}", wrapped.GetWork)

@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
 )
 
 // ErrInvalidWorkEdit marks an edit that names something that does not exist; the answer is 400.
@@ -223,10 +224,19 @@ func (s *Server) BulkEditWorks(w http.ResponseWriter, r *http.Request) {
 	if body.Profile != nil {
 		change.SetProfile, change.ProfileID = true, body.Profile.Id
 	}
-	count, err := s.workEditor.BulkEdit(r.Context(), selection, change, derefOr(body.Preview, false))
+	ctx, operation := r.Context(), (*jobs.Operation)(nil)
+	if !derefOr(body.Preview, false) {
+		ctx, operation = s.running.Begin(ctx, "Editing the selection", access.UserID())
+		defer operation.End()
+	}
+	count, err := s.workEditor.BulkEdit(ctx, selection, change, derefOr(body.Preview, false))
 	if err != nil {
 		s.writeWorkEditError(w, err)
 		return
 	}
-	writeJSON(w, s.logger, http.StatusOK, gen.BulkResult{Count: count})
+	result := gen.BulkResult{Count: count}
+	if operation.Stopped() {
+		result.Stopped = new(true)
+	}
+	writeJSON(w, s.logger, http.StatusOK, result)
 }

@@ -500,11 +500,11 @@ export function UnitList({ sessionId }: { sessionId: number }) {
  *  whole point of recording the method is that a reflink and a copy look
  *  identical on disk, so the word has to come from the record. */
 const TRANSFER_PAST: Record<TransferMethod, string> = {
-  reflink: "reflinked",
-  hardlink: "hardlinked",
-  move: "moved",
-  copy: "copied",
-  symlink: "symlinked",
+  reflink: t("importSessions.reflinked"),
+  hardlink: t("importSessions.hardlinked"),
+  move: t("importSessions.moved"),
+  copy: t("importSessions.copied"),
+  symlink: t("importSessions.symlinked"),
 };
 
 /** How this session's files actually got into the library, counted across

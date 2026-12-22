@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 import { vocabularyOf } from "@/lib/i18n";
-import { attemptLabel, outcomeLabel, passLabel } from "@/lib/identificationEvidence";
+import { attemptLabel, factsOf, outcomeLabel, passLabel } from "@/lib/identificationEvidence";
 import { invalidateWorkLists, useLibraries, useRootFolders } from "@/lib/resources";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 
@@ -26,8 +26,9 @@ export function UnidentifiedReview() {
   const navigate = useNavigate();
   const [wholeFolder, setWholeFolder] = useState(false);
   const [confirmingNotMedia, setConfirmingNotMedia] = useState(false);
+  const [target, setTarget] = useState<number>();
 
-  // The file is placed in its root folder's first library, as that library's type places files.
+  // The file is placed in one of its root folder's libraries, the first unless a person picks another.
   const roots = useRootFolders();
   const libraries = useLibraries();
 
@@ -41,7 +42,14 @@ export function UnidentifiedReview() {
 
   const mediaTypes = useMediaTypes();
   const rootLibraries = (roots.data ?? []).find((root) => root.id === review.data?.file.root_folder_id)?.categories ?? [];
-  const library = (libraries.data ?? []).find((candidate) => candidate.id === rootLibraries[0]?.id);
+  const served = rootLibraries.flatMap((entry) => (libraries.data ?? []).filter((candidate) => candidate.id === entry.id));
+  const library = served.find((candidate) => candidate.id === target) ?? served[0];
+  // A best reading of another type is placed by a library of that type, where the folder has one.
+  const otherType = review.data?.items[0]?.passes
+    .flatMap((pass) => pass.candidates)
+    .map((candidate) => factsOf(candidate.evidence).other_type)
+    .find((type) => type !== undefined);
+  const otherLibraries = served.filter((candidate) => candidate.media_type === otherType);
   const words = vocabularyOf(mediaTypes.find((type) => type.key === library?.media_type));
   const choose = useMutation({
     meta: { handlesErrors: true },
@@ -138,10 +146,39 @@ export function UnidentifiedReview() {
           </span>
         </div>
 
+        {served.length > 1 && (
+          <label className="flex items-center gap-1.5 text-xs text-ink">
+            {t("unidentifiedReview.placeIn")}
+            <select
+              value={library?.id}
+              onChange={(event) => setTarget(Number(event.target.value))}
+              className="rounded-md border border-border-subtle bg-surface px-2 py-0.5"
+            >
+              {served.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            </select>
+          </label>
+        )}
+
+        {otherType !== undefined && library?.media_type !== otherType && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <span>{t(otherLibraries.length > 0 ? "unidentifiedReview.readsAs" : "unidentifiedReview.noLibraryReads", { type: otherType })}</span>
+            {otherLibraries.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setTarget(entry.id)}
+                className="rounded-md border border-border-subtle px-2 py-0.5 hover:text-ink"
+              >
+                {t("importSessions.sendTo", { name: entry.name })}
+              </button>
+            ))}
+          </div>
+        )}
+
         {choose.isError && <p className="text-xs text-danger">{t("unidentifiedReview.thatWorkCouldNotBe", { work: words.work ?? "" })}</p>}
         {notMedia.isError && <p className="text-xs text-danger">{t("unidentifiedReview.theFileCouldNot")}</p>}
 
-        {suggestions.length > 0 && (
+        {suggestions.length > 0 && library?.id === served[0]?.id && (
           <section aria-label={t("unidentifiedReview.suggested")} className="flex flex-col gap-1.5 rounded-lg border border-border-subtle bg-surface p-3 text-xs">
             <h2 className="font-medium text-ink">{t("unidentifiedReview.suggested")}</h2>
             {suggestions.map((candidate) => (

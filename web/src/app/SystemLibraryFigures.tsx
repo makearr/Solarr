@@ -19,11 +19,11 @@ const SIZE_BUCKETS: { key: string; label: string }[] = [
 ];
 
 const BIN_LABELS: Record<Bin, string> = {
-  under_50: "under 50%",
+  under_50: t("systemLibraryFigures.under50"),
   "50_to_80": "50-80%",
   "80_to_120": "80-120%",
   "120_to_200": "120-200%",
-  over_200: "over 200%",
+  over_200: t("systemLibraryFigures.over200"),
 };
 
 /** Per library: what is wanted and present, the items taking most space, and how file sizes sit against the target size. */

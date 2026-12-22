@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/listfilter"
@@ -245,7 +246,13 @@ func (a WorksMonitor) BulkSetMonitored(
 	}
 
 	outcome := apiserver.BulkMonitorOutcome{Changed: []int64{}}
+	operation := jobs.OperationFrom(ctx)
+	operation.Total(len(matched))
 	for _, workID := range matched {
+		if operation.Stopped() {
+			break
+		}
+		operation.Done()
 		before, err := a.Works.Detail(ctx, workID)
 		if err != nil {
 			a.Logger.Warn("bulk monitor: one work failed, continuing", slog.Int64("work_id", workID), slog.Any("error", err))

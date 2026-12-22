@@ -304,24 +304,24 @@ export function clientCannotUseItsDisk(item: QueueItem): boolean {
 export function statusLabel(item: QueueItem): string {
   switch (item.state) {
     case "IMPORTING":
-      return "Importing";
+      return t("queueStatus.importing");
     case "COMPLETED":
       return item.error ? t("queue.downloadedWaiting") : t("queue.downloaded");
   }
   if (item.client_disabled) return t("queue.clientDisabled");
   switch (item.client_state) {
     case "paused":
-      return "Paused";
+      return t("queueStatus.paused");
     case "downloading":
-      return "Downloading";
+      return t("queueStatus.downloading");
     case "processing":
-      return "Unpacking";
+      return t("queueStatus.unpacking");
     case "completed":
-      return "Downloaded";
+      return t("queueStatus.downloaded");
     case "failed":
       return clientCannotUseItsDisk(item) ? t("queue.clientCannotWrite") : t("dashboard.tile.failed");
     default:
-      return "Queued";
+      return t("queueStatus.queued");
   }
 }
 

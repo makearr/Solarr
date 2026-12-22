@@ -176,12 +176,19 @@ type RunningJob struct {
 	PerMinute float64
 	// Remaining is the time left at that rate, 0 when unknown.
 	Remaining time.Duration
+	// Name is set for an operation, and UserID is who started it; only an operation can be stopped.
+	Name      string
+	UserID    int64
+	Stoppable bool
 }
 
 type runningEntry struct {
 	job      Job
 	started  time.Time
 	progress *Progress
+	// name and operation are set for an Operation, which has no job definition to be named by.
+	name      string
+	operation *Operation
 }
 
 // Running is every job the executor is working on now, with its progress (2026-09-29).
@@ -189,6 +196,8 @@ type Running struct {
 	mu    sync.Mutex
 	clock clock.Clock
 	jobs  map[int64]runningEntry
+	// operations is the last id handed to an Operation, counting down.
+	operations int64
 }
 
 // NewRunning builds an empty registry.
@@ -243,6 +252,7 @@ func (r *Running) Snapshot() []RunningJob {
 		running[i] = entry.progress.view(now)
 		running[i].JobID, running[i].Type, running[i].StartedAt = entry.job.ID, entry.job.Type, entry.started
 		running[i].CategoryID = entry.job.CategoryID
+		running[i].Name, running[i].UserID, running[i].Stoppable = entry.name, entry.job.UserID, entry.operation != nil
 	}
 	slices.SortFunc(running, func(a, b RunningJob) int {
 		if c := a.StartedAt.Compare(b.StartedAt); c != 0 {

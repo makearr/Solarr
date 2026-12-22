@@ -93,6 +93,9 @@ func (s *Server) librarySettingsView(categoryID int64, mediaType string) gen.Lib
 			Key: def.Key, Text: text, Section: def.Section, Kind: gen.LibrarySettingDefinitionKind(def.Kind),
 			Tier: gen.LibrarySettingDefinitionTier(def.Tier), Default: defaultValue, Value: value,
 		}
+		if page := librarySettingPage(def.Key, def.Section); page != "" {
+			entry.Page = &page
+		}
 		if def.Card != "" {
 			entry.Card, entry.Rank = &def.Card, &def.Rank
 		}

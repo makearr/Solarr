@@ -6452,11 +6452,17 @@ type BulkMonitorResult struct {
 	ChangedIds        []int64 `json:"changed_ids"`
 	ChangedIdsOmitted bool    `json:"changed_ids_omitted"`
 	Count             int64   `json:"count"`
+
+	// Stopped A person stopped the action; count is what was done.
+	Stopped *bool `json:"stopped,omitempty"`
 }
 
 // BulkResult How many rows a bulk action (section 21.7) matched, and, unless it was a preview, changed.
 type BulkResult struct {
 	Count int64 `json:"count"`
+
+	// Stopped A person stopped the action; count is what was done.
+	Stopped *bool `json:"stopped,omitempty"`
 }
 
 // CacheReport The cache's own budgets and last-measured size per namespace (ADR-60).
@@ -9490,6 +9496,9 @@ type LibrarySettingDefinition struct {
 	// Min The least a number key allows.
 	Min *int64 `json:"min,omitempty"`
 
+	// Page The web page the key is edited on: a path under the library, or from the root.
+	Page *string `json:"page,omitempty"`
+
 	// Rank The key's order in its card.
 	Rank *int `json:"rank,omitempty"`
 
@@ -11711,6 +11720,9 @@ type RunningJob struct {
 	Pool      string    `json:"pool"`
 	StartedAt time.Time `json:"started_at"`
 
+	// Stoppable Set on a bulk action, true when the caller may stop it (POST /system/activity/{jobId}/stop).
+	Stoppable *bool `json:"stoppable,omitempty"`
+
 	// Subject The one thing the job works on now (a file name); absent when it has no single subject.
 	Subject *string `json:"subject,omitempty"`
 
@@ -11938,6 +11950,9 @@ type SettingDefinition struct {
 	Key      string                `json:"key"`
 	Kind     SettingDefinitionKind `json:"kind"`
 	Name     string                `json:"name"`
+
+	// Page The web page the setting is edited on
+	Page *string `json:"page,omitempty"`
 
 	// Tier ADR-26's visibility tier.
 	Tier SettingDefinitionTier `json:"tier"`
@@ -17419,6 +17434,9 @@ type ServerInterface interface {
 	// GetActivity The jobs running now, with progress and an estimate of the time left.
 	// (GET /system/activity)
 	GetActivity(w http.ResponseWriter, r *http.Request)
+	// StopActivity Stop a running bulk action between two items. Its starter or an administrator.
+	// (POST /system/activity/{jobId}/stop)
+	StopActivity(w http.ResponseWriter, r *http.Request, jobId int64)
 	// ListBackups The backup files on disk, newest first.
 	// (GET /system/backups)
 	ListBackups(w http.ResponseWriter, r *http.Request)
@@ -20169,6 +20187,12 @@ func (_ Unimplemented) DetectStreamingHardware(w http.ResponseWriter, r *http.Re
 // GetActivity The jobs running now, with progress and an estimate of the time left.
 // (GET /system/activity)
 func (_ Unimplemented) GetActivity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StopActivity Stop a running bulk action between two items. Its starter or an administrator.
+// (POST /system/activity/{jobId}/stop)
+func (_ Unimplemented) StopActivity(w http.ResponseWriter, r *http.Request, jobId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31853,6 +31877,32 @@ func (siw *ServerInterfaceWrapper) GetActivity(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// StopActivity operation middleware
+func (siw *ServerInterfaceWrapper) StopActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", chi.URLParam(r, "jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopActivity(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListBackups operation middleware
 func (siw *ServerInterfaceWrapper) ListBackups(w http.ResponseWriter, r *http.Request) {
 
@@ -35191,6 +35241,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/activity", wrapper.GetActivity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/system/activity/{jobId}/stop", wrapper.StopActivity)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/dashboard", wrapper.GetDashboard)

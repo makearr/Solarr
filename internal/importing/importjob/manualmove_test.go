@@ -70,3 +70,36 @@ func TestManualCommitter_AUnitReadAsAnotherTypeIsMovedThenConfirmed(t *testing.T
 		t.Errorf("moving a placed unit: %v, want ErrUnitNotQueued", err)
 	}
 }
+
+// A moved unit whose new reading names no provider id has nothing to commit anyway, and confirms under "Identify as".
+func TestManualCommitter_AMovedUnitWithNoProviderIDConfirmsUnderIdentifyAs(t *testing.T) {
+	fx := newFixture(t, "Artist/Album/01.flac", "Artist/Album/02.flac")
+	catID := int64(7)
+	if err := fx.run(t, fx.job(t, 0.99), importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, CategoryID: &catID}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	sessions := fx.sessions()
+	done, err := sessions.List(t.Context(), library.ImportDone, false)
+	if err != nil || len(done) != 1 {
+		t.Fatalf("List: %v, %+v", err, done)
+	}
+	units, err := sessions.ListUnits(t.Context(), done[0].ID)
+	if err != nil || len(units) != 1 {
+		t.Fatalf("units = %+v, %v", units, err)
+	}
+	committer := &fakeCommitter{workID: seedWork(t, fx)}
+	manual := manualCommitter(fx, committer)
+	const target = int64(9)
+	if err := manual.MoveUnit(t.Context(), units[0].ID, target); err != nil {
+		t.Fatalf("MoveUnit: %v", err)
+	}
+	if _, err := manual.CommitHeld(t.Context(), units[0].ID); !errors.Is(err, importjob.ErrNoCandidate) {
+		t.Fatalf("CommitHeld: %v, want ErrNoCandidate", err)
+	}
+	if _, err := manual.CommitHeldAs(t.Context(), units[0].ID, "musicbrainz:release-group", releaseGroupMBID); err != nil {
+		t.Fatalf("CommitHeldAs: %v", err)
+	}
+	if len(committer.calls) != 1 || committer.calls[0].categoryID != target || committer.calls[0].externalID != releaseGroupMBID {
+		t.Errorf("calls = %+v, want the named album placed in the target library", committer.calls)
+	}
+}

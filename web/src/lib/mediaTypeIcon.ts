@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import {
   BookOpen,
   BookMarked,
@@ -40,16 +41,16 @@ export function mediaTypeIcon(mediaType: string): LucideIcon {
 // What a library of this type is called when nobody names it (2026-09-19):
 // the category's own word, so "Music" rather than an empty name field.
 const NAMES: Record<string, string> = {
-  music: "Music",
-  tv: "TV",
-  movie: "Movies",
-  audiobook: "Audiobooks",
-  book: "Books",
-  adult: "Adult",
-  comic: "Comics",
-  rom: "Games",
-  podcast: "Podcasts",
-  news: "News",
+  music: t("mediaTypeName.music"),
+  tv: t("mediaTypeName.tv"),
+  movie: t("mediaTypeName.movie"),
+  audiobook: t("mediaTypeName.audiobook"),
+  book: t("mediaTypeName.book"),
+  adult: t("mediaTypeName.adult"),
+  comic: t("mediaTypeName.comic"),
+  rom: t("mediaTypeName.rom"),
+  podcast: t("mediaTypeName.podcast"),
+  news: t("mediaTypeName.news"),
   youtube: "YouTube",
 };
 

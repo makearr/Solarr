@@ -46,7 +46,7 @@ const AUDIO_CHANNEL_LAYOUTS = ["1.0", "2.0"] as const;
 const SAMPLE_RATES: [number, string][] = [[44100, "44.1 kHz"], [48000, "48 kHz"], [88200, "88.2 kHz"], [96000, "96 kHz"], [192000, "192 kHz"]];
 
 const CODEC_LABEL: Record<string, string> = { aac: t("qualityProfileEditor.aac"), ac3: "AC3", eac3: "E-AC3", mp3: "MP3", flac: t("qualityProfileEditor.flac"), vorbis: t("qualityProfileEditor.vorbis"), opus: t("qualityProfileEditor.opus"), alac: t("qualityProfileEditor.alac"), dts: t("qualityProfileEditor.dts"), truehd: t("qualityProfileEditor.truehd") };
-const CHANNEL_WORD: Record<string, string> = { "1.0": "mono", "2.0": "stereo" };
+const CHANNEL_WORD: Record<string, string> = { "1.0": t("qualityTargets.mono"), "2.0": t("qualityTargets.stereo") };
 const VIDEO_CODEC_LABEL: Record<string, string> = { h265: "H.265", h264: "H.264", av1: "AV1", vp9: "VP9", mpeg2: "MPEG-2" };
 
 /** A name from the specs, the way the shipped presets are named, so a changed number can be renamed in one click. */

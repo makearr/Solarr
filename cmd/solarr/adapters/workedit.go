@@ -11,6 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
 )
 
@@ -267,7 +268,13 @@ func (a WorkEdit) BulkEdit(
 		return int64(len(matched)), err
 	}
 	var affected int64
+	operation := jobs.OperationFrom(ctx)
+	operation.Total(len(matched))
 	for _, workID := range matched {
+		if operation.Stopped() {
+			break
+		}
+		operation.Done()
 		edit, err := a.GetWorkEdit(ctx, workID)
 		if err == nil {
 			err = a.SaveWorkEdit(ctx, workID, applyBulkChange(edit, change))

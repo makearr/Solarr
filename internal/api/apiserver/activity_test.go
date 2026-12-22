@@ -53,3 +53,34 @@ func TestActivity_NamesRunningJobsAndHidesOtherLibraries(t *testing.T) {
 		t.Errorf("running = %v\nwant %v", body.Running, want)
 	}
 }
+
+// A bulk action is listed by name and stopped by its starter or an administrator, nobody else.
+func TestActivity_ABulkActionIsStoppedByItsStarterOrAnAdministrator(t *testing.T) {
+	fixture := newWorksFixture(t)
+	owner := fixture.createUser(t, "owner", settings.RoleUser)
+	fixture.createUser(t, "other", settings.RoleUser)
+	fixture.createUser(t, "admin", settings.RoleAdmin)
+	ownerCookies := fixture.signIn(t, "owner")
+
+	_, operation := fixture.running.Begin(t.Context(), "Editing the selection", owner.ID)
+	listed := func(user string) any {
+		recorder := fixture.do(authedGet(t, fixture.signIn(t, user), "/api/v1/system/activity"))
+		var body struct {
+			Running []map[string]any `json:"running"`
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || len(body.Running) != 1 || body.Running[0]["name"] != "Editing the selection" {
+			t.Fatalf("activity for %s = %s (%v)", user, recorder.Body, err)
+		}
+		return body.Running[0]["stoppable"]
+	}
+	if listed("owner") != true || listed("admin") != true || listed("other") != false {
+		t.Error("stoppable is wrong for one of the three callers")
+	}
+	stop := "/api/v1/system/activity/-1/stop"
+	if got := fixture.do(authedPost(t, fixture.signIn(t, "other"), stop, "")); got.Code != http.StatusNotFound || operation.Stopped() {
+		t.Errorf("another user: status %d, stopped %v", got.Code, operation.Stopped())
+	}
+	if got := fixture.do(authedPost(t, ownerCookies, stop, "")); got.Code != http.StatusNoContent || !operation.Stopped() {
+		t.Errorf("its starter: status %d, stopped %v", got.Code, operation.Stopped())
+	}
+}
