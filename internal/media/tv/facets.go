@@ -9,6 +9,18 @@ import (
 // facets are a series' own fields beyond the base ones.
 var facets = []media.Facet{
 	{
+		Key: "next_airing", Label: "Next airing", Entity: model.LevelEntityWork, Kind: media.FacetText,
+		Source: media.FacetSource{Kind: media.SourcePartDate, Name: media.PartNext}, Sortable: true,
+	},
+	{
+		Key: "previous_airing", Label: "Previous airing", Entity: model.LevelEntityWork, Kind: media.FacetText,
+		Source: media.FacetSource{Kind: media.SourcePartDate, Name: media.PartPrevious}, Sortable: true,
+	},
+	{
+		Key: "rating", Label: "Rating", Entity: model.LevelEntityWork, Kind: media.FacetNumber,
+		Source: media.FacetSource{Kind: media.SourceRating}, Sortable: true, Filterable: true,
+	},
+	{
 		Key: "year", Label: "Year", Entity: model.LevelEntityWork, Kind: media.FacetNumber,
 		Source: media.FacetSource{Kind: media.SourceColumn, Name: "year"}, Column: true, Sortable: true, Filterable: true,
 	},

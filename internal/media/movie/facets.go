@@ -9,6 +9,10 @@ import (
 // facets are a movie's own fields beyond the base ones.
 var facets = []media.Facet{
 	{
+		Key: "rating", Label: "Rating", Entity: model.LevelEntityWork, Kind: media.FacetNumber,
+		Source: media.FacetSource{Kind: media.SourceRating}, Sortable: true, Filterable: true,
+	},
+	{
 		Key: "year", Label: "Year", Entity: model.LevelEntityWork, Kind: media.FacetNumber,
 		Source: media.FacetSource{Kind: media.SourceColumn, Name: "year"}, Column: true, Sortable: true, Filterable: true,
 	},

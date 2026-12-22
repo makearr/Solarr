@@ -36,6 +36,16 @@ const (
 	SourceClassification SourceKind = "classification"
 	// SourceGenreTree is the work's tags of one genre tree, whoever assigned them.
 	SourceGenreTree SourceKind = "genre_tree"
+	// SourceRating is the work's community rating with the most votes; it names nothing.
+	SourceRating SourceKind = "rating"
+	// SourcePartDate is when the work's next monitored part (name "next") or latest past part ("previous") is out.
+	SourcePartDate SourceKind = "part_date"
+)
+
+// The part dates SourcePartDate names.
+const (
+	PartNext     = "next"
+	PartPrevious = "previous"
 )
 
 // FacetSource names where a facet is read: a column, a field, a role, a classification kind or a tag source.
@@ -79,6 +89,11 @@ func checkFacet(facet Facet) error {
 	case SourceField, SourceOrganisation, SourceCredit, SourceClassification, SourceGenreTree:
 		if facet.Source.Name == "" {
 			return fmt.Errorf("facet %s names no %s", facet.Key, facet.Source.Kind)
+		}
+	case SourceRating:
+	case SourcePartDate:
+		if (facet.Source.Name != PartNext && facet.Source.Name != PartPrevious) || facet.Filterable {
+			return fmt.Errorf("facet %s is a part date: name next or previous, sortable only", facet.Key)
 		}
 	default:
 		return fmt.Errorf("facet %s has an unknown source %q", facet.Key, facet.Source.Kind)

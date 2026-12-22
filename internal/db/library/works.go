@@ -309,7 +309,7 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 		predicates.AddIf(after.ID != 0, "("+numberColumn+", work.id) "+operator+" (?, ?)", after.SortNumber, after.ID)
 		orderBy = numberColumn + orderDirection + ", work.id" + orderDirection
 	case WorkSortStatus, WorkSortGenre, WorkSortTag, WorkSortFacet:
-		textColumn = sortTextColumn(filter.Sort, filter.SortFacet)
+		textColumn = sortTextColumn(filter.Sort, filter.SortFacet, filter.Now)
 		predicates.AddIf(after.ID != 0, "("+textColumn+", work.id) "+operator+" (?, ?)", after.SortText, after.ID)
 		orderBy = textColumn + orderDirection + ", work.id" + orderDirection
 	default:
@@ -382,10 +382,10 @@ func sortNumberColumn(sort WorkSort) string {
 }
 
 // sortTextColumn is the text a status, genre or tag sort orders by: the album's first genre or tag by name.
-func sortTextColumn(sort WorkSort, facet WorkFacet) string {
+func sortTextColumn(sort WorkSort, facet WorkFacet, now int64) string {
 	switch sort {
 	case WorkSortFacet:
-		return facetSortColumn(facet)
+		return facetSortColumn(facet, now)
 	case WorkSortGenre:
 		return tagNameColumn("<>")
 	case WorkSortTag:

@@ -9,9 +9,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - API change: queue, held releases and history name the work `work_title` instead of `album`.
 - Metadata settings: each series metadata source has its own "Test this source" button, TheTVDB included. API change: `POST /metadata/tv/providers/test` is now `POST /metadata/tv/providers/{id}/test` and answers one result.
 - Fixed: with "remove completed downloads" on, a download was removed with its files although one of its items could not be placed or fitted no library; it now stays in the download client.
-- Collections, crossover events and the removed-works list load in pages and draw only what is on screen, so large libraries stay quick.
-- API change: `/ignores`, `/works/exclusions`, `/franchises`, `/crossovers` and `/arr/imports/{id}` answer one page at a time (`cursor`, `limit`, `next_cursor`); `/works/exclusions` answers an object with `items` and `total` instead of a bare list.
-- TV libraries: a "Default series type" setting (standard, anime or daily) for new series, beside what the library's kind decides (Quality page, "Identification").
+- Series can be ordered by next airing, previous airing and rating, and films and books by rating; rating is also a custom filter.
 - TV libraries: a "Default series type" setting (standard, anime or daily) for new series, beside what the library's kind decides (Quality page, "Identification").
 - Collections, crossover events and the removed-works list load in pages and draw only what is on screen, so large libraries stay quick.
 - API change: `/ignores`, `/works/exclusions`, `/franchises`, `/crossovers` and `/arr/imports/{id}` answer one page at a time (`cursor`, `limit`, `next_cursor`); `/works/exclusions` answers an object with `items` and `total` instead of a bare list.

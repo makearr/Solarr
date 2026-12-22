@@ -347,6 +347,33 @@
     "duplicates_by_name": false,
     "facets": [
       {
+        "column": false,
+        "entity": "work",
+        "filterable": false,
+        "key": "next_airing",
+        "kind": "text",
+        "label": "Next airing",
+        "sortable": true
+      },
+      {
+        "column": false,
+        "entity": "work",
+        "filterable": false,
+        "key": "previous_airing",
+        "kind": "text",
+        "label": "Previous airing",
+        "sortable": true
+      },
+      {
+        "column": false,
+        "entity": "work",
+        "filterable": true,
+        "key": "rating",
+        "kind": "number",
+        "label": "Rating",
+        "sortable": true
+      },
+      {
         "column": true,
         "entity": "work",
         "filterable": true,
@@ -916,6 +943,15 @@
     "cover_sources": false,
     "duplicates_by_name": false,
     "facets": [
+      {
+        "column": false,
+        "entity": "work",
+        "filterable": true,
+        "key": "rating",
+        "kind": "number",
+        "label": "Rating",
+        "sortable": true
+      },
       {
         "column": true,
         "entity": "work",
@@ -1729,6 +1765,15 @@
     "duplicates_by_name": false,
     "facets": [
       {
+        "column": false,
+        "entity": "work",
+        "filterable": true,
+        "key": "rating",
+        "kind": "number",
+        "label": "Rating",
+        "sortable": true
+      },
+      {
         "column": true,
         "entity": "work",
         "filterable": true,
@@ -1961,6 +2006,15 @@
     "cover_sources": false,
     "duplicates_by_name": false,
     "facets": [
+      {
+        "column": false,
+        "entity": "work",
+        "filterable": true,
+        "key": "rating",
+        "kind": "number",
+        "label": "Rating",
+        "sortable": true
+      },
       {
         "column": true,
         "entity": "work",
