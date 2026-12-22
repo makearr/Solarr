@@ -75,7 +75,7 @@ func (r ReadarrImport) mediaTypeOf(categoryID int64) string {
 }
 
 func readarrProfileNames(ctx context.Context, client arrimport.ReadarrClient) map[int64]string {
-	return arrmap.ProfileNames(ctx, client.QualityProfiles, func(profile arrimport.SonarrQualityProfile) (int64, string) {
+	return arrmap.ProfileNames(ctx, client.QualityProfiles, func(profile arrimport.ScoredProfile) (int64, string) {
 		return profile.ID, profile.Name
 	})
 }

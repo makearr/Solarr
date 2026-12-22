@@ -53,8 +53,8 @@ func (c RadarrClient) Movies(ctx context.Context) ([]RadarrMovie, error) {
 }
 
 // QualityProfiles answers the instance's quality profiles, so a movie's profile id can be read as a name.
-func (c RadarrClient) QualityProfiles(ctx context.Context) ([]SonarrQualityProfile, error) {
-	var profiles []SonarrQualityProfile
+func (c RadarrClient) QualityProfiles(ctx context.Context) ([]ScoredProfile, error) {
+	var profiles []ScoredProfile
 	if err := c.inner.get(ctx, "/api/v3/qualityprofile", &profiles); err != nil {
 		return nil, err
 	}

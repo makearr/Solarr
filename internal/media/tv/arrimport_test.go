@@ -2,7 +2,6 @@ package tv
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -167,7 +166,7 @@ func (k *keptFilters) Replace(_ context.Context, _ int64, filters []library.Rele
 
 // A release profile applies to the series that carry one of its tags, or to every series when it has none; a disabled one to none.
 func TestCarryOverReleaseProfilesTurnsTheApplicableProfilesIntoFilters(t *testing.T) {
-	profiles := []arrimport.SonarrReleaseProfile{
+	profiles := []arrimport.ReleaseProfile{
 		{Enabled: true, Required: []string{"proper", "/\\bWEB-?DL\\b/"}, Ignored: []string{"cam"}},
 		{Enabled: true, Tags: []int64{3}, Preferred: []struct {
 			Key   string `json:"key"`
@@ -177,7 +176,7 @@ func TestCarryOverReleaseProfilesTurnsTheApplicableProfilesIntoFilters(t *testin
 		{Enabled: false, Ignored: []string{"disabled"}},
 	}
 	kept := &keptFilters{held: []library.ReleaseFilter{{Kind: "prefer", Value: "mine", Score: 1}}}
-	SonarrImport{Filters: kept}.carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{Tags: []int64{3}}, profiles, nil)
+	SonarrImport{Filters: kept}.carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{Tags: []int64{3}}, arrmap.ReleaseRules{Profiles: profiles})
 	want := []library.ReleaseFilter{
 		{Kind: "prefer", Value: "mine", Score: 1},
 		{Kind: "must_contain", Value: "proper"}, {Kind: "must_contain", Value: `\bWEB-?DL\b`, IsRegex: true},
@@ -186,24 +185,5 @@ func TestCarryOverReleaseProfilesTurnsTheApplicableProfilesIntoFilters(t *testin
 	if !reflect.DeepEqual(kept.held, want) {
 		t.Errorf("filters = %+v\nwant %+v", kept.held, want)
 	}
-	(SonarrImport{}).carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{}, profiles, nil)
-}
-
-func TestCustomFormatFiltersTurnScoredReleaseTitleFormatsIntoPreferredWordsPerProfile(t *testing.T) {
-	var formats []arrimport.SonarrCustomFormat
-	var profiles []arrimport.SonarrQualityProfile
-	if err := json.Unmarshal([]byte(`[
-		{"id":1,"name":"Group","specifications":[{"implementation":"ReleaseTitleSpecification","negate":false,"fields":[{"name":"value","value":"\\bGRP\\b"}]}]},
-		{"id":2,"name":"Not","specifications":[{"implementation":"ReleaseTitleSpecification","negate":true,"fields":[{"name":"value","value":"x"}]}]},
-		{"id":3,"name":"Lang","specifications":[{"implementation":"LanguageSpecification","fields":[{"name":"value","value":3}]}]}]`), &formats); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal([]byte(`[{"id":9,"name":"p","formatItems":[{"format":1,"score":100},{"format":2,"score":50},{"format":3,"score":10},{"format":1,"score":0}]}]`), &profiles); err != nil {
-		t.Fatal(err)
-	}
-	got := customFormatFilters(formats, profiles)
-	want := map[int64][]library.ReleaseFilter{9: {{Kind: "prefer", Value: `\bGRP\b`, IsRegex: true, Score: 100}}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("filters = %+v, want %+v", got, want)
-	}
+	(SonarrImport{}).carryOverReleaseProfiles(t.Context(), 5, arrimport.SonarrSeries{}, arrmap.ReleaseRules{Profiles: profiles})
 }

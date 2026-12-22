@@ -103,8 +103,8 @@ func (c ReadarrClient) Books(ctx context.Context) ([]ReadarrBook, error) {
 }
 
 // QualityProfiles answers the instance's quality profiles.
-func (c ReadarrClient) QualityProfiles(ctx context.Context) ([]SonarrQualityProfile, error) {
-	var profiles []SonarrQualityProfile
+func (c ReadarrClient) QualityProfiles(ctx context.Context) ([]ScoredProfile, error) {
+	var profiles []ScoredProfile
 	if err := c.inner.get(ctx, "/api/v1/qualityprofile", &profiles); err != nil {
 		return nil, err
 	}

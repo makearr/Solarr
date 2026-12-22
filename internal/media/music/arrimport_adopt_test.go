@@ -252,3 +252,58 @@ func (lidarrWithAlbums) RoundTrip(request *http.Request) (*http.Response, error)
 	}
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
 }
+
+// lidarrWithRules is lidarrAnswers with a release profile and a scored custom format.
+type lidarrWithRules struct{ lidarrAnswers }
+
+func (served lidarrWithRules) RoundTrip(request *http.Request) (*http.Response, error) {
+	body, found := map[string]string{
+		"/api/v1/releaseprofile": `[{"id":1,"enabled":true,"required":["flac"],"ignored":[],"indexerId":0,"tags":[]}]`,
+		"/api/v1/customformat":   `[{"id":3,"name":"Group","specifications":[{"implementation":"ReleaseTitleSpecification","fields":[{"name":"value","value":"GRP"}]}]}]`,
+		"/api/v1/qualityprofile": `[{"id":2,"name":"p","formatItems":[{"format":3,"score":40}]}]`,
+	}[request.URL.Path]
+	if !found {
+		return served.lidarrAnswers.RoundTrip(request)
+	}
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}}, nil
+}
+
+// Lidarr's release rules arrive on the artist, once however often the import runs, beside rules already there.
+func TestLidarrImport_CarriesReleaseRulesOntoTheArtist(t *testing.T) {
+	opened, identity, _, _, fake := newResolveFixture(t, &refusingSource{})
+	profileID := int64(4)
+	people, filters := library.NewPeople(opened), library.NewReleaseFilters(opened)
+	importer := music.LidarrImport{
+		Categories: fakeCategories{addLibraryID: settings.Category{ID: addLibraryID, MediaType: string(music.MediaType), QualityProfileID: &profileID}},
+		Identity:   identity, People: people, Desired: library.NewDesired(opened), DefaultProfileID: 1, Clock: fake, Filters: filters,
+	}
+	wall := clock.NewFakeAtEpoch()
+	client := httpx.NewClient(wall, httpx.NewGuard(nil, nil, nil),
+		httpx.NewLimiter(wall, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
+		httpx.NewBreaker(wall, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}),
+		httpx.ClientConfig{Provider: "lidarr-test", UserAgent: "test", Transport: lidarrWithRules{}})
+	var artist int64
+	run := arrmap.Run{
+		Client:   arrimport.NewLidarrClient(client, "http://lidarr.local", "key"),
+		Options:  arrmap.Options{Monitored: true, Albums: "all"},
+		Place:    func(string) (int64, bool) { return addLibraryID, true },
+		Progress: func(int64, int64) {},
+		Record: func(_ context.Context, item library.NewArrImportItem) error {
+			if item.PersonID != nil {
+				artist = *item.PersonID
+			}
+			return nil
+		},
+		Link: func(context.Context, string, int64, string, int64) {},
+	}
+	for range 2 {
+		if _, err := importer.Import(t.Context(), run); err != nil {
+			t.Fatalf("Import: %v", err)
+		}
+	}
+	got, err := filters.ListOfSubject(t.Context(), library.Subject{Type: "person", ID: artist})
+	want := []library.ReleaseFilter{{Kind: "must_contain", Value: "flac"}, {Kind: "prefer", Value: "GRP", IsRegex: true, Score: 40}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("rules on the artist = %+v, %v; want %+v", got, err, want)
+	}
+}

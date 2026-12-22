@@ -133,6 +133,17 @@ export function ArrImportPreviewPanel({
         </div>
       )}
 
+      {(preview.unconverted ?? []).length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="font-medium text-ink">{t("arrImport.unconverted")}</span>
+          {(preview.unconverted ?? []).map((rule) => (
+            <span key={`${rule.reason}:${rule.name}`} className="text-ink-muted">
+              {rule.name}: {t(`arrImport.unconverted.${rule.reason}`)}
+            </span>
+          ))}
+        </div>
+      )}
+
       {preview.settings.map((library) => (
         <div key={library.library_id} className="flex flex-col gap-1">
           <label className="flex items-center gap-2 font-medium text-ink">

@@ -111,6 +111,9 @@ func (a ArrSync) Preview(ctx context.Context, instanceID int64, options apiserve
 			})
 		}
 	}
+	for _, rule := range source.Unconverted {
+		preview.Unconverted = append(preview.Unconverted, apiserver.ArrPreviewUnconverted{Name: rule.Name, Reason: rule.Reason})
+	}
 	slices.SortFunc(preview.Follows, func(x, y apiserver.ArrPreviewFollow) int { return int(y.Items - x.Items) })
 	slices.SortFunc(preview.Profiles, func(x, y apiserver.ArrPreviewProfile) int { return int(y.Items - x.Items) })
 

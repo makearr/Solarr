@@ -85,9 +85,9 @@ func (c SonarrClient) Episodes(ctx context.Context, seriesID int64) ([]SonarrEpi
 	return episodes, nil
 }
 
-// SonarrReleaseProfile is one release profile: words a release must or must not carry and words that raise its score, for
-// the series with one of Tags (every series when it has none).
-type SonarrReleaseProfile struct {
+// ReleaseProfile is one release profile: words a release must or must not carry and words that raise its score, for
+// the series or artists with one of Tags (all of them when it has none).
+type ReleaseProfile struct {
 	ID        int64    `json:"id"`
 	Name      string   `json:"name"`
 	Enabled   bool     `json:"enabled"`
@@ -98,11 +98,13 @@ type SonarrReleaseProfile struct {
 		Value int64  `json:"value"`
 	} `json:"preferred"`
 	Tags []int64 `json:"tags"`
+	// IndexerID limits the profile to one indexer; 0 is every indexer.
+	IndexerID int64 `json:"indexerId"`
 }
 
 // ReleaseProfiles answers the instance's release profiles.
-func (c SonarrClient) ReleaseProfiles(ctx context.Context) ([]SonarrReleaseProfile, error) {
-	var profiles []SonarrReleaseProfile
+func (c SonarrClient) ReleaseProfiles(ctx context.Context) ([]ReleaseProfile, error) {
+	var profiles []ReleaseProfile
 	if err := c.inner.get(ctx, "/api/v3/releaseprofile", &profiles); err != nil {
 		return nil, err
 	}
@@ -124,8 +126,8 @@ func (c SonarrClient) Tags(ctx context.Context) ([]SonarrTag, error) {
 	return tags, nil
 }
 
-// SonarrQualityProfile is a quality profile's id and name.
-type SonarrQualityProfile struct {
+// ScoredProfile is a quality profile's id, name and custom format scores.
+type ScoredProfile struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	// FormatItems are the score each custom format adds in the profile (Sonarr v4; absent before).
@@ -133,10 +135,12 @@ type SonarrQualityProfile struct {
 		Format int64 `json:"format"`
 		Score  int64 `json:"score"`
 	} `json:"formatItems"`
+	// MinFormatScore is the total below which the profile refuses a release.
+	MinFormatScore int64 `json:"minFormatScore"`
 }
 
-// SonarrCustomFormat is a custom format: a release matches when its specifications do.
-type SonarrCustomFormat struct {
+// CustomFormat is a custom format: a release matches when its specifications do.
+type CustomFormat struct {
 	ID             int64  `json:"id"`
 	Name           string `json:"name"`
 	Specifications []struct {
@@ -151,8 +155,8 @@ type SonarrCustomFormat struct {
 }
 
 // CustomFormats answers the instance's custom formats (Sonarr v4); an instance without them answers an error.
-func (c SonarrClient) CustomFormats(ctx context.Context) ([]SonarrCustomFormat, error) {
-	var formats []SonarrCustomFormat
+func (c SonarrClient) CustomFormats(ctx context.Context) ([]CustomFormat, error) {
+	var formats []CustomFormat
 	if err := c.inner.get(ctx, "/api/v3/customformat", &formats); err != nil {
 		return nil, err
 	}
@@ -160,8 +164,8 @@ func (c SonarrClient) CustomFormats(ctx context.Context) ([]SonarrCustomFormat, 
 }
 
 // QualityProfiles answers the instance's quality profiles, so a series' profile id can be read as a name.
-func (c SonarrClient) QualityProfiles(ctx context.Context) ([]SonarrQualityProfile, error) {
-	var profiles []SonarrQualityProfile
+func (c SonarrClient) QualityProfiles(ctx context.Context) ([]ScoredProfile, error) {
+	var profiles []ScoredProfile
 	if err := c.inner.get(ctx, "/api/v3/qualityprofile", &profiles); err != nil {
 		return nil, err
 	}
@@ -200,4 +204,36 @@ func (c SonarrClient) Indexers(ctx context.Context) ([]Indexer, error) {
 // SetMonitored writes the monitored flag of one resource, by its collection path and id.
 func (c SonarrClient) SetMonitored(ctx context.Context, path string, id int64, monitored bool) error {
 	return c.inner.SetMonitored(ctx, path, id, monitored)
+}
+
+// ScoredProfiles are QualityProfiles, named as the release filter conversion asks for them.
+func (c SonarrClient) ScoredProfiles(ctx context.Context) ([]ScoredProfile, error) {
+	return c.QualityProfiles(ctx)
+}
+
+// ReleaseProfiles answers Lidarr's release profiles.
+func (c LidarrClient) ReleaseProfiles(ctx context.Context) ([]ReleaseProfile, error) {
+	var profiles []ReleaseProfile
+	if err := c.get(ctx, "/api/v1/releaseprofile", &profiles); err != nil {
+		return nil, err
+	}
+	return profiles, nil
+}
+
+// CustomFormats answers Lidarr's custom formats; an instance without them answers an error.
+func (c LidarrClient) CustomFormats(ctx context.Context) ([]CustomFormat, error) {
+	var formats []CustomFormat
+	if err := c.get(ctx, "/api/v1/customformat", &formats); err != nil {
+		return nil, err
+	}
+	return formats, nil
+}
+
+// ScoredProfiles answers Lidarr's quality profiles with their custom format scores.
+func (c LidarrClient) ScoredProfiles(ctx context.Context) ([]ScoredProfile, error) {
+	var profiles []ScoredProfile
+	if err := c.get(ctx, "/api/v1/qualityprofile", &profiles); err != nil {
+		return nil, err
+	}
+	return profiles, nil
 }

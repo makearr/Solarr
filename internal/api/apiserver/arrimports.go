@@ -56,7 +56,12 @@ type ArrImportPreview struct {
 	NamingChanges []ArrSettingChange
 	// Setup counts the indexers, download clients and import lists the options would bring; nil when none are asked for.
 	Setup *ArrPreviewSetup
+	// Unconverted are the *Arr's release rules the import cannot carry over.
+	Unconverted []ArrPreviewUnconverted
 }
+
+// ArrPreviewUnconverted is one rule left out, by its name in the *Arr, and why.
+type ArrPreviewUnconverted struct{ Name, Reason string }
 
 // ArrPreviewSetup is what the *Arr's indexers, download clients and import lists would add here.
 type ArrPreviewSetup struct {
@@ -360,6 +365,13 @@ func arrImportPreviewView(preview ArrImportPreview) gen.ArrImportPreview {
 			}
 		}
 		view.Follows = &follows
+	}
+	if len(preview.Unconverted) > 0 {
+		unconverted := make([]gen.ArrPreviewUnconverted, len(preview.Unconverted))
+		for i, rule := range preview.Unconverted {
+			unconverted[i] = gen.ArrPreviewUnconverted{Name: rule.Name, Reason: gen.ArrPreviewUnconvertedReason(rule.Reason)}
+		}
+		view.Unconverted = &unconverted
 	}
 	if preview.Setup != nil {
 		view.Setup = &gen.ArrPreviewSetup{

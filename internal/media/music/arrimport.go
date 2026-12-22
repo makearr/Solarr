@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 
@@ -26,12 +27,25 @@ type LidarrImport struct {
 	Monitors         arrmap.Monitors
 	DefaultProfileID int64
 	Clock            clock.Clock
+	// Filters, when set, keeps Lidarr's release profiles and custom formats on the artists.
+	Filters ArtistFilters
+	Logger  *slog.Logger
+}
+
+// ArtistFilters are the release rules kept on a followed person.
+type ArtistFilters interface {
+	ListOfSubject(ctx context.Context, subject library.Subject) ([]library.ReleaseFilter, error)
+	ReplaceOfSubject(ctx context.Context, subject library.Subject, filters []library.ReleaseFilter) error
 }
 
 // Import walks Lidarr's artists; one album failing does not stop the artist's others.
 func (l LidarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrImportCounts, error) {
 	client, options := run.Client, run.Options
 	profileFilters := l.profileFilters(ctx, run)
+	var rules arrmap.ReleaseRules
+	if l.Filters != nil {
+		rules = arrmap.ReadReleaseRules(ctx, client, l.Logger)
+	}
 	return arrmap.Walk(ctx, run, arrmap.Source[arrimport.LidarrArtist]{
 		Connect: func(ctx context.Context) error { _, err := client.SystemStatus(ctx); return err },
 		List:    client.Artists,
@@ -48,6 +62,7 @@ func (l LidarrImport) Import(ctx context.Context, run arrmap.Run) (library.ArrIm
 			if err != nil {
 				return counts, err
 			}
+			l.carryOverFilters(ctx, personID, artist, rules)
 			if created {
 				counts.ArtistsCreated++
 			} else {
@@ -134,6 +149,22 @@ func (l LidarrImport) adoptArtist(ctx context.Context, run arrmap.Run, categoryI
 	}
 	run.Link(ctx, arrmap.LinkArtist, artist.ID, "person", personID)
 	return personID, created, nil
+}
+
+// carryOverFilters keeps the release rules Lidarr holds for the artist on the person, beside any already there.
+func (l LidarrImport) carryOverFilters(ctx context.Context, personID int64, artist arrimport.LidarrArtist, rules arrmap.ReleaseRules) {
+	added := rules.Of(artist.Tags, artist.QualityProfileID)
+	if l.Filters == nil || len(added) == 0 {
+		return
+	}
+	subject := library.Subject{Type: "person", ID: personID}
+	held, err := l.Filters.ListOfSubject(ctx, subject)
+	if err == nil {
+		err = l.Filters.ReplaceOfSubject(ctx, subject, append(held, added...))
+	}
+	if err != nil && l.Logger != nil {
+		l.Logger.Warn("lidarr import: release rules not carried over", "artist", artist.ArtistName, "error", err)
+	}
 }
 
 // profileFilters reads Lidarr's metadata profiles once per run; none readable leaves every artist on the library's types.
@@ -262,6 +293,7 @@ func (l LidarrImport) monitorArtist(ctx context.Context, run arrmap.Run, categor
 // Preview reads Lidarr's artists, each with the albums the import would add with it.
 func (l LidarrImport) Preview(ctx context.Context, client arrimport.LidarrClient) (arrmap.PreviewSource, error) {
 	source := arrmap.PreviewSource{ItemKind: "artists", PartKind: "albums", MediaType: string(MediaType)}
+	source.Unconverted = arrmap.ReadReleaseRules(ctx, client, l.Logger).Unconverted()
 	artists, err := client.Artists(ctx)
 	if err != nil {
 		return arrmap.PreviewSource{}, err

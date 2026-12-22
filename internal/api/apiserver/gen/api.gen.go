@@ -202,6 +202,36 @@ func (e ArrImportRunState) Valid() bool {
 	}
 }
 
+// Defines values for ArrPreviewUnconvertedReason.
+const (
+	ArrPreviewUnconvertedReasonConditions   ArrPreviewUnconvertedReason = "conditions"
+	ArrPreviewUnconvertedReasonIndexer      ArrPreviewUnconvertedReason = "indexer"
+	ArrPreviewUnconvertedReasonMinimumScore ArrPreviewUnconvertedReason = "minimum_score"
+	ArrPreviewUnconvertedReasonNegated      ArrPreviewUnconvertedReason = "negated"
+	ArrPreviewUnconvertedReasonNotTitle     ArrPreviewUnconvertedReason = "not_title"
+	ArrPreviewUnconvertedReasonPattern      ArrPreviewUnconvertedReason = "pattern"
+)
+
+// Valid indicates whether the value is a known member of the ArrPreviewUnconvertedReason enum.
+func (e ArrPreviewUnconvertedReason) Valid() bool {
+	switch e {
+	case ArrPreviewUnconvertedReasonConditions:
+		return true
+	case ArrPreviewUnconvertedReasonIndexer:
+		return true
+	case ArrPreviewUnconvertedReasonMinimumScore:
+		return true
+	case ArrPreviewUnconvertedReasonNegated:
+		return true
+	case ArrPreviewUnconvertedReasonNotTitle:
+		return true
+	case ArrPreviewUnconvertedReasonPattern:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ArrPullOptionsAlbums.
 const (
 	ArrPullOptionsAlbumsAll      ArrPullOptionsAlbums = "all"
@@ -5935,6 +5965,9 @@ type ArrImportPreview struct {
 
 	// Setup What the *Arr's indexers, download clients and import lists would add here; absent when the options ask for none.
 	Setup *ArrPreviewSetup `json:"setup,omitempty"`
+
+	// Unconverted The *Arr's release profiles, custom formats and score minimums the import cannot carry over.
+	Unconverted *[]ArrPreviewUnconverted `json:"unconverted,omitempty"`
 }
 
 // ArrImportPreviewItemKind What the counts count.
@@ -6101,6 +6134,15 @@ type ArrPreviewSetup struct {
 	// Problem Why one of the reads failed; the other counts stand.
 	Problem *string `json:"problem,omitempty"`
 }
+
+// ArrPreviewUnconverted defines model for ArrPreviewUnconverted.
+type ArrPreviewUnconverted struct {
+	Name   string                      `json:"name"`
+	Reason ArrPreviewUnconvertedReason `json:"reason"`
+}
+
+// ArrPreviewUnconvertedReason defines model for ArrPreviewUnconverted.Reason.
+type ArrPreviewUnconvertedReason string
 
 // ArrPullOptions What a Sonarr, Radarr, Lidarr or Whisparr connection brings into Solarr, by hand or on the schedule.
 type ArrPullOptions struct {

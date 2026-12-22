@@ -157,8 +157,8 @@ func (c WhisparrClient) Studios(ctx context.Context) ([]WhisparrStudio, error) {
 }
 
 // QualityProfiles answers the instance's quality profiles.
-func (c WhisparrClient) QualityProfiles(ctx context.Context) ([]SonarrQualityProfile, error) {
-	var profiles []SonarrQualityProfile
+func (c WhisparrClient) QualityProfiles(ctx context.Context) ([]ScoredProfile, error) {
+	var profiles []ScoredProfile
 	if err := c.inner.get(ctx, "/api/v3/qualityprofile", &profiles); err != nil {
 		return nil, err
 	}

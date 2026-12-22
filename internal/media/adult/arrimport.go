@@ -200,7 +200,7 @@ func (w WhisparrImport) Preview(ctx context.Context, client arrimport.LidarrClie
 		source.Items = append(source.Items, arrmap.PreviewItem{RootFolder: scene.RootFolderPath, Monitored: scene.Monitored,
 			ProfileID: scene.QualityProfileID, Provider: server, ExternalID: id})
 	}
-	names := arrmap.ProfileNames(ctx, whisparr.QualityProfiles, func(profile arrimport.SonarrQualityProfile) (int64, string) {
+	names := arrmap.ProfileNames(ctx, whisparr.QualityProfiles, func(profile arrimport.ScoredProfile) (int64, string) {
 		return profile.ID, profile.Name
 	})
 	return arrmap.ReadPreview(ctx, source, whisparr, names)

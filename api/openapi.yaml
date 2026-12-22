@@ -15097,6 +15097,10 @@ components:
           description: What taking the *Arr's naming would change against a new library of the app's media type, for a library that is not made yet; empty when the app has no naming to take.
           items: { $ref: "#/components/schemas/ArrSettingChange" }
         setup: { $ref: "#/components/schemas/ArrPreviewSetup" }
+        unconverted:
+          type: array
+          description: The *Arr's release profiles, custom formats and score minimums the import cannot carry over.
+          items: { $ref: "#/components/schemas/ArrPreviewUnconverted" }
 
     ArrConnectionTest:
       type: object
@@ -15133,6 +15137,13 @@ components:
         download_clients: { type: integer, format: int64, description: Download clients Solarr can use that are not here yet. }
         import_lists: { type: integer, format: int64, description: Lists Solarr can read (TMDb, MDBList). }
         problem: { type: string, description: Why one of the reads failed; the other counts stand. }
+
+    ArrPreviewUnconverted:
+      type: object
+      required: [name, reason]
+      properties:
+        name: { type: string }
+        reason: { type: string, enum: [indexer, conditions, negated, not_title, pattern, minimum_score] }
 
     ArrPreviewFollow:
       type: object

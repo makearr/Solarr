@@ -10905,6 +10905,8 @@ export interface components {
             /** @description What taking the *Arr's naming would change against a new library of the app's media type, for a library that is not made yet; empty when the app has no naming to take. */
             naming_changes?: components["schemas"]["ArrSettingChange"][];
             setup?: components["schemas"]["ArrPreviewSetup"];
+            /** @description The *Arr's release profiles, custom formats and score minimums the import cannot carry over. */
+            unconverted?: components["schemas"]["ArrPreviewUnconverted"][];
         };
         ArrConnectionTest: {
             ok: boolean;
@@ -10958,6 +10960,11 @@ export interface components {
             import_lists: number;
             /** @description Why one of the reads failed; the other counts stand. */
             problem?: string;
+        };
+        ArrPreviewUnconverted: {
+            name: string;
+            /** @enum {string} */
+            reason: "indexer" | "conditions" | "negated" | "not_title" | "pattern" | "minimum_score";
         };
         ArrPreviewFollow: {
             name: string;

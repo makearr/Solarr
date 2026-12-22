@@ -105,6 +105,8 @@ type PreviewSource struct {
 	Settings arrimport.MediaManagement
 	// Naming is the app's naming formats, nil from an app whose naming is not taken over.
 	Naming *arrimport.Naming
+	// Unconverted are the app's release rules the import cannot carry over.
+	Unconverted []Unconverted
 }
 
 // PreviewClient is what a preview reads of every app beside its items.

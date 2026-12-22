@@ -77,7 +77,7 @@ func (r RadarrImport) source(run arrmap.Run) arrmap.Source[arrimport.RadarrMovie
 }
 
 func radarrProfileNames(ctx context.Context, client arrimport.RadarrClient) map[int64]string {
-	return arrmap.ProfileNames(ctx, client.QualityProfiles, func(profile arrimport.SonarrQualityProfile) (int64, string) {
+	return arrmap.ProfileNames(ctx, client.QualityProfiles, func(profile arrimport.ScoredProfile) (int64, string) {
 		return profile.ID, profile.Name
 	})
 }
