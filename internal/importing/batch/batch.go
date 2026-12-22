@@ -451,7 +451,7 @@ type Screener interface {
 }
 
 // ReasonNoLibraryFits skips a unit of a Best match import that no library's media type takes.
-const ReasonNoLibraryFits = "no library holds what this is"
+const ReasonNoLibraryFits = library.UnitReasonNoLibraryFits
 
 // The fits a Fitter answers, on one scale so that types compare.
 const (

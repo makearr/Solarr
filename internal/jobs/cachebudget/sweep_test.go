@@ -347,3 +347,32 @@ func TestSweep_ShrinkRemovesOnlyWhatWentUnusedForTheGivenTime(t *testing.T) {
 		t.Errorf("evicted %d, left %d bytes; want 1 and 10", result.ImagesEvicted, result.Report.Images.Bytes)
 	}
 }
+
+// Only the files of the images directory go: nothing beside it, and no directory inside it (Invariant 91).
+func TestSweep_ClearTouchesNothingButTheImages(t *testing.T) {
+	f := newFixture(t)
+	f.writeImage(t, "cover.jpg", 10)
+	beside := filepath.Join(filepath.Dir(imagesDir), "keep.db")
+	writer, err := f.fs.Create(beside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	inside := filepath.Join(imagesDir, "folder")
+	if err := f.fs.MkdirAll(inside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.sweep.Clear(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{beside, inside} {
+		if _, err := f.fs.Stat(path); err != nil {
+			t.Errorf("%s went with the clear: %v", path, err)
+		}
+	}
+	if _, err := f.fs.Stat(filepath.Join(imagesDir, "cover.jpg")); err == nil {
+		t.Error("the image survived the clear")
+	}
+}

@@ -49,6 +49,9 @@ const (
 	UnitFailed = string(model.DecisionFailed)
 )
 
+// UnitReasonNoLibraryFits skips a unit of a Best match import that no library's media type takes.
+const UnitReasonNoLibraryFits = "no library holds what this is"
+
 // UnitReasonDuplicate is the reason of a skipped unit whose pictures the library already holds.
 const UnitReasonDuplicate = "its picture is one the library already holds, and it is no better"
 

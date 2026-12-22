@@ -225,6 +225,15 @@ func (j *Job) sweepSeeding(ctx context.Context, clients map[int64]Client, import
 		now := j.config.Clock.Now().Unix()
 		for _, acquisition := range acquisitions {
 			found, present := byRef[acquisition.DownloadClientRef]
+			if present {
+				keep, err := j.holdsUnplaced(ctx, acquisition.ID)
+				if err != nil {
+					failures = append(failures, err)
+				}
+				if err != nil || keep {
+					continue
+				}
+			}
 			if present && !client.seedGoalMet(found) {
 				if err := j.forgetMissing(ctx, acquisition.ID); err != nil {
 					failures = append(failures, err)
@@ -840,7 +849,12 @@ func (j *Job) finishedImported(ctx context.Context, client Client, acquisition l
 	if err := j.blocklistFailed(ctx, acquisition, library.BlocklistDownloadFailed); err != nil {
 		return err
 	}
-	if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
+	if keep, err := j.holdsUnplaced(ctx, acquisition.ID); err != nil {
+		return err
+	} else if keep {
+		// The files stay in the client; the search for the rest still runs.
+		j.config.Logger.Warn("stalled download kept: it holds files that were not imported", slog.Int64("acquisition_id", acquisition.ID))
+	} else if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
 		j.config.Logger.Warn("stalled download could not be removed from the client", slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
 	} else if err := j.transition(ctx, acquisition, StateCleaned, "stalled; its finished files were imported", now.Unix()); err != nil {
 		return err
@@ -874,10 +888,39 @@ func (j *Job) cleanUp(ctx context.Context, client Client, acquisition library.Ac
 	if !client.RemoveCompleted || client.seeds() {
 		return nil
 	}
+	if keep, err := j.holdsUnplaced(ctx, acquisition.ID); err != nil || keep {
+		return err
+	}
 	if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
 		return err
 	}
 	return j.transition(ctx, acquisition, StateCleaned, "", j.config.Clock.Now().Unix())
+}
+
+// holdsUnplaced says a download still has files the import neither placed nor judged, so its data stays (Invariant 74).
+func (j *Job) holdsUnplaced(ctx context.Context, acquisitionID int64) (bool, error) {
+	sessions, err := j.config.Sessions.ListForAcquisition(ctx, acquisitionID)
+	if err != nil {
+		return false, err
+	}
+	for _, session := range sessions {
+		units, err := j.config.Sessions.ListUnits(ctx, session.ID)
+		if err != nil {
+			return false, err
+		}
+		for _, unit := range units {
+			switch unit.Decision {
+			case library.UnitCommit, library.UnitQueue:
+			case library.UnitSkip:
+				if unit.Reason == library.UnitReasonNoLibraryFits {
+					return true, nil
+				}
+			default:
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // failed blocklists the release for 30 days, removes it from the client and searches again
