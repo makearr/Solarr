@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- TV libraries: a "Default series type" setting (standard, anime or daily) for new series, beside what the library's kind decides (Quality page, "Identification").
 - Films a Radarr import adds that no metadata source knows are now marked "Unconfirmed" until a provider confirms them.
 - Fixed: adding a work now suggests libraries whose kind rests on a genre outside the built-in genre list (the adult kinds, light novels, adult fiction, reference).
 - A read-only root folder is left alone by two more things: no subtitle file is written beside its videos, and empty folders on it are no longer deleted after a scan.

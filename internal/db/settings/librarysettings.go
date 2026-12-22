@@ -103,6 +103,12 @@ var ClearLeadKey = NewLibraryKey(LibrarySettingDef{
 	Key: "identification.clear_lead", Tier: TierNormal, Section: "identification",
 }, true)
 
+// SeriesDefaultTypeKey is the type a series added to the library takes when the providers say standard; "" follows the
+// library's kind.
+var SeriesDefaultTypeKey = NewLibraryKey(LibrarySettingDef{
+	Key: "series.default_type", Tier: TierNormal, Section: "identification", MediaTypes: []string{"tv"}, Choices: []string{"", "standard", "anime", "daily"},
+}, "")
+
 // Group 1 of the category scalars: what a scan monitors, what a library's searches weigh, who may see it. None has a
 // registry-drawn section yet; their screens are still their own.
 var (
@@ -128,7 +134,7 @@ var (
 
 // libraryKeyDefs is every per-library setting; a new key is added here and nowhere else.
 var libraryKeyDefs = []LibrarySettingDef{
-	PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def, ClearLeadKey.def,
+	PreferredProtocolKey.def, ProtocolDelayMinutesKey.def, QualityUpgradesKey.def, ClearLeadKey.def, SeriesDefaultTypeKey.def,
 	MonitorDiscoveredKey.def, MonitorReleaseTypesKey.def, TVMonitorKey.def, SearchShareKey.def, MaxAgeKey.def, AllowUnratedKey.def,
 	PropersRepacksKey.def, RescanAfterRefreshKey.def, ChangeFileDateKey.def, DeleteEmptyFoldersKey.def,
 	CreateEmptyArtistFoldersKey.def, UnmonitorDeletedKey.def, SetPermissionsKey.def, ChmodFolderKey.def, ChownGroupKey.def,
