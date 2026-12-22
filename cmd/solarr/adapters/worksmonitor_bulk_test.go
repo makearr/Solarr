@@ -9,6 +9,8 @@ import (
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // An Undo sends back only what a bulk monitor changed, so works already in the wanted state must not be listed.
@@ -60,5 +62,20 @@ func TestBulkSetMonitored_ListsOnlyTheWorksWhoseStateChanged(t *testing.T) {
 		if got.Matched != step.want.Matched || !slices.Equal(got.Changed, step.want.Changed) {
 			t.Errorf("monitored=%v preview=%v: got %+v, want %+v", step.monitored, step.preview, got, step.want)
 		}
+	}
+
+	// A stopped operation starts no further work.
+	running := jobs.NewRunning(clock.NewFakeAtEpoch())
+	ctx, operation := running.Begin(t.Context(), "x", 0)
+	running.Stop(running.Snapshot()[0].JobID, 0)
+	got, err := monitor.BulkSetMonitored(ctx, selection, true, false)
+	if err != nil || got.Matched != 0 || !operation.Stopped() || running.Snapshot()[0].Total != 3 {
+		t.Errorf("stopped monitor = %+v, %v, total %d", got, err, running.Snapshot()[0].Total)
+	}
+	edit := adapters.WorkEdit{Monitor: monitor}
+	ctx, _ = running.Begin(t.Context(), "y", 0)
+	running.Stop(-2, 0)
+	if affected, err := edit.BulkEdit(ctx, selection, apiserver.BulkEditChange{}, false); err != nil || affected != 0 {
+		t.Errorf("stopped edit = %d, %v", affected, err)
 	}
 }

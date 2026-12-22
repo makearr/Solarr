@@ -474,6 +474,8 @@ function BulkBar({
   const [option, setOption] = useState(info?.monitor_options[0]?.key ?? "");
   const [removal, setRemoval] = useState({ deleteFiles: false, exclude: true });
   const [progress, setProgress] = useState<string>();
+  // Set by the Stop button: no further work of a removal is started.
+  const stopping = useRef(false);
   const changed = () => {
     setConfirm(undefined);
     onDone();
@@ -485,11 +487,13 @@ function BulkBar({
     mutationFn: async (monitored: boolean) => {
       const { data, error } = await api.POST("/works/bulk/monitor", { body: { ...selectionBody(request), monitored } });
       if (error) throw error;
-      return { monitored, matched: data.count, changedIds: data.changed_ids, undoable: !data.changed_ids_omitted && data.changed_ids.length > 0 };
+      return { monitored, stopped: data.stopped === true, matched: data.count, changedIds: data.changed_ids, undoable: !data.changed_ids_omitted && data.changed_ids.length > 0 };
     },
-    onSuccess: ({ monitored, matched, changedIds, undoable }) => {
+    onSuccess: ({ monitored, stopped, matched, changedIds, undoable }) => {
       showToast({
-        message: t(monitored ? "workIndex.monitoredCount" : "workIndex.unmonitoredCount", { count: matched }),
+        message: stopped
+          ? t("workIndex.stoppedAfter", { count: matched })
+          : t(monitored ? "workIndex.monitoredCount" : "workIndex.unmonitoredCount", { count: matched }),
         action: undoable
           ? {
               label: t("toast.undo"),
@@ -530,11 +534,18 @@ function BulkBar({
   const apply = useMutation({
     mutationFn: async () => {
       if (confirm?.kind === "option") {
-        await ok(api.POST("/works/bulk/edit", { body: { ...selectionBody(request), monitor_option: confirm.option } }));
+        const { data, error } = await api.POST("/works/bulk/edit", { body: { ...selectionBody(request), monitor_option: confirm.option } });
+        if (error) throw error;
+        if (data.stopped) showToast({ message: t("workIndex.stoppedAfter", { count: data.count }) });
         return;
       }
       let failed = 0;
+      stopping.current = false;
       for (const [index, id] of explicitIds.entries()) {
+        if (stopping.current) {
+          showToast({ message: t("workIndex.stoppedAfter", { count: index - failed }) });
+          break;
+        }
         setProgress(`${index + 1} of ${explicitIds.length}`);
         const { error } = await api.POST("/works/{id}/remove", { params: { path: { id } }, body: { delete_files: removal.deleteFiles, exclude: removal.exclude, cancel_downloads: true } });
         if (error) failed++;
@@ -633,6 +644,12 @@ function BulkBar({
                 <input type="checkbox" checked={removal.exclude} onChange={(event) => setRemoval({ ...removal, exclude: event.target.checked })} />
                 {t("workIndex.doNotAddThem")}
               </label>
+              {apply.isPending && (
+                <div className="flex items-center gap-2">
+                  <span className="text-ink-muted">{progress}</span>
+                  <Button onClick={() => (stopping.current = true)}>{t("statusBar.stop")}</Button>
+                </div>
+              )}
             </div>
           )}
         </ConfirmDialog>

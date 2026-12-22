@@ -22,6 +22,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/quality"
 	"github.com/makearr/Solarr/internal/identify/score"
+	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
@@ -626,7 +627,12 @@ func (s *Server) BulkSetWorkMonitored(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", "tags must be tag ids, a negative one to leave out")
 		return
 	}
-	outcome, err := s.worksMonitor.BulkSetMonitored(r.Context(), selection, body.Monitored, derefOr(body.Preview, false))
+	ctx, operation := r.Context(), (*jobs.Operation)(nil)
+	if !derefOr(body.Preview, false) {
+		ctx, operation = s.running.Begin(ctx, "Monitoring the selection", access.UserID())
+		defer operation.End()
+	}
+	outcome, err := s.worksMonitor.BulkSetMonitored(ctx, selection, body.Monitored, derefOr(body.Preview, false))
 	if err != nil {
 		writeError(w, s.logger, err)
 		return
@@ -635,7 +641,11 @@ func (s *Server) BulkSetWorkMonitored(w http.ResponseWriter, r *http.Request) {
 	if omitted || changed == nil {
 		changed = []int64{}
 	}
-	writeJSON(w, s.logger, http.StatusOK, gen.BulkMonitorResult{Count: outcome.Matched, ChangedIds: changed, ChangedIdsOmitted: omitted})
+	result := gen.BulkMonitorResult{Count: outcome.Matched, ChangedIds: changed, ChangedIdsOmitted: omitted}
+	if operation.Stopped() {
+		result.Stopped = new(true)
+	}
+	writeJSON(w, s.logger, http.StatusOK, result)
 }
 
 // MaxUndoIDs caps the changed ids one bulk monitor answers with; above it no Undo is offered.

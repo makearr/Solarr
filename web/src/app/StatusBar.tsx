@@ -198,8 +198,19 @@ export function StatusBar() {
         <ul className="absolute bottom-full left-0 w-[28rem] max-w-full border sm:left-1/3 border-b-0 border-border-subtle bg-surface
                        text-xs shadow-lg">
           {running.map((job) => (
-            <li key={job.job_id} className="border-b border-border-subtle px-3 py-1.5 last:border-b-0">
-              <RunningLine job={job} />
+            <li key={job.job_id} className="flex items-center gap-2 border-b border-border-subtle px-3 py-1.5 last:border-b-0">
+              <span className="min-w-0 flex-1">
+                <RunningLine job={job} />
+              </span>
+              {job.stoppable && (
+                <button
+                  type="button"
+                  onClick={() => void api.POST("/system/activity/{jobId}/stop", { params: { path: { jobId: job.job_id } } })}
+                  className="shrink-0 rounded-md border border-border-subtle px-2 py-0.5 text-ink-muted hover:text-ink"
+                >
+                  {t("statusBar.stop")}
+                </button>
+              )}
             </li>
           ))}
         </ul>

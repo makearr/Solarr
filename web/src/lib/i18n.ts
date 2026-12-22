@@ -4,6 +4,8 @@ type MediaTypeInfo = components["schemas"]["MediaTypeInfo"];
 
 // One English catalogue: every label of the shared pages, with {placeholders} filled from the media type's words.
 const catalogue = {
+  "statusBar.stop": "Stop",
+  "workIndex.stoppedAfter": "Stopped after {count} {count?item|items}; those stay changed.",
   "albumStatus.complete": "Complete",
   "albumStatus.missing": "Missing",
   "albumStatus.downloading": "Downloading",

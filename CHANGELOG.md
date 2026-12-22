@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A running bulk action (edit, monitor, remove) can be stopped between two items from the status bar or the selection bar; what is done stays and is counted.
 - Status words in the queue, history, albums and import results, and the default library names, are now part of the translatable texts.
 - The review page of an unidentified file lets you pick which of its folder's libraries places it, and offers the library of the type the file reads best as.
 - An import unit that reads best as another media type can be sent to a library of that type and confirmed there; the refusal to commit it now says so. Music scans also list what an audiobook library would read in a file they hold.

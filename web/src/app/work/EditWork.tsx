@@ -1,3 +1,4 @@
+import { showToast } from "@/lib/toast";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -320,11 +321,12 @@ export function BulkEditWork({
         },
       });
       if (error) throw error;
-      return { count: data.count, preview };
+      return { count: data.count, stopped: data.stopped === true, preview };
     },
     onSuccess: (result) => {
-      if (result.preview) setCount(result.count);
-      else onDone();
+      if (result.preview) return setCount(result.count);
+      if (result.stopped) showToast({ message: t("workIndex.stoppedAfter", { count: result.count }) });
+      onDone();
     },
   });
   const changed = () => setCount(null);

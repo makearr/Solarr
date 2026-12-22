@@ -151,6 +151,22 @@ paths:
               schema: { $ref: "#/components/schemas/Activity" }
         "401": { $ref: "#/components/responses/Problem" }
 
+  /system/activity/{jobId}/stop:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      operationId: stopActivity
+      tags: [system]
+      summary: Stop a running bulk action between two items. Its starter or an administrator.
+      description: What is done by then stays done; the action's own answer reports the count.
+      responses:
+        "204": { description: Asked to stop. }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /dashboard:
     get:
       operationId: getDashboard
@@ -14594,6 +14610,9 @@ components:
           type: integer
           format: int64
           description: Time left at that rate; absent when unknown.
+        stoppable:
+          type: boolean
+          description: Set on a bulk action, true when the caller may stop it (POST /system/activity/{jobId}/stop).
 
     HeldRelease:
       type: object
@@ -16913,6 +16932,7 @@ components:
       required: [count]
       properties:
         count: { type: integer, format: int64 }
+        stopped: { type: boolean, description: A person stopped the action; count is what was done. }
 
     BulkMonitorResult:
       type: object
@@ -16927,6 +16947,7 @@ components:
           type: array
           items: { type: integer, format: int64 }
         changed_ids_omitted: { type: boolean }
+        stopped: { type: boolean, description: A person stopped the action; count is what was done. }
 
     WorkEdit:
       type: object

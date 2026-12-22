@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/jobs"
+	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
 // 2026-09-29: the status bar lists a job while it runs, with its progress, and forgets it after.
@@ -117,5 +118,41 @@ func TestProgress_TheSubjectShowsInTheRunningList(t *testing.T) {
 	executor.Execute(t.Context(), claimOne(t, queue, jobs.PoolMaintenance, "worker-1"))
 	if subject != "track.flac" {
 		t.Errorf("subject = %q, want track.flac", subject)
+	}
+}
+
+func TestOperation_IsListedAndStoppedOnlyByItsStarter(t *testing.T) {
+	running := jobs.NewRunning(clock.NewFakeAtEpoch())
+	ctx, operation := running.Begin(t.Context(), "Editing the selection", 7)
+	if jobs.OperationFrom(ctx) != operation {
+		t.Fatal("ctx does not carry the operation")
+	}
+	operation.Total(3)
+	operation.Done()
+	listed := running.Snapshot()
+	if len(listed) != 1 || listed[0].Name != "Editing the selection" || listed[0].UserID != 7 || !listed[0].Stoppable ||
+		listed[0].Done != 1 || listed[0].Total != 3 || listed[0].JobID >= 0 {
+		t.Fatalf("running = %+v", listed)
+	}
+	if running.Stop(listed[0].JobID, 8) || operation.Stopped() {
+		t.Error("another user stopped it")
+	}
+	if !running.Stop(listed[0].JobID, 7) || !operation.Stopped() {
+		t.Error("its starter could not stop it")
+	}
+	operation.End()
+	if got := running.Snapshot(); len(got) != 0 {
+		t.Errorf("running after End = %+v", got)
+	}
+	if running.Stop(listed[0].JobID, 0) {
+		t.Error("a finished operation was stopped")
+	}
+	var none *jobs.Running
+	_, nilOperation := none.Begin(t.Context(), "x", 0)
+	nilOperation.Total(1)
+	nilOperation.Done()
+	nilOperation.End()
+	if nilOperation.Stopped() {
+		t.Error("a nil operation is stopped")
 	}
 }
