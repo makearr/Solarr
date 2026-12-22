@@ -24,13 +24,16 @@ var scheduleCronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cro
 func scheduleCadenceKey(taskKey string) string { return "schedule." + taskKey + ".cadence" }
 func scheduleEnabledKey(taskKey string) string { return "schedule." + taskKey + ".enabled" }
 
-// maxScheduleCadences bounds how many times of day one task may be given.
+// maxScheduleCadences bounds how many schedules one task may be given.
 const maxScheduleCadences = 12
+
+// CadenceStartup is the schedule that fires once when Solarr starts; it is stored apart from the timed ones.
+const CadenceStartup = "startup"
 
 func scheduleStartupKey(taskKey string) string { return "schedule." + taskKey + ".run_at_startup" }
 
-// ScheduleCadences answers a task's effective cron expressions: the stored override, or the
-// default. A value stored before several were allowed is one bare expression.
+// ScheduleCadences answers a task's effective cron expressions: the stored override, or the default; none for a task
+// that runs at startup only. A value stored before several were allowed is one bare expression.
 func (s *Snapshot) ScheduleCadences(taskKey, defaultCadence string) []string {
 	value, found := s.policy[scheduleCadenceKey(taskKey)]
 	if !found || value == "" {
@@ -40,7 +43,7 @@ func (s *Snapshot) ScheduleCadences(taskKey, defaultCadence string) []string {
 		return []string{value}
 	}
 	var cadences []string
-	if err := json.Unmarshal([]byte(value), &cadences); err != nil || len(cadences) == 0 {
+	if err := json.Unmarshal([]byte(value), &cadences); err != nil || cadences == nil {
 		return []string{defaultCadence}
 	}
 	return cadences
@@ -62,22 +65,35 @@ func (s *Snapshot) ScheduleEnabled(taskKey string) bool {
 	return value != "false"
 }
 
-// SetScheduleCadences overrides one task's cron expressions (ADR-59, ADR-44: validated on
-// write); the task fires at the earliest of them.
+// SetScheduleCadences overrides one task's schedules (ADR-59, ADR-44: validated on write): cron expressions, the task
+// firing at the earliest of them, and CadenceStartup.
 func (c *Cache) SetScheduleCadences(ctx context.Context, cl clock.Clock, taskKey string, cadences []string) error {
 	if problems := validateScheduleCadences(cadences, cl.Now()); len(problems) > 0 {
 		return problems
 	}
-	encoded, err := json.Marshal(cadences)
+	values, err := scheduleValues(taskKey, cadences)
 	if err != nil {
 		return err
 	}
-	return c.setPolicy(ctx, cl, scheduleCadenceKey(taskKey), string(encoded))
+	return c.setPolicies(ctx, cl, values)
 }
 
-// SetScheduleRunAtStartup sets whether a task fires once when Solarr starts.
-func (c *Cache) SetScheduleRunAtStartup(ctx context.Context, cl clock.Clock, taskKey string, run bool) error {
-	return c.setPolicy(ctx, cl, scheduleStartupKey(taskKey), strconv.FormatBool(run))
+// scheduleValues are the policy keys one list of schedules is stored as.
+func scheduleValues(taskKey string, cadences []string) (map[string]string, error) {
+	timed := []string{}
+	startup := false
+	for _, cadence := range cadences {
+		if cadence == CadenceStartup {
+			startup = true
+			continue
+		}
+		timed = append(timed, cadence)
+	}
+	encoded, err := json.Marshal(timed)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{scheduleCadenceKey(taskKey): string(encoded), scheduleStartupKey(taskKey): strconv.FormatBool(startup)}, nil
 }
 
 // SetScheduleEnabled enables or disables one task.
@@ -98,7 +114,9 @@ func validateScheduleCadences(cadences []string, now time.Time) config.Problems 
 			continue
 		}
 		seen[cadence] = true
-		problems = append(problems, validateScheduleCadence(cadence, now)...)
+		if cadence != CadenceStartup {
+			problems = append(problems, validateScheduleCadence(cadence, now)...)
+		}
 	}
 	return problems
 }
@@ -148,6 +166,10 @@ func (s *Snapshot) scheduleOverrides() map[string]ScheduleEntry {
 				continue
 			}
 			entry.Cadences = s.ScheduleCadences(taskKey, "")
+			if len(entry.Cadences) == 0 {
+				// A list the export would drop as empty, which an import would read as never changed.
+				entry.Cadences = []string{CadenceStartup}
+			}
 		case "enabled":
 			enabled := s.ScheduleEnabled(taskKey)
 			entry.Enabled = &enabled
@@ -197,11 +219,11 @@ func importSchedules(ctx context.Context, queries *settingsdb.Queries, cl clock.
 	for taskKey, entry := range entries {
 		values := make(map[string]string, 3)
 		if entry.Cadences != nil {
-			encoded, err := json.Marshal(entry.Cadences)
+			stored, err := scheduleValues(taskKey, entry.Cadences)
 			if err != nil {
 				return fmt.Errorf("schedules.%s: %w", taskKey, err)
 			}
-			values[scheduleCadenceKey(taskKey)] = string(encoded)
+			values = stored
 		}
 		if entry.Enabled != nil {
 			values[scheduleEnabledKey(taskKey)] = strconv.FormatBool(*entry.Enabled)

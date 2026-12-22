@@ -11789,7 +11789,7 @@ type ScanRun struct {
 
 // Schedule One registered periodic task (ADR-59), its effective settings and run-state.
 type Schedule struct {
-	// Cadences Effective cadences -- a stored override if one exists, [default_cadence] otherwise.
+	// Cadences Effective schedules -- "startup" first when the task runs once at start (a heavy task then waits a few minutes and is skipped when it last ran within its own interval), then a stored override if one exists, default_cadence otherwise.
 	Cadences []string `json:"cadences"`
 
 	// Category The group the scheduler screen shows the task under.
@@ -11817,9 +11817,6 @@ type Schedule struct {
 
 	// PausedByAll Every task is paused, this one included; resuming one task does not lift it.
 	PausedByAll bool `json:"paused_by_all"`
-
-	// RunAtStartup Whether it runs once when Solarr starts. A heavy task (database maintenance, backup) waits a few minutes and is skipped when it last ran within its own interval.
-	RunAtStartup bool `json:"run_at_startup"`
 
 	// SupportsFull Whether POST /schedules/{key}/run?full=true does something different from an ordinary run for this task -- library scan's full rescan is the only one today (private/questions.md).
 	SupportsFull bool `json:"supports_full"`
@@ -15056,8 +15053,7 @@ type UpdateScheduleJSONBody struct {
 	Enabled  *bool     `json:"enabled,omitempty"`
 
 	// Paused true holds the task: its fires are skipped, its running jobs stop and wait in the queue, and it cannot be run until false resumes it where it stopped.
-	Paused       *bool `json:"paused,omitempty"`
-	RunAtStartup *bool `json:"run_at_startup,omitempty"`
+	Paused *bool `json:"paused,omitempty"`
 }
 
 // RunScheduleParams defines parameters for RunSchedule.
@@ -17322,7 +17318,7 @@ type ServerInterface interface {
 	// SetAllSchedulesPaused Pause or resume every task. Administrator only.
 	// (PUT /schedules/paused)
 	SetAllSchedulesPaused(w http.ResponseWriter, r *http.Request)
-	// UpdateSchedule Override a task's schedules, enabled flag or startup run. Administrator only.
+	// UpdateSchedule Override a task's schedules or enabled flag. Administrator only.
 	// (PATCH /schedules/{key})
 	UpdateSchedule(w http.ResponseWriter, r *http.Request, key string)
 	// RunSchedule Fire a task immediately. Administrator only.
@@ -19925,7 +19921,7 @@ func (_ Unimplemented) SetAllSchedulesPaused(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateSchedule Override a task's schedules, enabled flag or startup run. Administrator only.
+// UpdateSchedule Override a task's schedules or enabled flag. Administrator only.
 // (PATCH /schedules/{key})
 func (_ Unimplemented) UpdateSchedule(w http.ResponseWriter, r *http.Request, key string) {
 	w.WriteHeader(http.StatusNotImplemented)

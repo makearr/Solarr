@@ -384,10 +384,10 @@ export function Scheduler() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["schedules"] });
 
   const update = useMutation({
-    mutationFn: async (args: { key: string; cadences?: string[]; enabled?: boolean; runAtStartup?: boolean; paused?: boolean }) => {
+    mutationFn: async (args: { key: string; cadences?: string[]; enabled?: boolean; paused?: boolean }) => {
       await ok(api.PATCH("/schedules/{key}", {
         params: { path: { key: args.key } },
-        body: { cadences: args.cadences, enabled: args.enabled, run_at_startup: args.runAtStartup, paused: args.paused },
+        body: { cadences: args.cadences, enabled: args.enabled, paused: args.paused },
       }));
     },
     meta: { handlesErrors: true },
@@ -456,7 +456,7 @@ export function Scheduler() {
               schedule={schedule}
               onSaveCadences={(cadences) => update.mutate({ key: schedule.key, cadences })}
               onToggleEnabled={() => update.mutate({ key: schedule.key, enabled: !schedule.enabled })}
-              onToggleStartup={() => update.mutate({ key: schedule.key, runAtStartup: !schedule.run_at_startup })}
+              onToggleStartup={() => update.mutate({ key: schedule.key, cadences: withStartup(schedule.cadences, !schedule.cadences.includes(STARTUP)) })}
               onTogglePaused={() => update.mutate({ key: schedule.key, paused: !schedule.paused })}
               onRunNow={() => run.mutate({ key: schedule.key })}
               onRunFull={() => run.mutate({ key: schedule.key, full: true })}
@@ -490,6 +490,14 @@ export function Scheduler() {
   );
 }
 
+// The schedule that fires once when Solarr starts, listed among the cron expressions.
+const STARTUP = "startup";
+
+export function withStartup(cadences: string[], on: boolean): string[] {
+  const timed = cadences.filter((cadence) => cadence !== STARTUP);
+  return on ? [STARTUP, ...timed] : timed;
+}
+
 function ScheduleRow({
   schedule,
   onSaveCadences,
@@ -509,9 +517,11 @@ function ScheduleRow({
   onRunFull: () => void;
   busy: boolean;
 }) {
-  const [triggers, setTriggers] = useState<Trigger[]>(() => schedule.cadences.map(parseCadence));
+  const startup = schedule.cadences.includes(STARTUP);
+  const timed = schedule.cadences.filter((cadence) => cadence !== STARTUP);
+  const [triggers, setTriggers] = useState<Trigger[]>(() => timed.map(parseCadence));
   const cadences = triggers.map(cadenceOf);
-  const dirty = cadences.join("|") !== schedule.cadences.join("|");
+  const dirty = cadences.join("|") !== timed.join("|");
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
@@ -604,13 +614,13 @@ function ScheduleRow({
       </div>
 
       <div className="flex flex-col gap-1.5 text-xs text-ink-muted">
-        {schedule.run_at_startup && (
+        {startup && (
           <span className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-md border border-border-subtle bg-canvas px-2 py-0.5 text-ink">{t("scheduler.atStartup")}</span>
             <button
               type="button"
               aria-label={t("scheduler.removeScheduleAtStartup")}
-              disabled={busy}
+              disabled={busy || timed.length === 0}
               onClick={onToggleStartup}
               className="rounded p-0.5 text-ink-muted hover:text-danger disabled:opacity-50"
             >
@@ -625,7 +635,7 @@ function ScheduleRow({
               busy={busy}
               onChange={(next) => setTriggers(triggers.map((entry, at) => (at === index ? next : entry)))}
             />
-            {triggers.length > 1 && (
+            {(triggers.length > 1 || startup) && (
               <button
                 type="button"
                 aria-label={t("scheduler.removeSchedule", { trigger: describeTrigger(trigger) })}
@@ -649,7 +659,7 @@ function ScheduleRow({
             <Plus aria-hidden className="size-3.5" />
             {t("scheduler.addATime")}
           </button>
-          {!schedule.run_at_startup && (
+          {!startup && (
             <button
               type="button"
               disabled={busy}
@@ -666,7 +676,7 @@ function ScheduleRow({
             <>
               <button
                 type="button"
-                onClick={() => onSaveCadences(cadences)}
+                onClick={() => onSaveCadences(withStartup(cadences, startup))}
                 disabled={busy}
                 className="rounded-md bg-accent px-2 py-0.5 text-accent-ink disabled:opacity-50
                            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -675,7 +685,7 @@ function ScheduleRow({
               </button>
               <button
                 type="button"
-                onClick={() => setTriggers(schedule.cadences.map(parseCadence))}
+                onClick={() => setTriggers(timed.map(parseCadence))}
                 disabled={busy}
                 className="rounded-md border border-border-subtle px-2 py-0.5 hover:text-ink"
               >
@@ -683,10 +693,10 @@ function ScheduleRow({
               </button>
             </>
           )}
-          {schedule.cadences.join("|") !== schedule.default_cadence && !dirty && (
+          {timed.join("|") !== schedule.default_cadence && !dirty && (
             <button
               type="button"
-              onClick={() => onSaveCadences([schedule.default_cadence])}
+              onClick={() => onSaveCadences(withStartup([schedule.default_cadence], startup))}
               disabled={busy}
               title={describeTrigger(parseCadence(schedule.default_cadence))}
               className="rounded-md border border-border-subtle px-2 py-0.5 hover:text-ink"

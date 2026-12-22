@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/config"
 )
@@ -31,8 +32,6 @@ type Scheduler interface {
 	RunAtStartup(key string, fallback bool) bool
 	// SetCadences overrides one task's cadences (ADR-44: validated on write).
 	SetCadences(ctx context.Context, key string, cadences []string) error
-	// SetRunAtStartup sets whether a task runs once at startup.
-	SetRunAtStartup(ctx context.Context, key string, run bool) error
 	// SetEnabled enables or disables one task.
 	SetEnabled(ctx context.Context, key string, enabled bool) error
 	// RunNow fires a task now; full requests its RunFull mode. Errors: ErrUnknownTask, ErrAlreadyRunning, ErrNoFullMode.
@@ -97,7 +96,7 @@ func (s *Server) UpdateSchedule(w http.ResponseWriter, r *http.Request, key stri
 	}
 
 	var body gen.UpdateScheduleJSONRequestBody
-	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with cadences, enabled and/or run_at_startup") {
+	if !s.decodeBody(w, r, maxSetupBody, &body, "expected a JSON object with cadences, enabled and/or paused") {
 		return
 	}
 
@@ -115,12 +114,6 @@ func (s *Server) UpdateSchedule(w http.ResponseWriter, r *http.Request, key stri
 					"The schedule has problems", problems.Report("the schedule", "Nothing was changed."))
 				return
 			}
-			writeError(w, s.logger, err)
-			return
-		}
-	}
-	if body.RunAtStartup != nil {
-		if err := s.scheduler.SetRunAtStartup(r.Context(), key, *body.RunAtStartup); err != nil {
 			writeError(w, s.logger, err)
 			return
 		}
@@ -224,15 +217,23 @@ func (s *Server) findTask(key string) jobs.Task {
 	return jobs.Task{}
 }
 
+// cadencesOf is every schedule of a task, the startup one first.
+func (s *Server) cadencesOf(task jobs.Task) []string {
+	cadences := s.scheduler.EffectiveCadences(task.Key, task.DefaultCadence)
+	if !s.scheduler.RunAtStartup(task.Key, task.Startup == jobs.StartupOn) {
+		return cadences
+	}
+	return append([]string{settings.CadenceStartup}, cadences...)
+}
+
 func (s *Server) scheduleView(task jobs.Task, state jobs.ScheduleRun, held map[string]int64) gen.Schedule {
 	view := gen.Schedule{
 		Key: task.Key, Name: task.Name, Tier: gen.ScheduleTier(task.Tier),
 		Category:       gen.ScheduleCategory(task.Category),
 		DefaultCadence: task.DefaultCadence,
-		Cadences:       s.scheduler.EffectiveCadences(task.Key, task.DefaultCadence),
+		Cadences:       s.cadencesOf(task),
 		Enabled:        s.scheduler.Enabled(task.Key),
 		SupportsFull:   task.RunFull != nil,
-		RunAtStartup:   s.scheduler.RunAtStartup(task.Key, task.Startup == jobs.StartupOn),
 		LastDurationMs: state.LastDurationMs, LastRunAt: state.LastRunAt, NextRunAt: state.NextRunAt,
 	}
 	pause := s.scheduler.PauseState(task.Key)

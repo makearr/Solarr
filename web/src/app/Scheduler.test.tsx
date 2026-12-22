@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { parseCadence } from "./Scheduler";
+import { parseCadence, withStartup } from "./Scheduler";
 
 test("every minute reads as Every, not as a cron expression", () => {
   expect(parseCadence("* * * * *")).toEqual({ mode: "minutes", minutes: 1 });
@@ -18,4 +18,10 @@ test("plain triggers and raw cron are told apart as the server's registry guard 
   for (const [cadence, simple] of Object.entries(cases)) {
     expect([cadence, parseCadence(cadence).mode !== "advanced"]).toEqual([cadence, simple]);
   }
+});
+
+test("startup is one schedule among the others, added and removed without touching them", () => {
+  expect(withStartup(["0 4 * * 0"], true)).toEqual(["startup", "0 4 * * 0"]);
+  expect(withStartup(["startup", "0 4 * * 0"], false)).toEqual(["0 4 * * 0"]);
+  expect(withStartup(["startup"], true)).toEqual(["startup"]);
 });

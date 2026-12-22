@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Scheduler: "At startup" is one schedule of a task like the others, so a task can also run at startup only. In the API it is the cadence "startup"; the separate run_at_startup field is gone.
 - A download that is only worse than the file you have is no longer left waiting in Review: it is skipped, blocklisted, tidied away and the next release is searched for.
 - Review of a queued file: Move to library carries it, with its subtitles and other side files, into a library its folder does not belong to (preview first). It waits there for you to place it. One file at a time.
 - After an import, cover art, cue sheets, logs, subtitles and other non-media files left in the download folder go to the recycle bin too; only media that was not imported (or an unknown file) keeps the folder, and the download names it.

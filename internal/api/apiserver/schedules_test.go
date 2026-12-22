@@ -58,14 +58,6 @@ func (f *fakeScheduler) RunAtStartup(key string, fallback bool) bool {
 	return fallback
 }
 
-func (f *fakeScheduler) SetRunAtStartup(_ context.Context, key string, run bool) error {
-	if f.startup == nil {
-		f.startup = map[string]bool{}
-	}
-	f.startup[key] = run
-	return nil
-}
-
 func (f *fakeScheduler) Enabled(key string) bool { return !f.disabled[key] }
 
 func (f *fakeScheduler) SetCadences(_ context.Context, key string, cadences []string) error {
@@ -75,7 +67,18 @@ func (f *fakeScheduler) SetCadences(_ context.Context, key string, cadences []st
 	if f.cadences == nil {
 		f.cadences = map[string][]string{}
 	}
-	f.cadences[key] = cadences
+	timed, startup := []string{}, false
+	for _, cadence := range cadences {
+		if cadence == settings.CadenceStartup {
+			startup = true
+			continue
+		}
+		timed = append(timed, cadence)
+	}
+	if f.startup == nil {
+		f.startup = map[string]bool{}
+	}
+	f.cadences[key], f.startup[key] = timed, startup
 	return nil
 }
 
@@ -134,7 +137,6 @@ type scheduleBody struct {
 	SupportsFull   bool     `json:"supports_full"`
 	LastOutcome    string   `json:"last_outcome"`
 	Category       string   `json:"category"`
-	RunAtStartup   bool     `json:"run_at_startup"`
 	Paused         bool     `json:"paused"`
 	PausedByAll    bool     `json:"paused_by_all"`
 }
@@ -373,8 +375,8 @@ func TestRunSchedule_MapsNoFullModeTo400(t *testing.T) {
 	}
 }
 
-// Every task can be set to run at startup: one that does by default can be switched off, one that does not, on.
-func TestUpdateSchedule_RunAtStartupCanBeSetOnEveryTask(t *testing.T) {
+// Startup is one of a task's schedules: every task can gain it or lose it, and can have it alone.
+func TestUpdateSchedule_StartupIsAScheduleOfEveryTask(t *testing.T) {
 	fixture := newWorksFixture(t)
 	fixture.scheduler.tasks = []jobs.Task{
 		{Key: "scan", DefaultCadence: "*/30 * * * *", Category: jobs.CategoryLibrary, Startup: jobs.StartupOn},
@@ -384,7 +386,7 @@ func TestUpdateSchedule_RunAtStartupCanBeSetOnEveryTask(t *testing.T) {
 	cookies := fixture.signIn(t, "admin")
 
 	updated := map[string]scheduleBody{}
-	for key, body := range map[string]string{"scan": `{"run_at_startup":false}`, "backup": `{"run_at_startup":true}`} {
+	for key, body := range map[string]string{"scan": `{"cadences":["*/30 * * * *"]}`, "backup": `{"cadences":["startup"]}`} {
 		recorder := fixture.do(authedPatch(t, cookies, "/api/v1/schedules/"+key, body))
 		var answered scheduleBody
 		if err := json.Unmarshal(recorder.Body.Bytes(), &answered); err != nil {
@@ -393,10 +395,8 @@ func TestUpdateSchedule_RunAtStartupCanBeSetOnEveryTask(t *testing.T) {
 		updated[key] = answered
 	}
 	want := map[string]scheduleBody{
-		"scan": {Key: "scan", DefaultCadence: "*/30 * * * *", Cadences: []string{"*/30 * * * *"},
-			Enabled: true, Category: "library", RunAtStartup: false},
-		"backup": {Key: "backup", DefaultCadence: "0 1 * * *", Cadences: []string{"0 1 * * *"},
-			Enabled: true, Category: "maintenance", RunAtStartup: true},
+		"scan":   {Key: "scan", DefaultCadence: "*/30 * * * *", Cadences: []string{"*/30 * * * *"}, Enabled: true, Category: "library"},
+		"backup": {Key: "backup", DefaultCadence: "0 1 * * *", Cadences: []string{"startup"}, Enabled: true, Category: "maintenance"},
 	}
 	if !reflect.DeepEqual(updated, want) {
 		t.Errorf("updated = %+v\nwant      %+v", updated, want)

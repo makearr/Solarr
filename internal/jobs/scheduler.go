@@ -97,7 +97,8 @@ func (r *TaskRunner) catchUp(ctx context.Context) (retry bool) {
 	if state.LastRunAt != nil && !state.LastRunAt.Before(*state.NextRunAt) {
 		return false
 	}
-	if CadenceInterval(r.source.Cadences(r.task.Key, r.task.DefaultCadence), r.task.DefaultCadence, now) <= catchUpMinInterval {
+	cadences := r.source.Cadences(r.task.Key, r.task.DefaultCadence)
+	if len(cadences) == 0 || CadenceInterval(cadences, r.task.DefaultCadence, now) <= catchUpMinInterval {
 		return false
 	}
 	r.logger.Info("catching up a run missed while stopped", slog.String("task", r.task.Key), slog.Time("due", *state.NextRunAt))
@@ -149,12 +150,16 @@ const scheduleRecheck = time.Minute
 // sleepUntil waits for next, re-resolving the cadence every scheduleRecheck and moving next when it changed; false once ctx ends.
 func (r *TaskRunner) sleepUntil(ctx context.Context, next time.Time) bool {
 	for {
-		wait := min(r.clock.Until(next), scheduleRecheck)
+		// A task that runs at startup only has no next time; it waits for a schedule to be given.
+		wait := scheduleRecheck
+		if !next.IsZero() {
+			wait = min(r.clock.Until(next), scheduleRecheck)
+		}
 		if err := r.clock.Sleep(ctx, wait); err != nil {
 			return false
 		}
 		now := r.clock.Now()
-		if !now.Before(next) {
+		if !next.IsZero() && !now.Before(next) {
 			return true
 		}
 		if latest := r.resolveSchedule().Next(now); !latest.Equal(next) {
@@ -257,7 +262,7 @@ func (r *TaskRunner) resolveSchedule() cron.Schedule {
 		}
 		schedules = append(schedules, parsed)
 	}
-	if len(schedules) == 0 {
+	if len(schedules) == 0 && len(cadences) > 0 {
 		fallback, _ := cronParser.Parse(r.task.DefaultCadence)
 		r.resolvedKey, r.resolved = key, fallback
 		return fallback

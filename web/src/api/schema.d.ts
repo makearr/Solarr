@@ -898,8 +898,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Override a task's schedules, enabled flag or startup run. Administrator only.
-         * @description Each field is independent -- omitting one leaves it unchanged. cadences are validated on write (ADR-44): 1-12 distinct five-field cron expressions that can each actually fire; the task runs at the earliest. run_at_startup is refused for a task that does not offer it.
+         * Override a task's schedules or enabled flag. Administrator only.
+         * @description Each field is independent -- omitting one leaves it unchanged. cadences are validated on write (ADR-44): 1-12 distinct schedules, each either "startup" (once when Solarr starts) or a five-field cron expression that can actually fire; the task runs at the earliest. Without "startup" it does not run at start; alone, it runs at no other time.
          */
         patch: operations["updateSchedule"];
         trace?: never;
@@ -8058,11 +8058,9 @@ export interface components {
             category: "library" | "metadata" | "downloads" | "statistics" | "maintenance";
             /** @description The registry's own fallback cadence. */
             default_cadence: string;
-            /** @description Effective cadences -- a stored override if one exists, [default_cadence] otherwise. */
+            /** @description Effective schedules -- "startup" first when the task runs once at start (a heavy task then waits a few minutes and is skipped when it last ran within its own interval), then a stored override if one exists, default_cadence otherwise. */
             cadences: string[];
             enabled: boolean;
-            /** @description Whether it runs once when Solarr starts. A heavy task (database maintenance, backup) waits a few minutes and is skipped when it last ran within its own interval. */
-            run_at_startup: boolean;
             /** @description Whether POST /schedules/{key}/run?full=true does something different from an ordinary run for this task -- library scan's full rescan is the only one today (private/questions.md). */
             supports_full: boolean;
             /** @description Held, by its own pause or by pausing every task. */
@@ -16924,7 +16922,6 @@ export interface operations {
                 "application/json": {
                     cadences?: string[];
                     enabled?: boolean;
-                    run_at_startup?: boolean;
                     /** @description true holds the task: its fires are skipped, its running jobs stop and wait in the queue, and it cannot be run until false resumes it where it stopped. */
                     paused?: boolean;
                 };

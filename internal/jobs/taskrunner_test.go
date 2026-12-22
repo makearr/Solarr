@@ -756,3 +756,37 @@ func TestTaskRunner_CatchUpRetriesAFailedStateRead(t *testing.T) {
 		t.Errorf("the catch-up fired %d extra times", len(fired))
 	}
 }
+
+// A task whose only schedule is startup has no next run and never fires on the clock, whatever its default is.
+func TestTaskRunner_ATaskWithNoTimedScheduleNeverTicks(t *testing.T) {
+	states, fake := newScheduleStates(t)
+	source := newFakeScheduleSource()
+	source.cadence["scan"] = []string{}
+	source.startup["scan"] = true
+	fired := make(chan struct{}, 10)
+	task := jobs.Task{Key: "scan", DefaultCadence: "* * * * *", Enqueue: func(context.Context) (jobs.EnqueueResult, error) {
+		fired <- struct{}{}
+		return jobs.EnqueueResult{}, nil
+	}}
+	runner := jobs.NewTaskRunner(task, source, states, fake, quietLogger())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go runner.Run(ctx)
+
+	for range 5 {
+		fake.BlockUntilWaiters(1)
+		fake.Advance(2 * time.Minute)
+	}
+	select {
+	case <-fired:
+		t.Fatal("fired on the clock")
+	case <-time.After(100 * time.Millisecond):
+	}
+	if run, _, err := states.Get(t.Context(), "scan"); err != nil || run.NextRunAt != nil {
+		t.Errorf("next run %v, %v; want none", run.NextRunAt, err)
+	}
+	runner.Startup(ctx)
+	if len(fired) != 1 {
+		t.Errorf("startup fired %d times", len(fired))
+	}
+}

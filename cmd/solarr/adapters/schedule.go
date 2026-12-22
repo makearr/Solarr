@@ -57,13 +57,6 @@ func (a Schedule) SetCadences(ctx context.Context, key string, cadences []string
 	return a.Cache.SetScheduleCadences(ctx, a.Clock, key, cadences)
 }
 
-func (a Schedule) SetRunAtStartup(ctx context.Context, key string, run bool) error {
-	if _, found := a.Registry.Lookup(key); !found {
-		return jobs.ErrUnknownTask
-	}
-	return a.Cache.SetScheduleRunAtStartup(ctx, a.Clock, key, run)
-}
-
 func (a Schedule) SetEnabled(ctx context.Context, key string, enabled bool) error {
 	if _, found := a.Registry.Lookup(key); !found {
 		return jobs.ErrUnknownTask

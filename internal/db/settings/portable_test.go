@@ -660,8 +660,9 @@ func TestDocument_RoundTrips_IncludesSchedulesAndBackupRetention(t *testing.T) {
 	if err := cache.SetScheduleEnabled(t.Context(), fake, "library_scan", false); err != nil {
 		t.Fatalf("SetScheduleEnabled: %v", err)
 	}
-	if err := cache.SetScheduleRunAtStartup(t.Context(), fake, "library_scan", true); err != nil {
-		t.Fatalf("SetScheduleRunAtStartup: %v", err)
+	// A task that runs at startup only.
+	if err := cache.SetScheduleCadences(t.Context(), fake, "library_scan", []string{settings.CadenceStartup}); err != nil {
+		t.Fatalf("SetScheduleCadences: %v", err)
 	}
 	retention := settings.BackupRetention{Mode: settings.BackupKeepDays, KeepCount: 9, KeepDays: 45}
 	if err := cache.SetBackupRetention(t.Context(), fake, retention); err != nil {
@@ -671,8 +672,8 @@ func TestDocument_RoundTrips_IncludesSchedulesAndBackupRetention(t *testing.T) {
 	exported := cache.Export()
 	yes, no := true, false
 	want := map[string]settings.ScheduleEntry{
-		"backup":       {Cadences: []string{"0 1 * * *", "0 13 * * *"}},
-		"library_scan": {Enabled: &no, RunAtStartup: &yes},
+		"backup":       {Cadences: []string{"0 1 * * *", "0 13 * * *"}, RunAtStartup: &no},
+		"library_scan": {Cadences: []string{settings.CadenceStartup}, Enabled: &no, RunAtStartup: &yes},
 	}
 	if !reflect.DeepEqual(exported.Schedules, want) {
 		t.Fatalf("exported schedules = %+v, want %+v", exported.Schedules, want)
@@ -695,6 +696,9 @@ func TestDocument_RoundTrips_IncludesSchedulesAndBackupRetention(t *testing.T) {
 	}
 	if got := fresh.Snapshot().BackupRetention(); got != retention {
 		t.Errorf("retention after restore = %+v, want %+v", got, retention)
+	}
+	if got := fresh.Snapshot().ScheduleCadences("library_scan", "0 4 * * *"); len(got) != 0 || !fresh.Snapshot().ScheduleRunAtStartup("library_scan", false) {
+		t.Errorf("restored startup-only task: timed %v", got)
 	}
 }
 

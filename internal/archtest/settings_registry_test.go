@@ -27,11 +27,11 @@ var settingsCallerDirs = []string{"internal/api/apiserver", "cmd/solarr/adapters
 // comment gives the reason for each:
 //   - SetCacheMeasurement writes a measurement sweep's own probed facts
 //     (cache.measured.*), never a policy write ADR-44 governs.
-//   - SetScheduleCadences/SetScheduleEnabled/SetScheduleRunAtStartup are gated by jobs.TaskRegistry.
+//   - SetScheduleCadences/SetScheduleEnabled are gated by jobs.TaskRegistry.
 //     Lookup in adapters.Schedule instead -- schedule.<task>.cadence/enabled
 //     is dynamic per registered task, already tier-tagged via jobs.Task.Tier.
 var exemptScalarSetters = []string{
-	"SetCacheMeasurement", "SetScheduleCadences", "SetScheduleEnabled", "SetScheduleRunAtStartup",
+	"SetCacheMeasurement", "SetScheduleCadences", "SetScheduleEnabled",
 }
 
 // TestSettingsRegistry_EveryScalarSetterCallIsGuarded is Invariant 81: "an

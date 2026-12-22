@@ -235,7 +235,8 @@ Both are scheduler tasks (Settings -> Scheduler, Maintenance), since 2026-09-24:
 | Clean old search results | daily 03:10 | Decisions older than `retention.decisions_full` (90 days) are counted into `decision_rollup` per item, day and outcome, then deleted. A release past its expiry is deleted once no decision refers to it; a held download carries its own copy of the release. At most 250 pages of 200 a run, so an old backlog is worked off over several nights |
 | Clean old jobs | daily 03:20 | Jobs that finished more than 14 days ago, with their attempts, 200 a transaction |
 
-Every task can also be set to run **at startup** (Settings -> Scheduler, "Add at startup"). Database maintenance and
+Every task can also be set to run **at startup** (Settings -> Scheduler, "Add at startup"), as one of its schedules or
+as its only one (the cadence `startup` in the API). Database maintenance and
 backup are heavy: their startup run waits five minutes and is skipped when the task last ran within its own
 interval, so a restart two days after the weekly maintenance does not repeat it.
 
