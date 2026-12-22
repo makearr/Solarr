@@ -270,7 +270,6 @@ type Querier interface {
 	// Desired state. Column lists follow table order, or sqlc stops reusing models.
 	CreateDesiredItem(ctx context.Context, arg CreateDesiredItemParams) (DesiredItem, error)
 	CreateEdition(ctx context.Context, arg CreateEditionParams) (Edition, error)
-	CreateFollowReleaseFilter(ctx context.Context, arg CreateFollowReleaseFilterParams) error
 	// ADR-48 (migration 0018). Column lists follow table order, or sqlc stops
 	// reusing models.
 	CreateImportSession(ctx context.Context, arg CreateImportSessionParams) (ImportSession, error)
@@ -297,6 +296,7 @@ type Querier interface {
 	// is feature work rather than a schema backfill: nothing is monitored or searched
 	// until a request is approved and its desired_item created.
 	CreateRequest(ctx context.Context, arg CreateRequestParams) (Request, error)
+	CreateSubjectReleaseFilter(ctx context.Context, arg CreateSubjectReleaseFilterParams) error
 	CreateSubscription(ctx context.Context, arg CreateSubscriptionParams) (Subscription, error)
 	CreateTag(ctx context.Context, arg CreateTagParams) (Tag, error)
 	// Identity queries. Column lists follow table order, or sqlc stops reusing models.
@@ -345,7 +345,6 @@ type Querier interface {
 	DeleteEmptyCategoryTagCounts(ctx context.Context, limitRows int64) (int64, error)
 	DeleteFileDefect(ctx context.Context, mediaObjectID int64) error
 	DeleteFileRoles(ctx context.Context, mediaObjectID int64) error
-	DeleteFollowReleaseFilters(ctx context.Context, arg DeleteFollowReleaseFiltersParams) error
 	DeleteImageCrop(ctx context.Context, address string) error
 	DeleteImportListEntries(ctx context.Context, listID int64) error
 	DeleteImportListState(ctx context.Context, listID int64) error
@@ -398,6 +397,7 @@ type Querier interface {
 	DeleteStaleDestinationPath(ctx context.Context, arg DeleteStaleDestinationPathParams) error
 	// What a refresh no longer names: this source's items of the list outside the new set.
 	DeleteStaleRecommendationFeedItems(ctx context.Context, arg DeleteStaleRecommendationFeedItemsParams) error
+	DeleteSubjectReleaseFilters(ctx context.Context, arg DeleteSubjectReleaseFiltersParams) error
 	DeleteSubscription(ctx context.Context, id int64) error
 	// The per-language missing counters of a library are replaced as a set, so a language dropped from the profile stops showing.
 	DeleteSubtitleMissingCounters(ctx context.Context, scope string) error
@@ -877,8 +877,6 @@ type Querier interface {
 	ListFilesWithoutRelease(ctx context.Context, arg ListFilesWithoutReleaseParams) ([]ListFilesWithoutReleaseRow, error)
 	// The episode titles of the files a folder already holds, by path, for telling an episode's title from one shared by several files.
 	ListFolderFileTitles(ctx context.Context, arg ListFolderFileTitlesParams) ([]ListFolderFileTitlesRow, error)
-	// The rules of one followed person or organisation; exactly one of the two ids is given.
-	ListFollowReleaseFilters(ctx context.Context, arg ListFollowReleaseFiltersParams) ([]FollowReleaseFilter, error)
 	// Episodes of the series in a franchise of two or more series of a library, to find the events that run across them.
 	ListFranchiseEpisodes(ctx context.Context, arg ListFranchiseEpisodesParams) ([]ListFranchiseEpisodesRow, error)
 	ListFranchiseExternalIDsOfType(ctx context.Context, mediaType string) ([]ListFranchiseExternalIDsOfTypeRow, error)
@@ -953,8 +951,9 @@ type Querier interface {
 	// that item already has everything it needs, just not at the quality
 	// wanted, a different report from "missing" entirely.
 	ListIncompleteDesiredItems(ctx context.Context, arg ListIncompleteDesiredItemsParams) ([]ListIncompleteDesiredItemsRow, error)
-	// The rules a work inherits: of everyone credited in its lead person's role, and of its organisations.
-	ListInheritedReleaseFilters(ctx context.Context, workID int64) ([]FollowReleaseFilter, error)
+	// The rules a work inherits: of everyone credited in its lead person's role, of its organisations, and of its tags
+	// and the tags above them.
+	ListInheritedReleaseFilters(ctx context.Context, arg ListInheritedReleaseFiltersParams) ([]SubjectReleaseFilter, error)
 	// The SET items of works without timed parts whose release-day stamp is missing or has passed, for a re-count.
 	ListItemsAwaitingRelease(ctx context.Context, arg ListItemsAwaitingReleaseParams) ([]ListItemsAwaitingReleaseRow, error)
 	// The SET items of works with a monitored part whose time or day is recent or still ahead: what a
@@ -1157,6 +1156,8 @@ type Querier interface {
 	ListStaleVideoProbes(ctx context.Context, arg ListStaleVideoProbesParams) ([]ListStaleVideoProbesRow, error)
 	// The phashes of a root's files at these paths, taken of the bytes they hold now.
 	ListStashPhashesAt(ctx context.Context, arg ListStashPhashesAtParams) ([]ListStashPhashesAtRow, error)
+	// The rules of one followed person, organisation or tag; exactly one of the three ids is given.
+	ListSubjectReleaseFilters(ctx context.Context, arg ListSubjectReleaseFiltersParams) ([]SubjectReleaseFilter, error)
 	ListSubscriptionsForSubject(ctx context.Context, arg ListSubscriptionsForSubjectParams) ([]Subscription, error)
 	// What Solarr recorded of its own sidecars (offset, provider, score), so a probe that re-reads the sidecars does not forget it.
 	ListSubtitleKept(ctx context.Context, mediaObjectID int64) ([]ListSubtitleKeptRow, error)
@@ -1182,6 +1183,8 @@ type Querier interface {
 	ListTagsForSubject(ctx context.Context, arg ListTagsForSubjectParams) ([]TagAssignment, error)
 	// The work detail page's own need, same reasoning as ListCreditsForWorkWithPerson.
 	ListTagsForSubjectWithName(ctx context.Context, arg ListTagsForSubjectWithNameParams) ([]ListTagsForSubjectWithNameRow, error)
+	// What the tags of a work say: the tags it carries, then those of who it comes from, each with every tag above it.
+	ListTagsInEffectOnWork(ctx context.Context, workID int64) ([]ListTagsInEffectOnWorkRow, error)
 	ListTagsOfGenreTree(ctx context.Context, genreTree string) ([]Tag, error)
 	// The genres of the most works in a library.
 	ListTopGenresOfCategory(ctx context.Context, arg ListTopGenresOfCategoryParams) ([]ListTopGenresOfCategoryRow, error)
@@ -1418,11 +1421,12 @@ type Querier interface {
 	// A file keeps covering a part only where the kept work has that part; the media type places the rest again.
 	MergeDesiredItemFiles(ctx context.Context, arg MergeDesiredItemFilesParams) error
 	MergeExternalIDsInto(ctx context.Context, arg MergeExternalIDsIntoParams) error
-	MergeFollowReleaseFiltersInto(ctx context.Context, arg MergeFollowReleaseFiltersIntoParams) error
 	MergeLeadPersonInto(ctx context.Context, arg MergeLeadPersonIntoParams) error
 	MergeMonitoredInto(ctx context.Context, arg MergeMonitoredIntoParams) error
+	MergeSubjectReleaseFiltersInto(ctx context.Context, arg MergeSubjectReleaseFiltersIntoParams) error
 	MergeSubscriptionsInto(ctx context.Context, arg MergeSubscriptionsIntoParams) error
 	MergeTagAssignmentsInto(ctx context.Context, arg MergeTagAssignmentsIntoParams) error
+	MergeTagReleaseFiltersInto(ctx context.Context, arg MergeTagReleaseFiltersIntoParams) error
 	MergeWorkArrImportItems(ctx context.Context, arg MergeWorkArrImportItemsParams) error
 	MergeWorkCollectionMembersByHand(ctx context.Context, arg MergeWorkCollectionMembersByHandParams) error
 	// The dropped work's ids keep resolving, to the kept work, as aliases.

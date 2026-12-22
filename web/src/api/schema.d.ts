@@ -7583,6 +7583,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tags/{id}/release-filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** The release rules kept on this tag. Administrator only. */
+        get: operations["getTagReleaseFilters"];
+        /**
+         * Replace the release rules kept on this tag. Administrator only.
+         * @description They hold every release found for a work that carries the tag, or one below it, and has no rules of its own.
+         */
+        put: operations["setTagReleaseFilters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/works/{id}/release-filters": {
         parameters: {
             query?: never;
@@ -29125,6 +29148,61 @@ export interface operations {
         };
     };
     setOrganisationReleaseFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseFilter"][];
+            };
+        };
+        responses: {
+            /** @description The rules now held. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseFilter"][];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getTagReleaseFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules, in the order they were made. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseFilter"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setTagReleaseFilters: {
         parameters: {
             query?: never;
             header?: never;

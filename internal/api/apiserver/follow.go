@@ -16,6 +16,7 @@ import (
 const (
 	SubjectPerson       = "person"
 	SubjectOrganisation = "organisation"
+	SubjectTag          = "tag"
 )
 
 // ErrNotFollowable reports a library whose media type has nothing a follow could add: 400.
@@ -72,7 +73,7 @@ func (s *Server) followBody(w http.ResponseWriter, r *http.Request, access authz
 // writeFollowError maps the follow errors; anything else is writeError's.
 func (s *Server) writeFollowError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, ErrPersonNotFound), errors.Is(err, ErrOrganisationNotFound):
+	case errors.Is(err, ErrPersonNotFound), errors.Is(err, ErrOrganisationNotFound), errors.Is(err, ErrTagNotFound):
 		writeProblem(w, s.logger, http.StatusNotFound, TypeNotFound, "Not found", "no such person or organisation")
 	case errors.Is(err, ErrNotFollowable), errors.Is(err, ErrInvalidChoice):
 		writeProblem(w, s.logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())

@@ -81,6 +81,8 @@ func (a WorkReleaseFilters) requireSubject(ctx context.Context, subject library.
 		return nil
 	case subject.Type == apiserver.SubjectOrganisation:
 		return apiserver.ErrOrganisationNotFound
+	case subject.Type == apiserver.SubjectTag:
+		return apiserver.ErrTagNotFound
 	default:
 		return apiserver.ErrPersonNotFound
 	}

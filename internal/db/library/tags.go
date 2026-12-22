@@ -525,6 +525,11 @@ func mergeTag(ctx context.Context, queries *librarydb.Queries, from librarydb.Ta
 	if err := queries.MoveTagAssignments(ctx, librarydb.MoveTagAssignmentsParams{IntoID: intoID, FromID: from.ID}); err != nil {
 		return err
 	}
+	if err := queries.MergeTagReleaseFiltersInto(ctx, librarydb.MergeTagReleaseFiltersIntoParams{
+		IntoID: sql.NullInt64{Int64: intoID, Valid: true}, FromID: sql.NullInt64{Int64: from.ID, Valid: true},
+	}); err != nil {
+		return err
+	}
 	if err := queries.MoveTagAliases(ctx, librarydb.MoveTagAliasesParams{IntoID: intoID, FromID: from.ID}); err != nil {
 		return err
 	}

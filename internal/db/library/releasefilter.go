@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -65,35 +66,54 @@ func (r ReleaseFilters) Replace(ctx context.Context, workID int64, filters []Rel
 	return nil
 }
 
-// ForWork answers the rules a work's releases are held against: its own, or without any, those of who it comes from.
+// ForWork answers the rules a work's releases are held against: its own, or without any, those of who it comes from
+// and of its tags.
 func (r ReleaseFilters) ForWork(ctx context.Context, workID int64) ([]ReleaseFilter, error) {
 	own, err := r.List(ctx, workID)
 	if err != nil || len(own) > 0 {
 		return own, err
 	}
-	rows, err := librarydb.New(r.store.Read()).ListInheritedReleaseFilters(ctx, workID)
+	tags, err := TagsInEffect(ctx, r.store, workID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, len(tags))
+	for i, tag := range tags {
+		ids[i] = tag.ID
+	}
+	encoded, err := json.Marshal(ids)
+	if err != nil {
+		return nil, fmt.Errorf("library: encode tag ids: %w", err)
+	}
+	rows, err := librarydb.New(r.store.Read()).ListInheritedReleaseFilters(ctx, librarydb.ListInheritedReleaseFiltersParams{
+		WorkID: workID, TagIds: string(encoded),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("library: list inherited release filters: %w", err)
 	}
 	return followFilters(rows), nil
 }
 
-// ListOfSubject answers the rules kept on a followed person or organisation.
+// ListOfSubject answers the rules kept on a followed person, organisation or tag.
 func (r ReleaseFilters) ListOfSubject(ctx context.Context, subject Subject) ([]ReleaseFilter, error) {
-	person, organisation := subject.columns()
-	rows, err := librarydb.New(r.store.Read()).ListFollowReleaseFilters(ctx, librarydb.ListFollowReleaseFiltersParams{PersonID: person, OrganisationID: organisation})
+	person, organisation, tag := subject.columns()
+	rows, err := librarydb.New(r.store.Read()).ListSubjectReleaseFilters(ctx, librarydb.ListSubjectReleaseFiltersParams{
+		PersonID: person, OrganisationID: organisation, TagID: tag,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("library: list followed release filters: %w", err)
 	}
 	return followFilters(rows), nil
 }
 
-// ReplaceOfSubject makes the given rules the whole set of a followed person or organisation.
+// ReplaceOfSubject makes the given rules the whole set of a followed person, organisation or tag.
 func (r ReleaseFilters) ReplaceOfSubject(ctx context.Context, subject Subject, filters []ReleaseFilter) error {
-	person, organisation := subject.columns()
+	person, organisation, tag := subject.columns()
 	err := r.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
-		if err := queries.DeleteFollowReleaseFilters(ctx, librarydb.DeleteFollowReleaseFiltersParams{PersonID: person, OrganisationID: organisation}); err != nil {
+		if err := queries.DeleteSubjectReleaseFilters(ctx, librarydb.DeleteSubjectReleaseFiltersParams{
+			PersonID: person, OrganisationID: organisation, TagID: tag,
+		}); err != nil {
 			return err
 		}
 		for _, filter := range filters {
@@ -101,8 +121,8 @@ func (r ReleaseFilters) ReplaceOfSubject(ctx context.Context, subject Subject, f
 			if filter.IsRegex {
 				regex = 1
 			}
-			if err := queries.CreateFollowReleaseFilter(ctx, librarydb.CreateFollowReleaseFilterParams{
-				PersonID: person, OrganisationID: organisation, Kind: filter.Kind, Value: filter.Value, IsRegex: regex,
+			if err := queries.CreateSubjectReleaseFilter(ctx, librarydb.CreateSubjectReleaseFilterParams{
+				PersonID: person, OrganisationID: organisation, TagID: tag, Kind: filter.Kind, Value: filter.Value, IsRegex: regex,
 				Score: filter.Score, CreatedAt: r.store.Now().Unix(),
 			}); err != nil {
 				return err
@@ -116,13 +136,16 @@ func (r ReleaseFilters) ReplaceOfSubject(ctx context.Context, subject Subject, f
 	return nil
 }
 
-// SubjectExists says whether the person or organisation is known.
+// SubjectExists says whether the person, organisation or tag is known.
 func (r ReleaseFilters) SubjectExists(ctx context.Context, subject Subject) (bool, error) {
 	queries := librarydb.New(r.store.Read())
 	var err error
-	if subject.Type == "organisation" {
+	switch subject.Type {
+	case SubjectTag:
+		_, err = queries.GetTag(ctx, subject.ID)
+	case "organisation":
 		_, err = queries.GetOrganisation(ctx, subject.ID)
-	} else {
+	default:
 		_, err = queries.GetPerson(ctx, subject.ID)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
@@ -134,16 +157,22 @@ func (r ReleaseFilters) SubjectExists(ctx context.Context, subject Subject) (boo
 	return true, nil
 }
 
-// columns is the subject as the id column it is stored in, the other one null.
-func (s Subject) columns() (person, organisation sql.NullInt64) {
+// SubjectTag is the tag as a subject of release filters; nothing follows a tag.
+const SubjectTag = "tag"
+
+// columns is the subject as the id column it is stored in, the others null.
+func (s Subject) columns() (person, organisation, tag sql.NullInt64) {
 	id := sql.NullInt64{Int64: s.ID, Valid: true}
-	if s.Type == "organisation" {
-		return person, id
+	switch s.Type {
+	case SubjectTag:
+		return person, organisation, id
+	case "organisation":
+		return person, id, tag
 	}
-	return id, organisation
+	return id, organisation, tag
 }
 
-func followFilters(rows []librarydb.FollowReleaseFilter) []ReleaseFilter {
+func followFilters(rows []librarydb.SubjectReleaseFilter) []ReleaseFilter {
 	filters := make([]ReleaseFilter, len(rows))
 	for i, row := range rows {
 		filters[i] = ReleaseFilter{Kind: row.Kind, Value: row.Value, IsRegex: row.IsRegex == 1, Score: row.Score}

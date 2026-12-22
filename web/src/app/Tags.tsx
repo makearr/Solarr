@@ -15,6 +15,7 @@ import { HeartButton } from "@/ui/HeartButton";
 
 import { Card } from "./SettingsCard";
 import { orderedTags } from "./TagChips";
+import { TagPolicyPanel } from "./TagPolicyPanel";
 import { Tag as TagIcon } from "lucide-react";
 import { EmptyState } from "@/ui/EmptyState";
 
@@ -283,6 +284,7 @@ export function Tags() {
       {remove.isError && <p className="text-xs text-danger">{t("tags.thatCouldNotBe")}</p>}
       {block.isError && <p className="text-xs text-danger">{t("tags.thatCouldNotBe2")}</p>}
       {administrator && <BlockedTags />}
+      {openTag && administrator && <TagPolicyPanel key={openTag.id} tag={openTag} />}
       {openTag && <TagItems tag={openTag} />}
       {dialog}
     </Card>

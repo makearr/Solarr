@@ -22,8 +22,8 @@ UPDATE OR IGNORE credit SET person_id = sqlc.arg(winner_id) WHERE person_id = sq
 -- name: MergeExternalIDsInto :exec
 UPDATE OR IGNORE person_external_id SET person_id = sqlc.arg(winner_id) WHERE person_id = sqlc.arg(loser_id);
 
--- name: MergeFollowReleaseFiltersInto :exec
-UPDATE OR IGNORE follow_release_filter SET person_id = sqlc.arg(winner_id) WHERE person_id = sqlc.arg(loser_id);
+-- name: MergeSubjectReleaseFiltersInto :exec
+UPDATE OR IGNORE subject_release_filter SET person_id = sqlc.arg(winner_id) WHERE person_id = sqlc.arg(loser_id);
 
 -- name: MergeAliasesInto :exec
 UPDATE OR IGNORE person_alias SET person_id = sqlc.arg(winner_id) WHERE person_id = sqlc.arg(loser_id);

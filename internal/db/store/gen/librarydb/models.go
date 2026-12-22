@@ -403,17 +403,6 @@ type FileTrackClaim struct {
 	RecordingMbid string
 }
 
-type FollowReleaseFilter struct {
-	ID             int64
-	PersonID       sql.NullInt64
-	OrganisationID sql.NullInt64
-	Kind           string
-	Value          string
-	IsRegex        int64
-	Score          int64
-	CreatedAt      int64
-}
-
 type GenreTree struct {
 	Key           string
 	SeededVersion int64
@@ -1084,6 +1073,18 @@ type SimilarReport struct {
 	Level      string
 	ComputedAt int64
 	GroupsJson string
+}
+
+type SubjectReleaseFilter struct {
+	ID             int64
+	PersonID       sql.NullInt64
+	OrganisationID sql.NullInt64
+	TagID          sql.NullInt64
+	Kind           string
+	Value          string
+	IsRegex        int64
+	Score          int64
+	CreatedAt      int64
 }
 
 type Subscription struct {

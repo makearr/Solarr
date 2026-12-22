@@ -16,6 +16,9 @@ import (
 // ErrOrganisationNotFound reports an organisation no library the caller may read knows of: 404, never 403.
 var ErrOrganisationNotFound = errors.New("apiserver: organisation not found")
 
+// ErrTagNotFound reports an unknown tag.
+var ErrTagNotFound = errors.New("apiserver: tag not found")
+
 // OrganisationsReader lists and reads the labels, networks, studios and publishers of every media type.
 type OrganisationsReader interface {
 	ListOrganisations(ctx context.Context, query PeopleQuery, after paginate.TextCursor, limit int) ([]gen.OrganisationEntry, error)

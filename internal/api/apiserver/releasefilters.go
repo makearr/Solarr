@@ -15,9 +15,9 @@ type WorkReleaseFilters interface {
 	List(ctx context.Context, workID int64) ([]gen.ReleaseFilter, error)
 	// Replace makes the rules the work's whole set; ErrInvalidChoice names the first rule that cannot be kept.
 	Replace(ctx context.Context, workID int64, filters []gen.ReleaseFilter) error
-	// ListOfSubject answers the rules kept on a person or organisation; ErrPersonNotFound or ErrOrganisationNotFound for an unknown one.
+	// ListOfSubject answers the rules kept on a person, organisation or tag; ErrPersonNotFound, ErrOrganisationNotFound or ErrTagNotFound for an unknown one.
 	ListOfSubject(ctx context.Context, subject string, id int64) ([]gen.ReleaseFilter, error)
-	// ReplaceOfSubject makes the rules the whole set of a person or organisation; errors as ListOfSubject and Replace.
+	// ReplaceOfSubject makes the rules the whole set of a person, organisation or tag; errors as ListOfSubject and Replace.
 	ReplaceOfSubject(ctx context.Context, subject string, id int64, filters []gen.ReleaseFilter) error
 }
 
@@ -70,6 +70,21 @@ func (s *Server) mountReleaseFilters(router chi.Router) {
 	}
 	mount("/people", s.GetPersonReleaseFilters, s.SetPersonReleaseFilters)
 	mount("/organisations", s.GetOrganisationReleaseFilters, s.SetOrganisationReleaseFilters)
+	mount("/tags", s.GetTagReleaseFilters, s.SetTagReleaseFilters)
+}
+
+// GetTagReleaseFilters answers the rules kept on a tag. Administrator only.
+func (s *Server) GetTagReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
+	if s.requireAdministrator(w, r) {
+		s.getSubjectFilters(w, r, SubjectTag, id)
+	}
+}
+
+// SetTagReleaseFilters replaces them. Administrator only.
+func (s *Server) SetTagReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
+	if s.requireAdministrator(w, r) {
+		s.setSubjectFilters(w, r, SubjectTag, id)
+	}
 }
 
 // GetPersonReleaseFilters answers the rules kept on a person. Administrator only.

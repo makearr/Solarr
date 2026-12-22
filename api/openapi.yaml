@@ -11548,6 +11548,53 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /tags/{id}/release-filters:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getTagReleaseFilters
+      tags: [library]
+      summary: The release rules kept on this tag. Administrator only.
+      responses:
+        "200":
+          description: The rules, in the order they were made.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ReleaseFilter" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setTagReleaseFilters
+      tags: [library]
+      summary: Replace the release rules kept on this tag. Administrator only.
+      description: >-
+        They hold every release found for a work that carries the tag, or one below it, and has no rules of its own.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "#/components/schemas/ReleaseFilter" }
+      responses:
+        "200":
+          description: The rules now held.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ReleaseFilter" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /works/{id}/release-filters:
     parameters:
       - name: id

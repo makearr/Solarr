@@ -12,10 +12,11 @@ type Rule = components["schemas"]["ReleaseFilter"];
 
 const KINDS: Rule["kind"][] = ["must_contain", "must_not_contain", "prefer", "group_allow", "group_deny"];
 
-/** What the rules are kept on: one work, or a person or organisation whose works inherit them. */
-export type FilterOwner = { kind: "work" | "person" | "organisation"; id: number };
+/** What the rules are kept on: one work, or a person, organisation or tag whose works inherit them. */
+export type FilterOwner = { kind: "work" | "person" | "organisation" | "tag"; id: number };
 
-const PATHS = { work: "/works/{id}/release-filters", person: "/people/{id}/release-filters", organisation: "/organisations/{id}/release-filters" } as const;
+const PATHS = { work: "/works/{id}/release-filters", person: "/people/{id}/release-filters", organisation: "/organisations/{id}/release-filters", tag: "/tags/{id}/release-filters" } as const;
+const HELP = { work: "releaseFilters.help", person: "releaseFilters.helpFollowed", organisation: "releaseFilters.helpFollowed", tag: "releaseFilters.helpTag" } as const;
 
 /** Sonarr's release profiles and Medusa's per-show require and ignore words, kept on the work or on who it comes from. */
 export function ReleaseFiltersDialog({ owner, title, onClose }: { owner: FilterOwner; title?: string; onClose: () => void }) {
@@ -46,7 +47,7 @@ export function ReleaseFiltersDialog({ owner, title, onClose }: { owner: FilterO
   return (
     <Dialog title={t("releaseFilters.title")} description={title} width="wide" onClose={onClose}>
       <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-ink-muted">{t(owner.kind === "work" ? "releaseFilters.help" : "releaseFilters.helpFollowed")}</p>
+        <p className="text-xs text-ink-muted">{t(HELP[owner.kind])}</p>
         {rules.length === 0 && !stored.isLoading && <p className="text-ink-muted">{t("releaseFilters.none")}</p>}
         {rules.map((rule, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2">

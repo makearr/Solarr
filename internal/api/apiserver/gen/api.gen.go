@@ -15218,6 +15218,9 @@ type MergeTagJSONBody struct {
 	IntoId int64 `json:"into_id"`
 }
 
+// SetTagReleaseFiltersJSONBody defines body for SetTagReleaseFilters for application/json ContentType.
+type SetTagReleaseFiltersJSONBody = []ReleaseFilter
+
 // GetTranscodeFiguresParams defines parameters for GetTranscodeFigures.
 type GetTranscodeFiguresParams struct {
 	// From Unix seconds.
@@ -16211,6 +16214,9 @@ type EditTagJSONRequestBody EditTagJSONBody
 
 // MergeTagJSONRequestBody defines body for MergeTag for application/json ContentType.
 type MergeTagJSONRequestBody MergeTagJSONBody
+
+// SetTagReleaseFiltersJSONRequestBody defines body for SetTagReleaseFilters for application/json ContentType.
+type SetTagReleaseFiltersJSONRequestBody = SetTagReleaseFiltersJSONBody
 
 // CreateTargetProfileJSONRequestBody defines body for CreateTargetProfile for application/json ContentType.
 type CreateTargetProfileJSONRequestBody = TargetProfile
@@ -17591,6 +17597,12 @@ type ServerInterface interface {
 	// MergeTag Fold this tag into another of its genre tree: works, aliases and children move over, its name becomes an alias. Administrator only.
 	// (POST /tags/{id}/merge)
 	MergeTag(w http.ResponseWriter, r *http.Request, id int64)
+	// GetTagReleaseFilters The release rules kept on this tag. Administrator only.
+	// (GET /tags/{id}/release-filters)
+	GetTagReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
+	// SetTagReleaseFilters Replace the release rules kept on this tag. Administrator only.
+	// (PUT /tags/{id}/release-filters)
+	SetTagReleaseFilters(w http.ResponseWriter, r *http.Request, id int64)
 	// ListTargetProfiles Every content profile (anime, sports, CD ...) with its recommended settings.
 	// (GET /targetprofiles)
 	ListTargetProfiles(w http.ResponseWriter, r *http.Request)
@@ -20419,6 +20431,18 @@ func (_ Unimplemented) BlockTag(w http.ResponseWriter, r *http.Request, id int64
 // MergeTag Fold this tag into another of its genre tree: works, aliases and children move over, its name becomes an alias. Administrator only.
 // (POST /tags/{id}/merge)
 func (_ Unimplemented) MergeTag(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTagReleaseFilters The release rules kept on this tag. Administrator only.
+// (GET /tags/{id}/release-filters)
+func (_ Unimplemented) GetTagReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetTagReleaseFilters Replace the release rules kept on this tag. Administrator only.
+// (PUT /tags/{id}/release-filters)
+func (_ Unimplemented) SetTagReleaseFilters(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32515,6 +32539,58 @@ func (siw *ServerInterfaceWrapper) MergeTag(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetTagReleaseFilters operation middleware
+func (siw *ServerInterfaceWrapper) GetTagReleaseFilters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTagReleaseFilters(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetTagReleaseFilters operation middleware
+func (siw *ServerInterfaceWrapper) SetTagReleaseFilters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetTagReleaseFilters(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTargetProfiles operation middleware
 func (siw *ServerInterfaceWrapper) ListTargetProfiles(w http.ResponseWriter, r *http.Request) {
 
@@ -36983,6 +37059,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/organisations/{id}/release-filters", wrapper.SetOrganisationReleaseFilters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/tags/{id}/release-filters", wrapper.GetTagReleaseFilters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/tags/{id}/release-filters", wrapper.SetTagReleaseFilters)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/works/{id}/release-filters", wrapper.GetWorkReleaseFilters)

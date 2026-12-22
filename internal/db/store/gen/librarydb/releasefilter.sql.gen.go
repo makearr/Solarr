@@ -10,14 +10,15 @@ import (
 	"database/sql"
 )
 
-const createFollowReleaseFilter = `-- name: CreateFollowReleaseFilter :exec
-INSERT OR REPLACE INTO follow_release_filter (person_id, organisation_id, kind, value, is_regex, score, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+const createSubjectReleaseFilter = `-- name: CreateSubjectReleaseFilter :exec
+INSERT OR REPLACE INTO subject_release_filter (person_id, organisation_id, tag_id, kind, value, is_regex, score, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
 
-type CreateFollowReleaseFilterParams struct {
+type CreateSubjectReleaseFilterParams struct {
 	PersonID       sql.NullInt64
 	OrganisationID sql.NullInt64
+	TagID          sql.NullInt64
 	Kind           string
 	Value          string
 	IsRegex        int64
@@ -25,10 +26,11 @@ type CreateFollowReleaseFilterParams struct {
 	CreatedAt      int64
 }
 
-func (q *Queries) CreateFollowReleaseFilter(ctx context.Context, arg CreateFollowReleaseFilterParams) error {
-	_, err := q.db.ExecContext(ctx, createFollowReleaseFilter,
+func (q *Queries) CreateSubjectReleaseFilter(ctx context.Context, arg CreateSubjectReleaseFilterParams) error {
+	_, err := q.db.ExecContext(ctx, createSubjectReleaseFilter,
 		arg.PersonID,
 		arg.OrganisationID,
+		arg.TagID,
 		arg.Kind,
 		arg.Value,
 		arg.IsRegex,
@@ -67,17 +69,19 @@ func (q *Queries) CreateWorkReleaseFilter(ctx context.Context, arg CreateWorkRel
 	return err
 }
 
-const deleteFollowReleaseFilters = `-- name: DeleteFollowReleaseFilters :exec
-DELETE FROM follow_release_filter WHERE person_id IS ?1 AND organisation_id IS ?2
+const deleteSubjectReleaseFilters = `-- name: DeleteSubjectReleaseFilters :exec
+DELETE FROM subject_release_filter
+WHERE person_id IS ?1 AND organisation_id IS ?2 AND tag_id IS ?3
 `
 
-type DeleteFollowReleaseFiltersParams struct {
+type DeleteSubjectReleaseFiltersParams struct {
 	PersonID       sql.NullInt64
 	OrganisationID sql.NullInt64
+	TagID          sql.NullInt64
 }
 
-func (q *Queries) DeleteFollowReleaseFilters(ctx context.Context, arg DeleteFollowReleaseFiltersParams) error {
-	_, err := q.db.ExecContext(ctx, deleteFollowReleaseFilters, arg.PersonID, arg.OrganisationID)
+func (q *Queries) DeleteSubjectReleaseFilters(ctx context.Context, arg DeleteSubjectReleaseFiltersParams) error {
+	_, err := q.db.ExecContext(ctx, deleteSubjectReleaseFilters, arg.PersonID, arg.OrganisationID, arg.TagID)
 	return err
 }
 
@@ -90,30 +94,41 @@ func (q *Queries) DeleteWorkReleaseFilters(ctx context.Context, workID int64) er
 	return err
 }
 
-const listFollowReleaseFilters = `-- name: ListFollowReleaseFilters :many
-SELECT id, person_id, organisation_id, kind, value, is_regex, score, created_at
-FROM follow_release_filter WHERE person_id IS ?1 AND organisation_id IS ?2 ORDER BY id
+const listInheritedReleaseFilters = `-- name: ListInheritedReleaseFilters :many
+SELECT id, person_id, organisation_id, tag_id, kind, value, is_regex, score, created_at
+FROM subject_release_filter f
+WHERE f.person_id IN (
+    SELECT c.person_id FROM work w
+    JOIN credit c ON c.work_id = w.id AND c.edition_id = 0 AND c.part_id = 0
+    WHERE w.id = ?1
+      AND c.role IN (SELECT l.role FROM credit l WHERE l.work_id = w.id AND l.person_id = w.lead_person_id))
+  OR f.person_id = (SELECT lead_person_id FROM work WHERE work.id = ?1)
+  OR f.organisation_id IN (SELECT organisation_id FROM work_organisation WHERE work_id = ?1)
+  OR f.tag_id IN (SELECT k.value FROM json_each(CAST(?2 AS TEXT)) k)
+ORDER BY f.id
 `
 
-type ListFollowReleaseFiltersParams struct {
-	PersonID       sql.NullInt64
-	OrganisationID sql.NullInt64
+type ListInheritedReleaseFiltersParams struct {
+	WorkID int64
+	TagIds string
 }
 
-// The rules of one followed person or organisation; exactly one of the two ids is given.
-func (q *Queries) ListFollowReleaseFilters(ctx context.Context, arg ListFollowReleaseFiltersParams) ([]FollowReleaseFilter, error) {
-	rows, err := q.db.QueryContext(ctx, listFollowReleaseFilters, arg.PersonID, arg.OrganisationID)
+// The rules a work inherits: of everyone credited in its lead person's role, of its organisations, and of its tags
+// and the tags above them.
+func (q *Queries) ListInheritedReleaseFilters(ctx context.Context, arg ListInheritedReleaseFiltersParams) ([]SubjectReleaseFilter, error) {
+	rows, err := q.db.QueryContext(ctx, listInheritedReleaseFilters, arg.WorkID, arg.TagIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []FollowReleaseFilter{}
+	items := []SubjectReleaseFilter{}
 	for rows.Next() {
-		var i FollowReleaseFilter
+		var i SubjectReleaseFilter
 		if err := rows.Scan(
 			&i.ID,
 			&i.PersonID,
 			&i.OrganisationID,
+			&i.TagID,
 			&i.Kind,
 			&i.Value,
 			&i.IsRegex,
@@ -133,33 +148,34 @@ func (q *Queries) ListFollowReleaseFilters(ctx context.Context, arg ListFollowRe
 	return items, nil
 }
 
-const listInheritedReleaseFilters = `-- name: ListInheritedReleaseFilters :many
-SELECT id, person_id, organisation_id, kind, value, is_regex, score, created_at
-FROM follow_release_filter f
-WHERE f.person_id IN (
-    SELECT c.person_id FROM work w
-    JOIN credit c ON c.work_id = w.id AND c.edition_id = 0 AND c.part_id = 0
-    WHERE w.id = ?1
-      AND c.role IN (SELECT l.role FROM credit l WHERE l.work_id = w.id AND l.person_id = w.lead_person_id))
-  OR f.person_id = (SELECT lead_person_id FROM work WHERE work.id = ?1)
-  OR f.organisation_id IN (SELECT organisation_id FROM work_organisation WHERE work_id = ?1)
-ORDER BY f.id
+const listSubjectReleaseFilters = `-- name: ListSubjectReleaseFilters :many
+SELECT id, person_id, organisation_id, tag_id, kind, value, is_regex, score, created_at
+FROM subject_release_filter
+WHERE person_id IS ?1 AND organisation_id IS ?2 AND tag_id IS ?3
+ORDER BY id
 `
 
-// The rules a work inherits: of everyone credited in its lead person's role, and of its organisations.
-func (q *Queries) ListInheritedReleaseFilters(ctx context.Context, workID int64) ([]FollowReleaseFilter, error) {
-	rows, err := q.db.QueryContext(ctx, listInheritedReleaseFilters, workID)
+type ListSubjectReleaseFiltersParams struct {
+	PersonID       sql.NullInt64
+	OrganisationID sql.NullInt64
+	TagID          sql.NullInt64
+}
+
+// The rules of one followed person, organisation or tag; exactly one of the three ids is given.
+func (q *Queries) ListSubjectReleaseFilters(ctx context.Context, arg ListSubjectReleaseFiltersParams) ([]SubjectReleaseFilter, error) {
+	rows, err := q.db.QueryContext(ctx, listSubjectReleaseFilters, arg.PersonID, arg.OrganisationID, arg.TagID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []FollowReleaseFilter{}
+	items := []SubjectReleaseFilter{}
 	for rows.Next() {
-		var i FollowReleaseFilter
+		var i SubjectReleaseFilter
 		if err := rows.Scan(
 			&i.ID,
 			&i.PersonID,
 			&i.OrganisationID,
+			&i.TagID,
 			&i.Kind,
 			&i.Value,
 			&i.IsRegex,
@@ -216,4 +232,18 @@ func (q *Queries) ListWorkReleaseFilters(ctx context.Context, workID int64) ([]W
 		return nil, err
 	}
 	return items, nil
+}
+
+const mergeTagReleaseFiltersInto = `-- name: MergeTagReleaseFiltersInto :exec
+UPDATE OR IGNORE subject_release_filter SET tag_id = ?1 WHERE tag_id = ?2
+`
+
+type MergeTagReleaseFiltersIntoParams struct {
+	IntoID sql.NullInt64
+	FromID sql.NullInt64
+}
+
+func (q *Queries) MergeTagReleaseFiltersInto(ctx context.Context, arg MergeTagReleaseFiltersIntoParams) error {
+	_, err := q.db.ExecContext(ctx, mergeTagReleaseFiltersInto, arg.IntoID, arg.FromID)
+	return err
 }
