@@ -80,16 +80,22 @@ func (a UnidentifiedTV) PlaceFile(
 }
 
 // continuedOf is the episode a queued file's own candidate says it is, when one does.
+// Several such candidates are a choice still to be made, so none of them is taken.
 func continuedOf(row library.Row) (int, []int) {
+	var group, found int
+	var parts []int
 	for _, candidate := range row.Candidates {
 		if candidate.Provider != tv.ProviderContinued {
 			continue
 		}
-		if _, group, parts, ok := tv.ReadContinued(candidate.ExternalID); ok {
-			return group, parts
+		if _, of, held, ok := tv.ReadContinued(candidate.ExternalID); ok {
+			group, parts, found = of, held, found+1
 		}
 	}
-	return 0, nil
+	if found != 1 {
+		return 0, nil
+	}
+	return group, parts
 }
 
 func translateTVResolveError(err error) error {

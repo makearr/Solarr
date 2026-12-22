@@ -3,6 +3,7 @@ package tv
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -55,7 +56,15 @@ func (i Identifier) Resolve(ctx context.Context, categoryID int64, entry library
 	// Episodes a person gave stand; the ones the name states give way to the title it carries, as in a scan.
 	if named {
 		look := secondLook{reader: i.Service.Reader, categoryID: categoryID, workID: workID, now: i.Clock.Now()}
-		keys = look.byTitleOverNumber(ctx, entry.RelPath, keys)
+		info, _ := parsetv.ParsePath(entry.RelPath, i.Clock.Now())
+		numbers := newNumbering(look.series(ctx).Episodes)
+		numbers.scene = sceneNumbers{}
+		read, rivals := numbers.read(info, entry.RelPath, 0)
+		keys = look.byTitleOverNumber(ctx, entry.RelPath, read)
+		if rivals != nil && slices.Equal(keys, read) {
+			rejection := numbers.ambiguity(rivals)
+			return 0, fmt.Errorf("%w: %s or %s", ErrNoEpisodes, rejection.Wanted, rejection.Got)
+		}
 	}
 	keepMonitoring := false
 	if category, found := i.Categories.Category(categoryID); found {

@@ -397,6 +397,8 @@ var ErrWaitToPlace = errors.New("batch: the library cannot take it yet")
 // HoldError is a unit whose files are good but that waits for a person, Reason saying why (which episode it is).
 type HoldError struct {
 	Reason string
+	// Candidates, when given, are what the person picks from.
+	Candidates []model.Identification
 }
 
 func (e *HoldError) Error() string { return e.Reason }

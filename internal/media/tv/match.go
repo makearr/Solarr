@@ -3,6 +3,7 @@ package tv
 import (
 	"context"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -142,7 +143,15 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 		info, ok := parsetv.ParsePath(file.RelPath, now)
 		keys := partKeys(info)
 		if series != 0 && ok {
-			keys = look.byTitleOverNumber(ctx, file.RelPath, keys)
+			numbers := newNumbering(look.series(ctx).Episodes)
+			// The library's own files are numbered as the library is, not as the scene releases them.
+			numbers.scene = sceneNumbers{}
+			read, rivals := numbers.read(info, file.RelPath, probe.Measured.Duration)
+			keys = look.byTitleOverNumber(ctx, file.RelPath, read)
+			if rivals != nil && slices.Equal(keys, read) {
+				match.Files[file.RelPath] = batch.FileMatch{Unplaced: true, Candidates: numbers.choices(look.series(ctx).IDs[ProviderTVDB], rivals)}
+				continue
+			}
 		}
 		if series != 0 && (!ok || len(keys) == 0) && model.AcceptsFolderMatch(model.FolderExactMatch, resolver.Threshold) {
 			if keys = look.byTags(ctx, probe.Tags); len(keys) == 0 {
@@ -164,7 +173,8 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 	}
 	// A file the series has no episode for may be one numbered past its season's end: the person sees which.
 	for relPath, file := range match.Files {
-		if series == 0 {
+		// A file whose readings are to be picked between keeps those choices.
+		if series == 0 || slices.ContainsFunc(file.Candidates, hasPartChoice) {
 			continue
 		}
 		if continued, found := look.continued(ctx, relPath); found {
@@ -173,6 +183,10 @@ func (m Matcher) matchFiles(ctx context.Context, resolver Resolver, request batc
 		}
 	}
 	return match
+}
+
+func hasPartChoice(candidate model.Identification) bool {
+	return slices.ContainsFunc(candidate.Evidence, func(fact model.MatchEvidence) bool { return fact.Kind == model.EvidencePartChoice })
 }
 
 // unitFolder is the name a downloaded unit's series is looked up by: its own folder, the series folder above a season

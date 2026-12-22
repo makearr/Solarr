@@ -77,7 +77,7 @@ export function CandidateList({
                 {t("candidateList.noClient", { protocol: decision.protocol })}
               </span>
             )}
-            {decision.outcome === "ACCEPT" && !decision.blocklisted && !decision.no_client && (
+            {sendable(decision) && !decision.blocklisted && !decision.no_client && (
               <button
                 type="button"
                 onClick={() => onSend(decision.id)}
@@ -118,7 +118,9 @@ export function CandidateList({
             <ul className="text-xs text-danger">
               {decision.rejections.map((rejection, index) => (
                 <li key={index}>
-                  {t("candidateList.wantedGot", { field: rejection.field, wanted: rejection.wanted, got: rejection.got })}
+                  {rejection.rule === AMBIGUOUS
+                    ? t("candidateList.ambiguousNumbering", { first: rejection.wanted, others: rejection.got })
+                    : t("candidateList.wantedGot", { field: rejection.field, wanted: rejection.wanted, got: rejection.got })}
                 </li>
               ))}
             </ul>
@@ -134,6 +136,16 @@ export function CandidateList({
       ))}
       </ul>
     </div>
+  );
+}
+
+const AMBIGUOUS = "ambiguous_numbering";
+
+// A person may also send what was refused only for which of several readings its numbers mean.
+function sendable(decision: CandidateDecision) {
+  return (
+    decision.outcome === "ACCEPT" ||
+    (decision.rejections.length > 0 && decision.rejections.every((rejection) => rejection.rule === AMBIGUOUS))
   );
 }
 

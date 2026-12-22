@@ -563,6 +563,9 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
     (candidate) => candidate.provider && candidate.external_id && candidate.evidence?.some((fact) => fact.kind === "exact_title_year"),
   );
 
+  // Readings a person picks between: the unit cannot be placed as it stands.
+  const partChoices = (unit.candidates ?? []).filter((candidate) => candidate.evidence?.some((fact) => fact.kind === "part_choice"));
+
   const commit = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async (as?: IdentityChoice) => {
@@ -607,7 +610,7 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             <span className="text-ink-muted">{describeTransfer(unit.transfer_methods!)}</span>
           )}
         </button>
-        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && (
+        {commitsHeld && unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && !otherType && ((unit.candidates?.length ?? 0) > 0 || unit.work_id != null) && guessPlaceable && partChoices.length === 0 && (
           <button
             type="button"
             onClick={() => commit.mutate()}
@@ -631,6 +634,18 @@ function UnitRow({ sessionId, unit, categoryId: sessionCategoryId }: { sessionId
             {t("importSessions.confirmExact")}
           </button>
         )}
+        {commitsHeld && unit.decision === "QUEUE" && partChoices.map((choice) => (
+          <button
+            key={choice.external_id}
+            type="button"
+            onClick={() => commit.mutate({ provider: choice.provider!, external_id: choice.external_id! })}
+            disabled={commit.isPending}
+            className="shrink-0 rounded-md border border-accent px-2 py-1 text-accent hover:bg-accent hover:text-accent-ink
+                       disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {t("importSessions.placeAs", { episode: choice.evidence?.find((fact) => fact.kind === "part_choice")?.detail ?? "" })}
+          </button>
+        ))}
         {unit.decision === "QUEUE" && unit.reason !== "IDENTIFYING" && otherLibraries.map((target) => (
           <button
             key={target.id}

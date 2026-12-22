@@ -15,6 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsetv"
 	"github.com/makearr/Solarr/internal/identify/score"
 	"github.com/makearr/Solarr/internal/media"
@@ -78,6 +79,8 @@ type wanted struct {
 	names map[string]bool
 	// scene reads a release's numbers as the scene's where TheXEM maps the series.
 	scene sceneNumbers
+	// numbers reads a release by every stored ordering.
+	numbers numbering
 	// broadcasts are the other series that air what this season holds, by the title their releases carry.
 	broadcasts []broadcastNumbering
 }
@@ -119,7 +122,7 @@ func (s Search) wantedFor(ctx context.Context, item librarydb.DesiredItem, only 
 		season: season, missing: map[int]library.SeriesEpisode{}, title: detail.Summary.Title, aliases: detail.Aliases,
 		tvdb: detail.IDs[ProviderTVDB], otherIDs: otherQueryIDs(detail.IDs), year: detail.Summary.Year, absolute: map[int]int{},
 		anime: SeriesType(detail.Summary.Fields["series_type"]) == SeriesAnime,
-		daily: SeriesType(detail.Summary.Fields["series_type"]) == SeriesDaily, scene: newSceneNumbers(detail.Episodes),
+		daily: SeriesType(detail.Summary.Fields["series_type"]) == SeriesDaily, scene: newSceneNumbers(detail.Episodes), numbers: newNumbering(detail.Episodes),
 	}
 	var runtimeSum, runtimeCount int64
 	for _, episode := range detail.Episodes {
@@ -246,7 +249,7 @@ func (s Search) ReleaseParts(ctx context.Context, itemID int64, release library.
 		return nil
 	}
 	// The release was judged for this season, often by the indexer's ids, so its title need not name the series.
-	numbers, covered := w.coverageOf(info, true)
+	numbers, covered := w.coverageOf(info, true, release.Title)
 	if !covered {
 		return nil
 	}
@@ -592,17 +595,25 @@ func (seasonSpec) Read(w wanted, raw indexer.RawItem, conn judge.Conn, now time.
 		if verdict == works.IDsDiffer {
 			return works.Release{}, false
 		}
-		if numbers, ok = w.coverageOf(info, verdict == works.IDsSame); !ok {
+		if numbers, ok = w.coverageOf(info, verdict == works.IDsSame, raw.Title); !ok {
 			return works.Release{}, false
 		}
 	}
 	facts := releasefacts.FromRelease(info.Claims, info.ReleaseGroup, raw, conn.Impl)
 	held := releaseEpisodes(info, len(numbers), w.allCount)
 	releasefacts.EstimateBitrate(&facts, raw.SizeBytes, held, w.runtimeMs)
-	return works.Release{
+	release := works.Release{
 		Facts: facts, ReleaseGroup: info.ReleaseGroup, Revised: info.Claims.Version > 1, Parts: numbers, Held: held,
 		Share: float64(len(numbers)) / float64(len(w.missing)),
-	}, true
+	}
+	if rivals := w.ambiguousNumbering(info, raw.Title); rivals != nil {
+		rejection := w.numbers.ambiguity(rivals)
+		release.Plausible = func(decision *model.Decision) {
+			decision.Outcome = model.OutcomeReject
+			decision.Rejections = append(decision.Rejections, rejection)
+		}
+	}
+	return release, true
 }
 
 // titled says whether the release names this series. A bare title the release dates is accepted only when its year is
@@ -623,7 +634,7 @@ func (w wanted) titled(info parsetv.Info) bool {
 
 // coverage says which of the wanted episodes the release holds; false when it is not this series, this season or
 // anything wanted.
-func (w wanted) coverage(info parsetv.Info) ([]int, bool) { return w.coverageOf(info, false) }
+func (w wanted) coverage(info parsetv.Info) ([]int, bool) { return w.coverageOf(info, false, "") }
 
 // providerIDs are the series' ids by provider, as releases state theirs.
 func (w wanted) providerIDs() map[string]string {
@@ -633,7 +644,7 @@ func (w wanted) providerIDs() map[string]string {
 }
 
 // coverageOf is coverage; titleKnown says the indexer's ids already settled that the release is this series.
-func (w wanted) coverageOf(info parsetv.Info, titleKnown bool) ([]int, bool) {
+func (w wanted) coverageOf(info parsetv.Info, titleKnown bool, name string) ([]int, bool) {
 	if numbers, ok := w.broadcastCoverage(info); ok {
 		return numbers, true
 	}
@@ -647,22 +658,10 @@ func (w wanted) coverageOf(info parsetv.Info, titleKnown bool) ([]int, bool) {
 	case info.FullSeason || info.MultiSeason && len(info.EpisodeNumbers) == 0:
 		// A pack holds the episodes the scene releases under its seasons, which for a mapped series need not be ours.
 		packSeasons := append([]int{info.SeasonNumber}, info.Seasons...)
-		var numbers []int
-		for number := range w.missing {
-			if slices.Contains(packSeasons, w.scene.scene(Key{w.season, number}).Season) {
-				numbers = append(numbers, number)
-			}
-		}
-		slices.Sort(numbers)
+		numbers, _ := w.packCoverage(packSeasons)
 		return numbers, len(numbers) > 0
 	case len(info.EpisodeNumbers) > 0:
-		var numbers []int
-		for _, number := range info.EpisodeNumbers {
-			episode := w.scene.episode(info.SeasonNumber, number)
-			if _, missing := w.missing[episode.Number]; missing && episode.Season == w.season {
-				numbers = append(numbers, episode.Number)
-			}
-		}
+		numbers, _ := w.numberCoverage(info, name)
 		return numbers, len(numbers) > 0
 	case len(info.AbsoluteNumbers) > 0 && w.anime:
 		var numbers []int
@@ -681,6 +680,108 @@ func (w wanted) coverageOf(info parsetv.Info, titleKnown bool) ([]int, bool) {
 		return numbers, len(numbers) > 0
 	}
 	return nil, false
+}
+
+// numberCoverage is the wanted episodes a release numbering its episodes holds; rivals are the readings nothing in the
+// name chooses between, the coverage then being all of theirs.
+func (w wanted) numberCoverage(info parsetv.Info, name string) (numbers []int, rivals [][]Key) {
+	readings := w.numbers.readings(info)
+	if len(readings) > 1 {
+		if chosen, found := w.numbers.choose(readings, info, name, 0); found {
+			readings = [][]Key{chosen}
+		}
+	}
+	if len(readings) == 0 {
+		var own []Key
+		for _, number := range info.EpisodeNumbers {
+			own = append(own, w.scene.episode(info.SeasonNumber, number))
+		}
+		readings = [][]Key{own}
+	}
+	return w.covered(readings)
+}
+
+// packCoverage is numberCoverage for a season pack: each ordering's season holds its own episodes.
+func (w wanted) packCoverage(seasons []int) (numbers []int, rivals [][]Key) {
+	// TheXEM's own statement of a mapped series' seasons stands alone.
+	if w.scene.mapped() || len(w.numbers.moved) == 0 {
+		for number := range w.missing {
+			if slices.Contains(seasons, w.scene.scene(Key{w.season, number}).Season) {
+				numbers = append(numbers, number)
+			}
+		}
+		slices.Sort(numbers)
+		return numbers, nil
+	}
+	var readings [][]Key
+	add := func(place func(library.SeriesEpisode) int) {
+		var reading []Key
+		for own, episode := range w.numbers.episodes {
+			if slices.Contains(seasons, place(episode)) {
+				reading = append(reading, own)
+			}
+		}
+		slices.SortFunc(reading, compareKeys)
+		if len(reading) > 0 && !slices.ContainsFunc(readings, func(held []Key) bool { return slices.Equal(held, reading) }) {
+			readings = append(readings, reading)
+		}
+	}
+	add(func(episode library.SeriesEpisode) int { return episode.Season })
+	for _, order := range slices.Sorted(maps.Keys(w.numbers.moved)) {
+		add(func(episode library.SeriesEpisode) int {
+			if ref, moved := episode.Orders[order]; moved {
+				season, _ := splitRef(ref)
+				return season
+			}
+			return episode.Season
+		})
+	}
+	if len(readings) == 0 {
+		return nil, nil
+	}
+	return w.covered(readings)
+}
+
+// covered is the wanted episodes of this season the readings hold; they are rivals only when those differ.
+func (w wanted) covered(readings [][]Key) (numbers []int, rivals [][]Key) {
+	var first []int
+	differ := false
+	for index, reading := range readings {
+		var held []int
+		for _, key := range reading {
+			if _, missing := w.missing[key.Number]; missing && key.Season == w.season {
+				held = append(held, key.Number)
+			}
+		}
+		if index == 0 {
+			first = held
+		}
+		differ = differ || !slices.Equal(held, first)
+		for _, number := range held {
+			if !slices.Contains(numbers, number) {
+				numbers = append(numbers, number)
+			}
+		}
+	}
+	slices.Sort(numbers)
+	if differ {
+		rivals = readings
+	}
+	return numbers, rivals
+}
+
+// ambiguousNumbering are the readings of a release nothing chooses between, nil when it means one thing.
+func (w wanted) ambiguousNumbering(info parsetv.Info, name string) [][]Key {
+	switch {
+	case info.SeasonExtra:
+	case info.FullSeason || info.MultiSeason && len(info.EpisodeNumbers) == 0:
+		_, rivals := w.packCoverage(append([]int{info.SeasonNumber}, info.Seasons...))
+		return rivals
+	case len(info.EpisodeNumbers) > 0:
+		_, rivals := w.numberCoverage(info, name)
+		return rivals
+	}
+	return nil
 }
 
 // airedOn are the missing episodes a release dated day holds: every one aired that day (a double bill), else the only

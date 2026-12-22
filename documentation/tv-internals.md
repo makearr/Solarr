@@ -202,6 +202,16 @@ manual field `numbering_basis` (`tvdb:dvd`, ...; empty is aired) and every later
 (the series' Rename preview). Not built: numbering by another *source* (TMDB, TVmaze), whose episodes share no id
 with TheTVDB's.
 
+### Both orders are read
+
+Releases mostly keep the order they were made in, so `S01E03` can mean two episodes. Every refresh stores, for each
+ordering TheTVDB lists (absolute apart), the places that differ from the series' own (`alt_numbering`, scheme
+`order:tvdb:<type>`); an ordering that does not answer keeps what was stored. One step (`tv/readings.go`) reads the
+numbers of a release or file for search, RSS, import and scan: equal or single readings are taken as they are, else the
+episode title, air date, absolute number and (for a file) length choose. When nothing does, a release is refused as
+`ambiguous_numbering` (a person may still send it) and a file waits in Review with each reading to pick from. A number
+TheXEM maps is the scene's own statement and is read one way.
+
 ## Scene numbering (TheXEM, pain point 30)
 
 Scene releases of some series are numbered otherwise than TheTVDB (`S02E05` where TheTVDB says `S01E25`). TheXEM

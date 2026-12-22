@@ -26,6 +26,9 @@ type MatchEvidence struct {
 	Detail string // "MUSICBRAINZ_TRACKID=abc-123" -- human-readable, not user input
 }
 
+// EvidencePartChoice marks a candidate that names the parts a file would be, one of several readings a person picks from.
+const EvidencePartChoice = "part_choice"
+
 // Match is one candidate satisfying a set of desired items at once, such as a season pack or box set (ADR-23 extension point 1), which a per-item loop cannot express.
 type Match struct {
 	DesiredItemIDs []int64

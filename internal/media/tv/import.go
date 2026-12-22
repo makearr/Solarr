@@ -237,6 +237,18 @@ var ErrNotASeriesID = media.ErrNotAWorkID
 func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (library.Placement, error) {
 	ctx, created := media.WithCreatedWorks(ctx)
 	workID := request.WorkID
+	// A choice between readings names the episodes, not another series.
+	var chosen []string
+	if request.As != nil && request.As.Provider == ProviderContinued {
+		_, group, parts, ok := ReadContinued(request.As.ExternalID)
+		if !ok {
+			return library.Placement{}, fmt.Errorf("%w: %q", ErrNotASeriesID, request.As.ExternalID)
+		}
+		for _, number := range parts {
+			chosen = append(chosen, MediaRef(group, number))
+		}
+		request.As = nil
+	}
 	if request.As != nil {
 		id, err := strconv.ParseInt(request.As.ExternalID, 10, 64)
 		if err != nil || id <= 0 {
@@ -274,6 +286,9 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 		if placeRequest.ReleaseTitle, placeRequest.ExpectedParts, err = i.grabbed(ctx, *request.AcquisitionID); err != nil {
 			return library.Placement{}, fmt.Errorf("tv import: read the download's release: %w", err)
 		}
+	}
+	if chosen != nil {
+		placeRequest.ExpectedParts = chosen
 	}
 	placed, err := i.placeUnit(ctx, placeRequest, request.Unit, workID, upgrade)
 	if err != nil || placed == nil {
@@ -338,6 +353,26 @@ func (i Importer) seedSeries(ctx context.Context, acquisitionID int64) (workID i
 	}
 	// A season the cutoff job has not marked yet is still COMPLETE; its below-cutoff episodes stay replaceable by the per-episode check.
 	return item.WorkID, item.State == ItemStateUpgradable || item.State == "PARTIAL" || (item.State == ItemStateComplete && i.config.BelowCutoff != nil), nil
+}
+
+// settle picks between a file's readings by what its download was grabbed for, else by the file's length.
+func (i Importer) settle(
+	ctx context.Context, numbers numbering, info parsetv.Info, sourceAbs string, rivals [][]Key, expected []string, keys []library.PartKey,
+) ([]library.PartKey, [][]Key) {
+	if chosen, found := among(rivals, expected); found {
+		return chosen, nil
+	}
+	if i.config.Probe == nil {
+		return keys, rivals
+	}
+	measured, ok := i.config.Probe(ctx, sourceAbs)
+	if !ok {
+		return keys, rivals
+	}
+	if chosen, found := numbers.choose(rivals, info, sourceAbs, measured.Duration); found {
+		return refKeys(chosen), nil
+	}
+	return keys, rivals
 }
 
 // screen holds one downloaded file against the checks Sonarr makes before it imports: still being unpacked, a whole
@@ -479,7 +514,8 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	for _, episode := range detail.Episodes {
 		runtimes[MediaRef(episode.Season, episode.Number)] = episode.RuntimeMs
 	}
-	scene := newSceneNumbers(detail.Episodes)
+	numbers := newNumbering(detail.Episodes)
+	var undecided [][]Key
 	var files []fileEpisodes
 	var rejections []model.Rejection
 	var totalBytes int64
@@ -497,10 +533,18 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 			unparsed++
 			continue
 		}
-		keys := scene.partKeys(info)
+		keys, rivals := numbers.read(info, media.RelPath, 0)
 		own, titled := titleOutranksNumber(detail.Episodes, media.RelPath, keys)
 		if titled {
-			keys = own
+			keys, rivals = own, nil
+		}
+		if rivals != nil {
+			keys, rivals = i.settle(ctx, numbers, info, path.Join(request.SourcePath, media.RelPath), rivals, request.ExpectedParts, keys)
+		}
+		if rivals != nil {
+			undecided = rivals
+			rejections = append(rejections, numbers.ambiguity(rivals))
+			continue
 		}
 		parts, _, err := i.config.Series.ResolveParts(ctx, workID, keys)
 		if err != nil {
@@ -554,6 +598,12 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		totalBytes += media.SizeBytes
 	}
 	if len(files) == 0 {
+		if undecided != nil && duplicates == 0 && !slices.ContainsFunc(rejections, func(r model.Rejection) bool { return r.Rule != model.RuleAmbiguousNumbering }) {
+			return nil, &batch.HoldError{
+				Reason:     "which episode this is differs between the series' orderings: " + rejections[0].Wanted + " or " + rejections[0].Got,
+				Candidates: numbers.choices(detail.IDs[ProviderTVDB], undecided),
+			}
+		}
 		if len(rejections) > 0 {
 			return nil, &batch.RejectedError{MediaType: "tv", Rejections: rejections}
 		}

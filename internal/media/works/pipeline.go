@@ -180,6 +180,9 @@ func (p Pipeline[P]) unplaced(decision library.UnitDecision, identified Identifi
 		return library.UnitDecision{UnitID: decision.UnitID, Decision: library.UnitSkip, Reason: skipped.Reason}
 	case errors.As(err, &held):
 		decision.Decision, decision.Reason = library.UnitQueue, held.Reason
+		if held.Candidates != nil {
+			decision.CandidatesJSON = library.CandidatesJSON(held.Candidates)
+		}
 	case errors.As(err, &refused):
 		// Held for a person with the rule that refused it, as the *Arrs leave such files in the download folder.
 		decision.Decision, decision.Reason = library.UnitQueue, refused.Error()

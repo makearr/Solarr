@@ -134,7 +134,7 @@ func TestCoverageKnownBySeriesIDHoldsTheEpisodeWhateverTheTitle(t *testing.T) {
 	if !ok {
 		t.Fatal("the release did not parse")
 	}
-	if numbers, covered := w.coverageOf(info, true); !covered || !reflect.DeepEqual(numbers, []int{2}) {
+	if numbers, covered := w.coverageOf(info, true, ""); !covered || !reflect.DeepEqual(numbers, []int{2}) {
 		t.Errorf("coverage = %v, %v, want episode 2", numbers, covered)
 	}
 }

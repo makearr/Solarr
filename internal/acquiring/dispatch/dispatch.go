@@ -5,14 +5,17 @@ package dispatch
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/statistics"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
@@ -138,10 +141,19 @@ func (d Dispatch) Send(ctx context.Context, itemID, decisionID int64, at time.Ti
 	if err != nil {
 		return library.Acquisition{}, err
 	}
-	if detail.Decision.Outcome != "ACCEPT" {
+	if detail.Decision.Outcome != "ACCEPT" && !confirmable(detail.Decision.RejectionsJSON) {
 		return library.Acquisition{}, ErrDecisionNotAccepted
 	}
 	return d.SendRelease(ctx, itemID, detail.ReleaseCandidate, at)
+}
+
+// confirmable is a refusal a person's own pick answers: nothing but which of several readings the numbers mean.
+func confirmable(rejectionsJSON string) bool {
+	var rejections []model.Rejection
+	if err := json.Unmarshal([]byte(rejectionsJSON), &rejections); err != nil || len(rejections) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(rejections, func(rejection model.Rejection) bool { return rejection.Rule != model.RuleAmbiguousNumbering })
 }
 
 // SendRelease sends one accepted release for the item, needing nothing but the release itself: a held one carries
