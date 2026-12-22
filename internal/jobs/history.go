@@ -60,6 +60,20 @@ func (h History) Append(ctx context.Context, event Event) (int64, error) {
 	return id, nil
 }
 
+// DeleteOldEvents removes up to limit events recorded before before, and answers how many went.
+func (h History) DeleteOldEvents(ctx context.Context, before, limit int64) (int64, error) {
+	var deleted int64
+	err := h.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		var err error
+		deleted, err = jobsdb.New(tx).DeleteOldEvents(ctx, jobsdb.DeleteOldEventsParams{Before: before, BatchSize: limit})
+		return err
+	})
+	if err != nil {
+		return 0, fmt.Errorf("jobs: delete old events: %w", err)
+	}
+	return deleted, nil
+}
+
 // StoredEvent is one history entry as it was recorded.
 type StoredEvent struct {
 	ID          int64

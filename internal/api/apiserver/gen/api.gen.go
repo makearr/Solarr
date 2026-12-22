@@ -8060,6 +8060,9 @@ type GateResult struct {
 
 // GeneralSettings Switches that belong to no one page. Always answered in full; a PATCH changes the ones it names.
 type GeneralSettings struct {
+	// ActivityKeepDays How many days of activity history are kept (history.activity_keep_days). Default 365.
+	ActivityKeepDays *int `json:"activity_keep_days,omitempty"`
+
 	// AllowUnsafePasswords New and changed passwords may be any non-empty text instead of at least 8 characters (auth.allow_unsafe_passwords). Default off.
 	AllowUnsafePasswords *bool `json:"allow_unsafe_passwords,omitempty"`
 

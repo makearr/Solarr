@@ -285,6 +285,24 @@ func (q *Queries) DeleteFinishedJobsBefore(ctx context.Context, arg DeleteFinish
 	return result.RowsAffected()
 }
 
+const deleteOldEvents = `-- name: DeleteOldEvents :execrows
+DELETE FROM event_log
+WHERE id IN (SELECT e.id FROM event_log e WHERE e.at < ?1 ORDER BY e.id LIMIT ?2)
+`
+
+type DeleteOldEventsParams struct {
+	Before    int64
+	BatchSize int64
+}
+
+func (q *Queries) DeleteOldEvents(ctx context.Context, arg DeleteOldEventsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteOldEvents, arg.Before, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const enqueueJob = `-- name: EnqueueJob :one
 INSERT INTO job (
   type, pool, action_key, priority, payload_json, state, mutating,

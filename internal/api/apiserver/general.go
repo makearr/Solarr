@@ -18,9 +18,9 @@ func (s *Server) generalSettings() gen.GeneralSettings {
 	recommendations, collections, verify := snapshot.DiscoverGlobal().Enabled, snapshot.ShowCollections(), snapshot.VerifyFiles()
 	safe := s.auth.SafeMode
 	unsafe := snapshot.AllowUnsafePasswords()
-	budget := snapshot.FollowSweepBudget()
+	budget, activity := snapshot.FollowSweepBudget(), snapshot.ActivityKeepDays()
 	debounce, played := int(s.auth.Settings.MediaServerPushDebounceSeconds()), int(s.auth.Settings.MediaServerPlayedPercent())
-	return gen.GeneralSettings{AllowUnsafePasswords: &unsafe, VideoHashing: &hashing, VideoPreviews: &previews, HuntOldMissing: &gaps, Recommendations: &recommendations, ShowCollections: &collections, VerifyFiles: &verify, SolarrMode: &mode, SafeMode: &safe, FollowSweepBudget: &budget, MediaServerPushDebounceSeconds: &debounce, MediaServerPlayedPercent: &played}
+	return gen.GeneralSettings{AllowUnsafePasswords: &unsafe, VideoHashing: &hashing, VideoPreviews: &previews, HuntOldMissing: &gaps, Recommendations: &recommendations, ShowCollections: &collections, VerifyFiles: &verify, SolarrMode: &mode, SafeMode: &safe, FollowSweepBudget: &budget, ActivityKeepDays: &activity, MediaServerPushDebounceSeconds: &debounce, MediaServerPlayedPercent: &played}
 }
 
 // GetGeneralSettings answers the instance-wide switches of Settings -> General.
@@ -76,6 +76,11 @@ func (s *Server) PatchGeneralSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			writeError(w, s.logger, err)
+			return
+		}
+	}
+	if body.ActivityKeepDays != nil {
+		if !s.setGeneralTuning(w, r, "the activity history retention", s.auth.Settings.SetActivityKeepDays, int64(*body.ActivityKeepDays)) {
 			return
 		}
 	}

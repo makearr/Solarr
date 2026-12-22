@@ -68,10 +68,11 @@ const SOLARR_MODES: readonly { value: SolarrMode; label: string; help: string }[
 ];
 
 /** Switches that belong to no one page. */
-type GeneralNumberField = "follow_sweep_budget" | "media_server_push_debounce_seconds" | "media_server_played_percent";
+type GeneralNumberField = "follow_sweep_budget" | "activity_keep_days" | "media_server_push_debounce_seconds" | "media_server_played_percent";
 
 const GENERAL_NUMBERS: { field: GeneralNumberField; label: MessageKey; help: MessageKey; max: number }[] = [
   { field: "follow_sweep_budget", label: "settings.followBudget", help: "settings.followBudgetHelp", max: 10000 },
+  { field: "activity_keep_days", label: "settings.activityKeep", help: "settings.activityKeepHelp", max: 3650 },
   { field: "media_server_push_debounce_seconds", label: "settings.pushWait", help: "settings.pushWaitHelp", max: 3600 },
   { field: "media_server_played_percent", label: "settings.playedShare", help: "settings.playedShareHelp", max: 100 },
 ];

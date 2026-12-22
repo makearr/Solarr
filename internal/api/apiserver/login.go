@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"log/slog"
@@ -99,7 +100,21 @@ func (s *Server) verifyPassword(r *http.Request, username, password string) (set
 	if err := auth.VerifyPassword(password, stored); err != nil {
 		return settings.User{}, err
 	}
+	if auth.NeedsRehash(stored) {
+		s.rehash(r.Context(), user.ID, password)
+	}
 	return user, nil
+}
+
+// rehash replaces an older hash while the password is at hand; a failure leaves the old one and never the sign-in.
+func (s *Server) rehash(ctx context.Context, userID int64, password string) {
+	hashed, err := auth.HashPassword(password)
+	if err == nil {
+		err = s.auth.Settings.SetPassword(ctx, userID, hashed)
+	}
+	if err != nil {
+		s.logger.Warn("a password hash could not be renewed", slog.Int64("user_id", userID), slog.Any("error", err))
+	}
 }
 
 // passwordChecks bounds the password checks running at once to the processors there are to run them.

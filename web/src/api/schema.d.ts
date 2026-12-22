@@ -14417,6 +14417,8 @@ export interface components {
             media_server_played_percent?: number;
             /** @description How many followed people, labels and studios one sweep reads, the longest unread first; 0 reads every follow (follow.sweep_budget). Default 100. */
             follow_sweep_budget?: number;
+            /** @description How many days of activity history are kept (history.activity_keep_days). Default 365. */
+            activity_keep_days?: number;
             /**
              * @description How much of the outside world Solarr touches (general.solarr_mode): read_only writes nothing into a library, pause_downloads sends nothing to a download client, observe is read_only without indexer searches or downloads, arr_companion is observe plus sending monitoring back to the *Arrs. SOLARR_MODE sets it at every start.
              * @enum {string}

@@ -23,6 +23,7 @@ var settingPagePrefixes = []struct{ prefix, page string }{
 	{"entity.root_folder", "/storage/folders"},
 	{"follow.", "/settings/general"},
 	{"general.", "/settings/general"},
+	{"history.", "/settings/general"},
 	{"images.", "/settings/database"},
 	{"import.", "/files?page=import"},
 	{"library.type_defaults", "/settings/metadata"},

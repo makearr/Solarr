@@ -108,6 +108,8 @@ const catalogue = {
   "replace.none": "There is no other one of this kind to move them to.",
   "replace.keep": "Keep {name}",
   "health.ffprobeOutput": "What ffprobe said",
+  "settings.activityKeep": "Days of activity history kept",
+  "settings.activityKeepHelp": "Activity recorded longer ago is removed daily. 7 to 3650 days.",
   "settings.followBudget": "Follows read per sweep",
   "settings.pushWait": "Media server push wait (seconds)",
   "settings.pushWaitHelp": "How long a queued push to a media server waits so a burst of changes arrives as one. 0 uses the default.",

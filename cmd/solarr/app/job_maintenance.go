@@ -83,15 +83,18 @@ func (j decisionRetentionJob) Run(ctx context.Context, _ jobs.Job) error {
 }
 
 // historyRetentionJob deletes finished imports, downloads and move jobs older than the import.history_keep_days setting that nothing
-// needs any more, a batch at a time.
+// needs any more, and activity older than history.activity_keep_days, a batch at a time.
 type historyRetentionJob struct {
 	sessions     library.ImportSessions
 	acquisitions library.Acquisitions
 	moves        library.MoveJobs
 	// keepDays is the days finished history is kept, read at each run so a changed setting applies at once.
 	keepDays func() int64
-	clock    clock.Clock
-	logger   *slog.Logger
+	events   jobs.History
+	// eventDays is the days of activity kept.
+	eventDays func() int
+	clock     clock.Clock
+	logger    *slog.Logger
 }
 
 func (j historyRetentionJob) Run(ctx context.Context, _ jobs.Job) error {
@@ -108,9 +111,13 @@ func (j historyRetentionJob) Run(ctx context.Context, _ jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	if sessions+acquisitions+moves > 0 {
-		j.logger.Info("old history cleaned",
-			slog.Int64("import_sessions", sessions), slog.Int64("downloads", acquisitions), slog.Int64("move_jobs", moves))
+	events, err := deleteInBatches(ctx, j.clock.Now().AddDate(0, 0, -j.eventDays()).Unix(), j.events.DeleteOldEvents)
+	if err != nil {
+		return err
+	}
+	if sessions+acquisitions+moves+events > 0 {
+		j.logger.Info("old history cleaned", slog.Int64("import_sessions", sessions), slog.Int64("downloads", acquisitions),
+			slog.Int64("move_jobs", moves), slog.Int64("activity", events))
 	}
 	return nil
 }
@@ -327,7 +334,8 @@ func (p *process) registerMaintenanceJobs(registry *jobs.Registry, executor *job
 	})
 	executor.Handle(historyRetentionJobType, historyRetentionJob{
 		sessions: library.NewImportSessions(p.library), acquisitions: library.NewAcquisitions(p.library), moves: library.NewMoveJobs(p.library),
-		keepDays: func() int64 { return p.cache.Snapshot().ImportHistoryKeepDays() }, clock: clock.NewSystem(), logger: p.logger})
+		keepDays: func() int64 { return p.cache.Snapshot().ImportHistoryKeepDays() },
+		events:   jobs.NewHistory(p.jobs, clock.NewSystem()), eventDays: func() int { return p.cache.Snapshot().ActivityKeepDays() }, clock: clock.NewSystem(), logger: p.logger})
 	executor.Handle(jobRetentionJobType, jobRetentionJob{queue: p.queue, clock: clock.NewSystem(), logger: p.logger})
 	executor.Handle(backupJobType, backupJob{
 		backup: bundleBackup{

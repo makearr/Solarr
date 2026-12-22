@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- The activity history is now cleaned daily: entries older than a year are removed (Settings -> General, 7 to 3650 days). A password stored with older hashing settings is renewed at the next sign-in.
 - Scheduler: "At startup" is one schedule of a task like the others, so a task can also run at startup only. In the API it is the cadence "startup"; the separate run_at_startup field is gone.
 - A download that is only worse than the file you have is no longer left waiting in Review: it is skipped, blocklisted, tidied away and the next release is searched for.
 - Review of a queued file: Move to library carries it, with its subtitles and other side files, into a library its folder does not belong to (preview first). It waits there for you to place it. One file at a time.

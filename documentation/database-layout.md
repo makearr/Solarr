@@ -234,6 +234,7 @@ Both are scheduler tasks (Settings -> Scheduler, Maintenance), since 2026-09-24:
 | Clean recycling bin | daily 02:30 | Purges recycle bin entries past their library's retention ([file-management.md](file-management.md)) |
 | Clean old search results | daily 03:10 | Decisions older than `retention.decisions_full` (90 days) are counted into `decision_rollup` per item, day and outcome, then deleted. A release past its expiry is deleted once no decision refers to it; a held download carries its own copy of the release. At most 250 pages of 200 a run, so an old backlog is worked off over several nights |
 | Clean old jobs | daily 03:20 | Jobs that finished more than 14 days ago, with their attempts, 200 a transaction |
+| Clean old history | daily | Finished imports, downloads and move jobs past **Keep import history for** (30 days), and activity past **Keep activity history for** (365 days) |
 
 Every task can also be set to run **at startup** (Settings -> Scheduler, "Add at startup"), as one of its schedules or
 as its only one (the cadence `startup` in the API). Database maintenance and

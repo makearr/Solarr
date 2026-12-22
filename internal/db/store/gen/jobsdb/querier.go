@@ -28,6 +28,7 @@ type Querier interface {
 	CountJobsByState(ctx context.Context) ([]CountJobsByStateRow, error)
 	// One bounded page of retention (Invariant 2).
 	DeleteFinishedJobsBefore(ctx context.Context, arg DeleteFinishedJobsBeforeParams) (int64, error)
+	DeleteOldEvents(ctx context.Context, arg DeleteOldEventsParams) (int64, error)
 	EnqueueJob(ctx context.Context, arg EnqueueJobParams) (Job, error)
 	FailJob(ctx context.Context, arg FailJobParams) (int64, error)
 	// A restore leaves jobs referencing library rows that no longer exist, so unfinished

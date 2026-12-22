@@ -184,6 +184,10 @@ DELETE FROM job WHERE id IN (
 INSERT INTO event_log (at, kind, subject_type, subject_id, user_id, correlation_id, data_json)
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
+-- name: DeleteOldEvents :execrows
+DELETE FROM event_log
+WHERE id IN (SELECT e.id FROM event_log e WHERE e.at < sqlc.arg(before) ORDER BY e.id LIMIT sqlc.arg(batch_size));
+
 -- name: ListEventsByKind :many
 SELECT id, at, kind, subject_type, subject_id, user_id, correlation_id, data_json
 FROM event_log

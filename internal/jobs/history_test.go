@@ -3,6 +3,7 @@ package jobs_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/jobsdb"
@@ -127,4 +128,30 @@ func listByKind(t *testing.T, opened *store.Store, kind string) []jobsdb.EventLo
 		t.Fatalf("ListEventsByKind: %v", err)
 	}
 	return found
+}
+
+func TestHistory_DeleteOldEvents(t *testing.T) {
+	_, opened, fake := newQueueWithStore(t)
+	history := jobs.NewHistory(opened, fake)
+	record := func() {
+		if _, err := history.Append(t.Context(), jobs.Event{Kind: "test.kept", SubjectType: "database", Data: `{}`}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record()
+	record()
+	record()
+	cutoff := fake.Now().Add(time.Hour).Unix()
+	fake.Advance(2 * time.Hour)
+	record()
+
+	if deleted, err := history.DeleteOldEvents(t.Context(), cutoff, 2); err != nil || deleted != 2 {
+		t.Fatalf("deleted %d, %v; want one batch of 2", deleted, err)
+	}
+	if deleted, err := history.DeleteOldEvents(t.Context(), cutoff, 2); err != nil || deleted != 1 {
+		t.Fatalf("deleted %d, %v; want the rest", deleted, err)
+	}
+	if left := listByKind(t, opened, "test.kept"); len(left) != 1 || left[0].At < cutoff {
+		t.Errorf("left %+v, want the new one", left)
+	}
 }

@@ -194,6 +194,12 @@ func NewDefaultRegistry() *Registry {
 		Default:  strconv.Itoa(DefaultFollowSweepBudget),
 	})
 	registry.MustRegister(SettingDef{
+		Key: KeyActivityKeepDays, Kind: KindInt, Tier: TierNormal,
+		Name:     "Keep activity history for",
+		HelpText: "What the activity history recorded longer ago than this many days (7 to 3650) is removed daily.",
+		Default:  strconv.Itoa(DefaultActivityKeepDays),
+	})
+	registry.MustRegister(SettingDef{
 		Key: KeyHuntGaps, Kind: KindBool, Tier: TierNormal,
 		Name:     "Search for old missing items",
 		HelpText: "The automatic search also looks for missing items released before the freshness window. Off, only new releases and upgrades are searched; a search you start yourself works either way.",

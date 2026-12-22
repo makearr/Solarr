@@ -59,6 +59,13 @@ func VerifyPassword(password, encoded string) error {
 	return nil
 }
 
+// NeedsRehash says encoded was made with other parameters than a new password gets.
+func NeedsRehash(encoded string) bool {
+	parsed, err := parseHash(encoded)
+	return err == nil && (parsed.memoryKiB != hashMemoryKiB || parsed.iterations != hashIterations ||
+		parsed.threads != hashThreads || len(parsed.key) != hashKeyBytes)
+}
+
 type parsedHash struct {
 	memoryKiB  uint32
 	iterations uint32
