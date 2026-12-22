@@ -87,7 +87,7 @@ export function NotificationBell() {
     <DropdownMenu.Root onOpenChange={(open) => open && markSeen()}>
       <DropdownMenu.Trigger
         aria-label={label}
-        className="relative rounded-md p-1.5 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="relative shrink-0 rounded-md p-1.5 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <Bell aria-hidden className="size-4" />
         {count > 0 && (

@@ -51,7 +51,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setDrawerOpen(true)}
                 aria-label={t("nav.openMenu")}
-                className="mr-auto rounded-md p-1.5 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="mr-auto shrink-0 rounded-md p-1.5 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <Menu aria-hidden className="size-5" />
               </button>
@@ -60,12 +60,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setOverlay("palette")}
               aria-keyshortcuts="Control+K /"
-              className="flex w-72 items-center gap-2 rounded-md border border-border-subtle bg-canvas px-2.5 py-1.5 text-left text-sm text-ink-muted
+              className="flex w-72 min-w-0 shrink items-center gap-2 rounded-md border border-border-subtle bg-canvas px-2.5 py-1.5 text-left text-sm text-ink-muted
                          hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Search aria-hidden className="size-3.5 shrink-0" />
               <span className="min-w-0 flex-1 truncate">{t("palette.trigger")}</span>
-              <kbd aria-hidden className="rounded border border-border-subtle px-1.5 text-[0.6875rem] leading-4">{t("shell.ctrlK")}</kbd>
+              <kbd aria-hidden className="max-sm:hidden rounded border border-border-subtle px-1.5 text-[0.6875rem] leading-4">{t("shell.ctrlK")}</kbd>
             </button>
             <NotificationBell />
             <UserMenu />

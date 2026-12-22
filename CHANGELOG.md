@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: on a narrow phone screen the menu button was pushed off the header; the search box now gives way instead.
 - Review and import results name the year of every suggested film, series, album, book or comic, so works of one name can be told apart.
 - Importing into a chosen library now also says what another media type reads in a folder that library knows nothing of (a series episode in a film library), so it can be sent there.
 - Fixed: an import that stopped with an error no longer reports done on its retry with an item left unread: the item is inspected again, and if the last try fails it and the import say why.

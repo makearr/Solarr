@@ -94,11 +94,11 @@ export function UserMenu() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-ink-muted hover:text-ink
+        className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm text-ink-muted hover:text-ink
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <CircleUser aria-hidden className="size-4" />
-        <span>{username ?? t("setup.step.account")}</span>
+        <span className="max-w-32 truncate max-sm:max-w-20">{username ?? t("setup.step.account")}</span>
         <ChevronDown aria-hidden className="size-3.5" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
