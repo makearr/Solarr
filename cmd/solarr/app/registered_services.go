@@ -121,6 +121,10 @@ func (p *process) tvService() tv.Service {
 				category, _ := p.cache.Snapshot().Category(categoryID)
 				return category.Kind
 			},
+			DefaultType: func(categoryID int64) tv.SeriesType {
+				category, _ := p.cache.Snapshot().Category(categoryID)
+				return tv.SeriesType(settings.GetCategory(category, settings.SeriesDefaultTypeKey))
+			},
 			Series: library.NewSeries(p.library), Exclusions: library.NewExclusions(p.library), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library), Clock: wall, Logger: p.logger,
 		}
 	})

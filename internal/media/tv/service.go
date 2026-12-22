@@ -136,6 +136,8 @@ type Service struct {
 	Patience *jobs.Patience
 	// KindOf answers a library's kind; nil takes none.
 	KindOf func(categoryID int64) string
+	// DefaultType answers a library's own default series type; nil or "" follows its kind.
+	DefaultType func(categoryID int64) SeriesType
 	// Orderings lists a series in TheTVDB's other orderings (DVD, absolute, ...); nil offers the aired one only.
 	Orderings OrderingSource
 	// MetadataLanguage is the language episode titles are wanted in, a two-letter code; nil or empty asks no translation.
@@ -1266,6 +1268,11 @@ func (s Service) grace() *library.AvailabilityGrace {
 }
 
 func (s Service) kindType(categoryID int64) SeriesType {
+	if s.DefaultType != nil {
+		if own := s.DefaultType(categoryID); own != "" {
+			return own
+		}
+	}
 	if s.KindOf == nil {
 		return SeriesStandard
 	}

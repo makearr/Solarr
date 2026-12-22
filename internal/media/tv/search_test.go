@@ -235,6 +235,33 @@ func TestAnAnimeSeasonIsAlsoSearchedByAbsoluteNumberAndFoundThatWay(t *testing.T
 	}
 }
 
+// A library's own default type beats its kind's; unset, the kind decides.
+func TestASeriesTakesTheLibrarysOwnDefaultType(t *testing.T) {
+	cache := settingsCache(t)
+	for name, tc := range map[string]struct {
+		kind string
+		own  tv.SeriesType
+		want string
+	}{
+		"own type":                     {tv.KindSeries, tv.SeriesDaily, "daily"},
+		"own standard on anime":        {tv.KindAnime, tv.SeriesStandard, "standard"},
+		"unset follows the anime kind": {tv.KindAnime, "", "anime"},
+	} {
+		service, opened := newService(t, fakeSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
+		service.KindOf = func(int64) string { return tc.kind }
+		service.DefaultType = func(int64) tv.SeriesType { return tc.own }
+		added, err := service.Add(t.Context(), tv.AddRequest{IDs: tv.IDs{TVDB: 1234}, CategoryID: 7, ProfileID: profileID(t, cache, "Any"), Monitor: tv.MonitorAll})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pinProfile(t, opened, added.WorkID, profileID(t, cache, "Any"))
+		detail, err := library.NewSeriesReader(opened).Get(t.Context(), 7, added.WorkID, addNow)
+		if err != nil || detail.Summary.Fields["series_type"] != tc.want {
+			t.Errorf("%s: series type = %q, %v; want %s", name, detail.Summary.Fields["series_type"], err, tc.want)
+		}
+	}
+}
+
 // An anime library says what the providers did not: a series they call standard is anime there, and only there.
 func TestASeriesAddedToAnAnimeLibraryIsAnime(t *testing.T) {
 	cache := settingsCache(t)
