@@ -106,8 +106,11 @@ func (f Format) kinds() []media.LibraryKind {
 		},
 	}
 	if f.ByFolder {
+		// MusicBrainz alone lists numbered audio drama episodes, so the libraries made for them ask it.
+		withDrama := append(slices.Clone(settings.DefaultAudiobookSources), settings.SourceMusicBrainz)
+		kinds[1].MetadataSources = withDrama
 		return append(kinds,
-			media.LibraryKind{Key: "audio_drama", Label: "Audio drama", Help: "Full-cast dramatisations and radio plays.", QualityProfiles: profiles, Rules: media.GenreRules("Drama", "Radio Play")},
+			media.LibraryKind{Key: "audio_drama", Label: "Audio drama", Help: "Full-cast dramatisations and radio plays.", QualityProfiles: profiles, Rules: media.GenreRules("Drama", "Radio Play"), MetadataSources: withDrama},
 			media.LibraryKind{Key: "lectures", Label: "Lectures and courses", Help: "Courses, lectures and talks.", QualityProfiles: profiles, Rules: media.GenreRules("Education")},
 			media.LibraryKind{Key: "nonfiction", Label: "Non-fiction", Help: "Biographies, history, science and self-help.", QualityProfiles: profiles, Rules: media.GenreRules("Non-fiction")},
 			media.LibraryKind{Key: "podcasts", Label: "Podcasts", Help: "Podcast shows: a show is the item, its episodes its parts. Nothing is subscribed to or downloaded.", QualityProfiles: profiles, Unsearched: true},

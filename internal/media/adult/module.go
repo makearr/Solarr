@@ -141,6 +141,7 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
 		TargetFamily:     "video",
+		MetadataSources:  settings.DefaultAdultSources,
 		VideoFiles:       true,
 		AdoptsVideoWorks: true,
 		StashPhash:       true,

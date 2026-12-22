@@ -1526,10 +1526,14 @@ func typeFactsOf(descriptor media.Descriptor) settings.TypeFacts {
 	facts := settings.TypeFacts{
 		TargetFamily: descriptor.TargetFamily, VideoKinds: descriptor.VideoKinds,
 		PageArchives: descriptor.PageArchives, TargetLabel: descriptor.TargetLabel, KindTargetLabels: map[string]string{},
+		MetadataSources: descriptor.MetadataSources, KindMetadataSources: map[string][]string{},
 	}
 	for _, kind := range descriptor.Kinds {
 		if kind.TargetLabel != "" {
 			facts.KindTargetLabels[kind.Key] = kind.TargetLabel
+		}
+		if len(kind.MetadataSources) > 0 {
+			facts.KindMetadataSources[kind.Key] = kind.MetadataSources
 		}
 	}
 	return facts

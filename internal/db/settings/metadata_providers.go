@@ -69,6 +69,12 @@ const (
 // DefaultAdultSources is Wikidata to steer, Whisparr's keyless server, then the stash-box servers StashDB, ThePornDB and FansDB.
 var DefaultAdultSources = []string{SourceWikidata, AdultSourceWhisparr, AdultSourceStashDB, AdultSourceThePornDB, AdultSourceFansDB}
 
+// DefaultSeriesSources is a TV library's order; the anime one puts AniList, which alone names an anime properly, first.
+var DefaultSeriesSources = []string{SourceWikidata, TVSourceSkyhook, TVSourceTMDB, TVSourceTVDB, TVSourceTVmaze, MovieSourceIMDb, TVSourceOMDb, TVSourceFanart}
+
+// DefaultAnimeSources is an anime library's order.
+var DefaultAnimeSources = []string{SourceWikidata, TVSourceAniList, TVSourceSkyhook, TVSourceTMDB, TVSourceTVDB, TVSourceTVmaze, TVSourceKitsu, TVSourceMAL, TVSourceAniDB, MovieSourceIMDb, TVSourceOMDb, TVSourceFanart}
+
 // SourceWikidata is Wikidata in a library's order: the ids its item records steer the other providers to the right entry.
 const SourceWikidata = "wikidata"
 
@@ -445,36 +451,13 @@ func MetadataProvidersFor(mediaType string) []MetadataProvider {
 	return out
 }
 
-// DefaultMetadataSources is the order a library of the type, and kind within it, starts with: Wikidata first to steer the
-// others, and AniList first among the TV providers for an anime library, which AniList alone names properly.
+// DefaultMetadataSources is the order a library of the type, and kind within it, starts with, as the type declares it.
 func DefaultMetadataSources(mediaType, kind string) []string {
-	switch mediaType {
-	case "tv":
-		if kind == "anime" {
-			return []string{SourceWikidata, TVSourceAniList, TVSourceSkyhook, TVSourceTMDB, TVSourceTVDB, TVSourceTVmaze, TVSourceKitsu, TVSourceMAL, TVSourceAniDB, MovieSourceIMDb, TVSourceOMDb, TVSourceFanart}
-		}
-		return []string{SourceWikidata, TVSourceSkyhook, TVSourceTMDB, TVSourceTVDB, TVSourceTVmaze, MovieSourceIMDb, TVSourceOMDb, TVSourceFanart}
-	case "movie":
-		return slices.Clone(DefaultMovieSources)
-	case "book":
-		return slices.Clone(DefaultBookSources)
-	case "audiobook":
-		// MusicBrainz alone lists numbered audio drama episodes, so the libraries made for them ask it.
-		if kind == "audio_drama" || kind == "kids" {
-			return append(slices.Clone(DefaultAudiobookSources), SourceMusicBrainz)
-		}
-		return slices.Clone(DefaultAudiobookSources)
-	case "adult":
-		return slices.Clone(DefaultAdultSources)
-	case "comic":
-		if kind == "manga" || kind == "hentai" {
-			return slices.Clone(DefaultMangaSources)
-		}
-		return slices.Clone(DefaultComicSources)
-	case "music":
-		return append([]string{SourceWikidata}, DefaultMetadataSourceOrder...)
+	facts := factsOf(mediaType)
+	if sources, found := facts.KindMetadataSources[kind]; found {
+		return slices.Clone(sources)
 	}
-	return nil
+	return slices.Clone(facts.MetadataSources)
 }
 
 // MetadataSourcesFor is the order a library's providers are consulted in: its own when it has set one, else its type's

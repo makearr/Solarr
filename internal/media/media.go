@@ -81,6 +81,8 @@ type Descriptor struct {
 	PageArchives bool
 	// TargetLabel tags the shipped target a new library starts with; empty is the preferred one.
 	TargetLabel string
+	// MetadataSources is the provider order a library of the type starts with.
+	MetadataSources []string `json:"-"`
 	// Adult says every library of the type holds adult content, which the interface hides and confirms.
 	Adult bool
 	// OptionalVideoSubtypes are the video subtypes a library of the type may switch on as wanted (music videos beside albums).
@@ -220,6 +222,8 @@ type LibraryKind struct {
 	Rules []settings.LibraryRule
 	// TargetLabel is the shipped target a library of the kind starts with, when it is not the type's.
 	TargetLabel string
+	// MetadataSources is the provider order a library of the kind starts with, when it is not the type's.
+	MetadataSources []string `json:"-"`
 	// Unsearched marks a kind whose works are never wanted, searched for or grabbed: what it holds is only ever read from disk.
 	Unsearched bool
 	// NoDefaultLanguages marks a kind whose works are translated into the reader's language, so its original language recommends nothing.

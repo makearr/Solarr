@@ -14,6 +14,10 @@ type TypeFacts struct {
 	TargetLabel string
 	// KindTargetLabels are the library kinds that start with another one.
 	KindTargetLabels map[string]string
+	// MetadataSources is the provider order a library starts with, the ids-carrying ones first.
+	MetadataSources []string
+	// KindMetadataSources are the library kinds that start with another order.
+	KindMetadataSources map[string][]string
 }
 
 var typeFacts atomic.Pointer[map[string]TypeFacts]

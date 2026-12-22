@@ -178,19 +178,20 @@ func (m Module) Descriptor() media.Descriptor {
 		// The only audiobook works with parts are shows.
 		vocabulary.Part, vocabulary.Group = media.Term{One: "Episode", Many: "Episodes"}, media.Term{One: "Season", Many: "Seasons"}
 	}
-	family := "book"
+	family, sources := "book", settings.DefaultBookSources
 	if format.ByFolder {
-		family = "spoken"
+		family, sources = "spoken", settings.DefaultAudiobookSources
 	}
 	return media.Descriptor{
-		TargetFamily: family,
-		Key:          media.Key(format.MediaType),
-		Label:        format.Label,
-		GenreTree:    GenreTree,
-		Vocabulary:   vocabulary,
-		Levels:       format.Levels(),
-		Roles:        roles,
-		Facets:       format.facets(),
+		TargetFamily:    family,
+		MetadataSources: sources,
+		Key:             media.Key(format.MediaType),
+		Label:           format.Label,
+		GenreTree:       GenreTree,
+		Vocabulary:      vocabulary,
+		Levels:          format.Levels(),
+		Roles:           roles,
+		Facets:          format.facets(),
 		MonitorOptions: []media.Choice{
 			{Key: string(MonitorBook), Label: format.One + " only"},
 			{Key: string(MonitorBookAndSeries), Label: format.One + " and series"},

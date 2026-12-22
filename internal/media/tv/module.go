@@ -242,10 +242,11 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
-		Key:          media.Key(MediaType),
-		TargetFamily: "video",
-		Label:        "TV",
-		GenreTree:    screen.GenreTree,
+		Key:             media.Key(MediaType),
+		TargetFamily:    "video",
+		MetadataSources: settings.DefaultSeriesSources,
+		Label:           "TV",
+		GenreTree:       screen.GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Series", Many: "Series"},
 			Part:         media.Term{One: "Episode", Many: "Episodes"},

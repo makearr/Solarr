@@ -220,11 +220,12 @@ var monitorChoices = []media.Choice{
 // Descriptor implements media.Module.
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
-		Key:          media.Key(MediaType),
-		TargetFamily: "book",
-		PageArchives: true,
-		TargetLabel:  "Comic default",
-		Label:        "Comics",
+		Key:             media.Key(MediaType),
+		TargetFamily:    "book",
+		PageArchives:    true,
+		TargetLabel:     "Comic default",
+		MetadataSources: settings.DefaultComicSources,
+		Label:           "Comics",
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Series", Many: "Series"},
 			Part:         media.Term{One: "Issue", Many: "Issues"},
