@@ -882,6 +882,7 @@ func (s Service) Add(ctx context.Context, request AddRequest) (AddResult, error)
 	}
 	s.addAltTitles(ctx, &series, request.CategoryID, false)
 	s.addSceneNumbers(ctx, &series)
+	s.addOrderNumbers(ctx, &series)
 	now := s.Clock.Now()
 	stored, err := s.Series.Upsert(ctx, now, ToWrite(series, WriteOptions{Monitor: request.Monitor, Specials: request.Specials, Now: now, Grace: s.grace()}))
 	if err != nil {
@@ -1033,6 +1034,7 @@ func (s Service) Refresh(ctx context.Context, request RefreshRequest) (AddResult
 		return AddResult{}, fmt.Errorf("tv: numbering by the chosen ordering: %w", err)
 	}
 	s.addSceneNumbers(ctx, &series)
+	s.addOrderNumbers(ctx, &series)
 	monitored, err := s.Reader.SeasonMonitoring(ctx, request.WorkID)
 	if err != nil {
 		return AddResult{}, err

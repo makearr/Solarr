@@ -214,6 +214,60 @@ func applyOrdering(series *Series, episodes []tvdb.Episode, basis string) {
 	series.Episodes, series.Basis = ordered, basis
 }
 
+// addOrderNumbers notes where each episode sits in the source's other orderings, so a name numbered by one of them can be
+// read without switching; an ordering that does not answer keeps the places stored before.
+func (s Service) addOrderNumbers(ctx context.Context, series *Series) {
+	if s.Orderings == nil || series.IDs.TVDB <= 0 {
+		return
+	}
+	listing, err := s.Orderings.Series(ctx, series.IDs.TVDB)
+	if err != nil {
+		s.warn(ProviderTVDB, series.IDs.TVDB, err)
+		return
+	}
+	current := series.Basis
+	if current == "" || current == basisPrefix+officialType {
+		current = basisAired
+	}
+	orders := []string{basisAired}
+	for _, kind := range listing.SeasonTypes {
+		// The absolute list numbers episodes by one running count, which is stored as the absolute number.
+		if kind.Type != "" && kind.Type != officialType && kind.Type != "absolute" {
+			orders = append(orders, basisPrefix+kind.Type)
+		}
+	}
+	for index := range series.Episodes {
+		series.Episodes[index].Orders = nil
+	}
+	for _, order := range orders {
+		if order == current {
+			series.OrdersRead = append(series.OrdersRead, order)
+			continue
+		}
+		listed, err := s.Orderings.Episodes(ctx, series.IDs.TVDB, orderOf(order))
+		if err != nil {
+			s.warn(ProviderTVDB, series.IDs.TVDB, err)
+			continue
+		}
+		series.OrdersRead = append(series.OrdersRead, order)
+		places := make(map[int64]Key, len(listed))
+		for _, episode := range listed {
+			places[episode.ID] = Key{episode.SeasonNumber, episode.Number}
+		}
+		for index := range series.Episodes {
+			episode := &series.Episodes[index]
+			place, found := places[episode.IDs[ProviderTVDB]]
+			if !found || place == (Key{episode.Season, episode.Number}) {
+				continue
+			}
+			if episode.Orders == nil {
+				episode.Orders = map[string]Key{}
+			}
+			episode.Orders[order] = place
+		}
+	}
+}
+
 // numberedByOrdering answers the TheTVDB ordering a series is numbered by, "" for the aired one every provider shares.
 func (s Service) numberedByOrdering(ctx context.Context, workID int64) (string, error) {
 	if s.Orderings == nil {

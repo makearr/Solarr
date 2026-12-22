@@ -82,6 +82,8 @@ type SeriesEpisode struct {
 	Scene, SceneAbsolute string
 	// AltTitles are the episode's titles in other languages.
 	AltTitles []string
+	// Orders is the episode's place in each other ordering where it differs from MediaRef, by ordering key.
+	Orders map[string]string
 }
 
 // SeriesCreditRow is one person's credit on a series; PartID is the episode of an episode-scoped credit, 0 for the series.
@@ -196,6 +198,17 @@ func (r SeriesReader) GetOf(ctx context.Context, mediaType string, categoryID, w
 			numbersOf[scheme][alt.PartID] = alt.AltRef
 		}
 	}
+	orderRows, err := queries.ListOrderNumbersForWork(ctx, workID)
+	if err != nil {
+		return SeriesDetailRow{}, fmt.Errorf("library: other orderings: %w", err)
+	}
+	ordersOf := map[int64]map[string]string{}
+	for _, row := range orderRows {
+		if ordersOf[row.PartID] == nil {
+			ordersOf[row.PartID] = map[string]string{}
+		}
+		ordersOf[row.PartID][strings.TrimPrefix(row.Scheme, AltSchemeOrderPrefix)] = row.AltRef
+	}
 	altTitles, err := queries.ListWorkPartTitlesForWork(ctx, workID)
 	if err != nil {
 		return SeriesDetailRow{}, fmt.Errorf("library: alt titles: %w", err)
@@ -213,7 +226,7 @@ func (r SeriesReader) GetOf(ctx context.Context, mediaType string, categoryID, w
 		file := files[part.MediaRef]
 		detail.Episodes = append(detail.Episodes, SeriesEpisode{File: file,
 			PartID: part.ID, MediaRef: part.MediaRef, Season: season, Number: number, Absolute: numbersOf["absolute"][part.ID],
-			Scene: numbersOf[AltSchemeScene][part.ID], SceneAbsolute: numbersOf[AltSchemeSceneAbsolute][part.ID], Title: part.Title.String, Date: part.Date.String,
+			Scene: numbersOf[AltSchemeScene][part.ID], SceneAbsolute: numbersOf[AltSchemeSceneAbsolute][part.ID], Orders: ordersOf[part.ID], Title: part.Title.String, Date: part.Date.String,
 			RuntimeMs: part.RuntimeMs.Int64, Monitored: part.Monitored == 1, Present: hasFile[part.MediaRef], InEdition: editionOf[part.MediaRef],
 			AvailableAt: part.AvailableAt.Int64, AvailableConfidence: part.AvailableConfidence,
 			AvailableGrace: PartGrace(part.AvailableGrace, part.AvailableConfidence), AltTitles: altOf[part.ID],

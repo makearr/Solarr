@@ -87,6 +87,8 @@ type Episode struct {
 	AltTitles []AltTitle
 	// Scene is the number scene releases carry for the episode; nil unless TheXEM maps it.
 	Scene *SceneNumber
+	// Orders is the episode's place in each other ordering where it differs from its own.
+	Orders map[string]Key
 }
 
 // SceneNumber is an episode's place in the scene's numbering; Absolute is zero when TheXEM gives none.
@@ -208,6 +210,8 @@ type Series struct {
 	Type SeriesType
 	// Basis names the provider and ordering the episode numbers follow ("tvdb:aired"); empty means TheTVDB's aired order.
 	Basis string
+	// OrdersRead names the other orderings that answered, whose stored places a write replaces.
+	OrdersRead []string
 	// Sources lists the providers that contributed, in priority order.
 	Sources []string
 	// Failed lists the sources that were asked and answered an error, not "no such series".

@@ -166,6 +166,12 @@ INSERT OR IGNORE INTO work_organisation (work_id, organisation_id, role) VALUES 
 UPDATE person SET fields_json = json_set(COALESCE(fields_json, '{}'), '$.biography', sqlc.arg(biography))
 WHERE id = sqlc.arg(id) AND COALESCE(json_extract(COALESCE(fields_json, '{}'), '$.biography'), '') = '';
 
+-- A part's places in the other orderings of its source (schemes "order:<key>"), for a whole work.
+-- name: ListOrderNumbersForWork :many
+SELECT a.part_id, a.scheme, a.alt_ref FROM alt_numbering a JOIN work_part p ON p.id = a.part_id
+WHERE p.work_id = sqlc.arg(work_id) AND a.scheme LIKE 'order:%'
+ORDER BY a.part_id, a.scheme;
+
 -- A part's number under one other scheme ("absolute" for anime), for a whole work.
 -- name: ListAltNumbersForWork :many
 SELECT a.part_id, a.alt_ref FROM alt_numbering a JOIN work_part p ON p.id = a.part_id

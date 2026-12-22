@@ -412,6 +412,42 @@ func (q *Queries) ListCertificationsWithoutAge(ctx context.Context, limit int64)
 	return items, nil
 }
 
+const listOrderNumbersForWork = `-- name: ListOrderNumbersForWork :many
+SELECT a.part_id, a.scheme, a.alt_ref FROM alt_numbering a JOIN work_part p ON p.id = a.part_id
+WHERE p.work_id = ?1 AND a.scheme LIKE 'order:%'
+ORDER BY a.part_id, a.scheme
+`
+
+type ListOrderNumbersForWorkRow struct {
+	PartID int64
+	Scheme string
+	AltRef string
+}
+
+// A part's places in the other orderings of its source (schemes "order:<key>"), for a whole work.
+func (q *Queries) ListOrderNumbersForWork(ctx context.Context, workID int64) ([]ListOrderNumbersForWorkRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOrderNumbersForWork, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderNumbersForWorkRow{}
+	for rows.Next() {
+		var i ListOrderNumbersForWorkRow
+		if err := rows.Scan(&i.PartID, &i.Scheme, &i.AltRef); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPartIDs = `-- name: ListPartIDs :many
 SELECT wp.id, wp.media_ref, CAST(COALESCE(wp.title, '') AS TEXT) AS title,
        CAST(COALESCE((SELECT x.external_id FROM work_part_external_id x WHERE x.part_id = wp.id AND x.provider = ?1

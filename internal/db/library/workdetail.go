@@ -483,6 +483,10 @@ func detailParts(ctx context.Context, queries *librarydb.Queries, id int64, part
 			return nil, fmt.Errorf("library: work detail: part numbers: %w", err)
 		}
 		for _, number := range numbers {
+			// The other orderings' places are for matching, not for reading off a part.
+			if strings.HasPrefix(number.Scheme, AltSchemeOrderPrefix) {
+				continue
+			}
 			if altNumbersOf[number.PartID] == nil {
 				altNumbersOf[number.PartID] = map[string]string{}
 			}

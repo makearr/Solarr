@@ -3,6 +3,8 @@ package tv
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -223,6 +225,7 @@ func ToWrite(series Series, options WriteOptions) library.SeriesWrite {
 		if series.SceneMapped {
 			part.ReplaceAltProviders = []string{ProviderXEM}
 		}
+		part.ReplaceAltProviders = append(part.ReplaceAltProviders, series.OrdersRead...)
 		write.Parts = append(write.Parts, part)
 	}
 	return write
@@ -282,6 +285,10 @@ func partWrite(episode Episode, monitored bool, grace *library.AvailabilityGrace
 		if scene.Absolute > 0 {
 			part.AltNumbers = append(part.AltNumbers, library.AltNumberWrite{Scheme: library.AltSchemeSceneAbsolute, Provider: ProviderXEM, Ref: strconv.Itoa(scene.Absolute)})
 		}
+	}
+	for _, order := range slices.Sorted(maps.Keys(episode.Orders)) {
+		place := episode.Orders[order]
+		part.AltNumbers = append(part.AltNumbers, library.AltNumberWrite{Scheme: library.AltSchemeOrderPrefix + order, Provider: order, Ref: MediaRef(place.Season, place.Number)})
 	}
 	for provider, id := range episode.IDs {
 		part.ExternalIDs = append(part.ExternalIDs, library.ExternalIDWrite{Provider: provider + ":episode", ExternalID: strconv.FormatInt(id, 10)})

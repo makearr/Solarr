@@ -32,6 +32,8 @@ type AltNumberWrite struct{ Scheme, Provider, Ref string }
 const (
 	AltSchemeScene         = "scene"
 	AltSchemeSceneAbsolute = "scene_absolute"
+	// An episode's place in another ordering of its source, stored only where it differs: the prefix and the ordering's key.
+	AltSchemeOrderPrefix = "order:"
 )
 
 // SeriesPartWrite is one episode as the module sees it; MonitoredIfNew applies only to a part this call creates.

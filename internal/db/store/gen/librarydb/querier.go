@@ -1001,6 +1001,8 @@ type Querier interface {
 	// The files whose primary path is directly in, or (recursive = 1) anywhere below, a directory of a root; '' is the root itself.
 	ListObjectsUnderDirectory(ctx context.Context, arg ListObjectsUnderDirectoryParams) ([]ListObjectsUnderDirectoryRow, error)
 	ListOldestTranscodeOriginals(ctx context.Context, limit int64) ([]ListOldestTranscodeOriginalsRow, error)
+	// A part's places in the other orderings of its source (schemes "order:<key>"), for a whole work.
+	ListOrderNumbersForWork(ctx context.Context, workID int64) ([]ListOrderNumbersForWorkRow, error)
 	ListOrganisationExternalIDs(ctx context.Context, organisationID int64) ([]ListOrganisationExternalIDsRow, error)
 	ListOrganisationLinksOfType(ctx context.Context, mediaType string) ([]ListOrganisationLinksOfTypeRow, error)
 	ListOrganisationsForWork(ctx context.Context, workID int64) ([]WorkOrganisation, error)
