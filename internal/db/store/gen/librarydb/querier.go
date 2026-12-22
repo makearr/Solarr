@@ -601,6 +601,8 @@ type Querier interface {
 	GetSimilarReport(ctx context.Context, level string) (SimilarReport, error)
 	// One follow per subject, user and library; "IS" matches NULL as the constraint's own NULLs do not.
 	GetSubscriptionForSubject(ctx context.Context, arg GetSubscriptionForSubjectParams) (Subscription, error)
+	// Where a bounded sweep over people stopped, kept beside the id marks: the next run continues behind it and wraps.
+	GetSweepCursor(ctx context.Context, name string) (int64, error)
 	// The tag tree: genre trees, aliases, moving and merging tags (plan 10-libraries L1). Column lists follow table order.
 	GetTag(ctx context.Context, id int64) (Tag, error)
 	GetTagBySlug(ctx context.Context, slug string) (Tag, error)
@@ -1709,6 +1711,7 @@ type Querier interface {
 	SetStashPhash(ctx context.Context, arg SetStashPhashParams) error
 	// The phash of a file the import already hashed, taken at its size now.
 	SetStashPhashOfCurrentSize(ctx context.Context, arg SetStashPhashOfCurrentSizeParams) error
+	SetSweepCursor(ctx context.Context, arg SetSweepCursorParams) error
 	SetTagName(ctx context.Context, arg SetTagNameParams) error
 	SetTagParentColumn(ctx context.Context, arg SetTagParentColumnParams) error
 	SetTranscodeItemJournal(ctx context.Context, arg SetTranscodeItemJournalParams) error

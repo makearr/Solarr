@@ -353,3 +353,10 @@ UPDATE person SET name = sqlc.arg(name), sort_name = sqlc.arg(name) WHERE id = s
 
 -- name: SetPersonGender :exec
 UPDATE person SET gender = ? WHERE id = ?;
+
+-- Where a bounded sweep over people stopped, kept beside the id marks: the next run continues behind it and wraps.
+-- name: GetSweepCursor :one
+SELECT value FROM id_high_water WHERE name = ?;
+
+-- name: SetSweepCursor :exec
+INSERT INTO id_high_water (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value;

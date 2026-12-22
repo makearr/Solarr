@@ -1,10 +1,15 @@
 package library_test
 
 import (
+	"context"
+	"database/sql"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
@@ -183,8 +188,53 @@ func TestBridgeArtists_ListsTheNamesakesWithoutAnItem(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := people.BridgeArtists(t.Context(), 10)
+	got, _, err := people.BridgeArtists(t.Context(), 10)
 	if err != nil || !slices.Equal(got, []string{"artist-1"}) {
 		t.Fatalf("artists = %v, %v; want artist-1 alone", got, err)
+	}
+}
+
+// Artists Wikidata knows nothing about do not hold the window for ever: each run asks the next ones and wraps round.
+func TestBridgeArtists_ContinuesBehindTheAskedOnesAndWrapsRound(t *testing.T) {
+	opened, _ := newLibrary(t)
+	people := library.NewPeople(opened)
+	for i, name := range []string{"Vutu Doci", "Kelo Vosa", "Mira Tal"} {
+		id := strconv.Itoa(i + 1)
+		resolvePersonNamed(t, people, "artist-"+id, name)
+		if _, err := people.ResolvePerson(t.Context(), firstSeen, library.PersonLink{Provider: "tmdb", ExternalID: id, Person: library.PersonIdentity{Name: strings.ReplaceAll(name, " ", "-")}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A second id of the first artist: both go in one run, whatever the limit.
+	first, found, err := people.FindByExternalID(t.Context(), "musicbrainz:artist", "artist-1")
+	if err != nil || !found {
+		t.Fatal(err)
+	}
+	if err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).LinkPersonExternalID(ctx, librarydb.LinkPersonExternalIDParams{Provider: "musicbrainz:artist", ExternalID: "artist-0", PersonID: first})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if one, _, err := people.BridgeArtists(t.Context(), 1); err != nil || !slices.Equal(one, []string{"artist-0", "artist-1"}) {
+		t.Fatalf("one wide = %v, %v; want both ids of the one person", one, err)
+	}
+	ask := func() []string {
+		got, next, err := people.BridgeArtists(t.Context(), 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := people.MarkArtistsAsked(t.Context(), next); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	unmarked, _, err := people.BridgeArtists(t.Context(), 2)
+	if err != nil || !slices.Equal(unmarked, []string{"artist-0", "artist-1"}) {
+		t.Fatalf("first = %v, %v", unmarked, err)
+	}
+	for i, want := range [][]string{{"artist-0", "artist-1"}, {"artist-2", "artist-3"}, {"artist-0", "artist-1"}} {
+		if got := ask(); !slices.Equal(got, want) {
+			t.Fatalf("run %d = %v, want %v", i+1, got, want)
+		}
 	}
 }
