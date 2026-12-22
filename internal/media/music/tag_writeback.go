@@ -180,7 +180,7 @@ func (j *TagWritebackJob) writePage(ctx context.Context, run *tagRun, candidates
 			j.config.Logger.Warn("tag candidate path is invalid", slog.Int64("media_object_id", candidate.MediaObjectID), slog.Any("error", err))
 			continue
 		}
-		if root.Options.Navidrome && candidate.CoverKey != "" {
+		if root.Options.Navidrome && candidate.Released == 1 && candidate.CoverKey != "" {
 			j.folderCover(ctx, run, path.Dir(filePath), candidate.CoverKey)
 		}
 		edit, digest := tagEditFor(candidate, root.Options)
@@ -344,6 +344,13 @@ func (j *TagWritebackJob) folderCover(ctx context.Context, run *tagRun, folder, 
 // the ids, the metadata, the cover or the options change. Edit.Cover holds the cover's key.
 func tagEditFor(candidate library.TagCandidate, options TagOptions) (mediatool.TagEdit, string) {
 	edit := mediatool.TagEdit{Fill: mediatool.Tags{}, Set: mediatool.Tags{}}
+	// Without a matched release only who made it is filled in, and only where the file says nothing.
+	if candidate.Released == 0 {
+		if options.WriteMetadata || options.Navidrome {
+			fillArtist(edit.Fill, candidate.ArtistName)
+		}
+		return edit, tagDigest(edit, "", options)
+	}
 	if options.WriteIDs {
 		ids := edit.Fill
 		if options.ReplaceIDs {
@@ -370,9 +377,10 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions) (mediatool.T
 	if options.Navidrome {
 		// Fill-only: what the file says about its track artists stays; the primary artist is all Solarr knows.
 		putTag(edit.Fill, tagArtistID, candidate.PersonExternalID)
-		putTag(edit.Fill, "artist", candidate.ArtistName)
-		putTag(edit.Fill, "artists", candidate.ArtistName)
-		putTag(edit.Fill, "albumartists", candidate.ArtistName)
+		fillArtist(edit.Fill, candidate.ArtistName)
+		if options.WriteMetadata {
+			delete(edit.Fill, tagAlbumArtist)
+		}
 	}
 	coverVersion := ""
 	if options.EmbedCover && candidate.CoverKey != "" {
@@ -380,6 +388,18 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions) (mediatool.T
 		coverVersion = fmt.Sprintf("%s@%d", candidate.CoverKey, candidate.CoverFetchedAt)
 	}
 
+	return edit, tagDigest(edit, coverVersion, options)
+}
+
+// fillArtist fills the artist and album artist tags, single and list forms.
+func fillArtist(fill mediatool.Tags, name string) {
+	for _, key := range []string{"artist", "artists", tagAlbumArtist, "albumartists"} {
+		putTag(fill, key, name)
+	}
+}
+
+// tagDigest stays the same until what an edit asks, the cover or the profile changes.
+func tagDigest(edit mediatool.TagEdit, coverVersion string, options TagOptions) string {
 	hash := sha256.New()
 	for _, part := range []struct {
 		mode string
@@ -395,7 +415,7 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions) (mediatool.T
 		}
 	}
 	_, _ = fmt.Fprintf(hash, "cover\x00%s\x00navidrome\x00%t", coverVersion, options.Navidrome)
-	return edit, hex.EncodeToString(hash.Sum(nil))
+	return hex.EncodeToString(hash.Sum(nil))
 }
 
 func putTag(tags mediatool.Tags, key, value string) {

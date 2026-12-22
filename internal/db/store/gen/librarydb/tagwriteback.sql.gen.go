@@ -36,7 +36,12 @@ SELECT lp.media_object_id, lp.root_folder_id, lp.rel_path, wf.work_id,
     WHERE pe.part_id = wp.id AND pe.provider = ?4 LIMIT 1), '') AS TEXT) AS part_external_id,
   CAST(COALESCE((SELECT px.external_id FROM person_external_id px
     WHERE px.person_id = w.lead_person_id AND px.provider = ?5 LIMIT 1), '') AS TEXT) AS person_external_id,
-  CAST(COALESCE(tw.digest, '') AS TEXT) AS digest
+  CAST(COALESCE(tw.digest, '') AS TEXT) AS digest,
+  CAST(EXISTS (SELECT 1 FROM work_external_id we
+      WHERE we.work_id = wf.work_id AND we.provider = ?2)
+    AND EXISTS (SELECT 1 FROM edition e
+      JOIN edition_external_id ee ON ee.edition_id = e.id AND ee.provider = ?3
+      WHERE e.work_id = wf.work_id) AS INTEGER) AS released
 FROM library_path lp
 JOIN work_file wf ON wf.media_object_id = lp.media_object_id
 JOIN work w ON w.id = wf.work_id
@@ -48,11 +53,6 @@ LEFT JOIN tag_writeback tw ON tw.media_object_id = lp.media_object_id
 WHERE lp.media_object_id > ?6
   AND lp.missing_since IS NULL
   AND lp.root_folder_id IN (SELECT value FROM json_each(?7))
-  AND EXISTS (SELECT 1 FROM work_external_id we
-    WHERE we.work_id = wf.work_id AND we.provider = ?2)
-  AND EXISTS (SELECT 1 FROM edition e
-    JOIN edition_external_id ee ON ee.edition_id = e.id AND ee.provider = ?3
-    WHERE e.work_id = wf.work_id)
 ORDER BY lp.media_object_id
 LIMIT ?8
 `
@@ -86,6 +86,7 @@ type ListTagWritebackCandidatesRow struct {
 	PartExternalID    string
 	PersonExternalID  string
 	Digest            string
+	Released          int64
 }
 
 // Identified files under the given roots with everything their tags could take and the digest
@@ -126,6 +127,7 @@ func (q *Queries) ListTagWritebackCandidates(ctx context.Context, arg ListTagWri
 			&i.PartExternalID,
 			&i.PersonExternalID,
 			&i.Digest,
+			&i.Released,
 		); err != nil {
 			return nil, err
 		}

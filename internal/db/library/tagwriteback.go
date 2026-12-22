@@ -35,6 +35,8 @@ type TagCandidate struct {
 	PersonExternalID  string
 	// Digest is what was last asked of this file, empty if never.
 	Digest string
+	// Released is 1 when the work is matched to a release at the providers, so its ids and metadata can be trusted.
+	Released int64
 }
 
 // TagWriteback records what the tag writer last asked of each file (revision D3).

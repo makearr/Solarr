@@ -2,6 +2,7 @@ package music_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"image"
 	"io"
@@ -429,5 +430,38 @@ func TestTagWriteback_ATaggedCopyIsFlushedBeforeItReplacesTheFile(t *testing.T) 
 	}
 	if !reflect.DeepEqual(swap, want) {
 		t.Fatalf("calls = %v, want %v", swap, want)
+	}
+}
+
+// A work matched to no release still gets its artist filled in, and nothing else is written or replaced.
+func TestTagWriteback_AnUnmatchedAlbumOnlyFillsItsArtist(t *testing.T) {
+	everything := music.TagOptions{WriteIDs: true, ReplaceIDs: true, WriteMetadata: true, Navidrome: true}
+	fixture := newTagWritebackJob(t, music.TagRoot{ID: 1, Path: "/music", Options: everything})
+	workID := identifyFile(t, fixture.opened, "Heka/Zanuvode/01.m4a", "rg-1", "rel-1")
+	people := library.NewPeople(fixture.opened)
+	artist, err := people.ResolvePerson(t.Context(), firstSeen, library.PersonLink{Provider: "test", ExternalID: "a", Person: library.PersonIdentity{Name: "Heka"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := people.AddLeadCredit(t.Context(), workID, artist, "artist"); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "DELETE FROM edition_external_id")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := []mediatool.TagEdit{{
+		Path: "/music/Heka/Zanuvode/01.m4a",
+		Fill: mediatool.Tags{"artist": "Heka", "artists": "Heka", "albumartist": "Heka", "albumartists": "Heka"},
+		Set:  mediatool.Tags{},
+	}}
+	if edits := fixture.run(t); !reflect.DeepEqual(edits, want) {
+		t.Errorf("edits =\n%v\nwant\n%v", edits, want)
+	}
+	fixture.roots[0].Options = music.TagOptions{WriteIDs: true}
+	if edits := fixture.run(t); len(edits) != 0 {
+		t.Errorf("with ids only, an unmatched album got %v", edits)
 	}
 }

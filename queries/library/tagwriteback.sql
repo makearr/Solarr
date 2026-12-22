@@ -26,7 +26,12 @@ SELECT lp.media_object_id, lp.root_folder_id, lp.rel_path, wf.work_id,
     WHERE pe.part_id = wp.id AND pe.provider = sqlc.arg(part_provider) LIMIT 1), '') AS TEXT) AS part_external_id,
   CAST(COALESCE((SELECT px.external_id FROM person_external_id px
     WHERE px.person_id = w.lead_person_id AND px.provider = sqlc.arg(person_provider) LIMIT 1), '') AS TEXT) AS person_external_id,
-  CAST(COALESCE(tw.digest, '') AS TEXT) AS digest
+  CAST(COALESCE(tw.digest, '') AS TEXT) AS digest,
+  CAST(EXISTS (SELECT 1 FROM work_external_id we
+      WHERE we.work_id = wf.work_id AND we.provider = sqlc.arg(work_provider))
+    AND EXISTS (SELECT 1 FROM edition e
+      JOIN edition_external_id ee ON ee.edition_id = e.id AND ee.provider = sqlc.arg(edition_provider)
+      WHERE e.work_id = wf.work_id) AS INTEGER) AS released
 FROM library_path lp
 JOIN work_file wf ON wf.media_object_id = lp.media_object_id
 JOIN work w ON w.id = wf.work_id
@@ -38,11 +43,6 @@ LEFT JOIN tag_writeback tw ON tw.media_object_id = lp.media_object_id
 WHERE lp.media_object_id > sqlc.arg(after_id)
   AND lp.missing_since IS NULL
   AND lp.root_folder_id IN (SELECT value FROM json_each(sqlc.arg(root_folder_ids)))
-  AND EXISTS (SELECT 1 FROM work_external_id we
-    WHERE we.work_id = wf.work_id AND we.provider = sqlc.arg(work_provider))
-  AND EXISTS (SELECT 1 FROM edition e
-    JOIN edition_external_id ee ON ee.edition_id = e.id AND ee.provider = sqlc.arg(edition_provider)
-    WHERE e.work_id = wf.work_id)
 ORDER BY lp.media_object_id
 LIMIT sqlc.arg(page_size);
 
