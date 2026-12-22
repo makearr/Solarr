@@ -67,7 +67,7 @@ export function attemptLabel(outcome: string): string {
 /** How one album candidate fared, from its accepted/contradicted facts. */
 export function verdictOf(facts: Record<string, string>): string {
   if (facts.contradicted === "true") return t("identificationEvidence.trackLengthsOrRecordingsDiffer");
-  if (facts.accepted === "true") return "Fits";
+  if (facts.accepted === "true") return t("identificationEvidence.fits");
   if (facts.accepted === "false") return t("identificationEvidence.doesNotFitWellEnough");
   return "";
 }

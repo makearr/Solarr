@@ -24,11 +24,11 @@ const TEXT: Record<AlbumStatus, string> = {
 };
 
 const LABEL: Record<AlbumStatus, string> = {
-  complete: "Complete",
-  incomplete: "Missing",
-  downloading: "Downloading",
+  complete: t("albumStatus.complete"),
+  incomplete: t("albumStatus.missing"),
+  downloading: t("albumStatus.downloading"),
   unreleased: t("albumStatus.notReleasedYet"),
-  unverified: "Unverified",
+  unverified: t("albumStatus.unverified"),
 };
 
 export function albumStatusLabel(status: AlbumStatus): string {

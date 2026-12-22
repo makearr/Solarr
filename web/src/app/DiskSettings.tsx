@@ -27,7 +27,7 @@ const SCAN_CHOICES = [
   { hours: 168, label: t("diskSettings.weekly") },
 ];
 
-const DEPTH_NAMES: Record<number, string> = { 0: "the root folder", 1: "artist, series or movie folders", 2: "season or album folders" };
+const DEPTH_NAMES: Record<number, string> = { 0: t("diskSettings.depthRoot"), 1: t("diskSettings.depthWork"), 2: t("diskSettings.depthGroup") };
 
 const WHY: Record<string, string> = {
   manual: "asked for",

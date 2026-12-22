@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Status words in the queue, history, albums and import results, and the default library names, are now part of the translatable texts.
 - The review page of an unidentified file lets you pick which of its folder's libraries places it, and offers the library of the type the file reads best as.
 - An import unit that reads best as another media type can be sent to a library of that type and confirmed there; the refusal to commit it now says so. Music scans also list what an audiobook library would read in a file they hold.
 - A library's duplicates report shows every group, not only the 300 with the most to free, and loads in pages. API change: `GET /categories/{id}/duplicates` takes `cursor` and `limit`, answers `total` and `next_cursor`, and no longer has `limited`.

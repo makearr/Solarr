@@ -29,11 +29,11 @@ export interface Notification {
 }
 
 const DOWNLOAD_VERBS: Record<string, string> = {
-  "download.grabbed": "Grabbed",
-  "download.imported": "Imported",
+  "download.grabbed": t("useNotifications.grabbed"),
+  "download.imported": t("useNotifications.imported"),
   "download.failed": t("useNotifications.downloadFailed"),
   "download.removed": t("useNotifications.removedFromTheQueue"),
-  "download.transcoded": "Converted",
+  "download.transcoded": t("useNotifications.converted"),
 };
 
 /** How much scrollback the bar keeps. Enough to answer "what just happened",

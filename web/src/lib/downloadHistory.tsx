@@ -1,14 +1,15 @@
+import { t } from "@/lib/i18n";
 import type { components } from "@/api/schema";
 
 export type HistoryEntry = components["schemas"]["HistoryEntry"];
 
 const KIND_LABEL: Record<HistoryEntry["kind"], string> = {
-  grabbed: "Grabbed",
-  imported: "Imported",
-  failed: "Failed",
-  removed: "Removed",
-  transcoded: "Converted",
-  subtitled: "Subtitled",
+  grabbed: t("downloadHistory.grabbed"),
+  imported: t("downloadHistory.imported"),
+  failed: t("downloadHistory.failed"),
+  removed: t("downloadHistory.removed"),
+  transcoded: t("downloadHistory.converted"),
+  subtitled: t("downloadHistory.subtitled"),
 };
 
 const KIND_TONE: Record<HistoryEntry["kind"], string> = {
