@@ -28,6 +28,9 @@ func (s *Server) ListSettingDefinitions(w http.ResponseWriter, r *http.Request) 
 			Kind:    gen.SettingDefinitionKind(def.Kind),
 			Default: def.Default,
 		}
+		if page := settingPage(def.Key); page != "" {
+			view.Page = &page
+		}
 		if def.HelpText != "" {
 			helpText := def.HelpText
 			view.HelpText = &helpText

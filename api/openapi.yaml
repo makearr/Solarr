@@ -12261,6 +12261,7 @@ components:
             Encoded the same way the value itself is stored (a JSON array
             for string_list). Always empty for kind entity.
         help_text: { type: string }
+        page: { type: string, description: The web page the setting is edited on, for the settings search. }
 
     FilePlayback:
       type: object
@@ -13159,6 +13160,7 @@ components:
           description: The words a string key allows; absent when any text does.
         min: { type: integer, format: int64, description: The least a number key allows. }
         max: { type: integer, format: int64, description: The most a number key allows; absent when unbounded. }
+        page: { type: string, description: "The web page the key is edited on: a path under the library, or from the root." }
 
     LibrarySettings:
       type: object

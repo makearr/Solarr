@@ -8081,6 +8081,8 @@ export interface components {
             /** @description Encoded the same way the value itself is stored (a JSON array for string_list). Always empty for kind entity. */
             default: string;
             help_text?: string;
+            /** @description The web page the setting is edited on */
+            page?: string;
         };
         FilePlayback: {
             /** Format: int64 */
@@ -9215,6 +9217,8 @@ export interface components {
              * @description The most a number key allows; absent when unbounded.
              */
             max?: number;
+            /** @description The web page the key is edited on: a path under the library, or from the root. */
+            page?: string;
         };
         LibrarySettings: {
             settings: components["schemas"]["LibrarySettingDefinition"][];

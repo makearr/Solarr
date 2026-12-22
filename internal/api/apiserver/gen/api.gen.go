@@ -9490,6 +9490,9 @@ type LibrarySettingDefinition struct {
 	// Min The least a number key allows.
 	Min *int64 `json:"min,omitempty"`
 
+	// Page The web page the key is edited on: a path under the library, or from the root.
+	Page *string `json:"page,omitempty"`
+
 	// Rank The key's order in its card.
 	Rank *int `json:"rank,omitempty"`
 
@@ -11941,6 +11944,9 @@ type SettingDefinition struct {
 	Key      string                `json:"key"`
 	Kind     SettingDefinitionKind `json:"kind"`
 	Name     string                `json:"name"`
+
+	// Page The web page the setting is edited on
+	Page *string `json:"page,omitempty"`
 
 	// Tier ADR-26's visibility tier.
 	Tier SettingDefinitionTier `json:"tier"`

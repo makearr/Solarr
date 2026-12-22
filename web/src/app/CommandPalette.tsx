@@ -12,25 +12,28 @@ import { setOverlay, useOverlay } from "@/lib/overlays";
 import { useLibraryTree } from "@/lib/resources";
 import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useTheme } from "@/lib/useTheme";
-import { useTier } from "@/lib/useTier";
+import { useSetMyTier, useTier } from "@/lib/useTier";
 
+import { useSettingHits } from "./settingsSearch";
 import { useDebouncedValue } from "./useDebouncedValue";
 import { ACTIVITY, entryTab, librarySections, SETTINGS, visibleTabs, GROUP_LABELS } from "./sections";
 
 interface Entry {
   readonly id: string;
-  readonly group: "pages" | "actions" | "items" | "people";
+  readonly group: "pages" | "settings" | "actions" | "items" | "people";
   readonly label: string;
   readonly hint?: string;
+  /** Words besides the label and hint it is found by. */
+  readonly keywords?: string;
   readonly run: () => void;
 }
 
-const GROUPS = ["actions", "pages", "items", "people"] as const;
+const GROUPS = ["actions", "pages", "settings", "items", "people"] as const;
 const MINIMUM_QUERY_LENGTH = 2;
 
 /** Whether every word the person typed appears in the entry's label or hint. */
-export function matches(entry: Pick<Entry, "label" | "hint">, query: string): boolean {
-  const haystack = `${entry.label} ${entry.hint ?? ""}`.toLowerCase();
+export function matches(entry: Pick<Entry, "label" | "hint" | "keywords">, query: string): boolean {
+  const haystack = `${entry.label} ${entry.hint ?? ""} ${entry.keywords ?? ""}`.toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((word) => haystack.includes(word));
 }
 
@@ -63,6 +66,13 @@ function Palette() {
     mutationFn: () => ok(api.POST("/schedules/{key}/run", { params: { path: { key: "scan" } } })),
     meta: { success: t("palette.rescanStarted") },
   });
+  const raise = useSetMyTier();
+  // Settings of every tier, an administrator's to change; a library's further media types hold their own.
+  const settingHits = useSettingHits(
+    administrator && searchable,
+    tier,
+    (libraries.data ?? []).flatMap((library) => [library, ...(library.members ?? [])]).map((library) => ({ id: library.id, name: library.name })),
+  );
   const found = useQuery({
     queryKey: ["search", debounced],
     queryFn: () => ok(api.GET("/search", { params: { query: { q: debounced, limit: 8 } } })),
@@ -116,6 +126,13 @@ function Palette() {
       });
       return [...levels, ...sections];
     }),
+    ...settingHits.map((one) => ({
+      id: one.id, group: "settings" as const, label: one.label, hint: one.hint, keywords: one.keywords,
+      run: () => {
+        if (one.raiseTo) raise.mutate(one.raiseTo);
+        go(one.path, { search: one.search })();
+      },
+    })),
     ...(searchable
       ? [
           ...(found.data ?? []).map((result) => ({
