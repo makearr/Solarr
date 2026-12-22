@@ -677,6 +677,13 @@ func TestImportRevert_RemovesOnlyTheItemItsImportCreated(t *testing.T) {
 			if err != nil || attached.Files != 1 || (attached.ItemID == 0) != test.existing {
 				t.Fatalf("AttachWholeFiles = %+v, %v", attached, err)
 			}
+			// Attaching a file asks for nothing: the item it creates is unmonitored.
+			if attached.ItemID != 0 {
+				var monitored int
+				if err := opened.Read().QueryRowContext(ctx, "SELECT monitored FROM desired_item WHERE id = ?", attached.ItemID).Scan(&monitored); err != nil || monitored != 0 {
+					t.Fatalf("created item monitored = %d, %v; want unmonitored", monitored, err)
+				}
+			}
 			sessions := library.NewImportSessions(opened)
 			categoryID := int64(7)
 			sessionID, err := sessions.Create(ctx, library.NewSession{SourcePath: "/downloads/x", Origin: library.ImportOriginManual, CategoryID: &categoryID, Threshold: 0.9, StartedAt: 100})
