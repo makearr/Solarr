@@ -669,14 +669,4 @@ func decodeRules(stored sql.NullString) []LibraryRule {
 	return rules
 }
 
-var videoKinds atomic.Pointer[map[string][]string]
-
-// SetVideoKinds registers, per media type, the library kinds made of video works; the media registry calls it at start-up.
-func SetVideoKinds(kinds map[string][]string) { videoKinds.Store(&kinds) }
-
-func videoKindsOf(mediaType string) []string {
-	if held := videoKinds.Load(); held != nil {
-		return (*held)[mediaType]
-	}
-	return nil
-}
+func videoKindsOf(mediaType string) []string { return factsOf(mediaType).VideoKinds }

@@ -1,9 +1,9 @@
 package settings
 
 import (
+	"cmp"
 	"database/sql"
 	"strings"
-	"sync/atomic"
 
 	"github.com/makearr/Solarr/internal/db/store/gen/settingsdb"
 )
@@ -109,42 +109,27 @@ func (e QualityTargetEntry) target() QualityTarget {
 // and a scene are all video), so one preset serves them all and each library still picks its own.
 var TargetFamilies = []string{"video", "music", "spoken", "book"}
 
-var targetFamilies atomic.Pointer[map[string]string]
-
-// SetTargetFamilies registers which family each media type's targets belong to; the media registry calls it at start-up.
-func SetTargetFamilies(families map[string]string) { targetFamilies.Store(&families) }
-
 // TargetFamily is the family a media type's targets belong to; a type with none registered is its own.
 func TargetFamily(mediaType string) string {
-	if held := targetFamilies.Load(); held != nil {
-		if family := (*held)[mediaType]; family != "" {
-			return family
-		}
+	if family := factsOf(mediaType).TargetFamily; family != "" {
+		return family
 	}
 	return mediaType
 }
 
-// FitsMediaType says a target is offered to a media type: its family, and within the book family comic targets (CBZ pages)
-// go to comics only, so a book library lists ebook targets.
+// FitsMediaType says a target is offered to a media type: its family, and page-archive (CBZ) targets only to the types
+// whose files are page archives, so a book library lists ebook targets.
 func (t QualityTarget) FitsMediaType(mediaType string) bool {
-	if t.MediaType != TargetFamily(mediaType) {
-		return false
-	}
-	return t.MediaType != "book" || (t.Container == "cbz") == (mediaType == "comic")
+	return t.MediaType == TargetFamily(mediaType) && (t.Container == "cbz") == PageArchives(mediaType)
 }
 
 // PreferredTargetLabel tags the shipped target that holds the user's own preferred settings.
 const PreferredTargetLabel = "Space conscious"
 
-// PreferredTargetLabelFor is the label of the target a new library of the media type and kind starts with: comics have their own.
+// PreferredTargetLabelFor is the label of the target a new library of the media type and kind starts with.
 func PreferredTargetLabelFor(mediaType, kind string) string {
-	if mediaType == "comic" {
-		if kind == "manga" || kind == "hentai" {
-			return "Manga default"
-		}
-		return "Comic default"
-	}
-	return PreferredTargetLabel
+	facts := factsOf(mediaType)
+	return cmp.Or(facts.KindTargetLabels[kind], facts.TargetLabel, PreferredTargetLabel)
 }
 
 // AudioMediaTypes are the media types whose target is an audio codec and file type, whatever channel layout it names.

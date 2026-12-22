@@ -77,6 +77,18 @@ type Descriptor struct {
 	// TargetFamily is the group of types whose files are alike and so share their quality targets ("video", "book");
 	// empty is a family of its own, named by the type.
 	TargetFamily string
+	// PageArchives says the type's files are archives of page images, which only CBZ targets fit.
+	PageArchives bool
+	// TargetLabel tags the shipped target a new library starts with; empty is the preferred one.
+	TargetLabel string
+	// MetadataSources is the provider order a library of the type starts with.
+	MetadataSources []string `json:"-"`
+	// NoStartingLanguages says a new library of the type prefers no language until a person sets one.
+	NoStartingLanguages bool `json:"-"`
+	// TakesSpokenRecordings says audiobooks and audio dramas belong in a library of the type, not where they were looked up.
+	TakesSpokenRecordings bool `json:"-"`
+	// FetchesOwnPictures says the type queues its pictures itself, so no sweep is queued after other jobs.
+	FetchesOwnPictures bool `json:"-"`
 	// Adult says every library of the type holds adult content, which the interface hides and confirms.
 	Adult bool
 	// OptionalVideoSubtypes are the video subtypes a library of the type may switch on as wanted (music videos beside albums).
@@ -214,6 +226,10 @@ type LibraryKind struct {
 	Language *settings.LanguageProfile
 	// Rules suggest a library of the kind for a new work until the library states its own (plan 10-libraries L5).
 	Rules []settings.LibraryRule
+	// TargetLabel is the shipped target a library of the kind starts with, when it is not the type's.
+	TargetLabel string
+	// MetadataSources is the provider order a library of the kind starts with, when it is not the type's.
+	MetadataSources []string `json:"-"`
 	// Unsearched marks a kind whose works are never wanted, searched for or grabbed: what it holds is only ever read from disk.
 	Unsearched bool
 	// NoDefaultLanguages marks a kind whose works are translated into the reader's language, so its original language recommends nothing.

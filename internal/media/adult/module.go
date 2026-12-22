@@ -140,14 +140,16 @@ func (Module) PlacementKey(subject media.PlacementSubject) string { return Place
 
 func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
-		TargetFamily:     "video",
-		VideoFiles:       true,
-		AdoptsVideoWorks: true,
-		StashPhash:       true,
-		Key:              MediaType,
-		Adult:            true,
-		Label:            "Adult",
-		GenreTree:        GenreTree,
+		TargetFamily:        "video",
+		MetadataSources:     settings.DefaultAdultSources,
+		NoStartingLanguages: true,
+		VideoFiles:          true,
+		AdoptsVideoWorks:    true,
+		StashPhash:          true,
+		Key:                 MediaType,
+		Adult:               true,
+		Label:               "Adult",
+		GenreTree:           GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Scene", Many: "Scenes"},
 			LeadPeople:   media.Term{One: "Performer", Many: "Performers"},

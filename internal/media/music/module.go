@@ -151,6 +151,9 @@ func (Module) Descriptor() media.Descriptor {
 		Label:                 "Music",
 		OptionalVideoSubtypes: VideoSubtypes(),
 		VideoKinds:            []string{kindConcertVideos, kindMusicVideos},
+		NoStartingLanguages:   true,
+		FetchesOwnPictures:    true,
+		MetadataSources:       append([]string{settings.SourceWikidata}, settings.DefaultMetadataSourceOrder...),
 		GenreTree:             GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Album", Many: "Albums"},

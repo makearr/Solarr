@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/makearr/Solarr/internal/api/apiserver"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -119,7 +120,10 @@ func (a WorkAdding) Lookup(ctx context.Context, categoryID int64, kind, query st
 // audiobookLibraryFor is the audiobook library a spoken recording belongs in: the one whose rules its traits fit (Audio drama,
 // Children's), else the first audiobook library.
 func (a WorkAdding) audiobookLibraryFor(ctx context.Context, traits media.Traits) (apiserver.LibrarySuggestion, bool) {
-	const audiobooks = "audiobook"
+	audiobooks, registered := settings.SpokenRecordingType()
+	if !registered {
+		return apiserver.LibrarySuggestion{}, false
+	}
 	reason := "an audio drama or audiobook is not music"
 	if a.Suggest != nil {
 		if suggestion, found, err := a.Suggest(ctx, audiobooks, traits); err == nil && found {
