@@ -61,6 +61,13 @@ var (
 	sampleSuffix = regexp.MustCompile(`[^ ][-._]sample$`)
 )
 
+// IsSample says a file is a release's preview clip by its name or by the Sample folder it lies in.
+func IsSample(relPath string) bool {
+	lower := strings.ToLower(relPath)
+	folder := path.Base(path.Dir(lower))
+	return folder == "sample" || folder == "samples" || sampleName.MatchString(strings.TrimSuffix(path.Base(lower), path.Ext(lower)))
+}
+
 // IsFeature reports a video file that is the thing itself, not a sample, trailer or extra beside it: the files a TV or
 // movie scan probes.
 func IsFeature(relPath string) bool {

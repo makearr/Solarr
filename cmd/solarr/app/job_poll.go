@@ -35,8 +35,18 @@ func (p *process) pollJob() *poll.Job {
 		Blocklist:     library.NewBlocklistStore(p.library), FS: p.fsys,
 		Clients: p.pollClients, DownloadFolders: p.pollDownloadFolders,
 		Import: p.importAcquisition, Search: p.searchAgain, History: p.recordDownloadHistory, Failed: p.recordWebhookFailure,
-		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Speed: p.recordDownloadSpeed, Clock: clock.NewSystem(), Logger: p.logger,
+		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Speed: p.recordDownloadSpeed,
+		Physical: library.NewPhysical(p.library), LibraryRoots: p.libraryRootPaths, Recycle: p.recycleSourceArchive, Clock: clock.NewSystem(), Logger: p.logger,
 	})
+}
+
+// libraryRootPaths are the library root folders by id.
+func (p *process) libraryRootPaths(context.Context) (map[int64]string, error) {
+	roots := map[int64]string{}
+	for _, root := range p.cache.Snapshot().RootFolders() {
+		roots[root.ID] = root.Path
+	}
+	return roots, nil
 }
 
 // sendHeld sends held releases to clients with room again (ADR-57's HELD, section 10.5).

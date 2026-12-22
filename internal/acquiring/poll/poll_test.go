@@ -38,7 +38,11 @@ type fakeClient struct {
 	// gatherTarget and gatherSources are what Gather answers: where a download laid down as several folders is collected.
 	gatherTarget  string
 	gatherSources []string
+	// leaves says removal leaves the files on disk, as SABnzbd does for a finished job.
+	leaves bool
 }
+
+func (f *fakeClient) LeavesFilesOnRemove() bool { return f.leaves }
 
 func (f *fakeClient) Gather(context.Context, string) (string, []string, error) {
 	return f.gatherTarget, f.gatherSources, nil
@@ -101,6 +105,9 @@ type env struct {
 	history        []string
 	speeds         []string
 	logger         *slog.Logger
+	// recycled are the files tidying moved off the download folder; roots replaces the library folders.
+	recycled []string
+	roots    map[int64]string
 }
 
 func newEnv(t *testing.T) *env {
@@ -143,7 +150,8 @@ func (e *env) job() *poll.Job {
 	return poll.NewJob(poll.Config{
 		Acquisitions: e.acquisitions, Sessions: e.sessions, Blocklist: e.blocklist, FS: e.fsys,
 		BlocklistDuplicates: func() bool { return e.blockDuplicates },
-		ImportRunning:       func(context.Context, int64) bool { return e.importRunning },
+		Physical:            library.NewPhysical(e.store), LibraryRoots: e.libraryRoots, Recycle: e.recycle,
+		ImportRunning: func(context.Context, int64) bool { return e.importRunning },
 		Clients: func(context.Context) (map[int64]poll.Client, error) {
 			return map[int64]poll.Client{1: {Name: "Home SABnzbd", Client: driver, RemoveCompleted: e.removeDone, SeedRatio: e.seedRatio, SeedMinutes: e.seedMinutes, SeedBoth: e.seedBoth, MaxSeedMinutes: e.maxSeedMinutes,
 				LocalPath: func(reported string) string { return reported }, Stall: e.stall}}, nil

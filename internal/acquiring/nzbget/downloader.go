@@ -194,3 +194,6 @@ func (d Downloader) Probe(ctx context.Context) (download.Probe, error) {
 	probe.Categories = append(probe.Categories, names...)
 	return probe, nil
 }
+
+// LeavesFilesOnRemove: NZBGet's history delete is not relied on for files; one that removes them leaves nothing to tidy.
+func (Downloader) LeavesFilesOnRemove() bool { return true }

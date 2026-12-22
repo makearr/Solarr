@@ -610,6 +610,15 @@ func (p Physical) ObjectSize(ctx context.Context, mediaObjectID int64) (int64, e
 	return object.SizeBytes, nil
 }
 
+// ObjectBytes answers the size and quick hash a media_object was registered with, what tells a copy of its bytes.
+func (p Physical) ObjectBytes(ctx context.Context, mediaObjectID int64) (int64, string, error) {
+	object, err := librarydb.New(p.store.Read()).GetMediaObject(ctx, mediaObjectID)
+	if err != nil {
+		return 0, "", fmt.Errorf("library: bytes of object %d: %w", mediaObjectID, err)
+	}
+	return object.SizeBytes, object.QuickHash, nil
+}
+
 // PathsForObject answers every library_path of an object, primary first, since ADR-11 hardlinking gives one set of bytes several paths and removal (ADR-53) must reach all.
 func (p Physical) PathsForObject(ctx context.Context, mediaObjectID int64) ([]librarydb.LibraryPath, error) {
 	rows, err := librarydb.New(p.store.Read()).ListPathsForObject(ctx, mediaObjectID)

@@ -204,6 +204,17 @@ unit skipped, for example **nothing new or better** than the library holds, `bat
 failed: blocklisted, removed and searched again. If a retry finds a unit's files gone or nothing new any more, the unit
 is closed, so its download fails instead of waiting forever (user, 2026-10-24).
 
+## What is left in the download folder
+
+SABnzbd deletes a job's files only when the job failed, so after a successful import with Remove completed on Solarr
+tidies the folder itself (NZBGet the same way, should it leave anything). The files whose bytes a library copy holds, and
+the junk beside them (`.nfo .txt .sfv .srr .url`, samples, screenshots), go to the download folder's recycle bin; folders
+that empties are removed. Anything else stays with its folder, and the download says so.
+
+Nothing is touched, and the download says why, when the folder is not named after the release (a category folder), is
+reached through a link, overlaps a library folder or another download's folder, or a library copy is missing or has
+another size. A file whose tags were rewritten since the import no longer matches and stays too.
+
 ## Categories
 
 Solarr asks an indexer in the categories its own capabilities (t=caps) list for the media type: the type's parent

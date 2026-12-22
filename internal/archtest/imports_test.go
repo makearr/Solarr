@@ -239,7 +239,7 @@ var allowedInternalImports = map[string][]string{
 	// supplied by the caller, so no media type is imported here.
 	"internal/acquiring/poll": {
 		"internal/acquiring/download", "internal/db/library", "internal/jobs", "internal/platform/clock",
-		"internal/platform/fsx", "internal/platform/parallel",
+		"internal/platform/filekind", "internal/platform/fsx", "internal/platform/parallel",
 	},
 	"internal/acquiring/sabnzbd": {"internal/platform/httpx", "internal/acquiring/download"},
 	// Declarative download clients (engine: http), run over the same download seam the compiled clients sit behind.

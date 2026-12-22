@@ -154,3 +154,6 @@ func historyState(status string) download.State {
 		return download.StateProcessing
 	}
 }
+
+// LeavesFilesOnRemove: SABnzbd deletes files for a failed job only, whatever del_files says.
+func (Downloader) LeavesFilesOnRemove() bool { return true }

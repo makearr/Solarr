@@ -29,6 +29,16 @@ type usenetBase struct{ client UsenetClient }
 
 var _ Driver = usenetBase{}
 
+// LeavesFiles is a client whose removal of a finished download leaves its files on disk, for Solarr to tidy (§10.7).
+type LeavesFiles interface {
+	LeavesFilesOnRemove() bool
+}
+
+func (b usenetBase) LeavesFilesOnRemove() bool {
+	client, ok := b.client.(LeavesFiles)
+	return ok && client.LeavesFilesOnRemove()
+}
+
 // Add refuses what is plainly not an NZB before any client sees it, as Sonarr's ValidateNzb does.
 func (b usenetBase) Add(ctx context.Context, request AddRequest) (string, error) {
 	if !bytes.Contains(bytes.ToLower(request.File), []byte("<nzb")) {

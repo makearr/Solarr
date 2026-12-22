@@ -218,14 +218,14 @@ func (p *process) seriesVideos(ctx context.Context, workID int64) (func(uint64, 
 	return p.similarVideos().WorkMatcher(ctx, workID, library.SimilarityMedium)
 }
 
-// recycleSourceArchive moves one archive file of an imported source into the recycle bin of the download folder that
+// recycleSourceArchive moves one file of an imported source (an archive, or what a client left) into the recycle bin of the download folder that
 // holds it (the source's parent when no download folder does), under its library's retention.
 func (p *process) recycleSourceArchive(ctx context.Context, categoryID *int64, sourcePath, file string) error {
 	root := path.Dir(sourcePath)
-	if folders, err := p.cache.DownloadFolders(ctx); err == nil {
+	if folders, err := p.pollDownloadFolders(ctx); err == nil {
 		for _, folder := range folders {
-			if fsx.Within(folder.Path, file) {
-				root = folder.Path
+			if fsx.Within(folder, file) {
+				root = folder
 				break
 			}
 		}

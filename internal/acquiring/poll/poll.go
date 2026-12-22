@@ -127,9 +127,15 @@ type Config struct {
 	// Imported is optional: told once a download's files are in the library, e.g. to settle an upgrade.
 	Imported func(ctx context.Context, acquisition library.Acquisition)
 	// Speed is optional: told how many bytes a client downloaded in how many seconds, for the Clients page (F34).
-	Speed  func(ctx context.Context, downloaderID, sizeBytes, seconds int64)
-	Clock  clock.Clock
-	Logger *slog.Logger
+	Speed func(ctx context.Context, downloaderID, sizeBytes, seconds int64)
+	// Physical, LibraryRoots and Recycle tidy the download folder of a client that leaves its files (§10.7).
+	Physical library.Physical
+	// LibraryRoots are the library root folders by id.
+	LibraryRoots func(ctx context.Context) (map[int64]string, error)
+	// Recycle moves a file of a download, found at sourcePath, into its download folder's recycle bin.
+	Recycle func(ctx context.Context, categoryID *int64, sourcePath, file string) error
+	Clock   clock.Clock
+	Logger  *slog.Logger
 }
 
 // Job is one poll.
@@ -902,7 +908,11 @@ func (j *Job) cleanUp(ctx context.Context, client Client, acquisition library.Ac
 	if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
 		return err
 	}
-	return j.transition(ctx, acquisition, StateCleaned, "", j.config.Clock.Now().Unix())
+	note := ""
+	if leaves, ok := client.Client.(download.LeavesFiles); ok && leaves.LeavesFilesOnRemove() {
+		note = j.tidyLeftovers(ctx, acquisition)
+	}
+	return j.transition(ctx, acquisition, StateCleaned, note, j.config.Clock.Now().Unix())
 }
 
 // holdsUnplaced says a download still has files the import neither placed nor judged, so its data stays (Invariant 74).
