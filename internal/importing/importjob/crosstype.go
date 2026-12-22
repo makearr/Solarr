@@ -64,7 +64,7 @@ func (j *Job) takenBySureType(ctx context.Context, request importbatch.Request, 
 // take moves the unit to another type's library when that type's answer takes it.
 func (j *Job) take(ctx context.Context, asked importbatch.Request, other routed, floor float64, result *importbatch.Result, k int) bool {
 	found, err := other.importer.ImportBatch(ctx, asked)
-	if err != nil || len(found.Decisions) != 1 || !secondOpinionTakes(found.Decisions[0], found.Placements[0], floor) {
+	if err != nil || len(found.Decisions) != 1 || !found.NamedThenReleased(0) && !secondOpinionTakes(found.Decisions[0], found.Placements[0], floor) {
 		return false
 	}
 	if err := j.sessions.SetUnitCategory(ctx, asked.UnitIDs[0], *other.category); err != nil {
@@ -155,7 +155,8 @@ func (j *Job) weighReadings(
 // placeAsOwn asks the own type again, now that the pool is known, and keeps its answer where it settles the unit.
 func (j *Job) placeAsOwn(ctx context.Context, own importbatch.Request, group importGroup, result *importbatch.Result, k int) bool {
 	found, err := group.importer.ImportBatch(ctx, own)
-	if err != nil || len(found.Decisions) != 1 || found.Decisions[0].Decision == library.UnitQueue {
+	// A unit refused at placing says why; a released work is what tells it from one not identified.
+	if err != nil || len(found.Decisions) != 1 || found.Decisions[0].Decision == library.UnitQueue && !found.NamedThenReleased(0) {
 		return false
 	}
 	result.Decisions[k], result.Placements[k] = found.Decisions[0], found.Placements[0]

@@ -355,12 +355,13 @@ func (i Importer) screen(ctx context.Context, sourceAbs string, info parsetv.Inf
 	for _, part := range parts {
 		expected += int(runtimes[part.MediaRef] / 60_000)
 	}
+	known := expected
 	if expected == 0 {
 		expected = defaultEpisodeMinutes
 	}
 	verdict := rules.Sample(rules.SampleFacts{Path: sourceAbs, Runtime: measured.Duration, Probed: ok, ExpectedMinutes: expected, Special: info.Special})
 	if verdict == rules.VerdictSample {
-		return rules.RejectSample(verdict, false)
+		return rules.WithLengths(rules.RejectSample(verdict, false), measured.Duration, known)
 	}
 	// A file ffprobe could not read is let through, unlike Sonarr, which waits: the tool is optional here.
 	audioStreams := 0

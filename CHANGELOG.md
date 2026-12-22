@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: an import of a file whose length does not fit (or that was refused for another reason) after its film, series or book had been added for it lost its result with a database error; the unit is now held in Review with what it read and, for a length, both lengths.
 - Fixed: a metadata source that does not answer is asked again the next day instead of after the work's normal wait (up to three months); an audiobook added while its narrator source was down gets its narrators that way.
 - Why a file replaced another (or was turned away) is now also shown from History (the Why button) and on a work's History tab.
 - The search box (Ctrl+K) finds a setting by name or description, global or per library and on every view level, and takes you to its page (switching the view if the page needs it).

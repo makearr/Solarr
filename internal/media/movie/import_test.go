@@ -73,6 +73,12 @@ func newImporterFrom(t *testing.T, source movie.TMDBSource, free int64, acquisit
 // newImporterIn is newImporterFrom over a chosen library's settings.
 func newImporterIn(t *testing.T, source movie.TMDBSource, free int64, acquisitions batch.AcquisitionSource, libraries categories) (movie.Importer, *fsx.Mem, func(rel string) inspect.File, library.Identity, *store.Store) {
 	t.Helper()
+	return newImporterTuned(t, source, free, acquisitions, libraries, func(*movie.ImporterConfig) {})
+}
+
+// newImporterTuned is newImporterIn with the importer's configuration changed by tune.
+func newImporterTuned(t *testing.T, source movie.TMDBSource, free int64, acquisitions batch.AcquisitionSource, libraries categories, tune func(*movie.ImporterConfig)) (movie.Importer, *fsx.Mem, func(rel string) inspect.File, library.Identity, *store.Store) {
+	t.Helper()
 	service, opened := newService(t, source, nil)
 	fake := clock.NewFakeAtEpoch()
 	fake.Set(addNow)
@@ -97,7 +103,7 @@ func newImporterIn(t *testing.T, source movie.TMDBSource, free int64, acquisitio
 	total := int64(1 << 40)
 	identity := library.NewIdentity(opened)
 	reader := library.NewSeriesReader(opened)
-	return movie.NewImporter(movie.ImporterConfig{
+	config := movie.ImporterConfig{
 		FS: fsys, Physical: library.NewPhysical(opened), Series: service.Series, Reader: reader, Identity: identity,
 		Desired: library.NewDesired(opened), Acquisitions: acquisitions,
 		Placer: placer.New(placer.Config{
@@ -107,7 +113,9 @@ func newImporterIn(t *testing.T, source movie.TMDBSource, free int64, acquisitio
 		Resolver:   movie.Resolver{Service: service, Reader: reader, DefaultProfileID: 1, Categories: libraries},
 		Matcher:    movie.Matcher{Resolver: movie.Resolver{Service: service, Reader: reader, DefaultProfileID: 1, Categories: libraries}, FS: fsys, Clock: fake},
 		Categories: libraries, Clock: fake,
-	}), fsys, write, identity, opened
+	}
+	tune(&config)
+	return movie.NewImporter(config), fsys, write, identity, opened
 }
 
 // grabbedFor is a download grabbed for one desired item.

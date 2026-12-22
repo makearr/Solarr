@@ -313,7 +313,12 @@ type Result struct {
 	Decisions []library.UnitDecision
 	// Placements holds an entry for each unit that was placed, nil for the rest.
 	Placements []*library.Placement
+	// Released marks a unit whose work was added for it and removed again, so its decision no longer names it; nil for none.
+	Released []bool
 }
+
+// NamedThenReleased says unit k resolved to a work that was added for it and removed again.
+func (r Result) NamedThenReleased(k int) bool { return k < len(r.Released) && r.Released[k] }
 
 // Importer identifies and places a batch of units for one media type, so the import job knows nothing of what a
 // season or an album is (ADR-23).
@@ -399,6 +404,9 @@ func (e *RejectedError) Error() string {
 	names := make([]string, len(e.Rejections))
 	for index, rejection := range e.Rejections {
 		names[index] = rejection.Rule
+		if rejection.Field == "runtime" && strings.HasSuffix(rejection.Got, " min") {
+			names[index] = "length does not fit: file " + rejection.Got + ", expected " + rejection.Wanted
+		}
 	}
 	return e.MediaType + ": refused by the import rules: " + strings.Join(names, ", ")
 }

@@ -65,13 +65,23 @@ type Releaser interface {
 	ReleaseUnplacedWork(ctx context.Context, workID int64) (bool, error)
 }
 
-// release takes back the work this unit's ENSURE created when nothing of the unit was placed.
-func (p Pipeline[P]) release(ctx context.Context, workID int64) {
+// release takes back the work this unit's ENSURE created when nothing of the unit was placed; true says it is gone.
+func (p Pipeline[P]) release(ctx context.Context, workID int64) bool {
 	if p.Releaser == nil {
-		return
+		return false
 	}
-	if _, err := p.Releaser.ReleaseUnplacedWork(ctx, workID); err != nil && p.Logger != nil {
-		p.Logger.Warn(p.MediaType+" import: could not release a work nothing was placed into", slog.Int64("work_id", workID), slog.Any("error", err))
+	deleted, err := p.Releaser.ReleaseUnplacedWork(ctx, workID)
+	if err != nil {
+		p.logger().Warn(p.MediaType+" import: could not release a work nothing was placed into", slog.Int64("work_id", workID), slog.Any("error", err))
+	}
+	return deleted
+}
+
+// forgetReleased takes the removed work out of the unit's decision, which keeps the reading it was added from.
+func forgetReleased(decision *library.UnitDecision, external model.ExternalID) {
+	decision.WorkID, decision.EditionID = nil, nil
+	if decision.Decision != library.UnitSkip && decision.CandidatesJSON == "" {
+		decision.CandidatesJSON = library.CandidatesJSON([]model.Identification{externalCandidate(external)})
 	}
 }
 
@@ -85,6 +95,7 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 	result := batch.Result{
 		Decisions:  make([]library.UnitDecision, len(request.Units)),
 		Placements: make([]*library.Placement, len(request.Units)),
+		Released:   make([]bool, len(request.Units)),
 	}
 	for index, unit := range identified.Units {
 		result.Decisions[index] = unit.Decision
@@ -128,11 +139,12 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		}
 		placed, err := p.Type.PlaceUnit(ctx, request, request.Units[index], unit)
 		if err != nil || placed == nil {
-			if workCreated {
-				p.release(ctx, unit.WorkID)
-			}
 			if err != nil {
 				*decision = p.unplaced(*decision, unit, request.Units[index], err)
+			}
+			if workCreated && !keepsWork(err) && p.release(ctx, unit.WorkID) {
+				forgetReleased(decision, *unit.External)
+				result.Released[index] = true
 			}
 			continue
 		}
@@ -171,7 +183,7 @@ func (p Pipeline[P]) unplaced(decision library.UnitDecision, identified Identifi
 	case errors.As(err, &refused):
 		// Held for a person with the rule that refused it, as the *Arrs leave such files in the download folder.
 		decision.Decision, decision.Reason = library.UnitQueue, refused.Error()
-	case errors.Is(err, placer.ErrNoRoot), errors.Is(err, batch.ErrWaitToPlace):
+	case waits(err):
 		// Decided but unplaced: the download is kept and the import retry places it once a root can take it.
 		if identified.WorkID > 0 {
 			return batch.WaitToPlace(decision, identified.WorkID, err)
@@ -183,6 +195,17 @@ func (p Pipeline[P]) unplaced(decision library.UnitDecision, identified Identifi
 		decision.Decision, decision.Reason, decision.WorkID = library.UnitFailed, err.Error(), nil
 	}
 	return decision
+}
+
+// keepsWork says the unit still needs the work added for it: it is placed later, or a person completes it on that work.
+func keepsWork(err error) bool {
+	var held *batch.HoldError
+	return waits(err) || errors.As(err, &held)
+}
+
+// waits says the unit is decided and placed later, by the work it names.
+func waits(err error) bool {
+	return errors.Is(err, placer.ErrNoRoot) || errors.Is(err, batch.ErrWaitToPlace)
 }
 
 func (p Pipeline[P]) logger() *slog.Logger {

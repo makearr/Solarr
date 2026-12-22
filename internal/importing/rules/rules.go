@@ -4,6 +4,7 @@ package rules
 import (
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -116,6 +117,15 @@ func minimumRuntime(expectedMinutes int) time.Duration {
 		return 5 * time.Minute
 	}
 	return 10 * time.Minute
+}
+
+// WithLengths says how long a too short file is against what its work runs; both rounded to minutes.
+func WithLengths(rejection *model.Rejection, file time.Duration, expectedMinutes int) *model.Rejection {
+	if rejection != nil && rejection.Rule == RuleSample && file > 0 && expectedMinutes > 0 {
+		rejection.Got = strconv.Itoa(int(file.Round(time.Minute)/time.Minute)) + " min"
+		rejection.Wanted = strconv.Itoa(expectedMinutes) + " min"
+	}
+	return rejection
 }
 
 // RejectSample turns a verdict into the rejection Radarr and Sonarr give; a file already in the library is never checked.

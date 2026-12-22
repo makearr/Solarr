@@ -35,11 +35,13 @@ func ScreenVideo(ctx context.Context, probe func(ctx context.Context, absolutePa
 		return nil
 	}
 	measured, ok := probe(ctx, sourceAbs)
+	// A length assumed for want of a runtime is not quoted as the work's.
+	known := expectedMinutes
 	if expectedMinutes == 0 {
 		expectedMinutes = defaultMinutes
 	}
 	if verdict := rules.Sample(rules.SampleFacts{Path: sourceAbs, Runtime: measured.Duration, Probed: ok, ExpectedMinutes: expectedMinutes}); verdict == rules.VerdictSample {
-		return rules.RejectSample(verdict, false)
+		return rules.WithLengths(rules.RejectSample(verdict, false), measured.Duration, known)
 	}
 	audioStreams := 0
 	if measured.AudioCodec != "" {
