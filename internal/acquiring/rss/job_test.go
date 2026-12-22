@@ -211,3 +211,28 @@ func TestJob_AFeedThatMovedMoreThanAPageIsReadFurtherBack(t *testing.T) {
 		t.Fatalf("second sync offered %d releases, want the 150 that arrived", len(offered[1]))
 	}
 }
+
+type recording struct{ asked *[]string }
+
+func (r recording) Search(_ context.Context, request indexer.SearchRequest) ([]indexer.RawItem, error) {
+	*r.asked = append(*r.asked, request.Function)
+	return nil, nil
+}
+
+// wantsNothing asks by "music"; an indexer without that search has its feed read as a plain one.
+func TestJob_ReadsAFeedPlainlyWhereCapsLackItsFunction(t *testing.T) {
+	var asked []string
+	function := wantsNothing{}.FeedRequest().Function
+	feed := wantsNothing{conns: []judge.Conn{{ID: 1, Name: "Old", Client: recording{&asked}, Lacks: []string{function}}}}
+	job := rss.NewJob(rss.Config{
+		Sources: func() []rss.Source { return []rss.Source{{Name: "music", Feed: feed}} },
+		Clock:   clock.NewFakeAtEpoch(),
+		Logger:  slog.New(slog.DiscardHandler),
+	})
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if function == "search" || len(asked) != 1 || asked[0] != "search" {
+		t.Errorf("feed of %q asked as %q, want search", function, asked)
+	}
+}

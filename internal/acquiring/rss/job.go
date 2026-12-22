@@ -114,6 +114,7 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 				request.Categories = conn.Categories
 			}
 			request.Limit = FeedLimit
+			request.Function = conn.FunctionFor(request.Function)
 			mark := readMark{source: source.Name, indexerID: conn.ID}
 			raws, unchanged, err := j.fetch(ctx, mark, conn, request)
 			if err != nil {

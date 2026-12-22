@@ -24,6 +24,7 @@ type capsKey struct {
 type indexerCapsEntry struct {
 	baseURL   string
 	params    []string
+	missing   bool
 	fetchedAt time.Time
 }
 
@@ -39,37 +40,31 @@ func newIndexerCapsCache(cl clock.Clock) *indexerCapsCache {
 	return &indexerCapsCache{clock: cl, entries: map[capsKey]indexerCapsEntry{}}
 }
 
-// musicParams answers the cached parameters, asking the indexer when they are missing, stale or
-// for another address; nil when it cannot say, so the search sends everything as before.
-func (c *indexerCapsCache) musicParams(ctx context.Context, indexerID int64, baseURL string, client indexer.Driver) []string {
-	return c.searchParams(ctx, indexerID, baseURL, client, "music-search")
-}
-
-func (c *indexerCapsCache) searchParams(ctx context.Context, indexerID int64, baseURL string, client indexer.Driver, search string) []string {
+// searchParams answers the cached parameters, asking the indexer when they are missing, stale or for another address;
+// nil when it cannot say, so the search sends everything as before. missing is caps that say it has no such search.
+func (c *indexerCapsCache) searchParams(ctx context.Context, indexerID int64, baseURL string, client indexer.Driver, search string) (params []string, missing bool) {
 	now := c.clock.Now()
 	key := capsKey{indexerID, search}
 	c.mu.Lock()
 	entry, found := c.entries[key]
 	c.mu.Unlock()
 	if found && entry.baseURL == baseURL && now.Sub(entry.fetchedAt) < indexerCapsTTL {
-		return entry.params
+		return entry.params, entry.missing
 	}
 	caps, err := client.Capabilities(ctx)
 	if err != nil {
-		return nil
+		return nil, false
 	}
+	// Caps that list no search at all say nothing about one kind of it.
 	function, ok := caps.Search[search]
-	if !ok || !function.Available {
-		return nil
-	}
-	params := function.SupportedParams
-	if params == nil {
-		params = []string{}
+	entry = indexerCapsEntry{baseURL: baseURL, missing: ok && !function.Available && caps.Search["search"].Available, fetchedAt: now}
+	if function.Available {
+		entry.params = append([]string{}, function.SupportedParams...)
 	}
 	c.mu.Lock()
-	c.entries[key] = indexerCapsEntry{baseURL: baseURL, params: params, fetchedAt: now}
+	c.entries[key] = entry
 	c.mu.Unlock()
-	return params
+	return entry.params, entry.missing
 }
 
 // capsRefreshAfter is how old the stored categories of an indexer get before they are read again.

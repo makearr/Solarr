@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
@@ -53,7 +54,7 @@ func (p *process) indexerConns(ctx context.Context) ([]judge.Conn, error) {
 			Categories: categories, Unreadable: unreadableReason(unreadable),
 		}
 		if p.indexerCaps != nil {
-			conn.Params = map[string][]string{"music": p.indexerCaps.musicParams(ctx, found.ID, found.BaseURL, client)}
+			p.applyCaps(ctx, &conn, found, client, "music", "music-search")
 		}
 		conns = append(conns, conn)
 	}
@@ -104,13 +105,22 @@ func (p *process) searchConns(ctx context.Context, root int, wanted []int, funct
 		conn := judge.Conn{ID: found.ID, Name: found.Name, Impl: found.Impl, Priority: found.Priority, Client: client, Categories: categories, Unreadable: unreadableReason(unreadable),
 			Seal: func(link string) string { return indexer.SealLink(link, apiKey.Reveal()) }}
 		if p.indexerCaps != nil {
-			if params := p.indexerCaps.searchParams(ctx, found.ID, found.BaseURL, client, capsSearch); params != nil {
-				conn.Params = map[string][]string{function: params}
-			}
+			p.applyCaps(ctx, &conn, found, client, function, capsSearch)
 		}
 		conns = append(conns, conn)
 	}
 	return conns, nil
+}
+
+// applyCaps tells a connection what its indexer's caps say about one search function.
+func (p *process) applyCaps(ctx context.Context, conn *judge.Conn, found settings.Indexer, client indexer.Driver, function, capsSearch string) {
+	params, missing := p.indexerCaps.searchParams(ctx, found.ID, found.BaseURL, client, capsSearch)
+	if params != nil {
+		conn.Params = map[string][]string{function: params}
+	}
+	if missing {
+		conn.Lacks = []string{function}
+	}
 }
 
 // blocklistStore is the blocklist every search and candidate list reads.
