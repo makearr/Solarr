@@ -30,6 +30,8 @@ type Conn struct {
 	// Params are the search parameters the indexer's caps list for each function ("tvsearch" -> tvdbid, season, ...);
 	// a function absent here is treated as unknown and tried.
 	Params map[string][]string
+	// Lacks are the functions the indexer's caps say it does not have; their text queries go as a plain search.
+	Lacks []string
 	// Seal removes the indexer's credential from a download link before it is stored; nil leaves the link as it is.
 	Seal func(link string) string
 	// Unreadable says why the indexer is not asked: its capabilities were never read, so no category is known to search in.
@@ -55,6 +57,14 @@ func (c Conn) Takes(function string, params []string) bool {
 		}
 	}
 	return true
+}
+
+// FunctionFor is the function to ask this indexer a text query by.
+func (c Conn) FunctionFor(function string) string {
+	if slices.Contains(c.Lacks, function) {
+		return "search"
+	}
+	return function
 }
 
 // Query is one indexer request of a tier. Extra carries structured parameters; Needs lists the ones an indexer must
@@ -133,6 +143,10 @@ func askIndexer(ctx context.Context, conn Conn, queries []Query, deadline time.D
 		if len(query.Needs) > 0 && !conn.Takes(query.Function, query.Needs) {
 			continue
 		}
+		function := conn.FunctionFor(query.Function)
+		if function != query.Function && len(query.Extra) > 0 {
+			continue // a structured query means nothing to a plain search
+		}
 		categories := conn.Categories
 		if len(categories) > 0 && len(query.MoreCategories) > 0 {
 			categories = append(slices.Clone(categories), query.MoreCategories...)
@@ -142,7 +156,7 @@ func askIndexer(ctx context.Context, conn Conn, queries []Query, deadline time.D
 		// episodes; a full page asks for the next, and a request for one episode is done with its first.
 		for page := 0; page < maxPages; page++ {
 			request := indexer.SearchRequest{
-				Function: query.Function, Query: query.Text, Extra: query.Extra, Categories: categories, Limit: limit, Offset: page * limit,
+				Function: function, Query: query.Text, Extra: query.Extra, Categories: categories, Limit: limit, Offset: page * limit,
 			}
 			// The request outlives the caller that started it, so the searches joined to it are not cancelled with it.
 			raws, _, err := searches.Do(ctx, searchKey(conn.ID, request), func() ([]indexer.RawItem, error) {
