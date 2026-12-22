@@ -28,7 +28,7 @@ type Part = components["schemas"]["WorkPart"];
 type Group = components["schemas"]["WorkGroup"];
 type Credit = components["schemas"]["Credit"];
 
-const PART_COLUMNS = ["files", "runtime", "aired", "credits"] as const;
+const PART_COLUMNS = ["files", "quality", "codec", "audio", "subtitles", "group", "size", "runtime", "aired", "credits"] as const;
 export type PartColumn = (typeof PART_COLUMNS)[number];
 
 /** The columns a person hides on the parts tables, kept in the address (`hide=runtime,aired`) so a link carries the view. */
@@ -44,11 +44,12 @@ export function usePartColumns(): { hidden: ReadonlySet<PartColumn>; toggle: (co
   return { hidden, toggle };
 }
 
-/** Which of the parts tables' columns show: files and quality chips, runtime and rating, air date, credits. */
+/** Which of the parts tables' columns show: the file's chips as a whole or one kind at a time, runtime, air date, credits. */
 export function PartColumnsMenu() {
   const { hidden, toggle } = usePartColumns();
   const labels: Record<PartColumn, string> = {
-    files: t("partColumns.files"), runtime: t("partColumns.runtime"), aired: t("partColumns.aired"), credits: t("partColumns.credits"),
+    files: t("partColumns.files"), quality: t("partColumns.quality"), codec: t("partColumns.codec"), audio: t("partColumns.audio"),
+    subtitles: t("partColumns.subtitles"), group: t("partColumns.group"), size: t("partColumns.size"), runtime: t("partColumns.runtime"), aired: t("partColumns.aired"), credits: t("partColumns.credits"),
   };
   return (
     <DropdownMenu.Root>
@@ -311,7 +312,7 @@ function PartRow({
             )}
             {part.file && !hidden.has("files") && (
               <span className="mt-0.5 flex flex-wrap items-center gap-1">
-                {fileTagChips(part.file).map((chip) => (
+                {fileTagChips(part.file).filter((chip) => !chip.column || !hidden.has(chip.column)).map((chip) => (
                   <Chip key={chip.text} tone={chip.tone} title={chip.title}>{chip.text}</Chip>
                 ))}
                 {!unsearched && <TargetChip file={part.file} />}

@@ -38,7 +38,7 @@ export function relativeTime(at: number, now = Date.now()): string {
   return format.format(Math.round(minutes / 1440), "day");
 }
 
-export type FileChip = { text: string; tone?: ChipTone; title?: string };
+export type FileChip = { text: string; tone?: ChipTone; title?: string; column?: ChipColumn };
 
 const FIT_TONE = { ok: "ok", near: "caution", off: "danger" } as const;
 const FIT_SAYS = { ok: t("workFormat.onTheTarget"), near: t("workFormat.aLittleOffTheTarget"), off: t("workFormat.farOffTheTarget") } as const;
@@ -56,28 +56,35 @@ function toned(file: PartFile, tag: FitTag, text: string | undefined): FileChip 
   return fit ? { text, tone: FIT_TONE[fit], title: fitTitle(file, tag, fit) } : { text };
 }
 
+/** The parts-table column a chip belongs to, so each can be hidden by itself. */
+export type ChipColumn = "quality" | "codec" | "audio" | "subtitles" | "group" | "size";
+
 /** What the probe measured of a part's file, as short chips toned by how near each is to the library's target. */
 export function fileTagChips(file: PartFile): FileChip[] {
   const known = (codes: readonly string[] | undefined) => (codes ?? []).filter((code) => code !== "und");
   const audio = file.audio_codec ? `${file.audio_codec.toUpperCase()}${file.audio_channels ? ` ${file.audio_channels}` : ""}` : undefined;
-  const plain = (text: string | undefined): FileChip | undefined => (text === undefined ? undefined : { text });
+  const plain = (column: ChipColumn, text: string | undefined): FileChip | undefined => (text === undefined ? undefined : { text, column });
+  const fitted = (column: ChipColumn, fact: Parameters<typeof toned>[1], text: string | undefined): FileChip | undefined => {
+    const chip = toned(file, fact, text);
+    return chip && { ...chip, column };
+  };
   const hasSubtitles = file.subtitles && file.subtitles.length > 0;
   const subtitles = hasSubtitles ? (known(file.subtitles).length > 0 ? `subs: ${known(file.subtitles).join(", ")}` : "subs") : file.target_fit?.subtitle_language ? "subs: none" : undefined;
   const chips = file.video_codec
     ? [
-        toned(file, "resolution", file.resolution),
-        toned(file, "video_codec", file.video_codec.toUpperCase()),
-        plain(file.hdr ? file.hdr.toUpperCase() : undefined),
-        plain(file.colour_depth ? t("work.colourDepthChip", { bits: file.colour_depth }) : undefined),
-        plain(file.chapter_count === undefined ? undefined : file.chapter_count > 0 ? t("work.chaptersChip", { count: file.chapter_count }) : t("work.noChaptersChip")),
-        toned(file, "audio_codec", audio),
-        toned(file, "audio_language", known(file.audio_languages).length > 0 ? `audio: ${known(file.audio_languages).join(", ")}` : undefined),
-        toned(file, "subtitle_language", subtitles),
+        fitted("quality", "resolution", file.resolution),
+        fitted("codec", "video_codec", file.video_codec.toUpperCase()),
+        plain("quality", file.hdr ? file.hdr.toUpperCase() : undefined),
+        plain("quality", file.colour_depth ? t("work.colourDepthChip", { bits: file.colour_depth }) : undefined),
+        plain("quality", file.chapter_count === undefined ? undefined : file.chapter_count > 0 ? t("work.chaptersChip", { count: file.chapter_count }) : t("work.noChaptersChip")),
+        fitted("audio", "audio_codec", audio),
+        fitted("audio", "audio_language", known(file.audio_languages).length > 0 ? `audio: ${known(file.audio_languages).join(", ")}` : undefined),
+        fitted("subtitles", "subtitle_language", subtitles),
       ]
     : file.pages
-      ? [plain(file.extension?.toUpperCase()), plain(`${file.pages} pages`), plain(file.page_long && file.page_short ? `${file.page_short} x ${file.page_long} px` : undefined), plain(file.image_format)]
-      : [toned(file, "audio_codec", file.extension?.toUpperCase() ?? audio), plain(file.lossless ? "lossless" : file.bitrate_kbps > 0 ? `${file.bitrate_kbps} kbps` : undefined)];
-  return [...chips, plain(file.release_group), plain(file.size_bytes ? formatSize(file.size_bytes) : undefined)].filter((chip): chip is FileChip => chip !== undefined && chip.text !== "");
+      ? [plain("quality", file.extension?.toUpperCase()), plain("quality", `${file.pages} pages`), plain("quality", file.page_long && file.page_short ? `${file.page_short} x ${file.page_long} px` : undefined), plain("codec", file.image_format)]
+      : [fitted("codec", "audio_codec", file.extension?.toUpperCase() ?? audio), plain("quality", file.lossless ? "lossless" : file.bitrate_kbps > 0 ? `${file.bitrate_kbps} kbps` : undefined)];
+  return [...chips, plain("group", file.release_group), plain("size", file.size_bytes ? formatSize(file.size_bytes) : undefined)].filter((chip): chip is FileChip => chip !== undefined && chip.text !== "");
 }
 
 /** The same chips as plain text. */

@@ -8,11 +8,12 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - People across libraries: an actor whose TMDB page names no Wikidata item is now also recognised as a music artist when Wikidata's entry for the artist names that TMDB person.
 - API change: queue, held releases and history name the work `work_title` instead of `album`.
 - Metadata settings: each series metadata source has its own "Test this source" button, TheTVDB included. API change: `POST /metadata/tv/providers/test` is now `POST /metadata/tv/providers/{id}/test` and answers one result.
-- Fixed: with "remove completed downloads" on, a download was removed with its files although one of its items could not be placed or fitted no library; it now stays in the download client.
+- A series page's Columns menu can hide quality, video codec, audio, subtitles, release group and size one by one.
 - Series can be ordered by next airing, previous airing and rating, and films and books by rating; rating is also a custom filter.
 - TV libraries: a "Default series type" setting (standard, anime or daily) for new series, beside what the library's kind decides (Quality page, "Identification").
 - Collections, crossover events and the removed-works list load in pages and draw only what is on screen, so large libraries stay quick.
 - API change: `/ignores`, `/works/exclusions`, `/franchises`, `/crossovers` and `/arr/imports/{id}` answer one page at a time (`cursor`, `limit`, `next_cursor`); `/works/exclusions` answers an object with `items` and `total` instead of a bare list.
+- Fixed: with "remove completed downloads" on, a download was removed with its files although one of its items could not be placed or fitted no library; it now stays in the download client.
 - Films a Radarr import adds that no metadata source knows are now marked "Unconfirmed" until a provider confirms them.
 - Fixed: adding a work now suggests libraries whose kind rests on a genre outside the built-in genre list (the adult kinds, light novels, adult fiction, reference).
 - A read-only root folder is left alone by two more things: no subtitle file is written beside its videos, and empty folders on it are no longer deleted after a scan.
