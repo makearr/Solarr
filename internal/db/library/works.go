@@ -341,8 +341,14 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 		" WHERE wf.work_id = work.id), 0) AS INTEGER) AS size_bytes" +
 		",\n       " + setTotalsColumns + ", work.lead_person_id" +
 		",\n       " + narratorsColumn +
-		"\nFROM " + from + join +
-		predicates.Where() + "\nORDER BY " + orderBy + "\nLIMIT ?"
+		"\nFROM " + from + join
+	// A sort on a computed value visits every work: pick the page's ids first, so only those pay for the columns.
+	if textColumn != "''" || numberColumn != "0" {
+		query += "\nWHERE work.id IN (SELECT work.id FROM " + from + join + predicates.Where() + " ORDER BY " + orderBy + " LIMIT ?)" +
+			"\nORDER BY " + orderBy
+	} else {
+		query += predicates.Where() + "\nORDER BY " + orderBy + "\nLIMIT ?"
+	}
 	return query, predicates.Args(pageSize)
 }
 

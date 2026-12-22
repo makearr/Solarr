@@ -135,7 +135,10 @@ func TestRefreshJob_OneFailingNeverStopsTheRestAndIsMarked(t *testing.T) {
 			refreshed = append(refreshed, candidate.WorkID)
 			return nil
 		},
-		MarkAttempt: func(_ context.Context, workID int64) error {
+		MarkAttempt: func(_ context.Context, at time.Time, workID int64) error {
+			if !at.Equal(time.Unix(1_800_000_000, 0)) {
+				t.Errorf("a plain failure marked at %v", at)
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			marked = append(marked, workID)
@@ -153,15 +156,18 @@ func TestRefreshJob_OneFailingNeverStopsTheRestAndIsMarked(t *testing.T) {
 
 func TestRefreshJob_ASourceOutageIsARetryAndNotAFailure(t *testing.T) {
 	var marked []int64
+	var markedAt time.Time
+	now := time.Unix(1_800_000_000, 0)
 	job := works.RefreshJob{
-		Name: "book", JobType: jobs.Type("book.refresh"), Clock: clock.NewFake(time.Unix(1_800_000_000, 0)),
+		Name: "book", JobType: jobs.Type("book.refresh"), Clock: clock.NewFake(now), Settled: 90 * 24 * time.Hour,
 		Due: func(context.Context) ([]library.RefreshCandidate, error) {
 			return []library.RefreshCandidate{{WorkID: 7}}, nil
 		},
 		Refresh: func(context.Context, library.RefreshCandidate) error {
 			return fmt.Errorf("book: refresh skipped: %w", media.ErrSourceUnavailable)
 		},
-		MarkAttempt: func(_ context.Context, workID int64) error {
+		MarkAttempt: func(_ context.Context, at time.Time, workID int64) error {
+			markedAt = at
 			marked = append(marked, workID)
 			return nil
 		},
@@ -173,6 +179,10 @@ func TestRefreshJob_ASourceOutageIsARetryAndNotAFailure(t *testing.T) {
 	}
 	if !slices.Equal(marked, []int64{7}) {
 		t.Errorf("marked %v", marked)
+	}
+	// Marked back so that the settled interval ends a day from now.
+	if want := now.Add(24*time.Hour - 90*24*time.Hour); !markedAt.Equal(want) {
+		t.Errorf("marked at %v, want %v", markedAt, want)
 	}
 }
 

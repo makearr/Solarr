@@ -32,6 +32,8 @@ type Conn struct {
 	Params map[string][]string
 	// Lacks are the functions the indexer's caps say it does not have; their text queries go as a plain search.
 	Lacks []string
+	// Counted, when set, hears how many requests one search made of the indexer and how many releases they answered.
+	Counted func(queries, results int)
 	// Seal removes the indexer's credential from a download link before it is stored; nil leaves the link as it is.
 	Seal func(link string) string
 	// Unreadable says why the indexer is not asked: its capabilities were never read, so no category is known to search in.
@@ -139,6 +141,14 @@ func AskEveryIndexer(ctx context.Context, conns []Conn, queries []Query, deadlin
 func askIndexer(ctx context.Context, conn Conn, queries []Query, deadline time.Duration) Answer {
 	var answer Answer
 	seen := map[string]bool{}
+	asked := 0
+	if conn.Counted != nil {
+		defer func() {
+			if asked > 0 {
+				conn.Counted(asked, len(seen))
+			}
+		}()
+	}
 	for _, query := range queries {
 		if len(query.Needs) > 0 && !conn.Takes(query.Function, query.Needs) {
 			continue
@@ -158,6 +168,7 @@ func askIndexer(ctx context.Context, conn Conn, queries []Query, deadline time.D
 			request := indexer.SearchRequest{
 				Function: function, Query: query.Text, Extra: query.Extra, Categories: categories, Limit: limit, Offset: page * limit,
 			}
+			asked++
 			// The request outlives the caller that started it, so the searches joined to it are not cancelled with it.
 			raws, _, err := searches.Do(ctx, searchKey(conn.ID, request), func() ([]indexer.RawItem, error) {
 				shared, cancel := context.WithTimeout(context.WithoutCancel(ctx), deadline)

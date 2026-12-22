@@ -32,8 +32,13 @@ func TestAskEveryIndexer_AsksPlainlyWhereCapsLackTheFunction(t *testing.T) {
 		902: {nil, []string{"music ", "music Vela Tides"}},
 	} {
 		client.requests = nil
-		if _, err := judge.AskEveryIndexer(t.Context(), []judge.Conn{{ID: id, Client: client, Lacks: test.lacks}}, queries, time.Minute); err != nil {
+		counted := 0
+		conn := judge.Conn{ID: id, Client: client, Lacks: test.lacks, Counted: func(queries, _ int) { counted += queries }}
+		if _, err := judge.AskEveryIndexer(t.Context(), []judge.Conn{conn}, queries, time.Minute); err != nil {
 			t.Fatal(err)
+		}
+		if counted != len(test.want) {
+			t.Errorf("lacks %v: counted %d requests, want %d", test.lacks, counted, len(test.want))
 		}
 		var asked []string
 		for _, request := range client.requests {

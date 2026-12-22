@@ -1075,8 +1075,19 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		DownloaderSpeeds: p.downloaderSpeeds,
 		ImportDecisions:  adapters.ImportDecisions{Decisions: library.NewImportDecisions(p.library)}.ForWork,
 		Statistics:       adapters.Statistics{Rollup: statistics.NewRollup(p.statistics)},
-		FileRates:        adapters.FileRates{Works: library.NewWorks(p.library)}.ForCategory,
-		QualityPreview:   adapters.QualityPreview{Cache: p.cache, Registry: p.media}.Preview,
+		IndexerUsage: func(ctx context.Context) (map[int64]apiserver.IndexerUse, error) {
+			counted, err := statistics.NewRollup(p.statistics).IndexerUsage(ctx, clock.NewSystem().Now())
+			if err != nil {
+				return nil, err
+			}
+			use := make(map[int64]apiserver.IndexerUse, len(counted))
+			for id, one := range counted {
+				use[id] = apiserver.IndexerUse{Queries: one.Queries, Results: one.Results}
+			}
+			return use, nil
+		},
+		FileRates:      adapters.FileRates{Works: library.NewWorks(p.library)}.ForCategory,
+		QualityPreview: adapters.QualityPreview{Cache: p.cache, Registry: p.media}.Preview,
 		Duplicates: adapters.Duplicates{
 			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName, Registry: p.media,
 		},

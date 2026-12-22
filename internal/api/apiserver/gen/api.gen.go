@@ -8860,8 +8860,14 @@ type Indexer struct {
 	// ProxyId The entry of /proxies this indexer's requests go through.
 	ProxyId *int64 `json:"proxy_id,omitempty"`
 
+	// Queries30d Search requests made of it in the last 30 days.
+	Queries30d *int64 `json:"queries_30d,omitempty"`
+
 	// QueriesPerHour The most requests an hour the indexer allows; Solarr stays 20% under it. Absent or 0 means none stated.
 	QueriesPerHour *int64 `json:"queries_per_hour,omitempty"`
+
+	// Results30d Releases those searches answered.
+	Results30d *int64 `json:"results_30d,omitempty"`
 
 	// Source The indexer of a connected Prowlarr that this one follows.
 	Source    *IndexerSource `json:"source,omitempty"`

@@ -130,6 +130,7 @@ export function Indexers() {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{indexer.name}</span>
+                {indexer.queries_30d ? <span className="ml-2 text-xs text-ink-muted">{t("indexers.use30Days", { queries: indexer.queries_30d, results: indexer.results_30d ?? 0 })}</span> : null}
                 <span className="rounded-full border border-border-subtle px-1.5 py-px text-[0.6875rem] text-ink-muted">
                   {kindOf(indexer)?.name ?? indexer.impl}
                 </span>

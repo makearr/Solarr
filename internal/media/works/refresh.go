@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -17,6 +18,9 @@ import (
 // refreshWorkers is how many works are refreshed at once; four took a 1,062-series import from 15 s a series to about
 // an hour in all (2026-10-03). Each provider's own bucket still paces its calls.
 const refreshWorkers = 4
+
+// RetryUnavailableAfter is how soon a work is read again after a source did not answer: an outage is not news to wait months for.
+const RetryUnavailableAfter = 24 * time.Hour
 
 // RefreshJob re-reads the works of a type that are due, so new dates, parts, credits and artwork reach the library
 // without anyone pressing Refresh. Due, Refresh and MarkAttempt are required.
@@ -31,7 +35,9 @@ type RefreshJob struct {
 	// Refresh reads one work again.
 	Refresh func(ctx context.Context, candidate library.RefreshCandidate) error
 	// MarkAttempt records a refresh that failed, so the work waits its turn again rather than being asked every run.
-	MarkAttempt func(ctx context.Context, workID int64) error
+	MarkAttempt func(ctx context.Context, at time.Time, workID int64) error
+	// Settled is the longest interval Due waits between reads; an unanswered source is marked back by it to come due soon.
+	Settled time.Duration
 	// NoSource is the type's error for a work no provider answered, logged as such.
 	NoSource error
 	Clock    clock.Clock
@@ -62,7 +68,11 @@ func (j RefreshJob) Run(ctx context.Context, _ jobs.Job) error {
 		err := j.Refresh(ctx, due[index])
 		if err != nil {
 			// Best effort: a work whose attempt is not recorded is only asked again sooner.
-			_ = j.MarkAttempt(ctx, due[index].WorkID)
+			at := j.Clock.Now()
+			if errors.Is(err, media.ErrSourceUnavailable) && j.Settled > RetryUnavailableAfter {
+				at = at.Add(RetryUnavailableAfter - j.Settled)
+			}
+			_ = j.MarkAttempt(ctx, at, due[index].WorkID)
 		}
 		return err
 	})

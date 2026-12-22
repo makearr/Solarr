@@ -146,6 +146,8 @@ type Config struct {
 	ImportDecisions func(ctx context.Context, workID int64) ([]ImportDecisionView, error)
 	// Statistics reads a library's rolled-up figures. Optional: nil answers 503.
 	Statistics StatisticsReader
+	// IndexerUsage counts each indexer's recent requests. Optional.
+	IndexerUsage func(ctx context.Context) (map[int64]IndexerUse, error)
 	// QualityPreview counts what a proposed library quality would change. Optional: nil answers 503.
 	QualityPreview QualityPreviewer
 	// FileRates answers a library's video files for the Insights target-size section. Optional: nil answers 503.
@@ -429,6 +431,7 @@ type Server struct {
 	follower                Follower
 	artistActions           ArtistActions
 	artworkChoices          ArtworkChoices
+	indexerUsage            func(ctx context.Context) (map[int64]IndexerUse, error)
 	statistics              StatisticsReader
 	fileRates               FileRates
 	qualityPreview          QualityPreviewer
@@ -609,6 +612,7 @@ func New(config Config) (*Server, error) {
 		artistActions:           config.ArtistActions,
 		artworkChoices:          config.ArtworkChoices,
 		statistics:              config.Statistics,
+		indexerUsage:            config.IndexerUsage,
 		fileRates:               config.FileRates,
 		qualityPreview:          config.QualityPreview,
 		huntBudget:              config.HuntBudget,

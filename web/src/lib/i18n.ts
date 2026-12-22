@@ -2026,6 +2026,7 @@ const catalogue = {
   "downloaders.clientPath": "The client says its downloads are in",
   "downloaders.localPath": "Solarr sees that folder at",
   "import.methodsBelowCopy": "Move and copy almost always succeed, so any method placed below them is normally never reached.",
+  "indexers.use30Days": "{queries} searches, {results} releases in 30 days",
   "indexers.priorityHelp": "Priority runs from 1 to 50, and lower is preferred, as in Lidarr. Every enabled indexer is searched. When two releases are otherwise equal -- the same quality, score and match -- the one from the indexer with the lower number is grabbed, and when two indexers list the same release it is downloaded from that one. Indexers with equal priority are treated alike. New indexers start at 25.",
   "indexers.requestsPerHour": "Requests per hour",
   "indexers.companionMissing": "Its releases download through {name}, which is not a download client yet.",

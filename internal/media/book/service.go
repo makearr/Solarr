@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/mediaserver"
 	"github.com/makearr/Solarr/internal/metadata/audible"
 	"github.com/makearr/Solarr/internal/metadata/bookbrainz"
@@ -780,6 +781,12 @@ func (s Service) AddStored(ctx context.Context, request AddRequest, book Book) (
 	stored, err := s.Series.Upsert(ctx, now, ToWrite(s.Format, book, now))
 	if err != nil {
 		return AddResult{}, err
+	}
+	// Stored without what a source holding its id did not answer (an audiobook's narrators): read again within a day.
+	if _, down := failedSupplier(book.IDs, book.Failed); down {
+		if err := s.Series.MarkRefreshAttempt(ctx, now.Add(works.RetryUnavailableAfter-settledRefresh), stored.WorkID); err != nil {
+			return AddResult{}, err
+		}
 	}
 	item, err := s.Desired.EnsureAlbumItem(ctx, library.AlbumRequest{
 		WorkID: stored.WorkID, CategoryID: request.CategoryID, ProfileID: request.ProfileID,
