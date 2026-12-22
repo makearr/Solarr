@@ -1,11 +1,9 @@
 cmd/solarr/adapters/arrcompanion.go 4
 cmd/solarr/adapters/readinglist.go 1
 cmd/solarr/adapters/transcode.go 1
-cmd/solarr/adapters/workadding.go 1
 cmd/solarr/app/job_discover.go 1
 cmd/solarr/app/job_franchise.go 2
 cmd/solarr/app/job_search.go 1
-cmd/solarr/app/pictures_when_identified.go 1
 cmd/solarr/app/realign.go 1
 internal/acquiring/indexer/definition.go 3
 internal/db/library/arrimport.go 2
@@ -14,11 +12,11 @@ internal/db/library/series_read.go 4
 internal/db/library/series_upgrade.go 1
 internal/db/library/showfilms.go 1
 internal/db/settings/librarysettings.go 1
-internal/db/settings/metadata_providers.go 87
-internal/db/settings/qualitytarget.go 9
+internal/db/settings/metadata_providers.go 80
+internal/db/settings/qualitytarget.go 6
 internal/db/settings/snapshot.go 7
-internal/db/settings/transcode.go 2
-internal/db/settings/transcodesetup.go 5
+internal/db/settings/transcode.go 1
+internal/db/settings/transcodesetup.go 4
 internal/db/settings/validate.go 8
 internal/identify/match/distance.go 1
 internal/identify/spokenword/spokenword.go 2
