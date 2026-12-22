@@ -17,14 +17,16 @@ const SIDES: readonly DataColumn<SideRow>[] = [
 ];
 
 /** Pain point 18: each time a download and an owned file contested a part, the two side by side and the tier that decided. */
-export function ReplacementHistory({ workId }: { workId: number }) {
+export function ReplacementHistory({ workId, emptyText }: { workId: number; emptyText?: string }) {
   const decisions = useQuery({
     queryKey: ["work", workId, "import-decisions"],
     queryFn: () => ok(api.GET("/works/{id}/import-decisions", { params: { path: { id: workId } } })),
   });
-  if (!decisions.data || decisions.data.length === 0) return null;
+  if (!decisions.data) return null;
+  if (decisions.data.length === 0) return emptyText ? <p className="text-sm text-ink-muted">{emptyText}</p> : null;
   return (
-    <details className="text-xs">
+    // Asked for by a "Why" button (which gives emptyText), the comparisons are already open.
+    <details className="text-xs" open={emptyText !== undefined}>
       <summary className="cursor-pointer text-ink-muted hover:text-ink">{t("replacementHistory.whyFilesWereReplacedOr", { data: decisions.data.length })}</summary>
       <ul className="mt-2 flex flex-col gap-2">
         {decisions.data.map((decision) => (
@@ -52,7 +54,7 @@ export function ReplacementHistory({ workId }: { workId: number }) {
 
 /** One sentence: the outcome and what decided it; a tie on every tier keeps the owned file. */
 export function headline(decision: Pick<Decision, "outcome" | "decided_by">): string {
-  const by = decision.decided_by === "score" ? "the tiers tied and the score decided" : `decided by ${decision.decided_by}`;
+  const by = decision.decided_by === "score" ? t("replacementHistory.byScore") : t("replacementHistory.byDimension", { dimension: decision.decided_by });
   return decision.outcome === "IMPORT" ? t("replacementHistory.theDownloadReplacedTheOwnedFile", { by }) : t("replacementHistory.theOwnedFileWasKeptA", { by });
 }
 
