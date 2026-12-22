@@ -50,6 +50,11 @@ DELETE FROM identification_queue WHERE media_object_id = ?;
 
 -- A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
 -- are attached to it and still await identification (D6).
+-- name: MoveUnidentifiedWithPath :exec
+UPDATE identification_queue SET root_folder_id = sqlc.arg(root_folder_id), rel_path = sqlc.arg(rel_path)
+WHERE media_object_id IN (
+  SELECT media_object_id FROM library_path WHERE library_path.root_folder_id = sqlc.arg(root_folder_id) AND library_path.rel_path = sqlc.arg(rel_path));
+
 -- name: DeletePlacedUnidentified :exec
 DELETE FROM identification_queue
 WHERE EXISTS (SELECT 1 FROM desired_item_file f

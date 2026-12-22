@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/placement"
@@ -107,9 +108,9 @@ func (e Engine) StartLibraryMove(ctx context.Context, namer Namer, move LibraryM
 	return planned, jobID, warnings, nil
 }
 
-// StartReturn plans, and unless preview starts, the files of an earlier move going back where they were, as one job of
-// the library they return to; change is stored with it. Nothing starts while any file is refused.
-func (e Engine) StartReturn(ctx context.Context, files []mover.FileToMove, categoryID int64, change string, preview bool) (mover.MovePlan, int64, error) {
+// StartFiles plans, and unless preview starts, the files the caller placed, as one job of the library they end up in;
+// change is stored with it. Nothing starts while any file is refused.
+func (e Engine) StartFiles(ctx context.Context, files []mover.FileToMove, categoryID int64, change string, preview bool) (mover.MovePlan, int64, error) {
 	request := mover.Request{
 		Reason: mover.ReasonCategory, Files: files, Roots: map[int64]placement.RootCandidate{},
 		SourceReadOnly: map[int64]bool{}, SourceAllowRename: map[int64]bool{},
@@ -128,14 +129,31 @@ func (e Engine) StartReturn(ctx context.Context, files []mover.FileToMove, categ
 	}
 	plan, err := mover.Plan(request)
 	if err != nil {
-		return mover.MovePlan{}, 0, fmt.Errorf("renamejob: plan the return: %w", err)
+		return mover.MovePlan{}, 0, fmt.Errorf("renamejob: plan the move: %w", err)
 	}
 	if preview || len(plan.Refused) > 0 || len(plan.Moves) == 0 {
 		return plan, 0, nil
 	}
 	jobID, err := commit(ctx, e.Config, plan, &categoryID, false, change)
 	if err != nil {
-		return mover.MovePlan{}, 0, fmt.Errorf("renamejob: the return: %w", err)
+		return mover.MovePlan{}, 0, fmt.Errorf("renamejob: the move: %w", err)
 	}
 	return plan, jobID, nil
+}
+
+// Companions are the files that go with one media file to another root, keeping their paths.
+func (e Engine) Companions(rootFolderID, mediaObjectID int64, relPath string) []mover.Companion {
+	root, ok := e.Roots.RootFolder(rootFolderID)
+	if !ok {
+		return nil
+	}
+	targets := companionsOf(e.FS, root.Path, nil, []proposal{{
+		file:      File{FileOnRoot: library.FileOnRoot{MediaObjectID: mediaObjectID, RelPath: relPath}},
+		named:     Named{MediaObjectID: mediaObjectID, RelPath: relPath},
+		crossRoot: true,
+	}})
+	if len(targets) == 0 {
+		return nil
+	}
+	return targets[0].Companions
 }

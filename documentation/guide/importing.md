@@ -68,6 +68,11 @@ below that, name the series with **Identify as…** (a folder named by hand is e
 They wait under the library's **Unidentified** page (**Library → Music → Unidentified**, or the TV equivalent in
 [tv.md](tv.md#unidentified-files-)). Solarr asks again every night.
 
+A file that belongs to another kind of library and lies in a folder that library does not have can be carried over:
+open it, choose **Move to library**, preview, and **Move**. Its subtitles and other side files go along; it is copied
+(or renamed on the same filesystem), checked, and only then removed from where it was. It waits there for you to place
+it. One file at a time.
+
 ## Rules and internals (🔴)
 
 [import-rules.md](../import-rules.md), [music-identification.md](../music-identification.md).

@@ -13261,6 +13261,30 @@ type UnidentifiedFile struct {
 	RootFolderId int64      `json:"root_folder_id"`
 }
 
+// UnidentifiedMove defines model for UnidentifiedMove.
+type UnidentifiedMove struct {
+	// Companions Files beside it that go along (subtitles and the like).
+	Companions int    `json:"companions"`
+	From       string `json:"from"`
+
+	// Instant A rename on one filesystem; otherwise copied, verified and the original removed.
+	Instant bool `json:"instant"`
+
+	// Refusal Why it cannot move; empty when it can.
+	Refusal      string                 `json:"refusal"`
+	RootFolderId int64                  `json:"root_folder_id"`
+	Roots        []UnidentifiedMoveRoot `json:"roots"`
+	SizeBytes    int64                  `json:"size_bytes"`
+	Started      bool                   `json:"started"`
+	To           string                 `json:"to"`
+}
+
+// UnidentifiedMoveRoot defines model for UnidentifiedMoveRoot.
+type UnidentifiedMoveRoot struct {
+	Id   int64  `json:"id"`
+	Path string `json:"path"`
+}
+
 // UnidentifiedPage defines model for UnidentifiedPage.
 type UnidentifiedPage struct {
 	Items []UnidentifiedFile `json:"items"`
@@ -14698,6 +14722,15 @@ type ListUnidentifiedParams struct {
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
 }
 
+// MoveUnidentifiedJSONBody defines body for MoveUnidentified for application/json ContentType.
+type MoveUnidentifiedJSONBody struct {
+	CategoryId int64 `json:"category_id"`
+	Preview    *bool `json:"preview,omitempty"`
+
+	// RootFolderId The destination root folder; the library's first that takes new files when left out.
+	RootFolderId *int64 `json:"root_folder_id,omitempty"`
+}
+
 // ResolveUnidentifiedJSONBody defines body for ResolveUnidentified for application/json ContentType.
 type ResolveUnidentifiedJSONBody struct {
 	// CategoryId The library to place the file in, one its root folder serves; the root folder's first library when left out. Its media type places the file.
@@ -15907,6 +15940,9 @@ type RecycleWatchedWorksJSONRequestBody = RecycleWatchedRequest
 // SetLibraryTypeDefaultsJSONRequestBody defines body for SetLibraryTypeDefaults for application/json ContentType.
 type SetLibraryTypeDefaultsJSONRequestBody = LibraryTypeDefaultsWrite
 
+// MoveUnidentifiedJSONRequestBody defines body for MoveUnidentified for application/json ContentType.
+type MoveUnidentifiedJSONRequestBody MoveUnidentifiedJSONBody
+
 // ResolveUnidentifiedJSONRequestBody defines body for ResolveUnidentified for application/json ContentType.
 type ResolveUnidentifiedJSONRequestBody ResolveUnidentifiedJSONBody
 
@@ -16908,6 +16944,9 @@ type ServerInterface interface {
 	// ListIdentificationAttempts How identification of a queued file went, newest run first.
 	// (GET /library/unidentified/{mediaObjectId}/attempts)
 	ListIdentificationAttempts(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
+	// MoveUnidentified Move a queued file into a library its folder does not belong to. Administrator only.
+	// (POST /library/unidentified/{mediaObjectId}/move)
+	MoveUnidentified(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
 	// MarkUnidentifiedNotMedia Take a queued file out of the queue for good ("not media", F29).
 	// (POST /library/unidentified/{mediaObjectId}/not-media)
 	MarkUnidentifiedNotMedia(w http.ResponseWriter, r *http.Request, mediaObjectId int64)
@@ -19127,6 +19166,12 @@ func (_ Unimplemented) ListUnidentified(w http.ResponseWriter, r *http.Request, 
 // ListIdentificationAttempts How identification of a queued file went, newest run first.
 // (GET /library/unidentified/{mediaObjectId}/attempts)
 func (_ Unimplemented) ListIdentificationAttempts(w http.ResponseWriter, r *http.Request, mediaObjectId int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveUnidentified Move a queued file into a library its folder does not belong to. Administrator only.
+// (POST /library/unidentified/{mediaObjectId}/move)
+func (_ Unimplemented) MoveUnidentified(w http.ResponseWriter, r *http.Request, mediaObjectId int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27459,6 +27504,32 @@ func (siw *ServerInterfaceWrapper) ListIdentificationAttempts(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListIdentificationAttempts(w, r, mediaObjectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveUnidentified operation middleware
+func (siw *ServerInterfaceWrapper) MoveUnidentified(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaObjectId" -------------
+	var mediaObjectId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaObjectId", chi.URLParam(r, "mediaObjectId"), &mediaObjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaObjectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveUnidentified(w, r, mediaObjectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36059,6 +36130,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/unidentified/{mediaObjectId}/not-media", wrapper.MarkUnidentifiedNotMedia)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/library/unidentified/{mediaObjectId}/move", wrapper.MoveUnidentified)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/unmatch", wrapper.UnmatchFolder)

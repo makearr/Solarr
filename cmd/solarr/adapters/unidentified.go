@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"path"
 	"slices"
 	"time"
 
@@ -11,7 +13,10 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/moving/mover"
+	"github.com/makearr/Solarr/internal/moving/renamejob"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
@@ -46,6 +51,10 @@ type UnidentifiedResolver struct {
 	Cache        *settings.Cache
 	PlacingFiles func(mediaType string) (media.PlacingFiles, bool)
 	Clock        clock.Clock
+	// Moves, FS and Objects carry a file into a library its folder does not serve.
+	Moves   renamejob.Engine
+	FS      fsx.FS
+	Objects library.Physical
 }
 
 func (a UnidentifiedResolver) GetUnidentified(
@@ -94,6 +103,90 @@ func (a UnidentifiedResolver) ResolveUnidentified(
 		return workID, resolved, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	}
 	return workID, resolved, err
+}
+
+// MoveUnidentified moves a queued file under the same path into a root folder of a library its own folder does not serve.
+func (a UnidentifiedResolver) MoveUnidentified(
+	ctx context.Context, mediaObjectID, categoryID, rootFolderID int64, preview bool,
+) (apiserver.UnidentifiedMove, error) {
+	var move apiserver.UnidentifiedMove
+	entry, err := a.Unidentified.Get(ctx, mediaObjectID)
+	if err != nil {
+		return move, err
+	}
+	snapshot := a.Cache.Snapshot()
+	category, found := snapshot.Category(categoryID)
+	if !found {
+		return move, fmt.Errorf("%w: category %d", settings.ErrNotFound, categoryID)
+	}
+	if slices.Contains(snapshot.CategoriesForRootFolder(entry.RootFolderID), categoryID) {
+		return move, fmt.Errorf("%w: %s serves this folder already", apiserver.ErrInvalidChoice, category.Name)
+	}
+	source, found := snapshot.RootFolder(entry.RootFolderID)
+	if !found {
+		return move, fmt.Errorf("%w: root folder %d", settings.ErrNotFound, entry.RootFolderID)
+	}
+	accepting := map[int64]bool{}
+	for _, attachment := range snapshot.CategoryRoots() {
+		if attachment.CategoryID == categoryID && attachment.AcceptsNew {
+			accepting[attachment.RootFolderID] = true
+		}
+	}
+	var destination settings.RootFolder
+	for _, root := range snapshot.RootFoldersForCategory(categoryID) {
+		if !accepting[root.ID] || root.ReadOnly || root.ID == source.ID {
+			continue
+		}
+		move.Roots = append(move.Roots, apiserver.UnidentifiedMoveRoot{ID: root.ID, Path: root.Path})
+		if root.ID == rootFolderID || (rootFolderID == 0 && destination.ID == 0) {
+			destination = root
+		}
+	}
+	move.From = path.Join(source.Path, entry.RelPath)
+	if destination.ID == 0 {
+		move.Refusal = fmt.Sprintf("%s has no such root folder that takes new files", category.Name)
+		return move, nil
+	}
+	move.RootFolderID, move.To = destination.ID, path.Join(destination.Path, entry.RelPath)
+	size, _, err := a.Objects.ObjectBytes(ctx, mediaObjectID)
+	if err != nil {
+		return move, err
+	}
+	move.SizeBytes = size
+	if _, err := a.FS.Lstat(move.To); !errors.Is(err, fs.ErrNotExist) {
+		move.Refusal = "a file is already there"
+		return move, nil
+	}
+	file := mover.FileToMove{
+		MediaObjectID: mediaObjectID, SourceRootFolderID: source.ID, SourceRelPath: entry.RelPath, SizeBytes: size,
+		AffinityKey: fmt.Sprintf("object:%d", mediaObjectID), DestRootFolderID: destination.ID, DestRelPath: entry.RelPath,
+		Companions: a.Moves.Companions(source.ID, mediaObjectID, entry.RelPath),
+	}
+	move.Companions = len(file.Companions)
+	plan, _, err := a.Moves.StartFiles(ctx, []mover.FileToMove{file}, categoryID, "", true)
+	if err != nil {
+		return move, err
+	}
+	if len(plan.Refused) > 0 {
+		move.Refusal = plan.Refused[0].Reason
+		return move, nil
+	}
+	if len(plan.Moves) == 0 {
+		return move, fmt.Errorf("plan the move of media object %d: nothing to do", mediaObjectID)
+	}
+	move.Instant = plan.Moves[0].SameFilesystem
+	if preview {
+		return move, nil
+	}
+	// Held before it moves, so no scan of the new folder matches it on the way.
+	if err := a.Unidentified.Hold(ctx, mediaObjectID, a.Clock.Now().Unix()); err != nil {
+		return move, err
+	}
+	if _, _, err := a.Moves.StartFiles(ctx, []mover.FileToMove{file}, categoryID, "", false); err != nil {
+		return move, err
+	}
+	move.Started = true
+	return move, nil
 }
 
 // TakeBackMatch detaches a folder's files from their works and holds them in the queue.

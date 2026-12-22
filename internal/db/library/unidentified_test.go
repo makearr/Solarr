@@ -88,6 +88,22 @@ func TestUnidentified_AFileBelongingToAWorkIsNeverQueued(t *testing.T) {
 	}
 }
 
+func TestPhysical_RelocateTakesAQueuedFileWithIt(t *testing.T) {
+	opened, _ := newLibrary(t)
+	physical := library.NewPhysical(opened)
+	queue := library.NewUnidentified(opened)
+	object := registerOne(t, physical, "Heka/clip.mkv")
+	if err := queue.Record(t.Context(), []library.QueueEntry{{MediaObjectID: object, RootFolderID: 1, RelPath: "Heka/clip.mkv", At: 20}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := physical.Relocate(t.Context(), 1, "Heka/clip.mkv", 2, "Zanu/clip.mkv"); err != nil {
+		t.Fatal(err)
+	}
+	if row, err := queue.Get(t.Context(), object); err != nil || row.RootFolderID != 2 || row.RelPath != "Zanu/clip.mkv" {
+		t.Errorf("queued %+v, %v; want it under root 2", row, err)
+	}
+}
+
 // The import job stores identifications whole and a type's own importer the compact form; both read back alike.
 func TestUnitCandidates_ReadsBothStoredForms(t *testing.T) {
 	guess := model.Identification{

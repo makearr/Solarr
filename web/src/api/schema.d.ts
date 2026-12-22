@@ -4290,6 +4290,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/unidentified/{mediaObjectId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaObjectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a queued file into a library its folder does not belong to. Administrator only.
+         * @description For a file that reads as something no library of its folder holds. The one move engine copies (or renames on one filesystem), verifies, repoints and removes the original; the file stays queued, held, in the new root folder until a person places it there. With preview nothing is changed.
+         */
+        post: operations["moveUnidentified"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/unmatch": {
         parameters: {
             query?: never;
@@ -13065,6 +13087,27 @@ export interface components {
         IdentificationAttemptList: {
             file: components["schemas"]["UnidentifiedFile"];
             items: components["schemas"]["IdentificationAttempt"][];
+        };
+        UnidentifiedMove: {
+            roots: components["schemas"]["UnidentifiedMoveRoot"][];
+            /** Format: int64 */
+            root_folder_id: number;
+            from: string;
+            to: string;
+            /** Format: int64 */
+            size_bytes: number;
+            /** @description A rename on one filesystem; otherwise copied, verified and the original removed. */
+            instant: boolean;
+            /** @description Files beside it that go along (subtitles and the like). */
+            companions: number;
+            /** @description Why it cannot move; empty when it can. */
+            refusal: string;
+            started: boolean;
+        };
+        UnidentifiedMoveRoot: {
+            /** Format: int64 */
+            id: number;
+            path: string;
         };
         UnidentifiedPage: {
             items: components["schemas"]["UnidentifiedFile"][];
@@ -23034,6 +23077,45 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             /** @description No such queued file, or the caller cannot read its root folder. */
+            404: components["responses"]["Problem"];
+        };
+    };
+    moveUnidentified: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaObjectId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    category_id: number;
+                    /**
+                     * Format: int64
+                     * @description The destination root folder; the library's first that takes new files when left out.
+                     */
+                    root_folder_id?: number;
+                    preview?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The move as it would go, or as it was started. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnidentifiedMove"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };
     };

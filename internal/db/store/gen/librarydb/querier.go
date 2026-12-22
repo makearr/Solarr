@@ -369,8 +369,6 @@ type Querier interface {
 	DeletePersonSubscriptions(ctx context.Context, subjectID int64) error
 	// What the winner already had stays; the loser's duplicates go with it.
 	DeletePersonTagAssignments(ctx context.Context, subjectID int64) error
-	// A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
-	// are attached to it and still await identification (D6).
 	DeletePlacedUnidentified(ctx context.Context) error
 	DeletePlaybackStateChunk(ctx context.Context, serverID int64) (int64, error)
 	DeletePlaybackSyncOf(ctx context.Context, serverID int64) error
@@ -1451,6 +1449,9 @@ type Querier interface {
 	MoveSubscriptionsToCategory(ctx context.Context, arg MoveSubscriptionsToCategoryParams) error
 	MoveTagAliases(ctx context.Context, arg MoveTagAliasesParams) error
 	MoveTagAssignments(ctx context.Context, arg MoveTagAssignmentsParams) error
+	// A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
+	// are attached to it and still await identification (D6).
+	MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error
 	MoveWorkItemsToCategory(ctx context.Context, arg MoveWorkItemsToCategoryParams) (int64, error)
 	NextCategoryItemIDs(ctx context.Context, arg NextCategoryItemIDsParams) ([]int64, error)
 	// newest_release.

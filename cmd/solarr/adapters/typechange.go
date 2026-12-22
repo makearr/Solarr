@@ -293,7 +293,7 @@ func (a LibraryMove) MoveBack(ctx context.Context, moveJobID int64) (string, err
 	if err != nil {
 		return "", err
 	}
-	plan, jobID, err := a.Engine.StartReturn(ctx, files, change.FromCategoryID, string(back), false)
+	plan, jobID, err := a.Engine.StartFiles(ctx, files, change.FromCategoryID, string(back), false)
 	if err != nil {
 		return "", err
 	}

@@ -53,8 +53,6 @@ WHERE EXISTS (SELECT 1 FROM desired_item_file f
               WHERE f.media_object_id = identification_queue.media_object_id)
 `
 
-// A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
-// are attached to it and still await identification (D6).
 func (q *Queries) DeletePlacedUnidentified(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, deletePlacedUnidentified)
 	return err
@@ -304,6 +302,24 @@ type MarkNotMediaParams struct {
 
 func (q *Queries) MarkNotMedia(ctx context.Context, arg MarkNotMediaParams) error {
 	_, err := q.db.ExecContext(ctx, markNotMedia, arg.MediaObjectID, arg.MarkedAt)
+	return err
+}
+
+const moveUnidentifiedWithPath = `-- name: MoveUnidentifiedWithPath :exec
+UPDATE identification_queue SET root_folder_id = ?1, rel_path = ?2
+WHERE media_object_id IN (
+  SELECT media_object_id FROM library_path WHERE library_path.root_folder_id = ?1 AND library_path.rel_path = ?2)
+`
+
+type MoveUnidentifiedWithPathParams struct {
+	RootFolderID int64
+	RelPath      string
+}
+
+// A file that covers an episode is identified, whoever placed it and whenever. Types placing by part only (episodes): an unverified album's files
+// are attached to it and still await identification (D6).
+func (q *Queries) MoveUnidentifiedWithPath(ctx context.Context, arg MoveUnidentifiedWithPathParams) error {
+	_, err := q.db.ExecContext(ctx, moveUnidentifiedWithPath, arg.RootFolderID, arg.RelPath)
 	return err
 }
 

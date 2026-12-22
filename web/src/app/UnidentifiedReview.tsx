@@ -8,11 +8,13 @@ import type { components } from "@/api/schema";
 import { vocabularyOf } from "@/lib/i18n";
 import { attemptLabel, factsOf, outcomeLabel, passLabel } from "@/lib/identificationEvidence";
 import { invalidateWorkLists, useLibraries, useRootFolders } from "@/lib/resources";
+import { useIsAdministrator } from "@/lib/useAdministrator";
 import { useMediaTypes } from "@/lib/useMediaTypes";
 
 import { IdentificationCandidates, type IdentificationCandidateView } from "./IdentificationCandidates";
 import { remoteImage } from "@/lib/remoteImage";
 import { IdentifyAs, type IdentityChoice, queryFromPath } from "./IdentifyAs";
+import { MoveToLibrary } from "./MoveToLibrary";
 import { PageHeader } from "@/ui/PageHeader";
 
 type IdentificationAttempt = components["schemas"]["IdentificationAttempt"];
@@ -50,6 +52,8 @@ export function UnidentifiedReview() {
     .map((candidate) => factsOf(candidate.evidence).other_type)
     .find((type) => type !== undefined);
   const otherLibraries = served.filter((candidate) => candidate.media_type === otherType);
+  const administrator = useIsAdministrator();
+  const elsewhere = review.data ? (libraries.data ?? []).filter((candidate) => !served.some((entry) => entry.id === candidate.id)) : [];
   const words = vocabularyOf(mediaTypes.find((type) => type.key === library?.media_type));
   const choose = useMutation({
     meta: { handlesErrors: true },
@@ -173,6 +177,16 @@ export function UnidentifiedReview() {
               </button>
             ))}
           </div>
+        )}
+
+        {administrator && elsewhere.length > 0 && (
+          <MoveToLibrary
+            key={mediaObjectId}
+            mediaObjectId={mediaObjectId as number}
+            libraries={elsewhere}
+            suggested={otherLibraries.length === 0 ? elsewhere.find((entry) => entry.media_type === otherType)?.id : undefined}
+            onMoved={() => void navigate({ to: "/unidentified" })}
+          />
         )}
 
         {choose.isError && <p className="text-xs text-danger">{t("unidentifiedReview.thatWorkCouldNotBe", { work: words.work ?? "" })}</p>}

@@ -190,6 +190,13 @@ func (u Unidentified) ClearPlaced(ctx context.Context) error {
 	})
 }
 
+// Hold keeps a queued file from being matched until a person places it.
+func (u Unidentified) Hold(ctx context.Context, mediaObjectID, at int64) error {
+	return u.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
+		return librarydb.New(tx).HoldIdentification(ctx, librarydb.HoldIdentificationParams{MediaObjectID: mediaObjectID, HeldAt: at})
+	})
+}
+
 // MarkNotMedia takes a file out of the queue for good: these bytes are never queued again
 // (F29's "not media", 2026-09-24). A later full scan still sees the file; it just asks nothing.
 func (u Unidentified) MarkNotMedia(ctx context.Context, mediaObjectID, at int64) error {

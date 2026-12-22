@@ -694,6 +694,12 @@ func (p Physical) Relocate(ctx context.Context, oldRootFolderID int64, oldRelPat
 		if affected == 0 {
 			return ErrPathNotFound
 		}
+		// A queued file is listed where it now is.
+		if err := librarydb.New(tx).MoveUnidentifiedWithPath(ctx, librarydb.MoveUnidentifiedWithPathParams{
+			RootFolderID: newRootFolderID, RelPath: newRelPath,
+		}); err != nil {
+			return err
+		}
 		if oldRootFolderID == newRootFolderID {
 			return nil
 		}

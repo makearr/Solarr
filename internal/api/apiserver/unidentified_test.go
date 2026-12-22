@@ -99,6 +99,12 @@ func (f *fakeUnidentifiedResolver) ResolveUnidentified(
 	return f.workID, 1, nil
 }
 
+func (f *fakeUnidentifiedResolver) MoveUnidentified(
+	context.Context, int64, int64, int64, bool,
+) (apiserver.UnidentifiedMove, error) {
+	return apiserver.UnidentifiedMove{}, nil
+}
+
 func (f *fakeUnidentifiedResolver) MarkNotMedia(_ context.Context, mediaObjectID int64) error {
 	f.notMedia = append(f.notMedia, mediaObjectID)
 	return nil

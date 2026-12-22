@@ -97,12 +97,70 @@ type UnidentifiedResolver interface {
 	ResolveUnidentified(
 		ctx context.Context, mediaObjectID int64, categoryID *int64, placement FilePlacement, wholeFolder bool,
 	) (workID, resolved int64, err error)
+	// MoveUnidentified previews, and unless preview starts, moving a queued file into a library its root folder does not
+	// serve; rootFolderID 0 takes that library's first root.
+	MoveUnidentified(
+		ctx context.Context, mediaObjectID, categoryID, rootFolderID int64, preview bool,
+	) (UnidentifiedMove, error)
 	// MarkNotMedia takes a queued file out of the queue for good.
 	MarkNotMedia(ctx context.Context, mediaObjectID int64) error
 	// IdentificationAttempts answers a file's recorded identification runs, newest first.
 	IdentificationAttempts(ctx context.Context, mediaObjectID int64) ([]IdentificationAttempt, error)
 	// TakeBackMatch detaches a folder's files from their works and holds them in the queue; answers the files and the works removed.
 	TakeBackMatch(ctx context.Context, rootFolderID int64, directory string, recursive bool) (files int, worksRemoved []string, err error)
+}
+
+// UnidentifiedMove is where a queued file would go, or is going.
+type UnidentifiedMove struct {
+	// Roots are the library's root folders that can take it, RootFolderID the one this answer is about.
+	Roots        []UnidentifiedMoveRoot
+	RootFolderID int64
+	From, To     string
+	SizeBytes    int64
+	// Instant is a rename on one filesystem; otherwise the file is copied, verified and the original removed.
+	Instant    bool
+	Companions int
+	// Refusal says why it cannot move, empty when it can.
+	Refusal string
+	Started bool
+}
+
+// UnidentifiedMoveRoot is one destination root folder.
+type UnidentifiedMoveRoot struct {
+	ID   int64
+	Path string
+}
+
+// MoveUnidentified previews or starts the move of a queued file into another library. Administrator only.
+func (s *Server) MoveUnidentified(w http.ResponseWriter, r *http.Request, mediaObjectID int64) {
+	if !s.requireAdministrator(w, r) {
+		return
+	}
+	if _, _, ok := s.queuedFile(w, r, mediaObjectID); !ok {
+		return
+	}
+	var body gen.MoveUnidentifiedJSONRequestBody
+	if !s.decodeBody(w, r, maxImportBody, &body, "category_id is required") {
+		return
+	}
+	var rootFolderID int64
+	if body.RootFolderId != nil {
+		rootFolderID = *body.RootFolderId
+	}
+	move, err := s.unidentifiedResolver.MoveUnidentified(
+		r.Context(), mediaObjectID, body.CategoryId, rootFolderID, body.Preview != nil && *body.Preview)
+	if err != nil {
+		writeError(w, s.logger, err)
+		return
+	}
+	roots := make([]gen.UnidentifiedMoveRoot, len(move.Roots))
+	for index, root := range move.Roots {
+		roots[index] = gen.UnidentifiedMoveRoot{Id: root.ID, Path: root.Path}
+	}
+	writeJSON(w, s.logger, http.StatusOK, gen.UnidentifiedMove{
+		Roots: roots, RootFolderId: move.RootFolderID, From: move.From, To: move.To, SizeBytes: move.SizeBytes,
+		Instant: move.Instant, Companions: move.Companions, Refusal: move.Refusal, Started: move.Started,
+	})
 }
 
 // IdentificationAttempt is one identification run for a file.

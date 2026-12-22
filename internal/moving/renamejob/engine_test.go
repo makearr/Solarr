@@ -269,9 +269,9 @@ func TestEngine_StartReturnPutsFilesBackAsOneJobWithItsChange(t *testing.T) {
 		MediaObjectID: 1, SourceRootFolderID: 2, SourceRelPath: "Film/a.mkv", SizeBytes: 10, AffinityKey: "work:5",
 		DestRootFolderID: 1, DestRelPath: "Films/Film (2001)/a.mkv", Companions: []mover.Companion{{SourceRelPath: "Film/a.srt", DestRelPath: "Films/Film (2001)/a.srt"}},
 	}}
-	plan, jobID, err := moving.StartReturn(t.Context(), back, 3, `{"move_back_of":4}`, false)
+	plan, jobID, err := moving.StartFiles(t.Context(), back, 3, `{"move_back_of":4}`, false)
 	if err != nil || jobID != 7 || len(plan.Refused) != 0 {
-		t.Fatalf("StartReturn = job %d, refused %+v, %v; want job 7", jobID, plan.Refused, err)
+		t.Fatalf("StartFiles = job %d, refused %+v, %v; want job 7", jobID, plan.Refused, err)
 	}
 	category := int64(3)
 	wantJob := library.NewMoveJob{Reason: "CATEGORY", FilesTotal: 1, BytesTotal: 10, CreatedAt: clock.NewFakeAtEpoch().Now().Unix(), CategoryID: &category, LibraryChange: `{"move_back_of":4}`}
@@ -288,7 +288,7 @@ func TestEngine_StartReturnPutsFilesBackAsOneJobWithItsChange(t *testing.T) {
 
 	recorded.created = 0
 	moving.Roots = roots{1: {ID: 1, Path: rootPath, Online: false, FSID: "fs"}, 2: {ID: 2, Path: "/media/other", Online: true, Writable: true, FSID: "fs"}}
-	plan, jobID, err = moving.StartReturn(t.Context(), back, 3, "", false)
+	plan, jobID, err = moving.StartFiles(t.Context(), back, 3, "", false)
 	if err != nil || jobID != 0 || len(plan.Refused) == 0 || recorded.created != 0 {
 		t.Errorf("to an offline root: job %d, refused %+v, %v, %d created; want it refused and nothing started", jobID, plan.Refused, err, recorded.created)
 	}
