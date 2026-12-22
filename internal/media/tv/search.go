@@ -25,7 +25,18 @@ import (
 var ErrNotSearchable = media.Refusal("tv: search: only season items are searched on their own")
 
 // idParamNames are the structured id parameters tried after tvdbid, in order, for the providers a series is known by.
-var idParamNames = []struct{ provider, param string }{{ProviderTVmaze, "tvmazeid"}, {ProviderIMDb, "imdbid"}}
+var idParamNames = []struct{ provider, param string }{
+	{ProviderTVmaze, "tvmazeid"}, {ProviderTVRage, "rid"}, {ProviderIMDb, "imdbid"}, {ProviderTMDB, "tmdbid"},
+}
+
+// idTierParams are every id parameter a search asks by, one tier each.
+func idTierParams() []string {
+	params := []string{"tvdbid"}
+	for _, one := range idParamNames {
+		params = append(params, one.param)
+	}
+	return params
+}
 
 // ItemSearchResult is one season item's search; the shared result under TV's name.
 type ItemSearchResult = judge.Result
@@ -51,7 +62,7 @@ type wanted struct {
 	title    string
 	aliases  []string
 	tvdb     string
-	// otherIDs are the series' ids by query parameter ("tvmazeid", "imdbid") for indexers that lack tvdbid.
+	// otherIDs are the series' ids by query parameter ("tvmazeid", "rid", ...) for indexers that lack tvdbid.
 	otherIDs map[string]string
 	year     int64
 	// anime series are also searched by the absolute number releases carry; absolute maps it to the episode number.
@@ -395,7 +406,7 @@ func (w wanted) dailyQueries(names []string) [][]judge.Query {
 	}
 	var tiers [][]judge.Query
 	idQueries := w.idParams()
-	for _, param := range []string{"tvdbid", "tvmazeid", "imdbid"} {
+	for _, param := range idTierParams() {
 		if idQueries[param] == "" {
 			continue
 		}
@@ -427,7 +438,7 @@ func (w wanted) numberedQueries(names []string) [][]judge.Query {
 
 	var tiers [][]judge.Query
 	idQueries := w.idParams()
-	for _, param := range []string{"tvdbid", "tvmazeid", "imdbid"} {
+	for _, param := range idTierParams() {
 		if idQueries[param] == "" {
 			continue
 		}
@@ -472,7 +483,7 @@ func (w wanted) numberedQueries(names []string) [][]judge.Query {
 	}
 	if trailingSeason {
 		var seasonIDs []judge.Query
-		for _, param := range []string{"tvdbid", "tvmazeid", "imdbid"} {
+		for _, param := range idTierParams() {
 			if idQueries[param] == "" {
 				continue
 			}

@@ -3,6 +3,7 @@ package tv_test
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -351,10 +352,11 @@ func TestSearchHoldsEveryReleaseAgainstTheSeriesOwnFilters(t *testing.T) {
 }
 
 func TestSearchQueriesByTVmazeAndIMDbIDWhenThereIsNoTVDBID(t *testing.T) {
-	ids := map[string]string{tv.ProviderTVmaze: "55", tv.ProviderIMDb: "tt0123456"}
+	ids := map[string]string{tv.ProviderTVmaze: "55", tv.ProviderIMDb: "tt0123456", tv.ProviderTVRage: "66", tv.ProviderTMDB: "77"}
 	got := tv.OtherQueryIDs(ids)
-	if len(got) != 2 || got["tvmazeid"] != "55" || got["imdbid"] != "0123456" {
-		t.Errorf("otherQueryIDs = %v, want tvmazeid 55 and imdbid without the tt", got)
+	want := map[string]string{"tvmazeid": "55", "rid": "66", "imdbid": "0123456", "tmdbid": "77"}
+	if !maps.Equal(got, want) {
+		t.Errorf("otherQueryIDs = %v, want %v (imdbid without the tt)", got, want)
 	}
 }
 
