@@ -1,11 +1,15 @@
 package library_test
 
 import (
+	"context"
+	"database/sql"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
+	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/platform/listfilter"
 )
 
@@ -142,5 +146,91 @@ func TestFieldFacetsPickTheNewestValueAsTheReaderDoes(t *testing.T) {
 	}
 	if got, read := values[result.WorkID]["status"], detail.Summary.Fields["status"]; !reflect.DeepEqual(got, []string{"continuing"}) || read != "continuing" {
 		t.Errorf("status: list %v, reader %q; want the newer continuing in both", got, read)
+	}
+}
+
+// Rating and part dates order the list like any facet: the most voted rating, the next monitored part, the latest past one.
+func TestTheWorksListOrdersByRatingAndPartDates(t *testing.T) {
+	opened, _ := newLibrary(t)
+	works := library.NewWorks(opened)
+	const now = 1_000_000
+	type part struct {
+		at        int64
+		monitored int
+	}
+	for _, series := range []struct {
+		title   string
+		ratings map[string][2]float64 // provider: score, votes
+		parts   []part
+	}{
+		{"Alpha", map[string][2]float64{"a": {9, 10}, "b": {5, 500}}, []part{{now - 500_000, 1}, {now + 200_000, 1}}},
+		{"Bravo", map[string][2]float64{"a": {7, 10}}, []part{{now - 100_000, 1}, {now + 100_000, 0}, {now + 900_000, 1}}},
+		{"Charlie", nil, []part{{now - 900_000, 1}}},
+		{"Delta", map[string][2]float64{"a": {6, 1}}, nil},
+	} {
+		work := createWork(t, opened, "tv", series.title)
+		createDesiredInCategory(t, opened, work.ID, 4)
+		for provider, rating := range series.ratings {
+			if err := library.NewPeople(opened).SetRating(t.Context(), work.ID, provider, rating[0], int64(rating[1]), 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for index, episode := range series.parts {
+			err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+				_, err := tx.ExecContext(ctx, "INSERT INTO work_part (work_id, media_ref, available_at, monitored) VALUES (?, ?, ?, ?)",
+					work.ID, strconv.Itoa(index), episode.at, episode.monitored)
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	order := func(facet library.WorkFacet, direction library.SortDirection) []string {
+		t.Helper()
+		var titles []string
+		var after library.WorkCursor
+		for range 6 {
+			rows, err := works.List(t.Context(), library.WorkFilter{
+				CategoryIDs: []int64{4}, Sort: library.WorkSortFacet, SortFacet: facet, Direction: direction, Now: now,
+			}, after, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rows) == 0 {
+				break
+			}
+			titles = append(titles, rows[0].CanonicalTitle)
+			after = library.WorkCursor{SortText: rows[0].SortText, ID: rows[0].ID}
+		}
+		return titles
+	}
+	rating := library.WorkFacet{Key: "rating", Source: library.FacetRating, Kind: listfilter.Number}
+	for name, check := range map[string]struct {
+		facet     library.WorkFacet
+		direction library.SortDirection
+		want      []string
+	}{
+		"rating": {rating, library.SortDescending, []string{"Bravo", "Delta", "Alpha", "Charlie"}},
+		"next": {library.WorkFacet{Source: library.FacetPartDate, Name: "next"}, library.SortAscending,
+			[]string{"Alpha", "Bravo", "Charlie", "Delta"}},
+		"previous": {library.WorkFacet{Source: library.FacetPartDate, Name: "previous"}, library.SortDescending,
+			[]string{"Bravo", "Alpha", "Charlie", "Delta"}},
+	} {
+		if got := order(check.facet, check.direction); !reflect.DeepEqual(got, check.want) {
+			t.Errorf("%s = %v, want %v", name, got, check.want)
+		}
+	}
+	conditions, err := listfilter.Parse(`[{"field":"rating","op":"ge","value":"6"}]`,
+		library.FacetFields(library.WorkFields, []library.WorkFacet{rating}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := works.List(t.Context(), library.WorkFilter{CategoryIDs: []int64{4}, Where: conditions, Facets: []library.WorkFacet{rating}}, library.WorkCursor{}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 {
+		t.Errorf("rating >= 6 keeps %d works, want Bravo and Delta", len(rows))
 	}
 }

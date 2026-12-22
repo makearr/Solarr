@@ -42,6 +42,10 @@ func (f Format) Levels() []model.Level {
 func (f Format) facets() []media.Facet {
 	facets := []media.Facet{
 		{
+			Key: "rating", Label: "Rating", Entity: model.LevelEntityWork, Kind: media.FacetNumber,
+			Source: media.FacetSource{Kind: media.SourceRating}, Sortable: true, Filterable: true,
+		},
+		{
 			Key: "year", Label: "Year", Entity: model.LevelEntityWork, Kind: media.FacetNumber,
 			Source: media.FacetSource{Kind: media.SourceColumn, Name: "year"}, Column: true, Sortable: true, Filterable: true,
 		},

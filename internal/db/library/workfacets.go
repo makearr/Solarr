@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/db/store"
@@ -20,6 +21,8 @@ const (
 	FacetCredit         = "credit"
 	FacetClassification = "classification"
 	FacetGenreTree      = "genre_tree"
+	FacetRating         = "rating"
+	FacetPartDate       = "part_date"
 )
 
 // facetColumns are the work columns a facet may read; the media registry refuses any other.
@@ -48,6 +51,9 @@ func FacetFields(base map[string]listfilter.Field, facets []WorkFacet) map[strin
 		fields[key] = field
 	}
 	for _, facet := range facets {
+		if facet.Source == FacetPartDate {
+			continue
+		}
 		fields[facet.Key] = listfilter.Field{Kind: facet.Kind, Choices: facet.Choices}
 	}
 	return fields
@@ -82,13 +88,22 @@ func facetCondition(condition listfilter.Condition, facet WorkFacet) (string, []
 	case FacetGenreTree:
 		return existsValue(condition, "FROM tag_assignment ft JOIN tag ftn ON ftn.id = ft.tag_id"+
 			" WHERE ft.subject_type = 'work' AND ft.subject_id = work.id AND ftn.genre_tree = ?", "ftn.name", facet.Name)
+	case FacetRating:
+		fragment, arguments := condition.SQL(facet.Kind, "COALESCE("+workRating("fr")+", 0)")
+		return fragment, arguments, true
 	}
 	return "", nil, false
 }
 
+// workRating is the score of the provider with the most votes; alias keeps two uses in one query apart.
+func workRating(alias string) string {
+	return "(SELECT " + alias + ".score FROM work_rating " + alias + " WHERE " + alias + ".work_id = work.id ORDER BY " +
+		alias + ".votes DESC, " + alias + ".provider LIMIT 1)"
+}
+
 // facetSortColumn is the text a facet sort orders a work by: its value, or the first of several by name. Names come
 // from the compiled descriptors, never from a request, and are quoted all the same.
-func facetSortColumn(facet WorkFacet) string {
+func facetSortColumn(facet WorkFacet, now int64) string {
 	name := "'" + strings.ReplaceAll(facet.Name, "'", "''") + "'"
 	switch facet.Source {
 	case FacetColumn:
@@ -109,6 +124,17 @@ func facetSortColumn(facet WorkFacet) string {
 	case FacetGenreTree:
 		return "COALESCE((SELECT MIN(stn.name) FROM tag_assignment st JOIN tag stn ON stn.id = st.tag_id" +
 			" WHERE st.subject_type = 'work' AND st.subject_id = work.id AND stn.genre_tree = " + name + "), '') COLLATE NOCASE"
+	case FacetRating:
+		return "printf('%06.2f', COALESCE(" + workRating("sr") + ", 0))"
+	case FacetPartDate:
+		at := strconv.FormatInt(now, 10)
+		if facet.Name == "next" {
+			// A work with nothing coming sorts after every date, as Sonarr lists it.
+			return "COALESCE((SELECT strftime('%Y-%m-%dT%H:%M', MIN(np.available_at), 'unixepoch') FROM work_part np" +
+				" WHERE np.work_id = work.id AND np.monitored = 1 AND np.available_at > " + at + "), '9999')"
+		}
+		return "COALESCE((SELECT strftime('%Y-%m-%dT%H:%M', MAX(pp.available_at), 'unixepoch') FROM work_part pp" +
+			" WHERE pp.work_id = work.id AND pp.available_at <= " + at + "), '')"
 	}
 	return "''"
 }
