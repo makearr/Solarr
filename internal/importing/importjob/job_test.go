@@ -548,8 +548,9 @@ func TestJob_ResumesRatherThanDuplicatingOnARetry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if len(inspecting) != 1 || inspecting[0].UnitsTotal != 1 {
-		t.Fatalf("after the interrupted run, sessions = %+v, want 1 INSPECTING session with 1 unit so far",
+	// The second album is listed and undecided until the retry.
+	if len(inspecting) != 1 || inspecting[0].UnitsTotal != 2 || inspecting[0].UnitsWaiting != 1 {
+		t.Fatalf("after the interrupted run, sessions = %+v, want 1 INSPECTING session with one unit decided",
 			inspecting)
 	}
 
@@ -643,6 +644,10 @@ func TestCloseOrphanedSessions_FailsOnlyTheSessionsNoJobCarries(t *testing.T) {
 	failed, err := fx.sessions().List(t.Context(), library.ImportFailed, false)
 	if err != nil || len(failed) != 1 || failed[0].Error == "" {
 		t.Errorf("failed sessions = %+v (%v), want the orphan with a reason", failed, err)
+	}
+	units, err := fx.sessions().ListUnits(t.Context(), failed[0].ID)
+	if err != nil || len(units) != 2 || units[1].Decision != library.UnitFailed || !strings.HasPrefix(units[1].Reason, "the import could not finish: ") {
+		t.Errorf("units = %+v (%v), want the undecided one failed with a reason", units, err)
 	}
 }
 

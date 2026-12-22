@@ -390,7 +390,7 @@ func (j *Job) hasMedia(ctx context.Context, sourcePath string) bool {
 
 // runSession imports one source folder as one session.
 func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) error {
-	sessionID, cursor, threshold, cancelling, err := j.resumeOrCreate(ctx, &payload)
+	sessionID, cursor, done, threshold, cancelling, err := j.resumeOrCreate(ctx, &payload)
 	if err != nil {
 		return err
 	}
@@ -412,7 +412,7 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 	j.publishProgress(ctx, sessionID, importPhaseWalking, "")
 	j.reportProgress(ctx, sessionID, job.Progress)
 
-	if cursor == "" {
+	if cursor == "" && len(done) == 0 {
 		j.listFirst(ctx, sessionID, payload)
 		defer j.dropProvisional(sessionID)
 	}
@@ -421,7 +421,11 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 		result, err = inspect.NewWalker().Walk(ctx, j.fsys, payload.SourcePath, inspect.WalkState{Cursor: cursor},
 			j.walkOptions(payload),
 			func(ctx context.Context, batch []inspect.Unit) error {
-				err := j.commitCluster(ctx, sessionID, payload.SourcePath, threshold, payload.Preview,
+				batch, err := j.undecided(ctx, done, batch)
+				if err != nil || len(batch) == 0 {
+					return err
+				}
+				err = j.commitCluster(ctx, sessionID, payload.SourcePath, threshold, payload.Preview,
 					payload.BestMatch, payload.TransferLadder, batch)
 				j.reportProgress(ctx, sessionID, job.Progress)
 				return err
@@ -460,6 +464,13 @@ func (j *Job) failSessionIfFinal(ctx context.Context, job jobs.Job, sessionID in
 	if !last && jobs.Classify(cause) == jobs.ClassRetryable {
 		return cause
 	}
+	// The listed units stay, to carry the cause; the deferred cleanup would take them away.
+	j.provisionalMu.Lock()
+	delete(j.provisional, sessionID)
+	j.provisionalMu.Unlock()
+	if err := failUndecided(context.WithoutCancel(ctx), j.sessions, sessionID, cause.Error()); err != nil {
+		j.logger.Warn("import units not marked as failed", slog.Int64("session_id", sessionID), slog.Any("error", err))
+	}
 	if err := j.sessions.Finish(context.WithoutCancel(ctx), sessionID, library.ImportFailed, j.clock.Now().Unix(), cause.Error()); err != nil {
 		j.logger.Warn("import session not closed as failed", slog.Int64("session_id", sessionID), slog.Any("error", err))
 	}
@@ -489,12 +500,12 @@ const walkFinished = "."
 // found CANCELLING is reported as such rather than resumed.
 func (j *Job) resumeOrCreate(
 	ctx context.Context, payload *Payload,
-) (sessionID int64, cursor string, threshold float64, cancelling bool, err error) {
+) (sessionID int64, cursor string, done map[string][]library.Unit, threshold float64, cancelling bool, err error) {
 	for _, state := range []string{library.ImportInspecting, library.ImportCancelling} {
 		// Dismissal is a display concern, so resume looks past it.
 		existing, err := j.sessions.ListBySourcePath(ctx, payload.SourcePath, state)
 		if err != nil {
-			return 0, "", 0, false, fmt.Errorf("importjob: list %s sessions: %w", state, err)
+			return 0, "", nil, 0, false, fmt.Errorf("importjob: list %s sessions: %w", state, err)
 		}
 		for _, session := range existing {
 			if !sameAcquisition(session.AcquisitionID, payload.AcquisitionID) {
@@ -503,30 +514,24 @@ func (j *Job) resumeOrCreate(
 				if state == library.ImportCancelling {
 					finished = library.ImportCancelled
 				}
-				if err := j.sessions.Finish(ctx, session.ID, finished, j.clock.Now().Unix(), "superseded by a newer import of the same folder"); err != nil {
-					return 0, "", 0, false, fmt.Errorf("importjob: close superseded session %d: %w", session.ID, err)
+				const superseded = "superseded by a newer import of the same folder"
+				if err := failUndecided(ctx, j.sessions, session.ID, superseded); err != nil {
+					return 0, "", nil, 0, false, err
+				}
+				if err := j.sessions.Finish(ctx, session.ID, finished, j.clock.Now().Unix(), superseded); err != nil {
+					return 0, "", nil, 0, false, fmt.Errorf("importjob: close superseded session %d: %w", session.ID, err)
 				}
 				continue
 			}
 			if state == library.ImportCancelling {
-				return session.ID, "", session.Threshold, true, nil
+				return session.ID, "", nil, session.Threshold, true, nil
 			}
-			units, err := j.sessions.ListUnits(ctx, session.ID)
+			cursor, done, err = j.resumePoint(ctx, session.ID)
 			if err != nil {
-				return 0, "", 0, false, fmt.Errorf("importjob: list units for session %d: %w", session.ID, err)
-			}
-			for len(units) > 0 && units[len(units)-1].Reason == model.ReasonIdentifying {
-				units = units[:len(units)-1]
-			}
-			if len(units) > 0 {
-				cursor = units[len(units)-1].RelPath
-				if cursor == "" {
-					// The source's own folder is the walk's last cluster, and its units are the ones with no path.
-					cursor = walkFinished
-				}
+				return 0, "", nil, 0, false, err
 			}
 			payload.Preview = session.Preview
-			return session.ID, cursor, session.Threshold, false, nil
+			return session.ID, cursor, done, session.Threshold, false, nil
 		}
 	}
 
@@ -537,9 +542,105 @@ func (j *Job) resumeOrCreate(
 		Threshold: threshold, StartedAt: j.clock.Now().Unix(), Preview: payload.Preview,
 	})
 	if err != nil {
-		return 0, "", 0, false, fmt.Errorf("importjob: create session: %w", err)
+		return 0, "", nil, 0, false, fmt.Errorf("importjob: create session: %w", err)
 	}
-	return id, "", threshold, false, nil
+	return id, "", nil, threshold, false, nil
+}
+
+// resumePoint forgets the units an earlier attempt recorded and never decided, and answers where the walk goes on:
+// after the last folder all of whose units are decided. done are the decided units by folder, not to be recorded twice.
+func (j *Job) resumePoint(ctx context.Context, sessionID int64) (cursor string, done map[string][]library.Unit, err error) {
+	units, err := j.sessions.ListUnits(ctx, sessionID)
+	if err != nil {
+		return "", nil, fmt.Errorf("importjob: list units for session %d: %w", sessionID, err)
+	}
+	var undecided []int64
+	partial := map[string]bool{}
+	for _, unit := range units {
+		if unit.Reason == model.ReasonIdentifying {
+			undecided = append(undecided, unit.ID)
+			partial[unit.RelPath] = true
+		}
+	}
+	done = map[string][]library.Unit{}
+	for _, unit := range units {
+		if unit.Reason == model.ReasonIdentifying {
+			continue
+		}
+		done[unit.RelPath] = append(done[unit.RelPath], unit)
+		if partial[unit.RelPath] {
+			continue
+		}
+		if cursor = unit.RelPath; cursor == "" {
+			// The source's own folder is the walk's last cluster, and its units are the ones with no path.
+			cursor = walkFinished
+		}
+	}
+	for chunk := range slices.Chunk(undecided, unitChunk) {
+		if err := j.sessions.DeleteUnits(ctx, sessionID, chunk); err != nil {
+			return "", nil, err
+		}
+	}
+	return cursor, done, nil
+}
+
+// unitChunk bounds the units one write touches.
+const unitChunk = 200
+
+// undecided leaves out of a walked folder the units an earlier attempt already decided.
+func (j *Job) undecided(ctx context.Context, done map[string][]library.Unit, batch []inspect.Unit) ([]inspect.Unit, error) {
+	var out []inspect.Unit
+	for _, unit := range batch {
+		rows := done[unit.Directory]
+		at := -1
+		for index, row := range rows {
+			media, err := j.sessions.ListUnitMedia(ctx, row.ID)
+			if err != nil {
+				return nil, err
+			}
+			// A unit that had its folder to itself keeps no file list.
+			if len(media) == 0 || sameMedia(media, unitMedia(unit)) {
+				at = index
+				break
+			}
+		}
+		if at < 0 {
+			out = append(out, unit)
+			continue
+		}
+		done[unit.Directory] = slices.Delete(rows, at, at+1)
+	}
+	return out, nil
+}
+
+func sameMedia(a, b []library.UnitMedia) bool {
+	byPath := func(x, y library.UnitMedia) int { return strings.Compare(x.RelPath, y.RelPath) }
+	a, b = slices.SortedFunc(slices.Values(a), byPath), slices.SortedFunc(slices.Values(b), byPath)
+	return slices.Equal(a, b)
+}
+
+// failUndecided ends the units of a session that will not be inspected again, each with why.
+func failUndecided(ctx context.Context, sessions library.ImportSessions, sessionID int64, cause string) error {
+	units, err := sessions.ListUnits(ctx, sessionID)
+	if err != nil {
+		return fmt.Errorf("importjob: list units for session %d: %w", sessionID, err)
+	}
+	var failed []library.UnitDecision
+	for _, unit := range units {
+		if unit.Reason != model.ReasonIdentifying {
+			continue
+		}
+		failed = append(failed, library.UnitDecision{
+			UnitID: unit.ID, Decision: library.UnitFailed, Confidence: unit.Confidence, CandidatesJSON: unit.CandidatesJSON,
+			Reason: "the import could not finish: " + cause,
+		})
+	}
+	for chunk := range slices.Chunk(failed, unitChunk) {
+		if err := sessions.SetUnitDecisions(ctx, sessionID, chunk); err != nil {
+			return fmt.Errorf("importjob: fail the units of session %d: %w", sessionID, err)
+		}
+	}
+	return nil
 }
 
 // CloseOrphanedSessions finishes the sessions that are still walking or cancelling with no job left to carry them on
@@ -564,6 +665,11 @@ func CloseOrphanedSessions(
 			finished, reason := library.ImportFailed, "the import was interrupted and not resumed"
 			if state == library.ImportCancelling {
 				finished, reason = library.ImportCancelled, ""
+			}
+			if state == library.ImportInspecting {
+				if err := failUndecided(ctx, sessions, session.ID, reason); err != nil {
+					return closed, err
+				}
 			}
 			if err := sessions.Finish(ctx, session.ID, finished, at.Unix(), reason); err != nil {
 				return closed, fmt.Errorf("importjob: close orphaned session %d: %w", session.ID, err)
@@ -725,6 +831,8 @@ func (j *Job) commitCluster(
 		newUnits[i] = library.NewUnit{
 			RelPath: route.unit.Directory, Shape: string(inspect.ShapeOf(route.unit)),
 			FileCount: fileCount, Bytes: bytes, EvidenceJSON: string(evidenceJSON), CategoryID: route.own,
+			// Undecided until its decision is written: a retry inspects it again.
+			Reason: model.ReasonIdentifying,
 		}
 		if sharing[route.unit.Directory] > 1 {
 			newUnits[i].Media = unitMedia(route.unit)
@@ -772,8 +880,7 @@ func (j *Job) commitCluster(
 	if err := j.sessions.SetUnitDecisions(ctx, sessionID, skipped); err != nil {
 		return fmt.Errorf("importjob: record decisions: %w", err)
 	}
-	recordedAny := len(skipped) > 0
-	for position, group := range groups {
+	for _, group := range groups {
 		request := importbatch.Request{
 			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: sourcePath,
 			Preview: preview, Ladder: ladder, Threshold: threshold,
@@ -790,7 +897,6 @@ func (j *Job) commitCluster(
 		request.DeferLead = slices.ContainsFunc(j.routableLibraries(), func(library Library) bool { return library.MediaType != group.mediaType })
 		result, err := group.importer.ImportBatch(ctx, request)
 		if err != nil {
-			j.abandonUnrecorded(ctx, sessionID, ids, groups[position:], recordedAny, err)
 			return fmt.Errorf("importjob: import batch: %w", err)
 		}
 		j.settleHeld(ctx, request, group, ids, &result, bestMatch && session.CategoryID == nil)
@@ -801,7 +907,6 @@ func (j *Job) commitCluster(
 		if err := j.sessions.SetUnitDecisions(ctx, sessionID, groupDecisions); err != nil {
 			return fmt.Errorf("importjob: record decisions: %w", err)
 		}
-		recordedAny = true
 		origin := j.releases.originOf(ctx, group.importer, session.AcquisitionID, sourcePath)
 		for k, i := range group.members {
 			if result.Placements[k] == nil {
@@ -841,31 +946,6 @@ func unitMedia(unit inspect.Unit) []library.UnitMedia {
 		files[i] = library.UnitMedia{RelPath: strings.TrimPrefix(strings.TrimPrefix(file.RelPath, unit.Directory), "/"), SizeBytes: file.SizeBytes}
 	}
 	return files
-}
-
-// abandonUnrecorded handles a group whose import failed. When nothing of the cluster is recorded yet, every unit row goes so
-// the retry inspects the cluster again; when an earlier group is already recorded those rows must stay (their files are
-// placed), and the units of the failed and later groups are held for a person, since a retry would skip past them.
-func (j *Job) abandonUnrecorded(
-	ctx context.Context, sessionID int64, ids []int64, failed []importGroup, recordedAny bool, cause error,
-) {
-	if !recordedAny {
-		if err := j.sessions.DeleteUnits(ctx, sessionID, ids); err != nil {
-			j.logger.Warn("import: could not forget an unfinished cluster", slog.Int64("session_id", sessionID), slog.Any("error", err))
-		}
-		return
-	}
-	var held []library.UnitDecision
-	for _, group := range failed {
-		for _, i := range group.members {
-			held = append(held, library.UnitDecision{
-				UnitID: ids[i], Decision: library.UnitQueue, Reason: "the import stopped before this unit: " + cause.Error(),
-			})
-		}
-	}
-	if err := j.sessions.SetUnitDecisions(ctx, sessionID, held); err != nil {
-		j.logger.Warn("import: could not hold the units a failed group left", slog.Int64("session_id", sessionID), slog.Any("error", err))
-	}
 }
 
 // importGroup is the units of a cluster one importer places into one library, as positions in the cluster.
