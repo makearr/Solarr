@@ -16,7 +16,7 @@ func TestRankProvisionalLastKeepsEachGroupsOrder(t *testing.T) {
 }
 
 func TestEveryLocalProviderIsProvisionalAndPaced(t *testing.T) {
-	for _, provider := range settings.MetadataProviders {
+	for _, provider := range settings.AllMetadataProviders() {
 		if settings.IsProvisionalSource(provider.Key) != provider.Provisional {
 			t.Errorf("%s: provisional flag and key prefix disagree", provider.Key)
 		}
@@ -27,7 +27,7 @@ func TestEveryLocalProviderIsProvisionalAndPaced(t *testing.T) {
 }
 
 func TestEnrichProvidersTakeNoPlaceInAnOrder(t *testing.T) {
-	for _, provider := range settings.MetadataProviders {
+	for _, provider := range settings.AllMetadataProviders() {
 		if provider.InOrder() != (len(provider.MediaTypes) > 0) {
 			t.Errorf("%s: role and media types disagree", provider.Key)
 		}

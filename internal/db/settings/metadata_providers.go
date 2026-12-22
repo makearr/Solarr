@@ -112,7 +112,7 @@ var DefaultMovieSources = []string{SourceWikidata, MovieSourceTMDB, MovieSourceR
 // documentation/metadata-providers.md, with the sources not built yet.
 type MetadataProvider struct {
 	Key, Label string
-	// MediaTypes are the libraries whose order the provider takes a place in.
+	// MediaTypes are the libraries whose order the provider takes a place in; a compiled-in provider's come from what each type declares.
 	MediaTypes []string
 	// AlsoFor are the libraries it serves outside their order: photos, covers, fingerprints.
 	AlsoFor []string
@@ -190,109 +190,109 @@ const KeyMetadataProviderPaces = "metadata.provider_paces"
 
 // MetadataProviders are the providers a library's order is made of.
 var MetadataProviders = []MetadataProvider{
-	{Key: SourceWikidata, Label: "Wikidata", MediaTypes: []string{"tv", "movie", "book", "audiobook", "adult", "comic", "music"}, Carries: []string{"the ids every other provider knows a work by", "franchises and spin-offs", "artist photos and biographies", "people across libraries"},
+	{Key: SourceWikidata, Label: "Wikidata", Carries: []string{"the ids every other provider knows a work by", "franchises and spin-offs", "artist photos and biographies", "people across libraries"},
 		PerMinute: 60, Published: "one request at a time; no rate published"},
-	{Key: SourceBrainzMash, Label: "BrainzMash", MediaTypes: []string{"music"}, Carries: []string{"artists", "albums", "tracklists", "credits", "genres", "links"},
+	{Key: SourceBrainzMash, Label: "BrainzMash", Carries: []string{"artists", "albums", "tracklists", "credits", "genres", "links"},
 		PerMinute: 600, Published: "none published (its DroppedNeedle pool documents 10 a second)"},
-	{Key: SourceLidarrProxy, Label: "Lidarr's metadata service", MediaTypes: []string{"music"}, Carries: []string{"artists", "albums", "tracklists", "genres", "images", "links"},
+	{Key: SourceLidarrProxy, Label: "Lidarr's metadata service", Carries: []string{"artists", "albums", "tracklists", "genres", "images", "links"},
 		PerMinute: 240, Published: "none published; shared by every Lidarr"},
-	{Key: SourceMusicBrainz, Label: "MusicBrainz", MediaTypes: []string{"music", "audiobook"}, Carries: []string{"artists", "albums", "tracklists", "credits", "genres", "links", "audio drama episodes"},
+	{Key: SourceMusicBrainz, Label: "MusicBrainz", Carries: []string{"artists", "albums", "tracklists", "credits", "genres", "links", "audio drama episodes"},
 		PerMinute: 60, MaxPerMinute: 60, Published: "1 a second; faster gets the address blocked"},
-	{Key: TVSourceSkyhook, Label: "Sonarr's SkyHook", MediaTypes: []string{"tv"}, Carries: []string{"series", "seasons", "episodes", "air dates", "images", "ids"},
+	{Key: TVSourceSkyhook, Label: "Sonarr's SkyHook", Carries: []string{"series", "seasons", "episodes", "air dates", "images", "ids"},
 		PerMinute: 600, Published: "none published; shared by every Sonarr"},
-	{Key: TVSourceTMDB, Label: "TMDB", MediaTypes: []string{"tv", "movie"}, Carries: []string{"overview", "cast and crew", "guest stars", "images", "certification", "networks and studios", "collections", "ids"}, NeedsKey: true,
+	{Key: TVSourceTMDB, Label: "TMDB", Carries: []string{"overview", "cast and crew", "guest stars", "images", "certification", "networks and studios", "collections", "ids"}, NeedsKey: true,
 		PerMinute: 2400, Published: "no fixed limit; it throttles at around 40 a second"},
-	{Key: TVSourceTVDB, Label: "TheTVDB", MediaTypes: []string{"tv", "movie"}, Carries: []string{"series", "episodes", "other orderings", "images", "cast", "ids"},
+	{Key: TVSourceTVDB, Label: "TheTVDB", Carries: []string{"series", "episodes", "other orderings", "images", "cast", "ids"},
 		PerMinute: 1200, Published: "none published"},
-	{Key: TVSourceTVmaze, Label: "TVmaze", MediaTypes: []string{"tv"}, Carries: []string{"air times and time zones", "networks", "cast", "images"},
+	{Key: TVSourceTVmaze, Label: "TVmaze", Carries: []string{"air times and time zones", "networks", "cast", "images"},
 		PerMinute: 120, MaxPerMinute: 120, Published: "20 every 10 seconds"},
-	{Key: TVSourceAniList, Label: "AniList", MediaTypes: []string{"tv", "comic"}, Carries: []string{"anime titles in every language", "cours", "relations", "genres", "images"},
+	{Key: TVSourceAniList, Label: "AniList", Carries: []string{"anime titles in every language", "cours", "relations", "genres", "images"},
 		PerMinute: 30, MaxPerMinute: 90, Published: "90 a minute, 30 while it runs degraded"},
-	{Key: TVSourceKitsu, Label: "Kitsu", MediaTypes: []string{"tv"}, Carries: []string{"anime synopses", "age ratings", "average ratings", "posters", "ids on AniList, MyAnimeList and AniDB"},
+	{Key: TVSourceKitsu, Label: "Kitsu", Carries: []string{"anime synopses", "age ratings", "average ratings", "posters", "ids on AniList, MyAnimeList and AniDB"},
 		PerMinute: 60, Published: "none published; asked at 60 a minute"},
-	{Key: TVSourceMAL, Label: "MyAnimeList", MediaTypes: []string{"tv"}, Carries: []string{"anime scores", "synopses", "posters"}, NeedsKey: true,
+	{Key: TVSourceMAL, Label: "MyAnimeList", Carries: []string{"anime scores", "synopses", "posters"}, NeedsKey: true,
 		PerMinute: 60, Published: "none published; asked at 60 a minute"},
-	{Key: TVSourceAniDB, Label: "AniDB", MediaTypes: []string{"tv"}, Carries: []string{"anime ratings", "descriptions"}, NeedsKey: true,
+	{Key: TVSourceAniDB, Label: "AniDB", Carries: []string{"anime ratings", "descriptions"}, NeedsKey: true,
 		PerMinute: 15, MaxPerMinute: 15, Published: "one request every 4 seconds; a client that asks faster is banned"},
-	{Key: MovieSourceRadarr, Label: "Radarr's metadata service", MediaTypes: []string{"movie"}, Carries: []string{"overview", "release dates", "certification", "ratings", "collections", "ids"},
+	{Key: MovieSourceRadarr, Label: "Radarr's metadata service", Carries: []string{"overview", "release dates", "certification", "ratings", "collections", "ids"},
 		PerMinute: 240, Published: "none published; shared by every Radarr"},
-	{Key: MovieSourceMDBList, Label: "MDBList", MediaTypes: []string{"movie"}, Carries: []string{"ratings of IMDb, TMDB, Trakt, Letterboxd, Rotten Tomatoes and Metacritic"}, NeedsKey: true,
+	{Key: MovieSourceMDBList, Label: "MDBList", Carries: []string{"ratings of IMDb, TMDB, Trakt, Letterboxd, Rotten Tomatoes and Metacritic"}, NeedsKey: true,
 		PerMinute: 200, MaxPerMinute: 200, Published: "1,000 a day on a free key"},
-	{Key: MovieSourceIMDb, Label: "IMDb ratings", MediaTypes: []string{"movie", "tv"}, Carries: []string{"IMDb rating and votes, from IMDb's daily download (personal, non-commercial use)"},
+	{Key: MovieSourceIMDb, Label: "IMDb ratings", Carries: []string{"IMDb rating and votes, from IMDb's daily download (personal, non-commercial use)"},
 		Published: "one download a day; no key, no quota"},
-	{Key: MovieSourceOMDb, Label: "OMDb", MediaTypes: []string{"movie", "tv"}, Carries: []string{"IMDb, Rotten Tomatoes and Metacritic ratings", "English plots"}, NeedsKey: true,
+	{Key: MovieSourceOMDb, Label: "OMDb", Carries: []string{"IMDb, Rotten Tomatoes and Metacritic ratings", "English plots"}, NeedsKey: true,
 		PerMinute: 60, Published: "1,000 a day on a free key"},
-	{Key: MovieSourceFanart, Label: "fanart.tv", MediaTypes: []string{"movie", "tv"}, AlsoFor: []string{"music"}, Carries: []string{"clear logos", "clear art", "disc art", "banners", "backgrounds", "artist backgrounds and logos", "album covers"}, NeedsKey: true,
+	{Key: MovieSourceFanart, Label: "fanart.tv", Carries: []string{"clear logos", "clear art", "disc art", "banners", "backgrounds", "artist backgrounds and logos", "album covers"}, NeedsKey: true,
 		PerMinute: 240, Published: "none published"},
-	{Key: BookSourceOpenLibrary, Label: "Open Library", MediaTypes: []string{"book", "audiobook"}, Carries: []string{"works and editions", "authors", "ISBNs", "subjects", "covers", "first publication"},
+	{Key: BookSourceOpenLibrary, Label: "Open Library", Carries: []string{"works and editions", "authors", "ISBNs", "subjects", "covers", "first publication"},
 		PerMinute: 60, Published: "none published; it asks clients to identify themselves and stay gentle"},
-	{Key: BookSourceGoogleBooks, Label: "Google Books", MediaTypes: []string{"book", "audiobook"}, Carries: []string{"descriptions", "publishers", "page counts", "categories", "ratings", "covers"},
+	{Key: BookSourceGoogleBooks, Label: "Google Books", Carries: []string{"descriptions", "publishers", "page counts", "categories", "ratings", "covers"},
 		PerMinute: 60, Published: "1,000 a day without a key; your own free key raises it"},
-	{Key: BookSourceAudible, Label: "Audible (through Audnexus)", MediaTypes: []string{"audiobook"}, Carries: []string{"narrators", "length", "series and position", "publishers", "genres", "covers"},
+	{Key: BookSourceAudible, Label: "Audible (through Audnexus)", Carries: []string{"narrators", "length", "series and position", "publishers", "genres", "covers"},
 		PerMinute: 100, MaxPerMinute: 100, Published: "Audnexus: 100 a minute"},
-	{Key: BookSourceHardcover, Label: "Hardcover", MediaTypes: []string{"book", "audiobook"}, Carries: []string{"descriptions", "ratings", "genres", "page counts", "covers"}, NeedsKey: true,
+	{Key: BookSourceHardcover, Label: "Hardcover", Carries: []string{"descriptions", "ratings", "genres", "page counts", "covers"}, NeedsKey: true,
 		PerMinute: 30, MaxPerMinute: 60, Published: "60 a minute"},
-	{Key: BookSourceArchive, Label: "Internet Archive", MediaTypes: []string{"book"}, Carries: []string{"descriptions", "subjects", "language", "covers"},
+	{Key: BookSourceArchive, Label: "Internet Archive", Carries: []string{"descriptions", "subjects", "language", "covers"},
 		PerMinute: 30, Published: "none published; asked at 30 a minute"},
-	{Key: BookSourceITunes, Label: "iTunes", MediaTypes: []string{"audiobook"}, Carries: []string{"audiobook titles and authors", "descriptions", "genres", "large covers"},
+	{Key: BookSourceITunes, Label: "iTunes", Carries: []string{"audiobook titles and authors", "descriptions", "genres", "large covers"},
 		PerMinute: 20, MaxPerMinute: 20, Published: "about 20 a minute"},
-	{Key: BookSourceFantLab, Label: "FantLab", MediaTypes: []string{"book", "audiobook"}, Carries: []string{"fantasy and science fiction works", "original titles", "descriptions", "ratings", "covers"},
+	{Key: BookSourceFantLab, Label: "FantLab", Carries: []string{"fantasy and science fiction works", "original titles", "descriptions", "ratings", "covers"},
 		PerMinute: 60, Published: "none published"},
-	{Key: BookSourceBookBrainz, Label: "BookBrainz", MediaTypes: []string{"book"}, Carries: []string{"works and their authors", "descriptions written by contributors", "language"},
+	{Key: BookSourceBookBrainz, Label: "BookBrainz", Carries: []string{"works and their authors", "descriptions written by contributors", "language"},
 		PerMinute: 30, Published: "none published; asked at 30 a minute"},
-	{Key: ComicSourceComicVine, Label: "ComicVine", MediaTypes: []string{"comic"}, Carries: []string{"series", "issues and their numbers", "cover and store dates", "credits", "story arcs", "covers"}, NeedsKey: true,
+	{Key: ComicSourceComicVine, Label: "ComicVine", Carries: []string{"series", "issues and their numbers", "cover and store dates", "credits", "story arcs", "covers"}, NeedsKey: true,
 		PerMinute: 3, MaxPerMinute: 3, Published: "200 requests an hour for each kind of request; faster gets the key blocked"},
-	{Key: ComicSourceMetron, Label: "Metron (account as user:password)", MediaTypes: []string{"comic"}, Carries: []string{"series and their type", "issues", "page counts", "age ratings", "credits", "reprints", "ComicVine and GCD ids"}, NeedsKey: true,
+	{Key: ComicSourceMetron, Label: "Metron (account as user:password)", Carries: []string{"series and their type", "issues", "page counts", "age ratings", "credits", "reprints", "ComicVine and GCD ids"}, NeedsKey: true,
 		PerMinute: 20, MaxPerMinute: 30, Published: "about 30 a minute and a daily cap"},
-	{Key: ComicSourceGCD, Label: "Grand Comics Database (comics.org, CC BY-SA 4.0)", MediaTypes: []string{"comic"}, Carries: []string{"series", "issues", "publishers", "bibliographic detail"},
+	{Key: ComicSourceGCD, Label: "Grand Comics Database (comics.org, CC BY-SA 4.0)", Carries: []string{"series", "issues", "publishers", "bibliographic detail"},
 		PerMinute: 30, Published: "none published; asked at 30 a minute"},
-	{Key: ComicSourceMangaUpdates, Label: "MangaUpdates", MediaTypes: []string{"comic"}, Carries: []string{"titles and associated names", "type", "status and volumes", "publishers", "genres", "authors"},
+	{Key: ComicSourceMangaUpdates, Label: "MangaUpdates", Carries: []string{"titles and associated names", "type", "status and volumes", "publishers", "genres", "authors"},
 		PerMinute: 30, Published: "none published; asked at 30 a minute"},
-	{Key: ComicSourceMangaDex, Label: "MangaDex", MediaTypes: []string{"comic"}, Carries: []string{"titles", "content rating", "volumes and their chapters", "covers", "ids on AniList and MangaUpdates"},
+	{Key: ComicSourceMangaDex, Label: "MangaDex", Carries: []string{"titles", "content rating", "volumes and their chapters", "covers", "ids on AniList and MangaUpdates"},
 		PerMinute: 240, MaxPerMinute: 300, Published: "about 5 a second; faster gets the address banned"},
-	{Key: AdultSourceWhisparr, Label: "Whisparr's metadata server", MediaTypes: []string{"adult"}, Carries: []string{"scenes", "performer credits", "sites and studios", "genres", "images"},
+	{Key: AdultSourceWhisparr, Label: "Whisparr's metadata server", Carries: []string{"scenes", "performer credits", "sites and studios", "genres", "images"},
 		PerMinute: 240, Published: "none published; shared by every Whisparr"},
-	{Key: AdultSourceStashDB, Label: "StashDB", MediaTypes: []string{"adult"}, Carries: []string{"scenes", "performers", "studios and networks", "tags", "fingerprints", "images"}, NeedsKey: true,
+	{Key: AdultSourceStashDB, Label: "StashDB", Carries: []string{"scenes", "performers", "studios and networks", "tags", "fingerprints", "images"}, NeedsKey: true,
 		PerMinute: 120, Published: "none published; a community server, asked gently"},
-	{Key: AdultSourceThePornDB, Label: "ThePornDB", MediaTypes: []string{"adult"}, Carries: []string{"scenes", "performers", "sites", "movies", "tags", "fingerprints", "images"}, NeedsKey: true,
+	{Key: AdultSourceThePornDB, Label: "ThePornDB", Carries: []string{"scenes", "performers", "sites", "movies", "tags", "fingerprints", "images"}, NeedsKey: true,
 		PerMinute: 120, Published: "none published"},
-	{Key: AdultSourceFansDB, Label: "FansDB", MediaTypes: []string{"adult"}, Carries: []string{"fan-platform scenes", "creators", "tags", "fingerprints", "images"}, NeedsKey: true,
+	{Key: AdultSourceFansDB, Label: "FansDB", Carries: []string{"fan-platform scenes", "creators", "tags", "fingerprints", "images"}, NeedsKey: true,
 		PerMinute: 120, Published: "none published; a community server, asked gently"},
-	{Key: LocalSource("jellyfin"), Label: "Jellyfin (your server)", MediaTypes: []string{"tv", "movie", "music"}, Provisional: true, Carries: []string{"titles", "overviews", "genres", "cast", "provider ids", "images"},
+	{Key: LocalSource("jellyfin"), Label: "Jellyfin (your server)", Provisional: true, Carries: []string{"titles", "overviews", "genres", "cast", "provider ids", "images"},
 		PerMinute: 600, Published: "your own server"},
-	{Key: LocalSource("emby"), Label: "Emby (your server)", MediaTypes: []string{"tv", "movie", "music"}, Provisional: true, Carries: []string{"titles", "overviews", "genres", "cast", "provider ids", "images"},
+	{Key: LocalSource("emby"), Label: "Emby (your server)", Provisional: true, Carries: []string{"titles", "overviews", "genres", "cast", "provider ids", "images"},
 		PerMinute: 600, Published: "your own server"},
-	{Key: LocalSource("navidrome"), Label: "Navidrome (your server)", MediaTypes: []string{"music"}, Provisional: true, Carries: []string{"artists", "albums", "tracks", "MusicBrainz ids"},
+	{Key: LocalSource("navidrome"), Label: "Navidrome (your server)", Provisional: true, Carries: []string{"artists", "albums", "tracks", "MusicBrainz ids"},
 		PerMinute: 600, Published: "your own server"},
-	{Key: LocalSource("audiobookshelf"), Label: "Audiobookshelf (your server)", MediaTypes: []string{"audiobook", "book"}, Provisional: true, Carries: []string{"titles", "narrators", "series", "ASIN and ISBN", "covers"},
+	{Key: LocalSource("audiobookshelf"), Label: "Audiobookshelf (your server)", Provisional: true, Carries: []string{"titles", "narrators", "series", "ASIN and ISBN", "covers"},
 		PerMinute: 600, Published: "your own server"},
-	{Key: LocalSource("kavita"), Label: "Kavita (your server)", MediaTypes: []string{"comic", "book"}, Provisional: true, Carries: []string{"series titles", "summaries", "genres and tags", "credits", "publishers", "ComicVine and AniList ids from its links"},
+	{Key: LocalSource("kavita"), Label: "Kavita (your server)", Provisional: true, Carries: []string{"series titles", "summaries", "genres and tags", "credits", "publishers", "ComicVine and AniList ids from its links"},
 		PerMinute: 600, Published: "your own server"},
-	{Key: LocalSource("calibre"), Label: "Calibre (your server)", MediaTypes: []string{"book"}, Provisional: true, Carries: []string{"titles", "authors", "series", "tags", "identifiers", "covers"},
+	{Key: LocalSource("calibre"), Label: "Calibre (your server)", Provisional: true, Carries: []string{"titles", "authors", "series", "tags", "identifiers", "covers"},
 		PerMinute: 600, Published: "your own server"},
-	{Key: LocalSource("stash"), Label: "Stash (your server)", MediaTypes: []string{"adult"}, Provisional: true, Carries: []string{"scenes", "performers", "studios", "tags", "stash-box ids"},
+	{Key: LocalSource("stash"), Label: "Stash (your server)", Provisional: true, Carries: []string{"scenes", "performers", "studios", "tags", "stash-box ids"},
 		PerMinute: 600, Published: "your own server"},
-	{Key: SourceTheAudioDB, Role: RoleEnrich, Label: "TheAudioDB", AlsoFor: []string{"music"}, Carries: []string{"artist photos and biographies", "album covers"},
+	{Key: SourceTheAudioDB, Role: RoleEnrich, Label: "TheAudioDB", Carries: []string{"artist photos and biographies", "album covers"},
 		PerMinute: 120, Published: "none published for the free key"},
-	{Key: SourceCoverArtArchive, Role: RoleEnrich, Label: "Cover Art Archive", AlsoFor: []string{"music"}, Carries: []string{"album covers"},
+	{Key: SourceCoverArtArchive, Role: RoleEnrich, Label: "Cover Art Archive", Carries: []string{"album covers"},
 		Published: "none published; served by the Internet Archive"},
-	{Key: SourceListenBrainz, Role: RoleEnrich, Label: "ListenBrainz", AlsoFor: []string{"music"}, Carries: []string{"how often an album was listened to"},
+	{Key: SourceListenBrainz, Role: RoleEnrich, Label: "ListenBrainz", Carries: []string{"how often an album was listened to"},
 		PerMinute: 60, MaxPerMinute: 60, Published: "none published; asked at 60 a minute"},
-	{Key: SourceDeezer, Role: RoleEnrich, Label: "Deezer", AlsoFor: []string{"music"}, Carries: []string{"an album's fans", "explicit flag"},
+	{Key: SourceDeezer, Role: RoleEnrich, Label: "Deezer", Carries: []string{"an album's fans", "explicit flag"},
 		PerMinute: 120, Published: "50 requests every 5 seconds"},
-	{Key: SourceITunesMusic, Role: RoleEnrich, Label: "Apple Music (iTunes)", AlsoFor: []string{"music"}, Carries: []string{"large album covers by barcode"},
+	{Key: SourceITunesMusic, Role: RoleEnrich, Label: "Apple Music (iTunes)", Carries: []string{"large album covers by barcode"},
 		PerMinute: 20, Published: "about 20 requests a minute"},
-	{Key: SourceAnimeIDs, Role: RoleEnrich, Label: "Anime id map (Fribb)", AlsoFor: []string{"tv"}, Carries: []string{"AniDB, AniList and MyAnimeList ids of a TheTVDB series"},
+	{Key: SourceAnimeIDs, Role: RoleEnrich, Label: "Anime id map (Fribb)", Carries: []string{"AniDB, AniList and MyAnimeList ids of a TheTVDB series"},
 		Published: "one file on GitHub, read once a day"},
-	{Key: SourceLastFM, Role: RoleEnrich, Label: "Last.fm", AlsoFor: []string{"music"}, Carries: []string{"how many people listen to an album", "similar artists"}, NeedsKey: true,
+	{Key: SourceLastFM, Role: RoleEnrich, Label: "Last.fm", Carries: []string{"how many people listen to an album", "similar artists"}, NeedsKey: true,
 		PerMinute: 120, Published: "about 5 requests a second; asked at 2 a second"},
-	{Key: SourceDiscogs, Role: RoleEnrich, Label: "Discogs", AlsoFor: []string{"music"}, Carries: []string{"the community's rating of a release"}, NeedsKey: true,
+	{Key: SourceDiscogs, Role: RoleEnrich, Label: "Discogs", Carries: []string{"the community's rating of a release"}, NeedsKey: true,
 		PerMinute: 60, MaxPerMinute: 60, Published: "60 a minute with a token"},
-	{Key: SourceSpotify, Role: RoleEnrich, Label: "Spotify", AlsoFor: []string{"music"}, Carries: []string{"an album's popularity", "covers"}, NeedsKey: true,
+	{Key: SourceSpotify, Role: RoleEnrich, Label: "Spotify", Carries: []string{"an album's popularity", "covers"}, NeedsKey: true,
 		PerMinute: 120, Published: "none published; a rolling 30 second window"},
-	{Key: SourceAcoustID, Role: RoleEnrich, Label: "AcoustID", AlsoFor: []string{"music"}, Carries: []string{"files identified by their sound"}, NeedsKey: true,
+	{Key: SourceAcoustID, Role: RoleEnrich, Label: "AcoustID", Carries: []string{"files identified by their sound"}, NeedsKey: true,
 		PerMinute: 180, MaxPerMinute: 180, Published: "3 a second"},
-	{Key: SourceTheXEM, Role: RoleEnrich, Label: "TheXEM", AlsoFor: []string{"tv"}, Carries: []string{"scene numbering", "scene names"},
+	{Key: SourceTheXEM, Role: RoleEnrich, Label: "TheXEM", Carries: []string{"scene numbering", "scene names"},
 		PerMinute: 30, Published: "none published; a community server, asked gently"},
 }
 
@@ -354,16 +354,35 @@ func CustomMetadataProviders() []MetadataProvider {
 	return nil
 }
 
+// AllMetadataProviders are the compiled-in providers, each with the libraries whose media type declares it.
+func AllMetadataProviders() []MetadataProvider {
+	providers := slices.Clone(MetadataProviders)
+	for index := range providers {
+		provider := &providers[index]
+		for _, mediaType := range MediaTypes {
+			facts := factsOf(mediaType)
+			if slices.Contains(facts.Providers, provider.Key) {
+				provider.MediaTypes = append(provider.MediaTypes, mediaType)
+			}
+			if slices.Contains(facts.ExtraProviders, provider.Key) {
+				provider.AlsoFor = append(provider.AlsoFor, mediaType)
+			}
+		}
+	}
+	return providers
+}
+
 // MetadataProviderByKey finds a provider by its key.
 func MetadataProviderByKey(key string) (MetadataProvider, bool) {
 	if custom := slices.IndexFunc(CustomMetadataProviders(), func(provider MetadataProvider) bool { return provider.Key == key }); custom >= 0 {
 		return CustomMetadataProviders()[custom], true
 	}
-	index := slices.IndexFunc(MetadataProviders, func(provider MetadataProvider) bool { return provider.Key == key })
+	providers := AllMetadataProviders()
+	index := slices.IndexFunc(providers, func(provider MetadataProvider) bool { return provider.Key == key })
 	if index < 0 {
 		return MetadataProvider{}, false
 	}
-	return MetadataProviders[index], true
+	return providers[index], true
 }
 
 // switchedBy are the providers whose on and off is their own older setting, which their other uses read too.
@@ -443,7 +462,7 @@ func (s *Snapshot) anotherMusicSourceOn(key string) bool {
 // MetadataProvidersFor lists the providers that apply to a media type.
 func MetadataProvidersFor(mediaType string) []MetadataProvider {
 	var out []MetadataProvider
-	for _, provider := range append(slices.Clone(MetadataProviders), CustomMetadataProviders()...) {
+	for _, provider := range append(AllMetadataProviders(), CustomMetadataProviders()...) {
 		if slices.Contains(provider.MediaTypes, mediaType) {
 			out = append(out, provider)
 		}

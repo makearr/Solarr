@@ -30,7 +30,8 @@ in the asking order: that answer is the one the order asks for, whatever ranks a
 `refresh_after` and the cache budget like any other.
 
 **Pace.** Each provider shows what it publishes it can take and the pace Solarr asks it at (`settings.MetadataProviders`,
-the one declaration: `PerMinute`, `MaxPerMinute`, `Published`). A person may set their own, a second or a minute, up to the
+the one declaration: `PerMinute`, `MaxPerMinute`, `Published`; which libraries take a provider is declared by each media
+type, `Descriptor.Providers` and `ExtraProviders`). A person may set their own, a second or a minute, up to the
 provider's published limit where it has one (MusicBrainz 1 a second, AcoustID 3, TVmaze 20 per 10 s, AniList 90 a
 minute, MDBList 200); it is stored as `metadata.provider_paces` and read by the shared limiter at every request
 (`httpx.Config.LivePace`), so it applies without a restart.

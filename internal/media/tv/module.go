@@ -245,6 +245,8 @@ func (Module) Descriptor() media.Descriptor {
 		Key:             media.Key(MediaType),
 		TargetFamily:    "video",
 		MetadataSources: settings.DefaultSeriesSources,
+		Providers:       []string{settings.SourceWikidata, settings.TVSourceSkyhook, settings.TVSourceTMDB, settings.TVSourceTVDB, settings.TVSourceTVmaze, settings.TVSourceAniList, settings.TVSourceKitsu, settings.TVSourceMAL, settings.TVSourceAniDB, settings.MovieSourceIMDb, settings.MovieSourceOMDb, settings.MovieSourceFanart, settings.LocalSource("jellyfin"), settings.LocalSource("emby")},
+		ExtraProviders:  []string{settings.SourceAnimeIDs, settings.SourceTheXEM},
 		Label:           "TV",
 		GenreTree:       screen.GenreTree,
 		Vocabulary: media.Vocabulary{

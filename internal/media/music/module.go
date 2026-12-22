@@ -154,6 +154,8 @@ func (Module) Descriptor() media.Descriptor {
 		NoStartingLanguages:   true,
 		FetchesOwnPictures:    true,
 		MetadataSources:       append([]string{settings.SourceWikidata}, settings.DefaultMetadataSourceOrder...),
+		Providers:             []string{settings.SourceWikidata, settings.SourceBrainzMash, settings.SourceLidarrProxy, settings.SourceMusicBrainz, settings.LocalSource("jellyfin"), settings.LocalSource("emby"), settings.LocalSource("navidrome")},
+		ExtraProviders:        []string{settings.MovieSourceFanart, settings.SourceTheAudioDB, settings.SourceCoverArtArchive, settings.SourceListenBrainz, settings.SourceDeezer, settings.SourceITunesMusic, settings.SourceLastFM, settings.SourceDiscogs, settings.SourceSpotify, settings.SourceAcoustID},
 		GenreTree:             GenreTree,
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Album", Many: "Albums"},

@@ -15,7 +15,7 @@ func descriptorKey(providerKey string) string { return strings.ReplaceAll(provid
 // compiledDescriptors are the descriptors of every provider compiled in, generated from the Go definitions so they cannot drift from them.
 func compiledDescriptors() map[providerdef.Kind][]providerdef.File {
 	var metadata []providerdef.File
-	for _, provider := range settings.MetadataProviders {
+	for _, provider := range settings.AllMetadataProviders() {
 		enabled := settings.ProviderShipsOn(provider.Key)
 		maxPace := provider.MaxPerMinute
 		if maxPace == 0 {

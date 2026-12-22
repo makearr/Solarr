@@ -9,6 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/media/adult"
 	"github.com/makearr/Solarr/internal/media/book"
 	"github.com/makearr/Solarr/internal/media/comic"
+	"github.com/makearr/Solarr/internal/media/movie"
 	"github.com/makearr/Solarr/internal/media/music"
 	"github.com/makearr/Solarr/internal/media/tv"
 )
@@ -61,5 +62,28 @@ func TestTypeFactsCarryWhatCoreAsksOfAType(t *testing.T) {
 	if !slices.Equal(noLanguages, []media.Key{music.MediaType, adult.MediaType}) || !slices.Equal(spoken, []media.Key{"audiobook"}) ||
 		!slices.Equal(ownPictures, []media.Key{music.MediaType}) {
 		t.Errorf("no languages %v, spoken %v, own pictures %v", noLanguages, spoken, ownPictures)
+	}
+}
+
+// Every compiled-in provider is declared by some type, and no type declares one that is not compiled in.
+func TestModulesDeclareEveryCompiledProvider(t *testing.T) {
+	declared := map[string]bool{}
+	facts := map[string]settings.TypeFacts{}
+	for _, module := range []media.Module{music.Module{}, tv.Module{}, movie.Module{}, comic.Module{}, book.Module{Format: book.Ebook}, book.Module{Format: book.Audiobook}, adult.Module{}} {
+		descriptor := module.Descriptor()
+		facts[string(descriptor.Key)] = typeFactsOf(descriptor)
+		for _, key := range slices.Concat(descriptor.Providers, descriptor.ExtraProviders) {
+			declared[key] = true
+		}
+	}
+	settings.SetTypeFacts(facts)
+	for _, provider := range settings.AllMetadataProviders() {
+		if len(provider.MediaTypes)+len(provider.AlsoFor) == 0 {
+			t.Errorf("%s: no media type declares it", provider.Key)
+		}
+		delete(declared, provider.Key)
+	}
+	if len(declared) != 0 {
+		t.Errorf("declared but not compiled in: %v", declared)
 	}
 }

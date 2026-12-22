@@ -149,8 +149,9 @@ func (s *Server) ListMetadataProviders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	snapshot := s.auth.Settings.Snapshot()
-	providers := make([]gen.MetadataProviderInfo, 0, len(settings.MetadataProviders))
-	for _, provider := range settings.MetadataProviders {
+	compiled := settings.AllMetadataProviders()
+	providers := make([]gen.MetadataProviderInfo, 0, len(compiled))
+	for _, provider := range compiled {
 		if (provider.Provisional && !snapshot.LocalSourceInUse(provider.Key)) || s.hidden("metadata", provider.Key) {
 			continue
 		}

@@ -225,6 +225,7 @@ func (Module) Descriptor() media.Descriptor {
 		PageArchives:    true,
 		TargetLabel:     "Comic default",
 		MetadataSources: settings.DefaultComicSources,
+		Providers:       []string{settings.SourceWikidata, settings.TVSourceAniList, settings.ComicSourceComicVine, settings.ComicSourceMetron, settings.ComicSourceGCD, settings.ComicSourceMangaUpdates, settings.ComicSourceMangaDex, settings.LocalSource("kavita")},
 		Label:           "Comics",
 		Vocabulary: media.Vocabulary{
 			Work:         media.Term{One: "Series", Many: "Series"},

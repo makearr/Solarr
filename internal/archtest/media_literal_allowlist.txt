@@ -12,7 +12,7 @@ internal/db/library/series_read.go 4
 internal/db/library/series_upgrade.go 1
 internal/db/library/showfilms.go 1
 internal/db/settings/librarysettings.go 1
-internal/db/settings/metadata_providers.go 80
+internal/db/settings/metadata_providers.go 4
 internal/db/settings/qualitytarget.go 6
 internal/db/settings/snapshot.go 7
 internal/db/settings/transcode.go 1

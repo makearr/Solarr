@@ -18,6 +18,8 @@ type TypeFacts struct {
 	MetadataSources []string
 	// KindMetadataSources are the library kinds that start with another order.
 	KindMetadataSources map[string][]string
+	// Providers are the metadata providers that take a place in a library's order, ExtraProviders those serving it beside that.
+	Providers, ExtraProviders []string
 	// NoStartingLanguages says a new library prefers no language until a person sets one.
 	NoStartingLanguages bool
 	// TakesSpokenRecordings says audiobooks and audio dramas belong here.

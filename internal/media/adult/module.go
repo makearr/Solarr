@@ -142,6 +142,7 @@ func (Module) Descriptor() media.Descriptor {
 	return media.Descriptor{
 		TargetFamily:        "video",
 		MetadataSources:     settings.DefaultAdultSources,
+		Providers:           []string{settings.SourceWikidata, settings.AdultSourceWhisparr, settings.AdultSourceStashDB, settings.AdultSourceThePornDB, settings.AdultSourceFansDB, settings.LocalSource("stash")},
 		NoStartingLanguages: true,
 		VideoFiles:          true,
 		AdoptsVideoWorks:    true,

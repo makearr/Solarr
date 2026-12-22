@@ -179,12 +179,15 @@ func (m Module) Descriptor() media.Descriptor {
 		vocabulary.Part, vocabulary.Group = media.Term{One: "Episode", Many: "Episodes"}, media.Term{One: "Season", Many: "Seasons"}
 	}
 	family, sources := "book", settings.DefaultBookSources
+	providers := []string{settings.SourceWikidata, settings.BookSourceOpenLibrary, settings.BookSourceGoogleBooks, settings.BookSourceHardcover, settings.BookSourceArchive, settings.BookSourceFantLab, settings.BookSourceBookBrainz, settings.LocalSource("audiobookshelf"), settings.LocalSource("kavita"), settings.LocalSource("calibre")}
 	if format.ByFolder {
 		family, sources = "spoken", settings.DefaultAudiobookSources
+		providers = []string{settings.SourceWikidata, settings.SourceMusicBrainz, settings.BookSourceOpenLibrary, settings.BookSourceGoogleBooks, settings.BookSourceAudible, settings.BookSourceHardcover, settings.BookSourceITunes, settings.BookSourceFantLab, settings.LocalSource("audiobookshelf")}
 	}
 	return media.Descriptor{
 		TargetFamily:          family,
 		MetadataSources:       sources,
+		Providers:             providers,
 		TakesSpokenRecordings: format.ByFolder,
 		Key:                   media.Key(format.MediaType),
 		Label:                 format.Label,

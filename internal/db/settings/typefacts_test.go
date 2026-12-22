@@ -9,16 +9,16 @@ import (
 func init() {
 	audio := append(slices.Clone(DefaultAudiobookSources), SourceMusicBrainz)
 	SetTypeFacts(map[string]TypeFacts{
-		"tv":    {TargetFamily: "video", MetadataSources: DefaultSeriesSources, KindMetadataSources: map[string][]string{"anime": DefaultAnimeSources}},
-		"movie": {TargetFamily: "video", MetadataSources: DefaultMovieSources},
-		"adult": {TargetFamily: "video", MetadataSources: DefaultAdultSources, NoStartingLanguages: true},
-		"book":  {TargetFamily: "book", MetadataSources: DefaultBookSources},
-		"comic": {
+		"tv":    {Providers: []string{SourceWikidata, TVSourceSkyhook, TVSourceTMDB, TVSourceTVDB, TVSourceTVmaze, TVSourceAniList, TVSourceKitsu, TVSourceMAL, TVSourceAniDB, MovieSourceIMDb, MovieSourceOMDb, MovieSourceFanart, LocalSource("jellyfin"), LocalSource("emby")}, ExtraProviders: []string{SourceAnimeIDs, SourceTheXEM}, TargetFamily: "video", MetadataSources: DefaultSeriesSources, KindMetadataSources: map[string][]string{"anime": DefaultAnimeSources}},
+		"movie": {Providers: []string{SourceWikidata, TVSourceTMDB, TVSourceTVDB, MovieSourceRadarr, MovieSourceMDBList, MovieSourceIMDb, MovieSourceOMDb, MovieSourceFanart, LocalSource("jellyfin"), LocalSource("emby")}, TargetFamily: "video", MetadataSources: DefaultMovieSources},
+		"adult": {Providers: []string{SourceWikidata, AdultSourceWhisparr, AdultSourceStashDB, AdultSourceThePornDB, AdultSourceFansDB, LocalSource("stash")}, TargetFamily: "video", MetadataSources: DefaultAdultSources, NoStartingLanguages: true},
+		"book":  {Providers: []string{SourceWikidata, BookSourceOpenLibrary, BookSourceGoogleBooks, BookSourceHardcover, BookSourceArchive, BookSourceFantLab, BookSourceBookBrainz, LocalSource("audiobookshelf"), LocalSource("kavita"), LocalSource("calibre")}, TargetFamily: "book", MetadataSources: DefaultBookSources},
+		"comic": {Providers: []string{SourceWikidata, TVSourceAniList, ComicSourceComicVine, ComicSourceMetron, ComicSourceGCD, ComicSourceMangaUpdates, ComicSourceMangaDex, LocalSource("kavita")},
 			TargetFamily: "book", PageArchives: true, TargetLabel: "Comic default", KindTargetLabels: map[string]string{"manga": "Manga default"},
 			MetadataSources: DefaultComicSources, KindMetadataSources: map[string][]string{"manga": DefaultMangaSources},
 		},
-		"audiobook": {TargetFamily: "spoken", MetadataSources: DefaultAudiobookSources, KindMetadataSources: map[string][]string{"audio_drama": audio}},
-		"music": {
+		"audiobook": {Providers: []string{SourceWikidata, SourceMusicBrainz, BookSourceOpenLibrary, BookSourceGoogleBooks, BookSourceAudible, BookSourceHardcover, BookSourceITunes, BookSourceFantLab, LocalSource("audiobookshelf")}, TargetFamily: "spoken", MetadataSources: DefaultAudiobookSources, KindMetadataSources: map[string][]string{"audio_drama": audio}},
+		"music": {Providers: []string{SourceWikidata, SourceBrainzMash, SourceLidarrProxy, SourceMusicBrainz, LocalSource("jellyfin"), LocalSource("emby"), LocalSource("navidrome")}, ExtraProviders: []string{MovieSourceFanart, SourceTheAudioDB, SourceCoverArtArchive, SourceListenBrainz, SourceDeezer, SourceITunesMusic, SourceLastFM, SourceDiscogs, SourceSpotify, SourceAcoustID},
 			VideoKinds: []string{"concert_videos", "music_videos"}, NoStartingLanguages: true, MetadataSources: append([]string{SourceWikidata}, DefaultMetadataSourceOrder...),
 		},
 	})
