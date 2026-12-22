@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A library's duplicates report shows every group, not only the 300 with the most to free, and loads in pages. API change: `GET /categories/{id}/duplicates` takes `cursor` and `limit`, answers `total` and `next_cursor`, and no longer has `limited`.
 - The Health page warns when a download client is paused while downloads are waiting in it.
 - Series searches also ask indexers by TVRage id and TMDB id where the indexer supports them (a TVRage id is picked up at the series' next refresh).
 - People across libraries: an actor whose TMDB page names no Wikidata item is now also recognised as a music artist when Wikidata's entry for the artist names that TMDB person.

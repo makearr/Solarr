@@ -64,6 +64,7 @@ type worksFixture struct {
 	webhooks             *fakeWebhooks
 	inbound              *fakeInbound
 	similarVideos        *fakeSimilarVideos
+	duplicates           *fakeDuplicates
 	importLists          *fakeImportListSync
 	server               *apiserver.Server
 	running              *jobs.Running
@@ -311,6 +312,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	wantedParts := &fakeWantedParts{}
 	crossovers := &fakeCrossovers{}
 	similarVideos := &fakeSimilarVideos{}
+	duplicates := &fakeDuplicates{}
 	importLists := &fakeImportListSync{previewed: map[int64]string{}, cache: cache}
 	fsys := fsx.NewMem(fake)
 	running, jobRegistry := jobs.NewRunning(fake), jobs.NewRegistry()
@@ -325,7 +327,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		WorksMonitor:         worksMonitor,
 		WorkEditor:           workEditor,
 		DiscoverRefresher:    discoverRefresher,
-		Duplicates:           fakeDuplicates{},
+		Duplicates:           duplicates,
 		SimilarVideos:        similarVideos,
 		Links:                &fakeLinks{},
 		Search:               search,
@@ -409,7 +411,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	return worksFixture{
 		hidden: hidden, tuned: tuned, definitions: definitions, webhooks: webhooks, inbound: inbound,
 		server: server, running: running, jobRegistry: jobRegistry, cache: cache, works: works, workDetail: workDetail, subtitles: subtitles, worksMonitor: worksMonitor, workEditor: workEditor, discoverRefresher: discoverRefresher,
-		wantedParts: wantedParts, crossovers: crossovers, similarVideos: similarVideos, importLists: importLists,
+		wantedParts: wantedParts, crossovers: crossovers, similarVideos: similarVideos, duplicates: duplicates, importLists: importLists,
 		defects: defects, filesCounters: filesCounters, search: search, unidentified: unidentified, unidentifiedResolver: unidentifiedResolver,
 		artwork: artwork, playback: playback, remoteImages: remoteImages, people: people, organisations: organisations, subscriber: subscriber, artistActions: artistActions,
 		follower:       follower,
