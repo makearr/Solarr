@@ -1,3 +1,4 @@
+import { ReplacementHistory } from "./ReplacementHistory";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -913,6 +914,8 @@ function HistoryTab({ workId }: { workId: number }) {
   if (history.isLoading) return <p className="text-xs text-ink-muted">{t("work.loading")}</p>;
   if (!history.data || history.data.length === 0) return <EmptyState title={t("workPage.nothingHasBeenDownloaded")} />;
   return (
+    <div className="flex flex-col gap-3">
+    <ReplacementHistory workId={workId} />
     <ul className="flex flex-col gap-1 text-sm">
       {history.data.map((entry) => (
         <li key={entry.id} className="flex items-baseline gap-3">
@@ -930,6 +933,7 @@ function HistoryTab({ workId }: { workId: number }) {
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 

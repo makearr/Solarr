@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { History as HistoryIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
@@ -8,8 +9,11 @@ import { useLibraryList } from "@/list/useLibraryList";
 import { useRouteView } from "@/list/useRouteView";
 import { HistoryKind, historySource, historyWhen, type HistoryEntry } from "@/lib/downloadHistory";
 import { t } from "@/lib/i18n";
+import { Dialog } from "@/ui/Dialog";
 
-const COLUMNS: readonly Column<HistoryEntry>[] = [
+import { ReplacementHistory } from "./work/ReplacementHistory";
+
+const columns = (why: (entry: HistoryEntry) => void): readonly Column<HistoryEntry>[] => [
   { key: "at", header: t("history.when"), width: "11rem", render: historyWhen },
   { key: "kind", header: t("history.event"), width: "6rem", render: (entry) => <HistoryKind kind={entry.kind} /> },
   {
@@ -37,6 +41,18 @@ const COLUMNS: readonly Column<HistoryEntry>[] = [
     ),
   },
   { key: "source", header: t("history.fromTo"), width: "14rem", render: historySource },
+  {
+    key: "why",
+    header: "",
+    width: "4rem",
+    // Only an import can have replaced a file.
+    render: (entry) =>
+      entry.kind === "imported" && entry.work_id != null ? (
+        <button type="button" onClick={() => why(entry)} className="text-ink-muted hover:text-ink hover:underline">
+          {t("replacementHistory.why")}
+        </button>
+      ) : null,
+  },
 ];
 
 // Module scope, so the identity is stable across renders.
@@ -44,6 +60,7 @@ const FILTER_KEYS: readonly string[] = [];
 
 /** Activity → History, as in Lidarr: every release grabbed, imported or failed, newest first. */
 export function History() {
+  const [asked, setAsked] = useState<HistoryEntry>();
   const list = useLibraryList<HistoryEntry>(
     {
       name: "history",
@@ -71,7 +88,12 @@ export function History() {
         {!list.isLoading && list.error === null && list.items.length === 0 && (
           <EmptyState icon={<HistoryIcon aria-hidden className="size-6" />} title={t("history.empty")} />
         )}
-        {list.items.length > 0 && <ListTable list={list} columns={COLUMNS} idOf={(entry) => entry.id} />}
+        {list.items.length > 0 && <ListTable list={list} columns={columns(setAsked)} idOf={(entry) => entry.id} />}
+        {asked?.work_id != null && (
+          <Dialog title={t("replacementHistory.whyTitle", { title: asked.work_title ?? asked.release_title })} onClose={() => setAsked(undefined)}>
+            <ReplacementHistory workId={asked.work_id} emptyText={t("replacementHistory.nothingRecorded")} />
+          </Dialog>
+        )}
       </div>
     </div>
   );

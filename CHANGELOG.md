@@ -6,10 +6,12 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 ## Unreleased
 
 - Fixed: a metadata source that does not answer is asked again the next day instead of after the work's normal wait (up to three months); an audiobook added while its narrator source was down gets its narrators that way.
+- Why a file replaced another (or was turned away) is now also shown from History (the Why button) and on a work's History tab.
 - The search box (Ctrl+K) finds a setting by name or description, global or per library and on every view level, and takes you to its page (switching the view if the page needs it).
 - A running bulk action (edit, monitor, remove) can be stopped between two items from the status bar or the selection bar; what is done stays and is counted.
 - Status words in the queue, history, albums and import results, and the default library names, are now part of the translatable texts.
 - The review page of an unidentified file lets you pick which of its folder's libraries places it, and offers the library of the type the file reads best as.
+- Fixed: a metadata source that does not answer is asked again the next day instead of after the work's normal wait (up to three months); an audiobook added while its narrator source was down gets its narrators that way.
 - An import unit that reads best as another media type can be sent to a library of that type and confirmed there; the refusal to commit it now says so. Music scans also list what an audiobook library would read in a file they hold.
 - A library's duplicates report shows every group, not only the 300 with the most to free, and loads in pages. API change: `GET /categories/{id}/duplicates` takes `cursor` and `limit`, answers `total` and `next_cursor`, and no longer has `limited`.
 - Large libraries: sorting the works list by size, quality profile, status, genre, tag or a facet is two to three times faster.
