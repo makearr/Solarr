@@ -385,7 +385,7 @@ func TranscodeWarnings(setup TranscodeSetup, target QualityTarget) []TranscodeWa
 // settings, not on a bitrate, so the bitrate rules say nothing about it.
 func TranscodeWarningsOf(kind string, setup TranscodeSetup, target QualityTarget) []TranscodeWarning {
 	warnings := []TranscodeWarning{}
-	if kind == "comic" || kind == "ebook" || kind == "other" || target.MediaType == "comic" {
+	if kind == "comic" || kind == "ebook" || kind == "other" {
 		return warnings
 	}
 	video := target.isTranscodeVideo()
