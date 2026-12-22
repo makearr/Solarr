@@ -35,7 +35,7 @@ func (a TagPolicies) Get(ctx context.Context, tagID int64) (gen.TagPolicy, error
 	if err != nil {
 		return gen.TagPolicy{}, err
 	}
-	return gen.TagPolicy{IndexerIds: policy.IndexerIDs}, nil
+	return gen.TagPolicy{IndexerIds: policy.IndexerIDs, QualityProfileIds: policy.ProfileIDs}, nil
 }
 
 // Set implements apiserver.TagPolicies.
@@ -52,5 +52,16 @@ func (a TagPolicies) Set(ctx context.Context, tagID int64, policy gen.TagPolicy)
 			return fmt.Errorf("%w: no indexer %d", apiserver.ErrInvalidChoice, id)
 		}
 	}
-	return a.Policies.Replace(ctx, tagID, library.TagPolicy{IndexerIDs: policy.IndexerIds})
+	chosen := map[string]bool{}
+	for _, id := range policy.QualityProfileIds {
+		profile, found := a.Settings.Snapshot().QualityProfile(id)
+		if !found {
+			return fmt.Errorf("%w: no quality profile %d", apiserver.ErrInvalidChoice, id)
+		}
+		if chosen[profile.MediaType] {
+			return fmt.Errorf("%w: a tag chooses one quality profile of a media type", apiserver.ErrInvalidChoice)
+		}
+		chosen[profile.MediaType] = true
+	}
+	return a.Policies.Replace(ctx, tagID, library.TagPolicy{IndexerIDs: policy.IndexerIds, ProfileIDs: policy.QualityProfileIds})
 }

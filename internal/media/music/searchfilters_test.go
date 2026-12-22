@@ -86,3 +86,40 @@ func TestSearchItem_AnIndexerLimitedToATagIsAskedOnlyForItemsCarryingIt(t *testi
 		t.Errorf("a tagged item = %d searched, %d fed; want one each", searched, fed)
 	}
 }
+
+func TestSearchItem_ATagsQualityProfileReplacesTheLibrarysButNotTheItemsOwn(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+	strict, err := env.settings.CreateQualityProfile(t.Context(), "no-mp3", rejectMP3Rules, `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	people := library.NewPeople(env.library)
+	tag, err := people.CreateTag(t.Context(), "Archive", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	searcher := &fakeIndexerSearcher{responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
+		return []indexer.RawItem{rawItem("guid-1", "Nosi Zada-Discovery-2001-MP3-GRP")}, nil
+	}}
+	search := env.search()
+	outcome := func() model.Outcome {
+		result, err := search.SearchItem(t.Context(), item.ID, []music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, env.clock.Now())
+		if err != nil || len(result.Decisions) != 1 {
+			t.Fatalf("SearchItem = %d decisions, %v", len(result.Decisions), err)
+		}
+		return model.Outcome(result.Decisions[0].Decision.Outcome)
+	}
+	if got := outcome(); got != model.OutcomeAccept {
+		t.Fatalf("by the library's profile = %q, want ACCEPT", got)
+	}
+	if err := library.NewTagPolicies(env.library).Replace(t.Context(), tag, library.TagPolicy{ProfileIDs: []int64{strict.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := people.SetUserTags(t.Context(), item.WorkID, "", []string{"Archive"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := outcome(); got != model.OutcomeReject {
+		t.Errorf("by the tag's profile = %q, want REJECT", got)
+	}
+}

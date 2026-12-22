@@ -293,6 +293,7 @@ co-credits, its organisations) and of its tags. Which tags are in effect is one 
 the work, then those of the same people and organisations, each with every tag above it in the tree; its own before
 inherited, nearer before further, then by name. An indexer with `tag_indexer` rows serves only works with one of those tags in
 effect; `judge.Pipeline` enforces it for search and RSS alike.
+A tag's quality profile (`tag_profile`) replaces the library's in `judge.LibraryProfiles`, unless the item chose its own.
 
 Server files also include a `seasonNN-poster` per season folder (from the `season_images` field) and a `<episode>-thumb` beside each
 episode file (from the `episode_images` field, `season:episode` to the provider's still); both are written only where missing, from the

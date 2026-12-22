@@ -100,7 +100,7 @@ func DefaultProfileID(snapshot *settings.Snapshot, category settings.Category) i
 	return first
 }
 
-// LibraryProfiles is the profile an item picked for itself, else the library's ordered list, else the library's
+// LibraryProfiles is the profile an item picked for itself, else the one its tags choose, else the library's ordered list, else the library's
 // default; the item's own target quality or else the library's, when there is one, leads each profile's ranking, whatever the media type.
 func LibraryProfiles(
 	ctx context.Context, desired library.Desired, snapshot *settings.Snapshot, itemID, categoryID int64,
@@ -113,6 +113,15 @@ func LibraryProfiles(
 	profileOverride, targetOverride, err := desired.Overrides(ctx, itemID)
 	if err != nil {
 		return nil, err
+	}
+	if profileOverride == 0 {
+		profileOverride, err = desired.TagProfile(ctx, itemID, func(id int64) bool {
+			profile, found := snapshot.QualityProfile(id)
+			return found && profile.MediaType == category.MediaType
+		})
+		if err != nil {
+			return nil, err
+		}
 	}
 	overridden := profileOverride != 0
 	if overridden {

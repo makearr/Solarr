@@ -69,7 +69,10 @@ func (u Usage) RepointProfile(ctx context.Context, from, to int64) error {
 			return 0, err
 		}
 		own, err := queries.RepointProfileOverrideChunk(ctx, librarydb.RepointProfileOverrideChunkParams{ToID: to, FromID: from})
-		return stored + own, err
+		if err != nil {
+			return 0, err
+		}
+		return stored + own, queries.RepointTagProfiles(ctx, librarydb.RepointTagProfilesParams{ToID: to, FromID: from})
 	})
 }
 
@@ -106,4 +109,13 @@ func (u Usage) ForgetIndexer(ctx context.Context, indexerID int64) error {
 		return fmt.Errorf("library: forget indexer %d: %w", indexerID, err)
 	}
 	return nil
+}
+
+// TagsOnProfile counts the tags that choose a quality profile.
+func (u Usage) TagsOnProfile(ctx context.Context, profileID int64) (int64, error) {
+	count, err := librarydb.New(u.store.Read()).CountTagsOnProfile(ctx, profileID)
+	if err != nil {
+		return 0, fmt.Errorf("library: tags on quality profile %d: %w", profileID, err)
+	}
+	return count, nil
 }

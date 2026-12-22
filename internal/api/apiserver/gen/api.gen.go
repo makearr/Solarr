@@ -12454,6 +12454,9 @@ type TagNode struct {
 type TagPolicy struct {
 	// IndexerIds Indexers limited to the tag: one limited to any tag serves only items carrying one of its tags, or a tag below it.
 	IndexerIds []int64 `json:"indexer_ids"`
+
+	// QualityProfileIds The quality profiles the tag chooses, at most one of a media type. An item without a profile of its own that carries the tag is judged by it instead of the library's.
+	QualityProfileIds []int64 `json:"quality_profile_ids"`
 }
 
 // TagRef defines model for TagRef.

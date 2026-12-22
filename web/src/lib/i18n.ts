@@ -265,6 +265,8 @@ const catalogue = {
   "releaseFilters.helpTag": "Every release found for an item carrying this tag, or a tag below it, is held against these, together with the rules of who it comes from. An item with rules of its own uses those instead. A word matches anywhere in the release name, in any case; tick Pattern to use a regular expression.",
   "tags.indexersOnly": "Indexers limited to this tag: a ticked one serves only items carrying a tag it is ticked for. An indexer ticked nowhere serves everything.",
   "tags.policyCouldNotBeRead": "What this tag does could not be read.",
+  "tags.profileFor": "Quality profile, {type}",
+  "tags.profileOfLibrary": "The library's",
   "releaseFilters.open": "Release rules",
   "tags.policies": "What the tag {name} does",
   "releaseFilters.none": "No rules: every release is judged by the quality profile alone.",

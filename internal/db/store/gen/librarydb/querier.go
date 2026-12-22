@@ -47,6 +47,7 @@ type Querier interface {
 	// The closure is materialised, so inserting a tag inserts its ancestry too.
 	AddTagClosure(ctx context.Context, arg AddTagClosureParams) error
 	AddTagIndexer(ctx context.Context, arg AddTagIndexerParams) error
+	AddTagProfile(ctx context.Context, arg AddTagProfileParams) error
 	// Every tag is its own ancestor at depth zero, so a root tag still matches.
 	AddTagSelfClosure(ctx context.Context, arg AddTagSelfClosureParams) error
 	// Webhook deliveries to make. Column lists follow table order.
@@ -216,6 +217,7 @@ type Querier interface {
 	CountStaleVideoProbes(ctx context.Context, arg CountStaleVideoProbesParams) (int64, error)
 	// The truth the kept counts of one library are reconciled against.
 	CountTagWorksInCategory(ctx context.Context, categoryID int64) ([]CountTagWorksInCategoryRow, error)
+	CountTagsOnProfile(ctx context.Context, qualityProfileID int64) (int64, error)
 	// The truth a counter is corrected against.
 	CountTranscodeItemsByState(ctx context.Context, categoryID int64) ([]CountTranscodeItemsByStateRow, error)
 	CountTranscodeOriginals(ctx context.Context) (CountTranscodeOriginalsRow, error)
@@ -377,6 +379,7 @@ type Querier interface {
 	DeletePlaybackStateChunk(ctx context.Context, serverID int64) (int64, error)
 	DeletePlaybackSyncOf(ctx context.Context, serverID int64) error
 	DeleteProbeFailure(ctx context.Context, mediaObjectID int64) error
+	DeleteProfilesOfTag(ctx context.Context, tagID int64) error
 	DeleteRecommendationAutoAddsOfCategory(ctx context.Context, categoryID int64) error
 	DeleteRecommendationCredits(ctx context.Context, recommendationID int64) error
 	DeleteRecommendationFeedsOfCategory(ctx context.Context, categoryID int64) error
@@ -1085,6 +1088,7 @@ type Querier interface {
 	ListPlanInputs(ctx context.Context, arg ListPlanInputsParams) ([]ListPlanInputsRow, error)
 	// One root's present files by name, paged on the unique (root_folder_id, rel_path) index so no page sorts the root.
 	ListPresentRelPathsInRoot(ctx context.Context, arg ListPresentRelPathsInRootParams) ([]ListPresentRelPathsInRootRow, error)
+	ListProfilesOfTag(ctx context.Context, tagID int64) ([]int64, error)
 	ListProvisionalImportUnits(ctx context.Context, sessionID int64) ([]ListProvisionalImportUnitsRow, error)
 	// Parts nothing holds on to: no file covers them, no event across series lists them, and no broadcast is shared through them.
 	ListPrunableWorkParts(ctx context.Context, workID int64) ([]ListPrunableWorkPartsRow, error)
@@ -1177,6 +1181,7 @@ type Querier interface {
 	ListTagCountsInCategory(ctx context.Context, categoryID int64) ([]ListTagCountsInCategoryRow, error)
 	ListTagIndexerLinks(ctx context.Context) ([]TagIndexer, error)
 	ListTagNamesForSubjectBySource(ctx context.Context, arg ListTagNamesForSubjectBySourceParams) ([]ListTagNamesForSubjectBySourceRow, error)
+	ListTagProfileLinks(ctx context.Context) ([]TagProfile, error)
 	ListTagTree(ctx context.Context, genreTree interface{}) ([]ListTagTreeRow, error)
 	// Identified files under the given roots with everything their tags could take and the digest
 	// of what was last written. Providers are arguments: the query knows no media type.
@@ -1432,6 +1437,8 @@ type Querier interface {
 	MergeSubscriptionsInto(ctx context.Context, arg MergeSubscriptionsIntoParams) error
 	MergeTagAssignmentsInto(ctx context.Context, arg MergeTagAssignmentsIntoParams) error
 	MergeTagIndexersInto(ctx context.Context, arg MergeTagIndexersIntoParams) error
+	// A merged tag's profiles move only to a tag that chose none, so the tag that stays never ends up with two of a type.
+	MergeTagProfilesInto(ctx context.Context, arg MergeTagProfilesIntoParams) error
 	MergeTagReleaseFiltersInto(ctx context.Context, arg MergeTagReleaseFiltersIntoParams) error
 	MergeWorkArrImportItems(ctx context.Context, arg MergeWorkArrImportItemsParams) error
 	MergeWorkCollectionMembersByHand(ctx context.Context, arg MergeWorkCollectionMembersByHandParams) error
@@ -1590,6 +1597,7 @@ type Querier interface {
 	RepointEditionExternalID(ctx context.Context, arg RepointEditionExternalIDParams) (int64, error)
 	RepointItemProfileChunk(ctx context.Context, arg RepointItemProfileChunkParams) (int64, error)
 	RepointProfileOverrideChunk(ctx context.Context, arg RepointProfileOverrideChunkParams) (int64, error)
+	RepointTagProfiles(ctx context.Context, arg RepointTagProfilesParams) error
 	RepointTargetOverrideChunk(ctx context.Context, arg RepointTargetOverrideChunkParams) (int64, error)
 	// A merged MusicBrainz id answers under its new id: the work follows it, unless another work
 	// already holds the new one (M1f, 2026-09-25).

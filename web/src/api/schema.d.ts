@@ -10239,6 +10239,8 @@ export interface components {
         TagPolicy: {
             /** @description Indexers limited to the tag: one limited to any tag serves only items carrying one of its tags, or a tag below it. */
             indexer_ids: number[];
+            /** @description The quality profiles the tag chooses, at most one of a media type. An item without a profile of its own that carries the tag is judged by it instead of the library's. */
+            quality_profile_ids: number[];
         };
         ReleaseFilter: {
             /** @enum {string} */

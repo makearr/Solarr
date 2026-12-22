@@ -5,6 +5,7 @@ import { api, ok } from "@/api/client";
 import type { components } from "@/api/schema";
 
 import { t } from "@/lib/i18n";
+import { useMediaTypes } from "@/lib/useMediaTypes";
 import { Button } from "@/ui/Button";
 
 import { ReleaseFiltersDialog } from "./work/ReleaseFiltersDialog";
@@ -23,6 +24,8 @@ export function TagPolicyPanel({ tag }: { tag: { id: number; name: string } }) {
     mutationFn: (body: Policy) => ok(api.PUT("/tags/{id}/policy", { params: { path: { id: tag.id } }, body })),
     onSuccess: (saved) => queryClient.setQueryData(key, saved),
   });
+  const profiles = useQuery({ queryKey: ["qualityProfiles"], queryFn: () => ok(api.GET("/qualityprofiles")) });
+  const mediaTypes = useMediaTypes();
   const policy = stored.data;
   const toggle = (ids: number[], id: number) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]);
   return (
@@ -45,6 +48,27 @@ export function TagPolicyPanel({ tag }: { tag: { id: number; name: string } }) {
           ))}
         </fieldset>
       )}
+      {policy && mediaTypes.filter((type) => profiles.data?.some((profile) => profile.media_type === type.key)).map((type) => {
+        const ofType = profiles.data!.filter((profile) => profile.media_type === type.key);
+        const chosen = ofType.find((profile) => policy.quality_profile_ids.includes(profile.id));
+        const others = policy.quality_profile_ids.filter((id) => !ofType.some((profile) => profile.id === id));
+        return (
+          <label key={type.key} className="flex items-center gap-2 text-sm">
+            <span className="w-52 text-xs text-ink-muted">{t("tags.profileFor", { type: type.label })}</span>
+            <select
+              className="rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm"
+              value={chosen?.id ?? 0}
+              disabled={save.isPending}
+              onChange={(event) => save.mutate({ ...policy, quality_profile_ids: Number(event.target.value) ? [...others, Number(event.target.value)] : others })}
+            >
+              <option value={0}>{t("tags.profileOfLibrary")}</option>
+              {ofType.map((profile) => (
+                <option key={profile.id} value={profile.id}>{profile.name}</option>
+              ))}
+            </select>
+          </label>
+        );
+      })}
       {stored.isError && <p className="text-xs text-danger">{t("tags.policyCouldNotBeRead")}</p>}
       {save.isError && <p className="text-xs text-danger">{t("common.saveFailed")}</p>}
       {filtering && <ReleaseFiltersDialog owner={{ kind: "tag", id: tag.id }} title={tag.name} onClose={() => setFiltering(false)} />}

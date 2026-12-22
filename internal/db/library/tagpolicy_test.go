@@ -152,3 +152,53 @@ func TestWithheldIndexers_OneLimitedToTagsServesOnlyWorksCarryingOne(t *testing.
 		t.Errorf("after the merge = %+v, %v", got, err)
 	}
 }
+
+func TestProfilesByTag_TheNearestTagDecidesAmongTheUsableOnes(t *testing.T) {
+	opened, _ := newLibrary(t)
+	album, kept, live, alpha := taggedAlbum(t, opened)
+	policies := library.NewTagPolicies(opened)
+	for tag, profiles := range map[int64][]int64{alpha: {1}, kept: {2}, live: {9, 3}} {
+		if err := policies.Replace(t.Context(), tag, library.TagPolicy{ProfileIDs: profiles}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := library.ProfilesByTag(t.Context(), opened, album, func(id int64) bool { return id != 9 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for _, chosen := range got {
+		ids = append(ids, chosen.ProfileID)
+	}
+	if !slices.Equal(ids, []int64{3, 2, 1}) {
+		t.Errorf("profiles = %v, want the tag on the work, then its parent, then the artist's", ids)
+	}
+	usage := library.NewUsage(opened)
+	if count, err := usage.TagsOnProfile(t.Context(), 2); err != nil || count != 1 {
+		t.Errorf("tags on profile 2 = %d, %v", count, err)
+	}
+	if err := usage.RepointProfile(t.Context(), 2, 7); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := policies.Of(t.Context(), kept); err != nil || !slices.Equal(got.ProfileIDs, []int64{7}) {
+		t.Errorf("after the repoint = %+v, %v", got, err)
+	}
+	// A merge gives a tag without a profile the other's, and leaves one that chose.
+	people := library.NewPeople(opened)
+	bare, err := people.CreateTag(t.Context(), "Bare", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := people.MergeTag(t.Context(), alpha, bare); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := policies.Of(t.Context(), bare); err != nil || !slices.Equal(got.ProfileIDs, []int64{1}) {
+		t.Errorf("merged into a tag without one = %+v, %v", got, err)
+	}
+	if err := people.MergeTag(t.Context(), bare, kept); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := policies.Of(t.Context(), kept); err != nil || !slices.Equal(got.ProfileIDs, []int64{7}) {
+		t.Errorf("merged into a tag with one = %+v, %v", got, err)
+	}
+}

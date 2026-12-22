@@ -466,6 +466,7 @@ func TestSnapshot_ParsesAProfileOncePerSnapshot(t *testing.T) {
 }
 
 type usageStub struct {
+	profileTags                                                int64
 	files, recycled, queued, onRoot, profileItems, targetItems int64
 	repointed                                                  *[][2]int64
 }
@@ -474,8 +475,9 @@ func (u usageStub) RepointProfile(_ context.Context, from, to int64) error {
 	*u.repointed = append(*u.repointed, [2]int64{from, to})
 	return nil
 }
-func (u usageStub) RepointTarget(context.Context, int64, int64) error { return nil }
-func (u usageStub) ForgetIndexer(context.Context, int64) error        { return nil }
+func (u usageStub) RepointTarget(context.Context, int64, int64) error   { return nil }
+func (u usageStub) ForgetIndexer(context.Context, int64) error          { return nil }
+func (u usageStub) TagsOnProfile(context.Context, int64) (int64, error) { return u.profileTags, nil }
 
 func (u usageStub) RootFolderRows(context.Context, int64) (int64, int64, int64, error) {
 	return u.files, u.recycled, u.queued, nil
@@ -504,6 +506,12 @@ func TestDeletes_AskTheLibraryFirst(t *testing.T) {
 	want := []settings.Reference{{Kind: "items pinned to it", Count: 3}}
 	if !errors.As(err, &inUse) || !reflect.DeepEqual(inUse.References, want) {
 		t.Fatalf("pinned profile: %v, want references %v", err, want)
+	}
+	cache.EnableLibraryUsage(usageStub{profileTags: 2, repointed: new([][2]int64)})
+	err = cache.DeleteQualityProfile(ctx, profile.ID)
+	want = []settings.Reference{{Kind: "tags choosing it", Count: 2}}
+	if !errors.As(err, &inUse) || !reflect.DeepEqual(inUse.References, want) {
+		t.Fatalf("profile a tag chooses: %v, want references %v", err, want)
 	}
 	cache.EnableLibraryUsage(usageStub{repointed: new([][2]int64)})
 	if err := cache.DeleteQualityProfile(ctx, profile.ID); err != nil {

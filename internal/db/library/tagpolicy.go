@@ -47,6 +47,8 @@ func NewTagPolicies(opened *store.Store) TagPolicies { return TagPolicies{store:
 type TagPolicy struct {
 	// IndexerIDs are the indexers limited to the tag.
 	IndexerIDs []int64
+	// ProfileIDs are the quality profiles the tag chooses, at most one per media type.
+	ProfileIDs []int64
 }
 
 // Of answers a tag's policy.
@@ -55,7 +57,11 @@ func (p TagPolicies) Of(ctx context.Context, tagID int64) (TagPolicy, error) {
 	if err != nil {
 		return TagPolicy{}, fmt.Errorf("library: indexers of tag %d: %w", tagID, err)
 	}
-	return TagPolicy{IndexerIDs: indexers}, nil
+	profiles, err := librarydb.New(p.store.Read()).ListProfilesOfTag(ctx, tagID)
+	if err != nil {
+		return TagPolicy{}, fmt.Errorf("library: quality profiles of tag %d: %w", tagID, err)
+	}
+	return TagPolicy{IndexerIDs: indexers, ProfileIDs: profiles}, nil
 }
 
 // Replace makes policy the tag's whole policy.
@@ -67,6 +73,14 @@ func (p TagPolicies) Replace(ctx context.Context, tagID int64, policy TagPolicy)
 		}
 		for _, indexer := range policy.IndexerIDs {
 			if err := queries.AddTagIndexer(ctx, librarydb.AddTagIndexerParams{TagID: tagID, IndexerID: indexer}); err != nil {
+				return err
+			}
+		}
+		if err := queries.DeleteProfilesOfTag(ctx, tagID); err != nil {
+			return err
+		}
+		for _, profile := range policy.ProfileIDs {
+			if err := queries.AddTagProfile(ctx, librarydb.AddTagProfileParams{TagID: tagID, QualityProfileID: profile}); err != nil {
 				return err
 			}
 		}
@@ -110,4 +124,47 @@ func (d Desired) WithheldIndexers(ctx context.Context, itemID int64) (map[int64]
 		return nil, err
 	}
 	return WithheldIndexers(ctx, d.store, item.WorkID)
+}
+
+// TagProfile is a quality profile the tags in effect on a work choose.
+type TagProfile struct {
+	ProfileID int64
+	Tag       TagInEffect
+}
+
+// ProfilesByTag answers the profiles the work's tags choose among those usable, the deciding one first.
+func ProfilesByTag(ctx context.Context, opened *store.Store, workID int64, usable func(profileID int64) bool) ([]TagProfile, error) {
+	links, err := librarydb.New(opened.Read()).ListTagProfileLinks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("library: list tag profiles: %w", err)
+	}
+	if len(links) == 0 {
+		return nil, nil
+	}
+	tags, err := TagsInEffect(ctx, opened, workID)
+	if err != nil {
+		return nil, err
+	}
+	var chosen []TagProfile
+	for _, tag := range tags {
+		for _, link := range links {
+			if link.TagID == tag.ID && usable(link.QualityProfileID) {
+				chosen = append(chosen, TagProfile{ProfileID: link.QualityProfileID, Tag: tag})
+			}
+		}
+	}
+	return chosen, nil
+}
+
+// TagProfile is the profile the tags of an item's work choose among those usable, 0 for none.
+func (d Desired) TagProfile(ctx context.Context, itemID int64, usable func(profileID int64) bool) (int64, error) {
+	item, err := d.Get(ctx, itemID)
+	if err != nil {
+		return 0, err
+	}
+	chosen, err := ProfilesByTag(ctx, d.store, item.WorkID, usable)
+	if err != nil || len(chosen) == 0 {
+		return 0, err
+	}
+	return chosen[0].ProfileID, nil
 }

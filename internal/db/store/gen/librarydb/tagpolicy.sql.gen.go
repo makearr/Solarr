@@ -23,12 +23,46 @@ func (q *Queries) AddTagIndexer(ctx context.Context, arg AddTagIndexerParams) er
 	return err
 }
 
+const addTagProfile = `-- name: AddTagProfile :exec
+INSERT OR IGNORE INTO tag_profile (tag_id, quality_profile_id) VALUES (?, ?)
+`
+
+type AddTagProfileParams struct {
+	TagID            int64
+	QualityProfileID int64
+}
+
+func (q *Queries) AddTagProfile(ctx context.Context, arg AddTagProfileParams) error {
+	_, err := q.db.ExecContext(ctx, addTagProfile, arg.TagID, arg.QualityProfileID)
+	return err
+}
+
+const countTagsOnProfile = `-- name: CountTagsOnProfile :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM tag_profile WHERE quality_profile_id = ?
+`
+
+func (q *Queries) CountTagsOnProfile(ctx context.Context, qualityProfileID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countTagsOnProfile, qualityProfileID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteIndexersOfTag = `-- name: DeleteIndexersOfTag :exec
 DELETE FROM tag_indexer WHERE tag_id = ?
 `
 
 func (q *Queries) DeleteIndexersOfTag(ctx context.Context, tagID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteIndexersOfTag, tagID)
+	return err
+}
+
+const deleteProfilesOfTag = `-- name: DeleteProfilesOfTag :exec
+DELETE FROM tag_profile WHERE tag_id = ?
+`
+
+func (q *Queries) DeleteProfilesOfTag(ctx context.Context, tagID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteProfilesOfTag, tagID)
 	return err
 }
 
@@ -68,6 +102,33 @@ func (q *Queries) ListIndexersOfTag(ctx context.Context, tagID int64) ([]int64, 
 	return items, nil
 }
 
+const listProfilesOfTag = `-- name: ListProfilesOfTag :many
+SELECT quality_profile_id FROM tag_profile WHERE tag_id = ? ORDER BY quality_profile_id
+`
+
+func (q *Queries) ListProfilesOfTag(ctx context.Context, tagID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listProfilesOfTag, tagID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var quality_profile_id int64
+		if err := rows.Scan(&quality_profile_id); err != nil {
+			return nil, err
+		}
+		items = append(items, quality_profile_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTagIndexerLinks = `-- name: ListTagIndexerLinks :many
 SELECT tag_id, indexer_id FROM tag_indexer ORDER BY indexer_id, tag_id
 `
@@ -82,6 +143,33 @@ func (q *Queries) ListTagIndexerLinks(ctx context.Context) ([]TagIndexer, error)
 	for rows.Next() {
 		var i TagIndexer
 		if err := rows.Scan(&i.TagID, &i.IndexerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTagProfileLinks = `-- name: ListTagProfileLinks :many
+SELECT tag_id, quality_profile_id FROM tag_profile ORDER BY tag_id, quality_profile_id
+`
+
+func (q *Queries) ListTagProfileLinks(ctx context.Context) ([]TagProfile, error) {
+	rows, err := q.db.QueryContext(ctx, listTagProfileLinks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TagProfile{}
+	for rows.Next() {
+		var i TagProfile
+		if err := rows.Scan(&i.TagID, &i.QualityProfileID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -168,5 +256,36 @@ type MergeTagIndexersIntoParams struct {
 
 func (q *Queries) MergeTagIndexersInto(ctx context.Context, arg MergeTagIndexersIntoParams) error {
 	_, err := q.db.ExecContext(ctx, mergeTagIndexersInto, arg.IntoID, arg.FromID)
+	return err
+}
+
+const mergeTagProfilesInto = `-- name: MergeTagProfilesInto :exec
+INSERT OR IGNORE INTO tag_profile (tag_id, quality_profile_id)
+SELECT ?1, p.quality_profile_id FROM tag_profile p
+WHERE p.tag_id = ?2 AND NOT EXISTS (SELECT 1 FROM tag_profile k WHERE k.tag_id = ?1)
+`
+
+type MergeTagProfilesIntoParams struct {
+	IntoID int64
+	FromID int64
+}
+
+// A merged tag's profiles move only to a tag that chose none, so the tag that stays never ends up with two of a type.
+func (q *Queries) MergeTagProfilesInto(ctx context.Context, arg MergeTagProfilesIntoParams) error {
+	_, err := q.db.ExecContext(ctx, mergeTagProfilesInto, arg.IntoID, arg.FromID)
+	return err
+}
+
+const repointTagProfiles = `-- name: RepointTagProfiles :exec
+UPDATE OR REPLACE tag_profile SET quality_profile_id = ?1 WHERE quality_profile_id = ?2
+`
+
+type RepointTagProfilesParams struct {
+	ToID   int64
+	FromID int64
+}
+
+func (q *Queries) RepointTagProfiles(ctx context.Context, arg RepointTagProfilesParams) error {
+	_, err := q.db.ExecContext(ctx, repointTagProfiles, arg.ToID, arg.FromID)
 	return err
 }

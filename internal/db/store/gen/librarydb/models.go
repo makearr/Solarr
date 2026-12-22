@@ -1161,6 +1161,11 @@ type TagIndexer struct {
 	IndexerID int64
 }
 
+type TagProfile struct {
+	TagID            int64
+	QualityProfileID int64
+}
+
 type TagWriteback struct {
 	MediaObjectID int64
 	AttemptedAt   int64

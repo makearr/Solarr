@@ -39,3 +39,27 @@ DELETE FROM tag_indexer WHERE indexer_id = ?;
 -- name: MergeTagIndexersInto :exec
 INSERT OR IGNORE INTO tag_indexer (tag_id, indexer_id)
 SELECT sqlc.arg(into_id), i.indexer_id FROM tag_indexer i WHERE i.tag_id = sqlc.arg(from_id);
+
+-- name: ListTagProfileLinks :many
+SELECT tag_id, quality_profile_id FROM tag_profile ORDER BY tag_id, quality_profile_id;
+
+-- name: ListProfilesOfTag :many
+SELECT quality_profile_id FROM tag_profile WHERE tag_id = ? ORDER BY quality_profile_id;
+
+-- name: DeleteProfilesOfTag :exec
+DELETE FROM tag_profile WHERE tag_id = ?;
+
+-- name: AddTagProfile :exec
+INSERT OR IGNORE INTO tag_profile (tag_id, quality_profile_id) VALUES (?, ?);
+
+-- name: CountTagsOnProfile :one
+SELECT CAST(COUNT(*) AS INTEGER) FROM tag_profile WHERE quality_profile_id = ?;
+
+-- name: RepointTagProfiles :exec
+UPDATE OR REPLACE tag_profile SET quality_profile_id = sqlc.arg(to_id) WHERE quality_profile_id = sqlc.arg(from_id);
+
+-- A merged tag's profiles move only to a tag that chose none, so the tag that stays never ends up with two of a type.
+-- name: MergeTagProfilesInto :exec
+INSERT OR IGNORE INTO tag_profile (tag_id, quality_profile_id)
+SELECT sqlc.arg(into_id), p.quality_profile_id FROM tag_profile p
+WHERE p.tag_id = sqlc.arg(from_id) AND NOT EXISTS (SELECT 1 FROM tag_profile k WHERE k.tag_id = sqlc.arg(into_id));

@@ -603,13 +603,17 @@ func (c *Cache) DeleteQualityProfile(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("settings: count import lists for quality profile %d: %w", id, err)
 	}
-	var pinned int64
+	var pinned, tagged int64
 	if c.libraryUsage != nil {
 		if pinned, err = c.libraryUsage.ItemsPinnedToProfile(ctx, id); err != nil {
 			return fmt.Errorf("settings: items on quality profile %d: %w", id, err)
 		}
+		if tagged, err = c.libraryUsage.TagsOnProfile(ctx, id); err != nil {
+			return fmt.Errorf("settings: tags on quality profile %d: %w", id, err)
+		}
 	}
-	if references := countedReferences(Reference{"import lists", lists}, Reference{"items pinned to it", pinned}); len(references) > 0 {
+	references := countedReferences(Reference{"import lists", lists}, Reference{"items pinned to it", pinned}, Reference{"tags choosing it", tagged})
+	if len(references) > 0 {
 		return &InUseError{Entity: "quality profile", ID: id, Name: profile.Name, References: references}
 	}
 	return c.write(ctx, func(ctx context.Context, queries *settingsdb.Queries) error {

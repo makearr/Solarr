@@ -14422,12 +14422,18 @@ components:
 
     TagPolicy:
       type: object
-      required: [indexer_ids]
+      required: [indexer_ids, quality_profile_ids]
       properties:
         indexer_ids:
           type: array
           description: >-
             Indexers limited to the tag: one limited to any tag serves only items carrying one of its tags, or a tag below it.
+          items: { type: integer, format: int64 }
+        quality_profile_ids:
+          type: array
+          description: >-
+            The quality profiles the tag chooses, at most one of a media type. An item without a profile of its own that
+            carries the tag is judged by it instead of the library's.
           items: { type: integer, format: int64 }
 
     ReleaseFilter:
