@@ -56,9 +56,8 @@ func NewRefreshJob(config RefreshConfig) works.RefreshJob {
 			_, err := config.Service.Refresh(ctx, RefreshRequest{WorkID: candidate.WorkID, CategoryID: candidate.CategoryID, ProfileID: profile})
 			return err
 		},
-		MarkAttempt: func(ctx context.Context, workID int64) error {
-			return config.Service.Series.MarkRefreshAttempt(ctx, config.Clock.Now(), workID)
-		},
+		MarkAttempt: config.Service.Series.MarkRefreshAttempt,
+		Settled:     endedRefresh,
 	}
 }
 

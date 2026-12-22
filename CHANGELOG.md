@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: a metadata source that does not answer is asked again the next day instead of after the work's normal wait (up to three months); an audiobook added while its narrator source was down gets its narrators that way.
 - An import unit that reads best as another media type can be sent to a library of that type and confirmed there; the refusal to commit it now says so. Music scans also list what an audiobook library would read in a file they hold.
 - A library's duplicates report shows every group, not only the 300 with the most to free, and loads in pages. API change: `GET /categories/{id}/duplicates` takes `cursor` and `limit`, answers `total` and `next_cursor`, and no longer has `limited`.
 - Large libraries: sorting the works list by size, quality profile, status, genre, tag or a facet is two to three times faster.

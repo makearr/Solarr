@@ -72,9 +72,8 @@ func (f Format) NewRefreshJob(reader library.SeriesReader, service Service, cloc
 			_, err := service.Refresh(ctx, candidate.CategoryID, candidate.WorkID)
 			return err
 		},
-		MarkAttempt: func(ctx context.Context, workID int64) error {
-			return service.Series.MarkRefreshAttempt(ctx, clock.Now(), workID)
-		},
+		MarkAttempt: service.Series.MarkRefreshAttempt,
+		Settled:     settledRefresh,
 	}
 }
 
