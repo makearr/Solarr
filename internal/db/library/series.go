@@ -783,6 +783,7 @@ type PartID struct {
 	PartID     int64
 	MediaRef   string
 	Title      string
+	Date       string
 	ExternalID string
 	HasFile    bool
 }
@@ -795,7 +796,7 @@ func (s Series) PartIDs(ctx context.Context, workID int64, provider string) ([]P
 	}
 	parts := make([]PartID, len(rows))
 	for i, row := range rows {
-		parts[i] = PartID{PartID: row.ID, MediaRef: row.MediaRef, Title: row.Title, ExternalID: row.ExternalID, HasFile: row.HasFile}
+		parts[i] = PartID{PartID: row.ID, MediaRef: row.MediaRef, Title: row.Title, Date: row.Date, ExternalID: row.ExternalID, HasFile: row.HasFile}
 	}
 	return parts, nil
 }

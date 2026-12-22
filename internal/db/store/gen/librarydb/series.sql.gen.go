@@ -449,7 +449,7 @@ func (q *Queries) ListOrderNumbersForWork(ctx context.Context, workID int64) ([]
 }
 
 const listPartIDs = `-- name: ListPartIDs :many
-SELECT wp.id, wp.media_ref, CAST(COALESCE(wp.title, '') AS TEXT) AS title,
+SELECT wp.id, wp.media_ref, CAST(COALESCE(wp.title, '') AS TEXT) AS title, CAST(COALESCE(wp.date, '') AS TEXT) AS date,
        CAST(COALESCE((SELECT x.external_id FROM work_part_external_id x WHERE x.part_id = wp.id AND x.provider = ?1
                       ORDER BY x.confidence DESC LIMIT 1), '') AS TEXT) AS external_id,
        EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item d ON d.id = f.desired_item_id
@@ -466,6 +466,7 @@ type ListPartIDsRow struct {
 	ID         int64
 	MediaRef   string
 	Title      string
+	Date       string
 	ExternalID string
 	HasFile    bool
 }
@@ -484,6 +485,7 @@ func (q *Queries) ListPartIDs(ctx context.Context, arg ListPartIDsParams) ([]Lis
 			&i.ID,
 			&i.MediaRef,
 			&i.Title,
+			&i.Date,
 			&i.ExternalID,
 			&i.HasFile,
 		); err != nil {

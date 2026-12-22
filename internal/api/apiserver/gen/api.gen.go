@@ -10345,10 +10345,18 @@ type NumberingMove struct {
 
 // NumberingPlan defines model for NumberingPlan.
 type NumberingPlan struct {
+	// Blocked Unmatched parts with files whose place another takes; nothing is applied while there is one.
+	Blocked []NumberingMove `json:"blocked"`
+
+	// Doubtful Matched on weak evidence
+	Doubtful  []NumberingMove `json:"doubtful"`
 	Moves     []NumberingMove `json:"moves"`
 	New       int             `json:"new"`
 	SetAside  []NumberingMove `json:"set_aside"`
 	Unchanged int             `json:"unchanged"`
+
+	// Unmatched Parts the new list could not be told to hold.
+	Unmatched []NumberingMove `json:"unmatched"`
 }
 
 // OrganisationDetail defines model for OrganisationDetail.

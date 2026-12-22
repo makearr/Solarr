@@ -444,10 +444,12 @@ func (c Client) find(ctx context.Context, id, source string) (Hit, error) {
 
 // GroupEpisode places one episode in an alternative ordering.
 type GroupEpisode struct {
-	ID            int64 `json:"id"`
-	Order         int   `json:"order"`
-	SeasonNumber  int   `json:"season_number"`
-	EpisodeNumber int   `json:"episode_number"`
+	ID            int64  `json:"id"`
+	Order         int    `json:"order"`
+	SeasonNumber  int    `json:"season_number"`
+	EpisodeNumber int    `json:"episode_number"`
+	Name          string `json:"name"`
+	AirDate       string `json:"air_date"`
 }
 
 // EpisodeGroup is one alternative ordering with its groups (seasons, in that ordering).

@@ -193,6 +193,51 @@ func (c Client) Episodes(ctx context.Context, id int64) ([]Episode, error) {
 	return episodes, nil
 }
 
+// AlternateList is another order a show's episodes are released in (a DVD release, a streaming premiere, ...).
+type AlternateList struct {
+	ID                int64 `json:"id"`
+	DVDRelease        bool  `json:"dvd_release"`
+	VerbatimOrder     bool  `json:"verbatim_order"`
+	CountryPremiere   bool  `json:"country_premiere"`
+	StreamingPremiere bool  `json:"streaming_premiere"`
+	BroadcastPremiere bool  `json:"broadcast_premiere"`
+	LanguagePremiere  bool  `json:"language_premiere"`
+	Network           *struct {
+		Name string `json:"name"`
+	} `json:"network"`
+	WebChannel *struct {
+		Name string `json:"name"`
+	} `json:"webChannel"`
+}
+
+// AlternateEpisode is one place of an alternate list, holding the show's own episodes it consists of.
+type AlternateEpisode struct {
+	Season   int    `json:"season"`
+	Number   *int   `json:"number"`
+	Name     string `json:"name"`
+	Embedded struct {
+		Episodes []Episode `json:"episodes"`
+	} `json:"_embedded"`
+}
+
+// AlternateLists lists the show's alternate orders.
+func (c Client) AlternateLists(ctx context.Context, id int64) ([]AlternateList, error) {
+	var lists []AlternateList
+	if err := c.get(ctx, "/shows/"+strconv.FormatInt(id, 10)+"/alternatelists", &lists); err != nil {
+		return nil, err
+	}
+	return lists, nil
+}
+
+// AlternateEpisodes lists one alternate order's places.
+func (c Client) AlternateEpisodes(ctx context.Context, listID int64) ([]AlternateEpisode, error) {
+	var episodes []AlternateEpisode
+	if err := c.get(ctx, "/alternatelists/"+strconv.FormatInt(listID, 10)+"/alternateepisodes?embed=episodes", &episodes); err != nil {
+		return nil, err
+	}
+	return episodes, nil
+}
+
 // Seasons lists the show's seasons.
 func (c Client) Seasons(ctx context.Context, id int64) ([]Season, error) {
 	var seasons []Season

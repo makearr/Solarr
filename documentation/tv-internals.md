@@ -199,8 +199,13 @@ the `media.Renumbering` capability). TheTVDB's episode ids are the same in every
 lacks whose place it gives to another is set aside under `unplaced:<id>`, its files kept, in no season. The choice is the
 manual field `numbering_basis` (`tvdb:dvd`, ...; empty is aired) and every later refresh numbers by it
 (`Service.keepOrdering`), moving parts again if TheTVDB's list itself shifted. Files keep their names until renamed
-(the series' Rename preview). Not built: numbering by another *source* (TMDB, TVmaze), whose episodes share no id
-with TheTVDB's.
+(the series' Rename preview).
+
+TMDB's episode groups and TVmaze's alternate lists are offered beside TheTVDB's orderings (`tv/foreignorder.go`). They
+share no ids with TheTVDB, so episodes are matched by air date and title, then title, then a date only one has; a match
+on a title with another date, or a date alone, is listed as doubtful. An unmatched episode keeps its place; one whose
+place a matched episode takes is set aside, or blocks the change when it has a file. A refresh matches again, and going
+back to a TheTVDB ordering goes by ids.
 
 ### Both orders are read
 

@@ -10141,6 +10141,12 @@ export interface components {
         NumberingPlan: {
             moves: components["schemas"]["NumberingMove"][];
             set_aside: components["schemas"]["NumberingMove"][];
+            /** @description Parts the new list could not be told to hold. */
+            unmatched: components["schemas"]["NumberingMove"][];
+            /** @description Matched on weak evidence */
+            doubtful: components["schemas"]["NumberingMove"][];
+            /** @description Unmatched parts with files whose place another takes; nothing is applied while there is one. */
+            blocked: components["schemas"]["NumberingMove"][];
             unchanged: number;
             new: number;
         };

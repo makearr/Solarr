@@ -64,7 +64,10 @@ func (a WorkNumbering) Renumber(ctx context.Context, workID int64, basis string,
 	if err != nil {
 		return gen.NumberingPlan{}, noNumbering(err)
 	}
-	return gen.NumberingPlan{Moves: moveViews(plan.Moves), SetAside: moveViews(plan.SetAside), Unchanged: plan.Unchanged, New: plan.New}, nil
+	return gen.NumberingPlan{
+		Moves: moveViews(plan.Moves), SetAside: moveViews(plan.SetAside), Unmatched: moveViews(plan.Unmatched), Doubtful: moveViews(plan.Doubtful),
+		Blocked: moveViews(plan.Blocked), Unchanged: plan.Unchanged, New: plan.New,
+	}, nil
 }
 
 // noNumbering turns the media type's answers into the API's.
@@ -72,6 +75,8 @@ func noNumbering(err error) error {
 	switch {
 	case errors.Is(err, media.ErrNotWired), errors.Is(err, media.ErrNoNumbering):
 		return fmt.Errorf("%w: %w", apiserver.ErrNoNumbering, err)
+	case errors.Is(err, media.ErrNumberingBlocked):
+		return fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	case errors.Is(err, media.ErrUnknownNumbering):
 		return fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 	default:

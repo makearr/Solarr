@@ -228,7 +228,7 @@ LIMIT sqlc.arg(page_size);
 
 -- Every part of a work with one provider's id of it, for matching a new numbering of the same parts.
 -- name: ListPartIDs :many
-SELECT wp.id, wp.media_ref, CAST(COALESCE(wp.title, '') AS TEXT) AS title,
+SELECT wp.id, wp.media_ref, CAST(COALESCE(wp.title, '') AS TEXT) AS title, CAST(COALESCE(wp.date, '') AS TEXT) AS date,
        CAST(COALESCE((SELECT x.external_id FROM work_part_external_id x WHERE x.part_id = wp.id AND x.provider = sqlc.arg(provider)
                       ORDER BY x.confidence DESC LIMIT 1), '') AS TEXT) AS external_id,
        EXISTS (SELECT 1 FROM desired_item_file f JOIN desired_item d ON d.id = f.desired_item_id

@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A series can also be numbered by a TMDB episode group or a TVmaze alternate list (DVD release and others), from its Numbering dialog: the preview shows what moves, what could not be matched and what to check, and switching back is possible.
 - Series whose DVD (or another) order differs from the aired order: a release or file numbered by either order is now read by both. The episode title, air date, absolute number or a file's length decides between them; when nothing does, the release is not grabbed on its own (you can still send it from the search) and a file waits in Review with both episodes to pick from. Season packs are still grabbed by the series' own order, each file then read at import. Refresh a series once so its other orderings are stored.
 - Fixed: a background job for a film, series, book or other work that was removed meanwhile showed as failed; it now ends quietly.
 - Fixed: a finished SABnzbd download stayed in the download folder for ever. With Remove completed on, what the library holds a copy of (and junk such as .nfo files and samples) now goes to the download folder's recycle bin; anything else stays, and the download says so.

@@ -68,7 +68,7 @@ export function NumberingDialog({ workId, title, onClose }: { workId: number; ti
             <Button busy={change.isPending && change.variables === true} onClick={() => change.mutate(true)} disabled={chosen === numbering.data.current}>
               {t("numbering.preview")}
             </Button>
-            {preview && (
+            {preview && preview.blocked.length === 0 && (
               <Button variant="primary" busy={change.isPending && change.variables === false} onClick={() => change.mutate(false)}>
                 {t("numbering.apply")}
               </Button>
@@ -81,6 +81,8 @@ export function NumberingDialog({ workId, title, onClose }: { workId: number; ti
     </Dialog>
   );
 }
+
+const names = (moves: Plan["moves"]) => moves.map((move) => (move.to ? `${move.from} → ${move.to} ${move.title}` : `${move.from} ${move.title}`)).join(", ");
 
 function PlanView({ plan }: { plan: Plan }) {
   return (
@@ -102,6 +104,11 @@ function PlanView({ plan }: { plan: Plan }) {
       {plan.set_aside.length > 0 && (
         <p className="text-warn">{t("numbering.setAside", { count: plan.set_aside.length, list: plan.set_aside.map((move) => move.from).join(", ") })}</p>
       )}
+      {plan.unmatched.length > 0 && (
+        <p className="text-ink-muted">{t("numbering.unmatched", { count: plan.unmatched.length, list: names(plan.unmatched) })}</p>
+      )}
+      {plan.doubtful.length > 0 && <p className="text-warn">{t("numbering.doubtful", { count: plan.doubtful.length, list: names(plan.doubtful) })}</p>}
+      {plan.blocked.length > 0 && <p className="text-danger">{t("numbering.blocked", { list: names(plan.blocked) })}</p>}
       <p className="text-xs text-ink-muted">{t("numbering.renameAfter")}</p>
     </div>
   );

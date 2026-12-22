@@ -41,7 +41,8 @@ var ErrUnknownOrdering = fmt.Errorf("tv: %w", media.ErrUnknownNumbering)
 // ErrNoOrderings means TheTVDB is not wired, or the series has no TheTVDB id.
 var ErrNoOrderings = fmt.Errorf("tv: the series' orderings are not known: %w", media.ErrNoNumbering)
 
-// NumberingChoices answers the orderings TheTVDB has for the series, aired first, and the one it is numbered by.
+// NumberingChoices answers the orderings TheTVDB has for the series, aired first, then TMDB's episode groups and
+// TVmaze's alternate lists, and the one it is numbered by.
 func (s Service) NumberingChoices(ctx context.Context, workID int64) ([]media.Choice, string, error) {
 	id, err := s.tvdbID(ctx, workID)
 	if err != nil {
@@ -58,12 +59,17 @@ func (s Service) NumberingChoices(ctx context.Context, workID int64) ([]media.Ch
 		}
 		choices = append(choices, media.Choice{Key: basisPrefix + kind.Type, Label: kind.Name + " (TheTVDB)"})
 	}
+	ids, err := s.Reader.ProviderIDs(ctx, workID)
+	if err != nil {
+		return nil, "", err
+	}
+	choices = append(choices, s.foreignChoices(ctx, ids)...)
 	manual, err := s.Reader.ManualFields(ctx, workID)
 	if err != nil {
 		return nil, "", err
 	}
 	current := manual[FieldNumberingBasis]
-	if !strings.HasPrefix(current, basisPrefix) || current == basisPrefix+officialType {
+	if !strings.HasPrefix(current, basisPrefix) && !foreignBasis(current) || current == basisPrefix+officialType {
 		current = basisAired
 	}
 	return choices, current, nil
@@ -82,6 +88,9 @@ func (s Service) ApplyNumbering(ctx context.Context, request RefreshRequest, bas
 	plan, moves, err := s.planNumbering(ctx, request.WorkID, basis)
 	if err != nil {
 		return media.NumberingPlan{}, err
+	}
+	if len(plan.Blocked) > 0 {
+		return plan, ErrNumberingBlocked
 	}
 	if err := s.Series.Renumber(ctx, request.WorkID, moves); err != nil {
 		return media.NumberingPlan{}, err
@@ -111,6 +120,13 @@ func (s Service) planNumbering(ctx context.Context, workID int64, basis string) 
 	}
 	if !known {
 		return media.NumberingPlan{}, nil, fmt.Errorf("%w: %q", ErrUnknownOrdering, basis)
+	}
+	if foreignBasis(basis) {
+		listed, err := s.foreignList(ctx, basis)
+		if err != nil {
+			return media.NumberingPlan{}, nil, err
+		}
+		return s.foreignMoves(ctx, workID, listed)
 	}
 	id, err := s.tvdbID(ctx, workID)
 	if err != nil {
@@ -171,6 +187,9 @@ func (s Service) keepOrdering(ctx context.Context, workID int64, series *Series)
 	basis, err := s.numberedByOrdering(ctx, workID)
 	if err != nil || basis == "" {
 		return err
+	}
+	if foreignBasis(basis) {
+		return s.keepForeign(ctx, workID, series, basis)
 	}
 	episodes, err := s.Orderings.Episodes(ctx, series.IDs.TVDB, orderOf(basis))
 	if err != nil {
@@ -278,7 +297,7 @@ func (s Service) numberedByOrdering(ctx context.Context, workID int64) (string, 
 		return "", err
 	}
 	basis := manual[FieldNumberingBasis]
-	if !strings.HasPrefix(basis, basisPrefix) || basis == basisAired || basis == basisPrefix+officialType {
+	if !strings.HasPrefix(basis, basisPrefix) && !foreignBasis(basis) || basis == basisAired || basis == basisPrefix+officialType {
 		return "", nil
 	}
 	return basis, nil

@@ -14214,10 +14214,13 @@ components:
         season_prefix: { type: string, description: "Limits the rule to part of the series ('s03'); empty is all of it." }
     NumberingPlan:
       type: object
-      required: [moves, set_aside, unchanged, new]
+      required: [moves, set_aside, unmatched, doubtful, blocked, unchanged, new]
       properties:
         moves: { type: array, items: { $ref: "#/components/schemas/NumberingMove" } }
         set_aside: { type: array, items: { $ref: "#/components/schemas/NumberingMove" } }
+        unmatched: { type: array, items: { $ref: "#/components/schemas/NumberingMove" }, description: Parts the new list could not be told to hold. }
+        doubtful: { type: array, items: { $ref: "#/components/schemas/NumberingMove" }, description: Matched on weak evidence, worth a look. }
+        blocked: { type: array, items: { $ref: "#/components/schemas/NumberingMove" }, description: Unmatched parts with files whose place another takes; nothing is applied while there is one. }
         unchanged: { type: integer }
         new: { type: integer }
 

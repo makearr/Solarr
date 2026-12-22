@@ -500,6 +500,7 @@ var ErrNoFranchise = Refusal("media: no such franchise")
 // ErrNoNumbering is a work whose sources offer no other list; ErrUnknownNumbering a basis the work does not have.
 var (
 	ErrNoNumbering      = Refusal("media: the work has no other numbering")
+	ErrNumberingBlocked = Refusal("media: that list has no place for an episode that has a file, and gives its place away")
 	ErrUnknownNumbering = Refusal("media: the work has no such numbering")
 )
 
@@ -508,8 +509,11 @@ type NumberingPlan struct {
 	Moves []NumberingMove
 	// SetAside are parts the new list has no place for whose place it gives to another: kept with their files,
 	// in no group.
-	SetAside  []NumberingMove
-	Unchanged int
+	SetAside []NumberingMove
+	// Unmatched are parts the new list could not be told to hold, Doubtful moves matched on weak evidence, and Blocked
+	// unmatched parts with files whose place another takes: nothing is renumbered while there is one.
+	Unmatched, Doubtful, Blocked []NumberingMove
+	Unchanged                    int
 	// New counts places of the new list no part held.
 	New int
 }
