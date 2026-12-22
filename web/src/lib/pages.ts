@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useInfiniteQuery, type QueryKey } from "@tanstack/react-query";
+import { useInfiniteQuery, type InfiniteData, type QueryKey } from "@tanstack/react-query";
 
 interface Page {
   next_cursor?: string;
@@ -17,13 +17,13 @@ export function useAllPages<P extends Page>(
   queryKey: QueryKey,
   fetch: (cursor: string | undefined) => Promise<P>,
   enabled = true,
-  options: { refetchOnMount?: "always"; refetchInterval?: (first: P | undefined) => number | false } = {},
+  options: { refetchOnMount?: "always"; refetchInterval?: (first: NoInfer<P> | undefined) => number | false } = {},
 ) {
   const { refetchInterval } = options;
-  const query = useInfiniteQuery({
+  const query = useInfiniteQuery<P, Error, InfiniteData<P, string>, QueryKey, string>({
     queryKey,
     refetchOnMount: options.refetchOnMount,
-    refetchInterval: refetchInterval && ((current) => refetchInterval(current.state.data?.pages[0])),
+    refetchInterval: (current) => refetchInterval?.(current.state.data?.pages[0]) ?? false,
     enabled,
     initialPageParam: "",
     queryFn: ({ pageParam }) => fetch(pageParam || undefined),
