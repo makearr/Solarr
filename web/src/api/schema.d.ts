@@ -14244,11 +14244,16 @@ export interface components {
              * @description Audio files still waiting for the background fingerprint sweep; a duplicate among them appears once it reaches them.
              */
             files_pending: number;
-            /** @description True when the library holds more groups than one report shows; the ones with the most to free come first. */
-            limited: boolean;
             /**
              * Format: int64
-             * @description What dropping every copy but the recommended one would free.
+             * @description How many groups the report holds across all its pages.
+             */
+            total: number;
+            /** @description Present when there is another page. */
+            next_cursor?: string;
+            /**
+             * Format: int64
+             * @description What dropping every copy but the recommended one would free, over all pages.
              */
             reclaimable_bytes: number;
             groups: {
@@ -25412,6 +25417,9 @@ export interface operations {
             query?: {
                 /** @description Recompute even when the last report is recent. */
                 refresh?: boolean;
+                /** @description From next_cursor of the previous page; absent on the first. */
+                cursor?: string;
+                limit?: number;
             };
             header?: never;
             path: {
@@ -25421,7 +25429,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The groups, largest reclaimable first. */
+            /** @description One page of the groups, largest reclaimable first. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25430,6 +25438,7 @@ export interface operations {
                     "application/json": components["schemas"]["DuplicateReport"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

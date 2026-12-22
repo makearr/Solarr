@@ -7543,11 +7543,14 @@ type DuplicateReport struct {
 		Title            string `json:"title"`
 	} `json:"groups"`
 
-	// Limited True when the library holds more groups than one report shows; the ones with the most to free come first.
-	Limited bool `json:"limited"`
+	// NextCursor Present when there is another page.
+	NextCursor *string `json:"next_cursor,omitempty"`
 
-	// ReclaimableBytes What dropping every copy but the recommended one would free.
+	// ReclaimableBytes What dropping every copy but the recommended one would free, over all pages.
 	ReclaimableBytes int64 `json:"reclaimable_bytes"`
+
+	// Total How many groups the report holds across all its pages.
+	Total int64 `json:"total"`
 }
 
 // DuplicateResolution defines model for DuplicateResolution.
@@ -14140,6 +14143,10 @@ type ListCategoryDefectsParams struct {
 type GetCategoryDuplicatesParams struct {
 	// Refresh Recompute even when the last report is recent.
 	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
+
+	// Cursor From next_cursor of the previous page; absent on the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // PreviewLibraryFileSettingParams defines parameters for PreviewLibraryFileSetting.
@@ -22101,6 +22108,32 @@ func (siw *ServerInterfaceWrapper) GetCategoryDuplicates(w http.ResponseWriter, 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "refresh"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "refresh", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
 		}
 		return
 	}

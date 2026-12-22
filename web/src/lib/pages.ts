@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useInfiniteQuery, type QueryKey } from "@tanstack/react-query";
+import { useInfiniteQuery, type InfiniteData, type QueryKey } from "@tanstack/react-query";
 
 interface Page {
   next_cursor?: string;
@@ -13,9 +13,17 @@ export async function allPages<P extends Page>(fetch: (cursor: string | undefine
 }
 
 /** A paged list read to its end: the first page shows at once, the rest follow one by one, so a filter or sort on the screen sees every row. */
-export function useAllPages<P extends Page>(queryKey: QueryKey, fetch: (cursor: string | undefined) => Promise<P>, enabled = true) {
-  const query = useInfiniteQuery({
+export function useAllPages<P extends Page>(
+  queryKey: QueryKey,
+  fetch: (cursor: string | undefined) => Promise<P>,
+  enabled = true,
+  options: { refetchOnMount?: "always"; refetchInterval?: (first: NoInfer<P> | undefined) => number | false } = {},
+) {
+  const { refetchInterval } = options;
+  const query = useInfiniteQuery<P, Error, InfiniteData<P, string>, QueryKey, string>({
     queryKey,
+    refetchOnMount: options.refetchOnMount,
+    refetchInterval: (current) => refetchInterval?.(current.state.data?.pages[0]) ?? false,
     enabled,
     initialPageParam: "",
     queryFn: ({ pageParam }) => fetch(pageParam || undefined),

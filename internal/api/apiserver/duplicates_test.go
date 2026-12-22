@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,9 +16,12 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 )
 
-type fakeDuplicates struct{}
+type fakeDuplicates struct{ groups []apiserver.DuplicateGroupRow }
 
-func (fakeDuplicates) Duplicates(_ context.Context, _ int64, roots []int64, _ int) ([]apiserver.DuplicateGroupRow, error) {
+func (f *fakeDuplicates) Duplicates(_ context.Context, _ int64, roots []int64, _ int) ([]apiserver.DuplicateGroupRow, error) {
+	if f.groups != nil {
+		return slices.Clone(f.groups), nil
+	}
 	if len(roots) == 0 {
 		return nil, nil
 	}
@@ -51,7 +56,7 @@ func TestCategoryDuplicates_RecommendsOneCopyAndCountsWhatTheOthersFree(t *testi
 	}
 	var body struct {
 		Reclaimable int64 `json:"reclaimable_bytes"`
-		Limited     bool  `json:"limited"`
+		Total       int   `json:"total"`
 		Groups      []struct {
 			Title      string `json:"title"`
 			KeepReason string `json:"keep_reason"`
@@ -67,7 +72,7 @@ func TestCategoryDuplicates_RecommendsOneCopyAndCountsWhatTheOthersFree(t *testi
 	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Reclaimable != 100 || body.Limited || len(body.Groups) != 1 || !body.Groups[0].Copies[0].Keep || body.Groups[0].Copies[1].Keep ||
+	if body.Reclaimable != 100 || body.Total != 1 || len(body.Groups) != 1 || !body.Groups[0].Copies[0].Keep || body.Groups[0].Copies[1].Keep ||
 		body.Groups[0].Copies[1].Paths[0] != "/media/music/B/01.mp3" || body.Groups[0].KeepReason == "" {
 		t.Errorf("report = %+v, want the flac kept, the mp3 (100 bytes) reclaimable, full paths", body)
 	}
@@ -219,5 +224,86 @@ func TestSimilarVideos_AcrossLibrariesIsForAdministratorsAndNamesEachLibrary(t *
 	}
 	if !body.HashingEnabled || len(body.Groups) != 1 || body.Groups[0].Videos[0].CategoryID != 1 || body.Groups[0].Videos[0].Width != 1920 {
 		t.Errorf("report = %+v, want hashing on and the first video in library 1 at width 1920", body)
+	}
+}
+
+// manyGroups is five groups, two of them freeing the same, in no particular order.
+func manyGroups() []apiserver.DuplicateGroupRow {
+	var groups []apiserver.DuplicateGroupRow
+	for i, size := range []int64{10, 40, 30, 40, 20} {
+		first := int64(20 - 2*i)
+		groups = append(groups, apiserver.DuplicateGroupRow{Title: strconv.Itoa(i), Copies: []apiserver.DuplicateCopyRow{
+			{MediaObjectID: first, SizeBytes: 100}, {MediaObjectID: first + 1, SizeBytes: size},
+		}})
+	}
+	return groups
+}
+
+// The pages walk every group once, most to free first, and groups gone between two pages move nothing.
+func TestCategoryDuplicates_PagesThroughEveryGroupOfTheReport(t *testing.T) {
+	fixture := newWorksFixture(t)
+	fixture.duplicates.groups = manyGroups()
+	category, _ := fixture.createCategoryWithRoot(t, "Music", "/media/music")
+	user := fixture.createUser(t, "listener", settings.RoleReadonly)
+	if err := fixture.cache.SetCategoryAccess(t.Context(), user.ID, category.ID, settings.PermissionRead); err != nil {
+		t.Fatalf("SetCategoryAccess: %v", err)
+	}
+	cookies := fixture.signIn(t, "listener")
+	type page struct {
+		Total       int    `json:"total"`
+		Reclaimable int64  `json:"reclaimable_bytes"`
+		Next        string `json:"next_cursor"`
+		Checking    bool   `json:"checking"`
+		Groups      []struct {
+			Title string `json:"title"`
+		} `json:"groups"`
+	}
+	read := func(cursor string) page {
+		var body page
+		for range 2000 {
+			body = page{}
+			recorder := fixture.do(authedGet(t, cookies, "/api/v1/categories/1/duplicates?limit=2&cursor="+cursor))
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status %d, body %s", recorder.Code, recorder.Body)
+			}
+			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+			if !body.Checking {
+				break
+			}
+			time.Sleep(time.Millisecond)
+		}
+		return body
+	}
+	var titles []string
+	for cursor, pages := "", 0; pages < 5; pages++ {
+		got := read(cursor)
+		if got.Total != 5 || got.Reclaimable != 140 {
+			t.Fatalf("total %d, reclaimable %d; want the whole report's 5 and 140", got.Total, got.Reclaimable)
+		}
+		for _, group := range got.Groups {
+			titles = append(titles, group.Title)
+		}
+		if cursor = got.Next; cursor == "" {
+			break
+		}
+	}
+	if want := []string{"3", "1", "2", "4", "0"}; !slices.Equal(titles, want) {
+		t.Errorf("walked %v, want %v", titles, want)
+	}
+	// The first page's groups are dealt with, the cursor's own among them: the next page starts where it did.
+	next := read("").Next
+	fixture.duplicates.groups = slices.DeleteFunc(manyGroups(), func(g apiserver.DuplicateGroupRow) bool { return g.Title == "1" || g.Title == "3" })
+	fixture.do(authedGet(t, cookies, "/api/v1/categories/1/duplicates?refresh=true"))
+	var rest []string
+	for _, group := range read(next).Groups {
+		rest = append(rest, group.Title)
+	}
+	if want := []string{"2", "4"}; !slices.Equal(rest, want) {
+		t.Errorf("after the first page's groups went: %v, want %v", rest, want)
+	}
+	if recorder := fixture.do(authedGet(t, cookies, "/api/v1/categories/1/duplicates?cursor=%21")); recorder.Code != http.StatusBadRequest {
+		t.Errorf("a broken cursor answered %d", recorder.Code)
 	}
 }

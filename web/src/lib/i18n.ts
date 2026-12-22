@@ -3892,7 +3892,6 @@ const catalogue = {
   "duplicates.kept": "Kept: {value}",
   "duplicates.movedToTheRecycleBinRestorable": "Moved to the recycle bin (restorable for 7 days). The {work} it is on will miss this {part}.",
   "duplicates.noDuplicateFound": "No duplicate {parts} found.",
-  "duplicates.moreThanAreHeldMoreThan": "More than {count} {parts} are held more than once; these {count2} have the most to free, and the rest show once some are dealt with.",
   "duplicates.heldMoreThanOnce": "{count} {value} held more than once.",
   "followPanel.as": " as {value}",
   "followPanel.newAreAddedAutomatically": "{value}{where}{value2}: new {works} are added automatically.",

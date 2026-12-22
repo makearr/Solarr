@@ -1,15 +1,18 @@
 package apiserver
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"path"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/api/authz"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
 // DuplicateGroupRow is one track a library holds more than once and which copy to keep.
@@ -71,14 +74,41 @@ type FingerprintProgress interface {
 	FingerprintProgress(ctx context.Context, rootFolderIDs []int64) (total, pending int64, err error)
 }
 
-// duplicateGroupLimit bounds one report.
-const duplicateGroupLimit = 300
-
 // duplicateReport is what one library's duplicate scan found, kept so a read never waits for the scan.
 type duplicateReport struct {
 	Groups         []DuplicateGroupRow
 	Total, Pending int64
-	Limited        bool
+}
+
+// reclaimable is what giving up every copy but the recommended one of the group would free.
+func (g DuplicateGroupRow) reclaimable() int64 {
+	var total int64
+	for index, copy := range g.Copies {
+		if index != g.Keep {
+			total += copy.SizeBytes
+		}
+	}
+	return total
+}
+
+// cursor names the group's place in a report: what it frees, then its lowest file id, which no other group holds.
+func (g DuplicateGroupRow) cursor() paginate.TextCursor {
+	var lowest int64
+	for _, copy := range g.Copies {
+		if lowest == 0 || copy.MediaObjectID < lowest {
+			lowest = copy.MediaObjectID
+		}
+	}
+	return paginate.TextCursor{Sort: strconv.FormatInt(g.reclaimable(), 10), ID: lowest}
+}
+
+// comparePlaces orders two places of a report: most to free first, then the lower id.
+func comparePlaces(a, b paginate.TextCursor) int {
+	freed := func(c paginate.TextCursor) int64 {
+		value, _ := strconv.ParseInt(c.Sort, 10, 64)
+		return value
+	}
+	return cmp.Or(cmp.Compare(freed(b), freed(a)), cmp.Compare(a.ID, b.ID))
 }
 
 // readDuplicates is the scan of one library: its duplicate groups and how far the fingerprint sweep has come.
@@ -88,11 +118,12 @@ func (s *Server) readDuplicates(ctx context.Context, id int64) (duplicateReport,
 	for i, folder := range folders {
 		roots[i] = folder.ID
 	}
-	groups, err := s.duplicates.Duplicates(ctx, id, roots, duplicateGroupLimit)
+	groups, err := s.duplicates.Duplicates(ctx, id, roots, 0)
 	if err != nil {
 		return duplicateReport{}, err
 	}
-	report := duplicateReport{Groups: groups, Limited: len(groups) >= duplicateGroupLimit}
+	slices.SortFunc(groups, func(a, b DuplicateGroupRow) int { return comparePlaces(a.cursor(), b.cursor()) })
+	report := duplicateReport{Groups: groups}
 	if progress, ok := s.duplicates.(FingerprintProgress); ok {
 		if total, pending, err := progress.FingerprintProgress(ctx, roots); err == nil {
 			report.Total, report.Pending = total, pending
@@ -128,6 +159,10 @@ func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, i
 		writeProblem(w, s.logger, http.StatusServiceUnavailable, TypeUnavailable, "Unavailable", "duplicates are not available")
 		return
 	}
+	after, limit, ok := s.pageRequest(w, params.Cursor, params.Limit)
+	if !ok {
+		return
+	}
 	folders := s.auth.Settings.Snapshot().RootFoldersForCategory(id)
 	rootPath := make(map[int64]string, len(folders))
 	for _, folder := range folders {
@@ -135,6 +170,14 @@ func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, i
 	}
 	answer := s.duplicateScans.Get(id, derefOr(params.Refresh, false))
 	groups := answer.Value.Groups
+	start := 0
+	if !after.Zero() {
+		start, _ = slices.BinarySearchFunc(groups, after, func(group DuplicateGroupRow, place paginate.TextCursor) int {
+			// The group the cursor names was on the page before, so it sorts before the start.
+			return cmp.Or(comparePlaces(group.cursor(), place), -1)
+		})
+	}
+	page, next := cutPage(groups[start:min(start+limit+1, len(groups))], limit, DuplicateGroupRow.cursor)
 	type copyView struct {
 		MediaObjectID int64    `json:"media_object_id"`
 		WorkID        int64    `json:"work_id"`
@@ -156,28 +199,29 @@ func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, i
 	}
 	report := struct {
 		ReclaimableBytes int64       `json:"reclaimable_bytes"`
-		Limited          bool        `json:"limited"`
+		Total            int         `json:"total"`
+		NextCursor       *string     `json:"next_cursor,omitempty"`
 		FilesTotal       int64       `json:"files_total"`
 		FilesPending     int64       `json:"files_pending"`
 		Checking         bool        `json:"checking"`
 		CheckedAt        *time.Time  `json:"checked_at,omitempty"`
 		Groups           []groupView `json:"groups"`
 	}{
-		Groups: make([]groupView, 0, len(groups)), Limited: answer.Value.Limited, Checking: answer.Checking,
+		Groups: make([]groupView, 0, len(page)), Total: len(groups), NextCursor: next, Checking: answer.Checking,
 		FilesTotal: answer.Value.Total, FilesPending: answer.Value.Pending,
 	}
 	if answer.Has {
 		report.CheckedAt = &answer.At
 	}
 	for _, group := range groups {
-		view := groupView{Artist: group.Artist, Title: group.Title, KeepReason: group.KeepReason}
+		report.ReclaimableBytes += group.reclaimable()
+	}
+	for _, group := range page {
+		view := groupView{Artist: group.Artist, Title: group.Title, KeepReason: group.KeepReason, ReclaimableBytes: group.reclaimable()}
 		for index, copy := range group.Copies {
 			paths := make([]string, len(copy.Paths))
 			for i, one := range copy.Paths {
 				paths[i] = path.Join(rootPath[one.RootFolderID], one.RelPath)
-			}
-			if index != group.Keep {
-				view.ReclaimableBytes += copy.SizeBytes
 			}
 			view.Copies = append(view.Copies, copyView{
 				MediaObjectID: copy.MediaObjectID, WorkID: copy.WorkID, Album: copy.Album, SizeBytes: copy.SizeBytes,
@@ -186,7 +230,6 @@ func (s *Server) GetCategoryDuplicates(w http.ResponseWriter, r *http.Request, i
 			})
 		}
 		report.Groups = append(report.Groups, view)
-		report.ReclaimableBytes += view.ReclaimableBytes
 	}
 	writeJSON(w, s.logger, http.StatusOK, report)
 }
