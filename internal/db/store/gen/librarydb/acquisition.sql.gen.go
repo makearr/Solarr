@@ -172,7 +172,6 @@ func (q *Queries) CountRecycleBin(ctx context.Context) (int64, error) {
 }
 
 const createAcquisition = `-- name: CreateAcquisition :one
-
 INSERT INTO acquisition (id, desired_item_id, candidate_id, indexer_id, candidate_guid,
                          candidate_title, search_terms, downloader_id,
                          download_client_ref, download_dir, client_category,
@@ -212,7 +211,6 @@ type CreateAcquisitionParams struct {
 	PartsJson         string
 }
 
-// Candidates, decisions and provenance. Column lists follow table order.
 func (q *Queries) CreateAcquisition(ctx context.Context, arg CreateAcquisitionParams) (Acquisition, error) {
 	row := q.db.QueryRowContext(ctx, createAcquisition,
 		arg.DesiredItemID,
@@ -1153,6 +1151,25 @@ DELETE FROM blocklisted_release WHERE id = ?
 
 func (q *Queries) RemoveFromBlocklist(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, removeFromBlocklist, id)
+	return err
+}
+
+const retireAcquisitionClientRef = `-- name: RetireAcquisitionClientRef :exec
+
+UPDATE acquisition SET download_client_ref = download_client_ref || '#' || id
+WHERE downloader_id = ? AND download_client_ref = ? AND state IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED')
+`
+
+type RetireAcquisitionClientRefParams struct {
+	DownloaderID      int64
+	DownloadClientRef string
+}
+
+// Candidates, decisions and provenance. Column lists follow table order.
+// A client that is given the same download again answers the same reference (a torrent's info hash), which one row per
+// reference holds: a row that is no longer in flight gives it up.
+func (q *Queries) RetireAcquisitionClientRef(ctx context.Context, arg RetireAcquisitionClientRefParams) error {
+	_, err := q.db.ExecContext(ctx, retireAcquisitionClientRef, arg.DownloaderID, arg.DownloadClientRef)
 	return err
 }
 

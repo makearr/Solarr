@@ -1,5 +1,11 @@
 -- Candidates, decisions and provenance. Column lists follow table order.
 
+-- A client that is given the same download again answers the same reference (a torrent's info hash), which one row per
+-- reference holds: a row that is no longer in flight gives it up.
+-- name: RetireAcquisitionClientRef :exec
+UPDATE acquisition SET download_client_ref = download_client_ref || '#' || id
+WHERE downloader_id = ? AND download_client_ref = ? AND state IN ('IMPORTED', 'CLEANED', 'FAILED', 'CANCELLED');
+
 -- name: CreateAcquisition :one
 INSERT INTO acquisition (id, desired_item_id, candidate_id, indexer_id, candidate_guid,
                          candidate_title, search_terms, downloader_id,

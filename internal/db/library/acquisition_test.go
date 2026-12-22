@@ -369,3 +369,38 @@ func TestAcquisitions_DeleteOldFinishedKeepsWhatIsRunningRecentOrStillProvesAFil
 		}
 	}
 }
+
+// A torrent added again keeps its hash as the client's reference: the finished row gives it up, a running one does not.
+func TestAcquisitions_CreateTakesBackAReferenceOnlyFromAFinishedRow(t *testing.T) {
+	opened, _ := newLibrary(t)
+	work := createWork(t, opened, "music", "Discovery")
+	item := createDesired(t, opened, work.ID, "SET", 12)
+	other := createDesired(t, opened, createWork(t, opened, "music", "Homework").ID, "SET", 12)
+	acquisitions := library.NewAcquisitions(opened)
+	create := func(itemID int64) (library.Acquisition, error) {
+		return acquisitions.Create(t.Context(), library.NewAcquisition{
+			DesiredItemID: &itemID, DownloaderID: 1, DownloadClientRef: "abc123", Protocol: "torrent", State: "QUEUED", CreatedAt: 1, UpdatedAt: 1,
+		})
+	}
+	first, err := create(item.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := create(other.ID); err == nil {
+		t.Error("a second running row took the reference of the first")
+	}
+	for _, state := range []string{"FAILED", "CANCELLED", "IMPORTED", "CLEANED"} {
+		if err := acquisitions.SetState(t.Context(), first.ID, state, "", 2); err != nil {
+			t.Fatal(err)
+		}
+		again, err := create(item.ID)
+		if err != nil {
+			t.Fatalf("after %s: %v", state, err)
+		}
+		old, err := acquisitions.Get(t.Context(), first.ID)
+		if err != nil || old.DownloadClientRef == "abc123" || again.DownloadClientRef != "abc123" {
+			t.Fatalf("after %s: old = %q, new = %q, %v", state, old.DownloadClientRef, again.DownloadClientRef, err)
+		}
+		first = again
+	}
+}
