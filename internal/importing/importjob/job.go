@@ -903,6 +903,10 @@ func (j *Job) commitCluster(
 		groupDecisions := make([]library.UnitDecision, len(group.members))
 		for k := range group.members {
 			groupDecisions[k] = result.Decisions[k]
+			// Without a library nothing is placed, whatever the type's lookup says of its files.
+			if request.CategoryID == 0 && groupDecisions[k].Decision == library.UnitQueue && groupDecisions[k].Reason != importbatch.ReasonPreview {
+				groupDecisions[k].Reason = importbatch.ReasonNoLibrary
+			}
 		}
 		if err := j.sessions.SetUnitDecisions(ctx, sessionID, groupDecisions); err != nil {
 			return fmt.Errorf("importjob: record decisions: %w", err)

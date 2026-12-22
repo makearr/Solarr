@@ -82,3 +82,15 @@ func TestJob_TheLastAttemptFailsTheUndecidedUnitWithItsCause(t *testing.T) {
 		t.Errorf("session = %+v, units = %q; want %q", session, got, want)
 	}
 }
+
+// An import without a library says its units wait for one, not what a type made of their files.
+func TestJob_AnImportDecidedLaterSaysItWaitsForALibrary(t *testing.T) {
+	fx := newFixture(t, "Film.2001/Film.2001.mkv")
+	writeFile(t, fx.fsys, filepath.Join(root, "Film.2001/Film.2001.mkv"), 1<<20)
+	if err := fx.run(t, fx.job(t, 0.90), importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual}); err != nil {
+		t.Fatal(err)
+	}
+	if _, got := fx.unitOutcomes(t, library.ImportDone); !slices.Equal(got, []string{"Film.2001 QUEUE it waits for a library"}) {
+		t.Errorf("units = %q", got)
+	}
+}

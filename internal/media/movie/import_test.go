@@ -392,7 +392,7 @@ func TestImportAtARaisedThresholdHoldsALooseMatch(t *testing.T) {
 		placed    bool
 	}{
 		{"the session's", 0.9, library.UnitDecision{UnitID: 5, Decision: library.UnitCommit, Confidence: 1}, true},
-		{"a second opinion's", math.Nextafter(0.9, 1), library.UnitDecision{UnitID: 5, Decision: library.UnitQueue, Confidence: 0.6, Reason: "no film of the library was found in it"}, false},
+		{"a second opinion's", math.Nextafter(0.9, 1), library.UnitDecision{UnitID: 5, Decision: library.UnitQueue, Confidence: 0.6, Reason: "no suggestion is sure enough"}, false},
 	} {
 		importer, _, write, _ := newImporter(t)
 		unit := inspect.Unit{Directory: "The.Example.Film.1998.1080p", Media: []inspect.File{write("The.Example.Film.1998.1080p/The.Example.Film.1998.1080p.mkv")}}

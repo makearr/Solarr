@@ -128,6 +128,7 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 		}
 		if workID <= 0 {
 			decision.Confidence, decision.CandidatesJSON = batch.BestConfidence(candidates), library.CandidatesJSON(candidates)
+			decision.Reason = batch.HeldReason(candidates, decision.Reason)
 			units[index] = Identified[singleWork]{Decision: decision}
 			continue
 		}

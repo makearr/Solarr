@@ -18,6 +18,20 @@ import (
 // ReasonPreview is why a unit a preview run would otherwise have placed waits for a person.
 const ReasonPreview = "held for review"
 
+// ReasonNoLibrary is why a unit of an import without a library waits.
+const ReasonNoLibrary = "it waits for a library"
+
+// HeldReason is why a unit waits although its candidates are listed; none is the reason when there are none.
+func HeldReason(candidates []model.Identification, none string) string {
+	switch {
+	case len(candidates) == 0:
+		return none
+	case len(candidates) > 1 && candidates[0].Fit != nil && candidates[1].Fit != nil && candidates[0].Fit.Score == candidates[1].Fit.Score:
+		return "several suggestions fit equally well"
+	}
+	return "no suggestion is sure enough"
+}
+
 // ReasonNothingNew skips a unit that adds nothing its work lacks; the download brought nothing usable, so it fails and is
 // blocklisted (user, 2026-10-24), as Sonarr's "not an upgrade" release.
 const ReasonNothingNew = "nothing in it is missing from the library or better than what it holds"

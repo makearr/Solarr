@@ -49,11 +49,11 @@ export function MetadataTypeTab({ entry }: { entry: TypeDefaults }) {
   return (
     <section className="flex flex-col gap-3">
       <p className="max-w-2xl text-sm text-ink-muted">
-        {t("typeDefaults.intro", { name: name.toLowerCase() })}
+        {t("typeDefaults.intro", { name: name })}
       </p>
       <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-surface p-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold">{t("typeDefaults.orderForTolowercaseLibraries", { toLowerCase: name.toLowerCase() })}</h2>
+          <h2 className="text-sm font-semibold">{t("typeDefaults.orderForTolowercaseLibraries", { toLowerCase: name })}</h2>
           <Chip>{entry.metadata_custom ? t("typeDefaults.changedHere") : t("typeDefaults.theShippedOrder")}</Chip>
           {entry.metadata_custom && (
             <Button className="ml-auto" busy={save.isPending} onClick={() => set([])}>
@@ -80,7 +80,7 @@ export function MetadataTypeTab({ entry }: { entry: TypeDefaults }) {
         </ol>
         {unused.length > 0 && (
           <div className="flex flex-col gap-1 border-t border-border-subtle pt-2 text-sm">
-            <span className="text-xs text-ink-muted">{t("typeDefaults.offForTolowercaseLibraries", { toLowerCase: name.toLowerCase() })}</span>
+            <span className="text-xs text-ink-muted">{t("typeDefaults.offForTolowercaseLibraries", { toLowerCase: name })}</span>
             {unused.map((provider) => (
               <div key={provider.key} className="flex flex-wrap items-center gap-2">
                 <span>{provider.label}</span>
@@ -127,7 +127,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
   if (entry.available_targets.length === 0 && entry.available_profiles.length === 0 && entry.available_languages.length === 0) return null;
   const targetValue = entry.target_auto ? "auto" : String(entry.target_id ?? "");
   return (
-    <Card title={name} help={t("typeDefaults.whatALibraryFollowsUntilIt", { name: name.toLowerCase() })}>
+    <Card title={name} help={t("typeDefaults.whatALibraryFollowsUntilIt", { name: name })}>
       <div className="grid gap-3 sm:grid-cols-2">
         {entry.available_targets.length > 0 && (
           <label className={labelStyle}>
@@ -190,7 +190,7 @@ function TypeQualityCard({ entry }: { entry: TypeDefaults }) {
           ))}
           {addable.length > 0 && (
             <select
-              aria-label={t("typeDefaults.addAQualityProfileToThe", { name: name.toLowerCase() })}
+              aria-label={t("typeDefaults.addAQualityProfileToThe", { name: name })}
               className={`${inputStyle} max-w-64`}
               value=""
               disabled={save.isPending}

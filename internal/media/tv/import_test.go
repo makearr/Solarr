@@ -263,7 +263,7 @@ func TestImportReportsHowSureItIsAndResolvesNothingBelowTheRequestsThreshold(t *
 		resolved  bool
 	}{
 		{"the session's", 0.9, library.UnitDecision{UnitID: 1, Decision: library.UnitQueue, Confidence: 1, Reason: batch.ReasonPreview}, true},
-		{"above an exact match", math.Nextafter(1, 2), library.UnitDecision{UnitID: 1, Decision: library.UnitQueue, Confidence: 0.6, Reason: "no episode of a known series was found in it"}, false},
+		{"above an exact match", math.Nextafter(1, 2), library.UnitDecision{UnitID: 1, Decision: library.UnitQueue, Confidence: 0.6, Reason: "no suggestion is sure enough"}, false},
 	} {
 		service, opened := newService(t, searchSkyhook{series: fixtureSkyhook()}, fakeTVmaze{err: tvmaze.ErrNotFound})
 		fake := clock.NewFakeAtEpoch()

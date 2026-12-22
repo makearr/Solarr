@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Clearer wording: a held item with suggestions says that none is sure enough or several fit equally, an import decided later says it waits for a library, and the metadata type pages write the type's own name.
 - Fixed: on a narrow phone screen the menu button was pushed off the header; the search box now gives way instead.
 - Review and import results name the year of every suggested film, series, album, book or comic, so works of one name can be told apart.
 - Importing into a chosen library now also says what another media type reads in a folder that library knows nothing of (a series episode in a film library), so it can be sent there.
