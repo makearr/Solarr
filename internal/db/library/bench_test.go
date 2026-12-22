@@ -599,13 +599,42 @@ func TestADR28_DeepDescendingCursorSeeksRatherThanScans(t *testing.T) {
 // O(works). Measured 2026-10-02 at 500k files: size p99 29ms, profile 49ms, genre 57ms, tag 65ms, status 117ms.
 const albumSortTarget = 150 * time.Millisecond
 
+// followedAlbums is a real library's size: most of its albums are followed ones without a file yet.
+const followedAlbums = 250_000
+
+// addFollowedAlbums puts works without files beside the corpus.
+func addFollowedAlbums(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+		INSERT INTO work (media_type, canonical_title, sort_title, year, added_at, updated_at)
+		SELECT 'music', 'Followed ' || i, 'followed ' || printf('%06d', (i * 7919) % 1000000), 1960 + i % 60, i, i FROM n`, followedAlbums)
+	return err
+}
+
 // The Albums sorts that read a correlated subquery per work (M1g 1.4) have no index to walk: every page computes the
 // expression for every work. Measured at the corpus scale, with a desired item per work and a tag on a third of them.
 func TestADR28_AlbumSortsStayUnderTheirTarget(t *testing.T) {
 	timed(t)
+	timeAlbumSorts(t, "albums", albumSortTarget, nil)
+}
 
+// librarySortLimit guards the same sorts at a real library's size, where they are over the page target: measured
+// 2026-12-22, size p99 89ms, profile 217ms, genre 230ms, tag 267ms, status 440ms.
+const librarySortLimit = 650 * time.Millisecond
+
+func TestADR28_AlbumSortsAtLibrarySizeStayUnderTheirLimit(t *testing.T) {
+	timed(t)
+	timeAlbumSorts(t, "albums at library size", librarySortLimit, addFollowedAlbums)
+}
+
+func timeAlbumSorts(t *testing.T, name string, limit time.Duration, grow func(context.Context, *sql.Tx) error) {
+	t.Helper()
 	opened := writableCorpus(t)
 	err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		if grow != nil {
+			if err := grow(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO desired_item (work_id, media_ref, media_sort_key, category_id, profile_id,
 			monitored, satisfaction_kind, present_count, state, dirty)
 			SELECT id, '', '', 1, 1 + id % 3, 1, 'SET', 0, 'MISSING', 0 FROM work`); err != nil {
@@ -630,7 +659,7 @@ func TestADR28_AlbumSortsStayUnderTheirTarget(t *testing.T) {
 				t.Fatalf("List %q: %v", sort, err)
 			}
 		})
-		assertTarget(t, "albums sorted by "+string(sort), durations, albumSortTarget)
+		assertTarget(t, name+" sorted by "+string(sort), durations, limit)
 	}
 }
 
