@@ -68,7 +68,7 @@ const BASE_FIELDS: readonly FilterField[] = [
 ];
 
 /** What a custom filter may name for a type: the base fields, the lead where there is one, and its own facets. */
-export function filterFieldsOf(info: MediaTypeInfo | undefined, profiles: readonly { id: number; name: string }[] = []): FilterField[] {
+function filterFieldsOf(info: MediaTypeInfo | undefined, profiles: readonly { id: number; name: string }[] = []): FilterField[] {
   const lead = info?.roles.find((role) => role.lead);
   const profile: FilterField[] = profiles.length > 0 ? [{ key: "profile", label: t("workIndex.qualityProfile"), kind: "enum", choices: profiles.map((entry) => [String(entry.id), entry.name] as const) }] : [];
   const fields: FilterField[] = [...BASE_FIELDS, ...profile, ...(lead ? [{ key: "artist", label: lead.label, kind: "text" as const }] : [])];
@@ -86,7 +86,7 @@ export function filterFieldsOf(info: MediaTypeInfo | undefined, profiles: readon
 }
 
 /** What the list can be ordered by: the base orders, the lead where there is one, and the type's sortable facets. */
-export function sortChoicesOf(info: MediaTypeInfo | undefined): [string, string][] {
+function sortChoicesOf(info: MediaTypeInfo | undefined): [string, string][] {
   const lead = info?.roles.find((role) => role.lead);
   const choices: [string, string][] = [
     ...(lead ? [["artist", lead.label] as [string, string]] : []),

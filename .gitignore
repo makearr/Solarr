@@ -68,3 +68,6 @@ web/e2e/out/
 web/e2e/node_modules/
 
 graphify-out/
+
+# Playwright's own output when it is run from web/.
+/web/test-results/

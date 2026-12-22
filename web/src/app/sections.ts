@@ -89,7 +89,7 @@ export const SETTINGS: Section = {
   ],
 };
 
-export const GLOBAL_SECTIONS: readonly Section[] = [ACTIVITY, CONNECTIONS, SETTINGS];
+const GLOBAL_SECTIONS: readonly Section[] = [ACTIVITY, CONNECTIONS, SETTINGS];
 
 /** A library's four entries after its own levels: what it lacks, what happened and how it stands, its files, its
  *  configuration. */
@@ -197,7 +197,7 @@ export function pageTier(path: string): Tier {
 const LAST_TAB_PREFIX = "solarr.tab.";
 
 /** The tab a section was last left on, so its sidebar entry returns there; undefined when none is remembered. */
-export function lastTab(section: Section, viewer: Viewer): SectionTab | undefined {
+function lastTab(section: Section, viewer: Viewer): SectionTab | undefined {
   try {
     const label = localStorage.getItem(LAST_TAB_PREFIX + section.key);
     return visibleTabs(section, viewer).find((tab) => tab.label === label);

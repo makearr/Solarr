@@ -64,7 +64,7 @@ const OWNED: readonly [keyof AudioRules, string][] = [
 ];
 
 /** The container format a file extension (or an older profile's "m4a") stands for; the server's own table. */
-export const CONTAINER_OF: Record<string, string> = {
+const CONTAINER_OF: Record<string, string> = {
   m4a: "mp4", m4b: "mp4", mp4: "mp4", mp3: "mp3", flac: "flac", wav: "wav", ogg: "ogg", oga: "ogg",
   opus: "ogg", wma: "asf", asf: "asf", aac: "aac", ape: "ape", mka: "matroska", mkv: "matroska",
   m4v: "mp4", mov: "mp4", webm: "matroska", avi: "avi", wmv: "asf", mpg: "mpeg", mpeg: "mpeg", vob: "mpeg",
@@ -113,7 +113,7 @@ function parseLanguages(doc: Document): LanguagePreferences {
 const KBPS = /^(\d+(?:\.\d+)?)\s*kbps$/i;
 
 /** The kbps number of "320kbps"; the value unchanged when it has another unit. */
-export function kbps(value: string | undefined): string {
+function kbps(value: string | undefined): string {
   const match = KBPS.exec(value ?? "");
   return match ? match[1]! : (value ?? "");
 }

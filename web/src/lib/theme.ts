@@ -12,7 +12,7 @@ export interface ThemeDefinition {
   readonly base: "light" | "dark";
 }
 
-export const THEMES = [
+const THEMES = [
   { id: "light", label: t("theme.light"), base: "light" },
   { id: "dark", label: t("theme.dark"), base: "dark" },
   { id: "jellyfin", label: "Jellyfin", base: "dark" },
@@ -59,14 +59,14 @@ const MODE_KEY = "solarr.mode";
 const SCHEME_KEY = "solarr.scheme";
 const DEFAULT_BASE: ThemeDefinition = { id: "light", label: t("theme.light"), base: "light" };
 
-export function definition(id: string): ThemeDefinition {
+function definition(id: string): ThemeDefinition {
   return THEMES.find((theme) => theme.id === id) ?? DEFAULT_BASE;
 }
 
 /** The colour scheme of a fresh install. */
 export const DEFAULT_SCHEME = "nord";
 
-export function scheme(id: string): SchemeDefinition {
+function scheme(id: string): SchemeDefinition {
   return SCHEMES.find((entry) => entry.id === id) ?? SCHEMES.find((entry) => entry.id === DEFAULT_SCHEME)!;
 }
 

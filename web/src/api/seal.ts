@@ -5,7 +5,7 @@ import { gcm } from "@noble/ciphers/aes.js";
 
 /** A secret sealed for the server (internal/api/auth/transport.go): X25519 with a fresh key per value, HKDF-SHA256,
  *  AES-256-GCM. Pure JavaScript, because WebCrypto is missing on plain-HTTP pages, the very case this is for. */
-export const SEALED_PREFIX = "encv1:";
+const SEALED_PREFIX = "encv1:";
 const SEAL_INFO = "solarr:transport-seal:v1";
 
 /** sealWith encrypts one value for the server's public key; the ephemeral key and nonce are only fixed by tests. */
@@ -22,7 +22,7 @@ export function sealWith(
 }
 
 /** isSecretField names the request fields that carry a password, an API key or client credentials; a proxy URL is one once it names a user. */
-export function isSecretField(name: string, value?: string): boolean {
+function isSecretField(name: string, value?: string): boolean {
   if (name === "proxy_url" || name === "egress_proxy_url") return value?.includes("@") ?? false;
   return name === "password" || name === "api_key" || name === "credentials" || name.endsWith("_api_key");
 }
@@ -41,7 +41,7 @@ export function sealSecrets(value: unknown, seal: (plain: string) => string): un
   );
 }
 
-export function base64(bytes: Uint8Array): string {
+function base64(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary);

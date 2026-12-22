@@ -2,7 +2,7 @@
 export type SpeedSample = { at: number; bytesPerSec: number };
 
 /** How many readings the dashboard's graph keeps: ten minutes at the queue's five-second refresh. */
-export const SPEED_SAMPLES = 120;
+const SPEED_SAMPLES = 120;
 
 /** appendSample adds a reading unless it repeats the last one's time, keeping the newest `max`. */
 export function appendSample(samples: readonly SpeedSample[], sample: SpeedSample, max = SPEED_SAMPLES): SpeedSample[] {

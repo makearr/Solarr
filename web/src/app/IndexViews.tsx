@@ -115,7 +115,7 @@ export function posterRowHeight(options: PosterOptions, cellWidth: number, image
 const FAVORITE_SUBJECT = { works: "work", artists: "person", tracks: "work_part" } as const;
 
 /** The heart of an album, artist or track. */
-export function EntryHeart({ entry }: { entry: IndexEntry }) {
+function EntryHeart({ entry }: { entry: IndexEntry }) {
   return <HeartButton subject={FAVORITE_SUBJECT[entry.kind]} id={entry.id} name={entry.title} />;
 }
 

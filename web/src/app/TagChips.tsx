@@ -11,7 +11,7 @@ import { useTagTree } from "@/lib/resources";
 type TagNode = components["schemas"]["TagNode"];
 
 /** A list's tag chips as the URL carries them, "12,-7": ids a work must carry, negative ones it must not. */
-export function parseChips(value: string): number[] {
+function parseChips(value: string): number[] {
   return value.split(",").map((field) => Number(field.trim())).filter((id) => Number.isInteger(id) && id !== 0);
 }
 
