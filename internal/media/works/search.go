@@ -282,7 +282,10 @@ func (y yardstick[W]) requireUpgrade(decision *model.Decision, release Release) 
 	blanked := release.Facts
 	blanked.File.Source, blanked.File.ReleaseGroup, blanked.File.ProperRepack = "", "", false
 	likeForLike := judge.EvaluateInOrder(y.rules, blanked, y.languagePolicy)
-	recordedAgainst := judge.EvaluateInOrder(y.rules, release.Facts, y.languagePolicy)
+	// A file has a release name and group, never seeders or a protocol, so neither side scores by those here.
+	named := release.Facts
+	named.Release = score.ReleaseFacts{Title: named.Release.Title, ReleaseGroup: named.Release.ReleaseGroup}
+	recordedAgainst := judge.EvaluateInOrder(y.rules, named, y.languagePolicy)
 	wanted := "better than the files you have"
 	if release.Parts == nil {
 		wanted = "better than the file you have"
@@ -302,7 +305,7 @@ func (y yardstick[W]) requireUpgrade(decision *model.Decision, release Release) 
 				owned = judge.WithRevision(owned, ownedFile.ProperRepack, true)
 			}
 		}
-		if !judge.UpgradeBeats(y.rules, candidate, owned, ownedFile, -1) {
+		if !judge.UpgradeBeats(y.rules, candidate, owned, ownedFile, judge.MinScoreGain(y.rules, ownedFile)) {
 			decision.Outcome = model.OutcomeReject
 			decision.Rejections = append(decision.Rejections, model.Rejection{Rule: "upgrade", Field: "quality", Wanted: wanted, Got: "not better"})
 			return

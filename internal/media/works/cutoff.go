@@ -175,7 +175,7 @@ func (c Cutoff) settle(ctx context.Context, snapshot *settings.Snapshot, item li
 			}
 		}
 		for _, file := range part {
-			if judge.UpgradeBeats(rules, judge.EvaluateInOrder(rules, file.Facts, language), judge.EvaluateInOrder(rules, keeper.Facts, language), keeper.Facts.File, -1) {
+			if judge.UpgradeBeats(rules, judge.EvaluateInOrder(rules, file.Facts, language), judge.EvaluateInOrder(rules, keeper.Facts, language), keeper.Facts.File, judge.MinScoreGain(rules, keeper.Facts.File)) {
 				keeper = file
 			}
 		}

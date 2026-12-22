@@ -1,6 +1,7 @@
 package works
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -67,7 +68,7 @@ func PlaceSingleFile(
 	}
 	if len(roots) > 0 && kind.Probe != nil {
 		if measured, ok := kind.Probe(ctx, sourceAbs); ok {
-			rejection, err := RefuseWorse(ctx, deps, request.CategoryID, workID, measured, sourceAbs)
+			rejection, err := RefuseWorse(ctx, deps, request.CategoryID, workID, measured, sourceAbs, cmp.Or(request.ReleaseTitle, path.Base(request.SourcePath)))
 			if err != nil {
 				return nil, err
 			}

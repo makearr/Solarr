@@ -45,6 +45,15 @@ func ForUpgrade(profiles []RankedProfile) []RankedProfile {
 // counts as better than the file it would replace.
 const upgradeSlack = 0.5
 
+// MinScoreGain is how much more an otherwise equal release must score to replace the incumbent: the leading profile's,
+// when what the incumbent came in as is known; -1 (never on the score) when it is not, or no profile says.
+func MinScoreGain(profiles []RankedProfile, incumbent score.FileFacts) float64 {
+	if len(profiles) == 0 || !incumbent.ReleaseKnown {
+		return -1
+	}
+	return profiles[0].Upgrade.MinDelta
+}
+
 // UpgradeBeats says whether a candidate beats the file it replaces, hesitantly: a file already on the target's container, codecs, resolution, frame rate or sample rate and channels is on target whatever its bitrate (a transcode lands near, not on it), other files need a number clearly nearer, and equal tiers keep the incumbent.
 func UpgradeBeats(profiles []RankedProfile, candidate, incumbent model.Decision, incumbentFile score.FileFacts, minScoreGain float64) bool {
 	ignoreRates := len(profiles) > 0 && profiles[0].Target != nil && quality.MeetsTarget(*profiles[0].Target, incumbentFile)

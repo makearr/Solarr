@@ -28,6 +28,8 @@ type EpisodeFile struct {
 	// for a file that has no record, a scanned one.
 	ReleaseSource, ReleaseGroup string
 	Revision                    int64
+	// ReleaseTitle is the release name of that record, the one thing a score by name can read of an owned file.
+	ReleaseTitle string
 }
 
 // ReleaseKnown says the file's source, group and revision were recorded when it was grabbed.
@@ -40,7 +42,7 @@ func (r SeriesReader) episodeFiles(ctx context.Context, workID int64) (map[strin
        COALESCE(ma.audio_codec, ''), COALESCE(ma.audio_channels, ''), COALESCE(ma.subtitles, ''),
        COALESCE(mo.video_bitrate, 0), COALESCE(mo.duration_ms, 0), COALESCE(ma.container, ''),
        COALESCE(ma.languages, ''), COALESCE(ma.frame_rate, 0), COALESCE(mo.audio_bitrate, 0), COALESCE(ma.crf, 0), COALESCE(ma.colour_depth, 0), COALESCE(ma.chapter_count, -1),
-       COALESCE(lp.rel_path, ''), COALESCE(r.source, ''), COALESCE(r.release_group, ''), COALESCE(r.revision, 0)
+       COALESCE(lp.rel_path, ''), COALESCE(r.source, ''), COALESCE(r.release_group, ''), COALESCE(r.revision, 0), COALESCE(r.release_title, '')
 FROM desired_item_file f
 JOIN desired_item d ON d.id = f.desired_item_id
 JOIN media_object mo ON mo.id = f.media_object_id
@@ -60,7 +62,7 @@ ORDER BY f.media_ref, mo.id`, workID)
 		if err := rows.Scan(&ref, &file.MediaObjectID, &file.SizeBytes, &file.Resolution, &file.VideoCodec, &file.HDR,
 			&file.AudioCodec, &file.AudioChannels, &subtitles, &file.VideoBitrate, &file.DurationMs, &file.Container,
 			&languages, &file.FrameRate, &file.AudioBitrate, &file.CRF, &file.ColourDepth, &file.Chapters, &file.RelPath,
-			&file.ReleaseSource, &file.ReleaseGroup, &file.Revision); err != nil {
+			&file.ReleaseSource, &file.ReleaseGroup, &file.Revision, &file.ReleaseTitle); err != nil {
 			return nil, fmt.Errorf("library: scan episode file: %w", err)
 		}
 		file.Subtitles = jsonStrings(nullString(subtitles))

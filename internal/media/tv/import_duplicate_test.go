@@ -48,7 +48,7 @@ func TestImportJudgesACopyByItsPictureOnlyForTheEpisodeItIsNamedAs(t *testing.T)
 	}
 	reader := library.NewSeriesReader(opened)
 	free := int64(1 << 40)
-	var refuse func(context.Context, int64, int64, mediatool.Measured, string, library.EpisodeFile) (*model.Rejection, error)
+	var refuse func(context.Context, int64, int64, mediatool.Measured, string, string, library.EpisodeFile) (*model.Rejection, error)
 	importer := func(below bool, same func(context.Context, int64, uint64, int64) ([]int64, error)) tv.Importer {
 		return tv.NewImporter(tv.ImporterConfig{
 			FS: fsys, Roots: oneRoot{settings.RootFolder{ID: 9, Path: "/library", Online: true, Writable: true, FreeBytes: &free, TotalBytes: &free}},
@@ -101,7 +101,7 @@ func TestImportJudgesACopyByItsPictureOnlyForTheEpisodeItIsNamedAs(t *testing.T)
 		t.Fatalf("a copy of the same size as the held file is skipped even below the cutoff: %+v", d)
 	}
 
-	refuse = func(context.Context, int64, int64, mediatool.Measured, string, library.EpisodeFile) (*model.Rejection, error) {
+	refuse = func(context.Context, int64, int64, mediatool.Measured, string, string, library.EpisodeFile) (*model.Rejection, error) {
 		return &model.Rejection{Rule: "not_an_upgrade"}, nil
 	}
 	worse := run(importer(true, sameAsHeld), 5, "Example.Show.S01E01.720p.WEB-DL.H.264-GRP.mkv")

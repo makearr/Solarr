@@ -161,7 +161,7 @@ func partFiles(ctx context.Context, reader library.SeriesReader, itemID int64) (
 // FileFacts is what the probe measured of a comic file, as the facts a profile or a target judges: the archive format and
 // the median page edges (Width is the short edge, Height the long one).
 func FileFacts(file library.ArchivePartFile) score.Facts {
-	return score.Facts{File: score.FileFacts{
+	return score.Facts{Release: score.ReleaseFacts{Title: file.ReleaseTitle, ReleaseGroup: file.ReleaseGroup}, File: score.FileFacts{
 		Container: file.Container, Extension: file.Container, Width: file.Short, Height: file.Long,
 		Source: file.ReleaseSource, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, ReleaseKnown: file.Revision > 0,
 	}}

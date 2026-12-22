@@ -20,6 +20,7 @@ type ArchivePartFile struct {
 	Short, Long                 int
 	ReleaseSource, ReleaseGroup string
 	Revision                    int64
+	ReleaseTitle                string
 }
 
 // ArchivePartFiles lists every file of every part of an item, the incumbent (lowest media object id) first.
@@ -27,7 +28,7 @@ func (r SeriesReader) ArchivePartFiles(ctx context.Context, itemID int64) ([]Arc
 	rows, err := r.store.Read().QueryContext(ctx,
 		`SELECT f.media_ref, mo.id, f.added_at, p.monitored, mo.size_bytes, COALESCE(ma.container, ''), COALESCE(ma.image_format, ''),
        COALESCE(ma.page_count, 0), COALESCE(mo.width, 0), COALESCE(mo.height, 0),
-       COALESCE(r.source, ''), COALESCE(r.release_group, ''), COALESCE(r.revision, 0)
+       COALESCE(r.source, ''), COALESCE(r.release_group, ''), COALESCE(r.revision, 0), COALESCE(r.release_title, '')
 FROM desired_item_file f
 JOIN desired_item d ON d.id = f.desired_item_id
 JOIN work_part p ON p.work_id = d.work_id AND p.media_ref = f.media_ref
@@ -45,7 +46,7 @@ ORDER BY f.media_ref, mo.id`, itemID)
 		var file ArchivePartFile
 		var monitored int64
 		if err := rows.Scan(&file.Ref, &file.MediaObjectID, &file.AddedAt, &monitored, &file.SizeBytes, &file.Container, &file.ImageFormat,
-			&file.PageCount, &file.Short, &file.Long, &file.ReleaseSource, &file.ReleaseGroup, &file.Revision); err != nil {
+			&file.PageCount, &file.Short, &file.Long, &file.ReleaseSource, &file.ReleaseGroup, &file.Revision, &file.ReleaseTitle); err != nil {
 			return nil, fmt.Errorf("library: scan part file: %w", err)
 		}
 		file.Monitored = monitored == 1

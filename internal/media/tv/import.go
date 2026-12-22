@@ -76,7 +76,7 @@ type ImporterConfig struct {
 	BelowCutoff func(categoryID int64, file library.EpisodeFile) bool
 	// RefuseWorse judges a file about to replace an owned one before anything is placed: the rejection says it does not
 	// strictly win; nil places it. nil skips the judgement (the cutoff check settles afterwards).
-	RefuseWorse func(ctx context.Context, categoryID, itemID int64, arrived mediatool.Measured, arrivedName string, owned library.EpisodeFile) (*model.Rejection, error)
+	RefuseWorse func(ctx context.Context, categoryID, itemID int64, arrived mediatool.Measured, arrivedName, releaseTitle string, owned library.EpisodeFile) (*model.Rejection, error)
 	// Probe measures a downloaded video file for the sample and audio checks; ok is false when it cannot be read. nil
 	// skips those two checks.
 	Probe func(ctx context.Context, absolutePath string) (measured mediatool.Measured, ok bool)
@@ -419,7 +419,7 @@ func (i Importer) screen(ctx context.Context, sourceAbs string, info parsetv.Inf
 // refuseWorse is the rejection for a file that would only replace owned files it does not strictly beat; a file that also
 // brings an episode the series lacks is never refused, and one the probe cannot read is left to the cutoff check.
 func (i Importer) refuseWorse(
-	ctx context.Context, categoryID int64, detail library.SeriesDetailRow, sourceAbs string, parts []library.ResolvedPart, present map[string]bool,
+	ctx context.Context, categoryID int64, detail library.SeriesDetailRow, sourceAbs, releaseTitle string, parts []library.ResolvedPart, present map[string]bool,
 ) (*model.Rejection, error) {
 	if i.config.RefuseWorse == nil || i.config.Probe == nil {
 		return nil, nil
@@ -443,7 +443,7 @@ func (i Importer) refuseWorse(
 					itemID = season.DesiredItemID
 				}
 			}
-			rejection, err := i.config.RefuseWorse(ctx, categoryID, itemID, measured, sourceAbs, *episode.File)
+			rejection, err := i.config.RefuseWorse(ctx, categoryID, itemID, measured, sourceAbs, releaseTitle, *episode.File)
 			if err != nil {
 				return nil, err
 			}
@@ -592,7 +592,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 		}
 		replacing := slices.ContainsFunc(fresh, func(part library.ResolvedPart) bool { return present[part.MediaRef] })
 		if replacing {
-			if rejection, err := i.refuseWorse(ctx, request.CategoryID, detail, sourceAbs, fresh, present); err != nil {
+			if rejection, err := i.refuseWorse(ctx, request.CategoryID, detail, sourceAbs, request.ReleaseTitle, fresh, present); err != nil {
 				return nil, err
 			} else if rejection != nil {
 				rejections = append(rejections, *rejection)

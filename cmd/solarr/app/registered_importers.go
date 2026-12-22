@@ -206,12 +206,12 @@ func (p *process) belowCutoff(categoryID int64, file library.EpisodeFile) bool {
 
 // refuseWorseEpisode is the import-time upgrade judgement: the arrival is measured by the probe, the owned file by its
 // stored facts, and both are ranked by the item's profile.
-func (p *process) refuseWorseEpisode(ctx context.Context, categoryID, itemID int64, arrived mediatool.Measured, arrivedName string, owned library.EpisodeFile) (*model.Rejection, error) {
+func (p *process) refuseWorseEpisode(ctx context.Context, categoryID, itemID int64, arrived mediatool.Measured, arrivedName, releaseTitle string, owned library.EpisodeFile) (*model.Rejection, error) {
 	if itemID == 0 {
 		return nil, nil
 	}
 	return judge.RefuseWorse(ctx, library.NewDesired(p.library), p.cache.Snapshot(), itemID, categoryID, owned.MediaObjectID,
-		releasefacts.FromMeasured(arrived, arrivedName), releasefacts.FromFile(owned))
+		releasefacts.Arrived(arrived, arrivedName, releaseTitle), releasefacts.FromFile(owned))
 }
 
 // adultImporter is the adult module's batch importer, placing through the same steps as a movie's.

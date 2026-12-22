@@ -88,3 +88,38 @@ func TestRequireUpgrade_ComparesWhatTheGrabRecorded(t *testing.T) {
 		})
 	}
 }
+
+// An otherwise equal release replaces a file on its score only from the profile's minimum gain, and only over a file
+// whose release is known.
+func TestRequireUpgrade_AScoreGainCountsFromTheMinimum(t *testing.T) {
+	yardWith := func(score_ float64, known bool) yardstick[struct{}] {
+		rules := []judge.RankedProfile{{
+			Name:    "scored",
+			Rules:   score.Profile{Scoring: []score.ScoringRule{{Name: "good", Score: score_, Specs: []score.Spec{{Field: "title", Matches: "GOOD"}}}}},
+			Upgrade: score.UpgradePolicy{MinDelta: 15},
+		}}
+		file := score.FileFacts{ReleaseKnown: known}
+		return yardstick[struct{}]{
+			rules: rules, ownedFiles: map[int]score.FileFacts{0: file},
+			incumbents: map[int]model.Decision{0: judge.EvaluateInOrder(rules, score.Facts{Release: score.ReleaseFacts{Title: "plain"}, File: file}, nil)},
+		}
+	}
+	release := Release{Facts: score.Facts{Release: score.ReleaseFacts{Title: "GOOD"}}}
+	for name, check := range map[string]struct {
+		score float64
+		known bool
+		want  model.Outcome
+	}{
+		"one below the minimum": {14, true, model.OutcomeReject},
+		"at the minimum":        {15, true, model.OutcomeAccept},
+		"above it":              {16, true, model.OutcomeAccept},
+		"over an unknown file":  {100, false, model.OutcomeReject},
+	} {
+		yard := yardWith(check.score, check.known)
+		decision := model.Decision{Outcome: model.OutcomeAccept}
+		yard.requireUpgrade(&decision, release)
+		if decision.Outcome != check.want {
+			t.Errorf("%s: outcome = %v, want %v (%+v)", name, decision.Outcome, check.want, decision.Rejections)
+		}
+	}
+}

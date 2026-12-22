@@ -110,7 +110,8 @@ func FromFile(file library.EpisodeFile) score.Facts {
 	if file.ReleaseKnown() {
 		source = file.ReleaseSource
 	}
-	return score.Facts{File: score.FileFacts{
+	// The release name and group are what a score by name reads, so an owned file is scored like the release it was.
+	return score.Facts{Release: score.ReleaseFacts{Title: file.ReleaseTitle, ReleaseGroup: file.ReleaseGroup}, File: score.FileFacts{
 		Source: source, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, ReleaseKnown: file.ReleaseKnown(),
 		Resolution: file.Resolution, VideoCodec: file.VideoCodec, HDR: file.HDR, AudioCodec: file.AudioCodec,
 		AudioChannels: file.AudioChannels, Container: file.Container, AudioLanguages: file.Languages, SubtitleLanguages: file.Subtitles,
@@ -130,6 +131,19 @@ func FromMeasured(measured mediatool.Measured, name string) score.Facts {
 		Width: measured.Width, Height: measured.Height, DurationMs: measured.Duration.Milliseconds(), ScanType: measured.ScanType,
 		ColourDepth: measured.VideoBitDepth, ChapterCount: measured.Chapters, ChaptersProbed: true,
 	}}
+}
+
+// Arrived is FromMeasured with the release name the file came as (its download's, else its own), which a score by
+// name reads.
+func Arrived(measured mediatool.Measured, name, releaseTitle string) score.Facts {
+	facts := FromMeasured(measured, name)
+	if releaseTitle == "" {
+		releaseTitle = strings.TrimSuffix(path.Base(name), path.Ext(name))
+	}
+	group := parsetv.ParseReleaseGroup(releaseTitle)
+	facts.Release = score.ReleaseFacts{Title: releaseTitle, ReleaseGroup: group}
+	facts.File.ReleaseGroup = group
+	return facts
 }
 
 // CleanQuery drops the punctuation indexers' text search chokes on.

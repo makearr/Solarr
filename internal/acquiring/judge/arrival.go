@@ -32,7 +32,7 @@ func RefuseWorse(
 		return nil, err
 	}
 	arrivedDecision, ownedDecision := EvaluateInOrder(rules, arrived, language), EvaluateInOrder(rules, owned, language)
-	if UpgradeBeats(rules, arrivedDecision, ownedDecision, owned.File, -1) {
+	if UpgradeBeats(rules, arrivedDecision, ownedDecision, owned.File, MinScoreGain(rules, owned.File)) {
 		return nil, nil
 	}
 	decision := DescribeReplacement(itemID, 0, ownedObjectID, arrivedDecision, ownedDecision, arrived)

@@ -13,7 +13,7 @@ import (
 // nil when the work has no measured file, the arrival beats one of them or no profile judges; else the rejection that
 // says it does not strictly win. It reads every type's owned files the same way the cutoff check does.
 func RefuseWorse(
-	ctx context.Context, deps ImportDeps, categoryID, workID int64, measured mediatool.Measured, arrivedName string,
+	ctx context.Context, deps ImportDeps, categoryID, workID int64, measured mediatool.Measured, arrivedName, releaseTitle string,
 ) (*model.Rejection, error) {
 	if deps.Snapshot == nil {
 		return nil, nil
@@ -35,7 +35,7 @@ func RefuseWorse(
 	if err != nil {
 		return nil, err
 	}
-	arrived := releasefacts.FromMeasured(measured, arrivedName)
+	arrived := releasefacts.Arrived(measured, arrivedName, releaseTitle)
 	var refusal *model.Rejection
 	for _, file := range owned {
 		if !file.Measured {
