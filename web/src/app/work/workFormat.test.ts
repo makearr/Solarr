@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { components } from "@/api/schema";
 
-import { externalLinks, fileChips, formatSize, partState, sceneNumber } from "./workFormat";
+import { externalLinks, fileChips, fileTagChips, formatSize, partState, sceneNumber } from "./workFormat";
 
 type Part = components["schemas"]["WorkPart"];
 
@@ -56,4 +56,9 @@ test("a work with a Wikidata item links its English Wikipedia article", () => {
   expect(externalLinks([{ provider: "wikidata", external_id: "Q42" }])).toEqual([
     { label: "Wikipedia", href: "https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki/Q42" },
   ]);
+});
+
+test("every file chip names the column that hides it", () => {
+  const chips = fileTagChips({ media_object_id: 1, bitrate_kbps: 0, lossless: false, size_bytes: 9_000_000, video_codec: "h264", resolution: "720p", audio_codec: "aac", subtitles: ["en"], release_group: "GRP" });
+  expect(chips.map((chip) => chip.column)).toEqual(["quality", "codec", "audio", "subtitles", "group", "size"]);
 });

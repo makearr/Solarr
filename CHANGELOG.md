@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- A series page's Columns menu can hide quality, video codec, audio, subtitles, release group and size one by one.
 - Series can be ordered by next airing, previous airing and rating, and films and books by rating; rating is also a custom filter.
 - TV libraries: a "Default series type" setting (standard, anime or daily) for new series, beside what the library's kind decides (Quality page, "Identification").
 - Collections, crossover events and the removed-works list load in pages and draw only what is on screen, so large libraries stay quick.
