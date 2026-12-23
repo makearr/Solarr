@@ -165,7 +165,7 @@ any other provider picture; only the connection's own item-picture addresses are
 | TheTVDB (movies) | English overview, genres, runtime, posters, backgrounds, banners, clear logos, remote ids | yes | Solarr's own key; found by IMDb id, else TMDB's |
 | OMDb | IMDb, Rotten Tomatoes and Metacritic ratings, the full English plot | yes | a free key, 1,000 requests a day |
 | fanart.tv | clear logos, clear art, disc art, banners, backgrounds (best liked, English first) | yes | a free personal key |
-| Letterboxd, IMDb lists | lists to import from, not metadata | no | import lists, not built yet; AniList and TMDB lists are ([import-lists.md](import-lists.md)) |
+| Letterboxd lists | lists to import from, not metadata | no | not built; IMDb lists are read through MDBList, and TMDB and AniList lists directly ([import-lists.md](import-lists.md)) |
 
 ## Books and audiobooks
 
@@ -203,11 +203,6 @@ endpoint; each takes the owner's own key, sealed in `settings.db` and never ship
 | StashDB | scenes, performers (measurements, aliases, career, links), studios and networks, tags, fingerprints (oshash, phash, md5) | yes | a key; `searchScene`, `findScene`, `searchPerformer`, `findPerformer`, `findScenesBySceneFingerprints` |
 | ThePornDB (`theporndb.net/graphql`, and `api.theporndb.net/movies` for films) | the same schema; its `queryScenes` wants `page`, `sort` and `direction` as strings, so Solarr uses `searchScene`; its scene filter is not supported, so a follow uses the others | yes | a key |
 | FansDB | creators and fan-platform scenes | yes | a key; its server can fail a search with a database error, which is surfaced and not retried |
-
-## Other media types (planned)
-
-Comics: ComicVine, Metron, the Grand Comics Database (see [comics.md](comics.md)); games: IGDB, ScreenScraper. None is built; a media type is only as viable as its source
-(ADR-42).
 
 ## How collections are found
 

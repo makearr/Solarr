@@ -50,8 +50,5 @@ Also exposed at `GET /api/v1/about`, so the information is available without the
 
 ### Known gap, not addressed here
 
-`sourceURL` defaults to `https://github.com/makearr/Solarr`, which is **private**
-(`CLAUDE.md` §8). For an unmodified build, the About view's "Corresponding Source" link is
-not actually reachable by a third party today -- the obligation only bites once someone other
-than the operator interacts with a deployed instance, which is not yet the case here. Revisit
-before the repository or any built image is shared or exposed beyond the user's own use.
+`sourceURL` defaults to `https://github.com/makearr/Solarr`, the public repository, so the About view's "Corresponding
+Source" link of an unmodified build reaches the source it was built from.

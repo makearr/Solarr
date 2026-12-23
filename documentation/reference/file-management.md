@@ -20,7 +20,7 @@ document (`categories[].file_management`).
 | Unmonitor Deleted Tracks | off | a **full** scan: an album holding a file the scan found missing is unmonitored. Only a full scan is evidence of absence (section 10.4) | `library.Desired.UnmonitorItemsLosingFiles` |
 | Unmonitor Deleted Episodes (a TV library's name for the same switch) | off | a **full** scan: the episode whose only file the scan found missing is unmonitored, not its season (`Desired.UnmonitorPartsLosingFiles`, `tv.Housekeeping`), so a file deleted on purpose is not fetched again |
 | Merge Artists Stored Under Several Names | off | every disk scan: a local artist named like an identified artist (or one of its MusicBrainz aliases) joins it; local artists named alike (case and punctuation ignored) join the one with most albums. Never two identified artists, never an artist with work in another library; files stay put | `library.People.PlanArtistMerges`, `MergeArtists` |
-| Propers and Repacks | Prefer and Upgrade | search: a proper or repack ranks after quality, before the additive score. *Upgrade* vs *Do not Upgrade Automatically* differ only once upgrades are evaluated (stage 6); today both prefer | `judge.WithRevision` |
+| Propers and Repacks | Prefer and Upgrade | search: a proper or repack ranks after quality, before the additive score. *Prefer and Upgrade* and *Do not Upgrade Automatically* behave alike today, upgrades included; *Do not Prefer* ignores the revision | `judge.WithRevision` |
 | Rescan Artist Folder after Refresh | Always | after an artist refresh (the artist page's Refresh is manual; the weekly *Refresh people* task is not) and after enrichment refines an album, its folders are rescanned: always, only after a manual refresh, or never. Files are attached to a newly enriched tracklist either way, from where scan or import placed them (`file_track_claim`) | `app.realigner`, `music.AlignClaimedFiles` |
 | Change File Date | None | import, and every scan of a writable root: a file's date becomes its release date (the `date` tag). Never on a read-only root (Invariant 69) | `music.Committer`, `works.Consumer` (music's `FileDate`) |
 | Recycling Bin Cleanup (advanced) | 7 days | how long recycle bin keeps what this library removes; the *Clean recycling bin* task (daily 02:30) purges what is past it, and then the oldest while a space limit is passed (Storage → Recycle bin: all bins together, 0 by default, and 10% of each root) | `adapters.RecyclingFor`, `library.RecycleBin.Sweep`, `settings.RecycleBinLimits` |
@@ -61,7 +61,7 @@ Rules worth knowing:
 
 ## Tags written into files
 
-Per library, on the **Naming** page beside the file name formats (revision D3, widened
+Per library, on the **Naming** page beside the file name formats (widened
 2026-09-29). The `tag_writeback` task writes them once enrichment has identified a file: it runs
 after every enrichment run that refined albums, after every cover sweep, when the options are
 saved, and hourly.

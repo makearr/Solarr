@@ -23,7 +23,7 @@ A server often sees the same folders under another prefix (a container mount). E
 
 Each seam that places, moves, renames, recycles or upgrades files records the work's folders into `media_server_pending` (library.db), one row per connection that takes files of the library, keyed by folder and change. The `media_server_push` task (every minute) and a delayed job queued by each record send the rows older than `media_server.push_debounce_seconds` (default 30). A failure keeps the rows and counts an attempt; after ten attempts a row is dropped and the connection's last error says so. The push job is mutating, so the dry-run gate holds it. Deleting a connection drops its rows.
 
-Seams: tv, movie, book and adult importers (`AfterPlacing`), music (`pushingCommitter`), move and rename jobs (on finish), the recycle bin (per file). The audiobook importer is not wired in the application yet, so audiobook placing does not push.
+Seams: tv, movie, book, audiobook, comic and adult importers (`AfterPlacing`), music (`pushingCommitter`), move and rename jobs (on finish), the recycle bin (per file).
 
 ## Watch state
 

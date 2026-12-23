@@ -147,8 +147,8 @@ rest **held**, in its own order, until a download finishes or is removed.
 | Grab | Examples | Full client |
 |---|---|---|
 | **Yours** | an album's *Search*, a release picked in *Interactive search*, a request | sent anyway, unless the client's **Always send my grabs** is off |
-| **RSS** | a release an RSS sync found for a wanted album (M1c) | sent anyway, unless **Always send RSS grabs** is off |
-| **Automatic** | Wanted's *Search all*, the search after a failed download, the planner (M1c) | held |
+| **RSS** | a release an RSS sync found for a wanted album | sent anyway, unless **Always send RSS grabs** is off |
+| **Automatic** | Wanted's *Search all*, the search after a failed download, the planner | held |
 
 Both boxes are on by default (2026-09-29). An interactive pick counts as yours.
 

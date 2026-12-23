@@ -91,10 +91,6 @@ under 10 percent leaves the file alone (`saves_too_little`, not needed). The set
 do not apply. A file that is not a comic archive (a PDF) is not needed; one with no pages or an unreadable archive is
 blocked.
 
-## Not built yet
-
-The statistics page, file lists, retry and restore actions, and the settings pages come with the API and web steps.
-
 ## Ebook conversion
 
 `internal/platform/ebookconv` converts ebooks without a heavy tool: plain text and html are written as epub and an epub

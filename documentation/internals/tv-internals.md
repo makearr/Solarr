@@ -1,8 +1,8 @@
-# TV (stage 8): what exists and how it fits
+# TV: what exists and how it fits
 
 > **Level: 🔴 Expert.** How the TV parser, providers and storage fit together.
 
-This page records what the TV code does, not the plan.
+
 
 ## Parsing a release or file name (`internal/identify/parsetv`)
 
@@ -22,14 +22,12 @@ Skyhook is Sonarr's TheTVDB proxy (series, episodes in aired order with absolute
 and the best source of air times (`airstamp`) and the network's timezone. **TMDB** needs the user's own key (Settings →
 Metadata; a v4 read token or a v3 key, sent as bearer or parameter) and adds the overview, genres, certification, artwork,
 networks with logos, keywords, alternative titles and the credits: aggregate cast, key crew jobs, and per season the guest
-stars and each episode's director and writers. **TheTVDB v4** has a client (login reused, every ordering by season type)
-and Solarr's own project key as the default; nothing reads it yet. **AniList** (GraphQL, no key) is asked for each cour Skyhook
+stars and each episode's director and writers. **TheTVDB v4** (login reused, Solarr's own project key as the default) is asked directly for what Skyhook does not carry: the other orderings by season type, translated episode titles and a person's credits. **AniList** (GraphQL, no key) is asked for each cour Skyhook
 lists an AniList id for (up to five) and adds the romaji, English and native titles and the synonyms as aliases, plus the
 banner: release groups name anime by those, so they are what title matching needs. Each provider has its own rate bucket (ADR-13).
 
 `internal/media/tv` maps each into a `Series` and `Merge`s them. **Skyhook sets the identity and the numbering basis** (title,
-year, dates, status, ids, the episode list), so a library named after TheTVDB keeps its names; `PreferRicher` then lets TMDB
-win the overview, genres, certification and artwork order, and TVmaze adds air times (`high` airstamp, `medium` TVDB UTC,
+year, dates, status, ids, the episode list), so a library named after TheTVDB keeps its names; each later source then fills only what an earlier one left empty, and TVmaze adds air times (`high` airstamp, `medium` TVDB UTC,
 `low` date only) and aliases. TMDB carries **no episode list**: its default order is not the basis, so an episode-scoped
 credit is kept only when its episode aired on the same date under the basis (`guardEpisodeCredits`). TVmaze alone is enough
 to list episodes; without a TMDB key everything works on the other two. **Only when no other source lists episodes** (a show TheTVDB
@@ -152,8 +150,7 @@ by 15 points. Anything less sure is queued for a person. A scan only hands over 
 and the Review page's button) feeds the waiting files through `Consumer.Observe` again. Measured on the user's 1,062-series library: 5,553 of
 55,970 series files were waiting before.
 
-Speed: the season directories of one series are read side by side by the scan (eight directories at once), so `FolderLocks` makes them ask the
-providers once between them, and TVmaze's cast is skipped when a TMDB key is stored (its bucket is the slowest). Measured 2026-10-03 on 60
+Speed: the season directories of one series are read side by side by the scan (eight directories at once), so a lock per folder (`Resolver.Locks`) makes them ask the providers once between them, and TVmaze's cast is skipped when a TMDB key is stored (its bucket is the slowest). Measured 2026-10-03 on 60
 real series (2,167 files, probing included): 300 s before, 130 s after.
 
 ## Measured video facts and quality (`probe`, `judge.WithTarget`, `quality.Judge`)
@@ -165,7 +162,7 @@ named like the video (`probe.sidecarSubtitleLanguages`; a sidecar with no langua
 JSON lacking `SubtitleLanguages`), a batch at a time (the tool runs 16 ffprobe processes side by side).
 A TV library's target is resolution, video codec, HDR, audio codec and file type (`settings.QualityTarget`, migration 0034); `judge.WithTarget` makes
 the named resolution/codec/HDR the best tier of their dimension and puts them first in the comparison, inside the profile's own gates, and
-`quality.MeetsTarget` judges a file (every named part equal). `SeriesReader.HeldEpisodes` + `quality.Judge` feed Wanted > Cutoff unmet.
+`quality.MeetsTarget` judges a file (every named part equal). `quality.Judge` over the held files (`works.Cutoff`) feeds Wanted > Cutoff unmet.
 
 ## Upgrades
 
@@ -306,7 +303,7 @@ A scan names a series folder by, in order: an id in the folder name (`{tvdb-N}`,
 
 Every type that declares `media.ReleaseFiltering` (music albums included) reads them through `library.ReleaseFilters.ForWork`:
 the work's own rules, or without any, those on the people credited in its lead person's role and on its organisations
-(`follow_release_filter`, `/people/{id}/release-filters`, `/organisations/{id}/release-filters`). The music judge applies
+(`subject_release_filter`, `/people/{id}/release-filters`, `/organisations/{id}/release-filters`). The music judge applies
 them after the upgrade check, since a preferred word ranks releases and no owned file could match it.
 
 ## The title outranks the number (`titleOutranksNumber`)

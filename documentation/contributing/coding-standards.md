@@ -99,9 +99,7 @@ Clever code is expensive to maintain and hostile to an agent reading it cold.
 
 - Two similar things: leave them. Three: extract the shared part.
 - Prefer a general implementation *when the general case is already understood*. Indexers,
-  downloaders and metadata providers are general because their shape is known. The plugin
-  registry is deliberately extracted at stage 9, after two real domains exist — not before
-  (ADR-4).
+  downloaders and metadata providers are general because their shape is known. The plugin registry was extracted only after two real domains existed, not before (ADR-4).
 - When a media type needs something core cannot express, add a **named extension point that
   makes sense for every media type** (ADR-23) — never a branch in core, never an untyped
   escape-hatch column.

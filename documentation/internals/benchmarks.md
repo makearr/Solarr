@@ -103,7 +103,7 @@ binary, so a number for it would measure something that cannot be adopted.
 **modernc stays.** The list page is twice as fast on it and the figure barely moves between
 runs; every write figure overlaps between the two, so nothing there separates them. Reads
 are what somebody is waiting for. The build tag stays as well, so the question is one
-command away again when the workload changes at stage 5.
+command away again when the workload changes.
 
 ## Where the targets stand
 

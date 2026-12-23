@@ -57,7 +57,7 @@ owner's token, GraphQL). Each is asked by its own id, else by the title and auth
 hit whose title and author agree. A library that saved its own provider order keeps it; the new ones are added in its
 Metadata settings. BookBrainz (keyless, books only) is a fourth: works found by title with their authors, language and the
 annotation a contributor wrote; it has no lookup by id, so the stored work is found again among a title search's hits, and a title
-without an author chooses nothing. Coverage is thin. Not built: Amazon, Douban, Lubimyczytac and Google Scholar (HTML scraping), ComicVine (comics).
+without an author chooses nothing. Coverage is thin. Not built: Amazon, Douban, Lubimyczytac and Google Scholar (HTML scraping).
 
 ## Files
 
@@ -111,7 +111,8 @@ say "held of total" and show the missing ones the way a crossover shows its miss
 
 ## Not built
 
-OPF or metadata.json files beside a book, and the author monitoring Readarr has. Import from Readarr is in `documentation/reference/arr-import.md`. A monitored series does not yet add a book published
+metadata.json files beside a book (a `metadata.opf` and an EPUB's own package file are read), and the author monitoring
+Readarr has. Import from Readarr is in [arr-import.md](arr-import.md). A monitored series does not yet add a book published
 after it was monitored (no periodic pass, as for films).
 
 ## Library kinds

@@ -9,93 +9,22 @@ are invoked as batched subprocesses through one `MediaTool` interface
 
 Every ffmpeg and ffprobe call (probing, hashing, previews, playback conversion, subtitles) runs with `-protocol_whitelist file`, so a playlist disguised as a video cannot read other files or reach internal hosts. Hash and fingerprint frame reads decode on the GPU when one is passed in, with CPU fallback.
 
-`ffmpeg`, `chromaprint` and `py3-mutagen` are in the Dockerfile's runtime stage, with the
-tag writer `solarr-tag` beside them (decided 2026-09-17, revision D3). This page records
-what was verified, so the choice started from measurements rather than from hoping the base
-image could supply them — finding out later would have meant changing the base after it had
-been published.
+`ffmpeg`, `chromaprint` and `py3-mutagen` are in the Dockerfile's runtime stage, with the tag writer `solarr-tag` beside
+them. The image builds on `alpine:3`, which carries all three for both released architectures.
 
-## What Alpine has, verified against `alpine:3.24.1`
+## Why these tools
 
-| Tool | Package | Version | `x86_64` | `aarch64` |
-|---|---|---|---|---|
-| `fpcalc` | `chromaprint` | 1.6.0-r0 | yes | yes |
-| `ffprobe`, `ffmpeg` | `ffmpeg` | 8.1.2-r0 | yes | yes |
+`ffprobe` is needed regardless (ADR-39: a release name states claims, a probe states facts), and `fpcalc` on top of it costs
+about 2 MB. Reading tags needs no tagger: `ffprobe -show_format` reads `MUSICBRAINZ_TRACKID` on FLAC, MP3 and M4A, so the
+read path is ffprobe alone.
 
-Both architectures carry identical versions, which matters because releases are multi-arch
-(`linux/amd64,linux/arm64`). Checked against the community `APKINDEX` for both, not just
-the one this machine runs.
+Writing needs a helper. ffmpeg silently drops a custom tag on M4A (MP4 keeps it in a freeform atom), and it rewrites the
+container instead of editing tags in place, which "fill gaps only, never overwrite" (section 19.5) rules out. `py3-mutagen`
+does both correctly for about 57 MB of image; `kid3-cli` would have cost 542 MB.
 
-`fpcalc` was run against a generated tone and returned a fingerprint and a duration.
-`ffprobe` reports the tags a file carries, which is ADR-39's "facts" side.
+## The tag writer
 
-## What they cost
-
-| Image | Size |
-|---|---|
-| `alpine:3` | 8.9 MB |
-| `+ ffmpeg` | 141.4 MB |
-| `+ ffmpeg + chromaprint` | 143.5 MB |
-
-The bulk is ffmpeg's libraries, and **ADR-39 needs `ffprobe` regardless** — a release name
-states claims, a probe states facts. Against that, fingerprinting costs 2 MB. Installing
-`chromaprint` alone still pulls the same libraries, so there is no cheaper ordering.
-
-## Tag writing: ffmpeg is not enough
-
-ffmpeg can write tags, and for two of the three formats ADR-30 names it is correct. It is
-not a substitute for a tagging helper:
-
-| Format | Custom tag (`MUSICBRAINZ_TRACKID`) |
-|---|---|
-| FLAC (Vorbis comments) | written and read back |
-| MP3 (ID3v2) | written and read back |
-| M4A (MP4) | **silently dropped** |
-
-MP4 keeps custom tags in a freeform atom (`----:com.apple.iTunes:...`) and ffmpeg does not
-write one for an arbitrary `-metadata` key. It does not fail; the tag is simply absent
-afterwards. ADR-29 takes identity from embedded MBIDs, so a format that quietly loses them
-on write-back is a correctness problem, not a cosmetic one.
-
-Separately, **ffmpeg rewrites the container rather than editing tags in place.** Section
-19.5's write-back is "fill gaps only, never overwrite", and rewriting every file to add one
-missing tag is a different operation with different risks at 500k files.
-
-`py3-mutagen` (1.47.0, in Alpine) does both correctly: it wrote the MP4 freeform atom and
-read it back, and the file grew by about a kilobyte rather than being re-encoded. It costs
-41 MB on top, because it brings Python.
-
-### kid3-cli works, and costs 542 MB
-
-Verified against `alpine:3.24.1`, 2026-09-02. `kid3-cli` writes and reads back
-`MUSICBRAINZ_TRACKID` on FLAC, MP3 **and M4A**, including the MP4 freeform atom ffmpeg
-drops. Batched per-file reads work in one process, and absolute paths across different
-directories work.
-
-| Image | Size | Delta |
-|---|---|---|
-| `alpine:3` + ffmpeg | 200 MB | — |
-| `+ chromaprint` (the floor: ADR-39 needs ffprobe, ADR-35 needs fpcalc) | 204 MB | +4 MB |
-| `+ kid3` | 746 MB | **+542 MB, 127 packages** |
-| `+ py3-mutagen` | 261 MB | +57 MB |
-
-Alpine has no `kid3-cli` split package; `kid3` is the GUI build and the CLI ships with it,
-Qt and all.
-
-Three hazards, all workable, none obvious: it prints `Failed to create uridecodebin` and
-friends **to stdout** rather than stderr unless gstreamer plugins are installed; it **exits
-0 for a file that does not exist**, so success has to be read from the output; and `get all`
-reports only the **basename**, so blocks must be matched to requested paths positionally.
-
-### Reading needs no tagger at all
-
-`ffprobe -print_format json -show_format` reads `MUSICBRAINZ_TRACKID` correctly on FLAC,
-MP3 and M4A — the freeform atom included. Only *writing* it fails. Since ADR-29 takes
-identity from embedded MBIDs, which is a read, **stage 3 needs no tagging helper**: the
-`MediaTool` read path is ffprobe, already in the image at no extra cost, and the write path
-waits for section 19.5's write-back at stage 5.
-
-**The write-back tool is mutagen** (revision D3): `solarr-tag`
+`solarr-tag`
 (`internal/platform/mediatool/solarr-tag`, ~110 lines of Python) takes a JSON list of
 `{path, fill, set, cover}` as its one argument: `fill` keys are written only where the file has
 no value, `set` keys wherever the value differs -- a track or disc number is compared without its total,

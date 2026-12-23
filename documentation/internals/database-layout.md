@@ -340,7 +340,6 @@ them: it queries both databases at the current schema and needs `settings.db`'s
 categories and root folders to find orphans, neither of which exists earlier. ADR-15
 only requires that it precede workers, which it does.
 
-What ADR-15 asks for that cannot be built yet is named in the report's `gaps`, not
-stubbed: re-deriving in-flight acquisitions needs a downloader client (stage 5), and
-checking `candidate.indexer_id` and `acquisition.downloader_id` needs those to be
-configurable (stage 5).
+In-flight downloads are compared with what each download client holds; a client that cannot be asked is named in the
+report's `gaps`, as is the one check still missing: `candidate.indexer_id` and `acquisition.downloader_id` are not compared
+with the indexers and clients now configured.
