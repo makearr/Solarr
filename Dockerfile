@@ -26,7 +26,7 @@ ARG VERSION=0.0.0.0
 ARG COMMIT=unknown
 ARG BUILD_DATE=unknown
 ARG MILESTONE=
-# A fork overrides this: documentation/licence-compliance.md.
+# A fork overrides this: documentation/contributing/licence-compliance.md.
 ARG SOURCE_URL=https://github.com/makearr/Solarr
 
 WORKDIR /src
@@ -60,7 +60,7 @@ COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
 # fpcalc (chromaprint) and ffprobe (ffmpeg) for MediaTool (ADR-30), and mutagen for
 # the tag writer (revision D3, +57 MB). Reintroduces the RUN the comment above avoided.
 # mesa-va-gallium (AMD) and intel-media-driver with onevpl-intel-gpu (Intel QSV, x86 only) let ffmpeg encode on a GPU for the
-# player's transcode; they cost nothing without a device passed in (documentation/media-player.md).
+# player's transcode; they cost nothing without a device passed in (documentation/reference/media-player.md).
 RUN apk add --no-cache ffmpeg chromaprint py3-mutagen mesa-va-gallium libva-utils \
  && if [ "$(uname -m)" = x86_64 ]; then apk add --no-cache intel-media-driver onevpl-intel-gpu; fi
 # The -full image variant (--build-arg WITH_PANDOC=1) adds pandoc for ebook conversions beyond epub; Solarr probes PATH for it.

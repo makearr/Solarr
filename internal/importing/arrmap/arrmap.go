@@ -1,5 +1,5 @@
 // Package arrmap is what every *Arr import shares: the walk over one app's items and the monitoring of what is held.
-// Each media type owns its app's mapping behind Importer (documentation/arr-import.md).
+// Each media type owns its app's mapping behind Importer (documentation/reference/arr-import.md).
 package arrmap
 
 import (

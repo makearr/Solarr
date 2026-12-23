@@ -11,7 +11,7 @@ import (
 )
 
 // Adding an item to an *Arr and asking it to search are the only writes beside SetMonitored, made when Solarr runs as
-// an *Arr's companion (documentation/solarr-mode.md): the *Arr, not Solarr, then searches and downloads.
+// an *Arr's companion (documentation/setup/solarr-mode.md): the *Arr, not Solarr, then searches and downloads.
 
 // post sends a JSON body with the API key and answers the response body.
 func (c LidarrClient) post(ctx context.Context, path string, payload any) ([]byte, error) {

@@ -1,5 +1,5 @@
 // Package webui serves the compiled web interface from inside the binary.
-// See documentation/web-interface.md.
+// See documentation/contributing/web-interface.md.
 package webui
 
 import (
@@ -29,7 +29,7 @@ func Built() bool {
 }
 
 // Handler serves the bundle, falling back to index.html. Must be mounted after
-// the API: it answers everything. See documentation/web-interface.md.
+// the API: it answers everything. See documentation/contributing/web-interface.md.
 func Handler() http.Handler {
 	assets, err := fs.Sub(dist, "dist")
 	if err != nil {

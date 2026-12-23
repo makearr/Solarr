@@ -1,7 +1,7 @@
 import { t } from "@/lib/i18n";
 
 /** Plain-language reading of an identification run's structured evidence
- *  (documentation/music-identification.md), shared by every screen that asks
+ *  (documentation/internals/music-identification.md), shared by every screen that asks
  *  the user to decide. */
 
 export interface EvidenceFact {

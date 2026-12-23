@@ -702,7 +702,7 @@ func modulePath(t *testing.T, root string) string {
 var sqlDirectories = []string{"queries", "migrations"}
 
 // A multi-byte character anywhere in a SQL file, comments included, makes sqlc
-// generate subtly wrong SQL that still compiles: documentation/sql-and-sqlc.md.
+// generate subtly wrong SQL that still compiles: documentation/contributing/sql-and-sqlc.md.
 func TestSQLFiles_ContainNoMultiByteCharacters(t *testing.T) {
 	root := repoRoot(t)
 

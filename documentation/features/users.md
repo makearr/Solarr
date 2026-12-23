@@ -28,5 +28,5 @@
 - **Auth modes:** `local` (default), `proxy` (trusted header from listed proxy addresses only), `apikey_only`, `none`.
 - **Passwords** of 8+ characters, asked twice; secrets are encrypted at rest and never returned by the API.
 
-Further reading: [users and access](../users-and-access.md), [user guide](../user-guide.md) (the levels and colours),
-[environment variables](../environment-variables.md) (auth settings).
+Further reading: [users and access](../setup/users-and-access.md), [user guide](../guide/user-guide.md) (the levels and colours),
+[environment variables](../setup/environment-variables.md) (auth settings).

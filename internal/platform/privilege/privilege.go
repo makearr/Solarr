@@ -1,5 +1,5 @@
 // Package privilege hands the process to its runtime user.
-// See documentation/container-runtime.md.
+// See documentation/setup/container-runtime.md.
 package privilege
 
 import (
@@ -76,7 +76,7 @@ func numeric(lookup Lookup, name string, fallback int) (int, bool, error) {
 }
 
 // Apply takes ownership of directories and drops to identity. A no-op when the
-// process is already unprivileged. See documentation/container-runtime.md.
+// process is already unprivileged. See documentation/setup/container-runtime.md.
 func Apply(fsys fsx.FS, identity Identity, directories []string, logger *slog.Logger) (Outcome, error) {
 	if syscall.Geteuid() != 0 {
 		current := Identity{UID: syscall.Getuid(), GID: syscall.Getgid()}
@@ -150,7 +150,7 @@ func drop(identity Identity) error {
 }
 
 // chownTree gives one managed directory and its contents to identity. Media
-// roots are never passed in. See documentation/container-runtime.md.
+// roots are never passed in. See documentation/setup/container-runtime.md.
 func chownTree(fsys fsx.FS, root string, identity Identity) (bool, error) {
 	if _, err := fsys.Stat(root); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -206,7 +206,7 @@ func IdentityHint() string {
 }
 
 // WarnIfUnapplicable reports before any filesystem work that the requested
-// identity is unreachable. See documentation/container-runtime.md.
+// identity is unreachable. See documentation/setup/container-runtime.md.
 func WarnIfUnapplicable(identity Identity, out io.Writer) {
 	if syscall.Geteuid() == 0 || !identity.Requested {
 		return

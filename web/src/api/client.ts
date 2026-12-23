@@ -13,7 +13,7 @@ import { fromBase64, sealSecrets, sealWith } from "./seal";
 export const API_PREFIX = "/api/v1";
 
 // Typed from schema.d.ts, generated from api/openapi.yaml (ADR-31).
-// See documentation/api-generation.md.
+// See documentation/contributing/api-generation.md.
 export const api = createClient<paths>({
   baseUrl: API_PREFIX,
   // The session is a cookie (ADR-14); it has to be sent.

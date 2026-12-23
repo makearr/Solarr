@@ -93,7 +93,7 @@ once more by the background probe.
 `media_probe_failure` remembers a file ffprobe could not read, with the size it failed at: the probe sweep leaves it alone for a day,
 two, four... up to thirty, or until the file's size changes.
 
-`media_object.phash` of a video is its Stash phash, the one hash `library.SimilarVideos` compares by Hamming distance (`duplicate-videos.md`); the
+`media_object.phash` of a video is its Stash phash, the one hash `library.SimilarVideos` compares by Hamming distance (`../reference/duplicate-videos.md`); the
 probe sweep takes it for every video without an attempt at its size. `video_frame_hash` no longer exists.
 
 `media_object.kind` is what the file is by its extension -- `audio`, `video`, `subtitle`, `image` or `other` -- set
@@ -231,7 +231,7 @@ Both are scheduler tasks (Settings -> Scheduler, Maintenance), since 2026-09-24:
 | Database maintenance | Sundays 04:00 | Per database in turn: `integrity_check`, `optimize`, `VACUUM`, `wal_checkpoint(TRUNCATE)` |
 | Backup | Sundays 01:00 | One verified bundle of the four databases and `config.yml` (below) |
 | Clean old backups | Sundays 01:30 | Keeps the newest N (default 7) or the last N days; never fewer than 3 |
-| Clean recycling bin | daily 02:30 | Purges recycle bin entries past their library's retention ([file-management.md](file-management.md)) |
+| Clean recycling bin | daily 02:30 | Purges recycle bin entries past their library's retention ([file-management.md](../reference/file-management.md)) |
 | Clean old search results | daily 03:10 | Decisions older than `retention.decisions_full` (90 days) are counted into `decision_rollup` per item, day and outcome, then deleted. A release past its expiry is deleted once no decision refers to it; a held download carries its own copy of the release. At most 250 pages of 200 a run, so an old backlog is worked off over several nights |
 | Clean old jobs | daily 03:20 | Jobs that finished more than 14 days ago, with their attempts, 200 a transaction |
 | Clean old history | daily | Finished imports, downloads and move jobs past **Keep import history for** (30 days), and activity past **Keep activity history for** (365 days) |

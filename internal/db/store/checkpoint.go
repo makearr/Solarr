@@ -13,7 +13,7 @@ type CheckpointReport struct {
 	CheckpointedPages int
 }
 
-// wantCheckpoint is called by the writer between transactions: copying frames costs a fsync and belongs beside the writer, but only a checkpoint on its own connection rewinds the file (documentation/benchmarks.md).
+// wantCheckpoint is called by the writer between transactions: copying frames costs a fsync and belongs beside the writer, but only a checkpoint on its own connection rewinds the file (documentation/internals/benchmarks.md).
 func (s *Store) wantCheckpoint() {
 	s.commitsSinceCheckpoint++
 	if s.commitsSinceCheckpoint < s.config.CheckpointEveryCommits {

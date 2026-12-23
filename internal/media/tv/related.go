@@ -203,7 +203,7 @@ func characterNames(character, person string) []string {
 }
 
 // characterEdges pairs the series that share characters played by the same people, as a spin-off does and a crossover does
-// not; the rules are in documentation/metadata-providers.md ("Shared characters").
+// not; the rules are in documentation/reference/metadata-providers.md ("Shared characters").
 func characterEdges(credits []library.CharacterCredit, works []library.WorkName) [][2]int64 {
 	byID := make(map[int64]library.WorkName, len(works))
 	for _, work := range works {
@@ -445,7 +445,7 @@ type franchisePlan struct {
 
 // planFranchises makes each connected family one collection and answers the ones whose family is gone; listed is what
 // Wikidata says its collections hold, nil when it could not be read (then they are kept as they are). How they are kept
-// and named is in documentation/metadata-providers.md ("Every pass works the families out again").
+// and named is in documentation/reference/metadata-providers.md ("Every pass works the families out again").
 func planFranchises(
 	works []library.WorkName, collections []library.FranchiseSummary, memberships []library.Membership, listed map[int64][]int64,
 	extra [][2]int64, unrelated map[[2]int64]bool,

@@ -9,7 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/config"
 )
 
-// The streaming keys: the preview player's server-side transcode (documentation/media-player.md).
+// The streaming keys: the preview player's server-side transcode (documentation/reference/media-player.md).
 const (
 	KeyStreamingTranscodeEnabled = "streaming.transcode_enabled"
 	KeyStreamingHardware         = "streaming.hardware"

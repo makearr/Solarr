@@ -17,7 +17,7 @@ import (
 )
 
 // The compile-time assertion catches a spec operation with no handler; this
-// catches the other direction. See documentation/api-generation.md.
+// catches the other direction. See documentation/contributing/api-generation.md.
 func TestRoutesMatchTheSpec(t *testing.T) {
 	specified := operationsInSpec(t)
 	registered := operationsOnRouter(t)

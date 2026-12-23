@@ -59,7 +59,7 @@ UPDATE work SET lead_person_id = ?, lead_person_sort_name = ? WHERE id = ?;
 
 -- The list surface composes its own WHERE in internal/db/library/works.go: a filter
 -- written here as an is-it-empty test is not sargable, so SQLite uses no index for that
--- column and sorts the whole table for every page (documentation/sql-and-sqlc.md).
+-- column and sorts the whole table for every page (documentation/contributing/sql-and-sqlc.md).
 
 -- name: UpdateWorkTimestamp :exec
 UPDATE work SET updated_at = ? WHERE id = ?;

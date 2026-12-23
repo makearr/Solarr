@@ -37,7 +37,7 @@ const (
 	// Reads map the file instead of copying pages through read(); databases are on local disk by design (settled.md).
 	defaultMmapSizeBytes = 256 << 20
 	// The checkpointer walks the log rather than querying, so a reader's cache would
-	// be a megabyte per database of nothing (documentation/database-layout.md).
+	// be a megabyte per database of nothing (documentation/internals/database-layout.md).
 	checkpointCacheSizeKB = 2048
 )
 
@@ -341,7 +341,7 @@ func (s *Store) closeHandles() error {
 }
 
 // createRestricted makes an empty database file at 0600 so the driver opens one
-// that already exists. See documentation/container-runtime.md.
+// that already exists. See documentation/setup/container-runtime.md.
 func createRestricted(config Config) error {
 	if _, err := config.FS.Stat(config.Path); err == nil {
 		// Found, not created: ADR-14 does not enforce a mode on an existing file.

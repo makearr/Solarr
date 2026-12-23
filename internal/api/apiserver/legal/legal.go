@@ -1,4 +1,4 @@
-// Package legal embeds the licence and attributions AGPL section 13 requires a deployed binary to offer (documentation/licence-compliance.md).
+// Package legal embeds the licence and attributions AGPL section 13 requires a deployed binary to offer (documentation/contributing/licence-compliance.md).
 package legal
 
 import _ "embed"

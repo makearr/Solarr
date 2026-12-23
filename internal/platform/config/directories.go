@@ -44,7 +44,7 @@ func (c Config) DirectoryRequirements() []DirectoryRequirement {
 }
 
 // ManagedDirectories are the paths Solarr may take ownership of. Never the
-// media roots. See documentation/container-runtime.md.
+// media roots. See documentation/setup/container-runtime.md.
 func (c Config) ManagedDirectories() []string {
 	requirements := c.DirectoryRequirements()
 	paths := make([]string, 0, len(requirements))
@@ -117,7 +117,7 @@ func identityHint() string {
 	return "\n      " + privilege.IdentityHint()
 }
 
-// ownerHint adds the directory's owner and mode to identityHint where the filesystem reports it (Invariant 62, documentation/startup-checks.md), matching FilesystemRoots.Writable's hint.
+// ownerHint adds the directory's owner and mode to identityHint where the filesystem reports it (Invariant 62, documentation/setup/startup-checks.md), matching FilesystemRoots.Writable's hint.
 func ownerHint(fsys fsx.FS, path string) string {
 	info, err := fsys.Stat(path)
 	if err != nil || (info.UID < 0 && info.GID < 0) {

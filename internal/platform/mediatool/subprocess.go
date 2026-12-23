@@ -11,7 +11,7 @@ import (
 )
 
 // Tool names, in one place: they are what the image installs and what readiness
-// reports as missing (documentation/media-tools.md).
+// reports as missing (documentation/internals/media-tools.md).
 const (
 	ffprobeBinary = "ffprobe"
 	fpcalcBinary  = "fpcalc"

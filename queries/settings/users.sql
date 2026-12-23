@@ -1,5 +1,5 @@
 -- Columns are listed explicitly rather than with *, so adding one cannot
--- silently reshape an existing result (documentation/sql-and-sqlc.md).
+-- silently reshape an existing result (documentation/contributing/sql-and-sqlc.md).
 
 -- name: GetUserByUsername :one
 SELECT id, username, password_hash, role, created_at, ui_tier, ui_tier_default, ui_tier_max,

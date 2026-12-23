@@ -16,12 +16,12 @@ import (
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
-// Injected with -ldflags -X at build time; see documentation/versioning.md (§13).
+// Injected with -ldflags -X at build time; see documentation/contributing/versioning.md (§13).
 var (
 	version   = "0.0.0.0-dev"
 	commit    = "unknown"
 	buildDate = "unknown"
-	// milestone is a name, not a version component (documentation/versioning.md) --
+	// milestone is a name, not a version component (documentation/contributing/versioning.md) --
 	// set by `make milestone NAME="name"` and empty until the user names one.
 	milestone = ""
 )

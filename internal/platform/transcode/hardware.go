@@ -1,5 +1,5 @@
 // Package transcode converts a library file into something a browser plays, with ffmpeg and,
-// when one is present, a GPU encoder (documentation/media-player.md).
+// when one is present, a GPU encoder (documentation/reference/media-player.md).
 package transcode
 
 import (

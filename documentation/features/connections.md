@@ -33,4 +33,4 @@
 - **Webhook payloads** can be signed; the form shows the body of the chosen format for an example event.
 - **Webhooks and provider definition files** travel in the configuration export, never an address, secret or token.
 
-Further reading: [media servers](../media-servers.md), [webhooks](../webhooks.md).
+Further reading: [media servers](../reference/media-servers.md), [webhooks](../reference/webhooks.md).

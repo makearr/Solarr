@@ -71,9 +71,9 @@ Run `docker compose up -d`, open **http://localhost:5454**, and the setup wizard
 account and your first library (a name, a type, a folder). Solarr scans straight away; you can browse while covers
 arrive. Afterwards the dashboard tells you what is still missing, such as an indexer or a download client.
 
-**Next:** [getting started](documentation/getting-started.md) (15 minutes, first download included) ·
-[the Docker image](documentation/docker-image.md) (`docker run`, mounts, GPU, memory) ·
-[environment variables](documentation/environment-variables.md) (none is required).
+**Next:** [getting started](documentation/guide/getting-started.md) (15 minutes, first download included) ·
+[the Docker image](documentation/setup/docker-image.md) (`docker run`, mounts, GPU, memory) ·
+[environment variables](documentation/setup/environment-variables.md) (none is required).
 
 ## A quick look
 
@@ -210,7 +210,7 @@ four-way split, WAL mode, the priority writer queue), the quality model, the saf
 fuel this thing runs on. Ask through a GitHub issue where to send it.
 
 The ideas, the taste and the stubbornness are human; the typing is very much not. Read the
-[coding standards](documentation/coding-standards.md) and judge the result yourself.
+[coding standards](documentation/contributing/coding-standards.md) and judge the result yourself.
 
 ## What may come next
 
@@ -227,10 +227,10 @@ Want one of these sooner, or something else entirely? [Open an issue](https://gi
 
 | | |
 |---|---|
-| **Start here** | [Getting started](documentation/getting-started.md) · [User guide](documentation/user-guide.md) · [Features](documentation/features/README.md) |
-| **Installing** | [The Docker image](documentation/docker-image.md) · [Environment variables](documentation/environment-variables.md) · [Container runtime](documentation/container-runtime.md) |
-| **Under the hood** | [Architecture and why Go](documentation/architecture.md) · [Benchmarks and resource use](documentation/benchmarks.md) · [Database layout](documentation/database-layout.md) |
-| **Contributing** | [How to help](CONTRIBUTING.md) · [Building it yourself](documentation/building.md) · [Codebase map](documentation/codebase-map.md) · [Coding standards](documentation/coding-standards.md) |
+| **Start here** | [Getting started](documentation/guide/getting-started.md) · [User guide](documentation/guide/user-guide.md) · [Features](documentation/features/README.md) |
+| **Installing** | [The Docker image](documentation/setup/docker-image.md) · [Environment variables](documentation/setup/environment-variables.md) · [Container runtime](documentation/setup/container-runtime.md) |
+| **Under the hood** | [Architecture and why Go](documentation/internals/architecture.md) · [Benchmarks and resource use](documentation/internals/benchmarks.md) · [Database layout](documentation/internals/database-layout.md) |
+| **Contributing** | [How to help](CONTRIBUTING.md) · [Building it yourself](documentation/contributing/building.md) · [Codebase map](documentation/contributing/codebase-map.md) · [Coding standards](documentation/contributing/coding-standards.md) |
 | **Everything** | [The documentation index](documentation/README.md) · [Changelog](CHANGELOG.md) |
 
 ## Licence

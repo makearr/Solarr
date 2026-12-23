@@ -2,7 +2,7 @@ package store
 
 import "strings"
 
-// Predicates collects the filters a request carries, because an is-it-empty test in static SQL is not sargable and measured 31 times slower (documentation/sql-and-sqlc.md).
+// Predicates collects the filters a request carries, because an is-it-empty test in static SQL is not sargable and measured 31 times slower (documentation/contributing/sql-and-sqlc.md).
 type Predicates struct {
 	fragments []string
 	arguments []any

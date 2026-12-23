@@ -37,6 +37,6 @@ A library reads **every source** of its media type that is switched on under Set
 - **Off by default**: an instance switch (Settings → General), then per library (Settings → Discover) with list sizes,
   language, rating and vote floors, exclusions and a daily auto-add limit.
 - **A list whose source cannot be read** (no key, source down) keeps its old items and says why.
-- Discover settings are part of the [configuration export](../configuration-export.md).
+- Discover settings are part of the [configuration export](../setup/configuration-export.md).
 
-Further reading: [discover](../discover.md), [import lists](../import-lists.md).
+Further reading: [discover](../reference/discover.md), [import lists](../reference/import-lists.md).

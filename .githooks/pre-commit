@@ -2,7 +2,7 @@
 # Two jobs.
 #
 # 1. Commits do NOT change the version. The build number advances only on a
-#    successful `make image` -- see documentation/versioning.md.
+#    successful `make image` -- see documentation/contributing/versioning.md.
 # 2. Refuse to commit local-only working documents. .gitignore already covers
 #    them, but `git add -f` walks straight past it and the history has had to be
 #    rewritten once already to remove one of these files. This is the backstop.

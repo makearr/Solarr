@@ -37,4 +37,4 @@
 - **Missed runs:** a task that missed its time while Solarr was down runs once on start, not once per missed slot.
 - **Live updates** over server-sent events, coalesced on a 250 ms tick.
 
-Further reading: [guide: automation](../guide/automation.md), [pausing tasks](../pausing-tasks.md), [startup checks](../startup-checks.md).
+Further reading: [guide: automation](../guide/automation.md), [pausing tasks](../reference/pausing-tasks.md), [startup checks](../setup/startup-checks.md).

@@ -33,4 +33,4 @@
   place, and the library gets the new size, hash and path at once.
 - **Pausable:** pausing the `transcode` task in the scheduler interrupts running conversions without spending an attempt.
 
-Further reading: [transcoding](../transcoding.md) (pipeline, lanes, originals and restore, the API), [library quality](../library-quality.md).
+Further reading: [transcoding](../reference/transcoding.md) (pipeline, lanes, originals and restore, the API), [library quality](../reference/library-quality.md).

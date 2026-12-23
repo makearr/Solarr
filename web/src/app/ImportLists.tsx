@@ -18,7 +18,7 @@ type ImportList = components["schemas"]["ImportList"];
 type ImportListTypes = components["schemas"]["ImportListTypes"];
 
 /** ADR-38: one library's import lists, Sonarr's Import Lists screen: each previewed before it is enabled, then synced
- *  on its own cadence. documentation/import-lists.md. */
+ *  on its own cadence. documentation/reference/import-lists.md. */
 export function ImportLists({ library: chosen }: { library?: string } = {}) {
   const params = useParams({ strict: false }) as { categoryId?: string };
   const categoryId = chosen ?? params.categoryId;

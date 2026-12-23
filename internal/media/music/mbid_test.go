@@ -39,7 +39,7 @@ func TestReadMBIDs_ReadsEveryLevelFromVorbisNames(t *testing.T) {
 }
 
 // The same tag arrives spelled three ways depending on the container, verified
-// against ffprobe (documentation/media-tools.md).
+// against ffprobe (documentation/internals/media-tools.md).
 func TestReadMBIDs_ReadsTheID3AndKid3SpellingsToo(t *testing.T) {
 	for name, tags := range map[string]mediatool.Tags{
 		"ID3 and MP4":   {"musicbrainz release group id": releaseGroupMBID},

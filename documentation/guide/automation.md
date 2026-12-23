@@ -61,7 +61,7 @@ when the library's root folders have no space above their reserve.
 - **Upgrades:** an upgrade waits until the file it would replace is a day old, and is left alone once it has
   had three imports in a week.
 
-Why queues hold and in what order: [downloads.md](../downloads.md).
+Why queues hold and in what order: [downloads.md](../reference/downloads.md).
 
 ## Tasks that refresh things (🟡)
 

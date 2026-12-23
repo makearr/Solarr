@@ -1,7 +1,7 @@
 # TV and anime
 
 > **Level: 🟢 Beginner** for creating a library and adding series; 🟡 and 🔴 sections say what they need.
-> Import lists have their own page: [import-lists.md](../import-lists.md).
+> Import lists have their own page: [import-lists.md](../reference/import-lists.md).
 
 ## Create a TV library (🟢)
 
@@ -132,23 +132,23 @@ the figures fill in as it goes.
 With a target or cutoff set, a season whose files all exist but fall short of it is hunted for a better
 release. A download replaces an episode file only when it is better on resolution, codec, HDR, channels, bitrate
 and the other target fields; an equal one is dropped, and the replaced file waits in the recycle bin. Turn
-**Upgrades allowed** off in the library's Quality settings to stop it. More: [library-quality.md](../library-quality.md).
+**Upgrades allowed** off in the library's Quality settings to stop it. More: [library-quality.md](../reference/library-quality.md).
 
 ## Metadata providers and their order (🟡)
 
 **Settings → Metadata → TV series** orders the providers: the first one that holds a field (plot, genres,
 rating, artwork) supplies it. The default is open and fast first (Skyhook, TVmaze, TMDB, TheTVDB, AniList).
 Wikidata is listed too: it recognises the same person in TV and music. Speeds behind the default order:
-[tv-providers-benchmark.md](../tv-providers-benchmark.md). What each provider carries:
-[metadata-providers.md](../metadata-providers.md).
+[tv-providers-benchmark.md](../internals/tv-providers-benchmark.md). What each provider carries:
+[metadata-providers.md](../reference/metadata-providers.md).
 
 ## Importing from Sonarr (🟡)
 
 **Connections → Arr**: the series, the monitored state of every episode and the quality profile of each series
 (as mapped in the preview) come over, and Sonarr's Media Management (Episode Title Required, file date,
 propers, empty folders...) if ticked. **Import before the first scan**: a series already in Solarr is left as it
-is. Details: [arr-import.md](../arr-import.md).
+is. Details: [arr-import.md](../reference/arr-import.md).
 
 ## Under the hood (🔴)
 
-[tv-internals.md](../tv-internals.md).
+[tv-internals.md](../internals/tv-internals.md).

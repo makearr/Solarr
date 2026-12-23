@@ -19,7 +19,7 @@ import (
 )
 
 // Document is configuration a person can read, diff and share (F9). Policy
-// only, matched on natural keys. See documentation/configuration-export.md.
+// only, matched on natural keys. See documentation/setup/configuration-export.md.
 type Document struct {
 	Version           int                     `yaml:"version"`
 	Settings          *ScalarSettingsEntry    `yaml:"settings,omitempty"`
@@ -1054,7 +1054,7 @@ func (d Document) Validate(callerAddress netip.Addr) config.Problems {
 	return problems
 }
 
-// Import applies a document in one transaction or changes nothing, merging on natural keys (documentation/configuration-export.md); callerAddress is the Invariant 89 lockout check, zero for non-HTTP callers.
+// Import applies a document in one transaction or changes nothing, merging on natural keys (documentation/setup/configuration-export.md); callerAddress is the Invariant 89 lockout check, zero for non-HTTP callers.
 func (c *Cache) Import(ctx context.Context, cl clock.Clock, callerAddress netip.Addr, document Document) error {
 	problems := document.Validate(callerAddress)
 	if c.validateNaming != nil {

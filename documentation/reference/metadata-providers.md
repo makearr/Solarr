@@ -145,7 +145,7 @@ any other provider picture; only the connection's own item-picture addresses are
 | TVmaze | air times with time zones, networks, cast, images, runtimes | yes | no key; alone knows the zone |
 | AniList | titles in every language, synonyms, cours, format, status, genres, covers, banners, **relations** (sequel, prequel, spin-off) | yes | anime |
 | Wikidata | the ids every other provider knows a series by, franchises (part of the series, media franchise, spin-off, follows) | yes | first by default; collections of series |
-| TheXEM | scene numbering (TheTVDB's episode to the scene's), scene names | yes | no key; switched on or off, no place in the order ([tv-internals.md](tv-internals.md)) |
+| TheXEM | scene numbering (TheTVDB's episode to the scene's), scene names | yes | no key; switched on or off, no place in the order ([tv-internals.md](../internals/tv-internals.md)) |
 | Kitsu | anime synopsis, age rating, average rating, poster, and the MyAnimeList and AniDB ids | yes | no key; found through AniList's id (its `/mappings`), anime libraries, after AniList |
 | MyAnimeList | an anime's mean score, synopsis and poster, by the MyAnimeList id Kitsu or AniList named | yes | your own client id; off until stored; asked at 60 a minute |
 | AniDB | an anime's rating and description, by the AniDB id Kitsu named | yes | the client name you registered at anidb.net; off until stored; asked at one request every 4 seconds because AniDB bans faster clients |
@@ -172,7 +172,7 @@ any other provider picture; only the connection's own item-picture addresses are
 Readarr asked one service of its own (Goodreads, then Bookshelf's rreading-glasses over Hardcover); Audiobookshelf asks
 Audible through Audnexus, Open Library, Google Books and iTunes; LazyLibrarian asks Open Library, Google Books and
 Hardcover. Solarr asks the keyless ones in each library's order, Wikidata first. How the two types are built:
-`documentation/books.md`.
+`documentation/reference/books.md`.
 
 | Provider | Carries | Built | Notes |
 |---|---|---|---|

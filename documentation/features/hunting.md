@@ -46,6 +46,6 @@
 - **Safe mode** (`SOLARR_SAFE_MODE=true`) keeps the automatic search, RSS sync and cutoff check off without touching a
   setting: handy for a test instance.
 
-Further reading: [downloads](../downloads.md) (held releases, ordering), [guide: connections](../guide/connections.md),
-[guide: automation](../guide/automation.md), [safe mode](../safe-mode.md), [Solarr mode](../solarr-mode.md),
-[pausing tasks](../pausing-tasks.md).
+Further reading: [downloads](../reference/downloads.md) (held releases, ordering), [guide: connections](../guide/connections.md),
+[guide: automation](../guide/automation.md), [safe mode](../setup/safe-mode.md), [Solarr mode](../setup/solarr-mode.md),
+[pausing tasks](../reference/pausing-tasks.md).

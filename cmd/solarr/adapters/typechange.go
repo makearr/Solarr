@@ -17,7 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/moving/renamejob"
 )
 
-// How a work changes type and comes back: documentation/library-suggestions.md, "Into a library of another type".
+// How a work changes type and comes back: documentation/reference/library-suggestions.md, "Into a library of another type".
 
 // typeChange is what a type-changing move keeps on its job: the work as it was, and how far the change has come.
 type typeChange struct {

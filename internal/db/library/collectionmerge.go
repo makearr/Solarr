@@ -38,7 +38,7 @@ type CollectionMerge struct {
 const missingShare = 0.33
 
 // PlanCollectionMerges folds collections that are one said twice into the larger: all works inside another, or two shared,
-// a similar name and at most one (or a third of the larger) lacking. Rule in documentation/metadata-providers.md.
+// a similar name and at most one (or a third of the larger) lacking. Rule in documentation/reference/metadata-providers.md.
 func PlanCollectionMerges(collections []MergeCandidate) []CollectionMerge {
 	ordered := slices.Clone(collections)
 	slices.SortStableFunc(ordered, func(a, b MergeCandidate) int {

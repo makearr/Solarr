@@ -1,5 +1,5 @@
 // Selection is a query, not a set of rows (section 21.7).
-// See documentation/web-interface.md.
+// See documentation/contributing/web-interface.md.
 
 export type Id = number;
 

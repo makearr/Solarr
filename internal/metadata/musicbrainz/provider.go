@@ -135,7 +135,7 @@ func (p Provider) orderedSources(library int64) []Source {
 }
 
 // route is one lookup's sources in its library's order: the order names its cache entries, so one library's answer is
-// never served to another that ranks the sources differently (documentation/metadata-providers.md).
+// never served to another that ranks the sources differently (documentation/reference/metadata-providers.md).
 type route struct {
 	sources []Source
 	// tag suffixes every cache kind: the source names in order.

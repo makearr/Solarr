@@ -10,4 +10,4 @@ Create a library of kind **Comics** or **Manga** (the adult kinds ask for a conf
 - **Cover**: a series without a provider poster shows the first page of its first issue. **Choose image → Crop** on that current picture crops it like any other cover; the page is read again from the file and the cover is made again with the crop.
 - **Reading lists**: on the Story arcs page, *Import reading list* takes a ComicRack `.cbl` file, shows which books you hold and keeps those in order.
 
-The model and the providers are in [comics.md](../comics.md).
+The model and the providers are in [comics.md](../reference/comics.md).

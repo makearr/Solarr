@@ -2,7 +2,7 @@ package media
 
 import "context"
 
-// ListType names one kind of import list source (ADR-38); documentation/import-lists.md lists them.
+// ListType names one kind of import list source (ADR-38); documentation/reference/import-lists.md lists them.
 type ListType string
 
 // The import list sources this build reads; IMDb lists are reached through MDBList.

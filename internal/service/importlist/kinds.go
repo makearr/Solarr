@@ -1,5 +1,5 @@
 // Package importlist reads the lists a library adds works from (ADR-38): AniList and TMDB lists, previewed before they
-// are enabled and synced on their own cadence through each media type's add. documentation/import-lists.md.
+// are enabled and synced on their own cadence through each media type's add. documentation/reference/import-lists.md.
 package importlist
 
 import (

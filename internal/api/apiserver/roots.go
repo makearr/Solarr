@@ -17,7 +17,7 @@ import (
 var ErrReadOnlyFilesystem = errors.New("apiserver: the filesystem is read only")
 
 // FilesystemRoots checks a candidate library root against a real filesystem.
-// See documentation/container-runtime.md.
+// See documentation/setup/container-runtime.md.
 type FilesystemRoots struct {
 	FS fsx.FS
 }

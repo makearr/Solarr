@@ -107,7 +107,7 @@ const template = `# Solarr bootstrap configuration.
 # directories SOLARR_CONFIG_DIR, SOLARR_DB_DIR, SOLARR_CACHE_DIR,
 # SOLARR_MEDIACOVER_DIR and SOLARR_BACKUP_DIR. Append _FILE to read a value from a
 # file. A variable that is set wins over this file; the full list is in
-# documentation/environment-variables.md.
+# documentation/setup/environment-variables.md.
 #
 # Run 'solarr config check' to validate this file without starting up.
 

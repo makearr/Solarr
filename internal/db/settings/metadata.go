@@ -133,7 +133,7 @@ const (
 	TVSourceFanart = MovieSourceFanart
 )
 
-// DefaultTVSources is the measured order (documentation/tv-providers-benchmark.md, 2026-10-03): Skyhook answers fastest
+// DefaultTVSources is the measured order (documentation/internals/tv-providers-benchmark.md, 2026-10-03): Skyhook answers fastest
 // and complete, TMDB adds cast, logos and certification quickly, TheTVDB direct is slower for the same facts, TVmaze
 // is slowest and thinnest but alone knows time zones, and AniList, which only knows anime, comes last.
 var DefaultTVSources = []string{SourceWikidata, TVSourceSkyhook, TVSourceTMDB, TVSourceTVDB, TVSourceTVmaze, TVSourceAniList, TVSourceKitsu, TVSourceMAL, TVSourceAniDB, MovieSourceIMDb, TVSourceOMDb, TVSourceFanart}

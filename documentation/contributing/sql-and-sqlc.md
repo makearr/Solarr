@@ -50,7 +50,7 @@ convention. Write `section 5.5`, not `§5.5`, in SQL.
 
 - **A foreign key cannot cross a database file.** `library.db` references `settings.db` rows
   by integer id with no constraint; the application enforces integrity (ADR-25). See
-  `database-layout.md`.
+  `../internals/database-layout.md`.
 
 - **No `ALTER TABLE` for a table's own constraint.** Widening or narrowing a `PRIMARY KEY`,
   `UNIQUE` or `CHECK` means rebuilding the table: create the new definition under a temporary
@@ -171,7 +171,7 @@ convention. Write `section 5.5`, not `§5.5`, in SQL.
 - **An insert on a table that grows with the library is `:execlastid`, not `:one`.** Returning
   the row costs about four times the insert itself, measured on both drivers; the column count
   is nearly free but the result set is not. A caller wanting the whole row reads it back.
-  Numbers and method: `documentation/benchmarks.md`.
+  Numbers and method: `documentation/internals/benchmarks.md`.
 - No joins across database files. Compose in Go (architecture section 4.3).
 - **Never write through the read pool inside a write transaction.** The write connection holds
   the lock, so the second connection blocks against it until the busy timeout expires.

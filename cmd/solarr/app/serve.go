@@ -72,7 +72,7 @@ import (
 	"github.com/makearr/Solarr/migrations"
 )
 
-// Build is the version metadata main injects at link time (documentation/versioning.md).
+// Build is the version metadata main injects at link time (documentation/contributing/versioning.md).
 type Build struct {
 	Version, Milestone, Commit, BuildDate, SourceURL, License string
 }
@@ -258,7 +258,7 @@ func Serve(ctx context.Context, configPath string, out io.Writer, build Build) e
 	logger.Info("timezone", "tz", timezone)
 
 	// Between loading config and checking directories, both deliberately:
-	// documentation/container-runtime.md.
+	// documentation/setup/container-runtime.md.
 	if _, err := privilege.Apply(fsys, identity, loaded.ManagedDirectories(), logger); err != nil {
 		return err
 	}
@@ -540,7 +540,7 @@ func (p *process) warnDangling(ctx context.Context) {
 }
 
 // databaseProfile sizes one database for what it holds. database.cache_size_kb is one ceiling for every database
-// and connection together; each database takes its share, split over its connections (documentation/database-layout.md).
+// and connection together; each database takes its share, split over its connections (documentation/internals/database-layout.md).
 type databaseProfile struct {
 	name         string
 	readPoolSize int

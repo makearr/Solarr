@@ -178,7 +178,7 @@ func restoreBackup(config Config, backup BackupInfo) error {
 
 // recycle bin moves the database aside as <path>.corrupt.<timestamp>, never deleting
 // it. Only the database: the driver discards an unreadable log when probe opens the
-// file, so by here there is never one left to move (documentation/database-layout.md).
+// file, so by here there is never one left to move (documentation/internals/database-layout.md).
 func recycleBin(c clock.Clock, config Config) (string, error) {
 	stamp := strings.ReplaceAll(c.Now().UTC().Format(time.RFC3339), ":", "-")
 	corruptPath := fmt.Sprintf("%s.corrupt.%s", config.Path, stamp)

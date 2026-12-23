@@ -14,7 +14,7 @@ one), and the download folders. Each root's card carries:
 - **Drain…**: shows what would move and asks before moving every file to the library's other roots.
 
 Removing a folder, or taking a root out of its library, asks first. Startup checks:
-[startup-checks.md](../startup-checks.md).
+[startup-checks.md](../setup/startup-checks.md).
 
 ## A root Solarr cannot reach (🟡)
 
@@ -35,7 +35,7 @@ scan once the disk is back, or press **Accept as gone** on the root's card.
 
 **Storage → Recycle bin** lists what the bins hold, newest first, with the day each file is removed for good.
 An administrator can **Empty recycle bin** by hand. Besides the size limits, **Keep free on a root folder** (GB and/or a share of the root) empties a root's bin, oldest first, while the root has less free space than the larger of the two (`recycle_bin.min_free_*`). Nothing in Solarr is deleted directly; it goes here first.
-Reference: [file-management.md](../file-management.md).
+Reference: [file-management.md](../reference/file-management.md).
 
 ## Similar videos (🔴)
 
@@ -59,7 +59,7 @@ Two files are grouped when:
   not count) show the same picture within the level's frame distance (10 bits at medium).
 
 Delete is offered on every file, kept ones too, and a whole group can be deleted at once. The algorithm is in
-[duplicate-videos.md](../duplicate-videos.md).
+[duplicate-videos.md](../reference/duplicate-videos.md).
 
 Groups are listed largest first. The hash is Solarr's own, not StashDB's. **TV Duplicates** are two files on one
 episode record, never two episodes that merely share a title or a length.
@@ -82,16 +82,16 @@ least 128 MiB; the library database takes 80% of it). It is written to `config.y
 **Set defaults** restores it. A bigger ceiling keeps more of a large library in RAM and makes lists and scans faster.
 The page also shows every database's file size, how full its cache is and its hit ratio, beside the hit ratios of the
 picture and provider-response caches (counted since the start). **Shrink** drops pictures unused for seven days and
-provider answers older than that. Layout of the databases: [database-layout.md](../database-layout.md).
+provider answers older than that. Layout of the databases: [database-layout.md](../internals/database-layout.md).
 
 **Keep the cache and databases in RAM** (expert, off by default): the cache and/or the four databases can run from a RAM directory
 (`/dev/shm/solarr`, a tmpfs) and be copied back to disk on an interval. The container needs `shm_size` large enough,
 and a crash loses what changed since the last copy. Details, risks and the memory guard:
-[memory-copies.md](../memory-copies.md).
+[memory-copies.md](../setup/memory-copies.md).
 
 ## Moving a configuration (🟡)
 
-Export and import of the settings as YAML: [configuration-export.md](../configuration-export.md).
+Export and import of the settings as YAML: [configuration-export.md](../setup/configuration-export.md).
 
 ## Rename files (🟡, administrators)
 

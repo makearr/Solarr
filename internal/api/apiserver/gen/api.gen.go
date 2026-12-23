@@ -6451,7 +6451,7 @@ type BuildInfo struct {
 	// License Example: AGPL-3.0-or-later
 	License string `json:"license"`
 
-	// Milestone A name, not a version component (documentation/versioning.md). Empty until set with `make milestone NAME="name"`.
+	// Milestone A name, not a version component (documentation/contributing/versioning.md). Empty until set with `make milestone NAME="name"`.
 	//
 	// Example: music, usenet
 	Milestone *string `json:"milestone,omitempty"`
@@ -17013,7 +17013,7 @@ type ServerInterface interface {
 	// ListImportListTypes The import list types a library takes, with the settings each asks for, and the monitor options of its media type.
 	// (GET /libraries/{id}/import-list-types)
 	ListImportListTypes(w http.ResponseWriter, r *http.Request, id int64)
-	// ListImportLists A library's own import lists (ADR-38), each with its last preview and run. documentation/import-lists.md.
+	// ListImportLists A library's own import lists (ADR-38), each with its last preview and run. documentation/reference/import-lists.md.
 	// (GET /libraries/{id}/import-lists)
 	ListImportLists(w http.ResponseWriter, r *http.Request, id int64)
 	// CreateImportList Add an import list to a library. Administrator only. A new list is disabled: it is enabled once previewed (409 when enabled is asked for).
@@ -19232,7 +19232,7 @@ func (_ Unimplemented) ListImportListTypes(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListImportLists A library's own import lists (ADR-38), each with its last preview and run. documentation/import-lists.md.
+// ListImportLists A library's own import lists (ADR-38), each with its last preview and run. documentation/reference/import-lists.md.
 // (GET /libraries/{id}/import-lists)
 func (_ Unimplemented) ListImportLists(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)

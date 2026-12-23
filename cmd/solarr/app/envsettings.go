@@ -13,7 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/secrets"
 )
 
-// Environment variables that write into settings.db at startup (documentation/environment-variables.md).
+// Environment variables that write into settings.db at startup (documentation/setup/environment-variables.md).
 const (
 	envRootFolders = "SOLARR_ROOT_FOLDERS"
 	envProxyURL    = "SOLARR_PROXY_URL"

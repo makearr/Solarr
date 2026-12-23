@@ -41,8 +41,8 @@ Code contributions are welcome, with two conditions:
   strict linting, tests, generated code up to date, licences). New code comes with tests, comments say *why* in one line,
   and the architecture's rules hold (one generic core, nothing deleted directly, everything from the web interface).
 
-Start with the [codebase map](documentation/codebase-map.md), the [coding standards](documentation/coding-standards.md),
-the [architecture](documentation/architecture.md) and [building it yourself](documentation/building.md).
+Start with the [codebase map](documentation/contributing/codebase-map.md), the [coding standards](documentation/contributing/coding-standards.md),
+the [architecture](documentation/internals/architecture.md) and [building it yourself](documentation/contributing/building.md).
 
 ## Licence
 

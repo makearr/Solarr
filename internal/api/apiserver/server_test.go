@@ -280,7 +280,7 @@ func TestUnroutableRequestsAreProblemJSONWithDistinctSlugs(t *testing.T) {
 }
 
 // Mounted carelessly, the interface answers a mistyped API path with the shell.
-// See documentation/web-interface.md.
+// See documentation/contributing/web-interface.md.
 func TestTheWebUINeverSwallowsAnAPIPath(t *testing.T) {
 	const shell = "<!doctype html><title>the app</title>"
 	server := newServerWithWebUI(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

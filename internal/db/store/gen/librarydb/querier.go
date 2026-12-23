@@ -279,7 +279,7 @@ type Querier interface {
 	// reusing models.
 	CreateImportSession(ctx context.Context, arg CreateImportSessionParams) (ImportSession, error)
 	// Returning the row costs four times the insert itself at import scale, so this is
-	// execlastid: documentation/benchmarks.md.
+	// execlastid: documentation/internals/benchmarks.md.
 	CreateMediaObject(ctx context.Context, arg CreateMediaObjectParams) (int64, error)
 	// ADR-51 (migration 0020). Column lists follow table order, or sqlc stops
 	// reusing models.
@@ -1837,7 +1837,7 @@ type Querier interface {
 	UpdateWorkSubtypeIfNull(ctx context.Context, arg UpdateWorkSubtypeIfNullParams) error
 	// The list surface composes its own WHERE in internal/db/library/works.go: a filter
 	// written here as an is-it-empty test is not sargable, so SQLite uses no index for that
-	// column and sorts the whole table for every page (documentation/sql-and-sqlc.md).
+	// column and sorts the whole table for every page (documentation/contributing/sql-and-sqlc.md).
 	UpdateWorkTimestamp(ctx context.Context, arg UpdateWorkTimestampParams) error
 	// A work's year is never overwritten once set -- by a person, or by an earlier
 	// enrichment pass -- so this is conditional rather than a plain UPDATE.

@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// minimumLongBlock is the length of a comment block that the one-line comment rule (documentation/coding-standards.md) forbids.
+// minimumLongBlock is the length of a comment block that the one-line comment rule (documentation/contributing/coding-standards.md) forbids.
 const minimumLongBlock = 4
 
 // TestCommentBlocks_NoFileGrowsItsLongBlocks holds each file to the long comment blocks it has; shrink a file's

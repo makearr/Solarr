@@ -28,4 +28,4 @@
 - **Access control applies to playback** like to everything else: a file plays only through a library the account may read.
 - **The NVIDIA path is untested** (no NVIDIA hardware in the project yet). [Help wanted](../../README.md#how-you-can-help)!
 
-Further reading: [media player](../media-player.md) (settings, engines, devices), [container runtime](../container-runtime.md).
+Further reading: [media player](../reference/media-player.md) (settings, engines, devices), [container runtime](../setup/container-runtime.md).

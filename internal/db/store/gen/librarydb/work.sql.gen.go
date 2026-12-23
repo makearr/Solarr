@@ -2729,7 +2729,7 @@ type UpdateWorkTimestampParams struct {
 
 // The list surface composes its own WHERE in internal/db/library/works.go: a filter
 // written here as an is-it-empty test is not sargable, so SQLite uses no index for that
-// column and sorts the whole table for every page (documentation/sql-and-sqlc.md).
+// column and sorts the whole table for every page (documentation/contributing/sql-and-sqlc.md).
 func (q *Queries) UpdateWorkTimestamp(ctx context.Context, arg UpdateWorkTimestampParams) error {
 	_, err := q.db.ExecContext(ctx, updateWorkTimestamp, arg.UpdatedAt, arg.ID)
 	return err

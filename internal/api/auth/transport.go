@@ -26,7 +26,7 @@ const (
 
 // Transport opens secrets the browser sealed for this server, so a password or API key never crosses plain HTTP in the
 // clear: X25519 with a fresh browser key per value, HKDF-SHA256, AES-256-GCM. It stops a passive listener, not an
-// active one; TLS at a reverse proxy is still the answer to that (documentation/web-interface.md).
+// active one; TLS at a reverse proxy is still the answer to that (documentation/contributing/web-interface.md).
 type Transport struct {
 	private *ecdh.PrivateKey
 }

@@ -7,7 +7,7 @@ import (
 )
 
 // database.cache_size_kb is one ceiling for every connection of every database, so the connections' sizes added up
-// must never pass it (documentation/database-layout.md).
+// must never pass it (documentation/internals/database-layout.md).
 func TestDatabaseProfiles_StayUnderTheOneCacheCeiling(t *testing.T) {
 	for _, ceilingKB := range []int{config.DefaultCacheSizeKB, 131072, 1 << 20} {
 		running := &process{config: config.Default()}

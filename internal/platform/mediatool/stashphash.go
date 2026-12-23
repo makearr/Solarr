@@ -15,7 +15,7 @@ import (
 	"golang.org/x/image/bmp"
 )
 
-// Stash's videophash geometry: a 5 x 5 sprite of frames 160 pixels wide (documentation/adult.md, "Stash phash").
+// Stash's videophash geometry: a 5 x 5 sprite of frames 160 pixels wide (documentation/reference/adult.md, "Stash phash").
 const (
 	stashSpriteColumns = 5
 	stashSpriteRows    = 5

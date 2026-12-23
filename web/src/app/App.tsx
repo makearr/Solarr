@@ -55,7 +55,7 @@ export function App() {
 
   // Reachable before setup, before login, or fully logged in -- AGPL section
   // 13's "all users interacting with it remotely" is not limited to those who
-  // can authenticate (documentation/licence-compliance.md). Checked after
+  // can authenticate (documentation/contributing/licence-compliance.md). Checked after
   // every hook above, or React renders fewer hooks on some passes than others.
   if (window.location.pathname === "/about") return <About />;
 

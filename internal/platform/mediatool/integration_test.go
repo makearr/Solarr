@@ -54,7 +54,7 @@ func TestReadTags_AgainstRealFFprobe(t *testing.T) {
 
 	// M4A is measured but not tag-asserted: ffmpeg cannot write the custom tag to
 	// an MP4 freeform atom, which is the finding that ruled it out as the tagger
-	// (documentation/media-tools.md). Reading one is still a distinct parse path.
+	// (documentation/internals/media-tools.md). Reading one is still a distinct parse path.
 	m4a := generate(t, directory, "c.m4a", "aac")
 	m4aProbe, err := mediatool.New(nil, 1).ReadTags(t.Context(), []string{m4a})
 	if err != nil {

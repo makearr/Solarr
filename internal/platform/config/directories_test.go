@@ -111,7 +111,7 @@ func TestCheckDirectories_ReportsEveryUnusableDirectoryAtOnce(t *testing.T) {
 
 func TestCheckDirectories_NamesTheProcessIdentityOnFailure(t *testing.T) {
 	// It is nearly always a PUID/PGID mismatch, so the ids are worth saying even
-	// without the directory's own ownership (see documentation/startup-checks.md).
+	// without the directory's own ownership (see documentation/setup/startup-checks.md).
 	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
 	// No /config at all, and MkdirAll on a Mem filesystem whose root exists will
 	// succeed — so force a failure by making the parent a file.
@@ -139,7 +139,7 @@ func TestCheckDirectories_NamesTheProcessIdentityOnFailure(t *testing.T) {
 func TestCheckDirectories_NamesTheDirectoryOwnerWhenNotWritable(t *testing.T) {
 	// The other half of Invariant 62: naming the process identity is nearly
 	// always enough, but the directory's own owner closes the last manual
-	// `ls -l` (documentation/startup-checks.md).
+	// `ls -l` (documentation/setup/startup-checks.md).
 	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
 	if err := fsys.MkdirAll("/config/db", 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)

@@ -34,5 +34,5 @@
 - **Content-hash blocklist:** blocking hashes the bytes, so the same bad file under another release name is refused.
 - **A quality-change preview** counts what would fall under or over the cutoff before you save a new target.
 
-Further reading: [library quality](../library-quality.md) (profiles, cutoff, target, what "fits" means),
-[import rules](../import-rules.md), [guide: TV quality](../guide/tv.md).
+Further reading: [library quality](../reference/library-quality.md) (profiles, cutoff, target, what "fits" means),
+[import rules](../reference/import-rules.md), [guide: TV quality](../guide/tv.md).

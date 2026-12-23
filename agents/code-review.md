@@ -20,8 +20,8 @@ thirty guesses.
 
 ## Step 1: orient
 
-Read, in this order: `documentation/codebase-map.md` (the package tree), `documentation/coding-standards.md`,
-`documentation/architecture.md`, `documentation/sql-and-sqlc.md` if the area touches SQL. Check the
+Read, in this order: `documentation/contributing/codebase-map.md` (the package tree), `documentation/contributing/coding-standards.md`,
+`documentation/internals/architecture.md`, `documentation/contributing/sql-and-sqlc.md` if the area touches SQL. Check the
 [open issues](https://github.com/makearr/Solarr/issues) so you do not report a known problem.
 
 Things the project does on purpose (not bugs): one writer per database; import concurrency 1; no transaction over

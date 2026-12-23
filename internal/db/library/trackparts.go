@@ -222,7 +222,7 @@ func (t TrackParts) matchingParts(ctx context.Context, albumID int64, narrowed s
 	return parts, rows.Err()
 }
 
-// ExplainAlbumPage returns SQLite's plan for the album-page query so a test can assert it reaches work_lead_person_sort (documentation/sql-and-sqlc.md).
+// ExplainAlbumPage returns SQLite's plan for the album-page query so a test can assert it reaches work_lead_person_sort (documentation/contributing/sql-and-sqlc.md).
 func (t TrackParts) ExplainAlbumPage(ctx context.Context, filter TrackFilter, after TrackAlbumCursor, albumPageSize int) (string, error) {
 	query, arguments := composeAlbumPage(filter, after, albumPageSize)
 	return t.store.ExplainQueryPlan(ctx, query, arguments...)

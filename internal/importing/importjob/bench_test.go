@@ -52,7 +52,7 @@ const perUnitTarget = 5 * time.Millisecond
 
 // zeroCostTool answers ReadTags instantly from an in-memory table, isolating
 // the job's own overhead from the real ffprobe subprocess cost
-// documentation/media-tools.md already measures separately.
+// documentation/internals/media-tools.md already measures separately.
 type zeroCostTool struct{ byPath map[string]mediatool.Tags }
 
 func (z *zeroCostTool) Available(context.Context) error { return nil }

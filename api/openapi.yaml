@@ -7893,7 +7893,7 @@ paths:
       tags: [library]
       summary: >-
         A library's own import lists (ADR-38), each with its last preview and
-        run. documentation/import-lists.md.
+        run. documentation/reference/import-lists.md.
       responses:
         "200":
           description: The import lists.
@@ -12198,7 +12198,7 @@ components:
           type: string
           example: "music, usenet"
           description: >-
-            A name, not a version component (documentation/versioning.md). Empty
+            A name, not a version component (documentation/contributing/versioning.md). Empty
             until set with `make milestone NAME="name"`.
         commit:
           type: string

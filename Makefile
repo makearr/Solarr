@@ -44,7 +44,7 @@ RUN_NODE_ROOT := docker run --rm -u $(UID):$(GID) $(DNS_FLAGS) $(MOUNT) \
         api web web-test web-dev e2e image image-local push scan-image builder binfmt milestone version cache-init clean-cache deps tidy \
         license-check pull audit
 
-# Version is year.month.release.build, YYYY.MM.R.BBBB (documentation/versioning.md). Never parse
+# Version is year.month.release.build, YYYY.MM.R.BBBB (documentation/contributing/versioning.md). Never parse
 # it as one decimal; build is a zero-padded string, so arithmetic goes through expr and pad4.
 VERSION     := $(shell tr -d '[:space:]' < VERSION 2>/dev/null || echo 0000.00.0.0000)
 VERSION_PARTS := $(subst ., ,$(VERSION))
@@ -201,7 +201,7 @@ web-dev:    ## Vite dev server on :5173, proxying the API
 	  -v solarr-npm:/tmp/.npm -e npm_config_cache=/tmp/.npm $(NODE_IMAGE) npm run dev
 
 ## ---- versioning: builds and pushes advance BUILD, releases advance RELEASE ----
-## Full scheme: documentation/versioning.md
+## Full scheme: documentation/contributing/versioning.md
 version:    ## Print the current version (and milestone, if named)
 	@echo "$(VERSION)$(if $(MILESTONE), -- $(MILESTONE),)"
 

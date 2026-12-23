@@ -45,7 +45,7 @@ func (t AlbumTags) hasAlbumEvidence() bool { return t.ReleaseID != "" || albumTi
 type albumGroupKey struct{ release, title, artist string }
 
 // GroupByAlbumTags groups files, by index, into the albums their tags name; scan and import share it (MERGE-2).
-// Rules and the measurement that chose them: documentation/music-identification.md, "Grouping files into albums".
+// Rules and the measurement that chose them: documentation/internals/music-identification.md, "Grouping files into albums".
 func GroupByAlbumTags(files []AlbumTags) [][]int {
 	if compilationOfSingles(files) {
 		whole := make([]int, len(files))

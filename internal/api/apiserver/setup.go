@@ -155,7 +155,7 @@ func managedRootFolders(access authz.Access, roots []gen.RootFolder) []gen.RootF
 }
 
 // AddRootFolder accepts a library root, refusing an unusable path and flagging
-// an unwritable one. See documentation/container-runtime.md.
+// an unwritable one. See documentation/setup/container-runtime.md.
 func (s *Server) AddRootFolder(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdministrator(w, r) {
 		return

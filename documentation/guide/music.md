@@ -85,11 +85,11 @@ it.
 
 - **Library → Music → File management**: **Merge Artists Stored Under Several Names** folds duplicate artists
   into one after each disk scan; **Navidrome profile** (under naming → tags) also fills the track artist's tags
-  and puts a `cover.jpg` in each album folder that has none. See [naming.md](../naming.md) and
-  [file-management.md](../file-management.md).
+  and puts a `cover.jpg` in each album folder that has none. See [naming.md](../reference/naming.md) and
+  [file-management.md](../reference/file-management.md).
 - **Library → Music → Quality** and **Quality profiles**: a profile ranks codecs, file extensions and
   containers (an `.m4a` and an `.mp4` are both MP4), channels and bitrate targets. See
-  [library-quality.md](../library-quality.md).
+  [library-quality.md](../reference/library-quality.md).
 
 ## Statistics (🟢)
 
@@ -99,4 +99,4 @@ the 20 biggest albums. Computed once a day, not live.
 
 ## Under the hood (🔴)
 
-How a file becomes an album: [music-identification.md](../music-identification.md).
+How a file becomes an album: [music-identification.md](../internals/music-identification.md).

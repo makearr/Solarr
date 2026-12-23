@@ -11,7 +11,7 @@ import (
 const DefaultTimezone = "UTC"
 
 // ApplyTimezone sets the process timezone from TZ. See
-// documentation/container-runtime.md.
+// documentation/setup/container-runtime.md.
 func ApplyTimezone(lookup Lookup, out io.Writer) string {
 	name, set := lookup("TZ")
 	if !set || name == "" {

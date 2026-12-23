@@ -28,5 +28,5 @@
   setup code printed in the log.
 - **Found a vulnerability?** Please report it privately: see [SECURITY.md](../../SECURITY.md).
 
-Further reading: [outbound requests](../outbound-requests.md), [users and access](../users-and-access.md),
-[environment variables](../environment-variables.md), [Solarr mode](../solarr-mode.md).
+Further reading: [outbound requests](../reference/outbound-requests.md), [users and access](../setup/users-and-access.md),
+[environment variables](../setup/environment-variables.md), [Solarr mode](../setup/solarr-mode.md).

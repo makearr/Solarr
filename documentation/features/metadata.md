@@ -47,5 +47,5 @@
   good data with a fallback's thinner answer. A refresh that finds nothing changed writes nothing.
 - **Every outbound call** goes through one HTTP client with pacing, circuit breakers and an SSRF guard.
 
-Further reading: [metadata providers](../metadata-providers.md) (field by field), [TV providers benchmark](../tv-providers-benchmark.md),
-[provider definitions](../provider-definitions.md), [outbound requests](../outbound-requests.md).
+Further reading: [metadata providers](../reference/metadata-providers.md) (field by field), [TV providers benchmark](../internals/tv-providers-benchmark.md),
+[provider definitions](../reference/provider-definitions.md), [outbound requests](../reference/outbound-requests.md).

@@ -17,7 +17,7 @@ import (
 )
 
 // Housekeeping is a library's File Management at disk scan (Sonarr's): unmonitor what went
-// missing, delete empty folders, create missing artist folders (documentation/file-management.md).
+// missing, delete empty folders, create missing artist folders (documentation/reference/file-management.md).
 type Housekeeping struct {
 	fsys          fsx.FS
 	categories    Categories

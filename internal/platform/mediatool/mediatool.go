@@ -25,7 +25,7 @@ var ErrNoEmbeddedPicture = errors.New("mediatool: no embedded picture")
 // which container it came from.
 type Tags map[string]string
 
-// First returns the first present name's value, ignoring punctuation: one logical tag (MusicBrainz's release group id via kid3) is spelled three ways by container (documentation/media-tools.md), and an alias list is only as complete as the last tagger used.
+// First returns the first present name's value, ignoring punctuation: one logical tag (MusicBrainz's release group id via kid3) is spelled three ways by container (documentation/internals/media-tools.md), and an alias list is only as complete as the last tagger used.
 func (t Tags) First(names ...string) string {
 	for _, name := range names {
 		wanted := squeeze(name)

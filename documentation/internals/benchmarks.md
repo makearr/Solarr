@@ -32,8 +32,8 @@ Where the bottlenecks are in usual operation:
 A filtered page of a 500,000-file library comes back in under 4 ms in the worst case, and a TV library of about 1,000
 series and 85,000 episodes answers every list in under 0.25 s, so the interface is rarely the slow part.
 
-Measured a library import on your hardware? [Share it](../README.md#how-you-can-help): the
-[benchmark agent brief](../agents/recognition-benchmark.md) produces a ready-to-post report.
+Measured a library import on your hardware? [Share it](../../README.md#how-you-can-help): the
+[benchmark agent brief](../../agents/recognition-benchmark.md) produces a ready-to-post report.
 
 ## The corpus
 
@@ -132,13 +132,13 @@ Recorded so the next person does not re-derive them.
 
 The column count is nearly free; the row that comes back is not. `RETURNING` turns an exec
 into a query, and `database/sql` pays for a result set per row. Bulk insert paths therefore
-use `:execlastid` rather than `:one` — see `documentation/sql-and-sqlc.md`.
+use `:execlastid` rather than `:one` — see `documentation/contributing/sql-and-sqlc.md`.
 
 **An optional predicate in static SQL costs the index entirely.** The list page was
 `SCAN work` plus a sort of the whole table, for every page, and passed its ADR-28 target
 only because `work` holds 52k rows rather than 500k. Composing the WHERE clause from the
 filters actually present took p50 from 13.4ms to 1.7ms and p99 from 23.5ms to 3.5ms at
-500k. The full numbers and the rule are in `documentation/sql-and-sqlc.md`.
+500k. The full numbers and the rule are in `documentation/contributing/sql-and-sqlc.md`.
 
 Finding it also turned up a missing index: `work_type_sort` leads on `media_type`, so the
 **unfiltered** list -- the first thing anyone sees -- could not use it for ordering and

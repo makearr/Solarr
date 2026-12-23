@@ -119,7 +119,7 @@ type Querier interface {
 	GetTranscodeSetup(ctx context.Context, targetID int64) (TranscodeSetup, error)
 	GetUserByAPIKeyHash(ctx context.Context, arg GetUserByAPIKeyHashParams) (GetUserByAPIKeyHashRow, error)
 	// Columns are listed explicitly rather than with *, so adding one cannot
-	// silently reshape an existing result (documentation/sql-and-sqlc.md).
+	// silently reshape an existing result (documentation/contributing/sql-and-sqlc.md).
 	GetUserByUsername(ctx context.Context, username string) (AppUser, error)
 	GetWebhook(ctx context.Context, id int64) (Webhook, error)
 	GetWebhookInbound(ctx context.Context, id int64) (WebhookInbound, error)

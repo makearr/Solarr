@@ -1,6 +1,6 @@
 # Connections: indexers and download clients
 
-> **Level: 🟡 Advanced.** Needs the *advanced* interface level. First time? Do [getting started](../getting-started.md) step 4 first.
+> **Level: 🟡 Advanced.** Needs the *advanced* interface level. First time? Do [getting started](getting-started.md) step 4 first.
 
 ## Indexers (🟢 basics)
 
@@ -15,7 +15,7 @@
 - **Priority** breaks ties between equal releases and can be changed after adding. A paused indexer shows in Health.
 - Every release is listed once in an interactive search, with what its title was recognised as (format, bitrate,
   resolution, source, codecs) as chips.
-- Kinds and settings: [downloads.md](../downloads.md).
+- Kinds and settings: [downloads.md](../reference/downloads.md).
 
 ## Download clients
 
@@ -64,9 +64,9 @@ when the server sees the folders under another path, add the path pair.
   Work tiles then show a check or an eye, and the work list can filter by watched.
 - **Watched** (under Wanted, advanced tier, administrator): what everyone has played and can go to the recycle bin.
 
-Details: [media-servers.md](../media-servers.md).
+Details: [media-servers.md](../reference/media-servers.md).
 
 ## What the dashboard tells you
 
 It lists what is missing (no indexer, no client, a root folder out of space) until it is fixed. For how
-downloads are queued, held and ordered (the held queue holds 200 releases by default, a setting on the Download clients page) see [downloads.md](../downloads.md).
+downloads are queued, held and ordered (the held queue holds 200 releases by default, a setting on the Download clients page) see [downloads.md](../reference/downloads.md).

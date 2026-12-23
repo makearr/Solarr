@@ -109,7 +109,7 @@ const KeyMetadataMovieSources = "metadata.movie_sources"
 var DefaultMovieSources = []string{SourceWikidata, MovieSourceTMDB, MovieSourceRadarr, MovieSourceIMDb, MovieSourceMDBList, MovieSourceOMDb, TVSourceTVDB, MovieSourceFanart}
 
 // MetadataProvider is one source of metadata: where it is useful and what it carries. The list is in
-// documentation/metadata-providers.md, with the sources not built yet.
+// documentation/reference/metadata-providers.md, with the sources not built yet.
 type MetadataProvider struct {
 	Key, Label string
 	// MediaTypes are the libraries whose order the provider takes a place in; a compiled-in provider's come from what each type declares.

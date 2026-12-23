@@ -1281,7 +1281,7 @@ func New(config Config) (*Server, error) {
 	})
 
 	// Registered after the API subtree, and that order is load-bearing:
-	// documentation/web-interface.md.
+	// documentation/contributing/web-interface.md.
 	if server.webui != nil {
 		router.NotFound(server.webui.ServeHTTP)
 	}
@@ -1443,7 +1443,7 @@ func (s *Server) handleMethodNotAllowed(w http.ResponseWriter, r *http.Request) 
 func (s *Server) newFlushTicker() clock.Ticker { return s.wall.NewTicker(FlushInterval) }
 
 // An operation added to api/openapi.yaml stops the build until a handler exists
-// (ADR-31). See documentation/api-generation.md.
+// (ADR-31). See documentation/contributing/api-generation.md.
 var _ gen.ServerInterface = (*Server)(nil)
 
 // Adapters build the generated parameter types; routing stays hand-written so

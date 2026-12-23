@@ -68,7 +68,7 @@ export function groupLayout<T>(items: readonly T[], perRow: number, groupOf: (it
 const DEFAULT_ROW_HEIGHT = 36;
 
 /** The headless core both library views render (section 21.2).
- *  See documentation/web-interface.md. */
+ *  See documentation/contributing/web-interface.md. */
 export function useLibraryList<T>(source: ListSource<T>, view: ViewState) {
   const client = useQueryClient();
   const scrollRef = useRef<HTMLDivElement | null>(null);

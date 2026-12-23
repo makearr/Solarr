@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The ADR-18 port of Lidarr's parser vocabulary and cascades; RE2 rewrites and deviations: documentation/music-identification.md#release-name-parser.
+// The ADR-18 port of Lidarr's parser vocabulary and cascades; RE2 rewrites and deviations: documentation/internals/music-identification.md#release-name-parser.
 
 // isHashedRelease ports Lidarr's RejectHashedReleasesRegex -- release names that
 // are actually just a hash or a known junk pattern, never real identity. None of
@@ -51,7 +51,7 @@ var (
 
 	fileExtensionRe = regexp.MustCompile(`(?i)\.[a-z0-9]{2,4}$`)
 
-	// cleanReleaseGroupSuffixRe strips known junk suffixes before group extraction; the leading-artist alternative is not carried (documentation/music-identification.md#release-name-parser).
+	// cleanReleaseGroupSuffixRe strips known junk suffixes before group extraction; the leading-artist alternative is not carried (documentation/internals/music-identification.md#release-name-parser).
 	cleanReleaseGroupSuffixRe = regexp.MustCompile(`(?i)(?:-(?:RP|1|NZBGeek|Obfuscated|Scrambled|sample|Pre|postbot|xpost|Rakuv[a-z0-9]*|WhiteRev|BUYMORE|AsRequested|AlternativeToRequested|GEROV|Z0iDS3N|Chamele0n|4P|4Planet|AlteZachen|RePACKPOST))+$`)
 
 	// exceptionReleaseGroupExactRe has no lookaround in the original -- ported

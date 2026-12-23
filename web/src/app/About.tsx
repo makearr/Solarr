@@ -5,7 +5,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { t } from "@/lib/i18n";
 import { PageHeader } from "@/ui/PageHeader";
 
-/** AGPL section 13's own screen (documentation/licence-compliance.md): build
+/** AGPL section 13's own screen (documentation/contributing/licence-compliance.md): build
  *  identity, the Corresponding Source offer, the full licence text and
  *  third-party attributions. Reached outside the router (App.tsx checks the
  *  path before any auth gate), because "every user interacting with it

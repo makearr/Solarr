@@ -1,4 +1,4 @@
-# Enforces documentation/coding-standards.md (ADR-17, Invariant 45).
+# Enforces documentation/contributing/coding-standards.md (ADR-17, Invariant 45).
 version: "2"
 
 run:

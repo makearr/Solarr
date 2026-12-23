@@ -1,6 +1,6 @@
 # Changelog
 
-Changes since the last release; earlier releases are on the [GitHub releases page](https://github.com/makearr/Solarr/releases) and in the git history. Version is `YYYY.MM.R.BBBB` (year.month.release.build); see `documentation/versioning.md`.
+Changes since the last release; earlier releases are on the [GitHub releases page](https://github.com/makearr/Solarr/releases) and in the git history. Version is `YYYY.MM.R.BBBB` (year.month.release.build); see `documentation/contributing/versioning.md`.
 
 
 ## Unreleased

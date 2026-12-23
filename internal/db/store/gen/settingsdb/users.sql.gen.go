@@ -234,7 +234,7 @@ FROM app_user WHERE username = ?
 `
 
 // Columns are listed explicitly rather than with *, so adding one cannot
-// silently reshape an existing result (documentation/sql-and-sqlc.md).
+// silently reshape an existing result (documentation/contributing/sql-and-sqlc.md).
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (AppUser, error) {
 	row := q.db.QueryRowContext(ctx, getUserByUsername, username)
 	var i AppUser

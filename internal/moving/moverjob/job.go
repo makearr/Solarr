@@ -422,7 +422,7 @@ func (j *Job) removeMovedSource(move mover.PlannedMove) {
 }
 
 // moveCompanions moves the item's subtitles, nfo and pictures after it from sourceRootID; one already moved or gone is
-// done, one whose new name is taken stays (documentation/naming.md).
+// done, one whose new name is taken stays (documentation/reference/naming.md).
 func (j *Job) moveCompanions(ctx context.Context, item library.Item, sourceRootID int64, permissions *mover.Permissions) {
 	companions, err := j.moveJobs.Companions(ctx, item.MoveJobID, item.MediaObjectID)
 	if err != nil {

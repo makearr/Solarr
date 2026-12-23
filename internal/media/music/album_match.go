@@ -12,7 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
 )
 
-// Album matching scores a folder against whole tracklists: documentation/music-identification.md.
+// Album matching scores a folder against whole tracklists: documentation/internals/music-identification.md.
 const (
 	// albumAcceptDistance is the most a release's gate distance may be and still be accepted.
 	albumAcceptDistance = 0.20

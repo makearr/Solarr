@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
 
 // outDir sits beside the Go package that embeds it, and emptyOutDir is off so
-// the committed .gitkeep survives. See documentation/web-interface.md.
+// the committed .gitkeep survives. See documentation/contributing/web-interface.md.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {

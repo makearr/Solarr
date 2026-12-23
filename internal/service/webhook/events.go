@@ -2,7 +2,7 @@
 // backing-off retry. Presets shape the body for chat and push services.
 package webhook
 
-// Event names what happened; the set is closed and documented in documentation/webhooks.md.
+// Event names what happened; the set is closed and documented in documentation/reference/webhooks.md.
 type Event string
 
 // The events a webhook may subscribe to.

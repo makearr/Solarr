@@ -23,7 +23,7 @@ later is unreliable, and AGPL-3.0 §5 requires that modified files carry promine
     `UnverifiedSceneNumbering`, `NotSample`, `Upgrade`; `RejectedFileExtensionService.cs`;
     `MediaFiles/DownloadedEpisodesImportService.cs`, `MediaFiles/FileExtensions.cs`.
 - Taken, as pure Go functions in `internal/importing/rules` (each cites its rule name; the table of what each becomes
-  is `documentation/import-rules.md`): the dangerous, executable and user-rejected extension lists; the `._`
+  is `documentation/reference/import-rules.md`): the dangerous, executable and user-rejected extension lists; the `._`
   hidden-file skip; the sample check by runtime with its four tiers and its skipped extensions; the audio-track check;
   the multi-part movie regexes (verbatim: `cd`, `dvd`, `part`, `disc` followed by a digit or a–d, not at the start of the
   name); the unpacking working-folder names (`_UNPACK_`, `_FAILED_`); the full-season and split-episode refusals; the
@@ -308,7 +308,7 @@ It can be switched off under Settings -> Metadata, and removed from the cover so
 
 1. **Source availability on network use** (AGPL §13). Anyone running a modified Solarr as
    a network service must offer users its complete source. The web UI carries a visible link
-   to the source for the running version — see `documentation/licence-compliance.md`.
+   to the source for the running version — see `documentation/contributing/licence-compliance.md`.
 2. **Modified files carry notice** of the change and its date.
 3. **Copyright notices are preserved** in anything derived from another project.
 4. **Derivative works stay AGPL-3.0-or-later.**

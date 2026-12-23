@@ -95,7 +95,7 @@ func (p Problems) Error() string {
 }
 
 // Report renders the list under the caller's own heading and closing line.
-// See documentation/configuration-export.md.
+// See documentation/setup/configuration-export.md.
 func (p Problems) Report(subject, closing string) string {
 	if len(p) == 0 {
 		return "config: no problems"

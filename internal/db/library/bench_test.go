@@ -35,7 +35,7 @@ const (
 // probes between batches. Under that saturation the interactive p99 measures 23-26ms
 // against ADR-28's 25, and what remains is the writer's own checkpoint plus the batch
 // in front of it, neither of which a single writer can hand off
-// (documentation/benchmarks.md). This guards the worst case.
+// (documentation/internals/benchmarks.md). This guards the worst case.
 const saturatedWriteCeiling = 30 * time.Millisecond
 
 // listPageSize is what section 21 lists at; ADR-3's bulk chunk is 200 rows, and

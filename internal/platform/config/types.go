@@ -128,7 +128,7 @@ func scaledInt64(value, scale float64) (int64, bool) {
 }
 
 // Mode is how much of the outside world Solarr touches; SOLARR_MODE seeds the setting of the same name
-// (documentation/solarr-mode.md).
+// (documentation/setup/solarr-mode.md).
 type Mode string
 
 const (

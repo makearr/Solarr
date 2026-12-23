@@ -77,7 +77,7 @@ func logSize(t *testing.T, path string) int64 {
 }
 
 // The writer folds the log back in between transactions, so it settles instead of
-// growing for as long as writing continues (documentation/benchmarks.md).
+// growing for as long as writing continues (documentation/internals/benchmarks.md).
 func TestWriter_KeepsTheLogBoundedUnderSustainedWrites(t *testing.T) {
 	opened, path := openAtKnownPath(t, func(config *store.Config) {
 		config.LogSizeLimitBytes = logLimit

@@ -48,5 +48,5 @@
 - **Video hashing:** frames at nine moments plus the duration, about 1.5 s of one CPU core per 1080p video; compared
   nightly and stored, so the report opens at once.
 
-Further reading: [naming](../naming.md), [file management](../file-management.md), [guide: storage](../guide/storage.md),
-[duplicate videos](../duplicate-videos.md), [disk I/O](../disk-io.md).
+Further reading: [naming](../reference/naming.md), [file management](../reference/file-management.md), [guide: storage](../guide/storage.md),
+[duplicate videos](../reference/duplicate-videos.md), [disk I/O](../reference/disk-io.md).

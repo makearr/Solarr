@@ -54,7 +54,7 @@ func (p *process) applyModeEnv(ctx context.Context) error {
 	return nil
 }
 
-// unlessSafe makes a job a no-op on an instance in safe mode (documentation/safe-mode.md).
+// unlessSafe makes a job a no-op on an instance in safe mode (documentation/setup/safe-mode.md).
 func (p *process) unlessSafe(handler jobs.Handler) jobs.Handler {
 	return jobs.HandlerFunc(func(ctx context.Context, job jobs.Job) error {
 		if p.config.SafeMode {

@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       # Before the Go build: go:embed folds the result into the binary.
-      # `npm run build` lints and tests first (documentation/web-interface.md).
+      # `npm run build` lints and tests first (documentation/contributing/web-interface.md).
       - name: Build the web interface
         working-directory: web
         run: |

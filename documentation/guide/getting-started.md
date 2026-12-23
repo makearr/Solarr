@@ -95,7 +95,7 @@ library; Chaptarr, Narratarr and Tdarr have no Solarr connection: point a librar
    which Solarr quality profile each of the *Arr's profiles would become.
 3. Press **Import**.
 
-Details and options: [arr-import.md](arr-import.md).
+Details and options: [arr-import.md](../reference/arr-import.md).
 
 ## 4. Connect an indexer and a download client
 
@@ -120,8 +120,8 @@ explained in [the guide hub](user-guide.md#interface-levels).
 - **Monitor what I add**: let Solarr go and get it. Off keeps it in the library without searching.
 - **Start search for missing albums**: search at once. On by default.
 
-TV and movies work the same way under their own library. See [guide/music.md](guide/music.md) and
-[guide/tv.md](guide/tv.md).
+TV and movies work the same way under their own library. See [guide/music.md](music.md) and
+[guide/tv.md](tv.md).
 
 ## 6. Watch it work
 
@@ -142,24 +142,24 @@ not released yet · ⬜ **grey** unverified.
 
 You are done. On its own, every few minutes, Solarr reads your indexers' newest releases, searches the most
 urgent missing items within an hourly limit, and follows each download to the end. A download that fails is
-blocklisted and the item searched again. How and when: [guide/automation.md](guide/automation.md).
+blocklisted and the item searched again. How and when: [guide/automation.md](automation.md).
 
 ## If something looks wrong
 
 | Symptom | Look at |
 |---|---|
-| Container does not start, or a permission error | `PUID`/`PGID` against the folder owner: [container-runtime.md](container-runtime.md) |
-| A folder shows **offline** | The disk is unmounted or unreadable; Solarr rechecks every five minutes ([guide/storage.md](guide/storage.md)) |
+| Container does not start, or a permission error | `PUID`/`PGID` against the folder owner: [container-runtime.md](../setup/container-runtime.md) |
+| A folder shows **offline** | The disk is unmounted or unreadable; Solarr rechecks every five minutes ([guide/storage.md](storage.md)) |
 | Nothing is found for an item | Its page → **Search** says why. Then **Interactive search** lists every release and every failing indexer |
-| A download finishes but is not imported | The client names its download folder differently from Solarr: set the **path mapping** on the client ([guide/connections.md](guide/connections.md)) |
-| Files a scan could not place | **Unidentified** under the library; see [guide/importing.md](guide/importing.md) |
+| A download finishes but is not imported | The client names its download folder differently from Solarr: set the **path mapping** on the client ([guide/connections.md](connections.md)) |
+| Files a scan could not place | **Unidentified** under the library; see [guide/importing.md](importing.md) |
 
 ## Where next
 
 | If you want to... | Read |
 |---|---|
 | Understand every option | [User guide](user-guide.md) |
-| Tune quality, naming, folders | [library-quality.md](library-quality.md), [naming.md](naming.md), [file-management.md](file-management.md) |
-| Set everything from compose | [environment-variables.md](environment-variables.md) |
-| Import a messy folder | [guide/importing.md](guide/importing.md) |
-| Hack on Solarr | [codebase-map.md](codebase-map.md), [coding-standards.md](coding-standards.md) |
+| Tune quality, naming, folders | [library-quality.md](../reference/library-quality.md), [naming.md](../reference/naming.md), [file-management.md](../reference/file-management.md) |
+| Set everything from compose | [environment-variables.md](../setup/environment-variables.md) |
+| Import a messy folder | [guide/importing.md](importing.md) |
+| Hack on Solarr | [codebase-map.md](../contributing/codebase-map.md), [coding-standards.md](../contributing/coding-standards.md) |

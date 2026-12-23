@@ -8,7 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/config"
 )
 
-// KeySolarrMode is how much of the outside world this instance touches (documentation/solarr-mode.md).
+// KeySolarrMode is how much of the outside world this instance touches (documentation/setup/solarr-mode.md).
 const KeySolarrMode = "general.solarr_mode"
 
 // SolarrMode is the instance-wide level of what Solarr is allowed to change.

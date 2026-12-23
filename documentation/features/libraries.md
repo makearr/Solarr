@@ -20,7 +20,7 @@ its metadata providers and who may see it. You can have any number of them.
 | **Comics** | Comics, manga, adult comics, hentai | Series, issues, volumes, chapters, annuals, collected editions, a pull list |
 | **Adult** (off by default) | Scenes, movies | Scenes, films, studios, performers |
 
-- **Mixed libraries.** A "Kids" library can hold series *and* films side by side. See [mixed libraries](../mixed-libraries.md).
+- **Mixed libraries.** A "Kids" library can hold series *and* films side by side. See [mixed libraries](../reference/mixed-libraries.md).
 - **One file, two libraries.** A concert film can live in "Movies" and "Music videos" without being stored twice.
 - **Per-library everything.** Folders, quality target, naming, metadata order, import lists, rating limit, users.
 - **Familiar views.** Every list has a poster wall, a table and an overview, with filters, sorting, saved views,
@@ -58,6 +58,6 @@ its metadata providers and who may see it. You can have any number of them.
 - **Bulk selection is a query** (`{filters, excludedIDs}`) with a preview of what it touches, so "select all 40,000"
   does not ship 40,000 ids to the browser.
 
-Further reading: [guide: libraries](../guide/libraries.md), [mixed libraries](../mixed-libraries.md),
-[library suggestions](../library-suggestions.md), [rating limit](../rating-limit.md), [tags](../tags.md),
-[books](../books.md), [comics](../comics.md), [adult](../adult.md), [web interface](../web-interface.md).
+Further reading: [guide: libraries](../guide/libraries.md), [mixed libraries](../reference/mixed-libraries.md),
+[library suggestions](../reference/library-suggestions.md), [rating limit](../reference/rating-limit.md), [tags](../reference/tags.md),
+[books](../reference/books.md), [comics](../reference/comics.md), [adult](../reference/adult.md), [web interface](../contributing/web-interface.md).

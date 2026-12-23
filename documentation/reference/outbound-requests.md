@@ -22,9 +22,9 @@ has stored it.
 
 Media server calls (Test, push, watch state) go through `httpx` on a bucket per connection host, Background unless marked otherwise.
 
-Definition-file metadata providers (documentation/provider-definitions.md) get their own `httpx` client, rate bucket and breaker named
+Definition-file metadata providers (documentation/reference/provider-definitions.md) get their own `httpx` client, rate bucket and breaker named
 after the definition's key; the guard additionally refuses every host the file does not declare, in requests and in redirects.
-Webhook deliveries (documentation/webhooks.md) go to the address the administrator typed through a guard that allows that one host
+Webhook deliveries (documentation/reference/webhooks.md) go to the address the administrator typed through a guard that allows that one host
 (a LAN receiver is fine), on a bucket per webhook, and never follow a redirect to another host.
 
-Discover (documentation/discover.md) refreshes each library's lists as Background requests on the source's own bucket (TMDB, AniList, Last.fm, Open Library, Audible, StashDB); Load more is asked by a person and goes in the User lane.
+Discover (documentation/reference/discover.md) refreshes each library's lists as Background requests on the source's own bucket (TMDB, AniList, Last.fm, Open Library, Audible, StashDB); Load more is asked by a person and goes in the User lane.

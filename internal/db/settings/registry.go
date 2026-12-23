@@ -293,7 +293,7 @@ func NewDefaultRegistry() *Registry {
 		Default:  strconv.FormatInt(DefaultImportHistoryKeepDays, 10),
 	})
 
-	// Streaming: the preview player's transcode, edited as one form (documentation/media-player.md).
+	// Streaming: the preview player's transcode, edited as one form (documentation/reference/media-player.md).
 	registry.MustRegister(SettingDef{
 		Key: KeyStreamingTranscodeEnabled, Kind: KindBool, Tier: TierNormal,
 		Name:     "Transcode for the player",

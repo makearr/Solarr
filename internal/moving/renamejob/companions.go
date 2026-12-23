@@ -9,7 +9,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
-// companionsOf turns the changed proposals into targets with their companions, the rules in documentation/naming.md;
+// companionsOf turns the changed proposals into targets with their companions, the rules in documentation/reference/naming.md;
 // known are the media files' paths on the root.
 func companionsOf(fsys fsx.FS, rootPath string, known map[string]bool, proposals []proposal) []Target {
 	listing := folderListing{fsys: fsys, root: rootPath, entries: map[string][]fsx.DirEntry{}}

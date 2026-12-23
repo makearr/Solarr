@@ -5120,7 +5120,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** A library's own import lists (ADR-38), each with its last preview and run. documentation/import-lists.md. */
+        /** A library's own import lists (ADR-38), each with its last preview and run. documentation/reference/import-lists.md. */
         get: operations["listImportLists"];
         put?: never;
         /** Add an import list to a library. Administrator only. A new list is disabled: it is enabled once previewed (409 when enabled is asked for). */
@@ -7976,7 +7976,7 @@ export interface components {
             /** @example 2026.10.001.512 */
             version: string;
             /**
-             * @description A name, not a version component (documentation/versioning.md). Empty until set with `make milestone NAME="name"`.
+             * @description A name, not a version component (documentation/contributing/versioning.md). Empty until set with `make milestone NAME="name"`.
              * @example music, usenet
              */
             milestone?: string;

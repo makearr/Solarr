@@ -300,7 +300,7 @@ func dctHash(image *[phashSide][phashSide]float64) uint64 {
 }
 
 // PerceptualHash reads a short window at phashSamples stable fractions of the video's duration, so another frame rate,
-// codec, size or aspect ratio gives the same pictures, and hashes them (ADR-35, documentation/duplicate-videos.md).
+// codec, size or aspect ratio gives the same pictures, and hashes them (ADR-35, documentation/reference/duplicate-videos.md).
 func (s *Subprocess) PerceptualHash(ctx context.Context, path string) (VideoHash, error) {
 	hash, _, err := s.HashAndPreview(ctx, path, false)
 	return hash, err

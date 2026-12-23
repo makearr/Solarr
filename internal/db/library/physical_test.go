@@ -35,7 +35,7 @@ func createObject(t *testing.T, opened *store.Store, quickHash string, size int6
 	})
 }
 
-// The insert returns an id rather than a row (documentation/benchmarks.md), so a test
+// The insert returns an id rather than a row (documentation/internals/benchmarks.md), so a test
 // wanting the whole object reads it back.
 func readBack(t *testing.T, opened *store.Store, params librarydb.CreateMediaObjectParams) librarydb.MediaObject {
 	t.Helper()

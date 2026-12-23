@@ -3,7 +3,7 @@
 > **Level: 🟡 Advanced.** Installing in detail: the image, mounts, memory, and running parts of Solarr from RAM.
 
 One image, **amd64 and arm64**, from Docker Hub (`makearr/solarr`) and GitHub (`ghcr.io/makearr/solarr`).
-The short version is in the [README](../README.md#quick-start); the 15-minute walk-through in [getting started](getting-started.md).
+The short version is in the [README](../../README.md#quick-start); the 15-minute walk-through in [getting started](../guide/getting-started.md).
 
 ## Docker run
 
@@ -18,7 +18,7 @@ docker run -d --name solarr \
   makearr/solarr:latest
 ```
 
-A commented [docker-compose.yml](../docker-compose.yml) is in the repository.
+A commented [docker-compose.yml](../../docker-compose.yml) is in the repository.
 
 ## Mounts and permissions
 
@@ -44,7 +44,7 @@ The Go binary is static (`CGO_ENABLED=0`) with the interface embedded: no .NET r
 message broker. The rest is a small Alpine base plus the few tools Solarr needs: `ffprobe`/`ffmpeg` (measuring files,
 the player, transcoding), `fpcalc` (audio fingerprints) and a tag writer. GPU drivers for Intel and AMD are included and
 use no memory or CPU unless you pass a device in, but they are most of the image's size (Mesa with LLVM, about 260 MB; kept because AMD hardware encode, radeonsi, links libLLVM directly). Each addition is weighed against its size (the tag writer was accepted at
-+57 MB and is noted as such in the Dockerfile). Details: [media tools](media-tools.md).
++57 MB and is noted as such in the Dockerfile). Details: [media tools](../internals/media-tools.md).
 
 ## Memory
 
@@ -54,7 +54,7 @@ use no memory or CPU unless you pass a device in, but they are most of the image
 | **Large** (250,000+ files) | **1 GB** is a sensible budget. The database page caches have a designed ceiling of **384 MiB** in total (default), enforced by a test; the rest is Go working memory |
 
 The idle figure is measured; the large-library figure is the designed ceiling plus headroom, not yet a measurement on a
-full 250,000-file library. Treat it as a budget, and [tell us what you see](../README.md#how-you-can-help).
+full 250,000-file library. Treat it as a budget, and [tell us what you see](../../README.md#how-you-can-help).
 
 **More RAM for the cache.** *Settings → Cache* sets one ceiling for the page caches of all four databases
 (`database.cache_size_kb`, default 384 MiB, at least 128 MiB; the library database takes 80 %). On a machine with RAM to

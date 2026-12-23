@@ -14,7 +14,7 @@ another fits better.
 - **Files → Belongs elsewhere** lists what a library holds that belongs in another, to move there, and says when
   a kind of library is missing ("No Documentary library: 4 here would go there").
 
-Reference: [library-suggestions.md](../library-suggestions.md).
+Reference: [library-suggestions.md](../reference/library-suggestions.md).
 
 ## Move to library (🟡, administrator)
 
@@ -31,21 +31,21 @@ and who may see it belong to the library.
 
 The library is one entry in the tree: **All** lists every kind with a Series/Movies chip, each kind's own pages
 follow, Add switches between the kinds, and Wanted, Insights, Files and Settings have a tab per kind.
-Reference: [mixed-libraries.md](../mixed-libraries.md).
+Reference: [mixed-libraries.md](../reference/mixed-libraries.md).
 
 ## Maximum rating (🟡)
 
 **Settings → Libraries → Edit**, for TV and movie libraries. A Kids library set to "13 (PG-13)" keeps anything
 rated higher, or unrated unless you allow it, where it is but never searches for it there. The list's **Above
 rating** button shows those, their pages say so, and a notice counts them. Reference:
-[rating-limit.md](../rating-limit.md).
+[rating-limit.md](../reference/rating-limit.md).
 
 ## Tags and genres (🟢 to use, 🟡 to edit)
 
 **Settings → Tags** shows every genre as a tree, one per kind of media (Music; Film and TV), and your free
 labels, with how many items carry each. An administrator renames, moves a tag under another, merges two (the
 merged name keeps leading there when a provider uses it again), adds or deletes them. Reference:
-[tags.md](../tags.md).
+[tags.md](../reference/tags.md).
 
 ## Collections and franchises (🟡)
 
@@ -80,7 +80,7 @@ filter restores the whole view.
 
 | Setting | Page |
 |---|---|
-| Ordered quality profiles, cutoff and target | [library-quality.md](../library-quality.md) |
-| File and folder names | [naming.md](../naming.md) |
-| Recycle bin, file dates, permissions, importing extra files | [file-management.md](../file-management.md) |
-| Lists that add series by themselves | [import-lists.md](../import-lists.md) |
+| Ordered quality profiles, cutoff and target | [library-quality.md](../reference/library-quality.md) |
+| File and folder names | [naming.md](../reference/naming.md) |
+| Recycle bin, file dates, permissions, importing extra files | [file-management.md](../reference/file-management.md) |
+| Lists that add series by themselves | [import-lists.md](../reference/import-lists.md) |

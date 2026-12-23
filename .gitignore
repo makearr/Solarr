@@ -45,19 +45,12 @@ config.local.yml
 /*.local.md
 
 
-# Local-only test fixtures from the real library (never committed)
-/private/fixtures/
-
 # The generated ADR-28 benchmark corpus and the migration backups beside it. Big,
 # reproducible from internal/db/library/fixture, and rebuilt on demand.
 /internal/db/library/testdata/fixtures/
 
 # Machine-specific Makefile overrides (DNS, image pins)
 /Makefile.local
-
-# The local standing test instance's own compose file -- host-specific paths
-# (/mnt/media/music etc.), never portable, never committed
-/docker-compose.test.yml
 
 # Claude Code harness state, including worktree-isolated subagent checkouts
 # (each a full nested working tree -- never something to commit)

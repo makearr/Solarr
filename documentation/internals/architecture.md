@@ -70,11 +70,11 @@ for exactly that.
   what that user may see.
 - **A thin, server-driven frontend.** Server data lives in TanStack Query; view state lives in the address bar.
 - **Spec-first API.** One OpenAPI document generates the Go server interface and the TypeScript client, so frontend and
-  backend cannot drift apart ([API generation](api-generation.md)).
+  backend cannot drift apart ([API generation](../contributing/api-generation.md)).
 - **Everything outbound is rate-limited and guarded**: per-provider pacing, circuit breakers, a destination guard.
 - **Time and the filesystem are injected.** Code never calls the clock or the OS filesystem directly, which makes timing
   logic testable without sleeping; a linter enforces it.
 - **Dependencies point one way.** An architecture test holds the allowed package imports as a list.
 - **One generic core.** Media types are declarations at named extension points, not vertical modules.
 
-More in the [codebase map](codebase-map.md), [web interface](web-interface.md) and [coding standards](coding-standards.md).
+More in the [codebase map](../contributing/codebase-map.md), [web interface](../contributing/web-interface.md) and [coding standards](../contributing/coding-standards.md).

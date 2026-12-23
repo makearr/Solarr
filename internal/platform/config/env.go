@@ -13,7 +13,7 @@ import (
 const EnvPrefix = "SOLARR_"
 
 // envAliases are the short environment variable names a Docker deployment actually sets, each
-// accepted beside the generated SOLARR_<SECTION>_<KEY> name (documentation/environment-variables.md).
+// accepted beside the generated SOLARR_<SECTION>_<KEY> name (documentation/setup/environment-variables.md).
 var envAliases = map[string]string{
 	"SOLARR_CONFIG_DIR":     "paths.config_dir",
 	"SOLARR_DATA_DIR":       "paths.data_dir",

@@ -11,7 +11,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/listfilter"
 )
 
-// workColumns is the sqlc model's field order, which the scan depends on (documentation/sql-and-sqlc.md); qualified with "work." because the joined person has id and added_at too.
+// workColumns is the sqlc model's field order, which the scan depends on (documentation/contributing/sql-and-sqlc.md); qualified with "work." because the joined person has id and added_at too.
 const workColumns = `work.id, work.media_type, work.canonical_title, work.sort_title, work.original_language,
        work.year, work.runtime_ms, work.added_at, work.updated_at, work.added_by`
 
@@ -221,7 +221,7 @@ type Works struct {
 // NewWorks builds a reader over an open library store.
 func NewWorks(opened *store.Store) Works { return Works{store: opened} }
 
-// composeList assembles SQL from the filters set because an optional predicate in static SQL loses the index (31x slower, documentation/benchmarks.md); one function so Explain describes what List runs.
+// composeList assembles SQL from the filters set because an optional predicate in static SQL loses the index (31x slower, documentation/internals/benchmarks.md); one function so Explain describes what List runs.
 func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []any) {
 	var predicates store.Predicates
 	predicates.AddIf(filter.MediaType != "", "media_type = ?", filter.MediaType)

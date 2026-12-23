@@ -402,7 +402,7 @@ func TestWriteTags_AShortAnswerFailsTheBatch(t *testing.T) {
 }
 
 // The same tag really does arrive spelled three ways, verified against ffprobe
-// (documentation/media-tools.md). One lookup has to find all of them.
+// (documentation/internals/media-tools.md). One lookup has to find all of them.
 func TestTagsFirst_IgnoresHowTheNameIsPunctuated(t *testing.T) {
 	for _, spelling := range []string{
 		"musicbrainz_releasegroupid",   // Vorbis, as Picard writes it

@@ -1,7 +1,7 @@
 # Import a folder
 
 > **Level: 🟡 Advanced**, administrators. For connecting a Lidarr/Sonarr/Radarr instead, see
-> [arr-import.md](../arr-import.md).
+> [arr-import.md](../reference/arr-import.md).
 
 **Storage → Import**: point at any folder (one album, a whole collection, a messy download folder). Solarr works
 out what is in it. Every import can be **reverted** from its session.
@@ -48,7 +48,7 @@ A folder you pointed at keeps its archives until everything in them is in the li
 is never touched.
 
 A comic issue that arrives as a folder of page images is packed into one cbz in the same workspace and imported
-as that file; see [Comics](../comics.md#folders-of-page-images).
+as that file; see [Comics](../reference/comics.md#folders-of-page-images).
 
 ## A folder held for review (🟡)
 
@@ -75,4 +75,4 @@ it. One file at a time.
 
 ## Rules and internals (🔴)
 
-[import-rules.md](../import-rules.md), [music-identification.md](../music-identification.md).
+[import-rules.md](../reference/import-rules.md), [music-identification.md](../internals/music-identification.md).

@@ -15,7 +15,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/config"
 )
 
-// The instance-wide transcode policy keys (documentation/transcoding.md).
+// The instance-wide transcode policy keys (documentation/reference/transcoding.md).
 const (
 	KeyTranscodeEnabled                     = "transcode.enabled"
 	KeyTranscodeParallelAuto                = "transcode.parallel_auto"
@@ -67,7 +67,7 @@ type TranscodeGlobal struct {
 // (zero: no hardware encoder works).
 type LaneHardware struct{ Cores, EncodeEngines int }
 
-// AutoLaneLimits are the limits while nothing plays and while the web player converts; the rule is in documentation/transcoding.md.
+// AutoLaneLimits are the limits while nothing plays and while the web player converts; the rule is in documentation/reference/transcoding.md.
 func AutoLaneLimits(hardware LaneHardware) (normal, playing LaneLimits) {
 	cores := max(hardware.Cores, 1)
 	engines := max(hardware.EncodeEngines, 0)

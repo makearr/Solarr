@@ -28,12 +28,12 @@ type Config struct {
 	Mode Mode `yaml:"mode"`
 
 	// SafeMode forces transcoding, the hunt, the RSS sync, the cutoff check and sending monitoring to the *Arrs off,
-	// whatever the stored settings say (documentation/safe-mode.md).
+	// whatever the stored settings say (documentation/setup/safe-mode.md).
 	SafeMode bool `yaml:"safe_mode"`
 }
 
 // Memory runs the pictures and provider responses of the cache, or the databases, from RAM and copies them back to disk
-// on an interval (documentation/memory-copies.md). Both are off by default; a crash loses what changed since the last copy.
+// on an interval (documentation/setup/memory-copies.md). Both are off by default; a crash loses what changed since the last copy.
 type Memory struct {
 	CacheTmpfs           bool     `yaml:"cache_tmpfs"`
 	DatabaseTmpfs        bool     `yaml:"database_tmpfs"`

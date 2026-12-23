@@ -24,7 +24,7 @@ SELECT id, attr_hash, resolution, source, video_codec, hdr, audio_codec,
 FROM media_attributes WHERE id = ?;
 
 -- Returning the row costs four times the insert itself at import scale, so this is
--- execlastid: documentation/benchmarks.md.
+-- execlastid: documentation/internals/benchmarks.md.
 -- name: CreateMediaObject :execlastid
 INSERT INTO media_object (id, size_bytes, quick_hash, oshash, phash,
                           audio_fp_prefix,

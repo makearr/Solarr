@@ -44,5 +44,5 @@
 - **A failing step takes back what it placed.** Imports are journalled per unit.
 - **Archives** (zip, rar, 7z) are read in place up to a size you set; nothing is unpacked into the library.
 
-Further reading: [guide: importing](../guide/importing.md), [import rules](../import-rules.md),
-[music identification](../music-identification.md) (the passes and what was measured), [TV internals](../tv-internals.md).
+Further reading: [guide: importing](../guide/importing.md), [import rules](../reference/import-rules.md),
+[music identification](../internals/music-identification.md) (the passes and what was measured), [TV internals](../internals/tv-internals.md).

@@ -164,7 +164,7 @@ function HistoryKeepControl() {
 /** The section 11.4 table's own five named levels for
  *  import.auto_commit_confidence -- a fixed vocabulary, not derived from
  *  anything the API returns. */
-// What clears each level on the calibrated scale (documentation/music-identification.md).
+// What clears each level on the calibrated scale (documentation/internals/music-identification.md).
 const THRESHOLD_LEVELS: readonly { value: number; label: string; description: string }[] = [
   { value: 0.97, label: t("importRules.onlyWhatTheFilesSay"), description: t("importRules.releaseAndReleaseGroupIds") },
   { value: 0.95, label: t("importRules.nearCertain"), description: t("importRules.theAbovePlusAnAlmost") },

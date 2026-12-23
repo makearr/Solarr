@@ -53,7 +53,7 @@ if [ -f "$CHANGELOG" ]; then
     printf '%s\n' "$rest" | tail -n +5 | sed -e '/./,$!d'; } > "$CHANGELOG.tmp"
   mv "$CHANGELOG.tmp" "$CHANGELOG"
 else
-  printf '# Changelog\n\nVersion is `YYYY.MM.R.BBBB` (year.month.release.build); see\n`documentation/versioning.md`.\n\n%s\n' "$entry" > "$CHANGELOG"
+  printf '# Changelog\n\nVersion is `YYYY.MM.R.BBBB` (year.month.release.build); see\n`documentation/contributing/versioning.md`.\n\n%s\n' "$entry" > "$CHANGELOG"
 fi
 
 # ── commit, tag, push ─────────────────────────────────────────────────────────

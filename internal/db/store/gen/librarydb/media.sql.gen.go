@@ -364,7 +364,7 @@ type CreateMediaObjectParams struct {
 }
 
 // Returning the row costs four times the insert itself at import scale, so this is
-// execlastid: documentation/benchmarks.md.
+// execlastid: documentation/internals/benchmarks.md.
 func (q *Queries) CreateMediaObject(ctx context.Context, arg CreateMediaObjectParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, createMediaObject,
 		arg.SizeBytes,

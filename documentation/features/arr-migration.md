@@ -72,4 +72,4 @@
 - **Chaptarr, Narratarr and Tdarr:** no connection, import or configuration sync; their libraries are adopted by scanning their folders.
 - **Measured:** about 4,000 films and 1,000 series came across in 29 to 38 minutes, paced by the metadata providers.
 
-Further reading: [arr-import](../arr-import.md), [Solarr mode](../solarr-mode.md), [configuration export](../configuration-export.md).
+Further reading: [arr-import](../reference/arr-import.md), [Solarr mode](../setup/solarr-mode.md), [configuration export](../setup/configuration-export.md).

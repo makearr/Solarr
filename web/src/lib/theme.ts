@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 
 /** Named themes, not just light and dark. The tokens live in index.css; this
  *  file only decides which set is active and remembers the choice.
- *  See documentation/web-interface.md. */
+ *  See documentation/contributing/web-interface.md. */
 
 export interface ThemeDefinition {
   readonly id: string;

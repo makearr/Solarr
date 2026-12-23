@@ -73,7 +73,7 @@ type filmLookups struct {
 }
 
 // recordListFilms marks every held series and film of each official list with films the due series are on, so franchiselink
-// links the collections mostly on one list (documentation/metadata-providers.md); a person's unlink stays, as for every provider link.
+// links the collections mostly on one list (documentation/reference/metadata-providers.md); a person's unlink stays, as for every provider link.
 func (p FranchisePass) recordListFilms(ctx context.Context, reads *listReads) error {
 	if p.Lists == nil || p.Films == nil || p.FilmType == "" {
 		return nil
