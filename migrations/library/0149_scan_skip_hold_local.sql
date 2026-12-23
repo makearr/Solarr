@@ -231,3 +231,16 @@ WHEN OLD.name IS NOT NEW.name OR OLD.genre_tree IS NOT NEW.genre_tree BEGIN
       WHERE sa.subject_type = 'work' AND sa.subject_id = work_sort_key.work_id AND st.genre_tree = ''), '')
   WHERE work_id IN (SELECT subject_id FROM tag_assignment WHERE tag_id = NEW.id AND subject_type = 'work');
 END;
+
+-- An import's counts are taken again after every unit it commits: all they read is in the index.
+CREATE INDEX import_unit_counts ON import_unit(session_id, decision, work_id, bytes);
+DROP INDEX idx_import_unit_session;
+
+-- The lead person's sort name is kept on each work for the artist order, and follows the person's own.
+CREATE TRIGGER person_sort_name_to_works AFTER UPDATE OF sort_name ON person
+WHEN OLD.sort_name IS NOT NEW.sort_name BEGIN
+  UPDATE work SET lead_person_sort_name = NEW.sort_name WHERE lead_person_id = NEW.id;
+END;
+UPDATE work SET lead_person_sort_name = (SELECT p.sort_name FROM person p WHERE p.id = work.lead_person_id)
+WHERE lead_person_id IS NOT NULL
+  AND lead_person_sort_name IS NOT (SELECT p.sort_name FROM person p WHERE p.id = work.lead_person_id);

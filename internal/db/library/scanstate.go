@@ -85,10 +85,7 @@ type ScanRun struct {
 // the cursor: an interrupted sweep must still be resumable, and a sweep that starts
 // has proved nothing.
 func (s Scans) Start(ctx context.Context, rootFolderID int64, at time.Time, run ScanRun) error {
-	full := int64(0)
-	if run.Full {
-		full = 1
-	}
+	full := boolToInt(run.Full)
 	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return librarydb.New(tx).StartScan(ctx, librarydb.StartScanParams{
 			RootFolderID: rootFolderID, StartedAt: nullableTime(at),

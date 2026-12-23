@@ -67,33 +67,20 @@ type Identity struct{ store *store.Store }
 // NewIdentity builds it over an open library store.
 func NewIdentity(opened *store.Store) Identity { return Identity{store: opened} }
 
-// ResolveWorks finds or creates the work behind each link's (Provider, ExternalID) in one transaction (Invariant 2); a pair repeated in the batch reuses its work, and ids align with links positionally.
+// ResolveWorks is ResolveWorksDetailed for a caller that needs only the work ids, aligned with links.
 func (i Identity) ResolveWorks(ctx context.Context, at time.Time, links []WorkLink) ([]int64, error) {
-	if len(links) == 0 {
-		return nil, nil
-	}
-	var workIDs []int64
-	err := i.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		queries := librarydb.New(tx)
-		ids, _, err := findOrCreateWorks(ctx, tx, queries, at, links)
-		if err != nil {
-			return err
-		}
-		for index, link := range links {
-			if err := linkResolvedWork(ctx, queries, at, ids[index], link); err != nil {
-				return fmt.Errorf("library: resolve work %s:%s: %w", link.Provider, link.ExternalID, err)
-			}
-		}
-		workIDs = ids
-		return nil
-	})
-	if err != nil {
+	resolutions, err := i.ResolveWorksDetailed(ctx, at, links)
+	if err != nil || len(resolutions) == 0 {
 		return nil, err
+	}
+	workIDs := make([]int64, len(resolutions))
+	for index, resolution := range resolutions {
+		workIDs[index] = resolution.WorkID
 	}
 	return workIDs, nil
 }
 
-// WorkResolution adds whether each row was created or matched, which a revert needs (ADR-48); a separate method so ResolveWorks' signature stays.
+// WorkResolution adds whether each row was created or matched, which a revert needs (ADR-48).
 type WorkResolution struct {
 	WorkID         int64
 	WorkCreated    bool
@@ -101,7 +88,7 @@ type WorkResolution struct {
 	EditionCreated bool
 }
 
-// ResolveWorksDetailed is ResolveWorks plus the created/matched distinction for import commit's revert bookkeeping, with the same per-link resolution.
+// ResolveWorksDetailed finds or creates the work behind each link's (Provider, ExternalID) in one transaction (Invariant 2); a pair repeated in the batch reuses its work, and the answers align with links.
 func (i Identity) ResolveWorksDetailed(ctx context.Context, at time.Time, links []WorkLink) ([]WorkResolution, error) {
 	if len(links) == 0 {
 		return nil, nil
@@ -174,24 +161,6 @@ func (i Identity) DeleteEdition(ctx context.Context, editionID int64) error {
 		return fmt.Errorf("library: delete edition %d: %w", editionID, err)
 	}
 	return nil
-}
-
-// linkResolvedWork records what else a link says about its resolved work: its edition, root
-// folder and file.
-func linkResolvedWork(ctx context.Context, queries *librarydb.Queries, at time.Time, workID int64, link WorkLink) error {
-	if link.Edition != nil {
-		if _, _, err := resolveEdition(ctx, queries, workID, *link.Edition, link.MediaObjectID != 0); err != nil {
-			return fmt.Errorf("edition: %w", err)
-		}
-	}
-	if link.RootFolderID != 0 {
-		if err := queries.LinkWorkRootFolder(ctx, librarydb.LinkWorkRootFolderParams{
-			WorkID: workID, RootFolderID: link.RootFolderID, FirstSeenAt: at.Unix(),
-		}); err != nil {
-			return fmt.Errorf("root folder: %w", err)
-		}
-	}
-	return linkWorkFile(ctx, queries, at, workID, link)
 }
 
 // WorkFileLocation is one path of the file recorded for a work.

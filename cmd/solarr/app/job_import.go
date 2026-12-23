@@ -237,7 +237,7 @@ func (p *process) recycleSourceArchive(ctx context.Context, categoryID *int64, s
 		categoryIDs = []int64{*categoryID}
 	}
 	recycling := settingsview.RecyclingFor(settingsview.Categories{Cache: p.cache}, categoryIDs)
-	_, err := p.recycleBin().WithOnline(p.rootOnline).Put(ctx, library.PutRequest{
+	_, err := p.recycleBin().Put(ctx, library.PutRequest{
 		RootPath: root, OriginalPath: file, Reason: library.ReasonImported, Retain: recycling.Retain,
 	})
 	return err

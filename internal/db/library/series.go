@@ -577,34 +577,11 @@ func writeSeriesNetwork(ctx context.Context, queries *librarydb.Queries, workID 
 
 // linkSeriesNetwork finds the network by its provider id, else by name, creates it when new, and links it to the work.
 func linkSeriesNetwork(ctx context.Context, queries *librarydb.Queries, workID int64, network SeriesNetworkWrite, kind string) error {
-	var id int64
-	found, err := queries.GetOrganisationByExternalID(ctx, librarydb.GetOrganisationByExternalIDParams{Provider: network.Provider, ExternalID: network.ExternalID})
-	if err == nil {
-		id = found.ID
-	} else if !errors.Is(err, sql.ErrNoRows) {
+	id, _, err := resolveOrganisation(ctx, queries, OrganisationLink{
+		Kind: kind, Name: network.Name, Provider: network.Provider, ExternalID: network.ExternalID, Country: network.Country,
+	})
+	if err != nil {
 		return fmt.Errorf("library: network %q: %w", network.Name, err)
-	}
-	if id == 0 {
-		byName, err := queries.FindOrganisationByName(ctx, librarydb.FindOrganisationByNameParams{Kind: kind, Name: network.Name})
-		switch {
-		case err == nil:
-			id = byName.ID
-		case errors.Is(err, sql.ErrNoRows):
-			created, err := queries.CreateOrganisation(ctx, librarydb.CreateOrganisationParams{
-				Name: network.Name, SortName: strings.ToLower(network.Name), Kind: kind, Country: nullString(network.Country),
-			})
-			if err != nil {
-				return fmt.Errorf("library: create network %q: %w", network.Name, err)
-			}
-			id = created.ID
-		default:
-			return fmt.Errorf("library: network %q: %w", network.Name, err)
-		}
-	}
-	if network.ExternalID != "" {
-		if err := queries.LinkOrganisationExternalID(ctx, librarydb.LinkOrganisationExternalIDParams{Provider: network.Provider, ExternalID: network.ExternalID, OrganisationID: id}); err != nil {
-			return fmt.Errorf("library: network id %q: %w", network.Name, err)
-		}
 	}
 	if network.LogoURL != "" {
 		if err := queries.SetOrganisationLogo(ctx, librarydb.SetOrganisationLogoParams{Logo: network.LogoURL, ID: id}); err != nil {
@@ -634,7 +611,7 @@ func writeSeriesPrimaryNetwork(ctx context.Context, queries *librarydb.Queries, 
 func upsertSeriesPart(ctx context.Context, queries *librarydb.Queries, workID int64, part SeriesPartWrite) (int64, error) {
 	row, err := queries.UpsertWorkPart(ctx, librarydb.UpsertWorkPartParams{
 		WorkID: workID, MediaRef: part.MediaRef, SortKey: part.SortKey, Title: nullString(part.Title), RuntimeMs: nullInt64(part.RuntimeMs),
-		Date: nullString(part.Date), Monitored: boolInt(part.MonitoredIfNew), AvailableAt: nullInt64(part.AvailableAt),
+		Date: nullString(part.Date), Monitored: boolToInt(part.MonitoredIfNew), AvailableAt: nullInt64(part.AvailableAt),
 		AvailableConfidence: orDefault(part.AvailableConfidence, "unknown"), AvailableBasis: part.AvailableBasis,
 		AvailableGrace: graceSeconds(part.AvailableGrace),
 	})
@@ -688,13 +665,6 @@ func upsertSeriesPart(ctx context.Context, queries *librarydb.Queries, workID in
 		}
 	}
 	return row.ID, nil
-}
-
-func boolInt(value bool) int64 {
-	if value {
-		return 1
-	}
-	return 0
 }
 
 func orDefault(value, fallback string) string {

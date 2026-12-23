@@ -238,3 +238,66 @@ func TestBridgeArtists_ContinuesBehindTheAskedOnesAndWrapsRound(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeArtists_KeepsTheHeartsAndTheArrLinksOfTheRemovedOne(t *testing.T) {
+	opened, _ := newLibrary(t)
+	people := library.NewPeople(opened)
+	winner := resolvePersonNamed(t, people, "winner", "Vutu Doci")
+	loser := resolvePersonNamed(t, people, "loser", "Vutu-Doci")
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		for user, person := range map[int64]int64{1: loser, 2: winner} {
+			if err := q.AddFavorite(ctx, librarydb.AddFavoriteParams{UserID: user, SubjectType: "person", SubjectID: person, CreatedAt: 1}); err != nil {
+				return err
+			}
+		}
+		return q.AddFavorite(ctx, librarydb.AddFavoriteParams{UserID: 2, SubjectType: "person", SubjectID: loser, CreatedAt: 1})
+	})
+	links := library.NewArrLinks(opened)
+	for source, link := range map[string]library.ArrLink{"7": {LocalKind: "person", LocalID: loser}, "8": {LocalKind: "work", LocalID: loser}} {
+		link.SourceKind, link.SourceID = "artist", source
+		if err := links.Link(t.Context(), 1, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := people.MergeArtists(t.Context(), []library.ArtistMerge{{LoserID: loser, WinnerID: winner, LoserName: "Vutu-Doci"}}); err != nil {
+		t.Fatal(err)
+	}
+	if hearts := countRows(t, opened, "SELECT count(*) FROM favorite WHERE subject_type = 'person' AND subject_id = ?", winner); hearts != 2 {
+		t.Errorf("the kept person has %d hearts, want both users'", hearts)
+	}
+	if left := countRows(t, opened, "SELECT count(*) FROM favorite WHERE subject_id = ?", loser); left != 0 {
+		t.Errorf("%d hearts still name the removed person", left)
+	}
+	got, err := links.ForInstance(t.Context(), 1)
+	want := []library.ArrLink{{SourceKind: "artist", SourceID: "7", LocalKind: "person", LocalID: winner}, {SourceKind: "artist", SourceID: "8", LocalKind: "work", LocalID: loser}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("links = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+func TestPersonRename_MovesTheirWorksInTheArtistOrder(t *testing.T) {
+	opened, queries := newLibrary(t)
+	people := library.NewPeople(opened)
+	artist := resolvePersonNamed(t, people, "artist-1", "Placeholder")
+	other := resolvePersonNamed(t, people, "artist-2", "Other")
+	mine, theirs := createWork(t, opened, "music", "Mine"), createWork(t, opened, "music", "Theirs")
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		for work, person := range map[int64]int64{mine.ID: artist, theirs.ID: other} {
+			if err := q.SetWorkLeadPerson(ctx, librarydb.SetWorkLeadPersonParams{
+				LeadPersonID: sql.NullInt64{Int64: person, Valid: true}, LeadPersonSortName: sql.NullString{String: "old", Valid: true}, ID: work,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err := people.BackfillDetails(t.Context(), artist, library.PersonIdentity{Name: "Zebra"}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int64]string{mine.ID: "Zebra", theirs.ID: "old"} {
+		work, err := queries.GetWork(t.Context(), id)
+		if err != nil || work.LeadPersonSortName.String != want {
+			t.Errorf("work %d sorts under %q, %v, want %q", id, work.LeadPersonSortName.String, err, want)
+		}
+	}
+}

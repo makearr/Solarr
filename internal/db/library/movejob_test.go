@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"strings"
@@ -192,4 +193,41 @@ func TestMoveJobs_DeleteOldFinishedKeepsRunningFailedAndRecentOnes(t *testing.T)
 			t.Errorf("move job %d gone = %v, want %v", id, gone, wantGone)
 		}
 	}
+}
+
+func TestMoveJobs_AnItemCountsOnceAndFinishRepairsTheTotals(t *testing.T) {
+	opened, _ := newLibrary(t)
+	jobs := library.NewMoveJobs(opened)
+	id, err := jobs.Create(t.Context(), library.NewMoveJob{Reason: "REBALANCE", FilesTotal: 2, BytesTotal: 300, PlanJSON: "{}", CreatedAt: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jobs.AddItems(t.Context(), id, []library.NewMoveItem{
+		{MediaObjectID: 1, DestRootID: 2, DestRelPath: "1.flac", Bytes: 100}, {MediaObjectID: 2, DestRootID: 2, DestRelPath: "2.flac", Bytes: 200},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	progress := func(step string, files, bytes int64) {
+		t.Helper()
+		if got, err := jobs.Get(t.Context(), id); err != nil || got.FilesDone != files || got.BytesDone != bytes {
+			t.Errorf("%s: %d files and %d bytes done, %v, want %d and %d", step, got.FilesDone, got.BytesDone, err, files, bytes)
+		}
+	}
+	for _, state := range []string{library.MoveItemVerified, library.MoveItemDone, library.MoveItemDone} {
+		if err := jobs.SetItemState(t.Context(), id, 1, state, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	progress("one item, done twice", 1, 100)
+	err = opened.Write(t.Context(), 0, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "UPDATE move_job SET files_done = 9, bytes_done = 9 WHERE id = ?", id)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jobs.Finish(t.Context(), id, library.MoveJobDone, 200, ""); err != nil {
+		t.Fatal(err)
+	}
+	progress("finished", 1, 100)
 }

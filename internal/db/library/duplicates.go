@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -66,7 +67,7 @@ func (d Duplicates) Groups(ctx context.Context, categoryID int64, rootFolderIDs 
 		if err != nil {
 			return nil, fmt.Errorf("library: duplicate loose files: %w", err)
 		}
-		return d.groupsByRecording(rows, loose, inRoots, limit), nil
+		return d.groupsByRecording(ctx, rows, loose, inRoots, limit)
 	}
 	type key struct {
 		partID int64
@@ -139,58 +140,105 @@ func duplicateCopyOf(row librarydb.ListTrackFilesWithMetadataRow, path Duplicate
 	}
 }
 
+// recordingFile is one audio file as the recording search compares it.
+type recordingFile struct {
+	copy          *DuplicateCopy
+	artist, title string
+	spelling      [2]string
+}
+
+// recordingFiles are the measured files on the roots by length, one with several paths once. A loose file covers no
+// track and so has no title: it joins a group only through its fingerprint.
+func recordingFiles(
+	rows []librarydb.ListTrackFilesWithMetadataRow, loose []librarydb.ListUnattachedAudioFilesRow, inRoots map[int64]bool,
+) []*recordingFile {
+	var found []*recordingFile
+	byObject := map[int64]*recordingFile{}
+	add := func(id, durationMs int64, path DuplicatePath, build func() *recordingFile) {
+		if !inRoots[path.RootFolderID] || durationMs <= 0 {
+			return
+		}
+		if existing, seen := byObject[id]; seen {
+			existing.copy.Paths = append(existing.copy.Paths, path)
+			return
+		}
+		one := build()
+		byObject[id] = one
+		found = append(found, one)
+	}
+	for _, row := range rows {
+		path := DuplicatePath{RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+		add(row.MediaObjectID, row.DurationMs, path, func() *recordingFile {
+			return &recordingFile{
+				copy: duplicateCopyOf(row, path), artist: normaliseTrackText(row.Artist), title: normaliseTrackText(row.TrackTitle),
+				spelling: [2]string{row.Artist, row.TrackTitle},
+			}
+		})
+	}
+	for _, row := range loose {
+		path := DuplicatePath{RootFolderID: row.RootFolderID, RelPath: row.RelPath}
+		add(row.MediaObjectID, row.DurationMs, path, func() *recordingFile {
+			return &recordingFile{copy: &DuplicateCopy{
+				MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Album: row.AlbumTitle, SizeBytes: row.SizeBytes,
+				DurationMs: row.DurationMs, BitrateKbps: row.Bitrate / 1000, AudioCodec: row.AudioCodec, Container: row.Container,
+				Lossless: row.Lossless == 1, BitDepth: row.BitDepth, Rate: row.SampleRate, Paths: []DuplicatePath{path},
+			}}
+		})
+	}
+	slices.SortFunc(found, func(a, b *recordingFile) int {
+		return cmp.Or(cmp.Compare(a.copy.DurationMs, b.copy.DurationMs), cmp.Compare(a.copy.MediaObjectID, b.copy.MediaObjectID))
+	})
+	return found
+}
+
+// fingerprintChunk is how many files' fingerprints one read brings in.
+const fingerprintChunk = 200
+
+// fingerprintWindow holds the fingerprints of the files being compared, a stretch of the list ordered by length.
+type fingerprintWindow struct {
+	queries *librarydb.Queries
+	files   []*recordingFile
+	prints  map[int][]uint32
+	loaded  int
+}
+
+// reach reads on until the file at index is in the window.
+func (w *fingerprintWindow) reach(ctx context.Context, index int) error {
+	for w.loaded <= index {
+		end := min(w.loaded+fingerprintChunk, len(w.files))
+		positions := make(map[int64]int, end-w.loaded)
+		ids := make([]int64, 0, end-w.loaded)
+		for at := w.loaded; at < end; at++ {
+			id := w.files[at].copy.MediaObjectID
+			positions[id] = at
+			ids = append(ids, id)
+		}
+		encoded, err := json.Marshal(ids)
+		if err != nil {
+			return fmt.Errorf("library: fingerprint ids: %w", err)
+		}
+		rows, err := w.queries.ListAudioFingerprintsOf(ctx, string(encoded))
+		if err != nil {
+			return fmt.Errorf("library: audio fingerprints: %w", err)
+		}
+		for _, row := range rows {
+			if decoded := DecodeFingerprint(row.AudioFp); len(decoded) > 0 {
+				w.prints[positions[row.MediaObjectID]] = decoded
+			}
+		}
+		w.loaded = end
+	}
+	return nil
+}
+
 // groupsByRecording finds one recording stored more than once, whatever album or edition each copy sits on: two files
 // within a few seconds of one length are one recording when their audio fingerprints match, and, for a file with no
 // fingerprint yet, when their artist and title do. Fingerprints decide whenever both files have one.
 func (d Duplicates) groupsByRecording(
-	rows []librarydb.ListTrackFilesWithMetadataRow, loose []librarydb.ListUnattachedAudioFilesRow, inRoots map[int64]bool, limit int,
-) []DuplicateGroup {
-	type candidate struct {
-		copy          *DuplicateCopy
-		artist, title string
-		spelling      [2]string
-		print         []uint32
-	}
-	var found []*candidate
-	byObject := map[int64]*candidate{}
-	for _, row := range rows {
-		if !inRoots[row.RootFolderID] || row.DurationMs <= 0 {
-			continue
-		}
-		path := DuplicatePath{RootFolderID: row.RootFolderID, RelPath: row.RelPath}
-		if existing, seen := byObject[row.MediaObjectID]; seen {
-			existing.copy.Paths = append(existing.copy.Paths, path)
-			continue
-		}
-		one := &candidate{
-			copy: duplicateCopyOf(row, path), artist: normaliseTrackText(row.Artist), title: normaliseTrackText(row.TrackTitle),
-			spelling: [2]string{row.Artist, row.TrackTitle}, print: DecodeFingerprint(row.AudioFp),
-		}
-		byObject[row.MediaObjectID] = one
-		found = append(found, one)
-	}
-	// A file covering no track has no title: it joins a group only through its fingerprint.
-	for _, row := range loose {
-		if !inRoots[row.RootFolderID] || row.DurationMs <= 0 {
-			continue
-		}
-		path := DuplicatePath{RootFolderID: row.RootFolderID, RelPath: row.RelPath}
-		if existing, seen := byObject[row.MediaObjectID]; seen {
-			existing.copy.Paths = append(existing.copy.Paths, path)
-			continue
-		}
-		one := &candidate{
-			copy: &DuplicateCopy{
-				MediaObjectID: row.MediaObjectID, WorkID: row.WorkID, Album: row.AlbumTitle, SizeBytes: row.SizeBytes,
-				DurationMs: row.DurationMs, BitrateKbps: row.Bitrate / 1000, AudioCodec: row.AudioCodec, Container: row.Container,
-				Lossless: row.Lossless == 1, BitDepth: row.BitDepth, Rate: row.SampleRate, Paths: []DuplicatePath{path},
-			},
-			print: DecodeFingerprint(row.AudioFp),
-		}
-		byObject[row.MediaObjectID] = one
-		found = append(found, one)
-	}
-	slices.SortFunc(found, func(a, b *candidate) int { return int(a.copy.DurationMs - b.copy.DurationMs) })
+	ctx context.Context, rows []librarydb.ListTrackFilesWithMetadataRow, loose []librarydb.ListUnattachedAudioFilesRow, inRoots map[int64]bool, limit int,
+) ([]DuplicateGroup, error) {
+	found := recordingFiles(rows, loose, inRoots)
+	window := fingerprintWindow{queries: librarydb.New(d.store.Read()), files: found, prints: map[int][]uint32{}}
 	parent := make([]int, len(found))
 	for index := range parent {
 		parent[index] = index
@@ -202,12 +250,22 @@ func (d Duplicates) groupsByRecording(
 		}
 		return index
 	}
-	for first := range found {
-		for second := first + 1; second < len(found) && found[second].copy.DurationMs-found[first].copy.DurationMs <= durationToleranceMs; second++ {
-			a, b := found[first], found[second]
+	for first, a := range found {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		for second := first + 1; second < len(found) && found[second].copy.DurationMs-a.copy.DurationMs <= durationToleranceMs; second++ {
+			if root(first) == root(second) {
+				continue
+			}
+			if err := window.reach(ctx, second); err != nil {
+				return nil, err
+			}
+			b := found[second]
+			firstPrint, secondPrint := window.prints[first], window.prints[second]
 			var same bool
-			if len(a.print) > 0 && len(b.print) > 0 {
-				same = SameRecording(a.print, b.print)
+			if firstPrint != nil && secondPrint != nil {
+				same = SameRecording(firstPrint, secondPrint)
 			} else {
 				same = a.title != "" && a.title == b.title && a.artist == b.artist
 			}
@@ -215,8 +273,10 @@ func (d Duplicates) groupsByRecording(
 				parent[root(first)] = root(second)
 			}
 		}
+		// Everything after this file is only compared with what follows it.
+		delete(window.prints, first)
 	}
-	members := map[int][]*candidate{}
+	members := map[int][]*recordingFile{}
 	for index, one := range found {
 		members[root(index)] = append(members[root(index)], one)
 	}
@@ -249,7 +309,7 @@ func (d Duplicates) groupsByRecording(
 	if limit > 0 && len(groups) > limit {
 		groups = groups[:limit]
 	}
-	return groups
+	return groups, nil
 }
 
 // ExtraBytes is what every copy but the largest holds, an upper bound on what dropping the extras would free.

@@ -678,14 +678,6 @@ func (r SeriesReader) Basics(ctx context.Context, workID int64) (WorkBasics, err
 	return basics, nil
 }
 
-// WantedItemDetail is the facts of one wanted item a search needs besides what its work says.
-type WantedItemDetail struct {
-	ItemID, WorkID, CategoryID, ProfileID int64
-	State                                 string
-	// Present counts the files the item holds.
-	Present int64
-}
-
 // WorkOfFolder answers the one work of a media type whose files already sit under a folder of a root; found is false
 // when there is none or the folder holds files of several.
 func (r SeriesReader) WorkOfFolder(ctx context.Context, mediaType string, rootFolderID int64, folder string) (workID int64, found bool, err error) {

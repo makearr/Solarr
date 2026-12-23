@@ -212,10 +212,7 @@ func transition(ctx context.Context, queries *librarydb.Queries, mediaObjectID i
 	if mutate != nil {
 		mutate(&item)
 	}
-	interrupted := int64(0)
-	if item.Interrupted {
-		interrupted = 1
-	}
+	interrupted := boolToInt(item.Interrupted)
 	err = queries.SetTranscodeItemState(ctx, librarydb.SetTranscodeItemStateParams{
 		State: string(to), Lane: item.Lane, OverrideJson: item.OverrideJSON, Attempts: item.Attempts, Pass: item.Pass,
 		Interrupted: interrupted, FailureCode: item.FailureCode, LastError: item.LastError, LastRunSeq: item.LastRunSeq, UpdatedAt: now,
@@ -641,10 +638,7 @@ func (t TranscodeItems) List(ctx context.Context, filter TranscodeFilter) ([]Tra
 }
 
 func (t TranscodeItems) listSorted(ctx context.Context, filter TranscodeFilter) ([]TranscodeListed, error) {
-	descending := int64(0)
-	if filter.Descending {
-		descending = 1
-	}
+	descending := boolToInt(filter.Descending)
 	rows, err := librarydb.New(t.store.Read()).ListTranscodeItemsSorted(ctx, librarydb.ListTranscodeItemsSortedParams{
 		CategoryID: filter.CategoryID, State: string(filter.State), Kind: filter.Kind, Search: filter.Search,
 		Descending: descending, Sort: filter.Sort, PageSize: filter.PageSize, PageOffset: filter.Offset,

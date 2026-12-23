@@ -130,10 +130,7 @@ func (s Subtitles) ForWork(ctx context.Context, workID int64) ([]SubtitleFile, e
 		if !known {
 			continue
 		}
-		files[at].Tracks = append(files[at].Tracks, SubtitleTrack{
-			Sidecar: row.Source == "sidecar", FileName: row.FileName, Language: row.Language,
-			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs), Provider: row.Provider, Score: int(row.Score),
-		})
+		files[at].Tracks = append(files[at].Tracks, subtitleTrackOf(row))
 	}
 	return files, nil
 }
@@ -209,10 +206,7 @@ func (s Subtitles) VideoFiles(ctx context.Context, rootFolderIDs []int64, afterI
 		return nil, fmt.Errorf("library: subtitle tracks: %w", err)
 	}
 	for _, row := range tracks {
-		files[index[row.MediaObjectID]].Tracks = append(files[index[row.MediaObjectID]].Tracks, SubtitleTrack{
-			Sidecar: row.Source == "sidecar", FileName: row.FileName, Language: row.Language,
-			Forced: row.Forced != 0, HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs), Provider: row.Provider, Score: int(row.Score),
-		})
+		files[index[row.MediaObjectID]].Tracks = append(files[index[row.MediaObjectID]].Tracks, subtitleTrackOf(row))
 	}
 	return files, nil
 }
@@ -234,12 +228,17 @@ func (s Subtitles) VideoFile(ctx context.Context, mediaObjectID int64) (VideoFil
 		return VideoFile{}, fmt.Errorf("library: subtitle tracks: %w", err)
 	}
 	for _, track := range tracks {
-		file.Tracks = append(file.Tracks, SubtitleTrack{
-			Sidecar: track.Source == "sidecar", FileName: track.FileName, Language: track.Language,
-			Forced: track.Forced != 0, HearingImpaired: track.HearingImpaired != 0, Format: track.Format, SyncOffsetMs: nullOffset(track.SyncOffsetMs), Provider: track.Provider, Score: int(track.Score),
-		})
+		file.Tracks = append(file.Tracks, subtitleTrackOf(track))
 	}
 	return file, nil
+}
+
+func subtitleTrackOf(row librarydb.SubtitleTrack) SubtitleTrack {
+	return SubtitleTrack{
+		Sidecar: row.Source == "sidecar", FileName: row.FileName, Language: row.Language, Forced: row.Forced != 0,
+		HearingImpaired: row.HearingImpaired != 0, Format: row.Format, SyncOffsetMs: nullOffset(row.SyncOffsetMs),
+		Provider: row.Provider, Score: int(row.Score),
+	}
 }
 
 // numericID reads the digits of a provider id ("tt0123456", "603"); 0 when there are none.

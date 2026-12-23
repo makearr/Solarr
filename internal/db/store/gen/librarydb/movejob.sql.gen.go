@@ -28,6 +28,26 @@ func (q *Queries) CancelMoveJob(ctx context.Context, arg CancelMoveJobParams) (i
 	return result.RowsAffected()
 }
 
+const countMoveItemDone = `-- name: CountMoveItemDone :exec
+UPDATE move_job SET files_done = files_done + 1,
+  bytes_done = bytes_done + (SELECT mi.bytes FROM move_item mi
+                             WHERE mi.move_job_id = ?1 AND mi.media_object_id = ?2)
+WHERE id = ?1
+  AND EXISTS (SELECT 1 FROM move_item mi
+              WHERE mi.move_job_id = ?1 AND mi.media_object_id = ?2 AND mi.state <> 'DONE')
+`
+
+type CountMoveItemDoneParams struct {
+	MoveJobID     int64
+	MediaObjectID int64
+}
+
+// Adds an item to its job's totals the first time it is done; run before the item's state is set.
+func (q *Queries) CountMoveItemDone(ctx context.Context, arg CountMoveItemDoneParams) error {
+	_, err := q.db.ExecContext(ctx, countMoveItemDone, arg.MoveJobID, arg.MediaObjectID)
+	return err
+}
+
 const createMoveJob = `-- name: CreateMoveJob :one
 
 INSERT INTO move_job (reason, source_root_id, state, files_total, bytes_total, plan_json, created_at, category_id)
@@ -452,8 +472,7 @@ UPDATE move_job SET
 WHERE id = ?1
 `
 
-// Recomputed from move_item rather than incremented as items complete -- the
-// same drift-and-repair shape RecomputeImportSessionCounts already uses.
+// Counts the totals afresh from move_item when a job finishes, repairing any drift.
 func (q *Queries) RecomputeMoveJobProgress(ctx context.Context, moveJobID int64) error {
 	_, err := q.db.ExecContext(ctx, recomputeMoveJobProgress, moveJobID)
 	return err

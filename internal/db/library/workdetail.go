@@ -226,15 +226,20 @@ func (w Works) Detail(ctx context.Context, id int64) (WorkDetail, error) {
 	if err != nil {
 		return WorkDetail{}, fmt.Errorf("library: work detail: edition external ids: %w", err)
 	}
+	detailRows, err := queries.ListEditionDetailsOfWork(ctx, id)
+	if err != nil {
+		return WorkDetail{}, fmt.Errorf("library: work detail: edition details: %w", err)
+	}
+	detailOf := make(map[int64]librarydb.EditionDetail, len(detailRows))
+	for _, row := range detailRows {
+		detailOf[row.EditionID] = row
+	}
 	editionDetails := make([]EditionDetail, len(editions))
 	for index, edition := range editions {
-		editionDetails[index] = EditionDetail{Edition: edition, ExternalIDs: editionExternalIDsOf[edition.ID]}
-		switch detail, err := queries.GetEditionDetail(ctx, edition.ID); {
-		case err == nil:
-			editionDetails[index].Disambiguation, editionDetails[index].Packaging = detail.Disambiguation, detail.Packaging
-			editionDetails[index].Language, editionDetails[index].Script = detail.Language, detail.Script
-		case !errors.Is(err, sql.ErrNoRows):
-			return WorkDetail{}, fmt.Errorf("library: work detail: edition detail: %w", err)
+		detail := detailOf[edition.ID]
+		editionDetails[index] = EditionDetail{
+			Edition: edition, ExternalIDs: editionExternalIDsOf[edition.ID], Disambiguation: detail.Disambiguation,
+			Packaging: detail.Packaging, Language: detail.Language, Script: detail.Script,
 		}
 	}
 

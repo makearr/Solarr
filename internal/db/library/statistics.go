@@ -173,40 +173,37 @@ func (s Statistics) Figures(ctx context.Context, categoryOfRoot map[int64]int64,
 		return nil, fmt.Errorf("library: statistics: most searched: %w", err)
 	}
 
-	type figure struct {
-		metric, dimension string
-		value             float64
-		count             int64
-	}
-	var figures []figure
+	figures := newFigureSums(categoryOfRoot)
 	taken := map[string]int{}
-	for _, row := range seriesSize {
-		if key := dimensionOf(row.CategoryID, fmt.Sprintf("%d|%s", row.WorkID, row.Title)); taken[StatSeriesSize+strconv.FormatInt(row.CategoryID, 10)] < topBiggest {
-			taken[StatSeriesSize+strconv.FormatInt(row.CategoryID, 10)]++
-			figures = append(figures, figure{StatSeriesSize, key, float64(row.Bytes), row.Files})
+	// top adds a row while its library's list of the metric is shorter than limit; the reads are ordered biggest first.
+	top := func(metric string, categoryID int64, limit int, key string, value float64, count int64) {
+		list := metric + "/" + strconv.FormatInt(categoryID, 10)
+		if taken[list] < limit {
+			taken[list]++
+			figures.add(metric, categoryID, key, value, count)
 		}
+	}
+	for _, row := range seriesSize {
+		top(StatSeriesSize, row.CategoryID, topBiggest, fmt.Sprintf("%d|%s", row.WorkID, row.Title), float64(row.Bytes), row.Files)
 	}
 	for _, row := range seriesGaps {
-		if key := dimensionOf(row.CategoryID, fmt.Sprintf("%d|%s", row.WorkID, row.Title)); taken[StatSeriesGaps+strconv.FormatInt(row.CategoryID, 10)] < topSeries {
-			taken[StatSeriesGaps+strconv.FormatInt(row.CategoryID, 10)]++
-			figures = append(figures, figure{StatSeriesGaps, key, float64(row.Missing), row.Unaired})
-		}
+		top(StatSeriesGaps, row.CategoryID, topSeries, fmt.Sprintf("%d|%s", row.WorkID, row.Title), float64(row.Missing), row.Unaired)
 	}
 	for _, row := range mostSearched {
-		if taken[StatMostSearched+strconv.FormatInt(row.CategoryID, 10)] < topSearched {
-			taken[StatMostSearched+strconv.FormatInt(row.CategoryID, 10)]++
-			key := dimensionOf(row.CategoryID, MostSearchedKey(row.WorkID, row.MediaRef, row.LeadName, row.Title))
-			figures = append(figures, figure{StatMostSearched, key, float64(row.SearchCount), row.LastSearchedAt})
-		}
+		top(StatMostSearched, row.CategoryID, topSearched, MostSearchedKey(row.WorkID, row.MediaRef, row.LeadName, row.Title), float64(row.SearchCount), row.LastSearchedAt)
 	}
 	type pictureTotal struct{ bytes, duration, files, bitrateSum int64 }
-	pictures := map[string]*pictureTotal{}
+	type picture struct {
+		category int64
+		key      string
+	}
+	pictures := map[picture]*pictureTotal{}
 	for _, row := range perHour {
 		category, found := categoryOfRoot[row.RootFolderID]
 		if !found {
 			continue
 		}
-		key := dimensionOf(category, row.Resolution+" "+row.VideoCodec)
+		key := picture{category, row.Resolution + " " + row.VideoCodec}
 		total := pictures[key]
 		if total == nil {
 			total = &pictureTotal{}
@@ -217,116 +214,76 @@ func (s Statistics) Figures(ctx context.Context, categoryOfRoot map[int64]int64,
 		total.files += row.Files
 		total.bitrateSum += row.VideoBitrate * row.Files
 	}
-	for key, total := range pictures {
+	for of, total := range pictures {
 		if total.duration > 0 && total.files > 0 {
-			figures = append(figures,
-				figure{StatSizePerHour, key, float64(total.bytes) / (float64(total.duration) / 3_600_000), total.files},
-				figure{StatVideoBitrate, key, float64(total.bitrateSum) / float64(total.files) / 1000, total.files})
+			figures.add(StatSizePerHour, of.category, of.key, float64(total.bytes)/(float64(total.duration)/3_600_000), total.files)
+			figures.add(StatVideoBitrate, of.category, of.key, float64(total.bitrateSum)/float64(total.files)/1000, total.files)
 		}
-	}
-	byVideo := map[string]*figure{}
-	addVideo := func(metric string, category int64, key string, files, bytes int64) {
-		dimension := metric + "/" + dimensionOf(category, key)
-		if existing, ok := byVideo[dimension]; ok {
-			existing.value += float64(bytes)
-			existing.count += files
-			return
-		}
-		byVideo[dimension] = &figure{metric, dimensionOf(category, key), float64(bytes), files}
 	}
 	for _, row := range video {
-		category, found := categoryOfRoot[row.RootFolderID]
-		if !found {
-			continue
-		}
-		addVideo(StatFilesByVideoCodec, category, row.VideoCodec, row.Files, row.Bytes)
-		addVideo(StatFilesByResolution, category, row.Resolution, row.Files, row.Bytes)
-		addVideo(StatFilesByHDR, category, row.Hdr, row.Files, row.Bytes)
 		audio := row.AudioCodec
 		if row.AudioChannels != "" {
 			audio += " " + row.AudioChannels
 		}
-		addVideo(StatFilesByAudio, category, audio, row.Files, row.Bytes)
-	}
-	for _, one := range byVideo {
-		figures = append(figures, *one)
+		for metric, key := range map[string]string{
+			StatFilesByVideoCodec: row.VideoCodec, StatFilesByResolution: row.Resolution, StatFilesByHDR: row.Hdr, StatFilesByAudio: audio,
+		} {
+			figures.addOnRoot(metric, row.RootFolderID, key, row.Bytes, row.Files)
+		}
 	}
 	sizes, err := reader.AggregateFilesByRootAndSize(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("library: statistics: file sizes: %w", err)
 	}
-	bySize := map[string]*figure{}
 	for _, row := range sizes {
-		category, found := categoryOfRoot[row.RootFolderID]
-		if !found {
-			continue
-		}
-		dimension := dimensionOf(category, row.Bucket)
-		if existing, ok := bySize[dimension]; ok {
-			existing.value += float64(row.Bytes)
-			existing.count += row.Files
-			continue
-		}
-		bySize[dimension] = &figure{StatFilesBySize, dimension, float64(row.Bytes), row.Files}
+		figures.addOnRoot(StatFilesBySize, row.RootFolderID, row.Bucket, row.Bytes, row.Files)
 	}
-	for _, one := range bySize {
-		figures = append(figures, *one)
-	}
-	byCodec := map[string]*figure{}
 	for _, row := range codecs {
-		category, found := categoryOfRoot[row.RootFolderID]
-		if !found {
-			continue
-		}
-		dimension := dimensionOf(category, row.Codec)
-		if existing, ok := byCodec[dimension]; ok {
-			existing.value += float64(row.Bytes)
-			existing.count += row.Files
-			continue
-		}
-		byCodec[dimension] = &figure{StatFilesByCodec, dimension, float64(row.Bytes), row.Files}
+		figures.addOnRoot(StatFilesByCodec, row.RootFolderID, row.Codec, row.Bytes, row.Files)
 	}
-	for _, one := range byCodec {
-		figures = append(figures, *one)
-	}
-	byMonth := map[string]*figure{}
 	for _, row := range added {
-		category, found := categoryOfRoot[row.RootFolderID]
-		if !found {
-			continue
-		}
-		dimension := dimensionOf(category, row.Month)
-		if existing, ok := byMonth[dimension]; ok {
-			existing.value += float64(row.Bytes)
-			existing.count += row.Files
-			continue
-		}
-		byMonth[dimension] = &figure{StatGrowthByMonth, dimension, float64(row.Bytes), row.Files}
+		figures.addOnRoot(StatGrowthByMonth, row.RootFolderID, row.Month, row.Bytes, row.Files)
 	}
-	for _, one := range byMonth {
-		figures = append(figures, *one)
-	}
-	waiting := map[int64]int64{}
 	for _, row := range unidentified {
-		if category, found := categoryOfRoot[row.RootFolderID]; found {
-			waiting[category] += row.Files
-		}
-	}
-	for category, files := range waiting {
-		figures = append(figures, figure{StatFilesUnidentified, dimensionOf(category, "files"), float64(files), files})
+		figures.addOnRoot(StatFilesUnidentified, row.RootFolderID, "files", row.Files, row.Files)
 	}
 	for _, row := range albums {
-		figures = append(figures, figure{StatAlbumsByState, dimensionOf(row.CategoryID, row.State), float64(row.Albums), row.Albums})
+		figures.add(StatAlbumsByState, row.CategoryID, row.State, float64(row.Albums), row.Albums)
 	}
 	for _, row := range downloads {
-		figures = append(figures, figure{StatDownloadsByState, dimensionOf(row.CategoryID, row.State), float64(row.Downloads), row.Downloads})
+		figures.add(StatDownloadsByState, row.CategoryID, row.State, float64(row.Downloads), row.Downloads)
 	}
+	return figures.rows, nil
+}
 
-	rows := make([]StatRow, len(figures))
-	for i, one := range figures {
-		rows[i] = StatRow{Metric: one.metric, Dimension: one.dimension, Value: one.value, Count: one.count}
+// figureSums gathers the rollup's rows, adding what lands on one metric and dimension twice (a library on two roots).
+type figureSums struct {
+	categoryOfRoot map[int64]int64
+	rows           []StatRow
+	at             map[[2]string]int
+}
+
+func newFigureSums(categoryOfRoot map[int64]int64) *figureSums {
+	return &figureSums{categoryOfRoot: categoryOfRoot, at: map[[2]string]int{}}
+}
+
+func (f *figureSums) add(metric string, categoryID int64, key string, value float64, count int64) {
+	dimension := dimensionOf(categoryID, key)
+	at, held := f.at[[2]string{metric, dimension}]
+	if !held {
+		at = len(f.rows)
+		f.at[[2]string{metric, dimension}] = at
+		f.rows = append(f.rows, StatRow{Metric: metric, Dimension: dimension})
 	}
-	return rows, nil
+	f.rows[at].Value += value
+	f.rows[at].Count += count
+}
+
+// addOnRoot is add for a figure measured per root folder; a root in no library is left out.
+func (f *figureSums) addOnRoot(metric string, rootFolderID int64, key string, value, count int64) {
+	if category, found := f.categoryOfRoot[rootFolderID]; found {
+		f.add(metric, category, key, float64(value), count)
+	}
 }
 
 func dimensionOf(categoryID int64, key string) string {

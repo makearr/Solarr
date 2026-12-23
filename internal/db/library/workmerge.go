@@ -125,6 +125,9 @@ func (i Identity) mergeWorkIn(ctx context.Context, tx *sql.Tx, dropID, keepID in
 				return queries.MergeWorkManualIdentifications(ctx, librarydb.MergeWorkManualIdentificationsParams(ids))
 			}},
 			{"tags", func() error { return queries.MergeWorkTags(ctx, librarydb.MergeWorkTagsParams(ids)) }},
+			{"*arr links", func() error {
+				return queries.MoveArrLinks(ctx, librarydb.MoveArrLinksParams{ToID: keepID, LocalKind: "work", FromID: dropID})
+			}},
 			{"favorites", func() error { return queries.MergeWorkFavorites(ctx, librarydb.MergeWorkFavoritesParams(ids)) }},
 			{"release filters", func() error {
 				return queries.MergeWorkReleaseFilters(ctx, librarydb.MergeWorkReleaseFiltersParams(ids))

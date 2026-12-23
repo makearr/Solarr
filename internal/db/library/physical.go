@@ -441,10 +441,7 @@ func (p Physical) CountProbeWork(ctx context.Context, hashPictures, previews boo
 
 // CountVideoWithoutHashOrPreview counts the videos ListVideoWithoutHashOrPreview would page through, for a sweep's progress.
 func (p Physical) CountVideoWithoutHashOrPreview(ctx context.Context, wantPreviews bool) (int64, error) {
-	want := int64(0)
-	if wantPreviews {
-		want = 1
-	}
+	want := boolToInt(wantPreviews)
 	total, err := librarydb.New(p.store.Read()).CountVideoWithoutHashOrPreview(ctx, librarydb.CountVideoWithoutHashOrPreviewParams{Version: PreviewVersion, WantPreviews: want})
 	if err != nil {
 		return 0, fmt.Errorf("library: count video without hash or preview: %w", err)
@@ -455,10 +452,7 @@ func (p Physical) CountVideoWithoutHashOrPreview(ctx context.Context, wantPrevie
 // ListVideoWithoutHashOrPreview pages through the video files with no phash attempt at their size yet, oldest id first,
 // and with wantPreviews the videos with no preview pictures yet too.
 func (p Physical) ListVideoWithoutHashOrPreview(ctx context.Context, afterID int64, pageSize int64, wantPreviews bool) ([]UnmeasuredFile, error) {
-	want := int64(0)
-	if wantPreviews {
-		want = 1
-	}
+	want := boolToInt(wantPreviews)
 	rows, err := librarydb.New(p.store.Read()).ListVideoWithoutHashOrPreview(ctx, librarydb.ListVideoWithoutHashOrPreviewParams{
 		AfterID: afterID, Version: PreviewVersion, WantPreviews: want, PageSize: pageSize,
 	})

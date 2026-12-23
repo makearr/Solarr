@@ -7,6 +7,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
+	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
 func resolveNamed(t *testing.T, people library.People, provider, id, name, born string) int64 {
@@ -131,6 +132,17 @@ func TestSplitAdultPeople_GivesTheJoinedPerformerAPersonOfItsOwn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("join: %v", err)
 	}
+	album, scene := createWork(t, opened, "music", "Album"), createWork(t, opened, "adult", "Scene")
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		for _, work := range []int64{album.ID, scene.ID} {
+			if err := q.SetWorkLeadPerson(ctx, librarydb.SetWorkLeadPersonParams{
+				LeadPersonID: sql.NullInt64{Int64: artist, Valid: true}, LeadPersonSortName: sql.NullString{String: "Moru", Valid: true}, ID: work,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err := people.SplitAdultPeople(t.Context()); err != nil {
 		t.Fatalf("SplitAdultPeople: %v", err)
 	}
@@ -140,6 +152,10 @@ func TestSplitAdultPeople_GivesTheJoinedPerformerAPersonOfItsOwn(t *testing.T) {
 	}
 	if kept, found, _ := people.FindByExternalID(t.Context(), "alpha:person", "a1"); !found || kept != artist {
 		t.Fatalf("the artist moved to %d", kept)
+	}
+	lead := "SELECT lead_person_id FROM work WHERE id = ?"
+	if of, by := countRows(t, opened, lead, album.ID), countRows(t, opened, lead, scene.ID); int64(of) != artist || int64(by) != performer {
+		t.Fatalf("album led by %d and scene by %d, want %d and %d", of, by, artist, performer)
 	}
 }
 

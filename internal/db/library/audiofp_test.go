@@ -57,3 +57,41 @@ func TestSameRecording(t *testing.T) {
 		}
 	}
 }
+
+// The quick refusals must never turn away what the whole comparison would take: errors up to the limit, however spread.
+func TestSameRecording_DecidesAtTheErrorLimitHoweverTheErrorsAreSpread(t *testing.T) {
+	original := sample(960, 3)
+	flip := func(bits func(index int) int) []uint32 {
+		out := slices.Clone(original)
+		for index := range out {
+			for bit := range bits(index) {
+				out[index] ^= 1 << bit
+			}
+		}
+		return out
+	}
+	for _, test := range []struct {
+		name string
+		bits func(index int) int
+		want bool
+	}{
+		{"5 of 32 bits everywhere", func(int) int { return 5 }, true},
+		{"6 of 32 bits everywhere", func(int) int { return 6 }, false},
+		{"another third at the start", func(index int) int {
+			if index < 320 {
+				return 16
+			}
+			return 0
+		}, true},
+		{"another half at the end", func(index int) int {
+			if index >= 480 {
+				return 16
+			}
+			return 0
+		}, false},
+	} {
+		if got := library.SameRecording(original, flip(test.bits)); got != test.want {
+			t.Errorf("%s: SameRecording = %v, want %v", test.name, got, test.want)
+		}
+	}
+}

@@ -9,6 +9,35 @@ import (
 	"context"
 )
 
+const listAudioFingerprintsOf = `-- name: ListAudioFingerprintsOf :many
+SELECT media_object_id, audio_fp FROM media_object_fingerprint
+WHERE media_object_id IN (SELECT value FROM json_each(?1))
+`
+
+// The raw audio fingerprints of a few files at a time: a library's together are hundreds of megabytes.
+func (q *Queries) ListAudioFingerprintsOf(ctx context.Context, objectIds any) ([]MediaObjectFingerprint, error) {
+	rows, err := q.db.QueryContext(ctx, listAudioFingerprintsOf, objectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MediaObjectFingerprint{}
+	for rows.Next() {
+		var i MediaObjectFingerprint
+		if err := rows.Scan(&i.MediaObjectID, &i.AudioFp); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTrackFilesWithMetadata = `-- name: ListTrackFilesWithMetadata :many
 SELECT mo.id AS media_object_id, mo.size_bytes,
        CAST(COALESCE(mo.duration_ms, 0) AS INTEGER) AS duration_ms,
@@ -24,7 +53,7 @@ SELECT mo.id AS media_object_id, mo.size_bytes,
        CAST(COALESCE((SELECT tp.name FROM credit tc JOIN person tp ON tp.id = tc.person_id
                       WHERE tc.work_id = d.work_id AND tc.part_id = wp.id AND tc.role = 'artist' ORDER BY tc.ord LIMIT 1),
                      (SELECT ap.name FROM person ap WHERE ap.id = w.lead_person_id), '') AS TEXT) AS artist,
-       lp.root_folder_id, lp.rel_path, fp.audio_fp
+       lp.root_folder_id, lp.rel_path
 FROM desired_item_file f
 JOIN desired_item d ON d.id = f.desired_item_id
 JOIN work w ON w.id = d.work_id
@@ -32,7 +61,6 @@ JOIN work_part wp ON wp.work_id = d.work_id AND wp.media_ref = f.media_ref
 JOIN media_object mo ON mo.id = f.media_object_id
 LEFT JOIN media_attributes a ON a.id = mo.measured_attributes_id
 JOIN library_path lp ON lp.media_object_id = mo.id
-LEFT JOIN media_object_fingerprint fp ON fp.media_object_id = mo.id
 WHERE f.role = 'primary' AND f.media_ref <> '' AND d.category_id = ?1
 ORDER BY mo.id, lp.is_primary DESC, lp.id
 `
@@ -56,7 +84,6 @@ type ListTrackFilesWithMetadataRow struct {
 	Artist        string
 	RootFolderID  int64
 	RelPath       string
-	AudioFp       []byte
 }
 
 // Every file that covers a track, with what identifies the track: its title, artist and length. Duplicates are found
@@ -89,7 +116,6 @@ func (q *Queries) ListTrackFilesWithMetadata(ctx context.Context, categoryID int
 			&i.Artist,
 			&i.RootFolderID,
 			&i.RelPath,
-			&i.AudioFp,
 		); err != nil {
 			return nil, err
 		}
@@ -114,7 +140,7 @@ SELECT mo.id AS media_object_id, mo.size_bytes,
        CAST(COALESCE(a.bit_depth, 0) AS INTEGER) AS bit_depth,
        CAST(COALESCE(a.sample_rate, 0) AS INTEGER) AS sample_rate,
        w.canonical_title AS album_title, wf.work_id,
-       lp.root_folder_id, lp.rel_path, fp.audio_fp
+       lp.root_folder_id, lp.rel_path
 FROM work_file wf
 JOIN work w ON w.id = wf.work_id AND w.media_type = 'music'
 JOIN media_object mo ON mo.id = wf.media_object_id
@@ -141,7 +167,6 @@ type ListUnattachedAudioFilesRow struct {
 	WorkID        int64
 	RootFolderID  int64
 	RelPath       string
-	AudioFp       []byte
 }
 
 // Files of a library's works that cover no track (a second copy of an album's file, placed beside it): they cannot be
@@ -169,7 +194,6 @@ func (q *Queries) ListUnattachedAudioFiles(ctx context.Context, categoryID int64
 			&i.WorkID,
 			&i.RootFolderID,
 			&i.RelPath,
-			&i.AudioFp,
 		); err != nil {
 			return nil, err
 		}

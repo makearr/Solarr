@@ -42,7 +42,7 @@ func (a Acquisitions) SetStall(ctx context.Context, acquisitionID int64, state S
 	return a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return librarydb.New(tx).SetAcquisitionStall(ctx, librarydb.SetAcquisitionStallParams{
 			AcquisitionID: acquisitionID, Strikes: int64(state.Strikes), LeftBytes: state.LeftBytes,
-			ProgressAt: state.ProgressAt, CheckedAt: state.CheckedAt, ImportingFinished: boolInt(state.ImportingFinished),
+			ProgressAt: state.ProgressAt, CheckedAt: state.CheckedAt, ImportingFinished: boolToInt(state.ImportingFinished),
 		})
 	})
 }

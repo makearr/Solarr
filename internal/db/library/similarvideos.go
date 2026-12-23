@@ -263,7 +263,9 @@ func groupSimilar(ctx context.Context, videos []hashedVideo, maxBits, limit int)
 	var groups []SimilarGroup
 	for root, members := range byRoot {
 		if len(members) > 1 {
-			slices.SortFunc(members, func(a, b SimilarVideo) int { return int(b.SizeBytes - a.SizeBytes) })
+			slices.SortFunc(members, func(a, b SimilarVideo) int {
+				return cmp.Or(cmp.Compare(b.SizeBytes, a.SizeBytes), cmp.Compare(a.MediaObjectID, b.MediaObjectID))
+			})
 			groups = append(groups, SimilarGroup{MaxDistance: widest[root], Videos: members})
 		}
 	}
@@ -271,7 +273,7 @@ func groupSimilar(ctx context.Context, videos []hashedVideo, maxBits, limit int)
 		if len(a.Videos) != len(b.Videos) {
 			return len(b.Videos) - len(a.Videos)
 		}
-		return int(b.Videos[0].SizeBytes - a.Videos[0].SizeBytes)
+		return cmp.Or(cmp.Compare(b.Videos[0].SizeBytes, a.Videos[0].SizeBytes), cmp.Compare(a.Videos[0].MediaObjectID, b.Videos[0].MediaObjectID))
 	})
 	if len(groups) > limit {
 		groups = groups[:limit]

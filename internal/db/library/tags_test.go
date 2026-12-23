@@ -258,3 +258,26 @@ func TestTagsInCategories_CountsTheLibrarysWorks(t *testing.T) {
 		t.Errorf("library 1's tags = %v, want %v (Rock counts the metal album too, Hip Hop is another library's)", got, want)
 	}
 }
+
+// A name in another script has no a-z in it: each is its own tag all the same.
+func TestCreateTag_NamesInOtherScriptsAreTagsOfTheirOwn(t *testing.T) {
+	opened, _ := newLibrary(t)
+	people := library.NewPeople(opened)
+	seen := map[int64]string{}
+	for _, name := range []string{"\u97f3\u697d", "\u0420\u043e\u043a", "Rock"} {
+		id, err := people.CreateTag(t.Context(), name, "", 0)
+		if err != nil {
+			t.Fatalf("CreateTag(%q): %v", name, err)
+		}
+		if other, taken := seen[id]; taken {
+			t.Errorf("%q and %q are one tag", name, other)
+		}
+		seen[id] = name
+	}
+	if _, err := people.CreateTag(t.Context(), "\u97f3\u697d", "", 0); !errors.Is(err, library.ErrTagExists) {
+		t.Errorf("the same name again = %v, want ErrTagExists", err)
+	}
+	if _, err := people.CreateTag(t.Context(), "?!", "", 0); !errors.Is(err, library.ErrTagName) {
+		t.Errorf("a name without a letter = %v, want ErrTagName", err)
+	}
+}

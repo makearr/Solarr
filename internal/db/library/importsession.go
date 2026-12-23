@@ -664,32 +664,6 @@ func (s ImportSessions) DismissFinished(ctx context.Context, at int64) (int64, e
 	}
 }
 
-// SetExtractDir records the workspace a session is using, so a startup sweep
-// can find and remove an orphan left behind by a crash (architecture.md §6.1).
-func (s ImportSessions) SetExtractDir(ctx context.Context, sessionID int64, dir string) error {
-	err := s.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).SetImportSessionExtractDir(ctx, librarydb.SetImportSessionExtractDirParams{
-			ID: sessionID, ExtractDir: nullString(dir),
-		})
-	})
-	if err != nil {
-		return fmt.Errorf("library: set import session %d extract dir: %w", sessionID, err)
-	}
-	return nil
-}
-
-// Get answers one session by id. A missing id surfaces sql.ErrNoRows, wrapped.
-// LatestForAcquisition answers the newest import started for a download; sql.ErrNoRows, wrapped,
-// when there is none.
-func (s ImportSessions) LatestForAcquisition(ctx context.Context, acquisitionID int64) (Session, error) {
-	row, err := librarydb.New(s.store.Read()).GetLatestImportSessionForAcquisition(ctx,
-		sql.NullInt64{Int64: acquisitionID, Valid: true})
-	if err != nil {
-		return Session{}, fmt.Errorf("library: import for acquisition %d: %w", acquisitionID, err)
-	}
-	return sessionFromRow(row), nil
-}
-
 // ListForAcquisition answers every import started for a download, oldest first.
 func (s ImportSessions) ListForAcquisition(ctx context.Context, acquisitionID int64) ([]Session, error) {
 	rows, err := librarydb.New(s.store.Read()).ListImportSessionsForAcquisition(ctx,
@@ -704,6 +678,7 @@ func (s ImportSessions) ListForAcquisition(ctx context.Context, acquisitionID in
 	return sessions, nil
 }
 
+// Get answers one session by id. A missing id surfaces sql.ErrNoRows, wrapped.
 func (s ImportSessions) Get(ctx context.Context, id int64) (Session, error) {
 	row, err := librarydb.New(s.store.Read()).GetImportSession(ctx, id)
 	if err != nil {

@@ -39,10 +39,7 @@ func (w Works) WantedParts(ctx context.Context, categoryIDs []int64, after Wante
 	if afterDate == "" && afterID == 0 && !after.OldestFirst {
 		afterDate, afterID = "9999-99-99", 1<<62-1
 	}
-	oldestFirst := int64(0)
-	if after.OldestFirst {
-		oldestFirst = 1
-	}
+	oldestFirst := boolToInt(after.OldestFirst)
 	rows, err := librarydb.New(w.store.Read()).ListWantedParts(ctx, librarydb.ListWantedPartsParams{
 		CategoryIds: categoryIDsJSON(categoryIDs), Now: sql.NullInt64{Int64: now.Unix(), Valid: true},
 		Today:     sql.NullString{String: now.UTC().Format("2006-01-02"), Valid: true},

@@ -41,11 +41,18 @@ WHERE subject_type = 'person' AND subject_id = sqlc.arg(loser_id);
 UPDATE OR IGNORE subscription SET subject_id = sqlc.arg(winner_id)
 WHERE subject_type = 'person' AND subject_id = sqlc.arg(loser_id);
 
+-- name: MergePersonFavoritesInto :exec
+UPDATE OR IGNORE favorite SET subject_id = sqlc.arg(winner_id)
+WHERE subject_type = 'person' AND subject_id = sqlc.arg(loser_id);
+
 -- name: MergeArtworkInto :exec
 UPDATE OR IGNORE artwork SET subject_id = sqlc.arg(winner_id)
 WHERE subject_type = 'person' AND subject_id = sqlc.arg(loser_id);
 
 -- What the winner already had stays; the loser's duplicates go with it.
+-- name: DeletePersonFavorites :exec
+DELETE FROM favorite WHERE subject_type = 'person' AND subject_id = ?;
+
 -- name: DeletePersonTagAssignments :exec
 DELETE FROM tag_assignment WHERE subject_type = 'person' AND subject_id = ?;
 

@@ -461,19 +461,12 @@ func findOrCreatePart(ctx context.Context, queries *librarydb.Queries, workID in
 	created, err := queries.CreateWorkPart(ctx, librarydb.CreateWorkPartParams{
 		WorkID: workID, MediaRef: part.MediaRef, SortKey: part.SortKey,
 		Title: nullString(part.Title), RuntimeMs: nullInt64(part.RuntimeMs),
-		Monitored: 1, Optional: optionalFlag(part.Optional),
+		Monitored: 1, Optional: boolToInt(part.Optional),
 	})
 	if err != nil {
 		return 0, fmt.Errorf("create part: %w", err)
 	}
 	return created.ID, nil
-}
-
-func optionalFlag(optional bool) int64 {
-	if optional {
-		return 1
-	}
-	return 0
 }
 
 func nullString(s string) sql.NullString {

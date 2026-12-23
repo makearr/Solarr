@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
@@ -414,11 +415,19 @@ const GenreSourceMusicBrainz = "musicbrainz"
 // slugify turns a genre name into tag.slug's globally-unique key: lowercase,
 // non-alphanumeric runs collapsed to a single hyphen.
 func slugify(name string) string {
+	if slug := hyphenated(name, func(r rune) bool { return r >= 'a' && r <= 'z' || r >= '0' && r <= '9' }); slug != "" {
+		return slug
+	}
+	return hyphenated(name, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) })
+}
+
+// hyphenated is a name in lower case with every run of characters not kept as one hyphen, none at either end.
+func hyphenated(name string, keep func(rune) bool) string {
 	var b strings.Builder
 	lastWasHyphen := true // leading hyphen suppressed the same way a repeat is
 	for _, r := range strings.ToLower(name) {
 		switch {
-		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+		case keep(r):
 			b.WriteRune(r)
 			lastWasHyphen = false
 		case !lastWasHyphen:

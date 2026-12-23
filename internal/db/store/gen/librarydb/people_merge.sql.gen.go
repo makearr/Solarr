@@ -20,6 +20,16 @@ func (q *Queries) DeletePersonArtwork(ctx context.Context, subjectID int64) erro
 	return err
 }
 
+const deletePersonFavorites = `-- name: DeletePersonFavorites :exec
+DELETE FROM favorite WHERE subject_type = 'person' AND subject_id = ?
+`
+
+// What the winner already had stays; the loser's duplicates go with it.
+func (q *Queries) DeletePersonFavorites(ctx context.Context, subjectID int64) error {
+	_, err := q.db.ExecContext(ctx, deletePersonFavorites, subjectID)
+	return err
+}
+
 const deletePersonSubscriptions = `-- name: DeletePersonSubscriptions :exec
 DELETE FROM subscription WHERE subject_type = 'person' AND subject_id = ?
 `
@@ -33,7 +43,6 @@ const deletePersonTagAssignments = `-- name: DeletePersonTagAssignments :exec
 DELETE FROM tag_assignment WHERE subject_type = 'person' AND subject_id = ?
 `
 
-// What the winner already had stays; the loser's duplicates go with it.
 func (q *Queries) DeletePersonTagAssignments(ctx context.Context, subjectID int64) error {
 	_, err := q.db.ExecContext(ctx, deletePersonTagAssignments, subjectID)
 	return err
@@ -219,6 +228,21 @@ type MergeMonitoredIntoParams struct {
 
 func (q *Queries) MergeMonitoredInto(ctx context.Context, arg MergeMonitoredIntoParams) error {
 	_, err := q.db.ExecContext(ctx, mergeMonitoredInto, arg.LoserID, arg.WinnerID)
+	return err
+}
+
+const mergePersonFavoritesInto = `-- name: MergePersonFavoritesInto :exec
+UPDATE OR IGNORE favorite SET subject_id = ?1
+WHERE subject_type = 'person' AND subject_id = ?2
+`
+
+type MergePersonFavoritesIntoParams struct {
+	WinnerID int64
+	LoserID  int64
+}
+
+func (q *Queries) MergePersonFavoritesInto(ctx context.Context, arg MergePersonFavoritesIntoParams) error {
+	_, err := q.db.ExecContext(ctx, mergePersonFavoritesInto, arg.WinnerID, arg.LoserID)
 	return err
 }
 

@@ -30,6 +30,8 @@ type workSnapshot struct {
 	// KeepHad are the rows the kept work already owned in each table where work_id is part of the key, as encoded keys:
 	// a moved row cannot be told from one of these afterwards.
 	KeepHad map[string][]string
+	// KeepFiles are the files the kept work's own items held; nil in a log written before they were recorded.
+	KeepFiles []int64
 }
 
 // MergeWorkRevertibly is MergeWork that first records every row the dropped work owns (any table with a work_id column,
@@ -108,8 +110,21 @@ func (i Identity) UnmergeWork(ctx context.Context, logID int64) (int64, error) {
 				restored++
 			}
 		}
+		for _, table := range snapshot.Tables {
+			if err := dropDangling(ctx, tx, table); err != nil {
+				return fmt.Errorf("%s: %w", table.Table, err)
+			}
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM work_title WHERE work_id = ? AND source = 'merge' AND title = ?`, keepID, title); err != nil {
 			return fmt.Errorf("title alias: %w", err)
+		}
+		if err := returnItemFiles(ctx, tx, dropID, keepID, snapshot.KeepFiles); err != nil {
+			return fmt.Errorf("kept items: %w", err)
+		}
+		for _, workID := range []int64{dropID, keepID} {
+			if err := recomputeWorkItemsTx(ctx, librarydb.New(tx), workID, i.store.Now()); err != nil {
+				return fmt.Errorf("recount work %d: %w", workID, err)
+			}
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE work_merge_log SET reverted_at = ? WHERE id = ?`, i.store.Now().Unix(), logID)
 		return err
@@ -118,6 +133,94 @@ func (i Identity) UnmergeWork(ctx context.Context, logID int64) (int64, error) {
 		return 0, fmt.Errorf("library: unmerge %d: %w", logID, err)
 	}
 	return restored, nil
+}
+
+// dropDangling takes back the restored rows that name something deleted since the merge (a file, a tag): one of them
+// would refuse the whole undo at its commit.
+func dropDangling(ctx context.Context, tx *sql.Tx, table snapshotTable) error {
+	references, err := foreignKeysOf(ctx, tx, table.Table)
+	if err != nil {
+		return err
+	}
+	conditions := make([]string, len(table.Key))
+	for at, key := range table.Key {
+		conditions[at] = key + " = ?"
+	}
+	for _, reference := range references {
+		change := "DELETE FROM " + table.Table
+		if reference.onDelete == "SET NULL" {
+			change = "UPDATE " + table.Table + " SET " + reference.from + " = NULL"
+		}
+		change += " WHERE " + strings.Join(conditions, " AND ") + " AND " + reference.from + " IS NOT NULL AND " + reference.from +
+			" NOT IN (SELECT " + reference.to + " FROM " + reference.parent + " WHERE " + reference.to + " = ?)"
+		for _, row := range table.Rows {
+			if row[reference.from] == nil {
+				continue
+			}
+			values := make([]any, 0, len(table.Key)+1)
+			for _, key := range table.Key {
+				values = append(values, row[key])
+			}
+			if _, err := tx.ExecContext(ctx, change, append(values, row[reference.from])...); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+type foreignKey struct{ parent, from, to, onDelete string }
+
+func foreignKeysOf(ctx context.Context, tx *sql.Tx, table string) ([]foreignKey, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT "table", "from", "to", on_delete FROM pragma_foreign_key_list(?) WHERE "to" IS NOT NULL`, table)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var keys []foreignKey
+	for rows.Next() {
+		var key foreignKey
+		if err := rows.Scan(&key.parent, &key.from, &key.to, &key.onDelete); err != nil {
+			return nil, err
+		}
+		keys = append(keys, key)
+	}
+	return keys, rows.Err()
+}
+
+// returnItemFiles takes the files the merge folded into the kept work's own items off them again.
+func returnItemFiles(ctx context.Context, tx *sql.Tx, dropID, keepID int64, keepFiles []int64) error {
+	if keepFiles == nil {
+		return nil
+	}
+	held, err := json.Marshal(keepFiles)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `DELETE FROM desired_item_file
+WHERE desired_item_id IN (SELECT id FROM desired_item WHERE work_id = ?)
+  AND media_object_id IN (SELECT f.media_object_id FROM desired_item_file f JOIN desired_item d ON d.id = f.desired_item_id WHERE d.work_id = ?)
+  AND media_object_id NOT IN (SELECT value FROM json_each(?))`, keepID, dropID, string(held))
+	return err
+}
+
+// itemFilesOf are the files a work's wanted items hold, never nil.
+func itemFilesOf(ctx context.Context, tx *sql.Tx, workID int64) ([]int64, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT f.media_object_id FROM desired_item_file f
+JOIN desired_item d ON d.id = f.desired_item_id WHERE d.work_id = ? ORDER BY f.media_object_id`, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	files := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		files = append(files, id)
+	}
+	return files, rows.Err()
 }
 
 // workTables are the tables with a work_id column, with their columns and primary key, read from the schema.
@@ -210,7 +313,43 @@ func snapshotWork(ctx context.Context, tx *sql.Tx, workID, keepID int64) (workSn
 	if err := addChildRows(ctx, tx, &snapshot); err != nil {
 		return snapshot, "", err
 	}
+	if err := addSubjectRows(ctx, tx, &snapshot, workID); err != nil {
+		return snapshot, "", err
+	}
+	if snapshot.KeepFiles, err = itemFilesOf(ctx, tx, keepID); err != nil {
+		return snapshot, "", err
+	}
 	return snapshot, title, nil
+}
+
+// subjectTables name a work by a kind and an id instead of a work_id column.
+var subjectTables = []struct{ table, kind, id string }{
+	{"favorite", "subject_type", "subject_id"},
+	{"tag_assignment", "subject_type", "subject_id"},
+	{"arr_link", "local_kind", "local_id"},
+}
+
+// addSubjectRows records what names the work without a foreign key: its hearts, its tags and the *Arr items it is.
+func addSubjectRows(ctx context.Context, tx *sql.Tx, snapshot *workSnapshot, workID int64) error {
+	for _, subject := range subjectTables {
+		table := snapshotTable{Table: subject.table}
+		if err := readColumns(ctx, tx, &table); err != nil {
+			return err
+		}
+		rows, err := readRows(ctx, tx, subject.table, subject.id, workID)
+		if err != nil {
+			return fmt.Errorf("%s: %w", subject.table, err)
+		}
+		for _, row := range rows {
+			if row[subject.kind] == "work" {
+				table.Rows = append(table.Rows, row)
+			}
+		}
+		if len(table.Rows) > 0 {
+			snapshot.Tables = append(snapshot.Tables, table)
+		}
+	}
+	return nil
 }
 
 // addChildRows follows foreign keys from the snapshotted tables to the tables that hang off their rows (the files a

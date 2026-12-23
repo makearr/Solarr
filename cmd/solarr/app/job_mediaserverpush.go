@@ -124,7 +124,7 @@ func (p *process) afterPlacing(ctx context.Context, categoryID, workID int64) {
 
 // recycleBin is the bin of the places that delete a library file for the user: the media servers hear of each file.
 func (p *process) recycleBin() library.RecycleBin {
-	return library.NewRecycleBin(p.library, p.fsys, clock.NewSystem()).WithOnRecycled(func(ctx context.Context, entry library.Entry) {
+	return library.NewRecycleBin(p.library, p.fsys, clock.NewSystem()).WithOnline(p.rootOnline).WithOnRecycled(func(ctx context.Context, entry library.Entry) {
 		if entry.RootFolderID != nil {
 			p.recordServerFolder(ctx, *entry.RootFolderID, path.Dir(entry.OriginalPath), library.PendingDeleted)
 			p.recordWebhookFileRecycled(ctx, *entry.RootFolderID, entry)

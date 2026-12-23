@@ -206,16 +206,18 @@ func (m MoveJobs) NextPendingItem(ctx context.Context, jobID int64) (Item, error
 	return itemFromRow(row), nil
 }
 
-// SetItemState records one item's progress and recomputes the job totals (drift-and-repair) rather than incrementing a counter that can drift.
+// SetItemState records one item's progress; an item done for the first time adds to the job's totals, which Finish counts afresh.
 func (m MoveJobs) SetItemState(ctx context.Context, jobID, mediaObjectID int64, state, errMsg string) error {
 	err := m.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		queries := librarydb.New(tx)
-		if err := queries.SetMoveItemState(ctx, librarydb.SetMoveItemStateParams{
-			MoveJobID: jobID, MediaObjectID: mediaObjectID, State: state, Error: nullString(errMsg),
-		}); err != nil {
-			return err
+		if state == MoveItemDone {
+			if err := queries.CountMoveItemDone(ctx, librarydb.CountMoveItemDoneParams{MoveJobID: jobID, MediaObjectID: mediaObjectID}); err != nil {
+				return err
+			}
 		}
-		return queries.RecomputeMoveJobProgress(ctx, jobID)
+		return queries.SetMoveItemState(ctx, librarydb.SetMoveItemStateParams{
+			MoveJobID: jobID, MediaObjectID: mediaObjectID, State: state, Error: nullString(errMsg),
+		})
 	})
 	if err != nil {
 		return fmt.Errorf("library: set move item %d/%d state: %w", jobID, mediaObjectID, err)
@@ -271,7 +273,11 @@ func (m MoveJobs) DeleteOldFinished(ctx context.Context, finishedBefore, limit i
 // and records when and why.
 func (m MoveJobs) Finish(ctx context.Context, jobID int64, state string, finishedAt int64, errMsg string) error {
 	err := m.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).FinishMoveJob(ctx, librarydb.FinishMoveJobParams{
+		queries := librarydb.New(tx)
+		if err := queries.RecomputeMoveJobProgress(ctx, jobID); err != nil {
+			return err
+		}
+		return queries.FinishMoveJob(ctx, librarydb.FinishMoveJobParams{
 			ID: jobID, State: state, FinishedAt: nullInt64(&finishedAt), Error: nullString(errMsg),
 		})
 	})

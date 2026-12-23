@@ -408,7 +408,7 @@ func (c Crossovers) SetMonitored(ctx context.Context, desired Desired, id int64,
 		}
 	}
 	err = c.store.Write(ctx, store.PrioInteractive, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).RenameCollection(ctx, librarydb.RenameCollectionParams{Name: event.Name, Monitored: boolInt(monitored), ID: id})
+		return librarydb.New(tx).RenameCollection(ctx, librarydb.RenameCollectionParams{Name: event.Name, Monitored: boolToInt(monitored), ID: id})
 	})
 	if err != nil {
 		return fmt.Errorf("library: monitor crossover %d: %w", id, err)
@@ -689,8 +689,8 @@ func (c Crossovers) markFilesMatching(ctx context.Context, suggestions []SameCon
 // episodes are found without being asked; what a person rules out stays out.
 func (c Crossovers) LinkCertain(ctx context.Context, mediaType string, categoryID int64) (int, error) {
 	linked := 0
-	for {
-		batch, err := c.Suggestions(ctx, mediaType, categoryID, 200)
+	for limit := int64(200); ; {
+		batch, err := c.Suggestions(ctx, mediaType, categoryID, limit)
 		if err != nil {
 			return linked, err
 		}
@@ -705,8 +705,12 @@ func (c Crossovers) LinkCertain(ctx context.Context, mediaType string, categoryI
 			linked++
 			progressed = true
 		}
-		if !progressed {
+		// A full batch without a certain pair hides what stands behind it: look further before giving up.
+		if !progressed && int64(len(batch)) < limit {
 			return linked, nil
+		}
+		if !progressed {
+			limit *= 4
 		}
 	}
 }

@@ -64,8 +64,16 @@ ORDER BY media_object_id LIMIT 1;
 UPDATE move_item SET state = sqlc.arg(state), error = sqlc.arg(error)
 WHERE move_job_id = sqlc.arg(move_job_id) AND media_object_id = sqlc.arg(media_object_id);
 
--- Recomputed from move_item rather than incremented as items complete -- the
--- same drift-and-repair shape RecomputeImportSessionCounts already uses.
+-- Adds an item to its job's totals the first time it is done; run before the item's state is set.
+-- name: CountMoveItemDone :exec
+UPDATE move_job SET files_done = files_done + 1,
+  bytes_done = bytes_done + (SELECT mi.bytes FROM move_item mi
+                             WHERE mi.move_job_id = sqlc.arg(move_job_id) AND mi.media_object_id = sqlc.arg(media_object_id))
+WHERE id = sqlc.arg(move_job_id)
+  AND EXISTS (SELECT 1 FROM move_item mi
+              WHERE mi.move_job_id = sqlc.arg(move_job_id) AND mi.media_object_id = sqlc.arg(media_object_id) AND mi.state <> 'DONE');
+
+-- Counts the totals afresh from move_item when a job finishes, repairing any drift.
 -- name: RecomputeMoveJobProgress :exec
 UPDATE move_job SET
   files_done = (SELECT COUNT(*) FROM move_item mi WHERE mi.move_job_id = sqlc.arg(move_job_id) AND mi.state = 'DONE'),

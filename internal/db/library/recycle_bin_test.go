@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -570,12 +571,21 @@ func TestRecycleBin_AnOfflineRootsEntriesAreNeitherPurgedNorForgotten(t *testing
 	opened, _ := newLibrary(t)
 	fake := clock.NewFakeAtEpoch()
 	fsys := fsx.NewMem(fake)
-	q := library.NewRecycleBin(opened, fsys, fake).WithOnline(func(int64) bool { return false })
+	online := true
+	q := library.NewRecycleBin(opened, fsys, fake).WithOnline(func(int64) bool { return online })
 	putTestFile(t, fsys, "/media/root/a.flac", []byte("xxxx"))
 	rootID := int64(1)
 	entry, err := q.Put(t.Context(), library.PutRequest{RootPath: "/media/root", OriginalPath: "/media/root/a.flac", RootFolderID: &rootID, Reason: library.ReasonJunk, Retain: time.Hour})
 	if err != nil {
 		t.Fatal(err)
+	}
+	online = false
+	missing := library.PutRequest{RootPath: "/media/root", OriginalPath: "/media/root/b.flac", RootFolderID: &rootID, Reason: library.ReasonJunk, Retain: time.Hour}
+	if _, err := q.Put(t.Context(), missing); !errors.Is(err, library.ErrRootOffline) || errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Put = %v, want ErrRootOffline and never 'already gone'", err)
+	}
+	if _, err := q.Restore(t.Context(), entry.ID); !errors.Is(err, library.ErrRootOffline) {
+		t.Errorf("Restore = %v, want ErrRootOffline", err)
 	}
 	fake.Advance(2 * time.Hour)
 	result, err := q.Sweep(t.Context(), library.RecycleBinConfig{}, nil, nil)

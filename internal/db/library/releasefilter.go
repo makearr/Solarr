@@ -47,10 +47,7 @@ func (r ReleaseFilters) Replace(ctx context.Context, workID int64, filters []Rel
 			return err
 		}
 		for _, filter := range filters {
-			regex := int64(0)
-			if filter.IsRegex {
-				regex = 1
-			}
+			regex := boolToInt(filter.IsRegex)
 			if err := queries.CreateWorkReleaseFilter(ctx, librarydb.CreateWorkReleaseFilterParams{
 				WorkID: workID, MediaRefPrefix: filter.Prefix, Kind: filter.Kind, Value: filter.Value, IsRegex: regex,
 				Score: filter.Score, CreatedAt: r.store.Now().Unix(),
@@ -117,10 +114,7 @@ func (r ReleaseFilters) ReplaceOfSubject(ctx context.Context, subject Subject, f
 			return err
 		}
 		for _, filter := range filters {
-			regex := int64(0)
-			if filter.IsRegex {
-				regex = 1
-			}
+			regex := boolToInt(filter.IsRegex)
 			if err := queries.CreateSubjectReleaseFilter(ctx, librarydb.CreateSubjectReleaseFilterParams{
 				PersonID: person, OrganisationID: organisation, TagID: tag, Kind: filter.Kind, Value: filter.Value, IsRegex: regex,
 				Score: filter.Score, CreatedAt: r.store.Now().Unix(),

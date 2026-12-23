@@ -109,12 +109,12 @@ func TestRefineEdition_KeepsWhatTellsEditionsAndTracksApart(t *testing.T) {
 		t.Fatalf("RefineEdition: %v", err)
 	}
 
-	detail, err := queries.GetEditionDetail(t.Context(), editionID)
-	if err != nil {
-		t.Fatalf("GetEditionDetail: %v", err)
+	details, err := queries.ListEditionDetailsOfWork(t.Context(), workID)
+	if err != nil || len(details) != 1 {
+		t.Fatalf("ListEditionDetailsOfWork = %+v, %v, want one", details, err)
 	}
-	if want := (librarydb.EditionDetail{EditionID: editionID, Disambiguation: "deluxe edition", Packaging: "Digipak", Language: "eng", Script: "Latn"}); detail != want {
-		t.Errorf("edition detail = %+v, want %+v", detail, want)
+	if want := (librarydb.EditionDetail{EditionID: editionID, Disambiguation: "deluxe edition", Packaging: "Digipak", Language: "eng", Script: "Latn"}); details[0] != want {
+		t.Errorf("edition detail = %+v, want %+v", details[0], want)
 	}
 	shown, err := library.NewWorks(opened).Detail(t.Context(), workID)
 	if err != nil || shown.Editions[0].Disambiguation != "deluxe edition" || shown.Parts[0].MediumTitle != "Live" || shown.Parts[0].ArtistCredit != "A & B" {

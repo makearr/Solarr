@@ -72,10 +72,7 @@ func (p Playback) Upsert(ctx context.Context, states []PlaybackState) error {
 		err := p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 			queries := librarydb.New(tx)
 			for _, state := range chunk {
-				played := int64(0)
-				if state.Played {
-					played = 1
-				}
+				played := boolToInt(state.Played)
 				if err := queries.UpsertPlaybackState(ctx, librarydb.UpsertPlaybackStateParams{
 					ServerID: state.ServerID, ServerUserID: state.ServerUserID, WorkID: state.WorkID, PartID: state.PartID, Played: played,
 					PlayCount: state.PlayCount, PositionMs: state.PositionMS, DurationMs: state.DurationMS,

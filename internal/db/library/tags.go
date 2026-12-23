@@ -109,13 +109,17 @@ func (p People) SeedGenreTree(ctx context.Context, genreTree string, version int
 			return fmt.Errorf("library: seed genre tree %s: %w", genreTree, err)
 		}
 	}
+	if err := p.tidyGenreTree(ctx, genreTree); err != nil {
+		return err
+	}
+	// Recorded last, so a run stopped half way is made up at the next start.
 	err = p.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		return librarydb.New(tx).SetGenreTreeSeed(ctx, librarydb.SetGenreTreeSeedParams{Key: genreTree, SeededVersion: version})
 	})
 	if err != nil {
 		return fmt.Errorf("library: seed genre tree %s: %w", genreTree, err)
 	}
-	return p.tidyGenreTree(ctx, genreTree)
+	return nil
 }
 
 // tidyGenreTree spells each provider's genre as the shipped tree does and puts each parentless one under the tag its

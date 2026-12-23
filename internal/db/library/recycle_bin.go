@@ -106,7 +106,7 @@ func (q RecycleBin) WithOnRecycled(recycled func(ctx context.Context, entry Entr
 // well still be there, so it is neither purged nor forgotten.
 var ErrRootOffline = errors.New("recycle bin: the entry's root folder is offline")
 
-// WithOnline returns the bin refusing to purge entries of roots online reports as unreachable.
+// WithOnline returns the bin refusing to touch the files of roots online reports as unreachable.
 func (q RecycleBin) WithOnline(online func(rootFolderID int64) bool) RecycleBin {
 	q.online = online
 	return q
@@ -117,8 +117,20 @@ func NewRecycleBin(opened *store.Store, fsys fsx.FS, cl clock.Clock) RecycleBin 
 	return RecycleBin{store: opened, fsys: fsys, clock: cl}
 }
 
+// refuseOffline is ErrRootOffline for a root that is not mounted: it answers "no such file" for everything, which a
+// caller would take for a file already gone.
+func (q RecycleBin) refuseOffline(rootFolderID *int64) error {
+	if rootFolderID != nil && q.online != nil && !q.online(*rootFolderID) {
+		return fmt.Errorf("%w: root folder %d", ErrRootOffline, *rootFolderID)
+	}
+	return nil
+}
+
 // Put moves one file into the recycle bin and records it.
 func (q RecycleBin) Put(ctx context.Context, req PutRequest) (Entry, error) {
+	if err := q.refuseOffline(req.RootFolderID); err != nil {
+		return Entry{}, fmt.Errorf("recycle %q: %w", req.OriginalPath, err)
+	}
 	info, err := q.fsys.Lstat(req.OriginalPath)
 	if err != nil {
 		return Entry{}, fmt.Errorf("recycle bin: stat %q: %w", req.OriginalPath, err)
@@ -155,7 +167,8 @@ func (q RecycleBin) Put(ctx context.Context, req PutRequest) (Entry, error) {
 	recycledPath := row.RecycledPath
 
 	if err := relocate(q.fsys, req.OriginalPath, recycledPath, info.Size); err != nil {
-		_ = q.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		// The row names a file that is not in the bin, so it goes even when the caller has given up.
+		_ = q.store.Write(context.WithoutCancel(ctx), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 			return librarydb.New(tx).DeleteRecycleBinEntry(ctx, row.ID)
 		})
 		return Entry{}, fmt.Errorf("recycle bin: move %q to %q: %w", req.OriginalPath, recycledPath, err)

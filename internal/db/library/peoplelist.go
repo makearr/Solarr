@@ -263,7 +263,7 @@ func composePeople(filter PeopleFilter, after PeopleCursor, pageSize int) (strin
 	aggregated := scoped && len(filter.Roles) <= 1 && (filter.Sort == PeopleByWorks || filter.Sort == PeopleByLatest)
 	predicates.AddIf(scoped && !aggregated, query.member.sql, query.member.args...)
 	if filter.Monitored != nil {
-		predicates.Add("p.monitored = ?", boolInt(*filter.Monitored))
+		predicates.Add("p.monitored = ?", boolToInt(*filter.Monitored))
 	}
 	predicates.AddIf(filter.FavoriteUserID != 0, favoriteSQL(FavoritePerson, "p.id"), filter.FavoriteUserID)
 	if filter.NameContains != "" {

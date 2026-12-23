@@ -347,6 +347,61 @@ func TestUnmergeWork_GivesBackTheWantedItemAndTheFilesAttachedToIt(t *testing.T)
 	_ = read.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM desired_item_file WHERE desired_item_id = ?`, dropItem.ID).Scan(&attached)
 	_ = keepItem.ID
 	if items != 1 || attached != 1 {
-		t.Errorf("restored work has %d wanted items with %d attached files, want 1 and 1 (the kept item keeps the copy the merge made)", items, attached)
+		t.Errorf("restored work has %d wanted items with %d attached files, want 1 and 1", items, attached)
+	}
+}
+
+// After an undo the kept album holds its own files alone, a file removed meanwhile does not refuse it, and hearts return.
+func TestUnmergeWork_TakesTheFoldedFilesOffTheKeptItemAndSurvivesARemovedFile(t *testing.T) {
+	opened, _ := newLibrary(t)
+	identity := library.NewIdentity(opened)
+	keep, drop := createWork(t, opened, "music", "Invented Album"), createWork(t, opened, "music", "Invented Album (Deluxe)")
+	for _, work := range []int64{keep.ID, drop.ID} {
+		createPart(t, opened, work, "1:1", "1:001", "One")
+		createPart(t, opened, work, "1:2", "1:002", "Two")
+	}
+	keepItem, dropItem := createDesired(t, opened, keep.ID, "SET", 2), createDesired(t, opened, drop.ID, "SET", 2)
+	own, folded, removed := createObject(t, opened, "own", 1), createObject(t, opened, "folded", 1), createObject(t, opened, "removed", 1)
+	attach(t, opened, keepItem.ID, own.ID, "primary", "1:1")
+	attach(t, opened, dropItem.ID, own.ID, "primary", "1:1")
+	attach(t, opened, dropItem.ID, folded.ID, "primary", "1:2")
+	attach(t, opened, dropItem.ID, removed.ID, "primary", "1:1")
+	write(t, opened, func(ctx context.Context, q *librarydb.Queries) error {
+		return q.AddFavorite(ctx, librarydb.AddFavoriteParams{UserID: 1, SubjectType: "work", SubjectID: drop.ID, CreatedAt: 1})
+	})
+	if err := library.NewArrLinks(opened).Link(t.Context(), 1, library.ArrLink{SourceKind: "album", SourceID: "5", LocalKind: "work", LocalID: drop.ID}); err != nil {
+		t.Fatal(err)
+	}
+	linked := "SELECT local_id FROM arr_link WHERE source_id = '5'"
+	_, logID, err := identity.MergeWorkRevertibly(t.Context(), drop.ID, keep.ID, "same album")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if to := countRows(t, opened, linked); int64(to) != keep.ID {
+		t.Errorf("the *Arr album is work %d after the merge, want the kept %d", to, keep.ID)
+	}
+	err = opened.Write(t.Context(), 0, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, "DELETE FROM media_object WHERE id = ?", removed.ID)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := identity.UnmergeWork(t.Context(), logID); err != nil {
+		t.Fatalf("UnmergeWork: %v", err)
+	}
+	files := "SELECT count(*) FROM desired_item_file WHERE desired_item_id = ?"
+	if kept, back := countRows(t, opened, files, keepItem.ID), countRows(t, opened, files, dropItem.ID); kept != 1 || back != 2 {
+		t.Errorf("the kept item holds %d files and the returned one %d, want 1 and 2", kept, back)
+	}
+	present := "SELECT present_count FROM desired_item WHERE id = ?"
+	if kept, back := countRows(t, opened, present, keepItem.ID), countRows(t, opened, present, dropItem.ID); kept != 1 || back != 2 {
+		t.Errorf("counted %d and %d tracks present, want 1 and 2", kept, back)
+	}
+	if hearts := countRows(t, opened, "SELECT count(*) FROM favorite WHERE subject_type = 'work' AND subject_id = ?", drop.ID); hearts != 1 {
+		t.Errorf("the returned album has %d hearts, want its one", hearts)
+	}
+	if to := countRows(t, opened, linked); int64(to) != drop.ID {
+		t.Errorf("the *Arr album is work %d after the undo, want the returned %d", to, drop.ID)
 	}
 }

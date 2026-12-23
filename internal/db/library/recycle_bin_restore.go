@@ -44,6 +44,9 @@ func (q RecycleBin) Restore(ctx context.Context, id int64) (Entry, error) {
 	if entry.RestoredAt != nil {
 		return Entry{}, fmt.Errorf("%w: id %d", ErrAlreadyRestored, id)
 	}
+	if err := q.refuseOffline(entry.RootFolderID); err != nil {
+		return Entry{}, fmt.Errorf("restore entry %d: %w", id, err)
+	}
 
 	if _, err := q.fsys.Lstat(entry.OriginalPath); err == nil {
 		return Entry{}, fmt.Errorf("%w: %s", ErrRestoreConflict, entry.OriginalPath)
@@ -60,9 +63,10 @@ func (q RecycleBin) Restore(ctx context.Context, id int64) (Entry, error) {
 			"recycle bin: restore %q to %q: %w", entry.RecycledPath, entry.OriginalPath, err)
 	}
 
+	// The file is back, so its row says so even when the caller has given up.
 	now := q.clock.Now().Unix()
 	var rows int64
-	err = q.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+	err = q.store.Write(context.WithoutCancel(ctx), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
 		var writeErr error
 		rows, writeErr = librarydb.New(tx).MarkRecycleBinRestored(ctx, librarydb.MarkRecycleBinRestoredParams{
 			RestoredAt: sql.NullInt64{Int64: now, Valid: true}, ID: id,
@@ -93,9 +97,8 @@ func (q RecycleBin) Purge(ctx context.Context, id int64) error {
 	if entry.RestoredAt != nil {
 		return fmt.Errorf("recycle bin: %d was already restored, nothing to purge", id)
 	}
-	// A root that is not mounted answers "no such file" for everything: dropping the row would lose the file.
-	if entry.RootFolderID != nil && q.online != nil && !q.online(*entry.RootFolderID) {
-		return fmt.Errorf("%w: root folder %d, entry %d", ErrRootOffline, *entry.RootFolderID, id)
+	if err := q.refuseOffline(entry.RootFolderID); err != nil {
+		return fmt.Errorf("purge entry %d: %w", id, err)
 	}
 
 	if err := q.fsys.Remove(entry.RecycledPath); err != nil && !errors.Is(err, fs.ErrNotExist) {

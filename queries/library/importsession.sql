@@ -47,9 +47,6 @@ WHERE id IN (SELECT s.id FROM import_session s
              WHERE s.dismissed_at IS NULL AND s.state IN ('DONE', 'FAILED', 'CANCELLED', 'REVERTED') AND s.units_queued = 0
              ORDER BY s.id LIMIT sqlc.arg(batch_size));
 
--- name: SetImportSessionExtractDir :exec
-UPDATE import_session SET extract_dir = ? WHERE id = ?;
-
 -- From no category, or a no-op onto the same one -- the second form is what
 -- makes re-running the placement catch-up idempotent (a caller retrying
 -- after a transient placement failure, e.g. capacity not probed yet, sends
@@ -257,13 +254,6 @@ ORDER BY iue.id;
 
 -- name: DeleteImportUnitExtras :exec
 DELETE FROM import_unit_extra WHERE unit_id = ?;
-
--- The newest import a download's poll started, to follow it to IMPORTED.
--- name: GetLatestImportSessionForAcquisition :one
-SELECT id, source_path, origin, acquisition_id, category_id, state, threshold,
-       units_total, units_committed, units_queued, bytes_imported, extract_dir,
-       started_at, finished_at, error, units_skipped, units_failed, units_estimated, dismissed_at, preview, units_waiting
-FROM import_session WHERE acquisition_id = ? ORDER BY id DESC LIMIT 1;
 
 -- Every import a download's poll started (an archive and its loose files are two), oldest first.
 -- name: ListImportSessionsForAcquisition :many

@@ -7,9 +7,10 @@ ON CONFLICT (edition_id) DO UPDATE SET
   language = excluded.language,
   script = excluded.script;
 
--- name: GetEditionDetail :one
-SELECT edition_id, disambiguation, packaging, language, script
-FROM edition_detail WHERE edition_id = ?;
+-- name: ListEditionDetailsOfWork :many
+SELECT d.edition_id, d.disambiguation, d.packaging, d.language, d.script
+FROM edition e JOIN edition_detail d ON d.edition_id = e.id
+WHERE e.work_id = ?;
 
 -- name: SetWorkPartDetail :exec
 INSERT INTO work_part_detail (part_id, medium_title, artist_credit)

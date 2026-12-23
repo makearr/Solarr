@@ -100,8 +100,20 @@ func (c Crossovers) DetectEvents(ctx context.Context, mediaType string, category
 			names[k] = base
 		}
 	}
+	events, err := queries.ListAutoCrossovers(ctx, mediaType)
+	if err != nil {
+		return 0, fmt.Errorf("library: auto events: %w", err)
+	}
+	named := map[string]bool{}
+	for _, event := range events {
+		named[eventKey(event.Name)] = true
+	}
 	made := 0
 	for k, episodes := range groups {
+		// Almost every title is neither an event nor named like one, and needs no write to say so.
+		if !named[k.base] && !isEvent(episodes, apart) {
+			continue
+		}
 		first, last := span(episodes)
 		var extended bool
 		err := c.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
@@ -133,6 +145,7 @@ func (c Crossovers) DetectEvents(ctx context.Context, mediaType string, category
 			return made, fmt.Errorf("library: event %q: %w", names[k], err)
 		}
 		if extended {
+			named[k.base] = true
 			made++
 		}
 	}

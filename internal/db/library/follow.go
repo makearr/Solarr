@@ -64,7 +64,7 @@ func upsertFollow(
 	user := sql.NullInt64{Int64: userID, Valid: userID != 0}
 	category := sql.NullInt64{Int64: request.CategoryID, Valid: request.CategoryID != 0}
 	filters := sql.NullString{String: request.FiltersJSON, Valid: request.FiltersJSON != ""}
-	back := boolInt(request.BackCatalogue)
+	back := boolToInt(request.BackCatalogue)
 
 	existing, err := queries.GetSubscriptionForSubject(ctx, librarydb.GetSubscriptionForSubjectParams{
 		SubjectType: subject.Type, SubjectID: subject.ID, UserID: user, CategoryID: category,

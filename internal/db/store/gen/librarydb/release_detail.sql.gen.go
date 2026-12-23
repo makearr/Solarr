@@ -10,24 +10,6 @@ import (
 	"strings"
 )
 
-const getEditionDetail = `-- name: GetEditionDetail :one
-SELECT edition_id, disambiguation, packaging, language, script
-FROM edition_detail WHERE edition_id = ?
-`
-
-func (q *Queries) GetEditionDetail(ctx context.Context, editionID int64) (EditionDetail, error) {
-	row := q.db.QueryRowContext(ctx, getEditionDetail, editionID)
-	var i EditionDetail
-	err := row.Scan(
-		&i.EditionID,
-		&i.Disambiguation,
-		&i.Packaging,
-		&i.Language,
-		&i.Script,
-	)
-	return i, err
-}
-
 const getWorkPartDetail = `-- name: GetWorkPartDetail :one
 SELECT part_id, medium_title, artist_credit
 FROM work_part_detail WHERE part_id = ?
@@ -38,6 +20,41 @@ func (q *Queries) GetWorkPartDetail(ctx context.Context, partID int64) (WorkPart
 	var i WorkPartDetail
 	err := row.Scan(&i.PartID, &i.MediumTitle, &i.ArtistCredit)
 	return i, err
+}
+
+const listEditionDetailsOfWork = `-- name: ListEditionDetailsOfWork :many
+SELECT d.edition_id, d.disambiguation, d.packaging, d.language, d.script
+FROM edition e JOIN edition_detail d ON d.edition_id = e.id
+WHERE e.work_id = ?
+`
+
+func (q *Queries) ListEditionDetailsOfWork(ctx context.Context, workID int64) ([]EditionDetail, error) {
+	rows, err := q.db.QueryContext(ctx, listEditionDetailsOfWork, workID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EditionDetail{}
+	for rows.Next() {
+		var i EditionDetail
+		if err := rows.Scan(
+			&i.EditionID,
+			&i.Disambiguation,
+			&i.Packaging,
+			&i.Language,
+			&i.Script,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listWorkPartDetails = `-- name: ListWorkPartDetails :many

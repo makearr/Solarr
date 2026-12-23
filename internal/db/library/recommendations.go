@@ -221,10 +221,7 @@ func decodeStrings(raw string) []string {
 }
 
 func setFeedState(ctx context.Context, queries *librarydb.Queries, ref FeedRef, state FeedState) error {
-	exhausted := int64(0)
-	if state.Exhausted {
-		exhausted = 1
-	}
+	exhausted := boolToInt(state.Exhausted)
 	return queries.SetRecommendationFeed(ctx, librarydb.SetRecommendationFeedParams{
 		CategoryID: ref.CategoryID, Kind: ref.Kind, Type: ref.Type, Source: ref.Source, PagesRead: state.PagesRead, Exhausted: exhausted, RefreshedAt: state.RefreshedAt,
 		PopularityMax: state.PopularityMax, LastError: state.LastError,

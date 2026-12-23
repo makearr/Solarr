@@ -42,7 +42,7 @@ func (a Artworks) RecordMisses(ctx context.Context, source string, workIDs []int
 		return nil
 	}
 	return a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		queries := librarydb.New(a.store.Read()).WithTx(tx)
+		queries := librarydb.New(tx)
 		for _, workID := range workIDs {
 			err := queries.RecordArtworkMiss(ctx, librarydb.RecordArtworkMissParams{SubjectID: workID, Source: source, MissedAt: missedAt})
 			if err != nil {
@@ -217,7 +217,7 @@ func (a Artworks) Record(
 	ctx context.Context, workID int64, sourceURL, cacheKey string, width, height int, fetchedAt int64,
 ) error {
 	return a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(a.store.Read()).WithTx(tx).UpsertArtwork(ctx, librarydb.UpsertArtworkParams{
+		return librarydb.New(tx).UpsertArtwork(ctx, librarydb.UpsertArtworkParams{
 			SubjectType: "work",
 			SubjectID:   workID,
 			Kind:        artworkKindCover,
@@ -266,7 +266,7 @@ func (a Artworks) RecordForPerson(
 	ctx context.Context, personID int64, sourceURL, cacheKey string, width, height int, fetchedAt int64,
 ) error {
 	return a.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(a.store.Read()).WithTx(tx).UpsertArtwork(ctx, librarydb.UpsertArtworkParams{
+		return librarydb.New(tx).UpsertArtwork(ctx, librarydb.UpsertArtworkParams{
 			SubjectType: "person",
 			SubjectID:   personID,
 			Kind:        artworkKindCover,

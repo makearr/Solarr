@@ -187,6 +187,8 @@ type Querier interface {
 	// answers for the denominator (library.CategoryCounters' own precedent) --
 	// "probed" is the numerator a coverage counter reconciles against it.
 	CountMeasuredByRootFolder(ctx context.Context) ([]CountMeasuredByRootFolderRow, error)
+	// Adds an item to its job's totals the first time it is done; run before the item's state is set.
+	CountMoveItemDone(ctx context.Context, arg CountMoveItemDoneParams) error
 	CountOpenFromIndexer(ctx context.Context, indexerID sql.NullInt64) (int64, error)
 	// Everything not finished through one client: a delete or a change of address would orphan these (DEL-1).
 	CountOpenOnDownloader(ctx context.Context, downloaderID int64) (int64, error)
@@ -374,8 +376,9 @@ type Querier interface {
 	DeleteOrphanRecommendations(ctx context.Context, arg DeleteOrphanRecommendationsParams) error
 	DeletePerson(ctx context.Context, id int64) error
 	DeletePersonArtwork(ctx context.Context, subjectID int64) error
-	DeletePersonSubscriptions(ctx context.Context, subjectID int64) error
 	// What the winner already had stays; the loser's duplicates go with it.
+	DeletePersonFavorites(ctx context.Context, subjectID int64) error
+	DeletePersonSubscriptions(ctx context.Context, subjectID int64) error
 	DeletePersonTagAssignments(ctx context.Context, subjectID int64) error
 	DeletePlacedUnidentified(ctx context.Context) error
 	DeletePlaybackStateChunk(ctx context.Context, serverID int64) (int64, error)
@@ -557,7 +560,6 @@ type Querier interface {
 	GetDesiredTargetOverride(ctx context.Context, desiredItemID int64) (int64, error)
 	GetEdition(ctx context.Context, id int64) (Edition, error)
 	GetEditionByExternalID(ctx context.Context, arg GetEditionByExternalIDParams) (Edition, error)
-	GetEditionDetail(ctx context.Context, editionID int64) (EditionDetail, error)
 	GetGenreTreeSeed(ctx context.Context, key string) (int64, error)
 	// Scoring reads the bounded value, never the raw rate (ADR-45).
 	GetGroupReputation(ctx context.Context, releaseGroup string) (GroupReputation, error)
@@ -576,8 +578,6 @@ type Querier interface {
 	GetItemRating(ctx context.Context, id int64) (GetItemRatingRow, error)
 	// An item's release date of the given kind, empty when unknown: held releases rank new before backfill.
 	GetItemReleaseDate(ctx context.Context, arg GetItemReleaseDateParams) (string, error)
-	// The newest import a download's poll started, to follow it to IMPORTED.
-	GetLatestImportSessionForAcquisition(ctx context.Context, acquisitionID sql.NullInt64) (ImportSession, error)
 	GetMediaObject(ctx context.Context, id int64) (MediaObject, error)
 	// oshash is exact identity: the same bytes, with no decoding (ADR-35).
 	GetMediaObjectByOshash(ctx context.Context, oshash sql.NullString) (MediaObject, error)
@@ -752,6 +752,8 @@ type Querier interface {
 	ListArtworkForSubject(ctx context.Context, arg ListArtworkForSubjectParams) ([]Artwork, error)
 	// The works and people whose recorded picture came from an address, to make again when its crop changes.
 	ListArtworkSubjectsBySource(ctx context.Context, sourceUrl sql.NullString) ([]ListArtworkSubjectsBySourceRow, error)
+	// The raw audio fingerprints of a few files at a time: a library's together are hundreds of megabytes.
+	ListAudioFingerprintsOf(ctx context.Context, objectIds any) ([]MediaObjectFingerprint, error)
 	// Audio files with no raw fingerprint yet. An empty one means fpcalc could not read the file; it is asked again only
 	// when the file's bytes change (SetMediaObjectContent clears it).
 	ListAudioWithoutFingerprint(ctx context.Context, arg ListAudioWithoutFingerprintParams) ([]ListAudioWithoutFingerprintRow, error)
@@ -857,6 +859,7 @@ type Querier interface {
 	// The queued files whose automatic retry is due; ListUnidentified without the due test lists them all.
 	ListDueUnidentified(ctx context.Context, arg ListDueUnidentifiedParams) ([]IdentificationQueue, error)
 	ListDueWebhookPending(ctx context.Context, arg ListDueWebhookPendingParams) ([]WebhookPending, error)
+	ListEditionDetailsOfWork(ctx context.Context, workID int64) ([]EditionDetail, error)
 	// The external ids of several editions at once, ids given as a JSON array.
 	ListEditionExternalIDsOf(ctx context.Context, editionIds any) ([]EditionExternalID, error)
 	// Works identified at release-group level only (the text search never picks an
@@ -1442,6 +1445,7 @@ type Querier interface {
 	MergeExternalIDsInto(ctx context.Context, arg MergeExternalIDsIntoParams) error
 	MergeLeadPersonInto(ctx context.Context, arg MergeLeadPersonIntoParams) error
 	MergeMonitoredInto(ctx context.Context, arg MergeMonitoredIntoParams) error
+	MergePersonFavoritesInto(ctx context.Context, arg MergePersonFavoritesIntoParams) error
 	MergeSubjectReleaseFiltersInto(ctx context.Context, arg MergeSubjectReleaseFiltersIntoParams) error
 	MergeSubscriptionsInto(ctx context.Context, arg MergeSubscriptionsIntoParams) error
 	MergeTagAssignmentsInto(ctx context.Context, arg MergeTagAssignmentsIntoParams) error
@@ -1465,6 +1469,8 @@ type Querier interface {
 	MergeWorkRootFolders(ctx context.Context, arg MergeWorkRootFoldersParams) error
 	MergeWorkTags(ctx context.Context, arg MergeWorkTagsParams) error
 	MoveAcquisitionsToItem(ctx context.Context, arg MoveAcquisitionsToItemParams) error
+	// A merge deletes the row the link names; the *Arr item is what took its place.
+	MoveArrLinks(ctx context.Context, arg MoveArrLinksParams) error
 	MoveCollectionDeclaredKeys(ctx context.Context, arg MoveCollectionDeclaredKeysParams) error
 	MoveCollectionExternalIDs(ctx context.Context, arg MoveCollectionExternalIDsParams) error
 	MoveCollectionLinkOriginsHigh(ctx context.Context, arg MoveCollectionLinkOriginsHighParams) error
@@ -1553,8 +1559,7 @@ type Querier interface {
 	// cheaper to reason about than keeping a running total consistent through
 	// every future call site that can change a unit's decision.
 	RecomputeImportSessionCounts(ctx context.Context, sessionID int64) error
-	// Recomputed from move_item rather than incremented as items complete -- the
-	// same drift-and-repair shape RecomputeImportSessionCounts already uses.
+	// Counts the totals afresh from move_item when a job finishes, repairing any drift.
 	RecomputeMoveJobProgress(ctx context.Context, moveJobID int64) error
 	// Recomputed from pack_item rather than incremented as members resolve --
 	// the same drift-and-repair shape RecomputeImportSessionCounts already uses.
@@ -1709,7 +1714,6 @@ type Querier interface {
 	// of scope, still refused. :execrows lets the caller tell that apart from
 	// "no such session".
 	SetImportSessionCategory(ctx context.Context, arg SetImportSessionCategoryParams) (int64, error)
-	SetImportSessionExtractDir(ctx context.Context, arg SetImportSessionExtractDirParams) error
 	// Set once, the first time a session's estimate is computed (todo 4.21's ETA);
 	// never recomputed on a later resume of the same session.
 	SetImportSessionUnitsEstimated(ctx context.Context, arg SetImportSessionUnitsEstimatedParams) error

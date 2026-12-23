@@ -258,6 +258,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Importing: "Commit all" goes on after a restart in the middle of it, and starts much faster on a large session; an archive stops unpacking when the disk runs full instead of filling it.
 - Moving and renaming: when the library refuses a file's new place, the file goes back to its old name instead of staying at the new one unrecorded; the check of a long copy stops when the program does.
 - Startup check of the databases: a stop, or a disk that does not answer, during the check no longer has a healthy database replaced by an older backup, and a damaged database without a usable backup stays in place instead of the next start beginning empty. A backup that failed half way is removed instead of being listed.
+- Recycle bin: deleting, restoring or purging a file on a root folder that is not mounted is refused, instead of the file being taken for already gone and forgotten.
+- Merging two artists or two albums keeps everyone's hearts and the link to the *Arr item. Undoing an album merge now gives each album its own files, hearts and tags back, and also works when a file was removed in between.
+- Artists: an artist whose name a provider corrected also moves in the artist order of their albums.
+- Genres and tags in Cyrillic, Japanese and other scripts are tags of their own; they all ended up as one before.
+- Duplicates: the search for the same recording needs far less memory and time on a large library; moving a large library no longer slows down with every file.
 
 ## 2026.12.2.1926 — 2026-12-15
 

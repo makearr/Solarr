@@ -20,10 +20,7 @@ type Unmatched struct {
 func (i Identity) TakeBackMatch(ctx context.Context, rootFolderID int64, directory string, recursive bool, at int64) (Unmatched, error) {
 	var result Unmatched
 	var after int64
-	recursiveFlag := int64(0)
-	if recursive {
-		recursiveFlag = 1
-	}
+	recursiveFlag := boolToInt(recursive)
 	for {
 		rows, err := librarydb.New(i.store.Read()).ListObjectsUnderDirectory(ctx, librarydb.ListObjectsUnderDirectoryParams{
 			RootFolderID: rootFolderID, AfterID: after, Directory: directory, Recursive: recursiveFlag, PageSize: leaveUnverifiedChunk,

@@ -49,32 +49,6 @@ ORDER BY CASE provider WHEN '__manual__' THEN 0 WHEN 'skyhook' THEN 1 WHEN 'tvma
 	return images, rows.Err()
 }
 
-// HeldTMDB maps the TMDB id of each series a category holds to its work, so a title another source names can be
-// recognised as one already in the library.
-func (r SeriesReader) HeldTMDB(ctx context.Context, categoryID int64) (map[int64]int64, error) {
-	rows, err := r.store.Read().QueryContext(ctx,
-		`SELECT e.external_id, e.work_id FROM work_external_id e JOIN work w ON w.id = e.work_id
-WHERE e.provider = 'tmdb' AND w.media_type = 'tv'
-  AND EXISTS (SELECT 1 FROM desired_item d WHERE d.work_id = w.id AND d.category_id = ?)`, categoryID)
-	if err != nil {
-		return nil, fmt.Errorf("library: held tmdb ids: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	held := map[int64]int64{}
-	for rows.Next() {
-		var external string
-		var workID int64
-		if err := rows.Scan(&external, &workID); err != nil {
-			return nil, fmt.Errorf("library: scan held id: %w", err)
-		}
-		var id int64
-		if _, err := fmt.Sscan(external, &id); err == nil {
-			held[id] = workID
-		}
-	}
-	return held, rows.Err()
-}
-
 // heldLookupChunk bounds the ids one HeldAmong statement binds.
 const heldLookupChunk = 200
 

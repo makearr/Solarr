@@ -121,7 +121,7 @@ func composeOrganisations(filter OrganisationFilter, after PeopleCursor, pageSiz
 	}
 	predicates.AddIf(filter.FavoriteUserID != 0, favoriteSQL(FavoriteOrganisation, "o.id"), filter.FavoriteUserID)
 	if filter.Monitored != nil {
-		predicates.Add("o.monitored = ?", boolInt(*filter.Monitored))
+		predicates.Add("o.monitored = ?", boolToInt(*filter.Monitored))
 	}
 	if filter.NameContains != "" {
 		like := containsPattern(filter.NameContains)
@@ -299,6 +299,8 @@ type OrganisationLink struct {
 	Name       string
 	Provider   string
 	ExternalID string
+	// Country is given to an organisation created now.
+	Country string
 }
 
 // SetWorkOrganisation records a provider's answer for a work's organisation in one role, replacing the work's
@@ -358,7 +360,9 @@ func resolveOrganisation(ctx context.Context, queries *librarydb.Queries, link O
 	case err == nil:
 		id = found.ID
 	case errors.Is(err, sql.ErrNoRows):
-		made, err := queries.CreateOrganisation(ctx, librarydb.CreateOrganisationParams{Name: link.Name, SortName: link.Name, Kind: link.Kind})
+		made, err := queries.CreateOrganisation(ctx, librarydb.CreateOrganisationParams{
+			Name: link.Name, SortName: link.Name, Kind: link.Kind, Country: nullString(link.Country),
+		})
 		if err != nil {
 			return 0, false, err
 		}

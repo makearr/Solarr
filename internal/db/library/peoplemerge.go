@@ -70,18 +70,21 @@ func (p People) PlanArtistMerges(ctx context.Context, categoryID int64) ([]Artis
 func planArtistMerges(candidates []*mergeCandidate, shared map[int64]bool) []ArtistMerge {
 	var merges []ArtistMerge
 	assigned := map[int64]bool{}
+	identified := map[string][]*mergeCandidate{}
+	for _, candidate := range candidates {
+		if !candidate.identified {
+			continue
+		}
+		for key := range candidate.keys {
+			identified[key] = append(identified[key], candidate)
+		}
+	}
 	for _, local := range candidates {
 		key := artistMergeKey(local.name)
 		if local.identified || shared[local.id] || key == "" {
 			continue
 		}
-		var matches []*mergeCandidate
-		for _, other := range candidates {
-			if other.identified && other.keys[key] {
-				matches = append(matches, other)
-			}
-		}
-		if len(matches) == 1 {
+		if matches := identified[key]; len(matches) == 1 {
 			merges = append(merges, ArtistMerge{
 				LoserID: local.id, WinnerID: matches[0].id, LoserName: local.name, WinnerName: matches[0].name,
 			})
@@ -117,7 +120,8 @@ func planArtistMerges(candidates []*mergeCandidate, shared map[int64]bool) []Art
 	return merges
 }
 
-// artistMergeKey is a name with case and punctuation ignored, so "AD/XK", "AD XK" and "ac+dc" meet.
+// artistMergeKey is a name with case and punctuation ignored, so "AD/XK", "AD XK" and "ac+dc" meet; across libraries a
+// name alone never merges anyone, the Wikidata item does.
 func artistMergeKey(name string) string {
 	var key strings.Builder
 	for _, character := range name {
@@ -180,6 +184,13 @@ func mergeArtist(ctx context.Context, queries *librarydb.Queries, merge ArtistMe
 		func() error {
 			return queries.MergeMonitoredInto(ctx, librarydb.MergeMonitoredIntoParams{WinnerID: winner, LoserID: loser})
 		},
+		func() error {
+			return queries.MergePersonFavoritesInto(ctx, librarydb.MergePersonFavoritesIntoParams{WinnerID: winner, LoserID: loser})
+		},
+		func() error {
+			return queries.MoveArrLinks(ctx, librarydb.MoveArrLinksParams{ToID: winner, LocalKind: "person", FromID: loser})
+		},
+		func() error { return queries.DeletePersonFavorites(ctx, loser) },
 		func() error { return queries.DeletePersonTagAssignments(ctx, loser) },
 		func() error { return queries.DeletePersonSubscriptions(ctx, loser) },
 		func() error { return queries.DeletePersonArtwork(ctx, loser) },
@@ -272,18 +283,6 @@ type BridgeCandidate struct {
 	TMDBID   string
 }
 
-// bridgeName folds a name to its letters and digits, so "'Weird Al' Yankovic" and "Weird Al Yankovic" meet; a name
-// alone still never merges anyone, the Wikidata item does.
-func bridgeName(name string) string {
-	var out strings.Builder
-	for _, r := range strings.ToLower(name) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			out.WriteRune(r)
-		}
-	}
-	return out.String()
-}
-
 // artistNames is the folded name of every music artist, with whether the artist already has a Wikidata item.
 func (p People) artistNames(ctx context.Context) (map[string]bool, error) {
 	rows, err := p.store.Read().QueryContext(ctx,
@@ -300,7 +299,7 @@ FROM person m JOIN person_external_id me ON me.person_id = m.id AND me.provider 
 		if err := rows.Scan(&name, &hasWikidata); err != nil {
 			return nil, fmt.Errorf("library: scan artist name: %w", err)
 		}
-		key := bridgeName(name)
+		key := artistMergeKey(name)
 		names[key] = names[key] || hasWikidata
 	}
 	return names, rows.Err()
@@ -328,7 +327,7 @@ ORDER BY t.id`, ProviderWikidata, providerWikidataNone, musicbrainzArtistProvide
 		if err := rows.Scan(&candidate.PersonID, &name, &candidate.TMDBID); err != nil {
 			return nil, fmt.Errorf("library: scan bridge candidate: %w", err)
 		}
-		if _, isArtistName := artists[bridgeName(name)]; isArtistName {
+		if _, isArtistName := artists[artistMergeKey(name)]; isArtistName {
 			candidates = append(candidates, candidate)
 		}
 	}
@@ -374,7 +373,7 @@ WHERE NOT EXISTS (SELECT 1 FROM person_external_id me WHERE me.person_id = t.id 
 		if err := rows.Scan(&name); err != nil {
 			return nil, 0, fmt.Errorf("library: scan bridge artists: %w", err)
 		}
-		apart[bridgeName(name)] = true
+		apart[artistMergeKey(name)] = true
 	}
 	if err := rows.Err(); err != nil || len(apart) == 0 {
 		return nil, 0, err
@@ -401,7 +400,7 @@ ORDER BY m.id <= ?, m.id`, musicbrainzArtistProvider, ProviderWikidata, cursor)
 		if len(ids) >= limit && person != next {
 			break
 		}
-		if apart[bridgeName(name)] {
+		if apart[artistMergeKey(name)] {
 			ids, next = append(ids, id), person
 		}
 	}
@@ -452,7 +451,7 @@ ORDER BY t.id <= ?, t.id`, ProviderWikidata, musicbrainzArtistProvider, cursor)
 			return nil, 0, fmt.Errorf("library: scan bridge linked: %w", err)
 		}
 		// An artist that already has an item is merged by it, not by a name.
-		if hasWikidata, isArtistName := artists[bridgeName(name)]; isArtistName && !hasWikidata {
+		if hasWikidata, isArtistName := artists[artistMergeKey(name)]; isArtistName && !hasWikidata {
 			linked[id], next = qid, id
 		}
 	}
@@ -686,6 +685,7 @@ SELECT name, sort_name, disambiguation, kind, gender, country, born, died, field
 	}{
 		{`UPDATE person_external_id SET person_id = ? WHERE person_id = ? AND provider LIKE '%:performer'`, []any{adultID, id}},
 		{`UPDATE credit SET person_id = ? WHERE person_id = ? AND work_id IN (SELECT id FROM work WHERE media_type = 'adult')`, []any{adultID, id}},
+		{`UPDATE work SET lead_person_id = ? WHERE lead_person_id = ? AND media_type = 'adult'`, []any{adultID, id}},
 		{`UPDATE person SET fields_json = json_remove(fields_json, '$.image_url')
 WHERE id = ? AND (json_extract(fields_json, '$.image_url') LIKE '%stashdb%' OR json_extract(fields_json, '$.image_url') LIKE '%porndb%' OR json_extract(fields_json, '$.image_url') LIKE '%fansdb%')`, []any{id}},
 	}

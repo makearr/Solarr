@@ -60,6 +60,22 @@ func (q *Queries) ListArrLinksForInstance(ctx context.Context, instanceID int64)
 	return items, nil
 }
 
+const moveArrLinks = `-- name: MoveArrLinks :exec
+UPDATE arr_link SET local_id = ?1 WHERE local_kind = ?2 AND local_id = ?3
+`
+
+type MoveArrLinksParams struct {
+	ToID      int64
+	LocalKind string
+	FromID    int64
+}
+
+// A merge deletes the row the link names; the *Arr item is what took its place.
+func (q *Queries) MoveArrLinks(ctx context.Context, arg MoveArrLinksParams) error {
+	_, err := q.db.ExecContext(ctx, moveArrLinks, arg.ToID, arg.LocalKind, arg.FromID)
+	return err
+}
+
 const setArrLinkSynced = `-- name: SetArrLinkSynced :exec
 UPDATE arr_link SET synced_monitored = ? WHERE instance_id = ? AND source_kind = ? AND source_id = ?
 `

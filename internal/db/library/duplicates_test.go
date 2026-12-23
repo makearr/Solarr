@@ -277,3 +277,50 @@ func TestDuplicates_AudioFingerprintsDecideBeforeTitles(t *testing.T) {
 		t.Errorf("groups = %v, want %v", got, want)
 	}
 }
+
+// More files of one length than one read of fingerprints brings in: a pair at the two ends is still found.
+func TestDuplicates_FindsAPairFurtherApartThanOneReadOfFingerprints(t *testing.T) {
+	opened, _ := newLibrary(t)
+	const files = 450
+	work := createWork(t, opened, "music", "Long Box").ID
+	item := createDesired(t, opened, work, "SET", files).ID
+	same := sample(300, 5000)
+	err := opened.Write(t.Context(), store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
+		queries := librarydb.New(tx)
+		for index := range files {
+			fingerprint := sample(300, int64(index))
+			if index == 0 || index == files-1 {
+				fingerprint = same
+			}
+			id, err := queries.CreateMediaObject(ctx, librarydb.CreateMediaObjectParams{SizeBytes: 1000, QuickHash: fmt.Sprint(index), FirstSeenAt: 1})
+			if err != nil {
+				return err
+			}
+			for _, statement := range []struct {
+				sql  string
+				args []any
+			}{
+				{"UPDATE media_object SET duration_ms = ? WHERE id = ?", []any{200_000 + index, id}},
+				{"INSERT INTO library_path (media_object_id, root_folder_id, rel_path, link_kind, is_primary, created_at) VALUES (?, 1, ?, 'primary', 1, 1)", []any{id, fmt.Sprintf("%d.flac", index)}},
+				{"INSERT INTO work_part (work_id, media_ref, sort_key, title) VALUES (?, ?, ?, ?)", []any{work, fmt.Sprintf("1:%d", index), fmt.Sprintf("%04d", index), fmt.Sprintf("Track %d", index)}},
+				{"INSERT INTO desired_item_file (desired_item_id, media_object_id, role, media_ref, added_at) VALUES (?, ?, 'primary', ?, 1)", []any{item, id, fmt.Sprintf("1:%d", index)}},
+				{"INSERT INTO media_object_fingerprint (media_object_id, audio_fp) VALUES (?, ?)", []any{id, library.EncodeFingerprint(fingerprint)}},
+			} {
+				if _, err := tx.ExecContext(ctx, statement.sql, statement.args...); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := library.NewDuplicates(opened).Groups(t.Context(), 1, []int64{1}, 50, true)
+	if err != nil || len(groups) != 1 || len(groups[0].Copies) != 2 {
+		t.Fatalf("Groups = %+v, %v; want the one pair", groups, err)
+	}
+	if first, last := groups[0].Copies[0].Paths[0].RelPath, groups[0].Copies[1].Paths[0].RelPath; first != "0.flac" || last != "449.flac" {
+		t.Errorf("paired %q with %q, want the first with the last", first, last)
+	}
+}
