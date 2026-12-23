@@ -154,7 +154,9 @@ func (q *Queue) enqueueIn(ctx context.Context, queries *jobsdb.Queries, request 
 	if runAfter.IsZero() {
 		runAfter = now
 	}
-	runAfter = q.afterGap(request, runAfter)
+	if !askedByHand(ctx) {
+		runAfter = q.afterGap(request, runAfter)
+	}
 	priority := request.Priority
 	if priority == 0 {
 		priority = PriorityNormal
@@ -165,15 +167,18 @@ func (q *Queue) enqueueIn(ctx context.Context, queries *jobsdb.Queries, request 
 			String: request.ActionKey, Valid: true,
 		})
 		if err == nil {
-			// "Run now" on a job queued at low priority, or a caller asking more urgently, moves it up.
-			if err := queries.RaiseWaitingJobPriority(ctx, jobsdb.RaiseWaitingJobPriorityParams{
-				Priority: int64(priority), Now: now.Unix(), ID: existing.ID,
-			}); err != nil {
-				return EnqueueResult{}, fmt.Errorf("raise priority: %w", err)
+			// A caller asking more urgently moves it up; only a person's request ends a retry's or a gap's wait early.
+			due := existing.RunAfter
+			if askedByHand(ctx) {
+				due = min(due, now.Unix())
 			}
-			waiting := State(existing.State) == StatePending || State(existing.State) == StatePendingRetry
-			if waiting && existing.Priority < int64(priority) {
-				existing.Priority = int64(priority)
+			if err := queries.HurryWaitingJob(ctx, jobsdb.HurryWaitingJobParams{
+				Priority: int64(priority), RunAfter: due, Now: now.Unix(), ID: existing.ID,
+			}); err != nil {
+				return EnqueueResult{}, fmt.Errorf("move up: %w", err)
+			}
+			if State(existing.State) == StatePending || State(existing.State) == StatePendingRetry {
+				existing.Priority, existing.RunAfter = max(existing.Priority, int64(priority)), due
 			}
 			return EnqueueResult{Job: convertJob(existing), Duplicate: true}, nil
 		}

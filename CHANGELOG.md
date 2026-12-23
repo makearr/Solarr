@@ -231,6 +231,9 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - TV import no longer files a download under another episode because its picture resembles that episode's file: episodes of one series that share an opening and a length can look identical to the picture hash. A download is judged a copy only of the episode it is named as.
 - Similar videos no longer warns about different episode numbers when the files belong to two different series (a crossover or one video filed twice); the warning stays for files of one series.
 
+- "Run now" on a scheduled task starts its job at once also when that job is waiting out a retry delay or its minimum gap.
+- Subtitles: a subtitle beside a film or episode is no longer offered for a file whose name merely begins the same ("Show E10.srt" for "Show E1").
+
 ## 2026.12.2.1926 — 2026-12-15
 
 **Upgrading from 2026.12.1.1816**: the databases upgrade in place on the first start, one migration each (take a backup first, as always). settings.db rebuilds the library table for sections; jobs.db adds the retry back-off; library.db adds follow read times, kept works, recommendation credits, the merge log, kept tag counts (filled once from the existing tags) and units waiting per import session, and replaces the old video frame hashes with Stash phashes, which the probe sweep takes again for every video in the background.

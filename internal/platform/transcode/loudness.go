@@ -84,7 +84,7 @@ func (s *Service) MeasureLoudness(ctx context.Context, path string, stream int, 
 	if !able {
 		return Loudness{}, errors.New("transcode: this runner cannot read ffmpeg's measurements")
 	}
-	output, err := runner.RunStderr(ctx, ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "info", "-i", path,
+	output, err := runner.RunStderr(ctx, ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "info", "-protocol_whitelist", "file", "-i", path,
 		"-map", "0:"+strconv.Itoa(stream), "-vn", "-sn", "-dn", "-af", expression+":print_format=json", "-f", "null", "-")
 	if err != nil {
 		return Loudness{}, err

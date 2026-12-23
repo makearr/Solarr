@@ -10,7 +10,7 @@ import (
 	"log/slog"
 	"math"
 	"path/filepath"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -90,11 +90,14 @@ func NewSweep(config Config) *Sweep {
 // and does not persist the result -- callers that want it recorded call
 // Enforce, which always measures at the end of its own pass.
 func (s *Sweep) Measure(ctx context.Context) (Report, error) {
-	_, imagesBytes, err := s.listImages()
+	images, err := s.listImages()
 	if err != nil {
 		return Report{}, fmt.Errorf("cachebudget: measure images: %w", err)
 	}
+	return s.measure(ctx, images.bytes)
+}
 
+func (s *Sweep) measure(ctx context.Context, imagesBytes int64) (Report, error) {
 	metadataBytes, err := s.metadata.SizeBytes(ctx)
 	if err != nil {
 		return Report{}, fmt.Errorf("cachebudget: measure metadata: %w", err)
@@ -113,11 +116,11 @@ func (s *Sweep) Measure(ctx context.Context) (Report, error) {
 
 // heldToFreeSpace lowers the budget's ceiling by however far the disk under the cache is below MinFreePercent free;
 // answers the lowered ceiling, or 0 when the budget stands (user, 2026-10-23).
-func (s *Sweep) heldToFreeSpace(ctx context.Context, budget *settings.CacheBudget) (int64, error) {
+func (s *Sweep) heldToFreeSpace(ctx context.Context, imagesBytes int64, budget *settings.CacheBudget) (int64, error) {
 	if budget.MinFreePercent <= 0 {
 		return 0, nil
 	}
-	now, err := s.Measure(ctx)
+	now, err := s.measure(ctx, imagesBytes)
 	if err != nil {
 		return 0, err
 	}
@@ -148,32 +151,30 @@ func (s *Sweep) heldToFreeSpace(ctx context.Context, budget *settings.CacheBudge
 func (s *Sweep) Enforce(ctx context.Context, budget settings.CacheBudget) (Result, error) {
 	cutoff := s.clock.Now().AddDate(0, 0, -int(budget.MaxAgeDays))
 
-	imagesAgeEvicted, err := s.pruneImagesOlderThan(cutoff)
+	images, err := s.listImages()
 	if err != nil {
-		return Result{}, fmt.Errorf("cachebudget: prune images by age: %w", err)
+		return Result{}, fmt.Errorf("cachebudget: list images: %w", err)
 	}
+	imagesAgeEvicted := s.pruneImagesOlderThan(&images, cutoff)
 	metadataAgeEvicted, err := s.metadata.DeleteOlderThan(ctx, cutoff)
 	if err != nil {
 		return Result{}, fmt.Errorf("cachebudget: prune metadata by age: %w", err)
 	}
 
-	shrunkTo, err := s.heldToFreeSpace(ctx, &budget)
+	shrunkTo, err := s.heldToFreeSpace(ctx, images.bytes, &budget)
 	if err != nil {
 		return Result{}, fmt.Errorf("cachebudget: free space: %w", err)
 	}
 	imagesBudgetBytes := percentOf(budget.MaxBytes, budget.ImagesSharePercent)
 	metadataBudgetBytes := percentOf(budget.MaxBytes, budget.MetadataSharePercent)
 
-	imagesBudgetEvicted, err := s.evictOldestImagesUntilUnder(imagesBudgetBytes)
-	if err != nil {
-		return Result{}, fmt.Errorf("cachebudget: evict images by budget: %w", err)
-	}
+	imagesBudgetEvicted := s.evictOldestImagesUntilUnder(&images, imagesBudgetBytes)
 	metadataBudgetEvicted, err := s.evictOldestMetadataUntilUnder(ctx, metadataBudgetBytes)
 	if err != nil {
 		return Result{}, fmt.Errorf("cachebudget: evict metadata by budget: %w", err)
 	}
 
-	report, err := s.Measure(ctx)
+	report, err := s.measure(ctx, images.bytes)
 	if err != nil {
 		return Result{}, err
 	}
@@ -196,13 +197,13 @@ func (s *Sweep) Enforce(ctx context.Context, budget settings.CacheBudget) (Resul
 // Clear removes everything in both namespaces (Invariant 5: always safe --
 // a miss just costs a re-fetch, never data).
 func (s *Sweep) Clear(ctx context.Context) error {
-	files, _, err := s.listImages()
+	images, err := s.listImages()
 	if err != nil {
 		return fmt.Errorf("cachebudget: clear: list images: %w", err)
 	}
 	var errs []error
-	for _, file := range files {
-		if err := s.fs.Remove(file.path); err != nil {
+	for _, file := range images.files {
+		if err := s.fs.Remove(file.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}
 	}
@@ -222,15 +223,16 @@ func (s *Sweep) Clear(ctx context.Context) error {
 // provider responses by their age. It answers what it removed.
 func (s *Sweep) Shrink(ctx context.Context, unusedFor time.Duration) (Result, error) {
 	cutoff := s.clock.Now().Add(-unusedFor)
-	images, err := s.pruneImagesOlderThan(cutoff)
+	images, err := s.listImages()
 	if err != nil {
 		return Result{}, fmt.Errorf("cachebudget: shrink images: %w", err)
 	}
+	imagesEvicted := s.pruneImagesOlderThan(&images, cutoff)
 	metadata, err := s.metadata.DeleteOlderThan(ctx, cutoff)
 	if err != nil {
 		return Result{}, fmt.Errorf("cachebudget: shrink metadata: %w", err)
 	}
-	report, err := s.Measure(ctx)
+	report, err := s.measure(ctx, images.bytes)
 	if err != nil {
 		return Result{}, err
 	}
@@ -240,7 +242,7 @@ func (s *Sweep) Shrink(ctx context.Context, unusedFor time.Duration) (Result, er
 	}); err != nil {
 		return Result{}, fmt.Errorf("cachebudget: record measurement: %w", err)
 	}
-	return Result{Report: report, ImagesEvicted: images, MetadataEvicted: metadata}, nil
+	return Result{Report: report, ImagesEvicted: imagesEvicted, MetadataEvicted: metadata}, nil
 }
 
 type imageFile struct {
@@ -249,20 +251,23 @@ type imageFile struct {
 	modTime time.Time
 }
 
-// listImages answers every file directly under imagesDir and their total
-// size. A missing directory (a fresh install, the artwork job has never run)
-// is not an error -- it means the namespace is empty.
-func (s *Sweep) listImages() ([]imageFile, int64, error) {
+// imageSet is the image folder as one pass sees it: listed once, since each listing asks the disk about every file.
+type imageSet struct {
+	files []imageFile
+	bytes int64
+}
+
+// listImages answers every file directly under imagesDir; a missing directory (a fresh install) is an empty namespace.
+func (s *Sweep) listImages() (imageSet, error) {
 	entries, err := s.fs.ReadDir(s.imagesDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return imageSet{}, nil
+	}
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, 0, nil
-		}
-		return nil, 0, err
+		return imageSet{}, err
 	}
 
-	var files []imageFile
-	var total int64
+	var images imageSet
 	for _, entry := range entries {
 		if entry.IsDir {
 			continue
@@ -274,53 +279,44 @@ func (s *Sweep) listImages() ([]imageFile, int64, error) {
 			s.logger.Debug("cache sweep: file vanished mid-walk", slog.String("path", path), slog.Any("error", err))
 			continue
 		}
-		files = append(files, imageFile{path: path, size: info.Size, modTime: info.ModTime})
-		total += info.Size
+		images.files = append(images.files, imageFile{path: path, size: info.Size, modTime: info.ModTime})
+		images.bytes += info.Size
 	}
-	return files, total, nil
+	return images, nil
 }
 
-func (s *Sweep) pruneImagesOlderThan(cutoff time.Time) (int64, error) {
-	files, _, err := s.listImages()
-	if err != nil {
-		return 0, err
-	}
+func (s *Sweep) pruneImagesOlderThan(images *imageSet, cutoff time.Time) int64 {
+	return s.evictImages(images, "cache sweep: could not remove an aged-out image", func(file imageFile) bool {
+		return file.modTime.Before(cutoff)
+	})
+}
+
+func (s *Sweep) evictOldestImagesUntilUnder(images *imageSet, budgetBytes int64) int64 {
+	slices.SortFunc(images.files, func(a, b imageFile) int { return a.modTime.Compare(b.modTime) })
+	return s.evictImages(images, "cache sweep: could not remove an over-budget image", func(imageFile) bool {
+		return images.bytes > budgetBytes
+	})
+}
+
+// evictImages removes the images unwanted picks and takes them out of the set; one that cannot be removed stays counted.
+func (s *Sweep) evictImages(images *imageSet, failure string, unwanted func(imageFile) bool) int64 {
 	var evicted int64
-	for _, file := range files {
-		if !file.modTime.Before(cutoff) {
+	kept := images.files[:0]
+	for _, file := range images.files {
+		if !unwanted(file) {
+			kept = append(kept, file)
 			continue
 		}
 		if err := s.fs.Remove(file.path); err != nil {
-			s.logger.Warn("cache sweep: could not remove an aged-out image",
-				slog.String("path", file.path), slog.Any("error", err))
+			s.logger.Warn(failure, slog.String("path", file.path), slog.Any("error", err))
+			kept = append(kept, file)
 			continue
 		}
+		images.bytes -= file.size
 		evicted++
 	}
-	return evicted, nil
-}
-
-func (s *Sweep) evictOldestImagesUntilUnder(budgetBytes int64) (int64, error) {
-	files, total, err := s.listImages()
-	if err != nil {
-		return 0, err
-	}
-	sort.Slice(files, func(i, j int) bool { return files[i].modTime.Before(files[j].modTime) })
-
-	var evicted int64
-	for _, file := range files {
-		if total <= budgetBytes {
-			break
-		}
-		if err := s.fs.Remove(file.path); err != nil {
-			s.logger.Warn("cache sweep: could not remove an over-budget image",
-				slog.String("path", file.path), slog.Any("error", err))
-			continue
-		}
-		total -= file.size
-		evicted++
-	}
-	return evicted, nil
+	images.files = kept
+	return evicted
 }
 
 // metadataEvictionChunk is how many entries one eviction transaction removes.

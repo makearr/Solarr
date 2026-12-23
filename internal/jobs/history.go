@@ -46,10 +46,10 @@ func (h History) Append(ctx context.Context, event Event) (int64, error) {
 		id, appendErr = jobsdb.New(tx).AppendEvent(ctx, jobsdb.AppendEventParams{
 			At:            h.clock.Now().Unix(),
 			Kind:          event.Kind,
-			SubjectType:   nullableText(event.SubjectType),
-			SubjectID:     nullableID(event.SubjectID),
-			UserID:        nullableID(event.UserID),
-			CorrelationID: nullableText(event.CorrelationID),
+			SubjectType:   nullString(event.SubjectType),
+			SubjectID:     nullInt(event.SubjectID),
+			UserID:        nullInt(event.UserID),
+			CorrelationID: nullString(event.CorrelationID),
 			DataJson:      event.Data,
 		})
 		return appendErr
@@ -72,16 +72,6 @@ func (h History) DeleteOldEvents(ctx context.Context, before, limit int64) (int6
 		return 0, fmt.Errorf("jobs: delete old events: %w", err)
 	}
 	return deleted, nil
-}
-
-// StoredEvent is one history entry as it was recorded.
-type StoredEvent struct {
-	ID          int64
-	At          int64
-	Kind        string
-	SubjectType string
-	SubjectID   int64
-	Data        string
 }
 
 // FailUnfinished fails every job that has not reached a terminal state, in batches.
@@ -110,14 +100,6 @@ func (q *Queue) FailUnfinished(ctx context.Context, reason string) (int64, error
 		}
 		total += changed
 	}
-}
-
-func nullableText(value string) sql.NullString {
-	return sql.NullString{String: value, Valid: value != ""}
-}
-
-func nullableID(value int64) sql.NullInt64 {
-	return sql.NullInt64{Int64: value, Valid: value != 0}
 }
 
 // LongRun is one finished run of a job, for the scheduler's list of the longest.

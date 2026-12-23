@@ -18,16 +18,6 @@ const (
 	StateCancelled    State = "CANCELLED"
 )
 
-// Terminal reports whether a state can still change on its own.
-func (s State) Terminal() bool {
-	switch s {
-	case StateSucceeded, StateFailed, StateCancelled:
-		return true
-	default:
-		return false
-	}
-}
-
 // Type names a kind of work, as in architecture section 7.1: "db.backup",
 // "import.run", "search.group".
 type Type string

@@ -35,6 +35,18 @@ func TaskKeyFrom(ctx context.Context) string {
 	return key
 }
 
+type byHandContext struct{}
+
+// withByHand marks every job enqueued with ctx as asked for by a person, who does not wait for a retry's delay.
+func withByHand(ctx context.Context) context.Context {
+	return context.WithValue(ctx, byHandContext{}, true)
+}
+
+func askedByHand(ctx context.Context) bool {
+	byHand, _ := ctx.Value(byHandContext{}).(bool)
+	return byHand
+}
+
 type activeJob struct {
 	taskKey string
 	cancel  context.CancelCauseFunc

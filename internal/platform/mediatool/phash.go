@@ -437,11 +437,11 @@ func (s *Subprocess) windowsAt(ctx context.Context, path string, group []int, at
 	bounded, cancel := context.WithTimeout(ctx, perFileTimeout)
 	defer cancel()
 
-	args := []string{"-v", "error", "-protocol_whitelist", "file"}
+	args := []string{"-v", "error"}
 	var graph, joined strings.Builder
 	for index, sample := range group {
 		start := max(0, atOf(sample)-windowStep*windowFrames/2)
-		args = append(args, "-ss", strconv.FormatFloat(start.Seconds(), 'f', 3, 64), "-i", path)
+		args = append(args, "-protocol_whitelist", "file", "-ss", strconv.FormatFloat(start.Seconds(), 'f', 3, 64), "-i", path)
 		fmt.Fprintf(&graph, "[%d:v]fps=%d,trim=end_frame=%d,scale=trunc(iw*sar):ih,setsar=1,scale=%d:%d:flags=area,format=rgb24[w%d];",
 			index, windowRate, windowFrames, size.width, size.height, index)
 		fmt.Fprintf(&joined, "[w%d]", index)

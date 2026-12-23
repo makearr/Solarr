@@ -37,7 +37,7 @@ func (a AudioSyncer) Measure(ctx context.Context, videoPath string, subtitle []b
 	// A short video has nothing at two minutes in, so it is read from its start.
 	for _, start := range []int{syncWindowStartSec, 0} {
 		pcm, err := a.Runner.Run(ctx, "ffmpeg", "-v", "error", "-ss", strconv.Itoa(start), "-t", strconv.Itoa(syncWindowLengthSec),
-			"-i", videoPath, "-vn", "-sn", "-ac", "1", "-ar", strconv.Itoa(subtitlesync.SampleRate), "-f", "s16le", "-")
+			"-protocol_whitelist", "file", "-i", videoPath, "-vn", "-sn", "-ac", "1", "-ar", strconv.Itoa(subtitlesync.SampleRate), "-f", "s16le", "-")
 		if err != nil || len(pcm) < 2*subtitlesync.SampleRate*60 {
 			continue
 		}

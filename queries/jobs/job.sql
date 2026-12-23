@@ -22,10 +22,11 @@ FROM job
 WHERE action_key = ?
   AND state IN ('PENDING', 'PENDING_RETRY', 'LEASED', 'RUNNING');
 
--- A duplicate request more urgent than the job it joins raises that job, while it still waits.
--- name: RaiseWaitingJobPriority :exec
-UPDATE job SET priority = sqlc.arg(priority), updated_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND priority < sqlc.arg(priority) AND state IN ('PENDING', 'PENDING_RETRY');
+-- A duplicate request more urgent than the job it joins, or due earlier (a person's "Run now" on a job waiting out a
+-- retry), moves that job up while it still waits.
+-- name: HurryWaitingJob :exec
+UPDATE job SET priority = max(priority, sqlc.arg(priority)), run_after = min(run_after, sqlc.arg(run_after)), updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND (priority < sqlc.arg(priority) OR run_after > sqlc.arg(run_after)) AND state IN ('PENDING', 'PENDING_RETRY');
 
 -- One conditional UPDATE ... RETURNING, so two dispatchers cannot hand the same
 -- job to two workers.

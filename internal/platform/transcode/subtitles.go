@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // SidecarBase numbers a subtitle file beside the video after the tracks inside it, so one id names either.
@@ -15,9 +17,6 @@ const SidecarBase = 1000
 
 // sidecarExtensions are the subtitle files read beside a video; ffmpeg converts each to WebVTT.
 var sidecarExtensions = []string{".srt", ".vtt", ".ass", ".ssa"}
-
-// bitmapSubtitleCodecs are pictures, not text, so they cannot become WebVTT.
-var bitmapSubtitleCodecs = []string{"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub", "dvb_teletext"}
 
 // SubtitleTrack is one subtitle a viewer can show: a stream inside the video, or a file beside it.
 type SubtitleTrack struct {
@@ -52,7 +51,7 @@ func (s *Service) SubtitleTracks(ctx context.Context, filePath string) ([]Subtit
 	}
 	var tracks []SubtitleTrack
 	for ordinal, stream := range parsed.Streams {
-		if slices.Contains(bitmapSubtitleCodecs, stream.CodecName) {
+		if pictureSubtitles[stream.CodecName] || stream.CodecName == "dvb_teletext" { // neither can become WebVTT
 			continue
 		}
 		tracks = append(tracks, SubtitleTrack{
@@ -66,7 +65,7 @@ func (s *Service) SubtitleTracks(ctx context.Context, filePath string) ([]Subtit
 	return tracks, nil
 }
 
-// sidecars are the subtitle files in the video's folder that start with the video's own name, in name order.
+// sidecars are the subtitle files in the video's folder named after it, in name order.
 func (s *Service) sidecars(filePath string) []string {
 	entries, err := s.fsys.ReadDir(path.Dir(filePath))
 	if err != nil {
@@ -75,12 +74,19 @@ func (s *Service) sidecars(filePath string) []string {
 	stem := strings.TrimSuffix(path.Base(filePath), path.Ext(filePath))
 	var names []string
 	for _, entry := range entries {
-		if !entry.IsDir && strings.HasPrefix(entry.Name, stem) && slices.Contains(sidecarExtensions, strings.ToLower(path.Ext(entry.Name))) {
+		if !entry.IsDir && namedAfter(entry.Name, stem) && slices.Contains(sidecarExtensions, strings.ToLower(path.Ext(entry.Name))) {
 			names = append(names, entry.Name)
 		}
 	}
 	slices.Sort(names)
 	return names
+}
+
+// namedAfter says name is stem with something added after a separator: "Show E1.en.srt" goes with "Show E1", "Show E10.srt" does not.
+func namedAfter(name, stem string) bool {
+	rest, found := strings.CutPrefix(name, stem)
+	next, _ := utf8.DecodeRuneInString(rest)
+	return found && !unicode.IsLetter(next) && !unicode.IsDigit(next)
 }
 
 // sidecarLanguage is the code between the video's name and the extension in "Film.en.srt"; empty when there is none.

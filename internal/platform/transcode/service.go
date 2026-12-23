@@ -304,7 +304,10 @@ func (s *Service) supersede(ctx context.Context, owner string) (context.Context,
 	s.mu.Unlock()
 	if replaced {
 		older.cancel()
-		<-older.done
+		select {
+		case <-older.done:
+		case <-ctx.Done(): // superseded itself, or its viewer left
+		}
 	}
 	return ctx, func() {
 		s.mu.Lock()

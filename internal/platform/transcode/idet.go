@@ -38,7 +38,7 @@ func (s *Service) DetectInterlaced(ctx context.Context, path string, durationSec
 	if durationSeconds > 120 {
 		args = append(args, "-ss", strconv.FormatFloat(durationSeconds/2, 'f', 0, 64))
 	}
-	args = append(args, "-i", path, "-an", "-sn", "-dn", "-frames:v", strconv.Itoa(idetFrames), "-vf", "idet,metadata=mode=print:file=-", "-f", "null", "-")
+	args = append(args, "-protocol_whitelist", "file", "-i", path, "-an", "-sn", "-dn", "-frames:v", strconv.Itoa(idetFrames), "-vf", "idet,metadata=mode=print:file=-", "-f", "null", "-")
 	output, err := s.runner.Run(ctx, ffmpeg, args...)
 	if err != nil {
 		return false, err

@@ -504,6 +504,30 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (Job, error) {
 	return i, err
 }
 
+const hurryWaitingJob = `-- name: HurryWaitingJob :exec
+UPDATE job SET priority = max(priority, ?1), run_after = min(run_after, ?2), updated_at = ?3
+WHERE id = ?4 AND (priority < ?1 OR run_after > ?2) AND state IN ('PENDING', 'PENDING_RETRY')
+`
+
+type HurryWaitingJobParams struct {
+	Priority interface{}
+	RunAfter interface{}
+	Now      int64
+	ID       int64
+}
+
+// A duplicate request more urgent than the job it joins, or due earlier (a person's "Run now" on a job waiting out a
+// retry), moves that job up while it still waits.
+func (q *Queries) HurryWaitingJob(ctx context.Context, arg HurryWaitingJobParams) error {
+	_, err := q.db.ExecContext(ctx, hurryWaitingJob,
+		arg.Priority,
+		arg.RunAfter,
+		arg.Now,
+		arg.ID,
+	)
+	return err
+}
+
 const listAttempts = `-- name: ListAttempts :many
 SELECT id, job_id, attempt, lease_owner, started_at, finished_at, outcome, error
 FROM job_attempt WHERE job_id = ? ORDER BY attempt
@@ -790,23 +814,6 @@ func (q *Queries) ListLongestAttempts(ctx context.Context, arg ListLongestAttemp
 		return nil, err
 	}
 	return items, nil
-}
-
-const raiseWaitingJobPriority = `-- name: RaiseWaitingJobPriority :exec
-UPDATE job SET priority = ?1, updated_at = ?2
-WHERE id = ?3 AND priority < ?1 AND state IN ('PENDING', 'PENDING_RETRY')
-`
-
-type RaiseWaitingJobPriorityParams struct {
-	Priority int64
-	Now      int64
-	ID       int64
-}
-
-// A duplicate request more urgent than the job it joins raises that job, while it still waits.
-func (q *Queries) RaiseWaitingJobPriority(ctx context.Context, arg RaiseWaitingJobPriorityParams) error {
-	_, err := q.db.ExecContext(ctx, raiseWaitingJobPriority, arg.Priority, arg.Now, arg.ID)
-	return err
 }
 
 const reclaimExpiredLeases = `-- name: ReclaimExpiredLeases :many

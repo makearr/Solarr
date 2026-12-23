@@ -173,6 +173,7 @@ func (r *TaskRunner) sleepUntil(ctx context.Context, next time.Time) bool {
 
 // RunNow fires immediately even if the task is disabled (a manual override) and refuses when a fire is already in flight.
 func (r *TaskRunner) RunNow(ctx context.Context) error {
+	ctx = withByHand(ctx)
 	if r.task.EnqueueManual != nil {
 		return r.runOnce(ctx, r.task.EnqueueManual)
 	}
@@ -202,7 +203,7 @@ func (r *TaskRunner) RunNowFull(ctx context.Context) error {
 		return ErrAlreadyRunning
 	}
 	defer r.running.Unlock()
-	return r.fireAndRecord(ctx, r.task.RunFull)
+	return r.fireAndRecord(withByHand(ctx), r.task.RunFull)
 }
 
 // Startup fires the task once at process start when it is enabled and set to. A heavy task (StartupDelay) waits

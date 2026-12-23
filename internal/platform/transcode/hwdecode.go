@@ -15,8 +15,8 @@ func HardwareDecodable(codec string, bitDepth int) bool {
 		bitDepth = 8
 	}
 	switch strings.ToLower(codec) {
-	case "h264", "avc", "mpeg2video", "vc1", "mpeg4":
-		return bitDepth <= 8 && strings.ToLower(codec) != "mpeg4"
+	case "h264", "avc", "mpeg2video", "vc1":
+		return bitDepth <= 8
 	case "hevc", "h265", "vp9", "av1":
 		return bitDepth <= 10
 	}

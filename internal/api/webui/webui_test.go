@@ -45,6 +45,12 @@ func assertServesBundle(t *testing.T) {
 		}
 	})
 
+	t.Run("a directory answers the document, not its listing", func(t *testing.T) {
+		if got, want := get(handler, "/assets/").Body.String(), get(handler, "/").Body.String(); got != want {
+			t.Errorf("/assets/ answered %d bytes, want the document", len(got))
+		}
+	})
+
 	t.Run("fingerprinted assets are cached immutably", func(t *testing.T) {
 		asset := firstAssetPath(t, get(handler, "/").Body.String())
 

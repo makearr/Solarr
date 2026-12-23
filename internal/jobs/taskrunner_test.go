@@ -790,3 +790,34 @@ func TestTaskRunner_ATaskWithNoTimedScheduleNeverTicks(t *testing.T) {
 		t.Errorf("startup fired %d times", len(fired))
 	}
 }
+
+// A job waiting out a retry or an idle delay must start when a person presses "Run now", and stay put for a schedule.
+func TestTaskRunner_RunNowEndsAWaitingJobsDelay(t *testing.T) {
+	queue, fake := newQueue(t)
+	states, _ := newScheduleStates(t)
+	due := fake.Now().Add(time.Hour).Truncate(time.Second).UTC()
+	waiting := mustEnqueue(t, queue, jobs.Request{Type: typeBackup, ActionKey: "backup", RunAfter: due})
+	task := jobs.Task{Key: "backup", DefaultCadence: "* * * * *", Startup: jobs.StartupOn, Enqueue: func(ctx context.Context) (jobs.EnqueueResult, error) {
+		return queue.Enqueue(ctx, jobs.Request{Type: typeBackup, ActionKey: "backup", MinGap: time.Hour})
+	}}
+	runner := jobs.NewTaskRunner(task, newFakeScheduleSource(), states, fake, quietLogger())
+	runAfter := func() time.Time {
+		t.Helper()
+		stored, err := queue.Get(t.Context(), waiting.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stored.RunAfter
+	}
+
+	runner.Startup(t.Context())
+	if got := runAfter(); !got.Equal(due) {
+		t.Errorf("a schedule moved the waiting job to %v, want %v", got, due)
+	}
+	if err := runner.RunNow(t.Context()); err != nil {
+		t.Fatalf("RunNow: %v", err)
+	}
+	if got := runAfter(); got.After(fake.Now()) {
+		t.Errorf("after Run now the job waits until %v, want now (%v)", got, fake.Now())
+	}
+}

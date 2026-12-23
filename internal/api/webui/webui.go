@@ -50,17 +50,16 @@ func Handler() http.Handler {
 			return
 		}
 
-		file, err := assets.Open(name)
-		if err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
-				// A client-side route, not a missing file.
-				serveIndex(w, r, assets)
-				return
-			}
+		info, err := fs.Stat(assets, name)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			http.Error(w, "could not read the interface", http.StatusInternalServerError)
 			return
 		}
-		_ = file.Close()
+		if err != nil || info.IsDir() {
+			// A client-side route, not a missing file; a directory must not answer its listing.
+			serveIndex(w, r, assets)
+			return
+		}
 
 		// Fingerprinted, so the contents at a given URL can never change.
 		if strings.HasPrefix(name, "assets/") {

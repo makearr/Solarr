@@ -39,6 +39,9 @@ type Querier interface {
 	GetJob(ctx context.Context, id int64) (Job, error)
 	GetJobTask(ctx context.Context, jobID int64) (string, error)
 	GetScheduleState(ctx context.Context, taskKey string) (ScheduleState, error)
+	// A duplicate request more urgent than the job it joins, or due earlier (a person's "Run now" on a job waiting out a
+	// retry), moves that job up while it still waits.
+	HurryWaitingJob(ctx context.Context, arg HurryWaitingJobParams) error
 	ListAttempts(ctx context.Context, jobID int64) ([]JobAttempt, error)
 	ListEventsByKind(ctx context.Context, arg ListEventsByKindParams) ([]EventLog, error)
 	// Cursor pagination, never OFFSET (Invariant 32). The id tie-break is not optional:
@@ -55,8 +58,6 @@ type Querier interface {
 	// Per-item retry times of the sweeps (migration 0012): one day after the first failure, a week after the second, a month after the rest.
 	ListWaitingItems(ctx context.Context, arg ListWaitingItemsParams) ([]string, error)
 	PauseTask(ctx context.Context, arg PauseTaskParams) error
-	// A duplicate request more urgent than the job it joins raises that job, while it still waits.
-	RaiseWaitingJobPriority(ctx context.Context, arg RaiseWaitingJobPriorityParams) error
 	// The reaper returns abandoned work to the queue. A crashed process therefore
 	// self-heals with no manual cleanup, which is what makes restart recovery real.
 	// The abandoned run gives its attempt back; a job reaped max_reclaims times fails.

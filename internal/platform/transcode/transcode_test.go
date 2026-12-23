@@ -296,7 +296,7 @@ func TestSubtitleTracks_ListTextStreamsAndSidecarsAndSkipPictures(t *testing.T) 
 	if err := fsys.MkdirAll("/m", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"/m/film.mkv", "/m/film.nl.srt", "/m/other.srt"} {
+	for _, name := range []string{"/m/film.mkv", "/m/film.nl.srt", "/m/film2.srt", "/m/other.srt"} {
 		writer, err := fsys.Create(name)
 		if err != nil {
 			t.Fatal(err)

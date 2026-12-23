@@ -131,12 +131,8 @@ func softwareParts(v VideoOut) []string {
 	return parts
 }
 
-// gpuForms are the filters the GPU engines have a form for.
-var gpuForms = map[Accel][]VideoFilterKind{
-	QSV:   {FilterDeinterlace, FilterHQDN3D, FilterNLMeans, FilterBM3D},
-	VAAPI: {FilterDeinterlace, FilterHQDN3D, FilterNLMeans, FilterBM3D},
-	NVENC: {FilterDeinterlace, FilterHQDN3D, FilterNLMeans, FilterBM3D},
-}
+// gpuForms are the filters every GPU engine has a form for.
+var gpuForms = []VideoFilterKind{FilterDeinterlace, FilterHQDN3D, FilterNLMeans, FilterBM3D}
 
 var (
 	qsvDenoise   = [3]string{"20", "40", "70"}
@@ -147,7 +143,7 @@ var (
 // gpuChain is the filter chain run on the GPU; false when an active filter has no form for the engine.
 func gpuChain(engine Accel, v VideoOut) (string, bool) {
 	for _, filter := range v.Filters {
-		if !slices.Contains(gpuForms[engine], filter.Kind) {
+		if !slices.Contains(gpuForms, filter.Kind) {
 			return "", false
 		}
 	}
