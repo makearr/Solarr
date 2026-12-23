@@ -5,7 +5,8 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/arrlink"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -24,7 +25,7 @@ func (p *process) importListService() importlist.Service {
 	wall := clock.NewSystem()
 	return importlist.Service{
 		Lists: p.cache, Records: library.NewImportLists(p.library), Exclusions: library.NewExclusions(p.library),
-		Works: library.NewSeries(p.library), Libraries: adapters.Categories{Cache: p.cache}, Media: p.media,
+		Works: library.NewSeries(p.library), Libraries: settingsview.Categories{Cache: p.cache}, Media: p.media,
 		Catalogue: importlist.NewCatalogue(p.anilistShared, p.tmdbShared, func() importlist.Season { return importlist.SeasonOf(wall.Now()) }).WithStash(p.stashServers()).WithMDBList(p.mdblistLists()).
 			WithHardcover(hardcover.New(p.providerClient(providerHardcover, nil, httpx.ClientConfig{}), p.providerKey(settings.BookSourceHardcover))).
 			WithMusicBrainzCollections(musicBrainzCollections{provider: p.musicBrainzProvider()}).
@@ -77,7 +78,7 @@ func (p *process) registerProwlarrSyncJob(registry *jobs.Registry, executor *job
 	if err := registry.Register(prowlarrSyncJob); err != nil {
 		return err
 	}
-	executor.Handle(prowlarrSyncJob.Type, adapters.Prowlarr{Cache: p.cache, List: p.listProwlarr, Proxies: p.listProwlarrProxies, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(), Logger: p.logger})
+	executor.Handle(prowlarrSyncJob.Type, arrlink.Prowlarr{Cache: p.cache, List: p.listProwlarr, Proxies: p.listProwlarrProxies, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(), Logger: p.logger})
 	return nil
 }
 
@@ -93,7 +94,7 @@ func (p *process) registerArrPullJob(registry *jobs.Registry, executor *jobs.Exe
 	if err := registry.Register(arrPullJob); err != nil {
 		return err
 	}
-	executor.Handle(arrPullJob.Type, adapters.ArrPuller{Sync: p.arrSync(), Logger: p.logger})
+	executor.Handle(arrPullJob.Type, arrlink.ArrPuller{Sync: p.arrSync(), Logger: p.logger})
 	return nil
 }
 

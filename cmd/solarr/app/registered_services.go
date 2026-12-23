@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -200,9 +202,9 @@ func (p *process) bookService(format book.Format) book.Service {
 // bookCatalog is a book type's screens' data source.
 func (p *process) bookCatalog(format book.Format) book.Catalog {
 	return book.Catalog{
-		Service: p.bookService(format), Categories: adapters.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
+		Service: p.bookService(format), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
 		AllowAgain: func(ctx context.Context, provider, externalID string) error {
-			return adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, format.MediaType, provider, externalID)
+			return workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, format.MediaType, provider, externalID)
 		},
 	}
 }
@@ -210,10 +212,10 @@ func (p *process) bookCatalog(format book.Format) book.Catalog {
 // movieCatalog is the movie screens' data source.
 func (p *process) movieCatalog() movie.Catalog {
 	return movie.Catalog{
-		Service: p.movieService(), Categories: adapters.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
+		Service: p.movieService(), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
 		FranchiseStore: library.NewFranchises(p.library),
 		AllowAgain: func(ctx context.Context, provider, externalID string) error {
-			return adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, movie.MediaType, provider, externalID)
+			return workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, movie.MediaType, provider, externalID)
 		},
 	}
 }
@@ -222,7 +224,7 @@ func (p *process) movieCatalog() movie.Catalog {
 func (p *process) seriesCatalog() adapters.SeriesCatalog {
 	return adapters.SeriesCatalog{
 		Service: p.tvService(), Reader: library.NewSeriesReader(p.library), Desired: library.NewDesired(p.library),
-		Categories: adapters.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID, Clock: clock.NewSystem(),
+		Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID, Clock: clock.NewSystem(),
 		Remover: p.fileRemover(), AfterAdd: p.lookForCrossoverPartsAgain,
 	}
 }
@@ -239,10 +241,10 @@ func (p *process) lookForCrossoverPartsAgain(ctx context.Context) {
 }
 
 // tvProviders is apiserver.TVProviders over the process's four TV sources.
-func (p *process) tvProviders() adapters.TVProviders {
+func (p *process) tvProviders() workcatalog.TVProviders {
 	p.tvService()
 	snapshot := func() *settings.Snapshot { return p.cache.Snapshot() }
-	return adapters.TVProviders{Probes: []adapters.TVProviderProbe{
+	return workcatalog.TVProviders{Probes: []workcatalog.TVProviderProbe{
 		{
 			Info: apiserver.TVProviderInfo{ID: "skyhook", Name: "Skyhook (Sonarr's TheTVDB proxy)", Key: "not_needed",
 				Adds: "Series, episodes in TheTVDB's aired order, cast and artwork. The numbering basis."},
@@ -320,9 +322,9 @@ func (p *process) unidentifiedTV() adapters.UnidentifiedTV {
 	return adapters.UnidentifiedTV{
 		Identifier: tv.Identifier{
 			Service: p.tvService(), Unidentified: queue, Clock: clock.NewSystem(), DefaultProfileID: p.defaultQualityProfileID,
-			Categories: adapters.Categories{Cache: p.cache}, Enrich: p.enrichAfterAdd("tv"),
+			Categories: settingsview.Categories{Cache: p.cache}, Enrich: p.enrichAfterAdd("tv"),
 		},
-		Unidentified: queue, Exclusions: adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
+		Unidentified: queue, Exclusions: workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 	}
 }
 
@@ -367,9 +369,9 @@ func (p *process) adultCatalog() adult.Catalog {
 	return adult.Catalog{
 		Performers: &adult.PerformerAdds{People: library.NewPeople(p.library), Now: func() time.Time { return clock.NewSystem().Now() }},
 		Studios:    &adult.StudioAdds{Organisations: library.NewOrganisations(p.library), Follows: library.NewSubscriptions(p.library), Now: func() time.Time { return clock.NewSystem().Now() }},
-		Service:    p.adultService(), Categories: adapters.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
+		Service:    p.adultService(), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
 		AllowAgain: func(ctx context.Context, provider, externalID string) error {
-			return adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, adult.MediaType, provider, externalID)
+			return workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)}.Allow(ctx, adult.MediaType, provider, externalID)
 		},
 	}
 }

@@ -8,10 +8,8 @@ import (
 	"path"
 	"time"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/acquiring/cutoff"
-	"github.com/makearr/Solarr/internal/scanning/probe"
-
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
@@ -19,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/sidecar"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/scanning/probe"
 )
 
 // registerCutoffJob wires the cutoff check: one job in which every media type checks its own items.
@@ -62,7 +61,7 @@ func (p *process) recycleSuperseded(ctx context.Context, mediaObjectID, category
 	if replaced {
 		reason = library.ReasonReplaced
 	}
-	recycling := adapters.RecyclingFor(adapters.Categories{Cache: p.cache}, []int64{categoryID})
+	recycling := settingsview.RecyclingFor(settingsview.Categories{Cache: p.cache}, []int64{categoryID})
 	if !replaced && p.cache.Snapshot().ImportDuplicateBlocklist() {
 		p.blocklistRelease(ctx, mediaObjectID)
 	}
@@ -72,7 +71,7 @@ func (p *process) recycleSuperseded(ctx context.Context, mediaObjectID, category
 // recycleRewritten moves the old bytes of a file Solarr is about to rewrite in place into its root's recycle bin, without
 // telling the media servers or webhooks: the file stays in the library under the same name.
 func (p *process) recycleRewritten(ctx context.Context, categoryID int64, root settings.RootFolder, target string) (string, error) {
-	recycling := adapters.RecyclingFor(adapters.Categories{Cache: p.cache}, []int64{categoryID})
+	recycling := settingsview.RecyclingFor(settingsview.Categories{Cache: p.cache}, []int64{categoryID})
 	rootID := root.ID
 	entry, err := library.NewRecycleBin(p.library, p.fsys, clock.NewSystem()).WithOnline(p.rootOnline).Put(ctx, library.PutRequest{
 		RootPath: root.Path, OriginalPath: target, RootFolderID: &rootID, Reason: library.ReasonReplaced, Retain: recycling.Retain,
@@ -187,7 +186,7 @@ func (p *process) handOverSidecars(ctx context.Context, fromMediaObjectID, toMed
 		if err != nil || len(paths) == 0 {
 			return "", false
 		}
-		root, found := adapters.RootFolderPath(p.cache)(paths[0].RootFolderID)
+		root, found := settingsview.RootFolderPath(p.cache)(paths[0].RootFolderID)
 		return path.Join(root, paths[0].RelPath), found
 	}
 	from, fromFound := absolute(fromMediaObjectID)

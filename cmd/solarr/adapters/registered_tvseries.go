@@ -1,3 +1,4 @@
+// Package adapters wires each media type to the ports of the API; its subpackages serve everything else.
 package adapters
 
 import (
@@ -5,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/makearr/Solarr/cmd/solarr/adapters/persons"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
@@ -18,11 +22,11 @@ type SeriesCatalog struct {
 	Service          tv.Service
 	Reader           library.SeriesReader
 	Desired          library.Desired
-	Categories       Categories
+	Categories       settingsview.Categories
 	DefaultProfileID int64
 	Clock            clock.Clock
 	// Remover sends a deleted series' files to the recycle bin.
-	Remover FileRemover
+	Remover workcatalog.FileRemover
 	// AfterAdd runs once a series was newly added, so crossover parts it supplies are looked for at once; nil does nothing.
 	AfterAdd func(ctx context.Context)
 }
@@ -31,7 +35,7 @@ func (c SeriesCatalog) shared() works.Catalog {
 	return works.Catalog{
 		Source: tv.CatalogSource{Service: c.Service}, Categories: c.Categories, DefaultProfileID: c.DefaultProfileID, Overrides: c.Desired,
 		AllowAgain: func(ctx context.Context, provider, externalID string) error {
-			return WorkExclusions{Exclusions: c.Service.Exclusions}.Allow(ctx, tv.MediaType, provider, externalID)
+			return workcatalog.WorkExclusions{Exclusions: c.Service.Exclusions}.Allow(ctx, tv.MediaType, provider, externalID)
 		},
 	}
 }
@@ -74,14 +78,8 @@ func (c SeriesCatalog) PickWorkPicture(ctx context.Context, seriesID int64, url 
 	return c.pictures().PickWorkPicture(ctx, seriesID, url)
 }
 
-func (c SeriesCatalog) pictures() ProviderPictures {
-	return ProviderPictures{Reader: c.Reader, Series: c.Service.Series, Clock: c.Clock}
-}
-
-func setString(into **string, value string) {
-	if value != "" {
-		*into = &value
-	}
+func (c SeriesCatalog) pictures() persons.ProviderPictures {
+	return persons.ProviderPictures{Reader: c.Reader, Series: c.Service.Series, Clock: c.Clock}
 }
 
 // NumberingChoices implements media.Renumbering for TV.

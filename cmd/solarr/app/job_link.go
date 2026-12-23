@@ -1,7 +1,7 @@
 package app
 
 import (
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/moving/linkjob"
@@ -10,7 +10,7 @@ import (
 // linkConfig is the linking of identical copies, for the preview and the job alike.
 func (p *process) linkConfig() linkjob.Config {
 	return linkjob.Config{
-		FS: p.fsys, Links: library.NewObjectLinks(p.library), Roots: adapters.LinkRoots(p.cache), Logger: p.logger,
+		FS: p.fsys, Links: library.NewObjectLinks(p.library), Roots: storage.LinkRoots(p.cache), Logger: p.logger,
 	}
 }
 

@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
@@ -356,7 +356,7 @@ const heavyStartupDelay = 5 * time.Minute
 // startSchedulers drives one TaskRunner per registered task on its own goroutine, so one misbehaving task (an invalid override falls back in resolveSchedule) never affects another.
 func (p *process) startSchedulers(ctx context.Context) {
 	wall := clock.NewSystem()
-	source := adapters.ScheduleSource{Cache: p.cache}
+	source := settingsview.ScheduleSource{Cache: p.cache}
 
 	p.taskRegistry = p.buildTaskRegistry()
 	p.scheduleStates = jobs.NewScheduleStates(p.jobs)

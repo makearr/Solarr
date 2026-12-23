@@ -15,7 +15,17 @@ package name, so `internal/metadata/musicbrainz` is imported as `musicbrainz`.
 cmd/solarr/            CLI: serve, config check, user, healthcheck, version
 ├── app/                   the server process: startup order, job registration (job_*.go),
 │                          schedules, shutdown
-└── adapters/              bridges apiserver/job interfaces to library and settings
+└── adapters/              bridges apiserver/job interfaces to library and settings; the root holds the media wiring
+    ├── settingsview/      settings read as libraries, roots and recycling rules; the others import it
+    ├── workcatalog/       works: reads, adding, editing, monitoring, suggestions
+    ├── persons/           people, artists, organisations, collections and their pictures
+    ├── acquire/           search, queue, requests, blocklist, tag rules, import lists
+    ├── review/            import sessions, unidentified files and their review
+    ├── storage/           moves, links, duplicates, recycle bin, transcode, subtitles, playback
+    ├── connect/           indexers, download clients and their connection tests
+    ├── arrlink/           *Arr import, sync and companion mode, Prowlarr
+    ├── monitoring/        health, statistics, disks, cache, scheduler views
+    └── adaptertest/       the databases these packages' tests open
 
 internal/
 ├── api/        apiserver (+gen, legal: the AGPL §13 texts)  auth  authz  health  webui
@@ -69,6 +79,10 @@ hand-edited. `web/` is the interface source; `make web` compiles it into
 `internal/api/webui/dist`, which is generated and gitignored.
 
 Which database a table belongs in, and why: `../internals/database-layout.md`.
+
+`cmd/solarr/app` is one package: everything hangs off its `process` type. File names group it: `job_*` (scheduled and
+queued jobs), `registered_*` (media wiring), `provider_*`, `picture_*`, `library_*`, `webhook_*`, `admin_*`, `backup_*`,
+`system_*`; `serve.go` is the startup order.
 
 ## The front end
 

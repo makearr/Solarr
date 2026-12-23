@@ -6,7 +6,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -34,8 +35,8 @@ type ruleFiguresJob struct {
 	cache      *settings.Cache
 	logger     *slog.Logger
 	clock      clock.Clock
-	duplicates adapters.Duplicates
-	suggester  adapters.Suggester
+	duplicates storage.Duplicates
+	suggester  workcatalog.Suggester
 }
 
 func (j ruleFiguresJob) Run(ctx context.Context, _ jobs.Job) error {
@@ -89,8 +90,8 @@ func (p *process) registerRuleFiguresJob(registry *jobs.Registry, executor *jobs
 	}
 	executor.Handle(ruleFiguresJobType, ruleFiguresJob{
 		counters: library.NewCategoryCounters(p.library, clock.NewSystem()), cache: p.cache, logger: p.logger, clock: clock.NewSystem(),
-		duplicates: adapters.Duplicates{
-			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName, Registry: p.media,
+		duplicates: storage.Duplicates{
+			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: workcatalog.MediaTypes{Registry: p.media}.DuplicatesByName, Registry: p.media,
 		},
 		suggester: p.suggester(),
 	})

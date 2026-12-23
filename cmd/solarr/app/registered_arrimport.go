@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/arrmap"
@@ -25,7 +25,7 @@ func (p *process) arrImporters() map[settings.ArrApp]arrmap.Importer {
 		Series: library.NewSeries(p.library), Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),
 		Subscriptions: library.NewSubscriptions(p.library), Organisations: library.NewOrganisations(p.library), Registry: p.media, Clock: wall,
 	}
-	categories := adapters.Categories{Cache: p.cache}
+	categories := settingsview.Categories{Cache: p.cache}
 	profileFor := func(category settings.Category) int64 {
 		return categories.ProfileFor(category, p.defaultQualityProfileID)
 	}

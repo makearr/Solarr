@@ -6,7 +6,8 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -47,7 +48,7 @@ func (p *process) enrichJobs() []media.JobRegistration {
 		AlbumRatings: p.albumRatings(),
 		Artworks:     library.NewArtworks(p.library),
 		Realigner:    realigner{p: p},
-		Libraries: adapters.EntityLibraries{
+		Libraries: workcatalog.EntityLibraries{
 			MediaType: string(music.MediaType), Works: library.NewWorks(p.library), People: library.NewPeople(p.library), Cache: p.cache,
 		},
 		Desired: &desired,
@@ -58,7 +59,7 @@ func (p *process) enrichJobs() []media.JobRegistration {
 			_, _ = p.enqueueTagWriteback(ctx)
 		},
 		Tags:      mediatool.New(nil, 0),
-		Roots:     adapters.Roots{Cache: p.cache},
+		Roots:     settingsview.Roots{Cache: p.cache},
 		HTTP:      imageClient,
 		FS:        p.fsys,
 		ImagesDir: p.config.Paths.MediaCoverDir,

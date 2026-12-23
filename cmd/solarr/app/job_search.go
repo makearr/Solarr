@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/connect"
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
@@ -164,9 +164,9 @@ func (p *process) downloaderConnsFor(ctx context.Context, mediaType string) ([]d
 		if err != nil {
 			return nil, err
 		}
-		client, known := adapters.NewDownloadClient(downloader.Impl,
-			adapters.DownloadClientDeps{HTTP: factory(downloader.ID, downloader.BaseURL), FS: p.fsys, Clock: clock.NewSystem(), Blackholes: &p.blackholes},
-			adapters.DownloadConnection(downloader.BaseURL, credentials.Reveal(), downloader.Options()))
+		client, known := connect.NewDownloadClient(downloader.Impl,
+			connect.DownloadClientDeps{HTTP: factory(downloader.ID, downloader.BaseURL), FS: p.fsys, Clock: clock.NewSystem(), Blackholes: &p.blackholes},
+			connect.DownloadConnection(downloader.BaseURL, credentials.Reveal(), downloader.Options()))
 		if !known {
 			continue
 		}

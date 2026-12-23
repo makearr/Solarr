@@ -4,7 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/acquire"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
@@ -106,11 +107,11 @@ func (p *process) searchCategoryJob() media.JobRegistration {
 	})}
 }
 
-// candidateSearcher builds adapters.CandidateSearch over the real stores.
-func (p *process) candidateSearcher() adapters.CandidateSearch {
-	return adapters.CandidateSearch{
-		Works: library.NewWorks(p.library), Desired: library.NewDesired(p.library), Searching: adapters.MediaTypes{Registry: p.media}.SearchingOf,
-		Recognising: adapters.MediaTypes{Registry: p.media}.RecognisingOf,
+// candidateSearcher builds acquire.CandidateSearch over the real stores.
+func (p *process) candidateSearcher() acquire.CandidateSearch {
+	return acquire.CandidateSearch{
+		Works: library.NewWorks(p.library), Desired: library.NewDesired(p.library), Searching: workcatalog.MediaTypes{Registry: p.media}.SearchingOf,
+		Recognising: workcatalog.MediaTypes{Registry: p.media}.RecognisingOf,
 		Candidates:  statistics.NewCandidates(p.statistics), Settings: p.cache, Blocklist: p.blocklistStore(),
 		Dispatch: p.musicDispatch(), DispatchFor: p.dispatchOf, Clock: clock.NewSystem(),
 		EnqueueCategory: func(ctx context.Context, categoryID int64) (jobs.EnqueueResult, error) {

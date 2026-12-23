@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/media"
@@ -17,7 +18,7 @@ type UnidentifiedTV struct {
 	Identifier   tv.Identifier
 	Unidentified library.Unidentified
 	// Exclusions lifts a series' exclusion when a person picks it by hand.
-	Exclusions WorkExclusions
+	Exclusions workcatalog.WorkExclusions
 }
 
 // PlaceFile places one queued file in the series, season and episodes named, and with wholeFolder every other queued

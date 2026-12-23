@@ -4,7 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -24,9 +25,9 @@ func (p *process) registerMoverJob(registry *jobs.Registry, executor *jobs.Execu
 	}
 	job := moverjob.NewJob(moverjob.Config{
 		FS: p.fsys, MoveJobs: library.NewMoveJobs(p.library), Physical: library.NewPhysical(p.library), Links: library.NewObjectLinks(p.library),
-		Roots: adapters.MoverRoots{Roots: adapters.Roots{Cache: p.cache}},
+		Roots: settingsview.MoverRoots{Roots: settingsview.Roots{Cache: p.cache}},
 		DrainCompletion: drainjob.Completer{
-			Roots: adapters.DrainRoots{Cache: p.cache}, Files: library.NewPhysical(p.library),
+			Roots: settingsview.DrainRoots{Cache: p.cache}, Files: library.NewPhysical(p.library),
 		},
 		Finished: func(ctx context.Context, moveJobID int64) {
 			if err := p.libraryMove().SettleTypeChange(ctx, moveJobID); err != nil {
@@ -46,7 +47,7 @@ func (p *process) registerMoverJob(registry *jobs.Registry, executor *jobs.Execu
 	if err := registry.Register(renamejob.AutomaticDefinition); err != nil {
 		return err
 	}
-	renamer := adapters.Rename{Registry: p.media, Settings: p.cache, Engine: p.renameEngine()}
+	renamer := storage.Rename{Registry: p.media, Settings: p.cache, Engine: p.renameEngine()}
 	executor.Handle(renamejob.AutomaticJobType, renamejob.NewAutomaticJob(renamejob.AutomaticConfig{
 		Libraries: p.automaticRenameLibraries,
 		Rename: func(ctx context.Context, categoryID int64) error {
@@ -91,9 +92,9 @@ func (p *process) libraryPermissions(categoryID int64) (mover.Permissions, bool,
 
 // renameEngine is the one rename every library uses; its media type only names the files.
 // libraryMove moves works between libraries, into a type that adopts them and back.
-func (p *process) libraryMove() adapters.LibraryMove {
+func (p *process) libraryMove() storage.LibraryMove {
 	moveJobs := library.NewMoveJobs(p.library)
-	return adapters.LibraryMove{
+	return storage.LibraryMove{
 		Registry: p.media, Settings: p.cache, Engine: p.renameEngine(), Works: library.NewWorks(p.library),
 		Desired: library.NewDesired(p.library), MoveJobs: moveJobs, Clock: clock.NewSystem(),
 		Selection: p.worksMonitor(), DefaultProfileID: p.defaultQualityProfileID, Affinity: p.cache,
@@ -118,7 +119,7 @@ type typeChangeFiles struct {
 func (p *process) renameEngine() renamejob.Engine {
 	return renamejob.Engine{
 		Config: renamejob.Config{
-			Roots: adapters.DrainRoots{Cache: p.cache}, MoveJobs: library.NewMoveJobs(p.library), Queue: p.queue, Clock: clock.NewSystem(),
+			Roots: settingsview.DrainRoots{Cache: p.cache}, MoveJobs: library.NewMoveJobs(p.library), Queue: p.queue, Clock: clock.NewSystem(),
 			LibraryRoots: p.libraryRootCandidates,
 		},
 		Files: library.NewPhysical(p.library), FS: p.fsys,

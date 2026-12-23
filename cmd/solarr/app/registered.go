@@ -12,6 +12,11 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/arrlink"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/persons"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/acquiring/dispatch"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/db/library"
@@ -84,7 +89,7 @@ func (p *process) registerMedia() error {
 	if err := p.recordPlacedByPart(context.Background()); err != nil {
 		return err
 	}
-	p.cache.EnableNamingValidation(adapters.NamingValidator(registry))
+	p.cache.EnableNamingValidation(storage.NamingValidator(registry))
 	p.cache.EnableDownloadUsage(library.NewAcquisitions(p.library))
 	p.cache.EnableLibraryUsage(library.NewUsage(p.library))
 	return nil
@@ -107,14 +112,14 @@ func (p *process) musicModule() music.Module {
 			Search: provider, Servers: musicServerAsker{asker: p.localMetadata()}, Albums: provider,
 			Fingerprints: p.tool, AcoustID: p.acoustIDLookup(), Tracks: provider, Logger: p.logger,
 			// One identification threshold for scan and import (2026-09-24).
-			Threshold: p.acceptThreshold, Categories: adapters.Categories{Cache: p.cache},
+			Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},
 		}),
 		Videos:     provider,
 		Clock:      clock.NewSystem(),
 		Logger:     p.logger,
 		Desired:    &desired,
 		People:     &people,
-		Categories: adapters.Categories{Cache: p.cache},
+		Categories: settingsview.Categories{Cache: p.cache},
 		// The user's own default when they haven't configured one for the
 		// category yet -- ensureDefaultQualityProfile seeded it at startup.
 		DefaultProfileID: p.defaultQualityProfileID,
@@ -128,11 +133,11 @@ func (p *process) musicModule() music.Module {
 		Desired: library.NewDesired(p.library), Settings: p.cache, Recycle: p.recycleSuperseded,
 		Clock: clock.NewSystem(), Logger: p.logger,
 	}
-	lidarrListing := &adapters.LidarrListing{Cache: p.cache, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(), Logger: p.logger}
+	lidarrListing := &arrlink.LidarrListing{Cache: p.cache, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(), Logger: p.logger}
 	following := music.Following{
 		Listed: lidarrListing.AlbumsOf,
 		People: people, Organisations: library.NewOrganisations(p.library), Identity: library.NewIdentity(p.library), Desired: &desired,
-		Categories:  adapters.Categories{Cache: p.cache},
+		Categories:  settingsview.Categories{Cache: p.cache},
 		Discography: provider, Videos: provider, DefaultProfileID: p.defaultQualityProfileID, Clock: clock.NewSystem(),
 		VideoProfile: func(settings.Category) int64 { return music.VideoProfileFor(p.cache.Snapshot()) },
 		Search: func(ctx context.Context, categoryID, personID int64) error {
@@ -162,7 +167,7 @@ func (p *process) musicModule() music.Module {
 		Consumer: consumer,
 		Include:  music.IsMusicFile,
 		Housekeeping: music.NewHousekeeping(music.HousekeepingConfig{
-			FS: p.fsys, Categories: adapters.Categories{Cache: p.cache}, Roots: adapters.DrainRoots{Cache: p.cache},
+			FS: p.fsys, Categories: settingsview.Categories{Cache: p.cache}, Roots: settingsview.DrainRoots{Cache: p.cache},
 			Affinity: p.cache, Desired: &desired, Subscriptions: library.NewSubscriptions(p.library),
 			People: library.NewPeople(p.library), GroupID: lookupGroupID,
 		}),
@@ -181,14 +186,14 @@ func (p *process) tvModule() tv.Module {
 		ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
 		FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
 		Service: p.tvService(), Clock: clock.NewSystem(), Logger: p.logger,
-		Categories: adapters.Categories{Cache: p.cache}, Matcher: p.tvMatcher(), SharedFiles: p.enqueueSharedFiles,
+		Categories: settingsview.Categories{Cache: p.cache}, Matcher: p.tvMatcher(), SharedFiles: p.enqueueSharedFiles,
 	})
 	return tv.Module{Identifying: p.tvMatcher(), Feeds: p.tmdbFeeds(tmdb.MediaTV), Registrations: p.tvJobs(), SourcesPaused: p.tvSourcesPaused, SceneNumberingDown: p.sceneNumberingDown, TMDBConfigured: func() bool { return p.cache.Snapshot().TMDBConfigured() },
 		Sweep: scan.Sweep{
 			Consumer: consumer, Include: tv.IsVideo, Claim: tv.ClaimOf(clock.NewSystem()),
 			OnSwept: p.afterSweep,
 			Housekeeping: housekeeping.Sweep{
-				Categories: adapters.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
+				Categories: settingsview.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
 				Grain: tv.Module{}.Descriptor().WantedGrain, FS: p.fsys, Logger: p.logger,
 			},
 		},
@@ -216,7 +221,7 @@ func (p *process) tvModule() tv.Module {
 		ServerFiles: &tv.ServerFilesJob{
 			Writer: tv.ServerFiles{
 				FS: p.fsys, Reader: library.NewSeriesReader(p.library), Crossovers: library.NewCrossovers(p.library),
-				Roots: adapters.Roots{Cache: p.cache}, Picture: p.remoteImages().Original, Clock: clock.NewSystem(),
+				Roots: settingsview.Roots{Cache: p.cache}, Picture: p.remoteImages().Original, Clock: clock.NewSystem(),
 			},
 			Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },
 			RootsOf: func(categoryID int64) []settings.RootFolder {
@@ -226,8 +231,8 @@ func (p *process) tvModule() tv.Module {
 		},
 		SharedFiles: &tv.SharedFilesJob{Placer: tv.SharedFiles{
 			FS: p.fsys, Crossovers: library.NewCrossovers(p.library), Reader: library.NewSeriesReader(p.library),
-			Links: library.NewObjectLinks(p.library), Series: p.tvService().Series, Categories: adapters.Categories{Cache: p.cache},
-			Roots: adapters.Roots{Cache: p.cache},
+			Links: library.NewObjectLinks(p.library), Series: p.tvService().Series, Categories: settingsview.Categories{Cache: p.cache},
+			Roots: settingsview.Roots{Cache: p.cache},
 			RootsOf: func(categoryID int64) []settings.RootFolder {
 				return p.cache.Snapshot().RootFoldersForCategory(categoryID)
 			},
@@ -236,7 +241,7 @@ func (p *process) tvModule() tv.Module {
 		Searching: tv.Searching{Acquire: p.tvGrab(), Conns: p.tvIndexerConns, Clock: clock.NewSystem()},
 		Franchise: tv.Franchising{
 			Source: p.wikidataFetcher(), Franchises: library.NewFranchises(p.library), Series: p.tvService().Series, Service: p.tvService(),
-			DefaultProfileID: p.defaultQualityProfileID, Categories: adapters.Categories{Cache: p.cache}, Pictures: tv.NewMissingPictures(),
+			DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache}, Pictures: tv.NewMissingPictures(),
 		},
 		Crossovers: &tv.CrossoverJob{
 			Crossovers: library.NewCrossovers(p.library), Logger: p.logger,
@@ -254,7 +259,7 @@ func (p *process) tvModule() tv.Module {
 		},
 		Following: tv.Following{
 			People: library.NewPeople(p.library), Subscriptions: library.NewSubscriptions(p.library), Source: p.tmdbShared, TVDB: p.tvdbClient(), Wikidata: p.wikidataFetcher(),
-			Service: p.tvService(), DefaultProfileID: p.defaultQualityProfileID, Categories: adapters.Categories{Cache: p.cache},
+			Service: p.tvService(), DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache},
 			Clock: clock.NewSystem(),
 		},
 		Profiling: tv.Profiling{People: library.NewPeople(p.library), Reader: library.NewSeriesReader(p.library), Source: p.tmdbShared, Albums: p.knownAlbums(), TVDB: p.tvdbClient()},
@@ -336,7 +341,7 @@ func (p *process) musicAdder() music.Adder {
 	return music.Adder{
 		Provider: p.musicBrainzProvider(), Identity: library.NewIdentity(p.library),
 		Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),
-		Categories:       adapters.Categories{Cache: p.cache},
+		Categories:       settingsview.Categories{Cache: p.cache},
 		DefaultProfileID: p.defaultQualityProfileID, Clock: clock.NewSystem(), Logger: p.logger,
 		// A failed enqueue is logged by enrichmentPass; the hourly sweep still picks the album up.
 		Enrich: func(ctx context.Context) { _, _ = p.enrichmentPass(ctx, false) },
@@ -433,7 +438,7 @@ func (p *process) musicJobs() []media.JobRegistration {
 	}}
 	collections := media.JobRegistration{Definition: music.CollectionPassDefinition, Handler: music.CollectionPass{
 		Wikidata: p.wikidataFetcher(), MusicBrainz: p.musicBrainzProvider(), Franchises: library.NewFranchises(p.library), Logger: p.logger,
-		Libraries: adapters.EntityLibraries{
+		Libraries: workcatalog.EntityLibraries{
 			MediaType: string(music.MediaType), Works: library.NewWorks(p.library), People: library.NewPeople(p.library), Cache: p.cache,
 		},
 	}}
@@ -497,7 +502,7 @@ func (p *process) movieModule() movie.Module {
 		ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
 		FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
 		Service: p.movieService(), Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.movieMatcher(),
-		Categories: adapters.Categories{Cache: p.cache},
+		Categories: settingsview.Categories{Cache: p.cache},
 	})
 	catalog := p.movieCatalog()
 	return movie.Module{
@@ -508,7 +513,7 @@ func (p *process) movieModule() movie.Module {
 		Sweep: scan.Sweep{
 			Consumer: consumer, Include: movie.IsFeature, Claim: movie.ClaimOf,
 			Housekeeping: housekeeping.Sweep{
-				Categories: adapters.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
+				Categories: settingsview.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
 				Grain: movie.Module{}.Descriptor().WantedGrain, FS: p.fsys, Logger: p.logger,
 			},
 			OnSwept: p.afterSweep,
@@ -524,7 +529,7 @@ func (p *process) movieModule() movie.Module {
 			Writer: movie.ServerFiles{
 				Sidecar: sidecar.Writer{FS: p.fsys, Picture: p.remoteImages().Original}, Reader: library.NewSeriesReader(p.library),
 				Physical: library.NewPhysical(p.library), Identity: library.NewIdentity(p.library),
-				Roots: adapters.Roots{Cache: p.cache}, Clock: clock.NewSystem(),
+				Roots: settingsview.Roots{Cache: p.cache}, Clock: clock.NewSystem(),
 			},
 			Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },
 			RootsOf: func(categoryID int64) []settings.RootFolder {
@@ -552,7 +557,7 @@ func (p *process) movieModule() movie.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(movie.MediaType), Adder: catalog, Hunt: p.movieHunt, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, // A movie is read again at once, as Radarr's Refresh: it is one work and a couple of requests.
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(movie.MediaType), Adder: catalog, Hunt: p.movieHunt, Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, // A movie is read again at once, as Radarr's Refresh: it is one work and a couple of requests.
 			Refresh: func(ctx context.Context, workID int64) (bool, error) {
 				libraries, err := p.workLibraries(ctx, workID)
 				if err != nil {
@@ -676,12 +681,12 @@ func (p *process) bookModule(format book.Format) book.Module {
 			Consumer: book.NewConsumer(book.ConsumerConfig{
 				OtherTypes: p.otherTypeReadings,
 				FS:         p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
-				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.bookMatcher(format), Categories: adapters.Categories{Cache: p.cache},
+				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.bookMatcher(format), Categories: settingsview.Categories{Cache: p.cache},
 				Identity: library.NewIdentity(p.library), Desired: library.NewDesired(p.library),
 			}),
 			Include: format.Includes, Probe: format.Probes,
 			Housekeeping: housekeeping.Sweep{
-				Categories: adapters.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
+				Categories: settingsview.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
 				Grain: module.Descriptor().WantedGrain, FS: p.fsys, Logger: p.logger,
 			},
 			OnSwept: p.afterSweep,
@@ -716,7 +721,7 @@ func (p *process) bookModule(format book.Format) book.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(format.MediaType), Adder: catalog, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(format.MediaType), Adder: catalog, Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
 			found, err := conns(ctx)
 			if err != nil {
 				return plan.OutcomeSearched, err
@@ -783,7 +788,7 @@ func (p *process) adultModule() adult.Module {
 				Writer: adult.ServerFiles{
 					Sidecar: sidecar.Writer{FS: p.fsys, Picture: p.remoteImages().Original}, Reader: library.NewSeriesReader(p.library),
 					Physical: library.NewPhysical(p.library), Identity: library.NewIdentity(p.library),
-					Roots: adapters.Roots{Cache: p.cache}, Clock: clock.NewSystem(),
+					Roots: settingsview.Roots{Cache: p.cache}, Clock: clock.NewSystem(),
 				},
 				Libraries: func() []settings.Category { return p.cache.Snapshot().Categories() },
 				RootsOf: func(categoryID int64) []settings.RootFolder {
@@ -799,12 +804,12 @@ func (p *process) adultModule() adult.Module {
 				OtherTypes:    p.otherTypeReadings,
 				ParallelFiles: func() int { return p.cache.Snapshot().VideoParallelFiles() },
 				FS:            p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Service: service,
-				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.adultMatcher(), Categories: adapters.Categories{Cache: p.cache},
+				Clock: clock.NewSystem(), Logger: p.logger, Matcher: p.adultMatcher(), Categories: settingsview.Categories{Cache: p.cache},
 			}),
 			Include:     adult.IsScene,
 			GatherFiles: adult.ScanGather,
 			Housekeeping: housekeeping.Sweep{
-				Categories: adapters.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
+				Categories: settingsview.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
 				Grain: adult.Module{}.Descriptor().WantedGrain, FS: p.fsys, Logger: p.logger,
 			},
 			OnSwept: p.afterSweep,
@@ -851,7 +856,7 @@ func (p *process) adultModule() adult.Module {
 				return result.Duplicate, err
 			},
 		},
-		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(adult.MediaType), Adder: catalog, Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
+		Wiring: media.Wiring{Enrich: p.enrichAfterAdd(adult.MediaType), Adder: catalog, Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()}, Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
 			found, err := conns(ctx)
 			if err != nil {
 				return plan.OutcomeSearched, err
@@ -947,7 +952,7 @@ func (p *process) tvMatcher() tv.Matcher {
 func (p *process) tvResolver() tv.Resolver {
 	return tv.Resolver{
 		Service: p.tvService(), Reader: library.NewSeriesReader(p.library), Clock: clock.NewSystem(), Logger: p.logger,
-		DefaultProfileID: p.defaultQualityProfileID, Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
+		DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
 		Locks: p.locksFor("tv"), Enrich: p.enrichAfterAdd("tv"),
 	}
 }
@@ -960,7 +965,7 @@ func (p *process) movieMatcher() movie.Matcher {
 func (p *process) movieResolver() movie.Resolver {
 	return movie.Resolver{
 		Service: p.movieService(), Reader: library.NewSeriesReader(p.library), Logger: p.logger,
-		DefaultProfileID: p.defaultQualityProfileID, Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
+		DefaultProfileID: p.defaultQualityProfileID, Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold,
 		Locks: p.locksFor("movie"), Enrich: p.enrichAfterAdd("movie"),
 	}
 }
@@ -973,7 +978,7 @@ func (p *process) bookMatcher(format book.Format) book.Matcher {
 func (p *process) bookResolver(format book.Format) book.Resolver {
 	return book.Resolver{
 		Service: p.bookService(format), Logger: p.logger, DefaultProfileID: p.defaultQualityProfileID,
-		Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("book"), Enrich: p.enrichAfterAdd(format.MediaType),
+		Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("book"), Enrich: p.enrichAfterAdd(format.MediaType),
 		Languages: p.bookLanguages, Named: book.NewNamedBooks(),
 	}
 }
@@ -991,7 +996,7 @@ func (p *process) adultMatcher() adult.Matcher {
 func (p *process) adultResolver() adult.Resolver {
 	return adult.Resolver{
 		Service: p.adultService(), Logger: p.logger, DefaultProfileID: p.defaultQualityProfileID,
-		Categories: adapters.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("adult"), Enrich: p.enrichAfterAdd("adult"), Listed: adult.NewListedScenes(),
+		Categories: settingsview.Categories{Cache: p.cache}, Threshold: p.acceptThreshold, Locks: p.locksFor("adult"), Enrich: p.enrichAfterAdd("adult"), Listed: adult.NewListedScenes(),
 	}
 }
 
@@ -1077,7 +1082,7 @@ func (p *process) comicService() comic.Service {
 			if !found {
 				return p.defaultQualityProfileID
 			}
-			return adapters.Categories{Cache: p.cache}.ProfileFor(category, p.defaultQualityProfileID)
+			return settingsview.Categories{Cache: p.cache}.ProfileFor(category, p.defaultQualityProfileID)
 		},
 	}
 }
@@ -1105,7 +1110,7 @@ func (p *process) comicMatcher() comic.Matcher {
 
 func (p *process) comicResolver() comic.Resolver {
 	return comic.Resolver{
-		Service: p.comicService(), Logger: p.logger, Categories: adapters.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
+		Service: p.comicService(), Logger: p.logger, Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID,
 		Locks: p.locksFor("comic"), Enrich: p.enrichAfterAdd("comic"), Threshold: p.acceptThreshold, Named: comic.NewNamedSeries(),
 		Languages: func(categoryID int64) []string {
 			category, found := p.cache.Snapshot().Category(categoryID)
@@ -1116,18 +1121,18 @@ func (p *process) comicResolver() comic.Resolver {
 
 // comicCatalog is the comic type's add over the providers, as an import adds a series.
 func (p *process) comicCatalog() comic.Catalog {
-	return comic.Catalog{Service: p.comicService(), Categories: adapters.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID}
+	return comic.Catalog{Service: p.comicService(), Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID}
 }
 
 // comicModule wires the comic type: the add and refresh over the providers and the jobs that keep its metadata current.
 func (p *process) comicModule() comic.Module {
 	service := p.comicService()
-	catalog := comic.Catalog{Service: service, Categories: adapters.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID}
+	catalog := comic.Catalog{Service: service, Categories: settingsview.Categories{Cache: p.cache}, DefaultProfileID: p.defaultQualityProfileID}
 	resolver := p.comicResolver()
 	grab := p.comicGrab()
 	conns := p.comicIndexerConns
 	readerFiles := &comic.ReaderFiles{
-		FS: p.fsys, Reader: library.NewSeriesReader(p.library), Roots: adapters.Roots{Cache: p.cache}, Clock: clock.NewSystem(), Logger: p.logger,
+		FS: p.fsys, Reader: library.NewSeriesReader(p.library), Roots: settingsview.Roots{Cache: p.cache}, Clock: clock.NewSystem(), Logger: p.logger,
 		KindOf: service.KindOf, OptionOf: service.OptionOf, Rehash: p.rehashFile, KeepOld: p.recycleRewritten,
 		RootsOf: func(categoryID int64) []settings.RootFolder {
 			return p.cache.Snapshot().RootFoldersForCategory(categoryID)
@@ -1146,7 +1151,7 @@ func (p *process) comicModule() comic.Module {
 		}
 	}
 	comicCovers := comic.NewCoverJob(comic.CoverJobConfig{
-		Artworks: library.NewArtworks(p.library), Pictures: library.NewWorks(p.library), Roots: adapters.Roots{Cache: p.cache},
+		Artworks: library.NewArtworks(p.library), Pictures: library.NewWorks(p.library), Roots: settingsview.Roots{Cache: p.cache},
 		FS: p.fsys, ImagesDir: p.config.Paths.MediaCoverDir, Clock: clock.NewSystem(), Logger: p.logger, Crops: p.imageCrops().CropOf,
 	})
 	return comic.Module{
@@ -1179,7 +1184,7 @@ func (p *process) comicModule() comic.Module {
 			}),
 			Include: comic.Includes, Probe: func(string) bool { return false },
 			Housekeeping: housekeeping.Sweep{
-				Categories: adapters.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
+				Categories: settingsview.Categories{Cache: p.cache}, Desired: library.NewDesired(p.library),
 				Grain: comic.Module{}.Descriptor().WantedGrain, FS: p.fsys, Logger: p.logger,
 			},
 			OnSwept: p.afterSweep,
@@ -1214,7 +1219,7 @@ func (p *process) comicModule() comic.Module {
 		Wiring: media.Wiring{
 			Enrich:   p.enrichAfterAdd(comic.MediaType),
 			Adder:    catalog,
-			Pictures: adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()},
+			Pictures: persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()},
 			Hunt: func(ctx context.Context, itemID int64) (plan.Outcome, error) {
 				found, err := conns(ctx)
 				if err != nil {
@@ -1338,7 +1343,7 @@ func (p *process) musicFeeds() media.Recommending {
 
 // unfilteredMusicFeeds is every music chart before spoken word is taken out of it.
 func (p *process) unfilteredMusicFeeds() media.JoinedFeeds {
-	names := adapters.MusicNames{Provider: p.musicBrainzProvider()}
+	names := persons.MusicNames{Provider: p.musicBrainzProvider()}
 	joined := media.JoinedFeeds{
 		p.lastFMFeeds(),
 		lbfeeds.Feeds{
@@ -1400,7 +1405,7 @@ func (p *process) lastFMFeeds() media.Recommending {
 	key := p.providerKey(settings.SourceLastFM)
 	return lastfmfeeds.Feeds{
 		Charts:         lastfm.New(p.providerClient(providerLastFM, nil, httpx.ClientConfig{}), key),
-		Names:          adapters.MusicNames{Provider: p.musicBrainzProvider()},
+		Names:          persons.MusicNames{Provider: p.musicBrainzProvider()},
 		Taste:          musicTaste{pool: library.NewRecommendations(p.library)},
 		ArtistProvider: music.ProviderArtist, AlbumProvider: music.ProviderReleaseGroup, Clock: clock.NewSystem(),
 		Configured: func() bool { return key() != "" },

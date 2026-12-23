@@ -2,6 +2,7 @@ package archtest
 
 import (
 	"go/ast"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -66,8 +67,19 @@ func TestSettingsRegistry_EveryScalarSetterCallIsGuarded(t *testing.T) {
 		}
 	}
 
+	adapterPackages, err := filepath.Glob(filepath.Join(root, "cmd/solarr/adapters/*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	callers := adapterPackages
 	for _, dir := range settingsCallerDirs {
-		for _, violation := range unguardedSetterCalls(t, filepath.Join(root, dir), governed) {
+		callers = append(callers, filepath.Join(root, dir))
+	}
+	for _, dir := range callers {
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			continue
+		}
+		for _, violation := range unguardedSetterCalls(t, dir, governed) {
 			t.Errorf("%s calls settings.Cache.%s without a Registry.LookupAll (or .Lookup) "+
 				"guard in the same function (Invariant 81)", violation.funcName, violation.setter)
 		}

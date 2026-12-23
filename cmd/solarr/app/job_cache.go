@@ -60,7 +60,7 @@ func (j cacheJob) Run(ctx context.Context, _ jobs.Job) error {
 
 // registerCacheJob wires ADR-60's cache maintenance sweep into the registry
 // and the executor, and keeps the built Sweep on p for the API adapter
-// (adapters.CacheManager, wired in startServer) to reuse.
+// (monitoring.CacheManager, wired in startServer) to reuse.
 func (p *process) registerCacheJob(registry *jobs.Registry, executor *jobs.Executor) error {
 	if err := registry.Register(cacheJobDefinition); err != nil {
 		return err

@@ -17,7 +17,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/acquire"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/arrlink"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/connect"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/monitoring"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/persons"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/review"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/acquiring/indexer/spec"
 	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/acquiring/poll"
@@ -93,7 +101,7 @@ type process struct {
 	backfill     *remoteimage.Backfill
 	backfillOnce sync.Once
 	// blackholes keeps what blackhole downloads measured, because every poll builds its clients anew.
-	blackholes adapters.BlackholeMemo
+	blackholes connect.BlackholeMemo
 	// transports keeps the sockets of each download client and indexer between the calls that rebuild their clients.
 	transports httpx.Transports
 	// extraMedia are media types a test registers beside the built-in ones (revision 2's R1.9 proof).
@@ -187,7 +195,7 @@ type process struct {
 	// in registerCacheJob and reused by the API adapter in startServer.
 	cacheSweep *cachebudget.Sweep
 	// disks is the detected disk layout and its latency readings, shared by the job gate and the Disk page.
-	disks *adapters.DiskManager
+	disks *monitoring.DiskManager
 	// watch keeps the inotify watches on the library folders; nil when watching is off.
 	watch *watch.Service
 	// taskHours keeps how long each kind of job ran in each hour, for the scheduler's heatmap.
@@ -639,7 +647,7 @@ func (p *process) startJobs(ctx context.Context) error {
 	// Writing the built-in mirror costs a few hundred milliseconds; the embedded data serves meanwhile.
 	p.mirroring.Go(func() { p.prepareProviderDefinitions(ctx) })
 	p.reloadProviderDefinitions()
-	p.disks = &adapters.DiskManager{
+	p.disks = &monitoring.DiskManager{
 		FS: p.fsys, Cache: p.cache, Clock: wall, Monitor: disklatency.New(p.fsys, wall, diskProbeInterval),
 		ExtraPaths: []string{p.config.Paths.ConfigDir},
 	}
@@ -660,7 +668,7 @@ func (p *process) startJobs(ctx context.Context) error {
 		Watchdog: p.diskTurns,
 		RunLog:   diskWorkRunLog{RunLog: p.taskHours, memory: p.memory, runs: &p.runs, afterRun: p.fetchPicturesAfter},
 		Pauses:   p.pauses,
-		Gone:     adapters.RemovedWorkJob(p.library),
+		Gone:     workcatalog.RemovedWorkJob(p.library),
 	})
 	if err := p.registerScanJob(ctx, registry, executor); err != nil {
 		return err
@@ -945,31 +953,31 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		WebUI:         webui.Handler(),
 		Roots:         apiserver.FilesystemRoots{FS: p.fsys},
 		DownloadRoots: apiserver.FilesystemRoots{FS: p.fsys},
-		Scheduler: adapters.Schedule{
+		Scheduler: monitoring.Schedule{
 			Registry: p.taskRegistry, States: p.scheduleStates, Runners: p.taskRunners, Pauses: p.pauses,
 			Cache: p.cache, Clock: clock.NewSystem(),
 		},
-		CacheManager: adapters.CacheManager{
+		CacheManager: monitoring.CacheManager{
 			Sweep: p.cacheSweep, Cache: p.cache, Registry: p.settingsRegistry, Clock: clock.NewSystem(),
 			Images: &p.imageLookups, Metadata: &p.metadataLookups,
 		},
 		DiskManager:    p.disks,
-		TaskHistory:    adapters.TaskHistory{Log: p.taskHours, Runs: jobs.NewHistory(p.jobs, clock.NewSystem())},
-		SystemMetrics:  adapters.SystemMetrics{Metrics: p.metrics, Clock: clock.NewSystem()},
+		TaskHistory:    monitoring.TaskHistory{Log: p.taskHours, Runs: jobs.NewHistory(p.jobs, clock.NewSystem())},
+		SystemMetrics:  monitoring.SystemMetrics{Metrics: p.metrics, Clock: clock.NewSystem()},
 		PlaybackTurns:  p.diskTurns.PlaybackTurns(),
-		DatabaseMemory: adapters.DatabaseMemory{Stores: []*store.Store{p.library, p.settings, p.jobs, p.statistics, p.metadata}},
+		DatabaseMemory: monitoring.DatabaseMemory{Stores: []*store.Store{p.library, p.settings, p.jobs, p.statistics, p.metadata}},
 		LibrarySize:    library.NewCounters(p.library),
-		Works: adapters.Works{
+		Works: workcatalog.Works{
 			Works: library.NewWorks(p.library), Clock: clock.NewSystem(), Fresh: p.freshWindow,
-			Facets: adapters.MediaTypes{Registry: p.media}.WorkFacets, MediaTypeOf: adapters.Categories{Cache: p.cache}.MediaTypeOf,
+			Facets: workcatalog.MediaTypes{Registry: p.media}.WorkFacets, MediaTypeOf: settingsview.Categories{Cache: p.cache}.MediaTypeOf,
 			RatingLimit: p.ratingLimit, WantedVideos: p.wantedVideos,
 		},
-		WorkDetail: adapters.WorkDetail{
+		WorkDetail: workcatalog.WorkDetail{
 			Works: library.NewWorks(p.library), SearchStatus: p.searchStatus,
-			Facets: adapters.MediaTypes{Registry: p.media}.WorkFacets, GroupLabel: adapters.MediaTypes{Registry: p.media}.GroupLabel,
-			PartPosition: adapters.MediaTypes{Registry: p.media}.PartPosition, Admits: p.ratingAdmits,
+			Facets: workcatalog.MediaTypes{Registry: p.media}.WorkFacets, GroupLabel: workcatalog.MediaTypes{Registry: p.media}.GroupLabel,
+			PartPosition: workcatalog.MediaTypes{Registry: p.media}.PartPosition, Admits: p.ratingAdmits,
 		},
-		Subtitles: adapters.Subtitles{
+		Subtitles: storage.Subtitles{
 			Store: library.NewSubtitles(p.library), Registry: p.media, Fetcher: p.subtitleFetcher(), CategoryOfRoot: p.categoryOfRoot,
 			Lister: subtitles.Lister{
 				Profiles: p.cache, Files: library.NewSubtitles(p.library),
@@ -978,23 +986,23 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		},
 		Bazarr:       bazarrReader{p: p},
 		WorksMonitor: webhookWorksMonitor{WorksMonitor: p.worksMonitor(), p: p},
-		WorkEditor: adapters.WorkEdit{
+		WorkEditor: workcatalog.WorkEdit{
 			Monitor: p.worksMonitor(), Desired: library.NewDesired(p.library), People: library.NewPeople(p.library),
-			Settings: p.cache, Identity: library.NewIdentity(p.library), Facets: adapters.MediaTypes{Registry: p.media}.Facets,
-			Refreshing: adapters.MediaTypes{Registry: p.media}.RefreshingOf, GenreTree: adapters.MediaTypes{Registry: p.media}.GenreTreeKey,
+			Settings: p.cache, Identity: library.NewIdentity(p.library), Facets: workcatalog.MediaTypes{Registry: p.media}.Facets,
+			Refreshing: workcatalog.MediaTypes{Registry: p.media}.RefreshingOf, GenreTree: workcatalog.MediaTypes{Registry: p.media}.GenreTreeKey,
 		},
 		MetadataProviderStatus: p.metadataProviderStatus,
 		LibraryIdentifier:      p,
-		Scans:                  adapters.ScanProgress{Scans: library.NewScans(p.library), Cache: p.cache},
+		Scans:                  review.ScanProgress{Scans: library.NewScans(p.library), Cache: p.cache},
 		SystemHealth:           p.systemHealth(),
-		Blocklist:              adapters.Blocklist{Store: library.NewBlocklistStore(p.library)},
-		History:                adapters.History{History: statistics.NewHistory(p.statistics)},
-		Queue: adapters.Queue{
+		Blocklist:              acquire.Blocklist{Store: library.NewBlocklistStore(p.library)},
+		History:                acquire.History{History: statistics.NewHistory(p.statistics)},
+		Queue: acquire.Queue{
 			Poll: p.pollJob(), Ready: library.NewReadyQueue(p.library),
-			Describer: p.newDescriber, WorkOf: p.newWorkLookup, Clock: clock.NewSystem(), Memo: &adapters.SnapshotMemo{},
+			Describer: p.newDescriber, WorkOf: p.newWorkLookup, Clock: clock.NewSystem(), Memo: &acquire.SnapshotMemo{},
 		},
 		LogReader: logSource{ring: p.logRing},
-		Calendar:  adapters.Calendar{Calendar: library.NewCalendar(p.library, p.partListingTypes())},
+		Calendar:  workcatalog.Calendar{Calendar: library.NewCalendar(p.library, p.partListingTypes())},
 		DatabaseAdmin: databaseAdmin{
 			FS: p.fsys, MediaCoverDir: p.config.Paths.MediaCoverDir, PreviewsDir: filepath.Join(p.config.Paths.ConfigDir, "previews"),
 			CacheDir: p.config.Paths.CacheDir, BackupDir: p.config.Paths.BackupDir,
@@ -1010,43 +1018,43 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			FS: p.fsys, Directory: p.config.Paths.BackupDir, ConfigPath: p.configPath,
 			Stores: []*store.Store{p.library, p.jobs, p.settings, p.statistics},
 		},
-		WorkAdder: webhookWorkAdder{p: p, WorkAdder: adapters.WorkAdding{
-			Categories: adapters.Categories{Cache: p.cache},
-			Adding:     adapters.MediaTypes{Registry: p.media}.AddingOf, AddKinds: adapters.MediaTypes{Registry: p.media}.AddKinds,
-			Describing: adapters.MediaTypes{Registry: p.media}.DescribingOf,
+		WorkAdder: webhookWorkAdder{p: p, WorkAdder: workcatalog.WorkAdding{
+			Categories: settingsview.Categories{Cache: p.cache},
+			Adding:     workcatalog.MediaTypes{Registry: p.media}.AddingOf, AddKinds: workcatalog.MediaTypes{Registry: p.media}.AddKinds,
+			Describing: workcatalog.MediaTypes{Registry: p.media}.DescribingOf,
 			AfterAdd:   func(ctx context.Context) { p.requestCategoryCounts(ctx) },
 			Suggest:    p.suggester().ForCandidate,
 			Placement:  p.addPlacement(),
 			Forget:     library.NewRecommendations(p.library).ForgetExternalID,
 		}},
-		ImportLists: adapters.ImportLists{
+		ImportLists: acquire.ImportLists{
 			Service: p.importListService(), Forgetter: library.NewImportLists(p.library), Queue: p.queue,
 		},
 		LibrarySuggester:   p.suggester(),
-		FilesCounters:      adapters.FilesCounts{Counters: library.NewCounters(p.library)},
+		FilesCounters:      storage.FilesCounts{Counters: library.NewCounters(p.library)},
 		ArrSync:            p.arrSync(),
 		MediaServerClients: p.mediaServerClients, AfterMediaServerDelete: p.forgetMediaServer,
-		WatchState: adapters.WatchState{Store: library.NewPlayback(p.library)}, SyncMediaServerPlayback: func(ctx context.Context, id int64) error { return p.syncMediaServerPlayback(ctx, id, true) },
+		WatchState: workcatalog.WatchState{Store: library.NewPlayback(p.library)}, SyncMediaServerPlayback: func(ctx context.Context, id int64) error { return p.syncMediaServerPlayback(ctx, id, true) },
 		ArrCompanion: p.arrSync(), AfterWrite: p.memory.requestSync,
 		CategoryMerger:  libraryMerger{merges: library.NewCategoryMerges(p.library), queue: p.queue},
 		CategoryRemover: libraryRemover{removals: library.NewCategoryRemovals(p.library), queue: p.queue},
-		Prowlarr:        adapters.Prowlarr{Cache: p.cache, List: p.listProwlarr},
-		ArrConnections: adapters.Prowlarr{
+		Prowlarr:        arrlink.Prowlarr{Cache: p.cache, List: p.listProwlarr},
+		ArrConnections: arrlink.Prowlarr{
 			Cache: p.cache, List: p.listProwlarr, Proxies: p.listProwlarrProxies, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(),
 		},
-		IndexerTester: adapters.ConnectionTester{
+		IndexerTester: connect.ConnectionTester{
 			Cache: p.cache, Indexer: p.indexerClientFactory(), Downloader: p.downloaderClientFactory(),
 			Clock: clock.NewSystem(), Specs: p.specs,
 		},
-		DownloaderTester: adapters.ConnectionTester{
+		DownloaderTester: connect.ConnectionTester{
 			Cache: p.cache, Indexer: p.indexerClientFactory(), Downloader: p.downloaderClientFactory(), FS: p.fsys,
 			Clock: clock.NewSystem(),
-			SharedCategories: adapters.Prowlarr{
+			SharedCategories: arrlink.Prowlarr{
 				Cache: p.cache, List: p.listProwlarr, Lidarr: p.arrClientFactory(), Clock: clock.NewSystem(),
 			}.SharedCategories,
 		},
-		DownloaderKinds: adapters.DownloaderKinds{},
-		IndexerKinds:    adapters.IndexerKinds{Specs: p.specs},
+		DownloaderKinds: connect.DownloaderKinds{},
+		IndexerKinds:    connect.IndexerKinds{Specs: p.specs},
 		ProviderHidden:  p.providerHidden, ProviderTuned: p.providerTuned,
 		ProviderDefinitions: definitionsAdmin{p: p},
 		Webhooks:            webhookAdmin{p: p}, InboundWebhooks: inboundWebhookAdmin{p: p}, ConfigExtras: configExtras{p: p},
@@ -1054,29 +1062,29 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		TVProviders:       p.tvProviders(),
 		RemoteImages:      p.remoteImages(),
 		ImageCrops:        p.fullImageCrops(),
-		LibraryHealth: adapters.LibraryHealth{
+		LibraryHealth: monitoring.LibraryHealth{
 			Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library),
 			Desired: library.NewDesired(p.library), BlockedContent: library.NewBlockedContentStore(p.library),
 			Counters: library.NewCounters(p.library),
 		},
-		Search:       adapters.Search{Search: library.NewSearch(p.library)},
-		Unidentified: adapters.Unidentified{Unidentified: library.NewUnidentified(p.library)},
-		UnidentifiedResolver: adapters.UnidentifiedResolver{
+		Search:       workcatalog.Search{Search: library.NewSearch(p.library)},
+		Unidentified: review.Unidentified{Unidentified: library.NewUnidentified(p.library)},
+		UnidentifiedResolver: review.UnidentifiedResolver{
 			Unidentified: library.NewUnidentified(p.library), Identity: library.NewIdentity(p.library), Attempts: library.NewAttempts(p.library), Cache: p.cache,
-			PlacingFiles: adapters.MediaTypes{Registry: p.media}.PlacingFilesOf, Clock: clock.NewSystem(),
+			PlacingFiles: workcatalog.MediaTypes{Registry: p.media}.PlacingFilesOf, Clock: clock.NewSystem(),
 			Moves: p.renameEngine(), FS: p.fsys, Objects: library.NewPhysical(p.library),
 		},
-		Artwork: adapters.Artwork{Artworks: library.NewArtworks(p.library), Works: library.NewWorks(p.library)},
-		ArtworkChoices: adapters.ArtworkChoices{
+		Artwork: persons.Artwork{Artworks: library.NewArtworks(p.library), Works: library.NewWorks(p.library)},
+		ArtworkChoices: persons.ArtworkChoices{
 			Artworks: library.NewArtworks(p.library),
-			Works:    library.NewWorks(p.library), Picturing: adapters.MediaTypes{Registry: p.media}.PicturingOf, People: p.musicPictures(),
+			Works:    library.NewWorks(p.library), Picturing: workcatalog.MediaTypes{Registry: p.media}.PicturingOf, People: p.musicPictures(),
 			Organisations: library.NewOrganisations(p.library),
-			Fallback:      adapters.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()},
+			Fallback:      persons.ProviderPictures{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library), Clock: clock.NewSystem()},
 		},
 		HuntBudget:       p.huntBudget,
 		DownloaderSpeeds: p.downloaderSpeeds,
-		ImportDecisions:  adapters.ImportDecisions{Decisions: library.NewImportDecisions(p.library)}.ForWork,
-		Statistics:       adapters.Statistics{Rollup: statistics.NewRollup(p.statistics)},
+		ImportDecisions:  review.ImportDecisions{Decisions: library.NewImportDecisions(p.library)}.ForWork,
+		Statistics:       monitoring.Statistics{Rollup: statistics.NewRollup(p.statistics)},
 		IndexerUsage: func(ctx context.Context) (map[int64]apiserver.IndexerUse, error) {
 			counted, err := statistics.NewRollup(p.statistics).IndexerUsage(ctx, clock.NewSystem().Now())
 			if err != nil {
@@ -1088,21 +1096,21 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			}
 			return use, nil
 		},
-		FileRates:      adapters.FileRates{Works: library.NewWorks(p.library)}.ForCategory,
-		QualityPreview: adapters.QualityPreview{Cache: p.cache, Registry: p.media}.Preview,
-		Duplicates: adapters.Duplicates{
-			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: adapters.MediaTypes{Registry: p.media}.DuplicatesByName, Registry: p.media,
+		FileRates:      monitoring.FileRates{Works: library.NewWorks(p.library)}.ForCategory,
+		QualityPreview: storage.QualityPreview{Cache: p.cache, Registry: p.media}.Preview,
+		Duplicates: storage.Duplicates{
+			Store: library.NewDuplicates(p.library), Settings: p.cache, ByName: workcatalog.MediaTypes{Registry: p.media}.DuplicatesByName, Registry: p.media,
 		},
-		SimilarVideos:      adapters.SimilarVideos{Store: p.similarVideos(), Queue: p.queueSimilarVideos},
-		RecycleBinContents: adapters.RecycleBinContents{Bin: library.NewRecycleBin(p.library, p.fsys, clock.NewSystem()).WithOnline(p.rootOnline)},
-		DuplicateResolver: adapters.DuplicateResolver{
+		SimilarVideos:      storage.SimilarVideos{Store: p.similarVideos(), Queue: p.queueSimilarVideos},
+		RecycleBinContents: storage.RecycleBinContents{Bin: library.NewRecycleBin(p.library, p.fsys, clock.NewSystem()).WithOnline(p.rootOnline)},
+		DuplicateResolver: storage.DuplicateResolver{
 			FS: p.fsys, Physical: library.NewPhysical(p.library), Recycle: p.recycleBin(),
 			Recycler: p.fileRemover(), Settings: p.cache, Desired: library.NewDesired(p.library),
-			Realign: adapters.WorkMerger{Identity: library.NewIdentity(p.library), Registry: p.media, Logger: p.logger}.Realign,
+			Realign: workcatalog.WorkMerger{Identity: library.NewIdentity(p.library), Registry: p.media, Logger: p.logger}.Realign,
 		},
-		Ignores:     adapters.Ignores{Store: library.NewRecommendations(p.library)},
-		FileDefects: adapters.FileDefects{Defects: library.NewFileDefects(p.library), Desired: library.NewDesired(p.library), Recycler: p.fileRemover()},
-		IncompleteDiscographies: adapters.IncompleteDiscographies{
+		Ignores:     review.Ignores{Store: library.NewRecommendations(p.library)},
+		FileDefects: review.FileDefects{Defects: library.NewFileDefects(p.library), Desired: library.NewDesired(p.library), Recycler: p.fileRemover()},
+		IncompleteDiscographies: monitoring.IncompleteDiscographies{
 			Coverage: statistics.NewRollup(p.statistics), People: library.NewPeople(p.library),
 		},
 		FS:                       p.fsys,
@@ -1112,117 +1120,117 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		VideoPictures:            videoPictures{process: p},
 		DiscoverRefresher:        discoverRefresher{process: p},
 		DiscoverAutoAddPreviewer: discoverPreviewer{process: p},
-		DiscoverPool:             adapters.Recommendations{Pool: library.NewRecommendations(p.library), AgeOf: p.certificationAge, MediaTypeOf: p.mediaTypeOf},
+		DiscoverPool:             persons.Recommendations{Pool: library.NewRecommendations(p.library), AgeOf: p.certificationAge, MediaTypeOf: p.mediaTypeOf},
 		UnreadableFiles:          unreadableFiles{process: p},
 		ConfigPath:               p.configPath,
-		People: adapters.People{
+		People: persons.People{
 			Now:    func() int64 { return p.now().Unix() },
-			People: library.NewPeople(p.library), Works: library.NewWorks(p.library), Roles: adapters.MediaTypes{Registry: p.media}.RoleKeys,
-			Categories:            adapters.Categories{Cache: p.cache},
-			Profiling:             adapters.MediaTypes{Registry: p.media}.ProfilingIn(adapters.Categories{Cache: p.cache}),
-			OrganisationProfiling: adapters.MediaTypes{Registry: p.media}.OrganisationProfilingIn(adapters.Categories{Cache: p.cache}),
+			People: library.NewPeople(p.library), Works: library.NewWorks(p.library), Roles: workcatalog.MediaTypes{Registry: p.media}.RoleKeys,
+			Categories:            settingsview.Categories{Cache: p.cache},
+			Profiling:             workcatalog.MediaTypes{Registry: p.media}.ProfilingIn(settingsview.Categories{Cache: p.cache}),
+			OrganisationProfiling: workcatalog.MediaTypes{Registry: p.media}.OrganisationProfilingIn(settingsview.Categories{Cache: p.cache}),
 			Clock:                 clock.NewSystem(), Warm: p.warmPerson, Gaps: peopleGaps,
 			Picture: func(ctx context.Context, personID int64) string {
 				source, _ := library.NewArtworks(p.library).CurrentSource(ctx, "person", personID)
 				return source
 			},
 		},
-		Organisations: adapters.Organisations{Now: func() int64 { return p.now().Unix() }, Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library)},
-		ArtistActions: adapters.ArtistActions{
+		Organisations: persons.Organisations{Now: func() int64 { return p.now().Unix() }, Organisations: library.NewOrganisations(p.library), Works: library.NewWorks(p.library)},
+		ArtistActions: persons.ArtistActions{
 			People: library.NewPeople(p.library), Monitor: p.worksMonitor(),
 			SearchArtist: p.searchArtistJob, RefreshArtist: p.refreshArtistJob,
 		},
-		WorkExclusions: adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
+		WorkExclusions: workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		Favorites:      library.NewFavorites(p.library, clock.NewSystem()),
-		Requests:       webhookRequests{Requests: adapters.Requests{Requests: library.NewRequests(p.library, clock.NewSystem())}, p: p},
-		WantedParts: adapters.WantedParts{
-			Works: library.NewWorks(p.library), Categories: adapters.Categories{Cache: p.cache}, Clock: clock.NewSystem(),
-			PartPosition: adapters.MediaTypes{Registry: p.media}.PartPosition, GroupLabel: adapters.MediaTypes{Registry: p.media}.GroupLabel,
+		Requests:       webhookRequests{Requests: acquire.Requests{Requests: library.NewRequests(p.library, clock.NewSystem())}, p: p},
+		WantedParts: acquire.WantedParts{
+			Works: library.NewWorks(p.library), Categories: settingsview.Categories{Cache: p.cache}, Clock: clock.NewSystem(),
+			PartPosition: workcatalog.MediaTypes{Registry: p.media}.PartPosition, GroupLabel: workcatalog.MediaTypes{Registry: p.media}.GroupLabel,
 		},
-		WorkRefresher: adapters.WorkRefresher{Works: library.NewWorks(p.library), Refreshing: adapters.MediaTypes{Registry: p.media}.RefreshingOf},
-		PersonRemover: adapters.People{Subscriptions: library.NewSubscriptions(p.library), People: library.NewPeople(p.library)},
-		PersonEditor:  adapters.People{People: library.NewPeople(p.library)},
-		Follower: adapters.Follow{
+		WorkRefresher: persons.WorkRefresher{Works: library.NewWorks(p.library), Refreshing: workcatalog.MediaTypes{Registry: p.media}.RefreshingOf},
+		PersonRemover: persons.People{Subscriptions: library.NewSubscriptions(p.library), People: library.NewPeople(p.library)},
+		PersonEditor:  persons.People{People: library.NewPeople(p.library)},
+		Follower: persons.Follow{
 			Service: p.followService(), People: library.NewPeople(p.library), Organisations: library.NewOrganisations(p.library),
 		},
-		Links:            adapters.Links{Config: p.linkConfig(), Queue: p.queue},
-		BlockedContent:   adapters.BlockedContent{Blocks: library.NewBlockedContentStore(p.library)},
-		Packs:            adapters.Packs{Packs: library.NewPacks(p.library)},
+		Links:            storage.Links{Config: p.linkConfig(), Queue: p.queue},
+		BlockedContent:   acquire.BlockedContent{Blocks: library.NewBlockedContentStore(p.library)},
+		Packs:            workcatalog.Packs{Packs: library.NewPacks(p.library)},
 		RemoveAndBlocker: p.fileRemover(),
-		Playback:         adapters.Playback{Physical: library.NewPhysical(p.library), Cache: p.cache},
+		Playback:         storage.Playback{Physical: library.NewPhysical(p.library), Cache: p.cache},
 		ComicPages:       p.comicPages(),
-		ReadingPlaces:    adapters.ReadingPlaces{Store: library.NewReadingPositions(p.library)},
+		ReadingPlaces:    workcatalog.ReadingPlaces{Store: library.NewReadingPositions(p.library)},
 		Transcoder:       p.transcoder,
-		TranscodeItems: adapters.Transcode{
+		TranscodeItems: storage.Transcode{
 			Library: library.NewTranscodeItems(p.library, clock.NewSystem()), Service: p.transcodeService(), Stats: statistics.NewTranscodes(p.statistics), Settings: p.cache,
 		},
-		ImportSessions: adapters.ImportSessions{
+		ImportSessions: review.ImportSessions{
 			Sessions: library.NewImportSessions(p.library),
 			Revert: library.NewImportRevert(
 				library.NewImportSessions(p.library), library.NewPhysical(p.library), library.NewIdentity(p.library),
-				p.recycleBin(), adapters.RootFolderPath(p.cache),
+				p.recycleBin(), settingsview.RootFolderPath(p.cache),
 			),
-			Manual: p.manualCommitter(), Libraries: adapters.Categories{Cache: p.cache}, RootPath: adapters.RootFolderPath(p.cache),
+			Manual: p.manualCommitter(), Libraries: settingsview.Categories{Cache: p.cache}, RootPath: settingsview.RootFolderPath(p.cache),
 			Rescan: func(ctx context.Context, rootFolderID, categoryID int64, directories []string) {
 				_, _ = scan.EnqueueDirectories(ctx, p.queue, rootFolderID, categoryID, directories)
 			},
 			EnqueuePlacement: func(ctx context.Context, payload importjob.CommitPayload) (jobs.EnqueueResult, error) {
 				return importjob.EnqueueCommit(ctx, p.queue, payload)
 			},
-			CommitsHeld: adapters.MediaTypes{Registry: p.media}.CommitsHeldImports,
+			CommitsHeld: workcatalog.MediaTypes{Registry: p.media}.CommitsHeldImports,
 			PlacementRunning: func(ctx context.Context, sessionID int64) (bool, error) {
 				return p.queue.HasActive(ctx, importjob.CommitActionKey(sessionID))
 			},
 			Clock: clock.NewSystem(),
 		},
-		ImportInspector:    adapters.ImportInspector{Queue: p.queue, Settings: p.cache, FS: p.fsys, Workspace: p.config.Paths.CacheDir},
+		ImportInspector:    review.ImportInspector{Queue: p.queue, Settings: p.cache, FS: p.fsys, Workspace: p.config.Paths.CacheDir},
 		FingerprintRetrier: fingerprintRetrier{p: p},
-		DrainStarter: adapters.Drain{
+		DrainStarter: storage.Drain{
 			Config: drainjob.Config{
-				Roots: adapters.DrainRoots{Cache: p.cache}, Files: library.NewPhysical(p.library),
+				Roots: settingsview.DrainRoots{Cache: p.cache}, Files: library.NewPhysical(p.library),
 				MoveJobs: library.NewMoveJobs(p.library), Queue: p.queue, Clock: clock.NewSystem(),
 			},
 			Cache: p.cache,
 		},
-		WorkMover: adapters.WorkMove{
+		WorkMover: storage.WorkMove{
 			Config: drainjob.Config{
-				Roots: adapters.DrainRoots{Cache: p.cache}, Files: library.NewPhysical(p.library),
+				Roots: settingsview.DrainRoots{Cache: p.cache}, Files: library.NewPhysical(p.library),
 				MoveJobs: library.NewMoveJobs(p.library), Queue: p.queue, Clock: clock.NewSystem(),
 			},
 			Files: library.NewPhysical(p.library), Works: library.NewWorks(p.library), Cache: p.cache,
 		},
 		VanishedFiles: p.vanishedFiles(),
-		ReadingLists:  adapters.ReadingLists{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library)},
-		Crossovers: adapters.Crossovers{
+		ReadingLists:  workcatalog.ReadingLists{Reader: library.NewSeriesReader(p.library), Series: library.NewSeries(p.library)},
+		Crossovers: workcatalog.Crossovers{
 			Crossovers: library.NewCrossovers(p.library), Desired: library.NewDesired(p.library), SharedFiles: p.enqueueSharedFiles,
 		},
-		Franchises: adapters.LibraryFranchises{
+		Franchises: persons.LibraryFranchises{
 			Cache: p.cache, Registry: p.media, Store: library.NewFranchises(p.library), Clock: clock.NewSystem(),
 			MonitorWork: func(ctx context.Context, workID int64) error {
 				_, err := p.worksMonitor().MonitorWork(ctx, workID, apiserver.MonitorScope{Monitored: true})
 				return err
 			},
 		},
-		WorkNumbering:       adapters.WorkNumbering{Works: library.NewWorks(p.library), Registry: p.media},
-		FileSettingPreviews: adapters.FileSettingPreviews{Cache: p.cache, Registry: p.media},
-		WorkCoverage:        adapters.WorkCoverage{Works: library.NewWorks(p.library), Coverage: library.NewCoverage(p.library), Registry: p.media},
-		WorkReleaseFilters:  adapters.WorkReleaseFilters{Works: library.NewWorks(p.library), Filters: library.NewReleaseFilters(p.library), Registry: p.media},
-		TagPolicies:         adapters.TagPolicies{Policies: library.NewTagPolicies(p.library), Tags: library.NewPeople(p.library), Settings: p.cache, Works: library.NewWorks(p.library), Filters: library.NewReleaseFilters(p.library), Store: p.library},
-		WorkMerger: adapters.WorkMerger{
+		WorkNumbering:       workcatalog.WorkNumbering{Works: library.NewWorks(p.library), Registry: p.media},
+		FileSettingPreviews: storage.FileSettingPreviews{Cache: p.cache, Registry: p.media},
+		WorkCoverage:        acquire.WorkCoverage{Works: library.NewWorks(p.library), Coverage: library.NewCoverage(p.library), Registry: p.media},
+		WorkReleaseFilters:  acquire.WorkReleaseFilters{Works: library.NewWorks(p.library), Filters: library.NewReleaseFilters(p.library), Registry: p.media},
+		TagPolicies:         acquire.TagPolicies{Policies: library.NewTagPolicies(p.library), Tags: library.NewPeople(p.library), Settings: p.cache, Works: library.NewWorks(p.library), Filters: library.NewReleaseFilters(p.library), Store: p.library},
+		WorkMerger: workcatalog.WorkMerger{
 			Identity: library.NewIdentity(p.library), History: statistics.NewHistory(p.statistics), Registry: p.media, Logger: p.logger,
 		},
-		MoveJobs:       adapters.MoveJobs{MoveJobs: library.NewMoveJobs(p.library), Queue: p.queue, Clock: clock.NewSystem()},
-		Navigation:     adapters.MediaTypes{Registry: p.media},
-		MediaTypes:     adapters.MediaTypes{Registry: p.media},
-		LibraryTracks:  adapters.Tracks{Tracks: library.NewTrackParts(p.library)},
-		LibraryArtists: adapters.Artists{People: library.NewPeople(p.library), Now: func() int64 { return p.now().Unix() }},
-		RenameStarter:  adapters.Rename{Registry: p.media, Settings: p.cache, Engine: p.renameEngine()},
+		MoveJobs:       storage.MoveJobs{MoveJobs: library.NewMoveJobs(p.library), Queue: p.queue, Clock: clock.NewSystem()},
+		Navigation:     workcatalog.MediaTypes{Registry: p.media},
+		MediaTypes:     workcatalog.MediaTypes{Registry: p.media},
+		LibraryTracks:  workcatalog.Tracks{Tracks: library.NewTrackParts(p.library)},
+		LibraryArtists: persons.Artists{People: library.NewPeople(p.library), Now: func() int64 { return p.now().Unix() }},
+		RenameStarter:  storage.Rename{Registry: p.media, Settings: p.cache, Engine: p.renameEngine()},
 		LibraryMover:   p.libraryMove(),
 		Replanning:     library.NewDesired(p.library),
-		NamingSchemes:  adapters.NamingSchemes{Registry: p.media},
+		NamingSchemes:  storage.NamingSchemes{Registry: p.media},
 		// time.Local.String() reports "Local"; the name the operator set is the useful one.
 		Timezone: p.timezone,
-		Egress:   adapters.Egress{Prober: prober},
+		Egress:   connect.Egress{Prober: prober},
 	})
 }
 
@@ -1309,46 +1317,46 @@ func (p *process) reportRootFolders() {
 // worksMonitor is the album- and track-level monitoring surface, shared by
 // the API and by the track search that has to want a track before it can
 // look for one.
-func (p *process) worksMonitor() adapters.WorksMonitor {
-	return adapters.WorksMonitor{
+func (p *process) worksMonitor() workcatalog.WorksMonitor {
+	return workcatalog.WorksMonitor{
 		RatingLimit: p.ratingLimit, WantedVideos: p.wantedVideos,
 		Identity: library.NewIdentity(p.library), Works: library.NewWorks(p.library),
-		Desired: library.NewDesired(p.library), Categories: adapters.Categories{Cache: p.cache},
-		Libraries: adapters.Categories{Cache: p.cache}, Remover: p.fileRemover(),
-		DefaultProfileID: p.defaultQualityProfileID, ProfileFor: adapters.Categories{Cache: p.cache}.ProfileFor,
+		Desired: library.NewDesired(p.library), Categories: settingsview.Categories{Cache: p.cache},
+		Libraries: settingsview.Categories{Cache: p.cache}, Remover: p.fileRemover(),
+		DefaultProfileID: p.defaultQualityProfileID, ProfileFor: settingsview.Categories{Cache: p.cache}.ProfileFor,
 		Clock: clock.NewSystem(), Fresh: p.freshWindow, Logger: p.logger,
-		Monitoring: adapters.MediaTypes{Registry: p.media}.MonitoringOf, GroupLabel: adapters.MediaTypes{Registry: p.media}.GroupLabel,
-		Exclusions: library.NewExclusions(p.library), ScanHonoursExclusions: adapters.MediaTypes{Registry: p.media}.ScanHonoursExclusions,
+		Monitoring: workcatalog.MediaTypes{Registry: p.media}.MonitoringOf, GroupLabel: workcatalog.MediaTypes{Registry: p.media}.GroupLabel,
+		Exclusions: library.NewExclusions(p.library), ScanHonoursExclusions: workcatalog.MediaTypes{Registry: p.media}.ScanHonoursExclusions,
 	}
 }
 
 // fileRemover is ADR-53's own composed action, shared by the unwanted-files
 // screen and by deleting an album with its files.
-func (p *process) fileRemover() adapters.RemoveAndBlock {
-	return adapters.RemoveAndBlock{
+func (p *process) fileRemover() acquire.RemoveAndBlock {
+	return acquire.RemoveAndBlock{
 		Action: library.NewRemoveAndBlock(
 			p.recycleBin(),
 			library.NewBlockedContentStore(p.library), library.NewBlocklistStore(p.library),
 			library.NewDesired(p.library), library.NewPhysical(p.library),
-			adapters.RootFolderPath(p.cache),
+			settingsview.RootFolderPath(p.cache),
 		),
 		Physical: library.NewPhysical(p.library), Clock: clock.NewSystem(),
 	}
 }
 
 // vanishedFiles is the one view of mass vanishes a full scan held back, for the root list and the health checks.
-func (p *process) vanishedFiles() adapters.VanishedFiles {
-	return adapters.VanishedFiles{
+func (p *process) vanishedFiles() review.VanishedFiles {
+	return review.VanishedFiles{
 		Scans: library.NewScans(p.library), Physical: library.NewPhysical(p.library),
 		Sweeps: p.mediaSweeps(), Cache: p.cache, Logger: p.logger,
 	}
 }
 
 // arrSync is the *Arr import over the real stores: the API's import and preview, and the job that sends monitoring back.
-func (p *process) arrSync() adapters.ArrSync {
-	return adapters.ArrSync{
+func (p *process) arrSync() arrlink.ArrSync {
+	return arrlink.ArrSync{
 		SafeMode: p.config.SafeMode,
-		Progress: adapters.NewArrProgress(), Registry: p.media, Importers: p.arrImporters(),
+		Progress: arrlink.NewArrProgress(), Registry: p.media, Importers: p.arrImporters(),
 		Cache: p.cache, Identity: library.NewIdentity(p.library), People: library.NewPeople(p.library),
 		Imports: library.NewArrImports(p.library), Desired: library.NewDesired(p.library), Subscriptions: library.NewSubscriptions(p.library),
 		Reverter: library.NewArrImportRevert(
@@ -1356,7 +1364,7 @@ func (p *process) arrSync() adapters.ArrSync {
 			library.NewPeople(p.library), library.NewSubscriptions(p.library),
 		),
 		Clock: clock.NewSystem(), Lidarr: p.arrClientFactory(), Probe: p.arrProbeClientFactory(),
-		Setup: adapters.ArrSetup{Cache: p.cache, Clock: clock.NewSystem(), FS: p.fsys}, Links: library.NewArrLinks(p.library), Logger: p.logger,
+		Setup: arrlink.ArrSetup{Cache: p.cache, Clock: clock.NewSystem(), FS: p.fsys}, Links: library.NewArrLinks(p.library), Logger: p.logger,
 		AfterFolders: func(ctx context.Context) {
 			if _, err := p.enqueueLibraryScans(ctx); err != nil {
 				p.logger.Warn("scan after a pull added root folders not started", slog.Any("error", err))
@@ -1444,8 +1452,8 @@ func (p *process) partListingTypes() []string {
 }
 
 // systemHealth is the health check set the System page and the health webhooks read.
-func (p *process) systemHealth() adapters.SystemHealth {
-	return adapters.SystemHealth{
+func (p *process) systemHealth() monitoring.SystemHealth {
+	return monitoring.SystemHealth{
 		Cache: p.cache, Acquisitions: library.NewAcquisitions(p.library), Vanished: p.vanishedFiles(), ClientQueues: func(ctx context.Context) ([]poll.ClientStatus, error) {
 			_, statuses, err := p.pollJob().Queue(ctx)
 			return statuses, err

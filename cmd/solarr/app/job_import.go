@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/review"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -32,7 +34,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 	job := importjob.NewJob(importjob.Config{
 		FS:         p.fsys,
 		Sessions:   library.NewImportSessions(p.library),
-		Policy:     adapters.ImportPolicy{Cache: p.cache},
+		Policy:     settingsview.ImportPolicy{Cache: p.cache},
 		Packs:      library.NewPacks(p.library),
 		Importers:  p.batchImporters(),
 		Unassigned: unassignedImportType,
@@ -146,7 +148,7 @@ func (p *process) extraFileExtensions(categoryID int64) []string {
 	if !found {
 		return nil
 	}
-	return adapters.MediaTypes{Registry: p.media}.ExtraFileExtensions(category)
+	return workcatalog.MediaTypes{Registry: p.media}.ExtraFileExtensions(category)
 }
 
 // lookupGroupID resolves a library's "chown group" name in this container's own group database.
@@ -234,7 +236,7 @@ func (p *process) recycleSourceArchive(ctx context.Context, categoryID *int64, s
 	if categoryID != nil {
 		categoryIDs = []int64{*categoryID}
 	}
-	recycling := adapters.RecyclingFor(adapters.Categories{Cache: p.cache}, categoryIDs)
+	recycling := settingsview.RecyclingFor(settingsview.Categories{Cache: p.cache}, categoryIDs)
 	_, err := p.recycleBin().WithOnline(p.rootOnline).Put(ctx, library.PutRequest{
 		RootPath: root, OriginalPath: file, Reason: library.ReasonImported, Retain: recycling.Retain,
 	})
@@ -251,10 +253,10 @@ func (p *process) libraryKind(categoryID int64) string {
 }
 
 // mediaSweeps answers the sweep of each library's type, the adult type claiming its files in other types' roots.
-func (p *process) mediaSweeps() adapters.MediaSweeps {
-	return adapters.MediaSweeps{
+func (p *process) mediaSweeps() workcatalog.MediaSweeps {
+	return workcatalog.MediaSweeps{
 		Registry: p.media, Cache: p.cache, Screener: p.adultImporter(), ScreenType: screenMediaType,
-		Hold: adapters.ScreenHold{FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Clock: clock.NewSystem()},
+		Hold: review.ScreenHold{FS: p.fsys, Physical: library.NewPhysical(p.library), Unidentified: library.NewUnidentified(p.library), Clock: clock.NewSystem()},
 	}
 }
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -15,7 +15,7 @@ import (
 func (p *process) followService() follow.Service {
 	return follow.Service{
 		Subscriptions: library.NewSubscriptions(p.library), Exclusions: library.NewExclusions(p.library), Media: p.media,
-		Libraries: adapters.Categories{Cache: p.cache}, Queue: p.queue, SweepBudget: func() int { return p.cache.Snapshot().FollowSweepBudget() }, Clock: clock.NewSystem(), Logger: p.logger,
+		Libraries: settingsview.Categories{Cache: p.cache}, Queue: p.queue, SweepBudget: func() int { return p.cache.Snapshot().FollowSweepBudget() }, Clock: clock.NewSystem(), Logger: p.logger,
 	}
 }
 

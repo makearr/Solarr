@@ -5,7 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -29,7 +29,7 @@ func (p *process) registerScanJob(ctx context.Context, registry *jobs.Registry, 
 	handler := scan.NewJob(scan.Config{
 		FS:       p.fsys,
 		Scans:    library.NewScans(p.library),
-		Roots:    adapters.Roots{Cache: p.cache},
+		Roots:    settingsview.Roots{Cache: p.cache},
 		Tool:     p.tool,
 		Sweeps:   p.mediaSweeps(),
 		Physical: library.NewPhysical(p.library),

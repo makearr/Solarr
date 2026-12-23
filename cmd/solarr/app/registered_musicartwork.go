@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
@@ -28,7 +28,7 @@ func (p *process) artworkJob() media.JobRegistration {
 		Artworks:        library.NewArtworks(p.library),
 		CoverArt:        musicbrainz.NewCoverArt(client, coverArtBaseURL),
 		Pictures:        mediatool.New(nil, 0),
-		Roots:           adapters.Roots{Cache: p.cache},
+		Roots:           settingsview.Roots{Cache: p.cache},
 		HTTP:            client,
 		FS:              p.fsys,
 		ImagesDir:       p.config.Paths.MediaCoverDir,

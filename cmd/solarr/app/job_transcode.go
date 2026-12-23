@@ -9,18 +9,18 @@ import (
 	"slices"
 	"time"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
-	"github.com/makearr/Solarr/internal/platform/comicrepack"
-	"github.com/makearr/Solarr/internal/platform/fsx"
-	"github.com/makearr/Solarr/internal/platform/mediatool"
-	"github.com/makearr/Solarr/internal/platform/transcode"
-
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/storage"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/statistics"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/comicrepack"
 	"github.com/makearr/Solarr/internal/platform/events"
+	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/mediatool"
+	"github.com/makearr/Solarr/internal/platform/transcode"
 	"github.com/makearr/Solarr/internal/service/transcoder"
 )
 
@@ -205,7 +205,7 @@ func (s transcodeSettings) RootFolder(id int64) (settings.RootFolder, bool) {
 func (s transcodeSettings) Roots() []settings.RootFolder { return s.cache.Snapshot().RootFolders() }
 
 func (s transcodeSettings) Retention(categoryID int64) time.Duration {
-	return adapters.RecyclingFor(adapters.Categories{Cache: s.cache}, []int64{categoryID}).Retain
+	return settingsview.RecyclingFor(settingsview.Categories{Cache: s.cache}, []int64{categoryID}).Retain
 }
 
 func (s transcodeSettings) RootFolders(categoryID int64) []settings.RootFolder {
@@ -280,6 +280,6 @@ func (p *process) announceConversion(one transcoder.Running, running bool) {
 	}
 	p.bus.Publish(events.Event{
 		Topic: events.TopicLibrary, Entity: fmt.Sprintf("transcode_progress:%d", one.MediaObjectID), CategoryID: one.CategoryID, Kind: kind,
-		Data: adapters.RunningView(one, name, clock.NewSystem().Now()),
+		Data: storage.RunningView(one, name, clock.NewSystem().Now()),
 	})
 }

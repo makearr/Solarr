@@ -1,10 +1,10 @@
-cmd/solarr/adapters/arrcompanion.go 4
-cmd/solarr/adapters/readinglist.go 1
-cmd/solarr/adapters/transcode.go 1
+cmd/solarr/adapters/arrlink/arrcompanion.go 4
+cmd/solarr/adapters/storage/transcode.go 1
+cmd/solarr/adapters/workcatalog/readinglist.go 1
 cmd/solarr/app/job_discover.go 1
 cmd/solarr/app/job_franchise.go 2
 cmd/solarr/app/job_search.go 1
-cmd/solarr/app/realign.go 1
+cmd/solarr/app/library_realign.go 1
 internal/acquiring/indexer/definition.go 3
 internal/db/library/arrimport.go 2
 internal/db/library/series.go 1

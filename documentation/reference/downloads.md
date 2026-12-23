@@ -67,7 +67,7 @@ folders) or names a kind Solarr cannot drive.
 (`AddDirect`, ...), each with `Probe` for its connection test. `NewTorrent`, `NewUsenet` and `NewDirect` supply the
 rest: the info hash every torrent is tracked by and the magnet-or-file choice, refusing what is plainly not an NZB,
 reading a direct release, queue totals, never asking a client to pause nothing. The registry
-(`cmd/solarr/adapters/downloadclients.go`) lists the kinds; searching, polling and the connection test build every
+(`cmd/solarr/adapters/connect/downloadclients.go`) lists the kinds; searching, polling and the connection test build every
 client through it.
 
 **Seeding** (torrent clients, per client, with Remove completed on): an imported torrent stays in the client until it has

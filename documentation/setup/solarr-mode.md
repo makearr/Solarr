@@ -12,7 +12,7 @@ One instance-wide setting, `general.solarr_mode`, in Settings, General. `SOLARR_
 
 Where each is enforced:
 
-- **Read-only**: `fsx.Guarded` wraps the process filesystem and refuses every write, rename, delete, link and permission change under a root folder (`cmd/solarr/app/solarrmode.go`). Nothing else is gated, so an import, rename or move fails with a read-only error rather than being skipped.
+- **Read-only**: `fsx.Guarded` wraps the process filesystem and refuses every write, rename, delete, link and permission change under a root folder (`cmd/solarr/app/system_mode.go`). Nothing else is gated, so an import, rename or move fails with a read-only error rather than being skipped.
 - **Searches**: `indexerConns` and `searchConns` return no indexers, which every automatic and interactive search shares.
 - **Downloads**: `dispatch.Dispatch.Paused` refuses a send and keeps held releases waiting; an interactive pick answers "Downloads are paused".
 - **Companion**: Solarr follows the *Arrs and never searches or downloads itself.

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -27,7 +27,7 @@ func (p *process) registerProbeJob(registry *jobs.Registry, executor *jobs.Execu
 		Physical:          library.NewPhysical(p.library),
 		Subtitles:         library.NewSubtitles(p.library),
 		Coverage:          library.NewProbeCoverage(p.library, clock.NewSystem()),
-		Roots:             adapters.Roots{Cache: p.cache},
+		Roots:             settingsview.Roots{Cache: p.cache},
 		Tool:              mediatool.New(nil, 0),
 		FS:                p.fsys,
 		PerceptualHashing: func() bool { return p.cache.Snapshot().VideoPerceptualHash() },

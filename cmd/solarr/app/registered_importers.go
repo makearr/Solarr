@@ -3,7 +3,8 @@ package app
 import (
 	"context"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/workcatalog"
 	"github.com/makearr/Solarr/internal/acquiring/judge"
 	"github.com/makearr/Solarr/internal/acquiring/releasefacts"
 	"github.com/makearr/Solarr/internal/db/library"
@@ -70,12 +71,12 @@ func (p *process) importCommitter() music.Committer {
 	people := library.NewPeople(p.library)
 	return music.NewCommitter(music.CommitterConfig{
 		FS:               p.fsys,
-		Roots:            adapters.DrainRoots{Cache: p.cache},
+		Roots:            settingsview.DrainRoots{Cache: p.cache},
 		Affinity:         p.cache,
 		Physical:         library.NewPhysical(p.library),
 		Identity:         library.NewIdentity(p.library),
 		Desired:          &desired,
-		Categories:       adapters.Categories{Cache: p.cache},
+		Categories:       settingsview.Categories{Cache: p.cache},
 		BlockedContent:   library.NewBlockedContentStore(p.library),
 		Clock:            clock.NewSystem(),
 		DefaultProfileID: p.defaultQualityProfileID,
@@ -103,20 +104,20 @@ func (p *process) batchImporters() map[string]batch.Importer {
 
 // bookImporter is a book type's batch importer, placing through the same steps as a movie's.
 func (p *process) bookImporter(format book.Format) book.Importer {
-	categories := adapters.Categories{Cache: p.cache}
+	categories := settingsview.Categories{Cache: p.cache}
 	identity := library.NewIdentity(p.library)
 	return book.NewImporter(book.ImporterConfig{
 		FS: p.fsys, Physical: library.NewPhysical(p.library), Series: library.NewSeries(p.library),
 		Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 		Acquisitions: library.NewAcquisitions(p.library),
 		Placer: placer.New(placer.Config{
-			FS: p.fsys, Roots: adapters.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
+			FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
 			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 		}),
 		Resolver: p.bookResolver(format), Matcher: p.bookMatcher(format),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger,
-		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
+		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, AfterPlacing: p.afterPlacing,
 	})
 }
@@ -130,12 +131,12 @@ func (p *process) comicImporter() comic.Importer {
 			Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 			Acquisitions: library.NewAcquisitions(p.library),
 			Placer: placer.New(placer.Config{
-				FS: p.fsys, Roots: adapters.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
+				FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
 				Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 				TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 			}),
-			Categories: adapters.Categories{Cache: p.cache}, Clock: clock.NewSystem(), Logger: p.logger,
-			Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
+			Categories: settingsview.Categories{Cache: p.cache}, Clock: clock.NewSystem(), Logger: p.logger,
+			Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 			RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, AfterPlacing: p.enqueueReaderFilesFor,
 		},
 		Resolver: p.comicResolver(),
@@ -148,22 +149,22 @@ func (p *process) musicImporter() music.Importer {
 		Tool: p.mediaTool(), Search: p.musicBrainzProvider(), Albums: p.musicBrainzProvider(), AcoustID: p.acoustIDLookup(), Videos: p.musicBrainzProvider(), WantedVideo: p.acquisitionVideo, Kinds: p.libraryKind,
 		Committer: pushingCommitter{inner: p.importCommitter(), push: p.afterPlacing}, Provenance: p.acquisitionReleaseGroups, Profile: p.musicProfileGate(), Logger: p.logger,
 		Spoken:    music.BrainzSpoken{Provider: p.musicBrainzProvider()},
-		Threshold: p.acceptThreshold, Categories: adapters.Categories{Cache: p.cache},
+		Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},
 	})
 }
 
 // tvImporter is the TV module's batch importer: the same placement rules as music's commit, naming by the library's TV
 // profile.
 func (p *process) tvImporter() tv.Importer {
-	categories := adapters.Categories{Cache: p.cache}
+	categories := settingsview.Categories{Cache: p.cache}
 	service := p.tvService()
 	return tv.NewImporter(tv.ImporterConfig{
-		FS: p.fsys, Roots: adapters.DrainRoots{Cache: p.cache}, Affinity: p.cache, Physical: library.NewPhysical(p.library),
+		FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Physical: library.NewPhysical(p.library),
 		Series: service.Series, Reader: library.NewSeriesReader(p.library), Identity: library.NewIdentity(p.library),
 		Desired: library.NewDesired(p.library), Acquisitions: library.NewAcquisitions(p.library),
 		Resolver:   p.tvResolver(),
 		Categories: categories, BlockedContent: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
-		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
+		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		TransferLadder: p.transferLadder, RenameOnImport: p.renameOnImport, GroupID: lookupGroupID, BelowCutoff: p.belowCutoff, RefuseWorse: p.refuseWorseEpisode,
 		ExtraFiles: p.extraFileExtensions, SharedFiles: p.enqueueSharedFiles, AfterPlacing: p.enqueueServerFilesFor, Probe: p.probeMeasured,
 		Fingerprint: p.fingerprintVideo, SameVideos: p.sameVideos, SeriesVideos: p.seriesVideos,
@@ -174,20 +175,20 @@ func (p *process) tvImporter() tv.Importer {
 
 // movieImporter is the movie module's batch importer, placing through the same steps as TV's.
 func (p *process) movieImporter() movie.Importer {
-	categories := adapters.Categories{Cache: p.cache}
+	categories := settingsview.Categories{Cache: p.cache}
 	identity := library.NewIdentity(p.library)
 	return movie.NewImporter(movie.ImporterConfig{
 		FS: p.fsys, Physical: library.NewPhysical(p.library), Series: library.NewSeries(p.library),
 		Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 		Acquisitions: library.NewAcquisitions(p.library),
 		Placer: placer.New(placer.Config{
-			FS: p.fsys, Roots: adapters.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
+			FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
 			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 		}),
 		Resolver: p.movieResolver(), Matcher: p.movieMatcher(),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger, Snapshot: p.cache.Snapshot,
-		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
+		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured,
 		AfterPlacing: p.enqueueMovieServerFilesFor,
 	})
@@ -216,20 +217,20 @@ func (p *process) refuseWorseEpisode(ctx context.Context, categoryID, itemID int
 
 // adultImporter is the adult module's batch importer, placing through the same steps as a movie's.
 func (p *process) adultImporter() adult.Importer {
-	categories := adapters.Categories{Cache: p.cache}
+	categories := settingsview.Categories{Cache: p.cache}
 	identity := library.NewIdentity(p.library)
 	return adult.NewImporter(adult.ImporterConfig{
 		FS: p.fsys, Physical: library.NewPhysical(p.library), Series: library.NewSeries(p.library),
 		Reader: library.NewSeriesReader(p.library), Identity: identity, Desired: library.NewDesired(p.library),
 		Acquisitions: library.NewAcquisitions(p.library),
 		Placer: placer.New(placer.Config{
-			FS: p.fsys, Roots: adapters.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
+			FS: p.fsys, Roots: settingsview.DrainRoots{Cache: p.cache}, Affinity: p.cache, Identity: identity,
 			Blocked: library.NewBlockedContentStore(p.library), Clock: clock.NewSystem(), Logger: p.logger,
 			TransferLadder: p.transferLadder, GroupID: lookupGroupID,
 		}),
 		Resolver: p.adultResolver(), Matcher: p.adultMatcher(), Held: library.NewHeldNames(p.library),
 		Categories: categories, Clock: clock.NewSystem(), Logger: p.logger, Snapshot: p.cache.Snapshot,
-		Exclusions:     adapters.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
+		Exclusions:     workcatalog.WorkExclusions{Exclusions: library.NewExclusions(p.library)},
 		RenameOnImport: p.renameOnImport, ExtraFiles: p.extraFileExtensions, Probe: p.probeMeasured, AfterPlacing: p.enqueueAdultServerFilesFor,
 	})
 }

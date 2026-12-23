@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/makearr/Solarr/cmd/solarr/adapters"
+	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -88,7 +88,7 @@ func (c pushClients) Pusher(ctx context.Context, server settings.MediaServer) (m
 // serverPush is the push service every placing, moving and recycling seam records into.
 func (p *process) serverPush() serverpush.Service {
 	return serverpush.Service{
-		Settings: p.cache, Roots: adapters.DrainRoots{Cache: p.cache}, Queue: library.NewMediaServerPending(p.library),
+		Settings: p.cache, Roots: settingsview.DrainRoots{Cache: p.cache}, Queue: library.NewMediaServerPending(p.library),
 		Clients: pushClients{p}, Scheduler: pushScheduler{p}, Clock: clock.NewSystem(), Logger: p.logger,
 	}
 }
@@ -151,7 +151,7 @@ func (p *process) recordMoveJobPush(ctx context.Context, moveJobID int64) {
 		p.logger.Warn("could not list a move job for the media servers", "move_job_id", moveJobID, "error", err)
 		return
 	}
-	roots := adapters.DrainRoots{Cache: p.cache}
+	roots := settingsview.DrainRoots{Cache: p.cache}
 	renamed := 0
 	for _, item := range items {
 		if item.State != library.MoveItemDone {
