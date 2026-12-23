@@ -204,7 +204,7 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 		}
 		// Units held for review still read their files from the workspace; the weekly sweep clears it later.
 		if !j.holdsQueuedUnits(ctx, workspace) {
-			if err := unpack.RemoveTree(j.fsys, workspace); err != nil {
+			if _, err := fsx.RemoveTree(j.fsys, workspace); err != nil {
 				j.logger.Warn("import workspace not removed", slog.String("workspace", workspace), slog.Any("error", err))
 			} else if payload.Origin == library.ImportOriginManual && !payload.Preview && j.placedAll(ctx, workspace) {
 				j.retireArchives(ctx, payload.SourcePath, payload.CategoryID)
@@ -313,14 +313,14 @@ func (j *Job) unpack(ctx context.Context, payload Payload) (workspace string, op
 		j.logger.Info("source waits for its held units; archives not opened again", slog.String("source_path", sourcePath))
 		return workspace, 0, nil
 	}
-	if err := unpack.RemoveTree(j.fsys, workspace); err != nil {
+	if _, err := fsx.RemoveTree(j.fsys, workspace); err != nil {
 		j.logger.Warn("import workspace not cleared", slog.String("workspace", workspace), slog.Any("error", err))
 		return "", 0, nil
 	}
 	opened, err := unpack.Expand(ctx, j.fsys, sourcePath, workspace, j.limits())
 	if err != nil {
 		j.logger.Warn("archives could not be opened", slog.String("source_path", sourcePath), slog.Any("error", err))
-		_ = unpack.RemoveTree(j.fsys, workspace)
+		_, _ = fsx.RemoveTree(j.fsys, workspace)
 		return "", 0, nil
 	}
 	if opened > 0 {

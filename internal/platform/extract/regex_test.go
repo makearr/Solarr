@@ -1,6 +1,9 @@
 package extract
 
 import (
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -64,5 +67,29 @@ func TestAPatternIsCompiledOnce(t *testing.T) {
 	}
 	if first != second {
 		t.Error("the same pattern compiled twice")
+	}
+}
+
+func TestAFullPatternCacheStartsOver(t *testing.T) {
+	for i := range maxCachedPatterns + 1 {
+		if _, err := Compiled(fmt.Sprintf("^full-cache-%d$", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, _ := Compiled("^after-the-cache-filled$")
+	if second, _ := Compiled("^after-the-cache-filled$"); first != second {
+		t.Error("a pattern used after the cache filled is compiled every time")
+	}
+}
+
+func TestXMLNestedWithoutEndIsRefused(t *testing.T) {
+	nested := func(depth int) []byte {
+		return []byte(strings.Repeat("<a>", depth) + strings.Repeat("</a>", depth))
+	}
+	if _, err := XMLValue(nested(maxXMLDepth)); err != nil {
+		t.Errorf("at the limit: %v", err)
+	}
+	if _, err := XMLValue(nested(maxXMLDepth + 1)); !errors.Is(err, errXMLTooDeep) {
+		t.Errorf("one over the limit = %v, want errXMLTooDeep", err)
 	}
 }

@@ -145,7 +145,7 @@ func peek7z(ctx context.Context, r io.ReaderAt, size int64, want func(Entry) int
 }
 
 func peekRar(ctx context.Context, path string, want func(Entry) int64, maxEntries int) ([]Peeked, bool, error) {
-	reader, err := rardecode.OpenReader(path)
+	reader, err := rardecode.OpenReader(path, rardecode.MaxDictionarySize(maxRarDictionary))
 	if err != nil {
 		return nil, false, fmt.Errorf("archive: open rar %s: %w", path, err)
 	}

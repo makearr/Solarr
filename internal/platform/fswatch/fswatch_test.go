@@ -112,3 +112,27 @@ func TestWatcher_AFullQueueStillLeavesOneOverflowMarker(t *testing.T) {
 		t.Errorf("last queued = %+v, want the Overflow marker", last)
 	}
 }
+
+func TestWatcher_CloseEndsEventsAndLaterCallsAreHarmless(t *testing.T) {
+	root := t.TempDir()
+	w, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Add(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case _, open := <-w.Events():
+		if open {
+			t.Error("an event after Close, want the channel closed")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("Close left the reader running")
+	}
+	w.Remove(root)
+	w.RemoveTree(root)
+}

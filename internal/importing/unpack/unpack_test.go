@@ -104,7 +104,7 @@ func TestRemoveTree_DeletesChildrenFirst(t *testing.T) {
 	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
 	put(t, fsys, "/ws/a/b/c.mp3", []byte("x"))
 	put(t, fsys, "/ws/d.mp3", []byte("x"))
-	if err := unpack.RemoveTree(fsys, "/ws"); err != nil {
+	if _, err := fsx.RemoveTree(fsys, "/ws"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fsys.Stat("/ws"); err == nil {

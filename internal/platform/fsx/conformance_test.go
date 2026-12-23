@@ -42,7 +42,10 @@ func TestConformance(t *testing.T) {
 		{"OpenSupportsSeekAndReadAt", conformSeekAndReadAt},
 		{"SafeJoinRejectsTraversal", conformSafeJoinTraversal},
 		{"SafeJoinRejectsASymlinkEscape", conformSafeJoinSymlinkEscape},
+		{"SafeJoinRejectsADanglingSymlinkEscape", conformSafeJoinDanglingEscape},
 		{"SafeJoinAcceptsAContainedPath", conformSafeJoinContained},
+		{"WriteAtomicTakesTheLongestName", conformWriteAtomicLongName},
+		{"RemoveTreeUnlinksSymlinksAndCountsFiles", conformRemoveTree},
 		{"WriteAtomicLeavesNoTemporaryOnFailure", conformWriteAtomicFailure},
 		{"CreateSecretIsNotReadableByOthers", conformCreateSecretMode},
 		{"WriteAtomicSecretLandsRestricted", conformWriteAtomicSecretMode},
@@ -501,5 +504,54 @@ func conformChmodAndChtimes(t *testing.T, fsys fsx.FS, root string) {
 	fileInfo, err := fsys.Stat(path)
 	if err != nil || fileInfo.Mode.Perm() != 0o664 || !fileInfo.ModTime.Equal(released) {
 		t.Errorf("file = %+v, %v; want mode 0664 modified %v", fileInfo, err, released)
+	}
+}
+
+func conformSafeJoinDanglingEscape(t *testing.T, fsys fsx.FS, root string) {
+	outside := filepath.Join(filepath.Dir(root), "not-there-yet")
+	if err := fsys.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Fatalf("Symlink: %v", err)
+	}
+	if got, err := fsx.SafeJoin(fsys, root, "link"); err == nil {
+		t.Errorf("SafeJoin through a dangling link = %q, want a refusal", got)
+	}
+}
+
+func conformWriteAtomicLongName(t *testing.T, fsys fsx.FS, root string) {
+	path := filepath.Join(root, strings.Repeat("ä", 125)+".flac")
+	err := fsx.WriteAtomic(fsys, path, func(w io.Writer) error { _, err := io.WriteString(w, "audio"); return err })
+	if err != nil {
+		t.Fatalf("WriteAtomic with a 255-byte name: %v", err)
+	}
+	if got := readFile(t, fsys, path); got != "audio" {
+		t.Errorf("read back %q, want %q", got, "audio")
+	}
+}
+
+func conformRemoveTree(t *testing.T, fsys fsx.FS, root string) {
+	if err := fsys.MkdirAll(filepath.Join(root, "work/deep"), 0o755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	if err := fsys.MkdirAll(filepath.Join(root, "kept"), 0o755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	for _, name := range []string{"work/a", "work/deep/b", "kept/c"} {
+		writeFile(t, fsys, filepath.Join(root, name), name)
+	}
+	if err := fsys.Symlink(filepath.Join(root, "kept"), filepath.Join(root, "work/link")); err != nil {
+		t.Fatalf("Symlink: %v", err)
+	}
+	files, err := fsx.RemoveTree(fsys, filepath.Join(root, "work"))
+	if files != 3 || err != nil {
+		t.Errorf("RemoveTree = %d, %v, want 3 files and no error", files, err)
+	}
+	if _, err := fsys.Lstat(filepath.Join(root, "work")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the tree is still there: %v", err)
+	}
+	if got := readFile(t, fsys, filepath.Join(root, "kept/c")); got != "kept/c" {
+		t.Errorf("the link's target lost its file: %q", got)
+	}
+	if files, err := fsx.RemoveTree(fsys, filepath.Join(root, "work")); files != 0 || err != nil {
+		t.Errorf("RemoveTree of nothing = %d, %v, want 0 and no error", files, err)
 	}
 }

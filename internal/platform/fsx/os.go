@@ -112,7 +112,7 @@ func (OS) ReadDir(path string) ([]DirEntry, error) {
 
 // Resolve expands symlinks in the part of path that exists and keeps the rest
 // verbatim, so a destination can be checked for containment before it is created.
-func (OS) Resolve(path string) (string, error) { return resolveExisting(path) }
+func (OS) Resolve(path string) (string, error) { return resolveExisting(path, 0) }
 
 // DiskUsage reports statfs(2) for the filesystem holding path; free is Bavail, not Bfree, since root's reserve is not this process's to use.
 func (OS) DiskUsage(path string) (totalBytes, freeBytes int64, err error) {
@@ -143,7 +143,10 @@ func (OS) FilesystemID(path string) (string, error) {
 	return fmt.Sprintf("dev:%d", uint64(stat.Dev)), nil //nolint:unconvert // Dev's width differs by platform
 }
 
-func resolveExisting(path string) (string, error) {
+// maxDanglingLinks bounds a chain of links whose targets do not exist, as the kernel bounds a chain that does.
+const maxDanglingLinks = 40
+
+func resolveExisting(path string, links int) (string, error) {
 	cleaned := filepath.Clean(path)
 	resolved, err := filepath.EvalSymlinks(cleaned)
 	if err == nil {
@@ -153,11 +156,22 @@ func resolveExisting(path string) (string, error) {
 		return "", err
 	}
 
+	// A link to something missing is followed too: a write through it would land at its target, outside the root.
+	if target, err := os.Readlink(cleaned); err == nil {
+		if links >= maxDanglingLinks {
+			return "", syscall.ELOOP
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(cleaned), target)
+		}
+		return resolveExisting(target, links+1)
+	}
+
 	parent := filepath.Dir(cleaned)
 	if parent == cleaned {
 		return cleaned, nil // reached the filesystem root without finding it
 	}
-	resolvedParent, err := resolveExisting(parent)
+	resolvedParent, err := resolveExisting(parent, links)
 	if err != nil {
 		return "", err
 	}

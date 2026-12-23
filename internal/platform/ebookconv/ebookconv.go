@@ -1,4 +1,4 @@
-// Package ebookconv converts ebooks: epub written and repacked in pure Go, and every other format through pandoc when
+// Package ebookconv converts ebooks: epub written in pure Go, and every other format through pandoc when
 // the image carries it (the -full variant); a machine without pandoc simply offers fewer conversions.
 package ebookconv
 
@@ -6,11 +6,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html"
 	"io"
-	"path"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/platform/boundedio"
@@ -27,9 +28,8 @@ type Runner interface {
 var ErrNeedsPandoc = errors.New("ebookconv: this conversion needs pandoc, which is not installed (the -full image carries it)")
 
 const (
-	// maxMarkup and maxMember cap what is read into memory; past them the conversion fails instead of truncating.
+	// maxMarkup caps what is read into memory; past it the conversion fails instead of truncating.
 	maxMarkup = 64 << 20
-	maxMember = 512 << 20
 	pandoc    = "pandoc"
 	container = `<?xml version="1.0"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`
@@ -67,62 +67,23 @@ func HTMLToEPUB(title string, markup io.Reader, out io.Writer) error {
 	}
 	chapter := `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>` + html.EscapeString(title) + `</title></head><body>` + string(raw) + `</body></html>`
 	opf := `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>` +
-		html.EscapeString(title) + `</dc:title><dc:identifier id="id">solarr-` + fmt.Sprint(len(raw)) + `</dc:identifier><dc:language>en</dc:language></metadata><manifest><item id="c" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>`
+		html.EscapeString(title) + `</dc:title><dc:identifier id="id">solarr-` + identifier(title, raw) + `</dc:identifier><dc:language>en</dc:language></metadata><manifest><item id="c" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>`
 	writer := zipbest.NewWriter(out)
 	if err := writeStored(writer, "mimetype", []byte("application/epub+zip")); err != nil {
 		return err
 	}
-	for name, content := range map[string]string{"META-INF/container.xml": container, "OEBPS/content.opf": opf, "OEBPS/chapter.xhtml": chapter} {
-		if err := writeDeflated(writer, name, []byte(content)); err != nil {
+	for _, member := range []struct{ name, content string }{{"META-INF/container.xml", container}, {"OEBPS/content.opf", opf}, {"OEBPS/chapter.xhtml", chapter}} {
+		if err := writeDeflated(writer, member.name, []byte(member.content)); err != nil {
 			return err
 		}
 	}
 	return writer.Close()
 }
 
-// RepackEPUB copies an epub with its mimetype first and stored, as readers require, and without the litter desktop
-// tools leave in an archive.
-func RepackEPUB(source io.ReaderAt, size int64, out io.Writer) error {
-	reader, err := zip.NewReader(source, size)
-	if err != nil {
-		return fmt.Errorf("ebookconv: open epub: %w", err)
-	}
-	writer := zipbest.NewWriter(out)
-	if err := writeStored(writer, "mimetype", []byte("application/epub+zip")); err != nil {
-		return err
-	}
-	for _, file := range reader.File {
-		name := file.Name
-		if name == "mimetype" || file.FileInfo().IsDir() || litter(name) {
-			continue
-		}
-		content, err := readFile(file)
-		if err != nil {
-			return err
-		}
-		if err := writeDeflated(writer, name, content); err != nil {
-			return err
-		}
-	}
-	return writer.Close()
-}
-
-func litter(name string) bool {
-	base := path.Base(name)
-	return strings.HasPrefix(name, "__MACOSX/") || base == ".DS_Store" || base == "Thumbs.db"
-}
-
-func readFile(file *zip.File) ([]byte, error) {
-	opened, err := file.Open()
-	if err != nil {
-		return nil, fmt.Errorf("ebookconv: open %s: %w", file.Name, err)
-	}
-	defer func() { _ = opened.Close() }()
-	content, err := boundedio.ReadAll(opened, maxMember)
-	if err != nil {
-		return nil, fmt.Errorf("ebookconv: read %s: %w", file.Name, err)
-	}
-	return content, nil
+// identifier tells one book from another to a reader app, and is the same each time the same text is converted.
+func identifier(title string, content []byte) string {
+	sum := sha256.Sum256(append([]byte(title+"\x00"), content...))
+	return hex.EncodeToString(sum[:16])
 }
 
 func writeStored(writer *zip.Writer, name string, content []byte) error {

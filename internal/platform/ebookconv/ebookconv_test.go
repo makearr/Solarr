@@ -50,21 +50,20 @@ func TestTextToEPUBMakesAReadableEpubWithEscapedParagraphs(t *testing.T) {
 	}
 }
 
-func TestRepackEPUBKeepsTheContentAndDropsDesktopLitter(t *testing.T) {
-	var source bytes.Buffer
-	writer := zip.NewWriter(&source)
-	for _, name := range []string{"OEBPS/chapter.xhtml", ".DS_Store", "__MACOSX/x", "mimetype"} {
-		entry, _ := writer.Create(name)
-		_, _ = entry.Write([]byte("body of " + name))
+func TestTheSameTextMakesTheSameEpubAndAnotherTextAnotherIdentifier(t *testing.T) {
+	convert := func(text string) []byte {
+		var out bytes.Buffer
+		if err := ebookconv.TextToEPUB("Lantern", strings.NewReader(text), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Bytes()
 	}
-	_ = writer.Close()
-	var out bytes.Buffer
-	if err := ebookconv.RepackEPUB(bytes.NewReader(source.Bytes()), int64(source.Len()), &out); err != nil {
-		t.Fatal(err)
+	first := convert("abcd")
+	if !bytes.Equal(first, convert("abcd")) {
+		t.Error("two conversions of one text differ")
 	}
-	got := entries(t, out.Bytes())
-	if len(got) != 2 || got["OEBPS/chapter.xhtml"] != "body of OEBPS/chapter.xhtml" || got["mimetype"] != "application/epub+zip" {
-		t.Errorf("repacked = %v", got)
+	if entries(t, first)["OEBPS/content.opf"] == entries(t, convert("dcba"))["OEBPS/content.opf"] {
+		t.Error("two texts of one length share an identifier")
 	}
 }
 

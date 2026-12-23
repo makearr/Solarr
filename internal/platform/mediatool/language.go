@@ -1,6 +1,9 @@
 package mediatool
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // languageCodes maps the ISO 639-2 spellings taggers write to the two-letter codes profiles use.
 var languageCodes = map[string]string{
@@ -54,7 +57,7 @@ func LanguageCode(raw string) string {
 func lyricsLanguages(tags Tags) []string {
 	var found []string
 	add := func(raw string) {
-		if code := normaliseLanguage(raw); code != "" && !contains(found, code) {
+		if code := normaliseLanguage(raw); code != "" && !slices.Contains(found, code) {
 			found = append(found, code)
 		}
 	}
@@ -83,18 +86,9 @@ func lyricsLanguages(tags Tags) []string {
 func audioLanguages(streamLanguages []string, tags Tags) []string {
 	var found []string
 	for _, raw := range append(streamLanguages, tags["language"]) {
-		if code := normaliseLanguage(raw); code != "" && !contains(found, code) {
+		if code := normaliseLanguage(raw); code != "" && !slices.Contains(found, code) {
 			found = append(found, code)
 		}
 	}
 	return found
-}
-
-func contains(list []string, value string) bool {
-	for _, item := range list {
-		if item == value {
-			return true
-		}
-	}
-	return false
 }

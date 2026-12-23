@@ -52,3 +52,38 @@ func TestDemandChecksADisabledProberOncePerInterval(t *testing.T) {
 		t.Fatalf("Demand after the interval = %+v after %d asks, want %+v after 2", later, asked, want)
 	}
 }
+
+type failing struct{ asked *int }
+
+func (f failing) RoundTrip(*http.Request) (*http.Response, error) {
+	*f.asked++
+	return nil, io.ErrUnexpectedEOF
+}
+
+func TestDemandAsksAgainSoonAfterAFailureAndKeepsNothingOfACancelledCheck(t *testing.T) {
+	fake := clock.NewFakeAtEpoch()
+	asked := 0
+	client := httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil),
+		httpx.NewLimiter(fake, httpx.Config{Defaults: httpx.Limits{}}, httpx.NoJitter),
+		httpx.NewBreaker(fake, httpx.BreakerConfig{FailureThreshold: 100, Cooldown: time.Minute}),
+		httpx.ClientConfig{Provider: "egress-test", UserAgent: "test", Transport: failing{asked: &asked}})
+	prober := New(Config{Endpoint: "https://echo.test", Interval: time.Hour, Client: client, Clock: fake})
+
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got := prober.Demand(cancelled); got != (Status{}) {
+		t.Errorf("a cancelled check left %+v, want nothing", got)
+	}
+	asked = 0
+	if got := prober.Demand(t.Context()); got.Err == "" || asked != 1 {
+		t.Fatalf("Demand = %+v after %d asks, want a failure after 1", got, asked)
+	}
+	fake.Advance(4 * time.Minute)
+	if prober.Demand(t.Context()); asked != 1 {
+		t.Errorf("asked %d times within the retry pause, want 1", asked)
+	}
+	fake.Advance(time.Minute)
+	if prober.Demand(t.Context()); asked != 2 {
+		t.Errorf("asked %d times after the retry pause, want 2", asked)
+	}
+}

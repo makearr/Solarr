@@ -130,10 +130,8 @@ func NewClient(c clock.Clock, guard *Guard, limiter *Limiter, breaker *Breaker, 
 				if err := guard.CheckURL(request.URL); err != nil {
 					return err
 				}
-				if request.URL.Host != via[0].URL.Host {
-					for _, name := range credentialHeaders {
-						request.Header.Del(name)
-					}
+				if leavesOrigin(via[0].URL, request.URL) {
+					keepPublicHeaders(request.Header)
 				}
 				return checkProxiedDestination(request.Context(), guard, config.Proxy, request)
 			},
@@ -359,8 +357,25 @@ func (c *Client) Get(ctx context.Context, url string) (*http.Response, error) {
 	return c.Do(ctx, request)
 }
 
-// credentialHeaders are the headers that carry a secret; Go drops only Authorization and Cookie on a redirect to another host.
-var credentialHeaders = []string{"X-Api-Key", "X-Emby-Token", "Authorization", "Cookie"}
+// publicHeaders are all a redirect to another host may carry. Every service names its key header differently, and the
+// Referer net/http adds is the previous URL with the API key in its query.
+var publicHeaders = map[string]bool{
+	"User-Agent": true, "Accept": true, "Accept-Language": true, "Accept-Encoding": true, "Content-Type": true, "Range": true,
+	"If-None-Match": true, "If-Modified-Since": true,
+}
+
+// leavesOrigin says a redirect goes to another host, or drops from https to plain http where anyone on the way can read it.
+func leavesOrigin(from, to *url.URL) bool {
+	return from.Host != to.Host || (from.Scheme == "https" && to.Scheme == "http")
+}
+
+func keepPublicHeaders(header http.Header) {
+	for name := range header {
+		if !publicHeaders[http.CanonicalHeaderKey(name)] {
+			delete(header, name)
+		}
+	}
+}
 
 // ErrNotFound is a 404 GetJSON met: the provider knows nothing under what was asked.
 var ErrNotFound = errors.New("httpx: not found")

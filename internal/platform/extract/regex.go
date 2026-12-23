@@ -47,12 +47,15 @@ func Compiled(pattern string) (*regexp2.Regexp, error) {
 		return nil, fmt.Errorf("spec: pattern %q: %w", pattern, err)
 	}
 	re.MatchTimeout = matchTimeout
-	if patternCount.Load() < maxCachedPatterns {
-		if stored, loaded := patterns.LoadOrStore(pattern, re); loaded {
-			return stored.(*regexp2.Regexp), nil
-		}
-		patternCount.Add(1)
+	// A full cache starts over: refusing new entries would recompile every pattern of a spec used from then on.
+	if patternCount.Load() >= maxCachedPatterns {
+		patterns.Clear()
+		patternCount.Store(0)
 	}
+	if stored, loaded := patterns.LoadOrStore(pattern, re); loaded {
+		return stored.(*regexp2.Regexp), nil
+	}
+	patternCount.Add(1)
 	return re, nil
 }
 

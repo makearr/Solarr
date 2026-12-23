@@ -595,18 +595,22 @@ func TestClient_ACredentialHeaderDoesNotFollowARedirectToAnotherHost(t *testing.
 		target     string
 		wantHeader string
 	}{
-		"another host": {"https://other.example/y", ""},
-		"same host":    {"https://arr.example/y", "secret"},
+		"another host":        {"https://other.example/y", ""},
+		"same host":           {"https://arr.example/y", "secret"},
+		"same host, no https": {"http://arr.example/y", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			transport := &roundTripper{responses: []*http.Response{respond(http.StatusFound, map[string]string{"Location": test.target}), respond(http.StatusOK, nil)}}
 			client, _, _, _ := newTestClient(t, transport)
-			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://arr.example/x", nil)
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://arr.example/x?apikey=secret", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			request.Header.Set("X-Api-Key", "secret")
-			request.Header.Set("X-Emby-Token", "secret")
+			credentials := []string{"X-Api-Key", "X-Emby-Token", "ApiKey", "X-Mal-Client-Id", "X-Named-By-A-Spec"}
+			for _, name := range credentials {
+				request.Header.Set(name, "secret")
+			}
+			request.Header.Set("Accept", "application/json")
 
 			response, err := client.Do(t.Context(), request)
 			if err != nil {
@@ -614,10 +618,16 @@ func TestClient_ACredentialHeaderDoesNotFollowARedirectToAnotherHost(t *testing.
 			}
 			_ = response.Body.Close()
 			followed := transport.requests[len(transport.requests)-1].Header
-			for _, name := range []string{"X-Api-Key", "X-Emby-Token"} {
+			for _, name := range credentials {
 				if got := followed.Get(name); got != test.wantHeader {
 					t.Errorf("%s on the followed request = %q, want %q", name, got, test.wantHeader)
 				}
+			}
+			if test.wantHeader == "" && followed.Get("Referer") != "" {
+				t.Errorf("Referer = %q, want none: it carries the key in the query", followed.Get("Referer"))
+			}
+			if got := followed.Get("Accept"); got != "application/json" {
+				t.Errorf("Accept = %q, want it kept", got)
 			}
 		})
 	}

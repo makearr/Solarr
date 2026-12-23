@@ -169,6 +169,18 @@ func TestRepack_ReencodesToWebPAndRenamesThePage(t *testing.T) {
 	}
 }
 
+func TestRepack_AConvertedPageNeverTakesALaterPagesName(t *testing.T) {
+	fsys := newFS()
+	put(t, fsys, "/lib/a.cbz", zipOf(t, []member{{"1.png", noisyPNG(t, 120, 180)}, {"1.webp", []byte("another page")}}))
+	if _, err := comicrepack.Repack(t.Context(), fsys, "/lib/a.cbz", "/lib/out.cbz", "/lib/.work", comicrepack.Aim{Format: "webp", Quality: 60}, nil); err != nil {
+		t.Fatal(err)
+	}
+	got := readZip(t, fsys, "/lib/out.cbz")
+	if len(got) != 3 || string(got["1.webp"]) != "another page" {
+		t.Errorf("pages = %q with 1.webp = %d bytes, want both pages and the later one unchanged", got["\x00order"], len(got["1.webp"]))
+	}
+}
+
 func TestRepack_DownscalesToThePageSizeAndNeverUpscales(t *testing.T) {
 	fsys := newFS()
 	big, small := noisyPNG(t, 400, 600), noisyPNG(t, 100, 150)

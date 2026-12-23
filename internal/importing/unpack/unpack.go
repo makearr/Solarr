@@ -184,37 +184,6 @@ func folderName(relative string) string {
 	return name
 }
 
-// RemoveTree deletes a workspace, children first.
-func RemoveTree(fsys fsx.FS, root string) error {
-	info, err := fsys.Lstat(root)
-	if err != nil {
-		if isMissing(err) {
-			return nil
-		}
-		return err
-	}
-	if !info.IsDir || info.Mode&fs.ModeSymlink != 0 {
-		return fsys.Remove(root)
-	}
-	entries, err := fsys.ReadDir(root)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		child := path.Join(root, entry.Name)
-		if entry.IsDir {
-			if err := RemoveTree(fsys, child); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := fsys.Remove(child); err != nil {
-			return err
-		}
-	}
-	return fsys.Remove(root)
-}
-
 // SweepOlderThan removes the workspaces of dir last touched before cutoff and answers how many; a missing dir is none.
 func SweepOlderThan(fsys fsx.FS, dir string, cutoff time.Time) (int, error) {
 	rootInfo, err := fsys.Lstat(dir)
@@ -244,7 +213,7 @@ func SweepOlderThan(fsys fsx.FS, dir string, cutoff time.Time) (int, error) {
 		if !info.ModTime.Before(cutoff) {
 			continue
 		}
-		if err := RemoveTree(fsys, folder); err != nil {
+		if _, err := fsx.RemoveTree(fsys, folder); err != nil {
 			return removed, err
 		}
 		removed++

@@ -271,39 +271,14 @@ func (f Folders) remove(watchNames, dropNames []string, deleteFiles bool) error 
 		}
 	}
 	for _, name := range dropNames {
-		if err := removeAll(f.FS, path.Join(f.Drop, name)); err != nil {
-			return err
+		if _, err := fsx.RemoveTree(f.FS, path.Join(f.Drop, name)); err != nil {
+			return fmt.Errorf("blackhole: remove %s: %w", name, err)
 		}
 	}
 	for _, name := range watchNames {
-		if err := removeAll(f.FS, path.Join(f.Watch, name)); err != nil {
-			return err
+		if _, err := fsx.RemoveTree(f.FS, path.Join(f.Watch, name)); err != nil {
+			return fmt.Errorf("blackhole: remove %s: %w", name, err)
 		}
-	}
-	return nil
-}
-
-func removeAll(fsys fsx.FS, at string) error {
-	info, err := fsys.Lstat(at)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("blackhole: stat %s: %w", path.Base(at), err)
-	}
-	if info.IsDir {
-		children, err := fsys.ReadDir(at)
-		if err != nil {
-			return fmt.Errorf("blackhole: read %s: %w", path.Base(at), err)
-		}
-		for _, child := range children {
-			if err := removeAll(fsys, path.Join(at, child.Name)); err != nil {
-				return err
-			}
-		}
-	}
-	if err := fsys.Remove(at); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("blackhole: remove %s: %w", path.Base(at), err)
 	}
 	return nil
 }

@@ -4,6 +4,7 @@ package probe
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -675,7 +676,7 @@ func (j *Job) verifyEnd(ctx context.Context, file library.UnmeasuredFile, absolu
 	if err := iogate.OnDisk(ctx, "", []string{absolute}, func() error {
 		failure = decoder.DecodeTail(ctx, absolute, duration)
 		return ctx.Err()
-	}); err != nil {
+	}); err != nil || errors.Is(failure, mediatool.ErrTailUndecided) {
 		return
 	}
 	if failure == nil {

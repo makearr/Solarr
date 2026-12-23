@@ -1,4 +1,4 @@
-// Package comicrepack rewrites a comic archive (cbz, cbr, cb7, cbt) as a store-only cbz in natural page order,
+// Package comicrepack rewrites a comic archive (cbz, cbr, cb7, cbt) as a cbz in natural page order,
 // optionally converting the pages to one image format and bringing them down to a page size.
 package comicrepack
 
@@ -73,7 +73,7 @@ func Repack(ctx context.Context, fsys fsx.FS, source, output, scratch string, ai
 	if err := fsys.MkdirAll(scratch, 0o755); err != nil {
 		return Result{}, fmt.Errorf("comicrepack: scratch folder: %w", err)
 	}
-	defer removeTree(fsys, scratch)
+	defer func() { _, _ = fsx.RemoveTree(fsys, scratch) }()
 	limits := archive.DefaultLimits()
 	limits.MinFreeBytes = scratchMargin
 	if err := archive.ExtractComic(ctx, fsys, source, scratch, limits); err != nil {
@@ -85,7 +85,11 @@ func Repack(ctx context.Context, fsys fsx.FS, source, output, scratch string, ai
 	}
 	slices.SortStableFunc(files, func(a, b entry) int { return naturalCompare(strings.ToLower(a.rel), strings.ToLower(b.rel)) })
 	var result Result
-	used := map[string]bool{}
+	// Every name the archive already has is taken, so a converted page never lands on a later page's name.
+	used := make(map[string]bool, len(files))
+	for _, file := range files {
+		used[strings.ToLower(file.rel)] = true
+	}
 	err = fsx.WriteAtomic(fsys, output, func(out io.Writer) error {
 		writer := zipbest.NewWriter(out)
 		for index, file := range files {
@@ -101,7 +105,12 @@ func Repack(ctx context.Context, fsys fsx.FS, source, output, scratch string, ai
 			if err != nil {
 				return err
 			}
-			if _, err := member.Write(body); err != nil {
+			if body == nil {
+				err = copyFile(fsys, file.abs, member)
+			} else {
+				_, err = member.Write(body)
+			}
+			if err != nil {
 				return err
 			}
 			result.Entries++
@@ -159,20 +168,6 @@ func listFiles(fsys fsx.FS, root, rel string) ([]entry, error) {
 	return out, nil
 }
 
-func removeTree(fsys fsx.FS, dir string) {
-	entries, err := fsys.ReadDir(dir)
-	if err == nil {
-		for _, each := range entries {
-			if each.IsDir {
-				removeTree(fsys, path.Join(dir, each.Name))
-			} else {
-				_ = fsys.Remove(path.Join(dir, each.Name))
-			}
-		}
-	}
-	_ = fsys.Remove(dir)
-}
-
 type outcome int
 
 const (
@@ -184,27 +179,23 @@ const (
 
 var pageFormats = map[string]string{".jpg": "jpg", ".jpeg": "jpg", ".png": "png", ".webp": "webp"}
 
-// page is one entry's name and bytes as they go into the new archive.
+// page is one entry's name and bytes as they go into the new archive; nil bytes mean the file is copied as it is, without
+// holding it in memory.
 func page(fsys fsx.FS, file entry, aim Aim, used map[string]bool) (string, []byte, outcome, error) {
-	original := func() (string, []byte, outcome, error) {
-		body, err := readAll(fsys, file.abs)
-		return file.rel, body, kept, err
-	}
 	ext := strings.ToLower(path.Ext(file.rel))
 	format, known := pageFormats[ext]
 	if !known {
-		name, body, _, err := original()
 		if imageOnly[ext] {
-			return name, body, kept, err
+			return file.rel, nil, kept, nil
 		}
-		return name, body, notAPage, err
+		return file.rel, nil, notAPage, nil
 	}
 	want := CanonicalFormat(aim.Format)
 	if want != "webp" && want != "jpg" {
 		want = format
 	}
 	if file.info.Size > maxPageBytes {
-		return original()
+		return file.rel, nil, kept, nil
 	}
 	body, err := readAll(fsys, file.abs)
 	if err != nil {
@@ -251,7 +242,7 @@ func encode(img image.Image, format string, quality int) ([]byte, error) {
 		quality = DefaultQuality
 	}
 	if format == "jpg" {
-		return artwork.EncodeJPEGAt(img, quality)
+		return artwork.EncodeAt(img, artwork.FormatJPEG, quality)
 	}
 	var buf bytes.Buffer
 	if format == "png" {
@@ -264,6 +255,16 @@ func encode(img image.Image, format string, quality int) ([]byte, error) {
 		return nil, fmt.Errorf("comicrepack: encode webp: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+func copyFile(fsys fsx.FS, abs string, into io.Writer) error {
+	file, err := fsys.Open(abs)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
+	_, err = io.Copy(into, file)
+	return err
 }
 
 func readAll(fsys fsx.FS, abs string) ([]byte, error) {

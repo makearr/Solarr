@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"image/draw"
 )
 
 // Crop is the part of a picture to keep, as fractions of its width and height from the top left corner.
@@ -56,10 +57,6 @@ func ProcessCropped(ctx context.Context, source []byte, crop *Crop) (map[Size]Im
 	rect := crop.Rect(img.Bounds())
 	// A copy, so the full-size source is not held while the sizes are made.
 	kept := image.NewRGBA(image.Rect(0, 0, rect.Dx(), rect.Dy()))
-	for y := 0; y < rect.Dy(); y++ {
-		for x := 0; x < rect.Dx(); x++ {
-			kept.Set(x, y, img.At(rect.Min.X+x, rect.Min.Y+y))
-		}
-	}
+	draw.Draw(kept, kept.Bounds(), img, rect.Min, draw.Src)
 	return processImage(kept)
 }

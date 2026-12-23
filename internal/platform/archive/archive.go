@@ -91,6 +91,9 @@ func DefaultLimits() Limits {
 	}
 }
 
+// maxRarDictionary bounds the memory a rar header can claim; the format allows up to 64 GB.
+const maxRarDictionary = 1 << 30
+
 // multipartRe recognises the three multipart naming schemes ADR-49 names:
 // "Album.part01.rar" (and "part1", no leading zero), "Album.rar"/"Album.r00"
 // and "Album.7z.001".
@@ -125,6 +128,7 @@ func (m MultipartSet) Has(name string) bool {
 // DetectMultipart groups sibling names into multipart sets keyed by base name; a name matching none of the three schemes is its own single-volume archive.
 func DetectMultipart(names []string) map[string]*MultipartSet {
 	sets := make(map[string]*MultipartSet)
+	numbered := rNumberedBases(names)
 
 	ensure := func(base string) *MultipartSet {
 		set, ok := sets[base]
@@ -174,7 +178,7 @@ func DetectMultipart(names []string) map[string]*MultipartSet {
 			// Only claim this .rar as part of an r00-style set if a sibling
 			// .r00 exists to confirm it -- otherwise every standalone .rar
 			// would spuriously "detect" as a one-volume set.
-			if hasRNumberedSibling(names, base) {
+			if numbered[base] {
 				setPrimary(ensure(base), 1, name)
 			}
 		}
@@ -182,14 +186,13 @@ func DetectMultipart(names []string) map[string]*MultipartSet {
 	return sets
 }
 
-func hasRNumberedSibling(names []string, base string) bool {
+// rNumberedBases are the base names that have an .rNN volume.
+func rNumberedBases(names []string) map[string]bool {
+	bases := map[string]bool{}
 	for _, name := range names {
-		if rNumberedRe.MatchString(name) {
-			m := rNumberedRe.FindStringSubmatch(name)
-			if m[1] == base {
-				return true
-			}
+		if m := rNumberedRe.FindStringSubmatch(name); m != nil {
+			bases[m[1]] = true
 		}
 	}
-	return false
+	return bases
 }

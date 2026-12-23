@@ -34,7 +34,9 @@ const watchMask = syscall.IN_CREATE | syscall.IN_CLOSE_WRITE | syscall.IN_DELETE
 
 // Watcher is one inotify instance.
 type Watcher struct {
-	file   *os.File
+	file *os.File
+	// fd is kept beside file: File.Fd would switch it to blocking, and Close could then not end the reader.
+	fd     int
 	events chan Event
 
 	mu     sync.Mutex
@@ -50,7 +52,7 @@ func New() (*Watcher, error) {
 		return nil, fmt.Errorf("fswatch: init inotify: %w", err)
 	}
 	w := &Watcher{
-		file: os.NewFile(uintptr(fd), "inotify"), events: make(chan Event, eventBuffer+1),
+		file: os.NewFile(uintptr(fd), "inotify"), fd: fd, events: make(chan Event, eventBuffer+1),
 		byPath: map[string]int{}, byID: map[int]string{},
 	}
 	go w.read()
@@ -72,7 +74,7 @@ func (w *Watcher) Add(dir string) error {
 	if _, watched := w.byPath[dir]; watched {
 		return nil
 	}
-	id, err := syscall.InotifyAddWatch(int(w.file.Fd()), dir, watchMask)
+	id, err := syscall.InotifyAddWatch(w.fd, dir, watchMask)
 	if errors.Is(err, syscall.ENOSPC) {
 		return ErrLimit
 	}
@@ -91,8 +93,8 @@ func (w *Watcher) Remove(dir string) {
 	dir = filepath.Clean(dir)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if id, watched := w.byPath[dir]; watched {
-		_, _ = syscall.InotifyRmWatch(int(w.file.Fd()), uint32(id))
+	if id, watched := w.byPath[dir]; watched && !w.closed {
+		_, _ = syscall.InotifyRmWatch(w.fd, uint32(id))
 		delete(w.byPath, dir)
 		delete(w.byID, id)
 	}
@@ -104,9 +106,12 @@ func (w *Watcher) RemoveTree(dir string) {
 	dir = filepath.Clean(dir)
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.closed {
+		return
+	}
 	for watched, id := range w.byPath {
 		if watched == dir || strings.HasPrefix(watched, dir+"/") {
-			_, _ = syscall.InotifyRmWatch(int(w.file.Fd()), uint32(id))
+			_, _ = syscall.InotifyRmWatch(w.fd, uint32(id))
 			delete(w.byPath, watched)
 			delete(w.byID, id)
 		}
@@ -135,8 +140,8 @@ func (w *Watcher) Close() error {
 		w.mu.Unlock()
 		return nil
 	}
+	defer w.mu.Unlock()
 	w.closed = true
-	w.mu.Unlock()
 	return w.file.Close()
 }
 

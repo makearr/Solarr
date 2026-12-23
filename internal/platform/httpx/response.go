@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/makearr/Solarr/internal/platform/boundedio"
 )
 
 // ReadLimited reads a response body up to limit bytes and rejects a response
@@ -17,22 +19,11 @@ func ReadLimited(body io.Reader, limit int64) ([]byte, error) {
 	if limit < 0 || limit == int64(^uint64(0)>>1) {
 		return nil, fmt.Errorf("httpx: invalid response limit %d", limit)
 	}
-	data, err := io.ReadAll(io.LimitReader(body, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > limit {
-		return nil, &TooLargeError{Limit: limit}
-	}
-	return data, nil
+	return boundedio.ReadAll(body, limit)
 }
 
 // TooLargeError reports a response with more bytes than the caller allows; asking again returns the same body.
-type TooLargeError struct{ Limit int64 }
-
-func (e *TooLargeError) Error() string {
-	return fmt.Sprintf("httpx: response exceeds %d bytes", e.Limit)
-}
+type TooLargeError = boundedio.TooLargeError
 
 // ResponseClass decides behaviour, which is the part that matters (§16).
 type ResponseClass string

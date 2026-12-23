@@ -115,32 +115,11 @@ func Sync(ctx context.Context, fsys fsx.FS, from, to string) (copied, removed in
 		if present[entry.Name] {
 			continue
 		}
-		n, err := removeTree(fsys, filepath.Join(to, entry.Name), entry.IsDir)
+		n, err := fsx.RemoveTree(fsys, filepath.Join(to, entry.Name))
 		removed += n
 		if err != nil {
 			return copied, removed, err
 		}
 	}
 	return copied, removed, nil
-}
-
-// removeTree deletes a target-only entry and, for a directory, everything below it; a symlink is unlinked, never followed.
-// It answers how many files it removed.
-func removeTree(fsys fsx.FS, target string, isDir bool) (int, error) {
-	if !isDir {
-		return 1, fsys.Remove(target)
-	}
-	children, err := fsys.ReadDir(target)
-	if err != nil {
-		return 0, err
-	}
-	removed := 0
-	for _, child := range children {
-		n, err := removeTree(fsys, filepath.Join(target, child.Name), child.IsDir)
-		removed += n
-		if err != nil {
-			return removed, err
-		}
-	}
-	return removed, fsys.Remove(target)
 }

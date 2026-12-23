@@ -82,8 +82,9 @@ func TestSecret_Mask(t *testing.T) {
 		masked   string
 	}{
 		{"absent", "", false, ""},
-		{"long enough to hint", "sk-abcdefghijklmnop", true, "sk-…nop"},
+		{"long enough to hint", "sk-abcdefghijklmnopqr", true, "sk-…pqr"},
 		// Revealing three of six characters is most of a six-character secret.
+		{"a password shows none of itself", "hunter2hunter2", true, strings.Repeat("•", 14)},
 		{"too short to hint", "abcdef", true, "••••••"},
 	}
 

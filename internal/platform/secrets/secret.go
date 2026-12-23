@@ -49,7 +49,8 @@ func (s Secret) Mask() Masked {
 	}
 
 	value := string(s)
-	const minimumToHint = 12
+	// Six shown characters must stay a small part of the whole; a typical password is shorter than this and shows none.
+	const minimumToHint = 20
 	if len(value) < minimumToHint {
 		return Masked{HasValue: true, Masked: strings.Repeat("•", len(value))}
 	}

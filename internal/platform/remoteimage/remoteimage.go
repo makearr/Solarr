@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/makearr/Solarr/internal/platform/artwork"
@@ -22,6 +21,7 @@ import (
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/hitcount"
 	"github.com/makearr/Solarr/internal/platform/httpx"
+	"github.com/makearr/Solarr/internal/platform/keyedlock"
 )
 
 // ErrNotAllowed means the address is neither on a provider's image host nor one the library holds.
@@ -77,13 +77,7 @@ type Cache struct {
 	// Crops answers the part of a picture to keep when its sizes are made; optional.
 	Crops Crops
 
-	mu    sync.Mutex
-	locks map[string]*imageLock
-}
-
-type imageLock struct {
-	mu   sync.Mutex
-	refs int
+	locks keyedlock.Locks
 }
 
 // DefaultHosts are the CDNs the TV, film, book and album providers' pictures live on.
@@ -158,7 +152,7 @@ func (c *Cache) ensure(ctx context.Context, address string, trusted bool) (strin
 		return key, nil
 	}
 	c.Lookups.Miss()
-	release := c.lockFor(key)
+	release := c.locks.Lock(key)
 	defer release()
 	if c.cached(key) || c.stored(key) {
 		return key, nil
@@ -215,7 +209,7 @@ func (c *Cache) renew(key string) {
 // again at once when they were kept for the library (the cache refetches on its next view).
 func (c *Cache) Recrop(ctx context.Context, address string) error {
 	key := Key(address)
-	release := c.lockFor(key)
+	release := c.locks.Lock(key)
 	wasStored := c.stored(key)
 	for _, dir := range []string{c.Dir, c.CoverDir} {
 		if dir == "" {
@@ -253,7 +247,7 @@ func (c *Cache) promote(ctx context.Context, address string, trusted bool) (stri
 	if err != nil || c.CoverDir == "" {
 		return key, err
 	}
-	release := c.lockFor(key)
+	release := c.locks.Lock(key)
 	defer release()
 	if c.stored(key) || !c.cached(key) {
 		return key, nil
@@ -371,31 +365,6 @@ func (c *Cache) Cached(address string) bool { return c.cached(Key(address)) }
 func (c *Cache) cached(key string) bool {
 	_, found := artwork.FindFile(c.FS, c.Dir, stemOf(key, artwork.Full))
 	return found
-}
-
-func (c *Cache) lockFor(key string) func() {
-	c.mu.Lock()
-	if c.locks == nil {
-		c.locks = map[string]*imageLock{}
-	}
-	lock := c.locks[key]
-	if lock == nil {
-		lock = &imageLock{}
-		c.locks[key] = lock
-	}
-	lock.refs++
-	c.mu.Unlock()
-
-	lock.mu.Lock()
-	return func() {
-		lock.mu.Unlock()
-		c.mu.Lock()
-		lock.refs--
-		if lock.refs == 0 && c.locks[key] == lock {
-			delete(c.locks, key)
-		}
-		c.mu.Unlock()
-	}
 }
 
 // tmdbOriginal is the path TMDB serves a picture in its full size under; its 500-pixel rendition is all a wall needs.

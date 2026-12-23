@@ -22,6 +22,9 @@ import (
 // is at most 45 characters; anything larger is not an answer to this question.
 const maxResponse = 128
 
+// retryAfterFailure is how soon a check that failed is asked again on demand, instead of after the whole interval.
+const retryAfterFailure = 5 * time.Minute
+
 // Status is the last thing the check learned. Every field is optional: a check
 // that is off, has not run, or failed reports nothing rather than a stale or
 // invented address.
@@ -112,7 +115,12 @@ func (p *Prober) Demand(ctx context.Context) Status {
 	}
 	p.asking.Lock()
 	defer p.asking.Unlock()
-	if checked := p.Status().CheckedAt; checked.IsZero() || p.clock.Since(checked) >= p.interval {
+	last := p.Status()
+	wait := p.interval
+	if last.Err != "" {
+		wait = min(wait, retryAfterFailure)
+	}
+	if last.CheckedAt.IsZero() || p.clock.Since(last.CheckedAt) >= wait {
 		p.checkOnce(ctx)
 	}
 	return p.Status()
@@ -120,6 +128,9 @@ func (p *Prober) Demand(ctx context.Context) Status {
 
 func (p *Prober) checkOnce(ctx context.Context) {
 	address, err := p.ask(ctx)
+	if err != nil && ctx.Err() != nil {
+		return // the asker went away; that says nothing about the address
+	}
 
 	p.mu.Lock()
 	defer p.mu.Unlock()

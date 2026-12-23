@@ -44,12 +44,3 @@ func edgeOf(size Size) int {
 	}
 	return int(size)
 }
-
-// Reencode decodes a stored cover and writes it again within the longest edge at the quality now in force.
-func Reencode(source []byte, longestEdge int) ([]byte, error) {
-	img, err := Decode(source)
-	if err != nil {
-		return nil, err
-	}
-	return Encode(ResizeLongestEdge(img, longestEdge))
-}

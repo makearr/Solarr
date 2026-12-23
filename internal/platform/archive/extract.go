@@ -281,7 +281,7 @@ func extractTar(ctx context.Context, fsys fsx.FS, r io.Reader, format Format, de
 // extractRar is the one format read by real path rather than through fsx --
 // see List's own doc comment for why.
 func extractRar(ctx context.Context, fsys fsx.FS, source, destDir string, b *budget) error {
-	reader, err := rardecode.OpenReader(source)
+	reader, err := rardecode.OpenReader(source, rardecode.MaxDictionarySize(maxRarDictionary))
 	if err != nil {
 		return fmt.Errorf("archive: open rar %s: %w", source, err)
 	}
