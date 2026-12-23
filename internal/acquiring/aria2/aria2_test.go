@@ -145,4 +145,33 @@ func TestDownloader_DiskErrorCodesAreLocalErrors(t *testing.T) {
 	if !got[0].LocalError || got[1].LocalError || got[0].State != download.StateFailed {
 		t.Errorf("downloads = %+v, want the disk error local and the missing resource not", got)
 	}
+	if !strings.Contains(server.Seen[0].Body, `"errorCode"`) || !strings.Contains(server.Seen[0].Body, `"uploadLength"`) {
+		t.Errorf("asked %s, want the error code and what was shared among the keys", server.Seen[0].Body)
+	}
+}
+
+func TestDownloader_ReadsWhatATorrentHasShared(t *testing.T) {
+	server := rpc(map[string]string{
+		"aria2.tellActive":  `[` + strings.Replace(status("1", "active", "aaaa", "Album", "10", "10"), `"dir"`, `"uploadLength":"25","dir"`, 1) + `]`,
+		"aria2.tellWaiting": `[]`, "aria2.tellStopped": `[]`,
+	})
+	got, err := driver(t, server, "s3cret").Downloads(t.Context(), "")
+	if err != nil || len(got) != 1 || got[0].Ratio != 2.5 || !got[0].NoSeedingTime {
+		t.Errorf("Downloads = %+v, %v; want a ratio of 2.5 and no seeding time", got, err)
+	}
+}
+
+// Every pause lists what aria2 holds once, however many downloads it names, and leaves the others alone.
+func TestDownloader_PauseListsOnceAndActsOnTheNamedOnly(t *testing.T) {
+	server := rpc(map[string]string{
+		"aria2.tellActive": `[` + status("1", "active", "aaaa", "A", "10", "4") + `,` + status("2", "active", "bbbb", "B", "10", "4") +
+			`,` + status("3", "active", "cccc", "C", "10", "4") + `]`,
+		"aria2.tellWaiting": `[]`, "aria2.tellStopped": `[]`, "aria2.forcePause": `"OK"`,
+	})
+	if err := driver(t, server, "s3cret").Pause(t.Context(), []string{"aaaa", "bbbb"}); err != nil {
+		t.Fatalf("Pause: %v", err)
+	}
+	if len(server.Seen) != 5 {
+		t.Errorf("%d requests, want three lists and two pauses", len(server.Seen))
+	}
 }

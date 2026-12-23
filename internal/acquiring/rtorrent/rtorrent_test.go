@@ -77,9 +77,9 @@ func TestDownloader_DownloadsReadsTheMulticall(t *testing.T) {
 		t.Fatalf("Downloads: %v", err)
 	}
 	want := []download.Download{
-		{ClientRef: "aaaa", Name: "Album", Category: "music", State: download.StateCompleted, SizeBytes: 10, Path: "/downloads/Album", Ratio: 1.5},
-		{ClientRef: "bbbb", Name: "Going", State: download.StateDownloading, SizeBytes: 10, SizeLeftBytes: 4, SpeedBytesPerSec: 99},
-		{ClientRef: "cccc", Name: "track.flac", State: download.StateCompleted, SizeBytes: 10, Path: "/downloads/track.flac"},
+		{ClientRef: "aaaa", NoSeedingTime: true, Name: "Album", Category: "music", State: download.StateCompleted, SizeBytes: 10, Path: "/downloads/Album", Ratio: 1.5},
+		{ClientRef: "bbbb", NoSeedingTime: true, Name: "Going", State: download.StateDownloading, SizeBytes: 10, SizeLeftBytes: 4, SpeedBytesPerSec: 99},
+		{ClientRef: "cccc", NoSeedingTime: true, Name: "track.flac", State: download.StateCompleted, SizeBytes: 10, Path: "/downloads/track.flac"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Downloads =\n%+v\nwant\n%+v", got, want)

@@ -54,6 +54,11 @@ type rpcResponse struct {
 	} `json:"error"`
 }
 
+// MethodError is aria2 answering a method with an error of its own, as opposed to not answering.
+type MethodError struct{ Method, Message string }
+
+func (e *MethodError) Error() string { return "aria2: " + e.Method + ": " + e.Message }
+
 // call performs one method, the secret first as aria2 wants it.
 func (c Client) call(ctx context.Context, method string, params []any, into any) error {
 	withSecret := []any{}
@@ -83,7 +88,7 @@ func (c Client) call(ctx context.Context, method string, params []any, into any)
 		return fmt.Errorf("aria2: decode %s: %w", method, err)
 	}
 	if parsed.Error != nil {
-		return fmt.Errorf("aria2: %s: %s", method, parsed.Error.Message)
+		return &MethodError{Method: method, Message: parsed.Error.Message}
 	}
 	if into == nil {
 		return nil
@@ -132,6 +137,7 @@ type Status struct {
 	Status          string `json:"status"`
 	TotalLength     string `json:"totalLength"`
 	CompletedLength string `json:"completedLength"`
+	UploadLength    string `json:"uploadLength"`
 	DownloadSpeed   string `json:"downloadSpeed"`
 	Dir             string `json:"dir"`
 	InfoHash        string `json:"infoHash"`
@@ -153,7 +159,8 @@ func Number(text string) int64 {
 }
 
 var statusKeys = []string{
-	"gid", "status", "totalLength", "completedLength", "downloadSpeed", "dir", "infoHash", "errorMessage", "followedBy", "bittorrent",
+	"gid", "status", "totalLength", "completedLength", "uploadLength", "downloadSpeed", "dir", "infoHash", "errorMessage",
+	"errorCode", "followedBy", "bittorrent",
 }
 
 // Downloads answers every download aria2 holds: active, waiting and stopped.

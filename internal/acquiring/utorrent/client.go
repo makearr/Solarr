@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/makearr/Solarr/internal/acquiring/download"
 	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
@@ -118,6 +119,13 @@ func (c Client) call(ctx context.Context, query url.Values, file []byte, into an
 		_ = response.Body.Close()
 		if err != nil {
 			return fmt.Errorf("utorrent: read response: %w", err)
+		}
+		// A torrent it cannot take is answered with status 200 and an error in the body.
+		var refused struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(body, &refused) == nil && refused.Error != "" {
+			return fmt.Errorf("%w: %s", download.ErrRefused, refused.Error)
 		}
 		if into == nil {
 			return nil

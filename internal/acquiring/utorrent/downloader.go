@@ -2,6 +2,7 @@ package utorrent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -42,7 +43,9 @@ func (d Downloader) AddMagnet(ctx context.Context, hash, magnet string, request 
 func (d Downloader) label(ctx context.Context, hash, category string) (string, error) {
 	if category != "" {
 		if err := d.Client.SetLabel(ctx, strings.ToUpper(hash), category); err != nil {
-			return "", fmt.Errorf("utorrent: label the torrent: %w", err)
+			// Without its label it is not found as ours again, so it does not stay behind.
+			removeErr := d.Remove(context.WithoutCancel(ctx), hash, true)
+			return "", errors.Join(fmt.Errorf("utorrent: label the torrent: %w", err), removeErr)
 		}
 	}
 	return hash, nil
@@ -68,7 +71,7 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 		downloads[i] = download.Download{
 			ClientRef: strings.ToLower(torrent.Hash), Name: torrent.Name, Category: torrent.Label, State: stateOf(torrent),
 			SizeBytes: torrent.Size, SizeLeftBytes: torrent.Remaining, SpeedBytesPerSec: torrent.DownSpeed,
-			Ratio: float64(torrent.RatioPerm) / 1000,
+			Ratio: float64(torrent.RatioPerm) / 1000, NoSeedingTime: true,
 		}
 		switch downloads[i].State {
 		case download.StateCompleted:

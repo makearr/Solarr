@@ -143,12 +143,17 @@ type Config struct {
 type Job struct {
 	config Config
 	mu     sync.Mutex
-	// vanishLogged is when each client's mass loss was last reported: a poll runs every minute and the condition
-	// outlasts it, so it is reported again only after vanishRepeat.
-	vanishLogged map[string]time.Time
+	// vanishLogged is each client's mass loss as last reported: a poll runs every minute and the condition outlasts
+	// it, so it is reported again only after vanishRepeat.
+	vanishLogged map[string]vanishReport
 	// lastRead is the latest round of client reads the queue answered from, reading the one under way.
 	lastRead *clientRead
 	reading  chan struct{}
+}
+
+type vanishReport struct {
+	at      time.Time
+	missing string
 }
 
 // vanishRepeat is how long a mass loss is left unmentioned after it was reported.
@@ -159,7 +164,7 @@ func NewJob(config Config) *Job {
 	if config.Logger == nil {
 		config.Logger = slog.Default()
 	}
-	return &Job{config: config, vanishLogged: map[string]time.Time{}}
+	return &Job{config: config, vanishLogged: map[string]vanishReport{}}
 }
 
 // Run polls every client with a download in flight and moves each download on.
@@ -191,7 +196,7 @@ func (j *Job) poll(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	seeding := j.sweepSeeding(ctx, clients, append(imported, turnedAway...))
+	seeding := j.sweepKept(ctx, clients, append(imported, turnedAway...))
 	if len(active) == 0 {
 		return seeding
 	}
@@ -212,12 +217,23 @@ func (j *Job) poll(ctx context.Context) error {
 	return errors.Join(append(failures, seeding)...)
 }
 
-// sweepSeeding removes what a client with a seed goal has kept since the import ended, once the goal is met; a download a
-// person already removed from the client is simply done.
-func (j *Job) sweepSeeding(ctx context.Context, clients map[int64]Client, imported []library.Acquisition) error {
+// removalPending ends the note of a download that is over but whose client did not take the removal; the sweep repeats it.
+const removalPending = "could not be removed from the download client yet; tried again with every check"
+
+func removalIsPending(acquisition library.Acquisition) bool {
+	return strings.HasSuffix(acquisition.LastError, removalPending)
+}
+
+// sweepKept removes what a client still holds of downloads that are over: one kept to seed once its goal is met, and
+// one whose removal failed. A download a person already removed from the client is simply done.
+func (j *Job) sweepKept(ctx context.Context, clients map[int64]Client, over []library.Acquisition) error {
 	byClient := make(map[int64][]library.Acquisition)
-	for _, acquisition := range imported {
-		if client, ok := clients[acquisition.DownloaderID]; ok && client.RemoveCompleted && client.seeds() {
+	for _, acquisition := range over {
+		client, ok := clients[acquisition.DownloaderID]
+		if !ok {
+			continue
+		}
+		if removalIsPending(acquisition) || (client.RemoveCompleted && client.seeds()) {
 			byClient[acquisition.DownloaderID] = append(byClient[acquisition.DownloaderID], acquisition)
 		}
 	}
@@ -236,7 +252,9 @@ func (j *Job) sweepSeeding(ctx context.Context, clients map[int64]Client, import
 		now := j.config.Clock.Now().Unix()
 		for _, acquisition := range acquisitions {
 			found, present := byRef[acquisition.DownloadClientRef]
-			if present {
+			pending := removalIsPending(acquisition)
+			// A refused download was judged when it was refused; only an imported one may hold files not looked at yet.
+			if present && (!pending || acquisition.State == StateImported) {
 				keep, err := j.holdsUnplaced(ctx, acquisition.ID)
 				if err != nil {
 					failures = append(failures, err)
@@ -245,7 +263,7 @@ func (j *Job) sweepSeeding(ctx context.Context, clients map[int64]Client, import
 					continue
 				}
 			}
-			if present && !client.seedGoalMet(found) {
+			if present && !pending && !client.seedGoalMet(seededSince(found, acquisition, now)) {
 				if err := j.forgetMissing(ctx, acquisition.ID); err != nil {
 					failures = append(failures, err)
 				}
@@ -266,7 +284,11 @@ func (j *Job) sweepSeeding(ctx context.Context, clients map[int64]Client, import
 					continue
 				}
 			}
-			if err := j.seedingOver(ctx, acquisition, now); err != nil && !errors.Is(err, library.ErrStateChanged) {
+			note := ""
+			if acquisition.State == StateImported && leavesFiles(client) {
+				note = j.tidyLeftovers(ctx, acquisition)
+			}
+			if err := j.over(ctx, acquisition, note, now); err != nil && !errors.Is(err, library.ErrStateChanged) {
 				failures = append(failures, err)
 			}
 		}
@@ -274,12 +296,32 @@ func (j *Job) sweepSeeding(ctx context.Context, clients map[int64]Client, import
 	return errors.Join(failures...)
 }
 
-// seedingOver records that the client holds the download no longer; a turned-away one stays FAILED.
-func (j *Job) seedingOver(ctx context.Context, acquisition library.Acquisition, now int64) error {
-	if acquisition.State == StateFailed {
-		return j.config.Acquisitions.ForgetSeeding(ctx, acquisition.ID)
+// seededSince counts, for a client that does not say how long it has seeded, from when the download ended here: it was
+// complete by then, so the goal is met late rather than never.
+func seededSince(found download.Download, acquisition library.Acquisition, now int64) download.Download {
+	if found.NoSeedingTime {
+		found.SeedingSeconds = now - acquisition.UpdatedAt
 	}
-	return j.transition(ctx, acquisition, StateCleaned, "", now)
+	return found
+}
+
+func leavesFiles(client Client) bool {
+	leaves, ok := client.Client.(download.LeavesFiles)
+	return ok && leaves.LeavesFilesOnRemove()
+}
+
+// over records that the client holds the download no longer; a turned-away one stays FAILED.
+func (j *Job) over(ctx context.Context, acquisition library.Acquisition, note string, now int64) error {
+	if acquisition.State != StateFailed {
+		return j.transition(ctx, acquisition, StateCleaned, note, now)
+	}
+	if removalIsPending(acquisition) {
+		detail := strings.TrimSuffix(strings.TrimSuffix(acquisition.LastError, removalPending), "; ")
+		if err := j.transition(ctx, acquisition, StateFailed, detail, now); err != nil {
+			return err
+		}
+	}
+	return j.config.Acquisitions.ForgetSeeding(ctx, acquisition.ID)
 }
 
 // listDownloads asks a client for the downloads of these acquisitions alone. A client that can answer by reference does;
@@ -347,15 +389,15 @@ func (j *Job) reportMassVanish(client Client, acquisitions []library.Acquisition
 		}
 	}
 	slices.Sort(missing)
-	key := client.Name + "\x00" + strings.Join(missing, "\x00")
-	now := j.config.Clock.Now()
+	report := vanishReport{at: j.config.Clock.Now(), missing: strings.Join(missing, "\x00")}
 	j.mu.Lock()
-	last, reported := j.vanishLogged[key]
-	if !reported || now.Sub(last) >= vanishRepeat {
-		j.vanishLogged = map[string]time.Time{key: now}
+	last, reported := j.vanishLogged[client.Name]
+	repeated := reported && last.missing == report.missing && report.at.Sub(last.at) < vanishRepeat
+	if !repeated {
+		j.vanishLogged[client.Name] = report
 	}
 	j.mu.Unlock()
-	if reported && now.Sub(last) < vanishRepeat {
+	if repeated {
 		return
 	}
 	j.config.Logger.Error("a download client no longer has most of Solarr's downloads; nothing is marked failed or "+
@@ -378,8 +420,12 @@ func (j *Job) massVanish(acquisitions []library.Acquisition, byRef map[string]do
 }
 
 // transition moves an acquisition on from the state this pass read it in; a row a person changed meanwhile comes back
-// as library.ErrStateChanged, which the pass drops: the next one reads the truth.
+// as library.ErrStateChanged, which the pass drops: the next one reads the truth. What a poll finds unchanged is not
+// written again, since it runs every minute.
 func (j *Job) transition(ctx context.Context, acquisition library.Acquisition, to, note string, at int64) error {
+	if acquisition.State == to && acquisition.LastError == note {
+		return nil
+	}
 	return j.config.Acquisitions.Transition(ctx, acquisition.ID, acquisition.State, to, note, at)
 }
 
@@ -673,11 +719,18 @@ func (j *Job) gather(ctx context.Context, client Client, acquisition library.Acq
 		return reported
 	}
 	target = local(target)
+	// Paths a client reports are evidence, not truth: nothing is made or moved outside the download folders.
+	if j.checkPlace(ctx, target) != "" {
+		return nil // completed says why, on the same path
+	}
 	if err := j.config.FS.MkdirAll(target, 0o755); err != nil {
 		return err
 	}
 	for _, source := range sources {
 		source = local(source)
+		if j.checkPlace(ctx, source) != "" {
+			continue
+		}
 		if _, err := j.config.FS.Stat(source); err != nil {
 			continue
 		}
@@ -722,6 +775,17 @@ func (j *Job) jobFolder(ctx context.Context, localPath string) string {
 // checkPath refuses a path outside every download folder or that does not exist (ADR-14): a path
 // the client reports is evidence, not truth, and never a reason to walk anywhere else.
 func (j *Job) checkPath(ctx context.Context, localPath string) string {
+	if problem := j.checkPlace(ctx, localPath); problem != "" {
+		return problem
+	}
+	if _, err := j.config.FS.Stat(path.Clean(localPath)); err != nil {
+		return fmt.Sprintf("%s cannot be read here: %v", localPath, err)
+	}
+	return ""
+}
+
+// checkPlace refuses a path that does not lie below a download folder, whether or not it exists.
+func (j *Job) checkPlace(ctx context.Context, localPath string) string {
 	if localPath == "" {
 		return "the download client reported no folder for this download"
 	}
@@ -744,9 +808,6 @@ func (j *Job) checkPath(ctx context.Context, localPath string) string {
 	}
 	if !inside {
 		return fmt.Sprintf("%s is outside every download folder; add the folder, or a remote path mapping on the download client", localPath)
-	}
-	if _, err := j.config.FS.Stat(clean); err != nil {
-		return fmt.Sprintf("%s cannot be read here: %v", localPath, err)
 	}
 	return ""
 }
@@ -817,7 +878,7 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 		if err := j.transition(ctx, acquisition, StateImported, "", now); err != nil {
 			return err
 		}
-		acquisition.State = StateImported
+		acquisition.State, acquisition.LastError = StateImported, ""
 		j.config.History(ctx, download.HistoryImported, acquisition, "")
 		if j.config.Imported != nil {
 			j.config.Imported(ctx, acquisition)
@@ -838,7 +899,8 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 		if err := j.config.Import(ctx, acquisition, acquisition.DownloadDir, nil); err != nil {
 			j.config.Logger.Warn("import retry did not start", slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
 		}
-		return j.transition(ctx, acquisition, StateImporting, note, now)
+		// Written although nothing changed: its time is what spaces the retries.
+		return j.config.Acquisitions.Transition(ctx, acquisition.ID, StateImporting, StateImporting, note, now)
 	case belowProfile > 0:
 		// What the probe found is not what the library wants, whatever the release's name did not say: blocklisted, the next one is grabbed.
 		return j.turnAway(ctx, client, acquisition, library.BlocklistRejectedWorse, library.UnitReasonBelowProfile, verdictOf(units))
@@ -901,11 +963,11 @@ func (j *Job) drop(ctx context.Context, client Client, acquisition library.Acqui
 		return "kept in the client until its seeding goal is met", j.config.Acquisitions.KeepSeeding(ctx, acquisition.ID)
 	}
 	if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
+		// Still in the client and running for nobody, so it is followed until the client lets go of it.
 		j.config.Logger.Warn(warning, slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
-		return "", nil
+		return removalPending, j.config.Acquisitions.KeepSeeding(ctx, acquisition.ID)
 	}
-	leaves, ok := client.Client.(download.LeavesFiles)
-	if verdict == notTurnedAway || !client.RemoveCompleted || !ok || !leaves.LeavesFilesOnRemove() {
+	if verdict == notTurnedAway || !client.RemoveCompleted || !leavesFiles(client) {
 		return "", nil
 	}
 	return j.tidyTurnedAway(ctx, acquisition), nil
@@ -922,10 +984,11 @@ func joinNote(detail, note string) string {
 // so the rest is never fetched from it again, removed from the client with what it still held, and searched for again.
 func (j *Job) finishedImported(ctx context.Context, client Client, acquisition library.Acquisition) error {
 	now := j.config.Clock.Now()
-	if err := j.transition(ctx, acquisition, StateImported, "stalled; its finished files were imported", now.Unix()); err != nil {
+	const note = "stalled; its finished files were imported"
+	if err := j.transition(ctx, acquisition, StateImported, note, now.Unix()); err != nil {
 		return err
 	}
-	acquisition.State = StateImported
+	acquisition.State, acquisition.LastError = StateImported, note
 	j.config.History(ctx, download.HistoryImported, acquisition, "the finished files of a download that stalled")
 	if j.config.Imported != nil {
 		j.config.Imported(ctx, acquisition)
@@ -940,7 +1003,10 @@ func (j *Job) finishedImported(ctx context.Context, client Client, acquisition l
 		j.config.Logger.Warn("stalled download kept: it holds files that were not imported", slog.Int64("acquisition_id", acquisition.ID))
 	} else if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
 		j.config.Logger.Warn("stalled download could not be removed from the client", slog.Int64("acquisition_id", acquisition.ID), slog.Any("error", err))
-	} else if err := j.transition(ctx, acquisition, StateCleaned, "stalled; its finished files were imported", now.Unix()); err != nil {
+		if err := j.transition(ctx, acquisition, StateImported, joinNote(note, removalPending), now.Unix()); err != nil {
+			return err
+		}
+	} else if err := j.transition(ctx, acquisition, StateCleaned, note, now.Unix()); err != nil {
 		return err
 	}
 	if acquisition.DesiredItemID != nil {
@@ -976,10 +1042,10 @@ func (j *Job) cleanUp(ctx context.Context, client Client, acquisition library.Ac
 		return err
 	}
 	if err := client.Client.Remove(ctx, acquisition.DownloadClientRef, true); err != nil {
-		return err
+		return errors.Join(err, j.transition(ctx, acquisition, StateImported, removalPending, j.config.Clock.Now().Unix()))
 	}
 	note := ""
-	if leaves, ok := client.Client.(download.LeavesFiles); ok && leaves.LeavesFilesOnRemove() {
+	if leavesFiles(client) {
 		note = j.tidyLeftovers(ctx, acquisition)
 	}
 	return j.transition(ctx, acquisition, StateCleaned, note, j.config.Clock.Now().Unix())

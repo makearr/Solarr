@@ -85,7 +85,8 @@ func (j *Job) clientReads(ctx context.Context, active []library.Acquisition, cli
 		j.mu.Lock()
 		read := j.lastRead
 		j.mu.Unlock()
-		if read != nil && sameClients(read, clients) {
+		// A reader that gave up leaves an older round behind, which is no answer to this one.
+		if read != nil && j.now().Sub(read.at) < queueReuse && sameClients(read, clients) {
 			return *read
 		}
 		return j.readClients(ctx, active, clients)

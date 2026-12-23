@@ -149,3 +149,15 @@ func httpClient(t *testing.T, server *clienttest.Server) *httpx.Client {
 		Provider: "download-client-test", UserAgent: "test", Transport: server,
 	})
 }
+
+// Without its label the torrent would run on in Deluge with nothing following it.
+func TestDownloader_ATorrentThatCannotBeLabelledIsTakenOutAgain(t *testing.T) {
+	server := daemon(map[string]string{"web.connected": "true", "core.add_torrent_file": `"abc"`, "core.remove_torrent": "true"})
+	_, err := driver(t, server, "secret").Add(t.Context(), download.AddRequest{File: clienttest.TorrentFile("a"), Category: "music"})
+	if err == nil {
+		t.Fatal("Add succeeded without a label")
+	}
+	if calls := methods(server); calls[len(calls)-1] != "core.remove_torrent" {
+		t.Errorf("calls = %v, want the torrent removed last", calls)
+	}
+}

@@ -241,3 +241,13 @@ func TestDownloader_AsksForNamedTorrentsByHash(t *testing.T) {
 		t.Errorf("query = %q, want both hashes joined with a pipe", server.requested[0].URL.RawQuery)
 	}
 }
+
+// A client that answers nothing usable says nothing about the release: the next one must not be tried on it.
+func TestDownloader_AClientThatCannotBeReachedIsNotARefusal(t *testing.T) {
+	server := &fakeServer{routes: map[string]route{"/api/v2/torrents/add": {status: http.StatusBadGateway}}}
+	downloader := download.NewTorrent(qbittorrent.Downloader{Client: newClient(t, server, "")})
+	_, err := downloader.Add(t.Context(), download.AddRequest{File: torrentFile()})
+	if err == nil || errors.Is(err, download.ErrRefused) {
+		t.Errorf("Add = %v, want an error that is no refusal", err)
+	}
+}

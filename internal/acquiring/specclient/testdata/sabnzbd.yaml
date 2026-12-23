@@ -79,7 +79,7 @@ downloads:
         left: {selector: mbleft, filters: [{name: scale, args: ["1048576"]}]}
       states: {Paused: paused, Downloading: downloading}
       default_state: queued
-    - request: {path: /api, query: {mode: history, output: json, nzo_ids: "{{.Query.refs}}"}}
+    - request: {path: /api, query: {mode: history, output: json, limit: "1000", nzo_ids: "{{.Query.refs}}"}}
       rows: history.slots
       fields:
         ref: {selector: nzo_id}

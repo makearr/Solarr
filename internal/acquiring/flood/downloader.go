@@ -61,7 +61,7 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 		downloads[i] = download.Download{
 			ClientRef: strings.ToLower(torrent.Hash), Name: torrent.Name, Category: category, State: stateOf(torrent.Status),
 			SizeBytes: torrent.SizeBytes, SizeLeftBytes: max(torrent.SizeBytes-torrent.BytesDone, 0),
-			Ratio: torrent.Ratio, SpeedBytesPerSec: torrent.DownRate,
+			Ratio: torrent.Ratio, NoSeedingTime: true, SpeedBytesPerSec: torrent.DownRate,
 		}
 		switch downloads[i].State {
 		case download.StateCompleted:

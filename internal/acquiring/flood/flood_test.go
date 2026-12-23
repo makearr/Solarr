@@ -67,10 +67,10 @@ func TestDownloader_DownloadsReadsTheStatusList(t *testing.T) {
 		t.Fatalf("Downloads: %v", err)
 	}
 	want := []download.Download{
-		{ClientRef: "aaaa", Name: "Album", Category: "music", State: download.StateCompleted, SizeBytes: 10, Path: "/downloads/Album", Ratio: 2},
-		{ClientRef: "bbbb", Name: "Going", State: download.StateDownloading, SizeBytes: 10, SizeLeftBytes: 6, SpeedBytesPerSec: 7},
-		{ClientRef: "cccc", Name: "Held", State: download.StatePaused, SizeBytes: 10, SizeLeftBytes: 9},
-		{ClientRef: "dddd", Name: "Broken", State: download.StateFailed, Error: "Flood reports Tracker gone"},
+		{ClientRef: "aaaa", NoSeedingTime: true, Name: "Album", Category: "music", State: download.StateCompleted, SizeBytes: 10, Path: "/downloads/Album", Ratio: 2},
+		{ClientRef: "bbbb", NoSeedingTime: true, Name: "Going", State: download.StateDownloading, SizeBytes: 10, SizeLeftBytes: 6, SpeedBytesPerSec: 7},
+		{ClientRef: "cccc", NoSeedingTime: true, Name: "Held", State: download.StatePaused, SizeBytes: 10, SizeLeftBytes: 9},
+		{ClientRef: "dddd", NoSeedingTime: true, Name: "Broken", State: download.StateFailed, Error: "Flood reports Tracker gone"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Downloads =\n%+v\nwant\n%+v", got, want)

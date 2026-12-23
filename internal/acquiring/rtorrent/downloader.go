@@ -70,7 +70,7 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 		downloads[i] = download.Download{
 			ClientRef: strings.ToLower(torrent.Hash), Name: torrent.Name, Category: torrent.Label, State: state,
 			SizeBytes: torrent.SizeBytes, SizeLeftBytes: torrent.LeftBytes, SpeedBytesPerSec: torrent.DownRate,
-			Ratio: float64(torrent.RatioPermill) / 1000,
+			Ratio: float64(torrent.RatioPermill) / 1000, NoSeedingTime: true,
 		}
 		if state == download.StateCompleted {
 			downloads[i].Path = torrent.BasePath

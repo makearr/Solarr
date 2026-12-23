@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
-	"strings"
 )
 
 // NotAReleaseError is what an indexer sent in place of the release: the code and description of its own error answer,
@@ -44,29 +43,34 @@ var newznabError = regexp.MustCompile(`(?is)<error\b[^>]*\bcode="(\d+)"[^>]*\bde
 // nzbHeadWindow is how much of an NZB is searched for its root element.
 const nzbHeadWindow = 64 << 10
 
-// CheckRelease refuses a body that is not what the protocol's client takes: an NZB with articles, a torrent file, or a
-// magnet link. A client given anything else fails the download as if the release were bad.
+// CheckRelease refuses a body that is not what the protocol's client takes: an NZB with articles, a torrent file or
+// magnet link, or a direct release. A client given anything else fails the download as if the release were bad.
 func CheckRelease(protocol string, body []byte) error {
 	trimmed := bytes.TrimSpace(body)
-	if strings.HasPrefix(string(trimmed), "magnet:") {
-		return nil
-	}
 	switch protocol {
 	case "usenet":
 		head := trimmed[:min(len(trimmed), nzbHeadWindow)]
 		if bytes.Contains(bytes.ToLower(head), []byte("<nzb")) && NZBContentHash(body) != "" {
 			return nil
 		}
-		if match := newznabError.FindSubmatch(trimmed); match != nil {
-			code, _ := strconv.Atoi(string(match[1]))
-			return &NotAReleaseError{Code: code, Description: string(match[2])}
-		}
-		return &NotAReleaseError{Description: "no NZB came back"}
+		return notARelease(trimmed, "no NZB came back")
 	case "torrent":
-		if len(trimmed) > 0 && trimmed[0] == 'd' && bytes.Contains(trimmed, []byte("4:info")) {
-			return nil
+		if _, err := InfoHash(body); err != nil {
+			return notARelease(trimmed, "no torrent file came back")
 		}
-		return &NotAReleaseError{Description: "no torrent file came back"}
+	case "ddl":
+		if _, err := ParseDirectRelease(body); err != nil {
+			return notARelease(trimmed, "no list of files came back")
+		}
 	}
 	return nil
+}
+
+// notARelease reads the indexer's own error answer out of what came back, or says otherwise.
+func notARelease(body []byte, otherwise string) error {
+	if match := newznabError.FindSubmatch(body); match != nil {
+		code, _ := strconv.Atoi(string(match[1]))
+		return &NotAReleaseError{Code: code, Description: string(match[2])}
+	}
+	return &NotAReleaseError{Description: otherwise}
 }

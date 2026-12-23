@@ -2,6 +2,7 @@ package transmission_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"reflect"
 	"strings"
@@ -27,6 +28,9 @@ func rpc(answers map[string]string) *clienttest.Server {
 		}
 		_ = json.Unmarshal([]byte(request.Body), &call)
 		arguments, found := answers[call.Method]
+		if !found && call.Method == "session-get" {
+			arguments, found = `{"download-dir":"/downloads"}`, true
+		}
 		if !found {
 			return clienttest.Route{Body: `{"result":"method name not recognized"}`}, true
 		}
@@ -83,7 +87,7 @@ func TestDownloader_DownloadsMapsStatusesAndPaths(t *testing.T) {
 		t.Fatalf("Downloads: %v", err)
 	}
 	want := []download.Download{
-		{ClientRef: "aaa", Name: "Album", State: download.StateCompleted, SizeBytes: 10, Path: "/downloads/music/Album", Ratio: 1.5, SeedingSeconds: 60},
+		{ClientRef: "aaa", Name: "Album", Category: "music", State: download.StateCompleted, SizeBytes: 10, Path: "/downloads/music/Album", Ratio: 1.5, SeedingSeconds: 60},
 		{ClientRef: "bbb", Name: "Going", State: download.StateDownloading, SizeBytes: 10, SizeLeftBytes: 4, SpeedBytesPerSec: 100},
 		{ClientRef: "ccc", Name: "Stopped", State: download.StatePaused, SizeBytes: 10, SizeLeftBytes: 9},
 		{ClientRef: "ddd", Name: "Broken", State: download.StateFailed, Error: "No data found", LocalError: true},
@@ -152,4 +156,26 @@ func httpClient(t *testing.T, server *clienttest.Server) *httpx.Client {
 	return httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil), limiter, breaker, httpx.ClientConfig{
 		Provider: "download-client-test", UserAgent: "test", Transport: server,
 	})
+}
+
+// A client that does not answer says nothing about the release, so the turn ends rather than trying the next one.
+func TestDownloader_AnUnreachableClientIsNotARefusal(t *testing.T) {
+	server := &clienttest.Server{Answer: func(clienttest.Request) (clienttest.Route, bool) {
+		return clienttest.Route{Body: "<html>proxy error</html>"}, true
+	}}
+	_, err := downloader(t, server, false).Add(t.Context(), download.AddRequest{File: clienttest.TorrentFile("a")})
+	if err == nil || errors.Is(err, download.ErrRefused) {
+		t.Errorf("Add = %v, want an error that is no refusal", err)
+	}
+}
+
+// A torrent's category is its folder below the client's own, and one kept elsewhere is in none of ours.
+func TestDownloader_CategoryIsTheFolderBelowTheClientsOwn(t *testing.T) {
+	torrents := `{"torrents":[
+	 {"hashString":"a","name":"Album","downloadDir":"/downloads/music/Album","status":6,"fileCount":12},
+	 {"hashString":"b","name":"Mine","downloadDir":"/elsewhere/music","status":6,"fileCount":1}]}`
+	got, err := downloader(t, rpc(map[string]string{"torrent-get": torrents}), true).Downloads(t.Context(), "")
+	if err != nil || got[0].Category != "music" || got[1].Category != "/elsewhere/music" {
+		t.Errorf("Downloads = %+v, %v; want music and the whole folder", got, err)
+	}
 }

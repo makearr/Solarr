@@ -38,9 +38,6 @@ const (
 	HistoryRemoved  HistoryKind = "download.removed"
 )
 
-// HistoryKinds are every download history kind, newest-first listings read all of them.
-var HistoryKinds = []HistoryKind{HistoryGrabbed, HistoryImported, HistoryFailed, HistoryRemoved}
-
 // HistoryData is a history entry's payload: what was known when it happened, kept as it was.
 type HistoryData struct {
 	AcquisitionID int64  `json:"acquisition_id"`
@@ -76,6 +73,8 @@ type Download struct {
 	// Ratio and SeedingSeconds are what a torrent has shared and for how long; zero for a client that does not seed.
 	Ratio          float64
 	SeedingSeconds int64
+	// NoSeedingTime is a client that does not say how long a torrent has seeded, so SeedingSeconds means nothing.
+	NoSeedingTime bool
 	// SpeedBytesPerSec is how fast it is downloading now; zero where the client does not say.
 	SpeedBytesPerSec int64
 	// Part is an entry for one file of a download the client also reports whole, so a release of that file alone

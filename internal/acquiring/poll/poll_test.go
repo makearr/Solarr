@@ -40,6 +40,8 @@ type fakeClient struct {
 	gatherSources []string
 	// leaves says removal leaves the files on disk, as SABnzbd does for a finished job.
 	leaves bool
+	// removeErr fails every removal.
+	removeErr error
 }
 
 func (f *fakeClient) LeavesFilesOnRemove() bool { return f.leaves }
@@ -73,6 +75,9 @@ func (f *fakeClient) Resume(_ context.Context, clientRefs []string) error {
 }
 
 func (f *fakeClient) Remove(_ context.Context, clientRef string, deleteFiles bool) error {
+	if f.removeErr != nil {
+		return f.removeErr
+	}
 	if deleteFiles {
 		clientRef += "+files"
 	}
@@ -697,6 +702,11 @@ func TestPoll_AFailedPlacementIsRetriedAtMostEveryHalfHour(t *testing.T) {
 	if len(e.imported) != started+1 {
 		t.Errorf("imports = %v, want one retry after 35 minutes", e.imported)
 	}
+	e.clock.Advance(10 * time.Minute)
+	e.run(t)
+	if len(e.imported) != started+1 {
+		t.Errorf("imports = %v, want the next retry half an hour after the last", e.imported)
+	}
 }
 
 // One unit placed while another waits for a person: the download still holds the waiting unit's files (Invariants 74, 79).
@@ -815,6 +825,12 @@ func TestPoll_AMassLossIsReportedOnceAndNamesWhatIsMissing(t *testing.T) {
 	run()
 	if got := strings.Count(logged.String(), "no longer has"); got != 2 {
 		t.Errorf("reported %d times after seven hours, want again", got)
+	}
+	e.client.downloads = nil
+	e.clock.Advance(time.Minute)
+	run()
+	if got := strings.Count(logged.String(), "no longer has"); got != 3 {
+		t.Errorf("reported %d times once another set is missing, want that told too", got)
 	}
 }
 

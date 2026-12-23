@@ -16,7 +16,7 @@ import (
 )
 
 // maxResponseBytes bounds what one call can make this process read.
-const maxResponseBytes = 8 << 20
+const maxResponseBytes = 32 << 20
 
 // Client is a thin JSON-RPC client over one connection; credentials are "user:password" (NZBGet's ControlUsername
 // and ControlPassword).

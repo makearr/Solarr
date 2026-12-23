@@ -53,7 +53,9 @@ func (d Downloader) label(ctx context.Context, hash, added, category string, err
 	}
 	if category != "" {
 		if err := d.Client.SetLabel(ctx, hash, category); err != nil {
-			return "", fmt.Errorf("deluge: label the torrent (is the Label plugin enabled?): %w", err)
+			// Without its label it is not found as ours again, so it does not stay behind.
+			removeErr := d.Remove(context.WithoutCancel(ctx), hash, true)
+			return "", errors.Join(fmt.Errorf("deluge: label the torrent (is the Label plugin enabled?): %w", err), removeErr)
 		}
 	}
 	return hash, nil

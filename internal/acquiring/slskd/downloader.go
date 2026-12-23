@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 )
 
 // Definition is slskd as the settings screen offers it.
@@ -144,14 +145,23 @@ func (d Downloader) AddDirect(ctx context.Context, release download.DirectReleas
 		}
 		directory = parent + discsMarker
 	}
+	users, err := d.Client.Downloads(ctx)
+	if err != nil {
+		return "", err
+	}
 	for _, folder := range folders {
-		if clash := d.clashWith(ctx, release, folder); clash != "" {
+		if clash := clashWith(users, release, folder); clash != "" {
 			return "", fmt.Errorf("%w: %s", download.ErrRefused, clash)
 		}
 	}
 	answer, err := d.Client.Enqueue(ctx, release.Source, files)
-	if err != nil {
+	var refused *httpx.StatusError
+	if errors.As(err, &refused) {
+		// slskd answers an error status for a peer that is offline: another release may have one that is not.
 		return "", fmt.Errorf("%w: %w", download.ErrRefused, err)
+	}
+	if err != nil {
+		return "", err
 	}
 	if len(answer.Failed) > 0 {
 		// Half an album tracked as a whole one would be imported or blocklisted as if it were all there.
@@ -169,11 +179,7 @@ func (d Downloader) AddDirect(ctx context.Context, release download.DirectReleas
 
 // clashWith says what another transfer already in slskd would share with the release: slskd saves a folder under its
 // last name alone, so two peers' folders of one name, or two peers' file of one name, would mix in one place.
-func (d Downloader) clashWith(ctx context.Context, release download.DirectRelease, directory string) string {
-	users, err := d.Client.Downloads(ctx)
-	if err != nil {
-		return ""
-	}
+func clashWith(users []UserTransfers, release download.DirectRelease, directory string) string {
 	folder := lastSegment(directory)
 	for _, user := range users {
 		for _, other := range user.Directories {
@@ -249,9 +255,14 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 				whole.Path = root + "/" + folder
 			}
 			downloads = append(downloads, whole)
+			byStem := map[string][]Transfer{}
+			for _, file := range directory.Files {
+				shared := stem(lastSegment(file.Filename))
+				byStem[shared] = append(byStem[shared], file)
+			}
 			for _, file := range directory.Files {
 				name := lastSegment(file.Filename)
-				part := summarise(sameStem(directory.Files, name))
+				part := summarise(byStem[stem(name)])
 				part.ClientRef, part.Name, part.Part = ref{username: user.Username, directory: directory.Directory, file: name}.String(), name, true
 				if part.State == download.StateCompleted && download.PlainName(folder) && download.PlainName(name) {
 					part.Path = root + "/" + folder + "/" + name
@@ -411,7 +422,10 @@ func (d Downloader) Remove(ctx context.Context, clientRef string, deleteFiles bo
 				if err := d.Client.RemoveTransfer(ctx, reference.username, file.ID); err != nil {
 					return err
 				}
-				removed = append(removed, lastSegment(folder.Directory)+"/"+lastSegment(file.Filename))
+				// The names are the peer's: one that is not plain was never this download's file to delete.
+				if inFolder, name := lastSegment(folder.Directory), lastSegment(file.Filename); download.PlainName(inFolder) && download.PlainName(name) {
+					removed = append(removed, inFolder+"/"+name)
+				}
 			}
 		}
 	}

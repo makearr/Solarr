@@ -2,7 +2,9 @@ package aria2
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/acquiring/download"
@@ -31,16 +33,24 @@ var (
 
 // AddTorrentFile sends the torrent file.
 func (d Downloader) AddTorrentFile(ctx context.Context, hash string, request download.AddRequest) (string, error) {
-	if _, err := d.Client.AddTorrent(ctx, request.File); err != nil {
-		return "", fmt.Errorf("%w: %w", download.ErrRefused, err)
-	}
-	return hash, nil
+	_, err := d.Client.AddTorrent(ctx, request.File)
+	return sent(hash, err)
 }
 
 // AddMagnet sends a magnet link.
 func (d Downloader) AddMagnet(ctx context.Context, hash, magnet string, _ download.AddRequest) (string, error) {
-	if _, err := d.Client.AddURI(ctx, magnet); err != nil {
+	_, err := d.Client.AddURI(ctx, magnet)
+	return sent(hash, err)
+}
+
+// sent tells aria2 declining a torrent, which another release may get past, from aria2 not answering.
+func sent(hash string, err error) (string, error) {
+	var refused *MethodError
+	if errors.As(err, &refused) {
 		return "", fmt.Errorf("%w: %w", download.ErrRefused, err)
+	}
+	if err != nil {
+		return "", err
 	}
 	return hash, nil
 }
@@ -62,6 +72,10 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 		entry := download.Download{
 			ClientRef: strings.ToLower(status.InfoHash), Name: status.BitTorrent.Info.Name, State: stateOf(status.Status, total, done),
 			SizeBytes: total, SizeLeftBytes: max(total-done, 0), SpeedBytesPerSec: Number(status.DownloadSpeed),
+			NoSeedingTime: true,
+		}
+		if done > 0 {
+			entry.Ratio = float64(Number(status.UploadLength)) / float64(done)
 		}
 		// A magnet's metadata fetch ends "complete" long before its content exists; until the real download is
 		// listed the torrent is still resolving, not finished and not gone.
@@ -111,15 +125,15 @@ func stateOf(status string, total, done int64) download.State {
 	return download.StateProcessing
 }
 
-// gids finds every gid aria2 holds for a torrent, its metadata download's included.
-func (d Downloader) gids(ctx context.Context, clientRef string) ([]Status, error) {
+// named finds everything aria2 holds for some torrents, their metadata downloads included.
+func (d Downloader) named(ctx context.Context, clientRefs ...string) ([]Status, error) {
 	statuses, err := d.Client.Downloads(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var found []Status
 	for _, status := range statuses {
-		if strings.EqualFold(status.InfoHash, clientRef) {
+		if slices.ContainsFunc(clientRefs, func(ref string) bool { return strings.EqualFold(status.InfoHash, ref) }) {
 			found = append(found, status)
 		}
 	}
@@ -128,7 +142,7 @@ func (d Downloader) gids(ctx context.Context, clientRef string) ([]Status, error
 
 // Remove stops one torrent and forgets it. aria2 never deletes files, so deleteFiles leaves them where they are.
 func (d Downloader) Remove(ctx context.Context, clientRef string, _ bool) error {
-	statuses, err := d.gids(ctx, clientRef)
+	statuses, err := d.named(ctx, clientRef)
 	if err != nil {
 		return err
 	}
@@ -158,19 +172,16 @@ func (d Downloader) Resume(ctx context.Context, clientRefs []string) error {
 }
 
 func (d Downloader) each(ctx context.Context, clientRefs []string, method string, from ...string) error {
-	for _, ref := range clientRefs {
-		statuses, err := d.gids(ctx, ref)
-		if err != nil {
-			return err
+	statuses, err := d.named(ctx, clientRefs...)
+	if err != nil {
+		return err
+	}
+	for _, status := range statuses {
+		if !slices.Contains(from, status.Status) {
+			continue
 		}
-		for _, status := range statuses {
-			for _, state := range from {
-				if status.Status == state {
-					if err := d.Client.Act(ctx, method, status.GID); err != nil {
-						return err
-					}
-				}
-			}
+		if err := d.Client.Act(ctx, method, status.GID); err != nil {
+			return err
 		}
 	}
 	return nil

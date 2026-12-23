@@ -42,7 +42,7 @@ func (b torrentBase) Add(ctx context.Context, request AddRequest) (string, error
 	if err != nil {
 		return "", err
 	}
-	if magnet := strings.TrimSpace(string(request.File)); strings.HasPrefix(magnet, "magnet:") {
+	if magnet, ok := magnetLink(request.File); ok {
 		return b.client.AddMagnet(ctx, hash, magnet, request)
 	}
 	return b.client.AddTorrentFile(ctx, hash, request)
@@ -52,7 +52,6 @@ func (b torrentBase) Downloads(ctx context.Context, category string) ([]Download
 	return b.client.Downloads(ctx, category)
 }
 
-// QueueStatus answers the totals over every torrent still downloading.
 // DownloadsByRef implements ByReference when the client underneath does.
 func (b torrentBase) DownloadsByRef(ctx context.Context, clientRefs []string) ([]Download, error) {
 	if by, ok := b.client.(ByReference); ok {
@@ -61,6 +60,7 @@ func (b torrentBase) DownloadsByRef(ctx context.Context, clientRefs []string) ([
 	return nil, ErrByRefUnsupported
 }
 
+// QueueStatus answers the totals over every torrent still downloading.
 func (b torrentBase) QueueStatus(ctx context.Context) (QueueStatus, error) {
 	downloads, err := b.client.Downloads(ctx, "")
 	if err != nil {

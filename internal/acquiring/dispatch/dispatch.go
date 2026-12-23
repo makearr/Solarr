@@ -191,27 +191,9 @@ func (d Dispatch) SendRelease(ctx context.Context, itemID int64, release library
 	}
 
 	category := downloader.Category
-	file, err := d.Fetch(ctx, detail.ReleaseCandidate.IndexerID, detail.ReleaseCandidate.DownloadURL)
-	if err != nil && detail.ReleaseCandidate.Protocol == "torrent" && detail.ReleaseCandidate.MagnetURL != "" {
-		// A dead .torrent link does not make the release unavailable when the indexer also listed its magnet link.
-		if magnet, magnetErr := d.Fetch(ctx, detail.ReleaseCandidate.IndexerID, detail.ReleaseCandidate.MagnetURL); magnetErr == nil {
-			file, err = magnet, nil
-		}
-	}
+	file, err := d.fetchRelease(ctx, release)
 	if err != nil {
-		var status *httpx.StatusError
-		if errors.As(err, &status) && (status.Status == http.StatusNotFound || status.Status == http.StatusGone) {
-			return library.Acquisition{}, fmt.Errorf("%w: %w", ErrReleaseUnavailable, err)
-		}
-		return library.Acquisition{}, fmt.Errorf("%w: %w", ErrReleaseFetchFailed, err)
-	}
-	if err := download.CheckRelease(detail.ReleaseCandidate.Protocol, file); err != nil {
-		// What came back is not a release, so no client is bothered with it.
-		var notRelease *download.NotAReleaseError
-		if errors.As(err, &notRelease) && notRelease.Gone() {
-			return library.Acquisition{}, fmt.Errorf("%w: %w", ErrReleaseUnavailable, err)
-		}
-		return library.Acquisition{}, fmt.Errorf("%w: %w", ErrReleaseFetchFailed, err)
+		return library.Acquisition{}, err
 	}
 	contentHash := ""
 	switch detail.ReleaseCandidate.Protocol {
@@ -227,7 +209,7 @@ func (d Dispatch) SendRelease(ctx context.Context, itemID int64, release library
 			return library.Acquisition{}, ErrContentBlocklisted
 		}
 	}
-	clientRef, err := d.addOrAdopt(ctx, downloader.Client, detail.ReleaseCandidate.Protocol, download.AddRequest{
+	clientRef, adopted, err := d.addOrAdopt(ctx, downloader.Client, detail.ReleaseCandidate.Protocol, download.AddRequest{
 		Name: detail.ReleaseCandidate.Title, File: file, Category: category,
 	})
 	if err != nil {
@@ -255,6 +237,10 @@ func (d Dispatch) SendRelease(ctx context.Context, itemID int64, release library
 		CreatedAt: at.Unix(), UpdatedAt: at.Unix(), ContentHash: contentHash, SizeBytes: size, Parts: parts,
 	})
 	if err != nil {
+		if adopted {
+			// It was in the client before this send, files and all: nothing here is ours to delete.
+			return library.Acquisition{}, fmt.Errorf("dispatch: %w", err)
+		}
 		// In the client with no row it would never be followed, imported or removed.
 		removeErr := downloader.Client.Remove(context.WithoutCancel(ctx), clientRef, true)
 		return library.Acquisition{}, errors.Join(fmt.Errorf("dispatch: %w", err), removeErr)
@@ -267,21 +253,53 @@ func (d Dispatch) SendRelease(ctx context.Context, itemID int64, release library
 
 // addOrAdopt sends the release, except that a torrent the client already holds in our category is taken as sent: the
 // refusal of a duplicate must not make the next, worse release go out beside it.
-func (d Dispatch) addOrAdopt(ctx context.Context, client download.Client, protocol string, request download.AddRequest) (string, error) {
+func (d Dispatch) addOrAdopt(
+	ctx context.Context, client download.Client, protocol string, request download.AddRequest,
+) (ref string, adopted bool, err error) {
 	if protocol != "torrent" {
-		return client.Add(ctx, request)
+		ref, err = client.Add(ctx, request)
+		return ref, false, err
 	}
-	if ref, err := adoptTorrent(ctx, client, request.File, request.Category); err != nil || ref != "" {
-		return ref, err
+	if held, err := adoptTorrent(ctx, client, request.File, request.Category); err != nil || held != "" {
+		return held, true, err
 	}
-	ref, err := client.Add(ctx, request)
+	ref, err = client.Add(ctx, request)
 	if !errors.Is(err, download.ErrRefused) {
-		return ref, err
+		return ref, false, err
 	}
-	if adopted, adoptErr := adoptTorrent(ctx, client, request.File, request.Category); adoptErr != nil || adopted != "" {
-		return adopted, adoptErr
+	if held, adoptErr := adoptTorrent(ctx, client, request.File, request.Category); adoptErr != nil || held != "" {
+		return held, true, adoptErr
 	}
-	return ref, err
+	return ref, false, err
+}
+
+// fetchRelease downloads what a client is sent. Anything but a release is refused here, so no client is bothered with
+// it, and a dead .torrent link gives way to the magnet link the indexer listed beside it.
+func (d Dispatch) fetchRelease(ctx context.Context, release library.ReleaseCandidate) ([]byte, error) {
+	file, err := d.fetchLink(ctx, release, release.DownloadURL)
+	if err != nil && release.Protocol == "torrent" && release.MagnetURL != "" {
+		if magnet, magnetErr := d.fetchLink(ctx, release, release.MagnetURL); magnetErr == nil {
+			return magnet, nil
+		}
+	}
+	return file, err
+}
+
+func (d Dispatch) fetchLink(ctx context.Context, release library.ReleaseCandidate, link string) ([]byte, error) {
+	file, err := d.Fetch(ctx, release.IndexerID, link)
+	if err == nil {
+		err = download.CheckRelease(release.Protocol, file)
+	}
+	if err == nil {
+		return file, nil
+	}
+	var status *httpx.StatusError
+	var notRelease *download.NotAReleaseError
+	if (errors.As(err, &status) && (status.Status == http.StatusNotFound || status.Status == http.StatusGone)) ||
+		(errors.As(err, &notRelease) && notRelease.Gone()) {
+		return nil, fmt.Errorf("%w: %w", ErrReleaseUnavailable, err)
+	}
+	return nil, fmt.Errorf("%w: %w", ErrReleaseFetchFailed, err)
 }
 
 // partsOf is what a release holds of the item; nil is the whole item.

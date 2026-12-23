@@ -9,6 +9,7 @@ import (
 )
 
 func TestCheckRelease_TellsAReleaseFromWhatAnIndexerSendsInstead(t *testing.T) {
+	const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
 	for _, test := range []struct {
 		name     string
 		protocol string
@@ -25,7 +26,14 @@ func TestCheckRelease_TellsAReleaseFromWhatAnIndexerSendsInstead(t *testing.T) {
 		{"a sign-in page", "usenet", []byte(`<html><body>sign in</body></html>`), &download.NotAReleaseError{Description: "no NZB came back"}},
 		{"a torrent file", "torrent", clienttest.TorrentFile("Invented Release"), nil},
 		{"a sign-in page for a torrent", "torrent", []byte(`<html></html>`), &download.NotAReleaseError{Description: "no torrent file came back"}},
-		{"a magnet link", "torrent", []byte("magnet:?xt=urn:btih:abc"), nil},
+		{"a magnet link", "torrent", []byte(" " + magnet), nil},
+		{"a magnet link that names no torrent", "torrent", []byte("magnet:?xt=urn:btih:abc"), &download.NotAReleaseError{Description: "no torrent file came back"}},
+		{"a torrent cut short", "torrent", []byte("d4:infod6:length"), &download.NotAReleaseError{Description: "no torrent file came back"}},
+		{"a torrent indexer's own error", "torrent", []byte(`<error code="100" description="Invalid key"/>`),
+			&download.NotAReleaseError{Code: 100, Description: "Invalid key"}},
+		{"a magnet link for usenet", "usenet", []byte(magnet), &download.NotAReleaseError{Description: "no NZB came back"}},
+		{"a direct release", "ddl", []byte(`{"source":"peer","files":[{"path":"a.flac","size":1}]}`), nil},
+		{"a direct release of nothing", "ddl", []byte(`{"source":"peer"}`), &download.NotAReleaseError{Description: "no list of files came back"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			err := download.CheckRelease(test.protocol, test.body)

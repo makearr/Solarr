@@ -93,9 +93,13 @@ func TestDispatch_ATorrentHeldUnderAnotherCategoryIsRefusedAndLeftAlone(t *testi
 	env := newSearchTestEnv(t)
 	item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
 	detail := env.torrentDecision(t, item.ID)
-	client := &fakeTorrentSender{held: []download.Download{{ClientRef: "h", Category: "movies"}}}
+	hash, err := download.InfoHash(clienttest.TorrentFile("a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &fakeTorrentSender{held: []download.Download{{ClientRef: hash, Category: "movies"}}}
 
-	_, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+	_, err = env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
 	if !errors.Is(err, download.ErrRefused) || !errors.Is(err, dispatch.ErrInOtherCategory) {
 		t.Errorf("err = %v, want a refusal naming the other category", err)
 	}
@@ -180,5 +184,80 @@ func TestDispatch_ADeadTorrentLinkFallsBackToTheMagnetLink(t *testing.T) {
 	}
 	if len(asked) != 2 || len(client.requests) != 1 || !strings.HasPrefix(string(client.requests[0].File), "magnet:") {
 		t.Errorf("asked %v, client got %d requests; want the dead link then the magnet, sent once", asked, len(client.requests))
+	}
+}
+
+// listingTorrentSender is a torrent client that cannot be asked by hash, only listed.
+type listingTorrentSender struct{ fakeTorrentSender }
+
+func (f *listingTorrentSender) DownloadsByRef(context.Context, []string) ([]download.Download, error) {
+	return nil, download.ErrByRefUnsupported
+}
+
+func (f *listingTorrentSender) Downloads(context.Context, string) ([]download.Download, error) {
+	return f.held, nil
+}
+
+func TestDispatch_ATorrentHeldByAClientThatOnlyListsIsFoundToo(t *testing.T) {
+	hash, err := download.InfoHash(clienttest.TorrentFile("a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := download.Download{ClientRef: "other", Category: "music"}
+	for _, test := range []struct {
+		name    string
+		held    download.Download
+		wantRef string
+		refused bool
+	}{
+		{"ours, its label in lower case", download.Download{ClientRef: hash, Category: "MUSIC"}, hash, false},
+		{"a person's own", download.Download{ClientRef: hash, Category: "movies"}, "", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			env := newSearchTestEnv(t)
+			item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+			detail := env.torrentDecision(t, item.ID)
+			client := &listingTorrentSender{fakeTorrentSender{held: []download.Download{other, test.held}}}
+			acquisition, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now())
+			if acquisition.DownloadClientRef != test.wantRef || errors.Is(err, dispatch.ErrInOtherCategory) != test.refused {
+				t.Errorf("ref %q, %v; want ref %q, refused %t", acquisition.DownloadClientRef, err, test.wantRef, test.refused)
+			}
+			if len(client.requests) != 0 {
+				t.Errorf("sent %d, want nothing sent", len(client.requests))
+			}
+		})
+	}
+}
+
+// What was in the client before the send is not ours to delete when the download cannot be recorded.
+func TestDispatch_AnAdoptedTorrentSurvivesAFailureToRecordIt(t *testing.T) {
+	hash, err := download.InfoHash(clienttest.TorrentFile("a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name        string
+		held        []download.Download
+		wantRemoved int
+	}{
+		{"already held", []download.Download{{ClientRef: hash, Category: "music"}}, 0},
+		{"just added", nil, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			env := newSearchTestEnv(t)
+			item := env.createSearchableWork(t, "Nosi Zada", "Discovery", 2001, alwaysAcceptRules)
+			detail := env.torrentDecision(t, item.ID)
+			if _, err := env.library.WriteDB().ExecContext(t.Context(),
+				"CREATE TRIGGER refuse BEFORE INSERT ON acquisition BEGIN SELECT RAISE(ABORT, 'no'); END"); err != nil {
+				t.Fatal(err)
+			}
+			client := &fakeTorrentSender{held: test.held}
+			if _, err := env.torrentDispatch(client).Send(t.Context(), item.ID, detail.Decision.ID, env.clock.Now()); err == nil {
+				t.Fatal("Send succeeded, want the failure to record it")
+			}
+			if len(client.removed) != test.wantRemoved {
+				t.Errorf("removed %v, want %d", client.removed, test.wantRemoved)
+			}
+		})
 	}
 }

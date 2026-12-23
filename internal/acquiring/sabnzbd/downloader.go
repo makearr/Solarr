@@ -8,7 +8,7 @@ import (
 	"github.com/makearr/Solarr/internal/acquiring/download"
 )
 
-// historyLimit bounds how much of SABnzbd's history one listing reads when it cannot ask for named jobs.
+// historyLimit bounds how much of SABnzbd's history one listing reads.
 const historyLimit = 1000
 
 // Definition is SABnzbd as the settings screen offers it.

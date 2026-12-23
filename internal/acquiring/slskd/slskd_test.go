@@ -21,6 +21,9 @@ func driver(t *testing.T, server *clienttest.Server) download.Driver {
 		if request.Header.Get("X-API-Key") != "key" {
 			return clienttest.Route{Status: http.StatusUnauthorized}, true
 		}
+		if _, held := server.Routes[request.Path]; !held && request.Path == "/api/v0/transfers/downloads" {
+			return clienttest.Route{Body: "[]"}, true
+		}
 		return clienttest.Route{}, false
 	}
 	return download.NewDirect(slskd.Downloader{Client: slskd.NewClient(httpClient(t, server), "http://slskd:5030", "key")})
@@ -304,5 +307,21 @@ func TestDownloader_RemovingAMultiDiscAlbumDeletesTheGatheredFolderToo(t *testin
 	}
 	if last := server.Seen[len(server.Seen)-1]; last.Method != http.MethodDelete || !strings.Contains(last.Path, "/files/downloads/directories/") {
 		t.Errorf("last request = %s %s, want the gathered folder deleted", last.Method, last.Path)
+	}
+}
+
+// The folder and file names are the peer's: one that climbs is never asked to be deleted.
+func TestDownloader_RemoveNeverNamesAFileAboveTheDownloadsFolder(t *testing.T) {
+	server := &clienttest.Server{Routes: map[string]clienttest.Route{
+		"/api/v0/transfers/downloads":               {Body: `[{"username":"peer","directories":[{"directory":"@@music\\..","files":[{"id":"1","filename":"@@music\\..\\a.flac"}]}]}]`},
+		"DELETE /api/v0/transfers/downloads/peer/1": {},
+	}}
+	if err := driver(t, server).Remove(t.Context(), `peer|@@music\..`, true); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	for _, seen := range server.Seen {
+		if strings.Contains(seen.Path, "/files/") {
+			t.Errorf("asked %s %s, want no file deleted", seen.Method, seen.Path)
+		}
 	}
 }

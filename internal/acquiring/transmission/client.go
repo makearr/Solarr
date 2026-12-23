@@ -54,6 +54,11 @@ type rpcResponse struct {
 	Arguments json.RawMessage `json:"arguments"`
 }
 
+// MethodError is Transmission answering a method with an error of its own, as opposed to not answering.
+type MethodError struct{ Method, Message string }
+
+func (e *MethodError) Error() string { return "transmission: " + e.Method + ": " + e.Message }
+
 // call performs one RPC method, fetching the session token once when Transmission asks for it.
 func (c Client) call(ctx context.Context, method string, arguments any, into any) error {
 	payload, err := json.Marshal(rpcRequest{Method: method, Arguments: arguments})
@@ -91,7 +96,7 @@ func (c Client) call(ctx context.Context, method string, arguments any, into any
 			return fmt.Errorf("transmission: decode %s: %w", method, err)
 		}
 		if parsed.Result != "success" {
-			return fmt.Errorf("transmission: %s: %s", method, parsed.Result)
+			return &MethodError{Method: method, Message: parsed.Result}
 		}
 		if into == nil || len(parsed.Arguments) == 0 {
 			return nil
@@ -138,17 +143,14 @@ func (c Client) Add(ctx context.Context, request AddRequest) error {
 		arguments.MetaInfo = base64.StdEncoding.EncodeToString(request.File)
 	}
 	err := c.call(ctx, "torrent-add", arguments, nil)
-	if err != nil && strings.Contains(err.Error(), "duplicate torrent") {
+	var refused *MethodError
+	if !errors.As(err, &refused) {
+		return err
+	}
+	if strings.Contains(refused.Message, "duplicate torrent") {
 		return nil
 	}
-	if err != nil {
-		var status *httpx.StatusError
-		if errors.As(err, &status) {
-			return err
-		}
-		return fmt.Errorf("%w: %w", download.ErrRefused, err)
-	}
-	return nil
+	return fmt.Errorf("%w: %w", download.ErrRefused, err)
 }
 
 // Torrent is the part of torrent-get one download needs.

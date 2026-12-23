@@ -1,6 +1,7 @@
 package download
 
 import (
+	"bytes"
 	"crypto/sha1" //nolint:gosec // BitTorrent's own info hash is SHA-1, an identity and not a security measure
 	"crypto/sha256"
 	"encoding/base32"
@@ -16,8 +17,8 @@ var ErrNoInfoHash = errors.New("download: no info hash in the torrent")
 
 // InfoHash answers the lowercase hex info hash of a torrent file's bytes, or of a magnet link.
 func InfoHash(file []byte) (string, error) {
-	if strings.HasPrefix(string(file), "magnet:") {
-		return magnetHash(string(file))
+	if magnet, ok := magnetLink(file); ok {
+		return magnetHash(magnet)
 	}
 	start, end, err := infoSpan(file)
 	if err != nil {
@@ -57,8 +58,17 @@ func v2Only(info []byte) bool {
 	return metaV2 && !hasPieces
 }
 
+// magnetLink is the magnet link an indexer sent in place of a torrent file, if it did.
+func magnetLink(file []byte) (string, bool) {
+	trimmed := bytes.TrimSpace(file)
+	if !bytes.HasPrefix(trimmed, []byte("magnet:")) {
+		return "", false
+	}
+	return string(trimmed), true
+}
+
 func magnetHash(magnet string) (string, error) {
-	parsed, err := url.Parse(strings.TrimSpace(magnet))
+	parsed, err := url.Parse(magnet)
 	if err != nil {
 		return "", ErrNoInfoHash
 	}
@@ -125,8 +135,14 @@ func readString(data []byte, position int) (string, int, error) {
 	return string(data[colon+1 : colon+1+length]), colon + 1 + length, nil
 }
 
-func skipValue(data []byte, position int) (int, error) {
-	if position >= len(data) {
+// maxNesting bounds how deep a torrent's lists and dictionaries go: the file is a stranger's, and running out of stack
+// ends the process.
+const maxNesting = 512
+
+func skipValue(data []byte, position int) (int, error) { return skipNested(data, position, maxNesting) }
+
+func skipNested(data []byte, position, levels int) (int, error) {
+	if position >= len(data) || levels == 0 {
 		return 0, ErrNoInfoHash
 	}
 	switch c := data[position]; {
@@ -141,7 +157,7 @@ func skipValue(data []byte, position int) (int, error) {
 		position++
 		for position < len(data) && data[position] != 'e' {
 			var err error
-			if position, err = skipValue(data, position); err != nil {
+			if position, err = skipNested(data, position, levels-1); err != nil {
 				return 0, err
 			}
 		}
@@ -169,8 +185,8 @@ func TorrentContentHash(file []byte) string {
 // TorrentName answers the name a torrent's content is saved under: the info dictionary's name, or a magnet link's
 // display name. Empty when the bytes name none.
 func TorrentName(file []byte) string {
-	if text := strings.TrimSpace(string(file)); strings.HasPrefix(text, "magnet:") {
-		if parsed, err := url.Parse(text); err == nil {
+	if magnet, ok := magnetLink(file); ok {
+		if parsed, err := url.Parse(magnet); err == nil {
 			return parsed.Query().Get("dn")
 		}
 		return ""

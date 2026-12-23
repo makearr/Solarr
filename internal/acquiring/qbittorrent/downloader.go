@@ -2,6 +2,7 @@ package qbittorrent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -39,8 +40,12 @@ func (d Downloader) AddMagnet(ctx context.Context, hash, magnet string, request 
 }
 
 func (d Downloader) add(ctx context.Context, hash string, add AddRequest) (string, error) {
-	if err := d.Client.Add(ctx, add); err != nil {
+	err := d.Client.Add(ctx, add)
+	if errors.Is(err, ErrRefused) {
 		return "", fmt.Errorf("%w: %w", download.ErrRefused, err)
+	}
+	if err != nil {
+		return "", err
 	}
 	return hash, nil
 }
@@ -84,7 +89,7 @@ func downloadsOf(torrents []Torrent) []download.Download {
 	downloads := make([]download.Download, len(torrents))
 	for i, torrent := range torrents {
 		downloads[i] = download.Download{
-			ClientRef: torrent.Hash, Name: torrent.Name, Category: torrent.Category, State: stateOf(torrent.State),
+			ClientRef: strings.ToLower(torrent.Hash), Name: torrent.Name, Category: torrent.Category, State: stateOf(torrent.State),
 			SizeBytes: torrent.Size, SizeLeftBytes: torrent.AmountLeft,
 			Ratio: torrent.Ratio, SeedingSeconds: torrent.SeedingTime, SpeedBytesPerSec: torrent.DLSpeed,
 		}

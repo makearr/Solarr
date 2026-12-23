@@ -74,10 +74,17 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 	if err != nil {
 		return nil, err
 	}
+	if len(torrents) == 0 {
+		return nil, nil
+	}
+	session, err := d.Client.Session(ctx)
+	if err != nil {
+		return nil, err
+	}
 	downloads := make([]download.Download, len(torrents))
 	for i, torrent := range torrents {
 		downloads[i] = download.Download{
-			ClientRef: strings.ToLower(torrent.HashString), Name: torrent.Name,
+			ClientRef: strings.ToLower(torrent.HashString), Name: torrent.Name, Category: d.categoryOf(torrent, session.DownloadDir),
 			State: stateOf(torrent), SizeBytes: torrent.TotalSize, SizeLeftBytes: torrent.LeftUntilDone,
 			Ratio: torrent.UploadRatio, SeedingSeconds: torrent.SecondsSeeding, SpeedBytesPerSec: torrent.RateDownload,
 		}
@@ -89,6 +96,20 @@ func (d Downloader) Downloads(ctx context.Context, _ string) ([]download.Downloa
 		}
 	}
 	return downloads, nil
+}
+
+// categoryOf reads a torrent's category back from its folder below the client's own; one saved elsewhere answers its
+// whole folder, which no category is named.
+func (d Downloader) categoryOf(torrent Torrent, root string) string {
+	folder := path.Clean(torrent.DownloadDir)
+	if d.Vuze && torrent.FileCount > 1 {
+		folder = path.Dir(folder)
+	}
+	root = path.Clean(root)
+	if folder == root {
+		return ""
+	}
+	return strings.TrimPrefix(folder, strings.TrimSuffix(root, "/")+"/")
 }
 
 func (d Downloader) outputPath(torrent Torrent) string {

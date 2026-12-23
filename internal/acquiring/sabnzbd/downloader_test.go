@@ -75,7 +75,7 @@ func TestDownloader_AsksForNamedJobsInTheQueueAndInHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DownloadsByRef: %v", err)
 	}
-	want := []string{"queue nzo_ids=SABnzbd_nzo_abc123,SABnzbd_nzo_def456", "history nzo_ids=SABnzbd_nzo_abc123,SABnzbd_nzo_def456"}
+	want := []string{"queue nzo_ids=SABnzbd_nzo_abc123,SABnzbd_nzo_def456 limit=", "history nzo_ids=SABnzbd_nzo_abc123,SABnzbd_nzo_def456 limit=1000"}
 	if !reflect.DeepEqual(asked, want) {
 		t.Errorf("asked %q, want %q", asked, want)
 	}
@@ -91,6 +91,6 @@ type askedTransport struct {
 
 func (r askedTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	query := request.URL.Query()
-	*r.asked = append(*r.asked, query.Get("mode")+" nzo_ids="+query.Get("nzo_ids"))
+	*r.asked = append(*r.asked, query.Get("mode")+" nzo_ids="+query.Get("nzo_ids")+" limit="+query.Get("limit"))
 	return r.bodies.RoundTrip(request)
 }

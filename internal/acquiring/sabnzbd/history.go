@@ -53,7 +53,8 @@ func (c Client) History(ctx context.Context, category string, limit int) ([]Hist
 
 // HistoryOf answers the named jobs from history, however long ago they finished.
 func (c Client) HistoryOf(ctx context.Context, clientRefs []string) ([]HistorySlot, error) {
-	return c.history(ctx, url.Values{"nzo_ids": {strings.Join(clientRefs, ",")}})
+	// Without a limit SABnzbd answers its own page of ten, and the rest of the named jobs would look gone.
+	return c.history(ctx, url.Values{"nzo_ids": {strings.Join(clientRefs, ",")}, "limit": {strconv.Itoa(historyLimit)}})
 }
 
 func (c Client) history(ctx context.Context, params url.Values) ([]HistorySlot, error) {

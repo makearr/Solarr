@@ -1,6 +1,7 @@
 package utorrent_test
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -122,4 +123,24 @@ func httpClient(t *testing.T, server *clienttest.Server) *httpx.Client {
 	return httpx.NewClient(fake, httpx.NewGuard(nil, nil, nil), limiter, breaker, httpx.ClientConfig{
 		Provider: "download-client-test", UserAgent: "test", Transport: server,
 	})
+}
+
+func TestDownloader_AnErrorInTheBodyIsARefusal(t *testing.T) {
+	server := webUI(map[string]string{"add-file": `{"build":46000,"error":"torrent is not valid bencoding"}`})
+	_, err := driver(t, server).Add(t.Context(), download.AddRequest{File: clienttest.TorrentFile("a")})
+	if !errors.Is(err, download.ErrRefused) {
+		t.Errorf("Add = %v, want ErrRefused", err)
+	}
+}
+
+// Without its label the torrent would run on in the client with nothing following it.
+func TestDownloader_ATorrentThatCannotBeLabelledIsTakenOutAgain(t *testing.T) {
+	server := webUI(map[string]string{"add-file": `{}`, "setprops": `{"error":"no"}`, "removedata": `{}`})
+	if _, err := driver(t, server).Add(t.Context(), download.AddRequest{File: clienttest.TorrentFile("a"), Category: "music"}); err == nil {
+		t.Fatal("Add succeeded without a label")
+	}
+	last, _ := url.ParseQuery(server.Seen[len(server.Seen)-1].Query)
+	if last.Get("action") != "removedata" {
+		t.Errorf("last action %q, want the torrent removed", last.Get("action"))
+	}
 }

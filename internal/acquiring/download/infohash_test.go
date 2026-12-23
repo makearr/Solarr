@@ -87,3 +87,16 @@ func TestInfoHash_ReadsAV2MagnetAndPrefersTheV1Hash(t *testing.T) {
 		t.Errorf("a short btmh: %v, want ErrNoInfoHash", err)
 	}
 }
+
+// The file is a stranger's: lists nested without end must be refused, not followed until the stack runs out.
+func TestInfoHash_RefusesListsNestedWithoutEnd(t *testing.T) {
+	nested := func(levels int) []byte {
+		return []byte("d1:a" + strings.Repeat("l", levels) + strings.Repeat("e", levels) + "4:infod4:name1:aee")
+	}
+	if _, err := download.InfoHash(nested(100)); err != nil {
+		t.Errorf("a hundred levels: %v, want them read", err)
+	}
+	if _, err := download.InfoHash(nested(100_000)); !errors.Is(err, download.ErrNoInfoHash) {
+		t.Errorf("a hundred thousand levels: %v, want ErrNoInfoHash", err)
+	}
+}
