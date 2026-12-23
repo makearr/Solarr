@@ -5,6 +5,7 @@ package internetarchive
 import (
 	"context"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/acquiring/indexer"
@@ -45,8 +46,11 @@ type doc struct {
 // Search asks the archive for items with a torrent; no words reads the newest.
 func (i Indexer) Search(ctx context.Context, request indexer.SearchRequest) ([]indexer.RawItem, error) {
 	terms := `format:("Archive BitTorrent")`
-	if text := indexer.Text(request); text != "" {
+	if text := strings.Join(strings.Fields(querySyntax.Replace(strings.ToLower(indexer.Text(request)))), " "); text != "" {
 		terms = "(" + text + ") AND " + terms
+	}
+	if kinds := mediaTypes(request.Categories); len(kinds) > 0 {
+		terms += " AND mediatype:(" + strings.Join(kinds, " OR ") + ")"
 	}
 	query := url.Values{
 		"q": {terms}, "fl[]": {"identifier", "title", "item_size", "publicdate", "mediatype"},
@@ -71,6 +75,26 @@ func (i Indexer) Search(ctx context.Context, request indexer.SearchRequest) ([]i
 		})
 	}
 	return indexer.Keep(request, items), nil
+}
+
+// querySyntax blanks what the archive's search reads as its own syntax; its AND, OR and NOT are capitals only.
+var querySyntax = strings.NewReplacer(
+	":", " ", "(", " ", ")", " ", "[", " ", "]", " ", "{", " ", "}", " ", `"`, " ", "/", " ", `\\`, " ",
+	"!", " ", "?", " ", "*", " ", "~", " ", "^", " ", "+", " ", "-", " ", "&", " ", "|", " ",
+)
+
+// mediaTypes are the archive's own kinds of the categories asked for, so its hundred rows are not spent on others.
+func mediaTypes(categories []int) []string {
+	var kinds []string
+	for _, one := range []struct {
+		root  int
+		kinds []string
+	}{{indexer.RootMusic, []string{"audio", "etree"}}, {indexer.RootMovies, []string{"movies"}}, {indexer.RootBooks, []string{"texts"}}} {
+		if len(categories) > 0 && indexer.Wants(categories, []int{one.root}) {
+			kinds = append(kinds, one.kinds...)
+		}
+	}
+	return kinds
 }
 
 func category(mediaType string) int {

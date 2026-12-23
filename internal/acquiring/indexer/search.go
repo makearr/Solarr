@@ -84,8 +84,8 @@ func (r SearchRequest) params() url.Values {
 
 func parseItems(body []byte) ([]RawItem, error) {
 	var parsed rssXML
-	if err := xml.Unmarshal(body, &parsed); err != nil {
-		return nil, fmt.Errorf("indexer: parse search response: %w", err)
+	if err := DecodeXML(body, &parsed); err != nil {
+		return nil, fmt.Errorf("indexer: parse search response: %w", answerError(body, err))
 	}
 	items := make([]RawItem, len(parsed.Channel.Item))
 	for i, item := range parsed.Channel.Item {
@@ -190,26 +190,14 @@ func (item rssItemXML) toRawItem() RawItem {
 
 // providerIDs reads the ids the indexer attached; "0" and empty mean none.
 func (item rssItemXML) providerIDs() map[string]string {
-	var ids map[string]string
-	for provider, names := range map[string][]string{
-		"tvdb": {"tvdbid", "tvdb"}, "tvmaze": {"tvmazeid", "tvmaze"}, "tmdb": {"tmdbid", "tmdb"}, "imdb": {"imdbid", "imdb"},
-	} {
-		for _, name := range names {
-			value := strings.TrimSpace(item.attr(name))
-			if value == "" || strings.Trim(value, "0") == "" {
-				continue
-			}
-			if provider == "imdb" && !strings.HasPrefix(value, "tt") {
-				value = "tt" + value
-			}
-			if ids == nil {
-				ids = map[string]string{}
-			}
-			ids[provider] = value
-			break
+	given := map[string]string{}
+	for _, provider := range []string{"tvdb", "tvmaze", "tmdb", "imdb"} {
+		given[provider] = item.attr(provider + "id")
+		if !knownID(given[provider]) {
+			given[provider] = item.attr(provider)
 		}
 	}
-	return ids
+	return IDs(given)
 }
 
 // pubDate layouts seen in the wild, tried in order -- RFC1123Z (numeric
@@ -232,13 +220,16 @@ func parsePubDate(raw string) time.Time {
 	return time.Time{}
 }
 
-// IDs is the ids of a native tracker's answer, in RawItem.IDs' form; "0" and empty mean none and an IMDb id gets its "tt".
-func IDs(tvdb, imdb string) map[string]string {
+// knownID is false for the empty and the zero an indexer writes for "none".
+func knownID(value string) bool { return strings.Trim(strings.TrimSpace(value), "0") != "" }
+
+// IDs brings the ids an answer gave by provider into RawItem.IDs' form: unknown ones dropped, an IMDb id with its "tt".
+func IDs(given map[string]string) map[string]string {
 	var ids map[string]string
-	add := func(provider, value string) {
+	for provider, value := range given {
 		value = strings.TrimSpace(value)
-		if value == "" || strings.Trim(value, "0") == "" {
-			return
+		if !knownID(value) {
+			continue
 		}
 		if provider == "imdb" && !strings.HasPrefix(value, "tt") {
 			value = "tt" + value
@@ -248,7 +239,5 @@ func IDs(tvdb, imdb string) map[string]string {
 		}
 		ids[provider] = value
 	}
-	add("tvdb", tvdb)
-	add("imdb", imdb)
 	return ids
 }

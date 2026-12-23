@@ -1,7 +1,9 @@
 package soulseek_test
 
 import (
+	"context"
 	"encoding/json"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -173,5 +175,65 @@ func TestSearch_AnAlbumOfSeveralDiscFoldersIsOneRelease(t *testing.T) {
 	file, _ := searcher.Fetch(t.Context(), got[0].Link)
 	if release, err := download.ParseDirectRelease(file); err != nil || len(release.Files) != 3 || !release.WholeFolder {
 		t.Errorf("release = %+v, %v; want the three files of both discs", release, err)
+	}
+}
+
+// slskd starts its timeout again with every answer and hands the answers out only once the search ended, so a search
+// others keep answering is stopped in time to be read.
+func TestSearch_OneStillRunningIsStoppedAndRead(t *testing.T) {
+	server := &clienttest.Server{}
+	stopped := false
+	server.Answer = func(request clienttest.Request) (clienttest.Route, bool) {
+		switch {
+		case strings.HasSuffix(request.Path, "/responses"):
+			if !stopped {
+				return clienttest.Route{Body: "[]"}, true
+			}
+			return clienttest.Route{Body: responses}, true
+		case request.Method == "PUT":
+			stopped = true
+			return clienttest.Route{}, true
+		case stopped:
+			return clienttest.Route{Body: `{"id":"x","isComplete":true}`}, true
+		}
+		return clienttest.Route{Body: `{"id":"x","isComplete":false}`}, true
+	}
+	fake := clock.NewFakeAtEpoch()
+	began := fake.Now()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() {
+		for ctx.Err() == nil {
+			if fake.Waiters() > 0 {
+				fake.Advance(time.Second)
+			}
+			runtime.Gosched()
+		}
+	}()
+	got, err := soulseek.New(httpClient(t, server), fake, "http://slskd:5030", "key").Search(t.Context(), indexer.SearchRequest{Query: "Heka Zanuvode"})
+	if err != nil || len(got) != 2 {
+		t.Errorf("Search = %+v, %v; want what had arrived", got, err)
+	}
+	if took := fake.Now().Sub(began); took < 12*time.Second || took >= 20*time.Second {
+		t.Errorf("the search took %s, want it over before a search's 20 seconds", took)
+	}
+}
+
+// A name that ends in a short number keeps it, and a subtitle's language still leads to its film.
+func TestReleases_AFilesNameKeepsItsLastPart(t *testing.T) {
+	const peers = `[{"username":"p","files":[{"filename":"tv\\Show.101.mkv","size":3},{"filename":"tv\\Show.101.en.srt","size":1},
+	 {"filename":"tv\\Show.102.mkv","size":3},{"filename":"tv\\Show.102.srt","size":1}]}]`
+	server := &clienttest.Server{Answer: func(request clienttest.Request) (clienttest.Route, bool) {
+		if strings.HasSuffix(request.Path, "/responses") {
+			return clienttest.Route{Body: peers}, true
+		}
+		return clienttest.Route{Body: `{"id":"x","isComplete":true}`}, true
+	}}
+	got, err := soulseek.New(httpClient(t, server), clock.NewFakeAtEpoch(), "http://slskd:5030", "key").Search(t.Context(), indexer.SearchRequest{Query: "Show"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Title != "Show.101" || got[1].Title != "Show.102" || got[0].SizeBytes != 4 || got[1].SizeBytes != 4 {
+		t.Errorf("releases = %+v, want each episode by its whole name with its subtitle", got)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -410,5 +411,69 @@ func TestEvaluateInOrderRefusesAReleaseInALanguageTheLibraryDoesNotWantWithAStru
 	}
 	if free := judge.EvaluateInOrder(ranked, withLanguage("de"), nil); free.Outcome != model.OutcomeAccept {
 		t.Errorf("a library without a language profile refuses nothing for language: %+v", free)
+	}
+}
+
+// Of one release listed twice the listing that can be grabbed is kept: the preferred indexer's may have no seeders, or be
+// waiting for its protocol.
+func TestDuplicatesPreferTheListingThatCanBeGrabbed(t *testing.T) {
+	find := func(indexerID int64, outcome model.Outcome) judge.Find {
+		return judge.Find{
+			Conn: judge.Conn{ID: indexerID}, Raw: indexer.RawItem{Title: "Show.S01E01", SizeBytes: 1000}, Decision: model.Decision{Outcome: outcome},
+		}
+	}
+	for _, tc := range []struct {
+		first, second model.Outcome
+		want          int64
+	}{
+		{model.OutcomeReject, model.OutcomeAccept, 2},
+		{model.OutcomeDefer, model.OutcomeAccept, 2},
+		{model.OutcomeAccept, model.OutcomeAccept, 1},
+		{model.OutcomeAccept, model.OutcomeReject, 1},
+		{model.OutcomeReject, model.OutcomeReject, 1},
+	} {
+		kept := judge.WithoutCrossIndexerDuplicates([]judge.Find{find(1, tc.first), find(2, tc.second)})
+		if len(kept) != 1 || kept[0].Conn.ID != tc.want {
+			t.Errorf("%v then %v: kept %+v, want indexer %d", tc.first, tc.second, kept, tc.want)
+		}
+	}
+}
+
+// fullPages answers the same full page whatever the offset, counting the requests.
+type fullPages struct {
+	asked *int
+	err   error
+}
+
+func (f fullPages) Search(_ context.Context, request indexer.SearchRequest) ([]indexer.RawItem, error) {
+	*f.asked++
+	items := make([]indexer.RawItem, request.Limit)
+	for index := range items {
+		items[index].GUID = strconv.Itoa(index)
+	}
+	return items, f.err
+}
+
+type onePage struct{ fullPages }
+
+func (onePage) OnePage() {}
+
+func TestAskEveryIndexer_ReadsNoPageThatHoldsNothingNew(t *testing.T) {
+	for name, tc := range map[string]struct {
+		client func(asked *int) judge.Searcher
+		asked  int
+		fails  bool
+	}{
+		"an indexer that ignores the offset is asked twice": {func(asked *int) judge.Searcher { return fullPages{asked: asked} }, 2, false},
+		"an indexer without pages is asked once":            {func(asked *int) judge.Searcher { return onePage{fullPages{asked: asked}} }, 1, false},
+		"what came with an error is kept": {func(asked *int) judge.Searcher {
+			return fullPages{asked: asked, err: errors.New("one path failed")}
+		}, 1, true},
+	} {
+		asked := 0
+		answers, err := judge.AskEveryIndexer(t.Context(), []judge.Conn{{ID: 77, Client: tc.client(&asked)}}, []judge.Query{{Function: "search", Text: name}}, time.Minute)
+		if err != nil || asked != tc.asked || len(answers[0].Raws) != 100 || (answers[0].Err != nil) != tc.fails {
+			t.Errorf("%s: asked %d times, %d releases, %v, %v", name, asked, len(answers[0].Raws), answers[0].Err, err)
+		}
 	}
 }

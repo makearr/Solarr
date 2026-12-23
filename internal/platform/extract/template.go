@@ -18,7 +18,7 @@ type Variables struct {
 	Config      map[string]any
 	Result      map[string]string
 	Today       struct{ Year int }
-	DownloadURI map[string]string
+	DownloadURI map[string]any
 	// ID, Settings and Step serve the declarative providers: the item asked for, the owner's values and each earlier step's fields.
 	ID       string
 	Settings map[string]string
@@ -81,6 +81,7 @@ var (
 // backslash in a string ("\s+") is kept as a backslash.
 func ParseTemplate(text string) (*template.Template, error) {
 	fixed := action.ReplaceAllStringFunc(text, func(one string) string {
+		one = strings.ReplaceAll(one, ".DownloadUri.", ".DownloadURI.")
 		one = dashedName.ReplaceAllString(one, `(index .$1 "$2")`)
 		return badEscape.ReplaceAllString(one, `\\$1`)
 	})

@@ -15,7 +15,7 @@ import (
 func TestSearch_AsksForTorrentItemsAndLinksTheirTorrent(t *testing.T) {
 	server := &clienttest.Server{Routes: map[string]clienttest.Route{"/advancedsearch.php": {Body: `{"response":{"docs":[
 	 {"identifier":"gd1977-05-08","title":"Grateful Dead Live at Barton Hall","item_size":123456,"publicdate":"2004-01-01T00:00:00Z","mediatype":"etree"}]}}`}}}
-	got, err := internetarchive.New(httpClient(t, server), "https://archive.org").Search(t.Context(), indexer.SearchRequest{Query: "Grateful Dead"})
+	got, err := internetarchive.New(httpClient(t, server), "https://archive.org").Search(t.Context(), indexer.SearchRequest{Query: "Live: Barton Hall (1977) AND more", Categories: []int{3000}})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("Search = %+v, %v", got, err)
 	}
@@ -23,7 +23,7 @@ func TestSearch_AsksForTorrentItemsAndLinksTheirTorrent(t *testing.T) {
 		t.Errorf("item = %+v", got[0])
 	}
 	query, _ := url.ParseQuery(server.Seen[0].Query)
-	if query.Get("q") != `(Grateful Dead) AND format:("Archive BitTorrent")` {
+	if query.Get("q") != `(live barton hall 1977 and more) AND format:("Archive BitTorrent") AND mediatype:(audio OR etree)` {
 		t.Errorf("q = %q", query.Get("q"))
 	}
 }

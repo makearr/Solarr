@@ -171,16 +171,17 @@ func Wants(requested, categories []int) bool {
 	return false
 }
 
-// Keep drops the results a request's categories do not want, and bounds them by its limit.
+// OnePage marks an indexer that ignores a request's Offset: its first answer is everything it has.
+func (b Base) OnePage() {}
+
+// Keep drops the results a request's categories do not want. It keeps more than the limit asks for: the answer is paid
+// for, and an indexer without pages has no other way to give the rest.
 func Keep(request SearchRequest, items []RawItem) []RawItem {
 	kept := items[:0]
 	for _, item := range items {
 		if Wants(request.Categories, item.Categories) {
 			kept = append(kept, item)
 		}
-	}
-	if request.Limit > 0 && len(kept) > request.Limit {
-		kept = kept[:request.Limit]
 	}
 	return kept
 }

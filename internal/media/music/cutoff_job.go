@@ -137,10 +137,13 @@ func (j CutoffJob) replaceSuperseded(ctx context.Context, snapshot *settings.Sna
 			if replaced {
 				arrived, incumbent = keeper, file
 			}
-			decision := judge.DescribeReplacement(item.ID, arrived.MediaObjectID, incumbent.MediaObjectID,
-				judge.EvaluateInOrder(rules, measuredFacts(arrived), language), judge.EvaluateInOrder(rules, measuredFacts(incumbent), language),
-				measuredFacts(arrived))
-			if err := j.Desired.RecordImportDecision(ctx, decision); err != nil {
+			arrivedFacts, incumbentFacts := measuredFacts(arrived), measuredFacts(incumbent)
+			settled := judge.Replacement{
+				ItemID: item.ID, ArrivedID: arrived.MediaObjectID, IncumbentID: incumbent.MediaObjectID,
+				Arrived: judge.EvaluateInOrder(rules, arrivedFacts, language), Incumbent: judge.EvaluateInOrder(rules, incumbentFacts, language),
+				ArrivedFacts: arrivedFacts, IncumbentFacts: incumbentFacts, Rules: rules, Won: replaced,
+			}
+			if err := j.Desired.RecordImportDecision(ctx, settled.Decision()); err != nil {
 				return recycled, err
 			}
 			if err := j.Recycle(ctx, file.MediaObjectID, item.CategoryID, keeper.MediaObjectID, replaced); err != nil {

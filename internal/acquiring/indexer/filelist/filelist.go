@@ -99,7 +99,8 @@ func (i Indexer) Search(ctx context.Context, request indexer.SearchRequest) ([]i
 	}
 	items := make([]indexer.RawItem, 0, len(torrents))
 	for _, found := range torrents {
-		published, _ := time.Parse(time.DateTime, found.UploadDate)
+		// The site writes its own time, which Prowlarr reads as three hours ahead of UTC.
+		published, _ := time.Parse(time.DateTime+" -0700", found.UploadDate+" +0300")
 		items = append(items, indexer.RawItem{
 			Title: found.Name, GUID: i.BaseURL + "/details.php?id=" + strconv.FormatInt(found.ID, 10), Link: found.Link,
 			Categories: []int{category(found.Category)}, SizeBytes: found.Size, PublishedAt: published.UTC(),

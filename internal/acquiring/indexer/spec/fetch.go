@@ -38,33 +38,33 @@ func (d *Driver) Fetch(ctx context.Context, link string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if answerIsHTML(answer.body) {
+	if answerIsHTML(answer.raw) {
 		return nil, fmt.Errorf("spec: %s answered a web page, not a file: the sign-in may have ended", d.spec.ID)
 	}
-	return answer.body, nil
+	return answer.raw, nil
 }
 
 // resolveDownload opens the details page and reads the file's address, or a torrent's hash, from it.
 func (d *Driver) resolveDownload(ctx context.Context, link string, download *Download) (string, error) {
 	variables := d.variables()
-	variables.DownloadURI = map[string]string{"AbsoluteUri": link}
-	if parsed, err := url.Parse(link); err == nil {
-		variables.DownloadURI["AbsolutePath"] = parsed.Path
-		variables.DownloadURI["Query"] = parsed.RawQuery
-	}
-	opened := link
+	variables.DownloadURI = downloadURI(link)
+	readsBefore := download.Infohash != nil && download.Infohash.UseBeforeResponse == "true"
+	var answer page
 	if download.Before != nil && download.Before.Path != "" {
-		path, err := extract.Render(download.Before.Path, variables)
-		if err != nil {
-			return "", err
-		}
-		if opened, err = d.resolve(path); err != nil {
+		var err error
+		// A thank-you the site did not take is not worth the release; only one whose answer is read must work.
+		if answer, err = d.askBefore(ctx, download, variables); err != nil && readsBefore {
 			return "", err
 		}
 	}
-	answer, err := d.fetch(ctx, http.MethodGet, opened, nil, download.Headers)
-	if err != nil {
-		return "", err
+	if len(download.Selectors) == 0 && download.Infohash == nil {
+		return link, nil
+	}
+	if !readsBefore {
+		var err error
+		if answer, err = d.fetch(ctx, http.MethodGet, link, nil, download.Headers); err != nil {
+			return "", err
+		}
 	}
 	found, err := answer.document()
 	if err != nil {
@@ -93,6 +93,45 @@ func (d *Driver) resolveDownload(ctx context.Context, link string, download *Dow
 		}
 	}
 	return "", fmt.Errorf("spec: %s: no download link found on the details page", d.spec.ID)
+}
+
+// askBefore makes the request a site wants before a download: a thank-you, or the one that answers with the hash.
+func (d *Driver) askBefore(ctx context.Context, download *Download, variables *Variables) (page, error) {
+	path, err := extract.Render(download.Before.Path, variables)
+	if err != nil {
+		return page{}, err
+	}
+	target, err := d.resolve(path)
+	if err != nil {
+		return page{}, err
+	}
+	inputs := url.Values{}
+	for name, template := range download.Before.Inputs {
+		value, err := extract.Render(template, variables)
+		if err != nil {
+			return page{}, err
+		}
+		inputs.Set(name, value)
+	}
+	if strings.EqualFold(download.Before.Method, "post") {
+		return d.fetch(ctx, http.MethodPost, target, inputs, download.Headers)
+	}
+	return d.fetch(ctx, http.MethodGet, withQuery(target, d.encodeValues(inputs)), nil, download.Headers)
+}
+
+// downloadURI is a release's link as the templates name its parts, after .NET's Uri.
+func downloadURI(link string) map[string]any {
+	parts := map[string]any{"AbsoluteUri": link}
+	parsed, err := url.Parse(link)
+	if err != nil {
+		return parts
+	}
+	query := map[string]string{}
+	for name, values := range parsed.Query() {
+		query[name] = values[0]
+	}
+	parts["AbsolutePath"], parts["PathAndQuery"], parts["Query"] = parsed.EscapedPath(), parsed.RequestURI(), query
+	return parts
 }
 
 func withName(extractor Extractor, name string) Extractor {

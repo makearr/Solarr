@@ -127,7 +127,7 @@ func (i Indexer) Search(ctx context.Context, request indexer.SearchRequest) ([]i
 			Link:       i.BaseURL + "/download.php?" + url.Values{"id": {id}, "passkey": {i.passkey}}.Encode(),
 			Categories: []int{category(found.Category)}, SizeBytes: found.Size, PublishedAt: published.UTC(),
 			Seeders: found.Seeders, Peers: found.Seeders + found.Leechers, InfoHash: strings.ToLower(found.Hash),
-			IDs: indexer.IDs(idText(found.TVDB), idText(found.IMDb)),
+			IDs: indexer.IDs(map[string]string{"tvdb": idText(found.TVDB), "imdb": idText(found.IMDb)}),
 		})
 	}
 	return indexer.Keep(request, items), nil

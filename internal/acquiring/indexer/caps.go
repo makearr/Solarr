@@ -32,7 +32,9 @@ type capsFunctionXML struct {
 func (f capsFunctionXML) toSearchFunction() SearchFunction {
 	var params []string
 	if f.SupportedParams != "" {
-		params = strings.Split(f.SupportedParams, ",")
+		for param := range strings.SplitSeq(f.SupportedParams, ",") {
+			params = append(params, strings.TrimSpace(param))
+		}
 	}
 	return SearchFunction{Available: f.Available == "yes", SupportedParams: params}
 }
@@ -65,8 +67,8 @@ func (c Client) Capabilities(ctx context.Context) (Capabilities, error) {
 	}
 
 	var parsed capsXML
-	if err := xml.Unmarshal(body, &parsed); err != nil {
-		return Capabilities{}, fmt.Errorf("indexer: parse capabilities: %w", err)
+	if err := DecodeXML(body, &parsed); err != nil {
+		return Capabilities{}, fmt.Errorf("indexer: parse capabilities: %w", answerError(body, err))
 	}
 
 	categories := make([]Category, len(parsed.Categories.Category))

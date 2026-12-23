@@ -1,6 +1,7 @@
 package judge
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -56,6 +57,17 @@ func MinScoreGain(profiles []RankedProfile, incumbent score.FileFacts) float64 {
 
 // UpgradeBeats says whether a candidate beats the file it replaces, hesitantly: a file already on the target's container, codecs, resolution, frame rate or sample rate and channels is on target whatever its bitrate (a transcode lands near, not on it), other files need a number clearly nearer, and equal tiers keep the incumbent.
 func UpgradeBeats(profiles []RankedProfile, candidate, incumbent model.Decision, incumbentFile score.FileFacts, minScoreGain float64) bool {
+	if winner, _ := decidingTier(profiles, candidate, incumbent, incumbentFile); winner != 0 {
+		return winner < 0
+	}
+	// Equal in every tier: only a score gain of at least minScoreGain wins (negative: nothing does), as BeatsIncumbent.
+	gain := candidate.Score() - incumbent.Score()
+	return minScoreGain >= 0 && gain > 0 && gain >= minScoreGain
+}
+
+// decidingTier is the first tier that tells the two apart as UpgradeBeats reads them: negative when the candidate wins it,
+// positive when the incumbent does, 0 with tier -1 when none does.
+func decidingTier(profiles []RankedProfile, candidate, incumbent model.Decision, incumbentFile score.FileFacts) (winner, tier int) {
 	ignoreRates := len(profiles) > 0 && profiles[0].Target != nil && quality.MeetsTarget(*profiles[0].Target, incumbentFile)
 	for i := 0; i < min(len(candidate.Quality.Tiers), len(incumbent.Quality.Tiers)); i++ {
 		a, b := candidate.Quality.Tiers[i], incumbent.Quality.Tiers[i]
@@ -68,12 +80,10 @@ func UpgradeBeats(profiles []RankedProfile, candidate, incumbent model.Decision,
 			}
 		}
 		if a.Rank != b.Rank {
-			return a.Rank < b.Rank
+			return cmp.Compare(a.Rank, b.Rank), i
 		}
 	}
-	// Equal in every tier: only a score gain of at least minScoreGain wins (negative: nothing does), as BeatsIncumbent.
-	gain := candidate.Score() - incumbent.Score()
-	return minScoreGain >= 0 && gain > 0 && gain >= minScoreGain
+	return 0, -1
 }
 
 // rateDimensions are the target distances that follow how a file was encoded rather than what it is.

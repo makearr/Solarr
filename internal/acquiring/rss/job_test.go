@@ -3,6 +3,7 @@ package rss_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -172,7 +173,7 @@ func TestJob_WarnsWhenAFullPageHoldsNothingSeen(t *testing.T) {
 		}
 		items = page("new")
 	}
-	if got := strings.Count(logged.String(), "feed moved further than one page between syncs"); got != 1 {
+	if got := strings.Count(logged.String(), "the feed moved further between syncs"); got != 1 {
 		t.Errorf("warnings = %d, want one (the first sync has nothing to compare with): %s", got, logged.String())
 	}
 }
@@ -234,5 +235,75 @@ func TestJob_ReadsAFeedPlainlyWhereCapsLackItsFunction(t *testing.T) {
 	}
 	if function == "search" || len(asked) != 1 || asked[0] != "search" {
 		t.Errorf("feed of %q asked as %q, want search", function, asked)
+	}
+}
+
+// cutShort ends the sync while the first feed is being offered.
+type cutShort struct {
+	offering
+	cancel *context.CancelFunc
+}
+
+func (c cutShort) OfferFeed(ctx context.Context, conn judge.Conn, raws []indexer.RawItem, at time.Time) rss.Tally {
+	(*c.cancel)()
+	return c.offering.OfferFeed(ctx, conn, raws, at)
+}
+
+// The feed's validators go with its releases: remembered from a sync that was cut short, the next was answered 304 and
+// the releases were never offered.
+func TestJob_ASyncCutShortReadsAndOffersTheFeedAgain(t *testing.T) {
+	var asked []string
+	var offered [][]string
+	var cancel context.CancelFunc
+	client := conditionalListing{listing: listing{{GUID: "a"}}, asked: &asked}
+	feed := cutShort{offering: offering{conns: []judge.Conn{{ID: 1, Client: client}}, offered: &offered}, cancel: &cancel}
+	job := rss.NewJob(rss.Config{
+		Sources: func() []rss.Source { return []rss.Source{{Name: "music", Feed: feed}} },
+		Clock:   clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler),
+	})
+	for range 2 {
+		ctx, stop := context.WithCancel(t.Context())
+		cancel = stop
+		_ = job.Run(ctx, jobs.Job{})
+		stop()
+	}
+	if fmt.Sprint(offered) != "[[a] [a]]" || fmt.Sprint(asked) != "[ ]" {
+		t.Errorf("offered %v after asking with %q; want the feed offered by both syncs", offered, asked)
+	}
+}
+
+// brokenPages is paged with a further page that fails while broken is set.
+type brokenPages struct {
+	paged
+	broken *bool
+}
+
+func (b brokenPages) Search(ctx context.Context, request indexer.SearchRequest) ([]indexer.RawItem, error) {
+	if *b.broken && request.Offset > 0 {
+		return nil, errors.New("page failed")
+	}
+	return b.paged.Search(ctx, request)
+}
+
+func TestJob_AFeedWhoseFurtherPageFailedIsReadAgainToItsEnd(t *testing.T) {
+	var offered [][]string
+	total, broken := 100, false
+	feed := offering{conns: []judge.Conn{{ID: 1, Client: brokenPages{paged{&total}, &broken}}}, offered: &offered}
+	job := rss.NewJob(rss.Config{
+		Sources: func() []rss.Source { return []rss.Source{{Name: "music", Feed: feed}} },
+		Clock:   clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler),
+	})
+	run := func() {
+		if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run()
+	total, broken = 250, true
+	run()
+	broken = false
+	run()
+	if got := len(offered[2]); got != 150 {
+		t.Errorf("the third sync offered %d releases, want the 150 since the first", got)
 	}
 }

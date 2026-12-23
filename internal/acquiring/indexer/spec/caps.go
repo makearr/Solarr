@@ -74,19 +74,27 @@ func (s Spec) Categories() []indexer.Category {
 	return append(result, custom...)
 }
 
-// siteCategories answers the site's own category ids for the Newznab ids asked for; a parent id takes its children.
+// siteCategories answers the site's own category ids for the Newznab ids asked for, or its default ones for none.
 func (s Spec) siteCategories(wanted []int) []string {
 	var ids []string
 	for _, mapping := range s.Caps.Categories {
-		id := mapping.categoryID()
-		for _, one := range wanted {
-			if one == id || (one%1000 == 0 && id/1000*1000 == one && id < customBase) {
-				ids = append(ids, mapping.ID)
-				break
-			}
+		asked := mapping.wantedBy(wanted)
+		if len(wanted) == 0 {
+			asked = strings.EqualFold(mapping.Default, "true")
+		}
+		if asked && !slices.Contains(ids, mapping.ID) {
+			ids = append(ids, mapping.ID)
 		}
 	}
-	return slices.Compact(ids)
+	return ids
+}
+
+// wantedBy reports whether a request for the Newznab ids takes the mapping; a parent id takes its children.
+func (m CategoryMapping) wantedBy(wanted []int) bool {
+	id := m.categoryID()
+	return slices.ContainsFunc(wanted, func(one int) bool {
+		return one == id || (one%1000 == 0 && id/1000*1000 == one && id < customBase)
+	})
 }
 
 // categoryOf answers the Newznab id of a site category id or description, 8000 (other) when the site's is not mapped.

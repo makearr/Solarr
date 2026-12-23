@@ -1,8 +1,10 @@
 package spec
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -100,5 +102,100 @@ func TestLogin_ARefusedSignInIsNotRepeatedUntilTheMemoryExpiresOrTheSettingsChan
 	fixed := testDriver(t, signInSpec(), server, map[string]string{"username": "me", "password": "pw"})
 	if _, err := fixed.Search(t.Context(), indexer.SearchRequest{Query: "x"}); err != nil {
 		t.Errorf("Search with new settings = %v, want them tried at once", err)
+	}
+}
+
+// A site that did not answer has refused nothing: the next search signs in again instead of waiting out the refusal.
+func TestLogin_ASiteThatWasDownIsAskedAgain(t *testing.T) {
+	down := true
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if down {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_, _ = w.Write([]byte("<p>welcome</p>"))
+	}))
+	defer server.Close()
+	spec := htmlSpec()
+	spec.Login = &Login{Method: "post", Path: "/login"}
+	driver := testDriver(t, spec, server, map[string]string{"password": "down-then-up"})
+	if err := driver.login(t.Context()); err == nil || errors.Is(err, ErrLoginFailed) {
+		t.Errorf("login = %v, want an error that is no refusal", err)
+	}
+	down = false
+	driver.clock.(*clock.Fake).Advance(refusedFor / 3) // past the limiter's own backoff, well within a refusal's
+	if err := driver.login(t.Context()); err != nil {
+		t.Errorf("login = %v, want the sign-in made once the site is back", err)
+	}
+}
+
+// An anonymous visit is given a cookie and an empty page: the sign-in comes first, or nothing would ever ask for it.
+func TestSearch_SignsInBeforeAnAnonymousVisitGetsACookie(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login" {
+			http.SetCookie(w, &http.Cookie{Name: "user", Value: "me", Path: "/"})
+			return
+		}
+		if _, err := r.Cookie("user"); err != nil {
+			http.SetCookie(w, &http.Cookie{Name: "visitor", Value: "1", Path: "/"})
+			_, _ = w.Write([]byte("<p>nothing here</p>"))
+			return
+		}
+		_, _ = w.Write([]byte(htmlResults))
+	}))
+	defer server.Close()
+	spec := htmlSpec()
+	spec.Login = &Login{Method: "post", Path: "/login"}
+	items, err := testDriver(t, spec, server, map[string]string{"password": "first"}).Search(t.Context(), indexer.SearchRequest{Query: "x"})
+	if err != nil || len(items) != 2 {
+		t.Errorf("Search = %d items, %v; want the signed-in page's two", len(items), err)
+	}
+}
+
+// A session the site ended shows a page without the signed-in mark, which is a reason to sign in again.
+func TestSearch_AnEndedSessionIsSignedInAgain(t *testing.T) {
+	logins := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login" {
+			logins++
+			http.SetCookie(w, &http.Cookie{Name: "sid", Value: strconv.Itoa(logins), Path: "/"})
+		}
+		if cookie, err := r.Cookie("sid"); r.URL.Path == "/search" && err == nil && cookie.Value == "2" {
+			_, _ = w.Write([]byte(htmlResults))
+		}
+		if r.URL.Path != "/search" {
+			_, _ = w.Write([]byte(`<a href="/logout">out</a>`))
+			return
+		}
+		_, _ = w.Write([]byte("<p>please sign in</p>"))
+	}))
+	defer server.Close()
+	spec := htmlSpec()
+	spec.Login = &Login{Method: "post", Path: "/login", Test: &LoginTest{Path: "/", Selector: `a[href="/logout"]`}}
+	driver := testDriver(t, spec, server, map[string]string{"password": "ended"})
+	if err := driver.login(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	driver.clock.(*clock.Fake).Advance(time.Hour)
+	items, err := driver.Search(t.Context(), indexer.SearchRequest{Query: "x"})
+	if err != nil || len(items) != 2 || logins != 2 {
+		t.Errorf("Search = %d items, %v after %d sign-ins; want the two of the new session", len(items), err, logins)
+	}
+}
+
+func TestSearch_OnePathFailingKeepsTheOthersReleases(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/broken" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte(htmlResults))
+	}))
+	defer server.Close()
+	spec := htmlSpec()
+	spec.Search.Paths = []SearchPath{{Path: "/broken"}, {Path: "/search"}}
+	items, err := testDriver(t, spec, server, nil).Search(t.Context(), indexer.SearchRequest{Query: "x", Limit: 1})
+	if err == nil || len(items) != 2 {
+		t.Errorf("Search = %d items, %v; want the second path's two and the first's error", len(items), err)
 	}
 }

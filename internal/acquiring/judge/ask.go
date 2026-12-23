@@ -46,19 +46,13 @@ func (c Conn) Takes(function string, params []string) bool {
 	if !ok || known == nil {
 		return true
 	}
-	for _, want := range params {
-		found := false
-		for _, have := range known {
-			if have == want {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(params, func(want string) bool { return !slices.Contains(known, want) })
+}
+
+// Pages reports whether the indexer answers a further page for a request's Offset.
+func (c Conn) Pages() bool {
+	_, onePage := c.Client.(indexer.OnePager)
+	return !onePage
 }
 
 // FunctionFor is the function to ask this indexer a text query by.
@@ -175,10 +169,8 @@ func askIndexer(ctx context.Context, conn Conn, queries []Query, deadline time.D
 				defer cancel()
 				return conn.Client.Search(shared, request)
 			})
-			if err != nil {
-				answer.Err = err
-				return answer
-			}
+			// What came with an error is kept: one of a site's several pages may have failed.
+			found := len(seen)
 			for _, raw := range raws {
 				// A release the indexer gave no GUID is told apart by its link, else its title.
 				key := cmp.Or(raw.GUID, raw.Link, raw.Title)
@@ -187,7 +179,11 @@ func askIndexer(ctx context.Context, conn Conn, queries []Query, deadline time.D
 					answer.Raws = append(answer.Raws, raw)
 				}
 			}
-			if len(raws) < limit || query.Extra["ep"] != "" {
+			if err != nil {
+				answer.Err = err
+				return answer
+			}
+			if len(raws) < limit || len(seen) == found || query.Extra["ep"] != "" || !conn.Pages() {
 				break
 			}
 		}

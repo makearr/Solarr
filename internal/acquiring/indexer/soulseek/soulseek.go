@@ -39,6 +39,10 @@ func Definition() indexer.Definition {
 // searchTimeout is how long slskd collects answers; it stays well inside the 20 seconds every search waits (ADR-37).
 const searchTimeout = 12 * time.Second
 
+// collectFor is when a search still running is stopped: slskd starts its own timeout again with every answer, and gives
+// the answers out only once a search has ended.
+const collectFor = searchTimeout + 3*time.Second
+
 // pollEvery is how often a running search is asked whether it is done.
 const pollEvery = time.Second
 
@@ -126,22 +130,23 @@ func (i Indexer) Search(ctx context.Context, request indexer.SearchRequest) ([]i
 		return nil, fmt.Errorf("soulseek: start search: %w", err)
 	}
 	defer i.forget(ctx, id)
+	stopAt, stopped := i.clock.Now().Add(collectFor), false
 	for !running.IsComplete {
 		if err := i.clock.Sleep(ctx, pollEvery); err != nil {
-			break // out of time: what has arrived so far is still read
+			return nil, err
+		}
+		if !stopped && !i.clock.Now().Before(stopAt) {
+			stopped = true
+			if _, err := i.Do(ctx, http.MethodPut, i.BaseURL+"/api/v0/searches/"+id, nil, ""); err != nil {
+				return nil, fmt.Errorf("soulseek: stop search: %w", err)
+			}
 		}
 		if err := i.GetJSON(ctx, i.BaseURL+"/api/v0/searches/"+id, &running); err != nil {
 			return nil, fmt.Errorf("soulseek: search state: %w", err)
 		}
 	}
 	var responses []response
-	read := ctx
-	if ctx.Err() != nil {
-		var cancel context.CancelFunc
-		read, cancel = context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		defer cancel()
-	}
-	if err := i.GetJSON(read, i.BaseURL+"/api/v0/searches/"+id+"/responses", &responses); err != nil {
+	if err := i.GetJSON(ctx, i.BaseURL+"/api/v0/searches/"+id+"/responses", &responses); err != nil {
 		return nil, fmt.Errorf("soulseek: search responses: %w", err)
 	}
 	return indexer.Keep(request, Releases(responses, text, i.clock.Now())), nil
@@ -265,12 +270,15 @@ func groups(folder string, files []file, query string) []group {
 		companions := map[string][]file{}
 		for _, other := range files {
 			if !slices.Contains(kind.extensions, extensionOf(other)) {
-				key := stem(lastSegment(other.Filename))
-				companions[key] = append(companions[key], other)
+				name := withoutExtension(lastSegment(other.Filename))
+				companions[name] = append(companions[name], other)
+				if bare := withoutLanguage(name); bare != name {
+					companions[bare] = append(companions[bare], other)
+				}
 			}
 		}
 		for _, primary := range primaries {
-			title := stem(lastSegment(primary.Filename))
+			title := withoutExtension(lastSegment(primary.Filename))
 			members := append([]file{primary}, companions[title]...)
 			if len(primaries) == 1 && matches(name, query) && !matches(title, query) {
 				title = name // "Film (2001)\\movie.mkv": the folder names it better than the file
@@ -361,15 +369,20 @@ func folderName(folder string) string {
 
 func lastSegment(path string) string { return path[strings.LastIndexAny(path, `\/`)+1:] }
 
-// stem is a file's name without its extension, nor a subtitle's language ("Film.en.srt" is "Film").
-func stem(name string) string {
+func withoutExtension(name string) string {
 	if dot := strings.LastIndex(name, "."); dot > 0 {
-		name = name[:dot]
-	}
-	if dot := strings.LastIndex(name, "."); dot > 0 && len(name)-dot <= 4 {
-		name = name[:dot]
+		return name[:dot]
 	}
 	return name
+}
+
+// withoutLanguage drops the language a subtitle's name ends in ("Film.en" is "Film"); a number is part of the name.
+func withoutLanguage(name string) string {
+	dot := strings.LastIndex(name, ".")
+	if dot <= 0 || len(name)-dot > 4 || strings.ContainsAny(name[dot:], "0123456789") {
+		return name
+	}
+	return name[:dot]
 }
 
 func extensionOf(found file) string {

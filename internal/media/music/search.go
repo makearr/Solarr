@@ -206,8 +206,6 @@ type yardstick struct {
 	incumbent *model.Decision
 	// incumbentFile is the facts of that file, for judging whether it is already on target.
 	incumbentFile score.FileFacts
-	// minUpgradeDelta is the profile's score gain a release needs over the incumbent when the tiers tie.
-	minUpgradeDelta float64
 	// cutoffMet rejects every release, as Lidarr's "existing files meet cutoff": the album wants nothing.
 	cutoffMet bool
 	// delay is the library's delay profile: the other protocol's releases wait (D16); zero is none.
@@ -274,7 +272,6 @@ func (s Search) yardstickFor(ctx context.Context, item librarydb.DesiredItem) (y
 		}
 	}
 	built.cutoffMet = item.State == ItemStateComplete
-	built.minUpgradeDelta = rules[0].Upgrade.MinDelta
 	if item.State == ItemStateUpgradable {
 		built.rules = judge.ForUpgrade(built.rules)
 		if built.incumbent, built.incumbentFile, err = s.incumbentFor(ctx, item.WorkID, built); err != nil {
@@ -335,7 +332,7 @@ func (j yardstick) judged(raws []indexer.RawItem, conn IndexerConn) []judge.Find
 	}
 	for index := range finds {
 		decision := &finds[index].Decision
-		if decision.Outcome == model.OutcomeAccept && !judge.UpgradeBeats(j.rules, *decision, *j.incumbent, j.incumbentFile, j.minUpgradeDelta) {
+		if decision.Outcome == model.OutcomeAccept && !judge.UpgradeBeats(j.rules, *decision, *j.incumbent, j.incumbentFile, judge.MinScoreGain(j.rules, j.incumbentFile)) {
 			decision.Outcome = model.OutcomeReject
 			decision.Rejections = append(decision.Rejections, model.Rejection{
 				Rule: "upgrade", Field: "quality", Wanted: "better than the files you have", Got: "not better",

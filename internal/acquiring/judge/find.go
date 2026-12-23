@@ -57,22 +57,22 @@ func SortBestFirst(finds []Find) {
 const duplicateSizeTolerance = 0.01
 
 // WithoutCrossIndexerDuplicates keeps one row for a release listed twice, by two indexers or twice by one: same title once case and
-// punctuation are ignored, size within 1%. Indexers are searched in priority order, so the first find is kept.
+// punctuation are ignored, size within 1%. Indexers are searched in priority order, so the first find is kept, unless
+// only a later listing can be grabbed (the first has no seeders, needs a password or waits for its protocol).
 func WithoutCrossIndexerDuplicates(finds []Find) []Find {
 	kept := finds[:0:0]
-	keptTitles := make([]string, 0, len(finds))
+	byTitle := make(map[string][]int, len(finds))
 	for _, find := range finds {
 		title := cleanTitle(find.Raw.Title)
-		duplicate := false
-		for position, earlier := range kept {
-			if keptTitles[position] == title && sameSize(earlier.Raw.SizeBytes, find.Raw.SizeBytes) {
-				duplicate = true
-				break
-			}
-		}
-		if !duplicate {
+		at := slices.IndexFunc(byTitle[title], func(position int) bool { return sameSize(kept[position].Raw.SizeBytes, find.Raw.SizeBytes) })
+		if at < 0 {
+			byTitle[title] = append(byTitle[title], len(kept))
 			kept = append(kept, find)
-			keptTitles = append(keptTitles, title)
+			continue
+		}
+		earlier := &kept[byTitle[title][at]]
+		if find.Decision.Outcome == model.OutcomeAccept && earlier.Decision.Outcome != model.OutcomeAccept {
+			*earlier = find
 		}
 	}
 	return kept

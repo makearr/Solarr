@@ -26,14 +26,14 @@ func TestText_SpellsStructuredParametersForAWordsOnlyIndexer(t *testing.T) {
 	}
 }
 
-func TestKeep_DropsOtherTopCategoriesAndBoundsTheLimit(t *testing.T) {
+func TestKeep_DropsOtherTopCategoriesAndKeepsAllThatWasAnswered(t *testing.T) {
 	items := []indexer.RawItem{{Title: "a", Categories: []int{3040}}, {Title: "b", Categories: []int{5000}}, {Title: "c"}, {Title: "d", Categories: []int{3010}}}
 	got := indexer.Keep(indexer.SearchRequest{Categories: []int{3000}, Limit: 2}, items)
 	var titles []string
 	for _, item := range got {
 		titles = append(titles, item.Title)
 	}
-	if !reflect.DeepEqual(titles, []string{"a", "c"}) {
+	if !reflect.DeepEqual(titles, []string{"a", "c", "d"}) {
 		t.Errorf("kept = %v", titles)
 	}
 }

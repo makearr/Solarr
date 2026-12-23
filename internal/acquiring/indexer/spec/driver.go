@@ -2,6 +2,7 @@ package spec
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -44,7 +45,10 @@ type Driver struct {
 	settings map[string]string
 }
 
-var _ indexer.Driver = (*Driver)(nil)
+var (
+	_ indexer.Driver   = (*Driver)(nil)
+	_ indexer.OnePager = (*Driver)(nil)
+)
 
 // New builds the driver. baseURL is one of the spec's links, or the owner's own address.
 func New(spec Spec, client *httpx.Client, cl clock.Clock, baseURL string, settings map[string]string) *Driver {
@@ -54,9 +58,12 @@ func New(spec Spec, client *httpx.Client, cl clock.Clock, baseURL string, settin
 	return &Driver{spec: spec, http: client, clock: cl, baseURL: baseURL, settings: settings}
 }
 
+// OnePage marks that a site is read by its first page only (indexer.OnePager).
+func (d *Driver) OnePage() {}
+
 // Capabilities answers the categories and search modes of the spec, and proves the sign-in when the site needs one.
 func (d *Driver) Capabilities(ctx context.Context) (indexer.Capabilities, error) {
-	if d.spec.Login != nil && d.spec.Login.Method != "" && d.spec.Login.Method != "cookie" {
+	if d.signsIn() {
 		if err := d.login(ctx); err != nil {
 			return indexer.Capabilities{}, err
 		}
@@ -111,18 +118,19 @@ func (d *Driver) resolve(path string) (string, error) {
 }
 
 type page struct {
-	status int
-	body   []byte
-	url    string
+	// raw is the answer as it was sent, which a file must stay; body is its text as UTF-8.
+	raw  []byte
+	body []byte
+	url  string
 }
 
 // fetch sends one request and reads the answer as UTF-8. A form is sent as the body of a POST.
 func (d *Driver) fetch(ctx context.Context, method, target string, form url.Values, headers map[string][]string) (page, error) {
-	var body io.Reader
+	var sent io.Reader
 	if method == http.MethodPost {
-		body = strings.NewReader(d.encodeValues(form))
+		sent = strings.NewReader(d.encodeValues(form))
 	}
-	request, err := http.NewRequestWithContext(ctx, method, target, body)
+	request, err := http.NewRequestWithContext(ctx, method, target, sent)
 	if err != nil {
 		return page{}, err
 	}
@@ -160,16 +168,17 @@ func (d *Driver) fetch(ctx context.Context, method, target string, form url.Valu
 	if !strings.Contains(strings.ToLower(contentType), "charset") && d.encoder() != nil {
 		contentType += "; charset=" + d.spec.Encoding
 	}
+	body := raw
 	if reader, err := charset.NewReader(bytes.NewReader(raw), contentType); err == nil {
 		if decoded, err := io.ReadAll(reader); err == nil {
-			raw = decoded
+			body = decoded
 		}
 	}
 	finalURL := target
 	if response.Request != nil && response.Request.URL != nil {
 		finalURL = response.Request.URL.String()
 	}
-	return page{status: response.StatusCode, body: raw, url: finalURL}, nil
+	return page{raw: raw, body: body, url: finalURL}, nil
 }
 
 func (p page) document() (*goquery.Document, error) {
@@ -201,9 +210,6 @@ func (d *Driver) errorMessage(selectors []ErrorSelector, found *goquery.Document
 // signIn signs in as the spec says. A cookie login only sets the owner's cookie, which every request carries.
 func (d *Driver) signIn(ctx context.Context) error {
 	login := d.spec.Login
-	if login == nil || login.Method == "" || login.Method == "cookie" || login.Method == "none" {
-		return nil
-	}
 	if login.Captcha != nil && login.Captcha.Type != "" {
 		return fmt.Errorf("%w: the site asks a captcha, which Solarr cannot answer", ErrLoginFailed)
 	}
@@ -226,15 +232,16 @@ func (d *Driver) signIn(ctx context.Context) error {
 		return err
 	}
 	method := http.MethodPost
-	if login.Method == "form" || login.Method == "get" {
+	switch login.Method {
+	case "form":
 		submit, loadedForm, err := d.formInputs(ctx, target, login)
 		if err != nil {
 			return err
 		}
 		inputs, target = loadedForm, submit
-		if login.Method == "get" {
-			method = http.MethodGet
-		}
+	case "get":
+		// One request proves the key; the answer is often JSON, so there is no form to look for.
+		method = http.MethodGet
 	}
 	for name, template := range login.Inputs {
 		value, err := extract.Render(template, variables)
@@ -249,11 +256,11 @@ func (d *Driver) signIn(ctx context.Context) error {
 		}
 	}
 	if method == http.MethodGet {
-		target += map[bool]string{true: "&", false: "?"}[strings.Contains(target, "?")] + d.encodeValues(inputs)
+		target = withQuery(target, d.encodeValues(inputs))
 	}
-	answer, err := d.fetch(ctx, method, target, inputs, login.Headers)
+	answer, err := d.fetch(ctx, method, target, inputs, d.loginHeaders())
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrLoginFailed, err)
+		return loginError(err)
 	}
 	found, err := answer.document()
 	if err != nil {
@@ -267,9 +274,9 @@ func (d *Driver) signIn(ctx context.Context) error {
 
 // formInputs loads the sign-in page and answers where its form submits and the fields it already holds (hidden tokens).
 func (d *Driver) formInputs(ctx context.Context, target string, login *Login) (string, url.Values, error) {
-	answer, err := d.fetch(ctx, http.MethodGet, target, nil, login.Headers)
+	answer, err := d.fetch(ctx, http.MethodGet, target, nil, d.loginHeaders())
 	if err != nil {
-		return "", nil, fmt.Errorf("%w: %w", ErrLoginFailed, err)
+		return "", nil, loginError(err)
 	}
 	found, err := answer.document()
 	if err != nil {
@@ -316,9 +323,9 @@ func (d *Driver) loginTest(ctx context.Context, login *Login) error {
 	if err != nil {
 		return err
 	}
-	answer, err := d.fetch(ctx, http.MethodGet, target, nil, nil)
+	answer, err := d.fetch(ctx, http.MethodGet, target, nil, d.loginHeaders())
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrLoginFailed, err)
+		return loginError(err)
 	}
 	found, err := answer.document()
 	if err != nil {
@@ -328,6 +335,34 @@ func (d *Driver) loginTest(ctx context.Context, login *Login) error {
 		return fmt.Errorf("%w: the site did not show a signed-in page", ErrLoginFailed)
 	}
 	return nil
+}
+
+// loginHeaders are the headers a sign-in sends: its own, else the search's, where an API site's spec puts the key.
+func (d *Driver) loginHeaders() map[string][]string {
+	if len(d.spec.Login.Headers) > 0 {
+		return d.spec.Login.Headers
+	}
+	return d.spec.Search.Headers
+}
+
+// loginError tells a site that refused the sign-in from one that did not answer it: only the first is ErrLoginFailed.
+func loginError(err error) error {
+	var status *httpx.StatusError
+	if errors.As(err, &status) && status.Status < http.StatusInternalServerError && status.Status != http.StatusTooManyRequests {
+		return fmt.Errorf("%w: %w", ErrLoginFailed, err)
+	}
+	return fmt.Errorf("spec: sign in: %w", err)
+}
+
+// withQuery adds an encoded query to an address that may already have one.
+func withQuery(target, query string) string {
+	switch {
+	case query == "":
+		return target
+	case strings.Contains(target, "?"):
+		return target + "&" + query
+	}
+	return target + "?" + query
 }
 
 var sizePattern = regexp.MustCompile(`(?i)^\s*([\d.,]+)\s*([kmgtp]?)i?b?\s*$`)
@@ -373,25 +408,6 @@ func parseCount(text string) int {
 	}, text)
 	count, _ := strconv.Atoi(digits)
 	return count
-}
-
-// idsOf reads the provider ids a row's fields gave, as the indexer protocols name them.
-func idsOf(result map[string]string) map[string]string {
-	var ids map[string]string
-	for provider, field := range map[string]string{"tvdb": "tvdbid", "tvmaze": "tvmazeid", "tmdb": "tmdbid", "imdb": "imdbid"} {
-		value := strings.TrimSpace(result[field])
-		if value == "" || strings.Trim(value, "0") == "" {
-			continue
-		}
-		if provider == "imdb" && !strings.HasPrefix(value, "tt") {
-			value = "tt" + value
-		}
-		if ids == nil {
-			ids = map[string]string{}
-		}
-		ids[provider] = value
-	}
-	return ids
 }
 
 // futureSlack is how far past now a release date may read before it is taken for a misread (clock skew, zone offsets).
@@ -449,21 +465,23 @@ func (d *Driver) Search(ctx context.Context, request indexer.SearchRequest) ([]i
 		return nil, nil
 	}
 
+	// The paths are asked one by one, and one that fails does not take the others' releases with it.
 	var items []indexer.RawItem
+	var failures []error
 	for _, path := range d.spec.Search.Paths {
 		if !d.pathServes(path, wanted) {
 			continue
 		}
-		found, err := d.searchPath(ctx, path, variables, request.Limit)
-		if err != nil {
-			return items, err
-		}
+		found, err := d.searchPath(ctx, path, variables)
 		items = append(items, found...)
-		if request.Limit > 0 && len(items) >= request.Limit {
-			break
+		if err != nil {
+			failures = append(failures, err)
+			if ctx.Err() != nil || errors.Is(err, ErrLoginFailed) {
+				break
+			}
 		}
 	}
-	return items, nil
+	return items, errors.Join(failures...)
 }
 
 // queryKey names a search parameter the way templates do: ids in capitals, the rest capitalised.
@@ -485,21 +503,16 @@ func (d *Driver) pathServes(path SearchPath, wanted []int) bool {
 		return true
 	}
 	for _, mapping := range d.spec.Caps.Categories {
-		id := mapping.categoryID()
-		for _, one := range wanted {
-			if one == id || (one%1000 == 0 && id/1000*1000 == one) {
-				for _, category := range path.Categories {
-					if mapping.Cat == category || strings.HasPrefix(mapping.Cat, category+"/") || mapping.ID == category {
-						return true
-					}
-				}
-			}
+		if mapping.wantedBy(wanted) && slices.ContainsFunc(path.Categories, func(category string) bool {
+			return mapping.Cat == category || strings.HasPrefix(mapping.Cat, category+"/") || mapping.ID == category
+		}) {
+			return true
 		}
 	}
 	return false
 }
 
-func (d *Driver) searchPath(ctx context.Context, path SearchPath, variables *Variables, limit int) ([]indexer.RawItem, error) {
+func (d *Driver) searchPath(ctx context.Context, path SearchPath, variables *Variables) ([]indexer.RawItem, error) {
 	inputs := url.Values{}
 	merged := map[string]string{}
 	for name, value := range d.spec.Search.Inputs {
@@ -539,9 +552,7 @@ func (d *Driver) searchPath(ctx context.Context, path SearchPath, variables *Var
 		if raw != "" {
 			query = strings.TrimPrefix(query+"&"+raw, "&")
 		}
-		if query != "" {
-			target += map[bool]string{true: "&", false: "?"}[strings.Contains(target, "?")] + query
-		}
+		target = withQuery(target, query)
 	}
 
 	answer, err := d.searchRequest(ctx, method, target, inputs)
@@ -572,7 +583,7 @@ func (d *Driver) searchPath(ctx context.Context, path SearchPath, variables *Var
 		if ok {
 			items = append(items, item)
 		}
-		if len(items) >= maxRows || (limit > 0 && len(items) >= limit) {
+		if len(items) >= maxRows {
 			break
 		}
 	}
@@ -585,7 +596,13 @@ func (d *Driver) searchPath(ctx context.Context, path SearchPath, variables *Var
 
 // searchRequest sends the search, signing in first when the site needs it and again once if it says it was signed out.
 func (d *Driver) searchRequest(ctx context.Context, method, target string, form url.Values) (page, error) {
-	needsLogin := d.spec.Login != nil && d.spec.Login.Method != "" && d.spec.Login.Method != "cookie" && d.spec.Login.Method != "none"
+	needsLogin := d.signsIn()
+	// Signed in before the first search: an anonymous visit may set a cookie of its own and answer an empty page.
+	if needsLogin && d.http.CookieJar() != nil && !d.hasCookies() && !d.signedInLately() {
+		if err := d.login(ctx); err != nil {
+			return page{}, err
+		}
+	}
 	for attempt := 0; ; attempt++ {
 		answer, err := d.fetch(ctx, method, target, form, d.spec.Search.Headers)
 		if err != nil {
@@ -611,7 +628,7 @@ func (d *Driver) searchRequest(ctx context.Context, method, target string, form 
 				}
 			}
 		}
-		if needsLogin && attempt == 0 && d.http.CookieJar() != nil && !d.hasCookies() {
+		if needsLogin && attempt == 0 && d.signedOut(answer) && !d.signedInLately() {
 			if err := d.login(ctx); err != nil {
 				return page{}, err
 			}
@@ -619,6 +636,28 @@ func (d *Driver) searchRequest(ctx context.Context, method, target string, form 
 		}
 		return answer, nil
 	}
+}
+
+// signsIn reports whether the site has a sign-in to perform; the owner's cookie is sent with every request instead.
+func (d *Driver) signsIn() bool {
+	if d.spec.Login == nil {
+		return false
+	}
+	switch d.spec.Login.Method {
+	case "", "none", "cookie":
+		return false
+	}
+	return true
+}
+
+// signedOut reports a page that lacks what the spec says every signed-in visitor sees.
+func (d *Driver) signedOut(answer page) bool {
+	test := d.spec.Login.Test
+	if test == nil || test.Selector == "" || !answerIsHTML(answer.body) {
+		return false
+	}
+	found, err := answer.document()
+	return err == nil && found.Find(test.Selector).Length() == 0
 }
 
 // hasCookies reports whether the jar holds any cookie for the site: none means nobody has signed in yet.
@@ -812,13 +851,15 @@ func (d *Driver) item(source row, variables *Variables) (indexer.RawItem, bool, 
 	default:
 		return indexer.RawItem{}, false, nil
 	}
-	item.GUID = cmpOr(details, item.Link)
+	item.GUID = cmp.Or(details, item.Link)
 	item.InfoHash = strings.ToLower(result["infohash"])
 	item.SizeBytes = parseSize(result["size"])
 	item.Seeders = parseCount(result["seeders"])
 	item.Peers = item.Seeders + parseCount(result["leechers"])
 	item.PublishedAt = parseDate(result["date"], d.clock.Now())
-	item.IDs = idsOf(result)
+	item.IDs = indexer.IDs(map[string]string{
+		"tvdb": result["tvdbid"], "tvmaze": result["tvmazeid"], "tmdb": result["tmdbid"], "imdb": result["imdbid"],
+	})
 	item.Grabs = parseCount(result["grabs"])
 	item.MinimumRatio, _ = strconv.ParseFloat(strings.TrimSpace(result["minimumratio"]), 64)
 	seedSeconds, _ := strconv.ParseFloat(strings.TrimSpace(result["minimumseedtime"]), 64)
@@ -834,15 +875,6 @@ func (d *Driver) item(source row, variables *Variables) (indexer.RawItem, bool, 
 		item.Categories = []int{8000}
 	}
 	return item, true, nil
-}
-
-func cmpOr(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
 }
 
 // absolute makes a link from a page absolute; a magnet link and an empty value stay as they are.

@@ -35,9 +35,11 @@ func RefuseWorse(
 	if UpgradeBeats(rules, arrivedDecision, ownedDecision, owned.File, MinScoreGain(rules, owned.File)) {
 		return nil, nil
 	}
-	decision := DescribeReplacement(itemID, 0, ownedObjectID, arrivedDecision, ownedDecision, arrived)
-	decision.Outcome = library.ImportDecisionRejectWorse
-	if err := desired.RecordImportDecision(ctx, decision); err != nil {
+	refused := Replacement{
+		ItemID: itemID, IncumbentID: ownedObjectID, Arrived: arrivedDecision, Incumbent: ownedDecision,
+		ArrivedFacts: arrived, IncumbentFacts: owned, Rules: rules,
+	}
+	if err := desired.RecordImportDecision(ctx, refused.Decision()); err != nil {
 		return nil, err
 	}
 	return &model.Rejection{Rule: RuleNotAnUpgrade, Field: "quality", Wanted: "strictly better than the owned file", Got: "no better"}, nil

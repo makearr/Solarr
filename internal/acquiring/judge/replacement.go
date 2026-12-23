@@ -31,27 +31,34 @@ func side(id int64, decision model.Decision) ReplacementSide {
 	return ReplacementSide{MediaObjectID: id, Tiers: decision.Quality.Tiers, Score: decision.Score()}
 }
 
-// DescribeReplacement builds the import decision for one settled part: arrived is the downloaded file, incumbent the owned
-// one; the store dates it. Outcome is IMPORT when the arrival won and REJECT_WORSE when it did not.
-func DescribeReplacement(
-	itemID, arrivedID, incumbentID int64, arrived, incumbent model.Decision, arrivedFacts score.Facts,
-) library.ImportDecision {
-	comparison := Comparison{Arrived: side(arrivedID, arrived), Incumbent: side(incumbentID, incumbent)}
-	won := StrictlyBetter(arrived, incumbent)
-	_, tier := model.Compare(arrived.Quality, incumbent.Quality)
-	reason := Reason{DecidedBy: "score", Winner: "incumbent"}
-	if tier >= 0 && tier < len(arrived.Quality.Tiers) {
-		reason.DecidedBy = arrived.Quality.Tiers[tier].Dimension
+// Replacement is one settled part: the downloaded file that arrived and the owned one it was judged against.
+type Replacement struct {
+	ItemID                       int64
+	ArrivedID, IncumbentID       int64
+	Arrived, Incumbent           model.Decision
+	ArrivedFacts, IncumbentFacts score.Facts
+	// Rules are the profiles both were judged by.
+	Rules []RankedProfile
+	// Won is what was done about it: the arrival replaces the incumbent.
+	Won bool
+}
+
+// Decision is the import decision the store dates: IMPORT when the arrival won, REJECT_WORSE when it did not, and the
+// tier that told the two apart.
+func (r Replacement) Decision() library.ImportDecision {
+	comparison := Comparison{Arrived: side(r.ArrivedID, r.Arrived), Incumbent: side(r.IncumbentID, r.Incumbent)}
+	reason, outcome := Reason{DecidedBy: "score", Winner: "incumbent"}, library.ImportDecisionRejectWorse
+	if _, tier := decidingTier(r.Rules, r.Arrived, r.Incumbent, r.IncumbentFacts.File); tier >= 0 {
+		reason.DecidedBy = r.Arrived.Quality.Tiers[tier].Dimension
 	}
-	outcome := library.ImportDecisionRejectWorse
-	if won {
-		outcome, reason.Winner = library.ImportDecisionImport, "arrived"
+	if r.Won {
+		reason.Winner, outcome = "arrived", library.ImportDecisionImport
 	}
-	probe, _ := json.Marshal(arrivedFacts.File)
+	probe, _ := json.Marshal(r.ArrivedFacts.File)
 	compared, _ := json.Marshal(comparison)
 	why, _ := json.Marshal(reason)
 	return library.ImportDecision{
-		DesiredItemID: itemID, IncumbentObject: incumbentID, ArrivedProbe: string(probe), Comparison: string(compared),
+		DesiredItemID: r.ItemID, IncumbentObject: r.IncumbentID, ArrivedProbe: string(probe), Comparison: string(compared),
 		Outcome: outcome, Reason: string(why),
 	}
 }

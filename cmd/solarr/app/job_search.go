@@ -17,49 +17,9 @@ import (
 	"github.com/makearr/Solarr/internal/platform/clock"
 )
 
-// indexerConns resolves every enabled indexer connection fresh (ask, don't cache), so an added or disabled indexer takes effect on the next search.
+// indexerConns are the indexers a music search asks, in the categories stored for music when an indexer has some.
 func (p *process) indexerConns(ctx context.Context) ([]judge.Conn, error) {
-	if p.solarrMode().SearchesStopped() {
-		return nil, nil
-	}
-	configured, err := p.cache.Indexers(ctx)
-	if err != nil {
-		return nil, err
-	}
-	conns := make([]judge.Conn, 0, len(configured))
-	for _, found := range configured {
-		if !found.Enabled {
-			continue
-		}
-		apiKey, err := p.cache.DecryptedIndexerAPIKey(ctx, found.ID)
-		if err != nil {
-			// One unreadable key (an encryption key changed) must not stop the searches of every other indexer.
-			p.logger.Warn("indexer skipped: its API key cannot be read", slog.Int64("indexer_id", found.ID), slog.Any("error", err))
-			continue
-		}
-		client, known := p.indexerDriver(ctx, found, apiKey.Reveal())
-		if !known {
-			continue
-		}
-		categories := found.StoredMusicCategories()
-		var unreadable bool
-		if len(categories) == 0 {
-			var ask bool
-			if categories, ask, unreadable = p.categoriesFor(ctx, found, client, indexer.RootMusic); !ask && !unreadable {
-				continue
-			}
-		}
-		conn := judge.Conn{
-			ID: found.ID, Name: found.Name, Impl: found.Impl, Priority: found.Priority, Client: client,
-			Categories: categories, Unreadable: unreadableReason(unreadable),
-		}
-		if p.indexerCaps != nil {
-			p.applyCaps(ctx, &conn, found, client, "music", "music-search")
-		}
-		conn.Counted = p.countIndexerUse(found.ID)
-		conns = append(conns, conn)
-	}
-	return conns, nil
+	return p.resolveConns(ctx, indexer.RootMusic, "music", "music-search", settings.Indexer.StoredMusicCategories)
 }
 
 // unreadableReason is what a search reports for an indexer whose capabilities could not be read; empty when they could.
@@ -70,10 +30,21 @@ func unreadableReason(unreadable bool) string {
 	return "not searched: its capabilities could not be read, so no category is known"
 }
 
-// searchConns resolves every enabled indexer fresh, as indexerConns does, that lists a category of the media type rooted
-// at root, searched in wanted (its own categories for the type when nil) with the parameters the indexer's caps list for
-// capsSearch under function.
+// searchConns are the indexers that list a category of the media type rooted at root, searched in wanted (their own
+// categories for the type when nil) with the parameters their caps list for capsSearch under function.
 func (p *process) searchConns(ctx context.Context, root int, wanted []int, function, capsSearch string) ([]judge.Conn, error) {
+	conns, err := p.resolveConns(ctx, root, function, capsSearch, nil)
+	if wanted != nil {
+		for index := range conns {
+			conns[index].Categories = slices.Clone(wanted)
+		}
+	}
+	return conns, err
+}
+
+// resolveConns resolves every enabled indexer connection fresh (ask, don't cache), so an added or disabled indexer takes
+// effect on the next search. The categories stored for an indexer, when there are any, go before those its caps list.
+func (p *process) resolveConns(ctx context.Context, root int, function, capsSearch string, stored func(settings.Indexer) []int) ([]judge.Conn, error) {
 	if p.solarrMode().SearchesStopped() {
 		return nil, nil
 	}
@@ -96,19 +67,25 @@ func (p *process) searchConns(ctx context.Context, root int, wanted []int, funct
 		if !known {
 			continue
 		}
-		categories, ask, unreadable := p.categoriesFor(ctx, found, client, root)
-		if !ask && !unreadable {
-			continue
+		var categories []int
+		if stored != nil {
+			categories = stored(found)
 		}
-		if wanted != nil {
-			categories = slices.Clone(wanted)
+		var unreadable bool
+		if len(categories) == 0 {
+			var ask bool
+			if categories, ask, unreadable = p.categoriesFor(ctx, found, client, root); !ask && !unreadable {
+				continue
+			}
 		}
-		conn := judge.Conn{ID: found.ID, Name: found.Name, Impl: found.Impl, Priority: found.Priority, Client: client, Categories: categories, Unreadable: unreadableReason(unreadable),
-			Seal: func(link string) string { return indexer.SealLink(link, apiKey.Reveal()) }}
+		conn := judge.Conn{
+			ID: found.ID, Name: found.Name, Impl: found.Impl, Priority: found.Priority, Client: client,
+			Categories: categories, Unreadable: unreadableReason(unreadable), Counted: p.countIndexerUse(found.ID),
+			Seal: func(link string) string { return indexer.SealLink(link, apiKey.Reveal()) },
+		}
 		if p.indexerCaps != nil {
 			p.applyCaps(ctx, &conn, found, client, function, capsSearch)
 		}
-		conn.Counted = p.countIndexerUse(found.ID)
 		conns = append(conns, conn)
 	}
 	return conns, nil

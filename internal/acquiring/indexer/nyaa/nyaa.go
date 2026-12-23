@@ -4,7 +4,6 @@ package nyaa
 
 import (
 	"context"
-	"encoding/xml"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -66,7 +65,7 @@ func (i Indexer) Search(ctx context.Context, request indexer.SearchRequest) ([]i
 		return nil, err
 	}
 	var parsed feed
-	if err := xml.Unmarshal(body, &parsed); err != nil {
+	if err := indexer.DecodeXML(body, &parsed); err != nil {
 		return nil, fmt.Errorf("nyaa: parse feed: %w", err)
 	}
 	items := make([]indexer.RawItem, 0, len(parsed.Items))

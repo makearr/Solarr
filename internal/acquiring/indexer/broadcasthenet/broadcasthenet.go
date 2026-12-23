@@ -140,7 +140,7 @@ func (i Indexer) Search(ctx context.Context, request indexer.SearchRequest) ([]i
 			Link: found.DownloadURL, Categories: []int{category}, SizeBytes: int64(found.Size),
 			PublishedAt: time.Unix(int64(found.Time), 0).UTC(), Seeders: int(found.Seeders),
 			Peers: int(found.Seeders + found.Leechers), InfoHash: strings.ToLower(found.InfoHash),
-			IDs: indexer.IDs(strconv.FormatInt(int64(found.TvdbID), 10), string(found.ImdbID)),
+			IDs: indexer.IDs(map[string]string{"tvdb": strconv.FormatInt(int64(found.TvdbID), 10), "imdb": string(found.ImdbID)}),
 		})
 	}
 	return indexer.Keep(request, items), nil

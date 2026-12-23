@@ -16,6 +16,11 @@ type Driver interface {
 
 var _ Driver = Client{}
 
+// OnePager is a driver without pages; asking it again with an Offset repeats its first answer.
+type OnePager interface{ OnePage() }
+
+var _ OnePager = Base{}
+
 // Privacy is who may use an indexer, as Prowlarr labels it.
 type Privacy string
 

@@ -197,9 +197,12 @@ func (c Cutoff) settle(ctx context.Context, snapshot *settings.Snapshot, item li
 		if replaced {
 			arrived, incumbent = loser.keeper, loser.file
 		}
-		decision := judge.DescribeReplacement(item.ID, arrived.MediaObjectID, incumbent.MediaObjectID,
-			judge.EvaluateInOrder(rules, arrived.Facts, language), judge.EvaluateInOrder(rules, incumbent.Facts, language), arrived.Facts)
-		if err := c.Desired.RecordImportDecision(ctx, decision); err != nil {
+		settled := judge.Replacement{
+			ItemID: item.ID, ArrivedID: arrived.MediaObjectID, IncumbentID: incumbent.MediaObjectID,
+			Arrived: judge.EvaluateInOrder(rules, arrived.Facts, language), Incumbent: judge.EvaluateInOrder(rules, incumbent.Facts, language),
+			ArrivedFacts: arrived.Facts, IncumbentFacts: incumbent.Facts, Rules: rules, Won: replaced,
+		}
+		if err := c.Desired.RecordImportDecision(ctx, settled.Decision()); err != nil {
 			return recycled, err
 		}
 		if replaced && c.HandOver != nil {

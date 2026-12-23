@@ -13,6 +13,12 @@ func TestSealLinkRoundTripsAndStoresNoKey(t *testing.T) {
 		{"path", "abcd1234efgh", "https://t.example/dl/abcd1234efgh/9.torrent", "https://t.example/dl/solarr-indexer-key/9.torrent"},
 		{"escaped", "ab cd+1234", "https://t.example/dl?key=ab+cd%2B1234", "https://t.example/dl?key=solarr-indexer-key-escaped"},
 		{"short key left alone", "abc", "https://t.example/abc", "https://t.example/abc"},
+		{"user and secret", "someuser1:passkey99", "https://t.example/dl?u=someuser1&passkey=passkey99",
+			"https://t.example/dl?u=solarr-indexer-user&passkey=solarr-indexer-secret"},
+		{"one half inside the other", "abcdefgh:abcdefgh99", "https://t.example/dl?u=abcdefgh&k=abcdefgh99",
+			"https://t.example/dl?u=solarr-indexer-user&k=solarr-indexer-secret"},
+		{"a site's settings", `{"passkey":"abcd1234efgh","pass":"ab cd+1234","sort":"added"}`, "https://t.example/added/abcd1234efgh?p=ab+cd%2B1234",
+			"https://t.example/added/solarr-indexer-setting-passkey-end?p=solarr-indexer-setting-pass-end-escaped"},
 		{"magnet without key", "abcd1234efgh", "magnet:?xt=urn:btih:1", "magnet:?xt=urn:btih:1"},
 	} {
 		if got := indexer.SealLink(tc.link, tc.key); got != tc.sealed {

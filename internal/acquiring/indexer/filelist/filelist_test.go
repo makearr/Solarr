@@ -40,3 +40,13 @@ func httpClient(t *testing.T, server *clienttest.Server) *httpx.Client {
 		Provider: "indexer-test", UserAgent: "test", Transport: server,
 	})
 }
+
+// The site writes its times three hours ahead of UTC; read as UTC a new release was from the future.
+func TestSearch_ReadsTheUploadTimeInTheSitesZone(t *testing.T) {
+	server := &clienttest.Server{Routes: map[string]clienttest.Route{"/api.php": {Body: `[
+	 {"id":5,"name":"A","category":"FLAC","upload_date":"2020-01-02 03:04:05","download_link":"https://x"}]`}}}
+	got, err := filelist.New(httpClient(t, server), "https://filelist.io", "me:pass").Search(t.Context(), indexer.SearchRequest{Query: "A"})
+	if want := time.Date(2020, 1, 2, 0, 4, 5, 0, time.UTC); err != nil || len(got) != 1 || !got[0].PublishedAt.Equal(want) {
+		t.Errorf("Search = %+v, %v; want it published at %s", got, err, want)
+	}
+}

@@ -116,7 +116,7 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 			request.Limit = FeedLimit
 			request.Function = conn.FunctionFor(request.Function)
 			mark := readMark{source: source.Name, indexerID: conn.ID}
-			raws, unchanged, err := j.fetch(ctx, mark, conn, request)
+			raws, validators, unchanged, err := j.fetch(ctx, mark, conn, request)
 			if err != nil {
 				j.config.Logger.Warn("rss sync: feed failed", "media_type", source.Name, "indexer", conn.Name, "error", err)
 				continue
@@ -125,13 +125,16 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 				read = append(read, conn.Name+" not modified")
 				continue
 			}
-			raws = j.morePages(ctx, mark, conn, request, raws)
+			raws, complete := j.morePages(ctx, mark, conn, request, raws)
 			unread := j.unread(source.Name, conn.Name, mark, raws)
 			releases += len(unread)
 			read = append(read, fmt.Sprintf("%s %d new of %d", conn.Name, len(unread), len(raws)))
 			tally := source.Feed.OfferFeed(ctx, conn, unread, j.config.Clock.Now())
-			// Remembered only once offered, so a cancelled sync offers them again.
-			j.seenOf(mark).add(unread)
+			// Remembered only once offered and read to the end, so a sync cut short offers them again.
+			if ctx.Err() == nil && complete {
+				j.seenOf(mark).add(unread)
+				j.validators[mark] = validators
+			}
 			total.Judged, total.Sent, total.Held = total.Judged+tally.Judged, total.Sent+tally.Sent, total.Held+tally.Held
 		}
 		// Logged when nothing matched too: the feed being read is what tells a working RSS from a broken one.
@@ -142,26 +145,26 @@ func (j *Job) Run(ctx context.Context, _ jobs.Job) error {
 }
 
 // fetch reads one feed, conditionally when the connection can; unchanged is a 304.
-func (j *Job) fetch(ctx context.Context, mark readMark, conn judge.Conn, request indexer.SearchRequest) (raws []indexer.RawItem, unchanged bool, err error) {
+func (j *Job) fetch(ctx context.Context, mark readMark, conn judge.Conn, request indexer.SearchRequest) ([]indexer.RawItem, indexer.Validators, bool, error) {
 	conditional, ok := conn.Client.(conditionalSearcher)
 	if !ok {
-		raws, err = conn.Client.Search(ctx, request)
-		return raws, false, err
+		raws, err := conn.Client.Search(ctx, request)
+		return raws, indexer.Validators{}, false, err
 	}
-	raws, validators, unchanged, err := conditional.SearchIfChanged(ctx, request, j.validators[mark])
-	if err == nil {
-		j.validators[mark] = validators
-	}
-	return raws, unchanged, err
+	return conditional.SearchIfChanged(ctx, request, j.validators[mark])
 }
 
 // maxFeedPages bounds how many pages one sync reads when the feed moved on by more than a page.
 const maxFeedPages = 5
 
 // morePages reads the pages behind a full first page that holds nothing seen, until one holds a seen release, comes up short
-// or adds nothing (an indexer that ignores the offset), so a busy feed is not skipped over (RSS-1).
-func (j *Job) morePages(ctx context.Context, mark readMark, conn judge.Conn, request indexer.SearchRequest, first []indexer.RawItem) []indexer.RawItem {
+// or adds nothing (an indexer that ignores the offset), so a busy feed is not skipped over (RSS-1); complete is false when a
+// page failed.
+func (j *Job) morePages(ctx context.Context, mark readMark, conn judge.Conn, request indexer.SearchRequest, first []indexer.RawItem) (all []indexer.RawItem, complete bool) {
 	seen := j.seenOf(mark)
+	if !conn.Pages() {
+		return first, true
+	}
 	all, last := first, first
 	have := make(map[string]struct{}, len(first))
 	for _, raw := range first {
@@ -175,7 +178,7 @@ func (j *Job) morePages(ctx context.Context, mark readMark, conn judge.Conn, req
 		next, err := conn.Client.Search(ctx, request)
 		if err != nil {
 			j.config.Logger.Warn("rss sync: a further feed page failed", "indexer", conn.Name, "error", err)
-			break
+			return all, false
 		}
 		added := 0
 		for _, raw := range next {
@@ -190,7 +193,7 @@ func (j *Job) morePages(ctx context.Context, mark readMark, conn judge.Conn, req
 		}
 		last = next
 	}
-	return all
+	return all, true
 }
 
 // unread keeps the releases this feed has not offered before. The feed is ordered by when the indexer listed a
@@ -204,7 +207,7 @@ func (j *Job) unread(source, indexerName string, mark readMark, raws []indexer.R
 		}
 	}
 	if len(seen.order) > 0 && len(raws) >= FeedLimit && len(kept) == len(raws) {
-		j.config.Logger.Warn("rss sync: feed moved further than one page between syncs", "media_type", source, "indexer", indexerName)
+		j.config.Logger.Warn("rss sync: the feed moved further between syncs than is read of it", "media_type", source, "indexer", indexerName)
 	}
 	return kept
 }

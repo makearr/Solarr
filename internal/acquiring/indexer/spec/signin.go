@@ -55,6 +55,12 @@ func recallSignIn(key string) (signInOutcome, bool) {
 	return outcome, found
 }
 
+// signedInLately reports a sign-in that worked not long ago, for a site that leaves no cookie to show for it.
+func (d *Driver) signedInLately() bool {
+	outcome, found := recallSignIn(d.signInKey())
+	return found && outcome.refusal == nil && d.clock.Now().Sub(outcome.at) < refusedFor
+}
+
 func rememberSignIn(key string, outcome signInOutcome, now time.Time) {
 	signInMemory.Lock()
 	defer signInMemory.Unlock()
@@ -69,7 +75,7 @@ func rememberSignIn(key string, outcome signInOutcome, now time.Time) {
 // login signs in once for every search waiting on the site: a sign-in a sibling made a moment ago counts, and one
 // the site refused is not repeated until refusedFor has passed or the owner changed the settings.
 func (d *Driver) login(ctx context.Context) error {
-	if d.spec.Login == nil || d.spec.Login.Method == "" || d.spec.Login.Method == "cookie" || d.spec.Login.Method == "none" {
+	if !d.signsIn() {
 		return nil
 	}
 	defer signIns.Lock(d.baseURL)()
