@@ -270,10 +270,16 @@ Settings -> Database (expert, administrators) shows what the mediacover, preview
 
 Every database is verified before it is used (ADR-15, architecture section 15.1).
 `store.OpenChecked` runs `PRAGMA quick_check`, confirms a failure with
-`integrity_check` — `quick_check` has false positives — and only then moves the file
-aside as `<name>.db.corrupt.<timestamp>` and restores backups newest first until one
-checks out. If none does, the process refuses to start rather than running on data it
-cannot vouch for. Nothing is ever deleted.
+`integrity_check` — `quick_check` has false positives — and then unpacks the backups
+newest first to `<name>.db.restoring` until one checks out. Only then is the damaged file
+moved aside as `<name>.db.corrupt.<timestamp>` and the checked copy put in its place. If none
+checks out, the damaged file stays where it is and the process refuses to start rather than
+running on data it cannot vouch for: an empty path would start as a fresh install the next time.
+Nothing is ever deleted.
+
+Only SQLite calling the file damaged (`SQLITE_CORRUPT`, `SQLITE_NOTADB`, or a finding of the
+check) counts. A check cut short by a stop, or by a disk that did not answer, is an ordinary
+startup error and replaces nothing.
 
 **The check runs before `Open`, on a connection of its own.** `Open` settles
 `page_size` by querying `sqlite_schema`, so it fails on a corrupt file before any of

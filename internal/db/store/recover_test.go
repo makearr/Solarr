@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -275,13 +276,90 @@ func TestOpenChecked_RefusesToStartWhenNoBackupIsUsable(t *testing.T) {
 	if !errors.Is(err, store.ErrUnrecoverable) {
 		t.Fatalf("err = %v, want ErrUnrecoverable", err)
 	}
-	if _, statErr := os.Stat(report.CorruptPath); statErr != nil {
-		t.Errorf("damaged database not kept at %q: %v", report.CorruptPath, statErr)
+	// An empty path would start as a fresh install the next time, so the damaged file stays where it is.
+	kept, readErr := os.ReadFile(fixture.path)
+	if readErr != nil || string(kept) != "this is not a database" || report.CorruptPath != "" {
+		t.Errorf("database path holds %q (%v), moved to %q; want the damaged file left in place", kept, readErr, report.CorruptPath)
 	}
-	// The driver discards the unreadable log when probe opens the file, so nothing
-	// is left at the database path for the next startup to find.
+	if _, statErr := os.Stat(fixture.path + ".restoring"); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("the rejected copy was left behind: %v", statErr)
+	}
+	again, _, err := store.OpenChecked(t.Context(), fixture.clock, fixture.config(),
+		store.RecoveryOptions{BackupDir: fixture.backupDir})
+	if again != nil {
+		_ = again.Close()
+	}
+	if !errors.Is(err, store.ErrUnrecoverable) {
+		t.Errorf("second start: err = %v, want ErrUnrecoverable again", err)
+	}
+	// The driver discards the unreadable log when probe opens the file.
 	if _, statErr := os.Stat(fixture.path + "-wal"); !errors.Is(statErr, os.ErrNotExist) {
 		t.Errorf("log left at the database path with no database: %v", statErr)
+	}
+}
+
+// A stop during the startup check says nothing about the file: it must not be swapped for an older backup.
+func TestOpenChecked_AStopDuringTheCheckReplacesNothing(t *testing.T) {
+	for name, damaged := range map[string]bool{"healthy": false, "damaged": true} {
+		t.Run(name, func(t *testing.T) {
+			fixture := newRecoveryFixture(t)
+			fixture.seed(t, "oldest")
+			fixture.backup(t)
+			fixture.seed(t, "unsave")
+			if damaged {
+				corrupt(t, fixture.path)
+			}
+			before, err := os.ReadFile(fixture.path)
+			if err != nil {
+				t.Fatalf("read the database: %v", err)
+			}
+
+			stopped, cancel := context.WithCancel(t.Context())
+			cancel()
+			opened, report, err := store.OpenChecked(stopped, fixture.clock, fixture.config(),
+				store.RecoveryOptions{BackupDir: fixture.backupDir})
+			if opened != nil {
+				_ = opened.Close()
+			}
+			if !errors.Is(err, context.Canceled) || errors.Is(err, store.ErrCorrupt) {
+				t.Errorf("err = %v, want the stop and not corruption", err)
+			}
+			if report.Recovered || report.CorruptPath != "" {
+				t.Errorf("report = %+v, want nothing replaced", report)
+			}
+			after, err := os.ReadFile(fixture.path)
+			if err != nil || !bytes.Equal(before, after) {
+				t.Errorf("the database changed (read: %v)", err)
+			}
+		})
+	}
+}
+
+// A copy that failed half way is no backup, and must not be listed as one.
+func TestBackup_AFailedCopyLeavesNothingBehind(t *testing.T) {
+	fixture := newRecoveryFixture(t)
+	fixture.seed(t, "oldest")
+	corrupt(t, fixture.path)
+	damaged := fixture.open(t)
+	defer func() { _ = damaged.Close() }()
+
+	if path, err := damaged.Backup(t.Context(), fixture.backupDir, store.BackupRotation); err == nil {
+		t.Fatalf("Backup of a damaged database = %s, want an error", path)
+	}
+	backups, err := damaged.ListBackups(fixture.backupDir)
+	if err != nil || len(backups) != 0 {
+		t.Errorf("backups = %v, %v; want none", backups, err)
+	}
+
+	taken := filepath.Join(fixture.backupDir, "taken.db")
+	if err := os.WriteFile(taken, []byte("someone's file"), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := damaged.SnapshotTo(t.Context(), taken); err == nil {
+		t.Error("SnapshotTo over an existing file succeeded")
+	}
+	if held, err := os.ReadFile(taken); err != nil || string(held) != "someone's file" {
+		t.Errorf("the file that was there holds %q, %v", held, err)
 	}
 }
 

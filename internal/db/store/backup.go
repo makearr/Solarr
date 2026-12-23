@@ -70,7 +70,12 @@ func (s *Store) copyOut(ctx context.Context, choose func() (string, error)) erro
 		s.copyHook()
 	}
 	// VACUUM INTO refuses to overwrite, which is the behaviour we want; the name is chosen rather than relying on that refusal.
+	_, err = s.fs.Lstat(path)
+	free := errors.Is(err, fs.ErrNotExist)
 	if _, err := s.backupConn.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
+		if free {
+			_ = s.fs.Remove(path) // half a copy would be listed as a backup
+		}
 		return err
 	}
 	// SQLite creates the copy with the umask's mode; it carries what the live file's 0600 protects.

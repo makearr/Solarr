@@ -85,9 +85,13 @@ func OpenChecked(ctx context.Context, c clock.Clock, config Config, options Reco
 	// quick_check has false positives, so a shallow failure is confirmed before
 	// anything is moved aside (ADR-15).
 	if !options.Deep {
-		if confirm := probe(ctx, config, true); confirm == nil {
+		confirm := probe(ctx, config, true)
+		if confirm == nil {
 			opened, openErr := Open(ctx, c, config)
 			return opened, healthy, openErr
+		}
+		if !errors.Is(confirm, ErrCorrupt) {
+			return nil, healthy, confirm
 		}
 	}
 
@@ -99,8 +103,11 @@ func OpenChecked(ctx context.Context, c clock.Clock, config Config, options Reco
 	return opened, report, err
 }
 
-// recoverFromBackup recycles the damaged file and walks the retention set newest
-// first until one restores clean.
+// restoringSuffix names the copy a backup is unpacked to and checked in, beside the database.
+const restoringSuffix = ".restoring"
+
+// recoverFromBackup walks the retention set newest first until one checks out, and only then swaps it for the damaged
+// file: a database path left empty would start as a fresh install the next time.
 func recoverFromBackup(ctx context.Context, c clock.Clock, config Config, options RecoveryOptions) (RecoveryReport, error) {
 	if options.BackupDir == "" {
 		return RecoveryReport{Database: config.Name}, fmt.Errorf("store %s: %w: no backup directory configured", config.Name, ErrUnrecoverable)
@@ -115,32 +122,66 @@ func recoverFromBackup(ctx context.Context, c clock.Clock, config Config, option
 			config.Name, ErrUnrecoverable, options.BackupDir)
 	}
 
-	corruptPath, err := recycleBin(c, config)
-	if err != nil {
-		return RecoveryReport{Database: config.Name}, err
-	}
-	report := RecoveryReport{Database: config.Name, CorruptPath: corruptPath}
+	report := RecoveryReport{Database: config.Name}
+	staged := config
+	staged.Path += restoringSuffix
+	defer func() { _ = config.FS.Remove(staged.Path) }()
 
 	for _, backup := range backups {
-		if err := restoreBackup(config, backup); err != nil {
+		if err := restoreBackup(staged, backup); err != nil {
 			if backup.InBundle {
 				report.Rejected = append(report.Rejected, backup.Path)
 				continue
 			}
 			return report, err
 		}
-		if err := probe(ctx, config, true); err != nil {
+		if err := probe(ctx, staged, true); err != nil {
+			if ctx.Err() != nil {
+				return report, err
+			}
 			report.Rejected = append(report.Rejected, backup.Path)
 			continue
 		}
+		corruptPath, err := swapIn(c, config, staged.Path)
+		if err != nil {
+			return report, err
+		}
+		report.CorruptPath = corruptPath
 		report.Recovered = true
 		report.From = backup.Path
 		report.BackupAt = backup.At
 		return report, nil
 	}
 
-	return report, fmt.Errorf("store %s: %w: all %d backups in %s are corrupt too; the damaged database is kept at %s",
-		config.Name, ErrUnrecoverable, len(backups), options.BackupDir, corruptPath)
+	return report, fmt.Errorf("store %s: %w: all %d backups in %s are corrupt too; the damaged database is still at %s",
+		config.Name, ErrUnrecoverable, len(backups), options.BackupDir, config.Path)
+}
+
+// swapIn moves the damaged database aside and the checked copy into its place, answering where the damaged one went.
+func swapIn(c clock.Clock, config Config, checked string) (string, error) {
+	corruptPath, err := recycleBin(c, config)
+	if err != nil {
+		return "", err
+	}
+	err = removeLog(config.FS, config.Path)
+	if err == nil {
+		err = config.FS.Rename(checked, config.Path)
+	}
+	if err != nil {
+		err = fmt.Errorf("store %s: put the restored copy in place: %w", config.Name, err)
+		return "", errors.Join(err, config.FS.Rename(corruptPath, config.Path))
+	}
+	return corruptPath, nil
+}
+
+// removeLog removes the log files beside a database that was replaced: they belong to the file before it.
+func removeLog(fsys fsx.FS, databasePath string) error {
+	for _, suffix := range walSuffixes {
+		if err := fsys.Remove(databasePath + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("store: remove stale %q: %w", databasePath+suffix, err)
+		}
+	}
+	return nil
 }
 
 // recoverableBackups is every single-database backup and every bundle that may hold the database, newest first.
@@ -168,12 +209,7 @@ func restoreBackup(config Config, backup BackupInfo) error {
 	if err := ExtractMember(config.FS, backup.Path, config.Name+".db", config.Path); err != nil {
 		return fmt.Errorf("store: restore %q from %q: %w", config.Name, backup.Path, err)
 	}
-	for _, suffix := range walSuffixes {
-		if err := config.FS.Remove(config.Path + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("store: remove stale %q: %w", config.Path+suffix, err)
-		}
-	}
-	return nil
+	return removeLog(config.FS, config.Path)
 }
 
 // recycle bin moves the database aside as <path>.corrupt.<timestamp>, never deleting
@@ -215,12 +251,7 @@ func Restore(fsys fsx.FS, backupPath, databasePath string) error {
 	}
 	// A backup is a VACUUM INTO snapshot with no log of its own, so any log still
 	// beside the database belongs to the file that was just replaced.
-	for _, suffix := range walSuffixes {
-		if err := fsys.Remove(databasePath + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("store: remove stale %q: %w", databasePath+suffix, err)
-		}
-	}
-	return nil
+	return removeLog(fsys, databasePath)
 }
 
 // Check runs the integrity pragma against the open database (architecture section 4.5).
@@ -248,6 +279,24 @@ func probe(ctx context.Context, config Config, deep bool) error {
 	return checkOn(ctx, db, config.Name, deep)
 }
 
+// SQLite's primary result codes for a damaged file and for one that is no database.
+const (
+	sqliteCorrupt = 11
+	sqliteNotADB  = 26
+)
+
+// checkFailure is a check that could not finish. Only SQLite calling the file damaged is ErrCorrupt: a stop during the
+// check, or a disk that failed to answer, must never have the database replaced by an older backup.
+func checkFailure(name, pragma string, err error) error {
+	var coded interface{ Code() int }
+	if errors.As(err, &coded) {
+		if primary := coded.Code() & 0xff; primary == sqliteCorrupt || primary == sqliteNotADB {
+			return fmt.Errorf("store %s: %w: %s: %w", name, ErrCorrupt, pragma, err)
+		}
+	}
+	return fmt.Errorf("store %s: %s: %w", name, pragma, err)
+}
+
 // checkOn reports whatever SQLite says that is not the single row "ok". A file too
 // damaged to answer the pragma at all is corrupt by the same definition.
 func checkOn(ctx context.Context, db *sql.DB, name string, deep bool) error {
@@ -258,7 +307,7 @@ func checkOn(ctx context.Context, db *sql.DB, name string, deep bool) error {
 
 	rows, err := db.QueryContext(ctx, pragma)
 	if err != nil {
-		return fmt.Errorf("store %s: %w: %s: %w", name, ErrCorrupt, pragma, err)
+		return checkFailure(name, pragma, err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -266,14 +315,14 @@ func checkOn(ctx context.Context, db *sql.DB, name string, deep bool) error {
 	for rows.Next() {
 		var line string
 		if err := rows.Scan(&line); err != nil {
-			return fmt.Errorf("store %s: %w: %s: %w", name, ErrCorrupt, pragma, err)
+			return checkFailure(name, pragma, err)
 		}
 		if line != "ok" {
 			findings = append(findings, line)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("store %s: %w: %s: %w", name, ErrCorrupt, pragma, err)
+		return checkFailure(name, pragma, err)
 	}
 	if len(findings) > 0 {
 		return fmt.Errorf("store %s: %w: %s reported %s", name, ErrCorrupt, pragma, strings.Join(findings, "; "))

@@ -257,6 +257,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Importing a folder of loose films: each film is compared with what its own name matched. Before, all of them were compared with the last one's match, so correctly identified films waited in Review.
 - Importing: "Commit all" goes on after a restart in the middle of it, and starts much faster on a large session; an archive stops unpacking when the disk runs full instead of filling it.
 - Moving and renaming: when the library refuses a file's new place, the file goes back to its old name instead of staying at the new one unrecorded; the check of a long copy stops when the program does.
+- Startup check of the databases: a stop, or a disk that does not answer, during the check no longer has a healthy database replaced by an older backup, and a damaged database without a usable backup stays in place instead of the next start beginning empty. A backup that failed half way is removed instead of being listed.
 
 ## 2026.12.2.1926 — 2026-12-15
 
