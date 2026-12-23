@@ -236,7 +236,7 @@ func weightedPick(candidates []RootCandidate, random func() float64) RootCandida
 	return candidates[len(candidates)-1]
 }
 
-// tiebreak prefers a root sharing the download's filesystem id so import can reflink or hardlink (ADR-11), only among candidates tied at the front of the ranking.
+// tiebreak prefers any root on the source's own filesystem, whatever its rank: the file is linked or renamed there instead of copied (ADR-11).
 func tiebreak(ranked []RootCandidate, sourceFSID string) RootCandidate {
 	if sourceFSID == "" || len(ranked) == 0 {
 		return ranked[0]

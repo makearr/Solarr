@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -31,7 +32,7 @@ func (r fakeRoots) RootFolder(id int64) (moverjob.RootFolder, bool) {
 }
 
 type fixture struct {
-	fsys  *fsx.Mem
+	fsys  fsx.FS
 	store *store.Store
 	clock *clock.Fake
 	// finished counts the jobs whose files all moved.
@@ -115,6 +116,18 @@ func (f *fixture) registerObject(t *testing.T, rootFolderID int64, relPath, cont
 		t.Fatalf("RegisterBatch: %v", err)
 	}
 	return ids[0].MediaObjectID
+}
+
+// moveOne records a job that moves the nine-byte object on root 1 to destination on the same root.
+func (f *fixture) moveOne(t *testing.T, objectID int64, destination string) int64 {
+	t.Helper()
+	jobID, err := moverjob.Record(t.Context(), library.NewMoveJobs(f.store), library.NewMoveJob{
+		Reason: string(mover.ReasonMove), CreatedAt: f.clock.Now().Unix(),
+	}, mover.MovePlan{Moves: []mover.PlannedMove{{MediaObjectID: objectID, DestRootFolderID: 1, DestRelPath: destination, SizeBytes: 9}}}, false)
+	if err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	return jobID
 }
 
 func (f *fixture) job(roots moverjob.RootFolders) *moverjob.Job {
@@ -740,6 +753,68 @@ func TestJob_AFailedRepointKeepsTheSource(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].State == library.MoveItemDone {
 		t.Errorf("items = %+v, want the item not done", items)
+	}
+}
+
+// A rename on one filesystem has no copy to fall back on, so a refused repoint puts the file back under its recorded name.
+func TestJob_AFailedRepointPutsARenamedFileBack(t *testing.T) {
+	fx := newFixture(t)
+	fx.writeFile(t, "/root1/Artist/Album/track.flac", "the bytes")
+	objectID := fx.registerObject(t, 1, "Artist/Album/track.flac", "the bytes")
+	fx.registerObject(t, 1, "Artist/New/track.flac", "other file") // owns the destination path, so the repoint is refused
+	moveJobs := library.NewMoveJobs(fx.store)
+	jobID := fx.moveOne(t, objectID, "Artist/New/track.flac")
+
+	if err := fx.run(t, fx.job(fakeRoots{1: {Path: "/root1", FSID: "fs-a"}}), jobID); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if !fx.exists("/root1/Artist/Album/track.flac") || fx.exists("/root1/Artist/New") {
+		t.Error("the file was not put back under its recorded name")
+	}
+	items, err := moveJobs.ListItems(t.Context(), jobID)
+	if err != nil {
+		t.Fatalf("ListItems: %v", err)
+	}
+	if len(items) != 1 || items[0].State != library.MoveItemFailed {
+		t.Errorf("items = %+v, want the item failed", items)
+	}
+}
+
+// stoppingFS ends the run's context at the first rename, as a shutdown in the middle of a file does.
+type stoppingFS struct {
+	fsx.FS
+	stop context.CancelFunc
+}
+
+func (s stoppingFS) Rename(string, string) error {
+	s.stop()
+	return context.Canceled
+}
+
+func TestJob_AShutdownLeavesTheItemPending(t *testing.T) {
+	fx := newFixture(t)
+	fx.writeFile(t, "/root1/Artist/Album/track.flac", "the bytes")
+	objectID := fx.registerObject(t, 1, "Artist/Album/track.flac", "the bytes")
+	jobID := fx.moveOne(t, objectID, "Artist/New/track.flac")
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	fx.fsys = stoppingFS{FS: fx.fsys, stop: stop}
+	data, err := json.Marshal(moverjob.Payload{MoveJobID: jobID})
+	if err != nil {
+		t.Fatalf("marshal payload: %v", err)
+	}
+
+	err = fx.job(fakeRoots{1: {Path: "/root1", FSID: "fs-a"}}).Run(ctx, jobs.Job{Type: moverjob.JobType, Payload: data})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Run = %v, want context.Canceled", err)
+	}
+	items, err := library.NewMoveJobs(fx.store).ListItems(t.Context(), jobID)
+	if err != nil {
+		t.Fatalf("ListItems: %v", err)
+	}
+	if len(items) != 1 || items[0].State != library.MoveItemPending {
+		t.Errorf("items = %+v, want the item pending", items)
 	}
 }
 

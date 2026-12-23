@@ -411,11 +411,11 @@ func TestVerify_CatchesSameSizeDifferentBytes(t *testing.T) {
 	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
 	writeFile(t, fsys, "/src/a.flac", "the bytes")
 	writeFile(t, fsys, "/dst/a.flac", "thE bytes")
-	if err := mover.Verify(fsys, "/src/a.flac", "/dst/a.flac", int64(len("the bytes"))); !errors.Is(err, mover.ErrHashMismatch) {
+	if err := mover.Verify(t.Context(), fsys, "/src/a.flac", "/dst/a.flac", int64(len("the bytes"))); !errors.Is(err, mover.ErrHashMismatch) {
 		t.Fatalf("Verify = %v, want ErrHashMismatch", err)
 	}
 	writeFile(t, fsys, "/dst/b.flac", "the bytes")
-	if err := mover.Verify(fsys, "/src/a.flac", "/dst/b.flac", int64(len("the bytes"))); err != nil {
+	if err := mover.Verify(t.Context(), fsys, "/src/a.flac", "/dst/b.flac", int64(len("the bytes"))); err != nil {
 		t.Fatalf("Verify of identical bytes = %v, want nil", err)
 	}
 }

@@ -141,9 +141,6 @@ func HandOverSidecars(ctx context.Context, fsys fsx.FS, from, to string) error {
 		source := path.Join(path.Dir(from), entry.Name)
 		info, err := fsys.Stat(source)
 		if err == nil {
-			err = fsys.MkdirAll(path.Dir(destination), 0o755)
-		}
-		if err == nil {
 			_, err = mover.PlaceOne(ctx, fsys, source, destination, info.Size, []mover.PlaceMethod{mover.PlaceMove})
 		}
 		if err != nil {

@@ -29,18 +29,11 @@ type Files interface {
 	PathsForRoot(ctx context.Context, rootFolderID int64) ([]library.FileOnRoot, error)
 }
 
-// MoveJobs is the library-side persistence Start needs once a plan is
-// accepted.
-type MoveJobs interface {
-	Create(ctx context.Context, params library.NewMoveJob) (int64, error)
-	AddItems(ctx context.Context, jobID int64, items []library.NewMoveItem) error
-}
-
 // Config is what Start needs. Every field is required.
 type Config struct {
 	Roots    Roots
 	Files    Files
-	MoveJobs MoveJobs
+	MoveJobs moverjob.PlanStore
 	Queue    *jobs.Queue
 	Clock    clock.Clock
 }
@@ -99,27 +92,11 @@ func Start(ctx context.Context, cfg Config, rootFolderID int64, preview bool) (R
 // Start so the "nothing to persist" branches above stay a plain early
 // return, not a conditional wrapping the whole write sequence.
 func commit(ctx context.Context, cfg Config, rootFolderID int64, plan mover.MovePlan) (Result, error) {
-	items := make([]library.NewMoveItem, len(plan.Moves))
-	var bytesTotal int64
-	for i, m := range plan.Moves {
-		items[i] = library.NewMoveItem{
-			MediaObjectID: m.MediaObjectID, AffinityKey: m.AffinityKey,
-			DestRootID: m.DestRootFolderID, DestRelPath: m.DestRelPath, Bytes: m.SizeBytes,
-			SourceRootID: m.SourceRootFolderID, SourceRelPath: m.SourceRelPath,
-		}
-		bytesTotal += m.SizeBytes
-	}
-
-	jobID, err := cfg.MoveJobs.Create(ctx, library.NewMoveJob{
-		Reason: string(mover.ReasonDrain), SourceRootID: &rootFolderID,
-		FilesTotal: int64(len(items)), BytesTotal: bytesTotal,
-		CreatedAt: cfg.Clock.Now().Unix(),
-	})
+	jobID, err := moverjob.Record(ctx, cfg.MoveJobs, library.NewMoveJob{
+		Reason: string(mover.ReasonDrain), SourceRootID: &rootFolderID, CreatedAt: cfg.Clock.Now().Unix(),
+	}, plan, false)
 	if err != nil {
-		return Result{}, fmt.Errorf("drainjob: create move job for root %d: %w", rootFolderID, err)
-	}
-	if err := cfg.MoveJobs.AddItems(ctx, jobID, items); err != nil {
-		return Result{}, fmt.Errorf("drainjob: add items to move job %d: %w", jobID, err)
+		return Result{}, fmt.Errorf("drainjob: drain root %d: %w", rootFolderID, err)
 	}
 	if err := cfg.Roots.SetAcceptsNewForRootFolder(ctx, rootFolderID, false); err != nil {
 		return Result{}, fmt.Errorf("drainjob: force accepts_new=0 for root %d: %w", rootFolderID, err)
@@ -136,38 +113,45 @@ func commit(ctx context.Context, cfg Config, rootFolderID int64, plan mover.Move
 
 // eligibleDestinations answers every other root sharing a category with rootFolderID; accepts_new is true if any shared category admits placements, as library.FileOnRoot has no per-file category.
 func eligibleDestinations(roots Roots, rootFolderID int64) []placement.RootCandidate {
-	sourceCategories := map[int64]bool{}
-	for _, attachment := range roots.CategoryRoots() {
-		if attachment.RootFolderID == rootFolderID {
-			sourceCategories[attachment.CategoryID] = true
+	var candidates []placement.RootCandidate
+	for _, shared := range sharingRoots(roots, rootFolderID) {
+		if root, ok := roots.RootFolder(shared.id); ok {
+			candidates = append(candidates, placement.CandidateOf(root, shared.acceptsNew))
 		}
-	}
-
-	acceptsNew := map[int64]bool{}
-	var order []int64
-	seen := map[int64]bool{}
-	for _, attachment := range roots.CategoryRoots() {
-		if attachment.RootFolderID == rootFolderID || !sourceCategories[attachment.CategoryID] {
-			continue
-		}
-		if !seen[attachment.RootFolderID] {
-			seen[attachment.RootFolderID] = true
-			order = append(order, attachment.RootFolderID)
-		}
-		if attachment.AcceptsNew {
-			acceptsNew[attachment.RootFolderID] = true
-		}
-	}
-
-	candidates := make([]placement.RootCandidate, 0, len(order))
-	for _, id := range order {
-		root, ok := roots.RootFolder(id)
-		if !ok {
-			continue
-		}
-		candidates = append(candidates, placement.CandidateOf(root, acceptsNew[id]))
 	}
 	return candidates
+}
+
+// sharingRoot is a root that shares a library with another; acceptsNew says one of the shared libraries places files there.
+type sharingRoot struct {
+	id         int64
+	acceptsNew bool
+}
+
+// sharingRoots is every root other than rootFolderID that shares a library with it, in the settings' order.
+func sharingRoots(roots Roots, rootFolderID int64) []sharingRoot {
+	attachments := roots.CategoryRoots()
+	libraries := map[int64]bool{}
+	for _, attachment := range attachments {
+		if attachment.RootFolderID == rootFolderID {
+			libraries[attachment.CategoryID] = true
+		}
+	}
+	var sharing []sharingRoot
+	at := map[int64]int{}
+	for _, attachment := range attachments {
+		if attachment.RootFolderID == rootFolderID || !libraries[attachment.CategoryID] {
+			continue
+		}
+		index, seen := at[attachment.RootFolderID]
+		if !seen {
+			index = len(sharing)
+			at[attachment.RootFolderID] = index
+			sharing = append(sharing, sharingRoot{id: attachment.RootFolderID})
+		}
+		sharing[index].acceptsNew = sharing[index].acceptsNew || attachment.AcceptsNew
+	}
+	return sharing
 }
 
 // Completer satisfies moverjob.DrainCompletion: when a DRAIN job finishes with the root holding no files it advances drain_state DRAINING to DRAINED, a transition nothing performed before.

@@ -57,7 +57,7 @@ func ApplyOne(ctx context.Context, fsys fsx.FS, move PlannedMove, roots RootPath
 		}
 		if _, sourceErr := fsys.Lstat(sourceAbs); sourceErr == nil {
 			// A prior run may have copied the bytes before it persisted VERIFIED.
-			if err := Verify(fsys, sourceAbs, destAbs, move.SizeBytes); err != nil {
+			if err := Verify(ctx, fsys, sourceAbs, destAbs, move.SizeBytes); err != nil {
 				return fmt.Errorf("mover: existing destination %q does not match its source: %w", destAbs, err)
 			}
 			return nil
@@ -225,7 +225,7 @@ func copyVerified(ctx context.Context, fsys fsx.FS, sourceAbs, destAbs string, s
 		_ = fsys.Remove(tempAbs)
 		return fmt.Errorf("mover: copy %q to %q: %w", sourceAbs, tempAbs, err)
 	}
-	if err := verifyAgainst(fsys, tempAbs, sizeBytes, sourceHash); err != nil {
+	if err := verifyAgainst(ctx, fsys, tempAbs, sizeBytes, sourceHash); err != nil {
 		_ = fsys.Remove(tempAbs)
 		return err
 	}
@@ -300,15 +300,11 @@ func (r contextReader) Read(buffer []byte) (int, error) {
 }
 
 // verifyAgainst checks a fresh copy's size and its full-content hash against the hash taken while copying.
-func verifyAgainst(fsys fsx.FS, destAbs string, expectedSize int64, sourceHash string) error {
-	destInfo, err := fsys.Stat(destAbs)
-	if err != nil {
-		return fmt.Errorf("mover: stat copied file %q: %w", destAbs, err)
+func verifyAgainst(ctx context.Context, fsys fsx.FS, destAbs string, expectedSize int64, sourceHash string) error {
+	if err := verifySize(fsys, destAbs, expectedSize); err != nil {
+		return err
 	}
-	if destInfo.Size != expectedSize {
-		return fmt.Errorf("mover: %q copied as %d bytes, want %d: %w", destAbs, destInfo.Size, expectedSize, ErrHashMismatch)
-	}
-	destHash, err := fullHash(fsys, destAbs)
+	destHash, err := fullHash(ctx, fsys, destAbs)
 	if err != nil {
 		return fmt.Errorf("mover: hash copied file %q: %w", destAbs, err)
 	}
@@ -319,31 +315,29 @@ func verifyAgainst(fsys fsx.FS, destAbs string, expectedSize int64, sourceHash s
 }
 
 // Verify checks size then a full content hash, never skipped for a cross-filesystem copy (ADR-51), unlike library.QuickHash's sample, because the point is catching corruption anywhere in the file.
-func Verify(fsys fsx.FS, sourceAbs, destAbs string, expectedSize int64) error {
-	destInfo, err := fsys.Stat(destAbs)
-	if err != nil {
-		return fmt.Errorf("mover: stat copied file %q: %w", destAbs, err)
+func Verify(ctx context.Context, fsys fsx.FS, sourceAbs, destAbs string, expectedSize int64) error {
+	if err := verifySize(fsys, destAbs, expectedSize); err != nil {
+		return err
 	}
-	if destInfo.Size != expectedSize {
-		return fmt.Errorf("mover: %q copied as %d bytes, want %d: %w",
-			destAbs, destInfo.Size, expectedSize, ErrHashMismatch)
-	}
-
-	sourceHash, err := fullHash(fsys, sourceAbs)
+	sourceHash, err := fullHash(ctx, fsys, sourceAbs)
 	if err != nil {
 		return fmt.Errorf("mover: hash source %q: %w", sourceAbs, err)
 	}
-	destHash, err := fullHash(fsys, destAbs)
+	return verifyAgainst(ctx, fsys, destAbs, expectedSize, sourceHash)
+}
+
+func verifySize(fsys fsx.FS, absolutePath string, expectedSize int64) error {
+	info, err := fsys.Stat(absolutePath)
 	if err != nil {
-		return fmt.Errorf("mover: hash copied file %q: %w", destAbs, err)
+		return fmt.Errorf("mover: stat copied file %q: %w", absolutePath, err)
 	}
-	if sourceHash != destHash {
-		return fmt.Errorf("mover: %q does not match %q: %w", destAbs, sourceAbs, ErrHashMismatch)
+	if info.Size != expectedSize {
+		return fmt.Errorf("mover: %q copied as %d bytes, want %d: %w", absolutePath, info.Size, expectedSize, ErrHashMismatch)
 	}
 	return nil
 }
 
-func fullHash(fsys fsx.FS, absolutePath string) (string, error) {
+func fullHash(ctx context.Context, fsys fsx.FS, absolutePath string) (string, error) {
 	file, err := fsys.Open(absolutePath)
 	if err != nil {
 		return "", err
@@ -351,7 +345,7 @@ func fullHash(fsys fsx.FS, absolutePath string) (string, error) {
 	defer func() { _ = file.Close() }()
 
 	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
+	if _, err := io.CopyBuffer(hash, contextReader{ctx: ctx, reader: file}, make([]byte, copyBufferBytes)); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil

@@ -167,22 +167,7 @@ func Apply(fsys fsx.FS, link Link) (Method, error) {
 	if !same {
 		return "", ErrContentDiffers
 	}
-	temp, err := scratchPath(link.Replace.Abs, fsx.LinkTempPrefix)
-	if err != nil {
-		return "", err
-	}
-	for _, method := range ladder {
-		if err := place(fsys, method, link.Keep.Abs, temp); err != nil {
-			_ = fsys.Remove(temp)
-			continue
-		}
-		if err := fsys.Rename(temp, link.Replace.Abs); err != nil {
-			_ = fsys.Remove(temp)
-			return "", fmt.Errorf("linker: replace %s: %w", filepath.Base(link.Replace.Abs), err)
-		}
-		return method, nil
-	}
-	return "", ErrNoMethod
+	return Make(fsys, link.Keep.Abs, link.Replace.Abs)
 }
 
 // sameBytes compares two files block by block.
@@ -224,7 +209,7 @@ func unexpected(err error) error {
 }
 
 // Make puts destination in place as a link to keep, reflink first, replacing whatever is there; the caller has
-// already moved a file it wants to keep out of the way. The swap is atomic like Apply's.
+// already moved a file it wants to keep out of the way. The swap is one rename, so it is atomic.
 func Make(fsys fsx.FS, keep, destination string) (Method, error) {
 	temp, err := scratchPath(destination, fsx.LinkTempPrefix)
 	if err != nil {

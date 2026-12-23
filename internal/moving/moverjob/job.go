@@ -266,7 +266,7 @@ func (j *Job) applyItem(
 	if primary.RootFolderID == item.DestRootID && primary.RelPath == item.DestRelPath {
 		// The saved plan supplies the old path if a crash followed RECORD but preceded UNLINK.
 		if !item.KeepSource && planned.MediaObjectID == item.MediaObjectID {
-			j.removeMovedSource(planned)
+			j.removeMovedSource(ctx, planned)
 		}
 		j.moveCompanions(ctx, item, primary.RootFolderID, permissions)
 		return j.moveJobs.SetItemState(ctx, item.MoveJobID, item.MediaObjectID, library.MoveItemDone, "")
@@ -304,11 +304,10 @@ func (j *Job) applyItem(
 	}
 	if permissions != nil {
 		destAbs, err := mover.RootRelativePath(j.fsys, destRoot.Path, item.DestRelPath)
-		if err != nil {
-			j.logger.Warn("permissions not set because destination path is invalid", slog.Any("error", err))
-			return err
+		if err == nil {
+			err = mover.ApplyPermissions(j.fsys, destRoot.Path, destAbs, *permissions)
 		}
-		if err := mover.ApplyPermissions(j.fsys, destRoot.Path, destAbs, *permissions); err != nil {
+		if err != nil {
 			j.logger.Warn("permissions not set", slog.String("path", destAbs), slog.Any("error", err))
 		}
 	}
@@ -320,8 +319,8 @@ func (j *Job) applyItem(
 		ctx, primary.RootFolderID, primary.RelPath, item.DestRootID, item.DestRelPath,
 	); err != nil {
 		if errors.Is(err, library.ErrDestinationOccupied) || errors.Is(err, library.ErrPathNotFound) {
-			// No retry can change either answer, so the item ends and the source stays.
-			return fmt.Errorf("record relocation: %w", err)
+			// No retry can change either answer, so the item ends and the file is back where its record says.
+			return errors.Join(fmt.Errorf("record relocation: %w", err), j.undoRename(move, sourceRoot, destRoot))
 		}
 		return fmt.Errorf("%w: record relocation: %w", errAfterMove, err)
 	}
@@ -344,6 +343,29 @@ func (j *Job) applyItem(
 	j.tidy(path.Dir(sourceAbs), sourceRoot.Path)
 
 	return j.moveJobs.SetItemState(ctx, item.MoveJobID, item.MediaObjectID, library.MoveItemDone, "")
+}
+
+// undoRename puts a file renamed on one filesystem back to its old name; a copy left its source, so nothing is undone.
+func (j *Job) undoRename(move mover.PlannedMove, sourceRoot, destRoot RootFolder) error {
+	if !move.SameFilesystem {
+		return nil
+	}
+	sourceAbs, err := mover.RootRelativePath(j.fsys, sourceRoot.Path, move.SourceRelPath)
+	if err != nil {
+		return fmt.Errorf("put the file back: %w", err)
+	}
+	if _, err := j.fsys.Lstat(sourceAbs); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	destAbs, err := mover.RootRelativePath(j.fsys, destRoot.Path, move.DestRelPath)
+	if err != nil {
+		return fmt.Errorf("put the file back: %w", err)
+	}
+	if err := j.fsys.Rename(destAbs, sourceAbs); err != nil {
+		return fmt.Errorf("put the file back: %w", err)
+	}
+	j.tidy(path.Dir(destAbs), destRoot.Path)
+	return nil
 }
 
 // olderJobPlan is the saved plan of a job made before items carried their own source; empty for any newer job.
@@ -377,7 +399,7 @@ func plannedMoveOf(item library.Item, older map[int64]mover.PlannedMove) mover.P
 	}
 }
 
-func (j *Job) removeMovedSource(move mover.PlannedMove) {
+func (j *Job) removeMovedSource(ctx context.Context, move mover.PlannedMove) {
 	sourceRoot, sourceOK := j.roots.RootFolder(move.SourceRootFolderID)
 	destRoot, destOK := j.roots.RootFolder(move.DestRootFolderID)
 	if !sourceOK || !destOK {
@@ -409,7 +431,7 @@ func (j *Job) removeMovedSource(move mover.PlannedMove) {
 		j.logger.Warn("old move source left in place because it is not a regular file", slog.String("path", sourceAbs))
 		return
 	}
-	if err := mover.Verify(j.fsys, destAbs, sourceAbs, move.SizeBytes); err != nil {
+	if err := mover.Verify(ctx, j.fsys, destAbs, sourceAbs, move.SizeBytes); err != nil {
 		j.logger.Warn("old move source left in place because its content differs",
 			slog.String("path", sourceAbs), slog.Any("error", err))
 		return
@@ -516,6 +538,37 @@ func (j *Job) tidy(dir, rootBase string) {
 	}
 }
 
+// PlanStore persists a planned move job.
+type PlanStore interface {
+	Create(ctx context.Context, params library.NewMoveJob) (int64, error)
+	AddItems(ctx context.Context, jobID int64, items []library.NewMoveItem) error
+}
+
+// Record persists an accepted plan as job, whose totals it fills in; Enqueue then starts it.
+func Record(ctx context.Context, plans PlanStore, job library.NewMoveJob, plan mover.MovePlan, keepSource bool) (int64, error) {
+	items := make([]library.NewMoveItem, len(plan.Moves))
+	job.FilesTotal, job.BytesTotal = int64(len(items)), 0
+	for index, move := range plan.Moves {
+		items[index] = library.NewMoveItem{
+			MediaObjectID: move.MediaObjectID, AffinityKey: move.AffinityKey, KeepSource: keepSource,
+			DestRootID: move.DestRootFolderID, DestRelPath: move.DestRelPath, Bytes: move.SizeBytes,
+			SourceRootID: move.SourceRootFolderID, SourceRelPath: move.SourceRelPath,
+		}
+		for _, companion := range move.Companions {
+			items[index].Companions = append(items[index].Companions, library.MoveCompanion(companion))
+		}
+		job.BytesTotal += move.SizeBytes
+	}
+	jobID, err := plans.Create(ctx, job)
+	if err != nil {
+		return 0, fmt.Errorf("moverjob: create move job: %w", err)
+	}
+	if err := plans.AddItems(ctx, jobID, items); err != nil {
+		return 0, fmt.Errorf("moverjob: add items to move job %d: %w", jobID, err)
+	}
+	return jobID, nil
+}
+
 // Enqueue submits an Apply run for one already-persisted move job,
 // deduplicated by ActionKeyFor.
 func Enqueue(ctx context.Context, queue *jobs.Queue, moveJobID int64) (jobs.EnqueueResult, error) {
@@ -555,7 +608,7 @@ func (j *Job) copyItem(
 		if info.Mode&fs.ModeSymlink != 0 {
 			return fmt.Errorf("copy destination %q is a symlink", destAbs)
 		}
-		if err := mover.Verify(j.fsys, sourceAbs, destAbs, item.Bytes); err != nil {
+		if err := mover.Verify(ctx, j.fsys, sourceAbs, destAbs, item.Bytes); err != nil {
 			return fmt.Errorf("destination %q is occupied by different content: %w", destAbs, err)
 		}
 		if err := j.links.AddLinkedPath(ctx, item.MediaObjectID, item.DestRootID, item.DestRelPath, library.LinkPrimary, 0); err != nil {

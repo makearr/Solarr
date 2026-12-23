@@ -1,7 +1,9 @@
 package renamejob
 
 import (
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/moving/mover"
@@ -12,7 +14,7 @@ import (
 // companionsOf turns the changed proposals into targets with their companions, the rules in documentation/reference/naming.md;
 // known are the media files' paths on the root.
 func companionsOf(fsys fsx.FS, rootPath string, known map[string]bool, proposals []proposal) []Target {
-	listing := folderListing{fsys: fsys, root: rootPath, entries: map[string][]fsx.DirEntry{}}
+	listing := folderListing{fsys: fsys, root: rootPath, folders: map[string]folderEntries{}}
 	claimed := map[string]bool{}
 	taken := map[string]bool{}
 	for _, p := range proposals {
@@ -47,20 +49,22 @@ func companionsOf(fsys fsx.FS, rootPath string, known map[string]bool, proposals
 		targets = append(targets, target)
 	}
 
+	first := firstTargets(targets)
 	for _, level := range []int{0, 1} {
-		for old, moved := range movedFolders(proposals, level, listing, known) {
-			first, found := firstTargetUnder(targets, old)
+		movedTo := movedFolders(proposals, level, listing, known)
+		for _, old := range slices.Sorted(maps.Keys(movedTo)) {
+			index, found := first[old]
 			if !found {
 				continue
 			}
 			for _, entry := range listing.files(old) {
 				rel := path.Join(old, entry.Name)
-				dest := path.Join(moved, entry.Name)
+				dest := path.Join(movedTo[old], entry.Name)
 				if claimed[rel] || known[rel] || isMedia(rel) || taken[dest] {
 					continue
 				}
 				claimed[rel], taken[dest] = true, true
-				targets[first].Companions = append(targets[first].Companions, mover.Companion{SourceRelPath: rel, DestRelPath: dest})
+				targets[index].Companions = append(targets[index].Companions, mover.Companion{SourceRelPath: rel, DestRelPath: dest})
 			}
 		}
 	}
@@ -78,22 +82,19 @@ func movedFolders(proposals []proposal, level int, listing folderListing, known 
 		if old == "." || moved == "." {
 			continue
 		}
-		if seen, ok := to[old]; ok && seen != moved {
+		seen, ok := to[old]
+		if !ok {
+			to[old] = moved
+			children[old] = map[string]bool{}
+			mixed[old] = slices.ContainsFunc(listing.files(old), func(entry fsx.DirEntry) bool {
+				rel := path.Join(old, entry.Name)
+				return isMedia(rel) && !known[rel]
+			})
+		} else if seen != moved {
 			mixed[old] = true
 		}
-		to[old] = moved
 		if level > 0 {
-			if children[old] == nil {
-				children[old] = map[string]bool{}
-			}
 			children[old][path.Base(ancestor(p.file.RelPath, level-1))] = true
-		}
-		mediaIn := ancestor(p.file.RelPath, level)
-		for _, entry := range listing.files(mediaIn) {
-			rel := path.Join(mediaIn, entry.Name)
-			if isMedia(rel) && !known[rel] {
-				mixed[old] = true
-			}
 		}
 	}
 	for old, moved := range to {
@@ -101,26 +102,27 @@ func movedFolders(proposals []proposal, level int, listing folderListing, known 
 			delete(to, old)
 			continue
 		}
-		if level > 0 {
-			for _, entry := range listing.all(old) {
-				if entry.IsDir && !children[old][entry.Name] {
-					delete(to, old)
-					break
-				}
-			}
+		if level > 0 && slices.ContainsFunc(listing.all(old), func(entry fsx.DirEntry) bool {
+			return entry.IsDir && !children[old][entry.Name]
+		}) {
+			delete(to, old)
 		}
 	}
 	return to
 }
 
-// firstTargetUnder is the first target whose file is in or below folder.
-func firstTargetUnder(targets []Target, folder string) (int, bool) {
+// firstTargets is, for every folder above a target's file, the first target in or below it.
+func firstTargets(targets []Target) map[string]int {
+	first := map[string]int{}
 	for index, target := range targets {
-		if strings.HasPrefix(target.CurrentRelPath, folder+"/") {
-			return index, true
+		for dir := path.Dir(target.CurrentRelPath); dir != "." && dir != "/"; dir = path.Dir(dir) {
+			if _, taken := first[dir]; taken {
+				break
+			}
+			first[dir] = index
 		}
 	}
-	return 0, false
+	return first
 }
 
 // longerOwner says another media file beside it, identified or not, has a longer name that the entry also begins
@@ -166,30 +168,34 @@ func ancestor(rel string, level int) string {
 type folderListing struct {
 	fsys    fsx.FS
 	root    string
-	entries map[string][]fsx.DirEntry
+	folders map[string]folderEntries
 }
 
-func (l folderListing) all(dir string) []fsx.DirEntry {
-	if entries, read := l.entries[dir]; read {
+type folderEntries struct {
+	all, files []fsx.DirEntry
+}
+
+func (l folderListing) read(dir string) folderEntries {
+	if entries, read := l.folders[dir]; read {
 		return entries
 	}
-	entries, err := l.fsys.ReadDir(path.Join(l.root, dir))
+	all, err := l.fsys.ReadDir(path.Join(l.root, dir))
 	if err != nil {
-		entries = nil
+		all = nil
 	}
-	l.entries[dir] = entries
+	entries := folderEntries{all: all}
+	for _, entry := range all {
+		if !entry.IsDir {
+			entries.files = append(entries.files, entry)
+		}
+	}
+	l.folders[dir] = entries
 	return entries
 }
 
-func (l folderListing) files(dir string) []fsx.DirEntry {
-	var files []fsx.DirEntry
-	for _, entry := range l.all(dir) {
-		if !entry.IsDir {
-			files = append(files, entry)
-		}
-	}
-	return files
-}
+func (l folderListing) all(dir string) []fsx.DirEntry { return l.read(dir).all }
+
+func (l folderListing) files(dir string) []fsx.DirEntry { return l.read(dir).files }
 
 // crossRoot says the proposals go to another root, where even a folder of the same name is a move.
 func crossRoot(proposals []proposal) bool {

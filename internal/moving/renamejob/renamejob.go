@@ -34,16 +34,10 @@ type Roots interface {
 	RootFolder(id int64) (settings.RootFolder, bool)
 }
 
-// MoveJobs is the library-side persistence a started rename needs; satisfied by library.MoveJobs.
-type MoveJobs interface {
-	Create(ctx context.Context, params library.NewMoveJob) (int64, error)
-	AddItems(ctx context.Context, jobID int64, items []library.NewMoveItem) error
-}
-
 // Config is what Start needs; Clock is optional and defaults to the real clock.
 type Config struct {
 	Roots    Roots
-	MoveJobs MoveJobs
+	MoveJobs moverjob.PlanStore
 	Queue    *jobs.Queue
 	Clock    clock.Clock
 	// LibraryRoots are the candidate roots of a library, for copying a file off a read-only root; nil leaves such files refused.
@@ -121,32 +115,15 @@ func Start(
 // commit persists an accepted plan as a move job of its reason and enqueues it; keepSource copies instead of moving, and
 // change is the library change its files follow ("" for none), stored before the job can run.
 func commit(ctx context.Context, cfg Config, plan mover.MovePlan, categoryID *int64, keepSource bool, change string) (int64, error) {
-	items := make([]library.NewMoveItem, len(plan.Moves))
-	var bytesTotal int64
-	for i, move := range plan.Moves {
-		items[i] = library.NewMoveItem{
-			MediaObjectID: move.MediaObjectID, AffinityKey: move.AffinityKey, KeepSource: keepSource,
-			DestRootID: move.DestRootFolderID, DestRelPath: move.DestRelPath, Bytes: move.SizeBytes,
-			SourceRootID: move.SourceRootFolderID, SourceRelPath: move.SourceRelPath,
-		}
-		for _, companion := range move.Companions {
-			items[i].Companions = append(items[i].Companions, library.MoveCompanion(companion))
-		}
-		bytesTotal += move.SizeBytes
-	}
 	now := cfg.Clock
 	if now == nil {
 		now = clock.NewSystem()
 	}
-	jobID, err := cfg.MoveJobs.Create(ctx, library.NewMoveJob{
-		Reason: string(plan.Reason), FilesTotal: int64(len(items)), BytesTotal: bytesTotal,
-		CreatedAt: now.Now().Unix(), CategoryID: categoryID, LibraryChange: change,
-	})
+	jobID, err := moverjob.Record(ctx, cfg.MoveJobs, library.NewMoveJob{
+		Reason: string(plan.Reason), CreatedAt: now.Now().Unix(), CategoryID: categoryID, LibraryChange: change,
+	}, plan, keepSource)
 	if err != nil {
-		return 0, fmt.Errorf("create the move job: %w", err)
-	}
-	if err := cfg.MoveJobs.AddItems(ctx, jobID, items); err != nil {
-		return 0, fmt.Errorf("add items to move job %d: %w", jobID, err)
+		return 0, err
 	}
 	if _, err := moverjob.Enqueue(ctx, cfg.Queue, jobID); err != nil {
 		return 0, fmt.Errorf("enqueue move job %d: %w", jobID, err)

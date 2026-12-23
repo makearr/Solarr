@@ -158,11 +158,11 @@ func padLeadingNumber(value string, width int) (string, bool) {
 	if first, last, isRange := strings.Cut(value, "-"); isRange && first != "" && last != "" {
 		padded, ok := padLeadingNumber(first, width)
 		if !ok {
-			padded, ok = fmt.Sprintf("%0*s", width, first), isWhole(first)
+			padded, ok = fmt.Sprintf("%0*s", width, first), isAllDigits(first)
 		}
 		paddedLast, okLast := padLeadingNumber(last, width)
 		if !okLast {
-			paddedLast, okLast = fmt.Sprintf("%0*s", width, last), isWhole(last)
+			paddedLast, okLast = fmt.Sprintf("%0*s", width, last), isAllDigits(last)
 		}
 		return padded + "-" + paddedLast, ok && okLast
 	}
@@ -178,18 +178,6 @@ func padLeadingNumber(value string, width int) (string, bool) {
 		return "", false
 	}
 	return fmt.Sprintf("%0*d", width, n) + value[end:], true
-}
-
-func isWhole(value string) bool {
-	if value == "" {
-		return false
-	}
-	for _, r := range value {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 // allTokensResolve reports whether every token directly inside segments

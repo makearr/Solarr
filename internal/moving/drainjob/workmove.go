@@ -29,7 +29,8 @@ func StartWorkMove(ctx context.Context, cfg Config, files WorkFiles, workID, tar
 	roots := map[int64]placement.RootCandidate{targetRootID: placement.CandidateOf(target, true)}
 	readOnly, allowRename := map[int64]bool{}, map[int64]bool{}
 	var moves []mover.FileToMove
-	for _, sourceID := range sharingRoots(cfg.Roots, targetRootID) {
+	for _, shared := range sharingRoots(cfg.Roots, targetRootID) {
+		sourceID := shared.id
 		source, ok := cfg.Roots.RootFolder(sourceID)
 		if !ok {
 			continue
@@ -66,46 +67,13 @@ func StartWorkMove(ctx context.Context, cfg Config, files WorkFiles, workID, tar
 	return commitMove(ctx, cfg, plan)
 }
 
-// sharingRoots is every root other than rootFolderID that shares a library with it.
-func sharingRoots(roots Roots, rootFolderID int64) []int64 {
-	libraries := map[int64]bool{}
-	for _, attachment := range roots.CategoryRoots() {
-		if attachment.RootFolderID == rootFolderID {
-			libraries[attachment.CategoryID] = true
-		}
-	}
-	var sharing []int64
-	seen := map[int64]bool{rootFolderID: true}
-	for _, attachment := range roots.CategoryRoots() {
-		if libraries[attachment.CategoryID] && !seen[attachment.RootFolderID] {
-			seen[attachment.RootFolderID] = true
-			sharing = append(sharing, attachment.RootFolderID)
-		}
-	}
-	return sharing
-}
-
 // commitMove persists a work move and starts it; unlike a drain it leaves every root's state alone.
 func commitMove(ctx context.Context, cfg Config, plan mover.MovePlan) (Result, error) {
-	items := make([]library.NewMoveItem, len(plan.Moves))
-	var bytesTotal int64
-	for i, m := range plan.Moves {
-		items[i] = library.NewMoveItem{
-			MediaObjectID: m.MediaObjectID, AffinityKey: m.AffinityKey,
-			DestRootID: m.DestRootFolderID, DestRelPath: m.DestRelPath, Bytes: m.SizeBytes,
-			SourceRootID: m.SourceRootFolderID, SourceRelPath: m.SourceRelPath,
-		}
-		bytesTotal += m.SizeBytes
-	}
-	jobID, err := cfg.MoveJobs.Create(ctx, library.NewMoveJob{
-		Reason: string(mover.ReasonMove), FilesTotal: int64(len(items)), BytesTotal: bytesTotal,
-		CreatedAt: cfg.Clock.Now().Unix(),
-	})
+	jobID, err := moverjob.Record(ctx, cfg.MoveJobs, library.NewMoveJob{
+		Reason: string(mover.ReasonMove), CreatedAt: cfg.Clock.Now().Unix(),
+	}, plan, false)
 	if err != nil {
-		return Result{}, fmt.Errorf("drainjob: create move job: %w", err)
-	}
-	if err := cfg.MoveJobs.AddItems(ctx, jobID, items); err != nil {
-		return Result{}, fmt.Errorf("drainjob: add items to move job %d: %w", jobID, err)
+		return Result{}, fmt.Errorf("drainjob: move a work: %w", err)
 	}
 	if _, err := moverjob.Enqueue(ctx, cfg.Queue, jobID); err != nil {
 		return Result{}, fmt.Errorf("drainjob: enqueue move job %d: %w", jobID, err)
