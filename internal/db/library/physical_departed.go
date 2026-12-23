@@ -12,33 +12,47 @@ import (
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 )
 
+// PresentPath is a file the library still counts as there.
+type PresentPath struct {
+	ID      int64
+	RelPath string
+}
+
+// PresentPathsBelow lists the present paths anywhere below a directory of a root.
+func (p Physical) PresentPathsBelow(ctx context.Context, rootFolderID int64, directory string) ([]PresentPath, error) {
+	found, err := librarydb.New(p.store.Read()).PresentPathsInDirectory(ctx, librarydb.PresentPathsInDirectoryParams{
+		RootFolderID: rootFolderID, Prefix: directory + "/", PrefixEnd: directory + "0",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("library: paths below %q of root %d: %w", directory, rootFolderID, err)
+	}
+	paths := make([]PresentPath, len(found))
+	for index, row := range found {
+		paths[index] = PresentPath{ID: row.ID, RelPath: row.RelPath}
+	}
+	return paths, nil
+}
+
 // PathsGoneFromDirectory answers the ids of the present paths directly inside a directory (relative to the root, ""
 // for the root itself) whose names a complete listing of that directory did not contain.
 func (p Physical) PathsGoneFromDirectory(ctx context.Context, rootFolderID int64, directory string, listed []string) ([]int64, error) {
-	queries := librarydb.New(p.store.Read())
-	type present struct {
-		id      int64
-		relPath string
-	}
-	var rows []present
+	var rows []PresentPath
 	if directory == "" {
-		found, err := queries.PresentPathsAtRootLevel(ctx, rootFolderID)
+		found, err := librarydb.New(p.store.Read()).PresentPathsAtRootLevel(ctx, rootFolderID)
 		if err != nil {
 			return nil, fmt.Errorf("library: paths at the root of %d: %w", rootFolderID, err)
 		}
 		for _, row := range found {
-			rows = append(rows, present{row.ID, row.RelPath})
+			rows = append(rows, PresentPath{ID: row.ID, RelPath: row.RelPath})
 		}
 	} else {
-		found, err := queries.PresentPathsInDirectory(ctx, librarydb.PresentPathsInDirectoryParams{
-			RootFolderID: rootFolderID, Prefix: directory + "/", PrefixEnd: directory + "0",
-		})
+		found, err := p.PresentPathsBelow(ctx, rootFolderID, directory)
 		if err != nil {
-			return nil, fmt.Errorf("library: paths in %q of root %d: %w", directory, rootFolderID, err)
+			return nil, err
 		}
 		for _, row := range found {
 			if !strings.Contains(strings.TrimPrefix(row.RelPath, directory+"/"), "/") {
-				rows = append(rows, present{row.ID, row.RelPath})
+				rows = append(rows, row)
 			}
 		}
 	}
@@ -48,8 +62,8 @@ func (p Physical) PathsGoneFromDirectory(ctx context.Context, rootFolderID int64
 	}
 	var gone []int64
 	for _, row := range rows {
-		if !named[row.relPath] {
-			gone = append(gone, row.id)
+		if !named[row.RelPath] {
+			gone = append(gone, row.ID)
 		}
 	}
 	return gone, nil

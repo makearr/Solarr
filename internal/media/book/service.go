@@ -640,7 +640,7 @@ func (s Service) searchOne(ctx context.Context, name, title, author string, limi
 		}
 		for _, product := range products {
 			candidate := Candidate{IDs: IDs{ASIN: product.ASIN}, Title: product.Title, Year: product.Year(), Overview: cleanText(product.Summary), Cover: product.Cover(),
-				Traits: media.Traits{OriginalLanguage: language(product.Language)}}
+				Traits: media.Traits{OriginalLanguage: languageCode(product.Language)}}
 			authors, translators := product.Credits()
 			candidate.Author, candidate.CoAuthors, candidate.Translators = first(authors), othersThanFirst(authors), translators
 			candidates = append(candidates, candidate)

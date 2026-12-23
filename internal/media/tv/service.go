@@ -29,10 +29,10 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/omdb"
 	"github.com/makearr/Solarr/internal/metadata/skyhook"
 	"github.com/makearr/Solarr/internal/metadata/tmdb"
-	"github.com/makearr/Solarr/internal/metadata/tvdb"
 	"github.com/makearr/Solarr/internal/metadata/tvmaze"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
+	"github.com/makearr/Solarr/internal/platform/language"
 	"github.com/makearr/Solarr/internal/platform/parallel"
 )
 
@@ -1346,11 +1346,11 @@ func (s Service) translateSeriesFromTVDB(ctx context.Context, series *Series, tv
 	if s.Orderings == nil || s.MetadataLanguage == nil || tvdbID == 0 {
 		return
 	}
-	language := s.MetadataLanguage()
-	if language == "" || tvdb.SameLanguage(language, series.OriginalLanguage) {
+	wanted := s.MetadataLanguage()
+	if wanted == "" || language.Same(wanted, series.OriginalLanguage) {
 		return
 	}
-	translation, found, err := s.Orderings.SeriesIn(ctx, tvdbID, language)
+	translation, found, err := s.Orderings.SeriesIn(ctx, tvdbID, wanted)
 	if err != nil {
 		s.warn("tvdb", tvdbID, err)
 		return
@@ -1375,11 +1375,11 @@ func (s Service) translateTitlesFromTVDB(ctx context.Context, series *Series, tv
 	if s.Orderings == nil || s.MetadataLanguage == nil || tvdbID == 0 || len(series.Episodes) == 0 {
 		return
 	}
-	language := s.MetadataLanguage()
-	if language == "" || tvdb.SameLanguage(language, series.OriginalLanguage) {
+	wanted := s.MetadataLanguage()
+	if wanted == "" || language.Same(wanted, series.OriginalLanguage) {
 		return
 	}
-	listed, known, err := s.Orderings.EpisodesIn(ctx, tvdbID, "default", language)
+	listed, known, err := s.Orderings.EpisodesIn(ctx, tvdbID, "default", wanted)
 	if err != nil {
 		s.warn("tvdb", tvdbID, err)
 		return

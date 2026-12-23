@@ -24,7 +24,7 @@ func TestSidecarSubtitleLanguages_ReadsTheLanguageFromTheFileName(t *testing.T) 
 		}
 		_ = file.Close()
 	}
-	got := sidecarSubtitleLanguages(fsys, "/tv/Show/Season 1/Show - S01E01.mkv")
+	got := languagesOf(sidecarSubtitleTracks(&folderListings{fsys: fsys}, "/tv/Show/Season 1/Show - S01E01.mkv"))
 	slices.Sort(got)
 	if !slices.Equal(got, []string{"de", "de", "en", "und"}) {
 		t.Errorf("sidecar languages = %v, want de (twice), en and und (no language in the name)", got)
@@ -43,7 +43,7 @@ func TestSidecarSubtitleTracks_ReadsLanguageForcedAndHearingImpairedFromTheName(
 		}
 		_ = file.Close()
 	}
-	got := sidecarSubtitleTracks(fsys, "/tv/Show/Show - S01E01.mkv")
+	got := sidecarSubtitleTracks(&folderListings{fsys: fsys}, "/tv/Show/Show - S01E01.mkv")
 	want := []library.SubtitleTrack{
 		{Sidecar: true, FileName: "Show - S01E01.German.sdh.ass", Language: "de", HearingImpaired: true, Format: "ass"},
 		{Sidecar: true, FileName: "Show - S01E01.de.forced.srt", Language: "de", Forced: true, Format: "srt"},

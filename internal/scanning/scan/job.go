@@ -267,6 +267,9 @@ func (j *Job) Run(ctx context.Context, job jobs.Job) error {
 				job.Progress.MarkAdvance()
 				return nil
 			},
+			OnUnreadable: func(ctx context.Context, directory string, err error) error {
+				return j.keepUnreadable(ctx, root, directory, err)
+			},
 			RemoveStaleInFlight: root.Writable && !root.ReadOnly,
 		}, func(ctx context.Context, batch Batch) error {
 			offered := j.clock.Now()
@@ -400,6 +403,25 @@ const (
 // MassVanish reports whether vanishing paths out of a root's total are too many to believe without a person.
 func MassVanish(vanishing, total int64) bool {
 	return vanishing > massVanishFloor && vanishing*massVanishShare > total
+}
+
+// keepUnreadable notes the known files below a directory Solarr may not read as seen: it is no evidence that they are gone.
+func (j *Job) keepUnreadable(ctx context.Context, root settings.RootFolder, directory string, reason error) error {
+	j.logger.Warn("folder skipped, Solarr may not read it", slog.Int64("root_folder_id", root.ID), slog.String("directory", directory), slog.Any("error", reason))
+	below, err := j.physical.PresentPathsBelow(ctx, root.ID, directory)
+	if err != nil {
+		return err
+	}
+	for chunk := range slices.Chunk(below, DefaultBatchSize) {
+		relPaths := make([]string, len(chunk))
+		for index, file := range chunk {
+			relPaths[index] = file.RelPath
+		}
+		if err := j.physical.NoteSeen(ctx, root.ID, relPaths, j.clock.Now().Unix()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // markMissing answers whether it marked: best-effort cleanup, not the sweep's core job, so a failure is logged. A mass

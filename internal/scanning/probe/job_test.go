@@ -975,3 +975,88 @@ func TestJob_RunHashesTheBacklogOnlyWhileTheDiskIsQuietAndANewImportAtOnce(t *te
 		t.Errorf("reads on a quiet disk = %v, want the backlog hashed too %v", tool.reads, want)
 	}
 }
+
+// refusingTool is fakeTool that cannot read any file, and what fpcalc would answer.
+type refusingTool struct {
+	fakeTool
+	fingerprinted int
+}
+
+func (r *refusingTool) ReadTags(_ context.Context, paths []string) ([]mediatool.Probe, error) {
+	probes := make([]mediatool.Probe, len(paths))
+	for index, p := range paths {
+		probes[index] = mediatool.Probe{Path: p, Err: errors.New("no such file")}
+	}
+	return probes, nil
+}
+
+func (r *refusingTool) AudioFingerprint(context.Context, string) (mediatool.AudioFingerprint, error) {
+	r.fingerprinted++
+	return mediatool.AudioFingerprint{}, errors.New("no such file")
+}
+
+// A disk that is away says nothing about its files: none is remembered as unreadable or as having no fingerprint.
+func TestJob_AFileOutOfReachIsNotRememberedAsBroken(t *testing.T) {
+	opened := newLibrary(t)
+	physical := library.NewPhysical(opened)
+	if _, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{{RelPath: "a.flac", SizeBytes: 5, QuickHash: "a", FirstSeenAt: time.Unix(0, 0)}}); err != nil {
+		t.Fatal(err)
+	}
+	tool := &refusingTool{}
+	job := probe.NewJob(probe.Config{
+		Physical: physical, Coverage: library.NewProbeCoverage(opened, clock.NewFakeAtEpoch()),
+		Roots: fakeRoots{1: settings.RootFolder{ID: 1, Path: t.TempDir(), Online: true}},
+		Tool:  tool, FS: fsx.NewOS(), Clock: clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler),
+	})
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if files, err := physical.ListUnmeasured(t.Context(), 0, 100, 0); err != nil || len(files) != 1 {
+		t.Errorf("unmeasured = %v, %v; want the file asked about again at once", files, err)
+	}
+	if tool.fingerprinted != 0 {
+		t.Errorf("fpcalc was asked %d times about a file that is not there", tool.fingerprinted)
+	}
+}
+
+// askingTool asks for previews while the sweep already makes hashes, as a person pressing the button meanwhile does.
+type askingTool struct {
+	previewingTool
+	ask func()
+}
+
+func (a *askingTool) StashPhash(ctx context.Context, path string) (uint64, error) {
+	a.ask()
+	return a.previewingTool.StashPhash(ctx, path)
+}
+
+func TestJob_PicturesAskedForWhileItRunsAreMadeToo(t *testing.T) {
+	opened := newLibrary(t)
+	physical := library.NewPhysical(opened)
+	root, previews := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a.mkv"), make([]byte, 100), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := physical.RegisterBatch(t.Context(), 1, []library.PhysicalFile{{RelPath: "a.mkv", SizeBytes: 100, QuickHash: "a", FirstSeenAt: time.Unix(0, 0)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool := &askingTool{previewingTool: previewingTool{hashingTool{fakeTool: fakeTool{measured: mediatool.Measured{FormatName: "matroska", Duration: time.Second}}}}}
+	job := probe.NewJob(probe.Config{
+		Physical: physical, Coverage: library.NewProbeCoverage(opened, clock.NewFakeAtEpoch()),
+		Roots: fakeRoots{1: settings.RootFolder{ID: 1, Path: root, Online: true}},
+		Tool:  tool, FS: fsx.NewOS(), VideoPreviews: func() bool { return false }, PreviewsDir: previews,
+		Clock: clock.NewFakeAtEpoch(), Logger: slog.New(slog.DiscardHandler),
+	})
+	tool.ask = func() {
+		if err := job.Force(probe.PicturesWithPreviews); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := job.Run(t.Context(), jobs.Job{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if _, err := os.Stat(previewstore.Path(previews, ids[0].MediaObjectID, previewstore.Frame, ".webp")); err != nil {
+		t.Errorf("the pictures asked for during the sweep were not made: %v", err)
+	}
+}

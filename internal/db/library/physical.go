@@ -416,7 +416,7 @@ func (p Physical) CountProbeWork(ctx context.Context, hashPictures, previews boo
 	for _, count := range []func() (int64, error){
 		func() (int64, error) { return queries.CountUnmeasured(ctx, now) },
 		func() (int64, error) {
-			return queries.CountStaleProbes(ctx, librarydb.CountStaleProbesParams{BelowVersion: ProbeVersionLyrics, Now: now})
+			return queries.CountStaleProbes(ctx, librarydb.CountStaleProbesParams{BelowVersion: ProbeVersionLyrics, LanguagesVersion: ProbeVersionLanguages, Now: now})
 		},
 		func() (int64, error) {
 			return queries.CountStaleVideoProbes(ctx, librarydb.CountStaleVideoProbesParams{BelowVersion: ProbeVersionVideo, Now: now})
@@ -495,15 +495,17 @@ func (p Physical) SetVideoPreview(ctx context.Context, mediaObjectID int64, hasF
 const (
 	// ProbeVersionLyrics read the lyrics language too.
 	ProbeVersionLyrics = 2
-	// ProbeVersionVideo read a video's picture, subtitle tracks (with their forced and hearing-impaired marks) and encoder's CRF too; what the probe reads now.
-	ProbeVersionVideo   = 4
-	ProbeVersionCurrent = ProbeVersionVideo
+	// ProbeVersionVideo read a video's picture, subtitle tracks (with their forced and hearing-impaired marks) and encoder's CRF too.
+	ProbeVersionVideo = 4
+	// ProbeVersionLanguages states every language the interface offers in two letters; what the probe reads now.
+	ProbeVersionLanguages = 5
+	ProbeVersionCurrent   = ProbeVersionLanguages
 )
 
-// ListStaleProbes pages through the files probed before the probe read lyrics languages, oldest id first.
+// ListStaleProbes pages through the files probed before the probe read lyrics languages, or whose kept languages it now spells differently, oldest id first.
 func (p Physical) ListStaleProbes(ctx context.Context, afterID, pageSize, now int64) ([]UnmeasuredFile, error) {
 	rows, err := librarydb.New(p.store.Read()).ListStaleProbes(ctx, librarydb.ListStaleProbesParams{
-		BelowVersion: ProbeVersionLyrics, AfterID: afterID, PageSize: pageSize, Now: now,
+		BelowVersion: ProbeVersionLyrics, LanguagesVersion: ProbeVersionLanguages, AfterID: afterID, PageSize: pageSize, Now: now,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("library: list stale probes: %w", err)

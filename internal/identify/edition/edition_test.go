@@ -7,12 +7,7 @@ import (
 	"github.com/makearr/Solarr/internal/identify/edition"
 )
 
-func TestCodeAndFromName(t *testing.T) {
-	for in, want := range map[string]string{"en-US": "en", "ENG": "en", "German": "de", "": "", "tlh": ""} {
-		if got := edition.Code(in); got != want {
-			t.Errorf("Code(%q) = %q, want %q", in, got, want)
-		}
-	}
+func TestFromName(t *testing.T) {
 	for in, want := range map[string]string{
 		"Title [German] 2004":  "de",
 		"Title (fr).epub":      "fr",

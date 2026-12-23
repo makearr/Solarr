@@ -1,28 +1,16 @@
 package mediatool
 
 import (
+	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/language"
 )
-
-// languageCodes maps the ISO 639-2 spellings taggers write to the two-letter codes profiles use.
-var languageCodes = map[string]string{
-	"eng": "en", "deu": "de", "ger": "de", "fra": "fr", "fre": "fr", "spa": "es", "ita": "it", "jpn": "ja",
-	"por": "pt", "nld": "nl", "dut": "nl", "rus": "ru", "swe": "sv", "nor": "no", "dan": "da", "fin": "fi",
-	"pol": "pl", "kor": "ko", "zho": "zh", "chi": "zh", "tur": "tr", "ces": "cs", "cze": "cs", "hun": "hu",
-	"ell": "el", "gre": "el",
-}
-
-// threeLetterCodes is the ISO 639-2 spelling muxers need for a two-letter code (MP4 stores nothing else).
-var threeLetterCodes = map[string]string{
-	"en": "eng", "de": "deu", "fr": "fra", "es": "spa", "it": "ita", "ja": "jpn", "pt": "por", "nl": "nld", "ru": "rus",
-	"sv": "swe", "no": "nor", "da": "dan", "fi": "fin", "pl": "pol", "ko": "kor", "zh": "zho", "tr": "tur", "cs": "ces",
-	"hu": "hun", "el": "ell",
-}
 
 // LanguageCode3 answers a two-letter code as the three-letter one a muxer writes; any other text comes back unchanged.
 func LanguageCode3(code string) string {
-	if three, known := threeLetterCodes[strings.ToLower(code)]; known {
+	if three, known := language.Three(code); known {
 		return three
 	}
 	return code
@@ -37,10 +25,7 @@ func normaliseLanguage(raw string) string {
 	if undetermined[code] {
 		return ""
 	}
-	if two, known := languageCodes[code]; known {
-		return two
-	}
-	return code
+	return cmp.Or(language.Code(code), code)
 }
 
 // LanguageCode answers a language tag or file-name token as a two-letter code, or "" when it is not one that says a language.

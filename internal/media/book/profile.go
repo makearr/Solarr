@@ -61,7 +61,7 @@ func (q authorQuery) isTranslation(doc openlibrary.Doc) bool {
 	if len(q.languages) == 0 || len(doc.Languages) == 0 {
 		return false
 	}
-	return !slices.ContainsFunc(doc.Languages, func(name string) bool { return slices.Contains(q.languages, language(name)) })
+	return !slices.ContainsFunc(doc.Languages, func(name string) bool { return slices.Contains(q.languages, languageCode(name)) })
 }
 
 // KnownFor implements media.Profiling: the author's books the library does not hold, newest first.

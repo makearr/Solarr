@@ -198,11 +198,7 @@ func NewJob(config Config) *Job {
 func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 	started := j.clock.Now()
 	total, failed := 0, 0
-	forced, _ := j.forced.Load().(PicturesMode)
-	previews := (j.previews != nil && j.previews() && j.previewsDir != "") || (forced == PicturesWithPreviews && j.previewsDir != "")
-	hashing := j.hashing == nil || j.hashing() || previews || forced != ""
-	hasher, canHash := j.tool.(StashPhasher)
-	hashPictures := canHash && hashing
+	hashPictures, previews, _ := j.picturesWanted()
 	if remaining, err := j.physical.CountProbeWork(ctx, hashPictures, previews, started.Unix()); err == nil {
 		request.Progress.Set(0, remaining)
 	} else {
@@ -229,9 +225,18 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 			afterID = batch[len(batch)-1].MediaObjectID
 			total += len(batch)
 			request.Progress.Add(int64(len(batch)))
-			for failure := range j.probeBatch(ctx, batch) {
+			failures := j.probeBatch(ctx, batch)
+			// What a shutdown cut short, or a disk out of reach, says nothing about the files.
+			if err := ctx.Err(); err != nil {
+				return jobs.Retryablef("probe.context", string(JobType), err)
+			}
+			for _, failure := range failures {
 				file, err := failure.file, failure.err
 				failed++
+				if !j.withinReach(file) {
+					j.logger.WarnContext(ctx, "probe failed, the file is out of reach", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", err))
+					continue
+				}
 				// One file failing is not a reason to stop the sweep; it is remembered and asked again after a wait.
 				j.logger.WarnContext(ctx, "probe failed", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", err))
 				if rememberErr := j.physical.RecordProbeFailure(ctx, file.MediaObjectID, file.SizeBytes, err.Error(), failure.raw, j.clock.Now()); rememberErr != nil {
@@ -257,20 +262,8 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 	if err := j.stashPhashPass(ctx, started, request.Progress); err != nil {
 		return err
 	}
-	if hashPictures {
-		list := func(ctx context.Context, afterID, pageSize int64) ([]library.UnmeasuredFile, error) {
-			return j.whileDiskQuiet(pageSize, afterID, func(after, size int64) ([]library.UnmeasuredFile, error) {
-				return j.physical.ListVideoWithoutHashOrPreview(ctx, after, size, previews)
-			})
-		}
-		err := j.backfill(ctx, started, phashPass, "phash", j.parallelFiles(), list,
-			func(ctx context.Context, file library.UnmeasuredFile) error {
-				return j.perceptualHash(ctx, hasher, file, previews)
-			}, request.Progress)
-		if err != nil {
-			return err
-		}
-		j.forced.Store(PicturesMode(""))
+	if err := j.picturesPass(ctx, started, request.Progress); err != nil {
+		return err
 	}
 	if fingerprinter, canFingerprint := j.tool.(AudioFingerprinter); canFingerprint {
 		err := j.backfill(ctx, started, audioFingerprintPass, "audio fingerprint", 1, j.physical.ListAudioWithoutFingerprint,
@@ -293,6 +286,53 @@ func (j *Job) Run(ctx context.Context, request jobs.Job) error {
 		j.logger.Info("probe coverage reconciled", slog.Int("corrections", len(corrections)))
 	}
 	return nil
+}
+
+// picturesWanted says whether videos are hashed and pictured now, by the settings or by what a person asked for (forced).
+func (j *Job) picturesWanted() (hash, previews bool, forced PicturesMode) {
+	forced, _ = j.forced.Load().(PicturesMode)
+	previews = j.previewsDir != "" && (forced == PicturesWithPreviews || (j.previews != nil && j.previews()))
+	_, canHash := j.tool.(StashPhasher)
+	return canHash && (j.hashing == nil || j.hashing() || previews || forced != ""), previews, forced
+}
+
+// picturesPass hashes and pictures the videos that lack it, and goes round again when a person asked for more meanwhile.
+func (j *Job) picturesPass(ctx context.Context, started time.Time, progress *jobs.Progress) error {
+	for {
+		wanted, previews, forced := j.picturesWanted()
+		hasher, canHash := j.tool.(StashPhasher)
+		if !wanted || !canHash {
+			return nil
+		}
+		list := func(ctx context.Context, afterID, pageSize int64) ([]library.UnmeasuredFile, error) {
+			return j.whileDiskQuiet(pageSize, afterID, func(after, size int64) ([]library.UnmeasuredFile, error) {
+				return j.physical.ListVideoWithoutHashOrPreview(ctx, after, size, previews)
+			})
+		}
+		err := j.backfill(ctx, started, phashPass, "phash", j.parallelFiles(), list,
+			func(ctx context.Context, file library.UnmeasuredFile) error {
+				return j.perceptualHash(ctx, hasher, file, previews)
+			}, progress)
+		if err != nil {
+			return err
+		}
+		if asked, _ := j.forced.Load().(PicturesMode); asked == "" || j.forced.CompareAndSwap(forced, PicturesMode("")) {
+			return nil
+		}
+	}
+}
+
+// withinReach says whether a file can be looked at: its root is online and the file is there.
+func (j *Job) withinReach(file library.UnmeasuredFile) bool {
+	root, found := j.roots.RootFolder(file.RootFolderID)
+	if !found || !root.Online {
+		return false
+	}
+	if j.fs == nil {
+		return true
+	}
+	_, err := j.fs.Stat(path.Join(root.Path, file.RelPath))
+	return err == nil
 }
 
 // oshashPass and phashPass index resumeAt for the video hash backfills, after the three probe lists.
@@ -454,6 +494,9 @@ func (j *Job) fingerprintAudio(ctx context.Context, fingerprinter AudioFingerpri
 	if !found {
 		return fmt.Errorf("root folder %d is not configured", file.RootFolderID)
 	}
+	if !j.withinReach(file) {
+		return nil
+	}
 	absolute := path.Join(root.Path, file.RelPath)
 	var values []uint32
 	var readErr error
@@ -496,7 +539,7 @@ func (j *Job) hashFile(ctx context.Context, file library.UnmeasuredFile) error {
 
 // probeBatch reads a whole batch at once (the tool runs its files side by side up to its own limit) and records what
 // each answered; it returns the files that failed, each with why.
-func (j *Job) probeBatch(ctx context.Context, files []library.UnmeasuredFile) func(yield func(failedFile) bool) {
+func (j *Job) probeBatch(ctx context.Context, files []library.UnmeasuredFile) []failedFile {
 	paths := make([]string, 0, len(files))
 	asked := make([]library.UnmeasuredFile, 0, len(files))
 	var failures []failedFile
@@ -518,6 +561,7 @@ func (j *Job) probeBatch(ctx context.Context, files []library.UnmeasuredFile) fu
 		probes, readErr = j.tool.ReadTags(ctx, paths)
 		return readErr
 	})
+	folders := folderListings{fsys: j.fs}
 	for index, file := range asked {
 		switch {
 		case err != nil:
@@ -527,18 +571,12 @@ func (j *Job) probeBatch(ctx context.Context, files []library.UnmeasuredFile) fu
 		case probes[index].Err != nil:
 			failures = append(failures, failedFile{file, probes[index].Err, probes[index].Raw})
 		default:
-			if recordErr := j.record(ctx, file, paths[index], probes[index]); recordErr != nil {
+			if recordErr := j.record(ctx, file, paths[index], probes[index], &folders); recordErr != nil {
 				failures = append(failures, failedFile{file: file, err: recordErr})
 			}
 		}
 	}
-	return func(yield func(failedFile) bool) {
-		for _, failure := range failures {
-			if !yield(failure) {
-				return
-			}
-		}
-	}
+	return failures
 }
 
 type failedFile struct {
@@ -548,10 +586,11 @@ type failedFile struct {
 	raw string
 }
 
-func (j *Job) record(ctx context.Context, file library.UnmeasuredFile, absolute string, probe mediatool.Probe) error {
+func (j *Job) record(ctx context.Context, file library.UnmeasuredFile, absolute string, probe mediatool.Probe, folders *folderListings) error {
 	measured := probe.Measured
 	measured.CRF = j.encoderCRF(absolute, measured)
-	claim := attributeClaimFromMeasured(measured, sidecarSubtitleLanguages(j.fs, absolute))
+	sidecars := sidecarSubtitleTracks(folders, absolute)
+	claim := attributeClaimFromMeasured(measured, languagesOf(sidecars))
 
 	// ADR-39: a claim that fails its probe is a signal; claimedFound is false for every file today (nothing writes the claimed side yet), but the comparison runs for real once something does.
 	mismatchJSON := ""
@@ -563,7 +602,7 @@ func (j *Job) record(ctx context.Context, file library.UnmeasuredFile, absolute 
 	}
 
 	defer j.verifyEnd(ctx, file, absolute, measured.Duration)
-	if err := j.recordSubtitles(ctx, file.MediaObjectID, absolute, measured); err != nil {
+	if err := j.recordSubtitles(ctx, file.MediaObjectID, measured, sidecars); err != nil {
 		j.logger.WarnContext(ctx, "subtitle tracks not kept", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", err))
 	}
 	return j.physical.RecordMeasured(ctx, file.MediaObjectID, claim, library.MeasuredScalars{

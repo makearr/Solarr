@@ -3,19 +3,9 @@ package arrimport
 import (
 	"context"
 	"slices"
-	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/language"
 )
-
-// languageCodes are the *Arr language names Solarr can preselect, by ISO 639-1 code; "Any", "Original" and "Unknown" mean no preference.
-var languageCodes = map[string]string{
-	"english": "en", "german": "de", "french": "fr", "spanish": "es", "italian": "it", "dutch": "nl", "portuguese": "pt",
-	"russian": "ru", "japanese": "ja", "korean": "ko", "chinese": "zh", "swedish": "sv", "norwegian": "no", "danish": "da",
-	"finnish": "fi", "polish": "pl", "czech": "cs", "turkish": "tr", "greek": "el", "hebrew": "he", "arabic": "ar", "hindi": "hi",
-	"hungarian": "hu", "ukrainian": "uk", "thai": "th", "vietnamese": "vi", "romanian": "ro", "icelandic": "is", "catalan": "ca",
-}
-
-// LanguageCode is the ISO 639-1 code of an *Arr's language name, empty for "Any", "Original" or one Solarr has no code for.
-func LanguageCode(name string) string { return languageCodes[strings.ToLower(strings.TrimSpace(name))] }
 
 // languageNamed is the language field of a Radarr quality profile or the cutoff of a Sonarr language profile.
 type languageNamed struct {
@@ -25,7 +15,7 @@ type languageNamed struct {
 // unique adds the codes of names to codes in order, each once.
 func unique(codes []string, names ...string) []string {
 	for _, name := range names {
-		if code := LanguageCode(name); code != "" && !slices.Contains(codes, code) {
+		if code := language.Code(name); code != "" && !slices.Contains(codes, code) {
 			codes = append(codes, code)
 		}
 	}

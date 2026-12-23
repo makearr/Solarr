@@ -384,7 +384,7 @@ func (a AudibleSeries) ListSeries(ctx context.Context, name string) ([]ListedBoo
 				year, _ = strconv.Atoi(product.ReleaseDate[:4])
 			}
 			listed = append(listed, ListedBook{
-				ID: product.ASIN, Title: product.Title, Year: year, Position: position, Language: language(product.Language), Provider: ProviderAudible,
+				ID: product.ASIN, Title: product.Title, Year: year, Position: position, Language: languageCode(product.Language), Provider: ProviderAudible,
 			})
 			break
 		}

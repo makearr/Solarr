@@ -7,6 +7,11 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - Security: a redirect to another host, or from https to http, no longer carries any service's API key; nested XML from an indexer and RAR files asking for gigabytes of memory are refused; a link inside a library that points outside it is refused even when its target does not exist yet; a masked password shows less of itself.
 - Fixed: a slow disk could mark a good video as damaged at its end; a file whose name is near the length limit could not be written; repacking a comic could drop a page when two pages differed only in their format; the public address check waited six hours after one failure.
+- Fixed: a subtitle file or an audio or subtitle track in Ukrainian, Hebrew, Arabic, Romanian, Turkish, Czech, Hungarian, Greek and a dozen more languages was not recognised as that language, so a language profile judged the file wrong and its subtitles were fetched again. Files read before are read once more in the background.
+- Fixed: a disk that was away while files were read could mark its files as unreadable, or as music without a fingerprint, for good.
+- Fixed: one folder Solarr may not read (such as lost+found) no longer stops the scan of the whole library; it is skipped and named in the log.
+- Fixed: files of a folder that was deleted or renamed outside Solarr are marked missing within seconds where folders are watched, not at the next full scan.
+- Fixed: "Generate previews" pressed while files were already being read did nothing.
 - Artists, authors, labels and other people and organisations can be tagged; their items have those tags in effect. The Lidarr import carries artist tags over.
 - The page of an item shows an administrator which of its tags decide something (release rules, quality profile, indexers, webhooks), from whom it has them, and which are overruled.
 - A webhook can be limited to tags (Settings, Tags, open the tag): it then hears only of items carrying one of them, and of events that concern no single item.

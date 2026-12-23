@@ -96,6 +96,9 @@ type Options struct {
 	// OnPassed, when set, is told every directory the walk moved past without reading a file from it, in walk order, so a
 	// caller can persist the place of a slice that ends inside a long run of unchanged directories.
 	OnPassed func(ctx context.Context, directory string) error
+	// OnUnreadable, when set, is told every directory below the root the walk may not read; it is skipped, so one
+	// folder of another owner (lost+found) does not stop the whole library. Nil fails the sweep instead.
+	OnUnreadable func(ctx context.Context, directory string, err error) error
 	// RemoveStaleInFlight deletes Solarr's own work-in-progress files that a kill left behind; only for a root that is writable.
 	RemoveStaleInFlight bool
 }
@@ -208,6 +211,12 @@ func (w *sweep) directory(ctx context.Context, relative string) error {
 	// never acted on as deletion here.
 	if listed.gone {
 		return nil
+	}
+	if refused := cmp.Or(listed.statErr, listed.readErr); relative != "" && w.options.OnUnreadable != nil && errors.Is(refused, fs.ErrPermission) {
+		if err := w.options.OnUnreadable(ctx, relative, refused); err != nil {
+			return err
+		}
+		return w.passed(ctx, relative)
 	}
 	if listed.statErr != nil {
 		return fmt.Errorf("scan: stat %q: %w", absolute, listed.statErr)

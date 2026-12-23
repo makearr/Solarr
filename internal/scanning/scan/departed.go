@@ -3,7 +3,6 @@ package scan
 import (
 	"context"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/makearr/Solarr/internal/db/settings"
@@ -25,8 +24,15 @@ func (d *departures) read(ctx context.Context, directory string, listed []string
 		return nil
 	}
 	gone, err := d.job.physical.PathsGoneFromDirectory(ctx, d.root.ID, directory, listed)
-	if err != nil || len(gone) == 0 {
+	if err != nil {
 		return err
+	}
+	return d.mark(ctx, gone)
+}
+
+func (d *departures) mark(ctx context.Context, gone []int64) error {
+	if len(gone) == 0 {
+		return nil
 	}
 	if d.marked+len(gone) > massVanishFloor {
 		d.refused = true
@@ -43,12 +49,20 @@ func (d *departures) read(ctx context.Context, directory string, listed []string
 	return err
 }
 
-// vanished handles a directory that no longer exists: its files are gone, unless the whole root looks unmounted.
+// vanished handles a directory that no longer exists: every file below it is gone, unless the whole root looks unmounted.
 func (d *departures) vanished(ctx context.Context, directory string) error {
-	if directory == "" || (!strings.Contains(directory, "/") && !d.job.sweeper.HasEntries(d.root.Path)) {
+	if directory == "" || d.refused || !d.root.Online || !d.job.sweeper.HasEntries(d.root.Path) {
 		return nil
 	}
-	return d.read(ctx, directory, nil)
+	below, err := d.job.physical.PresentPathsBelow(ctx, d.root.ID, directory)
+	if err != nil {
+		return err
+	}
+	gone := make([]int64, len(below))
+	for index, file := range below {
+		gone[index] = file.ID
+	}
+	return d.mark(ctx, gone)
 }
 
 // finish runs the media type's housekeeping for what was marked, as the full sweep does.

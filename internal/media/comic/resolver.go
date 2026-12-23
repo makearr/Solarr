@@ -22,6 +22,7 @@ import (
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/platform/keyedlock"
+	"github.com/makearr/Solarr/internal/platform/language"
 )
 
 // Evidence is what a file, its folders and its embedded metadata say about its series.
@@ -307,7 +308,7 @@ func widenedConfidence(c Candidate, ev Evidence) float64 {
 	if ev.Files > 0 && c.Count >= ev.Files && c.Count <= ev.Files*3/2+2 {
 		confidence += yearAgreesBonus
 	}
-	if ev.Language != "" && edition.Code(c.Language) == edition.Code(ev.Language) {
+	if ev.Language != "" && language.Code(c.Language) == language.Code(ev.Language) {
 		confidence += lesserSignal
 	}
 	if numbersFit(ev.Numbers, c.Count) {
@@ -350,7 +351,7 @@ func scoreOf(c Candidate, ev Evidence, preferred []string) float64 {
 	switch {
 	case edition.Foreign(c.Language, ev.Language, preferred):
 		score -= 0.2
-	case edition.Code(c.Language) != "" && (edition.Code(c.Language) == ev.Language || slices.Contains(preferred, edition.Code(c.Language))):
+	case language.Code(c.Language) != "" && (language.Code(c.Language) == ev.Language || slices.Contains(preferred, language.Code(c.Language))):
 		score += 0.05
 	}
 	if ev.Year > 0 && c.Year > 0 {

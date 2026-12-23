@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/makearr/Solarr/internal/platform/httpx"
+	"github.com/makearr/Solarr/internal/platform/language"
 )
 
 // ErrNotFound means TheTVDB knows nothing under that id.
@@ -205,8 +206,8 @@ func (c Client) Episodes(ctx context.Context, id int64, order string) ([]Episode
 
 // SeriesIn reads a series' name and overview as TheTVDB holds them in a language (two letters, as the interface
 // offers them); found is false for a language the table does not know and for one TheTVDB has no translation in.
-func (c Client) SeriesIn(ctx context.Context, id int64, language string) (translation Translation, found bool, err error) {
-	three, known := ThreeLetter(language)
+func (c Client) SeriesIn(ctx context.Context, id int64, lang string) (translation Translation, found bool, err error) {
+	three, known := language.Three(lang)
 	if !known {
 		return Translation{}, false, nil
 	}
@@ -219,8 +220,8 @@ func (c Client) SeriesIn(ctx context.Context, id int64, language string) (transl
 
 // EpisodesIn is Episodes with the names and overviews TheTVDB holds in a language (two letters, as the interface
 // offers them); ok is false for a language the table does not know.
-func (c Client) EpisodesIn(ctx context.Context, id int64, order, language string) (episodes []Episode, ok bool, err error) {
-	three, known := ThreeLetter(language)
+func (c Client) EpisodesIn(ctx context.Context, id int64, order, lang string) (episodes []Episode, ok bool, err error) {
+	three, known := language.Three(lang)
 	if !known {
 		return nil, false, nil
 	}

@@ -6,27 +6,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/makearr/Solarr/internal/platform/language"
 )
-
-var names = map[string]string{
-	"en": "en", "eng": "en", "english": "en", "fr": "fr", "fre": "fr", "fra": "fr", "french": "fr", "de": "de", "ger": "de", "deu": "de", "german": "de",
-	"es": "es", "spa": "es", "spanish": "es", "it": "it", "ita": "it", "italian": "it", "pt": "pt", "por": "pt", "portuguese": "pt",
-	"ja": "ja", "jpn": "ja", "jp": "ja", "japanese": "ja", "ko": "ko", "kor": "ko", "korean": "ko", "zh": "zh", "chi": "zh", "zho": "zh", "chinese": "zh",
-	"ru": "ru", "rus": "ru", "russian": "ru", "nl": "nl", "dut": "nl", "nld": "nl", "dutch": "nl", "sv": "sv", "swe": "sv", "swedish": "sv",
-	"pl": "pl", "pol": "pl", "polish": "pl", "da": "da", "dan": "da", "danish": "da", "no": "no", "nor": "no", "norwegian": "no", "fi": "fi", "fin": "fi", "finnish": "fi",
-}
-
-// Code is a language as ISO 639-1 ("en-US", "eng" and "English" are "en"); empty when it is not one this knows.
-func Code(language string) string {
-	lowered := strings.ToLower(strings.TrimSpace(language))
-	if code, known := names[lowered]; known {
-		return code
-	}
-	if primary, _, found := strings.Cut(lowered, "-"); found {
-		return names[primary]
-	}
-	return ""
-}
 
 // taggedLanguage is a language written as a bracketed or dotted tag in a name: "[German]", "(fr)", ".ger.".
 var taggedLanguage = regexp.MustCompile(`(?i)[\[(._ -](english|french|german|spanish|italian|portuguese|japanese|korean|chinese|russian|dutch|swedish|polish|danish|norwegian|finnish|eng|fre|fra|ger|deu|spa|ita|por|jpn|kor|rus|nl|fr|de|es|it|pt|ja|ko|ru)[\])._ -]`)
@@ -42,7 +24,7 @@ func FromName(name string) string {
 		if len(word) <= 3 && !bracketed {
 			continue
 		}
-		if code := Code(word); code != "" {
+		if code := language.Code(word); code != "" {
 			return code
 		}
 	}
@@ -61,7 +43,7 @@ func Narrow[T any](editions []T, languageOf func(T) string, file string, preferr
 		}
 		var matching []T
 		for _, one := range editions {
-			if Code(languageOf(one)) == wanted {
+			if language.Code(languageOf(one)) == wanted {
 				matching = append(matching, one)
 			}
 		}
@@ -87,7 +69,7 @@ func BeyondClaim[T any](claimed, all []T, languageOf func(T) string, titleOf fun
 	}
 	var wanted []T
 	for _, one := range all {
-		if Code(languageOf(one)) != "" && !Foreign(languageOf(one), file, preferred) {
+		if language.Code(languageOf(one)) != "" && !Foreign(languageOf(one), file, preferred) {
 			wanted = append(wanted, one)
 		}
 	}
@@ -118,8 +100,8 @@ func ExactSpelling[T any](editions []T, titleOf func(T) string, written string) 
 
 // Foreign says an edition is in a language known to be neither the file's own nor, when the file states none, one the
 // library prefers. An edition of unknown language, or no stated preference, is never foreign.
-func Foreign(language, file string, preferred []string) bool {
-	code := Code(language)
+func Foreign(edition, file string, preferred []string) bool {
+	code := language.Code(edition)
 	if code == "" {
 		return false
 	}

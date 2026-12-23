@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path"
@@ -945,21 +946,22 @@ func TestJob_ARescannedDirectoryThatVanishedMarksItsFilesUnlessTheRootLooksUnmou
 	now := fixture.clock.Now().Unix()
 	goneID := fixture.stalePath(t, "Artist/Album/01.flac", now)
 	topID := fixture.stalePath(t, "Top/01.flac", now)
+	belowID := fixture.stalePath(t, "Top/CD1/01.flac", now)
 
 	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Directories: []string{"Artist/Album", "Top"}}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if !fixture.missingSince(t, goneID).Valid || !fixture.missingSince(t, topID).Valid {
+	if !fixture.missingSince(t, goneID).Valid || !fixture.missingSince(t, topID).Valid || !fixture.missingSince(t, belowID).Valid {
 		t.Error("the files of directories that vanished from a readable root were not marked missing")
 	}
 
 	empty := newJobFixture(t)
-	emptyID := empty.stalePath(t, "Top/01.flac", empty.clock.Now().Unix())
-	if err := empty.run(t, empty.job(t, scan.IsAudio), scan.Payload{RootFolderID: 1, Directories: []string{"Top"}}); err != nil {
+	emptyID, nestedID := empty.stalePath(t, "Top/01.flac", empty.clock.Now().Unix()), empty.stalePath(t, "Artist/Album/01.flac", empty.clock.Now().Unix())
+	if err := empty.run(t, empty.job(t, scan.IsAudio), scan.Payload{RootFolderID: 1, Directories: []string{"Top", "Artist/Album"}}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if empty.missingSince(t, emptyID).Valid {
-		t.Error("a top-level folder vanishing from an empty root was taken as deleted, not as an unmounted share")
+	if empty.missingSince(t, emptyID).Valid || empty.missingSince(t, nestedID).Valid {
+		t.Error("a folder vanishing from an empty root was taken as deleted, not as an unmounted share")
 	}
 }
 
@@ -1060,5 +1062,43 @@ func TestJob_ASliceEndedAfterUnchangedDirectoriesResumesPastThem(t *testing.T) {
 	}
 	if fixture.progress(t).FinishedAt.IsZero() || fixture.progress(t).Cursor != "" {
 		t.Errorf("the resumed run did not finish: %+v", fixture.progress(t))
+	}
+}
+
+// lockedFS refuses to list one directory, as lost+found does to anyone but root.
+type lockedFS struct {
+	fsx.FS
+	locked string
+}
+
+func (l lockedFS) ReadDir(directory string) ([]fsx.DirEntry, error) {
+	if directory == l.locked {
+		return nil, &fs.PathError{Op: "open", Path: directory, Err: fs.ErrPermission}
+	}
+	return l.FS.ReadDir(directory)
+}
+
+// One folder Solarr may not read costs that folder, not the scan of the library, and is no proof its files are gone.
+func TestJob_AFolderItMayNotReadIsSkipped(t *testing.T) {
+	fixture := newJobFixture(t, "a/01.flac", "locked/01.flac", "z/01.flac")
+	keptID := fixture.stalePath(t, "locked/01.flac", fixture.clock.Now().Unix())
+	goneID := fixture.stalePath(t, "gone/01.flac", fixture.clock.Now().Unix())
+	fixture.clock.Advance(time.Hour)
+	handler := scan.NewJob(scan.Config{
+		FS: lockedFS{fixture.fsys, path.Join(fixture.root, "locked")}, Scans: library.NewScans(fixture.store), Roots: fixture.roots,
+		Tool: fixture.tool, Sweeps: scan.Always{Consumer: fixture.recorder, Include: scan.IsAudio}, Physical: library.NewPhysical(fixture.store),
+		Clock: fixture.clock, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err := fixture.run(t, handler, scan.Payload{RootFolderID: 1, Full: true}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := fixture.recorder.paths(); !slices.Equal(got, []string{"a/01.flac", "z/01.flac"}) {
+		t.Errorf("observed %v, want the files of the folders beside the locked one", got)
+	}
+	if fixture.missingSince(t, keptID).Valid {
+		t.Error("a file in the locked folder was marked missing")
+	}
+	if !fixture.missingSince(t, goneID).Valid {
+		t.Error("a file that is gone was not marked missing")
 	}
 }

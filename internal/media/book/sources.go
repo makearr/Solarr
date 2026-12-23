@@ -17,6 +17,7 @@ import (
 	"github.com/makearr/Solarr/internal/metadata/itunes"
 	"github.com/makearr/Solarr/internal/metadata/openlibrary"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
+	"github.com/makearr/Solarr/internal/platform/language"
 )
 
 // Source names, as listed in Book.Sources.
@@ -38,22 +39,12 @@ const (
 	maxAlias  = 10
 )
 
-// languageNames maps the language codes and words the providers use to ISO 639-1.
-var languageNames = map[string]string{
-	"eng": "en", "english": "en", "ger": "de", "deu": "de", "german": "de", "fre": "fr", "fra": "fr", "french": "fr",
-	"spa": "es", "spanish": "es", "ita": "it", "italian": "it", "dut": "nl", "nld": "nl", "dutch": "nl", "por": "pt",
-	"portuguese": "pt", "jpn": "ja", "japanese": "ja", "rus": "ru", "russian": "ru", "swe": "sv", "swedish": "sv",
-	"pol": "pl", "polish": "pl", "chi": "zh", "zho": "zh", "chinese": "zh", "dan": "da", "danish": "da", "nor": "no", "norwegian": "no",
-	"fin": "fi", "finnish": "fi",
-}
-
-// language is a provider's language as ISO 639-1, the code itself when it is already two letters.
-func language(name string) string {
-	lowered := strings.ToLower(strings.TrimSpace(name))
-	if code, known := languageNames[lowered]; known {
+// languageCode is a provider's language as ISO 639-1, the code itself when it is already two letters.
+func languageCode(name string) string {
+	if code := language.Code(name); code != "" {
 		return code
 	}
-	if len(lowered) == 2 {
+	if lowered := strings.ToLower(strings.TrimSpace(name)); len(lowered) == 2 {
 		return lowered
 	}
 	return ""
@@ -71,7 +62,7 @@ func FromOpenLibrary(work openlibrary.Work, doc openlibrary.Doc) Book {
 		book.Year = yearOf(work.FirstPublished)
 	}
 	if len(doc.Languages) > 0 {
-		book.Language = language(doc.Languages[0])
+		book.Language = languageCode(doc.Languages[0])
 	}
 	if len(doc.Publishers) > 0 {
 		book.Publisher = doc.Publishers[0]
@@ -126,7 +117,7 @@ func FromGoogleBooks(volume googlebooks.Volume) Book {
 	book := Book{
 		IDs:   IDs{GoogleBooks: volume.ID, ISBN: volume.ISBN()},
 		Title: info.Title, Subtitle: info.Subtitle, Overview: cleanText(info.Description), Year: volume.Year(),
-		Published: info.PublishedDate, Language: language(info.Language), Publisher: info.Publisher, Pages: info.PageCount,
+		Published: info.PublishedDate, Language: languageCode(info.Language), Publisher: info.Publisher, Pages: info.PageCount,
 		Genres: genresOf(info.Categories), Sources: []string{sourceGoogleBooks},
 	}
 	if len(book.IDs.ISBN) != 13 {
@@ -149,7 +140,7 @@ func FromAudible(in audible.Book) Book {
 	book := Book{
 		IDs:   IDs{ASIN: in.ASIN},
 		Title: in.Title, Subtitle: in.Subtitle, Overview: cleanText(cmp.Or(in.Summary, in.Description)), Year: in.Year(),
-		Language: language(in.Language), Publisher: in.Publisher, RuntimeMin: in.RuntimeLengthMin, Abridged: in.Abridged(),
+		Language: languageCode(in.Language), Publisher: in.Publisher, RuntimeMin: in.RuntimeLengthMin, Abridged: in.Abridged(),
 		Sources: []string{sourceAudible},
 	}
 	if len(in.ReleaseDate) >= 10 {
@@ -444,7 +435,7 @@ func yearOf(day string) int {
 
 // FromArchive is what the Internet Archive holds of a book it has by ISBN: a description, subjects, language, publisher and a cover.
 func FromArchive(in internetarchive.Item) Book {
-	book := Book{Title: in.Title, Overview: cleanText(in.Description), Language: language(in.Language), Publisher: in.Publisher, Published: in.Date,
+	book := Book{Title: in.Title, Overview: cleanText(in.Description), Language: languageCode(in.Language), Publisher: in.Publisher, Published: in.Date,
 		Genres: genresOf(in.Subjects), Sources: []string{sourceArchive}}
 	if in.Cover != "" {
 		book.Images = []Image{{Kind: "poster", URL: in.Cover, Source: sourceArchive}}

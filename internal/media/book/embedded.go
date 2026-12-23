@@ -4,10 +4,10 @@ import (
 	"context"
 
 	"github.com/makearr/Solarr/internal/identify/bookmeta"
-	"github.com/makearr/Solarr/internal/identify/edition"
 	"github.com/makearr/Solarr/internal/identify/parsebook"
 	"github.com/makearr/Solarr/internal/platform/fsx"
 	"github.com/makearr/Solarr/internal/platform/iogate"
+	"github.com/makearr/Solarr/internal/platform/language"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
@@ -58,7 +58,7 @@ func layered(info parsebook.Info, meta bookmeta.Meta) parsebook.Info {
 	if len(meta.Authors) > 0 {
 		info.Author = meta.Authors[0]
 	}
-	if code := edition.Code(meta.Language); code != "" {
+	if code := language.Code(meta.Language); code != "" {
 		info.Language = code
 	}
 	return info

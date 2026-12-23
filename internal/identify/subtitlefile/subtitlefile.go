@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/makearr/Solarr/internal/identify/edition"
+	"github.com/makearr/Solarr/internal/platform/language"
 )
 
 // formats are the subtitle containers read as sidecars.
@@ -44,7 +44,7 @@ func Of(name string) (track Track, ok bool) {
 		case "hi", "sdh", "cc":
 			track.HearingImpaired = true
 		default:
-			if code := edition.Code(tag); code != "" && track.Language == "" {
+			if code := language.Code(tag); code != "" && track.Language == "" {
 				track.Language = code
 			}
 		}

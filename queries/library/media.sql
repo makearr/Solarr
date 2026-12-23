@@ -109,13 +109,17 @@ JOIN media_object o ON o.id = lp.media_object_id
 WHERE lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.rel_path IN (sqlc.slice(rel_paths))
   AND lp.missing_since IS NULL AND o.measured_attributes_id IS NULL AND COALESCE(o.kind, '') <> 'book';
 
--- Files whose probe predates what the probe now reads of every file (below_version), read once more.
+-- Files whose probe predates what the probe now reads of every file (below_version), read once more, and those that kept
+-- a three-letter language before languages_version turned them into two letters.
 -- name: ListStaleProbes :many
 SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
 FROM media_probe mp
 JOIN media_object o ON o.id = mp.media_object_id
 JOIN library_path lp ON lp.id = (SELECT MIN(id) FROM library_path WHERE media_object_id = o.id AND is_primary = 1 AND missing_since IS NULL)
-WHERE mp.probe_version < sqlc.arg(below_version) AND o.measured_attributes_id IS NOT NULL
+WHERE o.measured_attributes_id IS NOT NULL
+  AND (mp.probe_version < sqlc.arg(below_version) OR (mp.probe_version < sqlc.arg(languages_version) AND EXISTS (
+    SELECT 1 FROM media_attributes a WHERE a.id = o.measured_attributes_id
+      AND COALESCE(a.languages, '') || COALESCE(a.subtitles, '') || COALESCE(a.lyrics_languages, '') GLOB '*"[a-z][a-z][a-z]"*')))
   AND NOT EXISTS (SELECT 1 FROM media_probe_failure f WHERE f.media_object_id = o.id AND f.size_bytes = o.size_bytes AND f.retry_at > sqlc.arg(now)) AND o.id > sqlc.arg(after_id)
 ORDER BY o.id
 LIMIT sqlc.arg(page_size);
@@ -185,7 +189,10 @@ SELECT CAST(count(*) AS INTEGER) AS total
 FROM media_probe mp
 JOIN media_object o ON o.id = mp.media_object_id
 JOIN library_path lp ON lp.id = (SELECT MIN(id) FROM library_path WHERE media_object_id = o.id AND is_primary = 1 AND missing_since IS NULL)
-WHERE mp.probe_version < sqlc.arg(below_version) AND o.measured_attributes_id IS NOT NULL
+WHERE o.measured_attributes_id IS NOT NULL
+  AND (mp.probe_version < sqlc.arg(below_version) OR (mp.probe_version < sqlc.arg(languages_version) AND EXISTS (
+    SELECT 1 FROM media_attributes a WHERE a.id = o.measured_attributes_id
+      AND COALESCE(a.languages, '') || COALESCE(a.subtitles, '') || COALESCE(a.lyrics_languages, '') GLOB '*"[a-z][a-z][a-z]"*')))
   AND NOT EXISTS (SELECT 1 FROM media_probe_failure f WHERE f.media_object_id = o.id AND f.size_bytes = o.size_bytes AND f.retry_at > sqlc.arg(now));
 
 -- name: CountStaleVideoProbes :one

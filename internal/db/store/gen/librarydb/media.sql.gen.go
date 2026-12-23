@@ -218,17 +218,21 @@ SELECT CAST(count(*) AS INTEGER) AS total
 FROM media_probe mp
 JOIN media_object o ON o.id = mp.media_object_id
 JOIN library_path lp ON lp.id = (SELECT MIN(id) FROM library_path WHERE media_object_id = o.id AND is_primary = 1 AND missing_since IS NULL)
-WHERE mp.probe_version < ?1 AND o.measured_attributes_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM media_probe_failure f WHERE f.media_object_id = o.id AND f.size_bytes = o.size_bytes AND f.retry_at > ?2)
+WHERE o.measured_attributes_id IS NOT NULL
+  AND (mp.probe_version < ?1 OR (mp.probe_version < ?2 AND EXISTS (
+    SELECT 1 FROM media_attributes a WHERE a.id = o.measured_attributes_id
+      AND COALESCE(a.languages, '') || COALESCE(a.subtitles, '') || COALESCE(a.lyrics_languages, '') GLOB '*"[a-z][a-z][a-z]"*')))
+  AND NOT EXISTS (SELECT 1 FROM media_probe_failure f WHERE f.media_object_id = o.id AND f.size_bytes = o.size_bytes AND f.retry_at > ?3)
 `
 
 type CountStaleProbesParams struct {
-	BelowVersion int64
-	Now          int64
+	BelowVersion     int64
+	LanguagesVersion int64
+	Now              int64
 }
 
 func (q *Queries) CountStaleProbes(ctx context.Context, arg CountStaleProbesParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countStaleProbes, arg.BelowVersion, arg.Now)
+	row := q.db.QueryRowContext(ctx, countStaleProbes, arg.BelowVersion, arg.LanguagesVersion, arg.Now)
 	var total int64
 	err := row.Scan(&total)
 	return total, err
@@ -1593,17 +1597,21 @@ SELECT o.id, o.size_bytes, lp.root_folder_id, lp.rel_path
 FROM media_probe mp
 JOIN media_object o ON o.id = mp.media_object_id
 JOIN library_path lp ON lp.id = (SELECT MIN(id) FROM library_path WHERE media_object_id = o.id AND is_primary = 1 AND missing_since IS NULL)
-WHERE mp.probe_version < ?1 AND o.measured_attributes_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM media_probe_failure f WHERE f.media_object_id = o.id AND f.size_bytes = o.size_bytes AND f.retry_at > ?2) AND o.id > ?3
+WHERE o.measured_attributes_id IS NOT NULL
+  AND (mp.probe_version < ?1 OR (mp.probe_version < ?2 AND EXISTS (
+    SELECT 1 FROM media_attributes a WHERE a.id = o.measured_attributes_id
+      AND COALESCE(a.languages, '') || COALESCE(a.subtitles, '') || COALESCE(a.lyrics_languages, '') GLOB '*"[a-z][a-z][a-z]"*')))
+  AND NOT EXISTS (SELECT 1 FROM media_probe_failure f WHERE f.media_object_id = o.id AND f.size_bytes = o.size_bytes AND f.retry_at > ?3) AND o.id > ?4
 ORDER BY o.id
-LIMIT ?4
+LIMIT ?5
 `
 
 type ListStaleProbesParams struct {
-	BelowVersion int64
-	Now          int64
-	AfterID      int64
-	PageSize     int64
+	BelowVersion     int64
+	LanguagesVersion int64
+	Now              int64
+	AfterID          int64
+	PageSize         int64
 }
 
 type ListStaleProbesRow struct {
@@ -1613,10 +1621,12 @@ type ListStaleProbesRow struct {
 	RelPath      string
 }
 
-// Files whose probe predates what the probe now reads of every file (below_version), read once more.
+// Files whose probe predates what the probe now reads of every file (below_version), read once more, and those that kept
+// a three-letter language before languages_version turned them into two letters.
 func (q *Queries) ListStaleProbes(ctx context.Context, arg ListStaleProbesParams) ([]ListStaleProbesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listStaleProbes,
 		arg.BelowVersion,
+		arg.LanguagesVersion,
 		arg.Now,
 		arg.AfterID,
 		arg.PageSize,

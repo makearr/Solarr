@@ -107,6 +107,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/service/transcoder",
 	},
 	"cmd/solarr/adapters/workcatalog": {
+		"internal/platform/language",
 		"cmd/solarr/adapters/settingsview", "internal/api/apiserver", "internal/api/apiserver/gen", "internal/db/library",
 		"internal/db/settings", "internal/db/statistics", "internal/db/store", "internal/identify/model",
 		"internal/identify/priority", "internal/identify/readinglist", "internal/importing/importjob", "internal/jobs",
@@ -163,7 +164,7 @@ var allowedInternalImports = map[string][]string{
 	// the attribute vocabulary it shares with future scorers via model.Attributes.
 	"internal/identify/parse": {"internal/identify/model"},
 	// Stage 8's TV parser: pure too, and it brings no domain types with it.
-	"internal/identify/parsetv": {},
+	"internal/identify/parsetv": {"internal/platform/language"},
 	// ADR-40's quality/language interpreter: pure rule evaluation producing a
 	// model.Decision, no I/O. A caller decodes settings.QualityProfile's raw JSON
 	// itself and passes the parsed rules in, so this never imports internal/db/settings.
@@ -171,7 +172,7 @@ var allowedInternalImports = map[string][]string{
 	// Section 10.2's weighted-distance identity matcher: pure, no I/O. Produces a
 	// model.Decision-shaped explanation the same way internal/identify/score does.
 	"internal/identify/match":        {"internal/identify/titlekey", "internal/identify/model"},
-	"internal/identify/subtitlefile": {"internal/identify/edition"},
+	"internal/identify/subtitlefile": {"internal/platform/language"},
 	"internal/identify/subtitlesync": {},
 	// Field-level provider merge (ADR-8): no I/O, the caller fetches rows and
 	// priority order.
@@ -199,7 +200,8 @@ var allowedInternalImports = map[string][]string{
 	"internal/db/store":        {"internal/platform/clock", "internal/platform/fsx", "internal/platform/httpx", "internal/platform/logthrottle"},
 	// ADR-30's external tools. It runs subprocesses and parses their output; it
 	// touches no database and no filesystem of ours.
-	"internal/platform/mediatool": {"internal/platform/artwork"},
+	"internal/platform/language":  {},
+	"internal/platform/mediatool": {"internal/platform/language", "internal/platform/artwork"},
 	// The player's ffmpeg conversion: encoder detection reads device nodes through fsx.
 	// The transcode analysis is pure: what a conversion of one file to its target would do.
 	"internal/service/subtitles":  {"internal/identify/subtitlesync", "internal/platform/mediatool", "internal/jobs", "internal/db/settings", "internal/db/library", "internal/identify/subtitlefile", "internal/identify/parsetv", "internal/metadata/subtitleprovider", "internal/platform/fsx", "internal/platform/clock"},
@@ -256,7 +258,7 @@ var allowedInternalImports = map[string][]string{
 	// application, over its documented API and an API key only -- httpx is
 	// the one dependency, the same "just a client" shape musicbrainz/
 	// wikidata keep. No database of its own, no write back to the source.
-	"internal/importing/arrimport": {"internal/platform/httpx"},
+	"internal/importing/arrimport": {"internal/platform/language", "internal/platform/httpx"},
 	// Stage 5's own Newznab/Torznab protocol client (ADR-37/43/47): one
 	// client per indexer connection, over its documented API and an
 	// optional API key -- the same "just a client" shape arrimport/
@@ -391,7 +393,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/scanning/probe": {
 		"internal/platform/iogate", "internal/platform/artwork",
 		"internal/platform/clock", "internal/platform/filekind", "internal/jobs", "internal/db/library", "internal/platform/mediatool",
-		"internal/db/settings", "internal/platform/fsx", "internal/identify/parsetv", "internal/identify/subtitlefile", "internal/platform/previewstore", "internal/identify/quality",
+		"internal/db/settings", "internal/platform/fsx", "internal/identify/subtitlefile", "internal/platform/previewstore", "internal/identify/quality",
 	},
 	// ADR-48's import.inspect job: internal/importing/inspect for WALK/GROUP/SHAPE,
 	// internal/identify/model for the ADR-24 chain's own types; every media type is reached
@@ -471,7 +473,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/metadata/spotify":      {"internal/platform/httpx"},
 	"internal/metadata/thexem":       {"internal/platform/clock", "internal/platform/httpx", "internal/metadata/metacache"},
 	"internal/metadata/tmdb":         {"internal/platform/httpx"},
-	"internal/metadata/tvdb":         {"internal/platform/httpx"},
+	"internal/metadata/tvdb":         {"internal/platform/language", "internal/platform/httpx"},
 	"internal/metadata/anilist":      {"internal/platform/httpx"},
 	// The TV module (stage 8): provider records merged into series, written through db/library.
 	// The media-type registry: what core asks instead of naming a type (ADR-23).
@@ -510,7 +512,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/service/orglogos":   {"internal/db/library", "internal/jobs", "internal/platform/clock"},
 	// What film and TV share as data: their genre tree.
 	"internal/media/screen": {"internal/media", "internal/db/settings"},
-	"internal/media/tv":     {"internal/identify/match", "internal/metadata/myanimelist", "internal/metadata/specprovider", "internal/metadata/anidb", "internal/metadata/imdbdata", "internal/mediaserver", "internal/identify/titlekey", "internal/importing/arrmap", "internal/importing/arrimport", "internal/media/works", "internal/media/picturesweep", "internal/media/screen", "internal/metadata/anilist", "internal/metadata/fanart", "internal/metadata/kitsu", "internal/metadata/omdb", "internal/metadata/wikidata", "internal/media/knownfor", "internal/platform/filekind", "internal/db/statistics", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/platform/parallel", "internal/media", "internal/acquiring/plan", "internal/importing/batch", "internal/importing/inspect", "internal/moving/mover", "internal/importing/placer", "internal/importing/rules", "internal/acquiring/releasefacts", "internal/acquiring/dispatch", "internal/acquiring/download", "internal/acquiring/indexer", "internal/acquiring/judge", "internal/db/store/gen/librarydb", "internal/identify/score", "internal/identify/parsetv", "internal/scanning/scan", "internal/platform/fsx", "internal/identify/model", "internal/db/library", "internal/db/settings", "internal/metadata/skyhook", "internal/metadata/tvmaze", "internal/metadata/tmdb", "internal/metadata/anilist", "internal/metadata/tvdb", "internal/metadata/thexem", "internal/metadata/metaresolve", "internal/moving/naming", "internal/moving/renamejob", "internal/moving/sidecar", "internal/platform/clock", "internal/platform/keyedlock", "internal/platform/mediatool", "internal/platform/paginate", "internal/jobs", "internal/identify/quality"},
+	"internal/media/tv":     {"internal/platform/language", "internal/identify/match", "internal/metadata/myanimelist", "internal/metadata/specprovider", "internal/metadata/anidb", "internal/metadata/imdbdata", "internal/mediaserver", "internal/identify/titlekey", "internal/importing/arrmap", "internal/importing/arrimport", "internal/media/works", "internal/media/picturesweep", "internal/media/screen", "internal/metadata/anilist", "internal/metadata/fanart", "internal/metadata/kitsu", "internal/metadata/omdb", "internal/metadata/wikidata", "internal/media/knownfor", "internal/platform/filekind", "internal/db/statistics", "internal/acquiring/cutoff", "internal/acquiring/rss", "internal/platform/parallel", "internal/media", "internal/acquiring/plan", "internal/importing/batch", "internal/importing/inspect", "internal/moving/mover", "internal/importing/placer", "internal/importing/rules", "internal/acquiring/releasefacts", "internal/acquiring/dispatch", "internal/acquiring/download", "internal/acquiring/indexer", "internal/acquiring/judge", "internal/db/store/gen/librarydb", "internal/identify/score", "internal/identify/parsetv", "internal/scanning/scan", "internal/platform/fsx", "internal/identify/model", "internal/db/library", "internal/db/settings", "internal/metadata/skyhook", "internal/metadata/tvmaze", "internal/metadata/tmdb", "internal/metadata/anilist", "internal/metadata/tvdb", "internal/metadata/thexem", "internal/metadata/metaresolve", "internal/moving/naming", "internal/moving/renamejob", "internal/moving/sidecar", "internal/platform/clock", "internal/platform/keyedlock", "internal/platform/mediatool", "internal/platform/paginate", "internal/jobs", "internal/identify/quality"},
 	// One lock per key, for work on the same series folder or movie.
 	"internal/platform/keyedlock": {},
 	// The movie module (stage 10), built beside music and TV on the same seams.
@@ -532,7 +534,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/metadata/wikidata", "internal/acquiring/cutoff", "internal/acquiring/indexer", "internal/acquiring/judge", "internal/acquiring/releasefacts", "internal/acquiring/rss",
 		"internal/db/statistics", "internal/db/store/gen/librarydb", "internal/identify/parsetv", "internal/identify/score",
 	},
-	"internal/media/book": {"internal/identify/match", "internal/identify/parsetv", "internal/metadata/musicbrainz", "internal/identify/spokenword", "internal/metadata/podcast", "internal/identify/edition", "internal/importing/arrimport", "internal/importing/arrmap", "internal/metadata/bookbrainz", "internal/metadata/specprovider", "internal/mediaserver", "internal/metadata/internetarchive", "internal/platform/mediatool", "internal/identify/titlekey", "internal/identify/bookmeta", "internal/platform/iogate", "internal/platform/httpx", "internal/platform/filekind",
+	"internal/media/book": {"internal/platform/language", "internal/identify/match", "internal/identify/parsetv", "internal/metadata/musicbrainz", "internal/identify/spokenword", "internal/metadata/podcast", "internal/identify/edition", "internal/importing/arrimport", "internal/importing/arrmap", "internal/metadata/bookbrainz", "internal/metadata/specprovider", "internal/mediaserver", "internal/metadata/internetarchive", "internal/platform/mediatool", "internal/identify/titlekey", "internal/identify/bookmeta", "internal/platform/iogate", "internal/platform/httpx", "internal/platform/filekind",
 		"internal/media/works", "internal/db/store/gen/librarydb", "internal/media/picturesweep", "internal/db/library", "internal/db/settings", "internal/identify/model",
 		"internal/identify/parsebook", "internal/identify/quality", "internal/identify/score", "internal/importing/batch",
 		"internal/importing/inspect", "internal/importing/placer", "internal/importing/rules", "internal/jobs", "internal/media",
@@ -569,11 +571,11 @@ var allowedInternalImports = map[string][]string{
 	"internal/metadata/whisparr":         {"internal/platform/httpx"},
 	"internal/metadata/audible":          {"internal/platform/httpx"},
 	"internal/identify/parsebook":        {"internal/identify/edition", "internal/identify/titlekey"},
-	"internal/identify/edition":          {},
+	"internal/identify/edition":          {"internal/platform/language"},
 	"internal/identify/parsecomic":       {},
 	"internal/identify/readinglist":      {},
 	"internal/identify/comicinfo":        {},
-	"internal/media/comic":               {"internal/identify/match", "internal/platform/artwork", "internal/identify/edition", "internal/identify/titlekey", "internal/metadata/wikidata", "internal/mediaserver", "internal/importing/arrmap", "internal/importing/arrimport", "internal/metadata/specprovider", "internal/moving/sidecar", "internal/identify/comicinfo", "internal/platform/archive", "internal/platform/fsx", "internal/media", "internal/db/settings", "internal/identify/model", "internal/moving/naming", "internal/media/works", "internal/db/library", "internal/jobs", "internal/media/picturesweep", "internal/platform/clock", "internal/metadata/anilist", "internal/metadata/comicvine", "internal/metadata/gcd", "internal/metadata/mangadex", "internal/metadata/mangaupdates", "internal/metadata/metron", "internal/identify/parsecomic", "internal/scanning/scan", "internal/platform/keyedlock", "internal/importing/batch", "internal/importing/inspect", "internal/importing/placer", "internal/importing/rules", "internal/moving/mover", "internal/acquiring/cutoff", "internal/acquiring/indexer", "internal/acquiring/judge", "internal/acquiring/rss", "internal/acquiring/releasefacts", "internal/identify/score", "internal/db/store/gen/librarydb", "internal/moving/renamejob"},
+	"internal/media/comic":               {"internal/platform/language", "internal/identify/match", "internal/platform/artwork", "internal/identify/edition", "internal/identify/titlekey", "internal/metadata/wikidata", "internal/mediaserver", "internal/importing/arrmap", "internal/importing/arrimport", "internal/metadata/specprovider", "internal/moving/sidecar", "internal/identify/comicinfo", "internal/platform/archive", "internal/platform/fsx", "internal/media", "internal/db/settings", "internal/identify/model", "internal/moving/naming", "internal/media/works", "internal/db/library", "internal/jobs", "internal/media/picturesweep", "internal/platform/clock", "internal/metadata/anilist", "internal/metadata/comicvine", "internal/metadata/gcd", "internal/metadata/mangadex", "internal/metadata/mangaupdates", "internal/metadata/metron", "internal/identify/parsecomic", "internal/scanning/scan", "internal/platform/keyedlock", "internal/importing/batch", "internal/importing/inspect", "internal/importing/placer", "internal/importing/rules", "internal/moving/mover", "internal/acquiring/cutoff", "internal/acquiring/indexer", "internal/acquiring/judge", "internal/acquiring/rss", "internal/acquiring/releasefacts", "internal/identify/score", "internal/db/store/gen/librarydb", "internal/moving/renamejob"},
 	"internal/identify/bookmeta":         {"internal/platform/fsx"},
 	"internal/identify/spokenword":       {},
 	"internal/identify/titlekey":         {},

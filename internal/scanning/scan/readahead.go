@@ -188,6 +188,11 @@ func (r *readAhead) read(next *listing, absolute string) {
 			continue
 		}
 		child, err := r.fsys.Stat(path.Join(absolute, entry.Name))
+		// Listed but not entered: the directory as a whole is out of bounds.
+		if errors.Is(err, fs.ErrPermission) {
+			next.readErr = err
+			return
+		}
 		next.files = append(next.files, listedFile{name: entry.Name, info: child, err: err})
 	}
 }

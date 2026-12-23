@@ -12,6 +12,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/importjob"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/platform/language"
 	"github.com/makearr/Solarr/internal/platform/paginate"
 )
 
@@ -186,11 +187,11 @@ func matches(rule settings.LibraryRule, known facts) bool {
 				return false
 			}
 		case settings.RuleLanguage:
-			if !sameCode(known.language, value, languageCodes) {
+			if !language.Same(known.language, value) {
 				return false
 			}
 		case settings.RuleCountry:
-			if !slices.ContainsFunc(known.countries, func(country string) bool { return sameCode(country, value, countryCodes) }) {
+			if !slices.ContainsFunc(known.countries, func(country string) bool { return sameCountry(country, value) }) {
 				return false
 			}
 		case settings.RuleAniList:
@@ -204,17 +205,14 @@ func matches(rule settings.LibraryRule, known facts) bool {
 	return len(rule.Conditions) > 0
 }
 
-// sameCode compares two ISO codes, a two-letter one equal to its three-letter one ("ja" and "jpn").
-func sameCode(have, want string, longer map[string]string) bool {
+// sameCountry compares two country codes, a two-letter one equal to its three-letter one ("jp" and "jpn").
+func sameCountry(have, want string) bool {
 	have, want = strings.ToLower(strings.TrimSpace(have)), strings.ToLower(want)
-	return have != "" && (have == want || longer[want] == have || longer[have] == want)
+	return have != "" && (have == want || countryCodes[want] == have || countryCodes[have] == want)
 }
 
-// languageCodes and countryCodes are the three-letter codes of the two-letter ones rules are written in.
-var (
-	languageCodes = map[string]string{"ja": "jpn", "en": "eng", "ko": "kor", "zh": "zho", "de": "deu", "fr": "fra", "es": "spa", "it": "ita"}
-	countryCodes  = map[string]string{"jp": "jpn", "us": "usa", "gb": "gbr", "kr": "kor", "cn": "chn", "de": "deu", "fr": "fra"}
-)
+// countryCodes are the three-letter codes of the two-letter ones rules are written in.
+var countryCodes = map[string]string{"jp": "jpn", "us": "usa", "gb": "gbr", "kr": "kor", "cn": "chn", "de": "deu", "fr": "fra"}
 
 // reasonOf says why a rule matched, in its conditions' words: "Animation, language ja".
 func reasonOf(conditions []settings.RuleCondition) string {

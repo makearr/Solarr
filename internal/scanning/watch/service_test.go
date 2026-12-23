@@ -172,10 +172,12 @@ func TestEvents_ARenamedFolderLeavesNoWatchUnderItsOldName(t *testing.T) {
 			t.Fatalf("%s still watched", stale)
 		}
 	}
-	for key := range service.dirty {
-		if key.rel == "A" || key.rel == "A/s1" {
-			t.Fatalf("dirty key %+v names the old path", key)
-		}
+	// The old name is read once more, so a rescan finds it gone; what lay below it is covered by that.
+	if _, dirty := service.dirty[dirtyKey{1, "A"}]; !dirty {
+		t.Fatal("the folder's old name is not read again, so its files would stay listed")
+	}
+	if _, dirty := service.dirty[dirtyKey{1, "A/s1"}]; dirty {
+		t.Fatal("a folder below the old name is still waiting for its own rescan")
 	}
 	if !slices.Contains(notifier.added, "/lib/A2") {
 		t.Fatalf("watches %v lack the new name", notifier.added)

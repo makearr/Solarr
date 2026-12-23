@@ -185,7 +185,7 @@ func (s Subtitles) VideoFiles(ctx context.Context, rootFolderIDs []int64, afterI
 	}
 	queries := librarydb.New(s.store.Read())
 	rows, err := queries.ListVideoFilesInRoots(ctx, librarydb.ListVideoFilesInRootsParams{
-		MinVersion: ProbeVersionCurrent, AfterID: afterID, RootIds: string(roots), PageSize: int64(pageSize),
+		MinVersion: ProbeVersionVideo, AfterID: afterID, RootIds: string(roots), PageSize: int64(pageSize),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("library: videos for subtitles: %w", err)

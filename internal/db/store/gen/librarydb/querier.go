@@ -1163,7 +1163,8 @@ type Querier interface {
 	ListSessionsWithUnplacedCommits(ctx context.Context, arg ListSessionsWithUnplacedCommitsParams) ([]int64, error)
 	// Every live path of every media object that lives at more than one place; roots are filtered in Go.
 	ListSharedObjectPaths(ctx context.Context) ([]ListSharedObjectPathsRow, error)
-	// Files whose probe predates what the probe now reads of every file (below_version), read once more.
+	// Files whose probe predates what the probe now reads of every file (below_version), read once more, and those that kept
+	// a three-letter language before languages_version turned them into two letters.
 	ListStaleProbes(ctx context.Context, arg ListStaleProbesParams) ([]ListStaleProbesRow, error)
 	// Video files whose probe predates what the probe now reads of a video (below_version): the picture, the subtitle
 	// tracks and the encoder's CRF.

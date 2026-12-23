@@ -254,6 +254,8 @@ func (s *Service) handle(event fswatch.Event) {
 	}
 	if event.IsDir && event.Removed {
 		s.forgetTreeLocked(path.Join(event.Dir, event.Name))
+		// Read again once: a rescan that finds the folder gone marks every file below it missing.
+		s.markLocked(dirtyKey{where.root, path.Join(where.rel, event.Name)}, now)
 	}
 	s.markLocked(dirtyKey(where), now)
 	if event.IsDir && event.Created {
