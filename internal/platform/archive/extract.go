@@ -44,6 +44,7 @@ func extractAs(ctx context.Context, fsys fsx.FS, source, destDir string, limits 
 
 	b := newBudget(fsys, source, info.Size, limits)
 	b.ctx = ctx
+	b.checkSpace = func() error { return checkFreeSpace(fsys, destDir, limits) }
 	if format == FormatRar {
 		return extractRar(ctx, fsys, source, destDir, b)
 	}
@@ -94,7 +95,13 @@ type budget struct {
 	sourceBytes       int64
 	uncompressedTotal int64
 	entries           int
+	// checkSpace says whether the destination still has room; asked again each time spaceCheckBytes more were written.
+	checkSpace func() error
+	unchecked  int64
 }
+
+// spaceCheckBytes is how much is written between two looks at the free space, well under the default margin.
+const spaceCheckBytes = 256 << 20
 
 // newBudget measures the expansion ratio against every volume of the set, not the first alone.
 func newBudget(fsys fsx.FS, source string, primarySize int64, limits Limits) *budget {
@@ -120,6 +127,10 @@ func (b *budget) addBytes(n int64) error {
 			return fmt.Errorf("archive: expansion ratio %.1fx exceeds the limit of %.1fx",
 				ratio, b.limits.MaxExpansionRatio)
 		}
+	}
+	if b.unchecked += n; b.unchecked >= spaceCheckBytes && b.checkSpace != nil {
+		b.unchecked = 0
+		return b.checkSpace()
 	}
 	return nil
 }

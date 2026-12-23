@@ -86,27 +86,21 @@ func excludeAmbiguousDirectories(candidates []Candidate) []Candidate {
 // container, so group direct children by their own parsed artist agreeing.
 func siblingArtistGroups(direct []Candidate) []Group {
 	type bucket struct {
-		key     string // lowercased, trimmed, for comparison only
 		display string // as parsed, for Title
 		members []Candidate
 	}
 	var buckets []*bucket
+	byArtist := map[string]*bucket{}
 	for _, c := range direct {
 		artist := parse.Parse(c.RelPath).Identity.Artist
 		key := strings.ToLower(strings.TrimSpace(artist))
 		if key == "" {
 			continue
 		}
-		var found *bucket
-		for _, b := range buckets {
-			if b.key == key {
-				found = b
-				break
-			}
-		}
+		found := byArtist[key]
 		if found == nil {
-			found = &bucket{key: key, display: artist}
-			buckets = append(buckets, found)
+			found = &bucket{display: artist}
+			byArtist[key], buckets = found, append(buckets, found)
 		}
 		found.members = append(found.members, c)
 	}

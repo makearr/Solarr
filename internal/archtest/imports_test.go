@@ -100,7 +100,7 @@ var allowedInternalImports = map[string][]string{
 	},
 	"cmd/solarr/adapters/storage": {
 		"cmd/solarr/adapters/acquire", "cmd/solarr/adapters/workcatalog", "internal/acquiring/cutoff",
-		"internal/api/apiserver", "internal/db/library", "internal/db/settings", "internal/db/statistics", "internal/jobs",
+		"internal/api/apiserver", "internal/db/library", "internal/db/settings", "internal/db/statistics", "internal/importing/placer", "internal/jobs",
 		"internal/media", "internal/metadata/subtitleprovider", "internal/moving/drainjob", "internal/moving/linker",
 		"internal/moving/linkjob", "internal/moving/mover", "internal/moving/moverjob", "internal/moving/placement",
 		"internal/moving/renamejob", "internal/platform/clock", "internal/platform/fsx", "internal/service/subtitles",

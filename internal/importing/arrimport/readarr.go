@@ -1,10 +1,6 @@
 package arrimport
 
-import (
-	"context"
-
-	"github.com/makearr/Solarr/internal/platform/httpx"
-)
+import "context"
 
 // ReadarrAuthor is GET /api/v1/author trimmed to what an import maps: the foreign id is the identity.
 type ReadarrAuthor struct {
@@ -56,102 +52,24 @@ func (b ReadarrBook) Year() int {
 
 // ReadarrClient is the REST client for one Readarr v0.4 instance (API v1): API key only (ADR-52); reads, plus the few
 // writes of a companion.
-type ReadarrClient struct{ inner LidarrClient }
+type ReadarrClient struct{ app }
 
 // Readarr reads the same instance as a Readarr: the transport and key are shared.
-func (c LidarrClient) Readarr() ReadarrClient { return ReadarrClient{inner: c} }
-
-// NewReadarrClient builds one over an already-configured httpx.Client.
-func NewReadarrClient(client *httpx.Client, baseURL, apiKey string) ReadarrClient {
-	return ReadarrClient{inner: NewLidarrClient(client, baseURL, apiKey)}
-}
-
-// SystemStatus is the connection test.
-func (c ReadarrClient) SystemStatus(ctx context.Context) (LidarrStatus, error) {
-	var status LidarrStatus
-	if err := c.inner.get(ctx, "/api/v1/system/status", &status); err != nil {
-		return LidarrStatus{}, err
-	}
-	return status, nil
-}
-
-// RootFolders answers the instance's root folders.
-func (c ReadarrClient) RootFolders(ctx context.Context) ([]LidarrRootFolder, error) {
-	var folders []LidarrRootFolder
-	if err := c.inner.get(ctx, "/api/v1/rootfolder", &folders); err != nil {
-		return nil, err
-	}
-	return folders, nil
-}
+func (c LidarrClient) Readarr() ReadarrClient { return ReadarrClient{app{inner: c, version: "v1"}} }
 
 // Authors answers every author in the instance.
 func (c ReadarrClient) Authors(ctx context.Context) ([]ReadarrAuthor, error) {
-	var authors []ReadarrAuthor
-	if err := c.inner.get(ctx, "/api/v1/author", &authors); err != nil {
-		return nil, err
-	}
-	return authors, nil
+	return read[[]ReadarrAuthor](ctx, c.inner, "/api/v1/author")
 }
 
 // Books answers every book in the instance, each with its author.
 func (c ReadarrClient) Books(ctx context.Context) ([]ReadarrBook, error) {
-	var books []ReadarrBook
-	if err := c.inner.get(ctx, "/api/v1/book", &books); err != nil {
-		return nil, err
-	}
-	return books, nil
-}
-
-// QualityProfiles answers the instance's quality profiles.
-func (c ReadarrClient) QualityProfiles(ctx context.Context) ([]ScoredProfile, error) {
-	var profiles []ScoredProfile
-	if err := c.inner.get(ctx, "/api/v1/qualityprofile", &profiles); err != nil {
-		return nil, err
-	}
-	return profiles, nil
+	return read[[]ReadarrBook](ctx, c.inner, "/api/v1/book")
 }
 
 // MetadataProfiles answers the instance's metadata profiles.
 func (c ReadarrClient) MetadataProfiles(ctx context.Context) ([]LidarrMetadataProfile, error) {
-	var profiles []LidarrMetadataProfile
-	if err := c.inner.get(ctx, "/api/v1/metadataprofile", &profiles); err != nil {
-		return nil, err
-	}
-	return profiles, nil
-}
-
-// DownloadClients answers the instance's download clients, their address and category.
-func (c ReadarrClient) DownloadClients(ctx context.Context) ([]DownloadClient, error) {
-	return c.inner.downloadClients(ctx, "/api/v1/downloadclient")
-}
-
-// RemotePathMappings answers the instance's Remote Path Mappings.
-func (c ReadarrClient) RemotePathMappings(ctx context.Context) ([]RemotePathMapping, error) {
-	return c.inner.remotePathMappings(ctx, "/api/v1/remotepathmapping")
-}
-
-// MediaManagement answers the instance's Media Management settings.
-func (c ReadarrClient) MediaManagement(ctx context.Context) (MediaManagement, error) {
-	var settings MediaManagement
-	if err := c.inner.get(ctx, "/api/v1/config/mediamanagement", &settings); err != nil {
-		return MediaManagement{}, err
-	}
-	return settings, nil
-}
-
-// ImportLists answers the instance's import lists.
-func (c ReadarrClient) ImportLists(ctx context.Context) ([]ImportList, error) {
-	return c.inner.importLists(ctx, "/api/v1/importlist")
-}
-
-// Indexers answers the instance's indexers.
-func (c ReadarrClient) Indexers(ctx context.Context) ([]Indexer, error) {
-	return c.inner.indexers(ctx, "/api/v1/indexer")
-}
-
-// SetMonitored writes the monitored flag of one resource, by its collection path and id.
-func (c ReadarrClient) SetMonitored(ctx context.Context, path string, id int64, monitored bool) error {
-	return c.inner.SetMonitored(ctx, path, id, monitored)
+	return read[[]LidarrMetadataProfile](ctx, c.inner, "/api/v1/metadataprofile")
 }
 
 // LookupBook finds a book by the id its source names (a Goodreads work id); the id is Readarr's when it holds the book.

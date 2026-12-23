@@ -1,7 +1,9 @@
 package importjob_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -67,5 +69,16 @@ func TestCommitJob_PlacesWhatALibraryWasGiven(t *testing.T) {
 	}
 	if placed, _ := fx.sessions().GetUnit(t.Context(), unit.ID); placed.WorkID == nil {
 		t.Error("the decided unit was not placed")
+	}
+}
+
+// A shutdown in the middle of a placement ends the job as interrupted, so the queue runs it again for the rest.
+func TestCommitJob_AnswersTheInterruption(t *testing.T) {
+	fx := newFixture(t, "Artist/Album1/01.flac")
+	handler := importjob.NewCommitJob(fx.sessions(), manualCommitter(fx, &fakeCommitter{}), nil, nil)
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	if err := handler.Run(ctx, commitPayload(t, importjob.CommitPayload{SessionID: 1})); !errors.Is(err, context.Canceled) {
+		t.Errorf("Run = %v, want context.Canceled", err)
 	}
 }

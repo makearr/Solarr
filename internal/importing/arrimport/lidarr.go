@@ -131,66 +131,38 @@ func NewLidarrClient(client *httpx.Client, baseURL, apiKey string) LidarrClient 
 // SystemStatus answers the instance's own version -- ADR-52's connection
 // test: a wrong base URL or API key fails here, before anything else asks it.
 func (c LidarrClient) SystemStatus(ctx context.Context) (LidarrStatus, error) {
-	var status LidarrStatus
-	if err := c.get(ctx, "/api/v1/system/status", &status); err != nil {
-		return LidarrStatus{}, err
-	}
-	return status, nil
+	return read[LidarrStatus](ctx, c, "/api/v1/system/status")
 }
 
 // RootFolders answers every root folder Lidarr itself knows about.
 func (c LidarrClient) RootFolders(ctx context.Context) ([]LidarrRootFolder, error) {
-	var folders []LidarrRootFolder
-	if err := c.get(ctx, "/api/v1/rootfolder", &folders); err != nil {
-		return nil, err
-	}
-	return folders, nil
+	return read[[]LidarrRootFolder](ctx, c, "/api/v1/rootfolder")
 }
 
 // Artists answers every artist in the instance's own library.
 func (c LidarrClient) Artists(ctx context.Context) ([]LidarrArtist, error) {
-	var artists []LidarrArtist
-	if err := c.get(ctx, "/api/v1/artist", &artists); err != nil {
-		return nil, err
-	}
-	return artists, nil
+	return read[[]LidarrArtist](ctx, c, "/api/v1/artist")
 }
 
 // Albums answers every album for one artist.
 func (c LidarrClient) Albums(ctx context.Context, artistID int64) ([]LidarrAlbum, error) {
-	var albums []LidarrAlbum
-	if err := c.get(ctx, "/api/v1/album?artistId="+strconv.FormatInt(artistID, 10), &albums); err != nil {
-		return nil, err
-	}
-	return albums, nil
+	return read[[]LidarrAlbum](ctx, c, "/api/v1/album?artistId="+strconv.FormatInt(artistID, 10))
 }
 
 // AllAlbums answers every album of every artist in one read.
 func (c LidarrClient) AllAlbums(ctx context.Context) ([]LidarrAlbum, error) {
-	var albums []LidarrAlbum
-	if err := c.get(ctx, "/api/v1/album", &albums); err != nil {
-		return nil, err
-	}
-	return albums, nil
+	return read[[]LidarrAlbum](ctx, c, "/api/v1/album")
 }
 
 // QualityProfiles answers every quality profile configured on the instance
 // -- a report only (this type's own doc comment).
 func (c LidarrClient) QualityProfiles(ctx context.Context) ([]LidarrQualityProfile, error) {
-	var profiles []LidarrQualityProfile
-	if err := c.get(ctx, "/api/v1/qualityprofile", &profiles); err != nil {
-		return nil, err
-	}
-	return profiles, nil
+	return read[[]LidarrQualityProfile](ctx, c, "/api/v1/qualityprofile")
 }
 
 // Tags answers every tag configured on the instance.
 func (c LidarrClient) Tags(ctx context.Context) ([]LidarrTag, error) {
-	var tags []LidarrTag
-	if err := c.get(ctx, "/api/v1/tag", &tags); err != nil {
-		return nil, err
-	}
-	return tags, nil
+	return read[[]LidarrTag](ctx, c, "/api/v1/tag")
 }
 
 // DownloadClient is one download client an *Arr instance uses, from /api/v1/downloadclient -- the
@@ -237,13 +209,7 @@ type RemotePathMapping struct {
 
 // RemotePathMappings answers the instance's Remote Path Mappings.
 func (c LidarrClient) RemotePathMappings(ctx context.Context) ([]RemotePathMapping, error) {
-	return c.remotePathMappings(ctx, "/api/v1/remotepathmapping")
-}
-
-func (c LidarrClient) remotePathMappings(ctx context.Context, path string) ([]RemotePathMapping, error) {
-	var mappings []RemotePathMapping
-	err := c.get(ctx, path, &mappings)
-	return mappings, err
+	return read[[]RemotePathMapping](ctx, c, "/api/v1/remotepathmapping")
 }
 
 // downloadClients reads one *Arr's download clients from its own API version's path; the field shapes are shared.
@@ -325,20 +291,23 @@ func (c LidarrClient) get(ctx context.Context, path string, into any) error {
 		return fmt.Errorf("arrimport: build request for %s: %w", path, err)
 	}
 	request.Header.Set("X-Api-Key", c.apiKey)
+	return c.decode(ctx, request, path, into)
+}
 
+// decode sends the request and decodes its bounded answer; path names it in errors, without a key in its query.
+func (c LidarrClient) decode(ctx context.Context, request *http.Request, path string, into any) error {
 	response, err := c.client.Do(ctx, request)
 	if err != nil {
 		return fmt.Errorf("arrimport: %s: %w", path, err)
 	}
 	defer func() { _ = response.Body.Close() }()
-
-	// Read one byte past the limit so a response exactly filling it reports ErrResponseTooLarge instead of a truncated "unexpected end of JSON input".
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxLidarrResponseBytes+1))
+	body, err := httpx.ReadLimited(response.Body, maxLidarrResponseBytes)
+	var tooLarge *httpx.TooLargeError
+	if errors.As(err, &tooLarge) {
+		return fmt.Errorf("arrimport: %s: %w (over %d bytes)", path, ErrResponseTooLarge, maxLidarrResponseBytes)
+	}
 	if err != nil {
 		return fmt.Errorf("arrimport: read response for %s: %w", path, err)
-	}
-	if len(body) > maxLidarrResponseBytes {
-		return fmt.Errorf("arrimport: %s: %w (over %d bytes)", path, ErrResponseTooLarge, maxLidarrResponseBytes)
 	}
 	if err := json.Unmarshal(body, into); err != nil {
 		return fmt.Errorf("arrimport: decode response for %s: %w", path, err)
@@ -423,11 +392,7 @@ type MediaManagement struct {
 
 // MediaManagement answers the instance's Media Management settings.
 func (c LidarrClient) MediaManagement(ctx context.Context) (MediaManagement, error) {
-	var settings MediaManagement
-	if err := c.get(ctx, "/api/v1/config/mediamanagement", &settings); err != nil {
-		return MediaManagement{}, err
-	}
-	return settings, nil
+	return read[MediaManagement](ctx, c, "/api/v1/config/mediamanagement")
 }
 
 // NamingConfig is GET config/naming trimmed to what a library's naming can take.
@@ -442,11 +407,7 @@ type NamingConfig struct {
 
 // NamingConfig answers the instance's naming formats; Lidarr 3 numbers its colon replacement (0 delete ... 4 smart).
 func (c LidarrClient) NamingConfig(ctx context.Context) (NamingConfig, error) {
-	var config NamingConfig
-	if err := c.get(ctx, "/api/v1/config/naming", &config); err != nil {
-		return NamingConfig{}, err
-	}
-	return config, nil
+	return read[NamingConfig](ctx, c, "/api/v1/config/naming")
 }
 
 // Indexer is one of an *Arr's indexers as an import reads it: where it answers and with what key.

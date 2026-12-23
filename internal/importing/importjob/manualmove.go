@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"path"
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -48,13 +47,9 @@ func (m ManualCommitter) MoveUnit(ctx context.Context, unitID, categoryID int64)
 	if _, ok := importer.(importbatch.HeldCommitter); !ok {
 		return fmt.Errorf("importjob: unit %d: %w", unitID, ErrHeldCommitNotBuilt)
 	}
-	floor, books := typeWalk(importer)
-	walked, err := m.reconstructUnit(ctx, path.Join(session.SourcePath, unit.RelPath), unit, floor, books)
+	walked, err := m.rewalk(ctx, session, unit, importer)
 	if err != nil {
 		return err
-	}
-	for index := range walked.Media {
-		walked.Media[index].RelPath = path.Join(unit.RelPath, walked.Media[index].RelPath)
 	}
 	matches := importer.MatchUnits(ctx, importbatch.MatchRequestOf(importbatch.Request{
 		CategoryID: categoryID, AcquisitionID: session.AcquisitionID, SourcePath: session.SourcePath,

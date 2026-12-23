@@ -8,9 +8,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -1474,5 +1476,49 @@ func TestJob_ShowsTheNameMatchOfAFolderBeforeItsFilesAreIdentified(t *testing.T)
 	}
 	if len(named.names) != 2 {
 		t.Errorf("units imported = %v, want both", named.names)
+	}
+}
+
+// filmImporter matches each loose film to a work of its own by name, and keeps which work each was handed as its name's.
+type filmImporter struct{ names map[string]int64 }
+
+func filmOf(unit inspect.Unit) int64 {
+	return int64(unit.Media[0].RelPath[len("Film ")] - '0')
+}
+
+func (f *filmImporter) MatchUnits(_ context.Context, request batch.MatchRequest) []batch.UnitMatch {
+	matches := make([]batch.UnitMatch, len(request.Units))
+	for index, unit := range request.Units {
+		matches[index] = batch.UnitMatch{External: &model.ExternalID{Provider: "tmdb", ExternalID: strconv.FormatInt(filmOf(unit), 10)}, Confidence: 1}
+	}
+	return matches
+}
+
+func (f *filmImporter) ImportBatch(_ context.Context, request batch.Request) (batch.Result, error) {
+	result := batch.Result{Placements: make([]*library.Placement, len(request.Units))}
+	for index, unit := range request.Units {
+		if external := request.NameOf(index).External; external != nil {
+			f.names[unit.Media[0].RelPath], _ = strconv.ParseInt(external.ExternalID, 10, 64)
+		}
+		result.Decisions = append(result.Decisions, library.UnitDecision{UnitID: request.UnitIDs[index], Decision: library.UnitCommit, Confidence: 1})
+	}
+	return result, nil
+}
+
+// Films lying loose in one folder are units of their own: each is told what its own name matched, not its neighbour's.
+func TestJob_EachLooseFilmKeepsItsOwnNameMatch(t *testing.T) {
+	fx := newFixture(t, "Film 1.mkv", "Film 2.mkv", "Film 3.mkv")
+	films := &filmImporter{names: map[string]int64{}}
+	catID := int64(7)
+	job := importjob.NewJob(importjob.Config{
+		FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9),
+		Importers: map[string]batch.Importer{"movie": films}, MediaTypeOf: func(int64) string { return "movie" },
+		Packs: library.NewPacks(fx.store), Clock: fx.clock, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, CategoryID: &catID}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if want := map[string]int64{"Film 1.mkv": 1, "Film 2.mkv": 2, "Film 3.mkv": 3}; !maps.Equal(films.names, want) {
+		t.Errorf("name matches handed on = %v, want %v", films.names, want)
 	}
 }

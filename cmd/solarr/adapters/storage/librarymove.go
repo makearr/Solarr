@@ -13,6 +13,7 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
+	"github.com/makearr/Solarr/internal/importing/placer"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/placement"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
@@ -223,17 +224,9 @@ func (a LibraryMove) destinationRoot(
 			break
 		}
 	}
-	accepting := map[int64]bool{}
-	for _, attachment := range snapshot.CategoryRoots() {
-		if attachment.CategoryID == target.ID && attachment.AcceptsNew {
-			accepting[attachment.RootFolderID] = true
-		}
-	}
-	var candidates []placement.RootCandidate
-	for _, root := range snapshot.RootFoldersForCategory(target.ID) {
-		candidate := placement.CandidateOf(root, accepting[root.ID])
-		candidate.FreeBytes = max(candidate.FreeBytes-planned[root.ID], 0)
-		candidates = append(candidates, candidate)
+	candidates := placer.RootCandidates(snapshot, target.ID)
+	for index := range candidates {
+		candidates[index].FreeBytes = max(candidates[index].FreeBytes-planned[candidates[index].RootFolderID], 0)
 	}
 	request := placement.Request{
 		CategoryID: target.ID, SizeBytes: workBytes(detail), Strategy: placement.StrategyMostFreeSpace, SourceFSID: filesystem,

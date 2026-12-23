@@ -77,7 +77,8 @@ func (j *CommitJob) Run(ctx context.Context, job jobs.Job) error {
 	}
 	j.logger.Info("manual placement", slog.Int64("session_id", payload.SessionID), slog.Int("placed", placed), slog.Int("not_placed", len(errs)))
 	publishSessionProgress(context.WithoutCancel(ctx), j.events, j.sessions, j.logger, payload.SessionID, importPhasePlaced, "")
-	return nil
+	// Interrupted by a shutdown, the job goes back to the queue and places the rest at the next start.
+	return ctx.Err()
 }
 
 // EnqueueCommit submits a manual placement, deduplicated per session.

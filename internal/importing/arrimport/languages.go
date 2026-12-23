@@ -2,6 +2,7 @@ package arrimport
 
 import (
 	"context"
+	"slices"
 	"strings"
 )
 
@@ -24,20 +25,11 @@ type languageNamed struct {
 // unique adds the codes of names to codes in order, each once.
 func unique(codes []string, names ...string) []string {
 	for _, name := range names {
-		if code := LanguageCode(name); code != "" && !contains(codes, code) {
+		if code := LanguageCode(name); code != "" && !slices.Contains(codes, code) {
 			codes = append(codes, code)
 		}
 	}
 	return codes
-}
-
-func contains(list []string, item string) bool {
-	for _, one := range list {
-		if one == item {
-			return true
-		}
-	}
-	return false
 }
 
 // Languages are the languages the instance's quality profiles ask for, in profile order: the language of each Radarr

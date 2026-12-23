@@ -945,6 +945,8 @@ type Querier interface {
 	ListImportSessionsPage(ctx context.Context, arg ListImportSessionsPageParams) ([]ImportSession, error)
 	ListImportUnitExtrasForSession(ctx context.Context, sessionID int64) ([]ImportUnitExtra, error)
 	ListImportUnitFilesForSession(ctx context.Context, sessionID int64) ([]ListImportUnitFilesForSessionRow, error)
+	// The units of one folder of the source, in the order the walk found them.
+	ListImportUnitIDsInFolder(ctx context.Context, arg ListImportUnitIDsInFolderParams) ([]int64, error)
 	ListImportUnitMedia(ctx context.Context, unitID int64) ([]ImportUnitMedium, error)
 	ListImportUnits(ctx context.Context, sessionID int64) ([]ImportUnit, error)
 	// Cursor-paginated, unlike ListImportUnits above: a session's own unit count

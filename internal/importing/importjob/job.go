@@ -15,7 +15,6 @@ import (
 	"math"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -116,8 +115,8 @@ type Job struct {
 	releases releaseNotes
 	// provisional holds, per running session, the units the listing pass recorded that the identifying pass has not replaced yet.
 	provisionalMu sync.Mutex
-	provisional   map[int64]map[string]int64
-	// nameMatches holds, per running session and unit folder, what the name stage matched, for the identifying pass to confirm.
+	provisional   map[int64]map[string][]int64
+	// nameMatches holds, per running session and unit (nameKey), what the name stage matched, for the identifying pass to confirm.
 	nameMatches map[int64]map[string]importbatch.UnitMatch
 	// workTitle shows a matched work by its title; nil shows none.
 	workTitle func(ctx context.Context, workID int64) (string, error)
@@ -1120,9 +1119,9 @@ func (j *Job) listFirst(ctx context.Context, sessionID int64, payload Payload) {
 	options := j.walkOptions(payload)
 	options.TagsFor = nil
 	if stale, err := j.sessions.ProvisionalUnits(ctx, sessionID); err == nil && len(stale) > 0 {
-		_ = j.sessions.DeleteUnits(ctx, sessionID, slices.Collect(maps.Values(stale)))
+		j.deleteProvisional(ctx, sessionID, slices.Collect(maps.Values(stale)))
 	}
-	found := map[string]int64{}
+	found := map[string][]int64{}
 	var listed []inspect.Unit
 	var listedIDs []int64
 	_, err := inspect.NewWalker().Walk(ctx, j.fsys, payload.SourcePath, inspect.WalkState{}, options,
@@ -1147,18 +1146,13 @@ func (j *Job) listFirst(ctx context.Context, sessionID int64, payload Payload) {
 				return err
 			}
 			for i, id := range ids {
-				if _, taken := found[batch[i].Directory]; taken {
-					// A second unit in one folder cannot be told from the first by name; it stays until the pass ends.
-					found[batch[i].Directory+"\x00"+strconv.FormatInt(id, 10)] = id
-					continue
-				}
-				found[batch[i].Directory] = id
+				found[batch[i].Directory] = append(found[batch[i].Directory], id)
 			}
 			listed = append(listed, batch...)
 			listedIDs = append(listedIDs, ids...)
 			j.provisionalMu.Lock()
 			if j.provisional == nil {
-				j.provisional = map[int64]map[string]int64{}
+				j.provisional = map[int64]map[string][]int64{}
 			}
 			j.provisional[sessionID] = found
 			j.provisionalMu.Unlock()
@@ -1189,6 +1183,10 @@ func (j *Job) nameStage(ctx context.Context, sessionID int64, payload Payload, l
 	if err != nil {
 		return
 	}
+	inFolder := map[string]int{}
+	for _, unit := range listed {
+		inFolder[unit.Directory]++
+	}
 	for from := 0; from < len(listed); from += nameStageChunk {
 		to := min(from+nameStageChunk, len(listed))
 		request := importbatch.Request{
@@ -1208,7 +1206,10 @@ func (j *Job) nameStage(ctx context.Context, sessionID int64, payload Payload, l
 			if j.nameMatches[sessionID] == nil {
 				j.nameMatches[sessionID] = map[string]importbatch.UnitMatch{}
 			}
-			j.nameMatches[sessionID][unit.Directory] = match
+			j.nameMatches[sessionID][nameKey(unit)] = match
+			if inFolder[unit.Directory] == 1 {
+				j.nameMatches[sessionID][unit.Directory] = match
+			}
 			j.provisionalMu.Unlock()
 			shown = append(shown, j.provisionalDecision(ctx, ids[from+k], match))
 		}
@@ -1254,6 +1255,17 @@ func (j *Job) provisionalDecision(ctx context.Context, unitID int64, match impor
 	return decision
 }
 
+// nameKey tells apart the units of one folder, such as the films lying loose in it, by their first media file.
+func nameKey(unit inspect.Unit) string {
+	first := ""
+	for _, file := range unit.Media {
+		if first == "" || file.RelPath < first {
+			first = file.RelPath
+		}
+	}
+	return unit.Directory + "\x00" + first
+}
+
 // namesOf is what the name stage matched each unit of a group to, nothing for a unit it matched to nothing.
 func (j *Job) namesOf(sessionID int64, units []inspect.Unit) []importbatch.UnitMatch {
 	j.provisionalMu.Lock()
@@ -1264,7 +1276,12 @@ func (j *Job) namesOf(sessionID int64, units []inspect.Unit) []importbatch.UnitM
 	}
 	names := make([]importbatch.UnitMatch, len(units))
 	for index, unit := range units {
-		names[index] = known[unit.Directory]
+		match, found := known[nameKey(unit)]
+		if !found {
+			// The tags split a folder the listing showed as one unit: its name speaks for each part.
+			match = known[unit.Directory]
+		}
+		names[index] = match
 	}
 	return names
 }
@@ -1276,15 +1293,11 @@ func (j *Job) replaceProvisional(ctx context.Context, sessionID int64, routes []
 	known := j.provisional[sessionID]
 	var drop []int64
 	for _, route := range routes {
-		if id, found := known[route.unit.Directory]; found {
-			drop = append(drop, id)
-			delete(known, route.unit.Directory)
-		}
+		drop = append(drop, known[route.unit.Directory]...)
+		delete(known, route.unit.Directory)
 	}
 	j.provisionalMu.Unlock()
-	if len(drop) > 0 {
-		_ = j.sessions.DeleteUnits(ctx, sessionID, drop)
-	}
+	j.deleteProvisional(ctx, sessionID, drop)
 }
 
 // dropProvisional removes what the identifying pass never replaced: a folder it found nothing in, or a split.
@@ -1294,8 +1307,15 @@ func (j *Job) dropProvisional(sessionID int64) {
 	delete(j.provisional, sessionID)
 	delete(j.nameMatches, sessionID)
 	j.provisionalMu.Unlock()
-	if len(left) == 0 {
-		return
+	j.deleteProvisional(context.Background(), sessionID, slices.Concat(slices.Collect(maps.Values(left))...))
+}
+
+// deleteProvisional is best-effort: a unit left behind is still "identifying", which a resume clears.
+func (j *Job) deleteProvisional(ctx context.Context, sessionID int64, ids []int64) {
+	for chunk := range slices.Chunk(ids, unitChunk) {
+		if err := j.sessions.DeleteUnits(ctx, sessionID, chunk); err != nil {
+			j.logger.Warn("listed import units not removed", slog.Int64("session_id", sessionID), slog.Any("error", err))
+			return
+		}
 	}
-	_ = j.sessions.DeleteUnits(context.WithoutCancel(context.Background()), sessionID, slices.Collect(maps.Values(left)))
 }

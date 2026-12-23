@@ -122,17 +122,9 @@ func (m ManualCommitter) placeHeld(
 	if !ok {
 		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrHeldCommitNotBuilt)
 	}
-	floor, books := typeWalk(importer)
-	reconstructed, err := m.reconstructUnit(ctx, path.Join(session.SourcePath, unit.RelPath), unit, floor, books)
+	reconstructed, err := m.rewalk(ctx, session, unit, importer)
 	if err != nil {
 		return library.Placement{}, err
-	}
-	// A batch's files are named from the session's source, a re-walk's from the unit's own folder.
-	for index := range reconstructed.Media {
-		reconstructed.Media[index].RelPath = path.Join(unit.RelPath, reconstructed.Media[index].RelPath)
-	}
-	for index := range reconstructed.Other {
-		reconstructed.Other[index].RelPath = path.Join(unit.RelPath, reconstructed.Other[index].RelPath)
 	}
 	request := importbatch.HeldRequest{
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
@@ -207,6 +199,9 @@ func (m ManualCommitter) PlaceUnplaced(ctx context.Context, sessionID int64) (pl
 		return 0, []error{err}
 	}
 	for _, unit := range units {
+		if ctx.Err() != nil {
+			return placed, append(errs, ctx.Err())
+		}
 		if _, err := topCandidate(unit); err != nil {
 			errs = append(errs, err)
 			continue
@@ -260,6 +255,9 @@ func (m ManualCommitter) CommitAllHeld(ctx context.Context, sessionID int64, onl
 		return 0, []error{err}
 	}
 	for _, unit := range units {
+		if ctx.Err() != nil {
+			return committed, append(errs, ctx.Err())
+		}
 		if unit.Decision != library.UnitQueue || (len(only) > 0 && !slices.Contains(only, unit.ID)) {
 			continue
 		}
@@ -320,20 +318,24 @@ func topCandidate(unit library.Unit) (model.Identification, error) {
 	return candidates[0], nil
 }
 
+// rewalk is a unit as its library's type finds it now, its files named from the session's source as a batch's are.
+func (m ManualCommitter) rewalk(ctx context.Context, session library.Session, unit library.Unit, importer importbatch.Importer) (inspect.Unit, error) {
+	floor, books := typeWalk(importer)
+	walked, err := m.reconstructUnit(ctx, path.Join(session.SourcePath, unit.RelPath), unit, floor, books)
+	if err != nil {
+		return inspect.Unit{}, err
+	}
+	for _, files := range [][]inspect.File{walked.Media, walked.Other} {
+		for index := range files {
+			files[index].RelPath = path.Join(unit.RelPath, files[index].RelPath)
+		}
+	}
+	return walked, nil
+}
+
 // reconstructUnit re-derives a unit's file list by re-walking its decided boundary (unit.RelPath under the session's source_path); one unit per directory uses a plain inspect.Run.
 // Several rows sharing a rel_path (GROUP's track-continuity split of a flat drop) go through inspect.SplitDirectory and match back by ascending id, the order Walker emitted them; inspect.Run's group() re-sorts, so it is not equivalent. A file-count mismatch is refused.
 func (m ManualCommitter) reconstructUnit(ctx context.Context, root string, unit library.Unit, floorBytes int64, books bool) (inspect.Unit, error) {
-	siblings, err := m.sessions.ListUnits(ctx, unit.SessionID)
-	if err != nil {
-		return inspect.Unit{}, fmt.Errorf("importjob: list units for session %d: %w", unit.SessionID, err)
-	}
-	var sharing []library.Unit
-	for _, sibling := range siblings {
-		if sibling.RelPath == unit.RelPath {
-			sharing = append(sharing, sibling)
-		}
-	}
-
 	var reconstructed inspect.Unit
 	stored, err := m.sessions.ListUnitMedia(ctx, unit.ID)
 	if err != nil {
@@ -342,6 +344,10 @@ func (m ManualCommitter) reconstructUnit(ctx context.Context, root string, unit 
 	if len(stored) > 0 {
 		// Found by what it was when inspected, never by its position in a new split of the folder.
 		return m.storedUnit(ctx, root, unit, stored, floorBytes, books)
+	}
+	sharing, err := m.sessions.UnitsInFolder(ctx, unit.SessionID, unit.RelPath)
+	if err != nil {
+		return inspect.Unit{}, err
 	}
 	if len(sharing) <= 1 {
 		found, err := inspect.Run(ctx, m.fsys, root, inspect.Options{MediaSizeFloorBytes: floorBytes, Books: books})
@@ -366,7 +372,7 @@ func (m ManualCommitter) reconstructUnit(ctx context.Context, root string, unit 
 				"importjob: unit %d: re-split found %d unit(s) sharing %q, expected %d: %w",
 				unit.ID, len(units), unit.RelPath, len(sharing), ErrUnitChanged)
 		}
-		index := slices.IndexFunc(sharing, func(u library.Unit) bool { return u.ID == unit.ID })
+		index := slices.Index(sharing, unit.ID)
 		if index < 0 {
 			return inspect.Unit{}, fmt.Errorf("importjob: unit %d: not found among its own siblings sharing %q",
 				unit.ID, unit.RelPath)

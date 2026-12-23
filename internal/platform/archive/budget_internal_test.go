@@ -1,32 +1,26 @@
 package archive
 
 import (
-	"fmt"
+	"errors"
 	"testing"
-
-	"github.com/makearr/Solarr/internal/platform/clock"
-	"github.com/makearr/Solarr/internal/platform/fsx"
 )
 
-// A release in 300 small volumes expands to far more than its first volume, yet is no bomb.
-func TestNewBudget_ARatioIsMeasuredAgainstEveryVolume(t *testing.T) {
-	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
-	if err := fsys.MkdirAll("/d", 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for volume := 1; volume <= 300; volume++ {
-		writer, err := fsys.Create(fmt.Sprintf("/d/Release.part%03d.rar", volume))
-		if err != nil {
-			t.Fatal(err)
+// The room on the disk is looked at again while a large archive is written, not only before it starts.
+func TestBudget_StopsWhenTheDiskFillsUp(t *testing.T) {
+	full := errors.New("disk full")
+	looks := 0
+	b := &budget{limits: Limits{MaxTotalBytes: 10 * spaceCheckBytes}, checkSpace: func() error {
+		if looks++; looks == 2 {
+			return full
 		}
-		_, _ = writer.Write(make([]byte, 1024))
-		_ = writer.Close()
+		return nil
+	}}
+	for part := 1; part <= 3; part++ {
+		if err := b.addBytes(spaceCheckBytes / 2); err != nil {
+			t.Fatalf("addBytes, part %d: %v", part, err)
+		}
 	}
-	b := newBudget(fsys, "/d/Release.part001.rar", 1024, Limits{MaxTotalBytes: 1 << 40, MaxExpansionRatio: 10})
-	if err := b.addBytes(300 * 1024 * 5); err != nil {
-		t.Errorf("5x the whole set is within a ratio of 10: %v", err)
-	}
-	if err := b.addBytes(300 * 1024 * 6); err == nil {
-		t.Error("11x the whole set must exceed a ratio of 10")
+	if err := b.addBytes(spaceCheckBytes / 2); !errors.Is(err, full) {
+		t.Errorf("addBytes = %v, want the space check's error", err)
 	}
 }

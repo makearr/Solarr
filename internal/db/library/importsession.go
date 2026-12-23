@@ -840,6 +840,15 @@ func (s ImportSessions) ListUnits(ctx context.Context, sessionID int64) ([]Unit,
 	return units, nil
 }
 
+// UnitsInFolder answers the ids of a session's units that share one folder of its source, in the order the walk found them.
+func (s ImportSessions) UnitsInFolder(ctx context.Context, sessionID int64, relPath string) ([]int64, error) {
+	ids, err := librarydb.New(s.store.Read()).ListImportUnitIDsInFolder(ctx, librarydb.ListImportUnitIDsInFolderParams{SessionID: sessionID, RelPath: relPath})
+	if err != nil {
+		return nil, fmt.Errorf("library: list units of import session %d in %q: %w", sessionID, relPath, err)
+	}
+	return ids, nil
+}
+
 // ListUnitsPage is cursor-paginated because a session's unit count is unbounded (Invariant 22, whole-library adoption); empty filterDecision means all.
 func (s ImportSessions) ListUnitsPage(
 	ctx context.Context, sessionID, afterID int64, filterDecision string, pageSize int64,

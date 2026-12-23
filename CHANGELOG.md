@@ -233,6 +233,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 - "Run now" on a scheduled task starts its job at once also when that job is waiting out a retry delay or its minimum gap.
 - Subtitles: a subtitle beside a film or episode is no longer offered for a file whose name merely begins the same ("Show E10.srt" for "Show E1").
+- Importing a folder of loose films: each film is compared with what its own name matched. Before, all of them were compared with the last one's match, so correctly identified films waited in Review.
+- Importing: "Commit all" goes on after a restart in the middle of it, and starts much faster on a large session; an archive stops unpacking when the disk runs full instead of filling it.
 - Moving and renaming: when the library refuses a file's new place, the file goes back to its old name instead of staying at the new one unrecorded; the check of a long copy stops when the program does.
 
 ## 2026.12.2.1926 — 2026-12-15

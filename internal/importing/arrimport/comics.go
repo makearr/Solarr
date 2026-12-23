@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -189,22 +188,7 @@ func (c LidarrClient) getKeyed(ctx context.Context, endpoint, keyParameter strin
 	if err != nil {
 		return fmt.Errorf("arrimport: build request for %s: %w", endpoint, err)
 	}
-	response, err := c.client.Do(ctx, request)
-	if err != nil {
-		return fmt.Errorf("arrimport: %s: %w", endpoint, err)
-	}
-	defer func() { _ = response.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxLidarrResponseBytes+1))
-	if err != nil {
-		return fmt.Errorf("arrimport: read response for %s: %w", endpoint, err)
-	}
-	if len(body) > maxLidarrResponseBytes {
-		return fmt.Errorf("arrimport: %s: %w (over %d bytes)", endpoint, ErrResponseTooLarge, maxLidarrResponseBytes)
-	}
-	if err := json.Unmarshal(body, into); err != nil {
-		return fmt.Errorf("arrimport: decode response for %s: %w", endpoint, err)
-	}
-	return nil
+	return c.decode(ctx, request, endpoint, into)
 }
 
 func comicVineText(id int64) string {

@@ -120,6 +120,10 @@ SELECT id, session_id, rel_path, shape, file_count, bytes, confidence, decision,
        edition_created, pack_id, category_id, created_item_id
 FROM import_unit WHERE session_id = ? ORDER BY id;
 
+-- The units of one folder of the source, in the order the walk found them.
+-- name: ListImportUnitIDsInFolder :many
+SELECT id FROM import_unit WHERE session_id = sqlc.arg(session_id) AND rel_path = sqlc.arg(rel_path) ORDER BY id;
+
 -- Cursor-paginated, unlike ListImportUnits above: a session's own unit count
 -- is not bounded the way a session count is (Invariant 22 is exactly the
 -- "500k+ files" case a whole-library adoption run can hit), so the API layer

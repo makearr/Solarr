@@ -891,6 +891,39 @@ func (q *Queries) ListImportUnitFilesForSession(ctx context.Context, sessionID i
 	return items, nil
 }
 
+const listImportUnitIDsInFolder = `-- name: ListImportUnitIDsInFolder :many
+SELECT id FROM import_unit WHERE session_id = ?1 AND rel_path = ?2 ORDER BY id
+`
+
+type ListImportUnitIDsInFolderParams struct {
+	SessionID int64
+	RelPath   string
+}
+
+// The units of one folder of the source, in the order the walk found them.
+func (q *Queries) ListImportUnitIDsInFolder(ctx context.Context, arg ListImportUnitIDsInFolderParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listImportUnitIDsInFolder, arg.SessionID, arg.RelPath)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listImportUnitMedia = `-- name: ListImportUnitMedia :many
 SELECT unit_id, rel_path, size_bytes FROM import_unit_media WHERE unit_id = ? ORDER BY rel_path
 `

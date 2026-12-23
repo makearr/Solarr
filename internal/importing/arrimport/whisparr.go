@@ -1,8 +1,6 @@
 package arrimport
 
-import (
-	"context"
-)
+import "context"
 
 // WhisparrItem is GET /api/v3/movie of Whisparr v3 trimmed to what an import maps: a scene or a film, named by the
 // StashDB id Whisparr keeps as its foreign id.
@@ -105,28 +103,10 @@ const (
 )
 
 // WhisparrClient is the REST client for one Whisparr v3 instance.
-type WhisparrClient struct{ inner LidarrClient }
+type WhisparrClient struct{ app }
 
 // Whisparr reads the same instance as a Whisparr: the transport and key are shared, only the API version differs.
-func (c LidarrClient) Whisparr() WhisparrClient { return WhisparrClient{inner: c} }
-
-// SystemStatus is the connection test.
-func (c WhisparrClient) SystemStatus(ctx context.Context) (LidarrStatus, error) {
-	var status LidarrStatus
-	if err := c.inner.get(ctx, "/api/v3/system/status", &status); err != nil {
-		return LidarrStatus{}, err
-	}
-	return status, nil
-}
-
-// RootFolders answers the instance's root folders.
-func (c WhisparrClient) RootFolders(ctx context.Context) ([]LidarrRootFolder, error) {
-	var folders []LidarrRootFolder
-	if err := c.inner.get(ctx, "/api/v3/rootfolder", &folders); err != nil {
-		return nil, err
-	}
-	return folders, nil
-}
+func (c LidarrClient) Whisparr() WhisparrClient { return WhisparrClient{app{inner: c, version: "v3"}} }
 
 // Items answers every scene and film of the instance. Whisparr answers a large library as one response of over a hundred
 // megabytes, minutes in coming, so it is decoded as it arrives.
@@ -154,47 +134,4 @@ func (c WhisparrClient) Studios(ctx context.Context) ([]WhisparrStudio, error) {
 		return nil, err
 	}
 	return studios, nil
-}
-
-// QualityProfiles answers the instance's quality profiles.
-func (c WhisparrClient) QualityProfiles(ctx context.Context) ([]ScoredProfile, error) {
-	var profiles []ScoredProfile
-	if err := c.inner.get(ctx, "/api/v3/qualityprofile", &profiles); err != nil {
-		return nil, err
-	}
-	return profiles, nil
-}
-
-// DownloadClients answers the instance's download clients.
-func (c WhisparrClient) DownloadClients(ctx context.Context) ([]DownloadClient, error) {
-	return c.inner.downloadClients(ctx, "/api/v3/downloadclient")
-}
-
-// RemotePathMappings answers the instance's Remote Path Mappings.
-func (c WhisparrClient) RemotePathMappings(ctx context.Context) ([]RemotePathMapping, error) {
-	return c.inner.remotePathMappings(ctx, "/api/v3/remotepathmapping")
-}
-
-// MediaManagement answers the instance's Media Management settings.
-func (c WhisparrClient) MediaManagement(ctx context.Context) (MediaManagement, error) {
-	var settings MediaManagement
-	if err := c.inner.get(ctx, "/api/v3/config/mediamanagement", &settings); err != nil {
-		return MediaManagement{}, err
-	}
-	return settings, nil
-}
-
-// ImportLists answers the instance's import lists.
-func (c WhisparrClient) ImportLists(ctx context.Context) ([]ImportList, error) {
-	return c.inner.importLists(ctx, "/api/v3/importlist")
-}
-
-// Indexers answers the instance's indexers.
-func (c WhisparrClient) Indexers(ctx context.Context) ([]Indexer, error) {
-	return c.inner.indexers(ctx, "/api/v3/indexer")
-}
-
-// SetMonitored writes the monitored flag of one scene, performer or studio, by its resource path and id.
-func (c WhisparrClient) SetMonitored(ctx context.Context, path string, id int64, monitored bool) error {
-	return c.inner.SetMonitored(ctx, path, id, monitored)
 }
