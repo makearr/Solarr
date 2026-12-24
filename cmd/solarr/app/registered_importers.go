@@ -142,7 +142,7 @@ func (p *process) comicImporter() comic.Importer {
 func (p *process) musicImporter() music.Importer {
 	return music.NewImporter(music.ImporterConfig{
 		Tool: p.mediaTool(), Search: p.musicBrainzProvider(), Albums: p.albumLookup(), AcoustID: p.acoustIDLookup(), Videos: p.musicBrainzProvider(), WantedVideo: p.acquisitionVideo, Kinds: p.libraryKind,
-		Committer: pushingCommitter{inner: p.importCommitter(), push: p.afterPlacing}, Provenance: p.acquisitionReleaseGroups, Profile: p.musicProfileGate(), Logger: p.logger,
+		Committer: pushingCommitter{Committer: p.importCommitter(), push: p.afterPlacing}, Provenance: p.acquisitionReleaseGroups, Profile: p.musicProfileGate(), Logger: p.logger,
 		Audio:     p.audioGate(),
 		Spoken:    music.BrainzSpoken{Provider: p.musicBrainzProvider()},
 		Threshold: p.acceptThreshold, Categories: settingsview.Categories{Cache: p.cache},
@@ -223,17 +223,19 @@ func (p *process) adultImporter() adult.Importer {
 	})
 }
 
-// pushingCommitter tells the media servers of each album the music committer placed.
+var _ music.PlanningCommitter = pushingCommitter{}
+
+// pushingCommitter tells the media servers of each album the music committer placed; embedded, so nothing it can do is lost.
 type pushingCommitter struct {
-	inner music.Committer
-	push  func(ctx context.Context, categoryID, workID int64)
+	music.Committer
+	push func(ctx context.Context, categoryID, workID int64)
 }
 
 func (c pushingCommitter) CommitMatchedUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, best model.Identification, tags music.Resolved,
 	categoryID int64, matched *music.AlbumPlacement, ladder []string, releaseTitle string,
 ) (music.Placed, error) {
-	placed, err := c.inner.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, matched, ladder, releaseTitle)
+	placed, err := c.Committer.CommitMatchedUnit(ctx, sourceRoot, unit, best, tags, categoryID, matched, ladder, releaseTitle)
 	if err == nil {
 		c.push(ctx, categoryID, placed.WorkID)
 	}
@@ -244,7 +246,7 @@ func (c pushingCommitter) CommitVideoUnit(
 	ctx context.Context, sourceRoot string, unit inspect.Unit, probes []mediatool.Probe, identities []*music.VideoIdentity, categoryID int64, ladder []string,
 	releaseTitle string,
 ) (music.Placed, error) {
-	placed, err := c.inner.CommitVideoUnit(ctx, sourceRoot, unit, probes, identities, categoryID, ladder, releaseTitle)
+	placed, err := c.Committer.CommitVideoUnit(ctx, sourceRoot, unit, probes, identities, categoryID, ladder, releaseTitle)
 	if err == nil {
 		c.push(ctx, categoryID, placed.WorkID)
 	}
@@ -252,7 +254,7 @@ func (c pushingCommitter) CommitVideoUnit(
 }
 
 func (c pushingCommitter) IdentifyUnverified(ctx context.Context, fromWorkID int64, best model.Identification, categoryID int64) (music.Placed, error) {
-	placed, err := c.inner.IdentifyUnverified(ctx, fromWorkID, best, categoryID)
+	placed, err := c.Committer.IdentifyUnverified(ctx, fromWorkID, best, categoryID)
 	if err == nil {
 		c.push(ctx, categoryID, placed.WorkID)
 	}

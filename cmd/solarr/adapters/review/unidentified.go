@@ -12,7 +12,6 @@ import (
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
-	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/media"
 	"github.com/makearr/Solarr/internal/moving/mover"
 	"github.com/makearr/Solarr/internal/moving/renamejob"
@@ -139,7 +138,10 @@ func (a UnidentifiedResolver) RematchWork(ctx context.Context, workID, categoryI
 	if err != nil {
 		return 0, err
 	}
-	wanted := slices.ContainsFunc(items, func(item librarydb.DesiredItem) bool { return item.Monitored == 1 })
+	wanted := false
+	for _, item := range items {
+		wanted = wanted || item.Monitored == 1
+	}
 	target, err := rematcher.Rematch(ctx, categoryID, workID, media.Placement{Provider: provider, ExternalID: externalID})
 	switch {
 	case errors.Is(err, media.ErrNotWired):

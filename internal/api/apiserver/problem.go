@@ -174,7 +174,9 @@ func writeError(w http.ResponseWriter, logger *slog.Logger, err error) {
 	case errors.Is(err, ErrFileMismatch):
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "May be another track", err.Error())
 	case errors.Is(err, ErrInvalidChoice):
-		writeProblem(w, logger, http.StatusBadRequest, TypeBadRequest, "Bad request", err.Error())
+		// The reason is for a person; the marker in front of it is not.
+		reason := strings.TrimPrefix(err.Error(), ErrInvalidChoice.Error()+": ")
+		writeProblem(w, logger, http.StatusBadRequest, TypeBadRequest, "Bad request", reason)
 
 	case errors.Is(err, ErrFollowSourceMissing):
 		writeProblem(w, logger, http.StatusConflict, TypeConflict, "Cannot follow yet", err.Error())
