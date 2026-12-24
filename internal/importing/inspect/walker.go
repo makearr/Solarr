@@ -51,9 +51,9 @@ type Walker struct{}
 func NewWalker() Walker { return Walker{} }
 
 // EstimateUnits counts the units a Walk would emit without probing or persisting (one readdir and one stat per file), using the same WALK/GROUP logic; it undercounts where only tag evidence would split a directory, an accepted inaccuracy for a progress ETA (todo 4.21), and is deliberately a second walk, opt-in.
-func EstimateUnits(ctx context.Context, fsys fsx.FS, root string) (int, error) {
+func EstimateUnits(ctx context.Context, fsys fsx.FS, root string, only map[string]bool) (int, error) {
 	var total int
-	_, err := NewWalker().Walk(ctx, fsys, root, WalkState{}, WalkOptions{},
+	_, err := NewWalker().Walk(ctx, fsys, root, WalkState{}, WalkOptions{Only: only},
 		func(_ context.Context, units []Unit) error {
 			total += len(units)
 			return nil
@@ -303,7 +303,7 @@ func readDirectory(
 
 	for _, entry := range entries {
 		if entry.IsDir {
-			if entry.Name != RecycleFolder && entry.Name != recycleBinFolder {
+			if entry.Name != RecycleFolder && entry.Name != recycleBinFolder && opts.leadsToFile(path.Join(relative, entry.Name)) {
 				dirs = append(dirs, entry)
 			}
 			continue
@@ -334,6 +334,19 @@ func readDirectory(
 		}
 	}
 	return media, other, dirs, nil
+}
+
+// leadsToFile says a folder is worth entering: some wanted file lies below it, or every file is wanted.
+func (o WalkOptions) leadsToFile(relative string) bool {
+	if o.Only == nil {
+		return true
+	}
+	for file := range o.Only {
+		if strings.HasPrefix(file, relative+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // bareNumberRe is a folder named by its number alone.

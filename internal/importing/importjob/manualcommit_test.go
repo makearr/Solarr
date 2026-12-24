@@ -791,3 +791,29 @@ func TestManualCommitter_CommitAnywayRefusesAGuessBelowTheLibrarysFloor(t *testi
 		t.Fatalf("identify as: %v with %d requests, want it placed", err, len(own.requests))
 	}
 }
+
+// A held loose file is placed from the folder it lies in, itself alone.
+func TestManualCommitter_CommitHeldPlacesALooseFileAlone(t *testing.T) {
+	fx := newFixture(t, "One.flac", "Two.flac")
+	loose := filepath.Join(root, "One.flac")
+	fx.tool.byPath[loose] = mediatool.Tags{"musicbrainz_releasegroupid": releaseGroupMBID}
+	catID := int64(7)
+	if err := fx.run(t, fx.job(t, 0.99), importjob.Payload{SourcePath: loose, Origin: library.ImportOriginWatched, CategoryID: &catID}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	done, err := fx.sessions().List(t.Context(), library.ImportDone, false)
+	if err != nil || len(done) != 1 {
+		t.Fatalf("List: %v, %+v", err, done)
+	}
+	units, err := fx.sessions().ListUnits(t.Context(), done[0].ID)
+	if err != nil || len(units) != 1 || units[0].Decision != library.UnitQueue {
+		t.Fatalf("units = %+v, %v, want one QUEUE unit", units, err)
+	}
+	committer := &fakeCommitter{workID: seedWork(t, fx)}
+	if _, err := manualCommitter(fx, committer).CommitHeld(t.Context(), units[0].ID); err != nil {
+		t.Fatalf("CommitHeld: %v", err)
+	}
+	if call := committer.calls[0]; call.sourceRoot != root || !slices.Equal(call.mediaPaths, []string{"One.flac"}) {
+		t.Errorf("call = %+v, want the one file below %s", call, root)
+	}
+}

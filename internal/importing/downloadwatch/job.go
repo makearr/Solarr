@@ -13,6 +13,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/importing/importjob"
+	"github.com/makearr/Solarr/internal/importing/inspect"
+	"github.com/makearr/Solarr/internal/importing/unpack"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
@@ -96,8 +98,18 @@ func (j *Job) watchOne(ctx context.Context, folder settings.DownloadFolder) erro
 		return fmt.Errorf("%s names no library; choose one under Storage, Download folders", folder.Path)
 	}
 	settledBefore := j.config.Clock.Now().Add(-j.config.Settle)
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir {
+			names = append(names, entry.Name)
+		}
+	}
 	for _, entry := range entries {
 		if strings.HasPrefix(entry.Name, ".") {
+			continue
+		}
+		// A loose file is an import of its own when it holds media; a note, a picture or a later archive volume is none.
+		if !entry.IsDir && inspect.ClassOfName(entry.Name) != inspect.ClassMedia && !unpack.OpensAlone(entry.Name, names) {
 			continue
 		}
 		source := path.Join(folder.Path, entry.Name)

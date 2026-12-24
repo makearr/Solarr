@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path"
 	"slices"
 	"strings"
 
@@ -66,6 +67,8 @@ type Request struct {
 	// AcquisitionID is the download this import brings in, nil for a folder a person pointed at.
 	AcquisitionID *int64
 	SourcePath    string
+	// Loose says the unit is a file with no folder of its own: SourcePath is a folder of unrelated downloads, whose name says nothing.
+	Loose bool
 	// ReleaseTitle is the release name the download was grabbed as, the one place an obfuscated download keeps it;
 	// empty for a folder a person pointed at.
 	ReleaseTitle string
@@ -87,6 +90,19 @@ type Request struct {
 	DeferLead bool
 	// Names is what the name stage matched each unit to before any file was read, parallel to Units; nil when it ran for none.
 	Names []UnitMatch
+}
+
+// FolderName is the name the download's own folder says, empty for a loose file.
+func (r Request) FolderName() string { return folderName(r.SourcePath, r.Loose) }
+
+// FolderName is Request.FolderName.
+func (r MatchRequest) FolderName() string { return folderName(r.SourcePath, r.Loose) }
+
+func folderName(sourcePath string, loose bool) string {
+	if loose || sourcePath == "" {
+		return ""
+	}
+	return path.Base(sourcePath)
 }
 
 // NameOf is what the name stage matched unit index to, the zero match when it ran for none.
@@ -127,6 +143,8 @@ type MatchRequest struct {
 	CategoryID int64
 	// SourcePath is what the units' paths are relative to: a download, or the library root a scan sweeps.
 	SourcePath string
+	// Loose is Request.Loose.
+	Loose bool
 	// RootFolderID is the library root a scan sweeps; 0 for an import.
 	RootFolderID int64
 	// AcquisitionID is the download an import brings in, nil for a folder a person pointed at and for a scan.
@@ -167,7 +185,7 @@ type Matcher interface {
 // MatchRequestOf is the question an import's batch asks of its type: the same units, read or by their names only.
 func MatchRequestOf(request Request, namesOnly bool) MatchRequest {
 	return MatchRequest{
-		CategoryID: request.CategoryID, SourcePath: request.SourcePath, AcquisitionID: request.AcquisitionID,
+		CategoryID: request.CategoryID, SourcePath: request.SourcePath, Loose: request.Loose, AcquisitionID: request.AcquisitionID,
 		Units: request.Units, NamesOnly: namesOnly, Threshold: request.Threshold, Rivals: request.Rivals, DeferLead: request.DeferLead,
 	}
 }
@@ -372,6 +390,8 @@ type HeldRequest struct {
 	AcquisitionID *int64
 	SourcePath    string
 	Unit          inspect.Unit
+	// Loose is Request.Loose.
+	Loose bool
 	// WorkID is what the import resolved the unit to, 0 when it found nothing.
 	WorkID int64
 	// As is the work a person named instead; nil places the unit as resolved.

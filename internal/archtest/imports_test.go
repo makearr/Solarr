@@ -245,7 +245,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/importing/unpack":  {"internal/importing/inspect", "internal/platform/archive", "internal/platform/fsx"},
 	// Watches download folders: lists, checks an entry has settled, enqueues an import.
 	"internal/importing/downloadwatch": {
-		"internal/db/library", "internal/db/settings", "internal/importing/importjob", "internal/jobs",
+		"internal/db/library", "internal/db/settings", "internal/importing/importjob", "internal/importing/inspect", "internal/importing/unpack", "internal/jobs",
 		"internal/platform/clock", "internal/platform/fsx",
 	},
 	// ADR-50's own detection (todo 4.11): pure grouping over caller-supplied
@@ -399,7 +399,7 @@ var allowedInternalImports = map[string][]string{
 	// ADR-48's import.inspect job: internal/importing/inspect for WALK/GROUP/SHAPE,
 	// internal/identify/model for the ADR-24 chain's own types; every media type is reached
 	// through internal/importing/batch, as internal/scanning/scan reaches its Consumer.
-	"internal/importing/importjob": {"internal/platform/parallel", "internal/importing/batch",
+	"internal/importing/importjob": {"internal/platform/parallel", "internal/platform/filekind", "internal/importing/batch",
 		"internal/platform/clock", "internal/platform/fsx", "internal/importing/inspect", "internal/importing/unpack", "internal/platform/archive", "internal/importing/pack",
 		"internal/jobs", "internal/db/library", "internal/identify/model", "internal/platform/events",
 	},

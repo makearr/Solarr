@@ -173,7 +173,7 @@ func TestEstimateUnits_MatchesARealWalkWithNoTagEvidence(t *testing.T) {
 	)
 	units, _ := walkAll(t, tr, inspect.WalkOptions{})
 
-	estimate, err := inspect.EstimateUnits(t.Context(), tr.fsys, root)
+	estimate, err := inspect.EstimateUnits(t.Context(), tr.fsys, root, nil)
 	if err != nil {
 		t.Fatalf("EstimateUnits: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestEstimateUnits_MatchesARealWalkWithNoTagEvidence(t *testing.T) {
 // probe, so it undercounts one real unit as one.
 func TestEstimateUnits_UndercountsATagOnlySplit(t *testing.T) {
 	tr := newTree(t, "Messy/01 Track.flac", "Messy/02 Track.flac")
-	estimate, err := inspect.EstimateUnits(t.Context(), tr.fsys, root)
+	estimate, err := inspect.EstimateUnits(t.Context(), tr.fsys, root, nil)
 	if err != nil {
 		t.Fatalf("EstimateUnits: %v", err)
 	}

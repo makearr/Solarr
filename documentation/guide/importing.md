@@ -50,6 +50,12 @@ is never touched.
 A comic issue that arrives as a folder of page images is packed into one cbz in the same workspace and imported
 as that file; see [Comics](../reference/comics.md#folders-of-page-images).
 
+## A single file without a folder (🟡)
+
+A film, episode, book, track or archive lying directly in a watched download folder is an import of its own, and so is a
+download that is one file. The subtitles named after it (`Film.de.srt` beside `Film.mkv`) go along; the other files of
+the folder are left alone.
+
 ## A folder held for review (🟡)
 
 - **Commit anyway** places it as its best match.

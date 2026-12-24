@@ -69,7 +69,7 @@ func PlaceSingleFile(
 	}
 	if len(roots) > 0 && kind.Probe != nil {
 		if measured, ok := kind.Probe(ctx, sourceAbs); ok {
-			rejection, err := RefuseWorse(ctx, deps, request.CategoryID, workID, measured, sourceAbs, cmp.Or(request.ReleaseTitle, path.Base(request.SourcePath)))
+			rejection, err := RefuseWorse(ctx, deps, request.CategoryID, workID, measured, sourceAbs, cmp.Or(request.ReleaseTitle, request.FolderName()))
 			if err != nil {
 				return nil, err
 			}

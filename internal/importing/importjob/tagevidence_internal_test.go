@@ -32,7 +32,7 @@ func TestWalkOptions_TagsForComesFromTheImporterThatReadsTags(t *testing.T) {
 		"no library, unassigned":    {Payload{}, true},
 		"best match with no choice": {Payload{BestMatch: true}, true},
 	} {
-		if got := job.walkOptions(tc.payload).TagsFor != nil; got != tc.want {
+		if got := job.walkOptions("/in", tc.payload).TagsFor != nil; got != tc.want {
 			t.Errorf("%s: TagsFor set = %v, want %v", name, got, tc.want)
 		}
 	}
@@ -52,7 +52,7 @@ func TestWalkOptions_BestMatchFindsAnyImporterThatReadsTags(t *testing.T) {
 		"best match, unassigned is tv": {Payload{BestMatch: true}, true},
 		"no library, unassigned is tv": {Payload{}, false},
 	} {
-		if got := job.walkOptions(tc.payload).TagsFor != nil; got != tc.want {
+		if got := job.walkOptions("/in", tc.payload).TagsFor != nil; got != tc.want {
 			t.Errorf("%s: TagsFor set = %v, want %v", name, got, tc.want)
 		}
 	}

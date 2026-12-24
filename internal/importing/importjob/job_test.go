@@ -506,22 +506,25 @@ func TestJob_RecordsFailedForAnUnreadableUnit(t *testing.T) {
 	}
 }
 
-// A source that is a file, not a folder, cannot be walked: the session fails with that reason at once instead of
-// the executor retrying an inspection that never ends.
-func TestJob_FailsASessionWhoseSourceIsAFile(t *testing.T) {
-	fx := newFixture(t, "Artist/Album/01.flac")
+// A loose file is one import of its own: the session keeps the file's own path, and what else lies beside it is another download's.
+func TestJob_ImportsALooseFileAlone(t *testing.T) {
+	fx := newFixture(t, "One.flac", "Two.flac", "Artist/Album/01.flac")
+	loose := filepath.Join(root, "One.flac")
 
-	job := fx.job(t, 0.90)
-	err := fx.run(t, job, importjob.Payload{SourcePath: filepath.Join(root, "Artist/Album/01.flac"), Origin: library.ImportOriginWatched})
-	if err == nil || jobs.Classify(err) == jobs.ClassRetryable {
-		t.Fatalf("Run error = %v, want a terminal failure", err)
+	if err := fx.run(t, fx.job(t, 0.90), importjob.Payload{SourcePath: loose, Origin: library.ImportOriginWatched}); err != nil {
+		t.Fatalf("Run: %v", err)
 	}
-	failed, err := fx.sessions().List(t.Context(), library.ImportFailed, false)
-	if err != nil {
-		t.Fatalf("List: %v", err)
+	list, err := fx.sessions().List(t.Context(), library.ImportDone, false)
+	if err != nil || len(list) != 1 || list[0].SourcePath != loose {
+		t.Fatalf("sessions = %+v, %v, want one done for the file", list, err)
 	}
-	if len(failed) != 1 || failed[0].Error != "the source is a file, not a folder" {
-		t.Fatalf("failed sessions = %+v, want one with the reason", failed)
+	units, err := fx.sessions().ListUnits(t.Context(), list[0].ID)
+	if err != nil || len(units) != 1 || units[0].RelPath != "" || units[0].FileCount != 1 {
+		t.Fatalf("units = %+v, %v, want one of one file", units, err)
+	}
+	media, err := fx.sessions().ListUnitMedia(t.Context(), units[0].ID)
+	if err != nil || len(media) != 1 || media[0].RelPath != "One.flac" {
+		t.Errorf("media = %+v, %v, want the file kept for a commit by hand", media, err)
 	}
 }
 

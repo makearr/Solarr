@@ -65,6 +65,7 @@ func ActionKeyOf(payload Payload) string {
 
 // Payload is what an import job carries.
 type Payload struct {
+	// SourcePath is the folder to import, or one loose file.
 	SourcePath    string `json:"source_path"`
 	Origin        string `json:"origin"`
 	CategoryID    *int64 `json:"category_id,omitempty"`
@@ -74,7 +75,7 @@ type Payload struct {
 	Preview bool `json:"preview,omitempty"`
 	// TransferLadder is a download folder's own order; empty keeps the Import screen's.
 	TransferLadder []string `json:"transfer_ladder,omitempty"`
-	// Only limits the import to these files, relative to SourcePath: the finished ones of a download that stalled.
+	// Only limits the import to these files, relative to the source's folder: the finished ones of a download that stalled.
 	Only []string `json:"only,omitempty"`
 	// BestMatch routes each unit of a session without a library to the library that fits it, instead of holding it.
 	BestMatch bool `json:"best_match,omitempty"`
@@ -333,7 +334,7 @@ func (j *Job) unpack(ctx context.Context, payload Payload) (workspace string, op
 // into the workspace. Only an import into a library whose type packs does: a Best match would turn a music
 // download's scans into a comic.
 func (j *Job) packFolders(ctx context.Context, payload Payload, workspace string, archivesOpened bool) (packed int, pages []string) {
-	if payload.CategoryID == nil {
+	if _, loose := unitsRoot(j.fsys, payload.SourcePath); payload.CategoryID == nil || loose != nil {
 		return 0, nil
 	}
 	importer, _ := j.importerFor(payload.CategoryID)
@@ -375,6 +376,9 @@ func (j *Job) limits() archive.Limits {
 
 // hasMedia reports whether the source holds media files of its own, beside its archives.
 func (j *Job) hasMedia(ctx context.Context, sourcePath string) bool {
+	if info, err := j.fsys.Stat(sourcePath); err == nil && !info.IsDir {
+		return isMedia(sourcePath)
+	}
 	files, err := inspect.ListFiles(ctx, j.fsys, sourcePath, 0)
 	if err != nil {
 		return true
@@ -399,32 +403,28 @@ func (j *Job) runSession(ctx context.Context, job jobs.Job, payload Payload) err
 		j.publishProgress(ctx, sessionID, importPhaseCancelled, "")
 		return j.sessions.Finish(ctx, sessionID, library.ImportCancelled, j.clock.Now().Unix(), "")
 	}
-	if info, statErr := j.fsys.Stat(payload.SourcePath); statErr == nil && !info.IsDir {
-		const reason = "the source is a file, not a folder"
-		if err := j.sessions.Finish(context.WithoutCancel(ctx), sessionID, library.ImportFailed, j.clock.Now().Unix(), reason); err != nil {
-			return err
-		}
-		j.publishProgress(context.WithoutCancel(ctx), sessionID, importPhaseFailed, "")
-		return jobs.Terminalf("importjob.source", payload.SourcePath, errors.New(reason))
+	root, own := unitsRoot(j.fsys, payload.SourcePath)
+	if own != nil {
+		payload.Only = own
 	}
-	j.estimateOnce(ctx, sessionID, payload.SourcePath)
+	j.estimateOnce(ctx, sessionID, root, payload.Only)
 	j.publishProgress(ctx, sessionID, importPhaseWalking, "")
 	j.reportProgress(ctx, sessionID, job.Progress)
 
 	if cursor == "" && len(done) == 0 {
-		j.listFirst(ctx, sessionID, payload)
+		j.listFirst(ctx, sessionID, root, payload)
 		defer j.dropProvisional(sessionID)
 	}
 	var result inspect.WalkResult
 	if cursor != walkFinished {
-		result, err = inspect.NewWalker().Walk(ctx, j.fsys, payload.SourcePath, inspect.WalkState{Cursor: cursor},
-			j.walkOptions(payload),
+		result, err = inspect.NewWalker().Walk(ctx, j.fsys, root, inspect.WalkState{Cursor: cursor},
+			j.walkOptions(root, payload),
 			func(ctx context.Context, batch []inspect.Unit) error {
 				batch, err := j.undecided(ctx, done, batch)
 				if err != nil || len(batch) == 0 {
 					return err
 				}
-				err = j.commitCluster(ctx, sessionID, payload.SourcePath, threshold, payload.Preview,
+				err = j.commitCluster(ctx, sessionID, root, own != nil, threshold, payload.Preview,
 					payload.BestMatch, payload.TransferLadder, batch)
 				j.reportProgress(ctx, sessionID, job.Progress)
 				return err
@@ -687,7 +687,7 @@ func sameAcquisition(a, b *int64) bool {
 }
 
 // estimateOnce persists inspect.EstimateUnits the first time only; a failure is logged and ignored (a courtesy, as in publishProgress) because a wrong ETA is worse than none.
-func (j *Job) estimateOnce(ctx context.Context, sessionID int64, sourcePath string) {
+func (j *Job) estimateOnce(ctx context.Context, sessionID int64, root string, only []string) {
 	session, err := j.sessions.Get(ctx, sessionID)
 	if err != nil {
 		j.logger.Warn("could not read session before estimating units", slog.Any("error", err))
@@ -696,9 +696,9 @@ func (j *Job) estimateOnce(ctx context.Context, sessionID int64, sourcePath stri
 	if session.UnitsEstimated != nil {
 		return
 	}
-	estimate, err := inspect.EstimateUnits(ctx, j.fsys, sourcePath)
+	estimate, err := inspect.EstimateUnits(ctx, j.fsys, root, onlyThese(only))
 	if err != nil {
-		j.logger.Warn("import unit estimate failed", slog.String("source_path", sourcePath), slog.Any("error", err))
+		j.logger.Warn("import unit estimate failed", slog.String("source_path", root), slog.Any("error", err))
 		return
 	}
 	if err := j.sessions.SetUnitsEstimated(ctx, sessionID, int64(estimate)); err != nil {
@@ -782,7 +782,7 @@ func (j *Job) poisonedByExclusion(unit inspect.Unit, mediaType string, categoryI
 // their media type to identify, decide and place. The session's category is read here rather than taken from the
 // payload: a library assigned while the session walks places every cluster after it.
 func (j *Job) commitCluster(
-	ctx context.Context, sessionID int64, sourcePath string, threshold float64, preview, bestMatch bool,
+	ctx context.Context, sessionID int64, root string, loose bool, threshold float64, preview, bestMatch bool,
 	ladder []string, batch []inspect.Unit,
 ) error {
 	session, err := j.sessions.Get(ctx, sessionID)
@@ -799,7 +799,7 @@ func (j *Job) commitCluster(
 		routes = j.routeBySession(session.CategoryID, batch)
 	}
 
-	j.screenRoutes(ctx, sourcePath, session.CategoryID != nil, routes)
+	j.screenRoutes(ctx, root, session.CategoryID != nil, routes)
 
 	for i := range routes {
 		if routes[i].unit.Leftover != "" {
@@ -833,7 +833,8 @@ func (j *Job) commitCluster(
 			// Undecided until its decision is written: a retry inspects it again.
 			Reason: model.ReasonIdentifying,
 		}
-		if sharing[route.unit.Directory] > 1 {
+		// Neither a shared folder nor a loose file's can be walked again to find the unit.
+		if sharing[route.unit.Directory] > 1 || loose {
 			newUnits[i].Media = unitMedia(route.unit)
 		}
 	}
@@ -881,7 +882,7 @@ func (j *Job) commitCluster(
 	}
 	for _, group := range groups {
 		request := importbatch.Request{
-			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: sourcePath,
+			SessionID: sessionID, AcquisitionID: session.AcquisitionID, SourcePath: root, Loose: loose,
 			Preview: preview, Ladder: ladder, Threshold: threshold,
 		}
 		if group.category != nil {
@@ -910,7 +911,7 @@ func (j *Job) commitCluster(
 		if err := j.sessions.SetUnitDecisions(ctx, sessionID, groupDecisions); err != nil {
 			return fmt.Errorf("importjob: record decisions: %w", err)
 		}
-		origin := j.releases.originOf(ctx, group.importer, session.AcquisitionID, sourcePath)
+		origin := j.releases.originOf(ctx, group.importer, session.AcquisitionID, nameOfSource(session.SourcePath, loose))
 		for k, i := range group.members {
 			if result.Placements[k] == nil {
 				continue
@@ -1091,7 +1092,7 @@ func (j *Job) tagEvidenceFor(payload Payload) importbatch.TagEvidence {
 
 // walkOptions are the inspection options of a category's media type, or the loosest of every library's for a Best
 // match import: the size floor, whether ebooks count, and the files asked for.
-func (j *Job) walkOptions(payload Payload) inspect.WalkOptions {
+func (j *Job) walkOptions(root string, payload Payload) inspect.WalkOptions {
 	var options inspect.WalkOptions
 	if payload.BestMatch && payload.CategoryID == nil {
 		options.MediaSizeFloorBytes, options.Books = j.loosestWalk(j.routableLibraries())
@@ -1100,23 +1101,30 @@ func (j *Job) walkOptions(payload Payload) inspect.WalkOptions {
 	}
 	if tagged := j.tagEvidenceFor(payload); tagged != nil {
 		options.TagsFor = func(ctx context.Context, relPaths []string) (inspect.TagGrouper, error) {
-			return tagged.InspectTags(ctx, payload.SourcePath, relPaths)
+			return tagged.InspectTags(ctx, root, relPaths)
 		}
 	}
-	if len(payload.Only) > 0 {
-		options.Only = make(map[string]bool, len(payload.Only))
-		for _, file := range payload.Only {
-			options.Only[file] = true
-		}
-	}
+	options.Only = onlyThese(payload.Only)
 	return options
+}
+
+// onlyThese is a walk's file filter; nil takes every file.
+func onlyThese(files []string) map[string]bool {
+	if len(files) == 0 {
+		return nil
+	}
+	only := make(map[string]bool, len(files))
+	for _, file := range files {
+		only[file] = true
+	}
+	return only
 }
 
 // listFirst records every unit the folder holds by what a listing shows (folders and file names, no tag or content read)
 // before the identifying pass starts, so the whole batch is visible as "identifying" at once, then names each one from
 // its names alone. A failure only costs that early view: the identifying pass finds the same units.
-func (j *Job) listFirst(ctx context.Context, sessionID int64, payload Payload) {
-	options := j.walkOptions(payload)
+func (j *Job) listFirst(ctx context.Context, sessionID int64, root string, payload Payload) {
+	options := j.walkOptions(root, payload)
 	options.TagsFor = nil
 	if stale, err := j.sessions.ProvisionalUnits(ctx, sessionID); err == nil && len(stale) > 0 {
 		j.deleteProvisional(ctx, sessionID, slices.Collect(maps.Values(stale)))
@@ -1124,7 +1132,7 @@ func (j *Job) listFirst(ctx context.Context, sessionID int64, payload Payload) {
 	found := map[string][]int64{}
 	var listed []inspect.Unit
 	var listedIDs []int64
-	_, err := inspect.NewWalker().Walk(ctx, j.fsys, payload.SourcePath, inspect.WalkState{}, options,
+	_, err := inspect.NewWalker().Walk(ctx, j.fsys, root, inspect.WalkState{}, options,
 		func(ctx context.Context, batch []inspect.Unit) error {
 			units := make([]library.NewUnit, len(batch))
 			for i, unit := range batch {
@@ -1163,7 +1171,7 @@ func (j *Job) listFirst(ctx context.Context, sessionID int64, payload Payload) {
 			slog.Int64("session_id", sessionID), slog.Any("error", err))
 		return
 	}
-	j.nameStage(ctx, sessionID, payload, listed, listedIDs)
+	j.nameStage(ctx, sessionID, root, payload, listed, listedIDs)
 }
 
 // nameStageChunk is how many units one name-matching call takes, so the first matches show while the rest still wait.
@@ -1171,7 +1179,7 @@ const nameStageChunk = 40
 
 // nameStage matches the listed units to works by name alone, shows each match of at least batch.NameMatchFloor on its
 // provisional unit, and keeps it for the identifying pass, which commits only when the files agree.
-func (j *Job) nameStage(ctx context.Context, sessionID int64, payload Payload, listed []inspect.Unit, ids []int64) {
+func (j *Job) nameStage(ctx context.Context, sessionID int64, root string, payload Payload, listed []inspect.Unit, ids []int64) {
 	if payload.CategoryID == nil || len(listed) == 0 {
 		return
 	}
@@ -1191,7 +1199,7 @@ func (j *Job) nameStage(ctx context.Context, sessionID int64, payload Payload, l
 		to := min(from+nameStageChunk, len(listed))
 		request := importbatch.Request{
 			SessionID: sessionID, CategoryID: *payload.CategoryID, AcquisitionID: session.AcquisitionID,
-			SourcePath: payload.SourcePath, Units: listed[from:to], UnitIDs: ids[from:to], Threshold: session.Threshold,
+			SourcePath: root, Loose: root != payload.SourcePath, Units: listed[from:to], UnitIDs: ids[from:to], Threshold: session.Threshold,
 		}
 		var shown []library.UnitDecision
 		for k, match := range importer.MatchUnits(ctx, importbatch.MatchRequestOf(request, true)) {

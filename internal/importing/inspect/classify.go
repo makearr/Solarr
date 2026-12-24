@@ -64,6 +64,9 @@ func isArchivePart(name string) bool {
 	return strings.Contains(lower, ".part") && strings.HasSuffix(lower, ".rar")
 }
 
+// ClassOfName is what a file's name alone says it is, whatever its size.
+func ClassOfName(name string) Class { return classify(name, 0, 0, true) }
+
 // classify assigns one class to a file by name and size; below floor a media extension is Junk (ADR-48's "sample.mp3"). Ebooks count as media only for a book library's import.
 func classify(relPath string, sizeBytes, floor int64, books bool) Class {
 	name := path.Base(relPath)

@@ -2,7 +2,6 @@ package importjob
 
 import (
 	"context"
-	"path"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	importbatch "github.com/makearr/Solarr/internal/importing/batch"
@@ -18,12 +17,12 @@ type releaseNotes struct {
 
 // originOf is what to keep for the files an importer placed from a download, or from a folder that is named like a
 // release; nil when the media type cannot read release names or the name says nothing.
-func (n releaseNotes) originOf(ctx context.Context, importer importbatch.Importer, acquisitionID *int64, sourcePath string) *library.ReleaseOrigin {
+func (n releaseNotes) originOf(ctx context.Context, importer importbatch.Importer, acquisitionID *int64, name string) *library.ReleaseOrigin {
 	reader, ok := importer.(importbatch.ReleaseReader)
 	if !ok || n.clock == nil {
 		return nil
 	}
-	origin := library.ReleaseOrigin{Title: path.Base(sourcePath), GrabbedAt: n.clock.Now().Unix()}
+	origin := library.ReleaseOrigin{Title: name, GrabbedAt: n.clock.Now().Unix()}
 	if acquisitionID != nil {
 		if n.acquisitions == nil {
 			return nil

@@ -31,6 +31,38 @@ func Find(ctx context.Context, fsys fsx.FS, root string) ([]string, error) {
 	return primaries(files), nil
 }
 
+// archivesOf is Find for an import source, which may be one loose archive: root is what the paths are relative to.
+func archivesOf(ctx context.Context, fsys fsx.FS, source string) (root string, archives []string, err error) {
+	info, err := fsys.Stat(source)
+	if err != nil || info.IsDir {
+		archives, err = Find(ctx, fsys, source)
+		return source, archives, err
+	}
+	entries, err := fsys.ReadDir(path.Dir(source))
+	if err != nil {
+		return "", nil, err
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir {
+			names = append(names, entry.Name)
+		}
+	}
+	if OpensAlone(path.Base(source), names) {
+		archives = []string{path.Base(source)}
+	}
+	return path.Dir(source), archives, nil
+}
+
+// OpensAlone says a file of a folder is an archive to open: a single one, or the first volume of a set among names.
+func OpensAlone(name string, names []string) bool {
+	files := make([]inspect.File, len(names))
+	for index, other := range names {
+		files[index] = inspect.File{RelPath: other, Class: inspect.ClassOfName(other)}
+	}
+	return slices.Contains(primaries(files), name)
+}
+
 // isComicBook says the file is a comic archive: a book's media, not a package to open.
 func isComicBook(name string) bool {
 	switch strings.ToLower(path.Ext(name)) {
@@ -73,7 +105,7 @@ func primaries(files []inspect.File) []string {
 // extension, and then every archive found inside those, up to limits.MaxDepth levels. It answers how many archives
 // were opened; an archive that cannot be read fails the whole expansion, so nothing half-opened is imported.
 func Expand(ctx context.Context, fsys fsx.FS, source, workspace string, limits archive.Limits) (int, error) {
-	archives, err := Find(ctx, fsys, source)
+	source, archives, err := archivesOf(ctx, fsys, source)
 	if err != nil || len(archives) == 0 {
 		return 0, err
 	}
@@ -223,7 +255,7 @@ func SweepOlderThan(fsys fsx.FS, dir string, cutoff time.Time) (int, error) {
 
 // ArchiveFiles lists every file of every archive set under source (all volumes of each), by absolute path.
 func ArchiveFiles(ctx context.Context, fsys fsx.FS, source string) ([]string, error) {
-	archives, err := Find(ctx, fsys, source)
+	source, archives, err := archivesOf(ctx, fsys, source)
 	if err != nil {
 		return nil, err
 	}

@@ -126,9 +126,10 @@ func (m ManualCommitter) placeHeld(
 	if err != nil {
 		return library.Placement{}, err
 	}
+	root, own := unitsRoot(m.fsys, session.SourcePath)
 	request := importbatch.HeldRequest{
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
-		SourcePath: session.SourcePath, Unit: reconstructed, As: named,
+		SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
 	}
 	top, topErr := topCandidate(unit)
 	if topErr == nil {
@@ -167,7 +168,7 @@ func (m ManualCommitter) placeHeld(
 			return library.Placement{}, fmt.Errorf("importjob: record decision override for unit %d: %w", unit.ID, err)
 		}
 	}
-	placement.Release = m.releases.originOf(ctx, importer, session.AcquisitionID, session.SourcePath)
+	placement.Release = m.releases.originOf(ctx, importer, session.AcquisitionID, nameOfSource(session.SourcePath, own != nil))
 	if err := m.sessions.RecordPlacement(ctx, unit.ID, placement); err != nil {
 		return library.Placement{}, fmt.Errorf("importjob: record placement for unit %d: %w", unit.ID, err)
 	}
@@ -321,9 +322,14 @@ func topCandidate(unit library.Unit) (model.Identification, error) {
 // rewalk is a unit as its library's type finds it now, its files named from the session's source as a batch's are.
 func (m ManualCommitter) rewalk(ctx context.Context, session library.Session, unit library.Unit, importer importbatch.Importer) (inspect.Unit, error) {
 	floor, books := typeWalk(importer)
-	walked, err := m.reconstructUnit(ctx, path.Join(session.SourcePath, unit.RelPath), unit, floor, books)
+	root, own := unitsRoot(m.fsys, session.SourcePath)
+	walked, err := m.reconstructUnit(ctx, path.Join(root, unit.RelPath), unit, floor, books)
 	if err != nil {
 		return inspect.Unit{}, err
+	}
+	if own != nil {
+		// The other files of the folder belong to other downloads.
+		walked.Other = slices.DeleteFunc(walked.Other, func(file inspect.File) bool { return !slices.Contains(own, file.RelPath) })
 	}
 	for _, files := range [][]inspect.File{walked.Media, walked.Other} {
 		for index := range files {

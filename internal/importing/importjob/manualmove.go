@@ -51,8 +51,9 @@ func (m ManualCommitter) MoveUnit(ctx context.Context, unitID, categoryID int64)
 	if err != nil {
 		return err
 	}
+	root, own := unitsRoot(m.fsys, session.SourcePath)
 	matches := importer.MatchUnits(ctx, importbatch.MatchRequestOf(importbatch.Request{
-		CategoryID: categoryID, AcquisitionID: session.AcquisitionID, SourcePath: session.SourcePath,
+		CategoryID: categoryID, AcquisitionID: session.AcquisitionID, SourcePath: root, Loose: own != nil,
 		Units: []inspect.Unit{walked}, Threshold: secondOpinionFloor(0),
 	}, false))
 	var match importbatch.UnitMatch

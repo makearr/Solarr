@@ -144,3 +144,20 @@ func TestArchiveFiles_ListsEveryVolumeOfEverySet(t *testing.T) {
 		t.Errorf("ArchiveFiles = %v, %v; want %v", files, err, want)
 	}
 }
+
+// A loose archive in a folder of other downloads is opened alone.
+func TestExpand_OpensALooseArchiveAlone(t *testing.T) {
+	fsys := fsx.NewMem(clock.NewFakeAtEpoch())
+	put(t, fsys, "/dl/Album.zip", zipOf(t, map[string][]byte{"01.mp3": []byte("one")}))
+	put(t, fsys, "/dl/Other.zip", zipOf(t, map[string][]byte{"02.mp3": []byte("two")}))
+	opened, err := unpack.Expand(t.Context(), fsys, "/dl/Album.zip", "/cache/ws", archive.DefaultLimits())
+	if err != nil || opened != 1 {
+		t.Fatalf("opened = %d, %v", opened, err)
+	}
+	if _, err := fsys.Stat("/cache/ws/Album/01.mp3"); err != nil {
+		t.Error(err)
+	}
+	if _, err := fsys.Stat("/cache/ws/Other/02.mp3"); err == nil {
+		t.Error("the other download's archive was opened too")
+	}
+}

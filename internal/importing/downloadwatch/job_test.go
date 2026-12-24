@@ -41,13 +41,16 @@ func write(t *testing.T, fsys *fsx.Mem, file string) {
 }
 
 // Only a settled entry that was never imported is taken: a download still being written, one
-// imported before, and a hidden temp file are all left alone.
+// imported before, and a hidden temp file are all left alone. A loose file counts when it holds media or opens an archive.
 func TestRun_ImportsEachSettledEntryOnce(t *testing.T) {
 	fake := clock.NewFake(time.Date(2026, 9, 24, 10, 0, 0, 0, time.UTC))
 	fsys := fsx.NewMem(fake)
 	write(t, fsys, "/downloads/Settled Album/01.flac")
 	write(t, fsys, "/downloads/Imported Before/01.flac")
 	write(t, fsys, "/other/Hinted Album/01.flac")
+	for _, loose := range []string{"Loose Film.mkv", "Loose Film.de.srt", "notes.txt", "Pack.part1.rar", "Pack.part2.rar"} {
+		write(t, fsys, "/other/"+loose)
+	}
 	write(t, fsys, "/nowhere/An Album/01.flac")
 	fake.Advance(15 * time.Minute)
 	write(t, fsys, "/downloads/Still Writing/01.flac")
@@ -81,6 +84,8 @@ func TestRun_ImportsEachSettledEntryOnce(t *testing.T) {
 	want := []importjob.Payload{
 		{SourcePath: "/downloads/Settled Album", Origin: "watched", CategoryID: &named},
 		{SourcePath: "/other/Hinted Album", Origin: "watched", CategoryID: &hinted, TransferLadder: []string{"copy"}},
+		{SourcePath: "/other/Loose Film.mkv", Origin: "watched", CategoryID: &hinted, TransferLadder: []string{"copy"}},
+		{SourcePath: "/other/Pack.part1.rar", Origin: "watched", CategoryID: &hinted, TransferLadder: []string{"copy"}},
 	}
 	if !reflect.DeepEqual(enqueued, want) {
 		t.Errorf("enqueued %+v\nwant     %+v", enqueued, want)

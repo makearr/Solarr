@@ -71,11 +71,11 @@ func comicFiles(unit inspect.Unit) []inspect.File {
 }
 
 // downloadClaims are what the download's own folder name says, the weakest evidence of a file.
-func downloadClaims(sourcePath string) []parsecomic.Claim {
-	if sourcePath == "" {
+func downloadClaims(folderName string) []parsecomic.Claim {
+	if folderName == "" {
 		return nil
 	}
-	return []parsecomic.Claim{parsecomic.Parse(path.Base(sourcePath))}
+	return []parsecomic.Claim{parsecomic.Parse(folderName)}
 }
 
 // ResolveNamed implements works.UnitPlacer: an id of the type's providers a person named.
@@ -136,7 +136,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 		if rejection := rules.Readable(err); rejection != nil && pageArchives[strings.ToLower(path.Ext(file.RelPath))] {
 			return nil, &batch.RejectedError{MediaType: MediaType, Rejections: []model.Rejection{*rejection}}
 		}
-		claims := append(claimsOfPath(file.RelPath, facts), downloadClaims(request.SourcePath)...)
+		claims := append(claimsOfPath(file.RelPath, facts), downloadClaims(request.FolderName())...)
 		keys := PartKeys(claims, manga)
 		if len(keys) == 0 && len(files) == 1 {
 			keys = p.config.Resolver.Service.onlyPart(ctx, workID)

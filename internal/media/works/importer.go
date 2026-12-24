@@ -227,7 +227,7 @@ func (i Importer) CommitHeld(ctx context.Context, request batch.HeldRequest) (li
 		}
 		upgrade = upgradable && workID == seeded
 	}
-	placed, err := i.config.Units.Place(ctx, batch.Request{SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath}, request.Unit, workID, upgrade)
+	placed, err := i.config.Units.Place(ctx, batch.Request{SessionID: request.SessionID, CategoryID: request.CategoryID, SourcePath: request.SourcePath, Loose: request.Loose}, request.Unit, workID, upgrade)
 	if err != nil || placed == nil {
 		if created.Created(workID) {
 			_, _ = i.config.Identity.ReleaseUnplacedWork(ctx, workID)
