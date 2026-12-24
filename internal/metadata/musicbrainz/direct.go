@@ -30,26 +30,7 @@ type direct struct {
 
 // NewDirect builds the direct source. client's Provider must be DirectName.
 func NewDirect(client *httpx.Client, baseURL string) Source {
-	return website{direct{client: client, baseURL: baseURL, name: DirectName}}
-}
-
-// website is musicbrainz.org itself, which answers lookups its mirrors do not.
-type website struct{ direct }
-
-// ISRC implements ISRCLookup: the recordings an ISRC names, with the release groups they are on.
-func (w website) ISRC(ctx context.Context, isrc string) ([]RecordingMatch, error) {
-	var parsed struct {
-		Recordings []directRecording `json:"recordings"`
-	}
-	requestURL := fmt.Sprintf("%s/isrc/%s?inc=releases+release-groups+artist-credits&fmt=json", w.baseURL, url.PathEscape(isrc))
-	if err := getJSON(ctx, w.client, requestURL, &parsed); err != nil {
-		return nil, fmt.Errorf("musicbrainz: isrc %s: %w", isrc, err)
-	}
-	matches := make([]RecordingMatch, 0, len(parsed.Recordings))
-	for _, recording := range parsed.Recordings {
-		matches = append(matches, recording.toMatch())
-	}
-	return matches, nil
+	return direct{client: client, baseURL: baseURL, name: DirectName}
 }
 
 // NewBrainzMash builds the BrainzMash source: a read-only ws/2 mirror pool, so it is
@@ -472,16 +453,39 @@ func (d direct) searchRecordings(ctx context.Context, artist, title, narrowing s
 	if artist != "" {
 		query += " AND artist:" + luceneQuoted(artist)
 	}
-	query += narrowing
-	requestURL := fmt.Sprintf("%s/recording/?query=%s&fmt=json&limit=%d", d.baseURL, url.QueryEscape(query), limit)
+	matches, err := d.recordingSearch(ctx, query+narrowing, limit)
+	if err != nil {
+		return nil, fmt.Errorf("musicbrainz: search recording %q/%q: %w", artist, title, err)
+	}
+	return matches, nil
+}
 
+func (d direct) recordingSearch(ctx context.Context, query string, limit int) ([]RecordingMatch, error) {
+	requestURL := fmt.Sprintf("%s/recording/?query=%s&fmt=json&limit=%d", d.baseURL, url.QueryEscape(query), limit)
 	var parsed directRecordingSearchResponse
 	if err := getJSON(ctx, d.client, requestURL, &parsed); err != nil {
-		return nil, fmt.Errorf("musicbrainz: search recording %q/%q: %w", artist, title, err)
+		return nil, err
 	}
 	matches := make([]RecordingMatch, len(parsed.Recordings))
 	for i, recording := range parsed.Recordings {
 		matches[i] = recording.toMatch()
+	}
+	return matches, nil
+}
+
+// isrcRecordings bounds the recordings read for one code, which names one in all but mistaken entries.
+const isrcRecordings = 25
+
+// ISRC implements ISRCLookup by the recording search: the /isrc resource answers no release groups.
+func (d direct) ISRC(ctx context.Context, isrc string) ([]RecordingMatch, error) {
+	matches, err := d.recordingSearch(ctx, "isrc:"+isrc, isrcRecordings)
+	if err != nil {
+		return nil, fmt.Errorf("musicbrainz: isrc %s: %w", isrc, err)
+	}
+	matches = slices.DeleteFunc(matches, func(match RecordingMatch) bool { return len(match.ReleaseGroups) == 0 })
+	if len(matches) == 0 {
+		// Not an answer: the next source is asked.
+		return nil, errNoISRC
 	}
 	return matches, nil
 }

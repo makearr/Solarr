@@ -259,10 +259,13 @@ func firstAnswer[C, T any](
 // release group and leaves the release out, where direct MusicBrainz answers 404.
 var errReleaseNotInGroup = errors.New("release not under its release group")
 
+// errNoISRC is a source holding no recording with a release under an ISRC.
+var errNoISRC = errors.New("no recording under the isrc")
+
 // notFound reports a source answering that the id itself does not exist.
 func notFound(err error) bool {
 	var statusErr *httpx.StatusError
-	return errors.As(err, &statusErr) && statusErr.Status == http.StatusNotFound || errors.Is(err, errReleaseNotInGroup)
+	return errors.As(err, &statusErr) && statusErr.Status == http.StatusNotFound || errors.Is(err, errReleaseNotInGroup) || errors.Is(err, errNoISRC)
 }
 
 // Search answers a release-group text search, cache first, trying only Searcher sources (ADR-29's proxy is not one), so it silently has fewer sources than Album.
@@ -365,20 +368,15 @@ func (p Provider) Recording(ctx context.Context, priority Priority, mbid string)
 	})
 }
 
-// ISRC answers the recordings an ISRC names, cache first; only musicbrainz.org is asked, so ErrNoCapableSource
-// when a library has it switched off.
+// ISRC answers the recordings an ISRC names with their release groups, cache first; ErrNotFound when no source holds it.
 func (p Provider) ISRC(ctx context.Context, priority Priority, isrc string) ([]RecordingMatch, error) {
 	call := lookup{
 		kind: cacheKindISRC, key: isrc, what: "isrc " + isrc, notFoundWhenAll404: true,
-		noSource: fmt.Errorf("%w: isrc %s needs musicbrainz.org", ErrNoCapableSource, isrc),
+		noSource: fmt.Errorf("%w: search recordings by isrc %s", ErrNoCapableSource, isrc),
 	}
-	matches, err := through(ctx, p, priority, call, func(ctx context.Context, source ISRCLookup) ([]RecordingMatch, error) {
+	return through(ctx, p, priority, call, func(ctx context.Context, source ISRCLookup) ([]RecordingMatch, error) {
 		return source.ISRC(ctx, isrc)
 	})
-	if errors.Is(err, ErrNoCapableSource) {
-		p.logger.Debug("isrc not looked up, musicbrainz.org is not a source here", slog.String("isrc", isrc))
-	}
-	return matches, err
 }
 
 // ReleaseGroupOf answers the release group a release belongs to, cache first; ErrNotFound when no source knows the release.

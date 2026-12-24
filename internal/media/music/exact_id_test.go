@@ -2,10 +2,13 @@ package music
 
 import (
 	"context"
+	"fmt"
+	"net/http"
 	"slices"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
@@ -15,6 +18,8 @@ type idLookup struct {
 	upc     map[string][]string
 	links   map[string][2]string
 	noKey   bool
+	err     error
+	told    []error
 	lookups []string
 }
 
@@ -28,6 +33,9 @@ func idGroup(id string) musicbrainz.ReleaseGroup {
 
 func (l *idLookup) ISRC(_ context.Context, _ musicbrainz.Priority, isrc string) ([]musicbrainz.RecordingMatch, error) {
 	l.lookups = append(l.lookups, isrc)
+	if l.err != nil {
+		return nil, l.err
+	}
 	var recording musicbrainz.RecordingMatch
 	for _, id := range l.isrcs[isrc] {
 		recording.ReleaseGroups = append(recording.ReleaseGroups, idGroup(id))
@@ -42,6 +50,8 @@ func (l *idLookup) SearchReleases(_ context.Context, _ musicbrainz.Priority, que
 	}
 	return matches, nil
 }
+
+func (l *idLookup) ExactIDFailed(_ context.Context, err error) { l.told = append(l.told, err) }
 
 func (l *idLookup) Configured() bool { return !l.noKey }
 
@@ -107,6 +117,27 @@ func TestExactIDRecall_SpotifyLinks(t *testing.T) {
 	lookup.noKey = true
 	if got := exactIDRecall(t.Context(), lookup, musicbrainz.PriorityIdentify, local); got != nil {
 		t.Errorf("without a credential: %v, want nothing", recalledIDs(got))
+	}
+}
+
+func TestExactIDRecall_TellsAFailureOncePerFolder(t *testing.T) {
+	broken := &httpx.StatusError{Status: http.StatusBadRequest}
+	for _, test := range []struct {
+		name string
+		err  error
+		told int
+	}{
+		{"a request the source refuses", broken, 1},
+		{"an unknown code", musicbrainz.ErrNotFound, 0},
+		{"no source to ask", musicbrainz.ErrNoCapableSource, 0},
+		{"a cancelled import", context.Canceled, 0},
+		{"a missing page", &httpx.StatusError{Status: http.StatusNotFound}, 0},
+	} {
+		lookup := &idLookup{err: fmt.Errorf("lookup: %w", test.err)}
+		exactIDRecall(t.Context(), lookup, musicbrainz.PriorityIdentify, withISRCs("A", "B", "C"))
+		if len(lookup.told) != test.told {
+			t.Errorf("%s: told %v, want %d", test.name, lookup.told, test.told)
+		}
 	}
 }
 

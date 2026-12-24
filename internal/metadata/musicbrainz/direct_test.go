@@ -811,24 +811,31 @@ func TestDirect_ArtistVideosListsRecordingsAndLiveGroupsWithAVideoRelease(t *tes
 
 // An ISRC names recordings and their release groups; musicbrainz.org alone answers it.
 func TestDirect_ISRC(t *testing.T) {
+	search := func(code string) string {
+		return "https://musicbrainz.invalid/recording/?query=" + url.QueryEscape("isrc:"+code) + "&fmt=json&limit=25"
+	}
 	transport := &fakeTransport{responses: map[string]fakeResponse{
-		"https://musicbrainz.invalid/isrc/AABBB2400001?inc=releases+release-groups+artist-credits&fmt=json": {
-			status: http.StatusOK,
-			body: `{"isrc":"AABBB2400001","recordings":[{"id":"rec","title":"Vakor","length":1000,"releases":[
-				{"date":"2001","release-group":{"id":"rg","title":"Nebo","primary-type":"Album"},"artist-credit":[{"name":"Tora","artist":{"id":"a","name":"Tora"}}]}]}]}`,
-		},
+		search("AABBB2400001"): {status: http.StatusOK, body: directRecordingSearchBody},
+		search("AABBB2400002"): {status: http.StatusOK, body: `{"count": 1, "recordings": [{"id": "rec-loose", "title": "Loose"}]}`},
 	}}
 	client := newTestClient(t, transport, musicbrainz.DirectName)
-
 	source, ok := musicbrainz.NewDirect(client, "https://musicbrainz.invalid").(musicbrainz.ISRCLookup)
 	if !ok {
-		t.Fatal("musicbrainz.org does not answer ISRCs")
+		t.Fatal("direct does not implement ISRCLookup")
 	}
+
 	found, err := source.ISRC(t.Context(), "AABBB2400001")
-	if err != nil || len(found) != 1 || found[0].RecordingMBID != "rec" || len(found[0].ReleaseGroups) != 1 || found[0].ReleaseGroups[0].MBID != "rg" {
-		t.Errorf("ISRC = %+v, %v", found, err)
+	if err != nil || len(found) != 1 || found[0].RecordingMBID != "rec-tusa-behif-us" {
+		t.Fatalf("ISRC = %+v, %v", found, err)
 	}
-	if _, mirrored := musicbrainz.NewBrainzMash(client, "https://musicbrainz.invalid").(musicbrainz.ISRCLookup); mirrored {
-		t.Error("the mirror claims to answer ISRCs")
+	var groups []string
+	for _, group := range found[0].ReleaseGroups {
+		groups = append(groups, group.MBID)
+	}
+	if want := []string{"rg-now", "rg-trauma"}; !slices.Equal(groups, want) {
+		t.Errorf("groups = %v, want %v", groups, want)
+	}
+	if found, err := source.ISRC(t.Context(), "AABBB2400002"); err == nil {
+		t.Errorf("a recording on no release is an answer: %+v", found)
 	}
 }

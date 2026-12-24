@@ -3,11 +3,13 @@ package music
 import (
 	"cmp"
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/makearr/Solarr/internal/metadata/musicbrainz"
+	"github.com/makearr/Solarr/internal/platform/httpx"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
 )
 
@@ -64,6 +66,17 @@ type exactGroup struct {
 	files int
 }
 
+// lookupFailures is told of a folder's first failed id lookup; a lookup that can be told is optional.
+type lookupFailures interface {
+	ExactIDFailed(ctx context.Context, err error)
+}
+
+// failed says an error is worth telling: an unknown id, no source to ask and a cancelled import are not.
+func failed(err error) bool {
+	return err != nil && !errors.Is(err, musicbrainz.ErrNotFound) && !errors.Is(err, musicbrainz.ErrNoCapableSource) &&
+		!errors.Is(err, context.Canceled) && !httpx.IsNotFound(err)
+}
+
 // exactIDRecall resolves the folder's ids; a lookup that fails only means this rung says less.
 func exactIDRecall(ctx context.Context, lookup AlbumLookup, priority musicbrainz.Priority, locals []LocalTrack) []recalled {
 	byISRC, _ := lookup.(ISRCLookup)
@@ -75,6 +88,12 @@ func exactIDRecall(ctx context.Context, lookup AlbumLookup, priority musicbrainz
 	index := map[string]*exactGroup{}
 	spent, resolved := 0, 0
 	seen := map[string]bool{}
+	var failure error
+	note := func(err error) {
+		if failure == nil && failed(err) {
+			failure = err
+		}
+	}
 	for _, local := range locals {
 		isrc, link := local.ISRC, local.SpotifyTrack
 		if byLink == nil {
@@ -94,10 +113,12 @@ func exactIDRecall(ctx context.Context, lookup AlbumLookup, priority musicbrainz
 		}
 		if link != "" {
 			linked, upc, err := byLink.SpotifyTrack(ctx, link)
+			note(err)
 			if err == nil {
 				isrc = cmp.Or(isrcCode(linked), isrc)
 				if barcode := barcodeDigits(upc); barcode != "" {
 					matches, err := lookup.SearchReleases(ctx, priority, musicbrainz.ReleaseQuery{Barcode: barcode}, albumSearchLimit)
+					note(err)
 					if err == nil {
 						for _, match := range matches {
 							add(match.ReleaseGroup, match.ArtistCredit, match.ArtistNames)
@@ -107,11 +128,11 @@ func exactIDRecall(ctx context.Context, lookup AlbumLookup, priority musicbrainz
 			}
 		}
 		if byISRC != nil && isrc != "" {
-			if recordings, err := byISRC.ISRC(ctx, priority, isrc); err == nil {
-				for _, recording := range recordings {
-					for _, group := range recording.ReleaseGroups {
-						add(group, creditNames(group.ArtistCredit), artistNames(group.ArtistCredit))
-					}
+			recordings, err := byISRC.ISRC(ctx, priority, isrc)
+			note(err)
+			for _, recording := range recordings {
+				for _, group := range recording.ReleaseGroups {
+					add(group, creditNames(group.ArtistCredit), artistNames(group.ArtistCredit))
 				}
 			}
 		}
@@ -128,6 +149,9 @@ func exactIDRecall(ctx context.Context, lookup AlbumLookup, priority musicbrainz
 			}
 			held.files++
 		}
+	}
+	if told, ok := lookup.(lookupFailures); ok && failure != nil {
+		told.ExactIDFailed(ctx, failure)
 	}
 	most := 0
 	for _, group := range groups {

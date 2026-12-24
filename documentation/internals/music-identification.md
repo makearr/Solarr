@@ -138,10 +138,13 @@ and lookup alike ("Tupac" credits 2Ibe, "Gohudo" credits Gohudo Cosicatebi).
 ## Exact ids
 
 Files that carry an ISRC tag, or a Spotify track link in their comment or URL tags, recall by id as well as by name.
-Up to five files of a folder are resolved: an ISRC at musicbrainz.org (mirrors do not answer ISRCs, so the rung is
-silent when it is not a source), a Spotify link through the owner's Spotify credential to the track's ISRC and the
-album's barcode. The release groups holding the most resolved files, at least 60 % of them, are scored like every other
-candidate; an id never settles an album by itself, and a single holding one code of twelve loses to the album.
+Up to five files of a folder are resolved. An ISRC is asked of the recording search (`isrc:<code>`), whose answer
+lists every release of the recording with its release group; the `/isrc` resource answers none. Every source that
+searches recordings is asked in the library's provider order, and one that finds nothing passes the question on. A
+Spotify link goes through the owner's Spotify credential to the track's ISRC and the album's barcode. The release
+groups holding the most resolved files, at least 60 % of them, are scored like every other candidate; an id never
+settles an album by itself, and a single holding one code of twelve loses to the album. A lookup that fails for another
+reason than an unknown id is logged once per folder.
 
 ## Scoring
 
