@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"github.com/makearr/Solarr/internal/api/apiserver"
 	"log/slog"
 	"path/filepath"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -18,12 +20,22 @@ import (
 
 // tagWritebackJob is the tag writer: ids, metadata and covers into library files (revision D3).
 func (p *process) tagWritebackJob() media.JobRegistration {
-	return media.JobRegistration{Definition: music.TagWritebackDefinition, Handler: music.NewTagWritebackJob(music.TagWritebackConfig{
+	return media.JobRegistration{Definition: music.TagWritebackDefinition, Handler: p.tagWriter()}
+}
+
+// tagRestoreJob puts logged tag values back with the writer's own copy, check and swap.
+func (p *process) tagRestoreJob() media.JobRegistration {
+	return media.JobRegistration{Definition: music.TagRestoreDefinition, Handler: music.TagRestoreJob{Writer: p.tagWriter()}}
+}
+
+func (p *process) tagWriter() *music.TagWritebackJob {
+	return music.NewTagWritebackJob(music.TagWritebackConfig{
 		Files: library.NewTagWriteback(p.library), Credits: library.NewRecordingCredits(p.library), Roots: p.tagRoots, Tool: mediatool.New(nil, 0), FS: p.fsys,
+		Log:       library.NewTagLog(p.library),
 		ImagesDir: p.config.Paths.MediaCoverDir,
 		CoversDir: filepath.Join(p.config.Paths.CacheDir, "tag-covers"),
 		Clock:     clock.NewSystem(), Logger: p.logger,
-	})}
+	})
 }
 
 // recordingCreditsJob fetches who made the albums of the libraries with the Navidrome profile.
@@ -53,7 +65,7 @@ func (p *process) tagRoots(context.Context) ([]music.TagRoot, error) {
 				roots = append(roots, music.TagRoot{ID: root.ID, Path: root.Path, Options: music.TagOptions{
 					WriteIDs: tagging.WriteIDs, ReplaceIDs: tagging.ReplaceIDs,
 					WriteMetadata: tagging.WriteMetadata, EmbedCover: tagging.EmbedCover, Navidrome: tagging.Navidrome, CopyLinkedFiles: tagging.CopyLinkedFiles,
-					VerifyAudio: tagging.VerifyAudio,
+					FillEmpty: tagging.FillEmpty, VerifyAudio: tagging.VerifyAudio,
 				}})
 				break
 			}
@@ -100,4 +112,56 @@ func (p *process) lyricsRoots(context.Context) ([]music.LyricsRoot, error) {
 
 func (p *process) enqueueLyrics(ctx context.Context) (jobs.EnqueueResult, error) {
 	return music.EnqueueLyrics(ctx, p.queue)
+}
+
+// tagChanges satisfies apiserver.TagChanges over the log and the queue.
+type tagChanges struct {
+	log   library.TagLog
+	queue *jobs.Queue
+	clock clock.Clock
+}
+
+// tagWeek is how far back the page's totals reach.
+const tagWeek = 7 * 24 * time.Hour
+
+func (p *process) tagChangesAPI() apiserver.TagChanges {
+	return tagChanges{log: library.NewTagLog(p.library), queue: p.queue, clock: clock.NewSystem()}
+}
+
+func (t tagChanges) TagRuns(ctx context.Context, rootFolderIDs []int64, beforeID int64, limit int) ([]apiserver.TagRunRow, error) {
+	runs, err := t.log.Runs(ctx, rootFolderIDs, beforeID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]apiserver.TagRunRow, len(runs))
+	for i, run := range runs {
+		out[i] = apiserver.TagRunRow{
+			ID: run.ID, RootFolderID: run.RootFolderID, Files: run.Files, Fields: run.Fields, Undone: run.Undone, At: run.At,
+			RunID: run.RunID, Kind: string(run.Kind),
+		}
+	}
+	return out, nil
+}
+
+func (t tagChanges) TagWeek(ctx context.Context, rootFolderIDs []int64) (fields, files int64, err error) {
+	return t.log.Since(ctx, rootFolderIDs, t.clock.Now().Add(-tagWeek).Unix())
+}
+
+func (t tagChanges) TagWrites(ctx context.Context, runID string, rootFolderID, afterID int64, limit int) ([]apiserver.TagWriteRow, error) {
+	writes, err := t.log.OfRun(ctx, runID, rootFolderID, afterID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]apiserver.TagWriteRow, len(writes))
+	for i, one := range writes {
+		out[i] = apiserver.TagWriteRow{
+			ID: one.ID, MediaObjectID: one.MediaObjectID, Path: one.RelPath, Field: one.Field, Before: one.Before, After: one.After,
+			Undone: one.UndoneAt != 0,
+		}
+	}
+	return out, nil
+}
+
+func (t tagChanges) QueueTagRestore(ctx context.Context, runID string, rootFolderID int64, files []int64, redo bool) error {
+	return music.EnqueueTagRestore(ctx, t.queue, music.TagRestorePayload{RunID: runID, RootFolderID: rootFolderID, Files: files, Redo: redo})
 }

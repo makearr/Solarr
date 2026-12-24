@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -65,6 +66,8 @@ const (
 // TagOptions are one library's tagging choices (settings.Tagging, beside naming).
 type TagOptions struct {
 	WriteIDs, ReplaceIDs, WriteMetadata, EmbedCover bool
+	// FillEmpty writes the metadata where a file has none; WriteMetadata also replaces what differs.
+	FillEmpty bool
 	// Navidrome is its consumer profile (D10): track-artist tags and id, and a cover.jpg beside the tracks.
 	Navidrome bool
 	// CopyLinkedFiles tags a separate copy of a file a download still links to; off, that file waits until the link is gone.
@@ -73,7 +76,12 @@ type TagOptions struct {
 	VerifyAudio bool
 }
 
-func (o TagOptions) any() bool { return o.WriteIDs || o.WriteMetadata || o.EmbedCover || o.Navidrome }
+func (o TagOptions) any() bool {
+	return o.WriteIDs || o.WriteMetadata || o.FillEmpty || o.EmbedCover || o.Navidrome
+}
+
+// recentChange is how long a file that was just written by anyone is left to them.
+const recentChange = 10 * time.Minute
 
 // TagRoot is one root folder the writer may touch: online, writable, not read-only, in a music
 // library, with that library's options. Download folders are never roots.
@@ -91,6 +99,8 @@ type TagWritebackConfig struct {
 	Roots   func(ctx context.Context) ([]TagRoot, error)
 	Tool    mediatool.Tool
 	FS      fsx.FS
+	// Log keeps what each write replaced.
+	Log library.TagLog
 	// ImagesDir holds the fetched covers (WebP); CoversDir gets the JPEG copies embedding needs.
 	ImagesDir string
 	CoversDir string
@@ -120,6 +130,10 @@ type tagRun struct {
 	covers                   map[string]string
 	folderCovers             map[string]bool
 	written, current, failed int
+	// recent counts files left alone because somebody changed them minutes ago.
+	recent int
+	// id names this run in the tag log.
+	id string
 	// waiting counts files left alone because a download still links to them.
 	waiting int
 	// audioChanged counts writes thrown away because the audio differed afterwards.
@@ -134,7 +148,7 @@ func (j *TagWritebackJob) Run(ctx context.Context, job jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	run := &tagRun{roots: map[int64]TagRoot{}, covers: map[string]string{}, folderCovers: map[string]bool{}, progress: job.Progress}
+	run := &tagRun{roots: map[int64]TagRoot{}, covers: map[string]string{}, folderCovers: map[string]bool{}, progress: job.Progress, id: j.runID()}
 	var ids []int64
 	for _, root := range roots {
 		if root.Options.any() {
@@ -171,7 +185,7 @@ func (j *TagWritebackJob) Run(ctx context.Context, job jobs.Job) error {
 	if run.written+run.failed+run.waiting > 0 {
 		j.config.Logger.Info("tag writer finished",
 			slog.Int("written", run.written), slog.Int("already_current", run.current), slog.Int("failed", run.failed),
-			slog.Int("linked_to_a_download", run.waiting), slog.Int("audio_changed", run.audioChanged))
+			slog.Int("linked_to_a_download", run.waiting), slog.Int("changed_minutes_ago", run.recent), slog.Int("audio_changed", run.audioChanged))
 	}
 	if run.audioChanged > 0 {
 		return fmt.Errorf("%s: %d files kept as they were, the audio differed after writing tags", TagWriteAudioChanged, run.audioChanged)
@@ -179,17 +193,28 @@ func (j *TagWritebackJob) Run(ctx context.Context, job jobs.Job) error {
 	return nil
 }
 
+// runID names one run of writes in the tag log.
+func (j *TagWritebackJob) runID() string {
+	return strconv.FormatInt(j.config.Clock.Now().UnixNano(), 36)
+}
+
+// plannedWrite is one file's edit, ready for the helper: on a copy where original is set.
+type plannedWrite struct {
+	file     library.TaggedFile
+	edit     mediatool.TagEdit
+	original string
+	before   fsx.FileInfo
+	// shared marks a file a download links to: its tagged copy is another object, which the next scan splits off.
+	shared, verify bool
+}
+
+// errChangedUnderneath is a file somebody else wrote while its copy was being tagged.
+var errChangedUnderneath = errors.New("the file changed while it was being tagged")
+
 // writeBatch sends the helper every file whose wanted tags changed since it was last written.
 func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidates []library.TagCandidate) error {
-	var edits []mediatool.TagEdit
+	var planned []plannedWrite
 	var digests []string
-	var editOf []library.TagCandidate
-	var originals []string
-	// verify and before hold, per edit, whether the audio is compared and what the original file's mode and owner were.
-	var verify []bool
-	var before []fsx.FileInfo
-	// shared marks a file a download links to: its tagged copy is another object, which the next scan splits off.
-	var shared []bool
 	for _, candidate := range candidates {
 		root := run.roots[candidate.RootFolderID]
 		filePath, err := mover.RootRelativePath(j.config.FS, root.Path, candidate.RelPath)
@@ -211,117 +236,195 @@ func (j *TagWritebackJob) writeBatch(ctx context.Context, run *tagRun, candidate
 		if digest == candidate.Digest || (len(edit.Fill) == 0 && len(edit.Set) == 0 && edit.Cover == "") {
 			continue
 		}
+		info, statErr := j.config.FS.Lstat(filePath)
+		// A file written minutes ago is somebody's work in progress; no digest is recorded, so a later run takes it.
+		if statErr == nil && j.config.Clock.Now().Sub(info.ModTime) < recentChange {
+			run.recent++
+			continue
+		}
+		file := library.TaggedFile{MediaObjectID: candidate.MediaObjectID, RootFolderID: candidate.RootFolderID, RelPath: candidate.RelPath}
+		wrote, covered, err := j.config.Log.Wrote(ctx, file)
+		if err != nil {
+			return err
+		}
+		edit.Wrote = wrote
+		// A picture embedded once and gone since was removed on purpose.
+		if covered {
+			edit.Cover = ""
+		}
 		if edit.Cover != "" {
 			if edit.Cover = j.coverJPEG(ctx, run, candidate.CoverKey); edit.Cover == "" {
 				// Recorded without the cover, so a later run tries the picture again.
 				withoutCover := root.Options
 				withoutCover.EmbedCover = false
 				edit, digest = tagEditFor(candidate, withoutCover, credits)
+				edit.Wrote = wrote
 				if digest == candidate.Digest || (len(edit.Fill) == 0 && len(edit.Set) == 0) {
 					continue
 				}
 			}
 		}
-		edit.Path = filePath
-		// A file with a second hard link is the download's file: saving it in place would change what a client is seeding.
-		info, statErr := j.config.FS.Lstat(filePath)
-		linked := statErr == nil && info.Nlink > 1
-		if linked && !root.Options.CopyLinkedFiles {
-			run.waiting++
+		one, ready := j.prepare(ctx, run, file, filePath, root.Options, edit, info, statErr)
+		if !ready {
 			continue
 		}
-		// A cover grows the tag block, so the audio may be shifted: that edit, like a linked or verified file, goes through a copy.
-		original := ""
-		if linked || edit.Cover != "" || root.Options.VerifyAudio {
-			original = filePath
-			edit.Path = filePath + tagCopySuffix
-			if err := iogate.OnDisk(ctx, "", []string{filePath}, func() error { return j.copyFile(filePath, edit.Path) }); err != nil {
-				run.failed++
-				j.config.Logger.Warn("tag copy not made", slog.Int64("media_object_id", candidate.MediaObjectID), slog.Any("error", err))
-				continue
-			}
-		}
-		edits = append(edits, edit)
-		originals = append(originals, original)
-		shared = append(shared, linked)
-		verify = append(verify, root.Options.VerifyAudio)
-		before = append(before, info)
+		planned = append(planned, one)
 		digests = append(digests, digest)
-		editOf = append(editOf, candidate)
 	}
+	return j.commit(ctx, run, library.TagRunWrite, planned, func(k int, result mediatool.TagResult, changedAudio bool) error {
+		failure, digest := "", digests[k]
+		switch {
+		case changedAudio:
+			// The digest stays: the same write would change the audio again, so it waits until the wanted tags differ.
+			failure = TagWriteAudioChanged
+		case result.Err != nil:
+			// No digest for a failed write, or the next run takes the file as done and never tries again.
+			failure, digest = result.Err.Error(), ""
+		}
+		return j.config.Files.Record(ctx, planned[k].file.MediaObjectID, j.config.Clock.Now().Unix(), digest,
+			strings.Join(result.Changed, ","), failure)
+	})
+}
+
+// prepare decides whether a file may be written and makes the copy the write goes to.
+func (j *TagWritebackJob) prepare(ctx context.Context, run *tagRun, file library.TaggedFile, filePath string, options TagOptions,
+	edit mediatool.TagEdit, info fsx.FileInfo, statErr error,
+) (plannedWrite, bool) {
+	edit.Path = filePath
+	// A file with a second hard link is the download's file: saving it in place would change what a client is seeding.
+	linked := statErr == nil && info.Nlink > 1
+	if linked && !options.CopyLinkedFiles {
+		run.waiting++
+		return plannedWrite{}, false
+	}
+	one := plannedWrite{file: file, before: info, shared: linked, verify: options.VerifyAudio}
+	// A cover grows the tag block, so the audio may be shifted: that edit, like a linked or verified file, goes through a copy.
+	if linked || edit.Cover != "" || options.VerifyAudio {
+		one.original = filePath
+		edit.Path = filePath + tagCopySuffix
+		if err := iogate.OnDisk(ctx, "", []string{filePath}, func() error { return j.copyFile(filePath, edit.Path) }); err != nil {
+			run.failed++
+			j.config.Logger.Warn("tag copy not made", slog.Int64("media_object_id", file.MediaObjectID), slog.Any("error", err))
+			return plannedWrite{}, false
+		}
+	}
+	one.edit = edit
+	return one, true
+}
+
+// commit runs the helper over the planned writes, keeps only what left the audio alone, logs what was replaced and
+// swaps the copies in. each is told every file's outcome.
+func (j *TagWritebackJob) commit(ctx context.Context, run *tagRun, kind library.TagRunKind, planned []plannedWrite,
+	each func(index int, result mediatool.TagResult, changedAudio bool) error,
+) error {
 	defer func() {
-		for k, original := range originals {
-			if original != "" {
-				_ = j.config.FS.Remove(edits[k].Path)
+		for _, one := range planned {
+			if one.original != "" {
+				_ = j.config.FS.Remove(one.edit.Path)
 			}
 		}
 	}()
-	if len(edits) == 0 {
+	if len(planned) == 0 {
 		return nil
 	}
-
-	editPaths := make([]string, len(edits))
-	for k, edit := range edits {
-		editPaths[k] = edit.Path
+	edits := make([]mediatool.TagEdit, len(planned))
+	paths := make([]string, len(planned))
+	for k, one := range planned {
+		edits[k], paths[k] = one.edit, one.edit.Path
 	}
 	var results []mediatool.TagResult
-	if err := iogate.OnDisk(ctx, "", editPaths, func() (writeErr error) {
+	if err := iogate.OnDisk(ctx, "", paths, func() (writeErr error) {
 		results, writeErr = j.config.Tool.WriteTags(ctx, edits)
 		return writeErr
 	}); err != nil {
 		return err
 	}
 	run.progress.Add(int64(len(results)))
-	now := j.config.Clock.Now().Unix()
 	for k, result := range results {
-		failure, digest := "", digests[k]
+		one := planned[k]
 		changedAudio := false
-		if result.Err == nil && verify[k] && len(result.Changed) > 0 {
-			err := j.verifyAudio(ctx, originals[k], edits[k].Path)
+		if result.Err == nil && one.verify && len(result.Changed) > 0 {
+			err := j.verifyAudio(ctx, one.original, one.edit.Path)
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			changedAudio = errors.Is(err, errAudioChanged)
 			result.Err = err
 		}
-		if result.Err == nil && originals[k] != "" && len(result.Changed) > 0 {
-			j.keepOwnership(edits[k].Path, before[k])
-			// Flushed first: after a crash the library path must hold a whole tagged file or the untouched original.
-			if err := j.config.FS.Sync(edits[k].Path); err != nil {
-				result.Err = fmt.Errorf("flush the tagged copy: %w", err)
-			} else if err := j.config.FS.Rename(edits[k].Path, originals[k]); err != nil {
-				result.Err = fmt.Errorf("swap the tagged copy in: %w", err)
+		if result.Err == nil && len(result.Changed) > 0 {
+			var err error
+			if result.Err, err = j.keep(ctx, run, kind, one, result); err != nil {
+				return err
 			}
 		}
 		switch {
 		case changedAudio:
-			// The digest stays: the same write would change the audio again, so it waits until the wanted tags differ.
-			failure = TagWriteAudioChanged
 			result.Changed = nil
 			run.failed++
 			run.audioChanged++
-			j.config.Logger.Warn("tag write changed the audio; the file is kept as it was",
-				slog.Int64("media_object_id", editOf[k].MediaObjectID))
+			j.config.Logger.Warn("tag write changed the audio; the file is kept as it was", slog.Int64("media_object_id", one.file.MediaObjectID))
 		case result.Err != nil:
-			// No digest for a failed write, or the next run takes the file as done and never tries again.
-			failure, digest = result.Err.Error(), ""
 			run.failed++
 		case len(result.Changed) == 0:
 			run.current++
 		default:
 			run.written++
 		}
-		if err := j.config.Files.Record(ctx, editOf[k].MediaObjectID, now, digest,
-			strings.Join(result.Changed, ","), failure); err != nil {
+		if err := each(k, result, changedAudio); err != nil {
 			return err
 		}
-		if result.Err == nil && len(result.Changed) > 0 && !shared[k] {
-			if err := j.rehash(ctx, editOf[k].MediaObjectID, cmp.Or(originals[k], edits[k].Path)); err != nil {
+		if result.Err == nil && len(result.Changed) > 0 && !one.shared {
+			if err := j.rehash(ctx, one.file.MediaObjectID, cmp.Or(one.original, one.edit.Path)); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// keep logs what a write replaced and puts the tagged copy in place. The first error is the file's, the second the run's.
+func (j *TagWritebackJob) keep(ctx context.Context, run *tagRun, kind library.TagRunKind, one plannedWrite, result mediatool.TagResult) (error, error) {
+	if one.original != "" {
+		// A write by another program since the copy was made would be lost with the swap.
+		now, err := j.config.FS.Lstat(one.original)
+		if err != nil || now.Size != one.before.Size || !now.ModTime.Equal(one.before.ModTime) {
+			return errChangedUnderneath, nil
+		}
+	}
+	// Logged before the swap: a change that cannot be traced must not be able to happen. A restore is not a new change.
+	if kind != "" {
+		if err := j.config.Log.Add(ctx, run.id, kind, one.file, tagChanges(result), j.config.Clock.Now().Unix()); err != nil {
+			return nil, err
+		}
+	}
+	if one.original == "" {
+		return nil, nil
+	}
+	j.keepOwnership(one.edit.Path, one.before)
+	// Flushed first: after a crash the library path must hold a whole tagged file or the untouched original.
+	failure := j.config.FS.Sync(one.edit.Path)
+	if failure != nil {
+		failure = fmt.Errorf("flush the tagged copy: %w", failure)
+	} else if failure = j.config.FS.Rename(one.edit.Path, one.original); failure != nil {
+		failure = fmt.Errorf("swap the tagged copy in: %w", failure)
+	}
+	if failure != nil && kind != "" {
+		return failure, j.config.Log.Forget(ctx, run.id, one.file)
+	}
+	return failure, nil
+}
+
+// tagChanges is what one write replaced, as the log keeps it.
+func tagChanges(result mediatool.TagResult) []library.TagFieldChange {
+	var out []library.TagFieldChange
+	for _, field := range slices.Sorted(slices.Values(result.Changed)) {
+		change := library.TagFieldChange{Field: field, Before: result.Before[field], After: result.After[field]}
+		if field == library.TagFieldCover {
+			change.After = result.CoverSHA
+		}
+		out = append(out, change)
+	}
+	return out
 }
 
 // TagWriteAudioChanged is the failure recorded for a file whose audio differed after a tag write.
@@ -451,17 +554,9 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions, credits []li
 		putTag(ids, tagAlbumArtistID, candidate.PersonExternalID)
 	}
 	if options.WriteMetadata {
-		putTag(edit.Set, tagAlbum, candidate.WorkTitle)
-		putTag(edit.Set, tagAlbumArtist, candidate.ArtistName)
-		putTag(edit.Set, tagTitle, candidate.PartTitle)
-		putTag(edit.Set, tagGenre, candidate.Genres)
-		if candidate.Year > 0 {
-			putTag(edit.Set, tagDate, strconv.FormatInt(candidate.Year, 10))
-		}
-		if disc, track, err := parseMediaRef(candidate.MediaRef); err == nil {
-			putTag(edit.Set, tagDiscNumber, strconv.Itoa(disc))
-			putTag(edit.Set, tagTrackNumber, strconv.Itoa(track))
-		}
+		putMetadata(edit.Set, candidate)
+	} else if options.FillEmpty {
+		putMetadata(edit.Fill, candidate)
 	}
 	if options.Navidrome {
 		// Fill-only: what the file says about its track artists stays; the primary artist is all Solarr knows.
@@ -479,6 +574,21 @@ func tagEditFor(candidate library.TagCandidate, options TagOptions, credits []li
 	}
 
 	return edit, tagDigest(edit, coverVersion, options)
+}
+
+// putMetadata names what the providers know of a file's album and track.
+func putMetadata(tags mediatool.Tags, candidate library.TagCandidate) {
+	putTag(tags, tagAlbum, candidate.WorkTitle)
+	putTag(tags, tagAlbumArtist, candidate.ArtistName)
+	putTag(tags, tagTitle, candidate.PartTitle)
+	putTag(tags, tagGenre, candidate.Genres)
+	if candidate.Year > 0 {
+		putTag(tags, tagDate, strconv.FormatInt(candidate.Year, 10))
+	}
+	if disc, track, err := parseMediaRef(candidate.MediaRef); err == nil {
+		putTag(tags, tagDiscNumber, strconv.Itoa(disc))
+		putTag(tags, tagTrackNumber, strconv.Itoa(track))
+	}
 }
 
 // fillArtist fills the artist and album artist tags, single and list forms.

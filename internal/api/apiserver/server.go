@@ -167,6 +167,8 @@ type Config struct {
 	FileDefects FileDefects
 	// Findings reads and acts on the library problems the checks found. Optional.
 	Findings LibraryFindings
+	// TagChanges is what the tag writer changed, and putting it back.
+	TagChanges TagChanges
 	// Links previews and queues the linking of a library's identical copies. Optional: nil answers 503.
 	Links LinkManager
 
@@ -449,6 +451,7 @@ type Server struct {
 	duplicateResolver       DuplicateResolver
 	fileDefects             FileDefects
 	findings                LibraryFindings
+	tagChanges              TagChanges
 	ignores                 IgnoreStore
 	links                   LinkManager
 	incompleteDiscographies IncompleteDiscographies
@@ -631,6 +634,7 @@ func New(config Config) (*Server, error) {
 		duplicateResolver:       config.DuplicateResolver,
 		fileDefects:             config.FileDefects,
 		findings:                config.Findings,
+		tagChanges:              config.TagChanges,
 		ignores:                 config.Ignores,
 		links:                   config.Links,
 		incompleteDiscographies: config.IncompleteDiscographies,
@@ -1045,6 +1049,9 @@ func New(config Config) (*Server, error) {
 			secured.Post("/library/findings/dismiss", server.DismissFindings)
 			secured.Post("/library/findings/undo", server.UndoFindings)
 			secured.Get("/library/findings/runs/{batchId}", wrapped.GetFindingsRun)
+			secured.Get("/library/tags/changes", wrapped.ListTagRuns)
+			secured.Get("/library/tags/changes/{runId}", wrapped.ListTagWrites)
+			secured.Post("/library/tags/changes/{runId}/restore", wrapped.RestoreTags)
 			secured.Get("/categories/{id}/defects", wrapped.ListCategoryDefects)
 			secured.Post("/categories/{id}/defects/resolve", wrapped.ResolveCategoryDefects)
 			secured.Get("/categories/{id}/similar-videos", server.routeGetCategorySimilarVideos)

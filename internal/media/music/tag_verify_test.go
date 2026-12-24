@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
@@ -107,6 +108,7 @@ func recordOf(t *testing.T, fixture *tagWritebackFixture) tagRecord {
 
 func runVerify(t *testing.T, fixture *tagWritebackFixture) error {
 	t.Helper()
+	fixture.clock.Advance(time.Hour) // past the quiet time of a file just written
 	return fixture.job.Run(t.Context(), jobs.Job{Type: music.TagWritebackJobType})
 }
 

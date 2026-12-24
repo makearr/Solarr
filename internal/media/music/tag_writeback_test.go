@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/store"
@@ -50,8 +51,10 @@ func (f *fakeTagFiles) WriteTags(_ context.Context, edits []mediatool.TagEdit) (
 			f.coverFound = err == nil
 		}
 		f.edits = append(f.edits, edit)
-		for key := range edit.Fill {
+		results[i].Before, results[i].After = mediatool.Tags{}, mediatool.Tags{}
+		for key, value := range edit.Fill {
 			results[i].Changed = append(results[i].Changed, key)
+			results[i].Before[key], results[i].After[key] = "", value
 		}
 		if f.changed != "" {
 			results[i].Changed = append(results[i].Changed, f.changed)
@@ -93,7 +96,7 @@ type tagWritebackFixture struct {
 	tool   *fakeTagFiles
 	fs     *fsx.Mem
 	roots  []music.TagRoot
-	clock  clock.Clock
+	clock  *clock.Fake
 }
 
 func newTagWritebackJob(t *testing.T, roots ...music.TagRoot) *tagWritebackFixture {
@@ -101,7 +104,7 @@ func newTagWritebackJob(t *testing.T, roots ...music.TagRoot) *tagWritebackFixtu
 	opened, fs, fake := newTestLibrary(t)
 	fixture := &tagWritebackFixture{opened: opened, tool: &fakeTagFiles{fs: fs}, fs: fs, roots: roots, clock: fake}
 	fixture.job = music.NewTagWritebackJob(music.TagWritebackConfig{
-		Files: library.NewTagWriteback(opened), Credits: library.NewRecordingCredits(opened),
+		Files: library.NewTagWriteback(opened), Log: library.NewTagLog(opened), Credits: library.NewRecordingCredits(opened),
 		Roots: func(context.Context) ([]music.TagRoot, error) { return fixture.roots, nil },
 		Tool:  fixture.tool, FS: fs, ImagesDir: "/cache/images", CoversDir: "/cache/tag-covers", Clock: fake,
 	})
@@ -111,7 +114,7 @@ func newTagWritebackJob(t *testing.T, roots ...music.TagRoot) *tagWritebackFixtu
 // jobWith is the fixture's job over another tagger.
 func (f *tagWritebackFixture) jobWith(tool mediatool.Tool) *music.TagWritebackJob {
 	return music.NewTagWritebackJob(music.TagWritebackConfig{
-		Files: library.NewTagWriteback(f.opened), Credits: library.NewRecordingCredits(f.opened),
+		Files: library.NewTagWriteback(f.opened), Log: library.NewTagLog(f.opened), Credits: library.NewRecordingCredits(f.opened),
 		Roots: func(context.Context) ([]music.TagRoot, error) { return f.roots, nil },
 		Tool:  tool, FS: f.fs, ImagesDir: "/cache/images", CoversDir: "/cache/tag-covers", Clock: f.clock,
 	})
@@ -120,6 +123,7 @@ func (f *tagWritebackFixture) jobWith(tool mediatool.Tool) *music.TagWritebackJo
 func (f *tagWritebackFixture) run(t *testing.T) []mediatool.TagEdit {
 	t.Helper()
 	f.tool.edits = nil
+	f.clock.Advance(time.Hour) // files the test just made are past the quiet time
 	if err := f.job.Run(t.Context(), jobs.Job{Type: music.TagWritebackJobType}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -149,6 +153,7 @@ func TestTagWriteback_FillsIdsOnceUntilSomethingChanges(t *testing.T) {
 	// Replacing ids is a different request, so the file is sent again with the ids as set.
 	fixture.roots[0].Options.ReplaceIDs = true
 	want[0].Set, want[0].Fill = want[0].Fill, mediatool.Tags{}
+	want[0].Wrote = want[0].Set
 	if edits := fixture.run(t); !reflect.DeepEqual(edits, want) {
 		t.Errorf("after replace was switched on, edits =\n%v\nwant\n%v", edits, want)
 	}
@@ -245,6 +250,13 @@ func TestTagWriteback_EmbedsAFetchedCover(t *testing.T) {
 	}
 	if size != int64(len("tagged")) {
 		t.Errorf("object = %d bytes, want the %d of the copy swapped in", size, len("tagged"))
+	}
+	// A picture embedded once and gone since was removed on purpose: it is not embedded again.
+	fixture.roots[0].Options.ReplaceIDs = true
+	for _, edit := range fixture.run(t) {
+		if edit.Cover != "" {
+			t.Errorf("embedded again: %+v", edit)
+		}
 	}
 }
 
@@ -453,8 +465,9 @@ func TestTagWriteback_ATaggedCopyIsFlushedBeforeItReplacesTheFile(t *testing.T) 
 		t.Fatal(err)
 	}
 	spy := &orderSpy{FS: fixture.fs}
+	fixture.clock.Advance(time.Hour)
 	job := music.NewTagWritebackJob(music.TagWritebackConfig{
-		Files: library.NewTagWriteback(fixture.opened),
+		Files: library.NewTagWriteback(fixture.opened), Log: library.NewTagLog(fixture.opened),
 		Roots: func(context.Context) ([]music.TagRoot, error) { return fixture.roots, nil },
 		Tool:  fixture.tool, FS: spy, ImagesDir: "/cache/images", CoversDir: "/cache/tag-covers", Clock: fixture.clock,
 	})

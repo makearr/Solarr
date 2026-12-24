@@ -6500,6 +6500,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/tags/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the tag writer changed, run by run, newest first, with the last week's totals. */
+        get: operations["listTagRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/tags/changes/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        /** Every value one run changed under one root folder, before and after. */
+        get: operations["listTagWrites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/tags/changes/{runId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a run's earlier values back, or with redo write them again; a value the file no longer holds is left alone (manage access). */
+        post: operations["restoreTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/findings/dismiss": {
         parameters: {
             query?: never;
@@ -13865,6 +13920,8 @@ export interface components {
             navidrome: boolean;
             /** @description A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice while the download exists. */
             copy_linked_files: boolean;
+            /** @description Write the album, artist, title, numbering, date and genre only where a file has none; on unless switched off. Absent in a change keeps what the library has. */
+            fill_empty?: boolean;
             /** @description Tag a copy and keep it only when its audio packets equal the original's; on unless switched off. Absent in a change keeps what the library has. */
             verify_audio?: boolean;
         };
@@ -15503,6 +15560,59 @@ export interface components {
             batch_id?: string;
             /** Format: int64 */
             finding_id?: number;
+        };
+        TagRun: {
+            /** Format: int64 */
+            id: number;
+            run_id: string;
+            /** Format: int64 */
+            root_folder_id: number;
+            root_folder: string;
+            /** @enum {string} */
+            kind: "write" | "retag" | "fix";
+            /** Format: int64 */
+            files: number;
+            /** Format: int64 */
+            fields: number;
+            /** Format: int64 */
+            undone: number;
+            /** Format: int64 */
+            at: number;
+        };
+        TagRunPage: {
+            items: components["schemas"]["TagRun"][];
+            next_cursor?: string;
+            /**
+             * Format: int64
+             * @description Values changed in the last seven days and not undone.
+             */
+            week_fields: number;
+            /** Format: int64 */
+            week_files: number;
+        };
+        TagWrite: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            media_object_id: number;
+            path: string;
+            /** @description A tag name */
+            field: string;
+            /** @description Empty when the file had no such value. */
+            before: string;
+            after: string;
+            undone: boolean;
+        };
+        TagWritePage: {
+            items: components["schemas"]["TagWrite"][];
+            next_cursor?: string;
+        };
+        TagRestoreRequest: {
+            /** Format: int64 */
+            root_folder_id: number;
+            /** @description Only these files; absent means every file of the run. */
+            media_object_ids?: number[];
+            redo?: boolean;
         };
         FindingsKept: {
             reason: string;
@@ -27485,6 +27595,87 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FindingsFix"];
                 };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listTagRuns: {
+        parameters: {
+            query?: {
+                category_id?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagRunPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listTagWrites: {
+        parameters: {
+            query: {
+                root_folder_id: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagWritePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    restoreTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The restore is queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

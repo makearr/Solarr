@@ -3667,6 +3667,27 @@ func (e TVProviderTestId) Valid() bool {
 	}
 }
 
+// Defines values for TagRunKind.
+const (
+	TagRunKindFix   TagRunKind = "fix"
+	TagRunKindRetag TagRunKind = "retag"
+	TagRunKindWrite TagRunKind = "write"
+)
+
+// Valid indicates whether the value is a known member of the TagRunKind enum.
+func (e TagRunKind) Valid() bool {
+	switch e {
+	case TagRunKindFix:
+		return true
+	case TagRunKindRetag:
+		return true
+	case TagRunKindWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetSizeBinKey.
 const (
 	TargetSizeBinKeyN120To200 TargetSizeBinKey = "120_to_200"
@@ -12852,6 +12873,61 @@ type TagRef struct {
 	Name string `json:"name"`
 }
 
+// TagRestoreRequest defines model for TagRestoreRequest.
+type TagRestoreRequest struct {
+	// MediaObjectIds Only these files; absent means every file of the run.
+	MediaObjectIds *[]int64 `json:"media_object_ids,omitempty"`
+	Redo           *bool    `json:"redo,omitempty"`
+	RootFolderId   int64    `json:"root_folder_id"`
+}
+
+// TagRun defines model for TagRun.
+type TagRun struct {
+	At           int64      `json:"at"`
+	Fields       int64      `json:"fields"`
+	Files        int64      `json:"files"`
+	Id           int64      `json:"id"`
+	Kind         TagRunKind `json:"kind"`
+	RootFolder   string     `json:"root_folder"`
+	RootFolderId int64      `json:"root_folder_id"`
+	RunId        string     `json:"run_id"`
+	Undone       int64      `json:"undone"`
+}
+
+// TagRunKind defines model for TagRun.Kind.
+type TagRunKind string
+
+// TagRunPage defines model for TagRunPage.
+type TagRunPage struct {
+	Items      []TagRun `json:"items"`
+	NextCursor *string  `json:"next_cursor,omitempty"`
+
+	// WeekFields Values changed in the last seven days and not undone.
+	WeekFields int64 `json:"week_fields"`
+	WeekFiles  int64 `json:"week_files"`
+}
+
+// TagWrite defines model for TagWrite.
+type TagWrite struct {
+	After string `json:"after"`
+
+	// Before Empty when the file had no such value.
+	Before string `json:"before"`
+
+	// Field A tag name
+	Field         string `json:"field"`
+	Id            int64  `json:"id"`
+	MediaObjectId int64  `json:"media_object_id"`
+	Path          string `json:"path"`
+	Undone        bool   `json:"undone"`
+}
+
+// TagWritePage defines model for TagWritePage.
+type TagWritePage struct {
+	Items      []TagWrite `json:"items"`
+	NextCursor *string    `json:"next_cursor,omitempty"`
+}
+
 // Tagging What the tag writer puts into this library's files once enrichment has identified them (revision D3, widened 2026-09-29). Only the library's own root folders are written, never a read-only one and never a download folder.
 type Tagging struct {
 	// CopyLinkedFiles A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice while the download exists.
@@ -12859,6 +12935,9 @@ type Tagging struct {
 
 	// EmbedCover Embed the fetched cover into files that carry no picture.
 	EmbedCover bool `json:"embed_cover"`
+
+	// FillEmpty Write the album, artist, title, numbering, date and genre only where a file has none; on unless switched off. Absent in a change keeps what the library has.
+	FillEmpty *bool `json:"fill_empty,omitempty"`
 
 	// Navidrome Navidrome's profile: also fill the track artist's tags and MusicBrainz id, and put a cover.jpg in each album folder that has no cover file. Nothing a file or folder already has is replaced.
 	Navidrome bool `json:"navidrome"`
@@ -15191,6 +15270,18 @@ type GetFindingsSummaryParams struct {
 	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
 }
 
+// ListTagRunsParams defines parameters for ListTagRuns.
+type ListTagRunsParams struct {
+	CategoryId *int64  `form:"category_id,omitempty" json:"category_id,omitempty"`
+	Cursor     *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListTagWritesParams defines parameters for ListTagWrites.
+type ListTagWritesParams struct {
+	RootFolderId int64   `form:"root_folder_id" json:"root_folder_id"`
+	Cursor       *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListUnidentifiedParams defines parameters for ListUnidentified.
 type ListUnidentifiedParams struct {
 	// Cursor From `next_cursor` of the previous page. Absent on the first page. There is no offset parameter and there will not be one.
@@ -16511,6 +16602,9 @@ type FixFindingsJSONRequestBody = FindingsFixRequest
 // UndoFindingsJSONRequestBody defines body for UndoFindings for application/json ContentType.
 type UndoFindingsJSONRequestBody = FindingsUndoRequest
 
+// RestoreTagsJSONRequestBody defines body for RestoreTags for application/json ContentType.
+type RestoreTagsJSONRequestBody = TagRestoreRequest
+
 // MoveUnidentifiedJSONRequestBody defines body for MoveUnidentified for application/json ContentType.
 type MoveUnidentifiedJSONRequestBody MoveUnidentifiedJSONBody
 
@@ -17554,6 +17648,15 @@ type ServerInterface interface {
 	// GetLibraryHealth Probe coverage, unmatched files, incomplete works, roots near reserve and blocked hashes still in the library (todo 4.8).
 	// (GET /library/health)
 	GetLibraryHealth(w http.ResponseWriter, r *http.Request)
+	// ListTagRuns What the tag writer changed, run by run, newest first, with the last week's totals.
+	// (GET /library/tags/changes)
+	ListTagRuns(w http.ResponseWriter, r *http.Request, params ListTagRunsParams)
+	// ListTagWrites Every value one run changed under one root folder, before and after.
+	// (GET /library/tags/changes/{runId})
+	ListTagWrites(w http.ResponseWriter, r *http.Request, runId string, params ListTagWritesParams)
+	// RestoreTags Put a run's earlier values back, or with redo write them again; a value the file no longer holds is left alone (manage access).
+	// (POST /library/tags/changes/{runId}/restore)
+	RestoreTags(w http.ResponseWriter, r *http.Request, runId string)
 	// ListUnidentified Files a scan recorded that the ADR-24 chain could not confidently resolve (F29's manual identification queue).
 	// (GET /library/unidentified)
 	ListUnidentified(w http.ResponseWriter, r *http.Request, params ListUnidentifiedParams)
@@ -19854,6 +19957,24 @@ func (_ Unimplemented) UndoFindings(w http.ResponseWriter, r *http.Request) {
 // GetLibraryHealth Probe coverage, unmatched files, incomplete works, roots near reserve and blocked hashes still in the library (todo 4.8).
 // (GET /library/health)
 func (_ Unimplemented) GetLibraryHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTagRuns What the tag writer changed, run by run, newest first, with the last week's totals.
+// (GET /library/tags/changes)
+func (_ Unimplemented) ListTagRuns(w http.ResponseWriter, r *http.Request, params ListTagRunsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTagWrites Every value one run changed under one root folder, before and after.
+// (GET /library/tags/changes/{runId})
+func (_ Unimplemented) ListTagWrites(w http.ResponseWriter, r *http.Request, runId string, params ListTagWritesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreTags Put a run's earlier values back, or with redo write them again; a value the file no longer holds is left alone (manage access).
+// (POST /library/tags/changes/{runId}/restore)
+func (_ Unimplemented) RestoreTags(w http.ResponseWriter, r *http.Request, runId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28483,6 +28604,133 @@ func (siw *ServerInterfaceWrapper) GetLibraryHealth(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetLibraryHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTagRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListTagRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTagRunsParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTagRuns(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTagWrites operation middleware
+func (siw *ServerInterfaceWrapper) ListTagWrites(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTagWritesParams
+
+	// ------------- Required query parameter "root_folder_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "root_folder_id", r.URL.Query(), &params.RootFolderId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "root_folder_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "root_folder_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTagWrites(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreTags operation middleware
+func (siw *ServerInterfaceWrapper) RestoreTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreTags(w, r, runId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37978,6 +38226,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/findings/fix", wrapper.FixFindings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/tags/changes", wrapper.ListTagRuns)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/library/tags/changes/{runId}", wrapper.ListTagWrites)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/library/tags/changes/{runId}/restore", wrapper.RestoreTags)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/library/findings/dismiss", wrapper.DismissFindings)

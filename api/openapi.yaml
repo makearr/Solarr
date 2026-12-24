@@ -9892,6 +9892,64 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  /library/tags/changes:
+    get:
+      operationId: listTagRuns
+      tags: [library]
+      summary: What the tag writer changed, run by run, newest first, with the last week's totals.
+      parameters:
+        - { name: category_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: A page of runs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagRunPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/tags/changes/{runId}:
+    parameters:
+      - { name: runId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listTagWrites
+      tags: [library]
+      summary: Every value one run changed under one root folder, before and after.
+      parameters:
+        - { name: root_folder_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: A page of changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagWritePage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /library/tags/changes/{runId}/restore:
+    parameters:
+      - { name: runId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: restoreTags
+      tags: [library]
+      summary: >-
+        Put a run's earlier values back, or with redo write them again; a value the file no longer holds is left alone
+        (manage access).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TagRestoreRequest" }
+      responses:
+        "202": { description: The restore is queued. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /library/findings/dismiss:
     post:
       operationId: dismissFindings
@@ -18464,6 +18522,11 @@ components:
             A file a download (a torrent being seeded) still links to is never rewritten in place. Off, it waits until
             the download is removed; on, a separate copy is tagged and swapped in, which costs the file's size twice
             while the download exists.
+        fill_empty:
+          type: boolean
+          description: >-
+            Write the album, artist, title, numbering, date and genre only where a file has none; on unless switched
+            off. Absent in a change keeps what the library has.
         verify_audio:
           type: boolean
           description: >-
@@ -20253,6 +20316,59 @@ components:
       properties:
         batch_id: { type: string }
         finding_id: { type: integer, format: int64 }
+
+    TagRun:
+      type: object
+      required: [id, run_id, root_folder_id, root_folder, kind, files, fields, undone, at]
+      properties:
+        id: { type: integer, format: int64 }
+        run_id: { type: string }
+        root_folder_id: { type: integer, format: int64 }
+        root_folder: { type: string }
+        kind: { type: string, enum: [write, retag, fix] }
+        files: { type: integer, format: int64 }
+        fields: { type: integer, format: int64 }
+        undone: { type: integer, format: int64 }
+        at: { type: integer, format: int64 }
+
+    TagRunPage:
+      type: object
+      required: [items, week_fields, week_files]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/TagRun" } }
+        next_cursor: { type: string }
+        week_fields: { type: integer, format: int64, description: Values changed in the last seven days and not undone. }
+        week_files: { type: integer, format: int64 }
+
+    TagWrite:
+      type: object
+      required: [id, media_object_id, path, field, before, after, undone]
+      properties:
+        id: { type: integer, format: int64 }
+        media_object_id: { type: integer, format: int64 }
+        path: { type: string }
+        field: { type: string, description: A tag name, or cover. }
+        before: { type: string, description: Empty when the file had no such value. }
+        after: { type: string }
+        undone: { type: boolean }
+
+    TagWritePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/TagWrite" } }
+        next_cursor: { type: string }
+
+    TagRestoreRequest:
+      type: object
+      required: [root_folder_id]
+      properties:
+        root_folder_id: { type: integer, format: int64 }
+        media_object_ids:
+          type: array
+          items: { type: integer, format: int64 }
+          description: Only these files; absent means every file of the run.
+        redo: { type: boolean }
 
     FindingsKept:
       type: object

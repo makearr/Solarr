@@ -151,13 +151,31 @@ type TagEdit struct {
 	Fill  Tags
 	Set   Tags
 	Cover string
+	// Wrote is what was written to the file before: a field holding something else since is left alone.
+	Wrote Tags
+	// Change writes a field only while the file still says Expect.
+	Change map[string]TagChange
+	// Uncover removes the picture with this SHA-256.
+	Uncover string
+}
+
+// TagChange is one field's guarded write; an empty value is an absent field, so an empty To removes it.
+type TagChange struct {
+	Expect string `json:"expect"`
+	To     string `json:"to"`
 }
 
 // TagResult is one edit's outcome: the keys the file actually changed ("cover" for the
 // picture), or why it could not be written.
 type TagResult struct {
 	Changed []string
-	Err     error
+	// Before and After give each changed text field's value, read back from the file.
+	Before, After Tags
+	// Held are the fields left alone because the file says something else than was expected.
+	Held []string
+	// CoverSHA names the picture that was embedded.
+	CoverSHA string
+	Err      error
 }
 
 // Tool is ADR-30's interface. Every method takes a slice: a subprocess per file on

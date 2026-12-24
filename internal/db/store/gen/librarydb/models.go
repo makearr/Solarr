@@ -1205,6 +1205,30 @@ type TagWebhook struct {
 	WebhookID int64
 }
 
+type TagWriteLog struct {
+	ID            int64
+	RunID         string
+	MediaObjectID int64
+	RootFolderID  int64
+	RelPath       string
+	Field         string
+	Before        string
+	After         string
+	At            int64
+	UndoneAt      int64
+}
+
+type TagWriteRun struct {
+	ID           int64
+	RunID        string
+	RootFolderID int64
+	Kind         string
+	Files        int64
+	Fields       int64
+	Undone       int64
+	At           int64
+}
+
 type TagWriteback struct {
 	MediaObjectID int64
 	AttemptedAt   int64

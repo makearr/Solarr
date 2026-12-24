@@ -319,3 +319,36 @@ END;
 CREATE TRIGGER finding_file_gone AFTER DELETE ON media_object BEGIN
   DELETE FROM finding WHERE subject_kind = 'file' AND subject_id = OLD.id AND state <> 'fixed';
 END;
+
+-- Every value the tag writer changed, so it can be shown and put back. No key to media_object: a file that is renamed or
+-- split off a download copy keeps its history.
+CREATE TABLE tag_write_log (
+  id              INTEGER PRIMARY KEY,
+  run_id          TEXT    NOT NULL,
+  media_object_id INTEGER NOT NULL,
+  root_folder_id  INTEGER NOT NULL,
+  rel_path        TEXT    NOT NULL,
+  -- A tag name, or 'cover'; before and after are what the file said, '' for nothing (a cover's after is its SHA-256).
+  field           TEXT    NOT NULL,
+  before          TEXT    NOT NULL,
+  after           TEXT    NOT NULL,
+  at              INTEGER NOT NULL,
+  undone_at       INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX tag_write_log_by_object ON tag_write_log(media_object_id);
+CREATE INDEX tag_write_log_by_path ON tag_write_log(root_folder_id, rel_path);
+CREATE INDEX tag_write_log_by_run ON tag_write_log(run_id, root_folder_id, id);
+
+-- One row per run and root folder, so a page never counts the log.
+CREATE TABLE tag_write_run (
+  id             INTEGER PRIMARY KEY,
+  run_id         TEXT    NOT NULL,
+  root_folder_id INTEGER NOT NULL,
+  -- 'write' is the tag writer, 'retag' an edition switch, 'fix' a library finding.
+  kind           TEXT    NOT NULL CHECK (kind IN ('write', 'retag', 'fix')),
+  files          INTEGER NOT NULL DEFAULT 0,
+  fields         INTEGER NOT NULL DEFAULT 0,
+  undone         INTEGER NOT NULL DEFAULT 0,
+  at             INTEGER NOT NULL,
+  UNIQUE (run_id, root_folder_id)
+);

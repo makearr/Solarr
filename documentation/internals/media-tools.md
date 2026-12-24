@@ -26,7 +26,7 @@ does both correctly for about 57 MB of image; `kid3-cli` would have cost 542 MB.
 
 `solarr-tag`
 (`internal/platform/mediatool/solarr-tag`, ~110 lines of Python) takes a JSON list of
-`{path, fill, set, cover}` as its one argument: `fill` keys are written only where the file has
+`{path, fill, set, cover, wrote, change, uncover}` as its one argument: `fill` keys are written only where the file has
 no value, `set` keys wherever the value differs -- a track or disc number is compared without its total,
 a date by the year asked for, a genre ignoring case, so a file never loses detail it has -- and `cover` (a JPEG path) is embedded only when
 the file carries no picture (FLAC picture block, ID3 `APIC`, MP4 `covr`, Ogg
@@ -36,7 +36,18 @@ lacks the release group and release track ids, which the helper registers under 
 freeform names. Because the helper reads through mutagen, it sees an MP3's recording id (a UFID
 frame ffprobe does not show). Verified 2026-09-29 on FLAC, MP3, M4A and Opus: a second run
 changes nothing. A pure-Go writer per format can replace the helper later behind the same
-interface.
+interface. It answers each changed field's value before and after, read back from the file.
+
+## Empty tags, the log and undo
+
+"Fill empty tags" (on by default) writes album, album artist, title, numbering, date and genre only where a file has
+none; "Write metadata to tags" also replaces what differs. A file changed in the last 10 minutes is left for a later run.
+Every changed value is logged (`tag_write_log`, one row per field) before the tagged copy replaces the file, and shown
+under Files > Tag changes. The log is what keeps a person's edit: a field Solarr wrote and somebody changed or removed
+since is not written again, and nor is one that was undone, and a picture is embedded once only. Undo and "write again"
+send `change` pairs: a value is written only while the file still says what is expected. A removed picture cannot be
+written again, the log holding only its checksum. With the audio check off and no copy needed, a file is saved in place
+and logged right after.
 
 ## The audio is left alone
 
