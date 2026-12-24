@@ -150,6 +150,66 @@ func TestPipeline_DecideBeforePlace(t *testing.T) {
 	}
 }
 
+// A unit that is not what the download was grabbed for is placed unless a library holds that work whole; a unit that may
+// be the wanted work leaves the whole download as it is.
+func TestPipeline_AnotherWorkThanGrabbedIsPlacedOnlyWhenMissing(t *testing.T) {
+	const wanted, held, missing = 41, 50, 51
+	queued := committed(2, 0)
+	queued.Decision.Decision = library.UnitQueue
+	clip := committed(2, 0)
+	clip.Decision.Decision, clip.Decision.Reason = library.UnitSkip, batch.ReasonClip
+	byID := committed(1, 0)
+	byID.External = &model.ExternalID{Provider: "test", ExternalID: "held"}
+	for name, test := range map[string]struct {
+		units   []works.Identified[string]
+		target  int64
+		skipped map[int]int64
+	}{
+		"held whole":                 {units: []works.Identified[string]{committed(1, held)}, target: wanted, skipped: map[int]int64{0: held}},
+		"held whole, known by id":    {units: []works.Identified[string]{byID}, target: wanted, skipped: map[int]int64{0: held}},
+		"missing":                    {units: []works.Identified[string]{committed(1, missing)}, target: wanted},
+		"two others, one missing":    {units: []works.Identified[string]{committed(1, held), committed(2, missing)}, target: wanted, skipped: map[int]int64{0: held}},
+		"beside the wanted work":     {units: []works.Identified[string]{committed(1, held), committed(2, wanted)}, target: wanted},
+		"beside one held for review": {units: []works.Identified[string]{committed(1, held), queued}, target: wanted},
+		"beside a small clip":        {units: []works.Identified[string]{committed(1, held), clip}, target: wanted, skipped: map[int]int64{0: held}},
+		"nothing to compare with":    {units: []works.Identified[string]{committed(1, held)}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			units, ids := unitsIn([]string{"a", "b"}[:len(test.units)]...)
+			var visits, want []string
+			var target *batch.Target
+			if test.target != 0 {
+				target = &batch.Target{WorkID: test.target, Held: func(_ context.Context, workID int64, external *model.ExternalID) (int64, bool) {
+					if external != nil && external.ExternalID == "held" {
+						workID = held
+					}
+					return workID, workID == held
+				}}
+			}
+			result, err := works.Pipeline[string]{Type: fakeType{units: test.units, visits: &visits}}.ImportBatch(t.Context(),
+				batch.Request{CategoryID: 3, Units: units, UnitIDs: ids, Target: target})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for index, unit := range test.units {
+				decision := result.Decisions[index]
+				workID, skipped := test.skipped[index]
+				if got := decision.Reason == library.UnitReasonHeldElsewhere; got != skipped {
+					t.Errorf("unit %d = %+v, want held elsewhere %v", index, decision, skipped)
+				} else if skipped && (decision.Decision != library.UnitSkip || decision.WorkID == nil || *decision.WorkID != workID) {
+					t.Errorf("unit %d = %+v, want skipped as work %d", index, decision, workID)
+				}
+				if !skipped && unit.Decision.Decision == library.UnitCommit {
+					want = append(want, unit.Plan)
+				}
+			}
+			if !reflect.DeepEqual(visits, want) {
+				t.Errorf("placed %v, want %v", visits, want)
+			}
+		})
+	}
+}
+
 // ensuringType is a fakeType that names its work by provider id, which ENSURE adds.
 type ensuringType struct {
 	fakeType

@@ -70,6 +70,12 @@ const (
 // UnitReasonWorse is the reason of a downloaded unit the upgrade rules turned away: no file of it beats what is held.
 const UnitReasonWorse = "it is no better than the file the library has"
 
+// UnitReasonClip skips a small video lying beside the full one of its folder.
+const UnitReasonClip = "a small clip beside the full video"
+
+// UnitReasonHeldElsewhere skips a downloaded unit that is another work than the one grabbed, held whole already.
+const UnitReasonHeldElsewhere = "it is not what the download was grabbed for, and the library already holds it complete"
+
 // UnitReasonBelowProfile is the reason of a skipped unit whose probed files no quality profile of its library accepts, for
 // a release that named no format; the download is blocklisted and the next release is grabbed.
 const UnitReasonBelowProfile = "its files, once probed, meet no quality profile of the library"

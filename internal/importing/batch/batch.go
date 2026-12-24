@@ -42,7 +42,7 @@ const ReasonNothingNew = "nothing in it is missing from the library or better th
 const ReasonDuplicate = library.UnitReasonDuplicate
 
 // ReasonClip skips a small video lying beside the full one of its folder, as Sonarr and Radarr leave a sample behind.
-const ReasonClip = "a small clip beside the full video"
+const ReasonClip = library.UnitReasonClip
 
 // StrategyResolved is the candidate a unit was resolved to before its library could not take it.
 const StrategyResolved = "resolved"
@@ -93,6 +93,17 @@ type Request struct {
 	// Route asks the libraries' rules where a unit of a Best match import belongs before it is placed: the library to
 	// use instead of CategoryID, 0 to keep it. Nil where the library was chosen by a person or a download.
 	Route func(ctx context.Context, unitID int64, facts Facts) int64
+	// Target is what the download was grabbed for; nil for a folder a person pointed at and for a type whose units are
+	// placed below the wanted work, where the two cannot be compared.
+	Target *Target
+}
+
+// Target is the work a download was grabbed for.
+type Target struct {
+	WorkID int64
+	// Held is the work a unit was identified as, by itself or by its provider id (0 when there is none yet), and whether
+	// a library holds that work whole.
+	Held func(ctx context.Context, workID int64, external *model.ExternalID) (id int64, complete bool)
 }
 
 // Facts is what a library's rules read of a unit once it is identified.

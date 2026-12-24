@@ -37,7 +37,7 @@ func (p *process) pollJob() *poll.Job {
 		Clients: p.pollClients, DownloadFolders: p.pollDownloadFolders,
 		MayRetry: p.mayRetryDownloads,
 		Import:   p.importAcquisition, Search: p.searchAgain, History: p.recordDownloadHistory, Failed: p.recordWebhookFailure,
-		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Wanted: p.wantedAlbum, Postpone: p.postponeSearch, Title: p.workTitle, Speed: p.recordDownloadSpeed,
+		SendHeld: p.sendHeld, BlocklistDuplicates: func() bool { return p.cache.Snapshot().ImportDuplicateBlocklist() }, Imported: p.afterDownloadImported, Wanted: p.wantedWork, Postpone: p.postponeSearch, Title: p.workTitle, Speed: p.recordDownloadSpeed,
 		Physical: library.NewPhysical(p.library), LibraryRoots: p.libraryRootPaths, Recycle: p.recycleSourceArchive, Clock: clock.NewSystem(), Logger: p.logger,
 	})
 }

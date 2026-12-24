@@ -98,6 +98,7 @@ type Policy interface {
 // Job runs one import.inspect execution: walk, identify, shape, decide, record.
 type Job struct {
 	quality        func(ctx context.Context, acquisitionID, categoryID int64, path string) int64
+	target         func(ctx context.Context, acquisitionID int64) *importbatch.Target
 	tracked        func(ctx context.Context, sourcePath string) (int64, bool)
 	workspace      string
 	recycleArchive func(ctx context.Context, categoryID *int64, sourcePath, file string) error
@@ -156,6 +157,8 @@ type Config struct {
 	Tracked func(ctx context.Context, sourcePath string) (acquisitionID int64, tracked bool)
 	// Quality is optional: what a download's file is judged as before it is placed, for whoever tells of the import.
 	Quality func(ctx context.Context, acquisitionID, categoryID int64, path string) int64
+	// Target is optional: what a download was grabbed for, nil where a unit's work cannot be compared with it.
+	Target func(ctx context.Context, acquisitionID int64) *importbatch.Target
 	// Acquisitions finds the download a session came in, whose release name is kept with the files; nil keeps none.
 	Acquisitions importbatch.AcquisitionSource
 	// RecycleArchive moves one archive file of an imported source to the recycle bin; nil keeps the archives in place.
@@ -190,7 +193,7 @@ func NewJob(config Config) *Job {
 		importers: config.Importers, mediaTypeOf: config.MediaTypeOf, unassigned: config.Unassigned, libraries: config.Libraries,
 		rules: config.Rules, tracked: config.Tracked, events: config.Events, onCommitted: config.OnCommitted, clock: config.Clock, logger: logger,
 		placeUse: config.PlaceUse, partFilled: config.PartFilled,
-		releases: releaseNotes{acquisitions: config.Acquisitions, clock: config.Clock}, workTitle: config.WorkTitle, quality: config.Quality,
+		releases: releaseNotes{acquisitions: config.Acquisitions, clock: config.Clock}, workTitle: config.WorkTitle, quality: config.Quality, target: config.Target,
 	}
 }
 
@@ -966,6 +969,9 @@ func (j *Job) commitCluster(
 			request.UnitIDs = append(request.UnitIDs, ids[i])
 		}
 		request.Names = j.namesOf(sessionID, request.Units)
+		if j.target != nil && session.AcquisitionID != nil {
+			request.Target = j.target(ctx, *session.AcquisitionID)
+		}
 		if bestMatch && session.CategoryID == nil {
 			request.Route = j.routeByRules(group.mediaType, request.CategoryID)
 		}

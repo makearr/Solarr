@@ -51,6 +51,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 		Rules:           p.suggester().RouteImport,
 		Tracked:         p.trackedDownloadAt,
 		Acquisitions:    library.NewAcquisitions(p.library),
+		Target:          p.importTarget,
 		MaxArchiveBytes: func() int64 { return p.cache.Snapshot().ImportMaxArchiveBytes() },
 		Workspace:       filepath.Join(p.config.Paths.CacheDir, "import-workspace"),
 		// The bin sits on the source's own disk, so an archive is renamed into it, never copied.

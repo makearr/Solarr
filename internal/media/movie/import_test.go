@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -326,6 +327,85 @@ func TestImportDoesNotTakeAFutureLookingNumberForTheYear(t *testing.T) {
 	})
 	if err != nil || result.Decisions[0].WorkID == nil || result.Placements[0] == nil {
 		t.Errorf("decision = %+v, %v; want The Example Film placed", result.Decisions[0], err)
+	}
+}
+
+// A download grabbed for a film is another one only when its own file names that film, by title and year, and nothing in
+// it names the wanted one; every doubt leaves it with the wanted film.
+func TestImportOfAGrabbedDownloadThatIsAnotherFilm(t *testing.T) {
+	const wanted, other = "The Example Film", "The Invented Voyage"
+	for name, test := range map[string]struct {
+		files []string
+		nfo   string
+		want  string
+		// unasked says the name alone settles it, without a provider search.
+		unasked bool
+	}{
+		"another film":                  {files: []string{"The.Invented.Voyage.2011.1080p.BluRay-GRP/The.Invented.Voyage.2011.1080p.BluRay-GRP.mkv"}, want: other},
+		"the wanted film":               {files: []string{"The.Example.Film.1999.1080p-GRP/The.Example.Film.1999.1080p-GRP.mkv"}, want: wanted, unasked: true},
+		"the wanted film, a year apart": {files: []string{"The.Example.Film.2000.1080p-GRP/The.Example.Film.2000.1080p-GRP.mkv"}, want: wanted, unasked: true},
+		"a scrambled name":              {files: []string{"x8f3a9/x8f3a9.mkv"}, want: wanted, unasked: true},
+		"no year":                       {files: []string{"The.Invented.Voyage/The.Invented.Voyage.mkv"}, want: wanted, unasked: true},
+		"another film, a year apart":    {files: []string{"The.Invented.Voyage.2012.1080p-GRP/The.Invented.Voyage.2012.1080p-GRP.mkv"}, want: wanted},
+		"a film nobody knows":           {files: []string{"Unheard.Of.2005.1080p-GRP/Unheard.Of.2005.1080p-GRP.mkv"}, want: wanted},
+		"an nfo naming the wanted film": {files: []string{"The.Invented.Voyage.2011.1080p-GRP/The.Invented.Voyage.2011.1080p-GRP.mkv"}, nfo: "https://www.themoviedb.org/movie/603", want: wanted},
+		"a pack with the wanted film": {files: []string{
+			"The.Invented.Voyage.2011.1080p-GRP/The.Invented.Voyage.2011.1080p-GRP.mkv", "The.Example.Film.1999.1080p-GRP/The.Example.Film.1999.1080p-GRP.mkv",
+		}, want: wanted},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var itemID int64
+			var searches int
+			source := searchCounter{searches: &searches, byTitle: byTitle{movies: []tmdb.Movie{
+				simpleMovie(603, wanted, "1999-03-30"), simpleMovie(700, other, "2011-05-01"), simpleMovie(701, wanted, "2000-06-01"),
+			}}}
+			importer, fsys, write, _, opened := newImporterFrom(t, source, 1<<40, grabbedFor{&itemID})
+			service := movie.Service{
+				TMDB: source, Series: library.NewSeries(opened), Reader: library.NewSeriesReader(opened), Desired: library.NewDesired(opened),
+				Franchises: library.NewFranchises(opened), Exclusions: library.NewExclusions(opened), Clock: clock.NewFakeAtEpoch(),
+			}
+			added, err := service.Add(t.Context(), movie.AddRequest{IDs: movie.IDs{TMDB: 603}, CategoryID: 3, ProfileID: 1, Monitor: movie.MonitorMovieOnly})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pinProfile(t, opened, added.WorkID, 1)
+			itemID = added.ItemID
+			acquisitionID := int64(1)
+			request := batch.Request{SessionID: 1, CategoryID: 3, SourcePath: "/downloads", AcquisitionID: &acquisitionID}
+			for index, file := range test.files {
+				request.UnitIDs = append(request.UnitIDs, int64(index+5))
+				request.Units = append(request.Units, inspect.Unit{Directory: path.Dir(file), Media: []inspect.File{write(file)}})
+			}
+			if test.nfo != "" {
+				nfo, err := fsys.Create(path.Join("/downloads", path.Dir(test.files[0]), "movie.nfo"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, _ = nfo.Write([]byte(test.nfo))
+				_ = nfo.Close()
+			}
+			result, err := importer.ImportBatch(t.Context(), request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.unasked && searches != 0 {
+				t.Errorf("provider searches = %d, want none", searches)
+			}
+			var got []string
+			for _, placement := range result.Placements {
+				if placement == nil {
+					continue
+				}
+				detail, err := library.NewWorks(opened).Detail(t.Context(), placement.WorkID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = append(got, detail.Work.CanonicalTitle)
+			}
+			if !slices.Equal(got, []string{test.want}) {
+				t.Errorf("placed %v, want %q alone; decisions %+v", got, test.want, result.Decisions)
+			}
+		})
 	}
 }
 

@@ -33,6 +33,12 @@ type HeldNamer interface {
 	ResolveNamedHeld(ctx context.Context, request batch.HeldRequest, named batch.Named) (workID int64, handled bool, err error)
 }
 
+// TargetChecker is a Matcher that can prove a unit is another work than the one its download was grabbed for; false
+// when it cannot, which leaves the unit to the grabbed work.
+type TargetChecker interface {
+	OtherThan(ctx context.Context, request batch.MatchRequest, unit inspect.Unit, wanted int64) (batch.UnitMatch, bool)
+}
+
 // ImporterConfig is what an Importer needs; Logger and AfterPlacing are optional.
 type ImporterConfig struct {
 	// MediaType prefixes what is logged.
@@ -110,7 +116,9 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 		}
 	}
 	var matches []batch.UnitMatch
-	if seeded == 0 {
+	if others := i.otherWorks(ctx, request, seeded); others != nil {
+		seeded, upgrade, matches = 0, false, others
+	} else if seeded == 0 {
 		matches = i.MatchUnits(ctx, batch.MatchRequestOf(request, false))
 	}
 	units := make([]Identified[singleWork], len(request.Units))
@@ -144,6 +152,32 @@ func (u singleWorkUnits) IdentifyBatch(ctx context.Context, request batch.Reques
 	skipClips(request.Units, units)
 	// Every unit of a tracked download is the seeded work, so the first one placed wins: the largest goes first.
 	return IdentifiedBatch[singleWork]{Units: units, Order: visitOrder(request.Units, seeded != 0)}, nil
+}
+
+// otherWorks is what each unit is when every full one proves to be another work than the wanted, else nil: with one that
+// may be the wanted work, as in a pack, the download stays with what it was grabbed for.
+func (i Importer) otherWorks(ctx context.Context, request batch.Request, wanted int64) []batch.UnitMatch {
+	checker, able := i.config.Matcher.(TargetChecker)
+	if !able || wanted == 0 {
+		return nil
+	}
+	question := batch.MatchRequestOf(request, false)
+	others := make([]batch.UnitMatch, len(request.Units))
+	proved := false
+	for index, unit := range request.Units {
+		if len(unit.Media) == 0 || !slices.ContainsFunc(unit.Media, func(file inspect.File) bool { return !file.Small }) {
+			continue
+		}
+		match, other := checker.OtherThan(ctx, question, unit, wanted)
+		if !other {
+			return nil
+		}
+		others[index], proved = match, true
+	}
+	if !proved {
+		return nil
+	}
+	return others
 }
 
 // PlaceUnit implements UnitType: the type's own placing of the unit as its work.

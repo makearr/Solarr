@@ -118,6 +118,7 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 	for index, unit := range identified.Units {
 		result.Decisions[index] = unit.Decision
 	}
+	heldElsewhere := unitsHeldElsewhere(ctx, request, identified.Units)
 	order := identified.Order
 	if order == nil {
 		order = make([]int, len(request.Units))
@@ -143,6 +144,10 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 			continue
 		}
 		if request.CategoryID == 0 {
+			continue
+		}
+		if workID, held := heldElsewhere[index]; held {
+			decision.Decision, decision.Reason, decision.WorkID = library.UnitSkip, library.UnitReasonHeldElsewhere, &workID
 			continue
 		}
 		placing := p.routed(ctx, request, index, unit)
@@ -177,6 +182,31 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		}
 	}
 	return result, nil
+}
+
+// unitsHeldElsewhere are the units of a download that are another work than the one it was grabbed for, which a library
+// holds whole: index to work. None when any unit may be the wanted work, as in a pack.
+func unitsHeldElsewhere[P any](ctx context.Context, request batch.Request, units []Identified[P]) map[int]int64 {
+	if request.Target == nil || request.Target.WorkID == 0 || request.Target.Held == nil {
+		return nil
+	}
+	held := map[int]int64{}
+	for index, unit := range units {
+		if unit.Decision.Decision == library.UnitSkip && unit.Decision.Reason == batch.ReasonClip {
+			continue
+		}
+		if unit.Decision.Decision != library.UnitCommit {
+			return nil
+		}
+		workID, complete := request.Target.Held(ctx, unit.WorkID, unit.External)
+		if workID == request.Target.WorkID {
+			return nil
+		}
+		if complete {
+			held[index] = workID
+		}
+	}
+	return held
 }
 
 // ReasonNotAdded holds a unit whose work was identified but could not be added (a provider failed, or a person removed it).

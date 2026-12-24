@@ -314,12 +314,50 @@ func (p *process) audioGate() *music.AudioGate {
 	}
 }
 
-// wantedAlbum is the album a music download was grabbed for; other types place units below the wanted work.
-func (p *process) wantedAlbum(ctx context.Context, desiredItemID int64) (int64, bool) {
+// wantedWork is the album or film a download was grabbed for; other types place units below the wanted work, or cannot
+// tell their content apart.
+func (p *process) wantedWork(ctx context.Context, desiredItemID int64) (int64, bool) {
 	item, err := library.NewDesired(p.library).Get(ctx, desiredItemID)
 	if err != nil {
 		return 0, false
 	}
 	category, found := p.cache.Snapshot().Category(item.CategoryID)
-	return item.WorkID, found && category.MediaType == string(music.MediaType)
+	return item.WorkID, found && (category.MediaType == string(music.MediaType) || category.MediaType == string(movie.MediaType))
+}
+
+// importTarget is what an import compares a download's units with, nil where wantedWork cannot.
+func (p *process) importTarget(ctx context.Context, acquisitionID int64) *batch.Target {
+	acquisition, err := library.NewAcquisitions(p.library).Get(ctx, acquisitionID)
+	if err != nil || acquisition.DesiredItemID == nil {
+		return nil
+	}
+	wanted, known := p.wantedWork(ctx, *acquisition.DesiredItemID)
+	if !known {
+		return nil
+	}
+	return &batch.Target{WorkID: wanted, Held: p.heldWhole}
+}
+
+// heldWhole is the work a unit was identified as, and whether a library already holds all of it.
+func (p *process) heldWhole(ctx context.Context, workID int64, external *model.ExternalID) (int64, bool) {
+	if workID == 0 && external != nil {
+		found, err := library.NewIdentity(p.library).WorksByExternalIDs(ctx, external.Provider, []string{external.ExternalID})
+		if err != nil {
+			return 0, false
+		}
+		workID = found[external.ExternalID]
+	}
+	if workID <= 0 {
+		return 0, false
+	}
+	items, err := library.NewDesired(p.library).AlbumItemsForWork(ctx, workID)
+	if err != nil {
+		return workID, false
+	}
+	for _, item := range items {
+		if item.State == works.StateComplete || item.State == works.StateUpgradable {
+			return workID, true
+		}
+	}
+	return workID, false
 }

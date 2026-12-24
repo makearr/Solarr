@@ -873,7 +873,7 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 		}
 	}
 	// Placed, not merely decided: a committed unit with no work is one its library could not take (no root, no room).
-	placed, waiting, noRoom, duplicates, belowProfile, worse := 0, 0, 0, 0, 0, 0
+	placed, waiting, noRoom, duplicates, belowProfile, worse, heldElsewhere := 0, 0, 0, 0, 0, 0, 0
 	for _, unit := range units {
 		switch {
 		case unit.Decision == library.UnitSkip && unit.Reason == library.UnitReasonDuplicate:
@@ -882,6 +882,8 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 			belowProfile++
 		case unit.Decision == library.UnitSkip && unit.Reason == library.UnitReasonWorse:
 			worse++
+		case unit.Decision == library.UnitSkip && unit.Reason == library.UnitReasonHeldElsewhere:
+			heldElsewhere++
 		case unit.Decision == library.UnitCommit && unit.WorkID != nil:
 			placed++
 		case unit.Decision == library.UnitCommit:
@@ -944,6 +946,8 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 		}
 		// Written although nothing changed: its time is what spaces the retries.
 		return j.config.Acquisitions.Transition(ctx, acquisition.ID, StateImporting, StateImporting, note, now)
+	case heldElsewhere > 0:
+		return j.refusedOtherWork(ctx, client, acquisition, units)
 	case belowProfile > 0:
 		// What the probe found is not what the library wants, whatever the release's name did not say: blocklisted, the next one is grabbed.
 		return j.turnAway(ctx, client, acquisition, library.BlocklistRejectedWorse, library.UnitReasonBelowProfile, verdictOf(units))
@@ -1027,8 +1031,12 @@ func (j *Job) otherWork(ctx context.Context, acquisition library.Acquisition, un
 	}
 	var other int64
 	for _, unit := range units {
+		if unit.Decision == library.UnitSkip && unit.Reason == library.UnitReasonClip {
+			continue
+		}
 		// A unit skipped or held may be the wanted one, so only a download wholly placed elsewhere says anything.
-		if unit.Decision != library.UnitCommit || unit.WorkID == nil || *unit.WorkID == wanted {
+		elsewhere := unit.Decision == library.UnitCommit || (unit.Decision == library.UnitSkip && unit.Reason == library.UnitReasonHeldElsewhere)
+		if !elsewhere || unit.WorkID == nil || *unit.WorkID == wanted {
 			return 0
 		}
 		other = *unit.WorkID
@@ -1045,23 +1053,10 @@ type identityMismatch struct {
 
 // importedOtherWork keeps what a download turned out to be and blocklists the release.
 func (j *Job) importedOtherWork(ctx context.Context, client Client, acquisition library.Acquisition, other int64) error {
-	note := OtherWork
-	if j.config.Title != nil {
-		if title := j.config.Title(ctx, other); title != "" {
-			note += ": " + title
-		}
-	}
+	note := j.withTitle(ctx, OtherWork, other)
 	itemID := *acquisition.DesiredItemID
-	earlier, err := j.earlierBlocks(ctx, acquisition, mismatchCode)
+	earlier, err := j.blockMismatch(ctx, acquisition, other)
 	if err != nil {
-		return err
-	}
-	wanted, _ := j.config.Wanted(ctx, itemID)
-	record, err := json.Marshal(identityMismatch{Code: mismatchCode, Wanted: wanted, IdentifiedAs: other})
-	if err != nil {
-		return err
-	}
-	if err := j.blocklist(ctx, acquisition, library.BlocklistImportFailed, string(record)); err != nil {
 		return err
 	}
 	if err := j.transition(ctx, acquisition, StateImported, note, j.config.Clock.Now().Unix()); err != nil {
@@ -1074,6 +1069,52 @@ func (j *Job) importedOtherWork(ctx context.Context, client Client, acquisition 
 	}
 	j.searchAgain(ctx, itemID, earlier)
 	return j.cleanUp(ctx, client, acquisition)
+}
+
+// refusedOtherWork ends a download that turned out to be a work the library holds complete: recycled, its release
+// blocklisted, and the wanted work searched again.
+func (j *Job) refusedOtherWork(ctx context.Context, client Client, acquisition library.Acquisition, units []library.Unit) error {
+	other := j.otherWork(ctx, acquisition, units)
+	if other == 0 {
+		// The wanted item is gone or changed since: nothing is left to compare with, so the release is only turned away.
+		return j.turnAway(ctx, client, acquisition, library.BlocklistImportFailed, library.UnitReasonHeldElsewhere, verdictOf(units))
+	}
+	earlier, err := j.blockMismatch(ctx, acquisition, other)
+	if err != nil {
+		return err
+	}
+	kept, err := j.drop(ctx, client, acquisition, verdictOf(units), "a download of another work could not be removed from the client")
+	if err != nil {
+		return err
+	}
+	detail := joinNote(j.withTitle(ctx, library.UnitReasonHeldElsewhere, other), kept)
+	if err := j.setFailedFor(ctx, acquisition, library.BlocklistImportFailed, detail); err != nil {
+		return err
+	}
+	j.searchAgain(ctx, *acquisition.DesiredItemID, earlier)
+	return nil
+}
+
+// blockMismatch blocklists a release that held another work, and answers how many of the item's were blocked for that before.
+func (j *Job) blockMismatch(ctx context.Context, acquisition library.Acquisition, other int64) (earlier int64, err error) {
+	if earlier, err = j.earlierBlocks(ctx, acquisition, mismatchCode); err != nil {
+		return 0, err
+	}
+	wanted, _ := j.config.Wanted(ctx, *acquisition.DesiredItemID)
+	record, err := json.Marshal(identityMismatch{Code: mismatchCode, Wanted: wanted, IdentifiedAs: other})
+	if err != nil {
+		return 0, err
+	}
+	return earlier, j.blocklist(ctx, acquisition, library.BlocklistImportFailed, string(record))
+}
+
+func (j *Job) withTitle(ctx context.Context, note string, workID int64) string {
+	if j.config.Title != nil {
+		if title := j.config.Title(ctx, workID); title != "" {
+			return note + ": " + title
+		}
+	}
+	return note
 }
 
 // duplicate ends a download whose files the library holds already: blocklisted and searched again only when the person
@@ -1111,7 +1152,7 @@ func verdictOf(units []library.Unit) verdict {
 		case strings.HasPrefix(unit.Reason, model.ReasonBlockedContent), strings.HasPrefix(unit.Reason, model.ReasonBlockedPattern):
 			result = harmful
 		case unit.Reason == library.UnitReasonDuplicate, unit.Reason == library.UnitReasonBelowProfile,
-			unit.Reason == library.UnitReasonWorse:
+			unit.Reason == library.UnitReasonWorse, unit.Reason == library.UnitReasonHeldElsewhere:
 			result = max(result, unwanted)
 		default:
 			return notTurnedAway

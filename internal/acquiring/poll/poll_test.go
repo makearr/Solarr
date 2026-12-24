@@ -885,6 +885,53 @@ func TestPoll_ADownloadThatIsAnotherAlbumIsBlocklistedAndSearchedAgain(t *testin
 	}
 }
 
+// A download that is another work the library holds whole brings nothing: removed, blocklisted, and the wanted one searched
+// again; without the item to compare with it is still turned away.
+func TestPoll_ADownloadThatIsAnotherHeldWorkIsTurnedAway(t *testing.T) {
+	for name, compared := range map[string]bool{"compared": true, "nothing to compare with": false} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			sent := e.send(t, "nzo-1")
+			sessionID, unitID := e.finishImport(t, sent, false, library.UnitSkip)
+			item, err := library.NewDesired(e.store).Get(t.Context(), *sent.DesiredItemID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			others, err := library.NewIdentity(e.store).ResolveWorks(t.Context(), e.clock.Now(), []library.WorkLink{{
+				Provider: "musicbrainz:release-group", ExternalID: "rg-other", Confidence: 1,
+				Work: library.WorkIdentity{MediaType: "music", CanonicalTitle: "Zanuvode Heka"},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := e.sessions.SetUnitDecisions(t.Context(), sessionID, []library.UnitDecision{
+				{UnitID: unitID, Decision: library.UnitSkip, Reason: library.UnitReasonHeldElsewhere, WorkID: &others[0]},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			job := e.jobWith(func(config *poll.Config) {
+				config.Wanted = func(context.Context, int64) (int64, bool) { return item.WorkID, compared }
+				config.Title = func(context.Context, int64) string { return "Zanuvode Heka" }
+			})
+			if err := job.Run(t.Context(), jobs.Job{Type: poll.JobType}); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			note := library.UnitReasonHeldElsewhere
+			if compared {
+				note += ": Zanuvode Heka"
+			}
+			indexerID := int64(3)
+			blocked, err := e.blocklist.IsBlocked(t.Context(), &indexerID, "guid-nzo-1", "", e.clock.Now().Unix())
+			got := e.state(t, sent.ID)
+			if got.State != poll.StateFailed || got.LastError != note || err != nil || !blocked ||
+				!slices.Equal(e.searched, []int64{*sent.DesiredItemID}) || !slices.Equal(e.client.removed, []string{"nzo-1+files"}) {
+				t.Errorf("= %s %q, blocked %v (%v), searched %v, removed %v; want FAILED %q, blocklisted, searched again and removed",
+					got.State, got.LastError, blocked, err, e.searched, e.client.removed, note)
+			}
+		})
+	}
+}
+
 // Releases sharing a wrong name must not be imported one after another: from the second the item waits.
 func TestPoll_ASecondMismatchWaitsInsteadOfSearchingAtOnce(t *testing.T) {
 	e := newEnv(t)

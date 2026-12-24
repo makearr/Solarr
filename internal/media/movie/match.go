@@ -3,6 +3,7 @@ package movie
 import (
 	"context"
 	"path"
+	"strconv"
 
 	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/identify/parsemovie"
@@ -67,4 +68,41 @@ func (m Matcher) matchUnit(ctx context.Context, resolver Resolver, request batch
 		}
 	}
 	return workID, external, candidates
+}
+
+var _ works.TargetChecker = Matcher{}
+
+// OtherThan implements works.TargetChecker. Only a file that names a title and a year of its own is held against the
+// wanted film, and only an exact hit answers: a name that says less, or that no provider knows, proves nothing.
+func (m Matcher) OtherThan(ctx context.Context, request batch.MatchRequest, unit inspect.Unit, wanted int64) (batch.UnitMatch, bool) {
+	file := works.LargestFile(unit.Media)
+	if file == nil {
+		return batch.UnitMatch{}, false
+	}
+	info, ok := parsemovie.ParsePathAt(file.RelPath, m.Clock.Now().Year())
+	if !ok || info.Title == "" || info.Year == 0 {
+		return batch.UnitMatch{}, false
+	}
+	wantedIDs, err := m.Resolver.Reader.ProviderIDs(ctx, wanted)
+	if err != nil {
+		return batch.UnitMatch{}, false
+	}
+	// An nfo or a name that carries the wanted film's own id settles it, whatever the title says.
+	tmdbID, _ := strconv.ParseInt(wantedIDs[ProviderTMDB], 10, 64)
+	for _, ids := range []IDs{{TMDB: info.TMDB, IMDb: info.IMDb}, NFOIDs(m.FS, path.Join(request.SourcePath, file.RelPath))} {
+		if (ids.TMDB != 0 && ids.TMDB == tmdbID) || (ids.IMDb != "" && ids.IMDb == wantedIDs[ProviderIMDb]) {
+			return batch.UnitMatch{}, false
+		}
+	}
+	resolver := m.Resolver
+	resolver.Threshold = func() float64 { return model.FolderExactMatch }
+	workID, external, _ := resolver.Resolve(ctx, request.CategoryID, info, IDs{})
+	switch {
+	case workID > 0 && workID != wanted:
+		return batch.UnitMatchOfResolved(workID, nil, nil), true
+	// A wanted film without an id at that provider may be the very one found.
+	case workID == 0 && external != nil && wantedIDs[external.Provider] != "" && wantedIDs[external.Provider] != external.ExternalID:
+		return batch.UnitMatchOfResolved(0, external, nil), true
+	}
+	return batch.UnitMatch{}, false
 }
