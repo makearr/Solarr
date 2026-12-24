@@ -11,6 +11,7 @@ import (
 
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/iogate"
+	"github.com/makearr/Solarr/internal/platform/logbuffer"
 )
 
 // Mode is the dry-run level (ADR-20).
@@ -177,7 +178,7 @@ func (e *Executor) Execute(ctx context.Context, job Job) {
 	if cause := context.Cause(running); errors.Is(cause, ErrPaused) {
 		runErr = cause
 	} else {
-		runErr = e.runWatched(WithTaskKey(running, taskKey), handler, job)
+		runErr = e.runWatched(logbuffer.With(WithTaskKey(running, taskKey), slog.Int64("job_id", job.ID)), handler, job)
 	}
 	e.running.Finish(job.ID)
 	if e.runLog != nil && ctx.Err() == nil {

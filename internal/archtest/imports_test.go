@@ -119,7 +119,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/api/authz": {"internal/db/settings"},
 	"internal/api/apiserver": {"internal/identify/findings", "internal/mediaserver", "internal/platform/artwork", "internal/platform/iogate", "internal/platform/parallel",
 		"internal/platform/remoteimage", "internal/api/apiserver/gen", "internal/api/apiserver/legal", "internal/api/auth", "internal/api/authz",
-		"internal/platform/clock", "internal/platform/config", "internal/platform/events", "internal/platform/fsx",
+		"internal/platform/logbuffer", "internal/platform/redact", "internal/platform/clock", "internal/platform/config", "internal/platform/events", "internal/platform/fsx",
 		"internal/jobs", "internal/identify/model", "internal/platform/paginate", "internal/identify/parse", "internal/identify/parsetv",
 		"internal/platform/privilege", "internal/identify/score", "internal/db/settings", "internal/platform/secrets",
 		"internal/identify/quality", "internal/identify/priority", "internal/platform/listfilter", "internal/platform/httpx", "internal/platform/transcode",
@@ -146,6 +146,7 @@ var allowedInternalImports = map[string][]string{
 	// A bounded in-memory slog handler (revision 7.16). Stdlib only: it wraps
 	// whatever handler it is given and knows nothing about this codebase.
 	"internal/platform/logbuffer": {},
+	"internal/platform/redact":    {},
 	// Keeps a repeating warning to one line a minute.
 	"internal/platform/logthrottle": {"internal/platform/clock"},
 	"internal/platform/config":      {"internal/platform/fsx", "internal/platform/privilege"},
@@ -155,7 +156,7 @@ var allowedInternalImports = map[string][]string{
 	"internal/api/health":           {"internal/db/store"},
 	"internal/jobs": {
 		"internal/platform/iogate",
-		"internal/platform/clock", "internal/platform/paginate", "internal/db/store", "internal/db/store/gen/jobsdb",
+		"internal/platform/logbuffer", "internal/platform/clock", "internal/platform/paginate", "internal/db/store", "internal/db/store/gen/jobsdb",
 	},
 	// Builds a library.db at ADR-22 scale for the ADR-28 and ADR-5 benchmarks.
 	// Pure domain types (architecture section 6): no I/O, so it depends on nothing

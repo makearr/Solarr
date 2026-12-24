@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Logs has a **Diagnostics** tab: a bundle for bug reports (version, settings, health, databases, tasks, log) with secrets struck out, shown line by line before you download it. Nothing is uploaded.
+- Logs has a **Problems** tab: warnings and errors grouped by kind with how often and when, the lines of the job or request behind one, and "Mark reviewed" until it happens again. Faults of the web interface show up there too.
 - Music libraries check their audio files: every file is decoded once, when nothing else uses its disk, to find damaged, cut-short and mostly silent files, lossless files made from lossy ones and FLAC checksum mismatches (Settings > Libraries > Quality > Audio checks, on by default). After updating, this reads the whole existing music library once, one file at a time.
 - A lossless file made from an MP3 of about 128 kbps is ranked as that: it never meets a lossless target, and a real MP3 320 beats it.
 - A download that is cut short, mostly silence or a damaged lossless file waits in review, its release is not taken again and another is searched for (at once the first time, later after a growing wait); each of the three holds can be switched off per library.

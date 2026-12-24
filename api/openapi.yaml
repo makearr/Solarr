@@ -359,6 +359,85 @@ paths:
                 items: { $ref: "#/components/schemas/LogRecord" }
         "401": { $ref: "#/components/responses/Problem" }
 
+  /system/logs/problems:
+    get:
+      operationId: listLogProblems
+      tags: [system]
+      summary: Warnings and errors since the start, grouped, the most recently seen first.
+      responses:
+        "200":
+          description: One entry per kind of problem.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/LogProblem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /system/logs/problems/{id}/reviewed:
+    post:
+      operationId: reviewLogProblem
+      tags: [system]
+      summary: Mark a problem seen until it happens again.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Marked. }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /system/logs/client:
+    post:
+      operationId: reportClientError
+      tags: [system]
+      summary: Log a fault of the web interface. Rate limited; nothing leaves the instance.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClientError" }
+      responses:
+        "204": { description: Taken, or dropped when over the limit. }
+        "400": { $ref: "#/components/responses/Problem" }
+
+  /system/diagnostics:
+    post:
+      operationId: buildDiagnostics
+      tags: [system]
+      summary: Gather a redacted diagnostics bundle to read before downloading. Nothing is sent anywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hide_paths]
+              properties:
+                hide_paths: { type: boolean, description: "Strike out file paths as well." }
+      responses:
+        "200":
+          description: The bundle's files as they would be downloaded.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Diagnostics" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /system/diagnostics/{id}:
+    get:
+      operationId: downloadDiagnostics
+      tags: [system]
+      summary: The bundle last built, as a zip.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: A zip of the files.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Problem" }
+
   /system/backups:
     get:
       operationId: listBackups
@@ -15480,6 +15559,43 @@ components:
           type: array
           description: The record's own attributes, rendered as key=value in the order they were logged.
           items: { type: string }
+
+    LogProblem:
+      type: object
+      required: [id, level, message, shape, count, first, latest, reviewed]
+      properties:
+        id: { type: string }
+        level: { type: string }
+        message: { type: string }
+        shape: { type: string, description: "The error with what differs between occurrences taken out." }
+        count: { type: integer }
+        first: { type: string, format: date-time }
+        latest: { $ref: "#/components/schemas/LogRecord" }
+        reviewed: { type: boolean }
+
+    Diagnostics:
+      type: object
+      required: [id, files]
+      properties:
+        id: { type: string }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/DiagnosticsFile" }
+
+    DiagnosticsFile:
+      type: object
+      required: [name, text]
+      properties:
+        name: { type: string }
+        text: { type: string }
+
+    ClientError:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        stack: { type: string }
+        page: { type: string }
 
     BackupFile:
       type: object

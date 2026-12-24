@@ -47,3 +47,15 @@ not released yet · ⬜ **grey** unverified.
 ## Reference pages
 
 Deeper pages, by level, are indexed in the [documentation README](../README.md).
+
+## When something goes wrong
+
+**Logs** (administrators) keeps the last lines since the start in memory.
+
+- **Problems** groups the warnings and errors, so one fault over a hundred files is one row with a count. **Show lines**
+  opens the lines of the job or request behind the latest one; **Mark reviewed** dims it until it happens again.
+  Faults of the web interface are listed too (the same one at most once a minute from a browser).
+- **Diagnostics** gathers a bundle for a bug report: version, settings, health, database sizes and a `quick_check`,
+  tasks and the log. Stored keys and passwords, things that look like tokens, addresses' paths and public IP addresses
+  are struck out; file paths too if you tick it. Names of media and libraries stay in, so read it before you share it.
+  Nothing is uploaded.

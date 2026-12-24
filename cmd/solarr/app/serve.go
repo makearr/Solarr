@@ -955,8 +955,8 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 			Poll: p.pollJob(), Ready: library.NewReadyQueue(p.library),
 			Describer: p.newDescriber, WorkOf: p.newWorkLookup, Clock: clock.NewSystem(), Memo: &acquire.SnapshotMemo{},
 		},
-		LogReader: logSource{ring: p.logRing},
-		Calendar:  workcatalog.Calendar{Calendar: library.NewCalendar(p.library, p.partListingTypes())},
+		LogReader: logSource{ring: p.logRing}, Databases: p.databaseFacts(),
+		Calendar: workcatalog.Calendar{Calendar: library.NewCalendar(p.library, p.partListingTypes())},
 		DatabaseAdmin: databaseAdmin{
 			FS: p.fsys, MediaCoverDir: p.config.Paths.MediaCoverDir, PreviewsDir: filepath.Join(p.config.Paths.ConfigDir, "previews"),
 			CacheDir: p.config.Paths.CacheDir, BackupDir: p.config.Paths.BackupDir,

@@ -3,6 +3,7 @@ package apiserver_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,7 @@ import (
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/platform/clock"
 	"github.com/makearr/Solarr/internal/platform/fsx"
+	"github.com/makearr/Solarr/internal/platform/logbuffer"
 	"github.com/makearr/Solarr/migrations"
 )
 
@@ -53,6 +55,7 @@ func (f *fakeWorksReader) ListWorks(
 // grants) to a Server backed by a fakeWorksReader, so category visibility runs
 // through the real repository layer while the library answer stays a fake.
 type worksFixture struct {
+	logged        *logbuffer.Ring
 	defects       *fakeDefects
 	filesCounters *fakeFilesCounters
 	crossovers    *fakeCrossovers
@@ -320,6 +323,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 	importLists := &fakeImportListSync{previewed: map[int64]string{}, cache: cache}
 	fsys := fsx.NewMem(fake)
 	running, jobRegistry := jobs.NewRunning(fake), jobs.NewRegistry()
+	logged := logbuffer.NewRing(slog.NewTextHandler(io.Discard, nil), 100)
 	server, err := apiserver.New(apiserver.Config{
 		Bind: "127.0.0.1", Port: 0, BaseURL: "/",
 		Running: running, JobRegistry: jobRegistry,
@@ -403,7 +407,8 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		LibraryTracks:        libraryTracks,
 		LibraryArtists:       libraryArtists,
 		Clock:                fake,
-		Logger:               slog.New(slog.DiscardHandler),
+		Logger:               slog.New(logged),
+		LogReader:            fakeLogs{logged},
 		Auth: apiserver.AuthConfig{
 			Mode:     apiserver.AuthLocal,
 			Sessions: auth.NewSessions([]byte("0123456789abcdef0123456789abcdef"), fake, time.Hour),
@@ -416,6 +421,7 @@ func newWorksFixtureWithLibrarySizeNavigationArtistsAndConfigPath(
 		t.Fatalf("New: %v", err)
 	}
 	return worksFixture{
+		logged: logged,
 		hidden: hidden, tuned: tuned, definitions: definitions, webhooks: webhooks, inbound: inbound,
 		server: server, running: running, jobRegistry: jobRegistry, cache: cache, works: works, workDetail: workDetail, subtitles: subtitles, worksMonitor: worksMonitor, workEditor: workEditor, discoverRefresher: discoverRefresher,
 		scans: scans, statistics: statistics,

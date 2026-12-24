@@ -7281,6 +7281,13 @@ type ClearedBackups struct {
 	Removed int64  `json:"removed"`
 }
 
+// ClientError defines model for ClientError.
+type ClientError struct {
+	Message string  `json:"message"`
+	Page    *string `json:"page,omitempty"`
+	Stack   *string `json:"stack,omitempty"`
+}
+
 // ConnectionTestResult defines model for ConnectionTestResult.
 type ConnectionTestResult struct {
 	// DownloadFolder Where a download client puts finished downloads, as it reports it.
@@ -7558,6 +7565,18 @@ type Deferral struct {
 
 	// RetryAfter When it is acted on
 	RetryAfter *time.Time `json:"retry_after,omitempty"`
+}
+
+// Diagnostics defines model for Diagnostics.
+type Diagnostics struct {
+	Files []DiagnosticsFile `json:"files"`
+	Id    string            `json:"id"`
+}
+
+// DiagnosticsFile defines model for DiagnosticsFile.
+type DiagnosticsFile struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
 }
 
 // DiscoverAutoAddPreview defines model for DiscoverAutoAddPreview.
@@ -10245,6 +10264,22 @@ type LinkPreviewLinksMethod string
 
 // LinkPreviewSkippedReason defines model for LinkPreview.Skipped.Reason.
 type LinkPreviewSkippedReason string
+
+// LogProblem defines model for LogProblem.
+type LogProblem struct {
+	Count int       `json:"count"`
+	First time.Time `json:"first"`
+	Id    string    `json:"id"`
+
+	// Latest One captured log line.
+	Latest   LogRecord `json:"latest"`
+	Level    string    `json:"level"`
+	Message  string    `json:"message"`
+	Reviewed bool      `json:"reviewed"`
+
+	// Shape The error with what differs between occurrences taken out.
+	Shape string `json:"shape"`
+}
 
 // LogRecord One captured log line.
 type LogRecord struct {
@@ -15955,6 +15990,12 @@ type BrowsePathParams struct {
 	DirsOnly *bool `form:"dirs_only,omitempty" json:"dirs_only,omitempty"`
 }
 
+// BuildDiagnosticsJSONBody defines body for BuildDiagnostics for application/json ContentType.
+type BuildDiagnosticsJSONBody struct {
+	// HidePaths Strike out file paths as well.
+	HidePaths bool `json:"hide_paths"`
+}
+
 // ListLogsParams defines parameters for ListLogs.
 type ListLogsParams struct {
 	// Level Drop anything below this level. Defaults to everything captured.
@@ -17085,6 +17126,12 @@ type CreateFirstAdministratorJSONRequestBody CreateFirstAdministratorJSONBody
 
 // UpdateStreamingJSONRequestBody defines body for UpdateStreaming for application/json ContentType.
 type UpdateStreamingJSONRequestBody = StreamingSettings
+
+// BuildDiagnosticsJSONRequestBody defines body for BuildDiagnostics for application/json ContentType.
+type BuildDiagnosticsJSONRequestBody BuildDiagnosticsJSONBody
+
+// ReportClientErrorJSONRequestBody defines body for ReportClientError for application/json ContentType.
+type ReportClientErrorJSONRequestBody = ClientError
 
 // CreateTagJSONRequestBody defines body for CreateTag for application/json ContentType.
 type CreateTagJSONRequestBody CreateTagJSONBody
@@ -18495,6 +18542,12 @@ type ServerInterface interface {
 	// DownloadLatestBackup Download the newest backup bundle. Administrator only.
 	// (GET /system/backups/latest)
 	DownloadLatestBackup(w http.ResponseWriter, r *http.Request)
+	// BuildDiagnostics Gather a redacted diagnostics bundle to read before downloading. Nothing is sent anywhere.
+	// (POST /system/diagnostics)
+	BuildDiagnostics(w http.ResponseWriter, r *http.Request)
+	// DownloadDiagnostics The bundle last built, as a zip.
+	// (GET /system/diagnostics/{id})
+	DownloadDiagnostics(w http.ResponseWriter, r *http.Request, id string)
 	// GetEgress The address this host appears to come from. Administrator only.
 	// (GET /system/egress)
 	GetEgress(w http.ResponseWriter, r *http.Request)
@@ -18504,6 +18557,15 @@ type ServerInterface interface {
 	// ListLogs The most recent log records, newest first.
 	// (GET /system/logs)
 	ListLogs(w http.ResponseWriter, r *http.Request, params ListLogsParams)
+	// ReportClientError Log a fault of the web interface. Rate limited; nothing leaves the instance.
+	// (POST /system/logs/client)
+	ReportClientError(w http.ResponseWriter, r *http.Request)
+	// ListLogProblems Warnings and errors since the start, grouped, the most recently seen first.
+	// (GET /system/logs/problems)
+	ListLogProblems(w http.ResponseWriter, r *http.Request)
+	// ReviewLogProblem Mark a problem seen until it happens again.
+	// (POST /system/logs/problems/{id}/reviewed)
+	ReviewLogProblem(w http.ResponseWriter, r *http.Request, id string)
 	// ListTags The tag tree, every genre tree's and the free labels, by name; genre tree narrows it to one ("" for the free labels).
 	// (GET /tags)
 	ListTags(w http.ResponseWriter, r *http.Request, params ListTagsParams)
@@ -21404,6 +21466,18 @@ func (_ Unimplemented) DownloadLatestBackup(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// BuildDiagnostics Gather a redacted diagnostics bundle to read before downloading. Nothing is sent anywhere.
+// (POST /system/diagnostics)
+func (_ Unimplemented) BuildDiagnostics(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadDiagnostics The bundle last built, as a zip.
+// (GET /system/diagnostics/{id})
+func (_ Unimplemented) DownloadDiagnostics(w http.ResponseWriter, r *http.Request, id string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetEgress The address this host appears to come from. Administrator only.
 // (GET /system/egress)
 func (_ Unimplemented) GetEgress(w http.ResponseWriter, r *http.Request) {
@@ -21419,6 +21493,24 @@ func (_ Unimplemented) GetSystemHealth(w http.ResponseWriter, r *http.Request) {
 // ListLogs The most recent log records, newest first.
 // (GET /system/logs)
 func (_ Unimplemented) ListLogs(w http.ResponseWriter, r *http.Request, params ListLogsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReportClientError Log a fault of the web interface. Rate limited; nothing leaves the instance.
+// (POST /system/logs/client)
+func (_ Unimplemented) ReportClientError(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLogProblems Warnings and errors since the start, grouped, the most recently seen first.
+// (GET /system/logs/problems)
+func (_ Unimplemented) ListLogProblems(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReviewLogProblem Mark a problem seen until it happens again.
+// (POST /system/logs/problems/{id}/reviewed)
+func (_ Unimplemented) ReviewLogProblem(w http.ResponseWriter, r *http.Request, id string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33747,6 +33839,46 @@ func (siw *ServerInterfaceWrapper) DownloadLatestBackup(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// BuildDiagnostics operation middleware
+func (siw *ServerInterfaceWrapper) BuildDiagnostics(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BuildDiagnostics(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadDiagnostics operation middleware
+func (siw *ServerInterfaceWrapper) DownloadDiagnostics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadDiagnostics(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEgress operation middleware
 func (siw *ServerInterfaceWrapper) GetEgress(w http.ResponseWriter, r *http.Request) {
 
@@ -33825,6 +33957,60 @@ func (siw *ServerInterfaceWrapper) ListLogs(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListLogs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportClientError operation middleware
+func (siw *ServerInterfaceWrapper) ReportClientError(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportClientError(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLogProblems operation middleware
+func (siw *ServerInterfaceWrapper) ListLogProblems(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLogProblems(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewLogProblem operation middleware
+func (siw *ServerInterfaceWrapper) ReviewLogProblem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewLogProblem(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37304,6 +37490,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/logs", wrapper.ListLogs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/system/logs/problems", wrapper.ListLogProblems)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/system/logs/problems/{id}/reviewed", wrapper.ReviewLogProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/system/logs/client", wrapper.ReportClientError)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/system/diagnostics", wrapper.BuildDiagnostics)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/system/diagnostics/{id}", wrapper.DownloadDiagnostics)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/system/backups", wrapper.ListBackups)
