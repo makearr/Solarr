@@ -174,7 +174,8 @@ var allowedInternalImports = map[string][]string{
 	"internal/identify/findings":   {"internal/identify/audiotruth", "internal/identify/model"},
 	"internal/scanning/audiofacts": {"internal/identify/audiotruth", "internal/identify/model", "internal/platform/fsx", "internal/platform/iogate", "internal/platform/mediatool"},
 	"internal/service/librarycheck": {"internal/jobs", "internal/db/library", "internal/identify/findings", "internal/platform/clock", "internal/platform/fsx",
-		"internal/platform/mediatool", "internal/scanning/audiofacts"},
+		"internal/platform/mediatool", "internal/scanning/audiofacts",
+		"internal/identify/audiotruth"},
 	// Section 10.2's weighted-distance identity matcher: pure, no I/O. Produces a
 	// model.Decision-shaped explanation the same way internal/identify/score does.
 	"internal/identify/match":        {"internal/identify/titlekey", "internal/identify/model"},

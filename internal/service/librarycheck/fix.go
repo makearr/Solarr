@@ -11,7 +11,6 @@ import (
 	"slices"
 
 	"github.com/makearr/Solarr/internal/db/library"
-	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
 	"github.com/makearr/Solarr/internal/identify/audiotruth"
 	"github.com/makearr/Solarr/internal/identify/findings"
 )
@@ -143,7 +142,9 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	if err != nil {
 		return "", err
 	}
-	for _, one := range copies {
+	places := make([]place, len(copies))
+	for index, one := range copies {
+		places[index] = place{one.RootFolderID, one.RelPath}
 		other, found := e.root(one.RootFolderID)
 		switch {
 		case !found || !other.Online:
@@ -156,7 +157,7 @@ func (e *Engine) fixOne(ctx context.Context, batchID string, finding library.Fin
 	if !found {
 		return KeptOffline, nil
 	}
-	if err := e.confirm(ctx, root, finding, copies); err != nil {
+	if err := e.confirm(ctx, root, finding, places); err != nil {
 		var kept keptError
 		if errors.As(err, &kept) {
 			return kept.reason, nil
@@ -224,8 +225,14 @@ type keptError struct{ reason string }
 
 func (k keptError) Error() string { return "kept: " + k.reason }
 
+// place is one path of a file that has several.
+type place struct {
+	rootID  int64
+	relPath string
+}
+
 // confirm probes and measures every copy now and errs unless each still fails the check; unknown is not failing.
-func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding, copies []librarydb.LibraryPath) error {
+func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding, copies []place) error {
 	subject, found, err := e.Facts.Subject(ctx, []int64{root.ID}, e.TagFailure, finding.SubjectID)
 	if err != nil {
 		return err
@@ -253,14 +260,14 @@ func (e *Engine) confirm(ctx context.Context, root Root, finding library.Finding
 		return keptError{KeptPasses}
 	}
 	for _, one := range copies {
-		if one.RootFolderID == finding.RootFolderID && one.RelPath == finding.Label {
+		if one.rootID == finding.RootFolderID && one.relPath == finding.Label {
 			continue
 		}
-		other, found := e.root(one.RootFolderID)
+		other, found := e.root(one.rootID)
 		if !found {
 			return keptError{KeptOffline}
 		}
-		facts, _, known := e.measureCopy(ctx, path.Join(other.Path, one.RelPath))
+		facts, _, known := e.measureCopy(ctx, path.Join(other.Path, one.relPath))
 		if !known {
 			return keptError{KeptUnmeasured}
 		}
