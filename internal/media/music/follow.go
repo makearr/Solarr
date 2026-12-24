@@ -74,7 +74,7 @@ type Following struct {
 	// Releases reads what a release group holds, and finds one by its barcode.
 	Releases interface {
 		Releases(ctx context.Context, priority musicbrainz.Priority, releaseGroupMBID string) ([]musicbrainz.Release, error)
-		SearchReleases(ctx context.Context, priority musicbrainz.Priority, query musicbrainz.ReleaseQuery, limit int) ([]musicbrainz.ReleaseGroupMatch, error)
+		ReleasesByBarcode(ctx context.Context, priority musicbrainz.Priority, barcode string, limit int) ([]musicbrainz.ReleaseGroupMatch, error)
 	}
 	// Exclusions keeps what the user removed from coming back under another title; nil asks nothing.
 	Exclusions *library.Exclusions

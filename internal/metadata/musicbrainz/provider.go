@@ -361,6 +361,17 @@ func (p Provider) SearchReleases(ctx context.Context, priority Priority, query R
 	})
 }
 
+// ReleasesByBarcode is SearchReleases for a caller to whom "none" is proof: with no source able to search, it fails.
+func (p Provider) ReleasesByBarcode(ctx context.Context, priority Priority, barcode string, limit int) ([]ReleaseGroupMatch, error) {
+	call := lookup{
+		kind: cacheKindReleaseSearch, key: searchCacheKey(barcode, "", limit), what: "releases of barcode " + barcode,
+		noSource: ErrNoCapableSource,
+	}
+	return through(ctx, p, priority, call, func(ctx context.Context, searcher ReleaseSearcher) ([]ReleaseGroupMatch, error) {
+		return searcher.SearchReleases(ctx, ReleaseQuery{Barcode: barcode}, limit)
+	})
+}
+
 // Recording answers one recording and the release groups it is on, cache first; ErrNotFound when
 // every source that can look recordings up answered 404. Only RecordingLookup sources are tried.
 func (p Provider) Recording(ctx context.Context, priority Priority, mbid string) (RecordingMatch, error) {

@@ -392,3 +392,20 @@ func TestCatalogue_TheArtistIsTheOneNamesakeProvenBest(t *testing.T) {
 		}
 	}
 }
+
+// plainSource lists discographies and cannot search a barcode.
+type plainSource struct{ fakeDiscographySource }
+
+func TestFollowing_WithNoSourceToAskABarcodeNothingIsAdded(t *testing.T) {
+	catalogue, source := catalogueFixture()
+	following, follow, _, identity := catalogueFollowing(t, catalogue, source)
+	following.Releases = newProvider(t, &plainSource{})
+
+	err := following.AddFollowed(t.Context(), follow, media.FollowCandidate{Provider: music.ProviderCatalogueAlbum, ExternalID: "deezer:11"})
+	if !errors.Is(err, musicbrainz.ErrNoCapableSource) {
+		t.Errorf("err = %v, want no capable source", err)
+	}
+	if _, found, err := identity.KnownWork(t.Context(), music.ProviderCatalogueAlbum, "deezer:11"); err != nil || found {
+		t.Errorf("added without proof: %v, %v", found, err)
+	}
+}

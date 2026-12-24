@@ -132,7 +132,7 @@ func (f Following) knownByBarcode(ctx context.Context, barcode string) ([]musicb
 		}
 	}
 	for _, form := range forms {
-		found, err := f.Releases.SearchReleases(ctx, musicbrainz.PriorityBackfill, musicbrainz.ReleaseQuery{Barcode: form}, albumSearchLimit)
+		found, err := f.Releases.ReleasesByBarcode(ctx, musicbrainz.PriorityBackfill, form, albumSearchLimit)
 		if err != nil || len(found) > 0 {
 			return found, err
 		}
