@@ -113,7 +113,7 @@ func (a WorkDetail) GetWorkDetail(ctx context.Context, id int64) (apiserver.Work
 				return apiserver.WorkDetailRow{}, err
 			}
 			row.Wanted.LastSearchedAt, row.Wanted.NextSearchAt = status.LastSearchedAt, status.NextSearchAt
-			row.Wanted.AutomaticSearch = status.AutomaticSearch
+			row.Wanted.AutomaticSearch, row.Wanted.SearchCount = status.AutomaticSearch, status.SearchCount
 		}
 	}
 	return row, nil

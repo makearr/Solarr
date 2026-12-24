@@ -162,6 +162,7 @@ type WantedRow struct {
 	LastSearchedAt int64
 	// NextSearchAt and AutomaticSearch are set for an album only (F2); zero and empty otherwise.
 	NextSearchAt    int64
+	SearchCount     int64
 	AutomaticSearch string
 	// AvailableFrom is when the next part comes out while nothing is owed yet; 0 otherwise.
 	AvailableFrom int64
@@ -832,6 +833,9 @@ func buildWantedView(row WantedRow) gen.Wanted {
 	}
 	if row.LastSearchedAt > 0 {
 		view.LastSearchedAt = &row.LastSearchedAt
+	}
+	if row.SearchCount > 0 {
+		view.SearchCount = &row.SearchCount
 	}
 	if row.NextSearchAt > 0 {
 		view.NextSearchAt = &row.NextSearchAt

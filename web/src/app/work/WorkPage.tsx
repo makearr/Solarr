@@ -56,6 +56,7 @@ import { ReadButton } from "../reader/ReadButton";
 import { useUnsearched } from "@/lib/useUnsearched";
 import { WorkPlayer } from "./WorkPlayer";
 import { AlbumVideos } from "./VideoRows";
+import { WorkTimeline } from "./WorkTimeline";
 import { Failed, ReadFailed } from "@/ui/Failed";
 
 type Work = components["schemas"]["WorkDetail"];
@@ -908,6 +909,23 @@ function WholeFiles({ work, categoryId, expert, unsearched }: { work: Work; cate
 
 /** The work's own download history, as Lidarr's and Sonarr's History tabs show it. */
 function HistoryTab({ workId }: { workId: number }) {
+  const [view, setView] = useState<"history" | "timeline">("history");
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-1" role="group" aria-label={t("tab.history")}>
+        {(["history", "timeline"] as const).map((key) => (
+          <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
+            className={`rounded-md border px-2 py-1 text-xs ${view === key ? "border-accent bg-accent text-accent-ink" : "border-border-subtle text-ink-muted hover:text-ink"}`}>
+            {key === "history" ? t("tab.history") : t("timeline.title")}
+          </button>
+        ))}
+      </div>
+      {view === "history" ? <DownloadHistory workId={workId} /> : <WorkTimeline workId={workId} />}
+    </div>
+  );
+}
+
+function DownloadHistory({ workId }: { workId: number }) {
   const history = useQuery({
     queryKey: ["history", "work", workId],
     queryFn: async () => {

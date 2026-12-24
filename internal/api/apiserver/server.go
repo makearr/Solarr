@@ -313,6 +313,8 @@ type Config struct {
 	Blocklist Blocklist
 	// History reads what happened to downloads: grabbed, imported, failed.
 	History History
+	// Timeline reads what happened to one work, from every record of it.
+	Timeline Timeline
 	// Queue is optional: nil answers the queue as unavailable.
 	Queue Queue
 
@@ -516,6 +518,7 @@ type Server struct {
 	systemHealth            SystemHealthSource
 	blocklist               Blocklist
 	history                 History
+	timeline                Timeline
 	queue                   Queue
 	backups                 Backups
 	logReader               LogReader
@@ -695,6 +698,7 @@ func New(config Config) (*Server, error) {
 		systemHealth:            config.SystemHealth,
 		blocklist:               config.Blocklist,
 		history:                 config.History,
+		timeline:                config.Timeline,
 		queue:                   config.Queue,
 		backups:                 config.Backups,
 		logReader:               config.LogReader,
@@ -900,6 +904,8 @@ func New(config Config) (*Server, error) {
 			secured.Post("/works/{id}/request-search", wrapped.RequestWorkSearch)
 			secured.Post("/works/{id}/refresh", wrapped.RefreshWork)
 			secured.Get("/wanted/parts", server.routeListWantedParts)
+			secured.Get("/wanted/causes", wrapped.ListWantedCauses)
+			secured.Get("/works/{id}/timeline", wrapped.ListWorkTimeline)
 			secured.Get("/images/remote", server.routeGetRemoteImage)
 			secured.Get("/requests", server.routeListRequests)
 			secured.Post("/requests/{id}/approve", server.routeRequestDecision(server.ApproveRequest))
@@ -1609,6 +1615,15 @@ func (s *Server) routeListWorks(w http.ResponseWriter, r *http.Request) {
 	if raw := query.Get("above_rating"); raw != "" {
 		above := raw == "true"
 		params.AboveRating = &above
+	}
+
+	if raw := query.Get("cause"); raw != "" {
+		cause := gen.ListWorksParamsCause(raw)
+		if !cause.Valid() {
+			s.badRequest(w, "cause is not one of the reasons")
+			return
+		}
+		params.Cause = &cause
 	}
 
 	status, ok := s.readListStatus(w, r)

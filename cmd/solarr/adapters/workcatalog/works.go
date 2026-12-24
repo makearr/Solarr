@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/makearr/Solarr/internal/acquiring/plan"
 	"github.com/makearr/Solarr/internal/api/apiserver"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/priority"
@@ -99,6 +100,8 @@ func (a Works) filterOf(filter apiserver.WorksFilter) (library.WorkFilter, error
 		FreshRSSSince:   freshRSSSince,
 		WantedOnly:      filter.Wanted,
 		WantedVideos:    a.wantedVideos(),
+		Cause:           library.Cause(filter.Cause),
+		CauseClock:      a.causeClock(),
 		CutoffUnmetOnly: filter.CutoffUnmet,
 		Status:          filter.Status,
 		Now:             a.Clock.Now().Unix(),
@@ -117,6 +120,29 @@ func (a Works) filterOf(filter apiserver.WorksFilter) (library.WorkFilter, error
 		Watched:         filter.Watched,
 		WatchPairs:      libraryPairs(filter.WatchPairs),
 	}, nil
+}
+
+// causeClock is now, and the latest release date that counts as out.
+func (a Works) causeClock() library.CauseClock {
+	now := a.Clock.Now()
+	return library.CauseClock{Now: now.Unix(), ReleasedBefore: now.Add(-plan.ReleaseGrace).Unix()}
+}
+
+// WantedCauses counts the wanted works of a list filter by why they are missing.
+func (a Works) WantedCauses(ctx context.Context, filter apiserver.WorksFilter) ([]apiserver.WantedCauseRow, error) {
+	query, err := a.filterOf(filter)
+	if err != nil {
+		return nil, err
+	}
+	counts, err := a.Works.WantedCauses(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]apiserver.WantedCauseRow, len(counts))
+	for i, count := range counts {
+		rows[i] = apiserver.WantedCauseRow{Cause: string(count.Cause), Refusal: count.Refusal, Works: count.Works}
+	}
+	return rows, nil
 }
 
 func (a Works) ListWorks(

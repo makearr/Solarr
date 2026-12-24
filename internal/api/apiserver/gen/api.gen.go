@@ -3694,6 +3694,42 @@ func (e Tier) Valid() bool {
 	}
 }
 
+// Defines values for TimelineEventKind.
+const (
+	TimelineEventKindAdded       TimelineEventKind = "added"
+	TimelineEventKindBlocked     TimelineEventKind = "blocked"
+	TimelineEventKindDownload    TimelineEventKind = "download"
+	TimelineEventKindHistory     TimelineEventKind = "history"
+	TimelineEventKindImportCheck TimelineEventKind = "import_check"
+	TimelineEventKindRelease     TimelineEventKind = "release"
+	TimelineEventKindRequest     TimelineEventKind = "request"
+	TimelineEventKindSearch      TimelineEventKind = "search"
+)
+
+// Valid indicates whether the value is a known member of the TimelineEventKind enum.
+func (e TimelineEventKind) Valid() bool {
+	switch e {
+	case TimelineEventKindAdded:
+		return true
+	case TimelineEventKindBlocked:
+		return true
+	case TimelineEventKindDownload:
+		return true
+	case TimelineEventKindHistory:
+		return true
+	case TimelineEventKindImportCheck:
+		return true
+	case TimelineEventKindRelease:
+		return true
+	case TimelineEventKindRequest:
+		return true
+	case TimelineEventKindSearch:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TranscodeAudioFiltersDenoiseMethod.
 const (
 	TranscodeAudioFiltersDenoiseMethodAfftdn TranscodeAudioFiltersDenoiseMethod = "afftdn"
@@ -4564,6 +4600,45 @@ func (e WantedState) Valid() bool {
 	case WantedStatePARTIAL:
 		return true
 	case WantedStateUPGRADABLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WantedCausesItemsCause.
+const (
+	WantedCausesItemsCauseDownloadFailed WantedCausesItemsCause = "download_failed"
+	WantedCausesItemsCauseDownloading    WantedCausesItemsCause = "downloading"
+	WantedCausesItemsCauseNotReleased    WantedCausesItemsCause = "not_released"
+	WantedCausesItemsCauseNotSearched    WantedCausesItemsCause = "not_searched"
+	WantedCausesItemsCauseNothingFound   WantedCausesItemsCause = "nothing_found"
+	WantedCausesItemsCauseRefused        WantedCausesItemsCause = "refused"
+	WantedCausesItemsCauseSearchFailed   WantedCausesItemsCause = "search_failed"
+	WantedCausesItemsCauseWaiting        WantedCausesItemsCause = "waiting"
+	WantedCausesItemsCauseWrongContent   WantedCausesItemsCause = "wrong_content"
+)
+
+// Valid indicates whether the value is a known member of the WantedCausesItemsCause enum.
+func (e WantedCausesItemsCause) Valid() bool {
+	switch e {
+	case WantedCausesItemsCauseDownloadFailed:
+		return true
+	case WantedCausesItemsCauseDownloading:
+		return true
+	case WantedCausesItemsCauseNotReleased:
+		return true
+	case WantedCausesItemsCauseNotSearched:
+		return true
+	case WantedCausesItemsCauseNothingFound:
+		return true
+	case WantedCausesItemsCauseRefused:
+		return true
+	case WantedCausesItemsCauseSearchFailed:
+		return true
+	case WantedCausesItemsCauseWaiting:
+		return true
+	case WantedCausesItemsCauseWrongContent:
 		return true
 	default:
 		return false
@@ -5521,6 +5596,45 @@ func (e ListWorksParamsDir) Valid() bool {
 	case ListWorksParamsDirAsc:
 		return true
 	case ListWorksParamsDirDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorksParamsCause.
+const (
+	ListWorksParamsCauseDownloadFailed ListWorksParamsCause = "download_failed"
+	ListWorksParamsCauseDownloading    ListWorksParamsCause = "downloading"
+	ListWorksParamsCauseNotReleased    ListWorksParamsCause = "not_released"
+	ListWorksParamsCauseNotSearched    ListWorksParamsCause = "not_searched"
+	ListWorksParamsCauseNothingFound   ListWorksParamsCause = "nothing_found"
+	ListWorksParamsCauseRefused        ListWorksParamsCause = "refused"
+	ListWorksParamsCauseSearchFailed   ListWorksParamsCause = "search_failed"
+	ListWorksParamsCauseWaiting        ListWorksParamsCause = "waiting"
+	ListWorksParamsCauseWrongContent   ListWorksParamsCause = "wrong_content"
+)
+
+// Valid indicates whether the value is a known member of the ListWorksParamsCause enum.
+func (e ListWorksParamsCause) Valid() bool {
+	switch e {
+	case ListWorksParamsCauseDownloadFailed:
+		return true
+	case ListWorksParamsCauseDownloading:
+		return true
+	case ListWorksParamsCauseNotReleased:
+		return true
+	case ListWorksParamsCauseNotSearched:
+		return true
+	case ListWorksParamsCauseNothingFound:
+		return true
+	case ListWorksParamsCauseRefused:
+		return true
+	case ListWorksParamsCauseSearchFailed:
+		return true
+	case ListWorksParamsCauseWaiting:
+		return true
+	case ListWorksParamsCauseWrongContent:
 		return true
 	default:
 		return false
@@ -12873,6 +12987,35 @@ type TierValue struct {
 	Rank int `json:"rank"`
 }
 
+// TimelineEvent defines model for TimelineEvent.
+type TimelineEvent struct {
+	// At Unix seconds.
+	At int64 `json:"at"`
+
+	// Code By kind: the history event, the check's outcome, the block reason, the download state, the decision (ACCEPT, REJECT, DEFER), the search result (unanswered, nothing, refused, found) or the request state.
+	Code *string `json:"code,omitempty"`
+
+	// Detail By kind: the rules that refused or deferred a release (comma separated), the check's or block's code, the rule that refused most of a search, or a download's or history entry's own message.
+	Detail  *string           `json:"detail,omitempty"`
+	Indexer *string           `json:"indexer,omitempty"`
+	Kind    TimelineEventKind `json:"kind"`
+
+	// Releases How many releases a search judged.
+	Releases *int64 `json:"releases,omitempty"`
+
+	// Title The release's name.
+	Title *string `json:"title,omitempty"`
+}
+
+// TimelineEventKind defines model for TimelineEvent.Kind.
+type TimelineEventKind string
+
+// TimelinePage defines model for TimelinePage.
+type TimelinePage struct {
+	Items      []TimelineEvent `json:"items"`
+	NextCursor *string         `json:"next_cursor,omitempty"`
+}
+
 // TranscodeAudioFilters defines model for TranscodeAudioFilters.
 type TranscodeAudioFilters struct {
 	Bass          TranscodeFilterStrength            `json:"bass"`
@@ -13703,8 +13846,11 @@ type Wanted struct {
 	PresentCount int64  `json:"present_count"`
 
 	// RequiredCount Null until a tracklist has been enriched -- never a guessed zero.
-	RequiredCount *int64      `json:"required_count"`
-	State         WantedState `json:"state"`
+	RequiredCount *int64 `json:"required_count"`
+
+	// SearchCount Searches answered so far, which the wait before the next one grows with.
+	SearchCount *int64      `json:"search_count,omitempty"`
+	State       WantedState `json:"state"`
 }
 
 // WantedAutomaticSearch Why the album is or is not searched on its own (F2), for an album only: the first of downloading, held (found, waiting for room in the client), no_indexer, off (no searches per hour), no_room (library below its free-space reserve), not_planned (just added; planned within 5 minutes), waiting_for_release, scheduled; not_wanted when it is unmonitored or complete.
@@ -13712,6 +13858,20 @@ type WantedAutomaticSearch string
 
 // WantedState defines model for Wanted.State.
 type WantedState string
+
+// WantedCauses defines model for WantedCauses.
+type WantedCauses struct {
+	Items []struct {
+		Cause WantedCausesItemsCause `json:"cause"`
+
+		// Refusal For refused, the rule that refused most releases.
+		Refusal *string `json:"refusal,omitempty"`
+		Works   int64   `json:"works"`
+	} `json:"items"`
+}
+
+// WantedCausesItemsCause defines model for WantedCauses.Items.Cause.
+type WantedCausesItemsCause string
 
 // WantedPart defines model for WantedPart.
 type WantedPart struct {
@@ -15579,6 +15739,11 @@ type CreateUserAPIKeyJSONBody struct {
 	Name string `json:"name"`
 }
 
+// ListWantedCausesParams defines parameters for ListWantedCauses.
+type ListWantedCausesParams struct {
+	CategoryId *int64 `form:"category_id,omitempty" json:"category_id,omitempty"`
+}
+
 // ListWantedPartsParams defines parameters for ListWantedParts.
 type ListWantedPartsParams struct {
 	CategoryId *int64                     `form:"category_id,omitempty" json:"category_id,omitempty"`
@@ -15624,6 +15789,9 @@ type ListWorksParams struct {
 	// CutoffUnmet Only works whose monitored album has every track but a file below the library's cutoff (UPGRADABLE; Lidarr's Wanted -> Cutoff Unmet). Wanted, by contrast, is MISSING or PARTIAL.
 	CutoffUnmet *bool `form:"cutoff_unmet,omitempty" json:"cutoff_unmet,omitempty"`
 
+	// Cause With wanted, only works with an item missing for this reason (GET /wanted/causes counts them).
+	Cause *ListWorksParamsCause `form:"cause,omitempty" json:"cause,omitempty"`
+
 	// Status The availability shown on each row: present (everything is here), wanted (something is missing and nothing is on its way), downloading, or upcoming (not released yet and not here); or a preset: missing (nothing on disk), incomplete (some parts here, some missing), unmonitored, needs_transcode (a file is judged to need converting). Wanted is monitored and missing. Unset lists every work.
 	Status *ListWorksParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -15666,6 +15834,9 @@ type ListWorksParams struct {
 
 // ListWorksParamsDir defines parameters for ListWorks.
 type ListWorksParamsDir string
+
+// ListWorksParamsCause defines parameters for ListWorks.
+type ListWorksParamsCause string
 
 // ListWorksParamsStatus defines parameters for ListWorks.
 type ListWorksParamsStatus string
@@ -16058,6 +16229,12 @@ type SearchSubtitlesParams struct {
 
 // SearchSubtitlesParamsHearingImpaired defines parameters for SearchSubtitles.
 type SearchSubtitlesParamsHearingImpaired string
+
+// ListWorkTimelineParams defines parameters for ListWorkTimeline.
+type ListWorkTimelineParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // AddArrInstanceJSONRequestBody defines body for AddArrInstance for application/json ContentType.
 type AddArrInstanceJSONRequestBody = AddArrInstanceRequest
@@ -18041,6 +18218,9 @@ type ServerInterface interface {
 	// DeleteUserAPIKey Revoke one key of one account. Administrator only.
 	// (DELETE /users/{id}/apikeys/{key_id})
 	DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, id int64, keyId int64)
+	// ListWantedCauses Why the wanted works are missing, counted by cause.
+	// (GET /wanted/causes)
+	ListWantedCauses(w http.ResponseWriter, r *http.Request, params ListWantedCausesParams)
 	// ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a library it spans every library the caller can read whose type is wanted by part.
 	// (GET /wanted/parts)
 	ListWantedParts(w http.ResponseWriter, r *http.Request, params ListWantedPartsParams)
@@ -18212,6 +18392,9 @@ type ServerInterface interface {
 	// GetWorkTagEffects What the tags of an item do to it, the deciding one first. Administrator only.
 	// (GET /works/{id}/tag-effects)
 	GetWorkTagEffects(w http.ResponseWriter, r *http.Request, id int64)
+	// ListWorkTimeline What happened to one work, newest first - searches, releases and why refused, downloads, import checks.
+	// (GET /works/{id}/timeline)
+	ListWorkTimeline(w http.ResponseWriter, r *http.Request, id int64, params ListWorkTimelineParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -21007,6 +21190,12 @@ func (_ Unimplemented) DeleteUserAPIKey(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListWantedCauses Why the wanted works are missing, counted by cause.
+// (GET /wanted/causes)
+func (_ Unimplemented) ListWantedCauses(w http.ResponseWriter, r *http.Request, params ListWantedCausesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListWantedParts Wanted at the grain of a part (Sonarr's episodes) for a library whose type declares it: missing (monitored, out, no file; newest first) or cutoff (held, measured, and below the library's target or cutoff). Without a library it spans every library the caller can read whose type is wanted by part.
 // (GET /wanted/parts)
 func (_ Unimplemented) ListWantedParts(w http.ResponseWriter, r *http.Request, params ListWantedPartsParams) {
@@ -21346,6 +21535,12 @@ func (_ Unimplemented) SearchSubtitles(w http.ResponseWriter, r *http.Request, i
 // GetWorkTagEffects What the tags of an item do to it, the deciding one first. Administrator only.
 // (GET /works/{id}/tag-effects)
 func (_ Unimplemented) GetWorkTagEffects(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkTimeline What happened to one work, newest first - searches, releases and why refused, downloads, import checks.
+// (GET /works/{id}/timeline)
+func (_ Unimplemented) ListWorkTimeline(w http.ResponseWriter, r *http.Request, id int64, params ListWorkTimelineParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33886,6 +34081,39 @@ func (siw *ServerInterfaceWrapper) DeleteUserAPIKey(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListWantedCauses operation middleware
+func (siw *ServerInterfaceWrapper) ListWantedCauses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWantedCausesParams
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWantedCauses(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWantedParts operation middleware
 func (siw *ServerInterfaceWrapper) ListWantedParts(w http.ResponseWriter, r *http.Request) {
 
@@ -34252,6 +34480,19 @@ func (siw *ServerInterfaceWrapper) ListWorks(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cutoff_unmet"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cutoff_unmet", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cause" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cause", r.URL.Query(), &params.Cause, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cause"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cause", Err: err})
 		}
 		return
 	}
@@ -36113,6 +36354,61 @@ func (siw *ServerInterfaceWrapper) GetWorkTagEffects(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListWorkTimeline operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkTimeline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkTimelineParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkTimeline(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -36910,6 +37206,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/arr/imports/{id}/revert", wrapper.RevertArrImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/wanted/causes", wrapper.ListWantedCauses)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/works/{id}/timeline", wrapper.ListWorkTimeline)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/wanted/parts", wrapper.ListWantedParts)

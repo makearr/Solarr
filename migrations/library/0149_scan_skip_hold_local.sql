@@ -251,3 +251,16 @@ CREATE INDEX organisation_name_nocase ON organisation(name COLLATE NOCASE, kind)
 -- No query reads them, and every episode or title written updated them.
 DROP INDEX work_part_available;
 DROP INDEX work_title_norm;
+
+-- SoulSync parity, ss-system:
+-- What the last searches of one wanted item came to: why it is still wanted, and its timeline.
+CREATE TABLE item_search (
+  id              INTEGER PRIMARY KEY,
+  desired_item_id INTEGER NOT NULL REFERENCES desired_item(id) ON DELETE CASCADE,
+  at              INTEGER NOT NULL,
+  result          TEXT    NOT NULL CHECK (result IN ('unanswered', 'nothing', 'refused', 'found')),
+  -- The rule that refused most releases, empty unless result is refused.
+  refusal         TEXT    NOT NULL DEFAULT '',
+  releases        INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX item_search_by_item ON item_search(desired_item_id, at DESC, id DESC);

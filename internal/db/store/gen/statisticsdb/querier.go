@@ -62,6 +62,9 @@ type Querier interface {
 	// One library's current figures of a metric.
 	ListStatRollupForCategory(ctx context.Context, arg ListStatRollupForCategoryParams) ([]StatRollup, error)
 	ListTaskHoursSince(ctx context.Context, since int64) ([]TaskHour, error)
+	// The statistics sources of an item's timeline: every one is read by an index, newest first, below a cursor.
+	ListTimelineDecisions(ctx context.Context, arg ListTimelineDecisionsParams) ([]ListTimelineDecisionsRow, error)
+	ListTimelineHistory(ctx context.Context, arg ListTimelineHistoryParams) ([]ListTimelineHistoryRow, error)
 	ListTranscodeStatTotals(ctx context.Context) ([]ListTranscodeStatTotalsRow, error)
 	MoveHistoryToWork(ctx context.Context, arg MoveHistoryToWorkParams) error
 	NewestMetricPointAt(ctx context.Context, resolution int64) (int64, error)

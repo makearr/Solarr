@@ -580,6 +580,15 @@ type ImportUnitMedium struct {
 	SizeBytes int64
 }
 
+type ItemSearch struct {
+	ID            int64
+	DesiredItemID int64
+	At            int64
+	Result        string
+	Refusal       string
+	Releases      int64
+}
+
 type LibraryPath struct {
 	ID            int64
 	MediaObjectID int64

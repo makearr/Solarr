@@ -113,6 +113,9 @@ type WorkFilter struct {
 	WantedOnly bool
 	// WantedVideos are the video works the wanted list includes without a tracklist.
 	WantedVideos WantedVideos
+	// Cause keeps the wanted works with an item missing for this reason, read at CauseClock; "" any.
+	Cause      Cause
+	CauseClock CauseClock
 	// CutoffUnmetOnly restricts to works whose monitored album falls short of its cutoff (M1d, Lidarr's
 	// Wanted -> Cutoff Unmet).
 	CutoffUnmetOnly bool
@@ -221,8 +224,8 @@ type Works struct {
 // NewWorks builds a reader over an open library store.
 func NewWorks(opened *store.Store) Works { return Works{store: opened} }
 
-// composeList assembles SQL from the filters set because an optional predicate in static SQL loses the index (31x slower, documentation/internals/benchmarks.md); one function so Explain describes what List runs.
-func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []any) {
+// listPredicates are the conditions a filter puts on the works, whatever the order and page.
+func listPredicates(filter WorkFilter) store.Predicates {
 	var predicates store.Predicates
 	predicates.AddIf(filter.MediaType != "", "media_type = ?", filter.MediaType)
 	if filter.MediaTypes != nil {
@@ -279,7 +282,13 @@ func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []a
 	addStatus(&predicates, filter.Status, filter.Now)
 	predicates.AddIf(filter.CutoffUnmetOnly,
 		"EXISTS (SELECT 1 FROM desired_item cu WHERE cu.work_id = work.id AND cu.monitored = 1 AND cu.state = 'UPGRADABLE')")
+	addCause(&predicates, filter)
+	return predicates
+}
 
+// composeList assembles SQL from the filters set because an optional predicate in static SQL loses the index (31x slower, documentation/internals/benchmarks.md); one function so Explain describes what List runs.
+func composeList(filter WorkFilter, after WorkCursor, pageSize int) (string, []any) {
+	predicates := listPredicates(filter)
 	operator := ">"
 	orderDirection := ""
 	if filter.Direction == SortDescending {

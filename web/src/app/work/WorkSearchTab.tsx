@@ -197,6 +197,7 @@ function AutomaticSearchLine({ wanted }: { wanted: Wanted }) {
   return (
     <p className="text-xs text-ink-muted">
       {last}
+      {wanted.search_count ? t("workSearchTab.searchedTimes", { count: wanted.search_count }) : ""}
       {reason}
     </p>
   );

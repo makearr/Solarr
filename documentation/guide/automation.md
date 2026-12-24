@@ -13,6 +13,11 @@
 | **Library → Statistics** | See [music.md](music.md#statistics-) and [tv.md](tv.md) |
 | **Calendar** | Month, week, a seven-day forecast, one day, an agenda and a year view of the releases of artists you follow and albums you have asked for. Green has it, blue is wanted and not out yet, red wanted and out |
 
+Under **Missing** the reasons are listed with their counts and filter the list: a download on its way, not released yet, wrong content downloaded,
+waiting before another try, the last download failed, no indexer answered, nothing listed, every release refused (with the rule that refused most),
+or never searched. The reason is read from the last search of each item, so items searched before this existed show as not searched until searched again.
+A work's **History > Timeline** lists its searches, the releases judged and why they were refused, downloads and import checks.
+
 ### Every work has one page
 
 An album, a series: the same action row (Monitor, Search, Refresh, Edit, Remove) and tabs:

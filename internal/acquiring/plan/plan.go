@@ -77,8 +77,8 @@ const UpgradeWindow = 7 * 24 * time.Hour
 // upgradeHold is how long an album that used up its window is left alone before it is looked at again.
 const upgradeHold = 24 * time.Hour
 
-// releaseGrace is §9.2's medium-confidence grace: a street date says the day, not the hour.
-const releaseGrace = 12 * time.Hour
+// ReleaseGrace is §9.2's medium-confidence grace: a street date says the day, not the hour.
+const ReleaseGrace = 12 * time.Hour
 
 // Decide answers item's hunt entry at now (§9.2: only monitored MISSING and PARTIAL are searched).
 func Decide(item Item, policy Policy, now time.Time) Entry {
@@ -119,7 +119,7 @@ func Decide(item Item, policy Policy, now time.Time) Entry {
 	}, now)
 	entry.EligibleAfter = max(RetryAfter(item.LastSearchedAt, item.SearchCount, item.AfterFailure), 0)
 	if known {
-		entry.EligibleAfter = max(entry.EligibleAfter, released.Add(releaseGrace).Unix())
+		entry.EligibleAfter = max(entry.EligibleAfter, released.Add(ReleaseGrace).Unix())
 	}
 	return entry
 }

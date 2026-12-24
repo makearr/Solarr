@@ -3009,6 +3009,10 @@ paths:
             Only works whose monitored album has every track but a file below the library's cutoff
             (UPGRADABLE; Lidarr's Wanted -> Cutoff Unmet). Wanted, by contrast, is MISSING or PARTIAL.
           schema: { type: boolean, default: false }
+        - name: cause
+          in: query
+          description: With wanted, only works with an item missing for this reason (GET /wanted/causes counts them).
+          schema: { type: string, enum: [downloading, not_released, wrong_content, waiting, download_failed, search_failed, nothing_found, refused, not_searched] }
         - name: status
           in: query
           description: >-
@@ -5141,6 +5145,53 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
           description: The run is not in a revertible state (still running, or already reverted).
+
+  /wanted/causes:
+    get:
+      operationId: listWantedCauses
+      tags: [library]
+      summary: Why the wanted works are missing, counted by cause.
+      description: >-
+        The wanted works of the libraries the caller may read, by the reason read from the last record of each
+        item: a download on its way, not released, wrong content downloaded, waiting before another try, the last
+        download failed, no indexer answered, nothing listed, every release refused (split by the rule that
+        refused most), or never searched. A work with items in two libraries may count under two causes. Libraries
+        wanted part by part (series) are not counted.
+      parameters:
+        - name: category_id
+          in: query
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The counts, largest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WantedCauses" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /works/{id}/timeline:
+    get:
+      operationId: listWorkTimeline
+      tags: [library]
+      summary: What happened to one work, newest first - searches, releases and why refused, downloads, import checks.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: One page of events.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimelinePage" }
+        "401": { $ref: "#/components/responses/Problem" }
 
   /wanted/parts:
     get:
@@ -17461,6 +17512,49 @@ components:
           items: { type: integer, format: int64 }
           description: The root folders holding the work's files; moving it is POST /works/{id}/move.
 
+    WantedCauses:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [cause, works]
+            properties:
+              cause: { type: string, enum: [downloading, not_released, wrong_content, waiting, download_failed, search_failed, nothing_found, refused, not_searched] }
+              refusal: { type: string, description: "For refused, the rule that refused most releases." }
+              works: { type: integer, format: int64 }
+
+    TimelinePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/TimelineEvent" }
+        next_cursor: { type: string }
+
+    TimelineEvent:
+      type: object
+      required: [kind, at]
+      properties:
+        kind: { type: string, enum: [history, import_check, blocked, download, release, search, request, added] }
+        at: { type: integer, format: int64, description: Unix seconds. }
+        code:
+          type: string
+          description: >-
+            By kind: the history event, the check's outcome, the block reason, the download state, the decision
+            (ACCEPT, REJECT, DEFER), the search result (unanswered, nothing, refused, found) or the request state.
+        detail:
+          type: string
+          description: >-
+            By kind: the rules that refused or deferred a release (comma separated), the check's or block's code,
+            the rule that refused most of a search, or a download's or history entry's own message.
+        title: { type: string, description: "The release's name." }
+        indexer: { type: string }
+        releases: { type: integer, format: int64, description: "How many releases a search judged." }
+
     Wanted:
       type: object
       description: >-
@@ -17473,6 +17567,10 @@ components:
           type: integer
           format: int64
           description: Unix seconds of the last search for this item; absent means never.
+        search_count:
+          type: integer
+          format: int64
+          description: Searches answered so far, which the wait before the next one grows with.
         next_search_at:
           type: integer
           format: int64

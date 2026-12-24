@@ -10,6 +10,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.
 - Names in other writing systems no longer count against a match: a Japanese, Chinese or Russian spelling beside a Latin one is treated as unknown, artist aliases are used when judging releases, and fullwidth, Traditional Chinese and kana spellings are recognised.
 - Matching tells recordings apart better: an instrumental, karaoke, remix or other mix is no longer taken for the song (nor a tribute or karaoke act for the artist, or "Vol. 3" for "Vol. 2"), while remasters, dash-written versions ("Song - Live") and live albums are still recognised.
+- Wanted says why each album is still missing (nothing found, every release refused and by which rule, search failed, not released, wrong content, download failed, ...) with counts to filter by, and a work's History tab has a Timeline of its searches, refused releases, downloads and import checks.
 - A folder that loses most of more than 100 files in a full scan, such as a mount inside a root folder that went away, is held for you to accept instead of being marked missing.
 - Backups are checked: a copy of a damaged database is kept apart as `.damaged` and reported under health, and the newest sound backup is never rotated out.
 - A damaged library database that no backup can replace is rebuilt at start from what can still be read, keeping the damaged files in `db/recovery/`; `solarr salvage` does the same by hand.

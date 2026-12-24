@@ -107,6 +107,7 @@ var allowedInternalImports = map[string][]string{
 		"internal/service/transcoder",
 	},
 	"cmd/solarr/adapters/workcatalog": {
+		"internal/acquiring/plan",
 		"internal/platform/language",
 		"cmd/solarr/adapters/settingsview", "internal/api/apiserver", "internal/api/apiserver/gen", "internal/db/library",
 		"internal/db/settings", "internal/db/statistics", "internal/db/store", "internal/identify/model",

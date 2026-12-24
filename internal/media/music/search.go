@@ -177,6 +177,9 @@ func (s Search) SearchItemWithTerms(
 	} else {
 		err = s.Desired.RecordSearchUnanswered(ctx, itemID, at.Unix(), plan.RetryDelay, plan.UnansweredRetry)
 	}
+	if err == nil {
+		err = s.Desired.NoteSearch(ctx, itemID, at.Unix(), result.Note())
+	}
 	if err != nil {
 		return result, fmt.Errorf("music: search item %d: %w", itemID, err)
 	}

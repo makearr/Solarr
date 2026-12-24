@@ -627,6 +627,7 @@ type Querier interface {
 	// The tag tree: genre trees, aliases, moving and merging tags (plan 10-libraries L1). Column lists follow table order.
 	GetTag(ctx context.Context, id int64) (Tag, error)
 	GetTagBySlug(ctx context.Context, slug string) (Tag, error)
+	GetTimelineAdded(ctx context.Context, id int64) (int64, error)
 	GetTranscodeCopyPath(ctx context.Context, originalID int64) (GetTranscodeCopyPathRow, error)
 	GetTranscodeHealth(ctx context.Context, kind string) (TranscodeHealth, error)
 	GetTranscodeItem(ctx context.Context, mediaObjectID int64) (TranscodeItem, error)
@@ -679,6 +680,8 @@ type Querier interface {
 	// (which path this unit's own placement created, when it can be known).
 	InsertImportUnitFile(ctx context.Context, arg InsertImportUnitFileParams) error
 	InsertImportUnitMedia(ctx context.Context, arg InsertImportUnitMediaParams) error
+	// Searches of a wanted item and the sources of an item's timeline: every one is read by an index, newest first, below a cursor.
+	InsertItemSearch(ctx context.Context, arg InsertItemSearchParams) error
 	// One row per call, looped inside one transaction by the caller (the same
 	// shape ImportSessions.AddUnits already uses) -- modernc's sqlite driver
 	// does not support :copyfrom (pgx/mysql only).
@@ -1226,6 +1229,12 @@ type Querier interface {
 	// What the tags of a work say: the tags it carries, then those of who it comes from, each with every tag above it.
 	ListTagsInEffectOnWork(ctx context.Context, workID int64) ([]ListTagsInEffectOnWorkRow, error)
 	ListTagsOfGenreTree(ctx context.Context, genreTree string) ([]Tag, error)
+	ListTimelineBlocks(ctx context.Context, arg ListTimelineBlocksParams) ([]ListTimelineBlocksRow, error)
+	ListTimelineDownloads(ctx context.Context, arg ListTimelineDownloadsParams) ([]ListTimelineDownloadsRow, error)
+	ListTimelineImportChecks(ctx context.Context, arg ListTimelineImportChecksParams) ([]ListTimelineImportChecksRow, error)
+	ListTimelineItems(ctx context.Context, workID int64) ([]ListTimelineItemsRow, error)
+	ListTimelineRequests(ctx context.Context, arg ListTimelineRequestsParams) ([]ListTimelineRequestsRow, error)
+	ListTimelineSearches(ctx context.Context, arg ListTimelineSearchesParams) ([]ItemSearch, error)
 	// The genres of the most works in a library.
 	ListTopGenresOfCategory(ctx context.Context, arg ListTopGenresOfCategoryParams) ([]ListTopGenresOfCategoryRow, error)
 	// The artists with the most works held in a library, which seed the music feeds that follow its taste.
@@ -1569,6 +1578,7 @@ type Querier interface {
 	PromoteOriginalRoles(ctx context.Context, mediaObjectID int64) error
 	// Keeps only the newest keep attempts for one file.
 	PruneIdentificationAttempts(ctx context.Context, arg PruneIdentificationAttemptsParams) error
+	PruneItemSearches(ctx context.Context, arg PruneItemSearchesParams) error
 	// Manual blocks never expire (section 10.8); auto entries may, matching
 	// section 10.11's existing blocklisted_release rule.
 	PurgeExpiredBlockedContent(ctx context.Context, expiresAt sql.NullInt64) error

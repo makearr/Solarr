@@ -941,6 +941,9 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		SystemHealth:           p.systemHealth(),
 		Blocklist:              acquire.Blocklist{Store: library.NewBlocklistStore(p.library)},
 		History:                acquire.History{History: statistics.NewHistory(p.statistics)},
+		Timeline: acquire.Timeline{
+			Library: library.NewTimeline(library.NewDesired(p.library)), Statistics: statistics.NewTimeline(p.statistics),
+		},
 		Queue: acquire.Queue{
 			Poll: p.pollJob(), Ready: library.NewReadyQueue(p.library),
 			Describer: p.newDescriber, WorkOf: p.newWorkLookup, Clock: clock.NewSystem(), Memo: &acquire.SnapshotMemo{},
