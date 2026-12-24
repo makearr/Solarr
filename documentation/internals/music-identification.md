@@ -157,6 +157,21 @@ tags, then the file name ("Artist - 03 - Title"), then the folders. A value that
 a placeholder such as "Unknown Artist", or a Windows short name such as "DORA9E~V" — gives way
 to the next source, and abstains only when no source says more.
 
+## Recording identity
+
+One evaluator (`identify/match`, `AnotherRecording`) says whether two titles of one song name two recordings; the
+folder-sibling rule, the track search, the part alignment and the release search all ask it.
+
+- A qualifier in brackets, or after a dash or tilde when it reads as a version, names another recording when it holds a
+  version word (mix, live, instrumental, demo, edit, extended, sped up, "X's Version" and so on). The whole qualifier is
+  compared: two mixes or two live takes differ. Remaster, album version and credit qualifiers say nothing.
+- Titles whose numbers disagree ("Vol. 2", "Vol. 3") are two recordings. Years are ignored.
+- MusicBrainz often keeps the venue on the release, so where a fingerprint or the album vouches, a live named on one
+  side only is the same recording; where a length agrees too, so is an edit.
+- A part that names a version is never filled by a file without it; a file naming more than a plain part may fill it,
+  after the part's own recording.
+- A tribute, cover or karaoke act the files do not name is never taken for the artist.
+
 ## Decision
 
 A release is **accepted** when its distance without release type is at most 0.20, at least 60%

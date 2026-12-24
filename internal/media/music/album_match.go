@@ -181,7 +181,7 @@ type pairScore struct {
 	costUntitled float64
 }
 
-// scorePair judges one file against one track; localCore and trackCore are their titles' neutralCore, worked out once per title.
+// scorePair judges one file against one track; localCore and trackCore are their titles' PressingCore, worked out once per title.
 func scorePair(local LocalTrack, track musicbrainz.Track, disc, absolute int, localCore, trackCore string) pairScore {
 	var d distance
 	score := pairScore{}
@@ -312,11 +312,11 @@ func fitTracklist(locals []LocalTrack, release musicbrainz.Release, ignoreTitles
 	}
 	localCores := make([]string, len(locals))
 	for i, local := range locals {
-		localCores[i] = neutralCore(local.Title.Value)
+		localCores[i] = match.PressingCore(local.Title.Value)
 	}
 	trackCores := make([]string, len(releaseTracks))
 	for j, track := range releaseTracks {
-		trackCores[j] = neutralCore(track.Title)
+		trackCores[j] = match.PressingCore(track.Title)
 	}
 	for i, local := range locals {
 		pairs[i] = make([]pairScore, len(tracks))
@@ -520,6 +520,10 @@ func albumTitlePenalty(facts folderFacts, candidate AlbumCandidate) float64 {
 // artistPenalty is the closest of the whole credit and each credited name, so "A & B"
 // still fits a folder tagged "A".
 func artistPenalty(local, credit string) float64 {
+	// A tribute or karaoke act is not the artist it is named after.
+	if match.DerivativeAct(local, credit) {
+		return 1
+	}
 	best := match.EditPenalty(local, credit)
 	for _, name := range splitArtists(credit) {
 		best = min(best, match.EditPenalty(local, name))

@@ -404,7 +404,8 @@ func evaluateRawItems(
 		if rest, found := afterWantedArtist(raw.Title, wantedArtist); found && !strings.EqualFold(parsed.Identity.Artist, wantedArtist) {
 			parsed = parse.AlbumText(wantedArtist, rest)
 		}
-		if !sameArtist(parsed.Identity.Artist, wantedArtist) || videoRelease(raw.Title) {
+		if !sameArtist(parsed.Identity.Artist, wantedArtist) || videoRelease(raw.Title) ||
+			match.DerivativeRelease(wantedArtist+" "+albumTarget.Title, raw.Title) {
 			continue
 		}
 		// The artist is gated above; comparing "artist - album" whole let the shared artist carry

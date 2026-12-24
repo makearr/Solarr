@@ -444,6 +444,32 @@ func TestSearchItem_AVideoReleaseIsNoMatch(t *testing.T) {
 	}
 }
 
+func TestSearchItem_AKaraokeReleaseIsNoMatch(t *testing.T) {
+	env := newSearchTestEnv(t)
+	item := env.createSearchableWork(t, "Kavelori", "Roseland", 1998, alwaysAcceptRules)
+	searcher := &fakeIndexerSearcher{
+		responses: func(indexer.SearchRequest) ([]indexer.RawItem, error) {
+			return []indexer.RawItem{
+				rawItem("guid-karaoke", "Kavelori-Roseland_(Karaoke)-WEB-1998-GROUP"),
+				rawItem("guid-web", "Kavelori-Roseland-WEB-1998-GROUP"),
+			}, nil
+		},
+	}
+
+	result, err := env.search().SearchItem(t.Context(), item.ID,
+		[]music.IndexerConn{{ID: 1, Impl: "newznab", Client: searcher}}, env.clock.Now())
+	if err != nil {
+		t.Fatalf("SearchItem: %v", err)
+	}
+	var guids []string
+	for _, decision := range result.Decisions {
+		guids = append(guids, decision.ReleaseCandidate.GUID)
+	}
+	if want := []string{"guid-web"}; !slices.Equal(guids, want) {
+		t.Errorf("decided on %v, want %v", guids, want)
+	}
+}
+
 func TestSearchItem_WidensToTheYearTierWhenExactFindsNothing(t *testing.T) {
 	env := newSearchTestEnv(t)
 	item := env.createSearchableWork(t, "Nosi Zada", "Devokavur", 2001, alwaysAcceptRules)

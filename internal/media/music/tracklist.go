@@ -218,8 +218,10 @@ func Align(parts []Part, candidates []TrackFile) Alignment {
 
 	// A bonus track can land exactly on a later track's expected position, shifting it without replacing it
 	// (section 19.6), so a position is accepted only when titles on both sides agree, or one side has none.
+	// A part that names a version ("Song (Instrumental)") is not filled by a file without it.
 	agrees := func(part Part, candidate TrackFile) bool {
-		return part.Title == "" || candidate.Title == "" || match.TitleSimilarity(part.Title, candidate.Title) >= titleMatchThreshold
+		return part.Title == "" || candidate.Title == "" || match.TitleSimilarity(part.Title, candidate.Title) >= titleMatchThreshold &&
+			!match.LacksVersion(part.Title, candidate.Title, match.VouchLength)
 	}
 
 	for index, part := range parts {
@@ -303,6 +305,7 @@ func Align(parts []Part, candidates []TrackFile) Alignment {
 	type pair struct {
 		part, candidate int
 		score           float64
+		otherVersion    int
 	}
 	var pairs []pair
 	for index, part := range parts {
@@ -313,13 +316,20 @@ func Align(parts []Part, candidates []TrackFile) Alignment {
 			if candidate.Title == "" {
 				continue
 			}
-			if score := match.TitleSimilarity(part.Title, candidate.Title); score >= titleMatchThreshold {
-				pairs = append(pairs, pair{index, candidateIndex, score})
+			score := match.TitleSimilarity(part.Title, candidate.Title)
+			if score < titleMatchThreshold || match.LacksVersion(part.Title, candidate.Title, match.VouchAudio) {
+				continue
 			}
+			each := pair{part: index, candidate: candidateIndex, score: score}
+			// The part's own recording is placed before any file naming another one is considered.
+			if match.AnotherRecording(part.Title, candidate.Title, match.VouchAudio) {
+				each.otherVersion = 1
+			}
+			pairs = append(pairs, each)
 		}
 	}
 	slices.SortStableFunc(pairs, func(a, b pair) int {
-		return cmp.Or(-cmp.Compare(a.score, b.score), cmp.Compare(a.part, b.part), cmp.Compare(a.candidate, b.candidate))
+		return cmp.Or(cmp.Compare(a.otherVersion, b.otherVersion), -cmp.Compare(a.score, b.score), cmp.Compare(a.part, b.part), cmp.Compare(a.candidate, b.candidate))
 	})
 	usedCandidate := map[int]bool{}
 	for _, each := range pairs {

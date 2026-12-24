@@ -289,3 +289,38 @@ func TestSearchIdentify_ResolvesThroughTheChainButNeverOutranksAnEmbeddedTag(t *
 		t.Errorf("search was called %d times, want 0 -- AcceptThreshold should stop the chain first", searcher.calls)
 	}
 }
+
+// A tribute act of the claimed artist is never taken for it, and stays in the list for a person.
+func TestSearchIdentify_ATributeActNeverWins(t *testing.T) {
+	searcher := &fakeSearcher{matches: []musicbrainz.ReleaseGroupMatch{
+		{ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "rg-tribute", Title: "Invented Title"}, ArtistCredit: "The Vutu Doci Tribute"},
+	}}
+
+	found := searchIdentify(t, mediatool.Tags{"artist": "The Vutu Doci", "album": "Invented Title"}, "x/a.flac", searcher)
+
+	if len(found) != 1 || found[0].ExternalID.ExternalID != "rg-tribute" || found[0].Confidence != 0.01 {
+		t.Errorf("found = %+v, want the tribute act listed at 0.01", found)
+	}
+}
+
+// Three self-titled albums of one artist are told apart by the year tag alone.
+func TestSearchIdentify_ThreeSelfTitledAlbumsNeedTheYearTag(t *testing.T) {
+	var matches []musicbrainz.ReleaseGroupMatch
+	for _, year := range []string{"1997", "2003", "2011"} {
+		matches = append(matches, musicbrainz.ReleaseGroupMatch{
+			ReleaseGroup: musicbrainz.ReleaseGroup{MBID: "rg-" + year, Title: "Vutu Doci", PrimaryType: "Album", FirstReleaseDate: year},
+			ArtistCredit: "Vutu Doci"})
+	}
+
+	found := searchIdentify(t, mediatool.Tags{"artist": "Vutu Doci", "album": "Vutu Doci", "date": "2003"}, "x/a.flac", &fakeSearcher{matches: matches})
+
+	var confident []string
+	for _, one := range found {
+		if one.Confidence >= 0.6 {
+			confident = append(confident, one.ExternalID.ExternalID)
+		}
+	}
+	if !slices.Equal(confident, []string{"rg-2003"}) {
+		t.Errorf("confident = %v, want rg-2003 alone", confident)
+	}
+}

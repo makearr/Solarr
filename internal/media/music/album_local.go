@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/makearr/Solarr/internal/identify/parse"
 	"github.com/makearr/Solarr/internal/platform/mediatool"
@@ -163,4 +164,16 @@ func splitDiscTrack(number int) (disc, track int) {
 		return number / 100, number % 100
 	}
 	return 0, number
+}
+
+func isYear(word string) bool {
+	if len(word) != 4 || (!strings.HasPrefix(word, "19") && !strings.HasPrefix(word, "20")) {
+		return false
+	}
+	for _, r := range word {
+		if !unicode.IsDigit(r) {
+			return false
+		}
+	}
+	return true
 }

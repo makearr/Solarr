@@ -148,7 +148,7 @@ func concertCandidates(ctx context.Context, lookup VideoLookup, claim VideoClaim
 
 // titleOrCore is the title without its bracketed qualifiers, which the search phrase must not carry.
 func titleOrCore(title string) string {
-	if core := titleCore(title); core != "" {
+	if core := match.SongCore(title); core != "" {
 		return core
 	}
 	return title
