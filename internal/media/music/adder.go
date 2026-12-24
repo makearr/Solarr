@@ -52,6 +52,9 @@ func (a Adder) LookupWorks(ctx context.Context, lookup media.AddLookup) ([]media
 	if lookup.Kind == AddKindArtist {
 		return a.searchArtists(ctx, lookup.Query, lookup.Limit)
 	}
+	if kind, id, linked := pastedAlbum(lookup.Query); linked {
+		return a.linkedAlbum(ctx, kind, id)
+	}
 	matches, err := a.Provider.SearchByQuery(ctx, musicbrainz.PriorityInteractive, lookup.Query, lookup.Limit)
 	if err != nil {
 		return nil, fmt.Errorf("musicbrainz: %w", err)

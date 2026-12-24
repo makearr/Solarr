@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -87,25 +88,106 @@ func (m ManualCommitter) CommitHeldAs(ctx context.Context, unitID int64, provide
 	return m.commitHeld(ctx, unitID, &importbatch.Named{Provider: provider, ExternalID: externalID})
 }
 
-func (m ManualCommitter) commitHeld(ctx context.Context, unitID int64, named *importbatch.Named) (library.Placement, error) {
+// CommitHeldPaired places the files a person paired with tracks of one release; the rest stay where they are.
+func (m ManualCommitter) CommitHeldPaired(ctx context.Context, unitID int64, named importbatch.Named, releaseID string, pairs []importbatch.Pair) (library.Placement, error) {
+	session, unit, err := m.heldUnit(ctx, unitID)
+	if err != nil {
+		return library.Placement{}, err
+	}
+	// A unit with a work already has its files in the library, and a media type without a matcher would place every file.
+	if _, ok := m.importerFor(*unit.PlacesInto(session)).(importbatch.Pairer); !ok || unit.WorkID != nil {
+		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, importbatch.ErrNoPairing)
+	}
+	return m.placeHeld(ctx, session, unit, &named, pairedOn{named: named, releaseID: releaseID, pairs: pairs})
+}
+
+// DismissUnpaired gives up the files a pairing left out, on a person's word: the download may then be cleaned up.
+func (m ManualCommitter) DismissUnpaired(ctx context.Context, unitID int64) error {
 	unit, err := m.sessions.GetUnit(ctx, unitID)
 	if err != nil {
-		return library.Placement{}, fmt.Errorf("importjob: get unit %d: %w", unitID, err)
+		return fmt.Errorf("importjob: get unit %d: %w", unitID, err)
+	}
+	if unit.Decision != library.UnitQueue || unit.Reason != library.UnitReasonUnpaired {
+		return fmt.Errorf("importjob: unit %d: %w", unitID, ErrUnitNotQueued)
+	}
+	if err := m.sessions.SetUnitDecisions(ctx, unit.SessionID, []library.UnitDecision{{
+		UnitID: unit.ID, Decision: library.UnitSkip, CandidatesJSON: unit.CandidatesJSON, Reason: library.UnitReasonDismissed,
+	}}); err != nil {
+		return fmt.Errorf("importjob: dismiss unit %d: %w", unit.ID, err)
+	}
+	return nil
+}
+
+// pairedOn is a person's own file-by-file placing; the zero value leaves the pairing to the media type.
+type pairedOn struct {
+	named     importbatch.Named
+	releaseID string
+	pairs     []importbatch.Pair
+}
+
+// Pairing shows how a held unit's files line up with the tracks of the album named, else of its top candidate.
+func (m ManualCommitter) Pairing(ctx context.Context, unitID int64, named *importbatch.Named, fingerprint bool) (importbatch.Pairing, error) {
+	session, unit, err := m.heldUnit(ctx, unitID)
+	if err != nil {
+		return importbatch.Pairing{}, err
+	}
+	if unit.WorkID != nil {
+		return importbatch.Pairing{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, importbatch.ErrNoPairing)
+	}
+	categoryID := *unit.PlacesInto(session)
+	importer := m.importerFor(categoryID)
+	pairer, ok := importer.(importbatch.Pairer)
+	if !ok {
+		return importbatch.Pairing{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrHeldCommitNotBuilt)
+	}
+	reconstructed, err := m.rewalk(ctx, session, unit, importer)
+	if err != nil {
+		return importbatch.Pairing{}, err
+	}
+	if named == nil {
+		top, err := topCandidate(unit)
+		if err != nil {
+			return importbatch.Pairing{}, err
+		}
+		if top.ExternalID == nil {
+			return importbatch.Pairing{}, fmt.Errorf("importjob: unit %d: %w", unit.ID, ErrNoCandidate)
+		}
+		named = &importbatch.Named{Provider: top.ExternalID.Provider, ExternalID: top.ExternalID.ExternalID}
+	}
+	root, own := unitsRoot(m.fsys, session.SourcePath)
+	return pairer.Pairing(ctx, importbatch.HeldRequest{
+		SessionID: session.ID, CategoryID: categoryID, SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
+	}, fingerprint)
+}
+
+func (m ManualCommitter) commitHeld(ctx context.Context, unitID int64, named *importbatch.Named) (library.Placement, error) {
+	session, unit, err := m.heldUnit(ctx, unitID)
+	if err != nil {
+		return library.Placement{}, err
+	}
+	return m.placeHeld(ctx, session, unit, named, pairedOn{})
+}
+
+// heldUnit is a unit waiting for a person, in a session that can still place it, with a library to go to.
+func (m ManualCommitter) heldUnit(ctx context.Context, unitID int64) (library.Session, library.Unit, error) {
+	unit, err := m.sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return library.Session{}, library.Unit{}, fmt.Errorf("importjob: get unit %d: %w", unitID, err)
 	}
 	if unit.Decision != library.UnitQueue {
-		return library.Placement{}, fmt.Errorf("importjob: unit %d: %w", unitID, ErrUnitNotQueued)
+		return library.Session{}, library.Unit{}, fmt.Errorf("importjob: unit %d: %w", unitID, ErrUnitNotQueued)
 	}
 	session, err := m.sessions.Get(ctx, unit.SessionID)
 	if err != nil {
-		return library.Placement{}, fmt.Errorf("importjob: get session %d: %w", unit.SessionID, err)
+		return library.Session{}, library.Unit{}, fmt.Errorf("importjob: get session %d: %w", unit.SessionID, err)
 	}
 	if err := checkPlaceable(session); err != nil {
-		return library.Placement{}, err
+		return library.Session{}, library.Unit{}, err
 	}
 	if unit.PlacesInto(session) == nil {
-		return library.Placement{}, fmt.Errorf("importjob: session %d: %w", session.ID, ErrSessionHasNoCategory)
+		return library.Session{}, library.Unit{}, fmt.Errorf("importjob: session %d: %w", session.ID, ErrSessionHasNoCategory)
 	}
-	return m.placeHeld(ctx, session, unit, named)
+	return session, unit, nil
 }
 
 // minimumGuess keeps a guess of no confidence at all distinguishable from a person's naming.
@@ -114,7 +196,7 @@ const minimumGuess = 0.001
 // placeHeld hands one unit to its library's media type, re-walked from its own folder, and records what was placed. The
 // unit has a library: its own or its session's.
 func (m ManualCommitter) placeHeld(
-	ctx context.Context, session library.Session, unit library.Unit, named *importbatch.Named,
+	ctx context.Context, session library.Session, unit library.Unit, named *importbatch.Named, paired pairedOn,
 ) (library.Placement, error) {
 	categoryID := *unit.PlacesInto(session)
 	importer := m.importerFor(categoryID)
@@ -130,7 +212,7 @@ func (m ManualCommitter) placeHeld(
 	request := importbatch.HeldRequest{
 		SessionID: session.ID, CategoryID: categoryID, AcquisitionID: session.AcquisitionID,
 		SourcePath: root, Loose: own != nil, Unit: reconstructed, As: named,
-		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID),
+		ReleaseTitle: m.releases.titleOf(ctx, session.AcquisitionID), ReleaseID: paired.releaseID, Pairs: paired.pairs,
 	}
 	top, topErr := topCandidate(unit)
 	if topErr == nil {
@@ -162,10 +244,11 @@ func (m ManualCommitter) placeHeld(
 		if unit.Decision == library.UnitCommit {
 			reason = ""
 		}
-		if err := m.sessions.SetUnitDecisions(ctx, session.ID, []library.UnitDecision{{
+		decision := library.UnitDecision{
 			UnitID: unit.ID, Decision: library.UnitCommit, Confidence: 1, WorkID: &placement.WorkID,
 			CandidatesJSON: unit.CandidatesJSON, Reason: reason,
-		}}); err != nil {
+		}
+		if err := m.recordOverride(ctx, session.ID, unit, decision, reconstructed, paired); err != nil {
 			return library.Placement{}, fmt.Errorf("importjob: record decision override for unit %d: %w", unit.ID, err)
 		}
 	}
@@ -179,6 +262,40 @@ func (m ManualCommitter) placeHeld(
 		}
 	}
 	return placement, nil
+}
+
+// recordOverride records a person's placing; files a pairing left out stay held in a unit of their own.
+func (m ManualCommitter) recordOverride(
+	ctx context.Context, sessionID int64, unit library.Unit, decision library.UnitDecision, walked inspect.Unit, paired pairedOn,
+) error {
+	rest := library.NewUnit{
+		RelPath: unit.RelPath, Shape: unit.Shape, EvidenceJSON: unit.EvidenceJSON,
+		Reason: library.UnitReasonUnpaired, CategoryID: unit.CategoryID,
+	}
+	var keptFiles, keptBytes int64
+	for _, file := range walked.Media {
+		if len(paired.pairs) == 0 || slices.ContainsFunc(paired.pairs, func(pair importbatch.Pair) bool { return pair.RelPath == file.RelPath }) {
+			keptFiles++
+			keptBytes += file.SizeBytes
+			continue
+		}
+		within := file.RelPath
+		if unit.RelPath != "" && unit.RelPath != "." {
+			within = strings.TrimPrefix(within, unit.RelPath+"/")
+		}
+		rest.Media = append(rest.Media, library.UnitMedia{RelPath: within, SizeBytes: file.SizeBytes})
+		rest.FileCount++
+		rest.Bytes += file.SizeBytes
+	}
+	if rest.FileCount == 0 {
+		return m.sessions.SetUnitDecisions(ctx, sessionID, []library.UnitDecision{decision})
+	}
+	// The album just chosen is what the matcher opens on for the rest.
+	candidates := library.CandidatesJSON([]model.Identification{{
+		Strategy: "manual", Confidence: 1,
+		ExternalID: &model.ExternalID{Provider: paired.named.Provider, ExternalID: paired.named.ExternalID},
+	}})
+	return m.sessions.SplitUnit(ctx, sessionID, decision, keptFiles, keptBytes, rest, candidates)
 }
 
 // PlaceUnplaced places every unit this session decided COMMIT but never placed, which is what a session walked before
@@ -208,7 +325,7 @@ func (m ManualCommitter) PlaceUnplaced(ctx context.Context, sessionID int64) (pl
 			errs = append(errs, err)
 			continue
 		}
-		if _, err := m.placeHeld(ctx, session, unit, nil); err != nil {
+		if _, err := m.placeHeld(ctx, session, unit, nil, pairedOn{}); err != nil {
 			errs = append(errs, err)
 			if closeErr := m.closeUnplaceable(ctx, session.ID, unit, err); closeErr != nil {
 				errs = append(errs, closeErr)
@@ -260,10 +377,11 @@ func (m ManualCommitter) CommitAllHeld(ctx context.Context, sessionID int64, onl
 		if ctx.Err() != nil {
 			return committed, append(errs, ctx.Err())
 		}
-		if unit.Decision != library.UnitQueue || (len(only) > 0 && !slices.Contains(only, unit.ID)) {
+		// Files a person left out of a pairing are not placed by a bulk guess.
+		if unit.Decision != library.UnitQueue || unit.Reason == library.UnitReasonUnpaired || (len(only) > 0 && !slices.Contains(only, unit.ID)) {
 			continue
 		}
-		if _, err := m.placeHeld(ctx, session, unit, nil); err != nil {
+		if _, err := m.placeHeld(ctx, session, unit, nil, pairedOn{}); err != nil {
 			errs = append(errs, err)
 			continue
 		}

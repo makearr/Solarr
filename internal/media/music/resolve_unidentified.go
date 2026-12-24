@@ -61,3 +61,53 @@ func ResolveUnidentified(
 	}
 	return workID, nil
 }
+
+// ErrNotThisAlbum is a rematch of a work that holds no files.
+var ErrNotThisAlbum = media.Refusal("music: that album holds no files")
+
+// AlbumReader reads one album from the metadata source.
+type AlbumReader interface {
+	Album(ctx context.Context, priority musicbrainz.Priority, releaseGroupMBID, releaseMBID string) (musicbrainz.ReleaseGroup, musicbrainz.Release, error)
+}
+
+// Rematch is "Fix a wrong match": the files of one work become the album a person names. The album is read first, so an
+// unknown id or a source that is down changes nothing.
+func Rematch(
+	ctx context.Context, cl clock.Clock, provider AlbumReader, identity library.Identity,
+	workID int64, extProvider, externalID string,
+) (int64, error) {
+	if extProvider != ProviderReleaseGroup {
+		return 0, fmt.Errorf("%w: %q", ErrUnsupportedProvider, extProvider)
+	}
+	releaseGroup, _, err := provider.Album(ctx, musicbrainz.PriorityInteractive, externalID, "")
+	if err != nil {
+		return 0, fmt.Errorf("music: rematch: musicbrainz: %w", err)
+	}
+	// MusicBrainz answers a merged id with the album it became, which the library may hold already.
+	if releaseGroup.MBID != "" {
+		externalID = releaseGroup.MBID
+	}
+	files, err := identity.WorkFileRoots(ctx, workID)
+	if err != nil {
+		return 0, fmt.Errorf("music: rematch: %w", err)
+	}
+	if len(files) == 0 {
+		return 0, ErrNotThisAlbum
+	}
+	links := make([]library.WorkLink, len(files))
+	for index, file := range files {
+		links[index] = library.WorkLink{
+			Provider: extProvider, ExternalID: externalID, Confidence: 1.0,
+			Work: library.WorkIdentity{
+				MediaType: "music", CanonicalTitle: releaseGroup.Title, SortTitle: library.SortTitle(releaseGroup.Title),
+				Subtype: releaseGroup.PrimaryType,
+			},
+			RootFolderID: file.RootFolderID, MediaObjectID: file.MediaObjectID,
+		}
+	}
+	target, err := identity.RepointFiles(ctx, cl.Now(), workID, links)
+	if err != nil {
+		return 0, fmt.Errorf("music: rematch: %w", err)
+	}
+	return target, nil
+}

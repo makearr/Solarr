@@ -36,7 +36,8 @@ library.
 | A label | What it releases from then on, or its back catalogue, up to 25 albums a run, with the release types you tick |
 
 - An artist follow also takes releases Deezer lists and MusicBrainz does not (**Deezer only**), unless **Releases
-  MusicBrainz lacks** is set to leave them out or Deezer is switched off:
+  MusicBrainz lacks** is set to leave them out or Deezer is switched off. They are marked on lists, Wanted and the
+  artist page, and the custom filter **Not in MusicBrainz** lists them:
   - The Deezer artist is the namesake sharing the most album titles with the MusicBrainz discography, two at least (one
     of the same year where MusicBrainz lists fewer than three). Its own name and generic titles do not count.
   - A release sharing a title with one MusicBrainz lists is left out (a single and an album of one name are two
@@ -44,7 +45,8 @@ library.
   - Deezer names no live, remix or soundtrack types, so **Leave out** goes by the title. Karaoke and tribute releases
     are never taken.
   - A discography too long to be read whole lacks nothing.
-  - Follows that existed before take only releases from 30 days before the upgrade on.
+  - Follows that existed before take only releases from 30 days before the upgrade on. **Also take the back catalogue**
+    on the follow says how many older ones there are and, once confirmed, takes them too.
   - When MusicBrainz adds the release (same barcode, or year within one and the same track count), the album keeps its
     files and gains the MusicBrainz id.
 - An artist follow takes an album only when it holds a release of a ticked **Release status**. Official (which covers
@@ -54,6 +56,12 @@ library.
   if you ask for the back catalogue.
 - Before you follow, the panel lists the series it would add right now (and how many already are in your
   library), so nothing arrives unseen.
+
+## An artist's releases by type (🟢)
+
+An artist's page lists their releases by type: albums, EPs, singles, live, compilations, soundtracks, remixes and
+spoken word, each with how many are complete. A release is filed by MusicBrainz's secondary type when it has one;
+albums added before this was recorded stay under their primary type until their details are read again.
 
 ## The same person in more than one library (🟡)
 

@@ -46,6 +46,7 @@ func (p *process) registerImportJob(registry *jobs.Registry, executor *jobs.Exec
 		},
 		WorkTitle:       library.NewWorks(p.library).TitleOf,
 		Libraries:       p.suggester().ImportLibraries,
+		Rules:           p.suggester().RouteImport,
 		Tracked:         p.trackedDownloadAt,
 		Acquisitions:    library.NewAcquisitions(p.library),
 		MaxArchiveBytes: func() int64 { return p.cache.Snapshot().ImportMaxArchiveBytes() },

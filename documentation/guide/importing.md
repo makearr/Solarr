@@ -31,6 +31,10 @@ alone before anything is looked up:
 
 A folder the first library's lookup finds nothing for, or matches less surely than the auto-commit confidence, is offered, one library at a time, to the other kinds its files could be (film, series, scene, album, audiobook): up to three when nothing was found, only the best fitting one when the first library has candidates. The other library takes it only when its own match clears the auto-commit confidence and is better than a loose one (a near title, a year off by one, a series matched by episode numbers alone); anything less is neither added nor placed, and the folder stays with its first library's candidates. No match is placed on its clear lead alone before every other kind that could read the folder was asked; this holds for a chosen library too, where the folder waits if another kind reads it about as well. Where none of them is sure, their readings are pooled with the first library's and the clear-lead rule decides over the pool: the folder goes to the kind that is clearly ahead, else it waits with both readings, the other kind's marked and without a Confirm of its own. An import into a chosen library asks the other kinds for every held folder, also one its own lookup found nothing for, and shows what they read; it never places it there. A library scan weighs a doubtful file the same way, but never places or moves it as another kind: it waits in Review with both. A Podcasts or News library counts a show's name alone (the folder, the album tag, a directory listing of that name) as a loose match: it takes the folder only when the show's feed lists one of its files, the library already holds the show, or the files' tags mark them as podcast episodes (a feed guid, the podcast flag or genre) or name the show's author. A first import into such a library takes a show by its name at the default confidence, as before; raising the auto-commit confidence above 0.90 holds those folders in Review. The folder then shows the library that took it. Comic archives go to Comics, never to Books. A folder whose name claims its kind outright (a scene saying XXX) is never offered to another kind: a series or film sharing its words is a namesake.
 
+Once a music album is identified, the libraries' [rules](libraries.md#which-library-does-a-work-go-in-) decide
+among the music libraries: one already held goes to its library, a new one to the library whose rule fits its
+genres or words.
+
 Among several libraries of that kind, a library without rules or an age limit (the general one) comes before one
 that has them (Anime, Kids), then the one with the higher priority. A folder whose files fit two kinds equally
 waits for a library, as below; one that no library holds is skipped. Each folder in the review says which library
@@ -60,9 +64,17 @@ the folder are left alone.
 
 - **Commit anyway** places it as its best match.
 - **Identify as…**: search for the album or series the files are, pick it, and they are placed as that. This is
-  also the way out for a folder nothing could identify.
+  also the way out for a folder nothing could identify. A MusicBrainz link or id pasted into the search names one
+  album.
+- **Match tracks** (music): the folder's files (length, format, bitrate) beside the album's tracks, each file with
+  the track proposed for it. Drag a file onto a track, or pick the track on the file's row; **Recognise by audio**
+  asks the sound of each file too (with an AcoustID key). A file whose length is more than 10 seconds off its track is
+  marked. **Place** puts exactly the paired files into the library. The others stay held as an entry of their own, and the
+  download is not cleaned up while they wait: match them again, say what they are, or **Dismiss these files**, which
+  ends the wait (a client that removes completed downloads then deletes them with the download). **Commit all** leaves
+  them out. A folder already added as an unverified album is not matched this way.
 
-Both need the folder to have a library: its session's, or the one Best match sent it to.
+All three need the folder to have a library: its session's, or the one Best match sent it to.
 
 In a TV library the episodes are read from the file names (`S01E02`, an air date, an absolute number). A series
 the library does not hold yet is added first, and a file for an episode the library already has is left where it
@@ -82,3 +94,10 @@ it. One file at a time.
 ## Rules and internals (🔴)
 
 [import-rules.md](../reference/import-rules.md), [music-identification.md](../internals/music-identification.md).
+
+## Fix a wrong match
+
+An album's page has **Fix a wrong match** (administrator, music). Search, or paste a MusicBrainz link or id. The album
+named is read first, so a bad id or a source that is down changes nothing. Then this album's files, and only these,
+become that album's; nothing moves on disk. An interrupted run is finished by running it again on what is left. To undo
+it, fix the match back.

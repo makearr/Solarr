@@ -106,6 +106,8 @@ type Job struct {
 	unassigned  string
 	// libraries are the ones a Best match import may route to, asked fresh per cluster.
 	libraries func() []Library
+	// rules answers the library of a media type that the facts' rules name, 0 for none.
+	rules func(ctx context.Context, mediaType string, facts importbatch.Facts) (int64, error)
 	// events is optional: nil means no progress is published.
 	events *events.Bus
 	// onCommitted is optional: told when a finished session placed anything, so new editions enrich now.
@@ -137,6 +139,8 @@ type Config struct {
 	Unassigned  string
 	// Libraries are the ones a Best match import may route a unit to; nil routes none, so every unit is skipped.
 	Libraries func() []Library
+	// Rules routes an identified unit of a Best match import by the libraries' rules; nil routes by media type only.
+	Rules func(ctx context.Context, mediaType string, facts importbatch.Facts) (int64, error)
 	// Tracked answers the download a folder belongs to while that download is still being followed; the folder watcher
 	// leaves such a folder to the download's own import. Nil tracks nothing.
 	Tracked func(ctx context.Context, sourcePath string) (acquisitionID int64, tracked bool)
@@ -168,7 +172,7 @@ func NewJob(config Config) *Job {
 		fsys: config.FS, sessions: config.Sessions, policy: config.Policy, packs: config.Packs,
 		workspace: config.Workspace, recycleArchive: config.RecycleArchive, archiveLimits: config.ArchiveLimits, maxArchive: config.MaxArchiveBytes,
 		importers: config.Importers, mediaTypeOf: config.MediaTypeOf, unassigned: config.Unassigned, libraries: config.Libraries,
-		tracked: config.Tracked, events: config.Events, onCommitted: config.OnCommitted, clock: config.Clock, logger: logger,
+		rules: config.Rules, tracked: config.Tracked, events: config.Events, onCommitted: config.OnCommitted, clock: config.Clock, logger: logger,
 		releases: releaseNotes{acquisitions: config.Acquisitions, clock: config.Clock}, workTitle: config.WorkTitle,
 	}
 }
@@ -893,6 +897,9 @@ func (j *Job) commitCluster(
 			request.UnitIDs = append(request.UnitIDs, ids[i])
 		}
 		request.Names = j.namesOf(sessionID, request.Units)
+		if bestMatch && session.CategoryID == nil {
+			request.Route = j.routeByRules(group.mediaType, request.CategoryID)
+		}
 		// A clear lead is final only after the other types were asked (settleHeld).
 		request.DeferLead = slices.ContainsFunc(j.routableLibraries(), func(library Library) bool { return library.MediaType != group.mediaType })
 		result, err := group.importer.ImportBatch(ctx, request)

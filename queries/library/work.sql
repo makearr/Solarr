@@ -248,6 +248,12 @@ INSERT INTO work_classification (work_id, kind, value, source)
 VALUES (?, ?, ?, ?)
 ON CONFLICT (work_id, kind, value) DO UPDATE SET source = excluded.source;
 
+-- The values one source no longer names for a work; another source's stay.
+-- name: DropWorkClassifications :exec
+DELETE FROM work_classification
+WHERE work_id = sqlc.arg(work_id) AND kind = sqlc.arg(kind) AND source = sqlc.arg(source)
+  AND work_classification.value NOT IN (SELECT json_each.value FROM json_each(sqlc.arg(keep)));
+
 -- name: ListWorkClassifications :many
 SELECT work_id, kind, value, source
 FROM work_classification WHERE work_id = ? ORDER BY kind, value;

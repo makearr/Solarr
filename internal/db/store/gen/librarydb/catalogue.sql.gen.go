@@ -9,6 +9,15 @@ import (
 	"context"
 )
 
+const deleteFollowCatalogueSince = `-- name: DeleteFollowCatalogueSince :exec
+DELETE FROM follow_catalogue_since WHERE subscription_id = ?
+`
+
+func (q *Queries) DeleteFollowCatalogueSince(ctx context.Context, subscriptionID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteFollowCatalogueSince, subscriptionID)
+	return err
+}
+
 const getFollowCatalogueSince = `-- name: GetFollowCatalogueSince :one
 
 SELECT since FROM follow_catalogue_since WHERE subscription_id = ?

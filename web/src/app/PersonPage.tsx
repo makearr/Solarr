@@ -38,57 +38,13 @@ import { inputStyle, labelStyle } from "@/ui/form";
 import { PageMessage } from "@/ui/Message";
 import { formatPlaytime } from "@/lib/format";
 import { Failed } from "@/ui/Failed";
+import { CatalogueBadge } from "./work/CatalogueBadge";
+import { discographyRows } from "./discography";
 
 type PersonWork = components["schemas"]["PersonWork"];
 type Credit = components["schemas"]["WorkCredit"];
 type KnownFor = components["schemas"]["KnownFor"];
 type Library = components["schemas"]["Library"];
-
-// Real MusicBrainz release-group types, in the order Lidarr's own artist
-// page groups them; anything else this library has never seen a value for
-// (a future MusicBrainz type, or no primary_type at all yet) falls through
-// to TYPE_LABELS' own default below rather than being silently dropped.
-const TYPE_ORDER = ["Album", "EP", "Single", "Broadcast", "Other"];
-const TYPE_LABELS: Record<string, string> = {
-  Album: t("releaseTypes.Album"), EP: t("releaseTypes.EP"), Single: t("releaseTypes.Single"), Broadcast: t("releaseTypes.Broadcast"), Other: t("releaseTypes.Other"),
-};
-const UNCLASSIFIED_LABEL = t("personPage.notYetClassified");
-
-interface DiscographyGroup {
-  label: string;
-  works: PersonWork[];
-}
-
-// Groups preserve the discography's own order within themselves (already
-// year, then sort_title, then id from the API) -- this only partitions,
-// it never re-sorts. A work with no primary_type yet (created before
-// migration 0028, or from a source with no MusicBrainz answer) lands in its
-// own trailing group rather than being guessed into "Other".
-function groupDiscography(discography: readonly PersonWork[]): DiscographyGroup[] {
-  const byType = new Map<string, PersonWork[]>();
-  for (const work of discography) {
-    const key = work.primary_type ?? "";
-    const list = byType.get(key);
-    if (list) list.push(work);
-    else byType.set(key, [work]);
-  }
-
-  const groups: DiscographyGroup[] = [];
-  for (const type of TYPE_ORDER) {
-    const works = byType.get(type);
-    if (works) {
-      groups.push({ label: TYPE_LABELS[type] ?? type, works });
-      byType.delete(type);
-    }
-  }
-  const unclassified = byType.get("");
-  byType.delete("");
-  for (const [type, works] of byType) {
-    groups.push({ label: type, works });
-  }
-  if (unclassified) groups.push({ label: UNCLASSIFIED_LABEL, works: unclassified });
-  return groups;
-}
 
 /** One page per person (ADR-32): who they are, then what they did in each library the viewer may read, each library's
  *  works shown the way that library shows them, and what the providers also know them for. */
@@ -540,14 +496,30 @@ function usePersonAction(id: number, path: "/people/{id}/search" | "/people/{id}
 }
 
 /** The lead works as one list of rows: a heading for each release type, then its works. */
-interface DiscographyRow {
-  label: string;
-  count: number;
-  work?: PersonWork;
-}
-
-function discographyRows(works: readonly PersonWork[]): DiscographyRow[] {
-  return groupDiscography(works).flatMap((group) => [{ label: group.label, count: group.works.length }, ...group.works.map((work) => ({ label: group.label, count: group.works.length, work }))]);
+/** A release type's heading, with how much of it is here once every release is loaded. */
+function SectionHeading({ label, count, complete }: { label: string; count: number; complete?: number }) {
+  return (
+    <div className="flex items-center gap-3 pt-3">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-ink-muted">
+        {label} ({count})
+      </h3>
+      {complete !== undefined && (
+        <>
+          <span
+            role="progressbar"
+            aria-label={t("personPage.completionOf", { label })}
+            aria-valuemin={0}
+            aria-valuemax={count}
+            aria-valuenow={complete}
+            className="h-1.5 w-32 overflow-hidden rounded-full bg-border-subtle"
+          >
+            <span className="block h-full bg-ok" style={{ width: `${(100 * complete) / count}%` }} />
+          </span>
+          <span className="text-xs text-ink-muted">{t("personPage.completeOf", { complete, count })}</span>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** Asks for more once shown: a section with nothing of its own to scroll yet while later pages may hold its works. */
@@ -566,6 +538,9 @@ function onePerWork(credits: Credit[]): { credit: Credit; roles: string[] }[] {
   }
   return [...byWork.values()];
 }
+
+/** How many credits of a discography are read without being scrolled to. */
+const DISCOGRAPHY_AUTOLOAD = 1000;
 
 const WORK_ORDERS: readonly (readonly [string, string])[] = [["", t("personPage.orderDefault")], ["title", t("watched.columnTitle")], ["year", t("libraryLevelList.year")], ["status", t("personPage.availability")]];
 const STATUS_RANK = ["complete", "downloading", "incomplete", "unreleased", "unverified"];
@@ -596,6 +571,10 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
   // Only a type listed by cover (albums by release type) has a discography; posters are a wall of titles.
   const lead = type?.work_image === "poster" ? undefined : type?.roles.find((entry) => entry.lead)?.key;
   const shown = role ? credits.filter((credit) => credit.role === role) : credits;
+  const readMore = lead !== undefined && hasMore && credits.length < DISCOGRAPHY_AUTOLOAD;
+  useEffect(() => {
+    if (readMore) onNearEnd();
+  }, [readMore, onNearEnd, credits.length]);
   const loaded = new Set(shown.map((credit) => credit.work.id)).size;
   // Credits arrive a page at a time: while more are coming the heading says how many there are, not how many have come.
   const total = role ? totals.find((place) => place.role === role)?.works : Math.max(0, ...totals.map((place) => place.works));
@@ -656,9 +635,7 @@ function LibrarySection({ name, type, kind, credits, videos, hasMore, onNearEnd,
                 <AlbumRow work={row.work} />
               </ul>
             ) : (
-              <h3 className="pt-3 text-xs font-medium uppercase tracking-wide text-ink-muted">
-                {row.label} ({row.count})
-              </h3>
+              <SectionHeading label={row.label} count={row.count} complete={hasMore ? undefined : row.complete} />
             )
           }
         />
@@ -708,6 +685,7 @@ export function CreditTile({ credit, label }: { credit: Credit; label: string })
         {credit.work.title}
         {credit.work.year ? <span className="font-normal text-ink-muted"> ({credit.work.year})</span> : null}
       </span>
+      {credit.work.catalogue_only && <CatalogueBadge />}
       <span className="truncate text-xs text-ink-muted">{[label, credit.character].filter(Boolean).join(" · ")}</span>
       {parts.length > 0 && (
         <span className="truncate text-xs text-ink-muted" title={parts.join(", ")}>
@@ -909,6 +887,7 @@ function AlbumRow({ work }: { work: PersonWork }) {
           {work.title}
         </Link>
         {work.year != null && <span className="shrink-0 text-xs text-ink-muted">{work.year}</span>}
+        {work.catalogue_only && <CatalogueBadge />}
         <AvailabilityBadge work={work} />
       </div>
 

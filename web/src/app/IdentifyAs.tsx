@@ -80,7 +80,8 @@ export function IdentifyAs({
   const [parts, setParts] = useState("");
 
   const results = useQuery({
-    queryKey: ["identify-as", categoryId, kind, query],
+    // The guess names the files asked about: an answer for another item or an earlier term is never shown.
+    queryKey: ["identify-as", categoryId, kind, guess, query],
     enabled: kind !== undefined && query.length >= 2,
     queryFn: () => ok(api.GET("/works/lookup", { params: { query: { category_id: categoryId, q: query, kind, limit: 15 } } })),
   });
@@ -101,10 +102,12 @@ export function IdentifyAs({
           className={`${input} w-full pl-7`}
         />
       </label>
-      {results.isFetching && <p className="text-xs text-ink-muted">{t("identifyAs.searching")}</p>}
-      {results.isError && <p className="text-xs text-danger">{t("identifyAs.searchFailed")}</p>}
-      {results.data?.length === 0 && <p className="text-xs text-ink-muted">{t("identifyAs.nothingFoundForQuery", { query })}</p>}
-      <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto">
+      {/* A fixed height, so results arriving never move the button that places the files. */}
+      <div className="flex h-64 flex-col gap-2 overflow-y-auto" aria-live="polite">
+        {results.isFetching && <p className="text-xs text-ink-muted">{t("identifyAs.searching")}</p>}
+        {results.isError && <p className="text-xs text-danger">{t("identifyAs.searchFailed")}</p>}
+        {results.data?.length === 0 && <p className="text-xs text-ink-muted">{t("identifyAs.nothingFoundForQuery", { query })}</p>}
+        <ul className="flex flex-col gap-1">
         {(results.data ?? []).map((candidate) => {
           const picked = chosen?.provider === candidate.provider && chosen.external_id === candidate.external_id;
           return (
@@ -127,6 +130,7 @@ export function IdentifyAs({
           );
         })}
       </ul>
+      </div>
       {placesParts && (
         <div className="flex flex-wrap items-end gap-3 text-xs text-ink-muted">
           <label className="flex flex-col gap-1">

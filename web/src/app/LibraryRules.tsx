@@ -19,6 +19,8 @@ const FIELDS: readonly [Field, string, string][] = [
   ["language", t("libraryRules.originalLanguage"), "ja"],
   ["country", t("libraryRules.fromCountry"), "JP"],
   ["anilist", t("libraryRules.knownToAnilist"), ""],
+  ["keyword", t("libraryRules.namedWith"), t("libraryRules.keywordExample")],
+  ["unmatched", t("libraryRules.noMetadataMatch"), ""],
 ];
 
 const field = "rounded-md border border-border-subtle bg-canvas px-2 py-1 text-sm";
@@ -75,7 +77,7 @@ export function LibraryRules() {
                       </option>
                     ))}
                   </select>
-                  {condition.field !== "anilist" && (
+                  {condition.field !== "anilist" && condition.field !== "unmatched" && (
                     <input
                       aria-label={t("libraryRules.value")}
                       value={condition.value ?? ""}

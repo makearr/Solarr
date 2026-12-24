@@ -20,6 +20,8 @@ var WorkFields = map[string]listfilter.Field{
 	"size_mb":   {Kind: listfilter.Number},
 	"on_disk":   {Kind: listfilter.Bool},
 	"verified":  {Kind: listfilter.Bool},
+	// catalogue_only is a release MusicBrainz does not list.
+	"catalogue_only": {Kind: listfilter.Bool},
 	// finding is a library check with an open finding about the work or one of its files.
 	"finding": {Kind: listfilter.Enum, Valid: func(value string) bool {
 		_, known := findings.Lookup(findings.Key(value))
@@ -89,6 +91,8 @@ func addWorkConditions(predicates *store.Predicates, conditions []listfilter.Con
 			fragment, arguments = condition.SQL(listfilter.Bool, "EXISTS (SELECT 1 FROM work_file wf JOIN library_path lp ON lp.media_object_id = wf.media_object_id WHERE wf.work_id = work.id AND lp.missing_since IS NULL)")
 		case "verified":
 			fragment, arguments = condition.SQL(listfilter.Bool, "NOT "+unverifiedColumn)
+		case "catalogue_only":
+			fragment, arguments = condition.SQL(listfilter.Bool, catalogueOnlyColumn)
 		case "finding":
 			fragment, arguments = existsText(condition, "FROM finding f WHERE f.work_id = work.id AND f.work_id <> 0 AND f.state = 'open'", "f.check_key")
 		case "profile":

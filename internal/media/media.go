@@ -132,6 +132,8 @@ type Descriptor struct {
 	AdoptsVideoWorks bool
 	// CommitsHeldImports says a held import unit of the type is committed by hand, anyway or as a work named.
 	CommitsHeldImports bool
+	// PairsHeldImports says a held unit's files can be paired with a release's tracks before it is placed.
+	PairsHeldImports bool
 	// ScanHonoursExclusions says the type's scan leaves an excluded work's files out, so a work removed and excluded
 	// can go although its files stay.
 	ScanHonoursExclusions bool
@@ -424,6 +426,12 @@ type AddResult struct {
 type Refreshing interface {
 	// RefreshWork reads one work again; duplicate when a refresh of it was already on its way.
 	RefreshWork(ctx context.Context, workID int64) (duplicate bool, err error)
+}
+
+// Rematching is the capability of a media type that moves a work's files onto the work a person says they are.
+type Rematching interface {
+	// Rematch reads the named work first, so a failed lookup changes nothing, and answers its id.
+	Rematch(ctx context.Context, categoryID, workID int64, placement Placement) (int64, error)
 }
 
 // Merging is the capability of a media type that places files again on a work that took another's over.

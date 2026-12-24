@@ -339,3 +339,45 @@ func TestJob_BestMatchOffersAWeakUnitToASurerType(t *testing.T) {
 		}
 	}
 }
+
+// routingImporter asks the request's rules about each unit, as the import pipeline does, before the base importer takes it.
+type routingImporter struct{ *fittingImporter }
+
+func (r routingImporter) ImportBatch(ctx context.Context, request batch.Request) (batch.Result, error) {
+	if request.Route != nil {
+		for _, unitID := range request.UnitIDs {
+			request.Route(ctx, unitID, batch.Facts{Title: "Invented Carols"})
+		}
+	}
+	return r.fittingImporter.ImportBatch(ctx, request)
+}
+
+// A Best match unit is recorded in the library the rules name, where a retry then places it.
+func TestJob_BestMatchRecordsAUnitInTheLibraryItsRulesName(t *testing.T) {
+	fx := newFixture(t, "Album/01.flac")
+	music := &fittingImporter{fits: map[string]float64{".flac": 0.6}, workID: seedWork(t, fx)}
+	var asked []string
+	job := importjob.NewJob(importjob.Config{
+		FS: fx.fsys, Sessions: fx.sessions(), Policy: fixedPolicy(0.9), Packs: library.NewPacks(fx.store),
+		Importers: map[string]batch.Importer{"music": routingImporter{music}}, Unassigned: "music",
+		Libraries: func() []importjob.Library {
+			return []importjob.Library{{CategoryID: 1, MediaType: "music", General: true}}
+		},
+		Rules: func(_ context.Context, mediaType string, facts batch.Facts) (int64, error) {
+			asked = append(asked, mediaType+": "+facts.Title)
+			return 6, nil
+		},
+		Clock: fx.clock, Logger: slog.New(slog.DiscardHandler),
+	})
+	if err := fx.run(t, job, importjob.Payload{SourcePath: root, Origin: library.ImportOriginManual, BestMatch: true}); err != nil {
+		t.Fatal(err)
+	}
+	done, err := fx.sessions().List(t.Context(), library.ImportDone, false)
+	if err != nil || len(done) != 1 {
+		t.Fatalf("sessions = %+v, %v", done, err)
+	}
+	want := map[string]routedUnit{"Album": {categoryID: 6, files: 1, decision: library.UnitCommit, cause: "no root yet"}}
+	if got := routedUnits(t, fx, done[0].ID); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(asked, []string{"music: Invented Carols"}) {
+		t.Errorf("units = %+v, asked %v", got, asked)
+	}
+}

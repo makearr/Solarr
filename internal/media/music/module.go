@@ -88,6 +88,15 @@ func (m Module) AfterMerge(ctx context.Context, keepID int64) error {
 	return m.Realign(ctx, keepID)
 }
 
+// Rematch implements media.Rematching.
+func (m Module) Rematch(ctx context.Context, categoryID, workID int64, placement media.Placement) (int64, error) {
+	rematching, ok := m.Files.(media.Rematching)
+	if !ok {
+		return 0, media.ErrNotWired
+	}
+	return rematching.Rematch(ctx, categoryID, workID, placement)
+}
+
 // NameFiles implements media.Renaming.
 func (m Module) NameFiles(ctx context.Context, category settings.Category, workID int64, files []renamejob.File) ([]renamejob.Named, error) {
 	if m.Rename == nil {
@@ -192,6 +201,7 @@ func (Module) Descriptor() media.Descriptor {
 		AddKinds:           []media.Choice{{Key: "album", Label: "Albums"}, {Key: "artist", Label: "Artists"}},
 		Kinds:              libraryKinds,
 		CommitsHeldImports: true,
+		PairsHeldImports:   true,
 		DuplicatesByName:   true,
 		RetagsReleases:     true,
 		// Lidarr's: off, and when on lyrics, cue sheets, rip logs and release notes.

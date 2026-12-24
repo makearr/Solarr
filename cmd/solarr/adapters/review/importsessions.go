@@ -12,6 +12,7 @@ import (
 
 	"github.com/makearr/Solarr/cmd/solarr/adapters/settingsview"
 	"github.com/makearr/Solarr/internal/api/apiserver"
+	"github.com/makearr/Solarr/internal/api/apiserver/gen"
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/identify/model"
@@ -325,9 +326,16 @@ func (a ImportSessions) CommitImportUnit(
 	}
 
 	var commitErr error
-	if as != nil {
+	switch {
+	case as != nil && len(as.Pairs) > 0:
+		pairs := make([]batch.Pair, len(as.Pairs))
+		for index, pair := range as.Pairs {
+			pairs[index] = batch.Pair{RelPath: pair.RelPath, Disc: pair.Disc, Track: pair.Track}
+		}
+		_, commitErr = a.Manual.CommitHeldPaired(ctx, unitID, batch.Named{Provider: as.Provider, ExternalID: as.ExternalID}, as.ReleaseID, pairs)
+	case as != nil:
 		_, commitErr = a.Manual.CommitHeldAs(ctx, unitID, as.Provider, as.ExternalID)
-	} else {
+	default:
 		_, commitErr = a.Manual.CommitHeld(ctx, unitID)
 	}
 	if err := commitErr; err != nil {
@@ -349,6 +357,8 @@ func (a ImportSessions) CommitImportUnit(
 			return apiserver.ImportUnitRow{}, apiserver.ErrNoPlacement
 		case errors.Is(err, media.ErrBlockedContent):
 			return apiserver.ImportUnitRow{}, apiserver.ErrBlockedContent
+		case errors.Is(err, batch.ErrNoPairing), errors.Is(err, batch.ErrPairNotOnRelease):
+			return apiserver.ImportUnitRow{}, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
 		case errors.Is(err, batch.ErrUnresolved):
 			return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitHasNoCandidate
 		case errors.Is(err, importjob.ErrHeldCommitNotBuilt):
@@ -371,6 +381,78 @@ func (a ImportSessions) CommitImportUnit(
 		return apiserver.ImportUnitRow{}, err
 	}
 	return importUnitRow(updated), nil
+}
+
+// DismissImportUnit gives up the files a pairing left out.
+func (a ImportSessions) DismissImportUnit(ctx context.Context, sessionID, unitID int64) (apiserver.ImportUnitRow, error) {
+	unit, err := a.Sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return apiserver.ImportUnitRow{}, err
+	}
+	if unit.SessionID != sessionID {
+		return apiserver.ImportUnitRow{}, sql.ErrNoRows
+	}
+	if err := a.Manual.DismissUnpaired(ctx, unitID); errors.Is(err, importjob.ErrUnitNotQueued) {
+		return apiserver.ImportUnitRow{}, apiserver.ErrImportUnitNotQueued
+	} else if err != nil {
+		return apiserver.ImportUnitRow{}, err
+	}
+	updated, err := a.Sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return apiserver.ImportUnitRow{}, err
+	}
+	return importUnitRow(updated), nil
+}
+
+// PairImportUnit shows a held unit's files beside an album's tracks.
+func (a ImportSessions) PairImportUnit(
+	ctx context.Context, sessionID, unitID int64, as *apiserver.ImportIdentity, fingerprint bool,
+) (gen.ImportPairing, error) {
+	unit, err := a.Sessions.GetUnit(ctx, unitID)
+	if err != nil {
+		return gen.ImportPairing{}, err
+	}
+	if unit.SessionID != sessionID {
+		return gen.ImportPairing{}, sql.ErrNoRows
+	}
+	var named *batch.Named
+	if as != nil {
+		named = &batch.Named{Provider: as.Provider, ExternalID: as.ExternalID}
+	}
+	pairing, err := a.Manual.Pairing(ctx, unitID, named, fingerprint)
+	switch {
+	case errors.Is(err, importjob.ErrUnitNotQueued):
+		return gen.ImportPairing{}, apiserver.ErrImportUnitNotQueued
+	case errors.Is(err, importjob.ErrNoCandidate):
+		return gen.ImportPairing{}, apiserver.ErrImportUnitHasNoCandidate
+	case errors.Is(err, importjob.ErrSessionHasNoCategory):
+		return gen.ImportPairing{}, apiserver.ErrImportSessionHasNoCategory
+	case errors.Is(err, importjob.ErrSessionReverted):
+		return gen.ImportPairing{}, apiserver.ErrImportSessionReverted
+	case errors.Is(err, importjob.ErrUnitChanged):
+		return gen.ImportPairing{}, apiserver.ErrImportUnitChanged
+	case errors.Is(err, importjob.ErrHeldCommitNotBuilt):
+		return gen.ImportPairing{}, apiserver.ErrNotBuiltForMediaType
+	case errors.Is(err, batch.ErrNoPairing):
+		return gen.ImportPairing{}, fmt.Errorf("%w: %w", apiserver.ErrInvalidChoice, err)
+	case err != nil:
+		return gen.ImportPairing{}, err
+	}
+	view := gen.ImportPairing{
+		Provider: pairing.As.Provider, ExternalId: pairing.As.ExternalID, ReleaseId: pairing.ReleaseID, Title: pairing.Title, Artist: pairing.Artist,
+		Fingerprinted: pairing.Fingerprinted,
+	}
+	view.Files, view.Tracks = make([]gen.ImportPairedFile, len(pairing.Files)), make([]gen.ImportPairTrack, len(pairing.Tracks))
+	for index, file := range pairing.Files {
+		view.Files[index] = gen.ImportPairedFile{
+			RelPath: file.RelPath, Title: file.Title, Codec: file.Codec, DurationMs: file.DurationMs, BitrateKbps: file.BitrateKbps,
+			Disc: file.Disc, Track: file.Track,
+		}
+	}
+	for index, track := range pairing.Tracks {
+		view.Tracks[index] = gen.ImportPairTrack{Disc: track.Disc, Track: track.Position, Title: track.Title, DurationMs: track.DurationMs}
+	}
+	return view, nil
 }
 
 func (a ImportSessions) ListImportUnits(

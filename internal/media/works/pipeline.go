@@ -48,6 +48,24 @@ type Ensurer interface {
 	EnsureUnit(ctx context.Context, request batch.Request, external model.ExternalID) (workID int64, created bool, err error)
 }
 
+// Factual is a UnitType that can say what a library's rules read of a unit; without it no unit is routed by rules.
+type Factual[P any] interface {
+	UnitFacts(ctx context.Context, request batch.Request, unit inspect.Unit, identified Identified[P]) batch.Facts
+}
+
+// routed is the request with the library the rules put this unit in.
+func (p Pipeline[P]) routed(ctx context.Context, request batch.Request, index int, identified Identified[P]) batch.Request {
+	factual, ok := p.Type.(Factual[P])
+	if request.Route == nil || !ok {
+		return request
+	}
+	facts := factual.UnitFacts(ctx, request, request.Units[index], identified)
+	if categoryID := request.Route(ctx, request.UnitIDs[index], facts); categoryID != 0 {
+		request.CategoryID = categoryID
+	}
+	return request
+}
+
 // Pipeline imports a batch through a media type's UnitType; MediaType prefixes what is logged, Logger and
 // AfterPlacing are optional.
 type Pipeline[P any] struct {
@@ -127,9 +145,10 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		if request.CategoryID == 0 {
 			continue
 		}
+		placing := p.routed(ctx, request, index, unit)
 		workCreated := false
 		if ensurer, ensures := p.Type.(Ensurer); ensures && unit.WorkID == 0 && unit.External != nil {
-			ensured, created, err := ensurer.EnsureUnit(ctx, request, *unit.External)
+			ensured, created, err := ensurer.EnsureUnit(ctx, placing, *unit.External)
 			if err != nil || ensured <= 0 {
 				if err != nil && p.Logger != nil {
 					p.Logger.Warn(p.MediaType+" not added by its id", slog.String("provider", unit.External.Provider), slog.String("id", unit.External.ExternalID), slog.Any("error", err))
@@ -140,7 +159,7 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 			}
 			unit.WorkID, decision.WorkID, workCreated = ensured, &ensured, created
 		}
-		placed, err := p.Type.PlaceUnit(ctx, request, request.Units[index], unit)
+		placed, err := p.Type.PlaceUnit(ctx, placing, request.Units[index], unit)
 		if err != nil || placed == nil {
 			if err != nil {
 				*decision = p.unplaced(*decision, unit, request.Units[index], request.AcquisitionID != nil, err)
@@ -154,7 +173,7 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		placed.WorkCreated = placed.WorkCreated || (workCreated && placed.WorkID == unit.WorkID)
 		result.Placements[index] = placed
 		if workID := cmp.Or(unit.WorkID, placed.WorkID); p.AfterPlacing != nil && workID != 0 {
-			p.AfterPlacing(ctx, request.CategoryID, workID)
+			p.AfterPlacing(ctx, placing.CategoryID, workID)
 		}
 	}
 	return result, nil

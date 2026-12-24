@@ -4488,6 +4488,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/works/{id}/rematch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The files of a work are another one. Reads that one first, then moves this work's files onto it; no file moves on disk. Administrator only. */
+        post: operations["rematchWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/unmatch": {
         parameters: {
             query?: never;
@@ -5120,6 +5139,46 @@ export interface paths {
          *     With a body naming a provider and an external id ("Identify as..."), the unit is placed as that album instead of its top candidate, which is also how a unit IDENTIFY found nothing for is resolved by hand.
          */
         post: operations["commitImportUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/sessions/{id}/units/{unitId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give up the files a pairing left out. Their download may then be cleaned up and they go with it. Administrator only. */
+        post: operations["dismissImportUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import/sessions/{id}/units/{unitId}/pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A held unit's files beside an album's tracklist, with the track proposed for each. Places nothing. Administrator only. */
+        post: operations["pairImportUnit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10329,6 +10388,8 @@ export interface components {
             wanted_grain: "work" | "part";
             /** @description A held import unit is committed by hand, anyway or as a work named (Identify as). */
             commits_held_imports: boolean;
+            /** @description A held unit's files can be paired with a release's tracks before it is placed. */
+            pairs_held_imports: boolean;
             /** @description What a library of the type can be, picked when one is added; the first is the default. Empty for a type of one kind. */
             kinds?: {
                 key: string;
@@ -10952,6 +11013,8 @@ export interface components {
              * @description When the album was last searched. Absent means never.
              */
             last_searched_at?: string;
+            /** @description A release only a catalogue beside MusicBrainz lists so far. Absent means false. */
+            catalogue_only?: boolean;
             /** @description Known only by its own tags or folder (D6): no metadata source recognised it. Absent means false. */
             unverified?: boolean;
             /** @description No cover of its own: its artwork is the primary artist's image, and a poster marks it. Absent means false. */
@@ -12640,8 +12703,8 @@ export interface components {
         };
         RuleCondition: {
             /** @enum {string} */
-            field: "genre" | "language" | "country" | "anilist";
-            /** @description A genre (one below it matches too), an ISO language or country code; unused for anilist. */
+            field: "genre" | "language" | "country" | "anilist" | "keyword" | "unmatched";
+            /** @description A genre (one below it matches too), an ISO language or country code; a whole word of the title or artist; unused for anilist and unmatched. */
             value?: string;
         };
         LibraryRules: {
@@ -12883,6 +12946,10 @@ export interface components {
              * @enum {string}
              */
             wanted_state?: "MISSING" | "PARTIAL" | "COMPLETE" | "UPGRADABLE";
+            /** @description A release only a catalogue beside MusicBrainz lists so far. Absent means false. */
+            catalogue_only?: boolean;
+            /** @description MusicBrainz's secondary types (Live, Compilation, Soundtrack, ...), when known. */
+            secondary_types?: string[];
             /** @description Whether this work is linked to any root folder at all (WorkDetail's own OnDisk). */
             on_disk: boolean;
             /**
@@ -12992,6 +13059,8 @@ export interface components {
             back_catalogue?: boolean;
             /** @description Search for what the follow adds as soon as it is added. */
             search?: boolean;
+            /** @description Also take the releases MusicBrainz lacks that are older than an existing follow takes. */
+            take_older?: boolean;
         };
         /** @description The caller's follow of a person or organisation in one library. */
         Follow: {
@@ -13024,6 +13093,8 @@ export interface components {
             held: number;
             /** @description The most one run adds; 0 is no limit. */
             limit: number;
+            /** @description Older releases an existing follow leaves out */
+            older: number;
         };
         KnownFor: {
             provider: string;
@@ -14310,6 +14381,41 @@ export interface components {
             enqueued: boolean;
             /** @description An identical import of this folder was already waiting or running, so no new one was queued. */
             already_queued: boolean;
+        };
+        ImportPair: {
+            rel_path: string;
+            disc: number;
+            track: number;
+        };
+        ImportPairedFile: {
+            rel_path: string;
+            title: string;
+            codec: string;
+            /** Format: int64 */
+            duration_ms: number;
+            bitrate_kbps: number;
+            /** @description The proposed track's disc, 0 for none. */
+            disc: number;
+            /** @description The proposed track, 0 for none. */
+            track: number;
+        };
+        ImportPairTrack: {
+            disc: number;
+            track: number;
+            title: string;
+            /** Format: int64 */
+            duration_ms: number;
+        };
+        ImportPairing: {
+            provider: string;
+            external_id: string;
+            release_id: string;
+            title: string;
+            artist: string;
+            /** @description Files the audio recognised, when it was asked. */
+            fingerprinted: number;
+            files: components["schemas"]["ImportPairedFile"][];
+            tracks: components["schemas"]["ImportPairTrack"][];
         };
         /** @description Which held units to commit. An empty or absent list means all of them. */
         ImportCommitHeldRequest: {
@@ -20107,7 +20213,7 @@ export interface operations {
                 watched?: "yes" | "no" | "in_progress";
                 /** @description Only works of this media type (the All list's type chip). */
                 media_type?: string;
-                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified (bool); status; profile (a quality profile's id). */
+                /** @description A custom filter, a JSON array of conditions (field, op, value) that must all hold: title, artist, genre, tag (text); year, size_mb (number); monitored, on_disk, verified, catalogue_only (bool); status; profile (a quality profile's id). */
                 where?: string;
                 /** @description The list's tag chips, comma-separated tag ids: a work must carry each (or a tag below it); a negative id is a tag it must not carry. */
                 tags?: string;
@@ -24364,6 +24470,44 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    rematchWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    category_id: number;
+                    provider: string;
+                    external_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The work that now holds the files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: int64 */
+                        work_id: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     unmatchFolder: {
         parameters: {
             query?: never;
@@ -25480,6 +25624,10 @@ export interface operations {
                     /** @example musicbrainz:release-group */
                     provider: string;
                     external_id: string;
+                    /** @description The release the pairs are of, as the pairing answered it. */
+                    release_id?: string;
+                    /** @description A person's own file-by-file placing; only these files are placed, the others stay where they are. */
+                    pairs?: components["schemas"]["ImportPair"][];
                 };
             };
         };
@@ -25497,6 +25645,71 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             /** @description Not QUEUE, no candidate, no category on the session, the session was reverted, or the unit's own files changed since inspection. */
+            409: components["responses"]["Problem"];
+        };
+    };
+    dismissImportUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unit, now skipped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportUnit"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    pairImportUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description With external_id */
+                    provider?: string;
+                    external_id?: string;
+                    /** @description Also recognise each file by its audio. */
+                    fingerprint?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The files and the tracks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPairing"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
         };
     };

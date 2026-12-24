@@ -552,6 +552,30 @@ func (q *Queries) DetachDesiredFilesForWork(ctx context.Context, workID int64) e
 	return err
 }
 
+const dropWorkClassifications = `-- name: DropWorkClassifications :exec
+DELETE FROM work_classification
+WHERE work_id = ?1 AND kind = ?2 AND source = ?3
+  AND work_classification.value NOT IN (SELECT json_each.value FROM json_each(?4))
+`
+
+type DropWorkClassificationsParams struct {
+	WorkID int64
+	Kind   string
+	Source string
+	Keep   any
+}
+
+// The values one source no longer names for a work; another source's stay.
+func (q *Queries) DropWorkClassifications(ctx context.Context, arg DropWorkClassificationsParams) error {
+	_, err := q.db.ExecContext(ctx, dropWorkClassifications,
+		arg.WorkID,
+		arg.Kind,
+		arg.Source,
+		arg.Keep,
+	)
+	return err
+}
+
 const findEditionTwin = `-- name: FindEditionTwin :one
 SELECT twin.id FROM edition placeholder
 JOIN edition twin ON twin.work_id = placeholder.work_id AND twin.label = placeholder.label

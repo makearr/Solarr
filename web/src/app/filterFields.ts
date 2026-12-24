@@ -26,6 +26,7 @@ export const LEVEL_FILTER_FIELDS: Record<string, readonly FilterField[]> = {
     { key: "monitored", label: t("filterFields.monitored"), kind: "bool" },
     { key: "on_disk", label: t("filterFields.hasFiles"), kind: "bool" },
     { key: "verified", label: t("filterFields.identified"), kind: "bool" },
+    { key: "catalogue_only", label: t("filterFields.notInMusicbrainz"), kind: "bool" },
     { key: "size_mb", label: t("filterFields.sizeOnDiskMb"), kind: "number" },
     { key: "finding", label: t("filterFields.finding"), kind: "enum", choices: CHECK_CHOICES },
   ],

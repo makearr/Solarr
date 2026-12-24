@@ -756,6 +756,36 @@ func TestManualCommitter_AHeldUnitOfALibraryWithItsOwnImporterGoesToThatImporter
 	if err != nil || updated.Decision != library.UnitCommit || updated.WorkID == nil || *updated.WorkID != own.workID {
 		t.Errorf("unit = %+v, %v; want COMMIT on work %d", updated, err, own.workID)
 	}
+
+	requeue()
+	pairs := []batch.Pair{{RelPath: "Show/Season 1/Show S01E01.mkv", Disc: 1, Track: 2}}
+	named := batch.Named{Provider: "tvdb", ExternalID: "1234"}
+	if _, err := manual.CommitHeldPaired(t.Context(), units[0].ID, named, "rel", pairs); !errors.Is(err, batch.ErrNoPairing) {
+		t.Errorf("err = %v; a type without a matcher would place every file, so it takes no pairs", err)
+	}
+	matching := pairingHeldImporter{heldImporter: own}
+	manual = importjob.NewManualCommitter(fx.fsys, sessions, library.NewPacks(fx.store), func(int64) batch.Importer { return matching })
+	if _, err := manual.CommitHeldPaired(t.Context(), units[0].ID, named, "rel", pairs); err != nil {
+		t.Fatalf("CommitHeldPaired: %v", err)
+	}
+	if paired := own.requests[2]; paired.ReleaseID != "rel" || !slices.Equal(paired.Pairs, pairs) {
+		t.Errorf("request release = %q, pairs = %v; want the person's own pairing", paired.ReleaseID, paired.Pairs)
+	}
+	// A unit held with its work has its files in the library already.
+	if err := sessions.SetUnitDecisions(t.Context(), done[0].ID, []library.UnitDecision{{UnitID: units[0].ID, Decision: library.UnitQueue, WorkID: &own.workID}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manual.CommitHeldPaired(t.Context(), units[0].ID, named, "rel", pairs); !errors.Is(err, batch.ErrNoPairing) {
+		t.Errorf("err = %v; pairing a unit with a work would place its files a second time", err)
+	}
+	if _, err := manual.Pairing(t.Context(), units[0].ID, &named, false); !errors.Is(err, batch.ErrNoPairing) {
+		t.Errorf("Pairing err = %v, want none for a unit with a work", err)
+	}
+}
+
+type pairingHeldImporter struct {
+	*heldImporter
+	batch.Pairer
 }
 
 // "Commit anyway" on a guess below its library's floor is refused by the import itself, whichever type the library is;
