@@ -128,7 +128,7 @@ type Config struct {
 	SendHeld func(ctx context.Context) error
 	// Wanted is optional: the work a download was grabbed for, false where a unit's work cannot be compared with it.
 	Wanted func(ctx context.Context, desiredItemID int64) (workID int64, sameLevel bool)
-	// Postpone counts a failed search of an item and keeps the hunt off it, longer with each mismatch.
+	// Postpone counts a failed search of an item and keeps the hunt off it, longer with each blocked release.
 	Postpone func(ctx context.Context, desiredItemID, mismatches int64) error
 	// Title names a work in the note of a download that turned out to be another one.
 	Title func(ctx context.Context, workID int64) string
@@ -876,6 +876,17 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 	case noRoom > 0:
 		// A library-side failure is never the release's: kept, not blocklisted, until the import retry places it.
 		return j.transition(ctx, acquisition, StateImporting, WaitingForRoom, now)
+	case gatedOnAudio(units) && placed == 0:
+		return j.gated(ctx, acquisition)
+	case gatedOnAudio(units):
+		// Part of the release was placed: it is not taken again, and the held files wait like any other.
+		if acquisition.LastError == WaitingForReview {
+			return nil
+		}
+		if err := j.blocklist(ctx, acquisition, library.BlocklistImportFailed, audioGateRecord); err != nil {
+			return err
+		}
+		return j.transition(ctx, acquisition, StateImporting, WaitingForReview, now)
 	case waiting > 0 && placed > 0:
 		// Units still held for a person need the downloaded files, so nothing is cleaned up yet.
 		return j.transition(ctx, acquisition, StateImporting, WaitingForReview, now)
@@ -922,6 +933,66 @@ func (j *Job) followImport(ctx context.Context, client Client, acquisition libra
 	}
 }
 
+// gatedOnAudio says a unit waits because its samples failed an import gate.
+func gatedOnAudio(units []library.Unit) bool {
+	return slices.ContainsFunc(units, func(unit library.Unit) bool {
+		return unit.Decision == library.UnitQueue && strings.Contains(unit.Reason, library.UnitReasonAudioGate)
+	})
+}
+
+// audioGateRecord is the structured record of a download the audio gates held.
+const audioGateRecord = `{"code":"` + audioGateCode + `"}`
+
+const (
+	audioGateCode = "audio_gate"
+	mismatchCode  = "identity_mismatch"
+)
+
+// gated fails a download that brought nothing past the audio gates. The client is left alone, since removing a download
+// removes its files, which the held unit still needs.
+func (j *Job) gated(ctx context.Context, acquisition library.Acquisition) error {
+	earlier, err := j.earlierBlocks(ctx, acquisition, audioGateCode)
+	if err != nil {
+		return err
+	}
+	if err := j.blocklist(ctx, acquisition, library.BlocklistImportFailed, audioGateRecord); err != nil {
+		return err
+	}
+	if err := j.setFailedFor(ctx, acquisition, library.BlocklistImportFailed, library.UnitReasonAudioGate+"; its files stay in the download folder"); err != nil {
+		return err
+	}
+	if acquisition.DesiredItemID != nil {
+		j.searchAgain(ctx, *acquisition.DesiredItemID, earlier)
+	}
+	return nil
+}
+
+// earlierBlocks is how many of the wanted item's releases are blocked for the same reason.
+func (j *Job) earlierBlocks(ctx context.Context, acquisition library.Acquisition, code string) (int64, error) {
+	if acquisition.DesiredItemID == nil {
+		return 0, nil
+	}
+	// A release with nothing to blocklist it by would be found again at once, so its item always waits.
+	if acquisition.CandidateGUID == "" && acquisition.ContentHash == "" {
+		return 1, nil
+	}
+	return j.config.Blocklist.BlocksByCode(ctx, *acquisition.DesiredItemID, code, j.config.Clock.Now().Unix())
+}
+
+// searchAgain searches at once after the first such release only: releases sharing a fault would otherwise be fetched
+// one after another, so from the second the item waits, longer each time.
+func (j *Job) searchAgain(ctx context.Context, itemID, earlier int64) {
+	var err error
+	if earlier == 0 {
+		err = j.config.Search(ctx, itemID)
+	} else if j.config.Postpone != nil {
+		err = j.config.Postpone(ctx, itemID, earlier+1)
+	}
+	if err != nil {
+		j.config.Logger.Warn("search after a blocklisted download not arranged", slog.Int64("desired_item_id", itemID), slog.Any("error", err))
+	}
+}
+
 // otherWork is the work a download turned out to be when none of it is the one it was grabbed for, else 0.
 func (j *Job) otherWork(ctx context.Context, acquisition library.Acquisition, units []library.Unit) int64 {
 	if j.config.Wanted == nil || acquisition.DesiredItemID == nil {
@@ -949,8 +1020,7 @@ type identityMismatch struct {
 	IdentifiedAs int64  `json:"identifiedAs"`
 }
 
-// importedOtherWork keeps what a download turned out to be and blocklists the release. The wanted work is searched at
-// once the first time only, since releases sharing a wrong name would otherwise be imported one after another.
+// importedOtherWork keeps what a download turned out to be and blocklists the release.
 func (j *Job) importedOtherWork(ctx context.Context, client Client, acquisition library.Acquisition, other int64) error {
 	note := OtherWork
 	if j.config.Title != nil {
@@ -959,12 +1029,12 @@ func (j *Job) importedOtherWork(ctx context.Context, client Client, acquisition 
 		}
 	}
 	itemID := *acquisition.DesiredItemID
-	earlier, err := j.config.Blocklist.IdentityMismatches(ctx, itemID, j.config.Clock.Now().Unix())
+	earlier, err := j.earlierBlocks(ctx, acquisition, mismatchCode)
 	if err != nil {
 		return err
 	}
 	wanted, _ := j.config.Wanted(ctx, itemID)
-	record, err := json.Marshal(identityMismatch{Code: "identity_mismatch", Wanted: wanted, IdentifiedAs: other})
+	record, err := json.Marshal(identityMismatch{Code: mismatchCode, Wanted: wanted, IdentifiedAs: other})
 	if err != nil {
 		return err
 	}
@@ -979,14 +1049,7 @@ func (j *Job) importedOtherWork(ctx context.Context, client Client, acquisition 
 	if j.config.Imported != nil {
 		j.config.Imported(ctx, acquisition)
 	}
-	if earlier == 0 {
-		err = j.config.Search(ctx, itemID)
-	} else if j.config.Postpone != nil {
-		err = j.config.Postpone(ctx, itemID, earlier+1)
-	}
-	if err != nil {
-		j.config.Logger.Warn("search after a mismatched download not arranged", slog.Int64("desired_item_id", itemID), slog.Any("error", err))
-	}
+	j.searchAgain(ctx, itemID, earlier)
 	return j.cleanUp(ctx, client, acquisition)
 }
 

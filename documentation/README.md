@@ -104,6 +104,7 @@ interface levels *normal / advanced / expert* in Settings → User.
 | [duplicate-videos.md](reference/duplicate-videos.md) | Perceptual hashing of videos, the finder's levels, why not Stash's method, merging |
 | [subtitles.md](reference/subtitles.md) | Subtitle inventory, per-library profiles, providers, scoring, fetching |
 | [codebase-map.md](contributing/codebase-map.md) | The package tree, what depends on what, where to start reading |
+| [findings.md](contributing/findings.md) | Library checks and findings: how to raise one, what a fix does |
 | [coding-standards.md](contributing/coding-standards.md) | Style, structure, comments, testing |
 | [sql-and-sqlc.md](contributing/sql-and-sqlc.md) | Writing queries, and the sqlc/SQLite constraints that bite silently |
 | [api-generation.md](contributing/api-generation.md) | Spec-first generation and what it catches |

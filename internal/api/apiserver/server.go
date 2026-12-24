@@ -165,6 +165,8 @@ type Config struct {
 	Ignores IgnoreStore
 	// FileDefects lists and recycles the files the probe found broken. Optional.
 	FileDefects FileDefects
+	// Findings reads and acts on the library problems the checks found. Optional.
+	Findings LibraryFindings
 	// Links previews and queues the linking of a library's identical copies. Optional: nil answers 503.
 	Links LinkManager
 
@@ -446,6 +448,7 @@ type Server struct {
 	recycleContents         RecycleBinContents
 	duplicateResolver       DuplicateResolver
 	fileDefects             FileDefects
+	findings                LibraryFindings
 	ignores                 IgnoreStore
 	links                   LinkManager
 	incompleteDiscographies IncompleteDiscographies
@@ -627,6 +630,7 @@ func New(config Config) (*Server, error) {
 		recycleContents:         config.RecycleBinContents,
 		duplicateResolver:       config.DuplicateResolver,
 		fileDefects:             config.FileDefects,
+		findings:                config.Findings,
 		ignores:                 config.Ignores,
 		links:                   config.Links,
 		incompleteDiscographies: config.IncompleteDiscographies,
@@ -1035,6 +1039,12 @@ func New(config Config) (*Server, error) {
 			secured.Delete("/ignores/held", server.UnignoreHeld)
 			secured.Get("/library/defects", wrapped.ListDefects)
 			secured.Get("/library/files-counts", wrapped.GetFilesCounts)
+			secured.Get("/library/findings", wrapped.ListFindings)
+			secured.Get("/library/findings/summary", wrapped.GetFindingsSummary)
+			secured.Post("/library/findings/fix", server.FixFindings)
+			secured.Post("/library/findings/dismiss", server.DismissFindings)
+			secured.Post("/library/findings/undo", server.UndoFindings)
+			secured.Get("/library/findings/runs/{batchId}", wrapped.GetFindingsRun)
 			secured.Get("/categories/{id}/defects", wrapped.ListCategoryDefects)
 			secured.Post("/categories/{id}/defects/resolve", wrapped.ResolveCategoryDefects)
 			secured.Get("/categories/{id}/similar-videos", server.routeGetCategorySimilarVideos)

@@ -442,6 +442,9 @@ type RejectedError struct {
 }
 
 func (e *RejectedError) Error() string {
+	if failed := e.audioFailures(); len(failed) > 0 {
+		return library.UnitReasonAudioGate + ": " + strings.Join(failed, ", ")
+	}
 	names := make([]string, len(e.Rejections))
 	for index, rejection := range e.Rejections {
 		names[index] = rejection.Rule
@@ -450,6 +453,20 @@ func (e *RejectedError) Error() string {
 		}
 	}
 	return e.MediaType + ": refused by the import rules: " + strings.Join(names, ", ")
+}
+
+// audioFailures words the measured audio gates that refused files, with what was measured.
+func (e *RejectedError) audioFailures() []string {
+	words := map[string]string{
+		model.RuleAudioTruncated: "cut short", model.RuleAudioSilencePadded: "mostly silence", model.RuleAudioCorrupt: "damaged",
+	}
+	var failed []string
+	for _, rejection := range e.Rejections {
+		if word := words[rejection.Rule]; word != "" {
+			failed = append(failed, word+" ("+rejection.Got+")")
+		}
+	}
+	return failed
 }
 
 // OnlyWorse says every refusal is that the file does not beat the one held: nothing is wrong with it or its match.

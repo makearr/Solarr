@@ -5,10 +5,11 @@ import { api, ok } from "@/api/client";
 import { t } from "@/lib/i18n";
 
 import { FilesBelongsElsewhere, FilesDefective, FilesDuplicates, FilesUnidentified, LIBRARY_FILES_PAGES, LibraryFilter } from "./FilesChecks";
+import { Findings } from "./Findings";
 import { Import } from "./Import";
 import { RecycleBin } from "./RecycleBin";
 
-export const FILES_PAGES = ["import", "unidentified", "duplicates", "defective", "belongs-elsewhere", "recycle-bin"] as const;
+export const FILES_PAGES = ["import", "unidentified", "duplicates", "defective", "findings", "belongs-elsewhere", "recycle-bin"] as const;
 export type FilesPage = (typeof FILES_PAGES)[number];
 
 /** Manage > Files: what waits to be placed (imports, unidentified files), what the libraries hold wrongly (duplicates, defective files, files that belong elsewhere) and what was deleted (the recycle bin); the tab lives in the address (`?page=`), the library filter of the checks beside it (`category_id`). */
@@ -23,11 +24,18 @@ export function Files() {
     retry: false,
     queryFn: () => ok(api.GET("/library/files-counts", { params: { query: { category_id: categoryId === undefined ? undefined : Number(categoryId) } } })),
   });
+  const problems = useQuery({
+    queryKey: ["findings", "summary", categoryId ?? "all"],
+    staleTime: 30_000,
+    retry: false,
+    queryFn: () => ok(api.GET("/library/findings/summary", { params: { query: { category_id: categoryId === undefined ? undefined : Number(categoryId) } } })),
+  });
   const figure: Partial<Record<FilesPage, number | undefined>> = {
     unidentified: counts.data?.unidentified,
     duplicates: counts.data?.duplicates,
     defective: counts.data?.defective,
     "belongs-elsewhere": counts.data?.belongs_elsewhere,
+    findings: problems.data?.total,
   };
   return (
     <div className="flex h-full flex-col">
@@ -54,6 +62,7 @@ export function Files() {
         {active === "unidentified" && <FilesUnidentified />}
         {active === "duplicates" && <FilesDuplicates />}
         {active === "defective" && <FilesDefective />}
+        {active === "findings" && <Findings />}
         {active === "belongs-elsewhere" && <FilesBelongsElsewhere />}
         {active === "recycle-bin" && <RecycleBin />}
       </div>

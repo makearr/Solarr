@@ -251,3 +251,71 @@ CREATE INDEX organisation_name_nocase ON organisation(name COLLATE NOCASE, kind)
 -- No query reads them, and every episode or title written updated them.
 DROP INDEX work_part_available;
 DROP INDEX work_title_norm;
+
+-- SoulSync parity, ss-audio:
+-- What an audio file's samples say against what it claims; measured again when its size or the measuring changes.
+CREATE TABLE audio_facts (
+  media_object_id INTEGER PRIMARY KEY REFERENCES media_object(id) ON DELETE CASCADE,
+  algo_version    INTEGER NOT NULL,
+  size_bytes      INTEGER NOT NULL,
+  measured_at     INTEGER NOT NULL,
+  container_ms    INTEGER NOT NULL,
+  lossless        INTEGER NOT NULL CHECK (lossless IN (0, 1)),
+  dsd             INTEGER NOT NULL CHECK (dsd IN (0, 1)),
+  -- 0 when the full decode said nothing; the three figures below then mean nothing.
+  decoded         INTEGER NOT NULL CHECK (decoded IN (0, 1)),
+  decoded_ms      INTEGER NOT NULL,
+  silence_ms      INTEGER NOT NULL,
+  decode_errors   INTEGER NOT NULL,
+  lossy_origin    TEXT    NOT NULL CHECK (lossy_origin IN ('none', 'suspect_128', 'unknown')),
+  -- The measured slices behind lossy_origin, as JSON.
+  slices_json     TEXT    NOT NULL DEFAULT '[]',
+  flac_md5        TEXT    NOT NULL CHECK (flac_md5 IN ('ok', 'mismatch', 'unset', 'unknown'))
+) WITHOUT ROWID;
+
+-- A library problem a check raised about one subject, until it passes, is fixed or is set aside.
+CREATE TABLE finding (
+  id             INTEGER PRIMARY KEY,
+  check_key      TEXT    NOT NULL,
+  subject_kind   TEXT    NOT NULL CHECK (subject_kind IN ('file', 'work', 'root_folder')),
+  subject_id     INTEGER NOT NULL,
+  -- The root the subject is on, for the library filter; 0 when it is on none.
+  root_folder_id INTEGER NOT NULL DEFAULT 0,
+  -- Kept so a fixed finding still names what it was about after its file is gone.
+  subject_label  TEXT    NOT NULL DEFAULT '',
+  work_id        INTEGER NOT NULL DEFAULT 0,
+  state          TEXT    NOT NULL CHECK (state IN ('open', 'fixed', 'dismissed')),
+  evidence_json  TEXT    NOT NULL,
+  created_at     INTEGER NOT NULL,
+  evaluated_at   INTEGER NOT NULL,
+  resolved_at    INTEGER NOT NULL DEFAULT 0,
+  -- What closed it, as JSON: what a fix recycled and blocked, which undo reads.
+  resolution     TEXT    NOT NULL DEFAULT '',
+  batch_id       TEXT    NOT NULL DEFAULT '',
+  UNIQUE (check_key, subject_kind, subject_id)
+);
+CREATE INDEX finding_by_state ON finding(state, id);
+CREATE INDEX finding_by_work ON finding(work_id, state) WHERE work_id <> 0;
+CREATE INDEX finding_by_batch ON finding(batch_id) WHERE batch_id <> '';
+CREATE INDEX finding_by_subject ON finding(subject_kind, subject_id);
+
+-- Open findings per root and check, so a page or a dashboard never counts the table.
+CREATE TRIGGER finding_count_insert AFTER INSERT ON finding WHEN NEW.state = 'open' BEGIN
+  INSERT OR IGNORE INTO counter (scope, metric, value, updated_at) VALUES ('findings:' || NEW.root_folder_id, NEW.check_key, 0, NEW.evaluated_at);
+  UPDATE counter SET value = value + 1, updated_at = NEW.evaluated_at WHERE scope = 'findings:' || NEW.root_folder_id AND metric = NEW.check_key;
+END;
+CREATE TRIGGER finding_count_delete AFTER DELETE ON finding WHEN OLD.state = 'open' BEGIN
+  UPDATE counter SET value = value - 1 WHERE scope = 'findings:' || OLD.root_folder_id AND metric = OLD.check_key;
+END;
+CREATE TRIGGER finding_count_leave AFTER UPDATE OF state, root_folder_id ON finding WHEN OLD.state = 'open' BEGIN
+  UPDATE counter SET value = value - 1, updated_at = NEW.evaluated_at WHERE scope = 'findings:' || OLD.root_folder_id AND metric = OLD.check_key;
+END;
+CREATE TRIGGER finding_count_enter AFTER UPDATE OF state, root_folder_id ON finding WHEN NEW.state = 'open' BEGIN
+  INSERT OR IGNORE INTO counter (scope, metric, value, updated_at) VALUES ('findings:' || NEW.root_folder_id, NEW.check_key, 0, NEW.evaluated_at);
+  UPDATE counter SET value = value + 1, updated_at = NEW.evaluated_at WHERE scope = 'findings:' || NEW.root_folder_id AND metric = NEW.check_key;
+END;
+
+-- A file that is gone has nothing left to decide; what was fixed stays, for undo.
+CREATE TRIGGER finding_file_gone AFTER DELETE ON media_object BEGIN
+  DELETE FROM finding WHERE subject_kind = 'file' AND subject_id = OLD.id AND state <> 'fixed';
+END;

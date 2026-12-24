@@ -72,7 +72,11 @@ func (t TagWriteback) Candidates(
 // and scans compare against what is on disk.
 func (t TagWriteback) Rehash(ctx context.Context, mediaObjectID, sizeBytes int64, quickHash string) error {
 	return t.store.Write(ctx, store.PrioBulk, func(ctx context.Context, tx *sql.Tx) error {
-		return librarydb.New(tx).SetMediaObjectBytes(ctx, librarydb.SetMediaObjectBytesParams{
+		queries := librarydb.New(tx)
+		if err := queries.ResizeAudioFacts(ctx, librarydb.ResizeAudioFactsParams{SizeBytes: sizeBytes, MediaObjectID: mediaObjectID}); err != nil {
+			return err
+		}
+		return queries.SetMediaObjectBytes(ctx, librarydb.SetMediaObjectBytesParams{
 			SizeBytes: sizeBytes, QuickHash: quickHash, ID: mediaObjectID,
 		})
 	})

@@ -16,6 +16,8 @@ import (
 	"github.com/makearr/Solarr/internal/db/settings"
 	"github.com/makearr/Solarr/internal/db/store"
 	"github.com/makearr/Solarr/internal/db/store/gen/librarydb"
+	"github.com/makearr/Solarr/internal/identify/audiotruth"
+	"github.com/makearr/Solarr/internal/identify/model"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media/music"
 )
@@ -78,6 +80,23 @@ func TestCutoffJob_MarksAnAlbumBelowTheCutoffUpgradable(t *testing.T) {
 	measure("flac")
 	if state := stateAfterRun(); state != "COMPLETE" {
 		t.Fatalf("measured as flac: state %s, want COMPLETE again", state)
+	}
+	// A FLAC whose samples say it was made from a lossy file never meets a flac target.
+	audio := library.NewAudioFacts(env.library)
+	measuredAs := func(origin audiotruth.Origin) {
+		t.Helper()
+		mid, top := -40.0, -95.0
+		if err := audio.Store(t.Context(), object, 1, audiotruth.Facts{LossyOrigin: origin, Lossless: true, Slices: []model.BandLevel{{MidDB: &mid, TopDB: &top}}, FlacMD5: audiotruth.MD5Unknown}, 1); err != nil {
+			t.Fatalf("Store: %v", err)
+		}
+	}
+	measuredAs(audiotruth.OriginSuspect)
+	if state := stateAfterRun(); state != "UPGRADABLE" {
+		t.Fatalf("a flac made from a lossy file: state %s, want UPGRADABLE", state)
+	}
+	measuredAs(audiotruth.OriginNone)
+	if state := stateAfterRun(); state != "COMPLETE" {
+		t.Fatalf("a flac with real top end: state %s, want COMPLETE", state)
 	}
 	// Upgrades off (Lidarr's "Upgrades Allowed"): the mp3 is enough.
 	measure("mp3")

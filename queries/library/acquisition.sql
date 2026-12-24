@@ -142,11 +142,11 @@ SELECT guid FROM blocklisted_release
 WHERE indexer_id = sqlc.arg(indexer_id) AND guid IN (sqlc.slice('guids'))
   AND (expires_at IS NULL OR expires_at > sqlc.arg(now));
 
--- How often a wanted item's downloads turned out to be something else, which is what its next search waits on.
--- name: CountIdentityMismatches :one
-SELECT CAST(COUNT(*) AS INTEGER) AS mismatches FROM blocklisted_release
+-- How many of a wanted item's releases are blocked for one recorded reason, which is what its next search waits on.
+-- name: CountBlocksByCode :one
+SELECT CAST(COUNT(*) AS INTEGER) AS blocks FROM blocklisted_release
 WHERE desired_item_id = sqlc.arg(desired_item_id) AND (expires_at IS NULL OR expires_at > sqlc.arg(now))
-  AND detail_json LIKE '%"identity_mismatch"%';
+  AND json_extract(detail_json, '$.code') = CAST(sqlc.arg(code) AS TEXT);
 
 -- name: ListBlocklist :many
 SELECT id, indexer_id, guid, content_hash, title, desired_item_id, reason,

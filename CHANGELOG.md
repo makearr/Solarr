@@ -5,6 +5,10 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Music libraries check their audio files: every file is decoded once, when nothing else uses its disk, to find damaged, cut-short and mostly silent files, lossless files made from lossy ones and FLAC checksum mismatches (Settings > Libraries > Quality > Audio checks, on by default). After updating, this reads the whole existing music library once, one file at a time.
+- A lossless file made from an MP3 of about 128 kbps is ranked as that: it never meets a lossless target, and a real MP3 320 beats it.
+- A download that is cut short, mostly silence or a damaged lossless file waits in review, its release is not taken again and another is searched for (at once the first time, later after a growing wait); each of the three holds can be switched off per library.
+- Manage > Files > Findings lists these problems with what was measured. "Fix all safe" replaces damaged and cut-short files (every copy measured again first; to the recycle bin, kept as long as your recycle bin setting says; blocked and wanted again); other findings, such as a file much shorter than listed, are fixed only when you choose them; findings can be dismissed and a fix undone. Keys: j/k to move, f to fix, d to dismiss.
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
 - A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.

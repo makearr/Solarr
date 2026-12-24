@@ -297,7 +297,7 @@ func (j CutoffJob) stateFor(ctx context.Context, snapshot *settings.Snapshot, ca
 // measuredFacts is a measured file as the facts a profile judges; the file's own type, not ffprobe's
 // demuxer list, is its container.
 func measuredFacts(file library.MeasuredFile) score.Facts {
-	return score.Facts{
+	facts := score.Facts{
 		// The release name and group are what a score by name reads, so an owned file is scored like the release it was.
 		Release: score.ReleaseFacts{Title: file.ReleaseTitle, ReleaseGroup: file.ReleaseGroup},
 		File: score.FileFacts{
@@ -307,6 +307,11 @@ func measuredFacts(file library.MeasuredFile) score.Facts {
 			Source: file.ReleaseSource, ReleaseGroup: file.ReleaseGroup, ProperRepack: file.Revision > 1, ReleaseKnown: file.Revision > 0,
 		},
 	}
+	// A fake lossless file is ranked as what it was made from, so it never meets a lossless cutoff.
+	if len(file.LossyOrigin) > 0 {
+		facts.File = facts.File.AsLossy(file.LossyOrigin)
+	}
+	return facts
 }
 
 // oldestFile is the incumbent when every file arrived by an import: a tie keeps the one placed first.

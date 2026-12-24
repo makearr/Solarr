@@ -111,6 +111,26 @@ func (q *Queries) BlocklistRelease(ctx context.Context, arg BlocklistReleasePara
 	return i, err
 }
 
+const countBlocksByCode = `-- name: CountBlocksByCode :one
+SELECT CAST(COUNT(*) AS INTEGER) AS blocks FROM blocklisted_release
+WHERE desired_item_id = ?1 AND (expires_at IS NULL OR expires_at > ?2)
+  AND json_extract(detail_json, '$.code') = CAST(?3 AS TEXT)
+`
+
+type CountBlocksByCodeParams struct {
+	DesiredItemID sql.NullInt64
+	Now           sql.NullInt64
+	Code          string
+}
+
+// How many of a wanted item's releases are blocked for one recorded reason, which is what its next search waits on.
+func (q *Queries) CountBlocksByCode(ctx context.Context, arg CountBlocksByCodeParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countBlocksByCode, arg.DesiredItemID, arg.Now, arg.Code)
+	var blocks int64
+	err := row.Scan(&blocks)
+	return blocks, err
+}
+
 const countHeldFromIndexer = `-- name: CountHeldFromIndexer :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM ready_queue WHERE indexer_id = ?
 `
@@ -120,25 +140,6 @@ func (q *Queries) CountHeldFromIndexer(ctx context.Context, indexerID int64) (in
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const countIdentityMismatches = `-- name: CountIdentityMismatches :one
-SELECT CAST(COUNT(*) AS INTEGER) AS mismatches FROM blocklisted_release
-WHERE desired_item_id = ?1 AND (expires_at IS NULL OR expires_at > ?2)
-  AND detail_json LIKE '%"identity_mismatch"%'
-`
-
-type CountIdentityMismatchesParams struct {
-	DesiredItemID sql.NullInt64
-	Now           sql.NullInt64
-}
-
-// How often a wanted item's downloads turned out to be something else, which is what its next search waits on.
-func (q *Queries) CountIdentityMismatches(ctx context.Context, arg CountIdentityMismatchesParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countIdentityMismatches, arg.DesiredItemID, arg.Now)
-	var mismatches int64
-	err := row.Scan(&mismatches)
-	return mismatches, err
 }
 
 const countOpenFromIndexer = `-- name: CountOpenFromIndexer :one

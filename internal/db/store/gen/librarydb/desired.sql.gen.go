@@ -1387,12 +1387,14 @@ SELECT f.media_ref, f.media_object_id, o.overall_bitrate, o.audio_bitrate,
                                          AND sib.root_folder_id = lp.root_folder_id AND instr(lp.rel_path, '/') > 0
                                          AND substr(sib.rel_path, 1, instr(lp.rel_path, '/')) = substr(lp.rel_path, 1, instr(lp.rel_path, '/'))) DESC,
                                lp.is_primary DESC, lp.id LIMIT 1), '') AS TEXT) AS rel_path,
-       r.release_title, r.source AS release_source, r.release_group AS recorded_group, r.revision
+       r.release_title, r.source AS release_source, r.release_group AS recorded_group, r.revision,
+       CAST(CASE WHEN af.lossy_origin = 'suspect_128' THEN af.slices_json ELSE '' END AS TEXT) AS lossy_slices
 FROM desired_item d
 JOIN desired_item_file f ON f.desired_item_id = d.id
 JOIN media_object o ON o.id = f.media_object_id
 LEFT JOIN media_attributes a ON a.id = o.measured_attributes_id
 LEFT JOIN media_object_release r ON r.media_object_id = o.id
+LEFT JOIN audio_facts af ON af.media_object_id = o.id AND af.size_bytes = o.size_bytes
 WHERE d.work_id = ? AND f.role = 'primary' AND f.media_ref <> ''
   AND NOT (EXISTS (SELECT 1 FROM library_path gone WHERE gone.media_object_id = f.media_object_id AND gone.missing_since IS NOT NULL)
            AND NOT EXISTS (SELECT 1 FROM library_path held WHERE held.media_object_id = f.media_object_id AND held.missing_since IS NULL))
@@ -1431,6 +1433,7 @@ type ListPartFilesForWorkRow struct {
 	ReleaseSource   sql.NullString
 	RecordedGroup   sql.NullString
 	Revision        sql.NullInt64
+	LossySlices     string
 }
 
 // Which part of a work has a file, and what that file measures. The same
@@ -1478,6 +1481,7 @@ func (q *Queries) ListPartFilesForWork(ctx context.Context, workID int64) ([]Lis
 			&i.ReleaseSource,
 			&i.RecordedGroup,
 			&i.Revision,
+			&i.LossySlices,
 		); err != nil {
 			return nil, err
 		}
