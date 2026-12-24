@@ -391,26 +391,6 @@ func (i Importer) settle(
 	return keys, rivals
 }
 
-// probedOnce remembers what probe measured of each file, which settling, judging and screening one unit all ask.
-func probedOnce(probe func(context.Context, string) (mediatool.Measured, bool)) func(context.Context, string) (mediatool.Measured, bool) {
-	if probe == nil {
-		return nil
-	}
-	type answer struct {
-		measured mediatool.Measured
-		ok       bool
-	}
-	known := map[string]answer{}
-	return func(ctx context.Context, absolutePath string) (mediatool.Measured, bool) {
-		found, asked := known[absolutePath]
-		if !asked {
-			found.measured, found.ok = probe(ctx, absolutePath)
-			known[absolutePath] = found
-		}
-		return found.measured, found.ok
-	}
-}
-
 // screen holds one downloaded file against the checks Sonarr makes before it imports: still being unpacked, a whole
 // season or one piece of an episode in a single file, a sample by its runtime, no audio track. nil lets it through.
 func (i Importer) screen(ctx context.Context, sourceAbs string, info parsetv.Info, parts []library.ResolvedPart, runtimes map[string]int64) *model.Rejection {
@@ -533,7 +513,7 @@ func (i Importer) nameFromRelease(request batch.Request, media inspect.File, now
 // placeUnit names and places the unit's files; picked are the episodes that settle a file's readings.
 func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit inspect.Unit, workID int64, upgrade bool, picked []string) (*library.Placement, error) {
 	now := i.config.Clock.Now()
-	i.config.Probe = probedOnce(i.config.Probe)
+	i.config.Probe = works.ProbedOnce(i.config.Probe)
 	detail, err := i.config.Reader.Get(ctx, request.CategoryID, workID, now)
 	if err != nil {
 		return nil, fmt.Errorf("series %d: %w", workID, err)
@@ -681,7 +661,7 @@ func (i Importer) placeUnit(ctx context.Context, request batch.Request, unit ins
 	seriesOf := names.SeriesFolders()
 	home := i.seriesHomeOn(ctx, workID, destRoot.ID, seriesOf)
 	for index, file := range files {
-		naming := episodeNaming(detail, file)
+		naming := episodeNaming(detail, file, works.NameFactsOf(ctx, i.config.Probe, path.Join(request.SourcePath, file.media.RelPath)))
 		destRel, _, err := names.RenderEpisode(naming, file.media.RelPath)
 		if err != nil {
 			return undo(fmt.Errorf("name %q: %w", file.media.RelPath, err))
@@ -954,7 +934,8 @@ func (i Importer) namingFor(categoryID int64) (Naming, settings.FileManagement) 
 }
 
 // episodeNaming gathers everything a placed file's name can draw on.
-func episodeNaming(detail library.SeriesDetailRow, file fileEpisodes) EpisodeNaming {
+func episodeNaming(detail library.SeriesDetailRow, file fileEpisodes, measured library.NameFacts) EpisodeNaming {
+	video := releasefacts.VideoNameOf(file.info.Claims, measured)
 	summary := detail.Summary
 	seriesType := SeriesType(summary.Fields["series_type"])
 	if !seriesType.Valid() {
@@ -963,9 +944,9 @@ func episodeNaming(detail library.SeriesDetailRow, file fileEpisodes) EpisodeNam
 	naming := EpisodeNaming{
 		SeriesType: seriesType, NoSeasonFolder: summary.Fields[FieldSeasonFolder] == SeasonFoldersOff, SeriesTitle: summary.Title, SeriesYear: int(summary.Year),
 		IDs:          idsOf(detail.IDs),
-		QualityTitle: releasefacts.QualityTitle(file.info.Claims), Proper: file.info.Claims.Version > 1, Version: file.info.Claims.Version,
-		VideoCodec: strings.ToUpper(file.info.Claims.VideoCodec), DynamicRange: file.info.Claims.HDR,
-		AudioCodec: strings.ToUpper(file.info.Claims.AudioCodec), AudioChannels: file.info.Claims.AudioChannels,
+		QualityTitle: video.QualityTitle, Proper: file.info.Claims.Version > 1, Version: file.info.Claims.Version,
+		VideoCodec: video.VideoCodec, DynamicRange: video.DynamicRange, AudioCodec: video.AudioCodec, AudioChannels: video.AudioChannels,
+		AudioLanguages: video.AudioLanguages, SubtitleLangs: video.SubtitleLanguages,
 		ReleaseGroup: file.info.ReleaseGroup, OriginalTitle: file.info.ReleaseTitle,
 		OriginalFilename: strings.TrimSuffix(path.Base(file.media.RelPath), path.Ext(file.media.RelPath)),
 	}

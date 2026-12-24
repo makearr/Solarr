@@ -25,6 +25,25 @@ func (oneMovie) NamingFacts(context.Context, int64, string) (library.NamingFacts
 	return library.NamingFacts{Certification: "PG", Franchise: "Kelvaro Series"}, nil
 }
 
+func (oneMovie) NameFacts(context.Context, []int64) (map[int64]library.NameFacts, error) {
+	return map[int64]library.NameFacts{8: {VideoCodec: "h265", AudioLanguages: []string{"en", "de"}, SubtitleLanguages: []string{"de"}}}, nil
+}
+
+// The languages come from the probe, and so does a codec the file's name does not claim.
+func TestNameFiles_NamesTheMeasuredLanguages(t *testing.T) {
+	cfg := movie.RenameConfig{Movies: oneMovie{Title: "Kelvaro Run", Year: 2001}}
+	profile := movie.DefaultNamingProfile()
+	profile.RenameFiles = true
+	profile.Formats = maps.Clone(profile.Formats)
+	profile.Formats["standard_movie"] = "{Movie Title} {MediaInfo VideoCodec} {MediaInfo AudioLanguages} {MediaInfo SubtitleLanguages}"
+	named, err := cfg.NameFiles(t.Context(), settings.Category{ID: 1, MediaType: "movie", Naming: &profile}, 4, []renamejob.File{{
+		FileOnRoot: library.FileOnRoot{MediaObjectID: 8, RelPath: "in/Kelvaro.Run.2001.mkv"}, WorkID: 4,
+	}})
+	if err != nil || len(named) != 1 || path.Base(named[0].RelPath) != "Kelvaro Run H265 [EN+DE] [DE].mkv" {
+		t.Errorf("named = %+v, %v", named, err)
+	}
+}
+
 func TestNameFiles_FillsTheOriginalTitleCertificationAndCollection(t *testing.T) {
 	cfg := movie.RenameConfig{Movies: oneMovie{Title: "Kelvaro Run", Year: 2001, Fields: map[string]string{"original_title": "Kelvaros Lauf"}}}
 	profile := movie.DefaultNamingProfile()

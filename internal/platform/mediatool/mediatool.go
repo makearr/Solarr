@@ -91,6 +91,19 @@ type Measured struct {
 	CRF float64
 }
 
+// ReleaseVideoCodec is ffprobe's codec_name in the vocabulary a release name uses.
+func ReleaseVideoCodec(codec string) string {
+	switch strings.ToLower(codec) {
+	case "hevc":
+		return "h265"
+	case "mpeg2video":
+		return "mpeg2"
+	case "mpeg4":
+		return "xvid"
+	}
+	return strings.ToLower(codec)
+}
+
 // SubtitleTrack is one embedded subtitle stream; Language is a two-letter code, empty when the stream states none.
 type SubtitleTrack struct {
 	Language        string

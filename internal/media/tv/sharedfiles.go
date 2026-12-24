@@ -128,11 +128,15 @@ func (s SharedFiles) placeOne(ctx context.Context, category settings.Category, w
 		return err
 	}
 	info, _ := parsetv.ParsePath(source.RelPath, now)
+	measured, err := s.Reader.NameFacts(ctx, []int64{source.MediaObjectID})
+	if err != nil {
+		return err
+	}
 	names := NamingFor(category.Naming)
 	episode := episodeNaming(detail, fileEpisodes{
 		media: inspect.File{RelPath: source.RelPath, SizeBytes: size}, info: info,
 		parts: []library.ResolvedPart{{PartID: pair.PartID, MediaRef: pair.MediaRef, Title: pair.Title, Date: pair.Date}},
-	})
+	}, measured[source.MediaObjectID])
 	rendered, _, err := names.RenderEpisode(episode, source.RelPath)
 	if err != nil {
 		return err

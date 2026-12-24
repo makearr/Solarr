@@ -5,6 +5,7 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- File names of movies and episodes can hold the audio and subtitle languages (`{MediaInfo AudioLanguages}`, `{MediaInfo SubtitleLanguages}`, written `[EN+DE]` as in Sonarr and Radarr); a codec or resolution the release name does not state is taken from the file, at an import as at a rename.
 - More results: RSS finds a wanted album however the release spells its artist (accents, "The", punctuation, a guest), and also albums that are only below their cutoff and wanted music videos.
 - Fixed: music whose lookup failed because MusicBrainz was out of reach is tried again instead of counting as unknown; a year in a file name is no longer read as a track number.
 - Fixed: a newly imported album no longer shows up at once as a rename; albums of artists Lidarr does not monitor are imported unmonitored.

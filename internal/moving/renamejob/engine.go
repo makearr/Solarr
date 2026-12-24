@@ -21,6 +21,15 @@ type File struct {
 	MediaRefs []string
 }
 
+// ObjectIDs are the files' own ids.
+func ObjectIDs(files []File) []int64 {
+	ids := make([]int64, len(files))
+	for index, file := range files {
+		ids[index] = file.MediaObjectID
+	}
+	return ids
+}
+
 // Named is the path a media type's naming gives one file below its root, with naming's notices about it.
 type Named struct {
 	MediaObjectID int64

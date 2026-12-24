@@ -12,7 +12,7 @@ func TestEpisodeNaming_ListsEpisodesInNumberOrder(t *testing.T) {
 	file := fileEpisodes{parts: []library.ResolvedPart{
 		{MediaRef: MediaRef(1, 100), Title: "Hundred"}, {MediaRef: MediaRef(1, 99), Title: "Ninety-nine"},
 	}}
-	got := episodeNaming(library.SeriesDetailRow{}, file).Episodes
+	got := episodeNaming(library.SeriesDetailRow{}, file, library.NameFacts{}).Episodes
 	want := []EpisodeNumbering{{Number: 99, Title: "Ninety-nine"}, {Number: 100, Title: "Hundred"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("episodes = %+v, want %+v", got, want)

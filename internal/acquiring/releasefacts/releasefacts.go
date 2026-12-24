@@ -4,8 +4,10 @@
 package releasefacts
 
 import (
+	"cmp"
 	"math"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -98,6 +100,55 @@ func QualityTitle(claims parsetv.Claims) string {
 		return source + "-" + strconv.Itoa(claims.Resolution) + "p Remux"
 	}
 	return source + "-" + strconv.Itoa(claims.Resolution) + "p"
+}
+
+// VideoName is what a video file's name can say of its picture, sound and subtitles.
+type VideoName struct {
+	QualityTitle, VideoCodec, DynamicRange, AudioCodec, AudioChannels string
+	// AudioLanguages and SubtitleLanguages are spelled as Radarr and Sonarr do: "[EN+DE]".
+	AudioLanguages, SubtitleLanguages string
+}
+
+// VideoNameOf takes what the release name claims, and what the probe measured where the name says nothing; the languages
+// are always the measured ones. An import and a later rename both name through it, so they agree.
+func VideoNameOf(claims parsetv.Claims, measured library.NameFacts) VideoName {
+	return VideoName{
+		QualityTitle:   cmp.Or(QualityTitle(claims), measured.Resolution),
+		VideoCodec:     strings.ToUpper(cmp.Or(claims.VideoCodec, measured.VideoCodec)),
+		DynamicRange:   cmp.Or(claims.HDR, measured.HDR),
+		AudioCodec:     strings.ToUpper(cmp.Or(claims.AudioCodec, measured.AudioCodec)),
+		AudioChannels:  cmp.Or(claims.AudioChannels, measured.AudioChannels),
+		AudioLanguages: languagesToken(measured.AudioLanguages, true), SubtitleLanguages: languagesToken(measured.SubtitleLanguages, false),
+	}
+}
+
+// languagesToken lists each language once; English as the only audio language says nothing, as in Radarr and Sonarr.
+func languagesToken(languages []string, skipEnglishOnly bool) string {
+	var codes []string
+	for _, language := range languages {
+		if code := strings.ToUpper(language); code != "" && !slices.Contains(codes, code) {
+			codes = append(codes, code)
+		}
+	}
+	if len(codes) == 0 || (skipEnglishOnly && len(codes) == 1 && codes[0] == "EN") {
+		return ""
+	}
+	return "[" + strings.Join(codes, "+") + "]"
+}
+
+// NameFactsOf is what the probe measured of a file not yet in the library, in the vocabulary the library stores.
+func NameFactsOf(measured mediatool.Measured) library.NameFacts {
+	facts := library.NameFacts{
+		HDR: measured.HDR, AudioCodec: measured.AudioCodec, AudioChannels: measured.ChannelLayout,
+		AudioLanguages: measured.AudioLanguages, SubtitleLanguages: measured.SubtitleLanguages,
+	}
+	if facts.AudioChannels == "" && measured.Channels > 0 {
+		facts.AudioChannels = strconv.Itoa(measured.Channels)
+	}
+	if measured.VideoCodec != "" && measured.Height > 0 {
+		facts.VideoCodec, facts.Resolution = mediatool.ReleaseVideoCodec(measured.VideoCodec), quality.ResolutionOf(measured.Width, measured.Height)
+	}
+	return facts
 }
 
 // FromFile is what the probe measured of a library file, as the facts a profile or a target judges.

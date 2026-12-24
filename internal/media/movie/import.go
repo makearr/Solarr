@@ -113,7 +113,7 @@ func releaseDay(basics library.WorkBasics) string {
 }
 
 // name renders where a film's file goes below its root.
-func (p placing) name(ctx context.Context, request batch.Request, workID int64, basics library.WorkBasics, file *inspect.File, now time.Time) (string, settings.FileManagement, error) {
+func (p placing) name(ctx context.Context, request batch.Request, workID int64, basics library.WorkBasics, file *inspect.File, measured library.NameFacts, now time.Time) (string, settings.FileManagement, error) {
 	names, fileManagement := p.namingFor(request.CategoryID)
 	ids, err := p.config.Reader.ProviderIDs(ctx, workID)
 	if err != nil {
@@ -124,7 +124,7 @@ func (p placing) name(ctx context.Context, request batch.Request, workID int64, 
 		return "", fileManagement, err
 	}
 	info, _ := parsemovie.ParsePathAt(file.RelPath, now.Year())
-	destRel, _, err := names.RenderMovie(fileNaming(basics, facts, ids, info, file), file.RelPath)
+	destRel, _, err := names.RenderMovie(fileNaming(basics, facts, ids, info, file, measured), file.RelPath)
 	if err != nil {
 		return "", fileManagement, fmt.Errorf("name %q: %w", file.RelPath, err)
 	}
@@ -151,13 +151,14 @@ func affinityKey(title string, year int64) string {
 }
 
 // fileNaming gathers everything a placed file's name can draw on.
-func fileNaming(basics library.WorkBasics, facts library.NamingFacts, ids map[string]string, info parsemovie.Info, file *inspect.File) FileNaming {
+func fileNaming(basics library.WorkBasics, facts library.NamingFacts, ids map[string]string, info parsemovie.Info, file *inspect.File, measured library.NameFacts) FileNaming {
+	video := releasefacts.VideoNameOf(info.Claims, measured)
 	naming := FileNaming{
 		Title: basics.Title, OriginalTitle: basics.Fields["original_title"], Year: int(basics.Year), Edition: info.Edition,
 		Certification: facts.Certification, Collection: facts.Franchise,
-		QualityTitle: releasefacts.QualityTitle(info.Claims), Proper: info.Claims.Version > 1, Version: info.Claims.Version,
-		VideoCodec: strings.ToUpper(info.Claims.VideoCodec), DynamicRange: info.Claims.HDR,
-		AudioCodec: strings.ToUpper(info.Claims.AudioCodec), AudioChannels: info.Claims.AudioChannels,
+		QualityTitle: video.QualityTitle, Proper: info.Claims.Version > 1, Version: info.Claims.Version,
+		VideoCodec: video.VideoCodec, DynamicRange: video.DynamicRange, AudioCodec: video.AudioCodec, AudioChannels: video.AudioChannels,
+		AudioLanguages: video.AudioLanguages, SubtitleLangs: video.SubtitleLanguages,
 		ReleaseGroup: info.ReleaseGroup, OriginalTitleRel: info.ReleaseTitle,
 		OriginalFilename: strings.TrimSuffix(path.Base(file.RelPath), path.Ext(file.RelPath)),
 	}

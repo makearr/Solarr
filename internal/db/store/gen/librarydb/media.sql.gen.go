@@ -1191,6 +1191,62 @@ func (q *Queries) ListMissingRecounts(ctx context.Context) ([]MissingRecount, er
 	return items, nil
 }
 
+const listNameFacts = `-- name: ListNameFacts :many
+SELECT o.id, a.resolution, a.video_codec, a.hdr, a.audio_codec, a.audio_channels, a.languages,
+       CAST(COALESCE((SELECT json_group_array(t.language) FROM (
+         SELECT s.language FROM subtitle_track s
+         WHERE s.media_object_id = o.id AND s.source = 'embedded' AND s.language <> '' ORDER BY s.ordinal) t), '[]') AS TEXT) AS subtitle_languages
+FROM media_object o
+JOIN media_attributes a ON a.id = o.measured_attributes_id
+WHERE o.id IN (SELECT value FROM json_each(?1))
+ORDER BY o.id
+`
+
+type ListNameFactsRow struct {
+	ID                int64
+	Resolution        sql.NullString
+	VideoCodec        sql.NullString
+	Hdr               sql.NullString
+	AudioCodec        sql.NullString
+	AudioChannels     sql.NullString
+	Languages         sql.NullString
+	SubtitleLanguages string
+}
+
+// What the probe measured of some files, as far as a file name can say it; the subtitles are the embedded streams only,
+// a name does not follow the sidecars.
+func (q *Queries) ListNameFacts(ctx context.Context, objectIds any) ([]ListNameFactsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listNameFacts, objectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListNameFactsRow{}
+	for rows.Next() {
+		var i ListNameFactsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Resolution,
+			&i.VideoCodec,
+			&i.Hdr,
+			&i.AudioCodec,
+			&i.AudioChannels,
+			&i.Languages,
+			&i.SubtitleLanguages,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPartVideoHashes = `-- name: ListPartVideoHashes :many
 SELECT wp.id AS part_id, o.id, o.phash, o.duration_ms
 FROM work_part wp

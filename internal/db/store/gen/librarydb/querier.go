@@ -1019,6 +1019,9 @@ type Querier interface {
 	ListMoveJobs(ctx context.Context, arg ListMoveJobsParams) ([]ListMoveJobsRow, error)
 	// The credited people of music works that have a picture address and none recorded yet, lowest id first.
 	ListMusicPeopleWithUnfetchedImage(ctx context.Context, arg ListMusicPeopleWithUnfetchedImageParams) ([]ListMusicPeopleWithUnfetchedImageRow, error)
+	// What the probe measured of some files, as far as a file name can say it; the subtitles are the embedded streams only,
+	// a name does not follow the sidecars.
+	ListNameFacts(ctx context.Context, objectIds any) ([]ListNameFactsRow, error)
 	// Every library id the library file still names: what a removed library leaves behind.
 	ListNamedCategoryIDs(ctx context.Context) ([]int64, error)
 	// The organisations a work is made or aired by, named.

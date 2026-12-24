@@ -96,7 +96,7 @@ func (p placing) Place(ctx context.Context, request batch.Request, unit inspect.
 }
 
 // name renders where a scene's file goes below its root.
-func (p placing) name(ctx context.Context, request batch.Request, workID int64, _ library.WorkBasics, file *inspect.File, now time.Time) (string, settings.FileManagement, error) {
+func (p placing) name(ctx context.Context, request batch.Request, workID int64, _ library.WorkBasics, file *inspect.File, _ library.NameFacts, now time.Time) (string, settings.FileManagement, error) {
 	names, fileManagement := p.namingFor(request.CategoryID)
 	facts, err := NamingFacts(ctx, p.config.Reader, request.CategoryID, workID, now)
 	if err != nil {

@@ -123,3 +123,26 @@ func TestSubtitles_MissingCountersAreReplacedAsASetPerLibrary(t *testing.T) {
 		t.Errorf("counters = %v, %v; want %v", got, err, want)
 	}
 }
+
+// A file name says what the probe measured and only the embedded subtitles: a sidecar that arrives later must not rename the file.
+func TestNameFacts_AreTheMeasuredOnesWithoutTheSidecars(t *testing.T) {
+	opened, _ := newLibrary(t)
+	for _, statement := range []string{
+		`INSERT INTO media_attributes (id, attr_hash, resolution, video_codec, audio_codec, audio_channels, languages, subtitles) VALUES (5, 'h', '1080p', 'h265', 'eac3', '5.1', '["en","de"]', '["fr","es"]')`,
+		`INSERT INTO media_object (id, size_bytes, quick_hash, first_seen_at, measured_attributes_id) VALUES (31, 100, 'a', 1, 5), (32, 200, 'b', 1, NULL)`,
+	} {
+		if _, err := opened.WriteDB().ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	if err := library.NewSubtitles(opened).ReplaceTracks(t.Context(), 31, []library.SubtitleTrack{{Language: "fr"}, {}, {Sidecar: true, FileName: "one.es.srt", Language: "es"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := library.NewSeriesReader(opened).NameFacts(t.Context(), []int64{31, 32})
+	want := map[int64]library.NameFacts{31: {
+		Resolution: "1080p", VideoCodec: "h265", AudioCodec: "eac3", AudioChannels: "5.1", AudioLanguages: []string{"en", "de"}, SubtitleLanguages: []string{"fr"},
+	}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("facts = %+v, %v\nwant %+v", got, err, want)
+	}
+}

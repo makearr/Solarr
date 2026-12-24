@@ -20,7 +20,7 @@ func TestEpisodeNamingCarriesTheStoredAbsoluteNumber(t *testing.T) {
 		media: inspect.File{RelPath: "Example.Anime.S02E01E02.mkv"},
 		parts: []library.ResolvedPart{{MediaRef: "s02:e01", Title: "One"}, {MediaRef: "s02:e02", Title: "Two"}},
 	}
-	got := episodeNaming(detail, file).Episodes
+	got := episodeNaming(detail, file, library.NameFacts{}).Episodes
 	want := []EpisodeNumbering{{Number: 1, Absolute: 13, Title: "One"}, {Number: 2, Title: "Two"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("episodes = %+v, want %+v", got, want)

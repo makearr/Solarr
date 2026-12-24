@@ -718,6 +718,33 @@ func (r SeriesReader) NamingFacts(ctx context.Context, workID int64, franchiseSo
 	return facts, nil
 }
 
+// NameFacts are what the probe measured of a file, as far as its name can say it; the subtitles are the embedded ones.
+type NameFacts struct {
+	Resolution, VideoCodec, HDR, AudioCodec, AudioChannels string
+	AudioLanguages, SubtitleLanguages                      []string
+}
+
+// NameFacts reads them for some files, by media object; a file never probed is left out.
+func (r SeriesReader) NameFacts(ctx context.Context, mediaObjectIDs []int64) (map[int64]NameFacts, error) {
+	ids, err := json.Marshal(mediaObjectIDs)
+	if err != nil {
+		return nil, fmt.Errorf("library: name facts: %w", err)
+	}
+	rows, err := librarydb.New(r.store.Read()).ListNameFacts(ctx, string(ids))
+	if err != nil {
+		return nil, fmt.Errorf("library: name facts: %w", err)
+	}
+	facts := make(map[int64]NameFacts, len(rows))
+	for _, row := range rows {
+		facts[row.ID] = NameFacts{
+			Resolution: row.Resolution.String, VideoCodec: row.VideoCodec.String, HDR: row.Hdr.String,
+			AudioCodec: row.AudioCodec.String, AudioChannels: row.AudioChannels.String,
+			AudioLanguages: jsonStrings(row.Languages), SubtitleLanguages: jsonStrings(nullString(row.SubtitleLanguages)),
+		}
+	}
+	return facts, nil
+}
+
 // WorkOfFolder answers the one work of a media type whose files already sit under a folder of a root; found is false
 // when there is none or the folder holds files of several.
 func (r SeriesReader) WorkOfFolder(ctx context.Context, mediaType string, rootFolderID int64, folder string) (workID int64, found bool, err error) {

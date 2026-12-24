@@ -467,6 +467,18 @@ WHERE lp.media_object_id IN (
   AND lp.root_folder_id = sqlc.arg(root_folder_id) AND lp.is_primary = 1 AND lp.missing_since IS NULL
 ORDER BY lp.media_object_id, d.work_id, f.media_ref;
 
+-- What the probe measured of some files, as far as a file name can say it; the subtitles are the embedded streams only,
+-- a name does not follow the sidecars.
+-- name: ListNameFacts :many
+SELECT o.id, a.resolution, a.video_codec, a.hdr, a.audio_codec, a.audio_channels, a.languages,
+       CAST(COALESCE((SELECT json_group_array(t.language) FROM (
+         SELECT s.language FROM subtitle_track s
+         WHERE s.media_object_id = o.id AND s.source = 'embedded' AND s.language <> '' ORDER BY s.ordinal) t), '[]') AS TEXT) AS subtitle_languages
+FROM media_object o
+JOIN media_attributes a ON a.id = o.measured_attributes_id
+WHERE o.id IN (SELECT value FROM json_each(sqlc.arg(object_ids)))
+ORDER BY o.id;
+
 -- The further paths of shared files on a root, each with the one work whose naming it follows: what a rename of the shared file's other series moves.
 -- name: ListLinkedRenameFilesOnRoot :many
 SELECT lp.media_object_id, lp.rel_path, o.size_bytes, d.work_id, CAST(COALESCE(d.edition_id, 0) AS INTEGER) AS edition_id,

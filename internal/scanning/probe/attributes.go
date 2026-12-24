@@ -3,7 +3,6 @@ package probe
 import (
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/identify/quality"
@@ -29,7 +28,7 @@ func attributeClaimFromMeasured(m mediatool.Measured, sidecarSubtitles []string)
 		claim.AudioChannels = strconv.Itoa(m.Channels)
 	}
 	if m.VideoCodec != "" && m.Height > 0 {
-		claim.VideoCodec, claim.Resolution = videoCodecName(m.VideoCodec), quality.ResolutionOf(m.Width, m.Height)
+		claim.VideoCodec, claim.Resolution = mediatool.ReleaseVideoCodec(m.VideoCodec), quality.ResolutionOf(m.Width, m.Height)
 		claim.HDR, claim.FrameRate, claim.ScanType = m.HDR, m.FrameRate, m.ScanType
 		claim.CRF = m.CRF
 		claim.ColourDepth = m.VideoBitDepth
@@ -40,19 +39,6 @@ func attributeClaimFromMeasured(m mediatool.Measured, sidecarSubtitles []string)
 	claim.Subtitles = mergedLanguages(m.SubtitleLanguages, sidecarSubtitles)
 	// BitrateMode is left unset: ffprobe's bit_rate is an average for CBR and VBR alike, so setting it would be a guess dressed as fact (ADR-39); the claimed side's release-name preset is the real evidence.
 	return claim
-}
-
-// videoCodecName is ffprobe's codec_name in the vocabulary a release name uses.
-func videoCodecName(codec string) string {
-	switch strings.ToLower(codec) {
-	case "hevc":
-		return "h265"
-	case "mpeg2video":
-		return "mpeg2"
-	case "mpeg4":
-		return "xvid"
-	}
-	return strings.ToLower(codec)
 }
 
 func mergedLanguages(lists ...[]string) []string {

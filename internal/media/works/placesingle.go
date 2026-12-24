@@ -29,8 +29,8 @@ type SingleFile struct {
 	Probe func(ctx context.Context, absolutePath string) (measured mediatool.Measured, ok bool)
 	// AffinityKey groups the works that should share a root folder.
 	AffinityKey func(basics library.WorkBasics) string
-	// Name answers the destination path below the root and the file management of the library.
-	Name func(ctx context.Context, request batch.Request, workID int64, basics library.WorkBasics, file *inspect.File, now time.Time) (destRel string, management settings.FileManagement, err error)
+	// Name answers the destination path below the root and the file management of the library; measured is empty when nothing was probed.
+	Name func(ctx context.Context, request batch.Request, workID int64, basics library.WorkBasics, file *inspect.File, measured library.NameFacts, now time.Time) (destRel string, management settings.FileManagement, err error)
 	// ReleaseDay is the day a placed file's date becomes when the library asks; nil takes the work's earliest release date.
 	ReleaseDay func(basics library.WorkBasics) string
 	// OSHash stores the placed file's OpenSubtitles hash.
@@ -42,6 +42,7 @@ func PlaceSingleFile(
 	ctx context.Context, deps ImportDeps, kind SingleFile, request batch.Request, unit inspect.Unit, workID int64, upgrade bool,
 ) (*library.Placement, error) {
 	now := deps.Clock.Now()
+	kind.Probe = ProbedOnce(kind.Probe)
 	file := LargestFile(unit.Media)
 	if file == nil {
 		return nil, batch.ErrNothingToPlace
@@ -85,7 +86,7 @@ func PlaceSingleFile(
 	if err != nil {
 		return nil, err
 	}
-	destRel, management, err := kind.Name(ctx, request, workID, basics, file, now)
+	destRel, management, err := kind.Name(ctx, request, workID, basics, file, NameFactsOf(ctx, kind.Probe, sourceAbs), now)
 	if err != nil {
 		return nil, err
 	}
