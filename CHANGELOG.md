@@ -5,6 +5,8 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- **Clean up unclaimed downloads** (off by default, Connections → Download clients): what no client lists any more in
+  Solarr's own SABnzbd and qBittorrent categories goes to the recycle bin, after a preview.
 - Folders whose album tags say little are identified by the ISRC codes (and Spotify links, with your Spotify credential) their files carry.
 - A music download that turns out to be another album is still imported, but the release is blocklisted and the wanted album is searched again (after a second such download only later); History says what it turned out to be.
 - Searching for music to add lists tributes, karaoke and re-recordings below the originals, unless you search for them.

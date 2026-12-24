@@ -25,6 +25,7 @@ type HistorySlot struct {
 type historyResponse struct {
 	History struct {
 		Slots []historySlot `json:"slots"`
+		Total int           `json:"noofslots"`
 	} `json:"history"`
 }
 

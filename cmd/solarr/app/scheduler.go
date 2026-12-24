@@ -107,6 +107,7 @@ func (p *process) buildTaskRegistry() *jobs.TaskRegistry {
 	registry.MustRegister(p.automaticRenameTask())
 	registry.MustRegister(p.peopleConvergeTask())
 	registry.MustRegister(p.organisationLogosTask())
+	registry.MustRegister(p.orphanTask())
 	registry.MustRegister(p.subtitlesTask())
 	registry.MustRegister(p.coverShardTask())
 	registry.MustRegister(jobs.Task{

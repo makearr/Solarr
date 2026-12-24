@@ -2548,6 +2548,66 @@ func (e NamingSettingsRenameExisting) Valid() bool {
 	}
 }
 
+// Defines values for OrphanPreviewBlocked.
+const (
+	OrphanPreviewBlockedClientUnanswered   OrphanPreviewBlocked = "client_unanswered"
+	OrphanPreviewBlockedMappingUnavailable OrphanPreviewBlocked = "mapping_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the OrphanPreviewBlocked enum.
+func (e OrphanPreviewBlocked) Valid() bool {
+	switch e {
+	case OrphanPreviewBlockedClientUnanswered:
+		return true
+	case OrphanPreviewBlockedMappingUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrphanPreviewSkippedReason.
+const (
+	OrphanPreviewSkippedReasonClientUnsupported OrphanPreviewSkippedReason = "client_unsupported"
+	OrphanPreviewSkippedReasonDefaultFolder     OrphanPreviewSkippedReason = "default_folder"
+	OrphanPreviewSkippedReasonLibraryFolder     OrphanPreviewSkippedReason = "library_folder"
+	OrphanPreviewSkippedReasonLink              OrphanPreviewSkippedReason = "link"
+	OrphanPreviewSkippedReasonManualFolder      OrphanPreviewSkippedReason = "manual_folder"
+	OrphanPreviewSkippedReasonMissing           OrphanPreviewSkippedReason = "missing"
+	OrphanPreviewSkippedReasonNoFolder          OrphanPreviewSkippedReason = "no_folder"
+	OrphanPreviewSkippedReasonSharedFolder      OrphanPreviewSkippedReason = "shared_folder"
+	OrphanPreviewSkippedReasonSharedName        OrphanPreviewSkippedReason = "shared_name"
+	OrphanPreviewSkippedReasonUnmapped          OrphanPreviewSkippedReason = "unmapped"
+)
+
+// Valid indicates whether the value is a known member of the OrphanPreviewSkippedReason enum.
+func (e OrphanPreviewSkippedReason) Valid() bool {
+	switch e {
+	case OrphanPreviewSkippedReasonClientUnsupported:
+		return true
+	case OrphanPreviewSkippedReasonDefaultFolder:
+		return true
+	case OrphanPreviewSkippedReasonLibraryFolder:
+		return true
+	case OrphanPreviewSkippedReasonLink:
+		return true
+	case OrphanPreviewSkippedReasonManualFolder:
+		return true
+	case OrphanPreviewSkippedReasonMissing:
+		return true
+	case OrphanPreviewSkippedReasonNoFolder:
+		return true
+	case OrphanPreviewSkippedReasonSharedFolder:
+		return true
+	case OrphanPreviewSkippedReasonSharedName:
+		return true
+	case OrphanPreviewSkippedReasonUnmapped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackDetectedFrom.
 const (
 	PackDetectedFromStructure        PackDetectedFrom = "structure"
@@ -10741,6 +10801,38 @@ type OrganisationPage struct {
 	NextCursor *string             `json:"next_cursor,omitempty"`
 }
 
+// OrphanCleanup defines model for OrphanCleanup.
+type OrphanCleanup struct {
+	Enabled bool `json:"enabled"`
+
+	// Ignored Name pieces, category names or torrent hashes left alone.
+	Ignored []string `json:"ignored"`
+}
+
+// OrphanPreview defines model for OrphanPreview.
+type OrphanPreview struct {
+	Blocked       *OrphanPreviewBlocked `json:"blocked,omitempty"`
+	BlockedClient *string               `json:"blocked_client,omitempty"`
+	Entries       []struct {
+		Bytes    int64  `json:"bytes"`
+		Category string `json:"category"`
+		Client   string `json:"client"`
+		Path     string `json:"path"`
+	} `json:"entries"`
+	Skipped []struct {
+		Category string                     `json:"category"`
+		Client   string                     `json:"client"`
+		Folder   string                     `json:"folder"`
+		Reason   OrphanPreviewSkippedReason `json:"reason"`
+	} `json:"skipped"`
+}
+
+// OrphanPreviewBlocked defines model for OrphanPreview.Blocked.
+type OrphanPreviewBlocked string
+
+// OrphanPreviewSkippedReason defines model for OrphanPreview.Skipped.Reason.
+type OrphanPreviewSkippedReason string
+
 // Pack One source, many works (ADR-50, todo 4.11) -- a provenance fact, not an identity tier.
 type Pack struct {
 	AcquisitionId *int64           `json:"acquisition_id,omitempty"`
@@ -16683,6 +16775,9 @@ type PatchGeneralSettingsJSONRequestBody = GeneralSettings
 // SetImportDuplicatesJSONRequestBody defines body for SetImportDuplicates for application/json ContentType.
 type SetImportDuplicatesJSONRequestBody = ImportDuplicates
 
+// SetOrphanCleanupJSONRequestBody defines body for SetOrphanCleanup for application/json ContentType.
+type SetOrphanCleanupJSONRequestBody = OrphanCleanup
+
 // SetLibrarySearchingJSONRequestBody defines body for SetLibrarySearching for application/json ContentType.
 type SetLibrarySearchingJSONRequestBody = SearchingLibraryChoices
 
@@ -18008,6 +18103,15 @@ type ServerInterface interface {
 	// SetImportDuplicates Set the import's duplicate check and whether such releases are blocklisted. Administrator only.
 	// (PUT /settings/import-duplicates)
 	SetImportDuplicates(w http.ResponseWriter, r *http.Request)
+	// GetOrphanCleanup Whether unclaimed downloads in Solarr's own categories are recycled. Administrator only.
+	// (GET /settings/orphan-cleanup)
+	GetOrphanCleanup(w http.ResponseWriter, r *http.Request)
+	// SetOrphanCleanup Turn the clean-up on or off and set what it leaves alone. Administrator only.
+	// (PUT /settings/orphan-cleanup)
+	SetOrphanCleanup(w http.ResponseWriter, r *http.Request)
+	// PreviewOrphanCleanup What the clean-up would recycle now. Changes nothing. Administrator only.
+	// (GET /settings/orphan-cleanup/preview)
+	PreviewOrphanCleanup(w http.ResponseWriter, r *http.Request)
 	// ListSettingDefinitions Every registered scalar setting (ADR-26) -- its tier, kind, default and help text.
 	// (GET /settings/registry)
 	ListSettingDefinitions(w http.ResponseWriter, r *http.Request)
@@ -20767,6 +20871,24 @@ func (_ Unimplemented) GetImportDuplicates(w http.ResponseWriter, r *http.Reques
 // SetImportDuplicates Set the import's duplicate check and whether such releases are blocklisted. Administrator only.
 // (PUT /settings/import-duplicates)
 func (_ Unimplemented) SetImportDuplicates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOrphanCleanup Whether unclaimed downloads in Solarr's own categories are recycled. Administrator only.
+// (GET /settings/orphan-cleanup)
+func (_ Unimplemented) GetOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetOrphanCleanup Turn the clean-up on or off and set what it leaves alone. Administrator only.
+// (PUT /settings/orphan-cleanup)
+func (_ Unimplemented) SetOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewOrphanCleanup What the clean-up would recycle now. Changes nothing. Administrator only.
+// (GET /settings/orphan-cleanup/preview)
+func (_ Unimplemented) PreviewOrphanCleanup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32409,6 +32531,48 @@ func (siw *ServerInterfaceWrapper) SetImportDuplicates(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetOrphanCleanup operation middleware
+func (siw *ServerInterfaceWrapper) GetOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrphanCleanup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetOrphanCleanup operation middleware
+func (siw *ServerInterfaceWrapper) SetOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetOrphanCleanup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewOrphanCleanup operation middleware
+func (siw *ServerInterfaceWrapper) PreviewOrphanCleanup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewOrphanCleanup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSettingDefinitions operation middleware
 func (siw *ServerInterfaceWrapper) ListSettingDefinitions(w http.ResponseWriter, r *http.Request) {
 
@@ -37776,6 +37940,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/settings/import-duplicates", wrapper.SetImportDuplicates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/orphan-cleanup", wrapper.GetOrphanCleanup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/orphan-cleanup", wrapper.SetOrphanCleanup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/orphan-cleanup/preview", wrapper.PreviewOrphanCleanup)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/categories/{id}/defects", wrapper.ListCategoryDefects)

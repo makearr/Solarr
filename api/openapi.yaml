@@ -9823,6 +9823,51 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
 
+  /settings/orphan-cleanup:
+    get:
+      operationId: getOrphanCleanup
+      tags: [settings]
+      summary: Whether unclaimed downloads in Solarr's own categories are recycled. Administrator only.
+      responses:
+        "200":
+          description: The settings in force.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrphanCleanup" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setOrphanCleanup
+      tags: [settings]
+      summary: Turn the clean-up on or off and set what it leaves alone. Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrphanCleanup" }
+      responses:
+        "200":
+          description: The settings now in force.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrphanCleanup" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /settings/orphan-cleanup/preview:
+    get:
+      operationId: previewOrphanCleanup
+      tags: [settings]
+      summary: What the clean-up would recycle now. Changes nothing. Administrator only.
+      responses:
+        "200":
+          description: The unclaimed entries and the folders passed over.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrphanPreview" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   /categories/{id}/defects:
     parameters:
       - name: id
@@ -20102,6 +20147,46 @@ components:
       properties:
         check: { type: boolean, description: "Compare a downloaded video's pictures with the series' files: a copy is the episode it shows, and replaces that file only if better." }
         blocklist: { type: boolean, description: "Blocklist a release found to duplicate a file the library holds without being better." }
+
+    OrphanCleanup:
+      type: object
+      required: [enabled, ignored]
+      properties:
+        enabled: { type: boolean }
+        ignored:
+          type: array
+          maxItems: 200
+          items: { type: string, maxLength: 200 }
+          description: Name pieces, category names or torrent hashes left alone.
+
+    OrphanPreview:
+      type: object
+      required: [entries, skipped]
+      properties:
+        blocked: { type: string, enum: [client_unanswered, mapping_unavailable] }
+        blocked_client: { type: string }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [client, category, path, bytes]
+            properties:
+              client: { type: string }
+              category: { type: string }
+              path: { type: string }
+              bytes: { type: integer, format: int64 }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [client, category, folder, reason]
+            properties:
+              client: { type: string }
+              category: { type: string }
+              folder: { type: string }
+              reason:
+                type: string
+                enum: [client_unsupported, shared_name, no_folder, unmapped, missing, link, default_folder, shared_folder, library_folder, manual_folder]
 
     DuplicateResolveRequest:
       type: object

@@ -315,6 +315,8 @@ type Config struct {
 	History History
 	// Timeline reads what happened to one work, from every record of it.
 	Timeline Timeline
+	// Orphans previews the clean-up of unclaimed downloads.
+	Orphans OrphanPreviewer
 	// Queue is optional: nil answers the queue as unavailable.
 	Queue Queue
 
@@ -519,6 +521,7 @@ type Server struct {
 	blocklist               Blocklist
 	history                 History
 	timeline                Timeline
+	orphans                 OrphanPreviewer
 	queue                   Queue
 	backups                 Backups
 	logReader               LogReader
@@ -699,6 +702,7 @@ func New(config Config) (*Server, error) {
 		blocklist:               config.Blocklist,
 		history:                 config.History,
 		timeline:                config.Timeline,
+		orphans:                 config.Orphans,
 		queue:                   config.Queue,
 		backups:                 config.Backups,
 		logReader:               config.LogReader,
@@ -1084,6 +1088,9 @@ func New(config Config) (*Server, error) {
 			secured.Post("/settings/general/unreadable-files/retry", server.RetryUnreadableFiles)
 			secured.Get("/settings/video-hashing", server.GetVideoHashing)
 			secured.Put("/settings/video-hashing", server.SetVideoHashing)
+			secured.Get("/settings/orphan-cleanup", server.GetOrphanCleanup)
+			secured.Put("/settings/orphan-cleanup", server.SetOrphanCleanup)
+			secured.Get("/settings/orphan-cleanup/preview", server.PreviewOrphanCleanup)
 			secured.Get("/settings/import-duplicates", server.GetImportDuplicates)
 			secured.Put("/settings/import-duplicates", server.SetImportDuplicates)
 			secured.Get("/categories/{id}/links", wrapped.GetCategoryLinks)

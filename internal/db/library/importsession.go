@@ -174,6 +174,15 @@ type UnitMedia struct {
 	SizeBytes int64
 }
 
+// PendingSources are the folders of imports that may still be read.
+func (s ImportSessions) PendingSources(ctx context.Context) ([]string, error) {
+	sources, err := librarydb.New(s.store.Read()).ListPendingImportSources(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("import sessions: pending sources: %w", err)
+	}
+	return sources, nil
+}
+
 // Create starts one session in ImportInspecting, with no units yet.
 func (s ImportSessions) Create(ctx context.Context, params NewSession) (int64, error) {
 	var id int64

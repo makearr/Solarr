@@ -73,6 +73,18 @@ entry under **Settings → Blocklists** to allow it. A magnet link lists no file
 
 Why queues hold and in what order: [downloads.md](../reference/downloads.md).
 
+## Unclaimed downloads (🔴, off by default)
+
+**Connections → Download clients → Clean up unclaimed downloads** moves to the recycle bin what is left in Solarr's own
+categories: files and folders no configured client lists, no download or waiting import uses, unchanged for two days.
+**Preview** shows the list first. The switch adds a nightly run (also **Run now** under Settings → Scheduler).
+
+- Only a category whose name starts with `solarr` and has a folder of its own, at SABnzbd or qBittorrent. Set the
+  category's folder in the client; the preview says why a category is passed over.
+- Nothing at all happens while any configured client, disabled ones included, does not answer, or a remote path
+  mapping points to a folder that is not there.
+- **Leave alone** takes one entry per line: part of a name, a category name, or a torrent hash.
+
 ## Tasks that refresh things (🟡)
 
 | Task | Does |

@@ -34,6 +34,8 @@ const (
 	// ReasonTranscoded is the original of a file that was converted; ReasonTranscodeReverted the converted file a restore put aside.
 	ReasonTranscoded        Reason = "transcoded"
 	ReasonTranscodeReverted Reason = "transcode_reverted"
+	// ReasonUnclaimed is a file in one of Solarr's download categories that no client claimed.
+	ReasonUnclaimed Reason = "unclaimed"
 )
 
 // ErrAlreadyRestored reports that a recycle bin entry was already restored

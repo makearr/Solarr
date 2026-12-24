@@ -6438,6 +6438,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/orphan-cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether unclaimed downloads in Solarr's own categories are recycled. Administrator only. */
+        get: operations["getOrphanCleanup"];
+        /** Turn the clean-up on or off and set what it leaves alone. Administrator only. */
+        put: operations["setOrphanCleanup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/orphan-cleanup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the clean-up would recycle now. Changes nothing. Administrator only. */
+        get: operations["previewOrphanCleanup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories/{id}/defects": {
         parameters: {
             query?: never;
@@ -15370,6 +15405,30 @@ export interface components {
             check: boolean;
             /** @description Blocklist a release found to duplicate a file the library holds without being better. */
             blocklist: boolean;
+        };
+        OrphanCleanup: {
+            enabled: boolean;
+            /** @description Name pieces, category names or torrent hashes left alone. */
+            ignored: string[];
+        };
+        OrphanPreview: {
+            /** @enum {string} */
+            blocked?: "client_unanswered" | "mapping_unavailable";
+            blocked_client?: string;
+            entries: {
+                client: string;
+                category: string;
+                path: string;
+                /** Format: int64 */
+                bytes: number;
+            }[];
+            skipped: {
+                client: string;
+                category: string;
+                folder: string;
+                /** @enum {string} */
+                reason: "client_unsupported" | "shared_name" | "no_folder" | "unmapped" | "missing" | "link" | "default_folder" | "shared_folder" | "library_folder" | "manual_folder";
+            }[];
         };
         DuplicateResolveRequest: {
             /**
@@ -27269,6 +27328,77 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getOrphanCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrphanCleanup"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    setOrphanCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrphanCleanup"];
+            };
+        };
+        responses: {
+            /** @description The settings now in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrphanCleanup"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    previewOrphanCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unclaimed entries and the folders passed over. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrphanPreview"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };

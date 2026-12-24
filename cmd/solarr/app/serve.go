@@ -719,7 +719,7 @@ func (p *process) startJobs(ctx context.Context) error {
 		p.registerDownloadWatchJob, p.registerFollowJob, p.registerFranchiseExpandJob, p.registerArrPushJob,
 		p.registerArrPullJob, p.registerProwlarrSyncJob, p.registerImportListJob, p.registerDiscoverJob,
 		p.registerTranscodeJobs, p.registerImportJob, p.registerLinkJob, p.registerMoverJob,
-		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerSubtitleJob, p.registerCoverJobs,
+		p.registerPeopleJobs, p.registerOrganisationLogoJob, p.registerOrphanJob, p.registerSubtitleJob, p.registerCoverJobs,
 		p.registerPlanJobs, p.registerCutoffJob, p.registerCacheJob,
 	} {
 		if err := register(registry, executor); err != nil {
@@ -944,6 +944,7 @@ func (p *process) newServer(authConfig apiserver.AuthConfig, prober *egress.Prob
 		Timeline: acquire.Timeline{
 			Library: library.NewTimeline(library.NewDesired(p.library)), Statistics: statistics.NewTimeline(p.statistics),
 		},
+		Orphans: acquire.Orphans{Finder: p.orphanFinder()},
 		Queue: acquire.Queue{
 			Poll: p.pollJob(), Ready: library.NewReadyQueue(p.library),
 			Describer: p.newDescriber, WorkOf: p.newWorkLookup, Clock: clock.NewSystem(), Memo: &acquire.SnapshotMemo{},

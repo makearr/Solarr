@@ -1092,6 +1092,8 @@ type Querier interface {
 	// A vanished path is MISSING, not deleted, until the root is confirmed online
 	// (section 10.4), so the scan lists a root rather than removing from it.
 	ListPathsInRoot(ctx context.Context, arg ListPathsInRootParams) ([]LibraryPath, error)
+	// The folders of imports that may still be read: unfinished, failed and not dismissed, or with units waiting in Review.
+	ListPendingImportSources(ctx context.Context) ([]string, error)
 	// The people known by one provider and not yet by another, not asked since the time: the readers of that provider can
 	// give them the missing id. Never asked first, then the stalest.
 	ListPeopleLackingProviderID(ctx context.Context, arg ListPeopleLackingProviderIDParams) ([]int64, error)
