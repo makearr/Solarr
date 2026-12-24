@@ -144,8 +144,7 @@ func Merge(first, second Scene) Scene {
 	merged.DurationSec = cmp.Or(first.DurationSec, second.DurationSec)
 	merged.Studio = cmp.Or(first.Studio, second.Studio)
 	if first.Studio == "" || first.Studio == second.Studio {
-		merged.StudioID, merged.StudioProvider = cmp.Or(first.StudioID, second.StudioID), cmp.Or(first.StudioProvider, second.StudioProvider)
-		merged.Network, merged.NetworkID = cmp.Or(first.Network, second.Network), cmp.Or(first.NetworkID, second.NetworkID)
+		mergeStudioIDs(&merged, second)
 		merged.StudioLogo = cmp.Or(first.StudioLogo, second.StudioLogo)
 	}
 	merged.Director = cmp.Or(first.Director, second.Director)
@@ -162,6 +161,22 @@ func Merge(first, second Scene) Scene {
 	merged.Fingerprint = append(slices.Clone(first.Fingerprint), second.Fingerprint...)
 	merged.Sources = append(slices.Clone(first.Sources), second.Sources...)
 	return merged
+}
+
+// mergeStudioIDs fills the studio's and the network's id from second. Both ids are StudioProvider's, so one server's
+// never stands beside another's name.
+func mergeStudioIDs(into *Scene, second Scene) {
+	if into.StudioID == "" && into.NetworkID == "" {
+		into.StudioProvider = second.StudioProvider
+	}
+	into.Network = cmp.Or(into.Network, second.Network)
+	if into.StudioProvider != second.StudioProvider {
+		return
+	}
+	into.StudioID = cmp.Or(into.StudioID, second.StudioID)
+	if into.Network == second.Network {
+		into.NetworkID = cmp.Or(into.NetworkID, second.NetworkID)
+	}
 }
 
 // unionNames is first then what second adds, compared as names.

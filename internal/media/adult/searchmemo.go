@@ -2,6 +2,9 @@ package adult
 
 import (
 	"context"
+	"maps"
+	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -14,6 +17,12 @@ const searchMemoTTL = time.Hour
 // searchMemoEntries bounds the memory a long scan holds; at the bound what has expired goes, or everything.
 const searchMemoEntries = 4096
 
+// memoCatalog names the walked catalogs, up to 25,000 titles each, so the memo holds memoCatalogs of them only.
+const (
+	memoCatalog  = "catalog"
+	memoCatalogs = 16
+)
+
 // SearchMemo remembers provider searches, the empty answers too: a scene's lookup asks each provider the same words
 // several times, and at about 12 requests per file a provider's rate is what limits an adult scan (2026-11-01).
 type SearchMemo struct {
@@ -21,6 +30,10 @@ type SearchMemo struct {
 
 	mu      sync.Mutex
 	answers map[string]memoAnswer
+	// swept is when the expired answers were last dropped.
+	swept time.Time
+	// catalogs are the keys of the catalogs held, the oldest first.
+	catalogs []string
 }
 
 type memoAnswer struct {
@@ -30,7 +43,7 @@ type memoAnswer struct {
 
 // NewSearchMemo builds an empty memo.
 func NewSearchMemo(cl clock.Clock) *SearchMemo {
-	return &SearchMemo{clock: cl, answers: map[string]memoAnswer{}}
+	return &SearchMemo{clock: cl, answers: map[string]memoAnswer{}, swept: cl.Now()}
 }
 
 func (m *SearchMemo) get(key string) (any, bool) {
@@ -46,18 +59,35 @@ func (m *SearchMemo) get(key string) (any, bool) {
 func (m *SearchMemo) put(key string, value any) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.putLocked(key, value)
+}
+
+func (m *SearchMemo) putLocked(key string, value any) {
 	now := m.clock.Now()
-	if len(m.answers) >= searchMemoEntries {
-		for held, answer := range m.answers {
-			if !answer.expires.After(now) {
-				delete(m.answers, held)
-			}
-		}
+	if len(m.answers) >= searchMemoEntries || now.Sub(m.swept) >= searchMemoTTL {
+		m.swept = now
+		maps.DeleteFunc(m.answers, func(_ string, answer memoAnswer) bool { return !answer.expires.After(now) })
 		if len(m.answers) >= searchMemoEntries {
 			clear(m.answers)
 		}
 	}
 	m.answers[key] = memoAnswer{value: value, expires: now.Add(searchMemoTTL)}
+}
+
+// keepCatalog remembers a walked catalog, forgetting the oldest one over the bound. A nil memo keeps nothing.
+func (m *SearchMemo) keepCatalog(key string, walked WalkedCatalog) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key = memoCatalog + "\x00" + key
+	m.catalogs = append(slices.DeleteFunc(m.catalogs, func(held string) bool { return held == key }), key)
+	if len(m.catalogs) > memoCatalogs {
+		delete(m.answers, m.catalogs[0])
+		m.catalogs = slices.Delete(m.catalogs, 0, 1)
+	}
+	m.putLocked(key, walked)
 }
 
 // memoized answers ask, or what it answered within the hour; a failure is not kept. A nil memo always asks.
@@ -76,6 +106,14 @@ func memoized[T any](ctx context.Context, memo *SearchMemo, provider, term strin
 		memo.put(key, value)
 	}
 	return value, err
+}
+
+// limitedTerm keeps a search with another limit than searchLimit apart: the shorter answer would cut the longer one.
+func limitedTerm(term string, limit int) string {
+	if limit == searchLimit {
+		return term
+	}
+	return term + "\x00" + strconv.Itoa(limit)
 }
 
 // memoHeld is the remembered answer to a provider's term, when one of that kind is held.

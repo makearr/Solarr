@@ -131,6 +131,9 @@ func (p Pipeline[P]) ImportBatch(ctx context.Context, request batch.Request) (ba
 		if ensurer, ensures := p.Type.(Ensurer); ensures && unit.WorkID == 0 && unit.External != nil {
 			ensured, created, err := ensurer.EnsureUnit(ctx, request, *unit.External)
 			if err != nil || ensured <= 0 {
+				if err != nil && p.Logger != nil {
+					p.Logger.Warn(p.MediaType+" not added by its id", slog.String("provider", unit.External.Provider), slog.String("id", unit.External.ExternalID), slog.Any("error", err))
+				}
 				decision.Decision, decision.Reason = library.UnitQueue, ReasonNotAdded
 				decision.CandidatesJSON = library.CandidatesJSON([]model.Identification{externalCandidate(*unit.External)})
 				continue

@@ -76,9 +76,11 @@ func (r Resolver) Resolve(ctx context.Context, categoryID int64, info parsemovie
 		return id, nil, nil
 	}
 	candidates, err := r.Service.Search(ctx, info.Title, info.Year, searchLimit)
-	if err != nil && len(info.AllTitles) < 2 {
+	if err != nil {
 		r.warn("movie lookup failed", info.Title, err)
-		return 0, nil, nil
+		if len(info.AllTitles) < 2 {
+			return 0, nil, nil
+		}
 	}
 	if len(candidates) == 0 && err == nil && info.Year > 0 {
 		// The provider filters by exact year; a film dated a year off by one is only found without it.
@@ -118,8 +120,7 @@ func (r Resolver) pickByLength(ctx context.Context, categoryID int64, candidates
 	}
 	var namesakes []Candidate
 	for _, candidate := range candidates {
-		if candidate.TMDBID != pick.TMDBID && titleKey(candidate.Title) == titleKey(pick.Title) &&
-			!slices.ContainsFunc(namesakes, func(have Candidate) bool { return have.TMDBID == candidate.TMDBID }) {
+		if !candidate.is(pick) && titleKey(candidate.Title) == titleKey(pick.Title) && !slices.ContainsFunc(namesakes, candidate.is) {
 			namesakes = append(namesakes, candidate)
 		}
 	}
@@ -455,9 +456,10 @@ func (r Resolver) fitted(ctx context.Context, categoryID int64, candidates []Can
 func identifications(candidates []Candidate) []model.Identification {
 	out := make([]model.Identification, 0, len(candidates))
 	for rank, candidate := range candidates {
+		provider, externalID := candidate.ref()
 		out = append(out, model.Identification{
 			Strategy:   "parse",
-			ExternalID: &model.ExternalID{Provider: ProviderTMDB, ExternalID: strconv.FormatInt(candidate.TMDBID, 10), Confidence: 1 - 0.05*float64(rank)},
+			ExternalID: &model.ExternalID{Provider: provider, ExternalID: externalID, Confidence: 1 - 0.05*float64(rank)},
 			Precedence: model.PrecedenceSearched,
 			Confidence: max(0.1, 0.6-0.05*float64(rank)),
 			Evidence:   model.ExternalID{Title: candidate.Title, Date: model.YearDate(candidate.Year), Picture: candidate.Poster}.Evidence(),

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
@@ -30,8 +31,7 @@ type UniverseSource interface {
 }
 
 // UniversePass keeps a collection for each franchise or universe Wikidata puts two or more films of the library in, when
-// that says more than a TMDB collection already does: Ihaol with Sfozutvaew and Ihaol: Romulus, the Marvel Cinematic
-// Universe with its phases and the films of its heroes. A film stays in its TMDB collection as well.
+// that says more than a TMDB collection already does: a universe with its phases and the films of its heroes. A film stays in its TMDB collection as well.
 type UniversePass struct {
 	Source     UniverseSource
 	Franchises library.Franchises
@@ -75,17 +75,16 @@ func (p *UniversePass) Run(ctx context.Context, _ jobs.Job) error {
 	if err != nil {
 		return err
 	}
+	membersOf := map[int64][]int64{}
+	for _, membership := range memberships {
+		membersOf[membership.CollectionID] = append(membersOf[membership.CollectionID], membership.WorkID)
+	}
 	var held [][]int64
 	for _, summary := range summaries {
 		if summary.Source == ProviderWikidata {
 			continue
 		}
-		var members []int64
-		for _, membership := range memberships {
-			if membership.CollectionID == summary.ID {
-				members = append(members, membership.WorkID)
-			}
-		}
+		members := membersOf[summary.ID]
 		held = append(held, members)
 		if err := p.Franchises.DeclareKeys(ctx, summary.ID, ProviderWikidata, declaredFranchises(members, direct, parents)); err != nil {
 			return err
@@ -202,7 +201,7 @@ func planUniverses(direct map[string][]int64, labels map[string]string, parents 
 		if len(works) < 2 {
 			continue
 		}
-		// The top of the parts is the whole: "Marvel Cinematic Universe", not "Phase One" or "X-Men".
+		// The top of the parts is the whole: the universe, not one of its phases.
 		top := topOfComponent(qids, direct, parents)
 		universe := Universe{QID: top, Name: labels[top]}
 		for workID := range works {
@@ -215,7 +214,7 @@ func planUniverses(direct map[string][]int64, labels map[string]string, parents 
 		if len(a.Works) != len(b.Works) {
 			return len(b.Works) - len(a.Works)
 		}
-		return compareStrings(a.QID, b.QID)
+		return strings.Compare(a.QID, b.QID)
 	})
 	var kept []Universe
 	for index, universe := range all {
@@ -231,7 +230,7 @@ func planUniverses(direct map[string][]int64, labels map[string]string, parents 
 }
 
 // topOfComponent is the franchise of the component that is part of no other member and holds the most of the others; the
-// union-find root is arbitrary and once named the Marvel Cinematic Universe after one of its parts.
+// union-find root is arbitrary and once named a universe after one of its parts.
 func topOfComponent(qids []string, direct map[string][]int64, parents map[string][]string) string {
 	children := map[string][]string{}
 	for _, qid := range qids {
@@ -258,21 +257,11 @@ func topOfComponent(qids []string, direct map[string][]int64, parents map[string
 	}
 	best, bestReach := "", -1
 	for _, qid := range qids {
-		if reached := reach(qid); reached > bestReach || reached == bestReach && compareStrings(qid, best) < 0 {
+		if reached := reach(qid); reached > bestReach || reached == bestReach && qid < best {
 			best, bestReach = qid, reached
 		}
 	}
 	return best
-}
-
-func compareStrings(a, b string) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 func containsAll(have, want []int64) bool {

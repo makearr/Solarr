@@ -13,6 +13,9 @@ import (
 type trilogy struct{ fakeTMDB }
 
 func (trilogy) Movie(_ context.Context, id int64) (tmdb.Movie, error) {
+	if id == 605 {
+		return tmdb.Movie{}, tmdb.ErrNotFound
+	}
 	film := theExample()
 	film.ID, film.Title, film.IMDbID = id, map[int64]string{603: "The Example Film", 604: "The Example Sequel"}[id], ""
 	return film, nil
@@ -20,7 +23,7 @@ func (trilogy) Movie(_ context.Context, id int64) (tmdb.Movie, error) {
 
 func (trilogy) Collection(context.Context, int64) (tmdb.CollectionDetail, error) {
 	return tmdb.CollectionDetail{ID: 2344, Name: "The Example Collection", Parts: []tmdb.MovieHit{
-		{ID: 603, Title: "The Example Film"}, {ID: 604, Title: "The Example Sequel"},
+		{ID: 603, Title: "The Example Film"}, {ID: 605, Title: "Nobody Knows It"}, {ID: 604, Title: "The Example Sequel"},
 	}}, nil
 }
 
@@ -40,8 +43,8 @@ func TestMonitoringAFranchiseAddsTheFilmsTheLibraryLacks(t *testing.T) {
 		t.Fatalf("monitor = %d, %v; want the second film added", added, err)
 	}
 	listed, _ = catalog.FranchiseStore.InCategory(t.Context(), movie.MediaType, 5)
-	if len(listed) != 1 || !listed[0].Monitored || len(listed[0].Members) != 2 || listed[0].Total != 2 {
-		t.Errorf("after following: %+v, want both films, monitored, of two", listed)
+	if len(listed) != 1 || !listed[0].Monitored || len(listed[0].Members) != 2 || listed[0].Total != 3 {
+		t.Errorf("after following: %+v, want both films, monitored, of three", listed)
 	}
 	for _, member := range listed[0].Members {
 		if member.Title == "The Example Sequel" && !member.Monitored {

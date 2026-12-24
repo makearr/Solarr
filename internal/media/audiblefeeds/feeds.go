@@ -74,8 +74,9 @@ func (f Feeds) Recommend(ctx context.Context, query media.RecommendQuery) ([]med
 			continue
 		}
 		// The newest-first ordering starts in the future and runs on into the past; only what has not come out is upcoming.
+		// One without a day says nothing of where the list has got to.
 		if query.Feed.Type == media.RecommendUpcoming && product.ReleaseDate <= today {
-			more = false
+			more = more && product.ReleaseDate == ""
 			continue
 		}
 		authors := make([]string, 0, len(product.Authors))

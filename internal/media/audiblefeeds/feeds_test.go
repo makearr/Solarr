@@ -82,6 +82,14 @@ func TestUpcomingKeepsOnlyWhatIsNotOutYetAndStopsAtTheFirstReleasedOne(t *testin
 	}
 }
 
+func TestUpcomingReadsOnPastAnUndatedProduct(t *testing.T) {
+	c := &charts{products: []audible.Product{product("B000000001", "Soon", "2026-09-01"), product("B000000002", "Undated", "")}, more: true}
+	got, more, err := feeds(c).Recommend(t.Context(), ask(media.RecommendUpcoming, 1))
+	if err != nil || !more || len(got) != 1 || got[0].Title != "Soon" {
+		t.Errorf("got %+v more %v, %v; want the dated one and the next page", got, more, err)
+	}
+}
+
 func TestAFeedTheCatalogueCannotServeAndAFailureAreErrors(t *testing.T) {
 	if _, _, err := feeds(&charts{}).Recommend(t.Context(), ask(media.RecommendClassics, 1)); !errors.Is(err, media.ErrNotWired) {
 		t.Errorf("classics error %v", err)

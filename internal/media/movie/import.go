@@ -119,8 +119,12 @@ func (p placing) name(ctx context.Context, request batch.Request, workID int64, 
 	if err != nil {
 		return "", fileManagement, err
 	}
+	facts, err := p.config.Reader.NamingFacts(ctx, workID, ProviderCollection)
+	if err != nil {
+		return "", fileManagement, err
+	}
 	info, _ := parsemovie.ParsePathAt(file.RelPath, now.Year())
-	destRel, _, err := names.RenderMovie(fileNaming(basics, ids, info, file), file.RelPath)
+	destRel, _, err := names.RenderMovie(fileNaming(basics, facts, ids, info, file), file.RelPath)
 	if err != nil {
 		return "", fileManagement, fmt.Errorf("name %q: %w", file.RelPath, err)
 	}
@@ -147,9 +151,10 @@ func affinityKey(title string, year int64) string {
 }
 
 // fileNaming gathers everything a placed file's name can draw on.
-func fileNaming(basics library.WorkBasics, ids map[string]string, info parsemovie.Info, file *inspect.File) FileNaming {
+func fileNaming(basics library.WorkBasics, facts library.NamingFacts, ids map[string]string, info parsemovie.Info, file *inspect.File) FileNaming {
 	naming := FileNaming{
-		Title: basics.Title, Year: int(basics.Year), Edition: info.Edition,
+		Title: basics.Title, OriginalTitle: basics.Fields["original_title"], Year: int(basics.Year), Edition: info.Edition,
+		Certification: facts.Certification, Collection: facts.Franchise,
 		QualityTitle: releasefacts.QualityTitle(info.Claims), Proper: info.Claims.Version > 1, Version: info.Claims.Version,
 		VideoCodec: strings.ToUpper(info.Claims.VideoCodec), DynamicRange: info.Claims.HDR,
 		AudioCodec: strings.ToUpper(info.Claims.AudioCodec), AudioChannels: info.Claims.AudioChannels,

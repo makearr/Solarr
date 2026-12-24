@@ -140,3 +140,15 @@ func TestPickCandidateTakesTheOneFilmOfTheYearThatDiffersOnlyInSayingTheMovie(t 
 		}
 	}
 }
+
+// Radarr's service may know a film by its IMDb id only: it is offered under that id, never under TMDB's "0".
+func TestIdentificationsNameAFilmByTheIDItHas(t *testing.T) {
+	got := identifications([]Candidate{{TMDBID: 7, IMDbID: "tt7", Title: "Both"}, {IMDbID: "tt8", Title: "One"}})
+	ids := [][2]string{{got[0].ExternalID.Provider, got[0].ExternalID.ExternalID}, {got[1].ExternalID.Provider, got[1].ExternalID.ExternalID}}
+	if want := [][2]string{{ProviderTMDB, "7"}, {ProviderIMDb, "tt8"}}; !reflect.DeepEqual(ids, want) {
+		t.Errorf("ids = %v, want %v", ids, want)
+	}
+	if (Candidate{IMDbID: "tt7"}).is(Candidate{IMDbID: "tt8"}) || !(Candidate{TMDBID: 7, IMDbID: "tt7"}).is(Candidate{TMDBID: 7}) {
+		t.Error("films are told apart by TMDB's id, else IMDb's")
+	}
+}

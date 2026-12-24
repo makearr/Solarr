@@ -61,12 +61,9 @@ func (s catalogSource) Lookup(ctx context.Context, lookup media.AddLookup) ([]me
 	candidates := make([]media.AddCandidate, len(found))
 	for i, film := range found {
 		candidates[i] = media.AddCandidate{
-			Kind: "movie", Provider: ProviderTMDB, ExternalID: strconv.FormatInt(film.TMDBID, 10), Title: film.Title,
-			Overview: film.Overview, PosterURL: film.Poster, Year: int64(film.Year), Traits: film.Traits,
+			Kind: "movie", Title: film.Title, Overview: film.Overview, PosterURL: film.Poster, Year: int64(film.Year), Traits: film.Traits,
 		}
-		if film.TMDBID == 0 {
-			candidates[i].Provider, candidates[i].ExternalID = ProviderIMDb, film.IMDbID
-		}
+		candidates[i].Provider, candidates[i].ExternalID = film.ref()
 	}
 	return candidates, nil
 }
@@ -189,7 +186,11 @@ func (c Catalog) addMissing(ctx context.Context, category settings.Category, cat
 		if media.AddBudgetReached(ctx, added) {
 			break
 		}
-		if _, err := c.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: MonitorMovieOnly}); err != nil {
+		if _, err := c.Service.Add(ctx, AddRequest{IDs: ids, CategoryID: categoryID, ProfileID: profile, Monitor: MonitorMovieOnly}); errors.Is(err, ErrNoSource) {
+			// The franchise is still followed; its next check asks for the film again.
+			c.Service.warn("franchise", part.ID, err)
+			continue
+		} else if err != nil {
 			return added, int64(len(detail.Parts)), fmt.Errorf("add %q: %w", part.Title, err)
 		}
 		added++

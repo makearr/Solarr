@@ -74,12 +74,12 @@ func (c SubjectCatalog) pages() int { return cmp.Or(c.MaxPages, maxCatalogPages)
 // unions them. A failing source costs only its own titles and marks the walk incomplete.
 func (c SubjectCatalog) Walk(ctx context.Context, subject CatalogSubject) WalkedCatalog {
 	key := subject.memoKey()
-	if walked, held := memoHeld[WalkedCatalog](c.Service.Memo, "catalog", key); held {
+	if walked, held := memoHeld[WalkedCatalog](c.Service.Memo, memoCatalog, key); held {
 		return walked
 	}
 	walked := c.walk(ctx, subject)
 	if walked.Complete && ctx.Err() == nil {
-		memoStore(c.Service.Memo, "catalog", key, walked)
+		c.Service.Memo.keepCatalog(key, walked)
 	}
 	return walked
 }
@@ -99,7 +99,7 @@ func (c SubjectCatalog) walk(ctx context.Context, subject CatalogSubject) Walked
 	}
 	v5Entries, v5Scenes, v5Jav := c.whisparr(ctx, subject)
 	found = append(found, v5Entries...)
-	complete = complete && v5Scenes && v5Jav
+	complete = complete && (v5Scenes && v5Jav || c.restLists(subject))
 	rest, restDone := c.rest(ctx, subject, !v5Scenes, !v5Jav)
 	found = append(found, rest...)
 	entries := UnionEntries(found)
@@ -266,14 +266,18 @@ func (c SubjectCatalog) whisparr(ctx context.Context, subject CatalogSubject) (e
 	return entries, scenesDone, javDone
 }
 
+// restLists says ThePornDB's own lists can be read for the subject, which covers what Whisparr's server did not give.
+func (c SubjectCatalog) restLists(subject CatalogSubject) bool {
+	return subject.IDs[ProviderThePornDB] != "" && c.Service.Movies != nil && c.Service.Movies.Configured()
+}
+
 // rest walks ThePornDB's own lists: its films always (no other source lists them), its scenes and JAV titles when
 // Whisparr's server did not give them whole.
 func (c SubjectCatalog) rest(ctx context.Context, subject CatalogSubject, scenes, jav bool) ([]CatalogEntry, bool) {
-	uuid := subject.IDs[ProviderThePornDB]
-	movies := c.Service.Movies
-	if uuid == "" || movies == nil || !movies.Configured() {
+	if !c.restLists(subject) {
 		return nil, true
 	}
+	uuid, movies := subject.IDs[ProviderThePornDB], c.Service.Movies
 	var filter theporndb.CatalogFilter
 	var number int
 	var err error
@@ -363,7 +367,9 @@ func entryOfItem(in whisparr.Item) CatalogEntry {
 	scene.Year = yearOf(date)
 	if studio := in.Studio; studio != nil {
 		scene.Studio, scene.Network = strings.TrimSpace(studio.Title), strings.TrimSpace(studio.Network)
-		scene.StudioID, scene.StudioProvider = studio.ForeignIDs.TpdbID, studioProvider(ProviderThePornDB)
+		if server, id := serverID(studio.ForeignIDs); id != "" {
+			scene.StudioID, scene.StudioProvider = id, studioProvider(server)
+		}
 	}
 	for _, image := range in.Images {
 		if len(scene.Images) < maxImages {
@@ -372,7 +378,8 @@ func entryOfItem(in whisparr.Item) CatalogEntry {
 	}
 	for index, credit := range in.Credits {
 		performer := credit.Performer
-		entry := Credit{Provider: performerProvider(ProviderThePornDB), ExternalID: performer.ForeignIDs.TpdbID, Name: strings.TrimSpace(cmp.Or(performer.Name, credit.PersonName)),
+		server, id := serverID(performer.ForeignIDs)
+		entry := Credit{Provider: performerProvider(server), ExternalID: id, Name: strings.TrimSpace(cmp.Or(performer.Name, credit.PersonName)),
 			Gender: strings.ToUpper(performer.Gender), Role: RolePerformer, Order: index}
 		if len(performer.Images) > 0 {
 			entry.Image = performer.Images[0].URL
@@ -389,6 +396,14 @@ func entryOfItem(in whisparr.Item) CatalogEntry {
 		lane = LaneJav
 	}
 	return CatalogEntry{Lane: lane, Scene: scene, TmdbID: in.ForeignIDs.TmdbID}
+}
+
+// serverID is the server and id a studio or performer of Whisparr's server is known by, ThePornDB's first.
+func serverID(ids whisparr.ForeignIDs) (server, id string) {
+	if ids.TpdbID == "" && ids.StashID != "" {
+		return ProviderStashDB, ids.StashID
+	}
+	return ProviderThePornDB, ids.TpdbID
 }
 
 // UnionEntries merges the entries that are one title: first by any id two share, then by studio, day and title. The

@@ -365,13 +365,28 @@ type Candidate struct {
 	Traits media.Traits
 }
 
-// Search finds movies by name through TMDB, else Radarr's service; an empty answer is not an error.
+// ref is the provider and id the film is stored and added under: TMDB's, else IMDb's.
+func (c Candidate) ref() (provider, externalID string) {
+	if c.TMDBID == 0 {
+		return ProviderIMDb, c.IMDbID
+	}
+	return ProviderTMDB, strconv.FormatInt(c.TMDBID, 10)
+}
+
+// is says both are the same film.
+func (c Candidate) is(other Candidate) bool {
+	return c.TMDBID == other.TMDBID && (c.TMDBID != 0 || c.IMDbID == other.IMDbID)
+}
+
+// Search finds movies by name through TMDB, else Radarr's service, which is also asked for a name TMDB finds nothing
+// under; an empty answer is not an error.
 func (s Service) Search(ctx context.Context, term string, year, limit int) ([]Candidate, error) {
 	term = strings.TrimSpace(term)
 	if term == "" {
 		return nil, nil
 	}
 	var failure error
+	answered := false
 	if s.TMDB != nil && s.TMDB.Configured() {
 		hits, err := s.searchTMDB(ctx, term, year, limit)
 		if err == nil {
@@ -382,10 +397,15 @@ func (s Service) Search(ctx context.Context, term string, year, limit int) ([]Ca
 					Traits: media.Traits{Genres: tmdb.Genres(hit.GenreIDs), OriginalLanguage: hit.OriginalLanguage},
 				})
 			}
-			return capped(candidates, limit), nil
+			// With a year the caller widens the search itself, and Radarr's service answers other years.
+			if len(candidates) > 0 || year != 0 {
+				return capped(candidates, limit), nil
+			}
+			answered = true
+		} else {
+			failure = err
+			s.warn("tmdb", 0, err)
 		}
-		failure = err
-		s.warn("tmdb", 0, err)
 	}
 	if s.Proxy != nil {
 		hits, err := s.Proxy.Search(ctx, term, year)
@@ -401,6 +421,9 @@ func (s Service) Search(ctx context.Context, term string, year, limit int) ([]Ca
 		}
 		failure = err
 		s.warn("radarr", 0, err)
+	}
+	if answered {
+		return nil, nil
 	}
 	if failure != nil {
 		return nil, fmt.Errorf("movie: search %q: %w", term, failure)

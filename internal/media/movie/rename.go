@@ -15,6 +15,7 @@ import (
 type RenameMovies interface {
 	Basics(ctx context.Context, workID int64) (library.WorkBasics, error)
 	ProviderIDs(ctx context.Context, workID int64) (map[string]string, error)
+	NamingFacts(ctx context.Context, workID int64, franchiseSource string) (library.NamingFacts, error)
 }
 
 // RenameConfig is what naming a movie library's files needs (Radarr's Rename Movies); renamejob.Engine does the rest.
@@ -35,12 +36,16 @@ func (cfg RenameConfig) NameFiles(
 	if err != nil {
 		return nil, fmt.Errorf("movie %d: %w", workID, err)
 	}
+	facts, err := cfg.Movies.NamingFacts(ctx, workID, ProviderCollection)
+	if err != nil {
+		return nil, fmt.Errorf("movie %d: %w", workID, err)
+	}
 	names := NamingFor(category.Naming)
 	named := make([]renamejob.Named, 0, len(files))
 	for _, file := range files {
 		info, _ := parsemovie.ParsePath(file.RelPath)
 		media := inspect.File{RelPath: file.RelPath, SizeBytes: file.SizeBytes}
-		rendered, warnings, err := names.RenderMovie(fileNaming(basics, ids, info, &media), file.RelPath)
+		rendered, warnings, err := names.RenderMovie(fileNaming(basics, facts, ids, info, &media), file.RelPath)
 		if err != nil {
 			continue
 		}

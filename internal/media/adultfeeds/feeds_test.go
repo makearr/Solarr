@@ -77,9 +77,9 @@ func TestASceneBecomesARecommendationWithStudioPerformersAndTags(t *testing.T) {
 		Kind: "adult", Provider: "stashdb", ExternalID: "s1", Title: "Night Class", Overview: "A story.", PosterURL: "large", Year: 2026, ReleasedOn: "2026-05-30",
 		Subtitle: "Studio One - Ada Vale, Bo Rend", Networks: []string{"Studio One"}, Popularity: 100000 - stashbox.ChartPageSize, Traits: media.Traits{Genres: []string{"Classroom"}},
 		Credits: []media.Credit{
-			{Organisation: true, Provider: "stashdb", ExternalID: "st1", Name: "Studio One"},
-			{Provider: "stashdb", ExternalID: "p1", Name: "Ada Vale"},
-			{Provider: "stashdb", ExternalID: "p2", Name: "Bo Rend"},
+			{Organisation: true, Provider: "stashdb:studio", ExternalID: "st1", Name: "Studio One"},
+			{Provider: "stashdb:performer", ExternalID: "p1", Name: "Ada Vale"},
+			{Provider: "stashdb:performer", ExternalID: "p2", Name: "Bo Rend"},
 		},
 	}
 	if !reflect.DeepEqual(got[0], want) {

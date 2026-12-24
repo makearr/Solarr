@@ -2,6 +2,8 @@ package movie_test
 
 import (
 	"context"
+	"maps"
+	"path"
 	"testing"
 
 	"github.com/makearr/Solarr/internal/db/library"
@@ -17,6 +19,24 @@ func (m oneMovie) Basics(context.Context, int64) (library.WorkBasics, error) {
 }
 func (oneMovie) ProviderIDs(context.Context, int64) (map[string]string, error) {
 	return map[string]string{movie.ProviderTMDB: "603"}, nil
+}
+
+func (oneMovie) NamingFacts(context.Context, int64, string) (library.NamingFacts, error) {
+	return library.NamingFacts{Certification: "PG", Franchise: "Kelvaro Series"}, nil
+}
+
+func TestNameFiles_FillsTheOriginalTitleCertificationAndCollection(t *testing.T) {
+	cfg := movie.RenameConfig{Movies: oneMovie{Title: "Kelvaro Run", Year: 2001, Fields: map[string]string{"original_title": "Kelvaros Lauf"}}}
+	profile := movie.DefaultNamingProfile()
+	profile.RenameFiles = true
+	profile.Formats = maps.Clone(profile.Formats)
+	profile.Formats["standard_movie"] = "{Movie OriginalTitle} {Movie Certification} {Movie Collection}"
+	named, err := cfg.NameFiles(t.Context(), settings.Category{ID: 1, MediaType: "movie", Naming: &profile}, 4, []renamejob.File{{
+		FileOnRoot: library.FileOnRoot{MediaObjectID: 8, RelPath: "in/Kelvaro.Run.2001.mkv"}, WorkID: 4,
+	}})
+	if err != nil || len(named) != 1 || path.Base(named[0].RelPath) != "Kelvaros Lauf PG Kelvaro Series.mkv" {
+		t.Errorf("named = %+v, %v", named, err)
+	}
 }
 
 // A movie's file is named from the movie's facts under the library's naming.

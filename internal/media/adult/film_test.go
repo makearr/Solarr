@@ -157,7 +157,7 @@ func newFilmServiceOn(t *testing.T, server Server) (Service, *store.Store) {
 func TestAddFilm_OneWorkUnderEveryScenesIDWhichNoRefreshRenames(t *testing.T) {
 	first := stashbox.Scene{ID: "s1", Title: "Long Summer - Scene 1", ReleaseDate: "2019-05-01", Duration: 600}
 	second := stashbox.Scene{ID: "s2", Title: "Long Summer - Scene 2", ReleaseDate: "2019-05-01", Duration: 900}
-	service := newFilmService(t, &fakeServer{scenes: []stashbox.Scene{first, second}})
+	service, opened := newFilmServiceOn(t, &fakeServer{scenes: []stashbox.Scene{first, second}})
 	request := AddFilmRequest{Members: []IDs{{StashDB: "s1"}, {StashDB: "s2"}}, CategoryID: 3, ProfileID: 1}
 
 	added, err := service.AddFilm(t.Context(), request)
@@ -176,8 +176,13 @@ func TestAddFilm_OneWorkUnderEveryScenesIDWhichNoRefreshRenames(t *testing.T) {
 	if err != nil || again.WorkID != added.WorkID || again.Created {
 		t.Errorf("second add = %+v, %v; want the same work", again, err)
 	}
+	service.Clock.(*clock.Fake).Advance(48 * time.Hour)
 	if _, err := service.Refresh(t.Context(), 3, added.WorkID); err != nil {
 		t.Fatalf("Refresh: %v", err)
+	}
+	var updated int64
+	if err := opened.Read().QueryRowContext(t.Context(), "SELECT updated_at FROM work WHERE id = ?", added.WorkID).Scan(&updated); err != nil || updated != service.Clock.Now().Unix() {
+		t.Errorf("updated_at = %d, %v; want the refresh recorded, or the sweep takes the film every run", updated, err)
 	}
 	basics, err := service.Reader.Basics(t.Context(), added.WorkID)
 	if err != nil || basics.Title != "Long Summer" {

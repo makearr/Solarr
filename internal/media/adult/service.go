@@ -174,25 +174,21 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, hint Hint
 			scenes[i], answered[i], failures[i] = s.ask(asking, questions[i].name, questions[i].ids, questions[i].known)
 		}
 		// A source that answered is not counted failed: an error beside an answer (a film search after a scene lookup) lost nothing.
-		noteFailures := func() {
-			for i, q := range questions {
-				if failures[i] != nil && !answered[i] {
-					failed = append(failed, q.name)
-				}
+		note := func(i int) {
+			switch {
+			case answered[i]:
+				answers[questions[i].name] = scenes[i]
+				ids = mergeIDs(ids, scenes[i].IDs)
+			case failures[i] != nil:
+				failed = append(failed, questions[i].name)
 			}
 		}
 		if quick {
-			for i, q := range questions {
+			for i := range questions {
 				ask(i)
-				if failures[i] != nil && !answered[i] {
-					failed = append(failed, q.name)
-				}
-				if answered[i] {
-					answers[q.name] = scenes[i]
-					ids = mergeIDs(ids, scenes[i].IDs)
-					if enough(mergeAnswers(answers, order)) {
-						return finish(answers, order, ids, failed)
-					}
+				note(i)
+				if answered[i] && enough(mergeAnswers(answers, order)) {
+					return finish(answers, order, ids, failed)
 				}
 			}
 			continue
@@ -208,12 +204,8 @@ func (s Service) fetch(ctx context.Context, categoryID int64, ids IDs, hint Hint
 			}()
 		}
 		asking.Wait()
-		noteFailures()
-		for i, q := range questions {
-			if answered[i] {
-				answers[q.name] = scenes[i]
-				ids = mergeIDs(ids, scenes[i].IDs)
-			}
+		for i := range questions {
+			note(i)
 		}
 	}
 	return finish(answers, order, ids, failed)
@@ -258,6 +250,8 @@ func finish(answers map[string]Scene, order []string, ids IDs, failed []string) 
 		return Scene{}, ErrNoSource
 	}
 	scene.IDs = mergeIDs(scene.IDs, ids)
+	// One that failed in the first round and answered in the second lost nothing.
+	failed = slices.DeleteFunc(failed, func(name string) bool { _, answered := answers[name]; return answered })
 	slices.Sort(failed)
 	scene.Failed = slices.Compact(failed)
 	return scene, nil
@@ -572,12 +566,12 @@ func (s Service) searchOne(ctx context.Context, name string, asked lookup, limit
 	if listed && (asked.dayOnly || slices.ContainsFunc(scenes, func(scene Scene) bool { return NameKey(scene.Title) == NameKey(title) })) {
 		return scenes, nil
 	}
-	found, err := memoized(ctx, s.Memo, name, term, func() ([]stashbox.Scene, error) { return server.SearchScenes(ctx, term, limit) })
+	found, err := memoized(ctx, s.Memo, name, limitedTerm(term, limit), func() ([]stashbox.Scene, error) { return server.SearchScenes(ctx, term, limit) })
 	for _, scene := range found {
 		scenes = append(scenes, FromStashBox(name, scene))
 	}
 	if name == ProviderThePornDB && !asked.scenesOnly && s.Movies != nil && s.Movies.Configured() {
-		films, filmErr := memoized(ctx, s.Memo, ProviderThePornDB+":movies", term, func() ([]theporndb.Movie, error) { return s.Movies.SearchMovies(ctx, term, limit) })
+		films, filmErr := memoized(ctx, s.Memo, ProviderThePornDB+":movies", limitedTerm(term, limit), func() ([]theporndb.Movie, error) { return s.Movies.SearchMovies(ctx, term, limit) })
 		for _, film := range films {
 			scenes = append(scenes, FromMovie(film))
 		}
@@ -644,7 +638,7 @@ func (s Service) onDate(ctx context.Context, name string, server Server, title, 
 	if date == "" {
 		return nil, false
 	}
-	found, err := memoized(ctx, s.Memo, name+":"+date, title, func() ([]stashbox.Scene, error) { return server.ScenesOnDate(ctx, title, date, limit) })
+	found, err := memoized(ctx, s.Memo, name+":"+date, limitedTerm(title, limit), func() ([]stashbox.Scene, error) { return server.ScenesOnDate(ctx, title, date, limit) })
 	if err != nil {
 		if !errors.Is(err, stashbox.ErrUnsupported) {
 			s.warn(name, title, err)
@@ -788,7 +782,8 @@ func (s Service) Refresh(ctx context.Context, categoryID, workID int64) (Scene, 
 	}
 	// No provider holds the whole of a film built from its scenes: asked, it would answer "Scene 1".
 	if _, film := provider[ProviderFilm]; film {
-		return Scene{}, nil
+		// Recorded as read all the same, or the sweep would find the film due on every run.
+		return Scene{}, s.Series.MarkRefreshAttempt(ctx, s.Clock.Now(), workID)
 	}
 	basics, err := s.Reader.Basics(ctx, workID)
 	if err != nil {

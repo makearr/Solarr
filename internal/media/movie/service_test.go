@@ -166,6 +166,13 @@ func TestAddStoresTheMovieItsOneWantedItemItsReleaseDayAndFranchise(t *testing.T
 	if id, found, err := library.NewSeries(opened).WorkByProviderID(t.Context(), movie.MediaType, movie.ProviderTMDB, "603"); err != nil || !found || id != added.WorkID {
 		t.Errorf("work by tmdb id = %d %v %v", id, found, err)
 	}
+	facts, err := library.NewSeriesReader(opened).NamingFacts(t.Context(), added.WorkID, movie.ProviderCollection)
+	if want := (library.NamingFacts{Certification: "R", Franchise: "The Example Collection"}); err != nil || facts != want {
+		t.Errorf("naming facts = %+v, %v; want %+v", facts, err, want)
+	}
+	if other, err := library.NewSeriesReader(opened).NamingFacts(t.Context(), added.WorkID, movie.ProviderWikidata); err != nil || other.Franchise != "" {
+		t.Errorf("another source's franchise = %+v, %v", other, err)
+	}
 	collections, err := library.NewFranchises(opened).Join(t.Context(), movie.MediaType, movie.ProviderCollection, "2344", "The Example Collection", added.WorkID)
 	if err != nil || collections == 0 {
 		t.Errorf("the add already joined the franchise; joining again = %d, %v", collections, err)
@@ -293,6 +300,29 @@ func (f yearStrictTMDB) SearchMovies(ctx context.Context, term string, year, pag
 		return nil, nil
 	}
 	return f.fakeTMDB.SearchMovies(ctx, term, year, page)
+}
+
+// emptyTMDB finds nothing under any name.
+type emptyTMDB struct{ fakeTMDB }
+
+func (emptyTMDB) SearchMovies(context.Context, string, int, int) ([]tmdb.MovieHit, error) {
+	return nil, nil
+}
+
+func TestANameTMDBDoesNotFindIsAskedAtRadarrsService(t *testing.T) {
+	source := emptyTMDB{fakeTMDB{configured: true}}
+	service, _ := newService(t, source, fakeProxy{movie: radarrmeta.Movie{IMDbID: "tt0000009", Title: "Only Here", Year: 2020}})
+	found, err := movie.Catalog{Service: service}.LookupWorks(t.Context(), media.AddLookup{Kind: "movie", Query: "Only Here", Limit: 10})
+	if err != nil || len(found) != 1 || found[0].Provider != movie.ProviderIMDb || found[0].ExternalID != "tt0000009" {
+		t.Errorf("lookup = %+v, %v; want the service's film by its IMDb id", found, err)
+	}
+	if got, err := service.Search(t.Context(), "only here", 2020, 10); err != nil || len(got) != 0 {
+		t.Errorf("with a year = %+v, %v; want the caller to widen it", got, err)
+	}
+	down, _ := newService(t, source, fakeProxy{err: errors.New("down")})
+	if got, err := down.Search(t.Context(), "only here", 0, 10); err != nil || len(got) != 0 {
+		t.Errorf("TMDB's empty answer stands when the service fails: %+v, %v", got, err)
+	}
 }
 
 func TestLookupKeepsANumberEndingTheNameWhenAsAYearItFindsNothing(t *testing.T) {

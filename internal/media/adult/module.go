@@ -92,10 +92,10 @@ func (m Module) RegisterJobs(register media.JobRegistrar) error {
 	return media.RegisterAll(register, m.Registrations)
 }
 
-// NamingScheme implements media.Naming.
 // FiltersReleases implements media.ReleaseFiltering: the judge applies a scene's release filters.
 func (Module) FiltersReleases() {}
 
+// NamingScheme implements media.Naming.
 func (Module) NamingScheme() naming.Scheme { return NamingScheme }
 
 // DefaultNamingProfile implements media.Naming.
@@ -129,7 +129,6 @@ func fileSettings() []media.FileSetting {
 	}
 }
 
-// Descriptor implements media.Module.
 // RecogniseRelease implements media.RecognisingReleases.
 func (Module) RecogniseRelease(title string) []media.ReleaseClaim {
 	return works.RecogniseVideoRelease(title)

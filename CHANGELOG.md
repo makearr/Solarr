@@ -5,6 +5,10 @@ Changes since the last release; earlier releases are on the [GitHub releases pag
 
 ## Unreleased
 
+- Fixed: the naming tokens for a movie's original title, certification and collection were always empty.
+- Fixed: a movie only Radarr's service knows is found when TMDB has no hit, and can be added from the review; one film no source knows no longer keeps a collection from being followed.
+- Fixed: performers and studios of adult suggestions were not recognised as yours, a larger search showed ten hits only, a performer was not read for three months after an outage, and a studio could be stored under another server's id.
+- Fixed: Discover's upcoming audiobooks ended at the first one without a date.
 - Fixed: Hindi subtitles ("Film.hi.srt") were taken for subtitles for the hearing impaired of no language, and picture subtitles (.sup) stayed behind when their video was replaced.
 - Fixed: a book titled by a year is found, translators and illustrators are no longer counted as a book's authors, and book and comic metadata in older character sets is read.
 - Fixed: writing ComicInfo.xml keeps the archive's own comment and never cuts an oversized file; reading lists match a series spelled with other apostrophes, accents or "&".

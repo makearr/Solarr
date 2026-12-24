@@ -117,7 +117,6 @@ var monitorChoices = []media.Choice{
 	{Key: string(MonitorNone), Label: "None"},
 }
 
-// Descriptor implements media.Module.
 // fileSettings are Radarr's Media Management settings as a movie library has them, and the media server one.
 var fileSettings = []media.FileSetting{
 	{Key: media.FileDeleteEmptyFolders, Text: "fileSetting.movie.delete_empty_folders", NewLibraryDefault: "on"},

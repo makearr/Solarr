@@ -14,6 +14,7 @@ import (
 	"github.com/makearr/Solarr/internal/db/library"
 	"github.com/makearr/Solarr/internal/jobs"
 	"github.com/makearr/Solarr/internal/media"
+	"github.com/makearr/Solarr/internal/media/works"
 	"github.com/makearr/Solarr/internal/metadata/stashbox"
 	"github.com/makearr/Solarr/internal/metadata/wikidata"
 	"github.com/makearr/Solarr/internal/platform/clock"
@@ -82,13 +83,17 @@ func (p Performers) Run(ctx context.Context, _ jobs.Job) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		// A performer no server knows is asked again in a quarter, not every run; one no server answered for, tomorrow.
+		at := now
 		if err := p.read(ctx, personID); err != nil {
+			if errors.Is(err, media.ErrSourceUnavailable) {
+				at = now.Add(works.RetryUnavailableAfter - detailsRefresh)
+			}
 			p.Logger.Warn("performer not read", slog.Int64("person_id", personID), slog.Any("error", err))
 		} else {
 			read++
 		}
-		// Recorded either way: a performer no server knows is asked again in a quarter, not every run.
-		if err := p.People.RecordRefresh(ctx, personID, now.Unix()); err != nil {
+		if err := p.People.RecordRefresh(ctx, personID, at.Unix()); err != nil {
 			return err
 		}
 	}
@@ -96,16 +101,18 @@ func (p Performers) Run(ctx context.Context, _ jobs.Job) error {
 	return nil
 }
 
-// ErrNoServerKnows is a performer no configured server holds an id for, or none answers for.
+// ErrNoServerKnows is a performer no configured server holds an id for or knows.
 var ErrNoServerKnows = media.Refusal("no server knows the performer")
 
-// Read fills one performer's page now; ErrNoServerKnows when there is nothing to read it from.
+// Read fills one performer's page now; ErrNoServerKnows when there is nothing to read it from, and
+// media.ErrSourceUnavailable when the servers that could did not answer.
 func (p Performers) Read(ctx context.Context, personID int64) error { return p.read(ctx, personID) }
 
 func (p Performers) read(ctx context.Context, personID int64) error {
 	var identity library.PersonIdentity
 	var extras library.PersonExtras
 	known := false
+	var unanswered error
 	qid := ""
 	for _, name := range serverOrder {
 		server, ok := p.Service.Servers[name]
@@ -120,6 +127,7 @@ func (p Performers) read(ctx context.Context, personID int64) error {
 		if err != nil {
 			if !errors.Is(err, stashbox.ErrNotFound) {
 				p.Service.warn(name, id, err)
+				unanswered = err
 			}
 			continue
 		}
@@ -134,6 +142,9 @@ func (p Performers) read(ctx context.Context, personID int64) error {
 		identity, extras = mergePerformer(identity, extras, more, moreExtras)
 	}
 	if !known {
+		if unanswered != nil {
+			return fmt.Errorf("%w: %w", media.ErrSourceUnavailable, unanswered)
+		}
 		return ErrNoServerKnows
 	}
 	if err := p.People.BackfillDetails(ctx, personID, identity); err != nil {

@@ -105,14 +105,12 @@ func FromFanart(in fanart.Movie) Movie {
 		{"logo", in.Logos}, {"clearart", in.ClearArt}, {"disc", in.Discs}, {"banner", in.Banners},
 		{"poster", in.Posters}, {"fanart", in.Backgrounds}, {"thumb", in.Thumbs},
 	} {
-		if best, ok := bestFanart(kind.images); ok {
+		if best, ok := fanart.Best(kind.images); ok {
 			movie.Images = append(movie.Images, Image{Kind: kind.name, URL: best.URL, Source: sourceFanart})
 		}
 	}
 	return movie
 }
-
-func bestFanart(images []fanart.Image) (fanart.Image, bool) { return fanart.Best(images) }
 
 // tvdbArtworkKinds are TheTVDB's numbered picture kinds of a film, as the others name them.
 var tvdbArtworkKinds = map[int]string{14: "poster", 15: "fanart", 16: "banner", 22: "clearart", 25: "logo"}

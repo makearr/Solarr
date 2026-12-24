@@ -678,6 +678,31 @@ func (r SeriesReader) Basics(ctx context.Context, workID int64) (WorkBasics, err
 	return basics, nil
 }
 
+// NamingFacts are what a file's name may hold beside a work's basics: its certification and the franchise it is in.
+type NamingFacts struct{ Certification, Franchise string }
+
+// NamingFacts reads them, the franchise being the one the source named; either is empty when the work has none.
+func (r SeriesReader) NamingFacts(ctx context.Context, workID int64, franchiseSource string) (NamingFacts, error) {
+	queries := librarydb.New(r.store.Read())
+	var facts NamingFacts
+	rating, err := queries.GetWorkCertification(ctx, workID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return NamingFacts{}, fmt.Errorf("library: certification of work %d: %w", workID, err)
+	}
+	facts.Certification = rating.Rating
+	collections, err := queries.ListCollectionsForWork(ctx, workID)
+	if err != nil {
+		return NamingFacts{}, fmt.Errorf("library: collections of work %d: %w", workID, err)
+	}
+	for _, collection := range collections {
+		if collection.Source == baseProvider(franchiseSource) {
+			facts.Franchise = collection.Name
+			break
+		}
+	}
+	return facts, nil
+}
+
 // WorkOfFolder answers the one work of a media type whose files already sit under a folder of a root; found is false
 // when there is none or the folder holds files of several.
 func (r SeriesReader) WorkOfFolder(ctx context.Context, mediaType string, rootFolderID int64, folder string) (workID int64, found bool, err error) {
